@@ -184,6 +184,11 @@ const CUControls: React.FC = () => {
                         alt=""
                         draggable={false}
                     />
+                    <span className="cu-view-toggle-label" aria-hidden="true">
+                        {env.currentCamera === 'bird_eye'
+                            ? t('controls.viewToggleFirstPerson')
+                            : t('controls.viewToggleOverview')}
+                    </span>
                 </button>
             )}
 

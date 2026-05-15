@@ -116,6 +116,8 @@
     "closeMovementMenu": "Stäng rörelsemeny",
     "enterFirstPerson": "Aktivera förstapersonsvy",
     "enterOverview": "Aktivera översiktsvy",
+    "viewToggleOverview": "Översikt",
+    "viewToggleFirstPerson": "Förstaperson",
     "voiceSearchHold": "Röstsökning (håll för att tala)",
     "voiceSearchListening": "Röstsökning lyssnar, släpp för att stoppa",
     "voiceSearchToggle": "Växla röstsökning"
@@ -327,6 +329,9 @@
     "navApproachGeneric": "{{meters}} m kvar till målet"
   },
   "videobook": {
+    "chaptersLabel": "Kapitel",
+    "backToVideo": "Tillbaka till video",
+    "backToVideoLabel": "Spelare",
     "autoplay": "Automatisk uppspelning",
     "autoplayEnable": "Slå på autoplay — hela videon",
     "autoplayDisable": "Stäng av autoplay — stanna vid kapitelslut",
@@ -516,11 +521,14 @@
     "mute": "Tyst",
     "unmute": "Slå på ljud",
     "openSettings": "Öppna videoinställningar",
-    "onboarding": {
-      "title": "Hur fungerar det?",
-      "description": "Du kan rotera enheten eller klicka och dra på skärmen (upp/ned och vänster/höger) för att titta runt i 360°-videon.",
-      "descriptionDesktop": "Klicka och dra på skärmen (upp/ned och vänster/höger) för att titta runt i 360°-videon.",
-      "startButton": "Starta upplevelsen nu"
+    "intro": {
+      "swipeHelp1": "Svep för att titta runt. Du kan trycka",
+      "swipeHelp2": "för att aktivera Gyro-läge."
+    },
+    "gyro": {
+      "label": "Gyro",
+      "enable": "Aktivera Gyro-läge",
+      "disable": "Stäng av Gyro-läge"
     }
   },
   "avatar": {

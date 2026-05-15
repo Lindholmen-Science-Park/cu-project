@@ -1,5 +1,5 @@
 ---
-description: USD editing extension — dev-mode vertex nudging (button + drag-to-move), prim transform (move/rotate), marker create/edit/remove, vertex distance measurement, persistent edit sublayer, session/hard reset
+description: USD editing extension — dev-mode vertex nudging (button + drag-to-move), prim transform (move/rotate), marker create/edit/remove, marker pose clipboard (minimal vs full diagnostic), vertex distance measurement, persistent edit sublayer, session/hard reset
 globs:
   - kit-app-template-main/source/extensions/younite.usd_edit_extension/**
   - web-viewer-sample-main/src/features/dev/controls/UsdEditPanel.tsx
@@ -134,6 +134,14 @@ Markers are empty `UsdGeom.Xform` prims used as location/reference points (spawn
 1. "Remove Marker" button uses a **two-click confirmation**: first click shows "Click again to confirm removal" (auto-resets after 4s or on marker re-selection).
 2. Confirmed removal calls `remove_marker()` which deletes the prim spec from its **defining layer** via `RemoveNameChild()`, saves that layer, and also cleans up any override in `usd_edits.usda`. Dots refresh automatically.
 
+#### Copy transform JSON (clipboard)
+When a marker is selected and **Show Markers** is on, **Copy transform JSON** asks Kit for a JSON string the browser copies to the system clipboard.
+
+1. **Default (checkbox off)** — flat JSON for non-USD consumers: `primPath`, `primName`, `location` (world translation from `ComputeLocalToWorldTransform().ExtractTranslation()`), `rotationDegWorld` (RotateXYZ degrees from the composed world rotation matrix), and a short `units` string. **No** `rotationDegPanel` in minimal mode (avoids confusion with Markers slider values on iconGroup prims).
+2. **Include full diagnostic (checkbox on)** — nested `essential` (includes `rotationDegPanel`, long `note`) plus `full` (`matrix4RowMajor`, `rotationQuaternion`, `scale`, `localXformPanel`, field notes). Use for debugging / comparing panel vs composed world.
+3. **Web state** — `markerCopyIncludeFullDiagnostic` in `useControlHandlers` (default `false`); reset to `false` when exiting USD edit mode.
+4. **Kit details** — `MarkerService.get_selected_marker_world_transform_json(include_full_diagnostic)`. World Euler uses `ExtractRotationMatrix` → quaternion (Shepperd/trace; `Gf.Rotation(Matrix3d)` is not bound in some Kit builds) → `Gf.Rotation(Quatd).Decompose` for X,Y,Z. Near-zero floats normalized via `_jf()` for clean JSON.
+
 #### Tab-switch cleanup
 Switching away from Markers sends `usdEdit.exitMarkerMode` → `MarkerService.exit_mode()` removes dots, clears selection and armed state.
 
@@ -161,8 +169,9 @@ Switching away from Markers sends `usdEdit.exitMarkerMode` → `MarkerService.ex
 | `usdEditSublayerList` | `{ sublayers: [{ identifier, displayName }] }` | Active sublayers for marker creation target |
 | `usdEditMarkerCreated` | `{ primPath, x, y, z, sublayer }` | Marker placed successfully |
 | `usdEditMarkerList` | `{ markers: [...], visible }` | After show/hide markers |
-| `usdEditMarkerSelected` | `{ primPath, primName, x, y, z, layerIdentifier, layerDisplayName }` | Marker selected or nudged |
+| `usdEditMarkerSelected` | `{ primPath, primName, x, y, z, rotX, rotY, rotZ, layerIdentifier, layerDisplayName }` | Marker selected or nudged |
 | `usdEditMarkerRemoved` | `{ primPath, primName, layerDisplayName }` | Marker deleted from its layer |
+| `usdEditMarkerWorldTransform` | `{ clipboardJson, clipKind }` or `{ error }` | After `usdEdit.copyMarkerWorldTransform`; web copies `clipboardJson` to clipboard. `clipKind` is `essential` or `full` (toast only). |
 
 ## Messages (web → Kit)
 
@@ -177,6 +186,8 @@ Switching away from Markers sends `usdEdit.exitMarkerMode` → `MarkerService.ex
 | `usdEdit.armMarkerPlacement` | `{ sublayerIdentifier, markerName }` | Arm next click to create a marker |
 | `usdEdit.showMarkers` | `{ visible }` | Toggle marker dot visualization |
 | `usdEdit.nudgeMarkerTranslate` | `{ dx, dy, dz, editOriginal }` | Nudge marker position; `editOriginal` controls target layer |
+| `usdEdit.nudgeMarkerRotate` | `{ dx, dy, dz, editOriginal }` | Nudge marker rotation (degrees) |
+| `usdEdit.copyMarkerWorldTransform` | `{ includeFullDiagnostic: bool }` | Build JSON for clipboard; default `false` = minimal flat pose |
 | `usdEdit.removeMarker` | `{}` | Delete selected marker from its defining layer |
 | `usdEdit.exitMarkerMode` | `{}` | Clean up marker dots (tab switch) |
 | `usdEdit.save` | `{}` | Persist session edits to sublayer |
@@ -214,4 +225,4 @@ To add a new editing capability (e.g. material editing, scale, etc.):
 3. Implement `save_edits() → int`, `reset_session() → int`, and a cleanup/exit method.
 4. In `extension.py`: instantiate the new service, register its inbound message observers, and wire its `save_edits` / `reset_session` into the combined `_on_save` / `_on_reset_session` / `_on_hard_reset` handlers.
 5. Add a new sub-mode tab in `UsdEditPanel.tsx` and corresponding intent string in `AppStream.tsx`.
-6. Register any new outbound events in the `register_outbound_events` list.
+6. Register any new outbound events in the `register_outbound_events` list (`extension.py`; e.g. `usdEditMarkerWorldTransform` for clipboard).

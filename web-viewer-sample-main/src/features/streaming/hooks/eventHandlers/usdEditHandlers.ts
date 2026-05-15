@@ -140,4 +140,37 @@ export function handleUsdEditEvents(event: any, s: EventStateSetters): void {
         s.setUsdEditSaveStatus?.({ status: 'removed', message: msg });
         return;
     }
+
+    if (event.event_type === 'usdEditMarkerWorldTransform') {
+        const p = event.payload || {};
+        const err = p.error != null ? String(p.error) : '';
+        if (err) {
+            s.setUsdEditSaveStatus?.({ status: 'nothing', message: err });
+            return;
+        }
+        const json = typeof p.clipboardJson === 'string' ? p.clipboardJson : '';
+        if (!json) {
+            s.setUsdEditSaveStatus?.({ status: 'nothing', message: 'No world transform data from Kit' });
+            return;
+        }
+        void (async () => {
+            try {
+                await navigator.clipboard.writeText(json);
+                const kind = String(p.clipKind || '');
+                const msg = kind === 'full'
+                    ? 'Copied marker JSON (full diagnostic)'
+                    : 'Copied marker JSON (essential only)';
+                s.setUsdEditSaveStatus?.({
+                    status: 'nothing',
+                    message: msg,
+                });
+            } catch {
+                s.setUsdEditSaveStatus?.({
+                    status: 'nothing',
+                    message: 'Clipboard failed — check browser permissions or HTTPS',
+                });
+            }
+        })();
+        return;
+    }
 }

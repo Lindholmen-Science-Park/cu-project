@@ -67,6 +67,120 @@
    The shared base styles ship 48×48 white circle with a Dark-Purple sliders glyph
    identical to the videobook player's settings chip. */
 
+/* Cinematic intro splash — paused background frame + dark scrim + bold title.
+   Mounted in `Video360Overlay` between onboarding and the live sphere; auto-
+   advances to the player phase after a short dwell. Mobile-first column layout
+   with the title block taking the remaining flex space. */
+.v360-intro-scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    pointer-events: none;
+    z-index: 1;
+}
+
+.v360-intro-content {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+    gap: 16px;
+    pointer-events: none;
+    animation: v360-intro-fade 0.4s ease;
+}
+
+@keyframes v360-intro-fade {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+.v360-intro-kicker {
+    margin: 0;
+    color: var(--Lemon, #DCFF7D);
+    text-align: center;
+    font-family: Lexend, sans-serif;
+    font-size: 26px;
+    font-style: normal;
+    font-weight: 500;
+    line-height: 110%;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.v360-intro-title {
+    margin: 0;
+    color: var(--Off-white, #F6F6F6);
+    text-align: center;
+    font-family: Lexend, sans-serif;
+    font-size: 42px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 120%;
+    max-width: 640px;
+}
+
+/* Bottom helper block — phone gesture + two-line swipe / gyro tip. */
+.v360-intro-helper {
+    position: absolute;
+    left: 50%;
+    bottom: max(96px, env(safe-area-inset-bottom, 0px) + 96px);
+    transform: translateX(-50%);
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    width: min(360px, calc(100% - 48px));
+    padding: 0 8px;
+    pointer-events: none;
+    animation: v360-intro-fade 0.4s ease;
+}
+
+.v360-intro-helper-icon--swipe {
+    width: 35.721px;
+    height: 64px;
+    flex-shrink: 0;
+    aspect-ratio: 24 / 43;
+    color: var(--Off-white, #F6F6F6);
+}
+
+.v360-intro-helper-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.v360-intro-helper-line {
+    margin: 0;
+    align-self: stretch;
+    color: var(--Off-white, #F6F6F6);
+    font-family: Lexend, sans-serif;
+    font-size: 16px;
+    font-style: normal;
+    font-weight: 400;
+    line-height: 130%;
+}
+
+.v360-intro-helper-line--gyro {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.v360-intro-helper-icon--gyro {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    aspect-ratio: 1 / 1;
+    color: var(--Lemon, #DCFF7D);
+}
+
 /* Transient intro title overlay — sits above the playing sphere, then
    fades out via the `--hidden` modifier. Pointer-events disabled so the
    drag-to-look gesture still hits the canvas behind it. */
@@ -124,8 +238,9 @@
     padding-bottom: max(140px, env(safe-area-inset-bottom, 0px) + 140px);
 }
 
-.v360-overlay--player .v360-stage {
-    /* Sphere fills the viewport — no padding, controls overlay on top. */
+.v360-overlay--player .v360-stage,
+.v360-overlay--intro .v360-stage {
+    /* Sphere/intro fill the viewport — no padding, controls overlay on top. */
     padding-bottom: 0;
 }
 
@@ -187,155 +302,63 @@
     to { transform: rotate(360deg); }
 }
 
-/* Onboarding card — same frosted style as spatial sound. */
-.v360-onboarding-card {
-    position: absolute;
-    left: 50%;
-    bottom: 260px;
-    transform: translateX(-50%);
+/* Gyro toggle — lemon outline pill in the top-bar stack. Doubles as the
+   user-gesture target for iOS DeviceOrientationEvent permission. */
+.v360-gyro-btn {
     display: flex;
-    width: 320px;
-    min-width: 320px;
-    max-width: 320px;
-    padding: 32px 16px;
-    flex-direction: column;
-    align-items: center;
-    gap: 0;
-    border-radius: 24px;
-    background: rgba(234, 231, 229, 0.8);
-    backdrop-filter: blur(7.5px);
-    -webkit-backdrop-filter: blur(7.5px);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
-    animation: v360-card-in 0.3s ease-out;
-    z-index: 2;
-}
-
-@keyframes v360-card-in {
-    from { opacity: 0; transform: scale(0.95) translateY(12px); }
-    to   { opacity: 1; transform: scale(1) translateY(0); }
-}
-
-.v360-onboarding-title {
-    margin: 0;
-    flex: 1 0 0;
-    color: #351A84;
-    font-family: Lexend, sans-serif;
-    font-weight: 500;
-    font-size: 24px;
-    font-style: normal;
-    line-height: 110%;
-    text-align: left;
-    align-self: stretch;
-}
-
-.v360-onboarding-title-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    align-self: stretch;
-    margin-bottom: 24px;
-}
-
-.v360-onboarding-read-btn {
-    display: flex;
-    width: 30px;
-    height: 30px;
+    width: 48px;
+    height: 48px;
+    padding: 6px 4px 4px;
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    gap: 10px;
-    aspect-ratio: 1 / 1;
-    border-radius: 80px;
-    border: 1px solid var(--Dark-Purple, #351A84);
+    gap: 2px;
+    box-sizing: border-box;
+    border-radius: 12px;
+    border: 1.5px solid var(--Lemon, #DCFF7D);
     background: transparent;
-    color: var(--Dark-Purple, #351A84);
+    color: var(--Lemon, #DCFF7D);
     cursor: pointer;
-    flex-shrink: 0;
-    padding: 0;
-    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
 }
 
-.v360-onboarding-read-btn:hover,
-.v360-onboarding-read-btn--playing {
-    background: var(--Dark-Purple, #351A84);
-    border-color: var(--Dark-Purple, #351A84);
-    color: var(--Off-white, #F6F6F6);
+.v360-gyro-btn:hover {
+    background: rgba(220, 255, 125, 0.12);
 }
 
-.v360-onboarding-read-btn:active {
+.v360-gyro-btn:active {
     transform: scale(0.96);
 }
 
-.v360-onboarding-read-btn:focus-visible {
-    outline: 2px solid var(--Dark-Purple, #351A84);
+.v360-gyro-btn:focus-visible {
+    outline: 2px solid var(--Lemon, #DCFF7D);
     outline-offset: 2px;
 }
 
-.v360-onboarding-read-btn-icon {
-    width: 14px;
-    height: 14px;
-    display: block;
-    flex-shrink: 0;
-    pointer-events: none;
+.v360-gyro-btn--active {
+    background: var(--Lemon, #DCFF7D);
+    color: #1a0d33;
+    box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.3);
 }
 
-.v360-onboarding-phone-icon {
-    display: block;
-    margin: 0 auto 24px;
-    width: 91px;
-    height: 141px;
+.v360-gyro-btn .v360-intro-helper-icon--gyro {
+    width: 22px;
+    height: 22px;
+    color: currentColor;
 }
 
-.v360-onboarding-desc {
-    margin: 0 0 24px;
-    align-self: stretch;
-    color: var(--Dark-Purple, #351A84);
-    font-family: Lexend, sans-serif;
-    font-style: normal;
-    font-weight: 400;
-    font-size: 16px;
-    line-height: 130%;
+.v360-gyro-btn-label {
+    display: block;
     text-align: center;
-    max-width: none;
-}
-
-.v360-onboarding-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    width: 100%;
-    max-width: 278px;
-    padding: 16px 18px;
-    border-radius: 32px;
-    border: none;
-    background: var(--Dark-Purple, #351A84);
-    color: var(--Lemon, #DCFF7D);
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 9px;
     font-weight: 600;
-    font-size: 17px;
-    font-style: normal;
-    line-height: normal;
-    text-align: right;
-    cursor: pointer;
-    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
-    -webkit-tap-highlight-color: transparent;
-    transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
-}
-
-.v360-onboarding-btn:hover {
-    background: #2f1576;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.28);
-}
-
-.v360-onboarding-btn:active {
-    transform: scale(0.97);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-}
-
-.v360-onboarding-btn:focus-visible {
-    outline: 2px solid #351A84;
-    outline-offset: 3px;
+    line-height: 110%;
+    letter-spacing: -0.45px;
+    color: currentColor;
+    white-space: nowrap;
+    pointer-events: none;
 }
 
 /* Captions — sits above the bottom controls, pointer-events disabled so
@@ -541,6 +564,33 @@
 
     .v360-title-overlay .v360-title {
         font-size: 24px;
+    }
+
+    .v360-intro-content {
+        padding: 16px;
+        gap: 8px;
+    }
+
+    .v360-intro-helper {
+        bottom: max(40px, env(safe-area-inset-bottom, 0px) + 40px);
+        gap: 16px;
+    }
+
+    .v360-intro-helper-icon--swipe {
+        width: 24px;
+        height: 43px;
+    }
+
+    .v360-intro-helper-line {
+        font-size: 14px;
+    }
+
+    .v360-intro-kicker {
+        font-size: 18px;
+    }
+
+    .v360-intro-title {
+        font-size: 28px;
     }
 
     .v360-caption-line {

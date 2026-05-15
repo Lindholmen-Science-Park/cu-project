@@ -99,6 +99,7 @@ def attach_coin_payload(
     model_rotation_xyz=(0.0, 90.0, 0.0),
     model_scale_xyz=(0.25, 0.25, 0.25),
     spin_axis: str = "z",
+    spin_enabled: bool = True,
 ) -> None:
     """Attach a POI coin asset on a session-layer ``CoinModel`` child xForm.
 
@@ -118,6 +119,12 @@ def attach_coin_payload(
     every Z-up ``other_coins/*.usdc`` bakes in scale ``100``, so a
     single ``modelScale: 0.25`` keeps both at the same final visual
     size (``0.25 × 1`` and ``0.25 × 100`` respectively).
+
+    When ``spin_enabled`` is true (default), a ``xformOp:rotate*:spin``
+    op is authored at ``0`` on ``CoinModel`` and
+    ``InteractionMarkerService`` drives it per frame (see
+    ``register_coin_spinners``). Set false (or ``spinAxis: none`` in
+    ``coins_registry.json`` via ``coins_loader``) for a static coin.
 
     A standard invisible ``Cube "Collider"`` is added on the **parent**
     coin xForm (not the wrapper) so the existing click-router parent-walk
@@ -194,46 +201,10 @@ def attach_coin_payload(
                 else:
                     xf.AddRotateXYZOp().Set(rot_value)
 
-                # Per-frame spin op. The arrow's world direction must be
-                # preserved while the coin rotates around the arrow axis,
-                # so we add a rotateX/Y/Z op that lives in **CoinModel
-                # local space** (i.e. AFTER `model_rotation_xyz` has
-                # corrected the asset axes). In USD, the **first** entry
-                # in `xformOpOrder` is the **outermost** transform — it
-                # is composed onto points last and therefore rotates the
-                # already-corrected geometry within CoinModel-local. We
-                # author the op with a `:spin` suffix so it never
-                # collides with an asset-authored op of the same axis.
-                axis = (spin_axis or "z").lower().strip()
-                if axis == "x":
-                    spin_attr_name = "xformOp:rotateX:spin"
-                elif axis == "y":
-                    spin_attr_name = "xformOp:rotateY:spin"
-                else:
-                    spin_attr_name = "xformOp:rotateZ:spin"
-
-                spin_op = None
-                for op in xf.GetOrderedXformOps():
-                    if str(op.GetOpName()) == spin_attr_name:
-                        spin_op = op
-                        break
-                if spin_op is None:
-                    if axis == "x":
-                        spin_op = xf.AddRotateXOp(opSuffix="spin")
-                    elif axis == "y":
-                        spin_op = xf.AddRotateYOp(opSuffix="spin")
-                    else:
-                        spin_op = xf.AddRotateZOp(opSuffix="spin")
-                spin_op.Set(0.0)
-
                 # Registry scale op. Suffixed (`xformOp:scale:registry`)
-                # so it MULTIPLIES with the asset's authored
-                # `xformOp:scale` instead of overriding it. Different
-                # coin assets bake in very different native scales —
-                # Y-up `coin_toilet_unisex.usd` has scale 1, but every
-                # Z-up `.usdc` under `other_coins/` bakes in scale 100.
-                # Overriding the composed `xformOp:scale` shrinks the
-                # `.usdc` coins by ~400x and they vanish from view.
+                # so it MULTIPLIES with the asset's authored `xformOp:scale`
+                # instead of overriding it. Z-up `.usdc` coins bake in
+                # scale 100; overriding with 0.25 shrinks them ~400x.
                 scale_attr_name = "xformOp:scale:registry"
                 scale_op = None
                 for op in xf.GetOrderedXformOps():
@@ -244,26 +215,54 @@ def attach_coin_payload(
                     scale_op = xf.AddScaleOp(opSuffix="registry")
                 scale_op.Set(Gf.Vec3f(sx, sy, sz))
 
-                # AddRotate*Op / AddScaleOp append to xformOpOrder; we
-                # want spin and the registry scale to be the OUTERMOST
-                # ops (applied last to the corrected, asset-scaled
-                # mesh), which means they must be FIRST in the list.
+                spin_attr_name: Optional[str] = None
+                if spin_enabled:
+                    # Per-frame spin op in CoinModel-local space (see
+                    # ``InteractionMarkerService`` mode ``coin``). The
+                    # ``:spin`` suffix avoids colliding with asset ops.
+                    axis = (spin_axis or "z").lower().strip()
+                    if axis == "x":
+                        spin_attr_name = "xformOp:rotateX:spin"
+                    elif axis == "y":
+                        spin_attr_name = "xformOp:rotateY:spin"
+                    else:
+                        spin_attr_name = "xformOp:rotateZ:spin"
+
+                    spin_op = None
+                    for op in xf.GetOrderedXformOps():
+                        if str(op.GetOpName()) == spin_attr_name:
+                            spin_op = op
+                            break
+                    if spin_op is None:
+                        if axis == "x":
+                            spin_op = xf.AddRotateXOp(opSuffix="spin")
+                        elif axis == "y":
+                            spin_op = xf.AddRotateYOp(opSuffix="spin")
+                        else:
+                            spin_op = xf.AddRotateZOp(opSuffix="spin")
+                    spin_op.Set(0.0)
+
+                # Outer transforms first in xformOpOrder (USD: first =
+                # outermost). Optional spin, then registry scale, then
+                # payload/asset ops.
                 order_attr = xf.GetXformOpOrderAttr()
                 current_order = list(order_attr.Get() or [])
                 if not current_order:
-                    # Payload / composed ops may not mirror xformOpOrder on
-                    # this prim yet — never replace with spin-only (that
-                    # drops all geometry transforms).
                     current_order = [
                         str(o.GetOpName())
                         for o in xf.GetOrderedXformOps()
                         if o.GetOpType() != UsdGeom.XformOp.TypeInvalid
                     ]
-                for known in (spin_attr_name, scale_attr_name):
-                    while known in current_order:
-                        current_order.remove(known)
-                new_order = [spin_attr_name, scale_attr_name] + current_order
-                if len(new_order) > 2:
+                outer: list[str] = []
+                if spin_attr_name:
+                    while spin_attr_name in current_order:
+                        current_order.remove(spin_attr_name)
+                    outer.append(spin_attr_name)
+                while scale_attr_name in current_order:
+                    current_order.remove(scale_attr_name)
+                outer.append(scale_attr_name)
+                new_order = outer + current_order
+                if new_order:
                     order_attr.Set(new_order)
 
         collider_path = Sdf.Path(prim_path).AppendChild("Collider")

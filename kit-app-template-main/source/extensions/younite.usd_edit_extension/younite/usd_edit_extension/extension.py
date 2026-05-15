@@ -41,6 +41,7 @@ class UsdEditExtension(omni.ext.IExt):
                 "usdEditMarkerList",
                 "usdEditMarkerSelected",
                 "usdEditMarkerRemoved",
+                "usdEditMarkerWorldTransform",
             ])
 
             ed = carb.eventdispatcher.get_eventdispatcher()
@@ -209,6 +210,14 @@ class UsdEditExtension(omni.ext.IExt):
                 else:
                     print(f"[usd_edit:marker] remove error: {result['error']}")
 
+            def _on_copy_marker_world_transform(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                include_full = bool(payload.get("includeFullDiagnostic", False))
+                result = self._marker_svc.get_selected_marker_world_transform_json(
+                    include_full_diagnostic=include_full,
+                )
+                dispatch_to_events2("usdEditMarkerWorldTransform", result)
+
             def _on_exit_marker_mode(evt):
                 """Clean up marker dots only (tab switch), no phase dispatch."""
                 self._marker_svc.exit_mode()
@@ -270,6 +279,7 @@ class UsdEditExtension(omni.ext.IExt):
             _observe("usdEdit.nudgeMarkerTranslate", _on_nudge_marker_translate)
             _observe("usdEdit.nudgeMarkerRotate", _on_nudge_marker_rotate)
             _observe("usdEdit.removeMarker", _on_remove_marker)
+            _observe("usdEdit.copyMarkerWorldTransform", _on_copy_marker_world_transform)
             _observe("usdEdit.exitMarkerMode", _on_exit_marker_mode)
             _observe("usdEdit.save", _on_save)
             _observe("usdEdit.resetSession", _on_reset_session)

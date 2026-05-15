@@ -28,6 +28,67 @@ DIRECTION_LINE_WIDTH = 4.0
 DIRECTION_LINE_COLOR = (1.0, 0.85, 0.0)  # gold/yellow
 
 
+def _gf_rotation_from_extracted_matrix3d(m3):
+    """Build ``Gf.Rotation`` from ``Gf.Matrix3d`` without ``Rotation(Matrix3d)``.
+
+    Some Kit / USD Python builds omit the ``Gf.Rotation(Matrix3d)`` binding
+    (signature error at runtime).  We convert via a standard orthogonal-matrix
+    → quaternion (Shepperd / trace) path, then ``Gf.Rotation(Gf.Quatd)``.
+    """
+    import math
+    from pxr import Gf
+
+    r00, r01, r02 = float(m3[0][0]), float(m3[0][1]), float(m3[0][2])
+    r10, r11, r12 = float(m3[1][0]), float(m3[1][1]), float(m3[1][2])
+    r20, r21, r22 = float(m3[2][0]), float(m3[2][1]), float(m3[2][2])
+
+    trace = r00 + r11 + r22
+    if trace > 0.0:
+        s = 0.5 / math.sqrt(trace + 1.0)
+        qw = 0.25 / s
+        qx = (r21 - r12) * s
+        qy = (r02 - r20) * s
+        qz = (r10 - r01) * s
+    elif r00 > r11 and r00 > r22:
+        s = 2.0 * math.sqrt(max(0.0, 1.0 + r00 - r11 - r22))
+        if s < 1e-8:
+            return Gf.Rotation(Gf.Quatd(1.0, Gf.Vec3d(0.0, 0.0, 0.0)))
+        qw = (r21 - r12) / s
+        qx = 0.25 * s
+        qy = (r01 + r10) / s
+        qz = (r02 + r20) / s
+    elif r11 > r22:
+        s = 2.0 * math.sqrt(max(0.0, 1.0 + r11 - r00 - r22))
+        if s < 1e-8:
+            return Gf.Rotation(Gf.Quatd(1.0, Gf.Vec3d(0.0, 0.0, 0.0)))
+        qw = (r02 - r20) / s
+        qx = (r01 + r10) / s
+        qy = 0.25 * s
+        qz = (r12 + r21) / s
+    else:
+        s = 2.0 * math.sqrt(max(0.0, 1.0 + r22 - r00 - r11))
+        if s < 1e-8:
+            return Gf.Rotation(Gf.Quatd(1.0, Gf.Vec3d(0.0, 0.0, 0.0)))
+        qw = (r10 - r01) / s
+        qx = (r02 + r20) / s
+        qy = (r12 + r21) / s
+        qz = 0.25 * s
+
+    n = math.sqrt(qw * qw + qx * qx + qy * qy + qz * qz)
+    if n < 1e-12:
+        return Gf.Rotation(Gf.Quatd(1.0, Gf.Vec3d(0.0, 0.0, 0.0)))
+    qw, qx, qy, qz = qw / n, qx / n, qy / n, qz / n
+    return Gf.Rotation(Gf.Quatd(qw, Gf.Vec3d(qx, qy, qz)))
+
+
+def _jf(v: float) -> float:
+    """JSON-friendly float: drop -0.0 / float noise for tiny magnitudes."""
+    x = float(v)
+    if abs(x) < 1e-9:
+        return 0.0
+    return x
+
+
 def _make_dot_material(stage, mat_path, color):
     from pxr import UsdShade, Sdf, Gf
 
@@ -688,6 +749,208 @@ class MarkerService:
             self._show_direction_line(self._selected_prim_path)
 
         return self._marker_response(self._leaf_markers[idx])
+
+    # ── World transform (clipboard / external APIs) ───────────────────
+
+    def get_selected_marker_world_transform_json(self, include_full_diagnostic: bool = False) -> dict:
+        """Return ``clipboardJson`` (pretty-printed), ``clipKind``, or ``error``.
+
+        When *include_full_diagnostic* is false (default from web), the copied
+        JSON is a **flat** object: ``primPath``, ``primName``, ``location``,
+        ``rotationDegWorld`` (composed scene orientation only), and a short
+        ``units`` string.
+
+        When true, the payload matches the older nested shape with ``essential``
+        and ``full`` blocks (matrix, quaternion, notes).
+        """
+        import json
+        from pxr import Usd, UsdGeom, Gf
+
+        if self._selected_prim_path is None:
+            return {
+                "error": "No marker selected. Turn on Show Markers and click a marker in the scene.",
+            }
+
+        stage = _get_stage()
+        if not stage:
+            return {"error": "No USD stage"}
+
+        prim = stage.GetPrimAtPath(self._selected_prim_path)
+        if not prim or not prim.IsValid():
+            return {"error": "Marker prim is not valid"}
+
+        try:
+            xformable = UsdGeom.Xformable(prim)
+            local_to_world = xformable.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+            trans = local_to_world.ExtractTranslation()
+
+            rot_m = local_to_world.ExtractRotationMatrix()
+
+            rot_wx = rot_wy = rot_wz = 0.0
+            world_rot = _gf_rotation_from_extracted_matrix3d(rot_m)
+            try:
+                angles = world_rot.Decompose(
+                    Gf.Vec3d(1, 0, 0),
+                    Gf.Vec3d(0, 1, 0),
+                    Gf.Vec3d(0, 0, 1),
+                )
+                rot_wx = _jf(float(angles[0]))
+                rot_wy = _jf(float(angles[1]))
+                rot_wz = _jf(float(angles[2]))
+            except Exception:
+                if (
+                    self._selected_index is not None
+                    and 0 <= self._selected_index < len(self._leaf_markers)
+                ):
+                    md = self._leaf_markers[self._selected_index]
+                    rot_wx = _jf(float(md["rotX"]))
+                    rot_wy = _jf(float(md["rotY"]))
+                    rot_wz = _jf(float(md["rotZ"]))
+
+            row_major = []
+            for i in range(4):
+                row = local_to_world[i]
+                row_major.extend([
+                    _jf(float(row[0])), _jf(float(row[1])),
+                    _jf(float(row[2])), _jf(float(row[3])),
+                ])
+
+            q = world_rot.GetQuat()
+            qi = q.GetImaginary()
+            quat_payload = {
+                "w": _jf(float(q.GetReal())),
+                "x": _jf(float(qi[0])),
+                "y": _jf(float(qi[1])),
+                "z": _jf(float(qi[2])),
+            }
+
+            scale_payload = {"x": 1.0, "y": 1.0, "z": 1.0}
+            try:
+                xf = Gf.Transform()
+                xf.SetMatrix(local_to_world)
+                sc = xf.GetScale()
+                scale_payload = {
+                    "x": _jf(float(sc[0])),
+                    "y": _jf(float(sc[1])),
+                    "z": _jf(float(sc[2])),
+                }
+            except Exception:
+                pass
+
+            panel_rx = panel_ry = panel_rz = None
+            local_panel = None
+            if (
+                self._selected_index is not None
+                and 0 <= self._selected_index < len(self._leaf_markers)
+            ):
+                md = self._leaf_markers[self._selected_index]
+                panel_rx = _jf(float(md["rotX"]))
+                panel_ry = _jf(float(md["rotY"]))
+                panel_rz = _jf(float(md["rotZ"]))
+                local_panel = {
+                    "translate": {
+                        "x": _jf(float(md["x"])),
+                        "y": _jf(float(md["y"])),
+                        "z": _jf(float(md["z"])),
+                    },
+                    "rotateEulerDegXYZ": {
+                        "x": panel_rx, "y": panel_ry, "z": panel_rz,
+                    },
+                }
+
+            tx, ty, tz = _jf(float(trans[0])), _jf(float(trans[1])), _jf(float(trans[2]))
+            rot_panel_block = None
+            if panel_rx is not None:
+                rot_panel_block = {
+                    "x": panel_rx,
+                    "y": panel_ry,
+                    "z": panel_rz,
+                }
+
+            max_abs_delta = 0.0
+            if rot_panel_block is not None:
+                max_abs_delta = max(
+                    abs(rot_panel_block["x"] - rot_wx),
+                    abs(rot_panel_block["y"] - rot_wy),
+                    abs(rot_panel_block["z"] - rot_wz),
+                )
+
+            essential_note = (
+                "Use rotationDegWorld for the orientation the scene actually composes "
+                "(matches full.rotationQuaternion / matrix). "
+                "rotationDegPanel matches the Markers UI sliders (xformOp:rotateXYZ); "
+                "for iconGroup prims it can differ when the interactions extension "
+                "writes session-layer rotate (e.g. icon spin)."
+            )
+            if max_abs_delta > 0.5:
+                essential_note += (
+                    f" This prim: max |panel − world| per axis ≈ {max_abs_delta:.1f}°."
+                )
+
+            prim_path_s = str(prim.GetPath())
+            prim_name_s = prim.GetName()
+
+            nested = {
+                "primPath": prim_path_s,
+                "primName": prim_name_s,
+                "essential": {
+                    "location": {"x": tx, "y": ty, "z": tz},
+                    "rotationDegWorld": {"x": rot_wx, "y": rot_wy, "z": rot_wz},
+                    "rotationDegPanel": rot_panel_block,
+                    "units": (
+                        "Lengths: scene units (Kit is usually cm). "
+                        "Angles: degrees (RotateXYZ convention for world decomposition)."
+                    ),
+                    "note": essential_note,
+                },
+                "full": {
+                    "_note": (
+                        "Verification bundle — compare with `essential`. "
+                        "Remove `full` from emitted JSON once values are trusted."
+                    ),
+                    "coordinateSpace": "world",
+                    "notes": (
+                        "translation: ExtractTranslation(localToWorld). "
+                        "rotationQuaternion: orthogonal 3×3 → Quatd (trace method) → "
+                        "Gf.Rotation(Quatd); Matrix3d ctor is not bound in this Kit build. "
+                        "rotationDegXYZWorld: same as essential.rotationDegWorld "
+                        "(Gf.Rotation.Decompose X,Y,Z), or panel fallback if Decompose fails. "
+                        "matrix4RowMajor: Gf.Matrix4d rows 0..3. "
+                        "scale: Gf.Transform.SetMatrix(localToWorld).GetScale(). "
+                        "localXformPanel: composed xformOp translate + rotateXYZ from "
+                        "GetOrderedXformOps (Markers panel; may include session overrides)."
+                    ),
+                    "translation": {"x": tx, "y": ty, "z": tz},
+                    "scale": scale_payload,
+                    "rotationQuaternion": quat_payload,
+                    "rotationDegXYZWorld": {"x": rot_wx, "y": rot_wy, "z": rot_wz},
+                    "matrix4RowMajor": row_major,
+                    "localXformPanel": local_panel,
+                },
+            }
+
+            if include_full_diagnostic:
+                body = nested
+                clip_kind = "full"
+            else:
+                body = {
+                    "primPath": prim_path_s,
+                    "primName": prim_name_s,
+                    "location": {"x": tx, "y": ty, "z": tz},
+                    "rotationDegWorld": {"x": rot_wx, "y": rot_wy, "z": rot_wz},
+                    "units": (
+                        "Lengths: USD scene units (Kit is usually centimeters). "
+                        "Angles: degrees (RotateXYZ Euler from the composed world matrix)."
+                    ),
+                }
+                clip_kind = "essential"
+
+            return {
+                "clipboardJson": json.dumps(body, indent=2),
+                "clipKind": clip_kind,
+            }
+        except Exception as exc:
+            return {"error": f"World transform failed: {exc}"}
 
     # ── Remove marker ────────────────────────────────────────────────
 

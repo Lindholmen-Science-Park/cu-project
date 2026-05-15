@@ -197,6 +197,9 @@ const UsdEditPanel: React.FC = () => {
     const editOriginalLayer = ctrl.editOriginalLayer ?? false;
     const onEditOriginalLayerChange = ctrl.setEditOriginalLayer;
     const onRemoveMarker = ctrl.handleRemoveMarker;
+    const onCopyMarkerWorldTransform = ctrl.handleCopyMarkerWorldTransform;
+    const markerCopyIncludeFullDiagnostic = ctrl.markerCopyIncludeFullDiagnostic ?? false;
+    const setMarkerCopyIncludeFullDiagnostic = ctrl.setMarkerCopyIncludeFullDiagnostic;
 
     const [statusMessage, setStatusMessage] = useState<string | null>(null);
     const [confirmingRemove, setConfirmingRemove] = useState(false);
@@ -455,6 +458,46 @@ const UsdEditPanel: React.FC = () => {
 
                             <div style={{ marginTop: 10 }}>
                                 <button
+                                    type="button"
+                                    style={{ ...actionBtnStyle, marginBottom: 6 }}
+                                    onClick={() => onCopyMarkerWorldTransform?.()}
+                                    title={
+                                        markerCopyIncludeFullDiagnostic
+                                            ? 'Copy nested JSON (essential + full: matrix, quaternion, notes)'
+                                            : 'Copy flat JSON: prim, location, rotationDegWorld (composed scene only)'
+                                    }
+                                    aria-label={
+                                        markerCopyIncludeFullDiagnostic
+                                            ? 'Copy marker transform JSON including full diagnostic'
+                                            : 'Copy marker pose JSON: world location and world rotation only'
+                                    }
+                                >
+                                    Copy transform JSON
+                                </button>
+                                <label
+                                    htmlFor="usd-edit-marker-copy-full"
+                                    style={{
+                                        ...checkboxRowStyle,
+                                        marginBottom: 8,
+                                        minHeight: 44,
+                                        paddingTop: 4,
+                                        paddingBottom: 4,
+                                        boxSizing: 'border-box',
+                                    }}
+                                >
+                                    <input
+                                        id="usd-edit-marker-copy-full"
+                                        type="checkbox"
+                                        checked={markerCopyIncludeFullDiagnostic}
+                                        onChange={(e) => setMarkerCopyIncludeFullDiagnostic?.(e.target.checked)}
+                                        style={{ accentColor: '#6bb8ff', width: 18, height: 18, flexShrink: 0 }}
+                                    />
+                                    <span style={{ fontSize: 12, color: '#d9d9d9', lineHeight: 1.35 }}>
+                                        Include full diagnostic (matrix, quaternion, notes)
+                                    </span>
+                                </label>
+                                <button
+                                    type="button"
                                     style={{
                                         ...btnBase, width: '100%', padding: '7px 0', fontSize: 12, textAlign: 'center',
                                         backgroundColor: confirmingRemove ? 'rgba(220,50,50,0.7)' : 'rgba(180,50,50,0.4)',

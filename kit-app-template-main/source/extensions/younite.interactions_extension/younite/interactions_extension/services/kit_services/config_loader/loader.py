@@ -321,16 +321,18 @@ class ConfigLoader:
                 # POI coins (mediaType: coinPoi) opt out of the standard
                 # icon marker treatment (no top/bottom pyramids, no
                 # per-frame Y self-rotation that would override the
-                # authored arrow direction). They register instead with
-                # the marker service in mode ``"coin"`` to animate the
+                # authored arrow direction). Optional per-coin spin: when
+                # ``iconConfig.spinEnabled`` is true (default), register with
+                # ``InteractionMarkerService`` mode ``"coin"`` to drive the
                 # ``xformOp:rotate{X|Y|Z}:spin`` op authored by
-                # ``session_authoring.attach_coin_payload``, so the coin
-                # spins around its arrow axis without rotating the arrow.
+                # ``session_authoring.attach_coin_payload``.
                 icon_cfg = pt.get("iconConfig") or {}
                 if icon_cfg.get("mediaType") == "coinPoi":
-                    # POI coins: no per-frame spin (``attach_coin_payload`` leaves
-                    # ``xformOp:rotate*:spin`` at 0; we do not register with the
-                    # marker service so ``InteractionMarkerService`` never overwrites it).
+                    spin_axis = str(icon_cfg.get("spinAxis") or "z").lower().strip()
+                    if spin_axis not in ("x", "y", "z"):
+                        spin_axis = "z"
+                    if icon_cfg.get("spinEnabled", True) and (pp, spin_axis) not in result.coin_marker_paths:
+                        result.coin_marker_paths.append((pp, spin_axis))
                     continue
                 result.icon_marker_paths.append(pp)
 
