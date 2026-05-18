@@ -19,6 +19,7 @@ import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
 import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
 import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
 import funnelUrl from '@icons/restrooms/funnel.svg';
+import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import './RestroomWidget.css';
 
 const RESTROOM_FILTER_KEYS = ['unisex', 'men', 'accessible', 'women', 'baby'] as const;
@@ -335,11 +336,13 @@ const RestroomWidget: React.FC = () => {
             </div>
 
             <div className="cu-restroom-widget__scroll">
-                {showSkeleton && (
-                    <p className="cu-restroom-widget__status" aria-live="polite">
-                        {t('search.toiletFinding')}
-                    </p>
-                )}
+                {showSkeleton ? (
+                    <QuickLoadingOverlay
+                        layout="embedded"
+                        spinnerSize={140}
+                        message={t('search.toiletFinding')}
+                    />
+                ) : null}
 
                 {filterNoMatch ? (
                     <p className="cu-restroom-widget__empty">{t('search.toiletFilterNoMatch')}</p>
