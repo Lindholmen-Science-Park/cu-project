@@ -21,6 +21,11 @@
         "display_name": "Kiosk"
     },
     {
+        "xform_id": "kiosk_05",
+        "in_use": true,
+        "display_name": "Kiosk"
+    },
+    {
         "xform_id": "kiosk_06",
         "in_use": true,
         "display_name": "Kiosk"
