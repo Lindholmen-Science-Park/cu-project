@@ -21,14 +21,14 @@ over "World"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
     }
 
-    def Xform "coin_restroom_07_unisex"
+    def Xform "coin_restroom_08_unisex"
     {
         double3 xformOp:rotateXYZ = (0, 78, 0)
         double3 xformOp:translate = (4091.401611328125, 2554.7758676789285, 1070.4921875)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
     }
 
-    def Xform "coin_restroom_08_unisex"
+    def Xform "coin_restroom_09_unisex"
     {
         double3 xformOp:rotateXYZ = (0, 90, 0)
         double3 xformOp:translate = (3977.0390625, 2548.219850442134, -51.84648513793945)
