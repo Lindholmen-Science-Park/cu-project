@@ -179,9 +179,9 @@
     "poiNameRestroomAccessibleSingular": "tillg\u00e4nglig toalett",
     "poiNameRestroomAccessiblePlural": "tillg\u00e4ngliga toaletter",
     "poiNameEmergencyExit": "n\u00f6dutg\u00e5ng",
-    "poiNameKiosk": "kiosk",
-    "poiNameElevator": "hiss",
-    "poiNameTicketOffice": "biljettkontor"
+    "poiNameKiosk": "Kiosk",
+    "poiNameElevator": "Hiss",
+    "poiNameTicketOffice": "Biljettkontor"
   },
   "people": {
     "quickSettingsTitle": "Snabbinställningar",
