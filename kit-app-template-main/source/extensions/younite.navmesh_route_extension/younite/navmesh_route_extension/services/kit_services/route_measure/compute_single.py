@@ -54,6 +54,30 @@ def compute_route_measure(
     has_crowd = any_cost_above_default(cam_costs)
     has_sound = any_cost_above_default(snd_costs)
 
+    # POI / exit batch lists almost always run with no crowd or sound costs.
+    # In that case the legacy path called ``calculate_path_points`` twice with
+    # identical parameters (base + "actual"), doubling NavMesh work per target.
+    if include_base and not has_crowd and not has_sound:
+        success, points_gf, error = calculate_path_points(
+            start_ref,
+            end_ref,
+            start_use_ground=start_use_ground,
+            camera_area_costs=None,
+            navmesh_override=navmesh_override,
+        )
+        if not success:
+            return False, [], measure, error
+        points = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf]
+        if points_gf:
+            len_cm = path_length_cm(points_gf)
+            d = len_cm / 100.0
+            tsec = estimate_walk_time_seconds(len_cm, speed_m_per_s)
+            measure.distance_meters_base = d
+            measure.estimated_time_seconds_base = tsec
+            measure.distance_meters_actual = d
+            measure.estimated_time_seconds_actual = tsec
+        return True, points, measure, None
+
     if include_base:
         success_base, points_base_gf, _ = calculate_path_points(
             start_ref,
