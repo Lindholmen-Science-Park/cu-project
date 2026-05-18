@@ -1791,6 +1791,42 @@ over "World"
             matrix4d xformOp:transform = ( (0, -4.440892098500629e-16, 1.0000000000000007, 0), (1, 8.881784197001252e-16, 0, 0), (-8.881784197001256e-16, 1.0000000000000004, 4.440892098500628e-16, 0), (-5513.442140888182, 2438.790563431935, 1467.3347746662864, 1) )
             uniform token[] xformOpOrder = ["xformOp:transform"]
         }
+
+        def SphereLight "L_Glod_Around_Lights3_06" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 2800
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 14
+            float inputs:intensity = 933.8234
+            float inputs:radius = 5
+            float inputs:shaping:cone:angle = 62.96
+            float inputs:shaping:cone:softness = 0.9841169
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0, -4.440892098500629e-16, 1.0000000000000007, 0), (1, 8.881784197001252e-16, 0, 0), (-8.881784197001256e-16, 1.0000000000000004, 4.440892098500628e-16, 0), (-5312.048065696014, 1720.3160777928292, 2129.614140235973, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Glod_Around_Lights3_07" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 2800
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 14
+            float inputs:intensity = 933.8234
+            float inputs:radius = 5
+            float inputs:shaping:cone:angle = 62.96
+            float inputs:shaping:cone:softness = 0.9841169
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0, -4.440892098500629e-16, 1.0000000000000007, 0), (1, 8.881784197001252e-16, 0, 0), (-8.881784197001256e-16, 1.0000000000000004, 4.440892098500628e-16, 0), (-5532.856019048975, 1475.3160777928356, 1820.6596974194433, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
     }
 }
 

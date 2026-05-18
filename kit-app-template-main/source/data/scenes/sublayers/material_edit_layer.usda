@@ -4780,6 +4780,15 @@ over "World"
                         bindMaterialAs = "weakerThanDescendants"
                     )
                 }
+
+                over "SC_Glass_Basement001" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    rel material:binding = </World/Looks/Glass_Reflectors_Base_Clear_Thick> (
+                        bindMaterialAs = "weakerThanDescendants"
+                    )
+                }
             }
         }
 
