@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import StreamConfig from '../../config/stream.config.json';
 import type { AppProps } from './connection/Window';
 import { useStream, useEnvironment, useNavigation, useControl, useAppUI } from './contexts';
+import { resolvePoiLocalizedTitle } from './utils/poiLocalizedTitle';
 import AppStreamCore from './AppStreamCore';
 
 /**
@@ -59,7 +60,9 @@ export const AppStreamConnected: React.FC<{
                     const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
                     const key = (r.poiId || primPath || `poi_${i}`) as string;
                     if (key === aid) {
-                        displayLabel = r.metadata?.display_name ?? t('search.toiletSection', { n: i + 1 });
+                        displayLabel =
+                            resolvePoiLocalizedTitle('restroom', (r.metadata || {}) as Record<string, unknown>, t)
+                            || t('search.toiletSection', { n: i + 1 });
                         break;
                     }
                 }
@@ -84,7 +87,9 @@ export const AppStreamConnected: React.FC<{
                     const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
                     const key = (r.poiId || primPath || `poi_${i}`) as string;
                     if (key === qid) {
-                        displayLabel = r.metadata?.display_name ?? t('search.quietAreaPlaceholder', { n: i + 1 });
+                        displayLabel =
+                            resolvePoiLocalizedTitle('quiet_zone', (r.metadata || {}) as Record<string, unknown>, t)
+                            || t('search.quietAreaPlaceholder', { n: i + 1 });
                         break;
                     }
                 }

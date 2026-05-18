@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { resolvePoiLocalizedTitle } from '../../streaming/utils/poiLocalizedTitle';
 import closeXUrl from '@icons/restrooms/close-x.svg';
 import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
 import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
@@ -27,7 +28,7 @@ export interface PoiInfoCardProps {
     poiType: string;
     /** Full metadata entry (mirrors restroom_data / quiet_zone_data / exit_data row). */
     metadata: Record<string, unknown> | null | undefined;
-    /** Resolved display name; falls back to metadata.display_name if omitted. */
+    /** Legacy Kit English label; ignored when a structured localized title exists. */
     displayName?: string;
     /** Close handler — invoked on close button, backdrop tap, or Escape. */
     onClose: () => void;
@@ -53,7 +54,16 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({ poiType, metadata, displayNam
     }, [onClose]);
 
     const md = metadata || {};
-    const title = displayName || (typeof md.display_name === 'string' ? (md.display_name as string) : t('search.findToilet'));
+    const title = useMemo(() => {
+        const m = metadata || {};
+        const localized = resolvePoiLocalizedTitle(poiType, m, t);
+        if (localized) return localized;
+        if (typeof displayName === 'string' && displayName.trim()) return displayName;
+        if (typeof m.display_name === 'string' && (m.display_name as string).trim()) return m.display_name as string;
+        if (poiType === 'quiet_zone') return t('search.findQuietArea');
+        if (poiType === 'exit') return t('search.poiNameEmergencyExit');
+        return t('search.findToilet');
+    }, [poiType, metadata, t, displayName]);
 
     const isAccessible = md.is_accessible === true;
     const fee = md.fee;

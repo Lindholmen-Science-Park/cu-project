@@ -11,6 +11,7 @@ import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
 import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
 import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
 import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
+import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
 import './QuietZoneWidget.css';
 
 function formatDistanceMeters(d: number): string {
@@ -106,7 +107,10 @@ const QuietZoneWidget: React.FC = () => {
         return null;
     }, [activeRouteId, sortedResults]);
 
-    const sheetTitle = activeResult?.metadata?.display_name ?? t('search.findQuietArea');
+    const sheetTitle = activeResult?.metadata
+        ? resolvePoiLocalizedTitle('quiet_zone', activeResult.metadata as Record<string, unknown>, t)
+            || t('search.findQuietArea')
+        : t('search.findQuietArea');
 
     const dismissSheet = useCallback(() => {
         if (activePrimPath && activeRouteId) onItemClick(activePrimPath, activeRouteId);
@@ -151,7 +155,9 @@ const QuietZoneWidget: React.FC = () => {
                             const isActive = activeRouteId === key;
                             const dist = r.distanceMetersActual ?? r.distanceMetersBase;
                             const sec = r.estimatedTimeSecondsActual ?? r.estimatedTimeSecondsBase;
-                            const title = r.metadata?.display_name ?? `Quiet area ${i + 1}`;
+                            const title =
+                                resolvePoiLocalizedTitle('quiet_zone', (r.metadata || {}) as Record<string, unknown>, t)
+                                || t('search.quietAreaPlaceholder', { n: i + 1 });
                             const hideUnreachable = nav.navmeshMode === 'wheelchair';
                             if (hideUnreachable && !r.success) return null;
                             return (
@@ -162,7 +168,9 @@ const QuietZoneWidget: React.FC = () => {
                                         disabled={!r.success || !primPath}
                                         onClick={() => {
                                             if (!r.success || !primPath) return;
-                                            const displayName = r.metadata?.display_name ?? title;
+                                            const displayName =
+                                                resolvePoiLocalizedTitle('quiet_zone', (r.metadata || {}) as Record<string, unknown>, t)
+                                                || t('search.quietAreaPlaceholder', { n: i + 1 });
                                             lastQuietZoneDisplayNameRef.current = displayName;
                                             // Bird-eye: skip the FP route (PlayerCharacter is the
                                             // orbit camera, not on the navmesh) and reuse the same

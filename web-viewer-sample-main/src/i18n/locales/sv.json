@@ -172,7 +172,16 @@
     "poiFeeFree": "Gratis",
     "poiFeeAmount": "{{amount}} SEK",
     "poiCleaningOnceDaily": "En g\u00e5ng per dag",
-    "poiCleaningTwiceDaily": "Tv\u00e5 g\u00e5nger per dag"
+    "poiCleaningTwiceDaily": "Tv\u00e5 g\u00e5nger per dag",
+    "poiNameRestroomWomen": "Damtoalett",
+    "poiNameRestroomMen": "Herrtoalett",
+    "poiNameRestroomUnisex": "Unisextoalett",
+    "poiNameRestroomAccessibleSingular": "tillg\u00e4nglig toalett",
+    "poiNameRestroomAccessiblePlural": "tillg\u00e4ngliga toaletter",
+    "poiNameEmergencyExit": "n\u00f6dutg\u00e5ng",
+    "poiNameKiosk": "kiosk",
+    "poiNameElevator": "hiss",
+    "poiNameTicketOffice": "biljettkontor"
   },
   "people": {
     "quickSettingsTitle": "Snabbinställningar",

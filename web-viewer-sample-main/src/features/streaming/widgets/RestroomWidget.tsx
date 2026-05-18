@@ -20,6 +20,7 @@ import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.s
 import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
 import funnelUrl from '@icons/restrooms/funnel.svg';
 import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
+import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
 import './RestroomWidget.css';
 
 const RESTROOM_FILTER_KEYS = ['unisex', 'men', 'accessible', 'women', 'baby'] as const;
@@ -191,7 +192,10 @@ const RestroomWidget: React.FC = () => {
         return null;
     }, [activeRouteId, displayResults]);
 
-    const sheetTitle = activeResult?.metadata?.display_name ?? t('search.findToilet');
+    const sheetTitle = activeResult?.metadata
+        ? resolvePoiLocalizedTitle('restroom', activeResult.metadata as Record<string, unknown>, t)
+            || t('search.findToilet')
+        : t('search.findToilet');
 
     const dismissSheet = useCallback(() => {
         if (activePrimPath && activeRouteId) onItemClick(activePrimPath, activeRouteId);
@@ -352,7 +356,9 @@ const RestroomWidget: React.FC = () => {
                             const dist = r.distanceMetersActual ?? r.distanceMetersBase;
                             const sec = r.estimatedTimeSecondsActual ?? r.estimatedTimeSecondsBase;
                             const glyphSrc = cardGlyphUrl(r);
-                            const title = r.metadata?.display_name ?? t('search.toiletSection', { n: i + 1 });
+                            const title =
+                                resolvePoiLocalizedTitle('restroom', (r.metadata || {}) as Record<string, unknown>, t)
+                                || t('search.toiletSection', { n: i + 1 });
                             return (
                                 <li key={key}>
                                     <button
@@ -361,7 +367,9 @@ const RestroomWidget: React.FC = () => {
                                         disabled={!r.success || !primPath}
                                         onClick={() => {
                                             if (!r.success || !primPath) return;
-                                            const displayName = r.metadata?.display_name ?? title;
+                                            const displayName =
+                                                resolvePoiLocalizedTitle('restroom', (r.metadata || {}) as Record<string, unknown>, t)
+                                                || t('search.toiletSection', { n: i + 1 });
                                             lastPoiDisplayNameRef.current = displayName;
                                             // Bird-eye: skip the FP route (PlayerCharacter is the
                                             // orbit camera, not on the navmesh) and reuse the same

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppUI, useControl, useStream, useSpatialSound, useVideo360 } from '../../contexts';
+import { resolvePoiLocalizedTitle } from '../../utils/poiLocalizedTitle';
 import './IconBubbleOverlay.css';
 import type { NearestIconInfo } from '../../hooks/useControlHandlers';
 import { resolveIconBubbleAvatarUrl } from '@icons/iconBubbleAvatars';
@@ -42,8 +43,13 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     const ipadBubbleAriaLabel =
         isIpadVideoBookBubble && cfg.title ? `${ipadBubbleLine1} ${ipadTitle}` : undefined;
 
-    /** POI coin proximity pill: single line with the linked POI's display name. */
-    const coinTitle = String(cfg.title || cfg.displayName || '');
+    /** POI coin proximity pill: localized title from metadata, else Kit label. */
+    const coinTitle = useMemo(() => {
+        if (!isCoinPoiBubble) return '';
+        const md = (cfg.metadata && typeof cfg.metadata === 'object' ? cfg.metadata : {}) as Record<string, unknown>;
+        const localized = resolvePoiLocalizedTitle(String(cfg.poiType || ''), md, t);
+        return localized || String(cfg.title || cfg.displayName || '');
+    }, [isCoinPoiBubble, cfg.metadata, cfg.poiType, cfg.title, cfg.displayName, cfg.mediaType, t]);
     const coinBubbleAriaLabel = isCoinPoiBubble && coinTitle ? coinTitle : undefined;
 
     const pillCtaLayout = isIpadVideoBookBubble || isSpatialSoundBubble || isVr360Bubble || isCoinPoiBubble;

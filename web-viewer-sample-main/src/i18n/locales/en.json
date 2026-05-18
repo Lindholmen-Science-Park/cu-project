@@ -172,7 +172,16 @@
     "poiFeeFree": "Free",
     "poiFeeAmount": "{{amount}} SEK",
     "poiCleaningOnceDaily": "Once daily",
-    "poiCleaningTwiceDaily": "Twice daily"
+    "poiCleaningTwiceDaily": "Twice daily",
+    "poiNameRestroomWomen": "Women's toilet",
+    "poiNameRestroomMen": "Men's toilet",
+    "poiNameRestroomUnisex": "Unisex toilet",
+    "poiNameRestroomAccessibleSingular": "Accessible toilet",
+    "poiNameRestroomAccessiblePlural": "Accessible toilets",
+    "poiNameEmergencyExit": "Emergency exit",
+    "poiNameKiosk": "Kiosk",
+    "poiNameElevator": "Elevator",
+    "poiNameTicketOffice": "Ticket office"
   },
   "people": {
     "quickSettingsTitle": "Quick settings",
