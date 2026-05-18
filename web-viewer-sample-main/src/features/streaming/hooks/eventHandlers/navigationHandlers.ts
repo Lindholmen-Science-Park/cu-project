@@ -181,7 +181,10 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
             estimatedTimeSecondsActual: Number(r.estimatedTimeSecondsActual) || 0,
             metadata: r.metadata ?? undefined,
         });
-        if (poiType === 'restroom') s.setRestroomResults(results.map(mapResult));
+        if (poiType === 'restroom') {
+            s.setRestroomResults(results.map(mapResult));
+            s.setRestroomPoiListLoading(false);
+        }
         if (poiType === 'quiet_zone') s.setQuietZoneResults(results.map(mapResult));
         return;
     }

@@ -72,6 +72,8 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
     /** When true, full-screen list/sheet is hidden so the stream tracking overlay is visible. */
     const [restroomTrackingScreen, setRestroomTrackingScreen] = useState(false);
     const [restroomResults, setRestroomResults] = useState<PoiResult[]>([]);
+    /** True after `navmeshRoutesToPoisRequest` until `navmeshRoutesToPoisResult` for restrooms. */
+    const [restroomPoiListLoading, setRestroomPoiListLoading] = useState(false);
     const [activePoiRouteId, setActivePoiRouteId] = useState<string | null>(null);
     const [movingToPoiId, setMovingToPoiId] = useState<string | null>(null);
     const [poiRouteSource, setPoiRouteSource] = useState<PoiRouteSource | null>(null);
@@ -105,6 +107,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         setRestroomWidgetOpen(true);
         setRestroomTrackingScreen(false);
         setRestroomResults([]);
+        setRestroomPoiListLoading(true);
         try { sendMessage('navmeshRoutesToPoisRequest', { poiType: 'restroom' }); } catch {}
     }, []);
 
@@ -423,6 +426,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         clearPoiRouteState();
         setRestroomWidgetOpen(false);
         setRestroomTrackingScreen(false);
+        setRestroomPoiListLoading(false);
     }, [clearPoiRouteState]);
 
     /** Hide the map-marker directions panel without stopping the active route. */
@@ -509,6 +513,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         setRestroomTrackingScreen,
         enterRestroomTrackingScreen,
         restroomResults, setRestroomResults,
+        restroomPoiListLoading, setRestroomPoiListLoading,
         activePoiRouteId, setActivePoiRouteId,
         movingToPoiId, setMovingToPoiId,
         lastPoiPrimPathRef,

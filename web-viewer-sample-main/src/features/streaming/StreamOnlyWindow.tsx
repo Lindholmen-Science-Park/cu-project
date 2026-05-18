@@ -245,6 +245,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setMovingToExitId: nav.setMovingToExitId,
         lastExitPrimPathRef: nav.lastExitPrimPathRef,
         setRestroomResults: nav.setRestroomResults,
+        setRestroomPoiListLoading: nav.setRestroomPoiListLoading,
         setActivePoiRouteId: nav.setActivePoiRouteId,
         setMovingToPoiId: nav.setMovingToPoiId,
         lastPoiPrimPathRef: nav.lastPoiPrimPathRef,

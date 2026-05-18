@@ -101,6 +101,7 @@ const RestroomWidget: React.FC = () => {
 
     const {
         restroomResults: results,
+        restroomPoiListLoading,
         activePoiRouteId: activeRouteId,
         movingToPoiId: movingToId,
         restroomTrackingScreen,
@@ -114,16 +115,6 @@ const RestroomWidget: React.FC = () => {
     const [activeFilterKeys, setActiveFilterKeys] = useState<RestroomFilterKey[]>([]);
     const [filterPanelOpen, setFilterPanelOpen] = useState(false);
     const restroomWidgetWasOpenRef = useRef(false);
-
-    const [emptyResolved, setEmptyResolved] = useState(false);
-    useEffect(() => {
-        if (results.length > 0) {
-            setEmptyResolved(false);
-            return;
-        }
-        const id = window.setTimeout(() => setEmptyResolved(true), 5000);
-        return () => window.clearTimeout(id);
-    }, [results.length]);
 
     useEffect(() => {
         if (nav.restroomWidgetOpen && !restroomWidgetWasOpenRef.current) {
@@ -206,9 +197,13 @@ const RestroomWidget: React.FC = () => {
         if (activePrimPath && activeRouteId) onItemClick(activePrimPath, activeRouteId);
     }, [activePrimPath, activeRouteId, onItemClick]);
 
-    const showSkeleton = sortedResults.length === 0 && !emptyResolved;
+    const showListLoadingOverlay = restroomPoiListLoading;
+    const showRestroomEmpty = !restroomPoiListLoading && sortedResults.length === 0;
     const filterNoMatch =
-        !showSkeleton && sortedResults.length > 0 && displayResults.length === 0 && activeFilterKeys.length > 0;
+        !restroomPoiListLoading &&
+        sortedResults.length > 0 &&
+        displayResults.length === 0 &&
+        activeFilterKeys.length > 0;
 
     const filterSummaryText = useMemo(
         () => activeFilterKeys.map((k) => t(RESTROOM_FILTER_I18N[k])).join(', '),
@@ -336,7 +331,7 @@ const RestroomWidget: React.FC = () => {
             </div>
 
             <div className="cu-restroom-widget__scroll">
-                {showSkeleton ? (
+                {showListLoadingOverlay ? (
                     <QuickLoadingOverlay
                         layout="embedded"
                         spinnerSize={140}
@@ -346,9 +341,9 @@ const RestroomWidget: React.FC = () => {
 
                 {filterNoMatch ? (
                     <p className="cu-restroom-widget__empty">{t('search.toiletFilterNoMatch')}</p>
-                ) : sortedResults.length === 0 && emptyResolved ? (
+                ) : showRestroomEmpty ? (
                     <p className="cu-restroom-widget__empty">{t('search.toiletEmpty')}</p>
-                ) : showSkeleton ? null : (
+                ) : (
                     <ul className="cu-restroom-widget__list">
                         {displayResults.map((r, i) => {
                             const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';

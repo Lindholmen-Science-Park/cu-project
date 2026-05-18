@@ -59,6 +59,7 @@ export interface EventStateSetters {
     setMovingToExitId: React.Dispatch<React.SetStateAction<string | null>>;
     lastExitPrimPathRef: React.MutableRefObject<string | null>;
     setRestroomResults: React.Dispatch<React.SetStateAction<PoiResult[]>>;
+    setRestroomPoiListLoading: React.Dispatch<React.SetStateAction<boolean>>;
     setActivePoiRouteId: React.Dispatch<React.SetStateAction<string | null>>;
     setMovingToPoiId: React.Dispatch<React.SetStateAction<string | null>>;
     lastPoiPrimPathRef: React.MutableRefObject<string | null>;
