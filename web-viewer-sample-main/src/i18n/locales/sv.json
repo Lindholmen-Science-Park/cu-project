@@ -510,14 +510,14 @@
     "unmute": "Sätt på ljudet",
     "openSettings": "Öppna ljudinställningar",
     "onboarding": {
-      "title": "Hur fungerar det?",
-      "description": "Svep åt vänster och höger för att uppleva ljudmiljön från den här platsen.",
-      "descriptionDesktop": "Klicka och dra för att uppleva ljudmiljön från den här platsen.",
-      "descLine1": "Svep åt vänster och höger för att uppleva ljudmiljön",
-      "descLine2": "från den här platsen.",
-      "descDesktopLine1": "Klicka och dra för att uppleva ljudmiljön",
-      "descDesktopLine2": "från den här platsen.",
-      "startButton": "Starta upplevelsen nu"
+      "description": "Svep åt vänster och höger\nför att uppleva ljudmiljön\nfrån den här platsen.",
+      "descriptionDesktop": "Klicka och dra\nför att uppleva ljudmiljön\nfrån den här platsen.",
+      "descLine1": "Svep åt vänster och höger",
+      "descLine2": "för att uppleva ljudmiljön",
+      "descLine3": "från den här platsen.",
+      "descDesktopLine1": "Klicka och dra",
+      "descDesktopLine2": "för att uppleva ljudmiljön",
+      "descDesktopLine3": "från den här platsen."
     }
   },
   "video360": {

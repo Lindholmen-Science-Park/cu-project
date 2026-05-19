@@ -510,14 +510,14 @@
     "unmute": "Activar sonido",
     "openSettings": "Abrir ajustes de audio",
     "onboarding": {
-      "title": "¿Cómo funciona?",
-      "description": "Desliza a izquierda y derecha para experimentar el entorno sonoro desde este punto.",
-      "descriptionDesktop": "Haz clic y arrastra para experimentar el entorno sonoro desde este punto.",
-      "descLine1": "Desliza a izquierda y derecha para experimentar el entorno sonoro",
-      "descLine2": "desde este punto.",
-      "descDesktopLine1": "Haz clic y arrastra para experimentar el entorno sonoro",
-      "descDesktopLine2": "desde este punto.",
-      "startButton": "Iniciar la experiencia ahora"
+      "description": "Desliza a izquierda y derecha\npara experimentar el entorno sonoro\ndesde este punto.",
+      "descriptionDesktop": "Haz clic y arrastra\npara experimentar el entorno sonoro\ndesde este punto.",
+      "descLine1": "Desliza a izquierda y derecha",
+      "descLine2": "para experimentar el entorno sonoro",
+      "descLine3": "desde este punto.",
+      "descDesktopLine1": "Haz clic y arrastra",
+      "descDesktopLine2": "para experimentar el entorno sonoro",
+      "descDesktopLine3": "desde este punto."
     }
   },
   "video360": {
