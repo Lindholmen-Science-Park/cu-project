@@ -32,11 +32,14 @@ if %ERRORLEVEL% neq 0 (
 echo Build completed successfully!
 echo.
 
-REM Step 2: Launch (UJITSO disabled for better authoring experience)
+REM Step 2: Launch (elevator test extension: only when YOUNITE_KIT_EXTRA_ARGS is set by startcomposer_elevator_test.bat)
 echo Launching USD Composer...
 echo.
 
-call repo.bat launch younite.usd_composer.kit -- --enable-crash-reporter --enable-memory-monitoring --exec "auto_load_mastah.py"
+set "KIT_EXTRA_ARGS="
+if defined YOUNITE_KIT_EXTRA_ARGS set "KIT_EXTRA_ARGS=%YOUNITE_KIT_EXTRA_ARGS%"
+
+call repo.bat launch younite.usd_composer.kit -- --enable-crash-reporter --enable-memory-monitoring %KIT_EXTRA_ARGS% --exec "auto_load_mastah.py"
 
 set LAUNCH_EXIT_CODE=%ERRORLEVEL%
 

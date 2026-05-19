@@ -4,6 +4,9 @@ echo Starting Younite USD Composer
 echo ========================================
 echo.
 
+REM Elevator extension loads only via startcomposer_elevator_test.bat (not this script).
+if /i not "%~1"=="elevator_test_scene" set "YOUNITE_KIT_EXTRA_ARGS="
+
 REM Optional argument: scene name (without extension) to open from source/data/scenes
 IF NOT "%~1"=="" (
     set "YOUNITE_SCENE_NAME=%~1"

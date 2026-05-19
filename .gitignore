@@ -18,6 +18,9 @@ kit-app-template-main/source/data/nucleus/city_tiles/
 kit-app-template-main/source/data/Assets/SeasonalTextures/*.png
 kit-app-template-main/source/data/Assets/SeasonalTextures/Frost/
 
+# Experimental elevator test (scene + assets; keep locally or move folder out of repo)
+kit-app-template-main/source/data/Assets/Elevator/
+
 # Local scratch / temp folders (never commit vendored wheels or one-off experiments).
 _tmp_*/
 

@@ -1,0 +1,225 @@
+"""Landing + car doors, and automated floor trips (close → move → open)."""
+
+from typing import Any, Dict, Optional
+
+from .elevator_car_door_service import ElevatorCarDoorService
+from .elevator_service import ElevatorService
+from .landing_door_service import LandingDoorService
+
+
+class ElevatorDoorCoordinator:
+    def __init__(
+        self,
+        elevator: ElevatorService,
+        landing: LandingDoorService,
+        car: ElevatorCarDoorService,
+    ):
+        self._elevator = elevator
+        self._landing = landing
+        self._car = car
+        self._trip: Optional[Dict[str, Any]] = None
+
+    def get_elevator_floor(self) -> Optional[int]:
+        return self._elevator.get_current_floor()
+
+    def is_animating(self) -> bool:
+        return self._landing.is_animating or self._car.is_animating
+
+    def is_trip_active(self) -> bool:
+        return self._trip is not None
+
+    def get_trip_phase(self) -> Optional[str]:
+        if not self._trip:
+            return None
+        return str(self._trip.get("phase"))
+
+    def is_busy(self) -> bool:
+        return (
+            self.is_trip_active()
+            or self._elevator.is_moving
+            or self.is_animating()
+        )
+
+    def request_open_floor(self, floor: int) -> dict:
+        f = int(floor)
+        cab_floor = self.get_elevator_floor()
+        sync_car = cab_floor is not None and cab_floor == f
+
+        result = self._landing.request_open(f)
+        if "error" in result:
+            return result
+
+        result["elevatorFloor"] = cab_floor
+        result["syncedCarDoors"] = False
+
+        if sync_car:
+            car_result = self._car.request_open()
+            if "error" in car_result:
+                result["carDoorError"] = car_result["error"]
+            else:
+                result["syncedCarDoors"] = True
+
+        return result
+
+    def request_close_floor(self, floor: int) -> dict:
+        f = int(floor)
+        cab_floor = self.get_elevator_floor()
+        sync_car = cab_floor is not None and cab_floor == f
+
+        if sync_car:
+            car_result = self._car.request_close()
+            if "error" in car_result:
+                return car_result
+
+        result = self._landing.request_close(f)
+        if "error" in result:
+            return result
+
+        result["elevatorFloor"] = cab_floor
+        result["syncedCarDoors"] = sync_car
+        return result
+
+    def reset_animation(self) -> None:
+        self._trip = None
+        self._landing.reset_animation()
+        self._car.reset_animation()
+
+    def sync_states_from_stage(self) -> None:
+        self._landing.sync_floor_states_from_stage()
+        self._car.sync_open_state_from_stage()
+
+    def update(self, dt: float) -> bool:
+        changed = False
+        if self._elevator.is_moving:
+            changed = self._elevator.update(dt) or changed
+        if self._landing.is_animating:
+            changed = self._landing.update(dt) or changed
+        if self._car.is_animating:
+            changed = self._car.update(dt) or changed
+        if self._trip:
+            changed = self._advance_trip() or changed
+        return changed
+
+    def request_trip_to_floor(self, target_floor: int) -> dict:
+        """Close doors at current floor, move cab, open doors at destination."""
+        target = int(target_floor)
+        if target not in (0, 1):
+            return {"error": "floor must be 0 or 1"}
+        if self.is_busy():
+            return {"error": "elevator or doors are busy"}
+        current = self.get_elevator_floor()
+        if current is None:
+            return {"error": "cannot read cab floor"}
+        if current == target:
+            return {"error": f"already at floor {target}"}
+
+        self._trip = {
+            "target": target,
+            "from_floor": current,
+            "phase": "closing",
+        }
+        err = self._trip_begin_close(current)
+        if err:
+            self._trip = None
+            return {"error": err}
+        return {
+            "ok": True,
+            "fromFloor": current,
+            "targetFloor": target,
+            "phase": self._trip["phase"],
+        }
+
+    def _trip_begin_close(self, from_floor: int) -> Optional[str]:
+        started = False
+        if self._landing.is_floor_open(from_floor):
+            result = self._landing.request_close(from_floor)
+            if "error" in result:
+                return result["error"]
+            started = True
+        if self._car.is_open:
+            result = self._car.request_close()
+            if "error" in result:
+                return result["error"]
+            started = True
+        if not started and not self.is_animating():
+            self._trip["phase"] = "moving"
+            self._trip_start_move()
+        return None
+
+    def _trip_start_move(self) -> None:
+        if not self._trip:
+            return
+        target = int(self._trip["target"])
+        from_floor = int(self._trip["from_floor"])
+        direction = 1 if target > from_floor else -1
+        result = self._elevator.request_move(direction)
+        if "error" in result:
+            self._trip["phase"] = "failed"
+            self._trip["error"] = result["error"]
+        else:
+            self._trip["phase"] = "moving"
+
+    def _advance_trip(self) -> bool:
+        if not self._trip:
+            return False
+
+        phase = self._trip.get("phase")
+        if phase == "failed":
+            self._trip = None
+            return True
+
+        if phase == "closing":
+            if self.is_animating():
+                return True
+            self._trip["phase"] = "moving"
+            self._trip_start_move()
+            return True
+
+        if phase == "moving":
+            if self._elevator.is_moving:
+                return True
+            self._trip["phase"] = "opening"
+            target = int(self._trip["target"])
+            result = self.request_open_floor(target)
+            if "error" in result:
+                self._trip["phase"] = "failed"
+                self._trip["error"] = result["error"]
+            return True
+
+        if phase == "opening":
+            if self.is_animating():
+                return True
+            self._trip = None
+            return True
+
+        return False
+
+    def get_floor_state(self, floor: int) -> dict:
+        return self._landing.get_floor_state(floor)
+
+    def get_car_state(self) -> dict:
+        return self._car.get_state()
+
+    def is_floor_open(self, floor: int) -> bool:
+        return self._landing.is_floor_open(floor)
+
+    def is_car_open(self) -> bool:
+        return self._car.is_open
+
+    def request_open_car(self) -> dict:
+        """Open inner car doors only (no landing doors)."""
+        if self._car.is_animating:
+            return {"error": "inner doors already moving"}
+        result = self._car.request_open()
+        if "error" not in result:
+            result["target"] = "car"
+        return result
+
+    def request_close_car(self) -> dict:
+        """Close inner car doors only (no landing doors)."""
+        if self._car.is_animating:
+            return {"error": "inner doors already moving"}
+        result = self._car.request_close()
+        if "error" not in result:
+            result["target"] = "car"
+        return result
