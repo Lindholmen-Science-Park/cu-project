@@ -383,7 +383,6 @@ const SpatialSoundOverlayInner: React.FC = () => {
                 aria-hidden={!chromeVisible}
             >
                 <div className="ssp-seek-row">
-                    <div className="ssp-seek-dot-left" aria-hidden />
                     <div
                         className="ssp-seek-bar"
                         ref={seekBarRef}
