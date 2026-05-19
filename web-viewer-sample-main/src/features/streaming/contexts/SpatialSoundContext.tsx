@@ -20,9 +20,9 @@ export interface SpatialSoundEntry {
 }
 
 /**
- * Spatial-sound overlay state. `hasOnboarded` is per-session so re-opens
- * skip the onboarding card. Parallel to `Video360Context` (kept separate
- * so onboarding is per-feature).
+ * Spatial-sound overlay state. `hasOnboarded` gates context-level teleport
+ * before mount (mirrors `Video360Context`). The overlay always runs a 4 s
+ * cinematic intro; this flag does not skip that intro.
  */
 export interface SpatialSoundContextType {
     entry: SpatialSoundEntry | null;
@@ -40,7 +40,8 @@ const CAMERA_READY_TIMEOUT_MS = 1200;
 
 export function SpatialSoundProvider({ children }: { children: React.ReactNode }) {
     const [entry, setEntry] = useState<SpatialSoundEntry | null>(null);
-    const [hasOnboarded, setHasOnboarded] = useState(false);
+    // Default true so every `open()` takes the teleport-gated path (see Video360Context).
+    const [hasOnboarded, setHasOnboarded] = useState(true);
 
     // In-flight prepare so a rapid second open() cancels the stale wait
     // instead of layering two opens on top of each other.
@@ -56,9 +57,9 @@ export function SpatialSoundProvider({ children }: { children: React.ReactNode }
     }, []);
 
     const open = useCallback((next: SpatialSoundEntry) => {
-        // Onboarding bypasses gating — the card must show immediately
-        // so the user can grant device-orientation permission. The
-        // overlay's Start tap handles the teleport + gating itself.
+        // No primPath: mount immediately. Otherwise teleport before mount so
+        // the intro splash paints over the listen-spot view (overlay intro
+        // phase handles orientation permission + playback).
         if (!hasOnboarded || !next.primPath) {
             cancelPending();
             setEntry(next);

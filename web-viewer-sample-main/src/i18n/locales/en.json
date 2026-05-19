@@ -510,14 +510,14 @@
     "unmute": "Unmute",
     "openSettings": "Open audio settings",
     "onboarding": {
-      "title": "How does that work?",
-      "description": "Swipe left and right to experience the sound environment from this spot.",
-      "descriptionDesktop": "Click and drag to experience the sound environment from this spot.",
-      "descLine1": "Swipe left and right to experience the sound environment",
-      "descLine2": "from this spot.",
-      "descDesktopLine1": "Click and drag to experience the sound environment",
-      "descDesktopLine2": "from this spot.",
-      "startButton": "Start the experience now"
+      "description": "Swipe left and right\nto experience the sound\nenvironment from this spot.",
+      "descriptionDesktop": "Click and drag\nto experience the sound\nenvironment from this spot.",
+      "descLine1": "Swipe left and right",
+      "descLine2": "to experience the sound",
+      "descLine3": "environment from this spot.",
+      "descDesktopLine1": "Click and drag",
+      "descDesktopLine2": "to experience the sound",
+      "descDesktopLine3": "environment from this spot."
     }
   },
   "video360": {
