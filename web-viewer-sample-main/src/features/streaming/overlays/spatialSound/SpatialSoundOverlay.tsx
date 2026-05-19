@@ -159,7 +159,11 @@ const SpatialSoundOverlayInner: React.FC = () => {
         if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
     }, []);
 
-    const toggleMuted = useCallback(() => setMuted(!muted), [muted, setMuted]);
+    const toggleMuted = useCallback(() => {
+        const next = !muted;
+        setPlayerMuted(next);
+        setMuted(next);
+    }, [muted, setMuted, setPlayerMuted]);
 
     const toggleCaptions = useCallback(() => {
         if (!hasCaptions) return;

@@ -164,7 +164,11 @@ const Video360OverlayInner: React.FC = () => {
         resetControlsTimer();
     }, [resetControlsTimer]);
 
-    const toggleMuted = useCallback(() => setMuted(!muted), [muted, setMuted]);
+    const toggleMuted = useCallback(() => {
+        const next = !muted;
+        setVideoMuted(next);
+        setMuted(next);
+    }, [muted, setMuted, setVideoMuted]);
 
     const toggleCaptions = useCallback(() => {
         if (!hasCaptions) return;
