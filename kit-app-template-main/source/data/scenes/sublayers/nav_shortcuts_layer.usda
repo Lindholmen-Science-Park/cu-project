@@ -80,8 +80,3 @@ over "World"
     }
 }
 
-over "OmniverseKit_Persp"
-{
-    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -235.28350501030158)
-}
-
