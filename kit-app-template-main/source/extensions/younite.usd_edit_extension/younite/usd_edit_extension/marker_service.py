@@ -300,6 +300,24 @@ class MarkerService:
             name = name.rsplit(".", 1)[0]
         return name
 
+    @staticmethod
+    def _world_translation_for_prim(prim) -> tuple:
+        """Return (x, y, z) world translation for an Xformable prim."""
+        from pxr import UsdGeom
+
+        xformable = UsdGeom.Xformable(prim)
+        try:
+            world_m = xformable.ComputeLocalToWorldTransform(0)
+            t = world_m.ExtractTranslation()
+            return float(t[0]), float(t[1]), float(t[2])
+        except Exception:
+            for op in xformable.GetOrderedXformOps():
+                if op.GetOpType() == UsdGeom.XformOp.TypeTranslate:
+                    val = op.Get()
+                    if val is not None:
+                        return float(val[0]), float(val[1]), float(val[2])
+            return 0.0, 0.0, 0.0
+
     # ── Leaf marker scanning ─────────────────────────────────────────
 
     def _load_icon_group_patterns(self) -> list:
@@ -365,6 +383,67 @@ class MarkerService:
                     patterns.append(segment)
         return patterns
 
+    def _find_nav_shortcut_markers(self) -> list:
+        """Leaf Xform nodes under /World/NavShortcuts (elevator floor points, etc.).
+
+        These are nested two levels below /World, so the direct-child scan in
+        ``find_leaf_markers`` never sees them.  Uses world translation for dot
+        placement (same rule as ``shortcut_router.usd_scan``).
+        """
+        from pxr import Usd, UsdGeom, Gf
+
+        stage = _get_stage()
+        if not stage:
+            return []
+
+        root = stage.GetPrimAtPath("/World/NavShortcuts")
+        if not root or not root.IsValid():
+            return []
+
+        markers = []
+        for prim in Usd.PrimRange(root):
+            if not prim.IsValid() or prim == root:
+                continue
+            if not prim.IsA(UsdGeom.Xformable):
+                continue
+            xform_children = [
+                c for c in prim.GetChildren() if c.IsA(UsdGeom.Xformable)
+            ]
+            if xform_children:
+                continue
+
+            xformable = UsdGeom.Xformable(prim)
+            translate = Gf.Vec3d(0, 0, 0)
+            rotate = Gf.Vec3d(0, 0, 0)
+            for op in xformable.GetOrderedXformOps():
+                op_type = op.GetOpType()
+                val = op.Get()
+                if val is None:
+                    continue
+                if op_type == UsdGeom.XformOp.TypeTranslate:
+                    translate = Gf.Vec3d(val)
+                elif op_type == UsdGeom.XformOp.TypeRotateXYZ:
+                    rotate = Gf.Vec3d(val)
+
+            wx, wy, wz = self._world_translation_for_prim(prim)
+
+            defining_layer = self._find_defining_layer(prim)
+            markers.append({
+                "primPath": str(prim.GetPath()),
+                "name": prim.GetName(),
+                "x": wx,
+                "y": wy,
+                "z": wz,
+                "rotX": float(rotate[0]),
+                "rotY": float(rotate[1]),
+                "rotZ": float(rotate[2]),
+                "layerIdentifier": defining_layer.identifier if defining_layer else "",
+                "layerDisplayName": self._layer_display_name(defining_layer),
+                "isIconGroup": False,
+                "isNavShortcut": True,
+            })
+        return markers
+
     def find_leaf_markers(self) -> list:
         import fnmatch
         from pxr import UsdGeom, Gf
@@ -380,6 +459,7 @@ class MarkerService:
         icon_group_patterns = self._load_icon_group_patterns()
 
         markers = []
+        seen_paths = set()
         icon_group_count = 0
         leaf_count = 0
         for child in world.GetChildren():
@@ -422,8 +502,10 @@ class MarkerService:
                     rotate = Gf.Vec3d(val)
 
             defining_layer = self._find_defining_layer(child)
+            prim_path = str(child.GetPath())
+            seen_paths.add(prim_path)
             markers.append({
-                "primPath": str(child.GetPath()),
+                "primPath": prim_path,
                 "name": child.GetName(),
                 "x": float(translate[0]),
                 "y": float(translate[1]),
@@ -434,7 +516,21 @@ class MarkerService:
                 "layerIdentifier": defining_layer.identifier if defining_layer else "",
                 "layerDisplayName": self._layer_display_name(defining_layer),
                 "isIconGroup": _marker_is_icon_group,
+                "isNavShortcut": False,
             })
+
+        nav_shortcut_count = 0
+        for m in self._find_nav_shortcut_markers():
+            if m["primPath"] in seen_paths:
+                continue
+            seen_paths.add(m["primPath"])
+            markers.append(m)
+            nav_shortcut_count += 1
+
+        if nav_shortcut_count:
+            print(
+                f"[usd_edit:marker] Included {nav_shortcut_count} NavShortcuts floor node(s)"
+            )
 
         self._leaf_markers = markers
         return markers
@@ -651,9 +747,15 @@ class MarkerService:
 
         idx = self._selected_index
         if 0 <= idx < len(self._leaf_markers):
-            self._leaf_markers[idx]["x"] = float(new_pos[0])
-            self._leaf_markers[idx]["y"] = float(new_pos[1])
-            self._leaf_markers[idx]["z"] = float(new_pos[2])
+            if self._leaf_markers[idx].get("isNavShortcut"):
+                wx, wy, wz = self._world_translation_for_prim(prim)
+                self._leaf_markers[idx]["x"] = wx
+                self._leaf_markers[idx]["y"] = wy
+                self._leaf_markers[idx]["z"] = wz
+            else:
+                self._leaf_markers[idx]["x"] = float(new_pos[0])
+                self._leaf_markers[idx]["y"] = float(new_pos[1])
+                self._leaf_markers[idx]["z"] = float(new_pos[2])
 
         self._update_dot_positions()
         if self._selected_prim_path:

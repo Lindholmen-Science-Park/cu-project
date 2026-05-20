@@ -278,5 +278,37 @@ over "World"
         double3 xformOp:translate = (-2383.684326171875, 2511.801025390625, 3837.086669921875)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
+
+    def Xform "coin_elevator_01_floor0_elevator"
+    {
+        float3 xformOp:rotateXYZ = (0, -89, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-218.66116333007812, 2072.7998046875, -5113.61572265625)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "coin_elevator_01_floor2_elevator"
+    {
+        float3 xformOp:rotateXYZ = (0, -90, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-198.97772216796875, 3011.7998046875, -5112.1796875)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "coin_elevator_02_floor2_elevator"
+    {
+        float3 xformOp:rotateXYZ = (0, 90, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-4296.5693359375, 2966.7998046875, -646.530029296875)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "coin_elevator_01_floor3_elevator"
+    {
+        float3 xformOp:rotateXYZ = (0, -91, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-183.51934814453125, 3303.5091914216914, -5115.185546875)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
 }
 

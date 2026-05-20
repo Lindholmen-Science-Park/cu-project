@@ -239,11 +239,12 @@ export function useNavmeshCore(streamReady: boolean) {
         } catch {}
     }, [preferShortcutsActive]);
 
-    const handlePoiTeleport = useCallback((primPath: string) => {
+    const handlePoiTeleport = useCallback((primPath: string, options?: { transitionMessageKey?: string }) => {
         if (!primPath) return;
+        const msgKey = options?.transitionMessageKey || 'streaming.switchingFirstPerson';
         beginViewTransition({
             target: 'firstPerson',
-            message: i18n.t('streaming.switchingFirstPerson'),
+            message: i18n.t(msgKey),
             onFadeOutComplete: () => {
                 try { sendMessage('poiTeleport', { primPath }); } catch {}
                 console.log(`POI teleport request sent: ${primPath}`);

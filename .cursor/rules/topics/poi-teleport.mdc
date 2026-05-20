@@ -23,7 +23,7 @@ Instant teleport to any point of interest — seats, exits, restrooms, or future
 | **Seat teleport** | `seatTeleport` | `seat_lookup.json` (seat ID → world coords) | `SeatNavigateWidget`, `SeatNavigateWidget` (FP "Take Me There") |
 | **POI teleport** | `poiTeleport` | USD stage prim transform (`ComputeLocalToWorldTransform`) | `PoiRoutesWidget` (exits, restrooms, quiet zones, any Xform-based POI), `MapMarkerPoiSheet` (bird-eye restroom / quiet-zone sheets) |
 
-Both call `TeleportService.teleport_to_coordinates(...)`. **Seat** teleports may pass **`camera_local_yaw_deg=`** so the player spawns already facing the bowl center; **POI** teleports use position-only `(x, y, z)` — the player keeps their current orientation.
+Both call `TeleportService.teleport_to_coordinates(...)`. **Seat** teleports may pass **`camera_local_yaw_deg=`** so the player spawns already facing the bowl center; **POI** teleports pass **`world_body_yaw_deg=`** from the target prim’s authored/world rotation so the player faces the same way as that spawn Xform (elevator floors, restrooms, exits).
 
 > "Take Me There" (these two events) is the **stay-in-FP, just-move-position** path. The visually-similar bird-eye → FP "Teleport me there" button on `MapMarkerPoiSheet` for restrooms / quiet zones also dispatches `poiTeleport`, but the surrounding view-transition flow does an FP-enter via `_async_first_person_enter(start_pose=…)` first — that path uses `TeleportService.teleport_to_pose` (camera reset + body rotation toward route endpoint) and is documented in `camera-teleport.mdc`. Do not conflate the two: `teleport_to_coordinates` preserves the camera rotation the user was looking around with; `teleport_to_pose` resets it deliberately because we just left bird-eye.
 
@@ -110,9 +110,9 @@ Seats use a separate event because their positions come from a lookup JSON (`sea
 
 Flow:
 1. Reads prim at `primPath` from the USD stage
-2. Computes world-space position via `UsdGeom.Xformable.ComputeLocalToWorldTransform(0)`
-3. Calls `TeleportService.teleport_to_coordinates(x, y, z)`
-4. Dispatches `poiTeleportResult` + `viewTransitionReady`
+2. Resolves world position + body yaw via `TeleportService._read_spawn_point_transform(prim)` (same rules as named spawn points: nested prims such as `/World/NavShortcuts/.../floor_*` use world forward from local `+Z`; direct `/World` children use authored `rotateXYZ` / `rotateYXZ`)
+3. Calls `TeleportService.teleport_to_coordinates(x, y, z, world_body_yaw_deg=yaw)` so the player body and camera align with the target Xform (zeros camera local yaw and syncs `immediateViewAngles`)
+4. Dispatches `poiTeleportResult` with `arrivalLabel` / `arrivalLabelI18nKey` (from `shortcuts.json` node labels for NavShortcuts teleports, else POI `display_name` by prim leaf) + `viewTransitionReady`
 
 This handler is type-agnostic — works for any Xform prim (exits, restrooms, kiosks, etc.).
 

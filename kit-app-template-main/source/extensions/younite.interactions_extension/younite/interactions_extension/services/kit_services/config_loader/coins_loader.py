@@ -165,6 +165,79 @@ def _load_poi_index(
     return entries, types
 
 
+def _load_shortcuts_groups(data_root) -> Dict[str, Dict[str, Any]]:
+    """``shortcuts.json`` group id → group dict (nodes, labels, prim paths)."""
+    if not data_root:
+        return {}
+    path = str((data_root / "shortcuts.json").resolve())
+    if not os.path.isfile(path):
+        return {}
+    raw = _load_json(path) or {}
+    groups: Dict[str, Dict[str, Any]] = {}
+    for g in raw.get("groups") or []:
+        if not isinstance(g, dict):
+            continue
+        gid = str(g.get("id") or "").strip()
+        if gid:
+            groups[gid] = g
+    return groups
+
+
+def _elevator_ride_metadata(
+    entry: Dict[str, Any],
+    shortcuts_groups: Dict[str, Dict[str, Any]],
+) -> Optional[Dict[str, Any]]:
+    """Other floors in the same shortcut group → ``elevator_ride`` for the web UI."""
+    group_id = str(entry.get("shortcut_group_id") or "").strip()
+    node_id = str(entry.get("shortcut_node_id") or "").strip()
+    if not group_id or not node_id:
+        return None
+    group = shortcuts_groups.get(group_id)
+    if not group:
+        print(f"[interactions] coins: shortcut group '{group_id}' not in shortcuts.json")
+        return None
+    nodes_raw = group.get("nodes") or []
+    nodes: Dict[str, Dict[str, Any]] = {}
+    for n in nodes_raw:
+        if isinstance(n, dict):
+            nid = str(n.get("id") or "").strip()
+            if nid:
+                nodes[nid] = n
+    destinations: List[Dict[str, Any]] = []
+    for nid, node in nodes.items():
+        if nid == node_id:
+            continue
+        prim_path = str(node.get("primPath") or "").strip()
+        if not prim_path:
+            continue
+        dest: Dict[str, Any] = {
+            "node_id": nid,
+            "prim_path": prim_path,
+            "label_en": str(node.get("labelEn") or nid),
+        }
+        i18n_key = str(node.get("i18nKey") or "").strip()
+        if i18n_key:
+            dest["i18n_key"] = i18n_key
+        level = node.get("level")
+        if isinstance(level, (int, float)):
+            dest["level"] = int(level)
+        destinations.append(dest)
+    destinations.sort(
+        key=lambda d: (
+            d.get("level") is None,
+            d.get("level", 0),
+            str(d.get("label_en") or ""),
+        )
+    )
+    if not destinations:
+        return None
+    return {
+        "group_id": group_id,
+        "current_node_id": node_id,
+        "destinations": destinations,
+    }
+
+
 def _resolve_coin_name(
     leaf_name: str,
     registry: Dict[str, Dict[str, Any]],
@@ -253,10 +326,11 @@ def expand_coin_group_entry(
     # POI metadata is OPTIONAL — coins render regardless. The lookups
     # below decorate the UI info card when a JSON row matches.
     poi_entries, poi_types = _load_poi_index(data_root)
+    shortcuts_groups = _load_shortcuts_groups(data_root)
 
     base_trigger = dict(pt.get("trigger") or {})
     if not base_trigger:
-        base_trigger = {"type": "proximity", "radiusMeters": 4, "activation": "always"}
+        base_trigger = {"type": "proximity", "radiusMeters": 3, "activation": "always"}
 
     approach_cfg = pt.get("approach")
     scene = pt.get("scene")
@@ -290,6 +364,10 @@ def expand_coin_group_entry(
         # ``in_use: false`` is metadata for the toilet/quiet-zone state,
         # not a render gate; the web side decides how to surface it.
         entry = poi_entries.get(poi_id) or {}
+        metadata = dict(entry)
+        ride = _elevator_ride_metadata(entry, shortcuts_groups)
+        if ride:
+            metadata["elevator_ride"] = ride
 
         asset_rel = str(coin_def.get("asset") or "").strip()
         spin_axis_raw = str(coin_def.get("spinAxis") or "z").lower().strip()
@@ -357,7 +435,7 @@ def expand_coin_group_entry(
                 "labelIcon": str(coin_def.get("labelIcon") or ""),
                 "spinAxis": spin_axis,
                 "spinEnabled": spin_enabled,
-                "metadata": dict(entry),
+                "metadata": metadata,
             },
         }
         if approach_cfg:

@@ -575,5 +575,19 @@
     "previous": "Previous slide",
     "next": "Next slide",
     "goToSlide": "Go to slide {{number}}"
+  },
+  "coin": {
+    "elevatorUse": "Use elevator",
+    "elevatorRiding": "Taking the elevator…"
+  },
+  "shortcuts": {
+    "elevatorSectionA": "Section A elevator",
+    "sectionA.floor0": "Section A — Ground floor",
+    "sectionA.floor1": "Section A — Floor 1",
+    "sectionA.floor2": "Section A — Floor 2",
+    "sectionA.floor3": "Section A — Floor 3",
+    "elevatorSectionR": "Section R elevator",
+    "sectionR.floor1": "Section R — Floor 1",
+    "sectionR.floor2": "Section R — Floor 2"
   }
 }
