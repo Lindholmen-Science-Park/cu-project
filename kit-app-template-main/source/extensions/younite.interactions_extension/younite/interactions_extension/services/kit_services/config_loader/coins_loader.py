@@ -256,7 +256,7 @@ def expand_coin_group_entry(
 
     base_trigger = dict(pt.get("trigger") or {})
     if not base_trigger:
-        base_trigger = {"type": "proximity", "radiusMeters": 4, "activation": "always"}
+        base_trigger = {"type": "proximity", "radiusMeters": 3, "activation": "always"}
 
     approach_cfg = pt.get("approach")
     scene = pt.get("scene")

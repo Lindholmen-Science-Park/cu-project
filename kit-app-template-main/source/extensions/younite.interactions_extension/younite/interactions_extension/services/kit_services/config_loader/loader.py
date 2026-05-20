@@ -269,14 +269,18 @@ class ConfigLoader:
             if isinstance(icon_cfg, dict):
                 icon_prim_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
                 radius_m = trigger_cfg.get("radiusMeters")
+                max_vert_m = trigger_cfg.get("maxVerticalMeters")
                 icon_cfg_with_path = dict(icon_cfg)
                 if icon_prim_path:
                     icon_cfg_with_path["primPath"] = icon_prim_path
-                result.icon_registry[_id] = {
+                icon_reg_entry = {
                     "prim_path": icon_prim_path,
                     "radius_meters": float(radius_m) if radius_m is not None else None,
                     "icon_config": icon_cfg_with_path,
                 }
+                if max_vert_m is not None:
+                    icon_reg_entry["max_vertical_meters"] = float(max_vert_m)
+                result.icon_registry[_id] = icon_reg_entry
 
             if trigger_type == "click":
                 click_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
