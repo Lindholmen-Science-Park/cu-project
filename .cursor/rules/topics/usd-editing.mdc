@@ -116,6 +116,8 @@ Markers are empty `UsdGeom.Xform` prims used as location/reference points (spawn
 #### Leaf marker detection
 `MarkerService.find_leaf_markers()` scans direct children of `/World` that are `UsdGeom.Xform` (but not `Mesh` or `Camera`) and have **no children** — matching the pattern in `restroom_layer.usda`, `player_spawnpoints_layer.usda`, etc.
 
+It also scans **leaf Xforms under `/World/NavShortcuts`** (elevator floor points from `nav_shortcuts_layer.usda`, e.g. `/World/NavShortcuts/elevator_1/floor_0`). Those are nested two levels below `/World`, so the top-level scan alone would skip them. World translation for dots/selection uses `ComputeLocalToWorldTransform` (same rule as `shortcut_router.usd_scan`); nudges still write `xformOp:translate` on the floor prim with **Edit original layer** targeting `nav_shortcuts_layer.usda`.
+
 #### Create marker
 1. User selects a target sublayer from a dropdown (populated by `list_active_sublayers()` scanning `rootLayer.subLayerPaths`).
 2. User enters a name and clicks "Place Marker" → arms placement (`arm_placement()`).

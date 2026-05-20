@@ -28,7 +28,7 @@ over "World"
         {
             def Xform "floor_1"
             {
-                float3 xformOp:rotateXYZ = (0, 0, 0)
+                float3 xformOp:rotateXYZ = (0, 90, 0)
                 float3 xformOp:scale = (1, 1, 1)
                 double3 xformOp:translate = (-187.06216430664062, 2261.800048828125, -5146.5771484375)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
@@ -36,7 +36,7 @@ over "World"
 
             def Xform "floor_0"
             {
-                float3 xformOp:rotateXYZ = (0, 0, 0)
+                float3 xformOp:rotateXYZ = (0, 97, 0)
                 float3 xformOp:scale = (1, 1, 1)
                 double3 xformOp:translate = (-152.30126953125, 1922.7998046875, -5121.2392578125)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
@@ -44,7 +44,7 @@ over "World"
 
             def Xform "floor_2"
             {
-                float3 xformOp:rotateXYZ = (0, 0, 0)
+                float3 xformOp:rotateXYZ = (0, 92, 0)
                 float3 xformOp:scale = (1, 1, 1)
                 double3 xformOp:translate = (-132.99493408203125, 2901.7998046875, -5114.8115234375)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
