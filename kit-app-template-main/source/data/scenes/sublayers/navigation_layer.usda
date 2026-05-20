@@ -190,10 +190,44 @@ over "World"
             }
         }
 
+        over "SC_Basement"
+        {
+            over "BASEMENT_NULL"
+            {
+                over "SC_Concrete_Basement_Stair000" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "stairs"
+                }
+            }
+        }
+
         over "SC_Arena"
         {
             over "ARENA_NULL"
             {
+                over "SC_Linoleum_Arena_Stairs013" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_stairs"
+                }
+
+                over "SC_Linoleum_Arena_Slabs007" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_row_floor"
+                }
+
+                over "SC_Linoleum_Arena_Slabs006" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_row_floor"
+                }
+
                 over "SC_Concrete_Structure_Beams000" (
                     prepend apiSchemas = ["NavMeshExcludeAPI"]
                 )

@@ -52,6 +52,16 @@
                     float3 color = (1, 0, 0)
                     double defaultCost = -1
                 }
+                dictionary "10" = {
+                    string areaName = "arena_stairs"
+                    float3 color = (0.6039216, 0.14117648, 0.44313726)
+                    double defaultCost = 8
+                }
+                dictionary "11" = {
+                    string areaName = "arena_row_floor"
+                    float3 color = (0.8745098, 0.78039217, 0.23137255)
+                    double defaultCost = 10
+                }
                 dictionary "2" = {
                     string areaName = "incident_blocked"
                     float3 color = (0.898, 0.298, 0)
@@ -88,9 +98,9 @@
                     double defaultCost = 1
                 }
                 dictionary "9" = {
-                    string areaName = "sensor_camera_01_area"
-                    float3 color = (0.84705883, 0.64705884, 0.09803922)
-                    double defaultCost = 1
+                    string areaName = "stairs"
+                    float3 color = (0.7019608, 0.047058824, 0.4627451)
+                    double defaultCost = 5
                 }
             }
             bool excludeRigidBodies = 1
