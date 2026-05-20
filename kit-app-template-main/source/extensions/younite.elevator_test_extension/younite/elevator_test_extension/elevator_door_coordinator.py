@@ -45,19 +45,24 @@ class ElevatorDoorCoordinator:
         cab_floor = self.get_elevator_floor()
         sync_car = cab_floor is not None and cab_floor == f
 
-        result = self._landing.request_open(f)
-        if "error" in result:
-            return result
+        if self._landing.is_floor_open(f):
+            result = {"ok": True, "floor": f, "action": "open", "alreadyOpen": True}
+        else:
+            result = self._landing.request_open(f)
+            if "error" in result:
+                return result
 
         result["elevatorFloor"] = cab_floor
         result["syncedCarDoors"] = False
 
-        if sync_car:
+        if sync_car and not self._car.is_open:
             car_result = self._car.request_open()
             if "error" in car_result:
                 result["carDoorError"] = car_result["error"]
             else:
                 result["syncedCarDoors"] = True
+        elif sync_car and self._car.is_open:
+            result["syncedCarDoors"] = True
 
         return result
 
@@ -66,17 +71,22 @@ class ElevatorDoorCoordinator:
         cab_floor = self.get_elevator_floor()
         sync_car = cab_floor is not None and cab_floor == f
 
-        if sync_car:
+        synced_car = False
+        if sync_car and self._car.is_open:
             car_result = self._car.request_close()
             if "error" in car_result:
                 return car_result
+            synced_car = True
 
-        result = self._landing.request_close(f)
-        if "error" in result:
-            return result
+        if self._landing.is_floor_open(f):
+            result = self._landing.request_close(f)
+            if "error" in result:
+                return result
+        else:
+            result = {"ok": True, "floor": f, "action": "close", "alreadyClosed": True}
 
         result["elevatorFloor"] = cab_floor
-        result["syncedCarDoors"] = sync_car
+        result["syncedCarDoors"] = synced_car
         return result
 
     def reset_animation(self) -> None:

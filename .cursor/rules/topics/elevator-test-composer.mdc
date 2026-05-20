@@ -45,6 +45,12 @@ Flow for elevator test:
 
 **UI**: Tools → **Elevator Test** (panel does **not** auto-open on startup; open from the menu).
 
+**Panel layout** (`elevator_panel.py`):
+
+- Vertical full-width buttons: **Floor 0**, **Floor 1**, **Refresh**.
+- **Floor 0** / **Floor 1** run `request_trip_to_floor` (close → move → open); current cab floor disabled while busy.
+- Manual overrides: **3 toggle buttons** (not separate open/close pairs) — floor 0 outer, floor 1 outer, inner. Label reflects state (`Open …` / `Close …` / `opening…`); click toggles based on tracked open/closed state.
+
 **Manual enable**: Extension Manager or `repo.bat launch younite.usd_composer.kit -- --enable younite.elevator_test_extension`.
 
 If the panel still appears on normal Composer after an earlier session, disable **Younite Elevator Test** once in Extension Manager (Kit may persist user-enabled state).
@@ -109,6 +115,7 @@ source/extensions/younite.elevator_test_extension/
 - Two stops: `floor_low` / `floor_high` (hard limits; no overshoot).
 - `get_current_floor()` → `0` or `1` (nearest stop).
 - `request_move(direction)` with `direction` ±1; eased move over `travel_duration_sec` (scaled by distance, floored by `min_travel_duration_sec`).
+- Uses **ease-in-out cubic** on normalized time (slow start/stop — zero velocity at both ends).
 
 ---
 
@@ -133,11 +140,16 @@ Shared linear timeline for both leaves on **local X** (`EditContext` session wri
 - `request_open_floor` / `request_close_floor`: outer doors on that floor; inner doors sync only when cab is on the same floor.
 - `request_open_car` / `request_close_car`: inner only.
 
+**Idempotent floor + car sync** (important for manual overrides and trip opening):
+
+- **Close floor**: close inner only if `car.is_open`; close outer only if `landing.is_floor_open`. Already-closed inner or outer is skipped — never aborts the other leaf.
+- **Open floor**: open outer only if not already open; when cab is on that floor, open inner if not already open (even when outer was left open manually before the cab arrived).
+
 **Automated trip** — `request_trip_to_floor(target)`:
 
 1. **closing** — close outer doors at current floor + inner car doors if open.
 2. **moving** — `ElevatorService.request_move` toward target.
-3. **opening** — `request_open_floor(target)` (outer + inner when cab arrived).
+3. **opening** — `request_open_floor(target)` (outer if needed + inner when cab arrived).
 
 `is_busy()` gates manual controls and floor buttons during a trip. Panel **Floor 0** / **Floor 1**: destination only; button for current floor disabled.
 
@@ -174,6 +186,8 @@ Integrating this rig into Goteverse would need new USD placement, shortcut confi
 | Panel shows “no stage” / Z: — | Wrong scene (use elevator test scene) or missing `Assets/Elevator/` |
 | Inner doors never move | `car_root` not set to `elevator_car` prim |
 | Outer doors won’t close after open | New `DoorPairController` per request instead of persistent per-floor instance |
+| Outer won’t close after inner already closed | Fixed: coordinator must skip already-closed inner before landing close (don’t treat “already closed” as fatal) |
+| Inner won’t open after trip when outer already open at destination | Fixed: `request_open_floor` must still open inner when landing is already open |
 | Extension on normal Composer | Still enabled in Extension Manager; remove from kit `[dependencies]` if re-added |
 | Scene not found | Run `startcomposer_elevator_test.bat`; ensure `elevator_test_scene.usda` exists under `Assets/Elevator/` |
 
