@@ -575,5 +575,19 @@
     "previous": "Föregående bild",
     "next": "Nästa bild",
     "goToSlide": "Gå till bild {{number}}"
+  },
+  "coin": {
+    "elevatorUse": "Använd hiss",
+    "elevatorRiding": "Tar hissen…"
+  },
+  "shortcuts": {
+    "elevatorSectionA": "Hiss sektion A",
+    "sectionA.floor0": "Sektion A — Bottenvåning",
+    "sectionA.floor1": "Sektion A — Våning 1",
+    "sectionA.floor2": "Sektion A — Våning 2",
+    "sectionA.floor3": "Sektion A — Våning 3",
+    "elevatorSectionR": "Hiss sektion R",
+    "sectionR.floor1": "Sektion R — Våning 1",
+    "sectionR.floor2": "Sektion R — Våning 2"
   }
 }

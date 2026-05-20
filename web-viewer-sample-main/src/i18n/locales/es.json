@@ -575,5 +575,19 @@
     "previous": "Diapositiva anterior",
     "next": "Diapositiva siguiente",
     "goToSlide": "Ir a la diapositiva {{number}}"
+  },
+  "coin": {
+    "elevatorUse": "Usar ascensor",
+    "elevatorRiding": "Tomando el ascensor…"
+  },
+  "shortcuts": {
+    "elevatorSectionA": "Ascensor sección A",
+    "sectionA.floor0": "Sección A — Planta baja",
+    "sectionA.floor1": "Sección A — Planta 1",
+    "sectionA.floor2": "Sección A — Planta 2",
+    "sectionA.floor3": "Sección A — Planta 3",
+    "elevatorSectionR": "Ascensor sección R",
+    "sectionR.floor1": "Sección R — Planta 1",
+    "sectionR.floor2": "Sección R — Planta 2"
   }
 }

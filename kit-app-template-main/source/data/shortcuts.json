@@ -35,6 +35,14 @@
           "i18nKey": "shortcuts.sectionA.floor2",
           "primPath": "/World/NavShortcuts/elevator_1/floor_2",
           "surface": "navmesh"
+        },
+        {
+          "id": "floor_3",
+          "level": 3,
+          "labelEn": "Section A — Floor 3",
+          "i18nKey": "shortcuts.sectionA.floor3",
+          "primPath": "/World/NavShortcuts/elevator_1/floor_3",
+          "surface": "navmesh"
         }
       ]
     },
