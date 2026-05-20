@@ -18,6 +18,10 @@ class ElevatorTestPanel:
         self._door_status_label = None
         self._btn_floor0 = None
         self._btn_floor1 = None
+        self._btn_refresh = None
+        self._btn_toggle_floor0 = None
+        self._btn_toggle_floor1 = None
+        self._btn_toggle_inner = None
 
     @property
     def visible(self) -> bool:
@@ -47,6 +51,10 @@ class ElevatorTestPanel:
         self._door_status_label = None
         self._btn_floor0 = None
         self._btn_floor1 = None
+        self._btn_refresh = None
+        self._btn_toggle_floor0 = None
+        self._btn_toggle_floor1 = None
+        self._btn_toggle_inner = None
 
     def _update_floor_buttons(self) -> None:
         busy = self._doors.is_busy() if self._doors else False
@@ -61,6 +69,41 @@ class ElevatorTestPanel:
             if btn is None:
                 continue
             btn.enabled = not busy and cab is not None and int(cab) != floor
+
+        if self._btn_refresh is not None:
+            self._btn_refresh.enabled = True
+
+    def _door_toggle_label(self, name: str, state: dict) -> str:
+        if "error" in state:
+            return f"{name}: {state['error']}"
+        if state.get("animating"):
+            action = "opening" if state.get("open") else "closing"
+            return f"{name}: {action}…"
+        if state.get("open"):
+            return f"Close {name}"
+        return f"Open {name}"
+
+    def _update_door_toggle_buttons(self) -> None:
+        if not self._doors:
+            return
+        busy = self._doors.is_busy()
+
+        for floor, btn in (
+            (0, self._btn_toggle_floor0),
+            (1, self._btn_toggle_floor1),
+        ):
+            if btn is None:
+                continue
+            state = self._doors.get_floor_state(floor)
+            btn.text = self._door_toggle_label(f"floor {floor} outer", state)
+            btn.enabled = not busy and "error" not in state and not state.get("animating")
+
+        if self._btn_toggle_inner is not None:
+            state = self._doors.get_car_state()
+            self._btn_toggle_inner.text = self._door_toggle_label("inner", state)
+            self._btn_toggle_inner.enabled = (
+                not busy and "error" not in state and not state.get("animating")
+            )
 
     def refresh(self) -> None:
         if not self._window:
@@ -108,6 +151,7 @@ class ElevatorTestPanel:
                     self._trip_label.text = ""
 
         self._update_floor_buttons()
+        self._update_door_toggle_buttons()
 
         if self._doors and self._door_status_label is not None:
             parts = []
@@ -134,7 +178,7 @@ class ElevatorTestPanel:
         self._window = ui.Window(
             self.WINDOW_TITLE,
             width=340,
-            height=460,
+            height=520,
             visible=True,
             dockPreference=ui.DockPreference.RIGHT_BOTTOM,
         )
@@ -151,54 +195,40 @@ class ElevatorTestPanel:
                 self._cab_floor_label = ui.Label("")
                 self._trip_label = ui.Label("")
 
-                with ui.HStack(spacing=8):
-                    self._btn_floor0 = ui.Button(
-                        "Floor 0",
-                        clicked_fn=lambda: self._on_trip(0),
-                    )
-                    self._btn_floor1 = ui.Button(
-                        "Floor 1",
-                        clicked_fn=lambda: self._on_trip(1),
-                    )
-                    ui.Button("Refresh", clicked_fn=self.refresh)
+                self._btn_floor0 = ui.Button(
+                    "Floor 0",
+                    clicked_fn=lambda: self._on_trip(0),
+                )
+                self._btn_floor1 = ui.Button(
+                    "Floor 1",
+                    clicked_fn=lambda: self._on_trip(1),
+                )
+                self._btn_refresh = ui.Button("Refresh", clicked_fn=self.refresh)
 
                 self._floor_label = ui.Label("")
 
                 if self._doors:
                     ui.Spacer(height=8)
                     ui.Label("Landing doors (outer)", style={"font_size": 14})
-                    ui.Label("Manual override (optional).", word_wrap=True)
-                    with ui.HStack(spacing=8):
-                        ui.Button(
-                            "Open floor 0",
-                            clicked_fn=lambda: self._on_door(0, True),
-                        )
-                        ui.Button(
-                            "Close floor 0",
-                            clicked_fn=lambda: self._on_door(0, False),
-                        )
-                    with ui.HStack(spacing=8):
-                        ui.Button(
-                            "Open floor 1",
-                            clicked_fn=lambda: self._on_door(1, True),
-                        )
-                        ui.Button(
-                            "Close floor 1",
-                            clicked_fn=lambda: self._on_door(1, False),
-                        )
+                    ui.Label(
+                        "Manual override — each button toggles open/close.",
+                        word_wrap=True,
+                    )
+                    self._btn_toggle_floor0 = ui.Button(
+                        "Open floor 0 outer",
+                        clicked_fn=lambda: self._on_toggle_door(0),
+                    )
+                    self._btn_toggle_floor1 = ui.Button(
+                        "Open floor 1 outer",
+                        clicked_fn=lambda: self._on_toggle_door(1),
+                    )
 
                     ui.Spacer(height=8)
                     ui.Label("Car doors (inner)", style={"font_size": 14})
-                    ui.Label("Manual override (optional).", word_wrap=True)
-                    with ui.HStack(spacing=8):
-                        ui.Button(
-                            "Open inner",
-                            clicked_fn=lambda: self._on_car_door(True),
-                        )
-                        ui.Button(
-                            "Close inner",
-                            clicked_fn=lambda: self._on_car_door(False),
-                        )
+                    self._btn_toggle_inner = ui.Button(
+                        "Open inner",
+                        clicked_fn=self._on_toggle_car_door,
+                    )
 
                     self._door_status_label = ui.Label("")
 
@@ -217,13 +247,14 @@ class ElevatorTestPanel:
                 )
         self.refresh()
 
-    def _on_car_door(self, open_doors: bool) -> None:
+    def _on_toggle_car_door(self) -> None:
         if not self._doors:
             return
         if self._doors.is_busy():
             if self._door_status_label:
                 self._door_status_label.text = "Wait for trip or motion to finish"
             return
+        open_doors = not self._doors.is_car_open()
         if open_doors:
             result = self._doors.request_open_car()
         else:
@@ -236,13 +267,14 @@ class ElevatorTestPanel:
                 self._door_status_label.text = f"Inner doors {action}"
         self.refresh()
 
-    def _on_door(self, floor: int, open_doors: bool) -> None:
+    def _on_toggle_door(self, floor: int) -> None:
         if not self._doors:
             return
         if self._doors.is_busy():
             if self._door_status_label:
                 self._door_status_label.text = "Wait for trip or motion to finish"
             return
+        open_doors = not self._doors.is_floor_open(floor)
         if open_doors:
             result = self._doors.request_open_floor(floor)
         else:
