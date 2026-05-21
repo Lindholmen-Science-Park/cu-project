@@ -99,7 +99,7 @@ source/extensions/younite.elevator_test_extension/
     ├── elevator_service.py       # cab Z travel (ease-in-out cubic)
     ├── landing_door_service.py   # per-floor outer doors (persistent controllers)
     ├── elevator_car_door_service.py  # inner car doors
-    ├── door_pair_controller.py   # shared X translate kinematics for door pairs
+    ├── door_pair_controller.py   # door kinematics (2 legs) + progress speed (last 5% decel)
     └── elevator_door_coordinator.py    # sync + automated floor trips
 ```
 
@@ -121,11 +121,53 @@ source/extensions/younite.elevator_test_extension/
 
 ## Doors (`DoorPairController`)
 
-Shared linear timeline for both leaves on **local X** (`EditContext` session writes):
+Shared motion for each door pair (landing outer + car inner) on **local X** via `EditContext` session writes. Animation is **two separate layers** — not one eased curve from closed to open.
 
-- **Lead-then-both**: door1 moves to middle first, then both move to open/closed together.
-- **Landing stops** (`LANDING_DOOR_STOPS`): door1 closed `19.18064`, middle `19.6866`, open `20.21453`; door2 closed/open `19.6866` / `20.21453`.
-- **Car stops** (`CAR_DOOR_STOPS`): door1 closed `0.20815`, middle `-0.21415`, open `-0.7779`; door2 closed `-0.29805`, open `-0.82825`.
+### Layer 1 — Kinematics (shape): piecewise linear, two legs
+
+Progress `p` runs **0 → 1** per open/close. Positions come from `sample_open` / `sample_close` — linear lerp within each leg. `lead_fraction` (~0.49 for current stops) is derived from door1 travel distances (closed→middle vs middle→open).
+
+**Opening**
+
+| Leg | Progress | Door 1 | Door 2 |
+|-----|----------|--------|--------|
+| 1 — lead | `0 … lead_fraction` | closed → middle | held at closed |
+| 2 — together | `lead_fraction … 1` | middle → open | closed → open |
+
+**Closing** (reverse order)
+
+| Leg | Progress | Door 1 | Door 2 |
+|-----|----------|--------|--------|
+| 1 — together | `0 … (1 − lead_fraction)` | open → middle | open → closed |
+| 2 — lead | `(1 − lead_fraction) … 1` | middle → closed | held at closed |
+
+No easing is applied in this layer — only straight interpolation between configured X stops.
+
+### Layer 2 — Timing (speed): one rule for the full move
+
+Progress is **not** `elapsed / duration`. Each frame in `DoorPairController.update()`:
+
+```text
+progress += (dt / door_travel_duration_sec) × speed_multiplier
+```
+
+| Progress range | `speed_multiplier` |
+|----------------|-------------------|
+| **0% → 95%** | **1.0** (constant — linear wall-clock motion) |
+| **95% → 100%** | **`max(0.06, (1 − rem)⁴)`** where `rem` is 0→1 through that last 5% slice |
+
+Tuning constants in `door_pair_controller.py`: `_DECEL_FINAL_FRACTION = 0.05`, `_DECEL_MIN_SPEED = 0.06`.
+
+Because progress slows only in the last 5%, total open/close may run **slightly longer** than `door_travel_duration_sec` (2s default) — intentional crawl into the stop, similar to real elevator doors.
+
+**Cab vs doors:** cab uses ease-in-out cubic over the full Z move (`ElevatorService`); doors use the piecewise-linear + last-5% decel model above.
+
+### Stop values
+
+- **Landing** (`LANDING_DOOR_STOPS`): door1 closed `19.18064`, middle `19.6866`, open `20.21453`; door2 closed/open `19.6866` / `20.21453`.
+- **Car** (`CAR_DOOR_STOPS`): door1 closed `0.20815`, middle `-0.21415`, open `-0.7779`; door2 closed `-0.29805`, open `-0.82825`.
+
+### Service wiring
 
 `LandingDoorService` keeps **one persistent `DoorPairController` per floor** (do not recreate per request — breaks close-after-open state).
 

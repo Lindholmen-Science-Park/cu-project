@@ -1,10 +1,13 @@
-"""Linear two-panel door motion (door 1 leads, then both together)."""
+"""Two-panel door motion (door 1 leads, then both together; decel on final leg)."""
 
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
 _POS_EPS = 1e-4
 _SYNC_EPS = 0.08
+# Last fraction of total travel where speed ramps down into the stop (real doors stay linear until ~here).
+_DECEL_FINAL_FRACTION = 0.05
+_DECEL_MIN_SPEED = 0.06
 
 
 @dataclass(frozen=True)
@@ -27,6 +30,19 @@ def _lead_fraction(stops: DoorPairStops) -> float:
     if total <= 1e-9:
         return 0.5
     return lead / total
+
+
+def _progress_speed(progress: float, opening: bool, lead_frac: float) -> float:
+    """Full speed until the last ~5% of travel, then rapid decel into the stop."""
+    del opening, lead_frac
+    p = max(0.0, min(1.0, float(progress)))
+    decel_start = 1.0 - _DECEL_FINAL_FRACTION
+    if p <= decel_start:
+        return 1.0
+    rem = (p - decel_start) / _DECEL_FINAL_FRACTION
+    rem = max(0.0, min(1.0, rem))
+    # Steep drop in the last 5% (quartic — stays near 1.0 until rem is high).
+    return max(_DECEL_MIN_SPEED, (1.0 - rem) ** 4)
 
 
 def sample_open(u: float, stops: DoorPairStops, lead_frac: float) -> Tuple[float, float]:
@@ -164,7 +180,7 @@ class DoorPairController:
             return {"error": "doors already open"}
         self._anim = {
             "opening": True,
-            "elapsed": 0.0,
+            "progress": 0.0,
             "duration": self.travel_duration_sec,
         }
         return {"ok": True, "action": "open"}
@@ -176,7 +192,7 @@ class DoorPairController:
             return {"error": "doors already closed"}
         self._anim = {
             "opening": False,
-            "elapsed": 0.0,
+            "progress": 0.0,
             "duration": self.travel_duration_sec,
         }
         return {"ok": True, "action": "close"}
@@ -199,18 +215,22 @@ class DoorPairController:
             return False
 
         anim = self._anim
-        duration = anim["duration"]
-        anim["elapsed"] += max(0.0, float(dt))
-        u = 1.0 if duration <= 0 else min(1.0, anim["elapsed"] / duration)
+        duration = max(1e-9, float(anim["duration"]))
+        progress = float(anim["progress"])
+
+        if progress < 1.0:
+            speed = _progress_speed(progress, bool(anim["opening"]), self.lead_fraction)
+            progress = min(1.0, progress + (max(0.0, float(dt)) / duration) * speed)
+            anim["progress"] = progress
 
         if anim["opening"]:
-            x1, x2 = sample_open(u, self.stops, self.lead_fraction)
+            x1, x2 = sample_open(progress, self.stops, self.lead_fraction)
         else:
-            x1, x2 = sample_close(u, self.stops, self.lead_fraction)
+            x1, x2 = sample_close(progress, self.stops, self.lead_fraction)
 
         self._set_pair_x(x1, x2)
 
-        if u < 1.0:
+        if progress < 1.0:
             return True
 
         self._is_open = bool(anim["opening"])
