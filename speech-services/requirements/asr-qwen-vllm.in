@@ -1,0 +1,5 @@
+# Qwen3-ASR vLLM serving runtime seed.
+# Model weights are downloaded later by Phase 3, not during environment setup.
+# This stays separate from the official qwen-asr runtime because vLLM can impose
+# a different dependency surface.
+vllm

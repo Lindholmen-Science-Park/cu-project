@@ -1,0 +1,96 @@
+# Goteverse Speech Services
+
+Production-shaped sidecar services for the Goteverse AI agent speech path.
+These services run outside Omniverse Kit. The browser will call `/speech/v1`
+directly, then submit final transcripts through the existing `ai.agent.request`
+text event.
+
+This skeleton intentionally does not install or run ASR/TTS models yet.
+
+## Local Environment
+
+Use WSL2 Ubuntu or native Linux for speech service and model development.
+Windows remains useful for browser microphone testing, Chrome/Edge testing,
+NVIDIA driver/WSL CUDA setup, and Omniverse Kit workflows.
+
+Current local assumptions:
+
+- Gateway Python: 3.12
+- Chatterbox runtime Python: 3.14, isolated by `scripts/sync_runtime_env.sh`
+- Package/environment manager: `uv`
+- Gateway port: `8088`
+- Frontend dev origin: `http://localhost:5173`
+- Future RTX 5070 Ti model testing should use recent NVIDIA drivers and
+  CUDA 12.8-compatible PyTorch/runtime builds.
+
+Create the local environment:
+
+```bash
+cd speech-services
+uv sync --all-groups
+```
+
+Run the gateway:
+
+```bash
+uv run uvicorn gateway.app:app --reload --host 127.0.0.1 --port 8088
+```
+
+Check the skeleton API:
+
+```bash
+curl http://127.0.0.1:8088/speech/v1/health/live
+curl http://127.0.0.1:8088/speech/v1/health/ready
+curl http://127.0.0.1:8088/speech/v1/capabilities
+curl http://127.0.0.1:8088/speech/v1/metrics
+```
+
+Create and smoke-test the local runtime profiles:
+
+```bash
+scripts/sync_runtime_env.sh cuda-smoke
+scripts/sync_runtime_env.sh asr-qwen
+scripts/sync_runtime_env.sh asr-qwen-vllm
+scripts/sync_runtime_env.sh asr-whisper
+scripts/sync_runtime_env.sh tts-chatterbox
+```
+
+These commands install runtime packages only. They do not download model
+weights, voice files, benchmark recordings, or generated audio.
+
+Exact package versions from the local setup are recorded in:
+
+- `requirements/cuda-smoke.lock.txt`
+- `requirements/asr-qwen.lock.txt`
+- `requirements/asr-qwen-vllm.lock.txt`
+- `requirements/asr-whisper.lock.txt`
+- `requirements/tts-chatterbox.lock.txt`
+
+## Layout
+
+```text
+speech-services/
+  gateway/      public /speech/v1 FastAPI app
+  asr/          ASR worker interface and stub
+  tts/          TTS worker interface and stub
+  shared/       config, logging, metrics, response models
+  benchmarks/   future quality/latency benchmark harness
+  docker/       future container/runtime assets
+  requirements/ runtime profile seeds and lock snapshots
+  scripts/      environment recording and smoke-test helpers
+  tests/        skeleton API tests
+```
+
+## Model Artifact Policy
+
+Do not commit model weights, voice files, generated audio, microphone
+recordings, temporary uploads, virtual environments, caches, or downloaded
+model artifacts. Keep them in ignored local directories and pin exact versions
+or checksums in documentation before production use.
+
+Initial model candidates to wire later:
+
+- STT primary: Qwen3-ASR
+- STT fallbacks/baselines: KB-Whisper and Whisper large-v3-turbo
+- TTS primary: Chatterbox Multilingual
+- TTS fallback: Piper

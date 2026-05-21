@@ -1,0 +1,6 @@
+# Chatterbox/Piper TTS runtime environment seed.
+# Voice references and Piper voice files are added later, not during environment setup.
+# Use Python 3.14 for the local RTX 50-series setup because chatterbox-tts
+# 0.1.7 pins torch==2.6.0 on Python <3.14, while Python >=3.14 allows the
+# torch>=2.9 line that can resolve to CUDA 12.8 wheels.
+chatterbox-tts

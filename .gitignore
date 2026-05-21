@@ -24,3 +24,28 @@ kit-app-template-main/source/data/Assets/Elevator/
 # Local scratch / temp folders (never commit vendored wheels or one-off experiments).
 _tmp_*/
 
+# Speech service local environments, model artifacts, uploads, generated media, and caches.
+speech-services/.venv/
+speech-services/.venv-*/
+speech-services/.cache/
+speech-services/.pytest_cache/
+speech-services/.ruff_cache/
+speech-services/.mypy_cache/
+speech-services/.coverage
+speech-services/htmlcov/
+speech-services/**/__pycache__/
+speech-services/**/*.py[cod]
+speech-services/.env
+speech-services/models/
+speech-services/model-cache/
+speech-services/voice-assets/
+speech-services/voices/
+speech-services/generated-audio/
+speech-services/audio-cache/
+speech-services/tmp/
+speech-services/uploads/
+speech-services/downloads/
+speech-services/reports/local/
+speech-services/benchmarks/recordings/
+speech-services/benchmarks/raw/
+speech-services/benchmarks/generated/
