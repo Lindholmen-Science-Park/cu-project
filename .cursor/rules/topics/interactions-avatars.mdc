@@ -155,7 +155,8 @@ Fully data-driven — no code changes needed:
 3. **interactions.json**: add a single entry with `npcConfig` that includes **`avatarAsset`**: a path relative to `source/data/` (e.g. `Assets/Avatars/Red.usda`). Optional **`collider`**: `{ "translate": [x,y,z], "scale": [x,y,z] }` in **stage units**; if omitted, humanoid defaults match the former authored Red box (`translate` `[0, 90, 0]`, `scale` `[30, 90, 20]`). Kit-only keys (`avatarAsset`, `collider`, `npcSpawnMeters`, `spawnPointPrimName`, `skipNpcSpawn`, `npcSpawnForwardLocalZ`) are **not** sent to the web (`avatarChat.open`, `npcNearestUpdate`).
 4. **Portrait image**: place in `source/data/Assets/Avatars/` — frontend discovers it automatically via glob
 5. **NPC spawn (teleport / bird-eye magnet)** — see § Avatar-attached NPC spawn point below. Map markers / `teleportToSpawnpoint` can target the spawn either by its **prim name** (`PlayerSpawnPoint_Red`) or its **full prim path** (`/World/Red/PlayerSpawnPoint_Red`).
-6. **Chat background** (optional): place SVG/PNG in `src/features/streaming/overlays/avatarChat/backgrounds/`
+6. **NavMesh exclusion** — automatic for NPCs with `avatarAsset`: `register_avatar_nav_exclusion` + `ensure_avatar_nav_exclusion(primPath)` place one POI-style `NavMeshVolume` `Exclude` on `navigation_layer.usda` (rectangular cutout, not a disc mesh). See `avatar-red-asset.mdc` § NavMesh exclusion for lifecycle, tuning, and pitfalls.
+7. **Chat background** (optional): place SVG/PNG in `src/features/streaming/overlays/avatarChat/backgrounds/`
 
 ### Example interactions.json entry for an NPC
 

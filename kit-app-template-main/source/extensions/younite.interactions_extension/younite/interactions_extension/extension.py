@@ -153,6 +153,14 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
 
         self._subscribe_events()
         self._subscribe_stage_events()
+        try:
+            from .services.kit_services.avatar_nav_exclusion import (
+                subscribe_avatar_nav_exclusion_events,
+            )
+
+            subscribe_avatar_nav_exclusion_events(self._subs)
+        except Exception:
+            pass
         self._start_update_loop()
 
         try:

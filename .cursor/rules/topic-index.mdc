@@ -59,7 +59,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **PhysX CCT movement** (WASD/joystick, on-demand CCT, jump, Composer UI suppression) → `cct-movement.mdc`
 - **Touch/drag look** (pointer drag rotation, touchLookDelta, invert toggle) → `touch-look.mdc`
 - **POI teleportation** ("Take Me There", seats/exits/restrooms, camera_local_yaw_deg) → `poi-teleport.mdc`
-- **Red avatar asset** (Red.usda, SkelAnimation time samples, scene length alignment) → `avatar-red-asset.mdc`
+- **Red avatar asset** (Red.usda, SkelAnimation time samples, scene length alignment, runtime NavMesh Exclude cutout) → `avatar-red-asset.mdc`
 
 ## Interactions & Content
 

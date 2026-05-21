@@ -293,6 +293,40 @@ def attach_coin_payload(
         print(f"[interactions] coin: attach_coin_payload failed for {prim_path}: {ex}")
 
 
+def _apply_navmesh_exclude_on_asset_root(prim_path: str) -> None:
+    """Exclude the loaded avatar payload meshes from NavMesh baking."""
+    try:
+        import omni.usd
+        from pxr import Sdf, Usd
+
+        stage = omni.usd.get_context().get_stage()
+        if stage is None:
+            return
+        session_layer = stage.GetSessionLayer()
+        if session_layer is None:
+            return
+
+        asset_root_path = f"{prim_path}/World"
+        asset_prim = stage.GetPrimAtPath(asset_root_path)
+        if not asset_prim or not asset_prim.IsValid():
+            return
+
+        with Usd.EditContext(stage, session_layer):
+            spec = session_layer.GetPrimAtPath(Sdf.Path(asset_root_path))
+            if spec is None:
+                spec = Sdf.CreatePrimInLayer(session_layer, Sdf.Path(asset_root_path))
+            if spec is None:
+                return
+            schemas = list(spec.apiSchemas.prependedItems)
+            if "NavMeshExcludeAPI" not in schemas:
+                schemas.insert(0, "NavMeshExcludeAPI")
+                spec.apiSchemas.prependedItems = schemas
+    except Exception as ex:
+        print(
+            f"[interactions] npc: NavMeshExcludeAPI on asset root failed for {prim_path}: {ex}"
+        )
+
+
 def attach_npc_payload(prim_path: str, npc_cfg: dict, *, data_root) -> None:
     """Session-layer character payload + invisible Collider (humanoid defaults)."""
     asset_rel = str(npc_cfg.get("avatarAsset") or "").strip()
@@ -316,7 +350,19 @@ def attach_npc_payload(prim_path: str, npc_cfg: dict, *, data_root) -> None:
         collider_scale=(sx, sy, sz),
         purpose_label="npc",
     )
+    _apply_navmesh_exclude_on_asset_root(prim_path)
     create_or_update_npc_spawn_point(prim_path, npc_cfg)
+    try:
+        from ..avatar_nav_exclusion import (
+            ensure_avatar_nav_exclusion,
+            register_avatar_nav_exclusion,
+        )
+
+        register_avatar_nav_exclusion(prim_path)
+        # Place volume before bake; Y is refined on navmeshDualBakeComplete + one rebake.
+        ensure_avatar_nav_exclusion(prim_path, request_rebake=False)
+    except Exception as ex:
+        print(f"[interactions] npc: avatar nav exclusion skipped for {prim_path}: {ex}")
 
 
 def create_or_update_npc_spawn_point(avatar_prim_path: str, npc_cfg: dict) -> None:
