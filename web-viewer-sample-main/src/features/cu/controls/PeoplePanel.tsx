@@ -34,12 +34,20 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
     }, [onClose]);
 
     return (
-        <div
-            className={`cu-people-panel cu-people-card cu-world-settings-panel${overviewTimeOnly ? ' cu-people-card--overview-time-only' : ''}`}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="cu-world-settings-title"
-        >
+        <div className="cu-people-overlay">
+            <button
+                type="button"
+                className="cu-people-overlay__backdrop"
+                aria-label={t('common.close')}
+                onClick={onClose}
+            />
+            <div
+                className={`cu-people-panel cu-people-card cu-world-settings-panel${overviewTimeOnly ? ' cu-people-card--overview-time-only' : ''}`}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="cu-world-settings-title"
+                onClick={(e) => e.stopPropagation()}
+            >
             <div className="cu-weather-inner">
                 <div className="cu-weather-container">
                     <div className="cu-world-settings-header">
@@ -116,6 +124,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
                     </div>
                     )}
                 </div>
+            </div>
             </div>
         </div>
     );
