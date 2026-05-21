@@ -235,6 +235,181 @@ Integrating this rig into Goteverse would need new USD placement, shortcut confi
 
 ---
 
+## Optional physics colliders (local experiment — not in repo)
+
+The **default** elevator test is **transform-only**: cab and doors move via the extension on `GLOBAL_EVENT_UPDATE`; **Play off** is the normal workflow. No `omni.physx` dependency, no rigid bodies.
+
+Use this section when you need **collision geometry** (raycasts, NavMesh blockers, future picking) on a **local copy** of the scene — **not** to simulate passengers or dynamic objects riding the cab.
+
+### Scope (collider-only)
+
+| Do | Don't |
+|----|-------|
+| Kinematic rigid bodies on **moving** roots (cab, each landing door) | Dynamic rigid bodies on the cab floor |
+| Static mesh colliders on shaft / fixed geometry | Motors, forces, or PhysX to drive cab travel |
+| Extension continues to write `xformOp:translate` | Visible proxy collision boxes (use existing mesh colliders) |
+| **Play off** for panel testing | Passenger glue, surface velocity, mass/damping hacks |
+
+**Inner car doors**: put mesh colliders on `elevator_car_door_1/2` **under** `elevator_car` — one kinematic RB on the car is enough (doors inherit cab Z + their own X from the extension).
+
+**Never edit** `elevator_edit.usdc` for physics; author colliders in a **scene `.usda` layer** (`over` blocks) so the payload stays clean.
+
+### Quick replicate (~15 min)
+
+1. **Copy the scene** in `Assets/Elevator/`:
+   - `elevator_test_scene.usda` → `elevator_test_scene_colliders.usda` (or a sublayer — same folder, same payload ref).
+
+2. **Add a physics scene** under `/World` (reference the shared template used elsewhere in the repo):
+   ```usda
+   def "physicsScene" (
+       prepend references = @../../physics/physics_scene.usda@
+   )
+   {
+   }
+   ```
+
+3. **Static colliders** (collision API only — no rigid body) on fixed meshes, e.g.:
+   - `elevator_edit/elevator_shaft/SOLID` — `PhysicsCollisionAPI`, `PhysxTriangleMeshCollisionAPI`, `physics:approximation = "none"`.
+
+4. **Kinematic rigid bodies** on prims the extension animates:
+   - `elevator_car` — `PhysicsRigidBodyAPI`, `physics:kinematicEnabled = 1`, `physics:rigidBodyEnabled = 1`.
+   - Each `floor_*_landing_door_*` — same kinematic RB on the door **root** Xform (they slide on X independently).
+   - Mesh colliders on the door/car-floor mesh prims (`_51004587V004`, `C51494265V003`, etc.) as **children** of those roots.
+
+5. **Optional launch script** (local only, do not commit unless productizing):
+   ```bat
+   set "YOUNITE_KIT_EXTRA_ARGS=--enable younite.elevator_test_extension"
+   set "YOUNITE_SCENE_NAME=elevator_test_scene_colliders"
+   cd kit-app-template-main && call start_composer.bat && cd ..
+   ```
+   `auto_load_mastah.py` already resolves scenes under `Assets/Elevator/`.
+
+6. **Verify**: open with the colliders scene, run floor trips with **Play off** — motion should match `elevator_test_scene`. Press **Play** only if you need live PhysX colliders during sim (see below).
+
+### Composer UI shortcut
+
+Instead of hand-editing USD, you can select mesh prims in Composer → **Add → Physics → Collider** (and **Rigid Body → Kinematic** on moving roots). Save the scene `.usda`; keep overrides on the scene layer, not inside `elevator_edit.usdc`.
+
+### Play on vs Play off
+
+| Mode | Use when |
+|------|----------|
+| **Play off** | Panel trips, door choreography, authoring — **recommended default** |
+| **Play on** | Something else in the stage needs PhysX colliders updated every sim step (character controller, overlap queries during sim) |
+
+With **collider-only** and **no dynamic passengers**, the extension does **not** need physics hooks in the repo. Kinematic colliders follow USD transforms when the sim runs; if Play-on sync ever drifts, the fix is a small **pre-step** hook (`omni.physx` subscribe, re-write current cab/door transforms) — that was prototyped and **reverted**; re-add only if Play-on testing shows misaligned colliders.
+
+### What we tried and dropped (don't repeat)
+
+- **Dynamic test cube** on the cab floor — moving kinematic platforms + dynamic stacks cause stop hops; irrelevant if there are no passengers.
+- **`convexHull` on the car floor mesh** — colliders failed silently; use `approximation = "none"` on authored meshes.
+- **Per-object passenger glue / overlap damp** — not needed for collider-only scope.
+
+### Landing door closed positions (colliders scene)
+
+If outer doors look misaligned in a physics copy, match closed X to `LANDING_DOOR_STOPS` in `landing_door_service.py` (`door1` closed `19.18064`, `door2` closed `19.6866`) via scene-layer `over` on each landing door root.
+
+---
+
+## Future: robot rider — friction vs coupling vs hybrid
+
+This rig is intended as a **separate** basis for robot teach-in / sim (lobby → cab → ride → exit). It is **not** tied to Goteverse NavMesh, auto-mover, or production navigation shortcuts.
+
+**Cab motion stays the same in all modes:** kinematic + Python script (`ElevatorService` + door controllers). Never drive the cab with motors, forces, or dynamic rigid-body simulation.
+
+### Three ride phases
+
+| Phase | Who moves the robot | Elevator |
+|-------|---------------------|----------|
+| **Approach** (lobby → cab) | Robot controller / physics (dynamic) | Idle, doors open |
+| **Ride** (floor trip) | Coupling, friction, or hybrid (see below) | Script moves cab Z |
+| **Exit** (cab → lobby) | Robot controller / physics again | Stopped, doors open |
+
+During **approach** and **exit**, the robot is a normal dynamic agent. During **ride**, something must make the robot follow the cab — that is a deliberate design choice, not an accident of PhysX.
+
+### Cab occupancy (who rides?)
+
+Use an invisible **trigger volume** on the car floor (overlap box, slightly above the floor mesh) or an explicit teach UI **Start ride** flag:
+
+- Object enters volume → `on_cab = true`
+- Object leaves → `on_cab = false`
+- Trip starts with `on_cab` → that object is the **rider** for this trip (dynamic detection — not hard-coded to one prim)
+
+While **riding**, pause the robot’s own locomotion (wheels/joints); only the cab + coupler move the base. Re-enable locomotion after doors open at destination.
+
+### Option A — Coupling (reliable ride; games/sim default)
+
+**Not a hack** — this is how most games handle moving platforms (Unreal “moving base”, Unity platform velocity, Source `MOVETYPE_PUSH`, parent-for-cutscene).
+
+While `on_cab` and trip is **moving**:
+
+- **Delta**: each frame add `(cab_pos_now − cab_pos_last)` to rider world transform, or
+- **Parent**: attach rider under `elevator_car` for the trip; unparent at stop (preserve world pose)
+
+Implement in **one module** (e.g. `ride_coupler.py`) — not scattered across `extension.py` / `elevator_service.py`:
+
+```text
+ride_coupler.on_frame(cab_prim, rider_prim, on_cab, trip_moving)
+  → if on_cab and trip_moving: apply delta OR manage parent/unparent
+```
+
+**Best for:** deterministic teach/replay, no hop at stop, stakeholder demos that must “just work”.
+
+### Option B — Friction / contact-only (physical fidelity)
+
+Stakeholders may ask for **real contact** (wheels on floor, slip, push forces). Valid goal — different acceptance criteria than Option A.
+
+**Scene (local colliders copy — see section above):**
+
+- Cab: **kinematic** RB + floor mesh collider (`approximation = "none"` — not `convexHull` on floor mesh)
+- Rider: **dynamic** RB or articulation; wheel/foot colliders; sane mass; low restitution material on floor + feet
+- Physics scene: stabilization, bounded `maxDepenetrationVelocity` if needed
+
+**Extension (required for friction experiments):**
+
+- `omni.physx` **pre-step** hook: advance cab pose, write kinematic transform **before** PhysX integrates (prototyped then reverted — re-add when testing friction)
+- **Play on** during robot sim
+
+**What friction is good for:** drive-on, stand/walk on floor, horizontal slip, loading forces.
+
+**Known pain points (even in commercial engines):** vertical stop → penetration correction → **hop/jitter** (~15 cm observed on a test cube); non-deterministic run-to-run; wheeled robots need heavy tuning.
+
+### Option C — Hybrid (often satisfies both camps)
+
+Common when the requirement is “physical” but stops must be clean:
+
+1. **Approach / exit:** full friction + robot controller on cab floor
+2. **Ride:** friction for horizontal contact **or** “on cab” detection; **add cab delta / platform velocity to rider** during vertical move (Unreal-style moving base)
+3. **Stop:** brief linear/angular damp on rider only, or gentler cab ease — optional mitigation if hop remains
+
+Document the requirement explicitly:
+
+> Rider follows cab via contact/friction where possible; **platform motion inheritance** allowed for vertical trip/stops if friction alone fails acceptance.
+
+### Choosing a mode
+
+| Requirement | Prefer |
+|-------------|--------|
+| Teach replay bit-identical | Coupling (A); record pose in cab frame for playback |
+| Wheel–floor contact, slip, forces | Friction (B) or hybrid (C) |
+| No hop at floor landing | Coupling (A) or hybrid (C) |
+| Pure friction, no coupling | Budget tuning time; slower cab ease; accept stop mitigation |
+
+### Code layout when robot work starts
+
+Keep the current extension as **ElevatorDriver** only. Add alongside (not inside) door services:
+
+```text
+ride_coupler.py       # delta or parent; single entry point
+cab_occupancy.py      # trigger overlap or teach UI → on_cab
+# optional later:
+physics_pre_step.py   # cab/door sync before PhysX (friction/hybrid only)
+```
+
+**Do not** rely on passive friction to carry the rider unless that path is explicitly chosen and tested; do not mix coupling hacks into `ElevatorService` transform writes.
+
+---
+
 ## Related
 
 - **Navigation shortcuts** (production elevator hops): `shortcuts.mdc`
