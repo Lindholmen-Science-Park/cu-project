@@ -98,16 +98,18 @@ class PlayerInputController:
         # In bird-eye view the camera angle is locked, so drag = pan, not look.
         bird_eye_touch_active = False
         if self._input_enabled and self._is_bird_eye() and self._touch_look:
-            t_yaw, t_pitch = self._touch_look.consume_delta()
-            if abs(t_yaw) > 1e-6 or abs(t_pitch) > 1e-6:
+            pan_f, pan_r = self._touch_look.tick_bird_eye_pan(dt)
+            if (
+                abs(pan_f) > 1e-6
+                or abs(pan_r) > 1e-6
+                or (
+                    hasattr(self._touch_look, "is_bird_eye_coasting")
+                    and self._touch_look.is_bird_eye_coasting()
+                )
+            ):
                 bird_eye_touch_active = True
-                # Map-pan "grab the world" style:
-                #   drag left  → player moves right (world slides left under finger)
-                #   drag up    → player moves down  (world slides up under finger)
-                # i.e. the player moves opposite to the drag direction so the
-                # ground feels anchored to the cursor/finger.
-                movement_state["forward"] = -float(t_pitch)
-                movement_state["right"] = -float(t_yaw)
+                movement_state["forward"] = -float(pan_f)
+                movement_state["right"] = -float(pan_r)
                 movement_state["_bird_eye_touch_drag"] = True
 
         if self._movement_callback:
@@ -125,8 +127,6 @@ class PlayerInputController:
         # switches back to first-person.
         if self._is_bird_eye():
             self._desktop.consume_mouse_delta()
-            if self._touch_look and not bird_eye_touch_active:
-                self._touch_look.consume_delta()
             return
 
         try:

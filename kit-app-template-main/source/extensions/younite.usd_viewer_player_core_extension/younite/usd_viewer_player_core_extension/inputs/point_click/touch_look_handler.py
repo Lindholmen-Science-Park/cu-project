@@ -1,26 +1,28 @@
 from __future__ import annotations
 
-import math
 import time
 from typing import List, Optional, Tuple
+
+from .ease_helpers import apply_exponential_coast
 
 
 class TouchLookHandler:
     """
-    Consumes ``touchLookDelta`` events from the web side (touch-drag or
-    mouse-drag on the stream viewport) and accumulates yaw/pitch deltas.
+    Consumes ``touchLookDelta`` / ``touchLookEnd`` from the web stream viewport.
 
-    Used alongside point-and-click navigation: a quick tap triggers a pick
-    request (handled on the web side), while a hold-and-drag sends pixel
-    deltas here for camera rotation.
-
-    ``touchLookEnd`` (sent on pointer-up after a drag) arms exponential
-    velocity decay so first-person look eases to a stop instead of snapping.
+    First-person: drag look + post-release coast on camera yaw/pitch.
+    Bird-eye: drag pan + brief post-release coast (forward/right analog).
     """
 
-    ACTIVE_TIMEOUT_S: float = 0.15  # drag "active" if a delta arrived within this window
-    COAST_DECAY_PER_SEC: float = 22.5  # higher = faster stop (~1/3 prior coast length at 7.5)
-    COAST_STOP_VEL: float = 0.35  # deg/s — below this, coast ends
+    ACTIVE_TIMEOUT_S: float = 0.15
+
+    # First-person look coast (higher decay = shorter glide)
+    COAST_DECAY_PER_SEC: float = 12.0
+    COAST_STOP_VEL: float = 0.25
+
+    # Bird-eye map pan coast — very short (higher decay = shorter glide)
+    BIRD_EYE_COAST_DECAY_PER_SEC: float = 95.0
+    BIRD_EYE_COAST_STOP_VEL: float = 0.18
 
     def __init__(self, *, sensitivity: float = 0.15):
         self._sensitivity = float(sensitivity)
@@ -28,9 +30,14 @@ class TouchLookHandler:
         self._delta_pitch = 0.0
         self._subs: List[object] = []
         self._last_delta_time: float = 0.0
+
         self._coast_vel_yaw: float = 0.0
         self._coast_vel_pitch: float = 0.0
         self._coast_armed: bool = False
+
+        self._be_coast_forward: float = 0.0
+        self._be_coast_right: float = 0.0
+        self._be_coast_armed: bool = False
 
     def start(self) -> None:
         try:
@@ -64,13 +71,15 @@ class TouchLookHandler:
                     self._last_delta_time = time.monotonic()
                     if abs(dx) > 1e-6 or abs(dy) > 1e-6:
                         self._coast_armed = False
-                        self._coast_vel_yaw = 0.0
-                        self._coast_vel_pitch = 0.0
+                        self._be_coast_armed = False
+                        self._clear_fp_coast()
+                        self._clear_be_coast()
                 except Exception:
                     pass
 
             def _on_touch_look_end(_evt):
                 self._coast_armed = True
+                self._be_coast_armed = True
 
             self._subs.append(
                 ed.observe_event(
@@ -94,46 +103,40 @@ class TouchLookHandler:
 
     def stop(self) -> None:
         self._subs = []
-        self._clear_coast()
+        self._clear_fp_coast()
+        self._clear_be_coast()
         self._coast_armed = False
+        self._be_coast_armed = False
 
-    def _clear_coast(self) -> None:
+    def _clear_fp_coast(self) -> None:
         self._coast_vel_yaw = 0.0
         self._coast_vel_pitch = 0.0
 
+    def _clear_be_coast(self) -> None:
+        self._be_coast_forward = 0.0
+        self._be_coast_right = 0.0
+
     def is_coasting(self) -> bool:
-        return (
-            self._coast_armed
-            and (
-                abs(self._coast_vel_yaw) > self.COAST_STOP_VEL
-                or abs(self._coast_vel_pitch) > self.COAST_STOP_VEL
-            )
+        return self._coast_armed and (
+            abs(self._coast_vel_yaw) > self.COAST_STOP_VEL
+            or abs(self._coast_vel_pitch) > self.COAST_STOP_VEL
+        )
+
+    def is_bird_eye_coasting(self) -> bool:
+        return self._be_coast_armed and (
+            abs(self._be_coast_forward) > self.BIRD_EYE_COAST_STOP_VEL
+            or abs(self._be_coast_right) > self.BIRD_EYE_COAST_STOP_VEL
         )
 
     def is_active(self) -> bool:
-        """True while dragging or while release coast is still running."""
         if self._last_delta_time == 0.0:
-            return self.is_coasting()
+            return self.is_coasting() or self.is_bird_eye_coasting()
         dragging = (time.monotonic() - self._last_delta_time) < self.ACTIVE_TIMEOUT_S
-        return dragging or self.is_coasting()
-
-    def consume_delta(self) -> Tuple[float, float]:
-        """
-        Returns accumulated (yaw_delta, pitch_delta) and resets drag accumulators.
-        Does not apply release coast — use for bird-eye pan only.
-        """
-        yaw = float(self._delta_yaw)
-        pitch = float(self._delta_pitch)
-        self._delta_yaw = 0.0
-        self._delta_pitch = 0.0
-        return yaw, pitch
+        return dragging or self.is_coasting() or self.is_bird_eye_coasting()
 
     def tick(self, dt: float) -> Tuple[float, float]:
-        """
-        First-person look: drag deltas this frame plus optional post-release coast.
-        """
+        """First-person look: drag + short release coast."""
         dt = max(float(dt or 0.0), 1.0 / 240.0)
-
         drag_yaw = float(self._delta_yaw)
         drag_pitch = float(self._delta_pitch)
         self._delta_yaw = 0.0
@@ -144,18 +147,56 @@ class TouchLookHandler:
             self._coast_vel_pitch = drag_pitch / dt
             return drag_yaw, drag_pitch
 
-        if not self._coast_armed or not self.is_coasting():
+        if not self._coast_armed:
             return 0.0, 0.0
 
-        coast_yaw = self._coast_vel_yaw * dt
-        coast_pitch = self._coast_vel_pitch * dt
-        decay = math.exp(-float(self.COAST_DECAY_PER_SEC) * dt)
-        self._coast_vel_yaw *= decay
-        self._coast_vel_pitch *= decay
-        if abs(self._coast_vel_yaw) < self.COAST_STOP_VEL:
-            self._coast_vel_yaw = 0.0
-        if abs(self._coast_vel_pitch) < self.COAST_STOP_VEL:
-            self._coast_vel_pitch = 0.0
-        if not self.is_coasting():
+        cy, self._coast_vel_yaw, active_y = apply_exponential_coast(
+            self._coast_vel_yaw,
+            dt,
+            decay_per_sec=self.COAST_DECAY_PER_SEC,
+            stop_vel=self.COAST_STOP_VEL,
+        )
+        cp, self._coast_vel_pitch, active_p = apply_exponential_coast(
+            self._coast_vel_pitch,
+            dt,
+            decay_per_sec=self.COAST_DECAY_PER_SEC,
+            stop_vel=self.COAST_STOP_VEL,
+        )
+        if not (active_y or active_p):
             self._coast_armed = False
-        return coast_yaw, coast_pitch
+        return cy, cp
+
+    def tick_bird_eye_pan(self, dt: float) -> Tuple[float, float]:
+        """
+        Bird-eye map pan: returns (forward, right) analog for movement_state.
+        Sign flip to grab-the-world is applied in PlayerInputController.
+        """
+        dt = max(float(dt or 0.0), 1.0 / 240.0)
+        drag_forward = float(self._delta_pitch)
+        drag_right = float(self._delta_yaw)
+        self._delta_yaw = 0.0
+        self._delta_pitch = 0.0
+
+        if abs(drag_forward) > 1e-6 or abs(drag_right) > 1e-6:
+            self._be_coast_forward = drag_forward / dt
+            self._be_coast_right = drag_right / dt
+            return drag_forward, drag_right
+
+        if not self._be_coast_armed:
+            return 0.0, 0.0
+
+        cf, self._be_coast_forward, active_f = apply_exponential_coast(
+            self._be_coast_forward,
+            dt,
+            decay_per_sec=self.BIRD_EYE_COAST_DECAY_PER_SEC,
+            stop_vel=self.BIRD_EYE_COAST_STOP_VEL,
+        )
+        cr, self._be_coast_right, active_r = apply_exponential_coast(
+            self._be_coast_right,
+            dt,
+            decay_per_sec=self.BIRD_EYE_COAST_DECAY_PER_SEC,
+            stop_vel=self.BIRD_EYE_COAST_STOP_VEL,
+        )
+        if not (active_f or active_r):
+            self._be_coast_armed = False
+        return cf, cr

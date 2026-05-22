@@ -80,6 +80,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         let pinchStartLevel = 1.0;
         let zoomLevel = 1.0;
         let twistLastAngleRad: number | null = null;
+        let twistActiveInPinch = false;
 
         const sendZoomLevel = (level: number) => {
             const clamped = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, level));
@@ -95,6 +96,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             if (!isFinite(deltaDeg) || Math.abs(deltaDeg) < 0.05) return;
             try {
                 sendCustomMessage('birdEyeYawDelta', { deltaDeg });
+                twistActiveInPinch = true;
             } catch {}
         };
 
@@ -139,6 +141,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                     pinchStartDist = Math.max(1, Math.hypot(dx, dy));
                     pinchStartLevel = zoomLevel;
                     twistLastAngleRad = angleBetweenRad(pts[0], pts[1]);
+                    twistActiveInPinch = false;
                     evt.preventDefault();
                     return;
                 }
@@ -221,6 +224,10 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 twistLastAngleRad = null;
             }
             if (endedPinch) {
+                if (isBirdEye && twistActiveInPinch) {
+                    sendCustomMessage('birdEyeYawEnd', {});
+                }
+                twistActiveInPinch = false;
                 return;
             }
             if (evt.pointerId !== activePointerId) return;
@@ -231,7 +238,12 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             isRotateDrag = false;
             try { video.releasePointerCapture(evt.pointerId); } catch {}
 
-            if (wasRotateDrag) return;
+            if (wasRotateDrag) {
+                if (isBirdEye) {
+                    sendCustomMessage('birdEyeYawEnd', {});
+                }
+                return;
+            }
             if (wasDragging) {
                 // Arm Kit-side release coast for stream drag-look (not placed-cam / map twist).
                 if (

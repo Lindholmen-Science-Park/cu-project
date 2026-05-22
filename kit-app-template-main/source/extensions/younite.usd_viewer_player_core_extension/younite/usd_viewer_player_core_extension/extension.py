@@ -87,7 +87,7 @@ class PlayerCoreExtension(omni.ext.IExt):
         self._point_click_mover = PointClickAutoMover(
             route_id="player",
             arrive_threshold=50.0,
-            turn_rate_deg_per_s=140.0,
+            turn_rate_deg_per_s=124.0,
             get_stage=lambda: __import__("omni.usd").usd.get_context().get_stage(),
             get_player_path=lambda: getattr(self, "_player_character_path", None) or "/World/PlayerCharacter",
             get_camera_path=lambda: getattr(self, "_camera_path", None) or f"{getattr(self, '_player_character_path', '/World/PlayerCharacter')}/first_person_camera",
@@ -118,6 +118,7 @@ class PlayerCoreExtension(omni.ext.IExt):
                 "birdEyeFrameRestore",
                 "birdEyeZoomLevel",
                 "birdEyeYawDelta",
+                "birdEyeYawEnd",
                 "birdEyePanFocusWorld",
             ):
                 try:
@@ -153,7 +154,7 @@ class PlayerCoreExtension(omni.ext.IExt):
                     from younite.messaging_core_extension.message_utils import normalize_event_payload
                     pl = normalize_event_payload(getattr(evt, "payload", None) or {})
                     delta = pl.get("deltaDeg", pl.get("delta", pl.get("dyawDeg", 0.0)))
-                    self._bird_eye_yaw.apply_delta(float(delta))
+                    self._bird_eye_yaw.queue_delta(float(delta))
                 except Exception as e:
                     print(f"[player_core] birdEyeYawDelta handler failed: {e}")
 
@@ -201,11 +202,25 @@ class PlayerCoreExtension(omni.ext.IExt):
                     order=0,
                 )
             )
+            def _on_yaw_end(_evt):
+                try:
+                    self._bird_eye_yaw.arm_coast()
+                except Exception as e:
+                    print(f"[player_core] birdEyeYawEnd handler failed: {e}")
+
             self._bird_eye_frame_subs.append(
                 _ed.observe_event(
                     observer_name="younite.usd_viewer_player_core_extension/birdEyeYawDelta",
                     event_name="birdEyeYawDelta",
                     on_event=_on_yaw_delta,
+                    order=0,
+                )
+            )
+            self._bird_eye_frame_subs.append(
+                _ed.observe_event(
+                    observer_name="younite.usd_viewer_player_core_extension/birdEyeYawEnd",
+                    event_name="birdEyeYawEnd",
+                    on_event=_on_yaw_end,
                     order=0,
                 )
             )

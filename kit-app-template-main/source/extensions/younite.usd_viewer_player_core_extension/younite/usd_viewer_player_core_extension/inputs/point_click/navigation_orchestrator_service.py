@@ -3,6 +3,9 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from .ease_helpers import ease_scale_remaining
+
+
 
 @dataclass
 class NavigationState:
@@ -50,8 +53,10 @@ class NavigationOrchestratorService:
     """
 
     FACE_LOOK_AHEAD_DIST: float = 800.0
-    FACE_TURN_RATE: float = 200.0      # deg/s — smooth rotation when facing a new route
+    FACE_TURN_RATE: float = 175.0      # deg/s peak — scaled by angular ease below
     FACE_TURN_DONE_THRESHOLD: float = 0.5  # snap to exact target within this angle (degrees)
+    FACE_TURN_EASE_ZONE_DEG: float = 44.0
+    FACE_TURN_EASE_MIN_SCALE: float = 0.34
 
     def __init__(
         self,
@@ -72,6 +77,7 @@ class NavigationOrchestratorService:
         self._state = NavigationState()
         self._face_turn_target: Optional[float] = None
         self._face_turn_sub: Optional[Any] = None
+        self._face_turn_initial_remaining: float = 0.0
 
     def get_manual_input_enabled(self) -> bool:
         """Whether input processing should be enabled.
@@ -214,21 +220,12 @@ class NavigationOrchestratorService:
                 except Exception:
                     pass
                 if payload.get("faceDirection") and payload.get("success"):
+                    # Guided routes (seat_nav, restrooms, POI directions, etc.)
+                    # need this initial face-before-walk. Generic ground
+                    # point-click uses auto-mover look-ahead only (no
+                    # faceDirection on the player route).
                     try:
-                        # When auto-move is already active, the per-frame
-                        # face-turn animation fights ``PointClickAutoMover``
-                        # for the camera's yaw — they both subscribe to
-                        # ``GLOBAL_EVENT_UPDATE`` and write ``RotateXYZ[1]``
-                        # each tick, so whichever observer is registered
-                        # last wins. That intermittently leaves the camera
-                        # locked on the face-turn's fixed snapshot target
-                        # (captured from ``polyline[0] → look-ahead`` at
-                        # dispatch time) while the character starts walking
-                        # off along a different bearing. Snap instantly in
-                        # that case and let the auto-mover's smoothed
-                        # look-ahead take over from frame one.
-                        snap_instant = bool(self._state.auto_move)
-                        self._face_route_direction(payload, snap_instant=snap_instant)
+                        self._face_route_direction(payload)
                     except Exception:
                         pass
 
@@ -482,17 +479,8 @@ class NavigationOrchestratorService:
         except Exception:
             pass
 
-    def _face_route_direction(self, payload: Dict[str, Any], *, snap_instant: bool = False) -> None:
-        """Rotate the camera to face the direction of a newly calculated route.
-
-        When ``snap_instant`` is True we bypass the animated per-frame
-        turn (see ``_start_face_turn`` / ``_on_face_turn_update``) and
-        write the target yaw in one shot. This is used on resume-style
-        dispatches where the point-click auto-mover is already active
-        and will take over per-frame rotation via its look-ahead smoother
-        — the animated face-turn would otherwise fight it and leave the
-        camera locked on a stale target for the first frames of the walk.
-        """
+    def _face_route_direction(self, payload: Dict[str, Any]) -> None:
+        """Rotate the camera to face the direction of a newly calculated route (eased)."""
         points = payload.get("points")
         if not isinstance(points, list) or len(points) < 2:
             return
@@ -533,13 +521,7 @@ class NavigationOrchestratorService:
                     parent_yaw = float(rot_op.Get()[0])
 
             target_yaw = world_yaw - parent_yaw
-            if snap_instant:
-                # Drop any in-flight animated turn first so it doesn't
-                # keep writing its stale target over our instant snap.
-                self._stop_face_turn()
-                self._apply_yaw_instant(target_yaw)
-            else:
-                self._start_face_turn(target_yaw)
+            self._start_face_turn(target_yaw)
         except Exception:
             pass
 
@@ -547,9 +529,34 @@ class NavigationOrchestratorService:
     # Smooth face-turn helpers
     # ------------------------------------------------------------------
 
+    def _capture_face_turn_span(self, target_yaw: float) -> None:
+        """Store initial angular span for ease-in/out on the face-turn."""
+        try:
+            import omni.usd
+            from pxr import UsdGeom
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                self._face_turn_initial_remaining = 180.0
+                return
+            cam_path = self._get_camera_path()
+            cam_prim = stage.GetPrimAtPath(str(cam_path))
+            if not (cam_prim and cam_prim.IsValid()):
+                self._face_turn_initial_remaining = 180.0
+                return
+            cam_xf = UsdGeom.Xformable(cam_prim)
+            cam_rot = cam_xf.GetRotateXYZOp() or cam_xf.AddRotateXYZOp()
+            cur_rot = cam_rot.Get()
+            cur_yaw = float(cur_rot[1]) if cur_rot else 0.0
+            delta = (float(target_yaw) - cur_yaw + 180.0) % 360.0 - 180.0
+            self._face_turn_initial_remaining = max(abs(float(delta)), 1.0)
+        except Exception:
+            self._face_turn_initial_remaining = 180.0
+
     def _start_face_turn(self, target_yaw: float) -> None:
         """Begin (or retarget) a smooth camera rotation toward *target_yaw*."""
         self._face_turn_target = target_yaw
+        self._capture_face_turn_span(target_yaw)
         if self._face_turn_sub is not None:
             return
         try:
@@ -569,6 +576,7 @@ class NavigationOrchestratorService:
     def _stop_face_turn(self) -> None:
         self._face_turn_target = None
         self._face_turn_sub = None
+        self._face_turn_initial_remaining = 0.0
 
     def _apply_yaw_instant(self, yaw: float) -> None:
         """Fallback: set camera yaw and sync movement controller in one shot."""
@@ -640,7 +648,13 @@ class NavigationOrchestratorService:
                 self._stop_face_turn()
                 return
 
-            max_step = self.FACE_TURN_RATE * dt
+            ease_scale = ease_scale_remaining(
+                abs(delta),
+                self._face_turn_initial_remaining,
+                zone=self.FACE_TURN_EASE_ZONE_DEG,
+                min_scale=self.FACE_TURN_EASE_MIN_SCALE,
+            )
+            max_step = self.FACE_TURN_RATE * dt * ease_scale
             if abs(delta) > max_step:
                 delta = max_step if delta > 0.0 else -max_step
             new_yaw = cur_yaw + delta

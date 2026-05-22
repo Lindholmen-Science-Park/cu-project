@@ -32,11 +32,12 @@ This file documents three tightly-coupled behaviors that all share the same cons
 
 ```
 Frontend pointer drag on #remote-video
-  → sendCustomMessage('touchLookDelta', { dx, dy })
-    → Kit TouchLookHandler accumulates yaw/pitch deltas
+  → sendCustomMessage('touchLookDelta', { dx, dy }) while dragging
+  → sendCustomMessage('touchLookEnd', {}) on pointer-up after pan drag
+    → Kit TouchLookHandler — drag + post-release pan coast (bird-eye branch)
       → PlayerInputController.update() — branches on view type:
-          * firstPerson: deltas → camera RotateXYZ  (look)
-          * birdEye:    deltas → movement_state["forward"] / ["right"]  (pan)
+          * firstPerson: tick(dt) → camera RotateXYZ  (look + short coast)
+          * birdEye:    tick_bird_eye_pan(dt) → movement_state forward/right (brief coast)
             → BirdEyeUsdTranslateMover.drive() — writes player prim translate
 ```
 
@@ -69,6 +70,17 @@ This is the standard mobile-map convention: the world feels anchored to the fing
 ### Throughput tuning
 
 `bird_eye_speed_multiplier = 8.0` inside `BirdEyeUsdTranslateMover.drive()` is the only knob distinguishing bird-eye pan speed from first-person walking speed. Changing it scales pan speed without affecting WASD / joystick pace.
+
+### Post-release pan coast
+
+On pointer-up after a pan drag, the web sends **`touchLookEnd`** (same event as first-person drag-look). `TouchLookHandler` arms **`_be_coast_armed`** and `PlayerInputController` keeps calling **`tick_bird_eye_pan(dt)`** until velocity decays — much shorter than FP look coast:
+
+| Constant (`touch_look_handler.py`) | Default | Compare to FP |
+|---|---|---|
+| `BIRD_EYE_COAST_DECAY_PER_SEC` | `95.0` | Very short glide; FP look uses `12.0` (longer) |
+| `BIRD_EYE_COAST_STOP_VEL` | `0.18` | FP uses `0.25` deg/s |
+
+Decay math: `ease_helpers.apply_exponential_coast`. Rotation drag / two-finger twist do **not** send `touchLookEnd` for coast — they use **`birdEyeYawEnd`** (§2b).
 
 ---
 
@@ -156,21 +168,29 @@ Decomposition is ambiguous when the body's pitch is near ±90°. The bird-eye sp
 ### Lifecycle
 
 ```
-Web pointer pipeline (AppStream.tsx, bird-eye only):
+Web pointer pipeline (`useRemoteVideoPointerGestures.ts`, bird-eye only):
   Two fingers down                → twistLastAngleRad = atan2(p2 - p1)
-  Two-finger move                 → angle delta → sendCustomMessage('birdEyeYawDelta', { deltaDeg })
-                                  → pinch distance → birdEyeZoomLevel (existing pipeline)
+  Two-finger move                 → angle delta → birdEyeYawDelta; pinch → birdEyeZoomLevel
+  Two-finger lift (pinch end)     → birdEyeYawEnd if twist moved this gesture
   Middle mouse / Shift+LMB drag   → dx * 0.4°/px → birdEyeYawDelta
-  Pointer up / cancel             → twistLastAngleRad = null
+  Rotate-drag pointer up          → birdEyeYawEnd
 
-Kit: BirdEyeYawService.apply_delta(delta_deg)
-  - guards on viewType === "birdEye"
-  - wraps accumulator into (-180, 180]
-  - lazily captures baseline body Euler on first call
-  - writes Decompose(Ry(total_yaw) * baseline) into body's RotateXYZ
+Kit (`extension.py`):
+  birdEyeYawDelta → BirdEyeYawService.queue_delta(deg)
+  birdEyeYawEnd   → BirdEyeYawService.arm_coast()
+
+PlayerUpdateLoop each frame:
+  BirdEyeYawService.tick(dt) — apply queued delta, then optional post-release coast
+
+`BirdEyeYawService.apply_delta` / baseline / gimbal guard unchanged; coast tuning:
+
+| Constant | Default |
+|---|---|
+| `COAST_DECAY_PER_SEC` | `95.0` (very short glide) |
+| `COAST_STOP_VEL_DEG_S` | `1.2` |
 
 SettingsWatchers on view-type change:
-  - yaw.snap_restore() → restore baseline Euler, drop accumulator
+  - yaw.snap_restore() → restore baseline Euler, drop accumulator + coast
 ```
 
 ### Sensitivity & sign conventions
@@ -287,9 +307,10 @@ The route polyline geometry is always Kit's `first → last` path; only the icon
 |---|---|---|
 | `birdEyeFrameTarget` | Web → Kit | Begin cinematic tilt-down animation |
 | `birdEyeFrameRestore` | Web → Kit | Animate back to the spawn pitch |
-| `touchLookDelta` | Web → Kit | Pointer drag deltas — FP camera look (`tick` + coast); bird-eye map pan (`consume_delta`, no coast) |
-| `touchLookEnd` | Web → Kit | Pointer-up after stream drag — arms first-person release coast only (`touch-look.mdc`) |
-| `birdEyeYawDelta` | Web → Kit | `{ deltaDeg }` — incremental map rotation (twist / middle mouse / Shift+LMB); see §2b |
+| `touchLookDelta` | Web → Kit | Pointer drag — FP look (`tick`) or bird-eye pan (`tick_bird_eye_pan`) |
+| `touchLookEnd` | Web → Kit | Pointer-up after pan/look drag — arms FP look coast + bird-eye pan coast (`touch-look.mdc`) |
+| `birdEyeYawDelta` | Web → Kit | `{ deltaDeg }` — incremental map rotation while twisting / rotate-dragging |
+| `birdEyeYawEnd` | Web → Kit | Pointer-up after twist or rotate-drag — arms map rotation release coast |
 | `birdEyeZoomLevel` | Web → Kit | `{ level }` — pinch / wheel zoom (focalLength) |
 | `birdEyePanFocusWorld` | Web → Kit | `{ worldPos: [x,y,z] }` — pan rig so target lies on view-center ray (bird-eye only; see §5) |
 
@@ -302,7 +323,8 @@ No outbound events from the framer — the tilt is fire-and-forget from the pane
 | File | Role |
 |---|---|
 | `bird_eye_framer.py` | Cinematic tilt animation service (frame / restore / snap_restore / update). Read-modify-write on RotateXYZ to preserve yaw component |
-| `bird_eye_yaw_service.py` | Map rotation service — `apply_delta(deg)` composes a world-Y yaw onto the player body's `RotateXYZ` Euler (Decompose of `Ry(total) * baseline`). `snap_restore()` restores the captured baseline on view-type change |
+| `bird_eye_yaw_service.py` | Map rotation — `queue_delta` / `tick(dt)` + post-release coast (`arm_coast` on `birdEyeYawEnd`); `apply_delta` composes world-Y yaw onto body `RotateXYZ` |
+| `inputs/point_click/ease_helpers.py` | Shared smoothstep + exponential coast for pan, yaw, walk, face-turn |
 | `bird_eye_usd_translate_mover.py` | Bird-eye drag-pan mover; computes camera-relative XZ basis from `ComputeLocalToWorldTransform` (automatically follows yaw — no extra wiring needed) |
 | `player_input_controller.py` | Branches touch-look deltas into pan vs. look based on view type; applies "grab the world" sign inversion in the bird-eye branch |
 | `runtime/update_loop.py` | Per-frame hub: `payload["dt"]` → input controller + `framer.update(dt)` + auto-mover (see `events-api.mdc` § Delta time) |

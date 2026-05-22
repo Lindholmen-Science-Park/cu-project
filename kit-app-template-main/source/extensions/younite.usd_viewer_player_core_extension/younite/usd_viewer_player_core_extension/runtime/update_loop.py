@@ -82,6 +82,13 @@ class PlayerUpdateLoop:
             except Exception:
                 pass
 
+            try:
+                yaw_svc = getattr(h, "_bird_eye_yaw", None)
+                if yaw_svc and hasattr(yaw_svc, "tick"):
+                    yaw_svc.tick(dt)
+            except Exception:
+                pass
+
             # If manual movement is active, cancel any running point&click auto-move path.
             try:
                 manual_active = bool(getattr(h, "_manual_move_active", False))

@@ -27,7 +27,7 @@ Uses `routeId = "exit_nav"` (same pattern as seat navigation with `"seat_nav"`).
 1. Web requests `navmeshRoutesToExitsRequest` (empty payload) → Kit discovers exits, returns top 5 sorted.
 2. User **hovers** exit in widget → visual highlight (CSS).
 3. User **clicks** exit → web sends `navmeshRouteCalculate` with `routeId: 'exit_nav'`, `endpointPath: '/World/exit_point_XX'`, `drawPath: true`. Since the route ID is not `player`/`default`, `face_direction=True` is set automatically.
-4. On the first successful waypoint dispatch, the player's camera instantly turns to face the route direction (`faceDirection` flag in `navmeshRouteWaypoints` payload, handled by `NavigationOrchestratorService._face_route_direction()`). Periodic recalculations do not trigger this. Path spheres appear.
+4. On the first successful waypoint dispatch, the player's camera smoothly turns to face the route direction (`faceDirection` in `navmeshRouteWaypoints` → `NavigationOrchestratorService._face_route_direction()`). Periodic recalculations do not trigger this. Path spheres appear.
 5. User clicks **"Move to ..."** button → web sends `navigationStateSet` with `autoMove: true`, `routeId: 'exit_nav'`. Auto-mover follows waypoints.
 6. Kit sends `autoMoveStatus { routeId: 'exit_nav', reason: 'arrived'|'cancelled' }` → web clears state.
 
@@ -156,9 +156,9 @@ When a non-player route (e.g. `exit_nav`, `seat_nav`, `poi_nav`, `quiet_zone_nav
 2. Computes world-space yaw, converts to camera-local by subtracting the player capsule's parent yaw
 3. Starts a **per-frame smooth rotation** (`_start_face_turn`) toward the target yaw
 
-**Smooth face-turn** (`_start_face_turn` / `_on_face_turn_update` in `navigation_orchestrator_service.py`): Subscribes to `GLOBAL_EVENT_UPDATE` and each frame applies a rate-limited rotation step toward the target (`max_step = FACE_TURN_RATE * dt`). Reads **`event.payload["dt"]`** (see `events-api.mdc` § Delta time) — not `event.dt`. Constants: `FACE_TURN_RATE` (200 deg/s) and `FACE_TURN_DONE_THRESHOLD` (0.5 deg). When the camera is within the threshold, it snaps to the exact target and unsubscribes. Falls back to instant snap (`_apply_yaw_instant`) if the per-frame subscription fails. The movement controller's internal yaw is synced every frame via `_sync_controller_yaw` to prevent snap-back. This mirrors the `PointClickAutoMover`'s rate-limited turning (in `auto_mover.py`, same `point_click` folder) but with a fixed target (no exponential smoothing needed since the target doesn't move). Walking auto-move `dt` is supplied by `PlayerUpdateLoop` — see `cct-movement.mdc` § Frame delta time.
+**Smooth face-turn** (`_start_face_turn` / `_on_face_turn_update` in `navigation_orchestrator_service.py`): Subscribes to `GLOBAL_EVENT_UPDATE`; each frame applies `max_step = FACE_TURN_RATE * dt * ease_scale` with angular ease (`FACE_TURN_EASE_*`). Reads **`event.payload["dt"]`** (see `events-api.mdc` § Delta time). Constants: **`FACE_TURN_RATE`** (175 deg/s peak), **`FACE_TURN_DONE_THRESHOLD`** (0.5 deg). Falls back to instant snap (`_apply_yaw_instant`) if subscription setup fails. **`_sync_controller_yaw`** every frame prevents snap-back.
 
-**Key file**: `younite.usd_viewer_player_core_extension/.../inputs/point_click/navigation_orchestrator_service.py` — methods: `_face_route_direction`, `_start_face_turn`, `_on_face_turn_update`, `_stop_face_turn`, `_apply_yaw_instant`, `_sync_controller_yaw`. For comparison, the point-and-click walking turn is in `auto_mover.py` (`PointClickAutoMover.update`) — same folder — which uses look-ahead + exponential smoothing (`YAW_SMOOTH_FACTOR`) + rate limiting (`turn_rate_deg_per_s`).
+**Key file**: `navigation_orchestrator_service.py` — `_face_route_direction`, `_start_face_turn`, … For **walking** turn while auto-moving, see `auto_mover.py` — look-ahead + `YAW_SMOOTH_FACTOR` (0.095) + `YAW_TURN_EASE_*` + `turn_rate_deg_per_s` (124); see `cct-movement.mdc`.
 
 **Not triggered by**: periodic recalculations, cost/area updates, point-and-click player routes.
 
