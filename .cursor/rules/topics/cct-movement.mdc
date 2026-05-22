@@ -145,6 +145,16 @@ All **USD-translate** movement (point-and-click auto-move, bird-eye drag-pan, ci
 
 WASD/joystick **first-person CCT** is different: `FirstPersonCctMover` writes `control_state.inputs` and PhysX integrates on the physics timestep (not this loop's `dt`). Face-turn before a route (`navigation_orchestrator_service._on_face_turn_update`) has its own `GLOBAL_EVENT_UPDATE` subscription and uses the same `payload["dt"]` read.
 
+### Auto-move ease-in / ease-out
+
+`PointClickAutoMover` scales each frame's walk time budget (and yaw turn rate) by a **smoothstep** factor from distance along the route (XZ polyline):
+
+- **`EASE_IN_ZONE_DISTANCE_CM`** (default 120) — acceleration ramp at start; capped to 15% of route length on very short paths.
+- **`EASE_OUT_ZONE_DISTANCE_CM`** (default 450) — deceleration ramp at end; capped to 25% of route length.
+- **`EASE_MIN_SPEED_SCALE`** (default 0.12) — floor so the character never fully freezes at t=0.
+
+Applies to all auto-move / point-and-click walking on navmesh and OSM polylines (same code path).
+
 ## Movement speed
 
 The UI speed slider affects all movement modes: **WASD**, **joystick** (CCT-based), **point-and-click** (auto-mover), and **bird-eye** (direct USD translate).
@@ -154,7 +164,7 @@ The UI speed slider affects all movement modes: **WASD**, **joystick** (CCT-base
 | Mode | Where speed is read | Mechanism |
 |------|-------------------|-----------|
 | WASD / Joystick | `ControlState.speed` | CCT's built-in `update_movement` reads `state.speed * dt` each **physics** step |
-| Point-and-click | `_movement_speed_multiplier` | `PointClickAutoMover.update(dt)` — time budget `dt` × `get_speed_multiplier()` × base **300 cm/s** (frame-rate independent when `dt` comes from payload) |
+| Point-and-click | `_movement_speed_multiplier` | `PointClickAutoMover.update(dt)` — time budget `dt` × ease scale × `get_speed_multiplier()` × base **300 cm/s**; **120 cm** ease-in, **450 cm** ease-out (smoothstep, min 12% speed) |
 | Bird-eye | `_movement_speed_multiplier` | `BirdEyeUsdTranslateMover.drive(dt=…)` — `move_speed * dt` × base 10000 cm/s × bird-eye multiplier |
 
 ### CCT speed initialization

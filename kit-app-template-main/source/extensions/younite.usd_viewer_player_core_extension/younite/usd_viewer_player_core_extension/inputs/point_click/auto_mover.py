@@ -18,14 +18,20 @@ class PointClickAutoMover:
     - Consumes normalized `navigationStateSet` + `navmeshRouteWaypoints` payloads from the orchestrator.
     - On update(dt), walks along the navmesh polyline and smoothly rotates camera yaw via look-ahead.
 
-    Anti-jitter features:
+    Anti-jitter / comfort features:
       1. Look-ahead direction (camera aims further along the path, not just the next point)
       2. Exponential smoothing on camera target yaw (low-pass filter)
+      3. Asymmetric ease on walk speed and turn rate (~120 cm ease-in, ~450 cm ease-out, XZ)
     """
 
     # --- Tuning constants (class-level so they're easy to tweak) ---
     LOOK_AHEAD_DIST: float = 800.0      # How far ahead to aim the camera (stage units)
     YAW_SMOOTH_FACTOR: float = 0.08     # Exponential smoothing alpha (0 = no change, 1 = instant)
+    # Asymmetric ease along the route (XZ distance). Ramps between EASE_MIN_SPEED_SCALE
+    # and full speed; ease-in is shorter (snappy start), ease-out longer (soft stop).
+    EASE_IN_ZONE_DISTANCE_CM: float = 120.0
+    EASE_OUT_ZONE_DISTANCE_CM: float = 450.0
+    EASE_MIN_SPEED_SCALE: float = 0.12
 
     def __init__(
         self,
@@ -76,6 +82,7 @@ class PointClickAutoMover:
         self._user_looking: bool = False  # True while user is swiping the camera
         self._arrival_aabb_min: Optional[Tuple[float, float, float]] = None
         self._arrival_aabb_max: Optional[Tuple[float, float, float]] = None
+        self._route_total_len_xz: float = 0.0
 
     def start(self) -> None:
         # Subscription ownership is in NavigationOrchestratorService.
@@ -93,6 +100,7 @@ class PointClickAutoMover:
         self._smoothed_yaw = None
         self._arrival_aabb_min = None
         self._arrival_aabb_max = None
+        self._route_total_len_xz = 0.0
         # Do NOT force-enable manual input here; that is controlled by navigation state / UI.
         if was_active and self._on_complete:
             try:
@@ -200,6 +208,8 @@ class PointClickAutoMover:
             )
 
             self._waypoints = waypoints
+            if not same_path or self._route_total_len_xz <= 1e-6:
+                self._route_total_len_xz = self._polyline_length_xz(waypoints)
 
             # Optional per-segment speed multipliers. Length must match
             # `len(waypoints) - 1`; otherwise we drop them and default to
@@ -297,6 +307,65 @@ class PointClickAutoMover:
         dx = a[0] - b[0]
         dz = a[2] - b[2]
         return math.sqrt(dx * dx + dz * dz)
+
+    @classmethod
+    def _smoothstep01(cls, t: float) -> float:
+        t = max(0.0, min(1.0, float(t)))
+        return t * t * (3.0 - 2.0 * t)
+
+    def _polyline_length_xz(self, waypoints: List[Tuple[float, float, float]]) -> float:
+        total = 0.0
+        for i in range(1, len(waypoints)):
+            total += self._dist_xz(waypoints[i - 1], waypoints[i])
+        return total
+
+    def _traveled_xz(
+        self,
+        pos_x: float,
+        pos_z: float,
+        idx: int,
+    ) -> float:
+        """XZ distance along the polyline from the first waypoint to *pos*."""
+        wps = self._waypoints
+        if len(wps) < 2:
+            return 0.0
+        idx = max(0, min(int(idx), len(wps)))
+        traveled = 0.0
+        for i in range(1, idx):
+            traveled += self._dist_xz(wps[i - 1], wps[i])
+        if idx >= 1:
+            seg_start = wps[idx - 1]
+            traveled += self._dist_xz(
+                seg_start,
+                (float(pos_x), float(seg_start[1]), float(pos_z)),
+            )
+        return traveled
+
+    def _ease_speed_scale(self, traveled_xz: float, total_xz: float) -> float:
+        """
+        Ease-in at route start and ease-out near the end (smoothstep on XZ distance).
+        Uses separate ramp lengths for acceleration vs deceleration.
+        Returns a multiplier in [EASE_MIN_SPEED_SCALE, 1.0] applied to this frame's walk budget.
+        """
+        total = float(total_xz)
+        if total <= 1e-6:
+            return 1.0
+        floor = float(self.EASE_MIN_SPEED_SCALE)
+
+        zone_in = min(float(self.EASE_IN_ZONE_DISTANCE_CM), total * 0.15)
+        if zone_in <= 1e-6:
+            ease_in = 1.0
+        else:
+            ease_in = floor + (1.0 - floor) * self._smoothstep01(traveled_xz / zone_in)
+
+        remaining = max(0.0, total - float(traveled_xz))
+        zone_out = min(float(self.EASE_OUT_ZONE_DISTANCE_CM), total * 0.25)
+        if zone_out <= 1e-6:
+            ease_out = 1.0
+        else:
+            ease_out = floor + (1.0 - floor) * self._smoothstep01(remaining / zone_out)
+
+        return max(floor, min(1.0, ease_in * ease_out))
 
     def _look_ahead_direction(
         self,
@@ -463,7 +532,13 @@ class PointClickAutoMover:
             # speed multipliers compose correctly when the budget spans
             # multiple segments — each segment consumes
             # ``seg_len / (base_speed * seg_mult)`` of the budget.
-            time_budget = float(dt)
+            traveled_xz = self._traveled_xz(pos_x, pos_z, idx)
+            total_xz = float(self._route_total_len_xz)
+            if total_xz <= 1e-6 and len(self._waypoints) >= 2:
+                total_xz = self._polyline_length_xz(self._waypoints)
+                self._route_total_len_xz = total_xz
+            ease_scale = self._ease_speed_scale(traveled_xz, total_xz)
+            time_budget = float(dt) * ease_scale
             seg_speeds = self._segment_speeds
 
             while time_budget > 1e-6 and idx < len(self._waypoints):
@@ -613,7 +688,7 @@ class PointClickAutoMover:
 
                         # Rate-limited rotation toward the smoothed target
                         delta = (target_yaw - cur_yaw + 180.0) % 360.0 - 180.0
-                        max_step = float(self._turn_rate) * float(dt)
+                        max_step = float(self._turn_rate) * float(dt) * ease_scale
                         if abs(delta) > max_step:
                             delta = max_step if delta > 0.0 else -max_step
                         new_yaw = cur_yaw + delta
