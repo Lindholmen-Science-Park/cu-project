@@ -7,6 +7,7 @@ import avatarChatSendDarkSvg from '@icons/chat/Send-dark.svg';
 import cuListSvg from '@icons/search-bar/List.svg';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
 import { useDocumentDarkMode } from '../../../cu/hooks/useDocumentDarkMode';
+import { useVisualViewportInsets } from '../../hooks/useVisualViewportInsets';
 import { useChat, useControl } from '../../contexts';
 import { sendMessage } from '../../messaging';
 import {
@@ -170,6 +171,16 @@ const AvatarChatOverlayInner: React.FC = () => {
     const [avatarMicRecording, setAvatarMicRecording] = useState(false);
     const [ttsPlayingMessageIndex, setTtsPlayingMessageIndex] = useState<number | null>(null);
     const isDarkMode = useDocumentDarkMode();
+    const visualViewport = useVisualViewportInsets();
+    const fixedViewportStyle = useMemo(
+        () => ({
+            top: visualViewport.top,
+            left: visualViewport.left,
+            width: visualViewport.width,
+            height: visualViewport.height,
+        }),
+        [visualViewport.top, visualViewport.left, visualViewport.width, visualViewport.height],
+    );
     /** Dark mode: Lemon press — luokka + flushSync, ei pelkkä :active (selain voi jättää :active jumiin). */
     const [pressedQuickActionId, setPressedQuickActionId] = useState<string | null>(null);
 
@@ -460,11 +471,23 @@ const AvatarChatOverlayInner: React.FC = () => {
         });
     };
 
+    const keyboardOpenClass = visualViewport.keyboardLikelyOpen
+        ? ' avatar-chat--keyboard-open'
+        : '';
+
     return (
         <>
-            <div className={`avatar-chat-backdrop${hideBackdrop ? ' avatar-chat-backdrop--solid' : ''}`} onClick={handleBackdropClick} />
+            <div
+                className={`avatar-chat-backdrop${hideBackdrop ? ' avatar-chat-backdrop--solid' : ''}${keyboardOpenClass}`}
+                style={fixedViewportStyle}
+                onClick={handleBackdropClick}
+            />
             {chatBgUrl && (
-                <div className="avatar-chat-character-bg" aria-hidden="true">
+                <div
+                    className={`avatar-chat-character-bg${keyboardOpenClass}`}
+                    style={fixedViewportStyle}
+                    aria-hidden="true"
+                >
                     <img
                         src={chatBgUrl}
                         alt=""
@@ -508,7 +531,11 @@ const AvatarChatOverlayInner: React.FC = () => {
                     onClick={onClose}
                 />
             )}
-            <div className={`avatar-chat-container${hideBackdrop ? ' avatar-chat-container--above-controls' : ''}`} onClick={handleBackdropClick}>
+            <div
+                className={`avatar-chat-container${hideBackdrop ? ' avatar-chat-container--above-controls' : ''}${keyboardOpenClass}`}
+                style={fixedViewportStyle}
+                onClick={handleBackdropClick}
+            >
                 <div
                     ref={sheetRef}
                     className="avatar-chat-sheet"
