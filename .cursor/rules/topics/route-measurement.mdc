@@ -156,13 +156,18 @@ When a non-player route (e.g. `exit_nav`, `seat_nav`, `poi_nav`, `quiet_zone_nav
 2. Computes world-space yaw, converts to camera-local by subtracting the player capsule's parent yaw
 3. Starts a **per-frame smooth rotation** (`_start_face_turn`) toward the target yaw
 
-**Smooth face-turn** (`_start_face_turn` / `_on_face_turn_update` in `navigation_orchestrator_service.py`): Subscribes to `GLOBAL_EVENT_UPDATE`; each frame applies `max_step = FACE_TURN_RATE * dt * ease_scale` with angular ease (`FACE_TURN_EASE_*`). Reads **`event.payload["dt"]`** (see `events-api.mdc` § Delta time). Constants: **`FACE_TURN_RATE`** (175 deg/s peak), **`FACE_TURN_DONE_THRESHOLD`** (0.5 deg). Falls back to instant snap (`_apply_yaw_instant`) if subscription setup fails. **`_sync_controller_yaw`** every frame prevents snap-back.
+**Smooth face-turn** (`_start_face_turn` / `_on_face_turn_update` in `navigation_orchestrator_service.py`):
 
-**Key file**: `navigation_orchestrator_service.py` — `_face_route_direction`, `_start_face_turn`, … For **walking** turn while auto-moving, see `auto_mover.py` — look-ahead + `YAW_SMOOTH_FACTOR` (0.095) + `YAW_TURN_EASE_*` + `turn_rate_deg_per_s` (124); see `cct-movement.mdc`.
+- **`profile="route"`** (this section — initial calculation only): rate-limited yaw with angular ease-in/out via **`ease_scale_remaining`** (`ease_helpers.py`). Constants: **`FACE_ROUTE_TURN_RATE`** 132°/s, **`FACE_ROUTE_EASE_ZONE_DEG`** 62, **`FACE_ROUTE_EASE_MIN_SCALE`** 0.18, **`FACE_ROUTE_ZONE_CAP_FRACTION`** 0.62, done threshold 0.4°.
+- **`profile="stadium"`** (seat arrival only — see `seat-navigation.mdc`): **not** rate×ease; **smootherstep01** on normalized turn progress over `duration = clamp(|Δyaw| / FACE_STADIUM_AVG_DEG_PER_S, 0.45, 1.65)` with **`FACE_STADIUM_AVG_DEG_PER_S`** = **74**°/s mean (~139°/s peak). Avoids the route-style cruise plateau.
 
-**Not triggered by**: periodic recalculations, cost/area updates, point-and-click player routes.
+Reads **`event.payload["dt"]`** on `GLOBAL_EVENT_UPDATE` (see `events-api.mdc`). While any orchestrator face-turn runs, **`PointClickAutoMover` defers yaw** (`is_face_turn_active`). Falls back to instant snap (`_apply_yaw_instant`) if subscription setup fails. **`_sync_controller_yaw`** every frame prevents movement-controller snap-back.
 
-**Seat-only post-arrival**: After **walking** to a seat (auto-move or manual arrival), the web celebration can send **`playerFaceStadiumCenter`** → Kit bridges to **`playerFaceWorldXZ`** → **`face_toward_world_xz`** (same smooth turn machinery). **Seat teleport** applies spawn yaw via **`teleport_to_coordinates(..., camera_local_yaw_deg=)`** and skips that web message. See `.cursor/rules/topics/seat-navigation.mdc`.
+**Key files**: `navigation_orchestrator_service.py` — `_face_route_direction`, `_start_face_turn`, `_capture_face_turn_span`, … For **walking** look-ahead while auto-moving, see `auto_mover.py` + `cct-movement.mdc` § Click-to-navigate face-turn.
+
+**Not triggered by**: periodic recalculations, cost/area updates, point-and-click **`player`** routes (no `faceDirection` on first leg except OSM overlay first-leg flag — see `osm-route-overlay.mdc`).
+
+**Seat-only post-arrival**: After **walking** to a seat, web **`playerFaceStadiumCenter`** → Kit **`playerFaceWorldXZ`** → **`face_toward_world_xz(profile="stadium")`**. **Seat teleport** sets yaw in **`teleport_to_coordinates(..., camera_local_yaw_deg=)`** and skips the web face message. See `seat-navigation.mdc` § Face toward bowl center.
 
 ## Related
 

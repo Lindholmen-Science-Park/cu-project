@@ -158,11 +158,29 @@ Applies to **walk speed only** on navmesh/OSM polylines (not camera yaw or click
 
 ### Click-to-navigate face-turn
 
-**Auto-move walk:** `PointClickAutoMover` eases look-ahead yaw while walking (`YAW_SMOOTH_FACTOR` 0.095, `YAW_TURN_EASE_*`, `turn_rate_deg_per_s` 124).
+Orchestrator-owned smooth yaw lives in **`navigation_orchestrator_service.py`** (`_start_face_turn`, `_on_face_turn_update`, `face_toward_world_xz`, `_face_route_direction`). Shared math: **`inputs/point_click/ease_helpers.py`** (`ease_scale_remaining`, `smootherstep01`).
 
-**Route start (seat_nav, restrooms, POI directions, etc.):** first `navmeshRouteWaypoints` with `faceDirection: true` runs **`_face_route_direction`** (orchestrator `_start_face_turn`, **`FACE_TURN_*`**) before/during walk. Generic ground **player** point-click does not set `faceDirection` — only auto-mover look-ahead.
+**Auto-move walk (separate from face-turn):** `PointClickAutoMover` eases look-ahead yaw while walking (`YAW_SMOOTH_FACTOR` 0.095, `YAW_TURN_EASE_*`, `turn_rate_deg_per_s` 124). Seeds `_smoothed_yaw` from **`cur_yaw`** on new paths to avoid click snaps.
 
-**Other face turns** (e.g. `playerFaceWorldXZ` / stadium center): **`face_toward_world_xz`** with the same **`FACE_TURN_*`** tuning. Walk speed ease is separate.
+**Conflict guard:** While orchestrator face-turn is active, auto-mover **does not write camera yaw** (`NavigationOrchestratorService.is_face_turn_active()` wired via `PointClickAutoMover.set_is_face_turn_active` in `extension.py`). Walk position still advances.
+
+**Generic ground `player` click:** No `faceDirection` on first waypoint — heading comes from auto-mover look-ahead only. Guided routes (`seat_nav`, `exit_nav`, `poi_nav`, …) set `faceDirection: true` once on first successful waypoint dispatch (see `route-measurement.mdc`).
+
+#### Face-turn profiles (`_face_turn_profile`)
+
+| Profile | Trigger | Motion model | Tuning constants |
+|---------|---------|--------------|------------------|
+| **`route`** | `_face_route_direction` when `navmeshRouteWaypoints` has `faceDirection: true` | Per-frame `max_step = FACE_ROUTE_TURN_RATE × dt × ease_scale_remaining(...)` | Rate **132°/s**, zone **62°**, min scale **0.18**, zone cap **0.62**, done **0.4°** |
+| **`stadium`** | `face_toward_world_xz` after `playerFaceWorldXZ` (seat arrival bowl center) | **Smootherstep position S-curve**: capture `start_yaw` + signed `total_delta`, `duration = clamp(span / FACE_STADIUM_AVG_DEG_PER_S, min, max)`, each frame `yaw = start + total_delta × smootherstep01(elapsed / duration)` | Avg **74°/s** (peak ~**1.875×** on smootherstep derivative), duration **0.45–1.65 s**, done **0.35°** |
+| **`default`** | Fallback / other callers | Same as pre-profile global: `FACE_TURN_*` rate × ease | Rate **175°/s**, zone **44°**, min scale **0.34** |
+
+**Why stadium ≠ route:** Route start used rate × (`ease_in × ease_out`) on angular speed, which creates a visible **cruise-speed plateau** (sharp accel → flat top → decel). Stadium arrival was retuned to **smootherstep on angle progress** so velocity stays continuous with no flat top-speed band. Route start keeps rate×ease (tuned gentler via `FACE_ROUTE_*`).
+
+**Stadium duration example:** 90° turn → `90/74 ≈ 1.22 s` (within max cap).
+
+**Cancel / snap:** `stop_face_turn_if_active()` (e.g. `immediateViewAngles` after teleport). Subscription failure falls back to `_apply_yaw_instant`.
+
+**Look-ahead for route start:** `FACE_LOOK_AHEAD_DIST` = **800** stage units along the polyline before computing world yaw.
 
 ## Movement speed
 

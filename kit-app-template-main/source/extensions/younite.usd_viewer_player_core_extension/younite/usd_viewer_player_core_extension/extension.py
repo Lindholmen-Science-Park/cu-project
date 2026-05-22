@@ -247,6 +247,13 @@ class PlayerCoreExtension(omni.ext.IExt):
                 or f"{getattr(self, '_player_character_path', '/World/PlayerCharacter')}/first_person_camera",
             )
             self._nav_orchestrator.start()
+            try:
+                pcm = getattr(self, "_point_click_mover", None)
+                no = getattr(self, "_nav_orchestrator", None)
+                if pcm and no and hasattr(pcm, "set_is_face_turn_active"):
+                    pcm.set_is_face_turn_active(no.is_face_turn_active)
+            except Exception:
+                pass
         except Exception as e:
             self._nav_orchestrator = None
             print(f"[player_core] nav orchestrator init failed: {e}")

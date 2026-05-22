@@ -64,7 +64,7 @@ def _on_update(self, event) -> None:
 
 **Never** use `getattr(event, "dt", …)` on Events 2.0 update events — that attribute is not populated.
 
-**Player core** (`runtime/update_loop.py`) passes this `dt` into `PointClickAutoMover`, `PlayerInputController` (bird-eye pan), and `BirdEyeFramer`. `navigation_orchestrator_service._on_face_turn_update` uses the same read for `FACE_TURN_RATE * dt`. See `cct-movement.mdc` § Frame delta time.
+**Player core** (`runtime/update_loop.py`) passes this `dt` into `PointClickAutoMover`, `PlayerInputController` (bird-eye pan), and `BirdEyeFramer`. `navigation_orchestrator_service._on_face_turn_update` uses the same read: **`profile="route"`** → `FACE_ROUTE_TURN_RATE * dt * ease_scale`; **`profile="stadium"`** → advances smootherstep progress by `elapsed += dt`. See `cct-movement.mdc` § Click-to-navigate face-turn.
 
 ### Stage events
 

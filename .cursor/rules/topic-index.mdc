@@ -56,7 +56,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 
 ## Player & Movement
 
-- **PhysX CCT movement** (WASD/joystick, point-and-click auto-move, `PlayerUpdateLoop` + `payload["dt"]`, bird-eye pan, jump, Composer UI suppression) → `cct-movement.mdc`
+- **PhysX CCT movement** (WASD/joystick, point-and-click auto-move, `PlayerUpdateLoop` + `payload["dt"]`, bird-eye pan, jump, face-turn profiles route/stadium, Composer UI suppression) → `cct-movement.mdc`
 - **Touch/drag look** (`touchLookDelta` + `touchLookEnd`, first-person release coast, bird-eye pan via same deltas, invert toggle) → `touch-look.mdc`
 - **POI teleportation** ("Take Me There", seats/exits/restrooms, camera_local_yaw_deg) → `poi-teleport.mdc`
 - **Red avatar asset** (Red.usda, SkelAnimation time samples, scene length alignment, runtime NavMesh Exclude cutout) → `avatar-red-asset.mdc`

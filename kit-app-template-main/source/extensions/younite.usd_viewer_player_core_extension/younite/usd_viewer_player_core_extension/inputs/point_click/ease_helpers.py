@@ -8,6 +8,12 @@ def smoothstep01(t: float) -> float:
     return t * t * (3.0 - 2.0 * t)
 
 
+def smootherstep01(t: float) -> float:
+    """Ken Perlin smootherstep — gentler accel/decel than smoothstep (zero 1st/2nd deriv at ends)."""
+    t = max(0.0, min(1.0, float(t)))
+    return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+
+
 def ease_scale_traveled(
     traveled: float,
     total: float,
@@ -44,13 +50,15 @@ def ease_scale_remaining(
     *,
     zone: float,
     min_scale: float,
+    zone_cap_fraction: float = 0.5,
 ) -> float:
     """Smoothstep ease-in/out from angular (or scalar) remaining vs initial span."""
     initial = abs(float(initial))
     if initial <= 1e-6:
         return 1.0
     floor = float(min_scale)
-    zone = min(float(zone), initial * 0.5)
+    cap = max(0.05, min(1.0, float(zone_cap_fraction)))
+    zone = min(float(zone), initial * cap)
     if zone <= 1e-6:
         return 1.0
     remaining = abs(float(remaining))

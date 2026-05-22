@@ -52,6 +52,7 @@ class PointClickAutoMover:
         get_speed_multiplier: Callable[[], float],
         get_movement_controller: Callable[[], Any],
         get_touch_look: Optional[Callable[[], Any]] = None,
+        get_is_face_turn_active: Optional[Callable[[], bool]] = None,
         on_complete: Optional[Callable[[str, str], None]] = None,
     ):
         self._enabled = False  # pointClick mode
@@ -67,6 +68,7 @@ class PointClickAutoMover:
         self._get_speed_multiplier = get_speed_multiplier
         self._get_movement_controller = get_movement_controller
         self._get_touch_look = get_touch_look
+        self._get_is_face_turn_active = get_is_face_turn_active
         self._on_complete = on_complete
 
         self._waypoints: List[Tuple[float, float, float]] = []
@@ -91,6 +93,10 @@ class PointClickAutoMover:
         self._arrival_aabb_min: Optional[Tuple[float, float, float]] = None
         self._arrival_aabb_max: Optional[Tuple[float, float, float]] = None
         self._route_total_len_xz: float = 0.0
+
+    def set_is_face_turn_active(self, getter: Optional[Callable[[], bool]]) -> None:
+        """When the nav orchestrator is easing yaw, auto-mover must not write camera yaw."""
+        self._get_is_face_turn_active = getter
 
     def start(self) -> None:
         # Subscription ownership is in NavigationOrchestratorService.
@@ -632,11 +638,19 @@ class PointClickAutoMover:
             except Exception:
                 pass
 
+            face_turn_active = False
+            try:
+                gf = self._get_is_face_turn_active
+                if gf:
+                    face_turn_active = bool(gf())
+            except Exception:
+                face_turn_active = False
+
             if touch_active:
                 # User is swiping — mark that we need to re-acquire the
                 # heading smoothly once the swipe ends.
                 self._user_looking = True
-            else:
+            elif not face_turn_active:
                 try:
                     cam_path = self._get_camera_path()
                     cam_prim = stage.GetPrimAtPath(str(cam_path)) if cam_path else None

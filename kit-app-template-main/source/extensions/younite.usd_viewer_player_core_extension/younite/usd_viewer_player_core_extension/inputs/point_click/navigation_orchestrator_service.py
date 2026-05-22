@@ -3,7 +3,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from .ease_helpers import ease_scale_remaining
+from .ease_helpers import ease_scale_remaining, smootherstep01
 
 
 
@@ -53,10 +53,23 @@ class NavigationOrchestratorService:
     """
 
     FACE_LOOK_AHEAD_DIST: float = 800.0
-    FACE_TURN_RATE: float = 175.0      # deg/s peak — scaled by angular ease below
-    FACE_TURN_DONE_THRESHOLD: float = 0.5  # snap to exact target within this angle (degrees)
+    # Default / fallback face-turn (other callers)
+    FACE_TURN_RATE: float = 175.0
+    FACE_TURN_DONE_THRESHOLD: float = 0.5
     FACE_TURN_EASE_ZONE_DEG: float = 44.0
     FACE_TURN_EASE_MIN_SCALE: float = 0.34
+    FACE_TURN_ZONE_CAP_FRACTION: float = 0.5
+    # Gentler profile: first waypoint with faceDirection (seat_nav, exits, POI, …)
+    FACE_ROUTE_TURN_RATE: float = 132.0
+    FACE_ROUTE_DONE_THRESHOLD: float = 0.4
+    FACE_ROUTE_EASE_ZONE_DEG: float = 62.0
+    FACE_ROUTE_EASE_MIN_SCALE: float = 0.18
+    FACE_ROUTE_ZONE_CAP_FRACTION: float = 0.62
+    # Seat arrival / playerFaceWorldXZ — smootherstep position S-curve (no rate×ease plateau)
+    FACE_STADIUM_DONE_THRESHOLD: float = 0.35
+    FACE_STADIUM_AVG_DEG_PER_S: float = 74.0   # mean speed; peak ~1.875× this on smootherstep
+    FACE_STADIUM_DURATION_MIN_S: float = 0.45
+    FACE_STADIUM_DURATION_MAX_S: float = 1.65
 
     def __init__(
         self,
@@ -78,6 +91,11 @@ class NavigationOrchestratorService:
         self._face_turn_target: Optional[float] = None
         self._face_turn_sub: Optional[Any] = None
         self._face_turn_initial_remaining: float = 0.0
+        self._face_turn_profile: str = "default"
+        self._face_turn_start_yaw: float = 0.0
+        self._face_turn_total_delta: float = 0.0
+        self._face_turn_elapsed_s: float = 0.0
+        self._face_turn_duration_s: float = 1.0
 
     def get_manual_input_enabled(self) -> bool:
         """Whether input processing should be enabled.
@@ -247,6 +265,10 @@ class NavigationOrchestratorService:
             _observe("playerFaceWorldXZ", _on_face_world_xz)
         except Exception as e:
             print(f"[player_core] navigation orchestrator start failed: {e}")
+
+    def is_face_turn_active(self) -> bool:
+        """True while orchestrator-owned smooth yaw is running (auto-mover should defer)."""
+        return self._face_turn_target is not None
 
     def stop_face_turn_if_active(self) -> None:
         """Cancel in-progress smooth yaw (e.g. after teleport set facing synchronously)."""
@@ -475,7 +497,7 @@ class NavigationOrchestratorService:
                     parent_yaw = float(rot_op.Get()[0])
 
             target_yaw = world_yaw - parent_yaw
-            self._start_face_turn(target_yaw)
+            self._start_face_turn(target_yaw, profile="stadium")
         except Exception:
             pass
 
@@ -521,7 +543,7 @@ class NavigationOrchestratorService:
                     parent_yaw = float(rot_op.Get()[0])
 
             target_yaw = world_yaw - parent_yaw
-            self._start_face_turn(target_yaw)
+            self._start_face_turn(target_yaw, profile="route")
         except Exception:
             pass
 
@@ -549,12 +571,46 @@ class NavigationOrchestratorService:
             cur_rot = cam_rot.Get()
             cur_yaw = float(cur_rot[1]) if cur_rot else 0.0
             delta = (float(target_yaw) - cur_yaw + 180.0) % 360.0 - 180.0
+            self._face_turn_start_yaw = float(cur_yaw)
+            self._face_turn_total_delta = float(delta)
             self._face_turn_initial_remaining = max(abs(float(delta)), 1.0)
+            if self._face_turn_profile == "stadium":
+                span = abs(float(delta))
+                dur = span / max(self.FACE_STADIUM_AVG_DEG_PER_S, 1.0)
+                dur = max(
+                    self.FACE_STADIUM_DURATION_MIN_S,
+                    min(self.FACE_STADIUM_DURATION_MAX_S, dur),
+                )
+                self._face_turn_duration_s = float(dur)
+                self._face_turn_elapsed_s = 0.0
         except Exception:
             self._face_turn_initial_remaining = 180.0
+            self._face_turn_duration_s = 1.0
+            self._face_turn_elapsed_s = 0.0
 
-    def _start_face_turn(self, target_yaw: float) -> None:
+    def _face_turn_tuning(self) -> Dict[str, float]:
+        profile = self._face_turn_profile
+        if profile == "route":
+            return {
+                "rate": self.FACE_ROUTE_TURN_RATE,
+                "done": self.FACE_ROUTE_DONE_THRESHOLD,
+                "zone": self.FACE_ROUTE_EASE_ZONE_DEG,
+                "min_scale": self.FACE_ROUTE_EASE_MIN_SCALE,
+                "zone_cap": self.FACE_ROUTE_ZONE_CAP_FRACTION,
+            }
+        if profile == "stadium":
+            return {"done": self.FACE_STADIUM_DONE_THRESHOLD}
+        return {
+            "rate": self.FACE_TURN_RATE,
+            "done": self.FACE_TURN_DONE_THRESHOLD,
+            "zone": self.FACE_TURN_EASE_ZONE_DEG,
+            "min_scale": self.FACE_TURN_EASE_MIN_SCALE,
+            "zone_cap": self.FACE_TURN_ZONE_CAP_FRACTION,
+        }
+
+    def _start_face_turn(self, target_yaw: float, *, profile: str = "default") -> None:
         """Begin (or retarget) a smooth camera rotation toward *target_yaw*."""
+        self._face_turn_profile = profile if profile in ("route", "stadium") else "default"
         self._face_turn_target = target_yaw
         self._capture_face_turn_span(target_yaw)
         if self._face_turn_sub is not None:
@@ -577,6 +633,8 @@ class NavigationOrchestratorService:
         self._face_turn_target = None
         self._face_turn_sub = None
         self._face_turn_initial_remaining = 0.0
+        self._face_turn_profile = "default"
+        self._face_turn_elapsed_s = 0.0
 
     def _apply_yaw_instant(self, yaw: float) -> None:
         """Fallback: set camera yaw and sync movement controller in one shot."""
@@ -641,23 +699,35 @@ class NavigationOrchestratorService:
             cur_yaw = float(cur_rot[1])
 
             delta = (target - cur_yaw + 180.0) % 360.0 - 180.0
+            tuning = self._face_turn_tuning()
+            done_threshold = float(tuning["done"])
 
-            if abs(delta) <= self.FACE_TURN_DONE_THRESHOLD:
+            if abs(delta) <= done_threshold:
                 cam_rot.Set(Gf.Vec3d(float(cur_rot[0]), float(target), 0.0))
                 self._sync_controller_yaw(target)
                 self._stop_face_turn()
                 return
 
-            ease_scale = ease_scale_remaining(
-                abs(delta),
-                self._face_turn_initial_remaining,
-                zone=self.FACE_TURN_EASE_ZONE_DEG,
-                min_scale=self.FACE_TURN_EASE_MIN_SCALE,
-            )
-            max_step = self.FACE_TURN_RATE * dt * ease_scale
-            if abs(delta) > max_step:
-                delta = max_step if delta > 0.0 else -max_step
-            new_yaw = cur_yaw + delta
+            if self._face_turn_profile == "stadium":
+                self._face_turn_elapsed_s += float(dt)
+                dur = max(self._face_turn_duration_s, 1e-6)
+                t_lin = min(1.0, self._face_turn_elapsed_s / dur)
+                t_eased = smootherstep01(t_lin)
+                new_yaw = self._face_turn_start_yaw + self._face_turn_total_delta * t_eased
+                if t_lin >= 1.0:
+                    new_yaw = float(target)
+            else:
+                ease_scale = ease_scale_remaining(
+                    abs(delta),
+                    self._face_turn_initial_remaining,
+                    zone=tuning["zone"],
+                    min_scale=tuning["min_scale"],
+                    zone_cap_fraction=tuning["zone_cap"],
+                )
+                max_step = tuning["rate"] * dt * ease_scale
+                if abs(delta) > max_step:
+                    delta = max_step if delta > 0.0 else -max_step
+                new_yaw = cur_yaw + delta
 
             cam_rot.Set(Gf.Vec3d(float(cur_rot[0]), float(new_yaw), 0.0))
             self._sync_controller_yaw(new_yaw)
