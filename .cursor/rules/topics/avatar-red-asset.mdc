@@ -50,7 +50,7 @@ Kit only carves **axis-aligned boxes** from the baked navmesh via `NavMeshVolume
 
 1. `session_authoring.attach_npc_payload` → `register_avatar_nav_exclusion(primPath)` + `ensure_avatar_nav_exclusion(primPath)` when `npcConfig.avatarAsset` is set.
 2. `ensure` **purges and recreates** the avatar subtree on the nav layer (drops stale `ExcludeRing_*` / `ExcludeFill_*` / disc experiments from earlier sessions).
-3. Scale: XZ = `diameter / 100` from `DEFAULT_RADIUS_CM` (default **100 cm** → ~**2 m** square footprint); Y = `POI_VOLUME_Y_SCALE` (**2.0**, matching POI `(2, 2, 2)`).
+3. Scale: XZ = `diameter / 100` from `DEFAULT_RADIUS_CM` (default **75 cm** → ~**1.5 m** square footprint, sized so default `npcSpawnMeters` **1.0 m** stays outside the hole); Y = `POI_VOLUME_Y_SCALE` (**2.0**, matching POI `(2, 2, 2)`).
 4. `payload_orchestrator` `show()` on the exclusion paths so the volume participates in the stage.
 5. **Rebake required** — the hole exists only in the **baked** mesh. On `navmeshDualBakeComplete`, Y is re-snapped with `query_closest_point`, the volume is replaced, and **one** corrective `navmeshRebakeRequest` runs (`_post_snap_rebake_done` guard).
 6. `interactions` extension subscribes to `navmeshDualBakeComplete` via `subscribe_avatar_nav_exclusion_events` (wired from `extension.py`).
@@ -69,7 +69,7 @@ Kit only carves **axis-aligned boxes** from the baked navmesh via `NavMeshVolume
 
 `session_authoring._apply_navmesh_exclude_on_asset_root` prepends `NavMeshExcludeAPI` on `{primPath}/World` so SkelRoot geometry does not add stray walkable islands during bake. Complements the floor cutout; does not replace it.
 
-The approach ring (`approach.distanceMeters` = 3 m in `avatar_red`) stays outside the exclusion footprint.
+The approach ring (`approach.distanceMeters` = 3 m in `avatar_red`) and default `PlayerSpawnPoint_*` offset (`npcSpawnMeters` = 1 m) stay outside the exclusion footprint.
 
 ## Distinction from NPC avatars
 
