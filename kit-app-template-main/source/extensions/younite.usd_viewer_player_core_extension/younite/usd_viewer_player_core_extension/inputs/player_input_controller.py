@@ -153,18 +153,30 @@ class PlayerInputController:
                 pmax = float(getattr(self._mobile, "look_pitch_max_deg", 15.0))
                 self._pitch = max(-pmax, min(pmax, float(self._pitch)))
 
-            # Touch look deltas (hold+drag on stream viewport) — skip if already
-            # consumed above for bird's-eye movement.
+            # Touch look (hold+drag + post-release coast on stream viewport).
             touch_look_active = False
             if self._touch_look and not bird_eye_touch_active:
-                t_yaw, t_pitch = self._touch_look.consume_delta()
+                t_yaw, t_pitch = self._touch_look.tick(dt)
                 if abs(t_yaw) > 1e-6 or abs(t_pitch) > 1e-6:
                     touch_look_active = True
                     self._yaw += float(t_yaw)
                     self._pitch += -float(t_pitch)
                     self._pitch = max(self._pitch_min, min(self._pitch_max, float(self._pitch)))
-
-            if dx == 0.0 and dy == 0.0 and not movement_state.get("Q", False) and not movement_state.get("E", False) and not mobile_look_active and not touch_look_active:
+            coasting = (
+                self._touch_look
+                and not bird_eye_touch_active
+                and hasattr(self._touch_look, "is_coasting")
+                and self._touch_look.is_coasting()
+            )
+            if (
+                dx == 0.0
+                and dy == 0.0
+                and not movement_state.get("Q", False)
+                and not movement_state.get("E", False)
+                and not mobile_look_active
+                and not touch_look_active
+                and not coasting
+            ):
                 return
 
             cam_path = None

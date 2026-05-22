@@ -287,7 +287,8 @@ The route polyline geometry is always Kit's `first → last` path; only the icon
 |---|---|---|
 | `birdEyeFrameTarget` | Web → Kit | Begin cinematic tilt-down animation |
 | `birdEyeFrameRestore` | Web → Kit | Animate back to the spawn pitch |
-| `touchLookDelta` | Web → Kit | Pointer drag deltas — rotates camera in FP, pans player in bird-eye |
+| `touchLookDelta` | Web → Kit | Pointer drag deltas — FP camera look (`tick` + coast); bird-eye map pan (`consume_delta`, no coast) |
+| `touchLookEnd` | Web → Kit | Pointer-up after stream drag — arms first-person release coast only (`touch-look.mdc`) |
 | `birdEyeYawDelta` | Web → Kit | `{ deltaDeg }` — incremental map rotation (twist / middle mouse / Shift+LMB); see §2b |
 | `birdEyeZoomLevel` | Web → Kit | `{ level }` — pinch / wheel zoom (focalLength) |
 | `birdEyePanFocusWorld` | Web → Kit | `{ worldPos: [x,y,z] }` — pan rig so target lies on view-center ray (bird-eye only; see §5) |
@@ -306,7 +307,8 @@ No outbound events from the framer — the tilt is fire-and-forget from the pane
 | `player_input_controller.py` | Branches touch-look deltas into pan vs. look based on view type; applies "grab the world" sign inversion in the bird-eye branch |
 | `runtime/update_loop.py` | Per-frame hub: `payload["dt"]` → input controller + `framer.update(dt)` + auto-mover (see `events-api.mdc` § Delta time) |
 | `wiring/settings_watchers.py` | Calls `framer.snap_restore()` + `zoom.snap_restore()` + `yaw.snap_restore()` on view-type change |
-| `streaming/AppStream.tsx` | Pointer pipeline: pinch + twist on touch, middle-mouse / Shift+LMB rotation drag on mouse, dispatches `birdEyeYawDelta` |
+| `useRemoteVideoPointerGestures.ts` | Stream pointer: `touchLookDelta` / `touchLookEnd`, pinch, twist, pick |
+| `streaming/AppStream.tsx` | Wires pointer hook; middle-mouse / Shift+LMB → `birdEyeYawDelta` |
 | `MapMarkerDirectionsPanel.tsx` + `.css` | Fires `birdEyeFrameTarget` / `birdEyeFrameRestore`; root is `pointer-events: none` |
 | `MapMarkerPoiSheet.tsx` | Same tilt contract as the directions panel; no backdrop button |
 | `BirdEyeRouteOverlay.tsx` | Reads `nav.mapMarkerDirectionsSwapped` to mirror the panel swap on the map markers |

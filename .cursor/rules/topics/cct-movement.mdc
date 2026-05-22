@@ -10,6 +10,7 @@ globs:
   - "**/update_loop*"
   - "**/auto_mover*"
   - "**/navigation_orchestrator*"
+  - "**/touch_look_handler*"
   - "**/StreamOnlyWindow*"
 alwaysApply: false
 ---
@@ -153,7 +154,7 @@ WASD/joystick **first-person CCT** is different: `FirstPersonCctMover` writes `c
 - **`EASE_OUT_ZONE_DISTANCE_CM`** (default 450) — deceleration ramp at end; capped to 25% of route length.
 - **`EASE_MIN_SPEED_SCALE`** (default 0.12) — floor so the character never fully freezes at t=0.
 
-Applies to all auto-move / point-and-click walking on navmesh and OSM polylines (same code path).
+Applies to all auto-move / point-and-click walking on navmesh and OSM polylines (same code path). Tune in **`auto_mover.py`** class constants (hot-reload on save).
 
 ## Movement speed
 
@@ -207,7 +208,8 @@ Per-frame, reads `h._camera_view_type`:
 | `player_input_controller.py` | Aggregates desktop + mobile input into unified movement_state |
 | `manual_movement_router.py` | Routes movement to bird-eye or CCT mover per frame |
 | `runtime/update_loop.py` | Per-frame hub: reads `payload["dt"]`, calls auto-mover + input controller + framer |
-| `inputs/point_click/auto_mover.py` | `PointClickAutoMover` — polyline walk along navmesh/OSM routes |
+| `inputs/point_click/auto_mover.py` | `PointClickAutoMover` — polyline walk, ease-in/out (`EASE_*` class constants) |
+| `inputs/point_click/touch_look_handler.py` | Stream drag-look + release coast (`COAST_*`); see `touch-look.mdc` |
 | `inputs/point_click/navigation_orchestrator_service.py` | Face-turn + nav state; `_on_face_turn_update` uses `payload["dt"]` |
 | `cct_driver.py` | `FirstPersonCctMover` — translates input to CCT control_state |
 | `speed_tuner.py` | Runtime CCT speed changes via `control_state.speed` |
@@ -229,6 +231,7 @@ Per-frame, reads `h._camera_view_type`:
 
 ## Related topics
 
+- Touch/drag look + release coast: `.cursor/rules/topics/touch-look.mdc`
 - Camera view switching & spawnpoints: `.cursor/rules/topics/camera-teleport.mdc`
 - Stage init / loading phases: `.cursor/rules/topics/stage-init.mdc`
 - Events 2.0 patterns: `.cursor/rules/topics/events-api.mdc`

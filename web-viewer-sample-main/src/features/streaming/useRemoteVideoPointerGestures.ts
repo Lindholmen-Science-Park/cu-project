@@ -232,7 +232,16 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             try { video.releasePointerCapture(evt.pointerId); } catch {}
 
             if (wasRotateDrag) return;
-            if (wasDragging) return;
+            if (wasDragging) {
+                // Arm Kit-side release coast for stream drag-look (not placed-cam / map twist).
+                if (
+                    !activeFixedCamera?.startsWith('placed_cam_')
+                    && !vertexDragActive
+                ) {
+                    sendCustomMessage('touchLookEnd', {});
+                }
+                return;
+            }
 
             const rect = video.getBoundingClientRect();
             const videoW = video.videoWidth || 1920;
