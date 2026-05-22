@@ -23,6 +23,9 @@ import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
 import './RestroomWidget.css';
 
+/** Unfiltered list shows only the nearest N; filters search the full Kit result set. */
+const RESTROOM_DEFAULT_LIST_LIMIT = 10;
+
 const RESTROOM_FILTER_KEYS = ['unisex', 'men', 'accessible', 'women', 'baby'] as const;
 type RestroomFilterKey = (typeof RESTROOM_FILTER_KEYS)[number];
 
@@ -145,8 +148,14 @@ const RestroomWidget: React.FC = () => {
     }, [results]);
 
     const displayResults = useMemo(() => {
-        if (activeFilterKeys.length === 0) return sortedResults;
-        return sortedResults.filter((r) => activeFilterKeys.some((k) => poiMatchesFilter(r, k)));
+        const filtered =
+            activeFilterKeys.length === 0
+                ? sortedResults
+                : sortedResults.filter((r) => activeFilterKeys.some((k) => poiMatchesFilter(r, k)));
+        if (activeFilterKeys.length === 0) {
+            return filtered.slice(0, RESTROOM_DEFAULT_LIST_LIMIT);
+        }
+        return filtered;
     }, [sortedResults, activeFilterKeys]);
 
     const toggleFilterKey = useCallback((key: RestroomFilterKey) => {

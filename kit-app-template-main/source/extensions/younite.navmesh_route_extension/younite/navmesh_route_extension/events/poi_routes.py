@@ -150,9 +150,10 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
                 list(refs), player_ref=player_ref, use_waypoints=use_wp,
             )
             enrich_results(results, cfg.get("_data_lookup"))
-            max_results = cfg.get("max_results", 10)
+            max_results = cfg["max_results"] if "max_results" in cfg else 10
+            capped = results if max_results is None else results[:max_results]
             dispatch_to_events2("navmeshRoutesToPoisResult", {
-                "poiType": poi_type, "results": results[:max_results]
+                "poiType": poi_type, "results": capped
             })
         except Exception as e:
             print(f"[navmesh_route] navmeshRoutesToPoisRequest failed: {e}")

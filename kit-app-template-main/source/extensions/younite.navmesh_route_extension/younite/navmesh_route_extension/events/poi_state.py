@@ -64,7 +64,9 @@ def load_poi_state(ctx: NavmeshWireContext) -> None:
         "restroom": {
             "prefix": "restroom_",
             "route_id": "poi_nav",
-            "max_results": 10,
+            # None — return every in-use restroom so the web filter is not limited
+            # to the nearest N; RestroomWidget caps the unfiltered list at 10.
+            "max_results": None,
             "use_waypoints": True,
             "data_file": "restroom_data.json",
         },
