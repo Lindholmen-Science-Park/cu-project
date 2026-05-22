@@ -42,9 +42,13 @@ class PlayerUpdateLoop:
 
         try:
             dt = 0.0
-            if hasattr(event, "dt"):
-                dt = float(getattr(event, "dt", 0.0))
-            if dt == 0.0:
+            try:
+                payload = getattr(event, "payload", None) or {}
+                if isinstance(payload, dict):
+                    dt = float(payload.get("dt", 0.0))
+            except Exception:
+                dt = 0.0
+            if dt <= 0.0:
                 dt = 1.0 / 60.0
 
             pcm = getattr(h, "_point_click_mover", None)

@@ -106,7 +106,7 @@ If only coordinate conversion is needed (no visual background), `cesium.omnivers
 
 - **NavMesh**: `NavMeshExcludeAPI` applied to `/Cesium_World_Terrain` in `navigation_layer.usda`
 - **Picking**: `_is_cesium_prim()` filter in `picking_extension` rejects hits on paths starting with `/Cesium` or containing `cesium_world_terrain`
-- **Delta-time clamp**: `dt = min(dt, 0.1)` in player `update_loop.py` prevents laggy movement when Cesium causes frame spikes
+- **Frame delta time**: player `runtime/update_loop.py` reads `event.payload["dt"]` for auto-move / bird-eye (see `events-api.mdc` § Delta time). If Cesium causes large frame spikes, consider clamping `dt` after the payload read (e.g. `min(dt, 0.1)`) in that loop only — not implemented today.
 
 ## Key files
 

@@ -603,7 +603,13 @@ class NavigationOrchestratorService:
             self._stop_face_turn()
             return
         try:
-            dt = float(getattr(event, "dt", 0.0))
+            dt = 0.0
+            try:
+                payload = getattr(event, "payload", None) or {}
+                if isinstance(payload, dict):
+                    dt = float(payload.get("dt", 0.0))
+            except Exception:
+                dt = 0.0
             if dt <= 0.0:
                 dt = 1.0 / 60.0
 

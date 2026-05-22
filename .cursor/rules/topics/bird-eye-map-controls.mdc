@@ -304,7 +304,7 @@ No outbound events from the framer — the tilt is fire-and-forget from the pane
 | `bird_eye_yaw_service.py` | Map rotation service — `apply_delta(deg)` composes a world-Y yaw onto the player body's `RotateXYZ` Euler (Decompose of `Ry(total) * baseline`). `snap_restore()` restores the captured baseline on view-type change |
 | `bird_eye_usd_translate_mover.py` | Bird-eye drag-pan mover; computes camera-relative XZ basis from `ComputeLocalToWorldTransform` (automatically follows yaw — no extra wiring needed) |
 | `player_input_controller.py` | Branches touch-look deltas into pan vs. look based on view type; applies "grab the world" sign inversion in the bird-eye branch |
-| `runtime/update_loop.py` | Per-frame call to `framer.update(dt)` after input controller |
+| `runtime/update_loop.py` | Per-frame hub: `payload["dt"]` → input controller + `framer.update(dt)` + auto-mover (see `events-api.mdc` § Delta time) |
 | `wiring/settings_watchers.py` | Calls `framer.snap_restore()` + `zoom.snap_restore()` + `yaw.snap_restore()` on view-type change |
 | `streaming/AppStream.tsx` | Pointer pipeline: pinch + twist on touch, middle-mouse / Shift+LMB rotation drag on mouse, dispatches `birdEyeYawDelta` |
 | `MapMarkerDirectionsPanel.tsx` + `.css` | Fires `birdEyeFrameTarget` / `birdEyeFrameRestore`; root is `pointer-events: none` |

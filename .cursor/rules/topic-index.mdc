@@ -56,7 +56,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 
 ## Player & Movement
 
-- **PhysX CCT movement** (WASD/joystick, on-demand CCT, jump, Composer UI suppression) → `cct-movement.mdc`
+- **PhysX CCT movement** (WASD/joystick, point-and-click auto-move, `PlayerUpdateLoop` + `payload["dt"]`, bird-eye pan, jump, Composer UI suppression) → `cct-movement.mdc`
 - **Touch/drag look** (pointer drag rotation, touchLookDelta, invert toggle) → `touch-look.mdc`
 - **POI teleportation** ("Take Me There", seats/exits/restrooms, camera_local_yaw_deg) → `poi-teleport.mdc`
 - **Red avatar asset** (Red.usda, SkelAnimation time samples, scene length alignment, runtime NavMesh Exclude cutout) → `avatar-red-asset.mdc`
@@ -82,7 +82,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 ## Infrastructure & Streaming
 
 - **Stage init** (loading phases, readyForPlayer, scene.loaded, USD time range) → `stage-init.mdc`
-- **Events API** (1.0 vs 2.0, stage-event bridge, migration rules, NVST_R_BUSY) → `events-api.mdc`
+- **Events API** (1.0 vs 2.0, `GLOBAL_EVENT_UPDATE` `payload["dt"]`, stage-event bridge, migration rules, NVST_R_BUSY) → `events-api.mdc`
 - **Streaming profiles** (dev vs prod, extension separation, adding new extensions, MDL/material plugin chain must be explicit in prod kit deps to avoid red-material / "Unable to find SdrShaderNode" failures on prod-only fresh builds) → `streaming-profiles.mdc`
 - **Resolution streaming** (viewport sync, safeTerminateStream, NDC mapping, reconnect) → `resolution-streaming.mdc`
 - **Payload Orchestrator** (centralised visibility/payload queue, frame-budgeted execution) → `payload-orchestrator.mdc`

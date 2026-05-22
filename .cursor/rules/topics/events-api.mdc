@@ -42,6 +42,30 @@ self._update_sub = ed.observe_event(
 )
 ```
 
+### Delta time on `GLOBAL_EVENT_UPDATE`
+
+Kit puts elapsed seconds in **`event.payload["dt"]`**, not on `event.dt`. Reading the wrong field and falling back to a fixed `1/60` per callback makes movement **scale with FPS** (more frames × fixed step = faster).
+
+**Correct pattern** (used in rain/snow, NPC mover, maintenance bots, `player_core` `PlayerUpdateLoop`, face-turn, etc.):
+
+```python
+def _on_update(self, event) -> None:
+    dt = 0.0
+    try:
+        payload = getattr(event, "payload", None) or {}
+        if isinstance(payload, dict):
+            dt = float(payload.get("dt", 0.0))
+    except Exception:
+        dt = 0.0
+    if dt <= 0.0:
+        dt = 1.0 / 60.0
+    # ... speed * dt, time_budget = dt, rate * dt, etc.
+```
+
+**Never** use `getattr(event, "dt", …)` on Events 2.0 update events — that attribute is not populated.
+
+**Player core** (`runtime/update_loop.py`) passes this `dt` into `PointClickAutoMover`, `PlayerInputController` (bird-eye pan), and `BirdEyeFramer`. `navigation_orchestrator_service._on_face_turn_update` uses the same read for `FACE_TURN_RATE * dt`. See `cct-movement.mdc` § Frame delta time.
+
 ### Stage events
 
 ```python

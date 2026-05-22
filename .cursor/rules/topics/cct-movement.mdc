@@ -1,5 +1,5 @@
 ---
-description: PhysX CCT movement — startup-loaded CCT, WASD/joystick input, video focus for WebRTC keyboard forwarding, jump, teleport to first-person spawn, PhysX UI suppression. Read when working on WASD, joystick, CCT, PhysX movement, jump, movement mode switching, or keyboard input issues.
+description: PhysX CCT movement — startup-loaded CCT, WASD/joystick input, point-and-click auto-move, bird-eye pan, frame delta time via PlayerUpdateLoop, video focus for WebRTC keyboard forwarding, jump, teleport to first-person spawn, PhysX UI suppression. Read when working on WASD, joystick, CCT, auto-move speed, FPS-linked movement, or keyboard input issues.
 globs:
   - "**/physx_bootstrap*"
   - "**/keyboard_mouse_input*"
@@ -7,6 +7,9 @@ globs:
   - "**/cct_driver*"
   - "**/manual_movement_router*"
   - "**/speed_tuner*"
+  - "**/update_loop*"
+  - "**/auto_mover*"
+  - "**/navigation_orchestrator*"
   - "**/StreamOnlyWindow*"
 alwaysApply: false
 ---
@@ -134,6 +137,14 @@ Called when user switches back to point-and-click. Tears down CCT so sweep queri
 
 **NEVER** load CCT dynamically via `set_extension_enabled_immediate("omni.physx.cct", True)` — it triggers a dependency re-resolution that restarts extensions and breaks `carb.input` subscriptions.
 
+## Frame delta time (`PlayerUpdateLoop`)
+
+All **USD-translate** movement (point-and-click auto-move, bird-eye drag-pan, cinematic framer tilt) is driven from `runtime/update_loop.py`, which subscribes to `GLOBAL_EVENT_UPDATE` via Events 2.0 and passes **`dt`** into movers each frame.
+
+**Critical**: read **`event.payload["dt"]`** (seconds since last update). Do **not** read `event.dt` — it is empty on Events 2.0, and the old fallback of hard-coded `1/60` per callback made walk speed proportional to FPS (120 FPS ≈ 2× speed, 30 FPS ≈ ½×). Canonical snippet: `events-api.mdc` § Delta time on `GLOBAL_EVENT_UPDATE`.
+
+WASD/joystick **first-person CCT** is different: `FirstPersonCctMover` writes `control_state.inputs` and PhysX integrates on the physics timestep (not this loop's `dt`). Face-turn before a route (`navigation_orchestrator_service._on_face_turn_update`) has its own `GLOBAL_EVENT_UPDATE` subscription and uses the same `payload["dt"]` read.
+
 ## Movement speed
 
 The UI speed slider affects all movement modes: **WASD**, **joystick** (CCT-based), **point-and-click** (auto-mover), and **bird-eye** (direct USD translate).
@@ -142,9 +153,9 @@ The UI speed slider affects all movement modes: **WASD**, **joystick** (CCT-base
 
 | Mode | Where speed is read | Mechanism |
 |------|-------------------|-----------|
-| WASD / Joystick | `ControlState.speed` | CCT's built-in `update_movement` reads `state.speed * dt` each physics step |
-| Point-and-click | `_movement_speed_multiplier` | `PointClickAutoMover.update()` reads `get_speed_multiplier()` × base 300 cm/s each frame |
-| Bird-eye | `_movement_speed_multiplier` | `BirdEyeUsdTranslateMover.drive()` reads multiplier × base 10000 cm/s |
+| WASD / Joystick | `ControlState.speed` | CCT's built-in `update_movement` reads `state.speed * dt` each **physics** step |
+| Point-and-click | `_movement_speed_multiplier` | `PointClickAutoMover.update(dt)` — time budget `dt` × `get_speed_multiplier()` × base **300 cm/s** (frame-rate independent when `dt` comes from payload) |
+| Bird-eye | `_movement_speed_multiplier` | `BirdEyeUsdTranslateMover.drive(dt=…)` — `move_speed * dt` × base 10000 cm/s × bird-eye multiplier |
 
 ### CCT speed initialization
 
@@ -185,6 +196,9 @@ Per-frame, reads `h._camera_view_type`:
 | `web_joystick_input.py` | Stores current forward/right/yaw/pitch values |
 | `player_input_controller.py` | Aggregates desktop + mobile input into unified movement_state |
 | `manual_movement_router.py` | Routes movement to bird-eye or CCT mover per frame |
+| `runtime/update_loop.py` | Per-frame hub: reads `payload["dt"]`, calls auto-mover + input controller + framer |
+| `inputs/point_click/auto_mover.py` | `PointClickAutoMover` — polyline walk along navmesh/OSM routes |
+| `inputs/point_click/navigation_orchestrator_service.py` | Face-turn + nav state; `_on_face_turn_update` uses `payload["dt"]` |
 | `cct_driver.py` | `FirstPersonCctMover` — translates input to CCT control_state |
 | `speed_tuner.py` | Runtime CCT speed changes via `control_state.speed` |
 | `extension.py` (player_core) | `_on_movement_mode_changed`, `jump()`, creates all input controllers |
@@ -201,6 +215,7 @@ Per-frame, reads `h._camera_view_type`:
 5. **Wrong view type** — `_camera_view_type` must be `"firstPerson"` for CCT routing. If it reads `"birdEye"`, the BirdEyeUsdTranslateMover handles input instead.
 6. **WASD dies after UI interaction (slider, button)** — A non-text `<input>` stole focus from the video. Check the blur handler in `StreamOnlyWindow.tsx` — it must only skip refocusing for text-entry inputs, not range sliders or buttons.
 7. **Speed resets when switching to WASD/joystick** — `setup_controls()` in `_setup_character_controller_inputs` must pass `BASE_CCT_SPEED * _movement_speed_multiplier`, not a hardcoded value.
+8. **Auto-move / bird-eye speed varies with FPS** — `update_loop.py` or a standalone `GLOBAL_EVENT_UPDATE` handler is reading `event.dt` instead of `event.payload["dt"]`. Symptom: faster at high FPS, slower at low FPS. Fix: use the pattern in `events-api.mdc` § Delta time.
 
 ## Related topics
 
