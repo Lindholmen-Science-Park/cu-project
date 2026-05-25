@@ -51,14 +51,23 @@ def store(
     points: List[Point],
     via_points: List[Point],
     measure: Optional[RouteMeasure],
+    segment_speeds: Optional[List[float]] = None,
+    segment_classes: Optional[List[str]] = None,
+    has_shortcut: bool = False,
 ) -> None:
     if len(points) < 2:
         return
-    _CACHE[cache_key(poi_type, player_ref, end_ref)] = {
+    entry: CacheEntry = {
         "points": list(points),
         "via_points": list(via_points),
         "measure": measure,
+        "has_shortcut": bool(has_shortcut),
     }
+    if segment_speeds:
+        entry["segment_speeds"] = list(segment_speeds)
+    if segment_classes:
+        entry["segment_classes"] = list(segment_classes)
+    _CACHE[cache_key(poi_type, player_ref, end_ref)] = entry
 
 
 def get(poi_type: str, player_ref: Vec3Ref, end_ref: Vec3Ref) -> Optional[CacheEntry]:

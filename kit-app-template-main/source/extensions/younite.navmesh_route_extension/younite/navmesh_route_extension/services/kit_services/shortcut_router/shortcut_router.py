@@ -88,6 +88,7 @@ class ShortcutRouter:
         *,
         prefer_shortcut: bool = False,
         corridor_section: Optional[str] = None,
+        baseline_cm: Optional[float] = None,
     ) -> Optional[ShortcutPlan]:
         """Pick the cheapest valid shortcut hop, or ``None`` if walking wins.
 
@@ -96,8 +97,9 @@ class ShortcutRouter:
         legs, or the seat section gate finds no group listing that section in
         ``servesSections``.
 
-        ``prefer_shortcut=False``: baseline cost is direct walk; a hop must be
-        strictly cheaper (``SHORTCUT_SLACK_FRACTION`` in ``constants``).
+        ``prefer_shortcut=False``: baseline cost is direct walk (or
+        ``baseline_cm`` when supplied — POI lists pass corridor+stairs
+        length). A hop must be strictly cheaper (``SHORTCUT_SLACK_FRACTION``).
         ``prefer_shortcut=True``: any feasible hop wins if vertical filters pass;
         non-seat routes also require exit Y within ``ELEVATOR_EXIT_TO_DEST_MAX_CM``
         of destination (see ``vertical_filters``).
@@ -130,6 +132,8 @@ class ShortcutRouter:
 
         if prefer_shortcut:
             direct_cm = None
+        elif baseline_cm is not None:
+            direct_cm = float(baseline_cm)
         else:
             direct_cm = walk_len_cm(s, e)
 

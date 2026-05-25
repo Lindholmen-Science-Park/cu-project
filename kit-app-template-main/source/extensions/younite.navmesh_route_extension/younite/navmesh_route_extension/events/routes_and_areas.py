@@ -7,6 +7,12 @@ import asyncio
 from .helpers import compute_poi_waypoints, parse_vec3
 from .wiring import NavmeshWireContext
 
+# ``fromPoiList`` on navmeshRouteCalculate → bulk-list cache (restroom / quiet-zone).
+POI_LIST_CACHE_BY_ROUTE_ID = {
+    "poi_nav": "restroom",
+    "quiet_zone_nav": "quiet_zone",
+}
+
 
 def register(ctx: NavmeshWireContext) -> None:
     ext = ctx.ext
@@ -81,6 +87,29 @@ def register(ctx: NavmeshWireContext) -> None:
         is_user_route = route_id not in ("player", "default")
         auto_move = bool(payload.get("autoMove", False))
 
+        use_composer = bool(payload.get("useComposer", False))
+        from_poi_list = bool(
+            payload.get("fromPoiList") or payload.get("from_poi_list"),
+        )
+        poi_type_for_cache = ""
+        if from_poi_list:
+            poi_type_for_cache = POI_LIST_CACHE_BY_ROUTE_ID.get(route_id, "")
+
+        # Bulk-list cache only for the first "Get directions" draw. Pause/Play
+        # must not reload the original polyline (resets progress + camera yaw).
+        existing_route = (
+            ext._svc._routes.get(route_id) if is_user_route else None
+        )
+        has_live_path = (
+            existing_route is not None
+            and len(existing_route.get_last_path_points()) >= 2
+        )
+        # Orchestrator play/pause re-dispatches navmeshRouteCalculate on every
+        # navigationStateSet; only toggle auto-move on the cached polyline.
+        auto_move_toggle_only = bool(
+            has_live_path and not from_poi_list and is_user_route,
+        )
+
         via_points = None
         explicit_via = payload.get("viaPoints") or payload.get("via_points")
         if isinstance(explicit_via, (list, tuple)):
@@ -93,19 +122,24 @@ def register(ctx: NavmeshWireContext) -> None:
                         continue
             if parsed_via:
                 via_points = parsed_via
-        if via_points is None and route_id in ctx.waypoint_route_ids:
+        if (
+            via_points is None
+            and route_id in ctx.waypoint_route_ids
+            and not auto_move_toggle_only
+        ):
             via_points = compute_poi_waypoints(start, end)
 
-        use_composer = bool(payload.get("useComposer", False))
-        from_poi_list = bool(
-            payload.get("fromPoiList") or payload.get("from_poi_list"),
-        )
-        poi_type_for_cache = ""
-        if from_poi_list:
-            _route_poi_types = {"poi_nav": "restroom", "quiet_zone_nav": "quiet_zone"}
-            poi_type_for_cache = _route_poi_types.get(route_id, "")
+        use_poi_cache = bool(poi_type_for_cache and is_user_route and not has_live_path)
 
-        if from_poi_list and poi_type_for_cache and is_user_route:
+        if auto_move_toggle_only:
+            ext._svc.set_auto_move(route_id, auto_move)
+            # Auto-mover ignores waypoints until ``routeId`` matches; Get
+            # directions often dispatches before Play sets poi_nav.
+            if auto_move:
+                ext._svc.redispatch_cached_waypoints(route_id)
+            return
+
+        if use_poi_cache:
             if ext._svc.try_activate_from_poi_list_cache(
                 route_id,
                 start,
@@ -140,7 +174,7 @@ def register(ctx: NavmeshWireContext) -> None:
             start_use_ground=bool(start_use_ground),
             draw_path=bool(draw_path),
             recalc_now_if_active=True,
-            face_direction=is_user_route,
+            face_direction=is_user_route and not has_live_path,
             auto_move=auto_move,
             via_points=via_points if via_points else None,
             use_composer=use_composer,

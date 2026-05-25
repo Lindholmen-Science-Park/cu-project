@@ -18,6 +18,9 @@ class RouteInstanceComputeMixin:
         self,
         points: List[Vec3],
         measure: Optional[RouteMeasure] = None,
+        *,
+        segment_speeds: Optional[List[float]] = None,
+        segment_classes: Optional[List[str]] = None,
     ) -> Tuple[bool, List[Vec3], Optional[str], Optional[RouteMeasure]]:
         """Adopt a polyline from the POI-list cache without re-running pathfinding."""
         if len(points) < 2:
@@ -37,8 +40,21 @@ class RouteInstanceComputeMixin:
 
         self._last_path_points = list(points)
         self._sync_arrival_aabb_from_path()
-        self._last_segment_speeds = []
-        self._last_segment_classes = []
+        n_seg = max(0, len(points) - 1)
+        if (
+            segment_speeds
+            and len(segment_speeds) == n_seg
+        ):
+            self._last_segment_speeds = list(segment_speeds)
+        else:
+            self._last_segment_speeds = []
+        if (
+            segment_classes
+            and len(segment_classes) == n_seg
+        ):
+            self._last_segment_classes = list(segment_classes)
+        else:
+            self._last_segment_classes = []
         self._cache_positions()
         self._dirty = False
         return True, list(points), None, measure
@@ -108,6 +124,9 @@ class RouteInstanceComputeMixin:
                 enable_corridor_routing=bool(self._cfg.use_composer),
                 enable_shortcuts=bool(self._cfg.use_shortcuts),
                 prefer_shortcuts=bool(self._cfg.prefer_shortcuts),
+                shortcut_eval_always=bool(
+                    getattr(self._cfg, "shortcut_eval_always", False)
+                ),
                 corridor_section=getattr(self._cfg, "corridor_section", None),
                 speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
                 apply_navmesh_validated_straighten=apply_validated,
@@ -125,6 +144,9 @@ class RouteInstanceComputeMixin:
                 enable_corridor_routing=bool(self._cfg.use_composer),
                 enable_shortcuts=bool(self._cfg.use_shortcuts),
                 prefer_shortcuts=bool(self._cfg.prefer_shortcuts),
+                shortcut_eval_always=bool(
+                    getattr(self._cfg, "shortcut_eval_always", False)
+                ),
                 corridor_section=getattr(self._cfg, "corridor_section", None),
                 apply_navmesh_validated_straighten=apply_validated,
             )

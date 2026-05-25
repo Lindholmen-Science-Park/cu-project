@@ -12,6 +12,7 @@ from .compute_multi import measure_multi_segment, multi_segment_path_points
 from .compute_single import compute_route_measure
 from . import poi_list_route_cache
 from .constants import DEFAULT_WALK_SPEED_M_PER_S
+from .poi_list_compose import compose_poi_list_route
 from .resolve import resolve_ref_to_vec3
 from .shortcut_fallback import shortcut_fallback_measure
 from .types import Vec3Ref
@@ -27,6 +28,7 @@ def compute_routes_to_exits(
     use_waypoints: bool = False,
     navmesh_override: Optional[object] = None,
     enable_shortcuts: bool = False,
+    prefer_shortcuts: bool = False,
     poi_list_cache_type: Optional[str] = None,
     on_progress: Optional[OnProgress] = None,
 ) -> List[Dict[str, Any]]:
@@ -37,18 +39,15 @@ def compute_routes_to_exits(
     When ``use_waypoints`` is True, each target is routed through corridor
     waypoints (via ``plan_route_to_position``).
 
-    When ``enable_shortcuts`` is True (sourced from the dev "Use
-    shortcuts" toggle in ``NavMeshRouteService``), each entry whose
-    direct/waypoint measure fails is retried via
-    ``RouteComposer.compose(enable_shortcuts=True)`` so destinations
-    behind stairs (e.g. the lower-restaurant quiet zone in wheelchair
-    mode) become reachable through an elevator hop and thus visible in
-    the POI / quiet-zone panels. Strict-shortest mode is used —
-    discovery is about feasibility, not user preference, and the
-    composer's same-tier walking probe already promotes lifts to
-    "infinite-cost-walk wins" when walking is unreachable. Successful
-    direct measures are not retried, so the common case stays as fast
-    as before.
+    When ``poi_list_cache_type`` is set (restroom / quiet-zone lists) and
+    ``enable_shortcuts`` is True, each entry is planned via
+    ``RouteComposer`` (strict-shortest unless ``prefer_shortcuts``) so
+    elevator hops that beat walking appear in the sorted list and in the
+    one-shot cache used on ``fromPoiList`` activation. Periodic recalc
+    after the user starts walking is unchanged.
+
+    Without a cache type, ``enable_shortcuts`` only retries failed
+    direct/waypoint measures via the composer (wheelchair + stairs).
     """
     results: List[Dict[str, Any]] = []
     cam_costs = dict(camera_area_costs or {})
@@ -96,7 +95,43 @@ def compute_routes_to_exits(
                     via_points = []
 
             path_points: List[Tuple[float, float, float]] = []
-            if via_points:
+            segment_speeds: List[float] = []
+            segment_classes: List[str] = []
+            has_shortcut = False
+            err: Optional[str] = None
+            success = False
+            measure = None
+            stored_vias: List[Tuple[float, float, float]] = list(via_points)
+
+            use_compose_for_cache = bool(
+                poi_list_cache_type and enable_shortcuts and player_pos_t is not None
+            )
+            if use_compose_for_cache and stage is not None:
+                end_pos_t = resolve_ref_to_vec3(stage, end_ref, use_ground=False)
+                if end_pos_t is not None:
+                    (
+                        success,
+                        path_points,
+                        measure,
+                        stored_vias,
+                        segment_speeds,
+                        segment_classes,
+                        has_shortcut,
+                        err,
+                    ) = compose_poi_list_route(
+                        player_pos_t,
+                        end_pos_t,
+                        via_points=via_points or None,
+                        enable_corridor_routing=bool(use_waypoints and not via_points),
+                        camera_area_costs=cam_costs if cam_costs else None,
+                        sound_area_costs=snd_costs if snd_costs else None,
+                        enable_shortcuts=True,
+                        prefer_shortcuts=prefer_shortcuts,
+                        speed_m_per_s=speed_m_per_s,
+                    )
+                else:
+                    err = "cannot resolve destination"
+            elif via_points:
                 success, measure, err = measure_multi_segment(
                     player_ref,
                     end_ref,
@@ -118,6 +153,7 @@ def compute_routes_to_exits(
                     )
                     if not ok_pts:
                         err = err_pts or err
+                        success = False
             else:
                 success, path_points, measure, err = compute_route_measure(
                     player_ref,
@@ -136,14 +172,19 @@ def compute_routes_to_exits(
                         player_ref,
                         end_ref,
                         points=path_points,
-                        via_points=via_points,
+                        via_points=stored_vias,
                         measure=measure,
+                        segment_speeds=segment_speeds or None,
+                        segment_classes=segment_classes or None,
+                        has_shortcut=has_shortcut,
                     )
                 entry["success"] = True
                 entry["distanceMetersBase"] = measure.distance_meters_base
                 entry["estimatedTimeSecondsBase"] = measure.estimated_time_seconds_base
                 entry["distanceMetersActual"] = measure.distance_meters_actual or 0.0
                 entry["estimatedTimeSecondsActual"] = measure.estimated_time_seconds_actual or 0.0
+                if has_shortcut:
+                    entry["viaShortcut"] = True
             elif enable_shortcuts and stage is not None and player_pos_t is not None:
                 end_pos_t = resolve_ref_to_vec3(stage, end_ref, use_ground=False)
                 if end_pos_t is not None:

@@ -421,33 +421,15 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
             return;
         }
 
-        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
-        const calcPayload: Record<string, unknown> | null =
-            endPos
-                ? {
-                    routeId: 'poi_nav',
-                    startpointPath: '/World/PlayerCharacter',
-                    endPos,
-                    drawPath: true,
-                    enablePeriodicRecalc: true,
-                    startUseGround: true,
-                    fromPoiList: true,
-                }
-                : primPath
-                    ? {
-                        routeId: 'poi_nav',
-                        startpointPath: '/World/PlayerCharacter',
-                        endpointPath: primPath,
-                        drawPath: true,
-                        enablePeriodicRecalc: true,
-                        startUseGround: true,
-                        fromPoiList: true,
-                    }
-                    : null;
-        if (calcPayload) {
-            try { sendMessage('navmeshRouteCalculate', calcPayload); } catch {}
-        }
-        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
+        // Pause only stops auto-move; keep the live RouteInstance and its
+        // pruned polyline (same contract as quiet-zone + map-marker flows).
+        try {
+            sendMessage('navigationStateSet', {
+                movementMode: 'pointClick',
+                autoMove: false,
+                routeId: 'poi_nav',
+            });
+        } catch { /* stream */ }
         setMovingToPoiId(null);
     }, [movingToPoiId, poiRouteSource]);
 

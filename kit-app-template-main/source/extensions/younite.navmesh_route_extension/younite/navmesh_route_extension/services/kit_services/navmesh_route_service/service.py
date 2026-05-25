@@ -265,6 +265,17 @@ class NavMeshRouteService:
         if route is not None:
             route._auto_move_active = active
 
+    def redispatch_cached_waypoints(self, route_id: str) -> bool:
+        """Re-publish the live polyline without recomposing (play / resume)."""
+        route = self._routes.get(str(route_id or ""))
+        if route is None:
+            return False
+        pts = route.get_last_path_points()
+        if len(pts) < 2:
+            return False
+        self._dispatch_waypoints(str(route_id), True, list(pts), None, None)
+        return True
+
     def set_route_for_id(
         self,
         route_id: str,
@@ -284,6 +295,7 @@ class NavMeshRouteService:
         auto_move: bool = False,
         use_composer: bool = False,
         corridor_section: Optional[str] = None,
+        shortcut_eval_always: bool = False,
     ) -> bool:
         """Create/update a route identified by route_id.
 
@@ -326,6 +338,16 @@ class NavMeshRouteService:
             else:
                 resolved_section = None
 
+            resolved_shortcut_eval = bool(
+                shortcut_eval_always
+                and self._shortcuts_active
+                and rid in SHORTCUT_ROUTE_IDS
+            )
+            if existing_route is not None:
+                resolved_shortcut_eval = resolved_shortcut_eval or bool(
+                    getattr(existing_route._cfg, "shortcut_eval_always", False)
+                )
+
             cfg = RouteConfig(
                 route_id=rid,
                 start_ref=new_start,
@@ -344,6 +366,7 @@ class NavMeshRouteService:
                 use_shortcuts=bool(self._shortcuts_active and rid in SHORTCUT_ROUTE_IDS),
                 prefer_shortcuts=bool(self._prefer_shortcuts and rid in SHORTCUT_ROUTE_IDS),
                 corridor_section=resolved_section,
+                shortcut_eval_always=resolved_shortcut_eval,
             )
 
             route = existing_route
@@ -454,6 +477,7 @@ class NavMeshRouteService:
             use_waypoints=use_waypoints,
             navmesh_override=override,
             enable_shortcuts=bool(self._shortcuts_active),
+            prefer_shortcuts=bool(self._prefer_shortcuts),
             poi_list_cache_type=poi_list_cache_type,
             on_progress=on_progress,
         )
@@ -485,6 +509,18 @@ class NavMeshRouteService:
         measure = cached.get("measure")
         cached_via = cached.get("via_points")
         via_points = list(cached_via) if isinstance(cached_via, list) else None
+        cached_speeds = cached.get("segment_speeds")
+        cached_classes = cached.get("segment_classes")
+        segment_speeds = (
+            list(cached_speeds)
+            if isinstance(cached_speeds, list)
+            else None
+        )
+        segment_classes = (
+            list(cached_classes)
+            if isinstance(cached_classes, list)
+            else None
+        )
 
         rid = str(route_id or "default")
         if face_direction:
@@ -518,6 +554,9 @@ class NavMeshRouteService:
             face_direction=face_direction,
             auto_move=auto_move,
             via_points=via_points,
+            shortcut_eval_always=bool(
+                self._shortcuts_active and rid in SHORTCUT_ROUTE_IDS
+            ),
         )
         route = self._routes.get(rid)
         if not route:
@@ -533,11 +572,14 @@ class NavMeshRouteService:
         apply_ok, out_pts, err, out_measure = route.apply_precomputed_path(
             points,
             measure if isinstance(measure, RouteMeasure) else None,
+            segment_speeds=segment_speeds,
+            segment_classes=segment_classes,
         )
         self._dispatch_waypoints(rid, apply_ok, out_pts, err, out_measure)
         if apply_ok:
+            shortcut_tag = " shortcut" if cached.get("has_shortcut") else ""
             print(
                 f"[NAVMESH_ROUTE] {rid} activated from POI-list cache "
-                f"({len(out_pts)} waypoints, poiType={poi_type})"
+                f"({len(out_pts)} waypoints, poiType={poi_type}{shortcut_tag})"
             )
         return apply_ok
