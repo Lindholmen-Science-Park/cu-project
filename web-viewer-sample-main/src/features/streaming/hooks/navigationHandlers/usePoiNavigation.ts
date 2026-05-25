@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { sendMessage } from '../../messaging';
 import type { PoiResult } from '../../types';
 
@@ -90,6 +90,14 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
     const [mapMarkerDirectionsSwapped, setMapMarkerDirectionsSwapped] = useState<boolean>(false);
     const lastPoiPrimPathRef = useRef<string | null>(null);
     const lastPoiDisplayNameRef = useRef<string | null>(null);
+    const restroomResultsRef = useRef<PoiResult[]>([]);
+    const activePoiRouteIdRef = useRef<string | null>(null);
+    useEffect(() => {
+        restroomResultsRef.current = restroomResults;
+    }, [restroomResults]);
+    useEffect(() => {
+        activePoiRouteIdRef.current = activePoiRouteId;
+    }, [activePoiRouteId]);
     /**
      * Active route's end position (world coordinates), when the destination is
      * NOT a USD prim (e.g. swapped map-marker directions where the destination
@@ -134,6 +142,21 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         }
     }, [movingToPoiId, activePoiRouteId, markRouteCalculating]);
 
+    const dispatchPoiSearchRouteCalculate = useCallback((primPath: string) => {
+        markRouteCalculating('poi_nav');
+        try {
+            sendMessage('navmeshRouteCalculate', {
+                routeId: 'poi_nav',
+                startpointPath: '/World/PlayerCharacter',
+                endpointPath: primPath,
+                drawPath: true,
+                enablePeriodicRecalc: true,
+                startUseGround: true,
+            });
+        } catch { /* stream */ }
+    }, [markRouteCalculating]);
+
+    /** List/card tap — select POI and open the sheet only (no 3D route yet). */
     const handlePoiClick = useCallback((primPath: string, key: string) => {
         const isSame = activePoiRouteId === key;
         if (movingToPoiId) {
@@ -151,6 +174,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
             setPoiRouteDisplayLabel(null);
             setMapMarkerDirectionsPreview(null);
             setRestroomTrackingScreen(false);
+            markRouteCalculating('poi_nav');
             return;
         }
         setRestroomTrackingScreen(false);
@@ -160,16 +184,31 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         setPoiRouteSource('search');
         setPoiRouteDisplayLabel(null);
         setMapMarkerDirectionsPreview(null);
-        // Close the ready gate so the play FAB stays hidden until Kit
-        // confirms the new route via `navmeshRouteReady`.
         markRouteCalculating('poi_nav');
-        try {
-            sendMessage('navmeshRouteCalculate', {
-                routeId: 'poi_nav', startpointPath: '/World/PlayerCharacter', endpointPath: primPath,
-                drawPath: true, enablePeriodicRecalc: true, startUseGround: true,
-            });
-        } catch {}
     }, [activePoiRouteId, movingToPoiId, markRouteCalculating]);
+
+    /** Restroom / quiet-zone sheet "Get directions" — draw `poi_nav` and enable the stream overlay. */
+    const handlePoiGetDirections = useCallback((
+        primPath: string,
+        key: string,
+        displayName?: string | null,
+    ) => {
+        if (!primPath || !key) return;
+        if (movingToPoiId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToPoiId(null);
+        }
+        setActivePoiRouteId(key);
+        lastPoiPrimPathRef.current = primPath;
+        lastPoiEndPosRef.current = null;
+        setPoiRouteSource('search');
+        const label = displayName?.trim() || null;
+        if (label) {
+            lastPoiDisplayNameRef.current = label;
+            setPoiRouteDisplayLabel(label);
+        }
+        dispatchPoiSearchRouteCalculate(primPath);
+    }, [movingToPoiId, dispatchPoiSearchRouteCalculate]);
 
     /**
      * Activate NavMesh route to a POI without going through the search list
@@ -518,6 +557,8 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         movingToPoiId, setMovingToPoiId,
         lastPoiPrimPathRef,
         lastPoiDisplayNameRef,
+        restroomResultsRef,
+        activePoiRouteIdRef,
         lastPoiEndPosRef,
         poiRouteSource,
         poiRouteDisplayLabel,
@@ -530,6 +571,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         clearPoiRouteState,
         handleOpenRestroomWidget,
         handlePoiClick,
+        handlePoiGetDirections,
         handlePoiMoveStart,
         handlePoiMoveStop,
         handleRestroomWidgetClose,

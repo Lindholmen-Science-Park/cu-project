@@ -112,6 +112,7 @@ const RestroomWidget: React.FC = () => {
         enterRestroomTrackingScreen,
         handleRestroomWidgetClose: onClose,
         handlePoiClick: onItemClick,
+        handlePoiGetDirections: onGetDirections,
         handlePoiMoveStop: onMoveStop,
         handlePoiTeleport: onTeleport,
         lastPoiDisplayNameRef,
@@ -471,11 +472,20 @@ const RestroomWidget: React.FC = () => {
                             <button
                                 type="button"
                                 className={`cu-restroom-widget__btn ${isMoving ? 'cu-restroom-widget__btn--stop' : 'cu-restroom-widget__btn--go'}`}
-                                disabled={!isMoving && !poiRouteReady}
-                                title={!isMoving && !poiRouteReady ? t('search.poiWaitForRoute') : undefined}
+                                disabled={!isMoving && restroomTrackingScreen && !poiRouteReady}
+                                title={
+                                    !isMoving && restroomTrackingScreen && !poiRouteReady
+                                        ? t('search.poiWaitForRoute')
+                                        : undefined
+                                }
                                 onClick={() => {
                                     if (isMoving) onMoveStop();
-                                    else enterRestroomTrackingScreen();
+                                    else {
+                                        if (activePrimPath && activeRouteId) {
+                                            onGetDirections(activePrimPath, activeRouteId, sheetTitle);
+                                        }
+                                        enterRestroomTrackingScreen();
+                                    }
                                 }}
                             >
                                 {!isMoving && (
@@ -494,7 +504,7 @@ const RestroomWidget: React.FC = () => {
                                     type="button"
                                     className="cu-restroom-widget__btn cu-restroom-widget__btn--tele"
                                     onClick={() => {
-                                        enterRestroomTrackingScreen();
+                                        try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch { /* ignore */ }
                                         onTeleport(activePrimPath);
                                     }}
                                 >

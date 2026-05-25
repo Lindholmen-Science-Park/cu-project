@@ -2,11 +2,16 @@ import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import i18n from '../../../../i18n';
 import { sendMessage } from '../../messaging';
 import type { RouteMeasure } from '../../types';
+import type { CameraType } from '../../types';
 import { NavigationSpot, InteractionPointDef } from '../../types';
 import { beginGeoTeleport } from '../../geoTeleport';
 import { beginViewTransition } from '../../viewTransition';
 
-export function useNavmeshCore(streamReady: boolean) {
+export function useNavmeshCore(
+    streamReady: boolean,
+    currentCamera: CameraType,
+    setCurrentCamera: (camera: CameraType) => void,
+) {
     const [navmeshActive, setNavmeshActive] = useState(false);
     const [navmeshMode, setNavmeshMode] = useState<'wheelchair' | 'walking'>('walking');
     const [navmeshBaking, setNavmeshBaking] = useState(false);
@@ -246,11 +251,18 @@ export function useNavmeshCore(streamReady: boolean) {
             target: 'firstPerson',
             message: i18n.t(msgKey),
             onFadeOutComplete: () => {
-                try { sendMessage('poiTeleport', { primPath }); } catch {}
+                try {
+                    if (currentCamera === 'bird_eye') {
+                        sendMessage('poiTeleportFromBirdEye', { primPath });
+                        setCurrentCamera('first_person');
+                    } else {
+                        sendMessage('poiTeleport', { primPath });
+                    }
+                } catch { /* stream */ }
                 console.log(`POI teleport request sent: ${primPath}`);
             },
         });
-    }, []);
+    }, [currentCamera, setCurrentCamera]);
 
     const handleGeoTeleport = useCallback(
         (lat: number, lon: number, height?: number) => {

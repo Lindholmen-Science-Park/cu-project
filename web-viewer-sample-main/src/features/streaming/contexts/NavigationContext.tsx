@@ -1,6 +1,7 @@
 import React, { createContext, useContext } from 'react';
 import { useNavigationHandlers } from '../hooks/navigationHandlers';
 import { useStream } from './StreamContext';
+import { useEnvironment } from './EnvironmentContext';
 
 export type NavigationContextType = ReturnType<typeof useNavigationHandlers>;
 
@@ -8,7 +9,8 @@ const NavigationContext = createContext<NavigationContextType | null>(null);
 
 export function NavigationProvider({ children }: { children: React.ReactNode }) {
     const { streamReady } = useStream();
-    const value = useNavigationHandlers(streamReady);
+    const { currentCamera, setCurrentCamera } = useEnvironment();
+    const value = useNavigationHandlers(streamReady, currentCamera, setCurrentCamera);
     return <NavigationContext.Provider value={value}>{children}</NavigationContext.Provider>;
 }
 

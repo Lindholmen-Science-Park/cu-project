@@ -1,3 +1,4 @@
+import type { CameraType } from '../../types';
 import { useNavmeshCore } from './useNavmeshCore';
 import { useSpotNavigation } from './useSpotNavigation';
 import { useSeatNavigation } from './useSeatNavigation';
@@ -7,8 +8,12 @@ import { useQuietZoneNavigation } from './useQuietZoneNavigation';
 import { useOsmNavigation } from './useOsmNavigation';
 import { useMapMarkerPoiNavigation } from './useMapMarkerPoiNavigation';
 
-export function useNavigationHandlers(streamReady: boolean) {
-    const core = useNavmeshCore(streamReady);
+export function useNavigationHandlers(
+    streamReady: boolean,
+    currentCamera: CameraType,
+    setCurrentCamera: (camera: CameraType) => void,
+) {
+    const core = useNavmeshCore(streamReady, currentCamera, setCurrentCamera);
     const spots = useSpotNavigation(core.navigationSpots, core.navigationSpotsRef);
     const seats = useSeatNavigation(
         core.setRouteMeasureByRouteId,

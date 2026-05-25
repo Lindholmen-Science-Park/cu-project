@@ -51,6 +51,7 @@ const QuietZoneWidget: React.FC = () => {
         enterQuietZoneTrackingScreen,
         handleQuietZoneWidgetClose: onClose,
         handleQuietZoneClick: onItemClick,
+        handleQuietZoneGetDirections: onGetDirections,
         handleQuietZoneMoveStop: onMoveStop,
         handlePoiTeleport: onTeleport,
         lastQuietZoneDisplayNameRef,
@@ -258,11 +259,20 @@ const QuietZoneWidget: React.FC = () => {
                             <button
                                 type="button"
                                 className={`cu-quiet-widget__btn ${isMoving ? 'cu-quiet-widget__btn--stop' : 'cu-quiet-widget__btn--go'}`}
-                                disabled={!isMoving && !quietRouteReady}
-                                title={!isMoving && !quietRouteReady ? t('search.poiWaitForRoute') : undefined}
+                                disabled={!isMoving && quietZoneTrackingScreen && !quietRouteReady}
+                                title={
+                                    !isMoving && quietZoneTrackingScreen && !quietRouteReady
+                                        ? t('search.poiWaitForRoute')
+                                        : undefined
+                                }
                                 onClick={() => {
                                     if (isMoving) onMoveStop();
-                                    else enterQuietZoneTrackingScreen();
+                                    else {
+                                        if (activePrimPath && activeRouteId) {
+                                            onGetDirections(activePrimPath, activeRouteId, sheetTitle);
+                                        }
+                                        enterQuietZoneTrackingScreen();
+                                    }
                                 }}
                             >
                                 {!isMoving && (
@@ -281,7 +291,7 @@ const QuietZoneWidget: React.FC = () => {
                                     type="button"
                                     className="cu-quiet-widget__btn cu-quiet-widget__btn--tele"
                                     onClick={() => {
-                                        enterQuietZoneTrackingScreen();
+                                        try { sendMessage('navmeshRouteStop', { routeId: 'quiet_zone_nav' }); } catch { /* ignore */ }
                                         onTeleport(activePrimPath);
                                     }}
                                 >
