@@ -93,14 +93,17 @@ const MapMarkerPoiSheet: React.FC = () => {
                             viewType: 'firstPerson',
                         });
                     } else if (navmeshPoiTeleportable) {
-                        sendMessage('poiTeleport', { primPath });
+                        // Same bird-eye contract as seatTeleportFromBirdEye:
+                        // Kit enters FP (LOD + navmesh) before poiTeleport runs.
+                        sendMessage('poiTeleportFromBirdEye', { primPath });
+                        env.setCurrentCamera('first_person');
                     }
                 } catch {
                     /* ignore */
                 }
             },
         });
-    }, [sheet, close, nav, ctrl, t]);
+    }, [sheet, close, nav, ctrl, env, t]);
 
     /** Draw route on the map and open the Directions panel (no auto-move until user starts navigation). */
     const handleGetDirections = useCallback(() => {

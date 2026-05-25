@@ -59,8 +59,10 @@ export interface EventStateSetters {
     setMovingToExitId: React.Dispatch<React.SetStateAction<string | null>>;
     lastExitPrimPathRef: React.MutableRefObject<string | null>;
     setRestroomResults: React.Dispatch<React.SetStateAction<PoiResult[]>>;
+    restroomResultsRef: React.MutableRefObject<PoiResult[]>;
     setRestroomPoiListLoading: React.Dispatch<React.SetStateAction<boolean>>;
     setActivePoiRouteId: React.Dispatch<React.SetStateAction<string | null>>;
+    activePoiRouteIdRef: React.MutableRefObject<string | null>;
     setMovingToPoiId: React.Dispatch<React.SetStateAction<string | null>>;
     lastPoiPrimPathRef: React.MutableRefObject<string | null>;
     lastPoiDisplayNameRef: React.MutableRefObject<string | null>;
@@ -68,7 +70,9 @@ export interface EventStateSetters {
     setRestroomWidgetOpen: React.Dispatch<React.SetStateAction<boolean>>;
     setQuietZoneResults: React.Dispatch<React.SetStateAction<PoiResult[]>>;
     setQuietZonePoiListLoading: React.Dispatch<React.SetStateAction<boolean>>;
+    quietZoneResultsRef: React.MutableRefObject<PoiResult[]>;
     setActiveQuietZoneRouteId: React.Dispatch<React.SetStateAction<string | null>>;
+    activeQuietZoneRouteIdRef: React.MutableRefObject<string | null>;
     setMovingToQuietZoneId: React.Dispatch<React.SetStateAction<string | null>>;
     lastQuietZonePrimPathRef: React.MutableRefObject<string | null>;
     lastQuietZoneDisplayNameRef: React.MutableRefObject<string | null>;

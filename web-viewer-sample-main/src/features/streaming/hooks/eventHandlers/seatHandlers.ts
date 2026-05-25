@@ -1,7 +1,13 @@
 import i18n from '../../../../i18n';
 import { sendMessage } from '../../messaging';
 import type { EventStateSetters } from './types';
-import { showTriggerNotification, scheduleSeatArrivalCelebration, schedulePoiArrival, revertWheelchairMode } from './helpers';
+import {
+    showTriggerNotification,
+    scheduleSeatArrivalCelebration,
+    schedulePoiArrival,
+    revertWheelchairMode,
+    clearPoiNavigationAfterTeleport,
+} from './helpers';
 
 function resolvePoiArrivalLabel(payload: Record<string, unknown> | undefined): string {
     const primPath = String(payload?.primPath || '');
@@ -81,6 +87,7 @@ export function handleSeatEvents(event: any, s: EventStateSetters): void {
 
     if (event.event_type === 'poiTeleportResult') {
         if (event.payload?.success) {
+            clearPoiNavigationAfterTeleport(s);
             const label = resolvePoiArrivalLabel(event.payload);
             if (s.appModeRef.current === 'cu') {
                 schedulePoiArrival(s, label);

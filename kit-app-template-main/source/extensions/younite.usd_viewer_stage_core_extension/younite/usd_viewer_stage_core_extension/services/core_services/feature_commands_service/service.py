@@ -120,6 +120,10 @@ class FeatureCommandsService:
                 "seatTeleportFromBirdEyeCheck",
                 self._seat.on_teleport_from_bird_eye_check,
             )
+            _observe(
+                "poiTeleportFromBirdEye",
+                self._map_marker.on_poi_teleport_from_bird_eye,
+            )
             _observe("movementSpeedChange", self._on_movement_speed_change)
             _observe("cameraHeightChange", self._on_camera_height_change)
             _observe("physicsControlRequest", self._on_physics_control_request)
