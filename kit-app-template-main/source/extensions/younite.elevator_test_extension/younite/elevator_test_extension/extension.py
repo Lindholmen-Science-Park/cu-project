@@ -45,6 +45,7 @@ class ElevatorTestExtension(omni.ext.IExt):
 
         motion = MotionProfileParams(
             v_nom=_f("rated_speed", 1.0),
+            v_inspection=_f("inspection_speed", 0.3),
             accel=_f("accel", 0.5),
             decel=_f("decel", 0.5),
             jerk_max=_f("jerk_max", 1.0),

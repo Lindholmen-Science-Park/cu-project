@@ -47,6 +47,7 @@ Flow for elevator test:
 
 **Panel layout** (`elevator_panel.py`):
 
+- **Operating mode**: **Normal (1.0 m/s)** / **Inspection (0.3 m/s)** — sets `ElevatorService.mode`; only when cab and trip are idle. Status line shows active mode and `travelSpeedCap`.
 - Vertical full-width buttons: **Floor 0**, **Floor 1**, **Refresh**.
 - **Floor 0** / **Floor 1** run `request_trip_to_floor` (close → move → level → open → dwell → auto-close); current cab floor disabled while busy. Trip phase on panel (e.g. `leveling`, `dwelling`, `closing_dest`).
 - Manual overrides: **3 toggle buttons** (not separate open/close pairs) — floor 0 outer, floor 1 outer, inner. Label reflects state (`Open …` / `Close …` / `opening…`); click toggles based on tracked open/closed state.
@@ -82,6 +83,7 @@ Payload root is scaled **100×** and rotated **-90° X** in `elevator_test_scene
 | `floor_low` | `-1.26736` (floor 0) |
 | `floor_high` | `1.74` (floor 1) |
 | `rated_speed` | `1.0` (stage Z units/s ≈ m/s on Aalto rig) |
+| `inspection_speed` | `0.3` (KDL16 inspection / rescue cap) |
 | `accel` / `decel` | `0.5` |
 | `jerk_max` | `1.0` |
 | `reduced_speed` | `0.8` (within `approach_distance` 0.4 m of target) |
@@ -103,6 +105,7 @@ source/extensions/younite.elevator_test_extension/
     ├── extension.py              # lifecycle, menu, GLOBAL_EVENT_UPDATE, stage observer
     ├── elevator_panel.py         # omni.ui Composer panel
     ├── motion_profile.py         # jerk-limited integrator (KDL16-style; planning only)
+    ├── elevator_mode.py          # NORMAL / INSPECTION (KDL16)
     ├── trip_plan.py              # precomputed move from exact start/end stops
     ├── elevator_service.py       # cab Z travel (samples plan + start/stop delays)
     ├── landing_door_service.py   # per-floor outer doors (persistent controllers)
@@ -128,7 +131,8 @@ source/extensions/younite.elevator_test_extension/
 - Then **stop delay** (0.4 s) before cab motion clears.
 - Panel state exposes `decelStartPos`, `peakSpeed`, `moveDuration` for debugging.
 - **Start delay** / **stop delay** (default 0.4 s each) bracket the planned move.
-- Not a full KONE state machine (no hall calls, inspection mode, light-curtain reopen) — kinematic animation only.
+- **Inspection mode** (Composer panel): caps cab profile at **`inspection_speed`** (0.3 m/s); doors/trip phases unchanged. Switch only when cab/trip idle.
+- Not a full KONE state machine (no hall calls, DOP_261/263, light-curtain reopen) — kinematic animation only.
 - **Reference**: Aalto HISSI 44733071 / KONE MonoSpace 500 parameters (manufacturer email + `Assets/Elevator/` PDF); aligned with reference Python integrator, not a separate 7-segment analytic S-curve formula.
 
 ---

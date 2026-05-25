@@ -22,6 +22,9 @@ class ElevatorTestPanel:
         self._btn_toggle_floor0 = None
         self._btn_toggle_floor1 = None
         self._btn_toggle_inner = None
+        self._mode_label = None
+        self._btn_mode_normal = None
+        self._btn_mode_inspection = None
 
     @property
     def visible(self) -> bool:
@@ -55,6 +58,28 @@ class ElevatorTestPanel:
         self._btn_toggle_floor0 = None
         self._btn_toggle_floor1 = None
         self._btn_toggle_inner = None
+        self._mode_label = None
+        self._btn_mode_normal = None
+        self._btn_mode_inspection = None
+
+    def _update_mode_buttons(self) -> None:
+        from .elevator_mode import ElevatorMode
+
+        busy = self._service.is_moving
+        if self._doors and self._doors.is_busy():
+            busy = True
+        mode = self._service.mode
+        if self._mode_label is not None:
+            cap = self._service.get_state().get("travelSpeedCap", 0.0)
+            self._mode_label.text = (
+                f"Mode: {mode.value}  (cab cap {cap:.2f} m/s)"
+            )
+        if self._btn_mode_normal is not None:
+            self._btn_mode_normal.enabled = not busy and mode != ElevatorMode.NORMAL
+        if self._btn_mode_inspection is not None:
+            self._btn_mode_inspection.enabled = (
+                not busy and mode != ElevatorMode.INSPECTION
+            )
 
     def _update_floor_buttons(self) -> None:
         busy = self._doors.is_busy() if self._doors else False
@@ -157,6 +182,7 @@ class ElevatorTestPanel:
                 else:
                     self._trip_label.text = ""
 
+        self._update_mode_buttons()
         self._update_floor_buttons()
         self._update_door_toggle_buttons()
 
@@ -203,6 +229,19 @@ class ElevatorTestPanel:
                 self._cab_floor_label = ui.Label("")
                 self._trip_label = ui.Label("")
 
+                ui.Spacer(height=4)
+                ui.Label("Operating mode", style={"font_size": 14})
+                self._mode_label = ui.Label("Mode: normal")
+                with ui.HStack(spacing=6):
+                    self._btn_mode_normal = ui.Button(
+                        "Normal (1.0 m/s)",
+                        clicked_fn=lambda: self._on_set_mode("normal"),
+                    )
+                    self._btn_mode_inspection = ui.Button(
+                        "Inspection (0.3 m/s)",
+                        clicked_fn=lambda: self._on_set_mode("inspection"),
+                    )
+
                 self._btn_floor0 = ui.Button(
                     "Floor 0",
                     clicked_fn=lambda: self._on_trip(0),
@@ -240,6 +279,25 @@ class ElevatorTestPanel:
 
                     self._door_status_label = ui.Label("")
 
+        self.refresh()
+
+    def _on_set_mode(self, mode_name: str) -> None:
+        from .elevator_mode import ElevatorMode
+
+        if self._service.is_moving:
+            if self._trip_label:
+                self._trip_label.text = "Cannot change mode while cab is moving"
+            return
+        if self._doors and self._doors.is_busy():
+            if self._trip_label:
+                self._trip_label.text = "Cannot change mode during trip or doors"
+            return
+        try:
+            self._service.set_mode(ElevatorMode(mode_name))
+        except ValueError:
+            if self._trip_label:
+                self._trip_label.text = f"Unknown mode: {mode_name}"
+            return
         self.refresh()
 
     def _on_trip(self, floor: int) -> None:

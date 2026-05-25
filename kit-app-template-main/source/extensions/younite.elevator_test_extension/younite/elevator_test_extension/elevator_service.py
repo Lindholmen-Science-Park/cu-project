@@ -2,6 +2,7 @@
 
 from typing import Optional, Tuple
 
+from .elevator_mode import ElevatorMode
 from .motion_profile import MotionProfileParams
 from .trip_plan import TripPlan, build_trip_plan, sample_trip_plan
 
@@ -30,7 +31,24 @@ class ElevatorService:
             self._floor_low, self._floor_high = self._floor_high, self._floor_low
         self._step = self._floor_high - self._floor_low
         self._motion = motion if motion is not None else MotionProfileParams()
+        self._mode = ElevatorMode.NORMAL
         self._anim = None
+
+    @property
+    def mode(self) -> ElevatorMode:
+        return self._mode
+
+    def set_mode(self, mode: ElevatorMode) -> None:
+        if isinstance(mode, str):
+            mode = ElevatorMode(mode)
+        elif not isinstance(mode, ElevatorMode):
+            mode = ElevatorMode(str(mode))
+        self._mode = mode
+
+    def _travel_speed_cap(self) -> float:
+        if self._mode == ElevatorMode.INSPECTION:
+            return self._motion.v_inspection
+        return self._motion.v_nom
 
     @property
     def prim_path(self) -> str:
@@ -185,7 +203,9 @@ class ElevatorService:
             "floorLow": self._floor_low,
             "floorHigh": self._floor_high,
             "moving": self.is_moving,
+            "mode": self._mode.value,
             "ratedSpeed": self._motion.v_nom,
+            "travelSpeedCap": self._travel_speed_cap(),
             "accel": self._motion.accel,
             "levelingSpeed": self._motion.leveling_speed,
         }
@@ -290,7 +310,9 @@ class ElevatorService:
             return
         start = float(anim["start"])
         approach_end = float(anim["end"])
-        plan = build_trip_plan(start, approach_end, self._motion)
+        plan = build_trip_plan(
+            start, approach_end, self._motion, v_cap_override=self._travel_speed_cap()
+        )
         anim["plan"] = plan
         anim["move_elapsed"] = 0.0
         anim["pos"] = start
