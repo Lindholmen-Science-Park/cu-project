@@ -58,6 +58,8 @@ class ElevatorTestPanel:
 
     def _update_floor_buttons(self) -> None:
         busy = self._doors.is_busy() if self._doors else False
+        trip_phase = self._doors.get_trip_phase() if self._doors else None
+        dwelling = trip_phase == "dwelling"
         cab = None
         if self._doors:
             cab = self._doors.get_elevator_floor()
@@ -68,7 +70,12 @@ class ElevatorTestPanel:
         for floor, btn in ((0, self._btn_floor0), (1, self._btn_floor1)):
             if btn is None:
                 continue
-            btn.enabled = not busy and cab is not None and int(cab) != floor
+            if dwelling:
+                btn.enabled = True
+                btn.text = f"Floor {floor} — close now"
+            else:
+                btn.text = f"Floor {floor}"
+                btn.enabled = not busy and cab is not None and int(cab) != floor
 
         if self._btn_refresh is not None:
             self._btn_refresh.enabled = True
@@ -187,7 +194,8 @@ class ElevatorTestPanel:
             with ui.VStack(spacing=8, height=0):
                 ui.Label("Elevator car", style={"font_size": 14})
                 ui.Label(
-                    "Run to a floor: close doors → move → open doors there.",
+                    "Run to a floor: close → move → level → open → dwell → close. "
+                    "During dwell, floor buttons cancel the wait and close (car call).",
                     word_wrap=True,
                 )
                 self._status_label = ui.Label(self._service.prim_path)
@@ -237,10 +245,22 @@ class ElevatorTestPanel:
     def _on_trip(self, floor: int) -> None:
         if not self._doors:
             return
-        result = self._doors.request_trip_to_floor(floor)
+        phase = self._doors.get_trip_phase()
+        if phase == "dwelling":
+            result = self._doors.request_car_call(floor)
+        else:
+            result = self._doors.request_trip_to_floor(floor)
         if self._trip_label:
             if "error" in result:
                 self._trip_label.text = result["error"]
+            elif result.get("cancelledDwell"):
+                pending = result.get("pendingTrip")
+                if pending is not None:
+                    self._trip_label.text = (
+                        f"Car call F{floor}: closing, then trip to F{pending}"
+                    )
+                else:
+                    self._trip_label.text = f"Car call F{floor}: closing now"
             else:
                 self._trip_label.text = (
                     f"Trip: floor {result.get('fromFloor')} → {result.get('targetFloor')}"

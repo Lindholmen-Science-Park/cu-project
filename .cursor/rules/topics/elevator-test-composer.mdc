@@ -128,7 +128,7 @@ source/extensions/younite.elevator_test_extension/
 - Then **stop delay** (0.4 s) before cab motion clears.
 - Panel state exposes `decelStartPos`, `peakSpeed`, `moveDuration` for debugging.
 - **Start delay** / **stop delay** (default 0.4 s each) bracket the planned move.
-- Not a full KONE state machine (no calls, inspection mode, light-curtain reopen) — kinematic animation only.
+- Not a full KONE state machine (no hall calls, inspection mode, light-curtain reopen) — kinematic animation only.
 - **Reference**: Aalto HISSI 44733071 / KONE MonoSpace 500 parameters (manufacturer email + `Assets/Elevator/` PDF); aligned with reference Python integrator, not a separate 7-segment analytic S-curve formula.
 
 ---
@@ -209,7 +209,7 @@ Because progress slows only in the last 5%, total open/close may run **slightly 
 2. **moving** — jerk-limited profile to **5 cm** before floor stop (~**5 s** for full span, plus delays).
 3. **leveling** — slow crawl at **0.2 m/s** into exact floor Z (panel shows `Trip: leveling…`).
 4. **opening** — `request_open_floor(target)` (outer if needed + inner when cab arrived).
-5. **dwelling** — hold `door_dwell_sec` (default **3 s**) with doors open (skipped when `door_dwell_sec = 0`).
+5. **dwelling** — hold `door_dwell_sec` (default **3 s**) with doors open (skipped when `door_dwell_sec = 0`). **Car call**: pressing **Floor 0** / **Floor 1** during dwell (`request_car_call`) cancels the timer and starts **closing_dest** immediately (KONE “car button cancels open delay”). Same-floor button = close only; other floor = close then queue a new trip after doors shut.
 6. **closing_dest** — auto-close landing + car doors at destination (KONE “open dwell then re-close”).
 
 `is_busy()` gates manual controls and floor buttons for the full cycle (including dwell and final close). Panel **Floor 0** / **Floor 1**: destination only; button for current floor disabled.

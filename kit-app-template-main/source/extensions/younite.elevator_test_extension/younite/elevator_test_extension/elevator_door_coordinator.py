@@ -20,6 +20,7 @@ class ElevatorDoorCoordinator:
         self._car = car
         self._door_dwell_sec = max(0.0, float(door_dwell_sec))
         self._trip: Optional[Dict[str, Any]] = None
+        self._scheduled_trip_target: Optional[int] = None
 
     def get_elevator_floor(self) -> Optional[int]:
         return self._elevator.get_current_floor()
@@ -93,6 +94,7 @@ class ElevatorDoorCoordinator:
 
     def reset_animation(self) -> None:
         self._trip = None
+        self._scheduled_trip_target = None
         self._landing.reset_animation()
         self._car.reset_animation()
 
@@ -110,13 +112,53 @@ class ElevatorDoorCoordinator:
             changed = self._car.update(dt) or changed
         if self._trip:
             changed = self._advance_trip(dt) or changed
+        if self._scheduled_trip_target is not None and not self.is_busy():
+            target = int(self._scheduled_trip_target)
+            self._scheduled_trip_target = None
+            self.request_trip_to_floor(target)
         return changed
+
+    def request_car_call(self, floor: int) -> dict:
+        """
+        Car panel button (KONE: cancels open dwell and closes immediately).
+
+        During automated ``dwelling``, skips the wait and starts ``closing_dest``.
+        If the button is for a different floor, a new trip is queued after doors close.
+        """
+        f = int(floor)
+        if f not in (0, 1):
+            return {"error": "floor must be 0 or 1"}
+
+        if self._trip and self._trip.get("phase") == "dwelling":
+            trip_target = int(self._trip["target"])
+            cab = self.get_elevator_floor()
+            pending = None
+            if cab is not None and int(cab) != f:
+                pending = f
+            elif f != trip_target:
+                pending = f
+            self._trip["pending_after_close"] = pending
+            self._trip_cancel_dwell()
+            return {
+                "ok": True,
+                "action": "car_call",
+                "floor": f,
+                "cancelledDwell": True,
+                "pendingTrip": pending,
+                "phase": self._trip.get("phase"),
+            }
+
+        if self.is_busy():
+            return {"error": "elevator or doors are busy"}
+        return self.request_trip_to_floor(f)
 
     def request_trip_to_floor(self, target_floor: int) -> dict:
         """Close → move → level → open → dwell → close at destination."""
         target = int(target_floor)
         if target not in (0, 1):
             return {"error": "floor must be 0 or 1"}
+        if self._trip and self._trip.get("phase") == "dwelling":
+            return self.request_car_call(target)
         if self.is_busy():
             return {"error": "elevator or doors are busy"}
         current = self.get_elevator_floor()
@@ -200,7 +242,21 @@ class ElevatorDoorCoordinator:
             return
         self._trip["phase"] = "closing_dest"
         if not self.is_animating():
-            self._trip = None
+            self._trip_finish_closing_dest()
+
+    def _trip_cancel_dwell(self) -> None:
+        if not self._trip or self._trip.get("phase") != "dwelling":
+            return
+        self._trip["dwell_remaining"] = 0.0
+        self._trip_enter_close_destination()
+
+    def _trip_finish_closing_dest(self) -> None:
+        if not self._trip:
+            return
+        pending = self._trip.get("pending_after_close")
+        self._trip = None
+        if pending is not None:
+            self._scheduled_trip_target = int(pending)
 
     def _advance_trip(self, dt: float) -> bool:
         if not self._trip:
@@ -263,7 +319,7 @@ class ElevatorDoorCoordinator:
         if phase == "closing_dest":
             if self.is_animating():
                 return True
-            self._trip = None
+            self._trip_finish_closing_dest()
             return True
 
         return False
