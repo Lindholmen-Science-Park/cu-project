@@ -93,6 +93,7 @@ def compose_with_measure(
     corridor_section: Optional[str] = None,
     enable_shortcuts: bool = False,
     prefer_shortcuts: bool = False,
+    shortcut_eval_always: bool = False,
     speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
     apply_navmesh_validated_straighten: bool = True,
 ) -> Tuple[Optional[ComposedRoute], Optional[Dict[str, Optional[float]]]]:
@@ -132,6 +133,7 @@ def compose_with_measure(
         corridor_section=corridor_section,
         enable_shortcuts=enable_shortcuts,
         prefer_shortcuts=prefer_shortcuts,
+        shortcut_eval_always=shortcut_eval_always,
         apply_navmesh_validated_straighten=apply_navmesh_validated_straighten,
     )
 
@@ -149,6 +151,7 @@ def compose_with_measure(
             corridor_section=corridor_section,
             enable_shortcuts=enable_shortcuts,
             prefer_shortcuts=prefer_shortcuts,
+            shortcut_eval_always=shortcut_eval_always,
             apply_navmesh_validated_straighten=apply_navmesh_validated_straighten,
         )
 
@@ -167,6 +170,7 @@ def compose_with_measure(
             corridor_section=corridor_section,
             enable_shortcuts=enable_shortcuts,
             prefer_shortcuts=prefer_shortcuts,
+            shortcut_eval_always=shortcut_eval_always,
             apply_navmesh_validated_straighten=apply_navmesh_validated_straighten,
         )
 

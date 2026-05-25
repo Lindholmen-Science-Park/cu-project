@@ -58,6 +58,10 @@ class RouteConfig:
     # ``NavMeshRouteService._prefer_shortcuts`` which the dev "Prefer
     # elevators" toggle sets. No effect when ``use_shortcuts`` is False.
     prefer_shortcuts: bool = False
+    # Force shortcut router evaluation (bypass same-tier skip). Sticky on
+    # POI-list cache activation so periodic recalc still compares lift vs
+    # corridor walk (not only at list-build time).
+    shortcut_eval_always: bool = False
     # Seat letter for ``waypoint_router.plan_route`` when rebuilding
     # corridor chains (shortcut outer legs, post-elevator resume with
     # empty ``via_points``). POI / exit routes leave this unset.

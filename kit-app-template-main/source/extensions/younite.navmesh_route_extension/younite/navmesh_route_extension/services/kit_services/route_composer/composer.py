@@ -83,6 +83,10 @@ class _ComposeContext:
     # Vertical filters still gate validity. Only meaningful when
     # ``enable_shortcuts`` is also True.
     prefer_shortcuts: bool = False
+    # When True (POI-list cache with shortcuts), always run the shortcut
+    # router even when |ΔY| is below the same-tier cut and direct walking
+    # succeeds — otherwise upstairs POIs never get compared to the lift.
+    shortcut_eval_always: bool = False
     apply_navmesh_validated_straighten: bool = True
     is_stale: Optional[Callable[[], bool]] = None
     debug_log: bool = False
@@ -228,6 +232,7 @@ class RouteComposer:
         corridor_section: Optional[str] = None,
         enable_shortcuts: bool = False,
         prefer_shortcuts: bool = False,
+        shortcut_eval_always: bool = False,
         apply_navmesh_validated_straighten: bool = True,
         is_stale: Optional[Callable[[], bool]] = None,
         debug_log: bool = False,
@@ -291,6 +296,7 @@ class RouteComposer:
             ),
             enable_shortcuts=bool(enable_shortcuts),
             prefer_shortcuts=bool(prefer_shortcuts),
+            shortcut_eval_always=bool(shortcut_eval_always),
             apply_navmesh_validated_straighten=bool(apply_navmesh_validated_straighten),
             is_stale=is_stale,
             debug_log=bool(debug_log),
@@ -489,10 +495,9 @@ class RouteComposer:
         # any feasible hop win, and the existing vertical filters still
         # reject illogical rides (basement-dip / wrong-band).
         #
-        # Bypass the probe entirely when ``prefer_shortcuts`` is on — the
-        # user explicitly asked for "lift if valid", we want the search
-        # to run regardless of how short walking is.
-        if not ctx.prefer_shortcuts:
+        # Bypass the probe when ``prefer_shortcuts`` or ``shortcut_eval_always``
+        # (POI-list cache) — we must compare lift vs walk for list sorting.
+        if not ctx.prefer_shortcuts and not ctx.shortcut_eval_always:
             try:
                 ys: List[float] = []
                 for g in groups:
@@ -516,11 +521,26 @@ class RouteComposer:
             except Exception:
                 pass
 
+        baseline_cm: Optional[float] = None
+        if ctx.shortcut_eval_always and ctx.via_points:
+            chain: List[Vec3] = [start] + list(ctx.via_points) + [end]
+            corridor_total = 0.0
+            corridor_ok = True
+            for i in range(len(chain) - 1):
+                leg_cm = _walk_len(chain[i], chain[i + 1])
+                if leg_cm is None:
+                    corridor_ok = False
+                    break
+                corridor_total += float(leg_cm)
+            if corridor_ok:
+                baseline_cm = corridor_total
+
         try:
             plan = router.find_best_plan(
                 start, end, _walk_len,
                 prefer_shortcut=ctx.prefer_shortcuts,
                 corridor_section=ctx.corridor_section,
+                baseline_cm=baseline_cm,
             )
         except Exception as exc:
             print(f"[route_composer] shortcut router failed: {exc}")
