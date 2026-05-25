@@ -239,6 +239,9 @@
     "switchingOverview": "Cambiando a vista general\u2026",
     "goingToEntrance": "Dirigiéndose a la entrada del estadio\u2026",
     "closeChat": "Cerrar chat",
+    "chatTourGuideTitle": "Guía turística virtual",
+    "chatConfirm": "Confirmar",
+    "chatCancel": "Cancelar",
     "viewOnly": "Solo lectura",
     "resolutionAdjusting": "Ajustando la resolución de pantalla\u2026",
     "resolutionSyncing": "Sincronizando resolución a {{width}}\u00d7{{height}}\u2026",
@@ -339,6 +342,10 @@
   },
   "videobook": {
     "chaptersLabel": "Capítulos",
+    "openChapters": "Abrir capítulos",
+    "seek": "Buscar en la línea de tiempo",
+    "previousChapter": "Capítulo anterior",
+    "nextChapter": "Capítulo siguiente",
     "backToVideo": "Volver al vídeo",
     "backToVideoLabel": "Reproductor",
     "autoplay": "Reproducción automática",
@@ -500,6 +507,7 @@
     }
   },
   "spatialSound": {
+    "seek": "Buscar en la línea de tiempo",
     "label": "Sonido espacial",
     "settingsTitle": "Ajustes de sonido espacial",
     "listenButton": "Escuchar sonido espacial: {{title}}",
@@ -521,6 +529,7 @@
     }
   },
   "video360": {
+    "seek": "Buscar en la línea de tiempo",
     "label": "VÍDEO 360°",
     "settingsTitle": "Ajustes del vídeo 360°",
     "watchButton": "Ver vídeo 360°: {{title}}",

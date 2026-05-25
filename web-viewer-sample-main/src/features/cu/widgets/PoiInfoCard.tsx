@@ -6,6 +6,7 @@ import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
 import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
 import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
 import { parseElevatorRide, type ElevatorRideDestination } from './elevatorRideTypes';
+import { useFocusRestore } from '../../streaming/hooks/useFocusRestore';
 import './PoiInfoCard.css';
 
 const CLEANING_SCHEDULE_I18N: Record<string, string> = {
@@ -66,6 +67,8 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({
     onElevatorRide,
 }) => {
     const { t } = useTranslation();
+
+    useFocusRestore();
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {

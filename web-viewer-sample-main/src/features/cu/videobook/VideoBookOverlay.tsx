@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useControl, useVideoBookSettings } from '../../streaming/contexts';
+import { useFocusRestore } from '../../streaming/hooks/useFocusRestore';
 import PanelCloseButton from '../controls/PanelCloseButton';
 import VideoBookPlayer, { type PickedChapterSegment } from './VideoBookPlayer';
 import { VideoBookFloatingBackToVideoIcon, VideoBookFloatingChipIcon } from './VideoBookChipIcons';
@@ -66,6 +67,7 @@ function splitTitleForSplash(title: string): { line1: string; line2: string | nu
 
 const VideoBookOverlayInner: React.FC = () => {
     const { t } = useTranslation();
+    useFocusRestore();
     const ctrl = useControl();
     const entry = ctrl.videobookEntry;
     const [activeView, setActiveView] = useState<'splash' | 'menu' | 'playing'>(() =>
@@ -217,8 +219,8 @@ const VideoBookOverlayInner: React.FC = () => {
                             e.stopPropagation();
                             goSplashToMenu();
                         }}
-                        aria-label={t('videobook.openChapters', 'Open chapters')}
-                        title={t('videobook.openChapters', 'Open chapters')}
+                        aria-label={t('videobook.openChapters')}
+                        title={t('videobook.openChapters')}
                     >
                         <VideoBookFloatingChipIcon />
                         <span className="vbook-floating-btn-label" aria-hidden="true">
@@ -308,7 +310,7 @@ const VideoBookOverlayInner: React.FC = () => {
                 <h1 className="vbook-title">{localizedEntry.title}</h1>
                 <p className="vbook-subtitle">{localizedEntry.subtitle}</p>
 
-                <div className="vbook-chapters" role="group" aria-label="Chapters">
+                <div className="vbook-chapters" role="group" aria-label={t('videobook.chaptersLabel')}>
                     {localizedEntry.chapters
                         .filter((ch) => !VBOOK_MENU_HIDDEN_CHAPTER_IDS.has(ch.id))
                         .map((ch) => (

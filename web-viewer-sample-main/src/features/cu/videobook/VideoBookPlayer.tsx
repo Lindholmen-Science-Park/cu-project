@@ -697,8 +697,8 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                         type="button"
                         className="vbook-floating-btn vbook-floating-btn--videobook vbook-floating-btn--videobook-inline"
                         onClick={(e) => { e.stopPropagation(); onBack(); }}
-                        aria-label={t('videobook.openChapters', 'Open chapters')}
-                        title={t('videobook.openChapters', 'Open chapters')}
+                        aria-label={t('videobook.openChapters')}
+                        title={t('videobook.openChapters')}
                     >
                         <VideoBookFloatingChipIcon />
                         <span className="vbook-floating-btn-label" aria-hidden="true">
@@ -721,7 +721,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                         aria-valuemin={0}
                         aria-valuemax={duration}
                         aria-valuenow={currentTime}
-                        aria-label="Seek"
+                        aria-label={t('videobook.seek')}
                         tabIndex={0}
                     >
                         <div className="vbp-seek-track" />
@@ -758,7 +758,13 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                         ariaLabel={muted ? t('videobook.unmute') : t('videobook.mute')}
                     />
 
-                    <button type="button" className="vbp-ctrl-btn vbp-ctrl-btn--md" onClick={skipPrev} aria-label="Previous chapter" title="Previous chapter">
+                    <button
+                        type="button"
+                        className="vbp-ctrl-btn vbp-ctrl-btn--md"
+                        onClick={skipPrev}
+                        aria-label={t('videobook.previousChapter')}
+                        title={t('videobook.previousChapter')}
+                    >
                         <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden>
                             <path d="M19 20L9 12l10-8v16z" fill="currentColor" />
                             <rect x="5" y="5" width="2.5" height="14" rx="1" fill="currentColor" />
@@ -769,10 +775,16 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                         className="vbp-transport-btn"
                         isPlaying={isPlaying}
                         onClick={togglePlayPause}
-                        ariaLabel={isPlaying ? 'Pause' : 'Play'}
+                        ariaLabel={isPlaying ? t('video.pause') : t('video.play')}
                     />
 
-                    <button type="button" className="vbp-ctrl-btn vbp-ctrl-btn--md" onClick={skipNext} aria-label="Next chapter" title="Next chapter">
+                    <button
+                        type="button"
+                        className="vbp-ctrl-btn vbp-ctrl-btn--md"
+                        onClick={skipNext}
+                        aria-label={t('videobook.nextChapter')}
+                        title={t('videobook.nextChapter')}
+                    >
                         <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden>
                             <path d="M5 4l10 8-10 8V4z" fill="currentColor" />
                             <rect x="16.5" y="5" width="2.5" height="14" rx="1" fill="currentColor" />

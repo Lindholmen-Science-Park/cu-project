@@ -434,7 +434,7 @@ const Video360OverlayInner: React.FC = () => {
                             aria-valuemin={0}
                             aria-valuemax={duration}
                             aria-valuenow={currentTime}
-                            aria-label="Seek"
+                            aria-label={t('video360.seek')}
                             tabIndex={0}
                         >
                             <div className="v360-seek-track" />

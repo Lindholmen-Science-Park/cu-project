@@ -2,6 +2,7 @@ import React, { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import PanelCloseButton from '../controls/PanelCloseButton';
 import { useVideoBookSettings } from '../../streaming/contexts';
+import { useFocusRestore } from '../../streaming/hooks/useFocusRestore';
 import {
     CAPTION_SIZE_STEPS,
     PLAYBACK_SPEED_STEPS,
@@ -179,6 +180,8 @@ const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({
 
     const captionStep = CAPTION_SIZE_STEPS[captionSizeIndex] ?? CAPTION_SIZE_STEPS[1];
     const speedStep = PLAYBACK_SPEED_STEPS[playbackSpeedIndex] ?? PLAYBACK_SPEED_STEPS[1];
+
+    useFocusRestore();
 
     const handleBackdropClick = useCallback(() => {
         onClose();

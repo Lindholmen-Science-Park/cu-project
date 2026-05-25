@@ -18,6 +18,7 @@ import chatsSvg from '@icons/map-markers/Chats.svg';
 import PanelCloseButton from './PanelCloseButton';
 import { MicButton } from '../../../components/mic/MicButton';
 import { useChat, useAppUI, useNavigation, useEnvironment } from '../../streaming/contexts';
+import { useFocusRestore } from '../../streaming/hooks/useFocusRestore';
 import './ControlsMenu.css';
 
 interface ControlsMenuProps {
@@ -54,6 +55,8 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const searchInputRef = useRef<HTMLInputElement>(null);
 
     const voiceSearch = useVoiceSearch(setSearchText);
+
+    useFocusRestore();
 
     // Clear filter text when leaving search view
     useEffect(() => {

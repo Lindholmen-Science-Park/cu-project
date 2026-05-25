@@ -4,8 +4,10 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import './ChatWidget.css';
 import i18n from '../../../i18n';
+import { useFocusRestore } from '../hooks/useFocusRestore';
 import { sendMessage } from '../messaging';
 import { aiLanguageFor } from '../../../services/aiLanguage';
 import { beginViewTransition } from '../viewTransition';
@@ -32,6 +34,7 @@ interface ChatWidgetProps {
 const DEFAULT_WELCOME = "I'm a tour guide for Gothenburg. I can help you explore locations like Gothia Towers, Skandinavium, or the Art Museum. What would you like to see?";
 
 const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
+	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
 	const [messages, setMessages] = useState<ChatMessage[]>([]);
 	const [input, setInput] = useState('');
@@ -41,6 +44,8 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 	const chatPanelRef = useRef<HTMLDivElement>(null);
 	const chatBodyRef = useRef<HTMLDivElement>(null);
 	const isInputFocusedRef = useRef<boolean>(false);
+
+	useFocusRestore(open);
 
 	// Show default welcome message when user first opens the chat (matches Kit ai_service default)
 	useEffect(() => {
@@ -219,11 +224,11 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 					}}
 				>
 					<div className="chat-header">
-						<span>Virtual Tour Guide</span>
+						<span>{t('streaming.chatTourGuideTitle')}</span>
 						<button 
 							className="chat-close-btn"
 							onClick={() => setOpen(false)}
-							aria-label="Close chat"
+							aria-label={t('streaming.closeChat')}
 						>
 							×
 						</button>
@@ -234,8 +239,8 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 								<div className="bubble">{m.text}</div>
 								{m.action && (
 									<div className="action">
-										<button onClick={() => confirm(m.action?.actionId)}>Confirm</button>
-										<button onClick={() => cancel(m.action?.actionId)}>Cancel</button>
+										<button onClick={() => confirm(m.action?.actionId)}>{t('streaming.chatConfirm')}</button>
+										<button onClick={() => cancel(m.action?.actionId)}>{t('streaming.chatCancel')}</button>
 									</div>
 								)}
 							</div>

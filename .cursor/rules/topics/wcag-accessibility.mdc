@@ -39,6 +39,7 @@ Run through this **before** writing the code, not after:
 | Combobox / listbox dropdown (keyboard nav, roving tabindex, click-away) | `features/cu/controls/LanguageDropdown.tsx` |
 | Tablist + tabpanel (carousel with arrow keys) | `features/cu/overlays/onboarding/OnboardingOverlay.tsx` |
 | Tabbed settings panel | `features/cu/controls/SettingsPanel.tsx` |
+| Modal with `Escape` to close + focus restore on unmount | `useFocusRestore` in `features/streaming/hooks/useFocusRestore.ts` — used by Settings/People/Controls menu, PoiInfoCard, videobook overlays, `ChatWidget` |
 | Modal with `Escape` to close + focus trap | `features/cu/controls/SettingsPanel.tsx`, `PeoplePanel.tsx`, `ControlsMenu.tsx` |
 | Slider with `aria-valuetext` | `features/cu/controls/SettingsPanel.tsx` (text size, environment volume) |
 | Push-to-talk + click-to-toggle voice button | `features/cu/hooks/useVoiceSearch.ts` |

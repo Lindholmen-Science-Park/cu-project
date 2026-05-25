@@ -239,6 +239,9 @@
     "switchingOverview": "Byter till översikt\u2026",
     "goingToEntrance": "Går till arenans entré\u2026",
     "closeChat": "Stäng chatt",
+    "chatTourGuideTitle": "Virtuell reseguide",
+    "chatConfirm": "Bekräfta",
+    "chatCancel": "Avbryt",
     "viewOnly": "Endast visning",
     "resolutionAdjusting": "Justerar skärmupplösning\u2026",
     "resolutionSyncing": "Synkroniserar upplösning till {{width}}\u00d7{{height}}\u2026",
@@ -339,6 +342,10 @@
   },
   "videobook": {
     "chaptersLabel": "Kapitel",
+    "openChapters": "Öppna kapitel",
+    "seek": "Sök i tidslinjen",
+    "previousChapter": "Föregående kapitel",
+    "nextChapter": "Nästa kapitel",
     "backToVideo": "Tillbaka till video",
     "backToVideoLabel": "Spelare",
     "autoplay": "Automatisk uppspelning",
@@ -500,6 +507,7 @@
     }
   },
   "spatialSound": {
+    "seek": "Sök i tidslinjen",
     "label": "Rumsligt ljud",
     "settingsTitle": "Inställningar för rumsligt ljud",
     "listenButton": "Lyssna på rumsligt ljud: {{title}}",
@@ -521,6 +529,7 @@
     }
   },
   "video360": {
+    "seek": "Sök i tidslinjen",
     "label": "360°-VIDEO",
     "settingsTitle": "Inställningar för 360°-video",
     "watchButton": "Titta på 360°-video: {{title}}",

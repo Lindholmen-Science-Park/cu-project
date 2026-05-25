@@ -395,7 +395,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
                         aria-valuemin={0}
                         aria-valuemax={duration}
                         aria-valuenow={currentTime}
-                        aria-label="Seek"
+                        aria-label={t('spatialSound.seek')}
                         tabIndex={0}
                     >
                         <div className="ssp-seek-track" />

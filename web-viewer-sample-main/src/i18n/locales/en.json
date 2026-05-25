@@ -239,6 +239,9 @@
     "switchingOverview": "Switching to overview\u2026",
     "goingToEntrance": "Going to stadium entrance\u2026",
     "closeChat": "Close chat",
+    "chatTourGuideTitle": "Virtual tour guide",
+    "chatConfirm": "Confirm",
+    "chatCancel": "Cancel",
     "viewOnly": "View Only",
     "resolutionAdjusting": "Readjusting screen resolution\u2026",
     "resolutionSyncing": "Syncing resolution to {{width}}\u00d7{{height}}\u2026",
@@ -339,6 +342,10 @@
   },
   "videobook": {
     "chaptersLabel": "Chapters",
+    "openChapters": "Open chapters",
+    "seek": "Seek",
+    "previousChapter": "Previous chapter",
+    "nextChapter": "Next chapter",
     "backToVideo": "Back to video",
     "backToVideoLabel": "Player",
     "autoplay": "Autoplay",
@@ -500,6 +507,7 @@
     }
   },
   "spatialSound": {
+    "seek": "Seek",
     "label": "Spatial sound",
     "settingsTitle": "Spatial sound settings",
     "listenButton": "Listen to spatial sound: {{title}}",
@@ -521,6 +529,7 @@
     }
   },
   "video360": {
+    "seek": "Seek",
     "label": "360° VIDEO",
     "settingsTitle": "360° Video settings",
     "watchButton": "Watch 360° video: {{title}}",

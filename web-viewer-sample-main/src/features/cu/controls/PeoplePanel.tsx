@@ -6,6 +6,7 @@ import CuCameraHeightSlider from './CuCameraHeightSlider';
 import CuTimeOfDaySlider from './CuTimeOfDaySlider';
 import EventDropdown from './EventDropdown';
 import { useControl } from '../../streaming/contexts';
+import { useFocusRestore } from '../../streaming/hooks/useFocusRestore';
 import './PeoplePanel.css';
 
 /** Quick settings: optional Weather row (seasons row is always shown when not overview-only). */
@@ -23,6 +24,8 @@ interface PeoplePanelProps {
 const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = false }) => {
     const { peopleVisible, handlePeopleToggle } = useControl();
     const { t } = useTranslation();
+
+    useFocusRestore();
 
     // WCAG 2.1.1 — Escape closes the dialog from anywhere on the page.
     useEffect(() => {

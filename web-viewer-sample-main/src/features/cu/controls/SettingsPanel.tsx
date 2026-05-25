@@ -27,6 +27,7 @@ import {
     SettingsSpeakerLowIcon,
 } from './settings-icons/SettingsIcons';
 import World3dSettings from './World3dSettings';
+import { useFocusRestore } from '../../streaming/hooks/useFocusRestore';
 import './SettingsPanel.css';
 
 interface SettingsPanelProps {
@@ -100,6 +101,8 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
         Math.min(100, Math.max(0, readNum(CU_SETTINGS_ENV_VOLUME_KEY, 70))),
     );
 
+    useFocusRestore();
+
     // WCAG 2.1.1 — Escape closes the modal Settings dialog.
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
@@ -156,14 +159,6 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
     useEffect(() => {
         persist(CU_SETTINGS_SOUND_EFFECTS_ENABLED_KEY, String(soundEffectsEnabled));
     }, [soundEffectsEnabled]);
-
-    useEffect(() => {
-        const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
-    }, [onClose]);
 
     const onTextSizeInput = (e: React.ChangeEvent<HTMLInputElement>) => {
         const v = Number(e.target.value);
