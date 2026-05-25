@@ -48,7 +48,7 @@ Flow for elevator test:
 **Panel layout** (`elevator_panel.py`):
 
 - Vertical full-width buttons: **Floor 0**, **Floor 1**, **Refresh**.
-- **Floor 0** / **Floor 1** run `request_trip_to_floor` (close → move → open → dwell → auto-close); current cab floor disabled while busy. Trip phase shown on panel (e.g. `dwelling`, `closing_dest`).
+- **Floor 0** / **Floor 1** run `request_trip_to_floor` (close → move → level → open → dwell → auto-close); current cab floor disabled while busy. Trip phase on panel (e.g. `leveling`, `dwelling`, `closing_dest`).
 - Manual overrides: **3 toggle buttons** (not separate open/close pairs) — floor 0 outer, floor 1 outer, inner. Label reflects state (`Open …` / `Close …` / `opening…`); click toggles based on tracked open/closed state.
 
 **Manual enable**: Extension Manager or `repo.bat launch younite.usd_composer.kit -- --enable younite.elevator_test_extension`.
@@ -86,6 +86,7 @@ Payload root is scaled **100×** and rotated **-90° X** in `elevator_test_scene
 | `jerk_max` | `1.0` |
 | `reduced_speed` | `0.8` (within `approach_distance` 0.4 m of target) |
 | `start_delay_sec` / `stop_delay_sec` | `0.4` |
+| `leveling_speed` / `leveling_distance` | `0.2` m/s / `0.05` m (~**0.25 s** crawl — subtle; raise distance/slow speed in toml for Composer demos) |
 | `door_open_duration_sec` / `door_close_duration_sec` | `1.8` / `2.2` |
 | `door_dwell_sec` | `3.0` (open hold at destination, then auto-close; `0` skips dwell only) |
 | `use_reduced_speed_near_target` | `true` |
@@ -121,11 +122,13 @@ source/extensions/younite.elevator_test_extension/
 - Reads/writes `xformOp:translate` on `elevator_prim_path`; travel on **Z** only.
 - Two stops: `floor_low` / `floor_high` (exact configured Z). Span ≈ **3.01 m** world travel (Aalto NOSTOKORKEUS 3010 mm).
 - `get_current_floor()` → `0` or `1` (nearest stop).
-- On each trip, **`build_trip_plan(start, end)`** runs once (fine dt) using the same jerk-limited rules as the KONE reference: **v=1.0**, **a/decel=0.5**, **j=1.0**, **reduced 0.8** within **0.4** of target. Deceleration starts when remaining distance ≤ **v²/(2a)** — not a post-hoc snap each frame.
-- Runtime **`sample_trip_plan(plan, elapsed)`** only reads position from that curve (ends exactly at `end` at `plan.duration`).
+- On each trip, **`build_trip_plan(start, approach_end)`** runs once (fine dt) using the same jerk-limited rules as the KONE reference: **v=1.0**, **a/decel=0.5**, **j=1.0**, **reduced 0.8** within **0.4** of target. The plan stops **`leveling_distance`** (default **5 cm**) before the nominal floor Z; deceleration uses **v²/(2a)** on that segment.
+- Runtime **`sample_trip_plan(plan, elapsed)`** plays the fast profile to the approach point.
+- **`leveling` phase**: constant **`leveling_speed`** crawl from approach point to exact `floor_low` / `floor_high` until within **`stop_eps`** (5 mm) — forward-only, no overshoot. Default **0.2 m/s** over **5 cm** ≈ **0.25 s** (physically realistic, subtle visually).
+- Then **stop delay** (0.4 s) before cab motion clears.
 - Panel state exposes `decelStartPos`, `peakSpeed`, `moveDuration` for debugging.
 - **Start delay** / **stop delay** (default 0.4 s each) bracket the planned move.
-- Not a full KONE state machine (no calls, inspection mode, leveling speed, light-curtain reopen) — kinematic animation only.
+- Not a full KONE state machine (no calls, inspection mode, light-curtain reopen) — kinematic animation only.
 - **Reference**: Aalto HISSI 44733071 / KONE MonoSpace 500 parameters (manufacturer email + `Assets/Elevator/` PDF); aligned with reference Python integrator, not a separate 7-segment analytic S-curve formula.
 
 ---
@@ -203,10 +206,11 @@ Because progress slows only in the last 5%, total open/close may run **slightly 
 **Automated trip** — `request_trip_to_floor(target)`:
 
 1. **closing** — close outer doors at current floor + inner car doors if open.
-2. **moving** — `ElevatorService.request_move` toward target (~**5 s** cab move for full 3 m span at rated params, plus start/stop delays).
-3. **opening** — `request_open_floor(target)` (outer if needed + inner when cab arrived).
-4. **dwelling** — hold `door_dwell_sec` (default **3 s**) with doors open (skipped when `door_dwell_sec = 0`).
-5. **closing_dest** — auto-close landing + car doors at destination (KONE “open dwell then re-close”).
+2. **moving** — jerk-limited profile to **5 cm** before floor stop (~**5 s** for full span, plus delays).
+3. **leveling** — slow crawl at **0.2 m/s** into exact floor Z (panel shows `Trip: leveling…`).
+4. **opening** — `request_open_floor(target)` (outer if needed + inner when cab arrived).
+5. **dwelling** — hold `door_dwell_sec` (default **3 s**) with doors open (skipped when `door_dwell_sec = 0`).
+6. **closing_dest** — auto-close landing + car doors at destination (KONE “open dwell then re-close”).
 
 `is_busy()` gates manual controls and floor buttons for the full cycle (including dwell and final close). Panel **Floor 0** / **Floor 1**: destination only; button for current floor disabled.
 

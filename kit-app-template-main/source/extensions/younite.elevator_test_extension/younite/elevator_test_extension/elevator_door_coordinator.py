@@ -1,4 +1,4 @@
-"""Landing + car doors, and automated floor trips (close → move → open → dwell → close)."""
+"""Landing + car doors, and automated floor trips (close → move → level → open → dwell → close)."""
 
 from typing import Any, Dict, Optional
 
@@ -113,7 +113,7 @@ class ElevatorDoorCoordinator:
         return changed
 
     def request_trip_to_floor(self, target_floor: int) -> dict:
-        """Close at departure → move → open at destination → dwell → close at destination."""
+        """Close → move → level → open → dwell → close at destination."""
         target = int(target_floor)
         if target not in (0, 1):
             return {"error": "floor must be 0 or 1"}
@@ -219,6 +219,19 @@ class ElevatorDoorCoordinator:
             return True
 
         if phase == "moving":
+            if self._elevator.is_moving:
+                if self._elevator.get_motion_phase() == "leveling":
+                    self._trip["phase"] = "leveling"
+                return True
+            self._trip["phase"] = "opening"
+            target = int(self._trip["target"])
+            result = self.request_open_floor(target)
+            if "error" in result:
+                self._trip["phase"] = "failed"
+                self._trip["error"] = result["error"]
+            return True
+
+        if phase == "leveling":
             if self._elevator.is_moving:
                 return True
             self._trip["phase"] = "opening"

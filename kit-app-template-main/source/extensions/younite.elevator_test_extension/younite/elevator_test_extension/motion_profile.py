@@ -18,6 +18,8 @@ class MotionProfileParams:
     stop_eps: float = 0.005
     start_delay_sec: float = 0.4
     stop_delay_sec: float = 0.4
+    leveling_speed: float = 0.2
+    leveling_distance: float = 0.05
 
 
 def advance_motion(

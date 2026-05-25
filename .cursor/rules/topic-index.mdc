@@ -77,7 +77,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Incidents** (NavMesh-blocking obstacles, shape selection, size presets) → `incidents.mdc`
 - **Maintenance bots** (incident orchestrator, bot spawning, travel time dispatch, deferred rebake) → `maintenance-bots.mdc`
 - **USD editing** (vertex nudging, prim transforms, markers, pose clipboard minimal/full, distance measurement, edit sublayer) → `usd-editing.mdc`
-- **Elevator test (Composer)** (`younite.elevator_test_extension`, local `Assets/Elevator/` gitignored, `startcomposer_elevator_test.bat`, Aalto/KDL16 jerk-limited cab plan (`trip_plan`, exact floor Z), asymmetric door times, automated trip close→move→open→dwell→auto-close, panel + manual door toggles; future robot teach-in / optional colliders; not streaming or nav shortcuts) → `elevator-test-composer.mdc`
+- **Elevator test (Composer only)** → `elevator-test-composer.mdc`
 
 ## Infrastructure & Streaming
 

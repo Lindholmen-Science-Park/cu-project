@@ -37,6 +37,9 @@ use_reduced_speed_near_target = true
 stop_eps = 0.005
 start_delay_sec = 0.4
 stop_delay_sec = 0.4
+# Leveling crawl after main profile (KDL16 / Aalto: ~0.1–0.3 m/s, last few cm).
+leveling_speed = 0.2
+leveling_distance = 0.05
 # Doors — KES800 typical timings (open/close asymmetric)
 door_open_duration_sec = 1.8
 door_close_duration_sec = 2.2
