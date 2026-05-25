@@ -1,5 +1,9 @@
 import omni.ui as ui
 
+# Lit call-button colors (car + hall), similar to landing call lanterns.
+_STYLE_CALL_OFF = {"background_color": 0xFF3D3D3D, "color": 0xFFDDDDDD}
+_STYLE_CALL_ON = {"background_color": 0xFFD4A017, "color": 0xFF101010}
+
 
 class ElevatorTestPanel:
     """Composer UI for elevator travel and landing + car doors."""
@@ -25,6 +29,9 @@ class ElevatorTestPanel:
         self._mode_label = None
         self._btn_mode_normal = None
         self._btn_mode_inspection = None
+        self._queue_label = None
+        self._btn_hall_0 = None
+        self._btn_hall_1 = None
 
     @property
     def visible(self) -> bool:
@@ -61,6 +68,18 @@ class ElevatorTestPanel:
         self._mode_label = None
         self._btn_mode_normal = None
         self._btn_mode_inspection = None
+        self._queue_label = None
+        self._btn_hall_0 = None
+        self._btn_hall_1 = None
+
+    @staticmethod
+    def _apply_call_style(btn, lit: bool) -> None:
+        if btn is None:
+            return
+        btn.style = _STYLE_CALL_ON if lit else _STYLE_CALL_OFF
+
+    def _floor_in_list(self, values, floor: int) -> bool:
+        return int(floor) in [int(v) for v in values]
 
     def _update_mode_buttons(self) -> None:
         from .elevator_mode import ElevatorMode
@@ -82,25 +101,34 @@ class ElevatorTestPanel:
             )
 
     def _update_floor_buttons(self) -> None:
-        busy = self._doors.is_busy() if self._doors else False
         trip_phase = self._doors.get_trip_phase() if self._doors else None
         dwelling = trip_phase == "dwelling"
-        cab = None
-        if self._doors:
-            cab = self._doors.get_elevator_floor()
-        if cab is None:
-            state = self._service.get_state()
-            cab = state.get("currentFloor")
+        call_state = self._doors.get_call_state() if self._doors else {}
+        lit_car = call_state.get("litCar", call_state.get("litFloors", []))
+        lit_hall = call_state.get("litHall", [])
 
         for floor, btn in ((0, self._btn_floor0), (1, self._btn_floor1)):
             if btn is None:
                 continue
+            btn.enabled = True
             if dwelling:
-                btn.enabled = True
                 btn.text = f"Floor {floor} — close now"
             else:
                 btn.text = f"Floor {floor}"
-                btn.enabled = not busy and cab is not None and int(cab) != floor
+            self._apply_call_style(btn, self._floor_in_list(lit_car, floor))
+
+        for floor, btn in ((0, self._btn_hall_0), (1, self._btn_hall_1)):
+            if btn is None:
+                continue
+            btn.enabled = True
+            btn.text = f"Call floor {floor}"
+            self._apply_call_style(btn, self._floor_in_list(lit_hall, floor))
+
+        if self._queue_label is not None and self._doors:
+            q = call_state.get("queue", [])
+            self._queue_label.text = (
+                f"Queue: {q}" if q else "Queue: (empty)"
+            )
 
         if self._btn_refresh is not None:
             self._btn_refresh.enabled = True
@@ -179,7 +207,7 @@ class ElevatorTestPanel:
                 phase = self._doors.get_trip_phase()
                 if phase:
                     self._trip_label.text = f"Trip: {phase}…"
-                else:
+                elif not self._doors.get_call_state().get("queue"):
                     self._trip_label.text = ""
 
         self._update_mode_buttons()
@@ -211,7 +239,7 @@ class ElevatorTestPanel:
         self._window = ui.Window(
             self.WINDOW_TITLE,
             width=340,
-            height=520,
+            height=600,
             visible=True,
             dockPreference=ui.DockPreference.RIGHT_BOTTOM,
         )
@@ -220,8 +248,8 @@ class ElevatorTestPanel:
             with ui.VStack(spacing=8, height=0):
                 ui.Label("Elevator car", style={"font_size": 14})
                 ui.Label(
-                    "Run to a floor: close → move → level → open → dwell → close. "
-                    "During dwell, floor buttons cancel the wait and close (car call).",
+                    "In-car floor buttons and landing call buttons (per floor). Lit until "
+                    "served; FIFO queue. During dwell, in-car buttons close immediately.",
                     word_wrap=True,
                 )
                 self._status_label = ui.Label(self._service.prim_path)
@@ -250,6 +278,19 @@ class ElevatorTestPanel:
                     "Floor 1",
                     clicked_fn=lambda: self._on_trip(1),
                 )
+                self._queue_label = ui.Label("Queue: (empty)")
+
+                ui.Spacer(height=4)
+                ui.Label("Landing calls", style={"font_size": 14})
+                self._btn_hall_0 = ui.Button(
+                    "Call floor 0",
+                    clicked_fn=lambda: self._on_hall_call(0),
+                )
+                self._btn_hall_1 = ui.Button(
+                    "Call floor 1",
+                    clicked_fn=lambda: self._on_hall_call(1),
+                )
+
                 self._btn_refresh = ui.Button("Refresh", clicked_fn=self.refresh)
 
                 self._floor_label = ui.Label("")
@@ -300,6 +341,33 @@ class ElevatorTestPanel:
             return
         self.refresh()
 
+    def _format_call_result(self, result: dict, prefix: str) -> str:
+        if "error" in result:
+            return result["error"]
+        if result.get("cancelledDwell"):
+            return f"{prefix}: closing now"
+        if "fromFloor" in result and "targetFloor" in result:
+            return (
+                f"{prefix}: F{result.get('fromFloor')} → F{result.get('targetFloor')}"
+            )
+        if result.get("registered"):
+            q = result.get("queue", [])
+            return f"{prefix}: queued {q}"
+        if result.get("idle"):
+            return f"{prefix}: registered (idle)"
+        q = result.get("queue", [])
+        return f"{prefix}: queue {q}" if q else prefix
+
+    def _on_hall_call(self, floor: int) -> None:
+        if not self._doors:
+            return
+        result = self._doors.request_hall_call(floor)
+        if self._trip_label:
+            self._trip_label.text = self._format_call_result(
+                result, f"Call floor {floor}"
+            )
+        self.refresh()
+
     def _on_trip(self, floor: int) -> None:
         if not self._doors:
             return
@@ -309,20 +377,7 @@ class ElevatorTestPanel:
         else:
             result = self._doors.request_trip_to_floor(floor)
         if self._trip_label:
-            if "error" in result:
-                self._trip_label.text = result["error"]
-            elif result.get("cancelledDwell"):
-                pending = result.get("pendingTrip")
-                if pending is not None:
-                    self._trip_label.text = (
-                        f"Car call F{floor}: closing, then trip to F{pending}"
-                    )
-                else:
-                    self._trip_label.text = f"Car call F{floor}: closing now"
-            else:
-                self._trip_label.text = (
-                    f"Trip: floor {result.get('fromFloor')} → {result.get('targetFloor')}"
-                )
+            self._trip_label.text = self._format_call_result(result, f"Car F{floor}")
         self.refresh()
 
     def _on_toggle_car_door(self) -> None:

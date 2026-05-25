@@ -48,8 +48,9 @@ Flow for elevator test:
 **Panel layout** (`elevator_panel.py`):
 
 - **Operating mode**: **Normal (1.0 m/s)** / **Inspection (0.3 m/s)** — sets `ElevatorService.mode`; only when cab and trip are idle. Status line shows active mode and `travelSpeedCap`.
-- Vertical full-width buttons: **Floor 0**, **Floor 1**, **Refresh**.
-- **Floor 0** / **Floor 1** run `request_trip_to_floor` (close → move → level → open → dwell → auto-close); current cab floor disabled while busy. Trip phase on panel (e.g. `leveling`, `dwelling`, `closing_dest`).
+- **Car calls** — **Floor 0** / **Floor 1**: register destination (button **stays lit** until cab opens at that floor). Press while busy → **FIFO queue**; next trip starts when idle. **Queue:** label shows pending floors.
+- **Landing calls** — **Call floor 0** / **Call floor 1** (summon cab to that landing); lit until cab **opens** there. Same FIFO queue as in-car buttons.
+- **Refresh**; trip phase label (e.g. `leveling`, `dwelling`, `closing_dest`).
 - Manual overrides: **3 toggle buttons** (not separate open/close pairs) — floor 0 outer, floor 1 outer, inner. Label reflects state (`Open …` / `Close …` / `opening…`); click toggles based on tracked open/closed state.
 
 **Manual enable**: Extension Manager or `repo.bat launch younite.usd_composer.kit -- --enable younite.elevator_test_extension`.
@@ -106,6 +107,7 @@ source/extensions/younite.elevator_test_extension/
     ├── elevator_panel.py         # omni.ui Composer panel
     ├── motion_profile.py         # jerk-limited integrator (KDL16-style; planning only)
     ├── elevator_mode.py          # NORMAL / INSPECTION (KDL16)
+    ├── elevator_call_queue.py    # FIFO queue + lit car/hall call state
     ├── trip_plan.py              # precomputed move from exact start/end stops
     ├── elevator_service.py       # cab Z travel (samples plan + start/stop delays)
     ├── landing_door_service.py   # per-floor outer doors (persistent controllers)
@@ -132,7 +134,8 @@ source/extensions/younite.elevator_test_extension/
 - Panel state exposes `decelStartPos`, `peakSpeed`, `moveDuration` for debugging.
 - **Start delay** / **stop delay** (default 0.4 s each) bracket the planned move.
 - **Inspection mode** (Composer panel): caps cab profile at **`inspection_speed`** (0.3 m/s); doors/trip phases unchanged. Switch only when cab/trip idle.
-- Not a full KONE state machine (no hall calls, DOP_261/263, light-curtain reopen) — kinematic animation only.
+- **Call queue** (`ElevatorCallQueue`): car + hall registrations, lit until `mark_served` on **opening** at destination; FIFO dispatch after each trip completes (`closing_dest` done).
+- Not a full KONE state machine (no DOP_261/263, collective direction logic beyond 2-floor FIFO, light-curtain reopen) — kinematic animation only.
 - **Reference**: Aalto HISSI 44733071 / KONE MonoSpace 500 parameters (manufacturer email + `Assets/Elevator/` PDF); aligned with reference Python integrator, not a separate 7-segment analytic S-curve formula.
 
 ---
@@ -213,10 +216,10 @@ Because progress slows only in the last 5%, total open/close may run **slightly 
 2. **moving** — jerk-limited profile to **5 cm** before floor stop (~**5 s** for full span, plus delays).
 3. **leveling** — slow crawl at **0.2 m/s** into exact floor Z (panel shows `Trip: leveling…`).
 4. **opening** — `request_open_floor(target)` (outer if needed + inner when cab arrived).
-5. **dwelling** — hold `door_dwell_sec` (default **3 s**) with doors open (skipped when `door_dwell_sec = 0`). **Car call**: pressing **Floor 0** / **Floor 1** during dwell (`request_car_call`) cancels the timer and starts **closing_dest** immediately (KONE “car button cancels open delay”). Same-floor button = close only; other floor = close then queue a new trip after doors shut.
-6. **closing_dest** — auto-close landing + car doors at destination (KONE “open dwell then re-close”).
+5. **dwelling** — hold `door_dwell_sec` (default **3 s**) with doors open (skipped when `door_dwell_sec = 0`). **Car call** during dwell (`request_car_call`) registers the floor (if new), cancels dwell, and starts **closing_dest**; queue continues after doors close.
+6. **closing_dest** — auto-close landing + car doors at destination; when idle, **`_try_dispatch()`** runs the next FIFO entry if any.
 
-`is_busy()` gates manual controls and floor buttons for the full cycle (including dwell and final close). Panel **Floor 0** / **Floor 1**: destination only; button for current floor disabled.
+`is_busy()` gates **manual door overrides** and **mode change** only. Car/hall call buttons stay enabled while busy (register + queue). Lit calls clear on **opening** at the served floor (`mark_served`). Serve-in-place: cab already at queued head → open → dwell → close without move.
 
 ---
 

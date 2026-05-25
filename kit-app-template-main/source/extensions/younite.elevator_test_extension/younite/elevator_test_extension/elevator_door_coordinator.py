@@ -2,6 +2,7 @@
 
 from typing import Any, Dict, Optional
 
+from .elevator_call_queue import ElevatorCallQueue
 from .elevator_car_door_service import ElevatorCarDoorService
 from .elevator_service import ElevatorService
 from .landing_door_service import LandingDoorService
@@ -19,8 +20,8 @@ class ElevatorDoorCoordinator:
         self._landing = landing
         self._car = car
         self._door_dwell_sec = max(0.0, float(door_dwell_sec))
+        self._calls = ElevatorCallQueue()
         self._trip: Optional[Dict[str, Any]] = None
-        self._scheduled_trip_target: Optional[int] = None
 
     def get_elevator_floor(self) -> Optional[int]:
         return self._elevator.get_current_floor()
@@ -35,6 +36,9 @@ class ElevatorDoorCoordinator:
         if not self._trip:
             return None
         return str(self._trip.get("phase"))
+
+    def get_call_state(self) -> dict:
+        return self._calls.get_state()
 
     def is_busy(self) -> bool:
         return (
@@ -94,7 +98,7 @@ class ElevatorDoorCoordinator:
 
     def reset_animation(self) -> None:
         self._trip = None
-        self._scheduled_trip_target = None
+        self._calls.reset()
         self._landing.reset_animation()
         self._car.reset_animation()
 
@@ -112,67 +116,137 @@ class ElevatorDoorCoordinator:
             changed = self._car.update(dt) or changed
         if self._trip:
             changed = self._advance_trip(dt) or changed
-        if self._scheduled_trip_target is not None and not self.is_busy():
-            target = int(self._scheduled_trip_target)
-            self._scheduled_trip_target = None
-            self.request_trip_to_floor(target)
+        if not self.is_busy() and self._calls.has_pending():
+            self._try_dispatch()
         return changed
+
+    def request_hall_call(self, floor: int) -> dict:
+        """Landing call at ``floor`` (summon cab there). Lit until cab opens at that floor."""
+        try:
+            dest = self._calls.register_hall(floor)
+        except ValueError as exc:
+            return {"error": str(exc)}
+        return self._register_and_dispatch(dest, action="hall_call", hallFloor=floor)
 
     def request_car_call(self, floor: int) -> dict:
         """
-        Car panel button (KONE: cancels open dwell and closes immediately).
+        Car panel button — registers destination (stays lit until served).
 
-        During automated ``dwelling``, skips the wait and starts ``closing_dest``.
-        If the button is for a different floor, a new trip is queued after doors close.
+        During ``dwelling``, cancels open wait and closes; queue continues after.
         """
         f = int(floor)
         if f not in (0, 1):
             return {"error": "floor must be 0 or 1"}
 
+        self._calls.register_car(f)
+
         if self._trip and self._trip.get("phase") == "dwelling":
             trip_target = int(self._trip["target"])
-            cab = self.get_elevator_floor()
-            pending = None
-            if cab is not None and int(cab) != f:
-                pending = f
-            elif f != trip_target:
-                pending = f
-            self._trip["pending_after_close"] = pending
             self._trip_cancel_dwell()
             return {
                 "ok": True,
                 "action": "car_call",
                 "floor": f,
                 "cancelledDwell": True,
-                "pendingTrip": pending,
-                "phase": self._trip.get("phase"),
+                "sameFloorCloseOnly": f == trip_target,
+                **self._calls.get_state(),
             }
 
         if self.is_busy():
-            return {"error": "elevator or doors are busy"}
-        return self.request_trip_to_floor(f)
+            return {
+                "ok": True,
+                "action": "car_call",
+                "floor": f,
+                "registered": True,
+                **self._calls.get_state(),
+            }
+        return self._try_dispatch()
 
     def request_trip_to_floor(self, target_floor: int) -> dict:
-        """Close → move → level → open → dwell → close at destination."""
+        """Register a car destination and dispatch (FIFO) when idle."""
         target = int(target_floor)
         if target not in (0, 1):
             return {"error": "floor must be 0 or 1"}
         if self._trip and self._trip.get("phase") == "dwelling":
             return self.request_car_call(target)
+        self._calls.register_car(target)
         if self.is_busy():
-            return {"error": "elevator or doors are busy"}
+            return {
+                "ok": True,
+                "registered": True,
+                "targetFloor": target,
+                **self._calls.get_state(),
+            }
+        return self._try_dispatch()
+
+    def _register_and_dispatch(
+        self,
+        target: int,
+        *,
+        action: str = "call",
+        **extra: Any,
+    ) -> dict:
+        if self._trip and self._trip.get("phase") == "dwelling":
+            self._calls.register_car(target)
+            return self.request_car_call(target)
+        if self.is_busy():
+            return {
+                "ok": True,
+                "registered": True,
+                "action": action,
+                "targetFloor": target,
+                **extra,
+                **self._calls.get_state(),
+            }
+        result = self._try_dispatch()
+        result["action"] = action
+        result.update(extra)
+        return result
+
+    def _try_dispatch(self) -> dict:
+        """Start the next queued trip when idle, or no-op if queue empty."""
+        if self.is_busy():
+            return {"ok": True, "busy": True, **self._calls.get_state()}
         current = self.get_elevator_floor()
         if current is None:
             return {"error": "cannot read cab floor"}
-        if current == target:
-            return {"error": f"already at floor {target}"}
+        target = self._calls.peek_dispatch_target()
+        if target is None:
+            return {"ok": True, "idle": True, **self._calls.get_state()}
+        return self._begin_trip_to(target)
+
+    def _begin_trip_to(self, target: int) -> dict:
+        """Close → move → level → open → dwell → close (or open in place if already there)."""
+        target = int(target)
+        current = self.get_elevator_floor()
+        if current is None:
+            return {"error": "cannot read cab floor"}
+
+        if int(current) == target:
+            self._trip = {
+                "target": target,
+                "from_floor": current,
+                "phase": "opening",
+            }
+            result = self.request_open_floor(target)
+            if "error" in result:
+                self._trip = None
+                return {"error": result["error"]}
+            return {
+                "ok": True,
+                "fromFloor": current,
+                "targetFloor": target,
+                "phase": self._trip["phase"],
+                "serveInPlace": True,
+                **self._calls.get_state(),
+            }
 
         self._trip = {
             "target": target,
             "from_floor": current,
             "phase": "closing",
         }
-        err = self._trip_begin_close(current)
+        err = self._trip_begin_close(int(current))
         if err:
             self._trip = None
             return {"error": err}
@@ -181,6 +255,7 @@ class ElevatorDoorCoordinator:
             "fromFloor": current,
             "targetFloor": target,
             "phase": self._trip["phase"],
+            **self._calls.get_state(),
         }
 
     def _trip_begin_close(self, from_floor: int) -> Optional[str]:
@@ -251,12 +326,7 @@ class ElevatorDoorCoordinator:
         self._trip_enter_close_destination()
 
     def _trip_finish_closing_dest(self) -> None:
-        if not self._trip:
-            return
-        pending = self._trip.get("pending_after_close")
         self._trip = None
-        if pending is not None:
-            self._scheduled_trip_target = int(pending)
 
     def _advance_trip(self, dt: float) -> bool:
         if not self._trip:
@@ -301,6 +371,7 @@ class ElevatorDoorCoordinator:
         if phase == "opening":
             if self.is_animating():
                 return True
+            self._calls.mark_served(int(self._trip["target"]))
             if self._door_dwell_sec > 0.0:
                 self._trip["phase"] = "dwelling"
                 self._trip["dwell_remaining"] = self._door_dwell_sec
