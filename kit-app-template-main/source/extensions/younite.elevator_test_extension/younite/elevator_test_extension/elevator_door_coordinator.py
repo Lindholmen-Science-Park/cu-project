@@ -1,4 +1,4 @@
-"""Landing + car doors, and automated floor trips (close → move → open)."""
+"""Landing + car doors, and automated floor trips (close → move → open → dwell → close)."""
 
 from typing import Any, Dict, Optional
 
@@ -13,10 +13,12 @@ class ElevatorDoorCoordinator:
         elevator: ElevatorService,
         landing: LandingDoorService,
         car: ElevatorCarDoorService,
+        door_dwell_sec: float = 3.0,
     ):
         self._elevator = elevator
         self._landing = landing
         self._car = car
+        self._door_dwell_sec = max(0.0, float(door_dwell_sec))
         self._trip: Optional[Dict[str, Any]] = None
 
     def get_elevator_floor(self) -> Optional[int]:
@@ -107,11 +109,11 @@ class ElevatorDoorCoordinator:
         if self._car.is_animating:
             changed = self._car.update(dt) or changed
         if self._trip:
-            changed = self._advance_trip() or changed
+            changed = self._advance_trip(dt) or changed
         return changed
 
     def request_trip_to_floor(self, target_floor: int) -> dict:
-        """Close doors at current floor, move cab, open doors at destination."""
+        """Close at departure → move → open at destination → dwell → close at destination."""
         target = int(target_floor)
         if target not in (0, 1):
             return {"error": "floor must be 0 or 1"}
@@ -169,7 +171,38 @@ class ElevatorDoorCoordinator:
         else:
             self._trip["phase"] = "moving"
 
-    def _advance_trip(self) -> bool:
+    def _trip_start_close_destination(self) -> Optional[str]:
+        """Close landing + car doors at the trip target (after dwell)."""
+        if not self._trip:
+            return None
+        target = int(self._trip["target"])
+        started = False
+        if self._landing.is_floor_open(target):
+            result = self._landing.request_close(target)
+            if "error" in result:
+                return result["error"]
+            started = True
+        cab_floor = self.get_elevator_floor()
+        if cab_floor == target and self._car.is_open:
+            result = self._car.request_close()
+            if "error" in result:
+                return result["error"]
+            started = True
+        if not started and not self.is_animating():
+            return None
+        return None
+
+    def _trip_enter_close_destination(self) -> None:
+        err = self._trip_start_close_destination()
+        if err:
+            self._trip["phase"] = "failed"
+            self._trip["error"] = err
+            return
+        self._trip["phase"] = "closing_dest"
+        if not self.is_animating():
+            self._trip = None
+
+    def _advance_trip(self, dt: float) -> bool:
         if not self._trip:
             return False
 
@@ -197,6 +230,24 @@ class ElevatorDoorCoordinator:
             return True
 
         if phase == "opening":
+            if self.is_animating():
+                return True
+            if self._door_dwell_sec > 0.0:
+                self._trip["phase"] = "dwelling"
+                self._trip["dwell_remaining"] = self._door_dwell_sec
+            else:
+                self._trip_enter_close_destination()
+            return True
+
+        if phase == "dwelling":
+            remaining = float(self._trip.get("dwell_remaining", 0.0)) - max(0.0, float(dt))
+            self._trip["dwell_remaining"] = remaining
+            if remaining > 0.0:
+                return True
+            self._trip_enter_close_destination()
+            return True
+
+        if phase == "closing_dest":
             if self.is_animating():
                 return True
             self._trip = None
