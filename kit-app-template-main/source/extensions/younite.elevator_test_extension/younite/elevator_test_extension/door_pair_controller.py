@@ -94,12 +94,14 @@ class DoorPairController:
         door1_path: str,
         door2_path: str,
         stops: DoorPairStops,
-        travel_duration_sec: float = 2.0,
+        open_duration_sec: float = 1.8,
+        close_duration_sec: float = 2.2,
     ):
         self.door1_path = door1_path
         self.door2_path = door2_path
         self.stops = stops
-        self.travel_duration_sec = max(0.2, float(travel_duration_sec))
+        self.open_duration_sec = max(0.2, float(open_duration_sec))
+        self.close_duration_sec = max(0.2, float(close_duration_sec))
         self.lead_fraction = _lead_fraction(stops)
         self._anim = None
         self._is_open = False
@@ -181,7 +183,7 @@ class DoorPairController:
         self._anim = {
             "opening": True,
             "progress": 0.0,
-            "duration": self.travel_duration_sec,
+            "duration": self.open_duration_sec,
         }
         return {"ok": True, "action": "open"}
 
@@ -193,7 +195,7 @@ class DoorPairController:
         self._anim = {
             "opening": False,
             "progress": 0.0,
-            "duration": self.travel_duration_sec,
+            "duration": self.close_duration_sec,
         }
         return {"ok": True, "action": "close"}
 
