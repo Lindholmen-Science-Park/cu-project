@@ -430,6 +430,8 @@ class NavMeshRouteService:
         exit_refs: List[Union[str, Tuple[float, float, float]]],
         player_ref: Any = "/World/PlayerCharacter",
         use_waypoints: bool = False,
+        poi_list_cache_type: Optional[str] = None,
+        on_progress: Optional[Any] = None,
     ) -> List[Dict[str, Any]]:
         """Delegate to route measure service; one-shot player->exits for exit widget.
 
@@ -452,4 +454,90 @@ class NavMeshRouteService:
             use_waypoints=use_waypoints,
             navmesh_override=override,
             enable_shortcuts=bool(self._shortcuts_active),
+            poi_list_cache_type=poi_list_cache_type,
+            on_progress=on_progress,
         )
+
+    def try_activate_from_poi_list_cache(
+        self,
+        route_id: str,
+        start_ref: Any,
+        end_ref: Any,
+        *,
+        poi_type: str,
+        path_prim: Optional[str] = None,
+        curve_width: Optional[float] = None,
+        draw_path: bool = True,
+        enable_periodic_recalc: bool = True,
+        start_use_ground: bool = True,
+        face_direction: bool = True,
+        auto_move: bool = False,
+    ) -> bool:
+        """Draw a guided route from the bulk POI-list cache (no pathfinding re-query)."""
+        from ..route_measure import poi_list_route_cache
+
+        cached = poi_list_route_cache.get(poi_type, start_ref, end_ref)
+        if not cached:
+            return False
+        points = cached.get("points")
+        if not isinstance(points, list) or len(points) < 2:
+            return False
+        measure = cached.get("measure")
+        cached_via = cached.get("via_points")
+        via_points = list(cached_via) if isinstance(cached_via, list) else None
+
+        rid = str(route_id or "default")
+        if face_direction:
+            self._face_pending_routes.add(rid)
+
+        if not path_prim:
+            path_prim = (
+                "/World/ShortestPathCurve"
+                if rid == "default"
+                else f"/World/NavmeshRoutes/{_safe_prim_name(rid)}"
+            )
+
+        existing = self._routes.get(rid)
+        if existing is not None:
+            try:
+                existing.stop()
+            except Exception:
+                pass
+            self._routes.pop(rid, None)
+
+        ok = self.set_route_for_id(
+            rid,
+            start_ref,
+            end_ref,
+            path_prim=str(path_prim),
+            curve_width=float(curve_width) if curve_width is not None else None,
+            enable_periodic_recalc=bool(enable_periodic_recalc),
+            start_use_ground=bool(start_use_ground),
+            draw_path=bool(draw_path),
+            recalc_now_if_active=False,
+            face_direction=face_direction,
+            auto_move=auto_move,
+            via_points=via_points,
+        )
+        route = self._routes.get(rid)
+        if not route:
+            return False
+
+        try:
+            if route._initial_task and not route._initial_task.done():
+                route._initial_task.cancel()
+        except Exception:
+            pass
+        route._initial_task = None
+
+        apply_ok, out_pts, err, out_measure = route.apply_precomputed_path(
+            points,
+            measure if isinstance(measure, RouteMeasure) else None,
+        )
+        self._dispatch_waypoints(rid, apply_ok, out_pts, err, out_measure)
+        if apply_ok:
+            print(
+                f"[NAVMESH_ROUTE] {rid} activated from POI-list cache "
+                f"({len(out_pts)} waypoints, poiType={poi_type})"
+            )
+        return apply_ok

@@ -14,6 +14,35 @@ from .types import Vec3
 class RouteInstanceComputeMixin:
     """Composer-driven `_compute_path` and measure wrapping."""
 
+    def apply_precomputed_path(
+        self,
+        points: List[Vec3],
+        measure: Optional[RouteMeasure] = None,
+    ) -> Tuple[bool, List[Vec3], Optional[str], Optional[RouteMeasure]]:
+        """Adopt a polyline from the POI-list cache without re-running pathfinding."""
+        if len(points) < 2:
+            return False, [], "cached path too short", None
+
+        if self._cfg.draw_path:
+            from pxr import Gf
+
+            pts_gf = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
+            ok, draw_err = draw_path_curve(
+                pts_gf,
+                path_prim=self._cfg.path_prim,
+                curve_width=self._cfg.curve_width,
+            )
+            if not ok:
+                print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Draw failed: {draw_err}")
+
+        self._last_path_points = list(points)
+        self._sync_arrival_aabb_from_path()
+        self._last_segment_speeds = []
+        self._last_segment_classes = []
+        self._cache_positions()
+        self._dirty = False
+        return True, list(points), None, measure
+
     def _compute_path(self) -> Tuple[bool, List[Vec3], Optional[str], Optional[RouteMeasure]]:
         """Single composer-driven path computation for every non-player route."""
         self._last_segment_speeds = []

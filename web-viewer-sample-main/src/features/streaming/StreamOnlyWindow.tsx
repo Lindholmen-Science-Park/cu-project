@@ -253,6 +253,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         lastPoiEndPosRef: nav.lastPoiEndPosRef,
         setRestroomWidgetOpen: nav.setRestroomWidgetOpen,
         setQuietZoneResults: nav.setQuietZoneResults,
+        setQuietZonePoiListLoading: nav.setQuietZonePoiListLoading,
         setActiveQuietZoneRouteId: nav.setActiveQuietZoneRouteId,
         setMovingToQuietZoneId: nav.setMovingToQuietZoneId,
         lastQuietZonePrimPathRef: nav.lastQuietZonePrimPathRef,

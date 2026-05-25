@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PoiResult } from '../types';
 import { useNavigation, useAppUI, useEnvironment } from '../contexts';
@@ -11,6 +11,7 @@ import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
 import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
 import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
 import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
+import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
 import './QuietZoneWidget.css';
 
@@ -45,6 +46,7 @@ const QuietZoneWidget: React.FC = () => {
 
     const {
         quietZoneResults: results,
+        quietZonePoiListLoading,
         activeQuietZoneRouteId: activeRouteId,
         movingToQuietZoneId: movingToId,
         quietZoneTrackingScreen,
@@ -55,16 +57,6 @@ const QuietZoneWidget: React.FC = () => {
         handlePoiTeleport: onTeleport,
         lastQuietZoneDisplayNameRef,
     } = nav;
-
-    const [emptyResolved, setEmptyResolved] = useState(false);
-    useEffect(() => {
-        if (results.length > 0) {
-            setEmptyResolved(false);
-            return;
-        }
-        const id = window.setTimeout(() => setEmptyResolved(true), 5000);
-        return () => window.clearTimeout(id);
-    }, [results.length]);
 
     const sortedResults = useMemo(() => {
         const copy = [...results];
@@ -82,7 +74,6 @@ const QuietZoneWidget: React.FC = () => {
     };
 
     const isMoving = !!movingToId;
-
     const quietRouteReady = nav.routeReadyByRouteId['quiet_zone_nav'] === true;
 
     const activePrimPath = useMemo(() => {
@@ -116,7 +107,8 @@ const QuietZoneWidget: React.FC = () => {
         if (activePrimPath && activeRouteId) onItemClick(activePrimPath, activeRouteId);
     }, [activePrimPath, activeRouteId, onItemClick]);
 
-    const showSkeleton = sortedResults.length === 0 && !emptyResolved;
+    const showListLoadingOverlay = quietZonePoiListLoading;
+    const showQuietEmpty = !quietZonePoiListLoading && sortedResults.length === 0;
 
     if (appUI.seatArrivalCelebrationVisible || appUI.poiArrivalVisible) return null;
     if (!nav.quietZoneWidgetOpen) return null;
@@ -139,15 +131,17 @@ const QuietZoneWidget: React.FC = () => {
             </header>
 
             <div className="cu-quiet-widget__scroll">
-                {showSkeleton && (
-                    <p className="cu-quiet-widget__status" aria-live="polite">
-                        {t('search.quietFinding')}
-                    </p>
-                )}
+                {showListLoadingOverlay ? (
+                    <QuickLoadingOverlay
+                        layout="embedded"
+                        spinnerSize={140}
+                        message={t('search.quietFinding')}
+                    />
+                ) : null}
 
-                {sortedResults.length === 0 && emptyResolved ? (
+                {showQuietEmpty ? (
                     <p className="cu-quiet-widget__empty">{t('search.quietEmpty')}</p>
-                ) : showSkeleton ? null : (
+                ) : (
                     <ul className="cu-quiet-widget__list">
                         {sortedResults.map((r, i) => {
                             const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';

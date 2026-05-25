@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+
+OnProgress = Callable[[List[Dict[str, Any]], bool], None]
 
 from ....scripts.navmesh_shortest_path import resolve_position
 
-from .compute_multi import measure_multi_segment
+from .compute_multi import measure_multi_segment, multi_segment_path_points
 from .compute_single import compute_route_measure
+from . import poi_list_route_cache
 from .constants import DEFAULT_WALK_SPEED_M_PER_S
 from .resolve import resolve_ref_to_vec3
 from .shortcut_fallback import shortcut_fallback_measure
@@ -24,6 +27,8 @@ def compute_routes_to_exits(
     use_waypoints: bool = False,
     navmesh_override: Optional[object] = None,
     enable_shortcuts: bool = False,
+    poi_list_cache_type: Optional[str] = None,
+    on_progress: Optional[OnProgress] = None,
 ) -> List[Dict[str, Any]]:
     """
     One-shot: compute path from player to each exit; return list of measure results sorted by best time.
@@ -48,6 +53,8 @@ def compute_routes_to_exits(
     results: List[Dict[str, Any]] = []
     cam_costs = dict(camera_area_costs or {})
     snd_costs = dict(sound_area_costs or {})
+    if poi_list_cache_type:
+        poi_list_route_cache.clear_poi_type(poi_list_cache_type)
 
     stage = None
     player_pos_t: Optional[Tuple[float, float, float]] = None
@@ -88,6 +95,7 @@ def compute_routes_to_exits(
                 except Exception:
                     via_points = []
 
+            path_points: List[Tuple[float, float, float]] = []
             if via_points:
                 success, measure, err = measure_multi_segment(
                     player_ref,
@@ -98,8 +106,20 @@ def compute_routes_to_exits(
                     speed_m_per_s=speed_m_per_s,
                     navmesh_override=navmesh_override,
                 )
+                if success and measure is not None and poi_list_cache_type:
+                    ok_pts, path_points, _, err_pts = multi_segment_path_points(
+                        player_ref,
+                        end_ref,
+                        via_points,
+                        start_use_ground=True,
+                        camera_area_costs=cam_costs if cam_costs else None,
+                        speed_m_per_s=speed_m_per_s,
+                        navmesh_override=navmesh_override,
+                    )
+                    if not ok_pts:
+                        err = err_pts or err
             else:
-                success, _, measure, err = compute_route_measure(
+                success, path_points, measure, err = compute_route_measure(
                     player_ref,
                     end_ref,
                     start_use_ground=True,
@@ -110,6 +130,15 @@ def compute_routes_to_exits(
                     navmesh_override=navmesh_override,
                 )
             if success and measure is not None:
+                if poi_list_cache_type and path_points:
+                    poi_list_route_cache.store(
+                        poi_list_cache_type,
+                        player_ref,
+                        end_ref,
+                        points=path_points,
+                        via_points=via_points,
+                        measure=measure,
+                    )
                 entry["success"] = True
                 entry["distanceMetersBase"] = measure.distance_meters_base
                 entry["estimatedTimeSecondsBase"] = measure.estimated_time_seconds_base
@@ -141,6 +170,8 @@ def compute_routes_to_exits(
         except Exception as e:
             entry["error"] = str(e)
         results.append(entry)
+        if on_progress is not None:
+            on_progress(list(results), False)
 
     def sort_key(r: Dict[str, Any]) -> Tuple[float, float]:
         t_actual = r.get("estimatedTimeSecondsActual")
@@ -150,4 +181,6 @@ def compute_routes_to_exits(
         return (float("inf"), t_base)
 
     results.sort(key=sort_key)
+    if on_progress is not None:
+        on_progress(list(results), True)
     return results

@@ -183,9 +183,16 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
         });
         if (poiType === 'restroom') {
             s.setRestroomResults(results.map(mapResult));
-            s.setRestroomPoiListLoading(false);
+            if (p.partial !== true) {
+                s.setRestroomPoiListLoading(false);
+            }
         }
-        if (poiType === 'quiet_zone') s.setQuietZoneResults(results.map(mapResult));
+        if (poiType === 'quiet_zone') {
+            s.setQuietZoneResults(results.map(mapResult));
+            if (p.partial !== true) {
+                s.setQuietZonePoiListLoading(false);
+            }
+        }
         return;
     }
 
@@ -455,6 +462,7 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                             drawPath: true,
                             enablePeriodicRecalc: true,
                             startUseGround: true,
+                            fromPoiList: true,
                         });
                     } catch {}
                 }
@@ -495,6 +503,7 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                             drawPath: true,
                             enablePeriodicRecalc: true,
                             startUseGround: true,
+                            fromPoiList: true,
                         });
                     } catch {}
                 }

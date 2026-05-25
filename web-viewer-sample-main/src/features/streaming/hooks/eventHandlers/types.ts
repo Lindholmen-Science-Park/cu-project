@@ -67,6 +67,7 @@ export interface EventStateSetters {
     lastPoiEndPosRef: React.MutableRefObject<[number, number, number] | null>;
     setRestroomWidgetOpen: React.Dispatch<React.SetStateAction<boolean>>;
     setQuietZoneResults: React.Dispatch<React.SetStateAction<PoiResult[]>>;
+    setQuietZonePoiListLoading: React.Dispatch<React.SetStateAction<boolean>>;
     setActiveQuietZoneRouteId: React.Dispatch<React.SetStateAction<string | null>>;
     setMovingToQuietZoneId: React.Dispatch<React.SetStateAction<string | null>>;
     lastQuietZonePrimPathRef: React.MutableRefObject<string | null>;

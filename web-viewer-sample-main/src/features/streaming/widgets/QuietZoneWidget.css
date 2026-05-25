@@ -199,6 +199,8 @@
 }
 
 .cu-quiet-widget__scroll {
+    position: relative;
+    z-index: 0;
     flex: 1;
     min-height: 0;
     overflow-y: auto;

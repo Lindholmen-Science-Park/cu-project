@@ -97,6 +97,29 @@ def register(ctx: NavmeshWireContext) -> None:
             via_points = compute_poi_waypoints(start, end)
 
         use_composer = bool(payload.get("useComposer", False))
+        from_poi_list = bool(
+            payload.get("fromPoiList") or payload.get("from_poi_list"),
+        )
+        poi_type_for_cache = ""
+        if from_poi_list:
+            _route_poi_types = {"poi_nav": "restroom", "quiet_zone_nav": "quiet_zone"}
+            poi_type_for_cache = _route_poi_types.get(route_id, "")
+
+        if from_poi_list and poi_type_for_cache and is_user_route:
+            if ext._svc.try_activate_from_poi_list_cache(
+                route_id,
+                start,
+                end,
+                poi_type=poi_type_for_cache,
+                path_prim=str(path_prim) if path_prim else None,
+                curve_width=float(curve_width) if curve_width is not None else None,
+                draw_path=bool(draw_path),
+                enable_periodic_recalc=bool(enable_periodic_recalc),
+                start_use_ground=bool(start_use_ground),
+                face_direction=is_user_route,
+                auto_move=auto_move,
+            ):
+                return
 
         raw_sec = payload.get("corridorSection") or payload.get(
             "corridor_section",

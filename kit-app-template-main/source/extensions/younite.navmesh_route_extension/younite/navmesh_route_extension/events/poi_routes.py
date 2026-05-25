@@ -146,15 +146,35 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
 
             use_wp = cfg.get("use_waypoints", False)
             player_ref = _resolve_player_ref_for_poi_lists()
+            data_lookup = cfg.get("_data_lookup")
+            stream_list = poi_type in ("restroom", "quiet_zone")
+            max_results = cfg["max_results"] if "max_results" in cfg else None
+
+            def _emit_poi_results(chunk: list, done: bool) -> None:
+                enrich_results(chunk, data_lookup)
+                out = list(chunk)
+                if done and max_results is not None:
+                    out = out[:max_results]
+                dispatch_to_events2("navmeshRoutesToPoisResult", {
+                    "poiType": poi_type,
+                    "results": out,
+                    "partial": not done,
+                })
+
             results = ext._svc.compute_routes_to_exits(
-                list(refs), player_ref=player_ref, use_waypoints=use_wp,
+                list(refs),
+                player_ref=player_ref,
+                use_waypoints=use_wp,
+                poi_list_cache_type=poi_type if stream_list else None,
+                on_progress=_emit_poi_results if stream_list else None,
             )
-            enrich_results(results, cfg.get("_data_lookup"))
-            max_results = cfg["max_results"] if "max_results" in cfg else 10
-            capped = results if max_results is None else results[:max_results]
-            dispatch_to_events2("navmeshRoutesToPoisResult", {
-                "poiType": poi_type, "results": capped
-            })
+            if not stream_list:
+                enrich_results(results, data_lookup)
+                max_results = cfg["max_results"] if "max_results" in cfg else 10
+                capped = results if max_results is None else results[:max_results]
+                dispatch_to_events2("navmeshRoutesToPoisResult", {
+                    "poiType": poi_type, "results": capped,
+                })
         except Exception as e:
             print(f"[navmesh_route] navmeshRoutesToPoisRequest failed: {e}")
             try:

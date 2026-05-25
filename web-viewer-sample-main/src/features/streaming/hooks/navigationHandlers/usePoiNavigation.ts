@@ -160,13 +160,16 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         setPoiRouteSource('search');
         setPoiRouteDisplayLabel(null);
         setMapMarkerDirectionsPreview(null);
-        // Close the ready gate so the play FAB stays hidden until Kit
-        // confirms the new route via `navmeshRouteReady`.
         markRouteCalculating('poi_nav');
         try {
             sendMessage('navmeshRouteCalculate', {
-                routeId: 'poi_nav', startpointPath: '/World/PlayerCharacter', endpointPath: primPath,
-                drawPath: true, enablePeriodicRecalc: true, startUseGround: true,
+                routeId: 'poi_nav',
+                startpointPath: '/World/PlayerCharacter',
+                endpointPath: primPath,
+                drawPath: true,
+                enablePeriodicRecalc: true,
+                startUseGround: true,
+                fromPoiList: true,
             });
         } catch {}
     }, [activePoiRouteId, movingToPoiId, markRouteCalculating]);
@@ -341,31 +344,18 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
             return;
         }
 
-        // Search-source routes (restroom widget) are pure navmesh and
-        // rely on `navmeshRouteCalculate` for the periodic recalc —
-        // the route engine owns the polyline there.
-        const calcPayload: Record<string, unknown> = {
-            routeId: 'poi_nav',
-            startpointPath: '/World/PlayerCharacter',
-            drawPath: true,
-            enablePeriodicRecalc: true,
-            startUseGround: true,
-        };
         const navStatePayload: Record<string, unknown> = {
             movementMode: 'pointClick',
             autoMove: true,
             routeId: 'poi_nav',
         };
         if (endPos) {
-            calcPayload.endPos = endPos;
             navStatePayload.endPos = endPos;
             navStatePayload.endpointPath = '';
         } else if (primPath) {
-            calcPayload.endpointPath = primPath;
             navStatePayload.endpointPath = primPath;
             navStatePayload.endPos = null;
         }
-        try { sendMessage('navmeshRouteCalculate', calcPayload); } catch {}
         setMovingToPoiId(routeKey);
         try { sendMessage('navigationStateSet', navStatePayload); } catch {}
     }, [activePoiRouteId, mapMarkerDirectionsPreview, poiRouteSource]);
@@ -404,6 +394,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
                     drawPath: true,
                     enablePeriodicRecalc: true,
                     startUseGround: true,
+                    fromPoiList: true,
                 }
                 : primPath
                     ? {
@@ -413,6 +404,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
                         drawPath: true,
                         enablePeriodicRecalc: true,
                         startUseGround: true,
+                        fromPoiList: true,
                     }
                     : null;
         if (calcPayload) {
