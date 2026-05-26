@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-
 API_TO_QWEN_LANGUAGE = {
     "en": "English",
     "sv": "Swedish",

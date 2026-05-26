@@ -7,7 +7,6 @@ from typing import Any
 
 import httpx
 
-
 FLEURS_CONFIGS = {
     "en": "en_us",
     "sv": "sv_se",

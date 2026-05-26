@@ -32,7 +32,7 @@ class SileroVAD:
 
     def trim(self, samples: np.ndarray) -> VADResult:
         if not self._settings.asr_vad_enabled:
-            duration_ms = int(round((len(samples) / SAMPLE_RATE) * 1000))
+            duration_ms = round((len(samples) / SAMPLE_RATE) * 1000)
             return VADResult(samples=samples, speech_ms=duration_ms, segments=[])
 
         self.load()
@@ -58,9 +58,6 @@ class SileroVAD:
         if end <= start:
             raise ValueError("No speech detected.")
 
-        speech_ms = int(round(((end - start) / SAMPLE_RATE) * 1000))
-        normalized_segments = [
-            {"start": int(segment["start"]), "end": int(segment["end"])}
-            for segment in segments
-        ]
+        speech_ms = round(((end - start) / SAMPLE_RATE) * 1000)
+        normalized_segments = [{"start": int(segment["start"]), "end": int(segment["end"])} for segment in segments]
         return VADResult(samples=samples[start:end], speech_ms=speech_ms, segments=normalized_segments)

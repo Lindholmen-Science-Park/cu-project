@@ -27,5 +27,5 @@ def test_detected_qwen_language_maps_to_api_language() -> None:
 
 
 def test_unsupported_explicit_language_is_rejected() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="de"):
         normalize_api_language("de")

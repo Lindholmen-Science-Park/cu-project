@@ -44,10 +44,12 @@ def _torch_cuda() -> dict[str, Any]:
         return result
 
     tensor = torch.tensor([1.0, 2.0, 3.0], device="cuda:0")
-    result.update({
-        "ok": tensor.sum().item() == 6.0,
-        "device_name": torch.cuda.get_device_properties(0).name,
-    })
+    result.update(
+        {
+            "ok": tensor.sum().item() == 6.0,
+            "device_name": torch.cuda.get_device_properties(0).name,
+        }
+    )
     return result
 
 

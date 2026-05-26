@@ -15,7 +15,7 @@ class DecodedAudio:
 
     @property
     def duration_ms(self) -> int:
-        return int(round((len(self.samples) / self.sample_rate) * 1000))
+        return round((len(self.samples) / self.sample_rate) * 1000)
 
 
 def decode_to_mono_16k(audio_bytes: bytes, timeout_s: float = 20.0) -> DecodedAudio:
@@ -38,8 +38,7 @@ def decode_to_mono_16k(audio_bytes: bytes, timeout_s: float = 20.0) -> DecodedAu
         process = subprocess.run(
             command,
             input=audio_bytes,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             check=False,
             timeout=timeout_s,
         )

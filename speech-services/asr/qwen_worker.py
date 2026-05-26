@@ -142,7 +142,7 @@ class QwenASRWorker:
         result = results[0]
         text = (getattr(result, "text", "") or "").strip()
         language = to_api_language(getattr(result, "language", "") or "", fallback=item.language)
-        latency_ms = int(round((time.perf_counter() - started) * 1000))
+        latency_ms = round((time.perf_counter() - started) * 1000)
         request_id = item.request_id or f"stt_{uuid.uuid4().hex}"
 
         return STTTranscriptionResponse(

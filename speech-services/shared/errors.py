@@ -5,7 +5,6 @@ from typing import Literal
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-
 SpeechErrorCode = Literal[
     "unsupported_language",
     "unsupported_voice",

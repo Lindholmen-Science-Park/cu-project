@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 import json
-import os
 import platform
 import shutil
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -19,8 +18,7 @@ def _run(args: list[str]) -> dict[str, Any]:
     proc = subprocess.run(
         args,
         text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         check=False,
     )
     return {
@@ -34,7 +32,7 @@ def _run(args: list[str]) -> dict[str, Any]:
 
 def main() -> int:
     report = {
-        "recorded_at": datetime.now(timezone.utc).isoformat(),
+        "recorded_at": datetime.now(UTC).isoformat(),
         "platform": {
             "system": platform.system(),
             "release": platform.release(),
@@ -44,11 +42,13 @@ def main() -> int:
         },
         "uv": _run(["uv", "--version"]),
         "nvidia_smi": _run(["nvidia-smi"]),
-        "nvidia_smi_query": _run([
-            "nvidia-smi",
-            "--query-gpu=name,driver_version,memory.total,memory.free",
-            "--format=csv,noheader",
-        ]),
+        "nvidia_smi_query": _run(
+            [
+                "nvidia-smi",
+                "--query-gpu=name,driver_version,memory.total,memory.free",
+                "--format=csv,noheader",
+            ]
+        ),
         "nvcc": _run(["nvcc", "--version"]),
     }
 

@@ -132,6 +132,16 @@ Exact package versions from the local setup are recorded in:
 - `requirements/asr-whisper.lock.txt`
 - `requirements/tts-chatterbox.lock.txt`
 
+## Code Quality
+
+Format and lint the speech services before committing Python changes:
+
+```bash
+uv run ruff format .
+uv run ruff check .
+uv run pytest
+```
+
 ## Layout
 
 ```text

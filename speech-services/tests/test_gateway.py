@@ -13,7 +13,11 @@ def _stub_settings() -> Settings:
 
 
 class FakeASRWorker:
-    def __init__(self, result: STTTranscriptionResponse | None = None, error: SpeechServiceError | None = None):
+    def __init__(
+        self,
+        result: STTTranscriptionResponse | None = None,
+        error: SpeechServiceError | None = None,
+    ):
         self.result = result
         self.error = error
         self.items = []

@@ -3,6 +3,7 @@ from __future__ import annotations
 import time
 import uuid
 from contextlib import asynccontextmanager
+from typing import Annotated
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import PlainTextResponse
@@ -134,10 +135,10 @@ def create_asr_app(settings: Settings | None = None, worker=None) -> FastAPI:
     @app.post("/internal/asr/transcriptions", response_model=STTTranscriptionResponse)
     async def transcriptions(
         request: Request,
-        audio: UploadFile = File(...),
-        language: str | None = Form(None),
-        mode: str = Form("final"),
-        request_id: str | None = Form(None),
+        audio: Annotated[UploadFile, File()],
+        language: Annotated[str | None, Form()] = None,
+        mode: Annotated[str, Form()] = "final",
+        request_id: Annotated[str | None, Form()] = None,
     ):
         route = "/internal/asr/transcriptions"
         request_id = request_id or request.headers.get(settings.request_id_header) or f"stt_{uuid.uuid4().hex}"
@@ -179,7 +180,7 @@ def create_asr_app(settings: Settings | None = None, worker=None) -> FastAPI:
                     model=result.model,
                     language=result.language,
                     status="completed",
-                    latency_ms=int(round((time.perf_counter() - started) * 1000)),
+                    latency_ms=round((time.perf_counter() - started) * 1000),
                 )
                 return result
         except QueueFullError:

@@ -89,47 +89,50 @@ class MetricsRegistry:
         if not include_asr:
             return "\n".join(lines) + "\n"
 
-        lines.extend([
-            "# HELP speech_errors_total Speech API errors by route and code.",
-            "# TYPE speech_errors_total counter",
-        ])
+        lines.extend(
+            [
+                "# HELP speech_errors_total Speech API errors by route and code.",
+                "# TYPE speech_errors_total counter",
+            ]
+        )
         for (route, code), count in sorted(speech_error_counts.items()):
-            lines.append(
-                f'speech_errors_total{{route="{_label(route)}",code="{_label(code)}"}} {count}'
-            )
+            lines.append(f'speech_errors_total{{route="{_label(route)}",code="{_label(code)}"}} {count}')
 
-        lines.extend([
-            "# HELP speech_asr_active_requests Active ASR transcription requests.",
-            "# TYPE speech_asr_active_requests gauge",
-            f"speech_asr_active_requests {asr_active_requests}",
-            "# HELP speech_asr_queue_depth Queued ASR transcription requests.",
-            "# TYPE speech_asr_queue_depth gauge",
-            f"speech_asr_queue_depth {asr_queue_depth}",
-            "# HELP speech_asr_transcriptions_total ASR transcriptions by model, language, and status.",
-            "# TYPE speech_asr_transcriptions_total counter",
-        ])
+        lines.extend(
+            [
+                "# HELP speech_asr_active_requests Active ASR transcription requests.",
+                "# TYPE speech_asr_active_requests gauge",
+                f"speech_asr_active_requests {asr_active_requests}",
+                "# HELP speech_asr_queue_depth Queued ASR transcription requests.",
+                "# TYPE speech_asr_queue_depth gauge",
+                f"speech_asr_queue_depth {asr_queue_depth}",
+                "# HELP speech_asr_transcriptions_total ASR transcriptions by model, language, and status.",
+                "# TYPE speech_asr_transcriptions_total counter",
+            ]
+        )
         for (model, language, status), count in sorted(asr_transcription_counts.items()):
+            key = (model, language, status)
             labels = f'model="{_label(model)}",language="{_label(language)}",status="{_label(status)}"'
             lines.append(f"speech_asr_transcriptions_total{{{labels}}} {count}")
-            lines.append(
-                f"speech_asr_latency_ms_sum{{{labels}}} {asr_latency_sum_ms[(model, language, status)]}"
-            )
-            lines.append(
-                f"speech_asr_latency_ms_max{{{labels}}} {asr_latency_max_ms[(model, language, status)]}"
-            )
+            lines.append(f"speech_asr_latency_ms_sum{{{labels}}} {asr_latency_sum_ms[key]}")
+            lines.append(f"speech_asr_latency_ms_max{{{labels}}} {asr_latency_max_ms[key]}")
 
         if asr_gpu_total_mib is not None:
-            lines.extend([
-                "# HELP speech_asr_gpu_memory_total_mib Total GPU memory visible to ASR.",
-                "# TYPE speech_asr_gpu_memory_total_mib gauge",
-                f"speech_asr_gpu_memory_total_mib {asr_gpu_total_mib}",
-            ])
+            lines.extend(
+                [
+                    "# HELP speech_asr_gpu_memory_total_mib Total GPU memory visible to ASR.",
+                    "# TYPE speech_asr_gpu_memory_total_mib gauge",
+                    f"speech_asr_gpu_memory_total_mib {asr_gpu_total_mib}",
+                ]
+            )
         if asr_gpu_free_mib is not None:
-            lines.extend([
-                "# HELP speech_asr_gpu_memory_free_mib Free GPU memory visible to ASR.",
-                "# TYPE speech_asr_gpu_memory_free_mib gauge",
-                f"speech_asr_gpu_memory_free_mib {asr_gpu_free_mib}",
-            ])
+            lines.extend(
+                [
+                    "# HELP speech_asr_gpu_memory_free_mib Free GPU memory visible to ASR.",
+                    "# TYPE speech_asr_gpu_memory_free_mib gauge",
+                    f"speech_asr_gpu_memory_free_mib {asr_gpu_free_mib}",
+                ]
+            )
 
         return "\n".join(lines) + "\n"
 
@@ -158,35 +161,36 @@ class MetricsRegistry:
             "# TYPE speech_errors_total counter",
         ]
         for (route, code), count in sorted(speech_error_counts.items()):
-            lines.append(
-                f'speech_errors_total{{route="{_label(route)}",code="{_label(code)}"}} {count}'
-            )
+            lines.append(f'speech_errors_total{{route="{_label(route)}",code="{_label(code)}"}} {count}')
 
-        lines.extend([
-            "# HELP speech_asr_transcriptions_total ASR transcriptions by model, language, and status.",
-            "# TYPE speech_asr_transcriptions_total counter",
-        ])
+        lines.extend(
+            [
+                "# HELP speech_asr_transcriptions_total ASR transcriptions by model, language, and status.",
+                "# TYPE speech_asr_transcriptions_total counter",
+            ]
+        )
         for (model, language, status), count in sorted(asr_transcription_counts.items()):
+            key = (model, language, status)
             labels = f'model="{_label(model)}",language="{_label(language)}",status="{_label(status)}"'
             lines.append(f"speech_asr_transcriptions_total{{{labels}}} {count}")
-            lines.append(
-                f"speech_asr_latency_ms_sum{{{labels}}} {asr_latency_sum_ms[(model, language, status)]}"
-            )
-            lines.append(
-                f"speech_asr_latency_ms_max{{{labels}}} {asr_latency_max_ms[(model, language, status)]}"
-            )
+            lines.append(f"speech_asr_latency_ms_sum{{{labels}}} {asr_latency_sum_ms[key]}")
+            lines.append(f"speech_asr_latency_ms_max{{{labels}}} {asr_latency_max_ms[key]}")
 
         if asr_gpu_total_mib is not None:
-            lines.extend([
-                "# HELP speech_asr_gpu_memory_total_mib Total GPU memory visible to ASR.",
-                "# TYPE speech_asr_gpu_memory_total_mib gauge",
-                f"speech_asr_gpu_memory_total_mib {asr_gpu_total_mib}",
-            ])
+            lines.extend(
+                [
+                    "# HELP speech_asr_gpu_memory_total_mib Total GPU memory visible to ASR.",
+                    "# TYPE speech_asr_gpu_memory_total_mib gauge",
+                    f"speech_asr_gpu_memory_total_mib {asr_gpu_total_mib}",
+                ]
+            )
         if asr_gpu_free_mib is not None:
-            lines.extend([
-                "# HELP speech_asr_gpu_memory_free_mib Free GPU memory visible to ASR.",
-                "# TYPE speech_asr_gpu_memory_free_mib gauge",
-                f"speech_asr_gpu_memory_free_mib {asr_gpu_free_mib}",
-            ])
+            lines.extend(
+                [
+                    "# HELP speech_asr_gpu_memory_free_mib Free GPU memory visible to ASR.",
+                    "# TYPE speech_asr_gpu_memory_free_mib gauge",
+                    f"speech_asr_gpu_memory_free_mib {asr_gpu_free_mib}",
+                ]
+            )
 
         return "\n".join(lines) + "\n"

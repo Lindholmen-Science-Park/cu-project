@@ -41,12 +41,14 @@ def main() -> int:
             revision=revision,
             cache_dir=settings.asr_model_cache_dir,
         )
-        results.append({
-            "name": name,
-            "repo_id": repo_id,
-            "revision": revision,
-            "path": path,
-        })
+        results.append(
+            {
+                "name": name,
+                "repo_id": repo_id,
+                "revision": revision,
+                "path": path,
+            }
+        )
 
     print(json.dumps({"ok": True, "models": results}, indent=2))
     return 0

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import time
 import uuid
+from typing import Annotated
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -158,10 +159,10 @@ def create_app(settings: Settings | None = None, asr_worker=None, tts_worker=Non
     @app.post(f"{prefix}/stt/transcriptions", response_model=STTTranscriptionResponse)
     async def stt_transcriptions(
         request: Request,
-        audio: UploadFile = File(...),
-        language: str | None = Form(None),
-        mode: str = Form("final"),
-        request_id: str | None = Form(None),
+        audio: Annotated[UploadFile, File()],
+        language: Annotated[str | None, Form()] = None,
+        mode: Annotated[str, Form()] = "final",
+        request_id: Annotated[str | None, Form()] = None,
     ):
         request_id = request_id or request.headers.get(settings.request_id_header) or f"stt_{uuid.uuid4().hex}"
         try:
@@ -198,7 +199,7 @@ def create_app(settings: Settings | None = None, asr_worker=None, tts_worker=Non
             )
 
         try:
-            result = await request.app.state.asr_worker.transcribe(
+            return await request.app.state.asr_worker.transcribe(
                 TranscriptionInput(
                     audio_bytes=audio_bytes,
                     content_type=content_type,
@@ -207,7 +208,6 @@ def create_app(settings: Settings | None = None, asr_worker=None, tts_worker=Non
                     mode=mode,
                 )
             )
-            return result
         except SpeechServiceError as exc:
             return speech_error_response(
                 status_code=exc.status_code,

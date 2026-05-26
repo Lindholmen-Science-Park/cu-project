@@ -74,8 +74,7 @@ def test_internal_asr_transcription_defaults_to_auto_language_and_records_detect
     metrics = client.get("/internal/asr/metrics")
     assert metrics.status_code == 200
     assert (
-        'speech_asr_transcriptions_total{model="Qwen/Qwen3-ASR-0.6B",'
-        'language="sv",status="completed"} 1'
+        'speech_asr_transcriptions_total{model="Qwen/Qwen3-ASR-0.6B",language="sv",status="completed"} 1'
     ) in metrics.text
 
 
