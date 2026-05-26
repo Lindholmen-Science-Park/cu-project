@@ -14,7 +14,8 @@
     "off": "OFF",
     "on": "ON",
     "listen": "Listen",
-    "stopListening": "Stop listening"
+    "stopListening": "Stop listening",
+    "mediaSeekPosition": "{{current}} of {{total}}"
   },
   "onboarding": {
     "ariaLabel": "Welcome onboarding",

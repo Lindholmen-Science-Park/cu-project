@@ -28,7 +28,7 @@ Run through this **before** writing the code, not after:
 4. **Focus visible** — never `outline: none` without a `:focus-visible` replacement. Project default in `src/app/index.css` already handles this.
 5. **ARIA where needed** — `aria-label` for icon-only buttons, `aria-pressed` for toggles, `aria-expanded`/`aria-controls` for disclosures, `aria-modal="true"` for modals, `aria-live="polite"` for status regions, `role="tabpanel"`/`role="tablist"` for tabbed UIs.
 6. **Touch target ≥ 44×44 px** (WCAG 2.5.5 AAA, but our minimum). For tiny visual elements use `border: <n>px solid transparent` + negative margin to expand the hit area without changing layout — see `OnboardingOverlay.css` `.onboarding-dot`.
-7. **Don't rely on color alone** — pair color with icon, label, or pattern.
+7. **Don't rely on color alone** — pair color with icon, label, or pattern. **Checklist 1.4.1 = Yes** (May 2026 audit): CU controls use non-color cues (`aria-pressed`, switch glyphs, icons + text on chips, active borders) — re-verify when adding new toggle-only or icon-only controls.
 8. **Respect `prefers-reduced-motion`** — `index.css` already disables long animations globally; new bespoke animations should also honour it.
 9. **TTS for any read-aloud content** — see `text-to-speech.mdc`. Voice language must match text language.
 10. **Restore focus** when closing modals/overlays (capture `document.activeElement` on mount, restore on unmount).
@@ -53,7 +53,11 @@ Run through this **before** writing the code, not after:
 | Push-to-talk + click-to-toggle voice button | `features/cu/hooks/useVoiceSearch.ts` |
 | Map marker with text alt + `aria-label` | `streaming/overlays/interactionBoxes/InteractionBoxesOverlay.tsx` (`MapMarkerPin`) |
 | Video player with focus-within reveal, keyboard play/pause/seek | `streaming/overlays/videoPlayer/VideoPlayerOverlay.tsx` |
+| Immersive media transport (mute/CC/play/seek) | `features/cu/controls/MediaPlayerControls.tsx` — mute + CC use `aria-pressed`; play/pause uses **dynamic `aria-label` only** (not `aria-pressed`); seek bars use `aria-valuetext` via `common.mediaSeekPosition` |
 | Immersive media auto-hide chrome (360° / spatial / videobook) | Tab or pointer into overlay calls the same `resetControlsTimer` as tap — do **not** use `aria-hidden` on faded toolbars; `onFocusCapture` reveals chrome for keyboard users (`Video360Overlay`, `SpatialSoundOverlay`, `VideoBookPlayer`) |
+| Controls menu search chips | `ControlsMenu.tsx` — `role="group"` + `aria-label`; each chip `button` + `aria-pressed` + visible label |
+| Interaction overlay cards | `InteractionBoxesOverlay.tsx` — map pins `aria-label`; clickable speech bubbles `aria-label`; video trigger labeled; TTS speaker `aria-pressed` |
+| Flat video modal player | `VideoPlayerOverlay.tsx` — `role="dialog"`; play/pause via `aria-label` only (not `aria-pressed`); seek `aria-valuetext` |
 | TTS "Listen" button with `aria-pressed` | `streaming/overlays/avatarChat/AvatarChatOverlay.tsx`, `npcBubble/NpcBubbleOverlay.tsx` |
 | Loading status with `aria-live="polite"` + `sr-only` text | `app/App.tsx` |
 | Document `<html lang>` and `<title>` synced to i18n | `i18n/index.ts` |

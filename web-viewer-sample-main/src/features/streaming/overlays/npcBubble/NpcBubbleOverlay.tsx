@@ -55,6 +55,7 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
                     type="button"
                     tabIndex={appUI.streamNavOverlayActive ? -1 : 0}
                     className="npc-bubble-open"
+                    aria-label={t('avatar.openChatWithGuide')}
                     onClick={handleClick}
                 >
                     <span className="npc-bubble-text">{greeting}</span>

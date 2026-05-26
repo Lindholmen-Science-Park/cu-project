@@ -225,7 +225,8 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 				>
 					<div className="chat-header">
 						<span>{t('streaming.chatTourGuideTitle')}</span>
-						<button 
+						<button
+							type="button"
 							className="chat-close-btn"
 							onClick={() => setOpen(false)}
 							aria-label={t('streaming.closeChat')}
@@ -239,25 +240,27 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 								<div className="bubble">{m.text}</div>
 								{m.action && (
 									<div className="action">
-										<button onClick={() => confirm(m.action?.actionId)}>{t('streaming.chatConfirm')}</button>
-										<button onClick={() => cancel(m.action?.actionId)}>{t('streaming.chatCancel')}</button>
+										<button type="button" onClick={() => confirm(m.action?.actionId)}>{t('streaming.chatConfirm')}</button>
+										<button type="button" onClick={() => cancel(m.action?.actionId)}>{t('streaming.chatCancel')}</button>
 									</div>
 								)}
 							</div>
 						))}
-						{/* CTA below each associated assistant message on its own row */}
+						{/* Dev-only (ai_chat_extension / Ollama): move CTA — not production CU chat (AvatarChatOverlay). */}
 						{messages.map((m, i) => (
 							(m.role === 'assistant' && m.suggestedAction === 'moveToLocation' && m.spawnpointName) ? (
 								<div key={`cta-${i}`} className="cta-block">
 									<div className="cta-question">Do you want me to take you there?</div>
 									<div className="cta-buttons">
 										<button
+											type="button"
 											className="cta-btn cta-yes"
 											onClick={() => handleMoveYes(i, m)}
 										>
 											Yes
 										</button>
 										<button
+											type="button"
 											className="cta-btn cta-no"
 											onClick={() => handleMoveNo(i)}
 										>
@@ -322,8 +325,9 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 							onFocus={handleInputFocus}
 							onBlur={handleInputBlur}
 						/>
-						<button 
+						<button
 							type="submit"
+							aria-label={t('avatar.sendMessage')}
 							onMouseDown={(e) => {
 								// Prevent input from losing focus when clicking Send button
 								e.preventDefault();

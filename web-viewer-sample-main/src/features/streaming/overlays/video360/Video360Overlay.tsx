@@ -396,7 +396,8 @@ const Video360OverlayInner: React.FC = () => {
                             />
                         ) : (
                             <div className="v360-loading" role="status" aria-live="polite">
-                                <span className="v360-loading-spinner" aria-hidden="true" />
+                                <span className="v360-loading-spinner essential-motion" aria-hidden="true" />
+                                <span className="sr-only">{t('loading.loadingScene')}</span>
                             </div>
                         )}
                         {hasCaptions && captionsOn && activeCueText && (
@@ -430,6 +431,10 @@ const Video360OverlayInner: React.FC = () => {
                             aria-valuemin={0}
                             aria-valuemax={duration}
                             aria-valuenow={currentTime}
+                            aria-valuetext={t('common.mediaSeekPosition', {
+                                current: formatTime(currentTime),
+                                total: formatTime(duration),
+                            })}
                             aria-label={t('video360.seek')}
                             tabIndex={0}
                         >
@@ -456,7 +461,7 @@ const Video360OverlayInner: React.FC = () => {
                             className="v360-transport-btn"
                             isPlaying={isPlaying}
                             onClick={togglePlayPause}
-                            ariaLabel={isPlaying ? 'Pause' : 'Play'}
+                            ariaLabel={isPlaying ? t('video.pause') : t('video.play')}
                         />
 
                         <MediaCaptionsButton

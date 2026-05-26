@@ -24,10 +24,11 @@ Companion to `Checklist.WCAG2.2(WCAG 2.csv`. Tracks what is **done in code** vs 
 - Pin-only map markers: min 44×44 px hit area
 - Checklist CSV + `wcag-accessibility.mdc` comments updated
 
-### Checklist: **Yes** (10)
+### Checklist: **Yes** (11)
 
 2.1.2, 2.4.1, 2.4.2, 2.4.7, 3.1.1 — plus team-confirmed Mar 2026:
 
+- **1.4.1** Use of color — May 2026 Younite + Kokokaka audit: interactive state/function not conveyed by color alone (labels, icons, `aria-pressed`, switch glyphs, borders)
 - **1.4.2** Audio control — CU media mute/volume (QA pass)
 - **2.1.4** Character key shortcuts — no single-key shortcuts without modifier in CU (QA pass)
 - **2.2.2** Pause, stop, hide — players + dismissible toasts (QA pass)
@@ -46,6 +47,27 @@ Companion to `Checklist.WCAG2.2(WCAG 2.csv`. Tracks what is **done in code** vs 
 
 Same **design-before-visible** rule applies to **3.3.1 / 3.3.3** on non-seat flows (row 8 below).
 
+### Round C (partial) — Custom widget name/role/value (4.1.2)
+
+**Criterion 4.1.2** audited for **search suggestion chips**, **immersive media toolbars** (videobook / 360° / spatial sound), and shared `MediaPlayerControls`.
+
+**Systematic CU pass (2026-05-26):** full gap inventory in [`WCAG_4_1_2_CU_AUDIT.md`](./WCAG_4_1_2_CU_AUDIT.md) — CU vs dev-only vs acceptable exceptions; small fixes (chat send/close, seat teleport label, route-bar mute `aria-pressed`, videobook splash chapter button name, NPC bubble open-chat label). Tap-to-show-chrome **documented accepted**; globe pins **excluded** (dev-only).
+
+| Area | Fixes |
+|------|--------|
+| Search chips | `role="group"` + `aria-label`; chips keep `aria-pressed` + visible label; Explore quick action no longer misuses `aria-pressed` |
+| Media transport | Play/pause: dynamic `aria-label` only (removed incorrect `aria-pressed`); mute/CC keep `aria-pressed`; 360° + spatial play/pause localized |
+| Seek sliders | `aria-valuetext` (`common.mediaSeekPosition`) on videobook / 360° / spatial seek bars |
+| Videobook seek | Chapter markers on bar marked `aria-hidden` (decorative; chapter buttons live in chapter menu) |
+| 360° loading | `role="status"` + sr-only loading text + `essential-motion` spinner |
+
+| Interaction overlays | Clickable speech bubbles `aria-label`; video trigger `aria-label` + `title`; map pins already had `aria-label` + `aria-pressed` |
+| Flat video player | Play/pause `aria-pressed` removed (label only) |
+| Seat nav (dev panel toggles) | Crowd/noise avoidance `aria-pressed` + `aria-label`; route refresh icon `aria-label` |
+| Globe back | `type="button"` (visible back label) |
+
+**Still Partial:** dev-only widgets (`PoiRoutesWidget`, `OsmNavigateWidget`, camera/sound dev panels); any new custom controls — spot-check on add.
+
 ---
 
 ## Round C — Engineering (Younite) — suggested next
@@ -53,7 +75,7 @@ Same **design-before-visible** rule applies to **3.3.1 / 3.3.3** on non-seat flo
 | Priority | Criterion | Work |
 |----------|-----------|------|
 | 1 | 4.1.3 | **POI / restroom / directions** — evaluated; interim sr-only in repo. **No further code** for visible status until design. |
-| 2 | 4.1.2 | Audit remaining custom widgets (search chips, toggles, videobook/360 toolbars) for name/role/value |
+| 2 | 4.1.2 | **Partial** — see [`WCAG_4_1_2_CU_AUDIT.md`](./WCAG_4_1_2_CU_AUDIT.md). CU production paths largely OK; open items are optional polish + **dev-only** widgets (exclude from CU Yes). Path to Yes: product sign-off + short SR QA. |
 | 3 | 2.4.3 | Stream surface focus contract (what is tabbable in WebRTC vs chrome) — document + any sentinel fixes |
 | 4 | 2.1.1 | Full CU keyboard pass checklist per screen (controls menu, settings, POI sheets, globe return) |
 | 5 | 1.1.1 | Systematic pass: every `<img>` / icon-only control in `features/cu/**` — `alt=""` + parent name vs meaningful alt |
@@ -72,7 +94,6 @@ Same **design-before-visible** rule applies to **3.3.1 / 3.3.3** on non-seat flo
 |-----------|------|
 | 1.4.3 | Text contrast 4.5:1 (body), 3:1 (UI components) on purple/dark panels |
 | 1.4.11 | Non-text contrast (icons, focus rings, borders) |
-| 1.4.1 | State not conveyed by color alone |
 | 1.4.12 | Text spacing overrides if required beyond browser defaults |
 | 2.4.5 | Multiple ways to find content (IA) |
 | 3.2.3 | Consistent navigation patterns |

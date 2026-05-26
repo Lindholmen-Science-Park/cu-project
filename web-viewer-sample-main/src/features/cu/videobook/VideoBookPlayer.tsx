@@ -726,6 +726,10 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                         aria-valuemin={0}
                         aria-valuemax={duration}
                         aria-valuenow={currentTime}
+                        aria-valuetext={t('common.mediaSeekPosition', {
+                            current: formatTime(currentTime),
+                            total: formatTime(duration),
+                        })}
                         aria-label={t('videobook.seek')}
                         tabIndex={0}
                     >
@@ -739,7 +743,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                                     key={ch.id}
                                     className={`vbp-chapter-dot${sortedChapters[activeChapterIndex]?.id === ch.id ? ' vbp-chapter-dot--active' : ''}`}
                                     style={{ left: `${pos}%` }}
-                                    title={ch.label}
+                                    aria-hidden
                                 />
                             );
                         })}

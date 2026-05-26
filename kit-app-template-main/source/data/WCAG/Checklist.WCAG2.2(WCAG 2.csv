@@ -19,7 +19,7 @@ Status ;WCAG Sucess criterias;Level;Responsible ;Evaluted ;Needs to be done ;Com
 1;1.3.4 Orientation;AA;Younite, Kokokaka;Partial;;Responsive layout; no orientation lock in web app.;
 1;1.3.5 Identify Input Purpose;AA;Younite;Partial;;Search autocomplete=search; seat fields use name=stadium-section/row/seat (no HTML autocomplete token for venue seats).;
 1;1.3.6 Identify Purpose;AAA;Younite;No;;;
-1;1.4.1 Use of Color;A;Kokokaka;No;;Design audit: ensure state not conveyed by color alone.;
+1;1.4.1 Use of Color;A;Younite, Kokokaka;Yes;;May 2026 audit: no controls rely on color alone for function/state — labels, icons, borders, aria-pressed, and toggle glyphs accompany color cues (search chips, settings toggles, media toolbars).;
 1;1.4.2 Audio Control;A;Kokokaka, Younite;Yes;;CU media (video/360/videobook/spatial) expose mute/volume; team QA pass Mar 2026.;
 1;1.4.3 Contrast (Minimum);AA;Kokokaka;No;;Design audit: verify 4.5:1 text / 3:1 UI contrast tokens.;
 1;1.4.4 Resize Text;AA;Kokokaka, Younite;Partial;;Settings text-size slider; browser zoom supported.;
@@ -90,7 +90,7 @@ Status ;WCAG Sucess criterias;Level;Responsible ;Evaluted ;Needs to be done ;Com
 1;3.3.9 Accessible Authentication (Enhanced);AAA;NA;;;;
 ;Robust (Robust);;;;;;
 1;4.1.1 Parsing;A;NA;;;;
-1;4.1.2 Name, Role, Value;A;Younite;Partial;;Listbox comboboxes (lang/event/seat); modals; map markers aria-label; stream canvas custom.;
+1;4.1.2 Name, Role, Value;A;Younite;Partial;;Comboboxes; modals; map markers; search chips; media toolbars; interaction speech/video triggers; flat video player; seat avoidance toggles. Remaining: dev-only widgets; spot-check new controls.;
 1;4.1.3 Status Messages;AA;Younite;Partial;;Evaluated: loading, chat, toasts, nav metrics/turn hints; seat visible route alert (engineering copy, kept for now). POI/restroom/quiet/directions: sr-only interim (RouteErrorAlert); visible per-case errors blocked on design (Round D).;
 ;;;;;;;
 ;;;;;;;

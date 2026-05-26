@@ -88,6 +88,7 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                                                 ? t('seat.unmuteAudio')
                                                 : t('seat.muteAudio')
                                         }
+                                        aria-pressed={seatRouteStreamAudioMuted}
                                         onClick={() => {
                                             const a = document.getElementById(
                                                 'remote-audio',
@@ -142,6 +143,7 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                                                 ? t('seat.unmuteAudio')
                                                 : t('seat.muteAudio')
                                         }
+                                        aria-pressed={seatRouteStreamAudioMuted}
                                         onClick={() => {
                                             const a = document.getElementById(
                                                 'remote-audio',
@@ -211,6 +213,7 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                                                     ? t('seat.unmuteAudio')
                                                     : t('seat.muteAudio')
                                             }
+                                            aria-pressed={seatRouteStreamAudioMuted}
                                             onClick={() => {
                                                 const a = document.getElementById(
                                                     'remote-audio',

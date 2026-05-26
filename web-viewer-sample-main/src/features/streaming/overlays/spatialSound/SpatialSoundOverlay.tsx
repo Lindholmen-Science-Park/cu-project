@@ -228,7 +228,6 @@ const SpatialSoundOverlayInner: React.FC = () => {
     }, []);
 
     const handleClose = useCallback(() => {
-        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
         pause();
         spatialSound.close();
     }, [spatialSound, pause]);
@@ -321,11 +320,13 @@ const SpatialSoundOverlayInner: React.FC = () => {
                 <div className="ssp-top-bar-right">
                     <PanelCloseButton
                         className="ssp-close-btn"
+                        title={t('common.close')}
                         onClick={(e) => { e.stopPropagation(); handleClose(); }}
                     />
                     <MediaSettingsButton
                         onClick={(e) => { e.stopPropagation(); handleOpenSettings(); }}
                         ariaLabel={t('spatialSound.openSettings', 'Open audio settings')}
+                        title={t('spatialSound.openSettings', 'Open audio settings')}
                     />
                 </div>
             </div>
@@ -390,6 +391,10 @@ const SpatialSoundOverlayInner: React.FC = () => {
                         aria-valuemin={0}
                         aria-valuemax={duration}
                         aria-valuenow={currentTime}
+                        aria-valuetext={t('common.mediaSeekPosition', {
+                            current: formatTime(currentTime),
+                            total: formatTime(duration),
+                        })}
                         aria-label={t('spatialSound.seek')}
                         tabIndex={0}
                     >
@@ -416,7 +421,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
                         className="ssp-transport-btn"
                         isPlaying={isPlaying}
                         onClick={togglePlayPause}
-                        ariaLabel={isPlaying ? 'Pause' : 'Play'}
+                        ariaLabel={isPlaying ? t('video.pause') : t('video.play')}
                     />
 
                     <MediaCaptionsButton

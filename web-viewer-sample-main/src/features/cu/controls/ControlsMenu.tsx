@@ -247,7 +247,6 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                             }`}
                             title={t('controls.explore')}
                             aria-label={t('controls.exploreDescription')}
-                            aria-pressed={explorePressedFlash}
                             onClick={handleExploreClick}
                         >
                             <div className="cu-figma-action-btn-row">
@@ -395,11 +394,12 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                         </div>
                     )}
 
-                    <section
-                        className="cu-controls-search-section"
-                        aria-label={t('controls.searchSuggestions')}
-                    >
-                        <div className="cu-controls-search-chips" role="group">
+                    <section className="cu-controls-search-section">
+                        <div
+                            className="cu-controls-search-chips"
+                            role="group"
+                            aria-label={t('controls.searchSuggestions')}
+                        >
                             {filteredChips.length === 0 ? (
                                 <p className="cu-controls-search-chips-empty" role="status">
                                     {t('controls.noMatchingSuggestions')}

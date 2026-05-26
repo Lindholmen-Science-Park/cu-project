@@ -92,6 +92,7 @@ type RendererStrings = {
   listen: string;
   stopListening: string;
   watch: string;
+  watchTitle: (title: string) => string;
   severityLabel: (key: SeverityKey) => string;
   severityBadge: (key: SeverityKey) => string;
 };
@@ -154,6 +155,7 @@ function buildStyleRenderers(
         targetX={c.x}
         targetY={c.y}
         role={c.ui?.action ? 'button' : undefined}
+        aria-label={c.ui?.action ? c.title : undefined}
         tabIndex={actionTabIndex(!!c.ui?.action)}
         onKeyDown={
           c.ui?.action
@@ -181,6 +183,7 @@ function buildStyleRenderers(
           key={c.key}
           className={`ibox-speech-bottom-wrap ${c.ui?.action ? 'ibox-speech-bubble--clickable' : ''}`}
           role={c.ui?.action ? 'button' : undefined}
+          aria-label={c.ui?.action ? c.title : undefined}
           tabIndex={actionTabIndex(!!c.ui?.action)}
           onKeyDown={
             c.ui?.action
@@ -234,6 +237,8 @@ function buildStyleRenderers(
           <button
             type="button"
             className="ibox-video-trigger-btn"
+            aria-label={strings.watchTitle(c.title)}
+            title={strings.watchTitle(c.title)}
             onClick={() => c.onAction?.(action, payload)}
           >
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden><polygon points="5,3 19,12 5,21" fill="currentColor" /></svg>
@@ -469,6 +474,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
         listen: t('common.listen'),
         stopListening: t('common.stopListening'),
         watch: t('video.play'),
+        watchTitle: (title: string) => t('video.watchTitle', { title }),
         severityLabel: sevLabel,
         severityBadge: sevBadge,
       },

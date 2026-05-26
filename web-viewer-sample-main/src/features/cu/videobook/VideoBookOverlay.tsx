@@ -210,8 +210,8 @@ const VideoBookOverlayInner: React.FC = () => {
                             e.stopPropagation();
                             goSplashToMenu();
                         }}
-                        title={t('controls.peopleGroups')}
-                        aria-label={t('controls.peopleGroups')}
+                        title={t('videobook.openChapters')}
+                        aria-label={t('videobook.openChapters')}
                     >
                         <CuPeopleGroupsIcon />
                     </button>

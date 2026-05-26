@@ -195,7 +195,6 @@ const VideoPlayerOverlayInner: React.FC = () => {
                         className={`video-overlay-play-overlay${isPlaying ? ' video-overlay-play-overlay--playing' : ''}`}
                         onClick={(e) => { e.stopPropagation(); togglePlayPause(); }}
                         aria-label={isPlaying ? pauseLabel : playLabel}
-                        aria-pressed={isPlaying}
                     >
                         {!isPlaying && (
                             <span className="video-overlay-play-btn" aria-hidden>
@@ -214,7 +213,6 @@ const VideoPlayerOverlayInner: React.FC = () => {
                         onClick={(e) => { e.stopPropagation(); togglePlayPause(); }}
                         title={isPlaying ? pauseLabel : playLabel}
                         aria-label={isPlaying ? pauseLabel : playLabel}
-                        aria-pressed={isPlaying}
                     >
                         <span aria-hidden>{isPlaying ? '⏸' : '▶'}</span>
                     </button>
