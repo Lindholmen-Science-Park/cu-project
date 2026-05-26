@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../../streaming/messaging';
+import { shouldDeferImmersiveMediaShortcut } from '../../streaming/utils/immersiveMediaKeyboard';
 import { useVideoBookSettings } from '../../streaming/contexts';
 import { useControlsAutoHide } from '../../streaming/hooks/useControlsAutoHide';
 import { PLAYBACK_SPEED_STEPS } from './videoBookSettings';
@@ -311,17 +312,6 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
         }
     }, [startAtSeconds, resolvedSource, pickedChapterSegment]);
 
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') { onClose(); }
-            else if (e.key === ' ' || e.key === 'k') { e.preventDefault(); togglePlayPause(); }
-            else if (e.key === 'ArrowLeft') { e.preventDefault(); skipPrev(); }
-            else if (e.key === 'ArrowRight') { e.preventDefault(); skipNext(); }
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    });
-
     const activeChapterIndex = useMemo(() => {
         const chapters = sortedChapters;
         for (let i = chapters.length - 1; i >= 0; i--) {
@@ -371,6 +361,18 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
         const target = activeChapterIndex < chapters.length - 1 ? activeChapterIndex + 1 : activeChapterIndex;
         seekTo(chapters[target].timestampSeconds);
     }, [sortedChapters, activeChapterIndex, seekTo]);
+
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (topBarHidden || shouldDeferImmersiveMediaShortcut(e)) return;
+            if (e.key === 'Escape') { onClose(); }
+            else if (e.key === ' ' || e.key === 'k') { e.preventDefault(); togglePlayPause(); }
+            else if (e.key === 'ArrowLeft') { e.preventDefault(); skipPrev(); }
+            else if (e.key === 'ArrowRight') { e.preventDefault(); skipNext(); }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [topBarHidden, onClose, togglePlayPause, skipPrev, skipNext]);
 
     /**
      * Apply a target value for `fullVideoMode` and run the same side-effects the in-player

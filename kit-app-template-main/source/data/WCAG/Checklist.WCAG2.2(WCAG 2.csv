@@ -59,8 +59,8 @@ Status ;WCAG Sucess criterias;Level;Responsible ;Evaluted ;Needs to be done ;Com
 1;2.4.11 Focus Not Obscured (Minimum);AA;Younite;Partial;;scroll-margin on :focus-visible (2.4.11 minimum).;
 1;2.4.12 Focus Not Obscured (Enhanced);AAA;Younite;;;;
 1;2.4.13 Focus Appearance;AAA;Younite;;;;
-1;2.5.1 Pointer Gestures;A;Younite;Partial;;Tap targets; complex gestures limited in CU.;
-1;2.5.2 Pointer Cancellation;A;Younite;Partial;;Buttons use click/up pattern; no exclusive down-action.;
+1;2.5.1 Pointer Gestures;A;Younite;Partial;;Bird-eye: wheel zoom (desktop) + MMB/Shift+LMB rotate; pinch/twist (touch) need design +/- (zoom) and rotate alternative — see WCAG_FURTHER_ROUNDS.md.;
+1;2.5.2 Pointer Cancellation;A;Younite;Yes;;CU QA Mar 2026: buttons activate on click (drag-off cancels); native range sliders OK (live adjust not down-only commit).;
 1;2.5.3 Label in Name;A;Younite;Partial;;Visible labels match accessible names on key controls.;
 1;2.5.4 Motion Actuation;A;NA;;;;
 1;2.5.5 Target Size;AAA;Younite;;;;

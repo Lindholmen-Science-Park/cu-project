@@ -24,7 +24,7 @@ Companion to `Checklist.WCAG2.2(WCAG 2.csv`. Tracks what is **done in code** vs 
 - Pin-only map markers: min 44×44 px hit area
 - Checklist CSV + `wcag-accessibility.mdc` comments updated
 
-### Checklist: **Yes** (9)
+### Checklist: **Yes** (10)
 
 2.1.2, 2.4.1, 2.4.2, 2.4.7, 3.1.1 — plus team-confirmed Mar 2026:
 
@@ -32,6 +32,7 @@ Companion to `Checklist.WCAG2.2(WCAG 2.csv`. Tracks what is **done in code** vs 
 - **2.1.4** Character key shortcuts — no single-key shortcuts without modifier in CU (QA pass)
 - **2.2.2** Pause, stop, hide — players + dismissible toasts (QA pass)
 - **2.3.1** Three flashes — no flashing in current build; **re-verify** when adding lights/VFX/effects
+- **2.5.2** Pointer cancellation — buttons: drag off control does not fire; sliders: native `type="range"` live adjust (QA pass)
 
 ---
 
@@ -47,6 +48,7 @@ Companion to `Checklist.WCAG2.2(WCAG 2.csv`. Tracks what is **done in code** vs 
 | 6 | 1.4.13 | Remove/replace `title`-only tooltips where hover is the only hint |
 | 7 | 2.5.8 | Audit small controls (search chips, map controls, stream overlay buttons) for 44×44 minimum |
 | 8 | 3.3.1–3.3.3 | Extend error identification/suggestion to non-seat flows (if Kit exposes errors) |
+| 9 | **2.5.1** | **After design:** bird-eye **+ / −** zoom buttons → `birdEyeZoomLevel` (see Round D brief); optional rotate buttons for twist |
 
 **Not in scope for engineering alone:** visible help/error copy — design must add strings in Figma + i18n.
 
@@ -63,6 +65,40 @@ Companion to `Checklist.WCAG2.2(WCAG 2.csv`. Tracks what is **done in code** vs 
 | 2.4.5 | Multiple ways to find content (IA) |
 | 3.2.3 | Consistent navigation patterns |
 | 3.3.2 | Any **visible** instructions designers want (then add to i18n — do not invent in code) |
+| **2.5.1** | **Bird-eye map controls** — see design brief below (blocks **Yes** on touch) |
+
+### 2.5.1 — Bird-eye zoom / rotate (design brief for Kokokaka)
+
+**WCAG 2.5.1 (A):** Any function that needs a **multipoint** or **path-based** gesture must also work with a **single-pointer** alternative (unless essential).
+
+**What we have today (CU bird’s-eye / overview map)**
+
+| Gesture | Input | Single-pointer alternative? |
+|---------|--------|------------------------------|
+| **Pinch zoom** | Two fingers on stream | **No** on touch — main gap |
+| **Wheel zoom** | Mouse wheel on `#remote-video` | **Yes** on desktop (`birdEyeZoomLevel` in `useRemoteVideoPointerGestures.ts`) |
+| **Twist rotate map** | Two-finger angle | **No** on touch |
+| **Rotate map** | Middle-mouse drag or Shift + left-drag | **Yes** on desktop only |
+| **Drag pan** | One finger / one mouse button | **Yes** (already single-pointer) |
+
+**Cannot reach Yes for 2.5.1 on mobile/touch** until design ships visible controls. Engineering will **not** add unapproved UI (project policy).
+
+**Design ask (minimum for pinch zoom — per product discussion)**
+
+- **Placement:** Bottom of bird’s-eye view (e.g. bottom-centre or bottom-right), above safe-area; must not block route panel / POI sheets (see `bird-eye-map-controls.mdc` inert backdrop rules).
+- **Controls:** **Zoom out (−)** and **Zoom in (+)** buttons (44×44 px min touch target each).
+- **Optional follow-up:** Map **rotate left / rotate right** (or compass reset) if twist must be supported on touch without middle-mouse.
+- **Visual:** Match CU chrome (Lexend, purple/off-white tokens); icons + `aria-label` text supplied via i18n after copy is approved.
+- **States:** Default, pressed, `:focus-visible` ring (lemon/dark purple per CU).
+
+**After design approval — engineering (Round C)**
+
+1. Mount control in CU view layer (e.g. near stream overlay when `currentCamera === 'bird_eye'`).
+2. Wire clicks to existing `sendMessage('birdEyeZoomLevel', { level })` (same API as wheel/pinch — `useRemoteVideoPointerGestures.ts`).
+3. Keyboard: buttons focusable; optional `+` / `−` shortcuts only if design/product approves (not required for 2.5.1 if buttons exist).
+4. Update checklist **2.5.1** → **Yes** after QA on touch + desktop.
+
+**References:** `.cursor/rules/topics/bird-eye-map-controls.mdc`, `.cursor/rules/topics/bird-eye-pin-anywhere.mdc`, `web-viewer-sample-main/src/features/streaming/useRemoteVideoPointerGestures.ts`
 
 ---
 
