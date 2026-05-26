@@ -183,12 +183,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         video.tabIndex = 0;
         video.focus();
         const refocus = (e: FocusEvent) => {
-            const target = e.relatedTarget as HTMLElement | null;
-            if (target?.tagName === 'TEXTAREA') return;
-            if (target?.tagName === 'INPUT') {
-                const inputType = (target as HTMLInputElement).type?.toLowerCase();
-                if (inputType === 'text' || inputType === 'search' || inputType === 'email' || inputType === 'password') return;
-            }
+            // Tab/Shift+Tab sets relatedTarget to the next focusable — never steal focus back to the stream.
+            if (e.relatedTarget) return;
             requestAnimationFrame(() => video.focus());
         };
         video.addEventListener('blur', refocus);

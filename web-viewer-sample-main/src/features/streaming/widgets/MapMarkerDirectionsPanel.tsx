@@ -11,6 +11,7 @@ import userLocationUrl from '@icons/map-markers/MapPinSimpleArea.svg';
 import flagPennantUrl from '@icons/navigation/flag-pennant.svg';
 import swapVertUrl from '@icons/navigation/swap-vert.svg';
 import navigationUrl from '@icons/navigation/navigation.svg';
+import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import './MapMarkerDirectionsPanel.css';
 
 /**
@@ -22,6 +23,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
     const env = useEnvironment();
     const nav = useNavigation();
     const pendingStartRef = useRef(false);
+    const sheetRef = useRef<HTMLDivElement>(null);
 
     const preview = nav.mapMarkerDirectionsPreview;
     const visible = !!preview && !nav.movingToPoiId;
@@ -75,6 +77,17 @@ const MapMarkerDirectionsPanel: React.FC = () => {
         try { sendMessage('navmeshRouteStop', { routeId: 'seat_nav' }); } catch {}
         try { sendMessage('birdEyeRouteClear', {}); } catch {}
     }, [nav, ctrl]);
+
+    useModalAccessibility(sheetRef, { enabled: visible });
+
+    useEffect(() => {
+        if (!visible) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') dismiss();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [visible, dismiss]);
 
     const onStartNavigation = useCallback(() => {
         if (!preview) return;
@@ -344,7 +357,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
             aria-modal="true"
             aria-labelledby="map-marker-directions-title"
         >
-            <div className="map-marker-directions__sheet">
+            <div ref={sheetRef} className="map-marker-directions__sheet">
                 <div className="map-marker-directions__handle" aria-hidden />
                 <div className="map-marker-directions__toolbar">
                     <button

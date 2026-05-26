@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import PanelCloseButton from '../controls/PanelCloseButton';
 import { useVideoBookSettings } from '../../streaming/contexts';
-import { useFocusRestore } from '../../streaming/hooks/useFocusRestore';
+import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import {
     CAPTION_SIZE_STEPS,
     PLAYBACK_SPEED_STEPS,
@@ -181,7 +181,8 @@ const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({
     const captionStep = CAPTION_SIZE_STEPS[captionSizeIndex] ?? CAPTION_SIZE_STEPS[1];
     const speedStep = PLAYBACK_SPEED_STEPS[playbackSpeedIndex] ?? PLAYBACK_SPEED_STEPS[1];
 
-    useFocusRestore();
+    const panelRef = useRef<HTMLDivElement>(null);
+    useModalAccessibility(panelRef);
 
     const handleBackdropClick = useCallback(() => {
         onClose();
@@ -201,6 +202,7 @@ const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({
     return (
         <div className="vbsp-overlay" onClick={handleBackdropClick}>
             <div
+                ref={panelRef}
                 className="vbsp-panel"
                 role="dialog"
                 aria-modal="true"

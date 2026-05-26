@@ -8,6 +8,7 @@ import cuListSvg from '@icons/search-bar/List.svg';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
 import { useDocumentDarkMode } from '../../../cu/hooks/useDocumentDarkMode';
 import { useVisualViewportInsets } from '../../hooks/useVisualViewportInsets';
+import { useModalAccessibility } from '../../hooks/useModalAccessibility';
 import { useChat, useControl } from '../../contexts';
 import { sendMessage } from '../../messaging';
 import {
@@ -161,9 +162,11 @@ const AvatarChatOverlayInner: React.FC = () => {
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const messagesContainerRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
+    const overlayRootRef = useRef<HTMLDivElement>(null);
     const sheetRef = useRef<HTMLDivElement>(null);
     const greetingSeeded = useRef(false);
     const avatarFocusRef = useRef<HTMLSpanElement>(null);
+    useModalAccessibility(overlayRootRef);
     const previouslyFocusedRef = useRef<HTMLElement | null>(null);
     const speechControllerRef = useRef<SpeechController | null>(null);
     const avatarMicRecognitionRef = useRef<{ stop: () => void } | null>(null);
@@ -295,17 +298,17 @@ const AvatarChatOverlayInner: React.FC = () => {
         // that opened the chat so we can restore focus to it on close.
         previouslyFocusedRef.current =
             (document.activeElement as HTMLElement | null) ?? null;
-        // Opening focus: avatar first (requested UX), then sheet/input fallback.
+        // Opening focus: chrome (back/close) first so Tab reaches header controls before messages.
         requestAnimationFrame(() => {
-            if (avatarFocusRef.current) {
-                avatarFocusRef.current.focus();
+            const root = overlayRootRef.current;
+            const chrome =
+                root?.querySelector<HTMLElement>('.avatar-chat-back-btn') ??
+                root?.querySelector<HTMLElement>('.avatar-chat-close-btn, .cu-panel-close-btn');
+            if (chrome) {
+                chrome.focus({ preventScroll: true });
                 return;
             }
-            if (sheetRef.current) {
-                sheetRef.current.focus();
-                return;
-            }
-            inputRef.current?.focus();
+            inputRef.current?.focus({ preventScroll: true });
         });
         sendMessage('movementInputControl', { enabled: false });
         return () => {
@@ -476,7 +479,7 @@ const AvatarChatOverlayInner: React.FC = () => {
         : '';
 
     return (
-        <>
+        <div ref={overlayRootRef} className="avatar-chat-overlay-root">
             <div
                 className={`avatar-chat-backdrop${hideBackdrop ? ' avatar-chat-backdrop--solid' : ''}${keyboardOpenClass}`}
                 style={fixedViewportStyle}
@@ -752,7 +755,7 @@ const AvatarChatOverlayInner: React.FC = () => {
                     </div>
                 </div>
             </div>
-        </>
+        </div>
     );
 };
 

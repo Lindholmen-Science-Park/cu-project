@@ -21,6 +21,7 @@ import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
 import funnelUrl from '@icons/restrooms/funnel.svg';
 import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
+import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import './RestroomWidget.css';
 
 /** Unfiltered list shows only the nearest N; filters search the full Kit result set. */
@@ -102,6 +103,7 @@ const RestroomWidget: React.FC = () => {
     const env = useEnvironment();
     const { t } = useTranslation();
     const isBirdEye = env.currentCamera === 'bird_eye';
+    const dialogRef = useRef<HTMLDivElement>(null);
 
     const {
         restroomResults: results,
@@ -121,6 +123,13 @@ const RestroomWidget: React.FC = () => {
     const [filterPanelOpen, setFilterPanelOpen] = useState(false);
     const restroomWidgetWasOpenRef = useRef(false);
 
+    const widgetOpen =
+        nav.restroomWidgetOpen &&
+        !restroomTrackingScreen &&
+        !appUI.seatArrivalCelebrationVisible &&
+        !appUI.poiArrivalVisible;
+    useModalAccessibility(dialogRef, { enabled: widgetOpen });
+
     useEffect(() => {
         if (nav.restroomWidgetOpen && !restroomWidgetWasOpenRef.current) {
             setActiveFilterKeys([]);
@@ -137,6 +146,14 @@ const RestroomWidget: React.FC = () => {
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
     }, [filterPanelOpen]);
+
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && !filterPanelOpen) onClose();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [onClose, filterPanelOpen]);
 
     const sortedResults = useMemo(() => {
         const copy = [...results];
@@ -237,12 +254,11 @@ const RestroomWidget: React.FC = () => {
         return () => document.removeEventListener('mousedown', onDoc);
     }, [filterPanelOpen]);
 
-    if (appUI.seatArrivalCelebrationVisible || appUI.poiArrivalVisible) return null;
-    if (!nav.restroomWidgetOpen) return null;
-    if (restroomTrackingScreen) return null;
+    if (!widgetOpen) return null;
 
     return (
         <div
+            ref={dialogRef}
             className={`cu-restroom-widget${activeRouteId ? ' cu-restroom-widget--sheet-open' : ''}`}
             role="dialog"
             aria-modal="true"

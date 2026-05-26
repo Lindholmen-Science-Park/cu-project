@@ -7,7 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import './ChatWidget.css';
 import i18n from '../../../i18n';
-import { useFocusRestore } from '../hooks/useFocusRestore';
+import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sendMessage } from '../messaging';
 import { aiLanguageFor } from '../../../services/aiLanguage';
 import { beginViewTransition } from '../viewTransition';
@@ -45,7 +45,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 	const chatBodyRef = useRef<HTMLDivElement>(null);
 	const isInputFocusedRef = useRef<boolean>(false);
 
-	useFocusRestore(open);
+	useModalAccessibility(chatPanelRef, { enabled: open });
 
 	// Show default welcome message when user first opens the chat (matches Kit ai_service default)
 	useEffect(() => {
@@ -207,7 +207,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 	return (
 		<div className={`chat-widget ${open ? 'open' : ''}`}>
 			{open && (
-				<div 
+				<div
 					ref={chatPanelRef}
 					className="chat-panel"
 					onKeyDown={(e) => {
@@ -269,8 +269,14 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 						))}
 						{/* Typing indicator */}
 						{typing && (
-							<div className="msg assistant">
-								<div className="bubble typing-bubble">
+							<div
+								className="msg assistant"
+								role="status"
+								aria-live="polite"
+								aria-atomic="true"
+								aria-label={t('streaming.chatTyping')}
+							>
+								<div className="bubble typing-bubble" aria-hidden="true">
 									<div className="typing-dots">
 										<span className="dot"></span>
 										<span className="dot"></span>
@@ -295,9 +301,12 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 						<input
 							ref={inputRef}
 							type="text"
+							name="chatMessage"
+							autoComplete="off"
+							aria-label={t('streaming.chatInputLabel')}
 							value={input}
 							onChange={(e) => setInput(e.target.value)}
-							placeholder="Ask me to guide you... (Press Enter to send)"
+							placeholder={t('streaming.chatInputPlaceholder')}
 							onKeyDownCapture={(_e) => {
 								// Stop at native level first if available
 								// @ts-ignore

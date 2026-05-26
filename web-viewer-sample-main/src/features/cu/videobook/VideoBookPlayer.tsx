@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../../streaming/messaging';
 import { useVideoBookSettings } from '../../streaming/contexts';
+import { useControlsAutoHide } from '../../streaming/hooks/useControlsAutoHide';
 import { PLAYBACK_SPEED_STEPS } from './videoBookSettings';
 import type { VideoBookEntry } from './VideoBookOverlay';
 import PanelCloseButton from '../../cu/controls/PanelCloseButton';
@@ -214,7 +215,6 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
     const pickedSecondDotPausedRef = useRef(false);
     /** Autoplay just turned off while playing: keep playing until this segment’s end (next dot), then pause. */
     const playToSegmentEndAfterAutoplayOffRef = useRef(false);
-    const controlsTimerRef = useRef<number | null>(null);
     const seekBarRef = useRef<HTMLDivElement>(null);
 
     const resolvedSource = useMemo(() => resolveVideoSource(entry.videoUrl), [entry.videoUrl]);
@@ -227,7 +227,13 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
-    const [showControls, setShowControls] = useState(true);
+    const {
+        chromeVisible,
+        chromeRootRef,
+        resetControlsTimer,
+        onChromeFocusCapture,
+        onChromeBlurCapture,
+    } = useControlsAutoHide(3000);
     /** true = continuous playback; false = pause at each chapter segment boundary. */
     const [fullVideoMode, setFullVideoMode] = useState(initialFullVideoAutoplay);
     /**
@@ -323,15 +329,6 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
         }
         return -1;
     }, [currentTime, sortedChapters]);
-
-    /** Show controls and (re)arm the auto-hide. Hides after the timeout in both play and pause states. */
-    const resetControlsTimer = useCallback(() => {
-        setShowControls(true);
-        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
-        controlsTimerRef.current = window.setTimeout(() => {
-            setShowControls(false);
-        }, 3000);
-    }, []);
 
     /** Tap on the video area: bring controls back and re-arm the auto-hide. Never affects play/pause — that's the play button's job only. */
     const handleVideoAreaTap = useCallback(() => {
@@ -629,7 +626,13 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
     const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
 
     return (
-        <div className="vbp-overlay" onMouseMove={resetControlsTimer}>
+        <div
+            ref={chromeRootRef}
+            className="vbp-overlay"
+            onMouseMove={resetControlsTimer}
+            onFocusCapture={onChromeFocusCapture}
+            onBlurCapture={onChromeBlurCapture}
+        >
             <div className="vbp-video-area" onClick={handleVideoAreaTap}>
                 <video
                     ref={videoRef}
@@ -660,7 +663,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
 
                 {captionsOn && activeCueText && (
                     <div
-                        className={`vbp-captions${showControls ? ' vbp-captions--with-controls' : ''}`}
+                        className={`vbp-captions${chromeVisible ? ' vbp-captions--with-controls' : ''}`}
                         data-caption-size={captionSizeIndex}
                         aria-live="polite"
                         aria-atomic="true"
@@ -683,7 +686,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
             </div>
 
             {/* Top bar */}
-            <div className={`vbp-top-bar ${showControls && !topBarHidden ? 'vbp-visible' : ''}`} aria-hidden={topBarHidden || undefined}>
+            <div className={`vbp-top-bar ${chromeVisible && !topBarHidden ? 'vbp-visible' : ''}`} aria-hidden={topBarHidden ? true : undefined}>
                 <div className="vbp-top-bar-right">
                     <PanelCloseButton
                         className="vbp-close-btn vbp-top-bar-close"
@@ -709,7 +712,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
             </div>
 
             {/* Bottom controls */}
-            <div className={`vbp-controls ${showControls ? 'vbp-visible' : ''}`} onClick={(e) => e.stopPropagation()}>
+            <div className={`vbp-controls ${chromeVisible ? 'vbp-visible' : ''}`} onClick={(e) => e.stopPropagation()}>
                 {/* Seek bar */}
                 <div className="vbp-seek-row">
                     <div className="vbp-seek-dot-left" aria-hidden />

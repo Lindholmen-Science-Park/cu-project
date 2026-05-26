@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { SettingsLanguageId } from '../types';
 import {
     THEME_STORAGE_KEY,
@@ -27,7 +27,8 @@ import {
     SettingsSpeakerLowIcon,
 } from './settings-icons/SettingsIcons';
 import World3dSettings from './World3dSettings';
-import { useFocusRestore } from '../../streaming/hooks/useFocusRestore';
+import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
+import { useSeatSheetForeground } from '../../streaming/hooks/useSeatSheetForeground';
 import './SettingsPanel.css';
 
 interface SettingsPanelProps {
@@ -101,7 +102,9 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
         Math.min(100, Math.max(0, readNum(CU_SETTINGS_ENV_VOLUME_KEY, 70))),
     );
 
-    useFocusRestore();
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const seatSheetForeground = useSeatSheetForeground();
+    useModalAccessibility(dialogRef, { enabled: !seatSheetForeground });
 
     // WCAG 2.1.1 — Escape closes the modal Settings dialog.
     useEffect(() => {
@@ -174,6 +177,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
     return (
         <div
+            ref={dialogRef}
             id="cu-settings-dialog"
             className={`cu-settings-frost${useDarkFrost ? ' cu-settings-frost--dark' : ''}${
                 activeTab === 'world3d' ? ' cu-settings-frost--world3d-tab' : ''
@@ -182,6 +186,8 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
             aria-modal="true"
             aria-labelledby="cu-settings-panel-title"
             aria-label={t('settings.title')}
+            aria-hidden={seatSheetForeground ? true : undefined}
+            inert={seatSheetForeground ? true : undefined}
             onClick={onClose}
         >
             <header className="cu-settings-header-bar" onClick={(e) => e.stopPropagation()}>
@@ -207,8 +213,8 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         className="cu-settings-tabs"
                         role="tablist"
                         aria-label={t('settings.title')}
-                        // WCAG 2.1.1 — arrow keys move tab focus, per the
-                        // WAI-ARIA Authoring Practices "Tabs" pattern.
+                        // WCAG 2.1.1 — all tabs stay in Tab order; Arrow Left/Right
+                        // (and Home/End) also move the selected tab when focus is on the tablist.
                         onKeyDown={(e) => {
                             const order: SettingsTab[] = ['general', 'preferences', 'world3d'];
                             const currentIdx = order.indexOf(activeTab);
@@ -234,7 +240,6 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             data-tab-id="general"
                             aria-selected={activeTab === 'general'}
                             aria-controls="cu-settings-panel-general"
-                            tabIndex={activeTab === 'general' ? 0 : -1}
                             className={`cu-settings-tab${activeTab === 'general' ? ' cu-settings-tab--active' : ''}`}
                             onClick={() => setActiveTab('general')}
                         >
@@ -247,7 +252,6 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             data-tab-id="preferences"
                             aria-selected={activeTab === 'preferences'}
                             aria-controls="cu-settings-panel-preferences"
-                            tabIndex={activeTab === 'preferences' ? 0 : -1}
                             className={`cu-settings-tab${activeTab === 'preferences' ? ' cu-settings-tab--active' : ''}`}
                             onClick={() => setActiveTab('preferences')}
                         >
@@ -260,7 +264,6 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             data-tab-id="world3d"
                             aria-selected={activeTab === 'world3d'}
                             aria-controls="cu-settings-panel-world3d"
-                            tabIndex={activeTab === 'world3d' ? 0 : -1}
                             className={`cu-settings-tab${activeTab === 'world3d' ? ' cu-settings-tab--active' : ''}`}
                             onClick={() => setActiveTab('world3d')}
                         >
@@ -280,7 +283,6 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             id="cu-settings-panel-general"
                             className="cu-settings-tab-panel"
                             aria-labelledby="cu-settings-tab-general"
-                            tabIndex={0}
                         >
                             <section className="cu-settings-section" aria-labelledby="cu-settings-grp-global">
                                 <div className="cu-settings-switch-host cu-settings-switch-host--global">
@@ -509,7 +511,6 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             id="cu-settings-panel-preferences"
                             className="cu-settings-tab-panel"
                             aria-labelledby="cu-settings-tab-preferences"
-                            tabIndex={0}
                         >
                             <section className="cu-settings-section cu-settings-section--prefs" aria-labelledby="cu-settings-prefs-heading">
                                 <h2 className="cu-settings-sr-only" id="cu-settings-prefs-heading">
@@ -526,7 +527,6 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             id="cu-settings-panel-world3d"
                             className="cu-settings-tab-panel"
                             aria-labelledby="cu-settings-tab-world3d"
-                            tabIndex={0}
                         >
                             <section className="cu-settings-section cu-settings-section--world3d" aria-labelledby="cu-settings-world-heading">
                                 <h2 className="cu-settings-sr-only" id="cu-settings-world-heading">

@@ -123,7 +123,10 @@ function SmoothedOverlayAnchor({
 
 function buildStyleRenderers(
   strings: RendererStrings,
+  keyboardTabStop: boolean,
 ): Record<string, (c: CardData) => JSX.Element> {
+  const actionTabIndex = (hasAction: boolean) =>
+    !hasAction ? undefined : keyboardTabStop ? 0 : -1;
   return {
     infoCard: (c) => {
       const sev = normalizeSeverity(c.severity);
@@ -151,7 +154,7 @@ function buildStyleRenderers(
         targetX={c.x}
         targetY={c.y}
         role={c.ui?.action ? 'button' : undefined}
-        tabIndex={c.ui?.action ? 0 : undefined}
+        tabIndex={actionTabIndex(!!c.ui?.action)}
         onKeyDown={
           c.ui?.action
             ? (e) => {
@@ -178,7 +181,7 @@ function buildStyleRenderers(
           key={c.key}
           className={`ibox-speech-bottom-wrap ${c.ui?.action ? 'ibox-speech-bubble--clickable' : ''}`}
           role={c.ui?.action ? 'button' : undefined}
-          tabIndex={c.ui?.action ? 0 : undefined}
+          tabIndex={actionTabIndex(!!c.ui?.action)}
           onKeyDown={
             c.ui?.action
               ? (e) => {
@@ -293,10 +296,12 @@ function MapMarkerPin({
   c,
   onActivate,
   selectedMapMarkerId,
+  keyboardTabStop,
 }: {
   c: CardData;
   onActivate: (card: CardData) => void;
   selectedMapMarkerId: string | null;
+  keyboardTabStop: boolean;
 }) {
   const iconSrc = markerImages[c.ui?.icon] || '';
   const payload = c.mapMarkerPayload;
@@ -326,7 +331,7 @@ function MapMarkerPin({
       targetX={c.x}
       targetY={c.y}
       role="button"
-      tabIndex={0}
+      tabIndex={keyboardTabStop ? 0 : -1}
       aria-pressed={findSeatCluster ? sheetSelected : undefined}
       aria-label={c.title}
       onKeyDown={(e) => {
@@ -459,14 +464,17 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   const styleRenderers = useMemo(() => {
     const sevLabel = (key: SeverityKey) => t(`severity.${key}`);
     const sevBadge = (key: SeverityKey) => t(`severity.${key}Badge`);
-    return buildStyleRenderers({
-      listen: t('common.listen'),
-      stopListening: t('common.stopListening'),
-      watch: t('video.play'),
-      severityLabel: sevLabel,
-      severityBadge: sevBadge,
-    });
-  }, [t]);
+    return buildStyleRenderers(
+      {
+        listen: t('common.listen'),
+        stopListening: t('common.stopListening'),
+        watch: t('video.play'),
+        severityLabel: sevLabel,
+        severityBadge: sevBadge,
+      },
+      !autoMoveActive,
+    );
+  }, [t, autoMoveActive]);
 
   // Cancel any in-flight utterance on unmount.
   useEffect(() => {
@@ -600,6 +608,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
               c={c}
               onActivate={handleMapMarkerActivate}
               selectedMapMarkerId={nav.mapMarkerSheet?.id ?? nav.birdEyeMapMarkerFocusId ?? null}
+              keyboardTabStop={!autoMoveActive}
             />
           );
         }

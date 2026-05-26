@@ -38,13 +38,18 @@ Run through this **before** writing the code, not after:
 |---------|--------------------------|
 | Combobox / listbox dropdown (keyboard nav, roving tabindex, click-away) | `features/cu/controls/LanguageDropdown.tsx` |
 | Tablist + tabpanel (carousel with arrow keys) | `features/cu/overlays/onboarding/OnboardingOverlay.tsx` |
-| Tabbed settings panel | `features/cu/controls/SettingsPanel.tsx` |
-| Modal with `Escape` to close + focus restore on unmount | `useFocusRestore` in `features/streaming/hooks/useFocusRestore.ts` — used by Settings/People/Controls menu, PoiInfoCard, videobook overlays, `ChatWidget` |
-| Modal with `Escape` to close + focus trap | `features/cu/controls/SettingsPanel.tsx`, `PeoplePanel.tsx`, `ControlsMenu.tsx` |
+| Tabbed settings panel (all tabs in Tab order; Arrow Left/Right optional) | `features/cu/controls/SettingsPanel.tsx` |
+| Stacked modal: foreground sheet + `inert` background | `useSeatSheetForeground` + `inert` on Controls menu / Settings / People when Find my seat sheet is open (`SeatNavigateWidget`, `ControlsMenu.tsx`, etc.) |
+| Modal: focus restore + Tab trap | `useModalAccessibility` in `features/streaming/hooks/useModalAccessibility.ts` (wraps `useFocusRestore` + `useFocusTrap`) — Settings/People/Controls menu, PoiInfoCard, videobook overlays, `ChatWidget`, restroom/quiet-zone/map-marker sheets, directions panel, seat dock |
+| Focus trap only (no restore) | `useFocusTrap` in `features/streaming/hooks/useFocusTrap.ts` — **only wraps Tab when focus is already inside the container** (never pull focus in from behind) |
+| Immersive chrome while keyboard-focused | `useControlsAutoHide` in `features/streaming/hooks/useControlsAutoHide.ts` |
+| Focus-not-obscured scroll margin | `:focus-visible { scroll-margin: 8px; }` in `src/app/index.css` (WCAG 2.4.11) |
+| Async status / toast announcements | `role="status"` + `aria-live="polite"` — `TriggerZoneToast`, `ControlsMenu` AI bubble, `ChatWidget` typing, loading overlays |
 | Slider with `aria-valuetext` | `features/cu/controls/SettingsPanel.tsx` (text size, environment volume) |
 | Push-to-talk + click-to-toggle voice button | `features/cu/hooks/useVoiceSearch.ts` |
 | Map marker with text alt + `aria-label` | `streaming/overlays/interactionBoxes/InteractionBoxesOverlay.tsx` (`MapMarkerPin`) |
 | Video player with focus-within reveal, keyboard play/pause/seek | `streaming/overlays/videoPlayer/VideoPlayerOverlay.tsx` |
+| Immersive media auto-hide chrome (360° / spatial / videobook) | Tab or pointer into overlay calls the same `resetControlsTimer` as tap — do **not** use `aria-hidden` on faded toolbars; `onFocusCapture` reveals chrome for keyboard users (`Video360Overlay`, `SpatialSoundOverlay`, `VideoBookPlayer`) |
 | TTS "Listen" button with `aria-pressed` | `streaming/overlays/avatarChat/AvatarChatOverlay.tsx`, `npcBubble/NpcBubbleOverlay.tsx` |
 | Loading status with `aria-live="polite"` + `sr-only` text | `app/App.tsx` |
 | Document `<html lang>` and `<title>` synced to i18n | `i18n/index.ts` |
@@ -139,6 +144,14 @@ The project imports `bootstrap/dist/css/bootstrap.min.css` globally. Bootstrap r
 ### 4. Re-asserting the same `background-color` on `:hover` can flash
 
 If your element has `transition: background-color 0.25s ease` and you write a `:hover` rule that sets the same colour the element already has, Chromium can still trigger a transient repaint that — combined with `background-clip` mid-paint — looks like a halo flicker. Don't write hover rules just to "be defensive" if they don't change anything. Only restate properties on `:hover/:focus/:active` if you actually need to override an inherited value.
+
+### 5. CU keyboard vs dev stream focus
+
+**CU production** uses point-and-click / touch — **not** WASD (`controlMode === 'wasd'` is dev-only, `DevViewLayer` / Navigation submenu). When auditing CU Tab order, ignore WASD.
+
+- `#remote-video` stays **`tabIndex={-1}`** (`AppStreamCore`) so the stream canvas is not a tab stop in CU.
+- Dev WASD may set `tabIndex={0}` and refocus the video in `StreamOnlyWindow` only when `controlMode === 'wasd'`; refocus must **not** run when Tab moves to another control (`relatedTarget` must be empty).
+- When a **foreground bottom sheet** stacks over an still-visible modal (Find my seat over Search), mark the background dialog **`inert`** and disable its focus trap — see `useSeatSheetForeground`.
 
 ## Localization & TTS cross-references
 

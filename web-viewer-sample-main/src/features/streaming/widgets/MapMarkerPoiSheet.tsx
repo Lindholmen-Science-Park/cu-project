@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useControl, useEnvironment, useNavigation } from '../contexts';
+import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sendMessage } from '../messaging';
 import { beginViewTransition } from '../viewTransition';
 import closeXUrl from '@icons/restrooms/close-x.svg';
@@ -44,6 +45,8 @@ const MapMarkerPoiSheet: React.FC = () => {
     // POIs opened from the search list (`useNavmeshPoiTeleport`) — those
     // also push a `set_pin_marker` on Kit at sheet open, so the dismiss
     // path needs to fire for them too.
+    const sheetRef = useRef<HTMLDivElement>(null);
+    useModalAccessibility(sheetRef, { enabled: sheetVisible });
     const transitioningToDirectionsRef = useRef(false);
     const sheetIsAdHocPin = !!sheet?.isAdHocPin;
     const sheetUsesPinMarker = sheetIsAdHocPin || !!sheet?.useNavmeshPoiTeleport;
@@ -176,6 +179,7 @@ const MapMarkerPoiSheet: React.FC = () => {
             {/* No backdrop — tap-outside-to-close would block bird-eye drag-pan on the area
                 above the sheet. User dismisses via the visible X button in the sheet header. */}
             <div
+                ref={sheetRef}
                 className="cu-restroom-widget__sheet"
                 role="region"
                 aria-labelledby="cu-map-marker-sheet-title"

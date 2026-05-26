@@ -183,7 +183,11 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
 
             {seatNavigationOverlay && !isViewer && !seatArrivalCelebrationVisible && !poiArrivalVisible && (
                 <>
-                    <div className="stream-seat-nav-info">
+                    <div
+                        className="stream-seat-nav-info"
+                        role="navigation"
+                        aria-label={t('seat.navigationRoute')}
+                    >
                         <div className="stream-seat-nav-info__shell">
                             <div className="stream-seat-nav-info__route-row">
                                 <div className="stream-seat-nav-info__header-row">

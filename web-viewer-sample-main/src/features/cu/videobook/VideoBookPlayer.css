@@ -171,9 +171,14 @@
     pointer-events: none;
 }
 
-.vbp-controls.vbp-visible {
+.vbp-controls.vbp-visible,
+.vbp-controls:focus-within {
     opacity: 1;
     pointer-events: auto;
+}
+
+.vbp-top-bar:focus-within {
+    opacity: 1;
 }
 
 /* Seek bar */

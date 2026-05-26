@@ -140,6 +140,19 @@ button:focus-visible {
     outline-offset: 2px;
 }
 
+/* WCAG 2.4.11 — keep focused controls visible when sticky chrome overlaps. */
+:where(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    [tabindex]:not([tabindex="-1"])
+):focus-visible {
+    scroll-margin: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
+        max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+
 /*
  * Honor reduced-motion for decorative transitions and animations.
  *

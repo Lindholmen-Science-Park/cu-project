@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import WeatherSeasonPicker from './WeatherSeasonPicker';
 import PanelCloseButton from './PanelCloseButton';
@@ -6,7 +6,8 @@ import CuCameraHeightSlider from './CuCameraHeightSlider';
 import CuTimeOfDaySlider from './CuTimeOfDaySlider';
 import EventDropdown from './EventDropdown';
 import { useControl } from '../../streaming/contexts';
-import { useFocusRestore } from '../../streaming/hooks/useFocusRestore';
+import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
+import { useSeatSheetForeground } from '../../streaming/hooks/useSeatSheetForeground';
 import './PeoplePanel.css';
 
 /** Quick settings: optional Weather row (seasons row is always shown when not overview-only). */
@@ -25,7 +26,9 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
     const { peopleVisible, handlePeopleToggle } = useControl();
     const { t } = useTranslation();
 
-    useFocusRestore();
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const seatSheetForeground = useSeatSheetForeground();
+    useModalAccessibility(dialogRef, { enabled: !seatSheetForeground });
 
     // WCAG 2.1.1 — Escape closes the dialog from anywhere on the page.
     useEffect(() => {
@@ -37,7 +40,11 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
     }, [onClose]);
 
     return (
-        <div className="cu-people-overlay">
+        <div
+            className="cu-people-overlay"
+            aria-hidden={seatSheetForeground ? true : undefined}
+            inert={seatSheetForeground ? true : undefined}
+        >
             <button
                 type="button"
                 className="cu-people-overlay__backdrop"
@@ -45,7 +52,10 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
                 onClick={onClose}
             />
             <div
+                ref={dialogRef}
                 className={`cu-people-panel cu-people-card cu-world-settings-panel${overviewTimeOnly ? ' cu-people-card--overview-time-only' : ''}`}
+                aria-hidden={seatSheetForeground ? true : undefined}
+                inert={seatSheetForeground ? true : undefined}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="cu-world-settings-title"

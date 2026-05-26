@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PoiResult } from '../types';
 import { useNavigation, useAppUI, useEnvironment } from '../contexts';
@@ -13,6 +13,7 @@ import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.s
 import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
 import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
+import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import './QuietZoneWidget.css';
 
 function formatDistanceMeters(d: number): string {
@@ -43,12 +44,14 @@ const QuietZoneWidget: React.FC = () => {
     const env = useEnvironment();
     const { t } = useTranslation();
     const isBirdEye = env.currentCamera === 'bird_eye';
+    const dialogRef = useRef<HTMLDivElement>(null);
 
     const {
         quietZoneResults: results,
         quietZonePoiListLoading,
         activeQuietZoneRouteId: activeRouteId,
         movingToQuietZoneId: movingToId,
+        quietZoneWidgetOpen,
         quietZoneTrackingScreen,
         enterQuietZoneTrackingScreen,
         handleQuietZoneWidgetClose: onClose,
@@ -58,6 +61,22 @@ const QuietZoneWidget: React.FC = () => {
         handlePoiTeleport: onTeleport,
         lastQuietZoneDisplayNameRef,
     } = nav;
+
+    const widgetOpen =
+        quietZoneWidgetOpen &&
+        !quietZoneTrackingScreen &&
+        !appUI.seatArrivalCelebrationVisible &&
+        !appUI.poiArrivalVisible;
+    useModalAccessibility(dialogRef, { enabled: widgetOpen });
+
+    useEffect(() => {
+        if (!widgetOpen) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [widgetOpen, onClose]);
 
     const sortedResults = useMemo(() => {
         const copy = [...results];
@@ -111,12 +130,11 @@ const QuietZoneWidget: React.FC = () => {
     const showListLoadingOverlay = quietZonePoiListLoading;
     const showQuietEmpty = !quietZonePoiListLoading && sortedResults.length === 0;
 
-    if (appUI.seatArrivalCelebrationVisible || appUI.poiArrivalVisible) return null;
-    if (!nav.quietZoneWidgetOpen) return null;
-    if (quietZoneTrackingScreen) return null;
+    if (!widgetOpen) return null;
 
     return (
         <div
+            ref={dialogRef}
             className={`cu-quiet-widget${activeRouteId ? ' cu-quiet-widget--sheet-open' : ''}`}
             role="dialog"
             aria-modal="true"

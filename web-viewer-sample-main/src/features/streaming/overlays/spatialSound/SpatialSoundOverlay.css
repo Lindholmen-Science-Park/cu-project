@@ -237,8 +237,17 @@
     transition: opacity 0.3s ease;
 }
 
-.ssp-controls--visible {
+.ssp-controls--visible,
+.ssp-controls:focus-within {
     opacity: 1;
+    pointer-events: auto;
+}
+
+.ssp-top-bar:focus-within {
+    opacity: 1;
+}
+
+.ssp-top-bar:focus-within .ssp-top-bar-right {
     pointer-events: auto;
 }
 

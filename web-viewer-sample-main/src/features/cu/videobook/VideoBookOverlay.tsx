@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useControl, useVideoBookSettings } from '../../streaming/contexts';
-import { useFocusRestore } from '../../streaming/hooks/useFocusRestore';
+import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import PanelCloseButton from '../controls/PanelCloseButton';
 import VideoBookPlayer, { type PickedChapterSegment } from './VideoBookPlayer';
 import { VideoBookFloatingBackToVideoIcon, VideoBookFloatingChipIcon } from './VideoBookChipIcons';
@@ -67,7 +67,8 @@ function splitTitleForSplash(title: string): { line1: string; line2: string | nu
 
 const VideoBookOverlayInner: React.FC = () => {
     const { t } = useTranslation();
-    useFocusRestore();
+    const overlayRef = useRef<HTMLDivElement>(null);
+    const playerRootRef = useRef<HTMLDivElement>(null);
     const ctrl = useControl();
     const entry = ctrl.videobookEntry;
     const [activeView, setActiveView] = useState<'splash' | 'menu' | 'playing'>(() =>
@@ -89,6 +90,8 @@ const VideoBookOverlayInner: React.FC = () => {
      * the chapter menu and the in-progress player without re-mounting per view.
      */
     const [settingsOpen, setSettingsOpen] = useState(false);
+    useModalAccessibility(overlayRef, { enabled: activeView === 'splash' || activeView === 'menu' });
+    useModalAccessibility(playerRootRef, { enabled: activeView === 'playing' && !settingsOpen });
     /**
      * Captions font-size lives at the app root in `VideoBookSettingsContext` so the value
      * survives videobook close/reopen cycles within a session (refresh resets to default).
@@ -175,7 +178,7 @@ const VideoBookOverlayInner: React.FC = () => {
 
     if (activeView === 'splash') {
         return (
-            <div className="vbook-overlay vbook-overlay--splash" role="dialog" aria-modal="true" aria-label={localizedEntry.title}>
+            <div ref={overlayRef} className="vbook-overlay vbook-overlay--splash" role="dialog" aria-modal="true" aria-label={localizedEntry.title}>
                 <div className="vbook-splash" aria-hidden={false}>
                     <img className="vbook-splash-photo" src={splashBgUrl} alt="" draggable={false} />
                     <div className="vbook-splash-scrim" />
@@ -234,7 +237,7 @@ const VideoBookOverlayInner: React.FC = () => {
 
     if (activeView === 'playing') {
         return (
-            <>
+            <div ref={playerRootRef} className="vbook-player-root">
                 <VideoBookPlayer
                     entry={localizedEntry}
                     startAtSeconds={startAtSeconds}
@@ -248,13 +251,13 @@ const VideoBookOverlayInner: React.FC = () => {
                     captionSizeIndex={captionSizeIndex}
                 />
                 {settingsOpen && <VideoBookSettingsPanel onClose={handleCloseSettings} />}
-            </>
+            </div>
         );
     }
 
     return (
         <>
-        <div className="vbook-overlay" role="dialog" aria-modal="true" aria-label={localizedEntry.title}>
+        <div ref={overlayRef} className="vbook-overlay" role="dialog" aria-modal="true" aria-label={localizedEntry.title}>
             <div className="vbook-backdrop" onClick={dismiss} />
 
             <div
