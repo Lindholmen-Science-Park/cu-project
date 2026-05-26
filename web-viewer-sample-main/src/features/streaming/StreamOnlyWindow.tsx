@@ -12,10 +12,12 @@ import { AppProps } from './connection/Window';
 import { registerViewTransitionBegin, useViewTransitionController } from './viewTransition';
 import LoadingOverlay from './components/LoadingOverlay';
 import PlacementButtons from './components/PlacementButtons';
+import SkipToMainLink from './components/SkipToMainLink';
 
 import { aiLanguageFor } from '../../services/aiLanguage';
 import { useCustomEventHandler } from './hooks/useCustomEventHandler';
 import { useAmbientSoundEngine } from './hooks/useAmbientSoundEngine';
+import { useReleaseFocusOnStreamSurface } from './hooks/useReleaseFocusOnStreamSurface';
 import {
     StreamProvider, useStream,
     EnvironmentProvider, useEnvironment,
@@ -39,7 +41,6 @@ import GlobeViewOverlay from './overlays/globeView/GlobeViewOverlay';
 import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
 import SpectatorJoinGate from './components/SpectatorJoinGate';
 import './StreamOnlyWindow.css';
-
 /**
  * Outer shell: spectator join gate + provider stack entry.
  */
@@ -103,6 +104,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
     const viewTransitionCtrl = useViewTransitionController();
 
     useAmbientSoundEngine();
+    useReleaseFocusOnStreamSurface(stream.streamReady);
 
     useEffect(() => {
         registerViewTransitionBegin(viewTransitionCtrl.begin);
@@ -387,10 +389,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
 
     return (
         <div className="stream-only-window">
-            {/* WCAG 2.4.1 — skip past the chrome straight to the main viewer */}
-            <a href="#main-content" className="skip-to-content">
-                {t('app.skipToContent')}
-            </a>
+            <SkipToMainLink />
 
             <LoadingOverlay />
 
@@ -405,6 +404,14 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                 id="streamonly-wrapper"
                 className={`stream-only-wrapper ${stream.streamReady ? 'stream-only-wrapper--visible' : 'stream-only-wrapper--hidden'}`}
             >
+                <span
+                    id="main-viewer-focus-start"
+                    tabIndex={-1}
+                    className="sr-only"
+                >
+                    {t('app.mainLandmark')}
+                </span>
+
                 <SharedWidgetLayer />
 
                 <SharedOverlayLayer

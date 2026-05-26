@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import './LanguageDropdown.css';
 import './EventDropdown.css';
@@ -23,7 +23,7 @@ function eventLabelKey(id: QuickSettingsEventId): string {
 }
 
 /**
- * Quick settings event selector — same combobox pattern as {@link LanguageDropdown}.
+ * Quick settings event selector — listbox with Tab between options (and arrow keys).
  * Selection is local UI state only until backend integration is added.
  */
 const EventDropdown: React.FC = () => {
@@ -31,19 +31,29 @@ const EventDropdown: React.FC = () => {
     const [value, setValue] = useState<QuickSettingsEventId>('none');
     const { t } = useTranslation();
     const triggerRef = useRef<HTMLButtonElement>(null);
+    const anchorRef = useRef<HTMLDivElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
+    const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
     const reactId = useId();
     const listId = `cu-quick-event-listbox-${reactId}`;
     const triggerId = `cu-quick-event-trigger-${reactId}`;
     const optionId = (id: string) => `cu-quick-event-opt-${reactId}-${id}`;
 
-    const initialIdx = Math.max(0, QUICK_SETTINGS_EVENT_IDS.indexOf(value));
-    const [activeIdx, setActiveIdx] = useState<number>(initialIdx);
+    const selectedIdx = Math.max(0, QUICK_SETTINGS_EVENT_IDS.indexOf(value));
+    const [activeIdx, setActiveIdx] = useState<number>(selectedIdx);
+
+    const focusOption = useCallback((idx: number) => {
+        const clamped = Math.max(0, Math.min(QUICK_SETTINGS_EVENT_IDS.length - 1, idx));
+        setActiveIdx(clamped);
+        optionRefs.current[clamped]?.focus({ preventScroll: true });
+    }, []);
 
     useEffect(() => {
-        if (open) setActiveIdx(initialIdx);
-    }, [open, initialIdx]);
+        if (!open) return;
+        const raf = requestAnimationFrame(() => focusOption(selectedIdx));
+        return () => cancelAnimationFrame(raf);
+    }, [open, selectedIdx, focusOption]);
 
     useEffect(() => {
         if (!open) return;
@@ -73,6 +83,19 @@ const EventDropdown: React.FC = () => {
         };
     }, [open]);
 
+    useEffect(() => {
+        if (!open) return;
+        const anchor = anchorRef.current;
+        if (!anchor) return;
+        const onFocusOut = (e: FocusEvent) => {
+            const next = e.relatedTarget as Node | null;
+            if (next && anchor.contains(next)) return;
+            setOpen(false);
+        };
+        anchor.addEventListener('focusout', onFocusOut);
+        return () => anchor.removeEventListener('focusout', onFocusOut);
+    }, [open]);
+
     const commit = (idx: number) => {
         const opt = QUICK_SETTINGS_EVENT_IDS[idx];
         if (!opt) return;
@@ -82,46 +105,60 @@ const EventDropdown: React.FC = () => {
     };
 
     const onTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-        if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+        if (e.key === 'ArrowDown') {
             e.preventDefault();
-            setOpen(true);
-            setActiveIdx(initialIdx);
+            if (!open) {
+                setOpen(true);
+            } else {
+                focusOption(selectedIdx);
+            }
+            return;
+        }
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            if (!open) {
+                setOpen(true);
+            } else {
+                focusOption(selectedIdx);
+            }
         }
     };
 
-    const onListKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const onOptionKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
         const last = QUICK_SETTINGS_EVENT_IDS.length - 1;
         switch (e.key) {
             case 'ArrowDown':
                 e.preventDefault();
-                setActiveIdx((i) => Math.min(last, i + 1));
+                focusOption(idx + 1);
                 return;
             case 'ArrowUp':
                 e.preventDefault();
-                setActiveIdx((i) => Math.max(0, i - 1));
+                focusOption(idx - 1);
                 return;
             case 'Home':
                 e.preventDefault();
-                setActiveIdx(0);
+                focusOption(0);
                 return;
             case 'End':
                 e.preventDefault();
-                setActiveIdx(last);
+                focusOption(last);
                 return;
             case 'Enter':
             case ' ':
                 e.preventDefault();
-                commit(activeIdx);
+                commit(idx);
                 return;
-            case 'Tab':
+            case 'Escape':
+                e.preventDefault();
+                e.stopPropagation();
                 setOpen(false);
+                triggerRef.current?.focus();
                 return;
             default:
                 return;
         }
     };
 
-    const activeOption = QUICK_SETTINGS_EVENT_IDS[activeIdx];
     const triggerDisplayLabel =
         value === 'none' ? t('people.selectEvent') : t(eventLabelKey(value));
     const triggerAriaLabel =
@@ -136,6 +173,7 @@ const EventDropdown: React.FC = () => {
     return (
         <div className="Dropdown_Language_LIGHT cu-event-dropdown-wrap">
             <div
+                ref={anchorRef}
                 className={`cu-lang-dropdown-anchor${open ? ' cu-lang-dropdown-anchor--open' : ''}`}
             >
                 <button
@@ -143,10 +181,11 @@ const EventDropdown: React.FC = () => {
                     type="button"
                     id={triggerId}
                     className="cu-lang-dropdown-trigger"
+                    tabIndex={0}
                     aria-label={triggerAriaLabel}
                     aria-haspopup="listbox"
                     aria-expanded={open}
-                    aria-controls={listId}
+                    aria-controls={open ? listId : undefined}
                     title={value !== 'none' ? t(eventLabelKey(value)) : undefined}
                     onClick={() => setOpen((v) => !v)}
                     onKeyDown={onTriggerKeyDown}
@@ -161,40 +200,35 @@ const EventDropdown: React.FC = () => {
                 </button>
                 {open ? (
                     <div
-                        ref={(el) => {
-                            listRef.current = el;
-                            if (el && document.activeElement !== el) {
-                                try {
-                                    el.focus({ preventScroll: true });
-                                } catch {
-                                    el.focus();
-                                }
-                            }
-                        }}
+                        ref={listRef}
                         id={listId}
                         role="listbox"
                         className="cu-lang-dropdown-list"
                         aria-label={t('people.selectEvent')}
-                        aria-activedescendant={activeOption ? optionId(activeOption) : undefined}
-                        tabIndex={-1}
-                        onKeyDown={onListKeyDown}
                     >
                         {options.map((opt, idx) => {
                             const selected = value === opt.id;
                             const active = idx === activeIdx;
                             return (
-                                <div
+                                <button
                                     key={opt.id}
+                                    ref={(el) => {
+                                        optionRefs.current[idx] = el;
+                                    }}
+                                    type="button"
                                     id={optionId(opt.id)}
                                     role="option"
+                                    tabIndex={0}
                                     aria-selected={selected}
                                     className={`cu-lang-dropdown-option cu-event-dropdown-option${selected ? ' cu-lang-dropdown-option--selected' : ''}${active ? ' cu-lang-dropdown-option--active' : ''}`}
                                     title={opt.label}
+                                    onFocus={() => setActiveIdx(idx)}
                                     onMouseEnter={() => setActiveIdx(idx)}
                                     onClick={() => commit(idx)}
+                                    onKeyDown={(e) => onOptionKeyDown(e, idx)}
                                 >
                                     <span className="cu-lang-dropdown-option-name">{opt.label}</span>
-                                </div>
+                                </button>
                             );
                         })}
                     </div>

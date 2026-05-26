@@ -48,6 +48,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
             <button
                 type="button"
                 className="cu-people-overlay__backdrop"
+                tabIndex={-1}
                 aria-label={t('common.close')}
                 onClick={onClose}
             />

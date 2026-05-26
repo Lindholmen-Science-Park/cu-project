@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react';
+import { collectFocusableElements } from '../utils/focusableElements';
 
 export const FOCUSABLE_SELECTOR = [
     'a[href]',
@@ -29,16 +30,10 @@ export function useFocusTrap<T extends HTMLElement>(
         const container = containerRef.current;
         if (!container) return;
 
-        const getFocusable = (): HTMLElement[] =>
-            Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-                (el) =>
-                    !el.hasAttribute('disabled') &&
-                    el.getAttribute('aria-hidden') !== 'true',
-            );
+        const getFocusable = (): HTMLElement[] => collectFocusableElements(container);
 
         const focusInitial = () => {
-            if (!initialFocusRef) return;
-            const preferred = initialFocusRef.current;
+            const preferred = initialFocusRef?.current;
             if (preferred && container.contains(preferred)) {
                 preferred.focus({ preventScroll: true });
                 return;
@@ -47,7 +42,7 @@ export function useFocusTrap<T extends HTMLElement>(
             if (items.length > 0) items[0].focus({ preventScroll: true });
         };
 
-        const raf = initialFocusRef ? requestAnimationFrame(focusInitial) : undefined;
+        const raf = requestAnimationFrame(focusInitial);
 
         const onKeyDown = (e: KeyboardEvent) => {
             if (e.key !== 'Tab') return;

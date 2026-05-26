@@ -56,7 +56,15 @@ export function AppUIProvider({ isViewer, children }: {
     const env = useEnvironment();
 
     const [onboardingVisible, setOnboardingVisible] = useState(true);
-    const handleOnboardingDone = useCallback(() => setOnboardingVisible(false), []);
+    const handleOnboardingDone = useCallback(() => {
+        setOnboardingVisible(false);
+        requestAnimationFrame(() => {
+            const active = document.activeElement;
+            if (active instanceof HTMLElement && active !== document.body) {
+                active.blur();
+            }
+        });
+    }, []);
 
     const [invertTouchLook, setInvertTouchLook] = useState(true);
     const handleInvertTouchLookToggle = useCallback(() => setInvertTouchLook(prev => !prev), []);
