@@ -35,7 +35,7 @@ class FakeQwenWorker:
             request_id=item.request_id or "req_test",
             status="completed",
             text="hello world",
-            language=item.language,
+            language=item.language or "sv",
             duration_ms=1000,
             latency_ms=42,
             model="Qwen/Qwen3-ASR-0.6B",
@@ -55,19 +55,20 @@ def test_internal_asr_status_reports_worker_state() -> None:
     assert payload["models_loaded"] is True
 
 
-def test_internal_asr_transcription_uses_worker_and_records_metrics() -> None:
+def test_internal_asr_transcription_defaults_to_auto_language_and_records_detected_metrics() -> None:
     worker = FakeQwenWorker()
     client = TestClient(create_asr_app(_settings(), worker=worker))
 
     response = client.post(
         "/internal/asr/transcriptions",
-        data={"language": "sv", "mode": "final", "request_id": "req_client"},
+        data={"mode": "final", "request_id": "req_client"},
         files={"audio": ("sample.wav", b"fake-audio", "audio/wav")},
     )
 
     assert response.status_code == 200
     assert response.json()["text"] == "hello world"
-    assert worker.items[0].language == "sv"
+    assert response.json()["language"] == "sv"
+    assert worker.items[0].language is None
     assert worker.items[0].request_id == "req_client"
 
     metrics = client.get("/internal/asr/metrics")
@@ -76,3 +77,18 @@ def test_internal_asr_transcription_uses_worker_and_records_metrics() -> None:
         'speech_asr_transcriptions_total{model="Qwen/Qwen3-ASR-0.6B",'
         'language="sv",status="completed"} 1'
     ) in metrics.text
+
+
+def test_internal_asr_transcription_allows_explicit_language_override() -> None:
+    worker = FakeQwenWorker()
+    client = TestClient(create_asr_app(_settings(), worker=worker))
+
+    response = client.post(
+        "/internal/asr/transcriptions",
+        data={"language": "fr", "mode": "final"},
+        files={"audio": ("sample.wav", b"fake-audio", "audio/wav")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["language"] == "fr"
+    assert worker.items[0].language == "fr"

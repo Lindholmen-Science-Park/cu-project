@@ -11,19 +11,34 @@ API_TO_QWEN_LANGUAGE = {
 QWEN_TO_API_LANGUAGE = {value: key for key, value in API_TO_QWEN_LANGUAGE.items()}
 
 
-def normalize_api_language(language: str) -> str:
+UNKNOWN_LANGUAGE = "und"
+
+
+def normalize_api_language(language: str | None) -> str | None:
+    if language is None:
+        return None
     normalized = (language or "").strip().lower()
+    if normalized in {"", "auto"}:
+        return None
     if normalized not in API_TO_QWEN_LANGUAGE:
         raise ValueError(normalized)
     return normalized
 
 
-def to_qwen_language(language: str) -> str:
-    return API_TO_QWEN_LANGUAGE[normalize_api_language(language)]
+def to_qwen_language(language: str | None) -> str | None:
+    normalized = normalize_api_language(language)
+    if normalized is None:
+        return None
+    return API_TO_QWEN_LANGUAGE[normalized]
 
 
-def to_api_language(language: str, fallback: str) -> str:
+def to_api_language(language: str, fallback: str | None = None) -> str:
     normalized = (language or "").strip()
-    if normalized in QWEN_TO_API_LANGUAGE:
-        return QWEN_TO_API_LANGUAGE[normalized]
-    return normalize_api_language(fallback)
+    for part in normalized.split(","):
+        part = part.strip()
+        canonical = part[:1].upper() + part[1:].lower() if part else ""
+        if canonical in QWEN_TO_API_LANGUAGE:
+            return QWEN_TO_API_LANGUAGE[canonical]
+
+    fallback_language = normalize_api_language(fallback)
+    return fallback_language or UNKNOWN_LANGUAGE

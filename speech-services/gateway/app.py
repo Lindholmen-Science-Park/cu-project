@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 
 from asr import RemoteASRWorker, StubASRWorker, TranscriptionInput
+from asr.languages import normalize_api_language
 from shared.config import Settings, load_settings
 from shared.errors import SpeechServiceError, speech_error_response
 from shared.logging import configure_logging, get_logger, reset_request_id, set_request_id
@@ -126,6 +127,7 @@ def create_app(settings: Settings | None = None, asr_worker=None, tts_worker=Non
         return CapabilitiesResponse(
             stt=STTCapabilities(
                 languages=list(settings.stt_languages),
+                auto_detect=True,
                 streaming=False,
                 max_duration_s=settings.stt_max_duration_s,
                 max_upload_mb=settings.stt_max_upload_mb,
@@ -157,13 +159,14 @@ def create_app(settings: Settings | None = None, asr_worker=None, tts_worker=Non
     async def stt_transcriptions(
         request: Request,
         audio: UploadFile = File(...),
-        language: str = Form(...),
+        language: str | None = Form(None),
         mode: str = Form("final"),
         request_id: str | None = Form(None),
     ):
         request_id = request_id or request.headers.get(settings.request_id_header) or f"stt_{uuid.uuid4().hex}"
-        language = (language or "").strip().lower()
-        if language not in settings.stt_languages:
+        try:
+            language = normalize_api_language(language)
+        except ValueError:
             return speech_error_response(
                 status_code=400,
                 code="unsupported_language",

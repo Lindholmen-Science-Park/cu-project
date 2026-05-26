@@ -128,11 +128,10 @@ class QwenASRWorker:
             ) from exc
 
         qwen_language = to_qwen_language(item.language)
-        results = await asyncio.to_thread(
-            self._model.transcribe,
-            audio=(vad_result.samples, decoded.sample_rate),
-            language=qwen_language,
-        )
+        transcribe_kwargs = {"audio": (vad_result.samples, decoded.sample_rate)}
+        if qwen_language is not None:
+            transcribe_kwargs["language"] = qwen_language
+        results = await asyncio.to_thread(self._model.transcribe, **transcribe_kwargs)
         if not results:
             raise SpeechServiceError(
                 status_code=500,

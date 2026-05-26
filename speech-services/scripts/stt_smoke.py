@@ -45,16 +45,24 @@ def _custom_sample(spec: str) -> tuple[str, bytes, str]:
     return language.strip().lower(), path.read_bytes(), content_type
 
 
-def _post(endpoint: str, language: str, audio_bytes: bytes, content_type: str) -> dict[str, Any]:
+def _post(
+    endpoint: str,
+    expected_language: str,
+    audio_bytes: bytes,
+    content_type: str,
+    language_mode: str,
+) -> dict[str, Any]:
     files = {"audio": ("sample", audio_bytes, content_type)}
-    data = {"language": language, "mode": "final"}
+    data = {"mode": "final"}
+    if language_mode == "forced":
+        data["language"] = expected_language
     response = httpx.post(endpoint, data=data, files=files, timeout=180)
     try:
         payload = response.json()
     except Exception:
         payload = {"text": response.text}
     return {
-        "language": language,
+        "expected_language": expected_language,
         "status_code": response.status_code,
         "ok": response.status_code == 200,
         "response": payload,
@@ -80,20 +88,26 @@ def main() -> int:
         default=[],
         help="Custom sample in language=/path/audio form. Repeat for en/sv/fr/es.",
     )
+    parser.add_argument(
+        "--language-mode",
+        choices=["auto", "forced"],
+        default="auto",
+        help="Use Qwen language auto-detection or force the expected sample language.",
+    )
     args = parser.parse_args()
 
     results = []
     if args.source == "fleurs":
         for language in ("en", "sv", "fr", "es"):
             audio_bytes, content_type = _fleurs_sample(language)
-            results.append(_post(args.endpoint, language, audio_bytes, content_type))
+            results.append(_post(args.endpoint, language, audio_bytes, content_type, args.language_mode))
     else:
         if not args.sample:
             print("custom source requires at least one --sample language=/path/audio input")
             return 2
         for sample in args.sample:
             language, audio_bytes, content_type = _custom_sample(sample)
-            results.append(_post(args.endpoint, language, audio_bytes, content_type))
+            results.append(_post(args.endpoint, language, audio_bytes, content_type, args.language_mode))
 
     ok = all(item["ok"] for item in results)
     print(json.dumps({"ok": ok, "results": results}, indent=2, ensure_ascii=True))

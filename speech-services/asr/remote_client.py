@@ -42,9 +42,10 @@ class RemoteASRWorker:
             )
         }
         data = {
-            "language": item.language,
             "mode": item.mode,
         }
+        if item.language:
+            data["language"] = item.language
         if item.request_id:
             data["request_id"] = item.request_id
 

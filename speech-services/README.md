@@ -79,6 +79,10 @@ Run public FLEURS smoke samples through the gateway:
 .venv-asr-qwen/bin/python scripts/stt_smoke.py --source fleurs
 ```
 
+By default, smoke requests omit the `language` form field so Qwen3-ASR
+auto-detects the spoken language. Add `--language-mode forced` when you need
+to test an explicit language override.
+
 Run your own recordings through the same route:
 
 ```bash
@@ -99,10 +103,13 @@ The public STT endpoint is:
 
 ```bash
 curl -X POST http://127.0.0.1:8088/speech/v1/stt/transcriptions \
-  -F language=sv \
   -F mode=final \
   -F audio=@sample.wav
 ```
+
+The `language` form field is optional. Omit it, or send `language=auto`, for
+automatic language detection. Sending `language=en`, `sv`, `fr`, or `es`
+forces the recognition language.
 
 Create and smoke-test the local runtime profiles:
 

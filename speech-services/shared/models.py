@@ -29,6 +29,7 @@ class ReadyHealthResponse(BaseModel):
 
 class STTCapabilities(BaseModel):
     languages: list[str]
+    auto_detect: bool
     streaming: bool
     max_duration_s: int
     max_upload_mb: int

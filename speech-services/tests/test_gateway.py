@@ -36,7 +36,7 @@ class FakeASRWorker:
             request_id=item.request_id or "req_test",
             status="completed",
             text="hello world",
-            language=item.language,
+            language=item.language or "en",
             duration_ms=1000,
             latency_ms=42,
             model="Qwen/Qwen3-ASR-0.6B",
@@ -83,6 +83,7 @@ def test_capabilities_include_initial_language_and_model_contract() -> None:
     assert response.status_code == 200
     data = response.json()
     assert data["stt"]["languages"] == ["en", "sv", "fr", "es"]
+    assert data["stt"]["auto_detect"] is True
     assert data["stt"]["streaming"] is False
     assert data["stt"]["max_duration_s"] == 60
     assert data["stt"]["max_upload_mb"] == 12
@@ -145,21 +146,51 @@ def test_gateway_origin_is_not_allowlisted_by_cors() -> None:
     assert "access-control-allow-origin" not in response.headers
 
 
-def test_stt_transcription_forwards_upload_to_asr_worker() -> None:
+def test_stt_transcription_defaults_to_auto_language_detection() -> None:
     worker = FakeASRWorker()
     client = TestClient(create_app(_stub_settings(), asr_worker=worker))
 
     response = client.post(
         "/speech/v1/stt/transcriptions",
-        data={"language": "en", "mode": "final", "request_id": "req_client"},
+        data={"mode": "final", "request_id": "req_client"},
         files={"audio": ("sample.wav", b"fake-audio", "audio/wav")},
     )
 
     assert response.status_code == 200
     assert response.json()["text"] == "hello world"
-    assert worker.items[0].language == "en"
+    assert response.json()["language"] == "en"
+    assert worker.items[0].language is None
     assert worker.items[0].content_type == "audio/wav"
     assert worker.items[0].request_id == "req_client"
+
+
+def test_stt_transcription_allows_explicit_language_override() -> None:
+    worker = FakeASRWorker()
+    client = TestClient(create_app(_stub_settings(), asr_worker=worker))
+
+    response = client.post(
+        "/speech/v1/stt/transcriptions",
+        data={"language": "sv", "mode": "final"},
+        files={"audio": ("sample.wav", b"fake-audio", "audio/wav")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["language"] == "sv"
+    assert worker.items[0].language == "sv"
+
+
+def test_stt_transcription_treats_auto_language_as_omitted() -> None:
+    worker = FakeASRWorker()
+    client = TestClient(create_app(_stub_settings(), asr_worker=worker))
+
+    response = client.post(
+        "/speech/v1/stt/transcriptions",
+        data={"language": "auto", "mode": "final"},
+        files={"audio": ("sample.wav", b"fake-audio", "audio/wav")},
+    )
+
+    assert response.status_code == 200
+    assert worker.items[0].language is None
 
 
 def test_stt_transcription_rejects_unsupported_language() -> None:

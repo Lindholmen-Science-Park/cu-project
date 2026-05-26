@@ -11,7 +11,7 @@ from shared.models import ComponentStatus, STTTranscriptionResponse
 class TranscriptionInput:
     audio_bytes: bytes
     content_type: str
-    language: str
+    language: str | None = None
     request_id: str | None = None
     mode: str = "final"
 

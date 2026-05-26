@@ -13,6 +13,7 @@ from shared.logging import configure_logging, get_logger, reset_request_id, set_
 from shared.metrics import MetricsRegistry
 from shared.models import ComponentStatus, STTTranscriptionResponse
 
+from .languages import normalize_api_language
 from .queue import AsyncRequestLimiter, QueueFullError
 from .worker import TranscriptionInput
 
@@ -134,14 +135,15 @@ def create_asr_app(settings: Settings | None = None, worker=None) -> FastAPI:
     async def transcriptions(
         request: Request,
         audio: UploadFile = File(...),
-        language: str = Form(...),
+        language: str | None = Form(None),
         mode: str = Form("final"),
         request_id: str | None = Form(None),
     ):
         route = "/internal/asr/transcriptions"
         request_id = request_id or request.headers.get(settings.request_id_header) or f"stt_{uuid.uuid4().hex}"
-        language = (language or "").strip().lower()
-        if language not in settings.stt_languages:
+        try:
+            language = normalize_api_language(language)
+        except ValueError:
             request.app.state.metrics.record_speech_error(route, "unsupported_language")
             return speech_error_response(400, "unsupported_language", "Unsupported speech recognition language.")
         if mode != "final":
@@ -195,7 +197,7 @@ def create_asr_app(settings: Settings | None = None, worker=None) -> FastAPI:
             request.app.state.metrics.record_speech_error(route, exc.code)
             request.app.state.metrics.record_asr_transcription(
                 model=settings.active_asr_model_id,
-                language=language,
+                language=language or "auto",
                 status=exc.code,
                 latency_ms=0,
             )
