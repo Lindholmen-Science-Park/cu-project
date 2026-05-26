@@ -12,6 +12,7 @@ import flagPennantUrl from '@icons/navigation/flag-pennant.svg';
 import swapVertUrl from '@icons/navigation/swap-vert.svg';
 import navigationUrl from '@icons/navigation/navigation.svg';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import RouteErrorAlert from './RouteErrorAlert';
 import './MapMarkerDirectionsPanel.css';
 
 /**
@@ -27,6 +28,11 @@ const MapMarkerDirectionsPanel: React.FC = () => {
 
     const preview = nav.mapMarkerDirectionsPreview;
     const visible = !!preview && !nav.movingToPoiId;
+    const previewRouteId =
+        preview?.kind === 'seat' ? 'seat_nav' : preview ? 'poi_nav' : null;
+    const directionsRouteError =
+        nav.routeErrorByRouteId['bird_eye']
+        ?? (previewRouteId ? nav.routeErrorByRouteId[previewRouteId] : undefined);
 
     // Bird-eye cinematic tilt while the panel is shown — Kit tilts the camera
     // further down so the player marker pulls above the bottom sheet, then
@@ -72,6 +78,9 @@ const MapMarkerDirectionsPanel: React.FC = () => {
         // cheaper than tracking which one is live.
         nav.clearPoiRouteState();
         nav.clearSeatRouteSwapState();
+        nav.clearRouteError('bird_eye');
+        nav.clearRouteError('poi_nav');
+        nav.clearRouteError('seat_nav');
         ctrl.setBirdEyeRoutePoints(null);
         try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch {}
         try { sendMessage('navmeshRouteStop', { routeId: 'seat_nav' }); } catch {}
@@ -453,6 +462,10 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                             />
                         </button>
                     </div>
+
+                    {directionsRouteError ? (
+                        <RouteErrorAlert id="map-marker-directions-route-error" error={directionsRouteError} />
+                    ) : null}
 
                     <button type="button" className="map-marker-directions__start-btn" onClick={onStartNavigation}>
                         <img src={navigationUrl} alt="" width={22} height={22} draggable={false} />

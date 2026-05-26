@@ -39,7 +39,8 @@ Run through this **before** writing the code, not after:
 | Pattern | Reference implementation |
 |---------|--------------------------|
 | Combobox / listbox dropdown (keyboard nav, roving tabindex, click-away) | `features/cu/controls/LanguageDropdown.tsx`, `EventDropdown.tsx`, `seat-navigate/components/SeatChoiceDropdown.tsx` |
-| Seat route errors + suggestions (3.3.1 / 3.3.3 / 4.1.3) | `SeatFormBody.tsx` — CU picks are hierarchy-only; Kit failures via `#cu-seat-form-error` role=alert; optional `.sr-only` `seat.formInstructions` (not visible unless design adds it) |
+| Seat route errors + suggestions (3.3.1 / 3.3.3 / 4.1.3) | `SeatFormBody.tsx` — visible `#cu-seat-form-error` (engineering i18n; may not match current nav — product left as-is). Dropdowns only list valid seats. `.sr-only` `seat.formInstructions` only. |
+| POI / restroom / quiet-zone / directions route failures (4.1.3 / 3.3.x) | **Evaluated Partial** — interim only: `RouteErrorAlert.tsx` (`.sr-only`), `navRouteErrorMessages.ts`, `routeErrorByRouteId`; list rows `.sr-only` + `aria-describedby`. **Do not add visible error UI** until design supplies per-case copy; then replace sr-only with approved strings. |
 | Tablist + tabpanel (carousel with arrow keys) | `features/cu/overlays/onboarding/OnboardingOverlay.tsx` |
 | Tabbed settings panel (all tabs in Tab order; Arrow Left/Right optional) | `features/cu/controls/SettingsPanel.tsx` |
 | Stacked modal: foreground sheet + `inert` background | `useSeatSheetForeground` + `inert` on Controls menu / Settings / People when Find my seat sheet is open (`SeatNavigateWidget`, `ControlsMenu.tsx`, etc.) |

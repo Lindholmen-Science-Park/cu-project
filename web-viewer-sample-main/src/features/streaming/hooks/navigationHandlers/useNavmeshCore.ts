@@ -6,6 +6,7 @@ import type { CameraType } from '../../types';
 import { NavigationSpot, InteractionPointDef } from '../../types';
 import { beginGeoTeleport } from '../../geoTeleport';
 import { beginViewTransition } from '../../viewTransition';
+import type { RouteErrorAnnouncement } from '../../utils/navRouteErrorMessages';
 
 export function useNavmeshCore(
     streamReady: boolean,
@@ -31,28 +32,55 @@ export function useNavmeshCore(
      * so the gate closes before Kit's confirmation arrives.
      */
     const [routeReadyByRouteId, setRouteReadyByRouteId] = useState<Record<string, boolean>>({});
+    /** Kit `navmeshRouteError` copy for POI / directions widgets (WCAG 4.1.3). */
+    const [routeErrorByRouteId, setRouteErrorByRouteId] = useState<
+        Record<string, RouteErrorAnnouncement>
+    >({});
 
-    const markRouteCalculating = useCallback((routeId: string) => {
+    const clearRouteError = useCallback((routeId: string) => {
         if (!routeId) return;
-        setRouteReadyByRouteId((prev) => {
-            if (prev[routeId] !== true) return prev;
+        setRouteErrorByRouteId((prev) => {
+            if (!prev[routeId]) return prev;
             const next = { ...prev };
             delete next[routeId];
             return next;
         });
     }, []);
 
-    const markRouteReady = useCallback((routeId: string, ready: boolean) => {
+    const setRouteError = useCallback((routeId: string, error: RouteErrorAnnouncement) => {
         if (!routeId) return;
-        setRouteReadyByRouteId((prev) => {
-            const cur = prev[routeId] === true;
-            if (cur === ready) return prev;
-            const next = { ...prev };
-            if (ready) next[routeId] = true;
-            else delete next[routeId];
-            return next;
-        });
+        setRouteErrorByRouteId((prev) => ({ ...prev, [routeId]: error }));
     }, []);
+
+    const markRouteCalculating = useCallback(
+        (routeId: string) => {
+            if (!routeId) return;
+            setRouteReadyByRouteId((prev) => {
+                if (prev[routeId] !== true) return prev;
+                const next = { ...prev };
+                delete next[routeId];
+                return next;
+            });
+            clearRouteError(routeId);
+        },
+        [clearRouteError],
+    );
+
+    const markRouteReady = useCallback(
+        (routeId: string, ready: boolean) => {
+            if (!routeId) return;
+            setRouteReadyByRouteId((prev) => {
+                const cur = prev[routeId] === true;
+                if (cur === ready) return prev;
+                const next = { ...prev };
+                if (ready) next[routeId] = true;
+                else delete next[routeId];
+                return next;
+            });
+            if (ready) clearRouteError(routeId);
+        },
+        [clearRouteError],
+    );
     const [avoidCrowds, setAvoidCrowds] = useState(false);
     const [avoidNoise, setAvoidNoise] = useState(false);
     const [pointClickCostsActive, setPointClickCostsActive] = useState(false);
@@ -307,6 +335,9 @@ export function useNavmeshCore(
         navmeshBaking, setNavmeshBaking,
         routeMeasureByRouteId, setRouteMeasureByRouteId,
         routeReadyByRouteId, setRouteReadyByRouteId,
+        routeErrorByRouteId,
+        setRouteError,
+        clearRouteError,
         markRouteCalculating, markRouteReady,
         routeMeasureEnabled,
         avoidCrowds, avoidNoise,

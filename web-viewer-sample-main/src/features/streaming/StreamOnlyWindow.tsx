@@ -206,6 +206,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setRouteReadyByRouteId: nav.setRouteReadyByRouteId,
         markRouteCalculating: nav.markRouteCalculating,
         markRouteReady: nav.markRouteReady,
+        setRouteError: nav.setRouteError,
+        clearRouteError: nav.clearRouteError,
         setExitsResults: nav.setExitsResults,
         setActiveSeatRouteId: nav.setActiveSeatRouteId,
         setMovingToSeatId: nav.setMovingToSeatId,

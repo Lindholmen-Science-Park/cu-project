@@ -22,6 +22,7 @@ import funnelUrl from '@icons/restrooms/funnel.svg';
 import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import RouteErrorAlert from './RouteErrorAlert';
 import './RestroomWidget.css';
 
 /** Unfiltered list shows only the nearest N; filters search the full Kit result set. */
@@ -196,6 +197,7 @@ const RestroomWidget: React.FC = () => {
     const isMoving = !!movingToId;
 
     const poiRouteReady = nav.routeReadyByRouteId['poi_nav'] === true;
+    const poiRouteError = nav.routeErrorByRouteId['poi_nav'];
 
     const activePrimPath = useMemo(() => {
         if (!activeRouteId) return '';
@@ -272,6 +274,10 @@ const RestroomWidget: React.FC = () => {
                     <img src={closeXUrl} alt="" className="cu-restroom-widget__close-img" width={23} height={23} />
                 </button>
             </header>
+
+            {poiRouteError ? (
+                <RouteErrorAlert id="cu-restroom-route-error" error={poiRouteError} />
+            ) : null}
 
             <div className="cu-restroom-widget__filter-slot">
                 <div
@@ -391,6 +397,7 @@ const RestroomWidget: React.FC = () => {
                                         type="button"
                                         className={`cu-restroom-card${isActive ? ' cu-restroom-card--active' : ''}`}
                                         disabled={!r.success || !primPath}
+                                        aria-describedby={!r.success ? `cu-restroom-card-error-${key}` : undefined}
                                         onClick={() => {
                                             if (!r.success || !primPath) return;
                                             const displayName =
@@ -446,7 +453,14 @@ const RestroomWidget: React.FC = () => {
                                                     </span>
                                                 </div>
                                             ) : (
-                                                <div className="cu-restroom-card__error">{r.error || t('search.toiletUnreachable')}</div>
+                                                <span
+                                                    id={`cu-restroom-card-error-${key}`}
+                                                    className="sr-only"
+                                                    role="alert"
+                                                    aria-live="assertive"
+                                                >
+                                                    {r.error || t('search.toiletUnreachable')}
+                                                </span>
                                             )}
                                         </div>
                                     </button>

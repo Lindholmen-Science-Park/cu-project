@@ -14,6 +14,7 @@ import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
 import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import RouteErrorAlert from './RouteErrorAlert';
 import './QuietZoneWidget.css';
 
 function formatDistanceMeters(d: number): string {
@@ -95,6 +96,7 @@ const QuietZoneWidget: React.FC = () => {
 
     const isMoving = !!movingToId;
     const quietRouteReady = nav.routeReadyByRouteId['quiet_zone_nav'] === true;
+    const quietRouteError = nav.routeErrorByRouteId['quiet_zone_nav'];
 
     const activePrimPath = useMemo(() => {
         if (!activeRouteId) return '';
@@ -149,6 +151,10 @@ const QuietZoneWidget: React.FC = () => {
                 </button>
             </header>
 
+            {quietRouteError ? (
+                <RouteErrorAlert id="cu-quiet-route-error" error={quietRouteError} />
+            ) : null}
+
             <div className="cu-quiet-widget__scroll">
                 {showListLoadingOverlay ? (
                     <QuickLoadingOverlay
@@ -179,6 +185,7 @@ const QuietZoneWidget: React.FC = () => {
                                         type="button"
                                         className={`cu-quiet-card${isActive ? ' cu-quiet-card--active' : ''}`}
                                         disabled={!r.success || !primPath}
+                                        aria-describedby={!r.success ? `cu-quiet-card-error-${key}` : undefined}
                                         onClick={() => {
                                             if (!r.success || !primPath) return;
                                             const displayName =
@@ -233,7 +240,14 @@ const QuietZoneWidget: React.FC = () => {
                                                     </span>
                                                 </div>
                                             ) : (
-                                                <div className="cu-quiet-card__error">{r.error || t('search.toiletUnreachable')}</div>
+                                                <span
+                                                    id={`cu-quiet-card-error-${key}`}
+                                                    className="sr-only"
+                                                    role="alert"
+                                                    aria-live="assertive"
+                                                >
+                                                    {r.error || t('search.toiletUnreachable')}
+                                                </span>
                                             )}
                                         </div>
                                     </button>

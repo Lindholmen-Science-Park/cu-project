@@ -1,5 +1,6 @@
 import i18n from '../../../../i18n';
 import { sendMessage } from '../../messaging';
+import { buildNavRouteErrorAnnouncement } from '../../utils/navRouteErrorMessages';
 import type { NavigationGuideAction, NavigationGuideStep, PoiResult } from '../../types';
 import type { EventStateSetters } from './types';
 import {
@@ -217,7 +218,14 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'navmeshRouteError') {
         const routeId = event.payload?.routeId;
         const error = event.payload?.error || 'Route calculation failed';
-        if (routeId) s.markRouteReady(String(routeId), false);
+        const routeIdStr = routeId ? String(routeId) : '';
+        if (routeIdStr) s.markRouteReady(routeIdStr, false);
+        const announcement = routeIdStr
+            ? buildNavRouteErrorAnnouncement(routeIdStr, String(error), i18n.t)
+            : null;
+        if (announcement && routeIdStr) {
+            s.setRouteError(routeIdStr, announcement);
+        }
         if (routeId === 'seat_nav') {
             try { sendMessage('seatNavigate', { action: 'stop' }); } catch {}
             try { sendMessage('navmeshRouteStop', { routeId: 'seat_nav' }); } catch {}

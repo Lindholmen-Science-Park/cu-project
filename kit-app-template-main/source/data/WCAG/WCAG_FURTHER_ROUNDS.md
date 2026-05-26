@@ -15,10 +15,10 @@ Companion to `Checklist.WCAG2.2(WCAG 2.csv`. Tracks what is **done in code** vs 
 - Quick settings / modals: focus trap, restore, background `inert`
 - `LanguageDropdown` / `EventDropdown` listbox keyboard pattern
 
-### Round B — Seat form, checklist, map pins (this commit)
+### Round B — Seat form, checklist, map pins (commit `e141571a`)
 
 - `SeatChoiceDropdown`: Tab/arrow keyboard, `aria-labelledby`, `name=` fields
-- Seat **Kit route** errors (`unreachable` / `not_available` / `not_found`): `role="alert"`, localized suggestions (EN/SV/FR/ES); not field-validation UI
+- Seat **Kit route** errors (`unreachable` / `not_available` / `not_found`): visible `#cu-seat-form-error` + `role="alert"`, engineering i18n suggestions (EN/SV/FR/ES) — **left as-is for now**; copy may not match current seat-nav behaviour until design/product revisits
 - `seat.formInstructions`: **sr-only** only (not on screen)
 - Quick settings: visible event label + `EventDropdown` `labelId`
 - Pin-only map markers: min 44×44 px hit area
@@ -34,20 +34,32 @@ Companion to `Checklist.WCAG2.2(WCAG 2.csv`. Tracks what is **done in code** vs 
 - **2.3.1** Three flashes — no flashing in current build; **re-verify** when adding lights/VFX/effects
 - **2.5.2** Pointer cancellation — buttons: drag off control does not fire; sliders: native `type="range"` live adjust (QA pass)
 
+### Round C (partial) — POI / directions route status messages (4.1.3 evaluated)
+
+**Criterion 4.1.3** audited for **restroom / quiet-zone / map-marker directions** Kit route failures.
+
+| Status | Detail |
+|--------|--------|
+| **Evaluated** | **Partial** — checklist row stays Partial (not Yes) |
+| **Interim (code)** | `RouteErrorAlert` + list-card `.sr-only` + `aria-describedby`; plumbing `routeErrorByRouteId` / `navRouteErrorMessages.ts`. No visible banners (policy: no invented copy). |
+| **Blocked on design** | Per-case **visible** error UI + approved i18n (unreachable vs not_available vs generic, restroom vs quiet vs directions, list row vs sheet vs panel). Engineering wires design strings when Round D delivers options. |
+
+Same **design-before-visible** rule applies to **3.3.1 / 3.3.3** on non-seat flows (row 8 below).
+
 ---
 
 ## Round C — Engineering (Younite) — suggested next
 
 | Priority | Criterion | Work |
 |----------|-----------|------|
-| 1 | 4.1.3 | `aria-live` / `role="alert"` on **POI / restroom / directions** route failures (same pattern as seat) |
+| 1 | 4.1.3 | **POI / restroom / directions** — evaluated; interim sr-only in repo. **No further code** for visible status until design. |
 | 2 | 4.1.2 | Audit remaining custom widgets (search chips, toggles, videobook/360 toolbars) for name/role/value |
 | 3 | 2.4.3 | Stream surface focus contract (what is tabbable in WebRTC vs chrome) — document + any sentinel fixes |
 | 4 | 2.1.1 | Full CU keyboard pass checklist per screen (controls menu, settings, POI sheets, globe return) |
 | 5 | 1.1.1 | Systematic pass: every `<img>` / icon-only control in `features/cu/**` — `alt=""` + parent name vs meaningful alt |
 | 6 | 1.4.13 | Remove/replace `title`-only tooltips where hover is the only hint |
 | 7 | 2.5.8 | Audit small controls (search chips, map controls, stream overlay buttons) for 44×44 minimum |
-| 8 | 3.3.1–3.3.3 | Extend error identification/suggestion to non-seat flows (if Kit exposes errors) |
+| 8 | 3.3.1–3.3.3 | **Non-seat** flows — evaluated with POI 4.1.3 pass; visible identification/suggestion **blocked on design** (same cases as route errors). Sr-only interim only. |
 | 9 | **2.5.1** | **After design:** bird-eye **+ / −** zoom buttons → `birdEyeZoomLevel` (see Round D brief); optional rotate buttons for twist |
 
 **Not in scope for engineering alone:** visible help/error copy — design must add strings in Figma + i18n.
@@ -65,6 +77,7 @@ Companion to `Checklist.WCAG2.2(WCAG 2.csv`. Tracks what is **done in code** vs 
 | 2.4.5 | Multiple ways to find content (IA) |
 | 3.2.3 | Consistent navigation patterns |
 | 3.3.2 | Any **visible** instructions designers want (then add to i18n — do not invent in code) |
+| **3.3.1 / 3.3.3 / 4.1.3** | **Route error copy by case** — restroom, quiet zone, directions panel, bird-eye (and list-row unreachable). Figma + EN/SV/FR/ES; engineering mounts visible UI after approval (replace sr-only `RouteErrorAlert` / card hints). |
 | **2.5.1** | **Bird-eye map controls** — see design brief below (blocks **Yes** on touch) |
 
 ### 2.5.1 — Bird-eye zoom / rotate (design brief for Kokokaka)
@@ -123,7 +136,7 @@ Companion to `Checklist.WCAG2.2(WCAG 2.csv`. Tracks what is **done in code** vs 
 
 ## Checklist hygiene
 
-- **Evaluated = Partial** → audited, gaps documented in Comments column.
+- **Evaluated = Partial** → audited, gaps documented in Comments column (includes **design-gated** items: interim code may exist, **Yes** waits on Kokokaka).
 - **Evaluated = Yes** → conformant for CU scope tested.
 - **Evaluated = No** → not started or design-owned.
 - **1.3.5 seat fields** → Partial is expected: no HTML `autocomplete` token for stadium section/row/seat; we use `name` + labels.

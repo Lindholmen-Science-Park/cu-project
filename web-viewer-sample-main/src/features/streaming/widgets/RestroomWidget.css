@@ -556,6 +556,14 @@ img.cu-restroom-widget__filter-type-icon {
     font-weight: 600;
 }
 
+.cu-restroom-widget__route-error {
+    margin: 0 16px 8px;
+}
+
+.cu-restroom-widget__route-error--sheet {
+    margin: 0 0 12px;
+}
+
 /* Tap outside to close — no dim overlay (sheet is the focus) */
 .cu-restroom-widget__sheet-backdrop {
     position: absolute;

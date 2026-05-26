@@ -79,9 +79,9 @@ Status ;WCAG Sucess criterias;Level;Responsible ;Evaluted ;Needs to be done ;Com
 1;3.2.3 Consistent Navigation;AA;Kokokaka;No;;Design: consistent navigation patterns.;
 1;3.2.4 Consistent Identification;AA;Kokokaka, Younite;Partial;;Consistent iconography for close/settings across CU.;
 1;3.2.5 Change on Request;AAA;Kokokaka, Younite;;;;
-1;3.3.1 Error Identification;A;Kokokaka, Younite;Partial;;Seat: Kit route failures (not form typos) via role=alert; dropdowns only list valid seats.;
+1;3.3.1 Error Identification;A;Kokokaka, Younite;Partial;;Seat: Kit route failures via role=alert (visible, engineering copy). Non-seat route failures: sr-only interim; visible identification needs design per flow.;
 1;3.3.2 Labels or Instructions;A;Younite, Our normal;Partial;;Seat form labels/placeholders + sr-only hint; visible copy only from design; Quick settings event label.;
-1;3.3.3 Error Suggestion;AA;Younite, Kokokaka;Partial;;Seat route errors: localized hints (try other seat / nav mode) when Kit returns not_found/unavailable/unreachable.;
+1;3.3.3 Error Suggestion;AA;Younite, Kokokaka;Partial;;Seat: visible suggestion lines (engineering copy, kept for now). Non-seat: sr-only interim; visible suggestions blocked on design (restroom/quiet/directions cases).;
 1;3.3.4 Error Prevention (Legal, Financial, Data);AA;NA;;;;
 1;3.3.5 Help;AAA;Kokokaka, Younite ;;;;
 1;3.3.6 Error Prevention (All);AAA;?;;;;
@@ -91,7 +91,7 @@ Status ;WCAG Sucess criterias;Level;Responsible ;Evaluted ;Needs to be done ;Com
 ;Robust (Robust);;;;;;
 1;4.1.1 Parsing;A;NA;;;;
 1;4.1.2 Name, Role, Value;A;Younite;Partial;;Listbox comboboxes (lang/event/seat); modals; map markers aria-label; stream canvas custom.;
-1;4.1.3 Status Messages;AA;Younite;Partial;;aria-live: loading, chat, toasts, seat route/errors, nav metrics/turn hints.;
+1;4.1.3 Status Messages;AA;Younite;Partial;;Evaluated: loading, chat, toasts, nav metrics/turn hints; seat visible route alert (engineering copy, kept for now). POI/restroom/quiet/directions: sr-only interim (RouteErrorAlert); visible per-case errors blocked on design (Round D).;
 ;;;;;;;
 ;;;;;;;
 ;;;;;;;
