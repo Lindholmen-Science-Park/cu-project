@@ -383,7 +383,8 @@ const SeatNavigateWidget: React.FC = () => {
         : undefined;
 
     // Seat status text
-    const seatInputError =
+    /** Kit/route failure after a valid dropdown selection — not a form validation error. */
+    const seatRouteError =
         !!activeSeatRouteId &&
         (activeSeatRouteId.startsWith('not_found:') ||
             activeSeatRouteId.startsWith('not_available:') ||
@@ -404,6 +405,18 @@ const SeatNavigateWidget: React.FC = () => {
               : activeSeatRouteId.includes(':')
                 ? t('seat.genericNotAvailable')
                 : t('seat.routeTo', { id: isComplete ? currentSeatId : activeSeatRouteId });
+
+    const seatErrorSuggestion = !seatRouteError
+        ? ''
+        : activeSeatRouteId?.startsWith('not_found:')
+          ? t('seat.errorSuggestionNotFound')
+          : activeSeatRouteId?.startsWith('not_available:')
+            ? t('seat.errorSuggestionNotAvailable')
+            : activeSeatRouteId?.startsWith('unreachable:')
+              ? isWheelchair
+                  ? t('seat.errorSuggestionNotAvailable')
+                  : t('seat.errorSuggestionUnreachable')
+              : t('seat.errorSuggestionGeneric');
 
     const hasMeasure =
         hasValidRoute &&
@@ -428,8 +441,9 @@ const SeatNavigateWidget: React.FC = () => {
             onSeatChange={onSeatChange}
             onEnterSubmit={handleGo}
             disabled={!!cuMode.cuInteractLocked}
-            seatInputError={seatInputError}
+            seatRouteError={seatRouteError}
             seatStatusText={seatStatusText}
+            seatErrorSuggestion={seatErrorSuggestion}
             activeSeatRouteId={activeSeatRouteId}
             hasValidRoute={hasValidRoute}
             isComplete={isComplete}

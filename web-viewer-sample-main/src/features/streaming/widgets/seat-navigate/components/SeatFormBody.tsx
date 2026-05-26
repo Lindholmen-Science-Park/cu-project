@@ -28,8 +28,10 @@ interface SeatFormBodyProps {
     onSeatChange: (raw: string) => void;
     onEnterSubmit: () => void;
     disabled: boolean;
-    seatInputError: boolean;
+    /** Kit could not navigate/teleport to the selected seat (not invalid dropdown input). */
+    seatRouteError: boolean;
     seatStatusText: string;
+    seatErrorSuggestion: string;
     activeSeatRouteId: string | null;
     hasValidRoute: boolean;
     isComplete: boolean;
@@ -56,8 +58,9 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
     onSeatChange,
     onEnterSubmit,
     disabled,
-    seatInputError,
+    seatRouteError,
     seatStatusText,
+    seatErrorSuggestion,
     activeSeatRouteId,
     hasValidRoute,
     isComplete,
@@ -99,20 +102,24 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
         <div className={bodyClass}>
             {isCu ? (
                 <div className="cu-seat-panel__fields">
-                    <div
-                        className={`cu-seat-panel__field-row${seatInputError ? ' cu-seat-panel__field-row--error' : ''}`}
-                    >
-                        <label className="cu-seat-panel__field-label" htmlFor="cu-seat-section">
+                    <p id="cu-seat-form-hint" className="sr-only">
+                        {t('seat.formInstructions')}
+                    </p>
+                    <div className="cu-seat-panel__field-row">
+                        <label
+                            id="cu-seat-section-label"
+                            className="cu-seat-panel__field-label"
+                            htmlFor="cu-seat-section"
+                        >
                             {t('seat.section')}
-                            {seatInputError ? (
-                                <span className="cu-seat-panel__field-error-mark" aria-hidden="true">
-                                    !
-                                </span>
-                            ) : null}
                         </label>
                         <div className="cu-seat-panel__field-control">
                             <SeatChoiceDropdown
                                 id="cu-seat-section"
+                                labelId="cu-seat-section-label"
+                                inputName="stadium-section"
+                                autoComplete="off"
+                                describedBy="cu-seat-form-hint"
                                 value={sectionValue}
                                 options={sectionList}
                                 placeholder={t('seat.sectionSelectPlaceholder')}
@@ -120,17 +127,24 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                                 onChange={onSectionChange}
                                 onKeyDown={handleKeyDown}
                                 disabled={disabled}
-                                error={seatInputError}
                             />
                         </div>
                     </div>
                     <div className="cu-seat-panel__field-row">
-                        <label className="cu-seat-panel__field-label" htmlFor="cu-seat-row">
+                        <label
+                            id="cu-seat-row-label"
+                            className="cu-seat-panel__field-label"
+                            htmlFor="cu-seat-row"
+                        >
                             {t('seat.row')}
                         </label>
                         <div className="cu-seat-panel__field-control">
                             <SeatChoiceDropdown
                                 id="cu-seat-row"
+                                labelId="cu-seat-row-label"
+                                inputName="stadium-row"
+                                autoComplete="off"
+                                describedBy="cu-seat-form-hint"
                                 value={row.trim()}
                                 options={availableRows}
                                 placeholder={t('seat.rowSelectPlaceholder')}
@@ -141,20 +155,21 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                             />
                         </div>
                     </div>
-                    <div
-                        className={`cu-seat-panel__field-row${seatInputError ? ' cu-seat-panel__field-row--error' : ''}`}
-                    >
-                        <label className="cu-seat-panel__field-label" htmlFor="cu-seat-number">
+                    <div className="cu-seat-panel__field-row">
+                        <label
+                            id="cu-seat-number-label"
+                            className="cu-seat-panel__field-label"
+                            htmlFor="cu-seat-number"
+                        >
                             {t('seat.seatLabel')}
-                            {seatInputError ? (
-                                <span className="cu-seat-panel__field-error-mark" aria-hidden="true">
-                                    !
-                                </span>
-                            ) : null}
                         </label>
                         <div className="cu-seat-panel__field-control">
                             <SeatChoiceDropdown
                                 id="cu-seat-number"
+                                labelId="cu-seat-number-label"
+                                inputName="stadium-seat"
+                                autoComplete="off"
+                                describedBy="cu-seat-form-hint"
                                 value={seat.trim()}
                                 options={availableSeats}
                                 placeholder={t('seat.seatSelectPlaceholder')}
@@ -162,7 +177,6 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                                 onChange={onSeatChange}
                                 onKeyDown={handleKeyDown}
                                 disabled={disabled || availableSeats.length === 0}
-                                error={seatInputError}
                             />
                         </div>
                     </div>
@@ -170,7 +184,9 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
             ) : (
                 <div className={fieldsRowClass}>
                     <div className={fieldWrapClass}>
-                        <div className="seat-panel-default__field-label">{t('seat.section')}</div>
+                        <label className="seat-panel-default__field-label" htmlFor="cu-seat-section-default">
+                            {t('seat.section')}
+                        </label>
                         <input
                             type="text"
                             inputMode="text"
@@ -180,7 +196,7 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                             spellCheck={false}
                             autoComplete="off"
                             id="cu-seat-section-default"
-                            name="cu-seat-section"
+                            name="stadium-section"
                             placeholder={t('seat.sectionPlaceholder')}
                             value={section}
                             onChange={(e) => onSectionChange(e.target.value)}
@@ -190,11 +206,16 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                         />
                     </div>
                     <div className={fieldWrapClass}>
-                        <div className="seat-panel-default__field-label">{t('seat.row')}</div>
+                        <label className="seat-panel-default__field-label" htmlFor="cu-seat-row-default">
+                            {t('seat.row')}
+                        </label>
                         <input
                             type="text"
                             inputMode="numeric"
                             pattern="[0-9]*"
+                            id="cu-seat-row-default"
+                            name="stadium-row"
+                            autoComplete="off"
                             placeholder={t('seat.rowPlaceholder')}
                             value={row}
                             onChange={(e) => onRowChange(e.target.value.replace(/\D/g, ''))}
@@ -204,11 +225,16 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                         />
                     </div>
                     <div className={fieldWrapClass}>
-                        <div className="seat-panel-default__field-label">{t('seat.seatLabel')}</div>
+                        <label className="seat-panel-default__field-label" htmlFor="cu-seat-number-default">
+                            {t('seat.seatLabel')}
+                        </label>
                         <input
                             type="text"
                             inputMode="numeric"
                             pattern="[0-9]*"
+                            id="cu-seat-number-default"
+                            name="stadium-seat"
+                            autoComplete="off"
                             placeholder={
                                 isWheelchair ? t('seat.seatPlaceholderWheelchair') : t('seat.seatPlaceholder')
                             }
@@ -222,10 +248,22 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                 </div>
             )}
 
-            {isCu && activeSeatRouteId && activeSeatRouteId.includes(':') && (
-                <div className="cu-seat-panel__status cu-seat-panel__status--error cu-seat-panel__status--inline">
-                    <FlagPennantIcon />
-                    <span className="cu-seat-panel__status-text">{seatStatusText}</span>
+            {isCu && seatRouteError && (
+                <div
+                    id="cu-seat-form-error"
+                    className="cu-seat-panel__status cu-seat-panel__status--error cu-seat-panel__status--inline"
+                    role="alert"
+                    aria-live="assertive"
+                >
+                    <FlagPennantIcon aria-hidden />
+                    <span className="cu-seat-panel__status-text">
+                        <span className="cu-seat-panel__status-line">{seatStatusText}</span>
+                        {seatErrorSuggestion ? (
+                            <span className="cu-seat-panel__status-line cu-seat-panel__status-suggestion">
+                                {seatErrorSuggestion}
+                            </span>
+                        ) : null}
+                    </span>
                 </div>
             )}
 
@@ -262,13 +300,15 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                 )}
             </div>
 
-            {activeSeatRouteId && (!isCu || !seatInputError) && (
+            {activeSeatRouteId && (!isCu || !seatRouteError) && (
                 <div
                     className={
                         isCu
                             ? `cu-seat-panel__status${activeSeatRouteId.includes(':') ? ' cu-seat-panel__status--error' : ''}`
                             : `seat-panel-default__status${activeSeatRouteId.includes(':') ? ' seat-panel-default__status--error' : ''}`
                     }
+                    role={activeSeatRouteId.includes(':') ? 'alert' : 'status'}
+                    aria-live={activeSeatRouteId.includes(':') ? 'assertive' : 'polite'}
                 >
                     {isCu ? (
                         <>
@@ -283,7 +323,15 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                             )}
                         </>
                     ) : (
-                        seatStatusText
+                        <>
+                            {seatStatusText}
+                            {seatRouteError && seatErrorSuggestion ? (
+                                <span className="seat-panel-default__status-suggestion">
+                                    {' '}
+                                    {seatErrorSuggestion}
+                                </span>
+                            ) : null}
+                        </>
                     )}
                 </div>
             )}

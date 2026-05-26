@@ -26,7 +26,12 @@ function eventLabelKey(id: QuickSettingsEventId): string {
  * Quick settings event selector — listbox with Tab between options (and arrow keys).
  * Selection is local UI state only until backend integration is added.
  */
-const EventDropdown: React.FC = () => {
+interface EventDropdownProps {
+    /** Visible label id from parent (WCAG 3.3.2). */
+    labelId?: string;
+}
+
+const EventDropdown: React.FC<EventDropdownProps> = ({ labelId }) => {
     const [open, setOpen] = useState(false);
     const [value, setValue] = useState<QuickSettingsEventId>('none');
     const { t } = useTranslation();
@@ -182,11 +187,11 @@ const EventDropdown: React.FC = () => {
                     id={triggerId}
                     className="cu-lang-dropdown-trigger"
                     tabIndex={0}
-                    aria-label={triggerAriaLabel}
+                    aria-label={labelId ? undefined : triggerAriaLabel}
+                    aria-labelledby={labelId}
                     aria-haspopup="listbox"
                     aria-expanded={open}
                     aria-controls={open ? listId : undefined}
-                    title={value !== 'none' ? t(eventLabelKey(value)) : undefined}
                     onClick={() => setOpen((v) => !v)}
                     onKeyDown={onTriggerKeyDown}
                 >
@@ -221,7 +226,7 @@ const EventDropdown: React.FC = () => {
                                     tabIndex={0}
                                     aria-selected={selected}
                                     className={`cu-lang-dropdown-option cu-event-dropdown-option${selected ? ' cu-lang-dropdown-option--selected' : ''}${active ? ' cu-lang-dropdown-option--active' : ''}`}
-                                    title={opt.label}
+                                    aria-label={opt.label}
                                     onFocus={() => setActiveIdx(idx)}
                                     onMouseEnter={() => setActiveIdx(idx)}
                                     onClick={() => commit(idx)}
