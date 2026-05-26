@@ -24,9 +24,14 @@ Companion to `Checklist.WCAG2.2(WCAG 2.csv`. Tracks what is **done in code** vs 
 - Pin-only map markers: min 44×44 px hit area
 - Checklist CSV + `wcag-accessibility.mdc` comments updated
 
-### Checklist: **Yes** (5)
+### Checklist: **Yes** (9)
 
-2.1.2, 2.4.1, 2.4.2, 2.4.7, 3.1.1
+2.1.2, 2.4.1, 2.4.2, 2.4.7, 3.1.1 — plus team-confirmed Mar 2026:
+
+- **1.4.2** Audio control — CU media mute/volume (QA pass)
+- **2.1.4** Character key shortcuts — no single-key shortcuts without modifier in CU (QA pass)
+- **2.2.2** Pause, stop, hide — players + dismissible toasts (QA pass)
+- **2.3.1** Three flashes — no flashing in current build; **re-verify** when adding lights/VFX/effects
 
 ---
 
@@ -58,6 +63,16 @@ Companion to `Checklist.WCAG2.2(WCAG 2.csv`. Tracks what is **done in code** vs 
 | 2.4.5 | Multiple ways to find content (IA) |
 | 3.2.3 | Consistent navigation patterns |
 | 3.3.2 | Any **visible** instructions designers want (then add to i18n — do not invent in code) |
+
+---
+
+## Regression watch (stay Yes only if still true)
+
+| Criterion | When to re-check |
+|-----------|------------------|
+| **2.3.1** Three flashes | New stadium lights, particles, weather, video, or post-processing — verify flash rate before release |
+| **1.4.2** Audio control | New autoplay ambient/stream audio without user control |
+| **2.2.2** Pause, stop, hide | New auto-playing motion (ads, loops, HUD) without pause/dismiss |
 
 ---
 
