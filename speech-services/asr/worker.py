@@ -14,6 +14,7 @@ class TranscriptionInput:
     language: str | None = None
     request_id: str | None = None
     mode: str = "final"
+    engine: str = "whisper"
 
 
 @dataclass(frozen=True)
@@ -56,10 +57,12 @@ class StubASRWorker:
             models_loaded=False,
             queue_depth=0,
             details={
+                "default_engine": self._settings.asr_default_engine,
+                "default_models": self._settings.asr_models_by_language,
                 "primary_model": self._settings.asr_primary_model,
                 "primary_revision": self._settings.asr_primary_revision,
-                "fallback_sv": self._settings.asr_fallback_models["sv"],
-                "fallback_multilingual": self._settings.asr_fallback_models["en"],
+                "benchmark_sv": self._settings.asr_benchmark_models["sv"],
+                "benchmark_multilingual": self._settings.asr_benchmark_models["en"],
                 "max_active_requests": self._settings.asr_max_active_requests,
                 "max_queue_size": self._settings.asr_max_queue_size,
                 "supported_languages": list(self._settings.stt_languages),

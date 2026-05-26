@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 
 from asr import RemoteASRWorker, StubASRWorker, TranscriptionInput
+from asr.engines import DEFAULT_ASR_ENGINE, PRIMARY_ASR_ENGINE, WHISPER_ASR_ENGINE, normalize_asr_engine
 from asr.languages import normalize_api_language
 from shared.config import Settings, load_settings
 from shared.errors import SpeechServiceError, speech_error_response
@@ -31,6 +32,8 @@ SUPPORTED_AUDIO_CONTENT_TYPES = {
     "audio/wav",
     "audio/x-wav",
     "audio/wave",
+    "audio/mpeg",
+    "audio/mp3",
     "audio/mp4",
     "audio/aac",
     "audio/x-m4a",
@@ -38,14 +41,33 @@ SUPPORTED_AUDIO_CONTENT_TYPES = {
 }
 
 
+def _remote_asr_worker(settings: Settings, engine: str):
+    if engine == WHISPER_ASR_ENGINE:
+        return RemoteASRWorker(settings, settings.asr_whisper_service_url)
+    return RemoteASRWorker(settings, settings.asr_primary_service_url)
+
+
 def _asr_worker(settings: Settings):
     if settings.asr_worker_mode == "stub":
         return StubASRWorker(settings)
-    return RemoteASRWorker(settings)
+    return _remote_asr_worker(settings, normalize_asr_engine(settings.asr_default_engine))
 
 
-def create_app(settings: Settings | None = None, asr_worker=None, tts_worker=None) -> FastAPI:
+def _asr_workers(settings: Settings):
+    if settings.asr_worker_mode == "stub":
+        return {
+            WHISPER_ASR_ENGINE: StubASRWorker(settings),
+            PRIMARY_ASR_ENGINE: StubASRWorker(settings),
+        }
+    return {
+        WHISPER_ASR_ENGINE: _remote_asr_worker(settings, WHISPER_ASR_ENGINE),
+        PRIMARY_ASR_ENGINE: _remote_asr_worker(settings, PRIMARY_ASR_ENGINE),
+    }
+
+
+def create_app(settings: Settings | None = None, asr_worker=None, tts_worker=None, asr_workers=None) -> FastAPI:
     settings = settings or load_settings()
+    default_asr_engine = normalize_asr_engine(settings.asr_default_engine or DEFAULT_ASR_ENGINE)
     configure_logging(settings.log_level)
     logger = get_logger("gateway.app")
 
@@ -58,8 +80,18 @@ def create_app(settings: Settings | None = None, asr_worker=None, tts_worker=Non
     )
 
     app.state.settings = settings
+    app.state.default_asr_engine = default_asr_engine
     app.state.metrics = MetricsRegistry()
-    app.state.asr_worker = asr_worker or _asr_worker(settings)
+    if asr_workers is not None:
+        app.state.asr_workers = asr_workers
+    elif asr_worker is not None:
+        app.state.asr_workers = {
+            default_asr_engine: asr_worker,
+            PRIMARY_ASR_ENGINE: asr_worker,
+        }
+    else:
+        app.state.asr_workers = _asr_workers(settings)
+    app.state.asr_worker = app.state.asr_workers.get(default_asr_engine) or _asr_worker(settings)
     app.state.tts_worker = tts_worker or StubTTSWorker(settings)
 
     app.add_middleware(
@@ -117,25 +149,28 @@ def create_app(settings: Settings | None = None, asr_worker=None, tts_worker=Non
             service=settings.service_name,
             version=settings.version,
             components=[
-                request.app.state.asr_worker.status(),
+                request.app.state.asr_workers[request.app.state.default_asr_engine].status(),
                 request.app.state.tts_worker.status(),
             ],
         )
 
     @app.get(f"{prefix}/capabilities", response_model=CapabilitiesResponse)
     async def capabilities(request: Request) -> CapabilitiesResponse:
-        asr_status = request.app.state.asr_worker.status()
+        default_engine = request.app.state.default_asr_engine
+        asr_status = request.app.state.asr_workers[default_engine].status()
         return CapabilitiesResponse(
             stt=STTCapabilities(
                 languages=list(settings.stt_languages),
                 auto_detect=True,
                 streaming=False,
+                default_engine=default_engine,
+                engines=settings.asr_available_engines,
                 max_duration_s=settings.stt_max_duration_s,
                 max_upload_mb=settings.stt_max_upload_mb,
                 models=settings.asr_models_by_language,
                 model_revisions=settings.asr_model_revisions_by_language,
-                fallback_models=settings.asr_fallback_models,
-                fallback_model_revisions=settings.asr_fallback_revisions,
+                benchmark_models=settings.asr_benchmark_models,
+                benchmark_model_revisions=settings.asr_benchmark_revisions,
                 max_active_requests=settings.asr_max_active_requests,
                 max_queue_size=settings.asr_max_queue_size,
                 status=asr_status.status,
@@ -161,6 +196,7 @@ def create_app(settings: Settings | None = None, asr_worker=None, tts_worker=Non
         request: Request,
         audio: Annotated[UploadFile, File()],
         language: Annotated[str | None, Form()] = None,
+        engine: Annotated[str | None, Form()] = None,
         mode: Annotated[str, Form()] = "final",
         request_id: Annotated[str | None, Form()] = None,
     ):
@@ -172,6 +208,14 @@ def create_app(settings: Settings | None = None, asr_worker=None, tts_worker=Non
                 status_code=400,
                 code="unsupported_language",
                 message="Unsupported speech recognition language.",
+            )
+        try:
+            engine = normalize_asr_engine(engine or request.app.state.default_asr_engine)
+        except ValueError:
+            return speech_error_response(
+                status_code=400,
+                code="unsupported_engine",
+                message="Unsupported speech recognition engine.",
             )
 
         if mode != "final":
@@ -198,14 +242,23 @@ def create_app(settings: Settings | None = None, asr_worker=None, tts_worker=Non
                 message="Audio upload is too large.",
             )
 
+        worker = request.app.state.asr_workers.get(engine)
+        if worker is None:
+            return speech_error_response(
+                status_code=503,
+                code="model_unavailable",
+                message="Requested speech recognition engine is not configured.",
+            )
+
         try:
-            return await request.app.state.asr_worker.transcribe(
+            return await worker.transcribe(
                 TranscriptionInput(
                     audio_bytes=audio_bytes,
                     content_type=content_type,
                     language=language,
                     request_id=request_id,
                     mode=mode,
+                    engine=engine,
                 )
             )
         except SpeechServiceError as exc:

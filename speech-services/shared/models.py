@@ -31,12 +31,14 @@ class STTCapabilities(BaseModel):
     languages: list[str]
     auto_detect: bool
     streaming: bool
+    default_engine: str
+    engines: list[str]
     max_duration_s: int
     max_upload_mb: int
     models: dict[str, str]
     model_revisions: dict[str, str]
-    fallback_models: dict[str, str]
-    fallback_model_revisions: dict[str, str]
+    benchmark_models: dict[str, str]
+    benchmark_model_revisions: dict[str, str]
     max_active_requests: int
     max_queue_size: int
     status: str

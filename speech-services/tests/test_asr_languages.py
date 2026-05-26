@@ -22,6 +22,8 @@ def test_detected_qwen_language_maps_to_api_language() -> None:
     assert to_api_language("Swedish") == "sv"
     assert to_api_language("English,Swedish") == "en"
     assert to_api_language("German,swedish") == "sv"
+    assert to_api_language("sv") == "sv"
+    assert to_api_language("fr-FR") == "fr"
     assert to_api_language("", fallback="fr") == "fr"
     assert to_api_language("") == "und"
 

@@ -14,6 +14,7 @@ from shared.logging import configure_logging, get_logger, reset_request_id, set_
 from shared.metrics import MetricsRegistry
 from shared.models import ComponentStatus, STTTranscriptionResponse
 
+from .engines import WHISPER_ASR_ENGINE
 from .languages import normalize_api_language
 from .queue import AsyncRequestLimiter, QueueFullError
 from .worker import TranscriptionInput
@@ -25,6 +26,8 @@ SUPPORTED_AUDIO_CONTENT_TYPES = {
     "audio/wav",
     "audio/x-wav",
     "audio/wave",
+    "audio/mpeg",
+    "audio/mp3",
     "audio/mp4",
     "audio/aac",
     "audio/x-m4a",
@@ -45,6 +48,11 @@ def _gpu_memory_mib() -> tuple[int | None, int | None]:
 
 
 def _default_worker(settings: Settings):
+    if settings.asr_engine.strip().lower() == WHISPER_ASR_ENGINE:
+        from .whisper_worker import FasterWhisperASRWorker
+
+        return FasterWhisperASRWorker(settings)
+
     from .qwen_worker import QwenASRWorker
     from .vad import SileroVAD
 
@@ -55,6 +63,13 @@ def _worker(app: FastAPI):
     if app.state.worker is None:
         app.state.worker = _default_worker(app.state.settings)
     return app.state.worker
+
+
+def _metric_model_id(worker, settings: Settings, language: str | None) -> str:
+    metric_model_id = getattr(worker, "metric_model_id", None)
+    if callable(metric_model_id):
+        return metric_model_id(language)
+    return getattr(worker, "model_id", settings.active_asr_model_id)
 
 
 def create_asr_app(settings: Settings | None = None, worker=None) -> FastAPI:
@@ -174,6 +189,7 @@ def create_asr_app(settings: Settings | None = None, worker=None) -> FastAPI:
                         language=language,
                         request_id=request_id,
                         mode=mode,
+                        engine=settings.asr_engine,
                     )
                 )
                 request.app.state.metrics.record_asr_transcription(
@@ -195,9 +211,10 @@ def create_asr_app(settings: Settings | None = None, worker=None) -> FastAPI:
             request.app.state.metrics.record_speech_error(route, "audio_decode_failed")
             return speech_error_response(400, "audio_decode_failed", "Audio could not be decoded.")
         except SpeechServiceError as exc:
+            worker = _worker(request.app)
             request.app.state.metrics.record_speech_error(route, exc.code)
             request.app.state.metrics.record_asr_transcription(
-                model=settings.active_asr_model_id,
+                model=_metric_model_id(worker, settings, language),
                 language=language or "auto",
                 status=exc.code,
                 latency_ms=0,

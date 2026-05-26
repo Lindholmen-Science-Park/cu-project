@@ -36,6 +36,7 @@ speech-services/htmlcov/
 speech-services/**/__pycache__/
 speech-services/**/*.py[cod]
 speech-services/.env
+speech-services/data/
 speech-services/models/
 speech-services/model-cache/
 speech-services/voice-assets/

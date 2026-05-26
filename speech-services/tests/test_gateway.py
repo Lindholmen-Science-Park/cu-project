@@ -43,7 +43,7 @@ class FakeASRWorker:
             language=item.language or "en",
             duration_ms=1000,
             latency_ms=42,
-            model="Qwen/Qwen3-ASR-0.6B",
+            model="mobiuslabsgmbh/faster-whisper-large-v3-turbo",
             segments=[],
         )
 
@@ -89,12 +89,16 @@ def test_capabilities_include_initial_language_and_model_contract() -> None:
     assert data["stt"]["languages"] == ["en", "sv", "fr", "es"]
     assert data["stt"]["auto_detect"] is True
     assert data["stt"]["streaming"] is False
+    assert data["stt"]["default_engine"] == "whisper"
+    assert data["stt"]["engines"] == ["whisper", "primary"]
     assert data["stt"]["max_duration_s"] == 60
     assert data["stt"]["max_upload_mb"] == 12
-    assert data["stt"]["models"]["sv"] == "Qwen/Qwen3-ASR-1.7B"
-    assert data["stt"]["model_revisions"]["sv"] == "7278e1e70fe206f11671096ffdd38061171dd6e5"
-    assert data["stt"]["fallback_models"]["sv"] == "KBLab/kb-whisper-medium"
-    assert data["stt"]["fallback_model_revisions"]["sv"] == "0abe10b9d7f75d0902656e5c06c5c4d549604dc5"
+    assert data["stt"]["models"]["sv"] == "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
+    assert data["stt"]["model_revisions"]["sv"] == "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf"
+    assert data["stt"]["benchmark_models"]["sv"] == "KBLab/kb-whisper-medium"
+    assert data["stt"]["benchmark_model_revisions"]["sv"] == "0abe10b9d7f75d0902656e5c06c5c4d549604dc5"
+    assert data["stt"]["benchmark_models"]["en"] == "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
+    assert data["stt"]["benchmark_model_revisions"]["en"] == "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf"
     assert data["stt"]["max_active_requests"] == 1
     assert data["stt"]["max_queue_size"] == 2
     assert data["tts"]["languages"] == ["en-US", "sv-SE", "fr-FR", "es-ES"]
@@ -166,6 +170,7 @@ def test_stt_transcription_defaults_to_auto_language_detection() -> None:
     assert worker.items[0].language is None
     assert worker.items[0].content_type == "audio/wav"
     assert worker.items[0].request_id == "req_client"
+    assert worker.items[0].engine == "whisper"
 
 
 def test_stt_transcription_allows_explicit_language_override() -> None:
@@ -181,6 +186,100 @@ def test_stt_transcription_allows_explicit_language_override() -> None:
     assert response.status_code == 200
     assert response.json()["language"] == "sv"
     assert worker.items[0].language == "sv"
+
+
+def test_stt_transcription_routes_explicit_whisper_engine() -> None:
+    primary = FakeASRWorker()
+    whisper = FakeASRWorker(
+        result=STTTranscriptionResponse(
+            id="stt_test",
+            request_id="req_test",
+            status="completed",
+            text="hej varlden",
+            language="sv",
+            duration_ms=1000,
+            latency_ms=77,
+            model="KBLab/kb-whisper-medium",
+            segments=[],
+        )
+    )
+    client = TestClient(create_app(_stub_settings(), asr_workers={"primary": primary, "whisper": whisper}))
+
+    response = client.post(
+        "/speech/v1/stt/transcriptions",
+        data={"language": "sv", "engine": "whisper", "mode": "final"},
+        files={"audio": ("sample.wav", b"fake-audio", "audio/wav")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["model"] == "KBLab/kb-whisper-medium"
+    assert len(primary.items) == 0
+    assert whisper.items[0].engine == "whisper"
+
+
+def test_stt_transcription_routes_explicit_primary_engine() -> None:
+    primary = FakeASRWorker(
+        result=STTTranscriptionResponse(
+            id="stt_test",
+            request_id="req_test",
+            status="completed",
+            text="hello world",
+            language="en",
+            duration_ms=1000,
+            latency_ms=77,
+            model="Qwen/Qwen3-ASR-1.7B",
+            segments=[],
+        )
+    )
+    whisper = FakeASRWorker()
+    client = TestClient(create_app(_stub_settings(), asr_workers={"primary": primary, "whisper": whisper}))
+
+    response = client.post(
+        "/speech/v1/stt/transcriptions",
+        data={"engine": "primary", "mode": "final"},
+        files={"audio": ("sample.wav", b"fake-audio", "audio/wav")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["model"] == "Qwen/Qwen3-ASR-1.7B"
+    assert primary.items[0].engine == "primary"
+    assert len(whisper.items) == 0
+
+
+def test_stt_transcription_rejects_unsupported_engine() -> None:
+    client = TestClient(create_app(_stub_settings(), asr_worker=FakeASRWorker()))
+
+    response = client.post(
+        "/speech/v1/stt/transcriptions",
+        data={"engine": "fallback", "mode": "final"},
+        files={"audio": ("sample.wav", b"fake-audio", "audio/wav")},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "unsupported_engine"
+
+
+def test_stt_transcription_does_not_automatically_fallback_when_default_whisper_fails() -> None:
+    primary = FakeASRWorker()
+    whisper = FakeASRWorker(
+        error=SpeechServiceError(
+            status_code=503,
+            code="model_unavailable",
+            message="Speech recognition model is not loaded.",
+        )
+    )
+    client = TestClient(create_app(_stub_settings(), asr_workers={"primary": primary, "whisper": whisper}))
+
+    response = client.post(
+        "/speech/v1/stt/transcriptions",
+        data={"mode": "final"},
+        files={"audio": ("sample.wav", b"fake-audio", "audio/wav")},
+    )
+
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "model_unavailable"
+    assert len(primary.items) == 0
+    assert len(whisper.items) == 1
 
 
 def test_stt_transcription_treats_auto_language_as_omitted() -> None:

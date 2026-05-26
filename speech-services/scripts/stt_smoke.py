@@ -46,6 +46,7 @@ def _custom_sample(spec: str) -> tuple[str, bytes, str]:
 
 def _post(
     endpoint: str,
+    engine: str | None,
     expected_language: str,
     audio_bytes: bytes,
     content_type: str,
@@ -53,6 +54,8 @@ def _post(
 ) -> dict[str, Any]:
     files = {"audio": ("sample", audio_bytes, content_type)}
     data = {"mode": "final"}
+    if engine:
+        data["engine"] = engine
     if language_mode == "forced":
         data["language"] = expected_language
     response = httpx.post(endpoint, data=data, files=files, timeout=180)
@@ -61,6 +64,7 @@ def _post(
     except Exception:
         payload = {"text": response.text}
     return {
+        "engine": engine,
         "expected_language": expected_language,
         "status_code": response.status_code,
         "ok": response.status_code == 200,
@@ -93,20 +97,24 @@ def main() -> int:
         default="auto",
         help="Use Qwen language auto-detection or force the expected sample language.",
     )
+    parser.add_argument(
+        "--engine",
+        help="Optional speech recognition engine. Omit to use the gateway default production engine.",
+    )
     args = parser.parse_args()
 
     results = []
     if args.source == "fleurs":
         for language in ("en", "sv", "fr", "es"):
             audio_bytes, content_type = _fleurs_sample(language)
-            results.append(_post(args.endpoint, language, audio_bytes, content_type, args.language_mode))
+            results.append(_post(args.endpoint, args.engine, language, audio_bytes, content_type, args.language_mode))
     else:
         if not args.sample:
             print("custom source requires at least one --sample language=/path/audio input")
             return 2
         for sample in args.sample:
             language, audio_bytes, content_type = _custom_sample(sample)
-            results.append(_post(args.endpoint, language, audio_bytes, content_type, args.language_mode))
+            results.append(_post(args.endpoint, args.engine, language, audio_bytes, content_type, args.language_mode))
 
     ok = all(item["ok"] for item in results)
     print(json.dumps({"ok": ok, "results": results}, indent=2, ensure_ascii=True))

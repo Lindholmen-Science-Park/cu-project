@@ -10,9 +10,9 @@ from .worker import TranscriptionInput
 
 
 class RemoteASRWorker:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, base_url: str | None = None):
         self._settings = settings
-        self._base_url = settings.asr_service_url.rstrip("/")
+        self._base_url = (base_url or settings.asr_service_url).rstrip("/")
 
     def status(self) -> ComponentStatus:
         try:

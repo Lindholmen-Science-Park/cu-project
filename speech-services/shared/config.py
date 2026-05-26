@@ -34,6 +34,32 @@ def _bool_env(name: str, default: bool) -> bool:
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _env(name: str, default: str) -> str:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw
+
+
+def _asr_benchmark_model_env(language: str, default: str) -> str:
+    legacy = os.getenv(f"SPEECH_ASR_FALLBACK_{language.upper()}")
+    return _env(f"SPEECH_ASR_BENCHMARK_{language.upper()}", legacy or default)
+
+
+def _asr_benchmark_revision_env(language: str, default: str) -> str:
+    legacy = os.getenv(f"SPEECH_ASR_FALLBACK_{language.upper()}_REVISION")
+    return _env(f"SPEECH_ASR_BENCHMARK_{language.upper()}_REVISION", legacy or default)
+
+
+def _normalized_asr_engine(engine: str) -> str:
+    normalized = engine.strip().lower()
+    if normalized in {"", "whisper"}:
+        return "whisper"
+    if normalized in {"primary", "qwen"}:
+        return "primary"
+    return normalized
+
+
 @dataclass(frozen=True)
 class Settings:
     service_name: str = "goteverse-speech-services"
@@ -64,11 +90,23 @@ class Settings:
     asr_max_active_requests: int = field(default_factory=lambda: _int_env("SPEECH_ASR_MAX_ACTIVE_REQUESTS", 1))
     asr_max_queue_size: int = field(default_factory=lambda: _int_env("SPEECH_ASR_MAX_QUEUE_SIZE", 2))
     asr_worker_mode: str = field(default_factory=lambda: os.getenv("SPEECH_ASR_WORKER", "remote"))
+    asr_default_engine: str = field(default_factory=lambda: os.getenv("SPEECH_ASR_DEFAULT_ENGINE", "whisper"))
     asr_service_url: str = field(default_factory=lambda: os.getenv("SPEECH_ASR_SERVICE_URL", "http://127.0.0.1:8091"))
+    asr_primary_service_url: str = field(
+        default_factory=lambda: os.getenv(
+            "SPEECH_ASR_PRIMARY_SERVICE_URL",
+            os.getenv("SPEECH_ASR_SERVICE_URL", "http://127.0.0.1:8091"),
+        )
+    )
+    asr_whisper_service_url: str = field(
+        default_factory=lambda: os.getenv("SPEECH_ASR_WHISPER_SERVICE_URL", "http://127.0.0.1:8092")
+    )
     asr_host: str = field(default_factory=lambda: os.getenv("SPEECH_ASR_HOST", "127.0.0.1"))
     asr_port: int = field(default_factory=lambda: _int_env("SPEECH_ASR_PORT", 8091))
+    asr_whisper_port: int = field(default_factory=lambda: _int_env("SPEECH_ASR_WHISPER_PORT", 8092))
     asr_request_timeout_s: float = field(default_factory=lambda: _float_env("SPEECH_ASR_REQUEST_TIMEOUT_S", 120.0))
     asr_status_timeout_s: float = field(default_factory=lambda: _float_env("SPEECH_ASR_STATUS_TIMEOUT_S", 1.0))
+    asr_engine: str = field(default_factory=lambda: os.getenv("SPEECH_ASR_ENGINE", "whisper"))
     asr_active_model: str = field(default_factory=lambda: os.getenv("SPEECH_ASR_ACTIVE_MODEL", "small"))
     asr_model_cache_dir: str = field(default_factory=lambda: os.getenv("SPEECH_ASR_MODEL_CACHE_DIR", "model-cache"))
     asr_backend: str = field(default_factory=lambda: os.getenv("SPEECH_ASR_BACKEND", "transformers"))
@@ -83,6 +121,19 @@ class Settings:
     asr_vad_min_speech_ms: int = field(default_factory=lambda: _int_env("SPEECH_ASR_VAD_MIN_SPEECH_MS", 150))
     asr_vad_min_silence_ms: int = field(default_factory=lambda: _int_env("SPEECH_ASR_VAD_MIN_SILENCE_MS", 800))
     asr_vad_speech_pad_ms: int = field(default_factory=lambda: _int_env("SPEECH_ASR_VAD_SPEECH_PAD_MS", 300))
+    asr_whisper_device: str = field(default_factory=lambda: os.getenv("SPEECH_ASR_WHISPER_DEVICE", "cuda"))
+    asr_whisper_compute_type: str = field(
+        default_factory=lambda: os.getenv("SPEECH_ASR_WHISPER_COMPUTE_TYPE", "float16")
+    )
+    asr_whisper_cpu_threads: int = field(default_factory=lambda: _int_env("SPEECH_ASR_WHISPER_CPU_THREADS", 0))
+    asr_whisper_num_workers: int = field(default_factory=lambda: _int_env("SPEECH_ASR_WHISPER_NUM_WORKERS", 1))
+    asr_whisper_beam_size: int = field(default_factory=lambda: _int_env("SPEECH_ASR_WHISPER_BEAM_SIZE", 5))
+    asr_whisper_default_language: str = field(
+        default_factory=lambda: os.getenv("SPEECH_ASR_WHISPER_DEFAULT_LANGUAGE", "en")
+    )
+    asr_whisper_use_language_models: bool = field(
+        default_factory=lambda: _bool_env("SPEECH_ASR_WHISPER_USE_LANGUAGE_MODELS", False)
+    )
     tts_max_active_requests: int = field(default_factory=lambda: _int_env("SPEECH_TTS_MAX_ACTIVE_REQUESTS", 1))
     tts_max_queue_size: int = field(default_factory=lambda: _int_env("SPEECH_TTS_MAX_QUEUE_SIZE", 4))
     cache_dir: str = field(default_factory=lambda: os.getenv("SPEECH_CACHE_DIR", ".cache/speech"))
@@ -102,31 +153,31 @@ class Settings:
             "5eb144179a02acc5e5ba31e748d22b0cf3e303b0",
         )
     )
-    asr_fallback_models: dict[str, str] = field(
+    asr_benchmark_models: dict[str, str] = field(
         default_factory=lambda: {
-            "sv": os.getenv("SPEECH_ASR_FALLBACK_SV", "KBLab/kb-whisper-medium"),
-            "en": os.getenv("SPEECH_ASR_FALLBACK_EN", "openai/whisper-large-v3-turbo"),
-            "fr": os.getenv("SPEECH_ASR_FALLBACK_FR", "openai/whisper-large-v3-turbo"),
-            "es": os.getenv("SPEECH_ASR_FALLBACK_ES", "openai/whisper-large-v3-turbo"),
+            "sv": _asr_benchmark_model_env("sv", "KBLab/kb-whisper-medium"),
+            "en": _asr_benchmark_model_env("en", "mobiuslabsgmbh/faster-whisper-large-v3-turbo"),
+            "fr": _asr_benchmark_model_env("fr", "mobiuslabsgmbh/faster-whisper-large-v3-turbo"),
+            "es": _asr_benchmark_model_env("es", "mobiuslabsgmbh/faster-whisper-large-v3-turbo"),
         }
     )
-    asr_fallback_revisions: dict[str, str] = field(
+    asr_benchmark_revisions: dict[str, str] = field(
         default_factory=lambda: {
-            "sv": os.getenv(
-                "SPEECH_ASR_FALLBACK_SV_REVISION",
+            "sv": _asr_benchmark_revision_env(
+                "sv",
                 "0abe10b9d7f75d0902656e5c06c5c4d549604dc5",
             ),
-            "en": os.getenv(
-                "SPEECH_ASR_FALLBACK_EN_REVISION",
-                "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+            "en": _asr_benchmark_revision_env(
+                "en",
+                "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
             ),
-            "fr": os.getenv(
-                "SPEECH_ASR_FALLBACK_FR_REVISION",
-                "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+            "fr": _asr_benchmark_revision_env(
+                "fr",
+                "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
             ),
-            "es": os.getenv(
-                "SPEECH_ASR_FALLBACK_ES_REVISION",
-                "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+            "es": _asr_benchmark_revision_env(
+                "es",
+                "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
             ),
         }
     )
@@ -144,11 +195,27 @@ class Settings:
 
     @property
     def asr_models_by_language(self) -> dict[str, str]:
+        if _normalized_asr_engine(self.asr_default_engine) == "whisper":
+            if self.asr_whisper_use_language_models:
+                return dict(self.asr_benchmark_models)
+            default_language = self.asr_whisper_default_language.strip().lower() or "en"
+            model = self.asr_benchmark_models.get(default_language, self.asr_benchmark_models["en"])
+            return dict.fromkeys(self.stt_languages, model)
         return dict.fromkeys(self.stt_languages, self.asr_primary_model)
 
     @property
     def asr_model_revisions_by_language(self) -> dict[str, str]:
+        if _normalized_asr_engine(self.asr_default_engine) == "whisper":
+            if self.asr_whisper_use_language_models:
+                return dict(self.asr_benchmark_revisions)
+            default_language = self.asr_whisper_default_language.strip().lower() or "en"
+            revision = self.asr_benchmark_revisions.get(default_language, self.asr_benchmark_revisions["en"])
+            return dict.fromkeys(self.stt_languages, revision)
         return dict.fromkeys(self.stt_languages, self.asr_primary_revision)
+
+    @property
+    def asr_available_engines(self) -> list[str]:
+        return ["whisper", "primary"]
 
     @property
     def active_asr_model_id(self) -> str:

@@ -35,6 +35,9 @@ def to_api_language(language: str, fallback: str | None = None) -> str:
     normalized = (language or "").strip()
     for part in normalized.split(","):
         part = part.strip()
+        primary = part.lower().replace("_", "-").split("-", 1)[0]
+        if primary in API_TO_QWEN_LANGUAGE:
+            return primary
         canonical = part[:1].upper() + part[1:].lower() if part else ""
         if canonical in QWEN_TO_API_LANGUAGE:
             return QWEN_TO_API_LANGUAGE[canonical]

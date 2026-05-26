@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 SpeechErrorCode = Literal[
     "unsupported_language",
+    "unsupported_engine",
     "unsupported_voice",
     "unsupported_format",
     "audio_decode_failed",

@@ -99,6 +99,8 @@ def main() -> int:
         checks = [
             _ctranslate2_cuda(),
             _import_module("faster_whisper"),
+            _import_module("fastapi"),
+            _import_module("uvicorn"),
         ]
     elif profile == "tts-chatterbox":
         checks = [
