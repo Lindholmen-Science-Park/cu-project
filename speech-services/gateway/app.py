@@ -3,12 +3,13 @@ from __future__ import annotations
 import time
 import uuid
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 
-from asr import StubASRWorker
+from asr import RemoteASRWorker, StubASRWorker, TranscriptionInput
 from shared.config import Settings, load_settings
+from shared.errors import SpeechServiceError, speech_error_response
 from shared.logging import configure_logging, get_logger, reset_request_id, set_request_id
 from shared.metrics import MetricsRegistry
 from shared.models import (
@@ -16,12 +17,32 @@ from shared.models import (
     LiveHealthResponse,
     ReadyHealthResponse,
     STTCapabilities,
+    STTTranscriptionResponse,
     TTSCapabilities,
 )
 from tts import StubTTSWorker
 
+SUPPORTED_AUDIO_CONTENT_TYPES = {
+    "audio/webm",
+    "audio/ogg",
+    "audio/opus",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/wave",
+    "audio/mp4",
+    "audio/aac",
+    "audio/x-m4a",
+    "application/octet-stream",
+}
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+
+def _asr_worker(settings: Settings):
+    if settings.asr_worker_mode == "stub":
+        return StubASRWorker(settings)
+    return RemoteASRWorker(settings)
+
+
+def create_app(settings: Settings | None = None, asr_worker=None, tts_worker=None) -> FastAPI:
     settings = settings or load_settings()
     configure_logging(settings.log_level)
     logger = get_logger("gateway.app")
@@ -36,8 +57,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.state.settings = settings
     app.state.metrics = MetricsRegistry()
-    app.state.asr_worker = StubASRWorker(settings)
-    app.state.tts_worker = StubTTSWorker(settings)
+    app.state.asr_worker = asr_worker or _asr_worker(settings)
+    app.state.tts_worker = tts_worker or StubTTSWorker(settings)
 
     app.add_middleware(
         CORSMiddleware,
@@ -100,7 +121,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @app.get(f"{prefix}/capabilities", response_model=CapabilitiesResponse)
-    async def capabilities() -> CapabilitiesResponse:
+    async def capabilities(request: Request) -> CapabilitiesResponse:
+        asr_status = request.app.state.asr_worker.status()
         return CapabilitiesResponse(
             stt=STTCapabilities(
                 languages=list(settings.stt_languages),
@@ -113,7 +135,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 fallback_model_revisions=settings.asr_fallback_revisions,
                 max_active_requests=settings.asr_max_active_requests,
                 max_queue_size=settings.asr_max_queue_size,
-                status="stub",
+                status=asr_status.status,
             ),
             tts=TTSCapabilities(
                 languages=list(settings.tts_languages),
@@ -131,13 +153,74 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ),
         )
 
+    @app.post(f"{prefix}/stt/transcriptions", response_model=STTTranscriptionResponse)
+    async def stt_transcriptions(
+        request: Request,
+        audio: UploadFile = File(...),
+        language: str = Form(...),
+        mode: str = Form("final"),
+        request_id: str | None = Form(None),
+    ):
+        request_id = request_id or request.headers.get(settings.request_id_header) or f"stt_{uuid.uuid4().hex}"
+        language = (language or "").strip().lower()
+        if language not in settings.stt_languages:
+            return speech_error_response(
+                status_code=400,
+                code="unsupported_language",
+                message="Unsupported speech recognition language.",
+            )
+
+        if mode != "final":
+            return speech_error_response(
+                status_code=400,
+                code="unsupported_format",
+                message="Only final transcription uploads are supported.",
+            )
+
+        content_type = (audio.content_type or "application/octet-stream").split(";", 1)[0].strip().lower()
+        if content_type not in SUPPORTED_AUDIO_CONTENT_TYPES:
+            return speech_error_response(
+                status_code=415,
+                code="unsupported_format",
+                message="Unsupported audio format.",
+            )
+
+        audio_bytes = await audio.read()
+        max_upload_bytes = settings.stt_max_upload_mb * 1024 * 1024
+        if len(audio_bytes) > max_upload_bytes:
+            return speech_error_response(
+                status_code=413,
+                code="payload_too_large",
+                message="Audio upload is too large.",
+            )
+
+        try:
+            result = await request.app.state.asr_worker.transcribe(
+                TranscriptionInput(
+                    audio_bytes=audio_bytes,
+                    content_type=content_type,
+                    language=language,
+                    request_id=request_id,
+                    mode=mode,
+                )
+            )
+            return result
+        except SpeechServiceError as exc:
+            return speech_error_response(
+                status_code=exc.status_code,
+                code=exc.code,
+                message=exc.message,
+                retry_after_ms=exc.retry_after_ms,
+            )
+
     @app.get(f"{prefix}/metrics", response_class=PlainTextResponse)
     async def metrics(request: Request) -> PlainTextResponse:
         registry: MetricsRegistry = request.app.state.metrics
-        return PlainTextResponse(
-            registry.render_prometheus(),
-            media_type="text/plain; version=0.0.4",
-        )
+        text = registry.render_prometheus(include_asr=False)
+        asr_worker = request.app.state.asr_worker
+        if hasattr(asr_worker, "metrics_text"):
+            text += await asr_worker.metrics_text()
+        return PlainTextResponse(text, media_type="text/plain; version=0.0.4")
 
     return app
 

@@ -20,6 +20,20 @@ def _int_env(name: str, default: int) -> int:
     return int(raw)
 
 
+def _float_env(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    return float(raw)
+
+
+def _bool_env(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
 @dataclass(frozen=True)
 class Settings:
     service_name: str = "goteverse-speech-services"
@@ -56,6 +70,50 @@ class Settings:
     )
     asr_max_queue_size: int = field(
         default_factory=lambda: _int_env("SPEECH_ASR_MAX_QUEUE_SIZE", 2)
+    )
+    asr_worker_mode: str = field(default_factory=lambda: os.getenv("SPEECH_ASR_WORKER", "remote"))
+    asr_service_url: str = field(
+        default_factory=lambda: os.getenv("SPEECH_ASR_SERVICE_URL", "http://127.0.0.1:8091")
+    )
+    asr_host: str = field(default_factory=lambda: os.getenv("SPEECH_ASR_HOST", "127.0.0.1"))
+    asr_port: int = field(default_factory=lambda: _int_env("SPEECH_ASR_PORT", 8091))
+    asr_request_timeout_s: float = field(
+        default_factory=lambda: _float_env("SPEECH_ASR_REQUEST_TIMEOUT_S", 120.0)
+    )
+    asr_status_timeout_s: float = field(
+        default_factory=lambda: _float_env("SPEECH_ASR_STATUS_TIMEOUT_S", 1.0)
+    )
+    asr_active_model: str = field(
+        default_factory=lambda: os.getenv("SPEECH_ASR_ACTIVE_MODEL", "small")
+    )
+    asr_model_cache_dir: str = field(
+        default_factory=lambda: os.getenv("SPEECH_ASR_MODEL_CACHE_DIR", "model-cache")
+    )
+    asr_backend: str = field(default_factory=lambda: os.getenv("SPEECH_ASR_BACKEND", "transformers"))
+    asr_qwen_dtype: str = field(default_factory=lambda: os.getenv("SPEECH_ASR_QWEN_DTYPE", "bfloat16"))
+    asr_qwen_max_inference_batch_size: int = field(
+        default_factory=lambda: _int_env("SPEECH_ASR_QWEN_MAX_INFERENCE_BATCH_SIZE", 1)
+    )
+    asr_qwen_max_new_tokens: int = field(
+        default_factory=lambda: _int_env("SPEECH_ASR_QWEN_MAX_NEW_TOKENS", 512)
+    )
+    asr_load_model_on_startup: bool = field(
+        default_factory=lambda: _bool_env("SPEECH_ASR_LOAD_MODEL_ON_STARTUP", True)
+    )
+    asr_vad_enabled: bool = field(
+        default_factory=lambda: _bool_env("SPEECH_ASR_VAD_ENABLED", True)
+    )
+    asr_vad_threshold: float = field(
+        default_factory=lambda: _float_env("SPEECH_ASR_VAD_THRESHOLD", 0.35)
+    )
+    asr_vad_min_speech_ms: int = field(
+        default_factory=lambda: _int_env("SPEECH_ASR_VAD_MIN_SPEECH_MS", 150)
+    )
+    asr_vad_min_silence_ms: int = field(
+        default_factory=lambda: _int_env("SPEECH_ASR_VAD_MIN_SILENCE_MS", 800)
+    )
+    asr_vad_speech_pad_ms: int = field(
+        default_factory=lambda: _int_env("SPEECH_ASR_VAD_SPEECH_PAD_MS", 300)
     )
     tts_max_active_requests: int = field(
         default_factory=lambda: _int_env("SPEECH_TTS_MAX_ACTIVE_REQUESTS", 1)
@@ -137,6 +195,18 @@ class Settings:
     @property
     def asr_model_revisions_by_language(self) -> dict[str, str]:
         return {language: self.asr_primary_revision for language in self.stt_languages}
+
+    @property
+    def active_asr_model_id(self) -> str:
+        if self.asr_active_model == "primary":
+            return self.asr_primary_model
+        return self.asr_small_model
+
+    @property
+    def active_asr_model_revision(self) -> str:
+        if self.asr_active_model == "primary":
+            return self.asr_primary_revision
+        return self.asr_small_revision
 
     @property
     def tts_voice_capabilities(self) -> list[dict[str, str]]:

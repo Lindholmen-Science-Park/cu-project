@@ -84,6 +84,9 @@ def main() -> int:
             _import_module("qwen_asr"),
             _import_module("qwen_omni_utils"),
             _import_module("transformers"),
+            _import_module("silero_vad"),
+            _import_module("onnxruntime"),
+            _import_module("datasets"),
         ]
     elif profile == "asr-qwen-vllm":
         checks = [

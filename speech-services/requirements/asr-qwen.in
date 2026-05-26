@@ -5,3 +5,9 @@
 #   uv pip install --python .venv-asr-qwen/bin/python --torch-backend cu128 -r requirements/asr-qwen.in
 qwen-asr
 torchvision
+fastapi
+uvicorn[standard]
+python-multipart
+silero-vad
+onnxruntime
+datasets[audio]

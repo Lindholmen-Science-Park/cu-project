@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from shared.config import Settings
-from shared.models import ComponentStatus
+from shared.models import ComponentStatus, STTTranscriptionResponse
 
 
 @dataclass(frozen=True)
@@ -32,7 +32,7 @@ class ASRWorker(Protocol):
         """Return current ASR worker readiness state."""
         ...
 
-    async def transcribe(self, item: TranscriptionInput) -> TranscriptionResult:
+    async def transcribe(self, item: TranscriptionInput) -> STTTranscriptionResponse:
         """Transcribe final-upload audio."""
         ...
 
@@ -66,5 +66,5 @@ class StubASRWorker:
             },
         )
 
-    async def transcribe(self, item: TranscriptionInput) -> TranscriptionResult:
+    async def transcribe(self, item: TranscriptionInput) -> STTTranscriptionResponse:
         raise NotImplementedError("ASR model inference is not wired in this skeleton.")

@@ -66,3 +66,15 @@ class TTSCapabilities(BaseModel):
 class CapabilitiesResponse(BaseModel):
     stt: STTCapabilities
     tts: TTSCapabilities
+
+
+class STTTranscriptionResponse(BaseModel):
+    id: str
+    request_id: str
+    status: Literal["completed"]
+    text: str
+    language: str
+    duration_ms: int
+    latency_ms: int
+    model: str
+    segments: list[dict[str, Any]] = Field(default_factory=list)

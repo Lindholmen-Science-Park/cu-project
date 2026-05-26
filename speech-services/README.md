@@ -5,7 +5,8 @@ These services run outside Omniverse Kit. The browser will call `/speech/v1`
 directly, then submit final transcripts through the existing `ai.agent.request`
 text event.
 
-This skeleton intentionally does not install or run ASR/TTS models yet.
+Phase 3 adds the first local STT route. Qwen3-ASR runs in a separate ASR
+process; the gateway keeps the browser-facing `/speech/v1` API stable.
 
 ## Local Environment
 
@@ -19,6 +20,7 @@ Current local assumptions:
 - Chatterbox runtime Python: 3.14, isolated by `scripts/sync_runtime_env.sh`
 - Package/environment manager: `uv`
 - Gateway port: `8088`
+- ASR sidecar port: `8091`
 - Frontend dev origin: `http://localhost:5173`
 - Future RTX 5070 Ti model testing should use recent NVIDIA drivers and
   CUDA 12.8-compatible PyTorch/runtime builds.
@@ -33,7 +35,7 @@ uv sync --all-groups
 Run the gateway:
 
 ```bash
-uv run uvicorn gateway.app:app --reload --host 127.0.0.1 --port 8088
+scripts/run_gateway.sh
 ```
 
 Check the skeleton API:
@@ -43,6 +45,63 @@ curl http://127.0.0.1:8088/speech/v1/health/live
 curl http://127.0.0.1:8088/speech/v1/health/ready
 curl http://127.0.0.1:8088/speech/v1/capabilities
 curl http://127.0.0.1:8088/speech/v1/metrics
+```
+
+## Local STT
+
+Install or update the Qwen runtime profile:
+
+```bash
+scripts/sync_runtime_env.sh asr-qwen
+```
+
+Download the pinned Qwen3-ASR models into ignored `model-cache/`:
+
+```bash
+.venv-asr-qwen/bin/python scripts/download_qwen_asr_models.py --model all
+```
+
+Run the ASR sidecar with the 0.6B model first:
+
+```bash
+SPEECH_ASR_ACTIVE_MODEL=small scripts/run_asr_qwen.sh
+```
+
+In another shell, run the gateway:
+
+```bash
+scripts/run_gateway.sh
+```
+
+Run public FLEURS smoke samples through the gateway:
+
+```bash
+.venv-asr-qwen/bin/python scripts/stt_smoke.py --source fleurs
+```
+
+Run your own recordings through the same route:
+
+```bash
+.venv-asr-qwen/bin/python scripts/stt_smoke.py --source custom \
+  --sample en=/path/to/en.wav \
+  --sample sv=/path/to/sv.webm \
+  --sample fr=/path/to/fr.wav \
+  --sample es=/path/to/es.wav
+```
+
+After the 0.6B route works, repeat the ASR sidecar run with:
+
+```bash
+SPEECH_ASR_ACTIVE_MODEL=primary scripts/run_asr_qwen.sh
+```
+
+The public STT endpoint is:
+
+```bash
+curl -X POST http://127.0.0.1:8088/speech/v1/stt/transcriptions \
+  -F language=sv \
+  -F mode=final \
+  -F audio=@sample.wav
 ```
 
 Create and smoke-test the local runtime profiles:
@@ -71,7 +130,7 @@ Exact package versions from the local setup are recorded in:
 ```text
 speech-services/
   gateway/      public /speech/v1 FastAPI app
-  asr/          ASR worker interface and stub
+  asr/          ASR worker interface, gateway client, Qwen sidecar app
   tts/          TTS worker interface and stub
   shared/       config, logging, metrics, response models
   benchmarks/   future quality/latency benchmark harness
@@ -90,7 +149,7 @@ or checksums in documentation before production use.
 
 Initial model candidates to wire later:
 
-- STT primary: Qwen3-ASR
+- STT primary: Qwen3-ASR 0.6B first, then Qwen3-ASR 1.7B
 - STT fallbacks/baselines: KB-Whisper and Whisper large-v3-turbo
 - TTS primary: Chatterbox Multilingual
 - TTS fallback: Piper
