@@ -63,6 +63,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 
 ## Interactions & Content
 
+- **Content Media System (CMS) refactor plan** (engine vs CMS data split, manifest schema, placement anchor/transform/geo, merge pipeline, `enabled`, phased rollout — **status: PLAN, pre-implementation**) → `content-media-system.mdc`
 - **Interactions framework** (spatial triggers, click detection, Collider convention, overlays, `interactions.json`; Kit code under `services/kit_services/` + `config_loader` package) → `interactions.mdc`
 - **NPC avatar interactions** (face-player rotation, chat overlay, avatar images, data-driven NPCs) → `interactions-avatars.mdc`
 - **Map markers** (bird's eye markers, spawn point teleport, projectable style) → `map-markers.mdc`
