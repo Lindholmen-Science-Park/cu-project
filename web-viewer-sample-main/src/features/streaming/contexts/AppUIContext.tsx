@@ -2,6 +2,15 @@ import React, { createContext, useContext, useState, useCallback, useRef, useEff
 import { useNavigation } from './NavigationContext';
 import { useStream } from './StreamContext';
 import { useEnvironment } from './EnvironmentContext';
+import { sendMessage } from '../messaging';
+
+/** Slider baseline (1.0× = tuned default bird-eye pan/rotate feel). */
+export const BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT = 1.0;
+
+/** Dev/runtime tune sent to Kit (1.0 = product default baked in mover / ROTATE_DEG_PER_PX). */
+export function birdEyeMapSpeedDisplayToApplied(displayMultiplier: number): number {
+    return Math.max(0.1, Math.min(3.0, displayMultiplier));
+}
 
 /** Stable interaction id of the bird-eye arena map marker (see `interactions.json`). */
 const ARENA_MAP_MARKER_ID = 'map_marker_arena';
@@ -12,6 +21,12 @@ export interface AppUIContextType {
     handleOnboardingDone: () => void;
     invertTouchLook: boolean;
     handleInvertTouchLookToggle: () => void;
+    /** Dev: bird-eye drag-pan slider (1.0× = tuned default; Kit runtime multiplier). */
+    birdEyePanSpeedMultiplier: number;
+    /** Dev: bird-eye map rotation slider value (same mapping). */
+    birdEyeRotateSpeedMultiplier: number;
+    handleBirdEyePanSpeedChange: (multiplier: number) => void;
+    handleBirdEyeRotateSpeedChange: (multiplier: number) => void;
     availableScenes: Array<{ id: string; label: string }>;
     setAvailableScenes: React.Dispatch<React.SetStateAction<Array<{ id: string; label: string }>>>;
     viewportCaptureStatus: 'idle' | 'capturing';
@@ -68,6 +83,51 @@ export function AppUIProvider({ isViewer, children }: {
 
     const [invertTouchLook, setInvertTouchLook] = useState(true);
     const handleInvertTouchLookToggle = useCallback(() => setInvertTouchLook(prev => !prev), []);
+
+    const [birdEyePanSpeedMultiplier, setBirdEyePanSpeedMultiplier] = useState(
+        BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT,
+    );
+    const [birdEyeRotateSpeedMultiplier, setBirdEyeRotateSpeedMultiplier] = useState(
+        BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT,
+    );
+
+    const sendBirdEyeMapSpeedTuning = useCallback((panDisplay: number, rotateDisplay: number) => {
+        sendMessage('birdEyePanSpeedTune', {
+            multiplier: birdEyeMapSpeedDisplayToApplied(panDisplay),
+        });
+        sendMessage('birdEyeYawSpeedTune', {
+            multiplier: birdEyeMapSpeedDisplayToApplied(rotateDisplay),
+        });
+    }, []);
+
+    const handleBirdEyePanSpeedChange = useCallback((displayMultiplier: number) => {
+        const d = Math.max(0.1, Math.min(3.0, displayMultiplier));
+        setBirdEyePanSpeedMultiplier(d);
+        if (stream.streamReady) {
+            sendMessage('birdEyePanSpeedTune', { multiplier: birdEyeMapSpeedDisplayToApplied(d) });
+        }
+    }, [stream.streamReady]);
+
+    const handleBirdEyeRotateSpeedChange = useCallback((displayMultiplier: number) => {
+        const d = Math.max(0.1, Math.min(3.0, displayMultiplier));
+        setBirdEyeRotateSpeedMultiplier(d);
+        if (stream.streamReady) {
+            sendMessage('birdEyeYawSpeedTune', { multiplier: birdEyeMapSpeedDisplayToApplied(d) });
+        }
+    }, [stream.streamReady]);
+
+    const prevStreamReadyRef = useRef(false);
+    useEffect(() => {
+        if (stream.streamReady && !prevStreamReadyRef.current) {
+            setBirdEyePanSpeedMultiplier(BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT);
+            setBirdEyeRotateSpeedMultiplier(BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT);
+            sendBirdEyeMapSpeedTuning(
+                BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT,
+                BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT,
+            );
+        }
+        prevStreamReadyRef.current = stream.streamReady;
+    }, [stream.streamReady, sendBirdEyeMapSpeedTuning]);
 
     const [availableScenes, setAvailableScenes] = useState<{ id: string; label: string }[]>([]);
     const [viewportCaptureStatus, setViewportCaptureStatus] = useState<'idle' | 'capturing'>('idle');
@@ -221,6 +281,8 @@ export function AppUIProvider({ isViewer, children }: {
         isViewer,
         onboardingVisible, handleOnboardingDone,
         invertTouchLook, handleInvertTouchLookToggle,
+        birdEyePanSpeedMultiplier, birdEyeRotateSpeedMultiplier,
+        handleBirdEyePanSpeedChange, handleBirdEyeRotateSpeedChange,
         availableScenes, setAvailableScenes,
         viewportCaptureStatus, setViewportCaptureStatus,
         seatArrivalCelebrationVisible, setSeatArrivalCelebrationVisible,
@@ -239,6 +301,8 @@ export function AppUIProvider({ isViewer, children }: {
         isViewer,
         onboardingVisible, handleOnboardingDone,
         invertTouchLook, handleInvertTouchLookToggle,
+        birdEyePanSpeedMultiplier, birdEyeRotateSpeedMultiplier,
+        handleBirdEyePanSpeedChange, handleBirdEyeRotateSpeedChange,
         availableScenes, viewportCaptureStatus,
         seatArrivalCelebrationVisible, seatArrivalLabel,
         seatForceExpandSignal, seatPanelStickyOpen, seatPanelDraft,

@@ -65,7 +65,8 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         const ZOOM_MIN = 1.0;
         const ZOOM_MAX = 4.0;
         const ZOOM_WHEEL_STEP = 0.12;
-        const ROTATE_DEG_PER_PX = 0.4;
+        // Tuned default: half of legacy 0.4°/px (runtime tune via birdEyeYawSpeedTune).
+        const ROTATE_DEG_PER_PX = 0.2;
         let activePointerId: number | null = null;
         let startX = 0;
         let startY = 0;

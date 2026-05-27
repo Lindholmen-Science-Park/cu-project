@@ -87,6 +87,12 @@ class BirdEyeYawService:
             d = float(delta_deg)
         except (TypeError, ValueError):
             return
+        try:
+            tune = float(getattr(self._h, "_bird_eye_yaw_speed_multiplier", 1.0) or 1.0)
+            tune = max(0.1, min(3.0, tune))
+            d *= tune
+        except Exception:
+            pass
         if abs(d) <= 1e-6:
             return
         self._queued_delta_deg += d

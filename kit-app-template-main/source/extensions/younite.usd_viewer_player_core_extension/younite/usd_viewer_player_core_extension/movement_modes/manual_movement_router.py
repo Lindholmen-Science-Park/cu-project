@@ -61,6 +61,7 @@ class ManualMovementRouter:
                 dt=float(dt),
                 speed_multiplier=float(getattr(h, "_movement_speed_multiplier", 1.0)),
                 fallback_yaw_deg=float(fallback_yaw),
+                pan_gesture_multiplier=float(getattr(h, "_bird_eye_pan_gesture_multiplier", 1.0)),
             )
             if handled:
                 return

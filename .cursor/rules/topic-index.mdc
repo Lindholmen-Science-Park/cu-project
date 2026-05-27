@@ -23,7 +23,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Turn-by-turn navigation** (polyline guide, RDP simplification, turn detection, seat pill) → `navigation-turn-by-turn.mdc`
 - **Route measurement** (distance/time, move-to-x, routes to exits) → `route-measurement.mdc`
 - **Bird's-eye route overlay** (NavMesh path → RDP → per-frame projection → SVG polyline, corridor waypoint support) → `bird-eye-route.mdc`
-- **Bird-eye map controls** (drag-pan "grab the world", cinematic camera tilt while panels are open, endpoint icon swap, inert-backdrop rule, `birdEyePanFocusWorld` pan-to-target) → `bird-eye-map-controls.mdc`
+- **Bird-eye map controls** (drag-pan "grab the world", map rotation, tuned pan/rotate constants + dev speed sliders, cinematic tilt while panels open, inert-backdrop rule, `birdEyePanFocusWorld`) → `bird-eye-map-controls.mdc`
 - **Live transit overlay** (Västtrafik Planera Resa v4 `/positions`, USD cubes, `transitLiveOverlayStatus` + dev vehicle list, `TRANSIT_LIVE_*` env; Kit: `younite.open_data_live_extension`) → `transit-live-overlay.mdc`
 - **OSM POI overlay (baked)** (`export_osm_pois.py`, `osm_pois_gbg.json`, dev IoT category toggle + `iotOsmPois*` markers; web uses shared `iotShared` list shell on mobile; complements live transit with static stops) → `osm-poi-overlay.mdc`
 - **Bird-eye pin anywhere** (focalLength zoom, click-anywhere pin with magnet snap inside NavMesh / OSM node outside, directions hand-off to RouteComposer for unified multi-leg planning, cached polyline replayed for Play/Pause) → `bird-eye-pin-anywhere.mdc`
