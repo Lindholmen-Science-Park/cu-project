@@ -189,9 +189,8 @@
         "iconId": "ipad",
         "iconName": "Ipad",
         "iconImage": "group_163_avatar.svg",
-        "greeting": "interactions.icon_ipad.greeting",
+        "mediaType": "videobook",
         "title": "interactions.icon_ipad.title",
-        "subtitle": "interactions.icon_ipad.subtitle",
         "videoUrl": "security_4.mp4",
         "chapters": [
           { "id": "queues", "label": "interactions.icon_ipad.chapter_queues", "timestampSeconds": 0.0 },

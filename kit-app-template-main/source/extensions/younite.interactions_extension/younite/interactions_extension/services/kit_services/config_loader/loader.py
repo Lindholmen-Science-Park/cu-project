@@ -415,12 +415,13 @@ class ConfigLoader:
             icon_payload = {
                 **shared_icon,
                 media_field: media_filename,
-                "greeting": f"{i18n_base}.greeting",
                 "title": f"{i18n_base}.title",
-                "subtitle": f"{i18n_base}.subtitle",
                 "soundTitle": f"{i18n_base}.soundTitle",
                 "videoTitle": f"{i18n_base}.videoTitle",
             }
+            if icon_cfg.get("mediaType") != "videobook":
+                icon_payload["greeting"] = f"{i18n_base}.greeting"
+                icon_payload["subtitle"] = f"{i18n_base}.subtitle"
             captions_filename = captions_index.get(prefix)
             if captions_filename:
                 icon_payload["captionsUrl"] = captions_filename

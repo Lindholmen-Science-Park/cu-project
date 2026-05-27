@@ -132,7 +132,6 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                 id: String(payload.iconId),
                 iconId: String(payload.iconId),
                 title: String(payload.title || ''),
-                subtitle: String(payload.subtitle || ''),
                 videoUrl: String(payload.videoUrl || ''),
                 captionsUrl: payload.captionsUrl ? String(payload.captionsUrl) : undefined,
                 chapters: Array.isArray(payload.chapters) ? payload.chapters : [],

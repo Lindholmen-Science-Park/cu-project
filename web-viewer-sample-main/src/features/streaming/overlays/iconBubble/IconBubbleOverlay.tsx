@@ -22,8 +22,8 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
         return s.startsWith('interactions.') ? t(s) : s;
     };
 
-    /** Video book proximity bubble: two-line CTA + Group 163 icon (see `interactions.icon_ipad`). */
-    const isIpadVideoBookBubble = String(cfg.iconId || '') === 'ipad' && cfg.mediaType !== 'spatialSound';
+    /** Videobook proximity bubble: shared CTA line + per-entry title from Kit/i18n. */
+    const isVideobookBubble = cfg.mediaType === 'videobook';
     const isSpatialSoundBubble = cfg.mediaType === 'spatialSound';
     const isVr360Bubble = cfg.mediaType === 'video360';
     const isCoinPoiBubble = cfg.mediaType === 'coinPoi';
@@ -38,10 +38,10 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     const vrBubbleAriaLabel =
         isVr360Bubble && vrLine2 ? `${vrBubbleLine1} ${vrLine2}` : undefined;
 
-    const ipadBubbleLine1 = t('interactions.icon_ipad.bubbleLine1', 'Watch Video Book:');
-    const ipadTitle = t(cfg.title || '');
-    const ipadBubbleAriaLabel =
-        isIpadVideoBookBubble && cfg.title ? `${ipadBubbleLine1} ${ipadTitle}` : undefined;
+    const videobookBubbleLine1 = t('videobook.bubbleLine1', 'Watch Video Book:');
+    const videobookTitle = t(cfg.title || '');
+    const videobookBubbleAriaLabel =
+        isVideobookBubble && cfg.title ? `${videobookBubbleLine1} ${videobookTitle}` : undefined;
 
     /** POI coin proximity pill: localized title from metadata, else Kit label. */
     const coinTitle = useMemo(() => {
@@ -52,7 +52,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     }, [isCoinPoiBubble, cfg.metadata, cfg.poiType, cfg.title, cfg.displayName, cfg.mediaType, t]);
     const coinBubbleAriaLabel = isCoinPoiBubble && coinTitle ? coinTitle : undefined;
 
-    const pillCtaLayout = isIpadVideoBookBubble || isSpatialSoundBubble || isVr360Bubble || isCoinPoiBubble;
+    const pillCtaLayout = isVideobookBubble || isSpatialSoundBubble || isVr360Bubble || isCoinPoiBubble;
 
     const iconSrc = useMemo(
         () => resolveIconBubbleAvatarUrl(cfg.iconImage || ''),
@@ -105,7 +105,6 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
             id: String(cfg.iconId || ''),
             iconId: String(cfg.iconId || ''),
             title: String(cfg.title || ''),
-            subtitle: String(cfg.subtitle || ''),
             videoUrl: String(cfg.videoUrl || ''),
             captionsUrl: cfg.captionsUrl ? String(cfg.captionsUrl) : undefined,
             chapters: Array.isArray(cfg.chapters) ? cfg.chapters : [],
@@ -119,20 +118,20 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
                 type="button"
                 tabIndex={appUI.streamNavOverlayActive ? -1 : 0}
                 className={`icon-bubble-btn${pillCtaLayout ? ' icon-bubble-btn--videobook-cta' : ''}`}
-                aria-label={ipadBubbleAriaLabel ?? spatialBubbleAriaLabel ?? vrBubbleAriaLabel ?? coinBubbleAriaLabel}
+                aria-label={videobookBubbleAriaLabel ?? spatialBubbleAriaLabel ?? vrBubbleAriaLabel ?? coinBubbleAriaLabel}
                 onClick={handleClick}
             >
-                <span className={`icon-bubble-avatar-wrap${isIpadVideoBookBubble ? ' icon-bubble-avatar-wrap--videobook' : ''}`} aria-hidden>
+                <span className={`icon-bubble-avatar-wrap${isVideobookBubble ? ' icon-bubble-avatar-wrap--videobook' : ''}`} aria-hidden>
                     {iconSrc ? (
                         <img src={iconSrc} alt="" draggable={false} />
                     ) : (
                         <span className="icon-bubble-avatar-placeholder" />
                     )}
                 </span>
-                {isIpadVideoBookBubble ? (
+                {isVideobookBubble ? (
                     <span className="icon-bubble-text icon-bubble-text--stack">
-                        <span className="icon-bubble-text-line">{ipadBubbleLine1}</span>
-                        <span className="icon-bubble-text-line">{ipadTitle}</span>
+                        <span className="icon-bubble-text-line">{videobookBubbleLine1}</span>
+                        <span className="icon-bubble-text-line">{videobookTitle}</span>
                     </span>
                 ) : isSpatialSoundBubble ? (
                     <span className="icon-bubble-text icon-bubble-text--stack">

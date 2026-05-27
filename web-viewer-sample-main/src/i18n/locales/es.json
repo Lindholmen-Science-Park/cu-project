@@ -356,6 +356,8 @@
     "navApproachGeneric": "{{meters}} m hasta el destino"
   },
   "videobook": {
+    "bubbleLine1": "Mira el Videobook:",
+    "chapterMenuHint": "Elige un capítulo de la lista. O selecciona reproducción automática para ver el vídeo completo.",
     "chaptersLabel": "Capítulos",
     "openChapters": "Abrir capítulos",
     "seek": "Buscar en la línea de tiempo",
@@ -397,10 +399,7 @@
       "quickAction_horseshow_info": "Cuéntame sobre el Gothenburg Horseshow"
     },
     "icon_ipad": {
-      "greeting": "Echa un vistazo al Videobook",
-      "bubbleLine1": "Mira el Videobook:",
       "title": "Llegada y Seguridad",
-      "subtitle": "Elige un capítulo de la lista. O selecciona reproducción automática para ver el vídeo completo.",
       "chapter_queues": "Colas",
       "chapter_what_can_i_bring": "¿Qué puedo llevar?",
       "chapter_tickets": "Entradas",

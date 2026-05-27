@@ -22,7 +22,6 @@ export interface VideoBookEntry {
     id: string;
     iconId: string;
     title: string;
-    subtitle: string;
     videoUrl: string;
     captionsUrl?: string;
     chapters: Array<{ id: string; label: string; timestampSeconds: number }>;
@@ -104,7 +103,10 @@ const VideoBookOverlayInner: React.FC = () => {
         return {
             ...entry,
             title: t(entry.title),
-            subtitle: t(entry.subtitle),
+            chapterMenuHint: t(
+                'videobook.chapterMenuHint',
+                'Choose a chapter from the list. Or select autoplay to watch the whole video.',
+            ),
             chapters: entry.chapters.map((ch) => ({
                 ...ch,
                 label: t(ch.label),
@@ -311,7 +313,7 @@ const VideoBookOverlayInner: React.FC = () => {
                 </div>
 
                 <h1 className="vbook-title">{localizedEntry.title}</h1>
-                <p className="vbook-subtitle">{localizedEntry.subtitle}</p>
+                <p className="vbook-subtitle">{localizedEntry.chapterMenuHint}</p>
 
                 <div className="vbook-chapters" role="group" aria-label={t('videobook.chaptersLabel')}>
                     {localizedEntry.chapters

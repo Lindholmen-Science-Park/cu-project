@@ -356,6 +356,8 @@
     "navApproachGeneric": "{{meters}} m to destination"
   },
   "videobook": {
+    "bubbleLine1": "Watch Video Book:",
+    "chapterMenuHint": "Choose a chapter from the list. Or select autoplay to watch the whole video.",
     "chaptersLabel": "Chapters",
     "openChapters": "Open chapters",
     "seek": "Seek",
@@ -397,10 +399,7 @@
       "quickAction_horseshow_info": "Tell me about Gothenburg Horseshow"
     },
     "icon_ipad": {
-      "greeting": "Take a look at the Video book",
-      "bubbleLine1": "Watch Video Book:",
       "title": "Arrival & Security",
-      "subtitle": "Choose a chapter from the list. Or select autoplay to watch the whole video.",
       "chapter_queues": "Queues",
       "chapter_what_can_i_bring": "What can I bring?",
       "chapter_tickets": "Tickets",
