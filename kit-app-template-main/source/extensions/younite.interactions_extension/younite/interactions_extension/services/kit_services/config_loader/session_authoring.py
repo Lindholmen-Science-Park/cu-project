@@ -6,6 +6,16 @@ from typing import Optional, Tuple
 from .... import usd_helpers
 
 
+def position_offset_tuple(pos_cfg: Optional[dict]) -> Optional[Tuple[float, float, float]]:
+    """Parse ``position.positionOffset`` from an interaction point (stage units, typically cm)."""
+    if not isinstance(pos_cfg, dict):
+        return None
+    offset = pos_cfg.get("positionOffset")
+    if not isinstance(offset, (list, tuple)) or len(offset) < 3:
+        return None
+    return (float(offset[0]), float(offset[1]), float(offset[2]))
+
+
 def attach_payload_and_collider(
     prim_path: str,
     asset_rel_path: str,
@@ -80,15 +90,83 @@ def attach_payload_and_collider(
         print(f"[interactions] {purpose_label}: attach_payload_and_collider failed for {prim_path}: {ex}")
 
 
-def attach_icon_payload(prim_path: str, asset_rel_path: str, *, data_root) -> None:
-    """Icon defaults: collider centered ~waist height for the speaker mesh."""
+def _set_icon_visual_offset(
+    prim_path: str,
+    offset: Tuple[float, float, float],
+    *,
+    stage,
+    session_layer,
+) -> None:
+    """Session-layer vertical offset for CMS ``placement.offset`` (mesh + markers)."""
+    from pxr import Usd, UsdGeom, Gf
+
+    with Usd.EditContext(stage, session_layer):
+        prim = stage.GetPrimAtPath(prim_path)
+        if not prim or not prim.IsValid():
+            return
+        xf = UsdGeom.Xformable(prim)
+        translate_attr = "xformOp:translate:offset"
+        translate_op = None
+        for op in xf.GetOrderedXformOps():
+            if str(op.GetOpName()) == translate_attr:
+                translate_op = op
+                break
+        if translate_op is None:
+            translate_op = xf.AddTranslateOp(
+                UsdGeom.XformOp.PrecisionDouble, opSuffix="offset"
+            )
+            order = list(xf.GetXformOpOrderAttr().Get() or [])
+            if translate_attr not in order:
+                xf.GetXformOpOrderAttr().Set([translate_attr] + order)
+        translate_op.Set(Gf.Vec3d(float(offset[0]), float(offset[1]), float(offset[2])))
+
+
+def apply_icon_visual_offset(
+    prim_path: str,
+    offset: Tuple[float, float, float],
+) -> None:
+    """Session-layer offset on anchor — moves payload, Collider, and dev pyramid markers."""
+    try:
+        import omni.usd
+
+        stage = omni.usd.get_context().get_stage()
+        if stage is None:
+            return
+        session_layer = stage.GetSessionLayer()
+        if session_layer is None:
+            return
+        _set_icon_visual_offset(
+            prim_path,
+            (float(offset[0]), float(offset[1]), float(offset[2])),
+            stage=stage,
+            session_layer=session_layer,
+        )
+    except Exception as ex:
+        print(f"[interactions] icon visual offset failed for {prim_path}: {ex}")
+
+
+def attach_icon_payload(
+    prim_path: str,
+    asset_rel_path: str,
+    *,
+    data_root,
+    model_translate: Optional[Tuple[float, float, float]] = None,
+) -> None:
+    """Payload on anchor (Kit-visible) + optional CMS offset + waist-height collider.
+
+    ``model_translate`` is applied on the anchor Xform so the payload, pick Collider,
+    and dev pyramid markers (via ``xformOp:translate:offset``) share the same offset.
+    """
     attach_payload_and_collider(
         prim_path,
         asset_rel_path,
         data_root=data_root,
         collider_translate=(0.0, 30.0, 0.0),
         collider_scale=(20.0, 30.0, 20.0),
+        purpose_label="iconGroup",
     )
+    if model_translate is not None:
+        apply_icon_visual_offset(prim_path, model_translate)
 
 
 def attach_coin_payload(

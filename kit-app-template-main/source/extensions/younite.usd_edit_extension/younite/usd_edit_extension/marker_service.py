@@ -346,10 +346,12 @@ class MarkerService:
         root_layer = stage.GetRootLayer()
         if not root_layer or not root_layer.realPath:
             return []
-        # source/data/scenes/<root>.usda → source/data/interactions.json
+        # source/data/scenes/<root>.usda → source/data/interactions/engine.json
         scenes_dir = os.path.dirname(root_layer.realPath)
         data_dir = os.path.dirname(scenes_dir)
-        interactions_path = os.path.join(data_dir, "interactions.json")
+        interactions_path = os.path.join(data_dir, "interactions", "engine.json")
+        if not os.path.isfile(interactions_path):
+            interactions_path = os.path.join(data_dir, "interactions.json")
         if not os.path.isfile(interactions_path):
             return []
 

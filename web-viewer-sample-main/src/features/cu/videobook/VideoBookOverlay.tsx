@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useControl, useVideoBookSettings } from '../../streaming/contexts';
+import { resolveInteractionConfigString } from '../../streaming/utils/cmsLocalizedString';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import PanelCloseButton from '../controls/PanelCloseButton';
 import VideoBookPlayer, { type PickedChapterSegment } from './VideoBookPlayer';
@@ -65,7 +66,7 @@ function splitTitleForSplash(title: string): { line1: string; line2: string | nu
 }
 
 const VideoBookOverlayInner: React.FC = () => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const overlayRef = useRef<HTMLDivElement>(null);
     const playerRootRef = useRef<HTMLDivElement>(null);
     const ctrl = useControl();
@@ -102,17 +103,17 @@ const VideoBookOverlayInner: React.FC = () => {
         if (!entry) return null;
         return {
             ...entry,
-            title: t(entry.title),
+            title: resolveInteractionConfigString(entry.title, i18n.language, t),
             chapterMenuHint: t(
                 'videobook.chapterMenuHint',
                 'Choose a chapter from the list. Or select autoplay to watch the whole video.',
             ),
             chapters: entry.chapters.map((ch) => ({
                 ...ch,
-                label: t(ch.label),
+                label: resolveInteractionConfigString(ch.label, i18n.language, t),
             })),
         };
-    }, [entry, t]);
+    }, [entry, i18n.language, t]);
 
     const dismiss = useCallback(() => {
         ctrl.setVideobookShowEntrySplash(false);

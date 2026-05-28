@@ -13,11 +13,15 @@ from .... import usd_helpers
 from . import coins_loader
 from . import expansion as exp
 from . import session_authoring as sess
+from . import cms_normalize
+from . import legacy_media
+from . import merge as config_merge
 from .constants import (
     ENV_FALLBACKS,
     _CAPTION_EXTS,
     _MEDIA_EXTS,
 )
+from .paths import find_data_dir, resolve_engine_config_path, resolve_manifest_path
 from .types import LoadedConfig, SpatialTriggerSpec
 
 
@@ -25,50 +29,37 @@ class ConfigLoader:
     """Stateful loader that tracks file mtime + scene changes."""
 
     SETTINGS_KEY = "/exts/younite.interactions_extension/data_file"
+    MANIFEST_SETTINGS_KEY = "/exts/younite.interactions_extension/content_manifest"
     _ENV_FALLBACKS = ENV_FALLBACKS
 
     def __init__(self, settings=None):
         self._settings = settings
 
         self._cfg_mtime: int = 0
+        self._manifest_mtime: int = 0
         self._cfg_last_check_ms: int = 0
         self._cfg_warned_missing: bool = False
         self._raw_cfg: Optional[dict] = None
         self._last_scene_key: str = ""
         self._last_applied_theme: str = ""
+        self._last_manifest_path: str = ""
+        self._cms_claimed_anchors: Set[str] = set()
 
     def reset(self) -> None:
         """Clear caches so the next :meth:`maybe_reload` definitely reloads."""
         self._cfg_mtime = 0
+        self._manifest_mtime = 0
         self._cfg_last_check_ms = 0
         self._last_scene_key = ""
+        self._last_manifest_path = ""
 
     def get_config_path(self) -> str:
-        """Resolve the config file path, preferring the carb setting override."""
-        try:
-            if self._settings:
-                p = str(self._settings.get(self.SETTINGS_KEY) or "").strip()
-                if p:
-                    return p
-        except Exception:
-            pass
+        """Resolve the engine config file path (``interactions/engine.json``)."""
+        return resolve_engine_config_path(self._settings)
 
-        try:
-            from pathlib import Path
-
-            here = Path(__file__).resolve()
-            probe = here
-            for _ in range(12):
-                if probe.name.lower() == "source" and (probe / "data" / "interactions.json").exists():
-                    return str(probe / "data" / "interactions.json")
-                if probe.name.lower() == "kit-app-template-main" and (probe / "source" / "data" / "interactions.json").exists():
-                    return str(probe / "source" / "data" / "interactions.json")
-                if probe.parent == probe:
-                    break
-                probe = probe.parent
-        except Exception:
-            pass
-        return ""
+    def get_manifest_path(self, content_pack_id: str = "horseshow") -> str:
+        """Resolve the CMS manifest for the active content pack."""
+        return resolve_manifest_path(self._settings, content_pack_id)
 
     def maybe_reload(
         self,
@@ -94,36 +85,69 @@ class ConfigLoader:
         except Exception:
             self._cfg_last_check_ms = int(now_ms)
 
-        path = self.get_config_path()
-        if not path:
+        engine_path = self.get_config_path()
+        if not engine_path:
             return None
+
+        manifest_path = self.get_manifest_path(theme)
 
         candidates = self._scene_candidates_from_stage(stage)
         scene_key = "|".join(sorted(candidates))
 
         try:
-            mtime = int(os.path.getmtime(path))
-            same_file = int(self._cfg_mtime or 0) == mtime
-            if same_file and scene_key == str(self._last_scene_key or "") and not theme_changed:
-                return None
-            self._cfg_mtime = mtime
+            engine_mtime = int(os.path.getmtime(engine_path))
         except Exception:
             if not self._cfg_warned_missing:
                 self._cfg_warned_missing = True
-                print(f"[interactions] config missing/unreadable: {path}")
+                print(f"[interactions] engine config missing/unreadable: {engine_path}")
             return None
 
-        if not same_file or self._raw_cfg is None:
+        manifest_mtime = 0
+        if manifest_path:
             try:
-                import json
-
-                with open(path, "r", encoding="utf-8") as f:
-                    raw = json.load(f) or {}
-                self._raw_cfg = raw
+                manifest_mtime = int(os.path.getmtime(manifest_path))
             except Exception:
-                return None
-        else:
-            raw = self._raw_cfg or {}
+                manifest_mtime = 0
+
+        same_engine = int(self._cfg_mtime or 0) == engine_mtime
+        same_manifest = (
+            int(self._manifest_mtime or 0) == manifest_mtime
+            and str(self._last_manifest_path or "") == str(manifest_path or "")
+        )
+        if (
+            same_engine
+            and same_manifest
+            and scene_key == str(self._last_scene_key or "")
+            and not theme_changed
+            and not force
+        ):
+            return None
+
+        self._cfg_mtime = engine_mtime
+        self._manifest_mtime = manifest_mtime
+        self._last_manifest_path = manifest_path or ""
+
+        engine_raw = config_merge.load_json_file(engine_path)
+        manifest_raw = (
+            config_merge.load_json_file(manifest_path) if manifest_path else {}
+        )
+        data_root = find_data_dir()
+        cms_points = cms_normalize.normalize_manifest_placements(
+            manifest_raw,
+            data_root=data_root,
+            content_pack_id=theme,
+        )
+        self._cms_claimed_anchors = legacy_media.claimed_anchor_ids(cms_points)
+        raw = config_merge.merge_interaction_config(engine_raw, cms_points)
+        self._raw_cfg = raw
+        if cms_points:
+            try:
+                print(
+                    f"[interactions] cms: merged {len(cms_points)} placement(s) "
+                    f"from {manifest_path or '(none)'}"
+                )
+            except Exception:
+                pass
 
         result = self._parse(raw, candidates, stage, theme)
         self._last_scene_key = scene_key
@@ -192,6 +216,27 @@ class ConfigLoader:
                     self._expand_icon_group_entry(pt, media_content_theme)
                 )
             elif isinstance(pt.get("iconConfig"), dict):
+                icon_cfg_attach = pt.get("iconConfig") or {}
+                asset_rel = str(icon_cfg_attach.get("iconAsset") or "").strip()
+                if str(pt.get("_source") or "") == "cms":
+                    pos_cfg_attach = pt.get("position") or {}
+                    prim_attach = usd_helpers.resolve_prim_path_from_config(
+                        pos_cfg_attach
+                    )
+                    model_translate = sess.position_offset_tuple(pos_cfg_attach)
+                    if prim_attach:
+                        if asset_rel:
+                            sess.attach_icon_payload(
+                                prim_attach,
+                                asset_rel,
+                                data_root=self._data_root(),
+                                model_translate=model_translate,
+                            )
+                        elif model_translate is not None:
+                            # Videobook etc.: mesh authored in scene USD (no iconAsset).
+                            sess.apply_icon_visual_offset(
+                                prim_attach, model_translate
+                            )
                 expanded_points.extend(exp.expand_icon_entry(pt))
             else:
                 expanded_points.append(pt)
@@ -394,6 +439,8 @@ class ConfigLoader:
 
         expanded: list = []
         for prim_path, leaf_name in matches:
+            if leaf_name in self._cms_claimed_anchors:
+                continue
             prefix = self._extract_number_prefix(leaf_name)
             if prefix is None:
                 print(f"[interactions] iconGroup: cannot extract number prefix from '{leaf_name}', skipping")
@@ -406,7 +453,13 @@ class ConfigLoader:
                 continue
 
             if icon_asset:
-                sess.attach_icon_payload(prim_path, str(icon_asset), data_root=self._data_root())
+                group_pos = pt.get("position") or {}
+                sess.attach_icon_payload(
+                    prim_path,
+                    str(icon_asset),
+                    data_root=self._data_root(),
+                    model_translate=sess.position_offset_tuple(group_pos),
+                )
 
             synth_id = f"icon_{leaf_name}"
             i18n_base = i18n_pattern.format(id=synth_id)
@@ -443,15 +496,7 @@ class ConfigLoader:
         return expanded
 
     def _data_root(self):
-        try:
-            from pathlib import Path
-
-            cfg = self.get_config_path()
-            if cfg:
-                return Path(cfg).resolve().parent
-        except Exception:
-            pass
-        return None
+        return find_data_dir()
 
     @classmethod
     def _expand_env(cls, raw: str) -> str:

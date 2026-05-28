@@ -13,6 +13,7 @@ import {
 import VideoBookSettingsPanel from '../../../cu/videobook/VideoBookSettingsPanel';
 import headphonesSvg from '@icons/map-markers/headphones.svg';
 import { useControlsAutoHide } from '../../hooks/useControlsAutoHide';
+import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 import { useAmbisonicPlayer } from './useAmbisonicPlayer';
 import './SpatialSoundOverlay.css';
 
@@ -89,7 +90,7 @@ const SSP_INTRO_DWELL_MS = 4000;
 type Phase = 'intro' | 'player';
 
 const SpatialSoundOverlayInner: React.FC = () => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const spatialSound = useSpatialSound();
     const entry = spatialSound.entry!;
     const seekBarRef = useRef<HTMLDivElement>(null);
@@ -335,7 +336,10 @@ const SpatialSoundOverlayInner: React.FC = () => {
             {phase === 'intro' && (
                 <div className="ssp-header ssp-header--intro-center">
                     <span className="ssp-label">{t('spatialSound.label')}</span>
-                    <h1 className="ssp-title">{t(entry.soundTitle) || t(entry.title)}</h1>
+                    <h1 className="ssp-title">
+                        {resolveInteractionConfigString(entry.soundTitle, i18n.language, t)
+                            || resolveInteractionConfigString(entry.title, i18n.language, t)}
+                    </h1>
                 </div>
             )}
 

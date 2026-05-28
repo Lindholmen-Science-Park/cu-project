@@ -5,7 +5,7 @@ alwaysApply: false
 
 # Content Media System (CMS) — Refactor Plan
 
-**Status:** PLAN — documented before implementation. Safe to revert code changes and revise this file if the approach needs adjustment.
+**Status:** IN PROGRESS — CMS scope = **rich media only** (spatial sound, 360° video, videobook) in `content/manifests/<pack>.json` → `data[]`. Coins, NPCs, map markers, test scenes stay on **engine** (`engine.json`, POI JSON, `coins_loader`).
 
 **Goal:** Let third parties maintain interaction locations, copy, media URLs, and on/off state in a CMS **without** developer edits to `interactions.json`, USD sublayers, or locale files for every change. Kit and web keep the **same runtime pipeline** (`interactionPoints` → `ConfigLoader` → overlays / actions).
 
@@ -32,7 +32,7 @@ alwaysApply: false
 ┌─────────────────────┐     ┌─────────────────────┐
 │  Engine (repo)      │     │  CMS (API / file)   │
 │  engine.json        │     │  manifests/<pack>   │
-│  kind_defaults.json │     │  placements[]       │
+│  kind_defaults.json │     │  data[]             │
 │  coins_registry…    │     │  enabled, media,    │
 └──────────┬──────────┘     │  presentation       │
            │                └──────────┬──────────┘
@@ -61,7 +61,7 @@ kit-app-template-main/source/data/
 │   └── kind_defaults.json       # Per-kind icons, mediaType, default trigger/offset, bubble line 1 keys
 ├── content/
 │   └── manifests/
-│       ├── horseshow.json       # CMS-shaped placements (mock → API later)
+│       ├── horseshow.json       # CMS { "data": [...] } per pack (mock → API later)
 │       └── hockey.json          # Optional second content pack
 ├── interactions.json            # Transitional: keep until merge loader lands; then thin or remove
 ├── coins_registry.json          # Stays engine (coin type → 3D asset + labelIcon)
@@ -75,43 +75,77 @@ kit-app-template-main/source/data/
 | `/exts/younite.interactions_extension/data_file` | `interactions/engine.json` |
 | `/exts/younite.interactions_extension/content_manifest` | `content/manifests/<pack>.json` (empty / unset = CMS off) |
 
-**Content pack:** `manifest.contentPackId` must match runtime `mediaContentTheme` (from `worldStateSync` / dev Media Admin). Existing `contentThemes` on iconGroup entries use the same filter.
+**Content pack (theme id):** Chosen by the **caller**, not repeated inside every placement:
+
+- **Future API:** `GET /content/{packId}` → body `{ "data": [ ... ] }` or bare array (see below). `packId` = `horseshow` | `hockey` | …
+- **Kit today:** `mediaContentTheme` from world state + file `content/manifests/{pack}.json` (filename = pack id)
+
+Optional `contentPackId` in a JSON file is legacy validation only; omit it when the pack is already known from the URL/path.
 
 ---
 
-## CMS manifest schema (v1)
+## CMS API payload (v1) — what you actually need
+
+The CMS service returns a **`data` array** for the requested theme (one array per pack — horseshow vs hockey are separate responses/files). **v1 CMS scope:** rich media items only — spatial sound, 360° video, videobook. Coins and other POIs are **out of scope** for the CMS (engine + POI data files).
+
+**Preferred API response** (theme in URL, not in body):
 
 ```json
 {
-  "version": 1,
-  "sceneId": "main_scene",
-  "contentPackId": "horseshow",
-  "localeDefault": "en",
-  "placements": [
-    {
-      "id": "spatial_sound_arena_02",
-      "kind": "spatialSound",
-      "enabled": true,
-      "placement": {
-        "mode": "anchor",
-        "anchorId": "spatial_sound_02",
-        "offset": [0, 50, 0]
-      },
-      "trigger": { "radiusMeters": 3, "maxVerticalMeters": 1.5 },
-      "media": {
-        "soundUrl": "https://cdn.example/ambisonic/arena_02.wav",
-        "captionsUrl": "https://cdn.example/captions/arena_02.vtt"
-      },
-      "presentation": {
-        "strings": {
-          "title": { "en": "Arena atmosphere", "sv": "…" },
-          "soundTitle": { "en": "Arena atmosphere", "sv": "…" }
-        }
+  "data": [
+  {
+    "id": "icon_spatial_sound_02",
+    "kind": "spatialSound",
+    "enabled": true,
+    "placement": {
+      "mode": "anchor",
+      "anchorId": "spatial_sound_02"
+    },
+    "trigger": { "radiusMeters": 3 },
+    "media": {
+      "inheritEngineMedia": true,
+      "soundUrl": "02_scandinavium_entrance.wav",
+      "captionsUrl": "02_scandinavium_entrance.vtt"
+    },
+    "presentation": {
+      "strings": {
+        "title": { "en": "Scandinavium entrance", "sv": "…" },
+        "soundTitle": { "en": "Scandinavium entrance", "sv": "…" }
       }
     }
+  }
   ]
 }
 ```
+
+**Also accepted:** bare array `[ ... ]` (no wrapper). Legacy dev files may use `"placements"` instead of `"data"` until updated.
+
+**Not required on the CMS response:** `version`, `sceneId`, `contentPackId`, `localeDefault` — Kit/runtime already knows theme (`horseshow`), default scene (`main_scene` + `main_scene_light`), and the web picks UI language from i18n. Those fields may appear in dev JSON files for documentation only.
+
+| Field | Who owns it |
+|-------|-------------|
+| Theme / pack (`horseshow`, `hockey`) | API path or `mediaContentTheme` + manifest filename |
+| Scene filter | Kit (`main_scene` unless a placement overrides later) |
+| UI language | Web (`resolveInteractionConfigString` on inline locale maps) |
+| **`data[]`** | **CMS** — the product data (interactive items) |
+
+### `media` (rich assets + subtitles)
+
+| Field | Kinds | Meaning |
+|-------|-------|---------|
+| **`inheritEngineMedia`** | spatial, 360, videobook | When `true`, Kit fills missing URLs from local `nucleus/` files using the `NN_` prefix (anchor name or video basename). Use until CDN is ready. |
+| **`soundUrl`** | spatialSound | Ambisonic `.wav` — basename under `nucleus/sounds/spatial/` or `https://…` |
+| **`videoUrl`** | video360, videobook | `.mp4` — basename under `nucleus/videos/` or `https://…` |
+| **`captionsUrl`** | all three | **WebVTT subtitles** — basename (same folders as media) or `https://…`. Omit or leave empty with `inheritEngineMedia` to auto-pick `NN_*.vtt` sidecar if present. No file → CC control stays off. |
+| **`chapters`** | videobook | `[{ id, timestampSeconds, label: { en, sv, … } }]` |
+
+**CMS rule of thumb:** always ship **`captionsUrl` when subtitles exist** (even before CDN: basename). When you move to a bucket, replace with the full HTTPS URL — same field, no schema change.
+
+**Local sidecar conventions (dev):**
+
+- Spatial: `nucleus/sounds/spatial/NN_name.wav` + optional `NN_name.vtt`
+- 360°: `nucleus/videos/NN_name.mp4` + optional `NN_name.vtt`
+- Videobook: `nucleus/videos/security_4.mp4` + optional matching-prefix `.vtt` in same folder; web can also use `nucleus/videos/captions/<lang>/<basename>.vtt` when `captionsUrl` is omitted (videobook player only).
 
 ### Placement modes
 
@@ -124,7 +158,8 @@ kit-app-template-main/source/data/
 **Rules:**
 
 - **`anchorId`** = leaf name under `/World` unless `primPath` is added later for nested anchors.
-- **`offset`** = scene cm, same semantics as today’s `positionOffset`.
+- **`offset`** (optional) = extra lift in **stage units (cm)** above the anchor Xform, applied as session `xformOp:translate:offset` (mesh, collider, dev pyramids move together). **Omit `offset`** to use the USD anchor pose as authored — Kit does **not** fall back to `kind_defaults.json` `positionOffset`.
+- Only set `offset` when a POI needs deliberate vertical (or XZ) tweak; do not rely on a global default like +50 cm.
 - **`rotationEulerDeg`** on transform/geo — applied on session anchor (coins already use `rotateXYZ` on USD anchor).
 - Do not send conflicting anchor + full transform without team precedence rule (**anchor wins** or reject).
 
@@ -134,7 +169,7 @@ kit-app-template-main/source/data/
 |-------|----------|
 | **`enabled: false`** | **Hard off** — omit from merge; no interaction, no pill, no 3D payload (hybrid: also hide session payload if USD prim remains). |
 | **`metadata.in_use: false`** | **Soft off** — product choice: still show coin with “closed” UI, or treat like `enabled: false`. Align with `poi_state` route lists (`in_use` gates restrooms in search). |
-| **`contentPackId`** | Manifest ignored if ≠ active `mediaContentTheme`. |
+| **`contentPackId` (optional)** | If present on a file envelope, must match active theme; omit on API responses. |
 
 ### What CMS does **not** maintain
 
@@ -159,25 +194,34 @@ Extract from current `interactions.json` iconGroup templates, e.g.:
 | `spatialSound` | `spatialSound` | headphones / `headphones_avatar.svg` / `interaction_icons/headphones.usd` |
 | `video360` | `video360` | vr / `vr_avatar.svg` / `interaction_icons/vr.usd` |
 | `videobook` | `videobook` | ipad defaults (chapters from CMS) |
-| `coin` | `coinPoi` | `kind: coin` → `coins_loader` |
+| `coin` | — | **Not CMS v1** — stays `engine.json` `coin_pois` + `coins_loader` + POI JSON |
 | `videoTrigger` | projectable `videoTrigger` | style + `video.open` |
 
-Normalizer: `placement + media + presentation + kind_defaults[kind] → interactionPoint` → existing `expand_icon_entry` / `expand_npc_entry` / coin expansion.
+Normalizer: `placement + media + presentation + kind_defaults[kind] → interactionPoint` → existing `expand_icon_entry` / `expand_npc_entry` / coin expansion. **`entry["position"]` is replaced** by CMS `placement` resolution — template `positionOffset` in `kind_defaults` is not merged when CMS omits `offset`.
 
 ---
 
 ## Merge policy
 
 ```text
-1. Load engine.json → expand iconGroups (USD scan) as today
-2. Load manifest for active contentPackId
-3. normalize_placements() → icon/npc-shaped points (skip enabled: false)
-4. Optional: drop USD-synth entries whose id is superseded by CMS
-5. Concatenate; dedupe by id (CMS wins)
-6. ConfigLoader._parse(merged)
+1. Load engine.json + normalize CMS payload (may be empty `data[]`)
+2. CMS rows: resolve media (explicit URL/basename, or legacy NN_* by anchor prefix)
+3. Skip CMS row if enabled but no resolvable media (engine keeps that anchor)
+4. Merge by id (CMS replaces engine row with same id only)
+5. iconGroup scan skips anchors claimed by active CMS rows (soundUrl/videoUrl set)
+6. ConfigLoader._parse(merged) — same overlays/actions as today
 ```
 
-**Hybrid rollout:** Keep `primNamePattern` iconGroups until all instances exist in CMS; then disable scan per kind.
+**Hybrid rollout:** `content/manifests/horseshow.json` with `"data": []` → engine-only until items are added — all spatial/360/coins still come from `engine.json` iconGroup + `nucleus/sounds/` + locale i18n. Add CMS rows incrementally when copy or CDN URLs exist.
+
+| CMS manifest | Runtime |
+|--------------|---------|
+| `data: []` | Engine only (demo / pre-CMS) |
+| Row `enabled: false` | Omitted |
+| Row enabled, no `media`, anchor `spatial_sound_02` | Kit tries `02_*.wav` in `NUCLEUS_SPATIAL_SOUNDS_FOLDER`; if missing, row skipped, engine keeps anchor |
+| `media.inheritEngineMedia: true` or placeholder `cdn.example` URL | Same legacy folder resolve |
+| Row enabled + resolved `soundUrl` | CMS owns anchor; engine does not synthesize `icon_spatial_sound_02` |
+| Explicit `soundUrl` basename or `https://…` | Used as today (Vite glob / browser fetch) |
 
 ---
 
@@ -223,8 +267,8 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 ## Web changes (planned)
 
 - **`interactionPointsSync`:** unchanged if merge happens in Kit.
-- **Inline locales:** `presentation.strings` as `{ "en": "...", "sv": "..." }` — add `resolveCmsString()` in bubble/videobook/card paths (keys starting with `interactions.` still use `t()`).
-- **Language switch:** prefer passing string maps from Kit or resolve on web from manifest payload.
+- **Inline locales:** `presentation.strings` as `{ "en": "...", "sv": "..." }` — Kit must pass the **full map** to the web (do not pick `localeDefault` at load). Web resolves via `resolveInteractionConfigString()` / `cmsLocalizedString.ts` using the active UI language.
+- **Language switch:** changing language re-renders overlays; walk away and back if a pill still shows a stale string after a Kit config hot-reload.
 
 ---
 
@@ -232,9 +276,9 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 
 | Phase | Deliverable | Risk |
 |-------|-------------|------|
-| **0** | This plan doc + topic-index entry | — |
-| **1** | `engine.json` + empty `manifests/horseshow.json` + merge loader (behavior unchanged) | Low |
-| **2** | `kind_defaults.json` + `cms_normalize.py` for one `spatialSound` mock placement | Low |
+| **0** | This plan doc + topic-index entry | Done |
+| **1** | `engine.json` + empty `manifests/horseshow.json` + merge loader (behavior unchanged) | Done |
+| **2** | `kind_defaults.json` + `cms_normalize.py` (add mock placement to verify) | Done (mock optional) |
 | **3** | `enabled: false` + coin skip/hide policy in merge or `coins_loader` | Medium |
 | **4** | Migrate `icon_ipad` / one iconGroup kind off USD scan | Medium |
 | **5** | `placement.mode: geo` in normalizer | Medium |
@@ -311,3 +355,4 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 | Date | Change |
 |------|--------|
 | 2026-05-27 | Initial plan (pre-implementation) |
+| 2026-05-27 | Phase 1–2: `engine.json`, `horseshow.json`, `kind_defaults.json`, `paths.py`, `merge.py`, `cms_normalize.py`, `ConfigLoader` merge |

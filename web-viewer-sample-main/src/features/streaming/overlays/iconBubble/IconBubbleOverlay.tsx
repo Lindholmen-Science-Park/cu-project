@@ -1,26 +1,24 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppUI, useControl, useStream, useSpatialSound, useVideo360 } from '../../contexts';
+import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 import { resolvePoiLocalizedTitle } from '../../utils/poiLocalizedTitle';
 import './IconBubbleOverlay.css';
 import type { NearestIconInfo } from '../../hooks/useControlHandlers';
 import { resolveIconBubbleAvatarUrl } from '@icons/iconBubbleAvatars';
 
 const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const appUI = useAppUI();
     const ctrl = useControl();
     const spatialSound = useSpatialSound();
     const video360 = useVideo360();
     const cfg = icon.iconConfig;
 
-    const bubbleText = t(cfg.greeting || '');
+    const bubbleText = resolveInteractionConfigString(cfg.greeting, i18n.language, t);
 
-    const resolveConfigLine = (value: unknown) => {
-        const s = String(value ?? '');
-        if (!s) return '';
-        return s.startsWith('interactions.') ? t(s) : s;
-    };
+    const resolveConfigLine = (value: unknown) =>
+        resolveInteractionConfigString(value, i18n.language, t);
 
     /** Videobook proximity bubble: shared CTA line + per-entry title from Kit/i18n. */
     const isVideobookBubble = cfg.mediaType === 'videobook';
@@ -39,7 +37,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
         isVr360Bubble && vrLine2 ? `${vrBubbleLine1} ${vrLine2}` : undefined;
 
     const videobookBubbleLine1 = t('videobook.bubbleLine1', 'Watch Video Book:');
-    const videobookTitle = t(cfg.title || '');
+    const videobookTitle = resolveConfigLine(cfg.title);
     const videobookBubbleAriaLabel =
         isVideobookBubble && cfg.title ? `${videobookBubbleLine1} ${videobookTitle}` : undefined;
 
@@ -79,9 +77,9 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
             spatialSound.open({
                 id: String(cfg.iconId || ''),
                 iconId: String(cfg.iconId || ''),
-                title: String(cfg.title || ''),
+                title: resolveConfigLine(cfg.title),
                 soundUrl: String(cfg.soundUrl || ''),
-                soundTitle: String(cfg.soundTitle || ''),
+                soundTitle: resolveConfigLine(cfg.soundTitle),
                 captionsUrl: cfg.captionsUrl ? String(cfg.captionsUrl) : undefined,
                 primPath: cfg.primPath || undefined,
             });
@@ -91,9 +89,9 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
             video360.open({
                 id: String(cfg.iconId || ''),
                 iconId: String(cfg.iconId || ''),
-                title: String(cfg.title || ''),
+                title: resolveConfigLine(cfg.title),
                 videoUrl: String(cfg.videoUrl || ''),
-                videoTitle: String(cfg.videoTitle || ''),
+                videoTitle: resolveConfigLine(cfg.videoTitle),
                 captionsUrl: cfg.captionsUrl ? String(cfg.captionsUrl) : undefined,
                 primPath: cfg.primPath || undefined,
             });
@@ -101,13 +99,18 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
         }
         /* Same flow as 3D ipad click (`videobook.open`): hero splash → auto-open player with full autoplay. */
         ctrl.setVideobookShowEntrySplash(true);
+        const chapters = Array.isArray(cfg.chapters) ? cfg.chapters : [];
         ctrl.setVideobookEntry({
             id: String(cfg.iconId || ''),
             iconId: String(cfg.iconId || ''),
-            title: String(cfg.title || ''),
+            title: resolveConfigLine(cfg.title),
             videoUrl: String(cfg.videoUrl || ''),
             captionsUrl: cfg.captionsUrl ? String(cfg.captionsUrl) : undefined,
-            chapters: Array.isArray(cfg.chapters) ? cfg.chapters : [],
+            chapters: chapters.map((ch: { id?: string; label?: unknown; timestampSeconds?: number }) => ({
+                id: String(ch.id || ''),
+                label: resolveConfigLine(ch.label),
+                timestampSeconds: Number(ch.timestampSeconds || 0),
+            })),
         });
         ctrl.setVideobookOpen(true);
     };

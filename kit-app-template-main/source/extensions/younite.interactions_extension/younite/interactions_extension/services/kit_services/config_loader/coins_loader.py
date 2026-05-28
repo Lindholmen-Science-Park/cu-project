@@ -287,6 +287,185 @@ def _resolve_coin_name(
     return None
 
 
+def _build_coin_icon_entry(
+    leaf_name: str,
+    *,
+    data_root,
+    scene,
+    base_trigger: dict,
+    approach_cfg: Optional[dict],
+    pos_offset,
+    registry: Dict[str, Dict[str, Any]],
+    registry_spin_default: bool,
+    poi_entries: Dict[str, Dict[str, Any]],
+    poi_types: Dict[str, str],
+    shortcuts_groups: Dict[str, Dict[str, Any]],
+    entry_id: Optional[str] = None,
+    metadata_override: Optional[dict] = None,
+) -> Optional[dict]:
+    """Build one coin ``icon`` entry (before :func:`expansion.expand_icon_entry`)."""
+    if not leaf_name.startswith(_COIN_NAME_PREFIX):
+        return None
+    parsed = _resolve_coin_name(leaf_name, registry)
+    if parsed is None:
+        print(
+            f"[interactions] coins: '{leaf_name}' does not match "
+            f"coin_<poi_id>_<coin_type> nor coin_<category>_<digits>, "
+            f"skipping (registry keys: {list(registry.keys())})"
+        )
+        return None
+    poi_id, coin_type = parsed
+
+    coin_def = registry.get(coin_type)
+    if not coin_def:
+        return None
+
+    entry = poi_entries.get(poi_id) or {}
+    metadata = dict(entry)
+    if isinstance(metadata_override, dict) and metadata_override:
+        metadata.update(metadata_override)
+    ride = _elevator_ride_metadata(entry, shortcuts_groups)
+    if ride:
+        metadata["elevator_ride"] = ride
+
+    prim_path = usd_helpers.resolve_prim_path_from_config(
+        {"type": "xform", "primName": leaf_name}
+    ) or f"/World/{leaf_name}"
+
+    asset_rel = str(coin_def.get("asset") or "").strip()
+    spin_axis_raw = str(coin_def.get("spinAxis") or "z").lower().strip()
+    spin_enabled = _coerce_spin_enabled(
+        coin_def.get("spinEnabled"), default=registry_spin_default
+    )
+    if spin_axis_raw in ("none", "off"):
+        spin_enabled = False
+    spin_axis = spin_axis_raw if spin_axis_raw in ("x", "y", "z") else "z"
+    if asset_rel and data_root:
+        mr = coin_def.get("modelRotation")
+        if isinstance(mr, (list, tuple)) and len(mr) >= 3:
+            model_rotation = (float(mr[0]), float(mr[1]), float(mr[2]))
+        else:
+            model_rotation = (0.0, 90.0, 0.0)
+        ms = coin_def.get("modelScale")
+        if isinstance(ms, (int, float)):
+            s = float(ms)
+            model_scale = (s, s, s)
+        elif isinstance(ms, (list, tuple)) and len(ms) >= 3:
+            model_scale = (float(ms[0]), float(ms[1]), float(ms[2]))
+        else:
+            model_scale = (0.25, 0.25, 0.25)
+        sess.attach_coin_payload(
+            prim_path,
+            asset_rel,
+            data_root=data_root,
+            model_rotation_xyz=model_rotation,
+            model_scale_xyz=model_scale,
+            spin_axis=spin_axis,
+            spin_enabled=spin_enabled,
+        )
+
+    poi_type = poi_types.get(poi_id, "")
+    display_name = str(metadata.get("display_name") or entry.get("display_name") or leaf_name)
+    synth_id = str(entry_id or f"coin_{leaf_name}").strip() or f"coin_{leaf_name}"
+
+    icon_entry: dict = {
+        "id": synth_id,
+        "label": display_name,
+        "interactionType": "icon",
+        "category": "interactive",
+        "scene": scene,
+        "position": {
+            "type": "xform",
+            "primName": leaf_name,
+            "positionOffset": pos_offset,
+        },
+        "trigger": dict(base_trigger),
+        "iconConfig": {
+            "iconId": synth_id,
+            "iconName": leaf_name,
+            "mediaType": "coinPoi",
+            "title": display_name,
+            "iconImage": str(coin_def.get("labelIcon") or ""),
+            "poiType": poi_type,
+            "xformId": poi_id,
+            "coinType": coin_type,
+            "displayName": display_name,
+            "labelIcon": str(coin_def.get("labelIcon") or ""),
+            "spinAxis": spin_axis,
+            "spinEnabled": spin_enabled,
+            "metadata": metadata,
+        },
+    }
+    if approach_cfg:
+        icon_entry["approach"] = dict(approach_cfg)
+    return icon_entry
+
+
+def build_coin_cms_entry(
+    placement_row: dict,
+    *,
+    template_entry: dict,
+    data_root,
+) -> Optional[dict]:
+    """Normalize one CMS ``kind: coin`` row into an icon-shaped interaction point."""
+    placement = placement_row.get("placement") or {}
+    mode = str(placement.get("mode") or "anchor").strip().lower()
+    if mode != "anchor":
+        print(f"[interactions] cms coin: only anchor placement supported for id={placement_row.get('id')}")
+        return None
+    leaf_name = str(placement.get("anchorId") or placement.get("primName") or "").strip()
+    if not leaf_name.startswith(_COIN_NAME_PREFIX):
+        print(f"[interactions] cms coin: invalid anchorId '{leaf_name}' for id={placement_row.get('id')}")
+        return None
+
+    registry, registry_spin_default = _load_coin_registry(data_root)
+    if not registry:
+        print("[interactions] cms coin: coins_registry.json missing or empty")
+        return None
+
+    poi_entries, poi_types = _load_poi_index(data_root)
+    shortcuts_groups = _load_shortcuts_groups(data_root)
+
+    base_trigger = dict(template_entry.get("trigger") or {})
+    trigger_override = placement_row.get("trigger")
+    if isinstance(trigger_override, dict) and trigger_override:
+        base_trigger = {**base_trigger, **trigger_override}
+
+    approach_cfg = template_entry.get("approach")
+    approach_override = placement_row.get("approach")
+    if isinstance(approach_override, dict):
+        approach_cfg = approach_override
+
+    pos_offset = (template_entry.get("position") or {}).get("positionOffset")
+    placement_offset = placement.get("offset")
+    if isinstance(placement_offset, (list, tuple)) and len(placement_offset) >= 3:
+        pos_offset = [float(placement_offset[0]), float(placement_offset[1]), float(placement_offset[2])]
+
+    metadata_override = placement_row.get("metadata")
+    pid = str(placement_row.get("id") or "").strip() or f"coin_{leaf_name}"
+
+    icon_entry = _build_coin_icon_entry(
+        leaf_name,
+        data_root=data_root,
+        scene=template_entry.get("scene"),
+        base_trigger=base_trigger,
+        approach_cfg=approach_cfg if isinstance(approach_cfg, dict) else None,
+        pos_offset=pos_offset,
+        registry=registry,
+        registry_spin_default=registry_spin_default,
+        poi_entries=poi_entries,
+        poi_types=poi_types,
+        shortcuts_groups=shortcuts_groups,
+        entry_id=pid,
+        metadata_override=metadata_override if isinstance(metadata_override, dict) else None,
+    )
+    if not icon_entry:
+        return None
+
+    icon_entry["_source"] = "cms"
+    return icon_entry
+
+
 def expand_coin_group_entry(
     pt: dict,
     *,
@@ -337,113 +516,21 @@ def expand_coin_group_entry(
     pos_offset = (pt.get("position") or {}).get("positionOffset")
 
     expanded: List[dict] = []
-    for prim_path, leaf_name in matches:
-        # ``find_xforms_by_glob`` uses ``fnmatch``, which is case-insensitive on
-        # Windows — ``coin_*`` falsely matches prims like ``Coin_inner`` under
-        # authored coin assets. Only treat lowercase ``coin_`` anchors.
-        if not leaf_name.startswith(_COIN_NAME_PREFIX):
-            continue
-        parsed = _resolve_coin_name(leaf_name, registry)
-        if parsed is None:
-            print(
-                f"[interactions] coins: '{leaf_name}' does not match "
-                f"coin_<poi_id>_<coin_type> nor coin_<category>_<digits>, "
-                f"skipping (registry keys: {list(registry.keys())})"
-            )
-            continue
-        poi_id, coin_type = parsed
-
-        coin_def = registry.get(coin_type)
-        if not coin_def:
-            # Defensive: _resolve_coin_name only returns coin_types in
-            # the registry, but guards against future divergence.
-            continue
-
-        # POI JSON row is OPTIONAL — empty dict means the coin still
-        # renders, the info card just shows the leaf name as title.
-        # ``in_use: false`` is metadata for the toilet/quiet-zone state,
-        # not a render gate; the web side decides how to surface it.
-        entry = poi_entries.get(poi_id) or {}
-        metadata = dict(entry)
-        ride = _elevator_ride_metadata(entry, shortcuts_groups)
-        if ride:
-            metadata["elevator_ride"] = ride
-
-        asset_rel = str(coin_def.get("asset") or "").strip()
-        spin_axis_raw = str(coin_def.get("spinAxis") or "z").lower().strip()
-        spin_enabled = _coerce_spin_enabled(
-            coin_def.get("spinEnabled"), default=registry_spin_default
+    for _prim_path, leaf_name in matches:
+        icon_entry = _build_coin_icon_entry(
+            leaf_name,
+            data_root=data_root,
+            scene=scene,
+            base_trigger=base_trigger,
+            approach_cfg=approach_cfg if isinstance(approach_cfg, dict) else None,
+            pos_offset=pos_offset,
+            registry=registry,
+            registry_spin_default=registry_spin_default,
+            poi_entries=poi_entries,
+            poi_types=poi_types,
+            shortcuts_groups=shortcuts_groups,
         )
-        if spin_axis_raw in ("none", "off"):
-            spin_enabled = False
-        spin_axis = spin_axis_raw if spin_axis_raw in ("x", "y", "z") else "z"
-        if asset_rel and data_root:
-            mr = coin_def.get("modelRotation")
-            if isinstance(mr, (list, tuple)) and len(mr) >= 3:
-                model_rotation = (float(mr[0]), float(mr[1]), float(mr[2]))
-            else:
-                model_rotation = (0.0, 90.0, 0.0)
-            ms = coin_def.get("modelScale")
-            if isinstance(ms, (int, float)):
-                s = float(ms)
-                model_scale = (s, s, s)
-            elif isinstance(ms, (list, tuple)) and len(ms) >= 3:
-                model_scale = (float(ms[0]), float(ms[1]), float(ms[2]))
-            else:
-                model_scale = (0.25, 0.25, 0.25)
-            sess.attach_coin_payload(
-                prim_path,
-                asset_rel,
-                data_root=data_root,
-                model_rotation_xyz=model_rotation,
-                model_scale_xyz=model_scale,
-                spin_axis=spin_axis,
-                spin_enabled=spin_enabled,
-            )
-
-        poi_type = poi_types.get(poi_id, "")
-        display_name = str(entry.get("display_name") or leaf_name)
-        synth_id = f"coin_{leaf_name}"
-
-        # Single icon-flavored entry. `expand_icon_entry` (same module that
-        # handles spatial sound / 360° video / video book icons) auto-adds
-        # the click sub-point and dispatches `coinPoi.open` because of
-        # `mediaType: "coinPoi"`. The full iconConfig becomes the click
-        # payload, so all POI fields the info card needs travel through.
-        icon_entry = {
-            "id": synth_id,
-            "label": display_name,
-            "interactionType": "icon",
-            "category": "interactive",
-            "scene": scene,
-            "position": {
-                "type": "xform",
-                "primName": leaf_name,
-                "positionOffset": pos_offset,
-            },
-            "trigger": dict(base_trigger),
-            "iconConfig": {
-                "iconId": synth_id,
-                "iconName": leaf_name,
-                "mediaType": "coinPoi",
-                "title": display_name,
-                "iconImage": str(coin_def.get("labelIcon") or ""),
-                "poiType": poi_type,
-                "xformId": poi_id,
-                "coinType": coin_type,
-                "displayName": display_name,
-                "labelIcon": str(coin_def.get("labelIcon") or ""),
-                "spinAxis": spin_axis,
-                "spinEnabled": spin_enabled,
-                "metadata": metadata,
-            },
-        }
-        if approach_cfg:
-            icon_entry["approach"] = dict(approach_cfg)
-
-        # Run through the standard icon auto-expansion so the click
-        # sub-point + action dispatch are generated identically to
-        # spatial-sound / 360° video / video-book icons.
-        expanded.extend(exp.expand_icon_entry(icon_entry))
+        if icon_entry:
+            expanded.extend(exp.expand_icon_entry(icon_entry))
 
     return expanded

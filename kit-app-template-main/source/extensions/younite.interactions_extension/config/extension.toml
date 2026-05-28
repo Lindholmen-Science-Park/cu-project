@@ -25,5 +25,6 @@ include = [
 
 [settings.exts."younite.interactions_extension"]
 data_file = ""
+content_manifest = ""
 range_overlays_enabled = true
 update_interval_ms = 100

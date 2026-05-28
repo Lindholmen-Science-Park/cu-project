@@ -17,6 +17,7 @@ import {
 import VideoBookSettingsPanel from '../../../cu/videobook/VideoBookSettingsPanel';
 import { PLAYBACK_SPEED_STEPS } from '../../../cu/videobook/videoBookSettings';
 import { useControlsAutoHide } from '../../hooks/useControlsAutoHide';
+import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 import { useVideoSphere } from './useVideoSphere';
 import './Video360Overlay.css';
 
@@ -90,7 +91,7 @@ function IntroGyroIcon() {
 }
 
 const Video360OverlayInner: React.FC = () => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const video360 = useVideo360();
     const entry = video360.entry!;
     const seekBarRef = useRef<HTMLDivElement>(null);
@@ -299,7 +300,9 @@ const Video360OverlayInner: React.FC = () => {
     }, [handleSeekBarInteraction]);
 
     const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
-    const titleText = t(entry.videoTitle) || t(entry.title);
+    const titleText =
+        resolveInteractionConfigString(entry.videoTitle, i18n.language, t)
+        || resolveInteractionConfigString(entry.title, i18n.language, t);
 
     const playerChromeVisible = phase === 'player' && chromeVisible && !settingsOpen;
 
