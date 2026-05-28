@@ -31,6 +31,25 @@ def extract_number_prefix(leaf_name: str) -> Optional[str]:
     return m.group(1) if m else None
 
 
+def _lookup_index_prefix(index: dict, prefix: str) -> Optional[str]:
+    """Resolve ``NN_*`` media basename from numeric prefix key.
+
+    CMS row ids may end in ``_01`` while nucleus files use ``1_*`` (no zero pad).
+    """
+    if not prefix:
+        return None
+    hit = index.get(prefix)
+    if hit:
+        return hit
+    try:
+        normalized = str(int(prefix))
+    except ValueError:
+        return None
+    if normalized != prefix:
+        return index.get(normalized)
+    return None
+
+
 def index_files_by_prefix(
     data_root: Optional[Path],
     rel_dir: str,
@@ -94,7 +113,7 @@ def resolve_sound_for_anchor(anchor_id: str, *, data_root: Optional[Path]) -> Op
     if not prefix:
         return None
     index = index_files_by_prefix(data_root, _spatial_sounds_dir())
-    return index.get(prefix)
+    return _lookup_index_prefix(index, prefix)
 
 
 def resolve_captions_for_anchor(anchor_id: str, *, data_root: Optional[Path]) -> Optional[str]:
@@ -106,7 +125,7 @@ def resolve_captions_for_anchor(anchor_id: str, *, data_root: Optional[Path]) ->
         _spatial_sounds_dir(),
         extensions=_CAPTION_EXTS,
     )
-    return index.get(prefix)
+    return _lookup_index_prefix(index, prefix)
 
 
 def resolve_video_for_anchor(anchor_id: str, *, data_root: Optional[Path]) -> Optional[str]:
@@ -114,7 +133,7 @@ def resolve_video_for_anchor(anchor_id: str, *, data_root: Optional[Path]) -> Op
     if not prefix:
         return None
     index = index_files_by_prefix(data_root, _videos_dir())
-    return index.get(prefix)
+    return _lookup_index_prefix(index, prefix)
 
 
 def resolve_captions_for_video_anchor(anchor_id: str, *, data_root: Optional[Path]) -> Optional[str]:
@@ -127,7 +146,7 @@ def resolve_captions_for_video_anchor(anchor_id: str, *, data_root: Optional[Pat
         _videos_dir(),
         extensions=_CAPTION_EXTS,
     )
-    return index.get(prefix)
+    return _lookup_index_prefix(index, prefix)
 
 
 def _prefix_from_media_basename(filename: str) -> Optional[str]:

@@ -1,5 +1,5 @@
 {
-  "_comment": "CMS rich media: spatial, 360, videobook. media.captionsUrl = WebVTT (basename or https). Omit captionsUrl or use inheritEngineMedia to auto-resolve NN_*.vtt sidecars. Coins: engine only.",
+  "_comment": "CMS rich media pack. Row shape: cms-manifest.schema.json + manifest-row.examples.json. Coins: engine only.",
   "data": [
     {
       "id": "icon_spatial_sound_01",

@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "goteverse/cms-manifest.schema.json",
+  "title": "Goteverse CMS content manifest",
+  "description": "API/file payload for rich media interaction rows (spatial sound, 360°, videobook). Merged by interactions_extension cms_normalize.py into interactionPoints. See content-media-system.mdc.",
+  "type": "object",
+  "required": ["data"],
+  "properties": {
+    "_comment": { "type": "string" },
+    "data": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/cmsRow" }
+    },
+    "placements": {
+      "type": "array",
+      "description": "Legacy alias for data[] (dev files only).",
+      "items": { "$ref": "#/$defs/cmsRow" }
+    }
+  },
+  "$defs": {
+    "localeString": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "type": "string" },
+      "propertyNames": { "pattern": "^[a-z]{2}$" }
+    },
+    "vec3": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "type": "number" }
+    },
+    "placementAnchor": {
+      "type": "object",
+      "required": ["mode", "anchorId"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "const": "anchor" },
+        "anchorId": {
+          "type": "string",
+          "description": "Leaf Xform name under /World (e.g. spatial_sound_02 in spatial_sound_locations_layer.usda)."
+        },
+        "offset": {
+          "$ref": "#/$defs/vec3",
+          "description": "Optional cm lift in stage units (session xformOp:translate:offset). Omit to use anchor pose only."
+        }
+      }
+    },
+    "placementTransform": {
+      "type": "object",
+      "required": ["mode", "position"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "const": "transform" },
+        "position": {
+          "$ref": "#/$defs/vec3",
+          "description": "xformOp:translate in scene units (cm). From USD Edit Copy transform JSON placement.position."
+        },
+        "rotationEulerDeg": {
+          "$ref": "#/$defs/vec3",
+          "description": "xformOp:rotateXYZ degrees [x,y,z]. Required for correct listen-mode / 360 camera facing."
+        },
+        "offset": {
+          "$ref": "#/$defs/vec3",
+          "description": "Optional extra translate:offset on the runtime Xform (/World/CmsPlacements/<id>)."
+        }
+      }
+    },
+    "placementGeo": {
+      "type": "object",
+      "required": ["mode", "latitude", "longitude"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "const": "geo" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "height": { "type": "number", "default": 0 },
+        "snapToGround": { "type": "boolean", "default": true },
+        "rotationEulerDeg": { "$ref": "#/$defs/vec3" },
+        "offset": { "$ref": "#/$defs/vec3" }
+      }
+    },
+    "placement": {
+      "oneOf": [
+        { "$ref": "#/$defs/placementAnchor" },
+        { "$ref": "#/$defs/placementTransform" },
+        { "$ref": "#/$defs/placementGeo" }
+      ]
+    },
+    "mediaSpatial": {
+      "type": "object",
+      "properties": {
+        "inheritEngineMedia": {
+          "type": "boolean",
+          "description": "Resolve NN_* from anchorId or row id suffix (e.g. icon_spatial_sound_02 → 02)."
+        },
+        "soundUrl": {
+          "type": "string",
+          "description": "Basename under nucleus/sounds/spatial/ or https URL."
+        },
+        "captionsUrl": {
+          "type": "string",
+          "description": "WebVTT basename or https URL."
+        }
+      },
+      "additionalProperties": false
+    },
+    "mediaVideo": {
+      "type": "object",
+      "properties": {
+        "inheritEngineMedia": { "type": "boolean" },
+        "videoUrl": { "type": "string" },
+        "captionsUrl": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "mediaVideobook": {
+      "type": "object",
+      "properties": {
+        "videoUrl": { "type": "string" },
+        "captionsUrl": { "type": "string" },
+        "chapters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "timestampSeconds"],
+            "properties": {
+              "id": { "type": "string" },
+              "timestampSeconds": { "type": "number" },
+              "label": { "$ref": "#/$defs/localeString" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "presentation": {
+      "type": "object",
+      "properties": {
+        "strings": {
+          "type": "object",
+          "properties": {
+            "greeting": { "$ref": "#/$defs/localeString" },
+            "title": { "$ref": "#/$defs/localeString" },
+            "subtitle": { "$ref": "#/$defs/localeString" },
+            "soundTitle": { "$ref": "#/$defs/localeString" },
+            "videoTitle": { "$ref": "#/$defs/localeString" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "cmsRow": {
+      "type": "object",
+      "required": ["id", "kind", "enabled", "placement"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_]+$",
+          "description": "Stable row id; becomes interactionPoint id and /World/CmsPlacements/<id> for transform mode."
+        },
+        "kind": {
+          "enum": ["spatialSound", "video360", "videobook"]
+        },
+        "enabled": { "type": "boolean" },
+        "placement": { "$ref": "#/$defs/placement" },
+        "trigger": {
+          "type": "object",
+          "properties": {
+            "radiusMeters": { "type": "number", "minimum": 0 }
+          },
+          "additionalProperties": true
+        },
+        "approach": { "type": "object" },
+        "media": {
+          "oneOf": [
+            { "$ref": "#/$defs/mediaSpatial" },
+            { "$ref": "#/$defs/mediaVideo" },
+            { "$ref": "#/$defs/mediaVideobook" }
+          ]
+        },
+        "presentation": { "$ref": "#/$defs/presentation" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "spatialSound" } } },
+          "then": { "properties": { "media": { "$ref": "#/$defs/mediaSpatial" } } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "video360" } } },
+          "then": { "properties": { "media": { "$ref": "#/$defs/mediaVideo" } } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "videobook" } } },
+          "then": { "properties": { "media": { "$ref": "#/$defs/mediaVideobook" } } }
+        }
+      ]
+    }
+  }
+}

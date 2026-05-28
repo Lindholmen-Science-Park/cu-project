@@ -61,6 +61,8 @@ kit-app-template-main/source/data/
 │   └── kind_defaults.json       # Per-kind icons, mediaType, default trigger/offset, bubble line 1 keys
 ├── content/
 │   └── manifests/
+│       ├── cms-manifest.schema.json   # JSON Schema — canonical row + placement shape
+│       ├── manifest-row.examples.json # Copy-paste templates (anchor / transform / 360)
 │       ├── horseshow.json       # CMS { "data": [...] } per pack (mock → API later)
 │       └── hockey.json          # Optional second content pack
 ├── interactions.json            # Transitional: keep until merge loader lands; then thin or remove
@@ -81,6 +83,18 @@ kit-app-template-main/source/data/
 - **Kit today:** `mediaContentTheme` from world state + file `content/manifests/{pack}.json` (filename = pack id)
 
 Optional `contentPackId` in a JSON file is legacy validation only; omit it when the pack is already known from the URL/path.
+
+---
+
+## CMS data model (canonical files)
+
+| File | Purpose |
+|------|---------|
+| **`content/manifests/cms-manifest.schema.json`** | Machine-readable schema: required fields, `placement` oneOf (anchor / transform / geo), per-`kind` `media` |
+| **`content/manifests/manifest-row.examples.json`** | Human copy-paste templates aligned with `horseshow.json` |
+| **`interactions/kind_defaults.json`** | Engine-owned icons, `mediaType`, default trigger (not per CMS row) |
+
+**Add a new item:** copy an example → set `id`, `placement`, `presentation.strings`, `media` → append to pack `data[]`. Transform placement: paste `placement` from USD Edit **Copy transform JSON** (default copy, not full diagnostic).
 
 ---
 
@@ -152,16 +166,38 @@ The CMS service returns a **`data` array** for the requested theme (one array pe
 | `placement.mode` | CMS meaning | Normalizer → engine `position` |
 |------------------|-------------|--------------------------------|
 | **`anchor`** | Pre-placed Xform in USD (`interactions_layer.usda`, `spatial_sound_locations_layer.usda`, `coins_layer.usda`, …) | `{ "type": "xform", "primName": "<anchorId>", "positionOffset": [...] }` |
-| **`transform`** | OV scene XYZ + rotation (from USD Edit copy JSON or CMS numeric entry) | Session-layer Xform at pose **or** `{ "type": "coordinates", "coordinates": [x,y,z] }` (session Xform preferred for rotation + click) |
-| **`geo`** | WGS84 lat/lon (optional height, `snapToGround`) | `latlon_to_scene_xyz_for_teleport` → then same as transform |
+| **`transform`** | OV scene XYZ + rotation (from USD Edit copy JSON or CMS numeric entry) | Session Xform `/World/CmsPlacements/<id>` (translate + `rotationEulerDeg`); same attach/pill/click path as anchor |
+| **`geo`** | WGS84 lat/lon (optional height, `snapToGround`) | `latlon_to_scene_xyz_for_teleport` → session Xform (same as transform) |
 
 **Rules:**
 
 - **`anchorId`** = leaf name under `/World` unless `primPath` is added later for nested anchors.
 - **`offset`** (optional) = extra lift in **stage units (cm)** above the anchor Xform, applied as session `xformOp:translate:offset` (mesh, collider, dev pyramids move together). **Omit `offset`** to use the USD anchor pose as authored — Kit does **not** fall back to `kind_defaults.json` `positionOffset`.
 - Only set `offset` when a POI needs deliberate vertical (or XZ) tweak; do not rely on a global default like +50 cm.
-- **`rotationEulerDeg`** on transform/geo — applied on session anchor (coins already use `rotateXYZ` on USD anchor).
+- **`rotationEulerDeg`** on transform/geo — `[x, y, z]` degrees on the session placement Xform (`rotateXYZ`).
+- **Transform/geo media:** supply explicit `soundUrl` / `videoUrl` (or HTTPS). `inheritEngineMedia` needs an `anchorId` prefix for `NN_*` folder lookup — use **`mode: anchor`** for legacy nucleus files.
+- **Spatial-sound / 360° open camera:** CMS placements use `read_placement_world_transform` (session translate/rotateXYZ, excludes `xformOp:rotateY:spin` driven by the icon idle loop). Scene anchors use `read_authored_world_transform` (skips all session overrides). **360°** uses the same CMS transform + `playerEnterXformView` path as spatial sound. **Videobook** uses the same placement Xform + pill/click path but does **not** teleport the Kit camera on open (overlay only).
+- **Videobook transform:** `kind_defaults` has no `iconAsset`; loader attaches `interaction_icons/ipad.usd` on `/World/CmsPlacements/*` only (scene `ipad` anchor keeps its own payload).
 - Do not send conflicting anchor + full transform without team precedence rule (**anchor wins** or reject).
+
+**Example — CMS placement without a scene anchor:**
+
+```json
+{
+  "id": "icon_spatial_sound_api_01",
+  "kind": "spatialSound",
+  "enabled": true,
+  "placement": {
+    "mode": "transform",
+    "position": [-5069.2, 2332.1, -5425.0],
+    "rotationEulerDeg": [0, 298.9, 0],
+    "offset": [0, 0, 0]
+  },
+  "trigger": { "radiusMeters": 3 },
+  "media": { "soundUrl": "02_scandinavium_entrance.wav" },
+  "presentation": { "strings": { "title": { "en": "…" } } }
+}
+```
 
 ### Control fields
 
@@ -229,16 +265,18 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 
 | Step | Owner | Tool / artifact |
 |------|-------|-----------------|
-| 1. Pick location | Dev / world building | **USD Edit → Markers** (dev stream): place Xform, rotate, **Copy transform JSON** (`location`, `rotationDegWorld`). See `usd-editing.mdc`. **Not in CMS refactor scope.** |
+| 1. Pick location | Dev / world building | **USD Edit → Markers** (dev stream): place Xform, rotate, **Copy transform JSON** → paste `placement` (`position`, `rotationEulerDeg`). See `usd-editing.mdc`. |
 | 1b. Optional static anchor | Dev | Empty Xform in `interactions_layer.usda` or kind-specific sublayer |
 | 2. Content | Third party (CMS) | `kind`, titles, chapters, media URLs, `enabled`, placement mode anchor vs transform |
 | 3. Runtime | Kit | Merge + type defaults + placement → existing interactions extension |
 
-**Dev marker JSON** maps to CMS:
+**Dev marker JSON (default copy)** is already CMS-shaped:
 
-- `primName` → `placement.anchorId`
-- `location.{x,y,z}` → `placement.position` (transform mode)
-- `rotationDegWorld` → `placement.rotationEulerDeg`
+- `placement.position` ← `xformOp:translate`
+- `placement.rotationEulerDeg` ← `xformOp:rotateXYZ` (Markers panel; not composed-world Euler)
+- `placement.offset` ← `xformOp:translate:offset` when present, else `[0,0,0]`
+- Optional static anchor: `primName` → `placement.anchorId` with `mode: "anchor"`
+- Full diagnostic copy adds `rotationDegWorld` for debugging only — do not paste into manifest
 
 ---
 

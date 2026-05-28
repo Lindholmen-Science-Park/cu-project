@@ -89,6 +89,66 @@ def _jf(v: float) -> float:
     return x
 
 
+def _read_cms_placement_from_prim(prim) -> dict:
+    """Build horseshow ``placement`` fields from local xform ops (not world matrix).
+
+    Uses ``xformOp:translate`` (not ``translate:offset``) and ``xformOp:rotateXYZ``
+    (skips ``*:spin``). Matches ``ensure_cms_placement_xform`` / manifest schema.
+    """
+    from pxr import UsdGeom
+
+    position = None
+    rotation = None
+    offset = [0.0, 0.0, 0.0]
+
+    if not (prim and prim.IsValid()):
+        return {
+            "mode": "transform",
+            "position": [0.0, 0.0, 0.0],
+            "rotationEulerDeg": [0.0, 0.0, 0.0],
+            "offset": offset,
+        }
+
+    xformable = UsdGeom.Xformable(prim)
+    for op in xformable.GetOrderedXformOps():
+        op_name = str(op.GetOpName())
+        val = op.Get()
+        if val is None:
+            continue
+        op_type = op.GetOpType()
+        if op_type == UsdGeom.XformOp.TypeTranslate:
+            if ":offset" in op_name:
+                offset = [_jf(float(val[0])), _jf(float(val[1])), _jf(float(val[2]))]
+            elif position is None:
+                position = [_jf(float(val[0])), _jf(float(val[1])), _jf(float(val[2]))]
+        elif op_type == UsdGeom.XformOp.TypeRotateXYZ:
+            if ":spin" in op_name.lower():
+                continue
+            rotation = [_jf(float(val[0])), _jf(float(val[1])), _jf(float(val[2]))]
+
+    if position is None:
+        try:
+            from pxr import UsdGeom as _UsdGeom
+
+            world = _UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(
+                __import__("pxr").Usd.TimeCode.Default()
+            )
+            t = world.ExtractTranslation()
+            position = [_jf(float(t[0])), _jf(float(t[1])), _jf(float(t[2]))]
+        except Exception:
+            position = [0.0, 0.0, 0.0]
+
+    if rotation is None:
+        rotation = [0.0, 0.0, 0.0]
+
+    return {
+        "mode": "transform",
+        "position": position,
+        "rotationEulerDeg": rotation,
+        "offset": offset,
+    }
+
+
 def _make_dot_material(stage, mat_path, color):
     from pxr import UsdShade, Sdf, Gf
 
@@ -860,12 +920,13 @@ class MarkerService:
         """Return ``clipboardJson`` (pretty-printed), ``clipKind``, or ``error``.
 
         When *include_full_diagnostic* is false (default from web), the copied
-        JSON is a **flat** object: ``primPath``, ``primName``, ``location``,
-        ``rotationDegWorld`` (composed scene orientation only), and a short
-        ``units`` string.
+        JSON is a **flat CMS-ready** object: ``primPath``, ``primName``,
+        ``placement`` (``position`` = ``xformOp:translate``,
+        ``rotationEulerDeg`` = ``xformOp:rotateXYZ``, optional ``offset``), and
+        ``units``.
 
-        When true, the payload matches the older nested shape with ``essential``
-        and ``full`` blocks (matrix, quaternion, notes).
+        When true, the payload adds nested ``essential`` / ``full`` blocks with
+        composed-world diagnostics (matrix, quaternion, ``rotationDegWorld``).
         """
         import json
         from pxr import Usd, UsdGeom, Gf
@@ -979,16 +1040,16 @@ class MarkerService:
                     abs(rot_panel_block["z"] - rot_wz),
                 )
 
+            cms_placement = _read_cms_placement_from_prim(prim)
+
             essential_note = (
-                "Use rotationDegWorld for the orientation the scene actually composes "
-                "(matches full.rotationQuaternion / matrix). "
-                "rotationDegPanel matches the Markers UI sliders (xformOp:rotateXYZ); "
-                "for iconGroup prims it can differ when the interactions extension "
-                "writes session-layer rotate (e.g. icon spin)."
+                "Paste ``placement`` into horseshow.json (mode transform). "
+                "position = xformOp:translate; rotationEulerDeg = xformOp:rotateXYZ "
+                "(Markers panel). rotationDegWorld in full is composed-matrix debug only."
             )
             if max_abs_delta > 0.5:
                 essential_note += (
-                    f" This prim: max |panel − world| per axis ≈ {max_abs_delta:.1f}°."
+                    f" Panel vs world Euler differ by up to {max_abs_delta:.1f}° per axis."
                 )
 
             prim_path_s = str(prim.GetPath())
@@ -997,7 +1058,9 @@ class MarkerService:
             nested = {
                 "primPath": prim_path_s,
                 "primName": prim_name_s,
+                "placement": cms_placement,
                 "essential": {
+                    "placement": cms_placement,
                     "location": {"x": tx, "y": ty, "z": tz},
                     "rotationDegWorld": {"x": rot_wx, "y": rot_wy, "z": rot_wz},
                     "rotationDegPanel": rot_panel_block,
@@ -1040,14 +1103,14 @@ class MarkerService:
                 body = {
                     "primPath": prim_path_s,
                     "primName": prim_name_s,
-                    "location": {"x": tx, "y": ty, "z": tz},
-                    "rotationDegWorld": {"x": rot_wx, "y": rot_wy, "z": rot_wz},
+                    "placement": cms_placement,
                     "units": (
-                        "Lengths: USD scene units (Kit is usually centimeters). "
-                        "Angles: degrees (RotateXYZ Euler from the composed world matrix)."
+                        "CMS manifest: paste placement into horseshow.json. "
+                        "position = xformOp:translate; rotationEulerDeg = xformOp:rotateXYZ. "
+                        "Lengths: scene units (Kit is usually cm). Angles: degrees."
                     ),
                 }
-                clip_kind = "essential"
+                clip_kind = "cms"
 
             return {
                 "clipboardJson": json.dumps(body, indent=2),

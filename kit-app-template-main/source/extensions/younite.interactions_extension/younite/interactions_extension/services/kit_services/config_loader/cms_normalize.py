@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import copy
+import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from . import coins_loader
 from . import legacy_media
@@ -48,7 +49,26 @@ def _scene_list(scene_id: str) -> Any:
     return sid
 
 
-def _resolve_position(placement: dict) -> Optional[dict]:
+CMS_PLACEMENTS_ROOT = "/World/CmsPlacements"
+
+
+def cms_dynamic_prim_path(placement_id: str) -> str:
+    """Stable session-layer Xform path for a CMS placement row (no scene anchor)."""
+    safe = re.sub(r"[^A-Za-z0-9_]", "_", str(placement_id or "").strip())
+    safe = safe.strip("_") or "placement"
+    return f"{CMS_PLACEMENTS_ROOT}/{safe}"
+
+
+def _parse_euler_deg(placement: dict) -> Optional[Tuple[float, float, float]]:
+    rot = placement.get("rotationEulerDeg")
+    if rot is None:
+        rot = placement.get("rotation")
+    if not isinstance(rot, (list, tuple)) or len(rot) < 3:
+        return None
+    return (float(rot[0]), float(rot[1]), float(rot[2]))
+
+
+def _resolve_position(placement: dict, *, placement_id: str = "") -> Optional[dict]:
     if not isinstance(placement, dict):
         return None
     mode = str(placement.get("mode") or "anchor").strip().lower()
@@ -69,10 +89,18 @@ def _resolve_position(placement: dict) -> Optional[dict]:
         coords = placement.get("position") or placement.get("coordinates")
         if not isinstance(coords, (list, tuple)) or len(coords) < 3:
             return None
-        pos = {
-            "type": "coordinates",
+        pid = str(placement_id or "").strip()
+        if not pid:
+            return None
+        pos: dict = {
+            "type": "xform",
+            "primPath": cms_dynamic_prim_path(pid),
+            "_cmsDynamicPlacement": True,
             "coordinates": [float(coords[0]), float(coords[1]), float(coords[2])],
         }
+        rot = _parse_euler_deg(placement)
+        if rot is not None:
+            pos["rotationEulerDeg"] = [rot[0], rot[1], rot[2]]
         if offset is not None:
             pos["positionOffset"] = [float(offset[0]), float(offset[1]), float(offset[2])]
         return pos
@@ -93,7 +121,18 @@ def _resolve_position(placement: dict) -> Optional[dict]:
             x, y, z = latlon_to_scene_xyz_for_teleport(
                 float(lat), float(lon), height, snap_to_ground=snap,
             )
-            pos = {"type": "coordinates", "coordinates": [float(x), float(y), float(z)]}
+            pid = str(placement_id or "").strip()
+            if not pid:
+                return None
+            pos = {
+                "type": "xform",
+                "primPath": cms_dynamic_prim_path(pid),
+                "_cmsDynamicPlacement": True,
+                "coordinates": [float(x), float(y), float(z)],
+            }
+            rot = _parse_euler_deg(placement)
+            if rot is not None:
+                pos["rotationEulerDeg"] = [rot[0], rot[1], rot[2]]
             if offset is not None:
                 pos["positionOffset"] = [float(offset[0]), float(offset[1]), float(offset[2])]
             return pos
@@ -115,6 +154,9 @@ def _apply_cms_media(
     mt = str(icon_cfg.get("mediaType") or "")
     placement = placement_row.get("placement") or {}
     anchor_id = legacy_media.anchor_id_from_placement(placement)
+    if not anchor_id:
+        # Transform/geo rows: resolve NN_* media from row id (e.g. icon_spatial_sound_01 → 01).
+        anchor_id = str(placement_row.get("id") or "").strip()
     inherit = bool(media.get("inheritEngineMedia"))
 
     if mt == "spatialSound":
@@ -247,13 +289,13 @@ def normalize_placement(
             _apply_strings_to_icon_config(icon_cfg, strings, locale_default)
         return coin_entry
 
-    pos = _resolve_position(placement_row.get("placement") or {})
-    if pos is None:
-        print(f"[interactions] cms: invalid placement for id={placement_row.get('id')}")
-        return None
-
     pid = str(placement_row.get("id") or "").strip()
     if not pid:
+        return None
+
+    pos = _resolve_position(placement_row.get("placement") or {}, placement_id=pid)
+    if pos is None:
+        print(f"[interactions] cms: invalid placement for id={placement_row.get('id')}")
         return None
 
     entry = copy.deepcopy(template)

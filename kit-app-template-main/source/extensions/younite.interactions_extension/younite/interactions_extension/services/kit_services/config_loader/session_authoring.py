@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Optional, Tuple
 
+from .cms_normalize import CMS_PLACEMENTS_ROOT
+
 from .... import usd_helpers
 
 
@@ -119,6 +121,69 @@ def _set_icon_visual_offset(
             if translate_attr not in order:
                 xf.GetXformOpOrderAttr().Set([translate_attr] + order)
         translate_op.Set(Gf.Vec3d(float(offset[0]), float(offset[1]), float(offset[2])))
+
+
+def ensure_cms_placement_xform(
+    prim_path: str,
+    coordinates: Tuple[float, float, float],
+    *,
+    rotation_euler_deg: Optional[Tuple[float, float, float]] = None,
+    offset: Optional[Tuple[float, float, float]] = None,
+) -> bool:
+    """Create or update a session-layer Xform for CMS transform/geo placement.
+
+    Used when there is no pre-authored anchor in scene USD. Pose is re-applied on
+    each config reload so manifest edits hot-update.
+    """
+    try:
+        import omni.usd
+        from pxr import Usd, UsdGeom, Gf
+
+        stage = omni.usd.get_context().get_stage()
+        if stage is None:
+            return False
+        session_layer = stage.GetSessionLayer()
+        if session_layer is None:
+            return False
+
+        rot = rotation_euler_deg or (0.0, 0.0, 0.0)
+        translate = (
+            float(coordinates[0]),
+            float(coordinates[1]),
+            float(coordinates[2]),
+        )
+
+        with Usd.EditContext(stage, session_layer):
+            root = stage.GetPrimAtPath(CMS_PLACEMENTS_ROOT)
+            if not root or not root.IsValid():
+                UsdGeom.Xform.Define(stage, CMS_PLACEMENTS_ROOT)
+
+            prim = stage.GetPrimAtPath(prim_path)
+            if not prim or not prim.IsValid():
+                UsdGeom.Xform.Define(stage, prim_path)
+                prim = stage.GetPrimAtPath(prim_path)
+            if not prim or not prim.IsValid():
+                return False
+
+            xf = UsdGeom.Xformable(prim)
+            xf.ClearXformOpOrder()
+            xf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
+                Gf.Vec3d(translate[0], translate[1], translate[2])
+            )
+            xf.AddRotateXYZOp(UsdGeom.XformOp.PrecisionDouble).Set(
+                Gf.Vec3f(float(rot[0]), float(rot[1]), float(rot[2]))
+            )
+            xf.AddScaleOp().Set(Gf.Vec3f(1.0, 1.0, 1.0))
+            # Icon spin drives ``rotateY:spin`` only — never overwrites placement
+            # ``rotateXYZ`` (see InteractionMarkerService + enter_xform_view).
+            xf.AddRotateYOp(opSuffix="spin").Set(0.0)
+
+        if offset is not None:
+            apply_icon_visual_offset(prim_path, offset)
+        return True
+    except Exception as ex:
+        print(f"[interactions] cms placement xform failed for {prim_path}: {ex}")
+        return False
 
 
 def apply_icon_visual_offset(

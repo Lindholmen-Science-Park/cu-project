@@ -12,6 +12,8 @@ from __future__ import annotations
 import math
 import time
 
+from .config_loader.cms_normalize import CMS_PLACEMENTS_ROOT
+
 _MARKER_ROOT = "/World/_InteractionMarkers"
 _MARKER_MATERIAL = f"{_MARKER_ROOT}/_MarkerMaterial"
 
@@ -446,10 +448,19 @@ class InteractionMarkerService:
             except Exception:
                 pass
             if not skip_spin:
-                rot_attr = icon_prim.GetAttribute("xformOp:rotateXYZ")
-                if rot_attr and rot_attr.IsValid():
-                    from pxr import Gf as _Gf
-                    rot_attr.Set(_Gf.Vec3f(0, icon_rot_deg % 360.0, 0))
+                from pxr import Gf as _Gf
+
+                icon_path = str(info.get("icon_prim_path") or "")
+                # CMS runtime anchors keep placement on rotateXYZ; spin is a
+                # separate op so listen-mode camera yaw stays stable.
+                if icon_path.startswith(f"{CMS_PLACEMENTS_ROOT}/"):
+                    spin_attr = icon_prim.GetAttribute("xformOp:rotateY:spin")
+                    if spin_attr and spin_attr.IsValid():
+                        spin_attr.Set(float(icon_rot_deg % 360.0))
+                else:
+                    rot_attr = icon_prim.GetAttribute("xformOp:rotateXYZ")
+                    if rot_attr and rot_attr.IsValid():
+                        rot_attr.Set(_Gf.Vec3f(0, icon_rot_deg % 360.0, 0))
 
     # ------------------------------------------------------------------
     # Cleanup

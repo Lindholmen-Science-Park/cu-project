@@ -224,6 +224,34 @@ class ConfigLoader:
                         pos_cfg_attach
                     )
                     model_translate = sess.position_offset_tuple(pos_cfg_attach)
+                    if pos_cfg_attach.get("_cmsDynamicPlacement"):
+                        coords = pos_cfg_attach.get("coordinates")
+                        rot = pos_cfg_attach.get("rotationEulerDeg")
+                        rot_tuple = None
+                        if isinstance(rot, (list, tuple)) and len(rot) >= 3:
+                            rot_tuple = (
+                                float(rot[0]),
+                                float(rot[1]),
+                                float(rot[2]),
+                            )
+                        if (
+                            prim_attach
+                            and isinstance(coords, (list, tuple))
+                            and len(coords) >= 3
+                            and sess.ensure_cms_placement_xform(
+                                prim_attach,
+                                (
+                                    float(coords[0]),
+                                    float(coords[1]),
+                                    float(coords[2]),
+                                ),
+                                rotation_euler_deg=rot_tuple,
+                                offset=model_translate,
+                            )
+                        ):
+                            model_translate = None
+                        else:
+                            prim_attach = ""
                     if prim_attach:
                         if asset_rel:
                             sess.attach_icon_payload(
@@ -232,8 +260,19 @@ class ConfigLoader:
                                 data_root=self._data_root(),
                                 model_translate=model_translate,
                             )
+                        elif (
+                            str(icon_cfg_attach.get("mediaType") or "") == "videobook"
+                            and pos_cfg_attach.get("_cmsDynamicPlacement")
+                        ):
+                            # CMS transform: no scene ipad anchor — attach payload here.
+                            sess.attach_icon_payload(
+                                prim_attach,
+                                "interaction_icons/ipad.usd",
+                                data_root=self._data_root(),
+                                model_translate=model_translate,
+                            )
                         elif model_translate is not None:
-                            # Videobook etc.: mesh authored in scene USD (no iconAsset).
+                            # Anchor videobook: mesh lives on scene ``ipad`` prim (no iconAsset).
                             sess.apply_icon_visual_offset(
                                 prim_attach, model_translate
                             )
