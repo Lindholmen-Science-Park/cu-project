@@ -9,7 +9,9 @@ Phase 3 added the first local STT route. ASR runs in separate worker processes;
 the gateway keeps the browser-facing `/speech/v1` API stable. Phase 4 adds
 faster-whisper/CTranslate2 and makes Whisper large-v3-turbo the default
 production STT path. Qwen3-ASR and KB-Whisper remain explicit evaluation
-routes, not automatic production fallbacks.
+routes, not automatic production fallbacks. The current TTS path follows the
+same rule: Chatterbox is the default local route after quality and capacity
+checks, while Piper remains an explicit low-resource route.
 
 ## Local Environment
 
@@ -25,6 +27,8 @@ Current local assumptions:
 - Gateway port: `8088`
 - Default Whisper ASR sidecar port: `8092`
 - Optional Qwen ASR sidecar port: `8091`
+- Default Chatterbox TTS sidecar port: `8094`
+- Optional Piper TTS sidecar port: `8093`
 - Frontend dev origin: `http://localhost:5173`
 - Future RTX 5070 Ti model testing should use recent NVIDIA drivers and
   CUDA 12.8-compatible PyTorch/runtime builds.
@@ -123,6 +127,95 @@ through another model.
 The `language` form field is optional. Omit it, or send `language=auto`, for
 automatic language detection. Sending `language=en`, `sv`, `fr`, or `es`
 forces the recognition language.
+
+## Local TTS
+
+Chatterbox is the default TTS engine. Piper remains available as an explicit
+low-resource route and for local comparison.
+
+Create an ignored local voice manifest at `voice-assets/voices.local.json`:
+
+```json
+{
+  "voices": [
+    {
+      "id": "en-US-guide-piper",
+      "language": "en-US",
+      "engine": "piper",
+      "model_path": "piper/en_US-guide.onnx",
+      "config_path": "piper/en_US-guide.onnx.json",
+      "package_sha256": "sha256-of-selected-piper-voice"
+    },
+    {
+      "id": "en-US-guide-chatterbox",
+      "language": "en-US",
+      "engine": "chatterbox",
+      "reference_audio_path": "chatterbox/en-US-guide.wav",
+      "package_sha256": "sha256-of-selected-reference-audio"
+    }
+  ]
+}
+```
+
+Paths are resolved relative to the manifest file. Keep the manifest, Piper
+voice files, Chatterbox reference clips, generated audio, and cache files out
+of git.
+
+Do not assume generated reference clips are commercially clean by default. The
+local guide clips used during evaluation were generated from Piper voices, and
+some Piper voices are derived from the Lessac voice. That path is acceptable
+for non-commercial local evaluation, but production/commercial deployments
+should use owned or explicitly licensed reference recordings.
+
+The gateway and TTS sidecars must use the same `SPEECH_TTS_CACHE_DIR` path. In
+local development this works when all processes run from `speech-services/`.
+In containers or separate hosts, mount a shared cache volume at that path.
+
+`ogg_opus` output requires `ffmpeg`; request `format=wav` for a no-conversion
+smoke test.
+
+Run the default Chatterbox sidecar:
+
+```bash
+scripts/sync_runtime_env.sh tts-chatterbox
+scripts/run_tts_chatterbox.sh
+```
+
+Run the optional Piper sidecar for low-resource mode or comparison:
+
+```bash
+scripts/run_tts_piper.sh
+```
+
+In another shell, run the gateway:
+
+```bash
+scripts/run_gateway.sh
+```
+
+Smoke-test synthesis through the public gateway:
+
+```bash
+uv run python scripts/tts_smoke.py \
+  --text "Hello from the Goteverse speech service." \
+  --language en-US \
+  --engine chatterbox \
+  --voice-id en-US-guide-chatterbox \
+  --format wav \
+  --output reports/local/tts-smoke.wav
+```
+
+The public TTS endpoint is:
+
+```bash
+curl -X POST http://127.0.0.1:8088/speech/v1/tts \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"Hello from Goteverse.","language":"en-US","engine":"auto","format":"ogg_opus"}'
+```
+
+`engine=auto` uses `SPEECH_TTS_DEFAULT_ENGINE`, currently `chatterbox`.
+`engine=piper` must be selected explicitly. The gateway does not automatically
+retry failures through another TTS engine.
 
 ## Local STT Benchmarks
 
@@ -223,6 +316,28 @@ scripts/sync_runtime_env.sh tts-chatterbox
 These commands install runtime packages only. They do not download model
 weights, voice files, benchmark recordings, or generated audio.
 
+## Local Capacity Checks
+
+The capacity helper sends traffic through the public gateway and samples worker
+RAM/VRAM by sidecar port. Use it after the relevant workers are already
+running.
+
+```bash
+uv run python scripts/speech_capacity.py \
+  --scenario mixed-whisper-chatterbox \
+  --sample en=/path/to/en.wav \
+  --sample sv=/path/to/sv.wav \
+  --requests 8 \
+  --concurrency 1 \
+  --asr-resource-port 8092 \
+  --tts-resource-port 8094 \
+  --output reports/local/mixed-whisper-chatterbox.json
+```
+
+Run `mixed-whisper-piper` when measuring the explicit low-resource Piper path.
+Keep the local machine otherwise idle enough for meaningful latency and memory
+numbers.
+
 Exact package versions from the local setup are recorded in:
 
 - `requirements/cuda-smoke.lock.txt`
@@ -267,5 +382,5 @@ Configured model candidates:
 
 - STT production default: Whisper large-v3-turbo
 - STT evaluation candidates: Qwen3-ASR 0.6B, Qwen3-ASR 1.7B, and KB-Whisper
-- TTS primary: Chatterbox Multilingual
-- TTS fallback: Piper
+- TTS production default: Chatterbox Multilingual
+- TTS low-resource route: Piper

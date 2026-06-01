@@ -25,6 +25,7 @@ class SynthesisResult:
     engine: str
     cached: bool
     duration_ms: int | None
+    format: str
 
 
 class TTSWorker(Protocol):
@@ -40,8 +41,8 @@ class TTSWorker(Protocol):
 class StubTTSWorker:
     """Placeholder TTS worker.
 
-    Chatterbox and Piper implementations will be added behind this interface
-    without changing the browser-facing `/speech/v1/tts` contract.
+    Used when the gateway should expose the TTS contract without starting a
+    real Piper or Chatterbox sidecar.
     """
 
     def __init__(self, settings: Settings):
@@ -55,14 +56,11 @@ class StubTTSWorker:
             models_loaded=False,
             queue_depth=0,
             details={
-                "primary_engine": self._settings.tts_primary_engine,
-                "primary_revision": self._settings.tts_primary_revision,
-                "primary_package_sha256": self._settings.tts_primary_package_sha256,
-                "fallback_engine": self._settings.tts_fallback_engine,
-                "fallback_revision": self._settings.tts_fallback_revision,
+                "default_engine": self._settings.tts_default_engine,
+                "available_engines": self._settings.tts_available_engines,
                 "max_active_requests": self._settings.tts_max_active_requests,
                 "max_queue_size": self._settings.tts_max_queue_size,
-                "cache_dir": self._settings.cache_dir,
+                "cache_dir": self._settings.tts_cache_dir,
                 "supported_languages": list(self._settings.tts_languages),
             },
         )

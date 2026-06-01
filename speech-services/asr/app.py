@@ -13,10 +13,10 @@ from shared.errors import SpeechServiceError, speech_error_response
 from shared.logging import configure_logging, get_logger, reset_request_id, set_request_id
 from shared.metrics import MetricsRegistry
 from shared.models import ComponentStatus, STTTranscriptionResponse
+from shared.queue import AsyncRequestLimiter, QueueFullError
 
 from .engines import WHISPER_ASR_ENGINE
 from .languages import normalize_api_language
-from .queue import AsyncRequestLimiter, QueueFullError
 from .worker import TranscriptionInput
 
 SUPPORTED_AUDIO_CONTENT_TYPES = {

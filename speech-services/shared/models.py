@@ -54,14 +54,15 @@ class VoiceCapability(BaseModel):
 class TTSCapabilities(BaseModel):
     languages: list[str]
     default_engine: str
-    fallback_engine: str
+    engines: list[str]
+    fallback_engine: str | None
     voices: list[VoiceCapability]
     max_text_chars: int
     max_active_requests: int
     max_queue_size: int
     cache_dir: str
     primary_revision: str
-    primary_package_sha256: str
+    primary_package_sha256: str | None
     fallback_revision: str
     status: str
 
@@ -69,6 +70,25 @@ class TTSCapabilities(BaseModel):
 class CapabilitiesResponse(BaseModel):
     stt: STTCapabilities
     tts: TTSCapabilities
+
+
+class TTSSynthesisRequest(BaseModel):
+    text: str
+    language: str
+    voice_id: str | None = None
+    engine: str = "auto"
+    format: str = "ogg_opus"
+    request_id: str | None = None
+
+
+class TTSSynthesisResponse(BaseModel):
+    audio_url: str
+    language: str
+    voice_id: str
+    engine: str
+    cached: bool
+    duration_ms: int | None = None
+    format: str
 
 
 class STTTranscriptionResponse(BaseModel):

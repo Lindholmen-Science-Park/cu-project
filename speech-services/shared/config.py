@@ -136,6 +136,39 @@ class Settings:
     )
     tts_max_active_requests: int = field(default_factory=lambda: _int_env("SPEECH_TTS_MAX_ACTIVE_REQUESTS", 1))
     tts_max_queue_size: int = field(default_factory=lambda: _int_env("SPEECH_TTS_MAX_QUEUE_SIZE", 4))
+    tts_worker_mode: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_WORKER", "remote"))
+    tts_default_engine: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_DEFAULT_ENGINE", "chatterbox"))
+    tts_service_url: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_SERVICE_URL", "http://127.0.0.1:8094"))
+    tts_piper_service_url: str = field(
+        default_factory=lambda: os.getenv("SPEECH_TTS_PIPER_SERVICE_URL", "http://127.0.0.1:8093")
+    )
+    tts_chatterbox_service_url: str = field(
+        default_factory=lambda: os.getenv(
+            "SPEECH_TTS_CHATTERBOX_SERVICE_URL",
+            os.getenv("SPEECH_TTS_SERVICE_URL", "http://127.0.0.1:8094"),
+        )
+    )
+    tts_host: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_HOST", "127.0.0.1"))
+    tts_piper_port: int = field(default_factory=lambda: _int_env("SPEECH_TTS_PIPER_PORT", 8093))
+    tts_chatterbox_port: int = field(default_factory=lambda: _int_env("SPEECH_TTS_CHATTERBOX_PORT", 8094))
+    tts_request_timeout_s: float = field(default_factory=lambda: _float_env("SPEECH_TTS_REQUEST_TIMEOUT_S", 180.0))
+    tts_status_timeout_s: float = field(default_factory=lambda: _float_env("SPEECH_TTS_STATUS_TIMEOUT_S", 1.0))
+    tts_engine: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_ENGINE", "chatterbox"))
+    tts_cache_dir: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_CACHE_DIR", ".cache/speech/tts"))
+    tts_voice_manifest: str = field(
+        default_factory=lambda: os.getenv("SPEECH_TTS_VOICE_MANIFEST", "voice-assets/voices.local.json")
+    )
+    tts_piper_bin: str = field(default_factory=lambda: os.getenv("SPEECH_PIPER_BIN", "piper"))
+    tts_piper_revision: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_PIPER_REVISION", "voice-manifest"))
+    tts_chatterbox_device: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_CHATTERBOX_DEVICE", "cuda"))
+    tts_chatterbox_revision: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_CHATTERBOX_REVISION", "0.1.7"))
+    tts_chatterbox_package_sha256: str = field(
+        default_factory=lambda: os.getenv(
+            "SPEECH_TTS_CHATTERBOX_PACKAGE_SHA256",
+            "83782500e3ad4e7c919132e9d7eb8755f29f57c5bde5ec48c655ca23a4eb113c",
+        )
+    )
+    tts_load_model_on_startup: bool = field(default_factory=lambda: _bool_env("SPEECH_TTS_LOAD_MODEL_ON_STARTUP", True))
     cache_dir: str = field(default_factory=lambda: os.getenv("SPEECH_CACHE_DIR", ".cache/speech"))
     upload_tmp_dir: str = field(default_factory=lambda: os.getenv("SPEECH_UPLOAD_TMP_DIR", "tmp/uploads"))
 
@@ -182,16 +215,31 @@ class Settings:
         }
     )
 
-    tts_primary_engine: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_PRIMARY_ENGINE", "chatterbox"))
-    tts_primary_revision: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_PRIMARY_REVISION", "0.1.7"))
+    tts_primary_engine: str = field(
+        default_factory=lambda: os.getenv(
+            "SPEECH_TTS_PRIMARY_ENGINE",
+            os.getenv("SPEECH_TTS_DEFAULT_ENGINE", "chatterbox"),
+        )
+    )
+    tts_primary_revision: str = field(
+        default_factory=lambda: os.getenv(
+            "SPEECH_TTS_PRIMARY_REVISION",
+            os.getenv("SPEECH_TTS_CHATTERBOX_REVISION", "0.1.7"),
+        )
+    )
     tts_primary_package_sha256: str = field(
         default_factory=lambda: os.getenv(
             "SPEECH_TTS_PRIMARY_PACKAGE_SHA256",
-            "83782500e3ad4e7c919132e9d7eb8755f29f57c5bde5ec48c655ca23a4eb113c",
+            os.getenv(
+                "SPEECH_TTS_CHATTERBOX_PACKAGE_SHA256",
+                "83782500e3ad4e7c919132e9d7eb8755f29f57c5bde5ec48c655ca23a4eb113c",
+            ),
         )
     )
-    tts_fallback_engine: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_FALLBACK_ENGINE", "piper"))
-    tts_fallback_revision: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_FALLBACK_REVISION", "unselected"))
+    tts_fallback_engine: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_FALLBACK_ENGINE", ""))
+    tts_fallback_revision: str = field(
+        default_factory=lambda: os.getenv("SPEECH_TTS_FALLBACK_REVISION", "not-deployed")
+    )
 
     @property
     def asr_models_by_language(self) -> dict[str, str]:
@@ -218,6 +266,10 @@ class Settings:
         return ["whisper", "primary"]
 
     @property
+    def tts_available_engines(self) -> list[str]:
+        return ["chatterbox", "piper"]
+
+    @property
     def active_asr_model_id(self) -> str:
         if self.asr_active_model == "primary":
             return self.asr_primary_model
@@ -235,19 +287,19 @@ class Settings:
         for language in self.tts_languages:
             voices.append(
                 {
-                    "id": f"{language}-guide",
-                    "language": language,
-                    "engine": self.tts_primary_engine,
-                    "package_sha256": self.tts_primary_package_sha256,
-                }
-            )
-            voices.append(
-                {
                     "id": f"{language}-guide-piper",
                     "language": language,
-                    "engine": self.tts_fallback_engine,
+                    "engine": "piper",
                 }
             )
+            voice = {
+                "id": f"{language}-guide-chatterbox",
+                "language": language,
+                "engine": "chatterbox",
+            }
+            if self.tts_chatterbox_package_sha256:
+                voice["package_sha256"] = self.tts_chatterbox_package_sha256
+            voices.append(voice)
         return voices
 
 

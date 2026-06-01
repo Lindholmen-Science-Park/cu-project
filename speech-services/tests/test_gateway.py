@@ -6,10 +6,11 @@ from gateway.app import create_app
 from shared.config import Settings
 from shared.errors import SpeechServiceError
 from shared.models import ComponentStatus, STTTranscriptionResponse
+from tts import SynthesisResult
 
 
 def _stub_settings() -> Settings:
-    return Settings(asr_worker_mode="stub")
+    return Settings(asr_worker_mode="stub", tts_worker_mode="stub")
 
 
 class FakeASRWorker:
@@ -45,6 +46,40 @@ class FakeASRWorker:
             latency_ms=42,
             model="mobiuslabsgmbh/faster-whisper-large-v3-turbo",
             segments=[],
+        )
+
+
+class FakeTTSWorker:
+    def __init__(
+        self,
+        result: SynthesisResult | None = None,
+        error: SpeechServiceError | None = None,
+    ):
+        self.result = result
+        self.error = error
+        self.items = []
+
+    def status(self) -> ComponentStatus:
+        return ComponentStatus(
+            name="tts",
+            status="ready",
+            accepting_requests=True,
+            models_loaded=True,
+            queue_depth=0,
+        )
+
+    async def synthesize(self, item):
+        self.items.append(item)
+        if self.error:
+            raise self.error
+        return self.result or SynthesisResult(
+            audio_url="/speech/v1/tts/cache/test.ogg",
+            language=item.language,
+            voice_id=item.voice_id or f"{item.language}-guide-{item.engine}",
+            engine=item.engine,
+            cached=False,
+            duration_ms=1200,
+            format=item.format,
         )
 
 
@@ -103,13 +138,14 @@ def test_capabilities_include_initial_language_and_model_contract() -> None:
     assert data["stt"]["max_queue_size"] == 2
     assert data["tts"]["languages"] == ["en-US", "sv-SE", "fr-FR", "es-ES"]
     assert data["tts"]["default_engine"] == "chatterbox"
-    assert data["tts"]["fallback_engine"] == "piper"
+    assert data["tts"]["engines"] == ["chatterbox", "piper"]
+    assert data["tts"]["fallback_engine"] is None
     assert data["tts"]["primary_revision"] == "0.1.7"
     assert data["tts"]["primary_package_sha256"] == "83782500e3ad4e7c919132e9d7eb8755f29f57c5bde5ec48c655ca23a4eb113c"
-    assert data["tts"]["fallback_revision"] == "unselected"
+    assert data["tts"]["fallback_revision"] == "not-deployed"
     assert data["tts"]["max_active_requests"] == 1
     assert data["tts"]["max_queue_size"] == 4
-    assert data["tts"]["cache_dir"] == ".cache/speech"
+    assert data["tts"]["cache_dir"] == ".cache/speech/tts"
 
 
 def test_metrics_returns_prometheus_text() -> None:
@@ -329,6 +365,108 @@ def test_stt_transcription_maps_asr_worker_error() -> None:
     assert response.status_code == 429
     assert response.json()["error"]["code"] == "queue_full"
     assert response.json()["error"]["retry_after_ms"] == 2000
+
+
+def test_tts_synthesis_defaults_to_chatterbox() -> None:
+    worker = FakeTTSWorker()
+    client = TestClient(create_app(_stub_settings(), tts_worker=worker))
+
+    response = client.post(
+        "/speech/v1/tts",
+        json={"text": "Hello world", "language": "en-US", "request_id": "req_client"},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["engine"] == "chatterbox"
+    assert payload["language"] == "en-US"
+    assert payload["voice_id"] == "en-US-guide-chatterbox"
+    assert payload["format"] == "ogg_opus"
+    assert worker.items[0].text == "Hello world"
+    assert worker.items[0].request_id == "req_client"
+
+
+def test_tts_synthesis_routes_explicit_chatterbox_engine() -> None:
+    piper = FakeTTSWorker()
+    chatterbox = FakeTTSWorker(
+        result=SynthesisResult(
+            audio_url="/speech/v1/tts/cache/test.wav",
+            language="sv-SE",
+            voice_id="sv-SE-chatterbox",
+            engine="chatterbox",
+            cached=True,
+            duration_ms=900,
+            format="wav",
+        )
+    )
+    client = TestClient(create_app(_stub_settings(), tts_workers={"piper": piper, "chatterbox": chatterbox}))
+
+    response = client.post(
+        "/speech/v1/tts",
+        json={"text": "Hej", "language": "sv", "engine": "chatterbox", "format": "wav"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["engine"] == "chatterbox"
+    assert response.json()["language"] == "sv-SE"
+    assert len(piper.items) == 0
+    assert chatterbox.items[0].language == "sv-SE"
+
+
+def test_tts_synthesis_rejects_unsupported_language() -> None:
+    client = TestClient(create_app(_stub_settings(), tts_worker=FakeTTSWorker()))
+
+    response = client.post("/speech/v1/tts", json={"text": "Hallo", "language": "de-DE"})
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "unsupported_language"
+
+
+def test_tts_synthesis_rejects_too_long_text() -> None:
+    client = TestClient(
+        create_app(
+            Settings(asr_worker_mode="stub", tts_worker_mode="stub", tts_max_text_chars=5), tts_worker=FakeTTSWorker()
+        )
+    )
+
+    response = client.post("/speech/v1/tts", json={"text": "too long", "language": "en-US"})
+
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "too_long"
+
+
+def test_tts_synthesis_maps_worker_error() -> None:
+    worker = FakeTTSWorker(
+        error=SpeechServiceError(
+            status_code=400,
+            code="unsupported_voice",
+            message="Requested voice is not configured.",
+        )
+    )
+    client = TestClient(create_app(_stub_settings(), tts_worker=worker))
+
+    response = client.post(
+        "/speech/v1/tts",
+        json={"text": "Hello", "language": "en-US", "voice_id": "missing"},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "unsupported_voice"
+
+
+def test_tts_cache_serves_generated_audio(tmp_path) -> None:
+    filename = "a" * 64 + ".wav"
+    cache_dir = tmp_path / "tts-cache"
+    cache_dir.mkdir()
+    (cache_dir / filename).write_bytes(b"RIFFtest")
+    settings = Settings(asr_worker_mode="stub", tts_worker_mode="stub", tts_cache_dir=str(cache_dir))
+    client = TestClient(create_app(settings))
+
+    response = client.get(f"/speech/v1/tts/cache/{filename}")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("audio/wav")
+    assert response.content == b"RIFFtest"
 
 
 def test_settings_read_environment_at_instantiation(monkeypatch) -> None:
