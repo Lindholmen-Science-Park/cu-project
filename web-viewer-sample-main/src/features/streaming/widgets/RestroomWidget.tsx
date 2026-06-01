@@ -21,7 +21,6 @@ import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
 import funnelUrl from '@icons/restrooms/funnel.svg';
 import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
-<<<<<<< HEAD
 import {
     comparePoiListResults,
     poiListDistanceMeters,
@@ -29,10 +28,8 @@ import {
     poiListRowSelectable,
     poiListTimeSeconds,
 } from '../utils/poiListEstimate';
-=======
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import RouteErrorAlert from './RouteErrorAlert';
->>>>>>> d9852e389ce0f97ca226abc82b6723041fabbe5f
 import './RestroomWidget.css';
 
 /** Unfiltered list shows only the nearest N; filters search the full Kit result set. */
@@ -404,12 +401,8 @@ const RestroomWidget: React.FC = () => {
                                     <button
                                         type="button"
                                         className={`cu-restroom-card${isActive ? ' cu-restroom-card--active' : ''}`}
-<<<<<<< HEAD
                                         disabled={!rowSelectable}
-=======
-                                        disabled={!r.success || !primPath}
-                                        aria-describedby={!r.success ? `cu-restroom-card-error-${key}` : undefined}
->>>>>>> d9852e389ce0f97ca226abc82b6723041fabbe5f
+                                        aria-describedby={!rowSelectable ? `cu-restroom-card-error-${key}` : undefined}
                                         onClick={() => {
                                             if (!rowSelectable) return;
                                             const displayName =

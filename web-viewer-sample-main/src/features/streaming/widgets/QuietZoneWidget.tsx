@@ -13,7 +13,6 @@ import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.s
 import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
 import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
-<<<<<<< HEAD
 import {
     comparePoiListResults,
     poiListDistanceMeters,
@@ -21,10 +20,8 @@ import {
     poiListRowSelectable,
     poiListTimeSeconds,
 } from '../utils/poiListEstimate';
-=======
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import RouteErrorAlert from './RouteErrorAlert';
->>>>>>> d9852e389ce0f97ca226abc82b6723041fabbe5f
 import './QuietZoneWidget.css';
 
 function formatDistanceMeters(d: number): string {
@@ -192,12 +189,8 @@ const QuietZoneWidget: React.FC = () => {
                                     <button
                                         type="button"
                                         className={`cu-quiet-card${isActive ? ' cu-quiet-card--active' : ''}`}
-<<<<<<< HEAD
                                         disabled={!rowSelectable}
-=======
-                                        disabled={!r.success || !primPath}
-                                        aria-describedby={!r.success ? `cu-quiet-card-error-${key}` : undefined}
->>>>>>> d9852e389ce0f97ca226abc82b6723041fabbe5f
+                                        aria-describedby={!rowSelectable ? `cu-quiet-card-error-${key}` : undefined}
                                         onClick={() => {
                                             if (!rowSelectable) return;
                                             const displayName =
