@@ -226,35 +226,103 @@ class RouteInstanceBase:
         except Exception:
             pass
 
-    def _should_recalculate_positions(self) -> bool:
+    def _current_endpoint_positions(
+        self,
+    ) -> Tuple[Optional[Tuple[float, float, float]], Optional[Tuple[float, float, float]], bool]:
+        """Return ``(start, end, movable)`` for prim-backed routes."""
         try:
             ctx = omni.usd.get_context()
             stage = ctx.get_stage()
             if not stage:
-                return True
+                return None, None, False
 
-            if not self._is_prim_path(self._cfg.start_ref) and not self._is_prim_path(self._cfg.end_ref):
-                return False
+            if not self._is_prim_path(self._cfg.start_ref) and not self._is_prim_path(
+                self._cfg.end_ref
+            ):
+                return None, None, False
 
-            start_pos = resolve_position(stage, self._cfg.start_ref, use_ground=self._cfg.start_use_ground)
-            end_pos = resolve_position(stage, self._cfg.end_ref, use_ground=False)
-            current_start = (float(start_pos[0]), float(start_pos[1]), float(start_pos[2]))
-            current_end = (float(end_pos[0]), float(end_pos[1]), float(end_pos[2]))
-
-            if self._last_start_pos is None or self._last_end_pos is None:
-                self._last_start_pos = current_start
-                self._last_end_pos = current_end
-                return True
-
-            def _dist(a, b):
-                return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2) ** 0.5
-
-            return (
-                _dist(current_start, self._last_start_pos) > self._cfg.position_recalc_threshold
-                or _dist(current_end, self._last_end_pos) > self._cfg.position_recalc_threshold
+            start_pos = resolve_position(
+                stage, self._cfg.start_ref, use_ground=self._cfg.start_use_ground,
             )
+            end_pos = resolve_position(stage, self._cfg.end_ref, use_ground=False)
+            current_start = (
+                float(start_pos[0]),
+                float(start_pos[1]),
+                float(start_pos[2]),
+            )
+            current_end = (
+                float(end_pos[0]),
+                float(end_pos[1]),
+                float(end_pos[2]),
+            )
+            return current_start, current_end, True
         except Exception:
+            return None, None, False
+
+    @staticmethod
+    def _position_moved(
+        current: Tuple[float, float, float],
+        cached: Optional[Tuple[float, float, float]],
+        threshold: float,
+    ) -> bool:
+        if cached is None:
             return True
+        dx = current[0] - cached[0]
+        dy = current[1] - cached[1]
+        dz = current[2] - cached[2]
+        return (dx * dx + dy * dy + dz * dz) ** 0.5 > threshold
+
+    def _should_recalculate_positions(self) -> bool:
+        current_start, current_end, movable = self._current_endpoint_positions()
+        if not movable:
+            return False
+        if current_start is None or current_end is None:
+            return True
+
+        if self._last_start_pos is None or self._last_end_pos is None:
+            self._last_start_pos = current_start
+            self._last_end_pos = current_end
+            return True
+
+        th = self._cfg.position_recalc_threshold
+        return self._position_moved(
+            current_start, self._last_start_pos, th,
+        ) or self._position_moved(current_end, self._last_end_pos, th)
+
+    def _start_position_moved(self) -> bool:
+        current_start, _, movable = self._current_endpoint_positions()
+        if not movable or current_start is None:
+            return False
+        if self._last_start_pos is None:
+            return True
+        return self._position_moved(
+            current_start, self._last_start_pos, self._cfg.position_recalc_threshold,
+        )
+
+    def _end_position_moved(self) -> bool:
+        _, current_end, movable = self._current_endpoint_positions()
+        if not movable or current_end is None:
+            return False
+        if self._last_end_pos is None:
+            return True
+        return self._position_moved(
+            current_end, self._last_end_pos, self._cfg.position_recalc_threshold,
+        )
+
+    def _periodic_reconnect_needed(self) -> bool:
+        if self._dirty or self._auto_move_active:
+            return False
+        return self._start_position_moved() or self._end_position_moved()
+
+    def _periodic_use_guided_rejoin(self) -> bool:
+        if self._dirty or self._auto_move_active:
+            return False
+        if not self._start_position_moved() or self._end_position_moved():
+            return False
+        start_t, end_t, err = self._resolve_endpoints()
+        if err or start_t is None or end_t is None:
+            return False
+        return self._can_guided_rejoin(start_t, end_t)
 
     @staticmethod
     def _dist_xz(a: Tuple[float, float, float], b: Tuple[float, float, float]) -> float:
@@ -299,6 +367,27 @@ class RouteInstanceBase:
         ok, points, err, measure = self._compute_path()
         self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
 
+    def _refresh_path_from_player(self) -> None:
+        """Guided rejoin or full stitch from the player's current position."""
+        if self._cfg.route_id == "player":
+            self.recalc_now()
+            return
+        if self._periodic_use_guided_rejoin():
+            rejoin = self._try_guided_rejoin_recalc()
+            if rejoin is not None:
+                ok, points, err, measure = rejoin
+            else:
+                ok, points, err, measure = self._compute_path()
+        else:
+            ok, points, err, measure = self._compute_path()
+        self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
+
+    def reconnect_from_player_now(self) -> None:
+        """Immediate path refresh when auto-move resumes (Play)."""
+        if not self._is_active:
+            return
+        self._refresh_path_from_player()
+
     async def _initial_calc(self) -> None:
         try:
             from ..navmesh_bake_utils import wait_for_navmesh_ready
@@ -329,9 +418,11 @@ class RouteInstanceBase:
             return True
         if self._auto_move_active:
             return False
-        if self._should_recalculate_positions():
-            return True
-        return False
+        if not self._periodic_reconnect_needed():
+            return False
+        if self._periodic_use_guided_rejoin():
+            return False
+        return True
 
     async def _periodic_loop(self) -> None:
         full_recalc_elapsed = 0.0
@@ -345,7 +436,7 @@ class RouteInstanceBase:
 
                 if full_recalc_elapsed >= self._cfg.recalc_interval:
                     full_recalc_elapsed = 0.0
-                    if not self._needs_full_recalc():
+                    if not self._periodic_reconnect_needed():
                         if self._emit_lightweight_measure():
                             break
                         continue
@@ -353,8 +444,7 @@ class RouteInstanceBase:
                         g = self._next_player_calc_gen()
                         await self._do_player_compute_for_gen(g)
                     else:
-                        ok, points, err, measure = self._compute_path()
-                        self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
+                        self._refresh_path_from_player()
                     continue
 
                 if self._emit_lightweight_measure():

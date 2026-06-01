@@ -13,6 +13,13 @@ import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.s
 import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
 import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
+import {
+    comparePoiListResults,
+    poiListDistanceMeters,
+    poiListEstimateIsApproximate,
+    poiListRowSelectable,
+    poiListTimeSeconds,
+} from '../utils/poiListEstimate';
 import './QuietZoneWidget.css';
 
 function formatDistanceMeters(d: number): string {
@@ -61,11 +68,7 @@ const QuietZoneWidget: React.FC = () => {
 
     const sortedResults = useMemo(() => {
         const copy = [...results];
-        copy.sort((a, b) => {
-            const da = a.success ? (a.distanceMetersActual ?? a.distanceMetersBase) : Number.POSITIVE_INFINITY;
-            const db = b.success ? (b.distanceMetersActual ?? b.distanceMetersBase) : Number.POSITIVE_INFINITY;
-            return da - db;
-        });
+        copy.sort(comparePoiListResults);
         return copy;
     }, [results]);
 
@@ -148,21 +151,23 @@ const QuietZoneWidget: React.FC = () => {
                             const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
                             const key = itemKey(r, i);
                             const isActive = activeRouteId === key;
-                            const dist = r.distanceMetersActual ?? r.distanceMetersBase;
-                            const sec = r.estimatedTimeSecondsActual ?? r.estimatedTimeSecondsBase;
+                            const dist = poiListDistanceMeters(r);
+                            const sec = poiListTimeSeconds(r);
+                            const approx = poiListEstimateIsApproximate(r);
+                            const rowSelectable = poiListRowSelectable(r, primPath);
+                            const hideUnreachable = nav.navmeshMode === 'wheelchair';
+                            if (hideUnreachable && !r.success && !r.hasGraphEstimate) return null;
                             const title =
                                 resolvePoiLocalizedTitle('quiet_zone', (r.metadata || {}) as Record<string, unknown>, t)
                                 || t('search.quietAreaPlaceholder', { n: i + 1 });
-                            const hideUnreachable = nav.navmeshMode === 'wheelchair';
-                            if (hideUnreachable && !r.success) return null;
                             return (
                                 <li key={key}>
                                     <button
                                         type="button"
                                         className={`cu-quiet-card${isActive ? ' cu-quiet-card--active' : ''}`}
-                                        disabled={!r.success || !primPath}
+                                        disabled={!rowSelectable}
                                         onClick={() => {
-                                            if (!r.success || !primPath) return;
+                                            if (!rowSelectable) return;
                                             const displayName =
                                                 resolvePoiLocalizedTitle('quiet_zone', (r.metadata || {}) as Record<string, unknown>, t)
                                                 || t('search.quietAreaPlaceholder', { n: i + 1 });
@@ -201,17 +206,21 @@ const QuietZoneWidget: React.FC = () => {
                                         </div>
                                         <div className="cu-quiet-card__body">
                                             <div className="cu-quiet-card__title">{title}</div>
-                                            {r.success ? (
+                                            {rowSelectable ? (
                                                 <div className="cu-quiet-card__meta">
                                                     <span className="cu-quiet-card__meta-item">
                                                         <img src={demoMapPinUrl} alt="" className="cu-quiet-card__meta-icon" width={16} height={16} />
-                                                        {formatDistanceMeters(dist)}
+                                                        {approx ? `~${formatDistanceMeters(dist)}` : formatDistanceMeters(dist)}
                                                     </span>
                                                     <span className="cu-quiet-card__meta-item">
                                                         <img src={demoClockUrl} alt="" className="cu-quiet-card__meta-icon" width={16} height={16} />
                                                         {sec < 60
-                                                            ? t('search.toiletSecAway', { count: Math.max(1, Math.round(sec)) })
-                                                            : t('search.toiletMinAway', { count: Math.round(sec / 60) })}
+                                                            ? (approx
+                                                                ? `~${t('search.toiletSecAway', { count: Math.max(1, Math.round(sec)) })}`
+                                                                : t('search.toiletSecAway', { count: Math.max(1, Math.round(sec)) }))
+                                                            : (approx
+                                                                ? `~${t('search.toiletMinAway', { count: Math.max(1, Math.round(sec / 60)) })}`
+                                                                : t('search.toiletMinAway', { count: Math.round(sec / 60) }))}
                                                     </span>
                                                 </div>
                                             ) : (

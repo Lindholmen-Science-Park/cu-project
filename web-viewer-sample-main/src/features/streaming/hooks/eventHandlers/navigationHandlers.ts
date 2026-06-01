@@ -186,6 +186,14 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
             estimatedTimeSecondsBase: Number(r.estimatedTimeSecondsBase) || 0,
             distanceMetersActual: Number(r.distanceMetersActual) || 0,
             estimatedTimeSecondsActual: Number(r.estimatedTimeSecondsActual) || 0,
+            distanceMetersGraph: r.distanceMetersGraph != null ? Number(r.distanceMetersGraph) : undefined,
+            estimatedTimeSecondsGraph:
+                r.estimatedTimeSecondsGraph != null ? Number(r.estimatedTimeSecondsGraph) : undefined,
+            hasGraphEstimate: r.hasGraphEstimate === true,
+            listEstimateOnly: r.listEstimateOnly === true,
+            corridorSection: r.corridorSection ?? undefined,
+            corridorZone: r.corridorZone ?? undefined,
+            estimateSource: r.estimateSource ?? undefined,
             metadata: r.metadata ?? undefined,
         });
         if (poiType === 'restroom') {

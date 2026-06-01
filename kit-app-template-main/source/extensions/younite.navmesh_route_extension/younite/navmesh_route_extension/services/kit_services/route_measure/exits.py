@@ -6,16 +6,70 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 OnProgress = Callable[[List[Dict[str, Any]], bool], None]
 
-from ....scripts.navmesh_shortest_path import resolve_position
-
-from .compute_multi import measure_multi_segment, multi_segment_path_points
-from .compute_single import compute_route_measure
-from . import poi_list_route_cache
 from .constants import DEFAULT_WALK_SPEED_M_PER_S
-from .poi_list_compose import compose_poi_list_route
+from .corridor_graph_estimate import (
+    POI_LIST_TYPES,
+    apply_graph_estimate_to_entry,
+    prepare_graph_context,
+    prim_xform_id,
+)
 from .resolve import resolve_ref_to_vec3
-from .shortcut_fallback import shortcut_fallback_measure
 from .types import Vec3Ref
+
+
+def _sort_key(r: Dict[str, Any]) -> Tuple[float, float, float]:
+    t_graph = r.get("estimatedTimeSecondsGraph")
+    if t_graph is not None and float(t_graph) > 0:
+        return (float(t_graph), 0.0, 0.0)
+    t_actual = r.get("estimatedTimeSecondsActual")
+    if t_actual is not None and float(t_actual) > 0:
+        return (float(t_actual), float(r.get("estimatedTimeSecondsBase") or 0.0), 1.0)
+    t_base = float(r.get("estimatedTimeSecondsBase") or 0.0)
+    return (float("inf"), t_base, 2.0)
+
+
+def _new_result_entry(
+    end_ref: Union[str, Tuple[float, float, float]],
+    i: int,
+) -> Dict[str, Any]:
+    exit_id = str(end_ref) if isinstance(end_ref, str) else f"exit_{i}"
+    return {
+        "exitRef": end_ref
+        if isinstance(end_ref, str)
+        else (list(end_ref) if isinstance(end_ref, (list, tuple)) else str(end_ref)),
+        "exitId": exit_id,
+        "success": False,
+        "distanceMetersBase": 0.0,
+        "estimatedTimeSecondsBase": 0.0,
+        "distanceMetersActual": 0.0,
+        "estimatedTimeSecondsActual": 0.0,
+    }
+
+
+def _build_graph_only_poi_list(
+    exit_refs: List[Union[str, Tuple[float, float, float]]],
+    *,
+    stage,
+    player_pos_t: Tuple[float, float, float],
+    speed_m_per_s: float,
+) -> List[Dict[str, Any]]:
+    graph_ctx = prepare_graph_context(stage, player_pos_t, speed_m_per_s=speed_m_per_s)
+    results: List[Dict[str, Any]] = []
+    for i, end_ref in enumerate(exit_refs):
+        entry = _new_result_entry(end_ref, i)
+        if graph_ctx is not None and isinstance(end_ref, str):
+            dest_pos = resolve_ref_to_vec3(stage, end_ref, use_ground=False)
+            if dest_pos is not None and apply_graph_estimate_to_entry(
+                entry,
+                graph_ctx,
+                dest_pos,
+                prim_xform_id(end_ref),
+            ):
+                entry["success"] = True
+                entry["listEstimateOnly"] = True
+        results.append(entry)
+    results.sort(key=_sort_key)
+    return results
 
 
 def compute_routes_to_exits(
@@ -33,22 +87,50 @@ def compute_routes_to_exits(
     on_progress: Optional[OnProgress] = None,
 ) -> List[Dict[str, Any]]:
     """
-    One-shot: compute path from player to each exit; return list of measure results sorted by best time.
-    Does not create or draw routes.
+    One-shot path measures for exit / POI panels.
 
-    When ``use_waypoints`` is True, each target is routed through corridor
-    waypoints (via ``plan_route_to_position``).
-
-    When ``poi_list_cache_type`` is set (restroom / quiet-zone lists) and
-    ``enable_shortcuts`` is True, each entry is planned via
-    ``RouteComposer`` (strict-shortest unless ``prefer_shortcuts``) so
-    elevator hops that beat walking appear in the sorted list and in the
-    one-shot cache used on ``fromPoiList`` activation. Periodic recalc
-    after the user starts walking is unchanged.
-
-    Without a cache type, ``enable_shortcuts`` only retries failed
-    direct/waypoint measures via the composer (wheelchair + stairs).
+    Restroom and quiet-zone lists use **corridor_map + shortcuts hint only**
+    (no NavMesh). Full NavMesh runs when the user taps Get directions on a
+    single POI (``poi_nav`` / ``quiet_zone_nav``).
     """
+    use_graph_only = bool(
+        poi_list_cache_type and poi_list_cache_type in POI_LIST_TYPES,
+    )
+    if use_graph_only:
+        stage = None
+        player_pos_t: Optional[Tuple[float, float, float]] = None
+        try:
+            import omni.usd
+
+            ctx = omni.usd.get_context()
+            stage = ctx.get_stage() if ctx else None
+            if stage:
+                player_pos_t = resolve_ref_to_vec3(stage, player_ref, use_ground=True)
+        except Exception:
+            player_pos_t = None
+
+        if stage is None or player_pos_t is None:
+            results = [_new_result_entry(end_ref, i) for i, end_ref in enumerate(exit_refs)]
+        else:
+            results = _build_graph_only_poi_list(
+                exit_refs,
+                stage=stage,
+                player_pos_t=player_pos_t,
+                speed_m_per_s=speed_m_per_s,
+            )
+        if on_progress is not None:
+            on_progress(list(results), False)
+            on_progress(list(results), True)
+        return results
+
+    # ── Exits and other POI types: legacy NavMesh batch measure ──
+    from ....scripts.navmesh_shortest_path import resolve_position
+    from . import poi_list_route_cache
+    from .compute_multi import measure_multi_segment, multi_segment_path_points
+    from .compute_single import compute_route_measure
+    from .poi_list_compose import compose_poi_list_route
+    from .shortcut_fallback import shortcut_fallback_measure
+
     results: List[Dict[str, Any]] = []
     cam_costs = dict(camera_area_costs or {})
     snd_costs = dict(sound_area_costs or {})
@@ -56,7 +138,7 @@ def compute_routes_to_exits(
         poi_list_route_cache.clear_poi_type(poi_list_cache_type)
 
     stage = None
-    player_pos_t: Optional[Tuple[float, float, float]] = None
+    player_pos_t = None
     if use_waypoints or enable_shortcuts:
         try:
             import omni.usd
@@ -69,18 +151,7 @@ def compute_routes_to_exits(
             player_pos_t = None
 
     for i, end_ref in enumerate(exit_refs):
-        exit_id = str(end_ref) if isinstance(end_ref, str) else f"exit_{i}"
-        entry: Dict[str, Any] = {
-            "exitRef": end_ref
-            if isinstance(end_ref, str)
-            else (list(end_ref) if isinstance(end_ref, (list, tuple)) else str(end_ref)),
-            "exitId": exit_id,
-            "success": False,
-            "distanceMetersBase": 0.0,
-            "estimatedTimeSecondsBase": 0.0,
-            "distanceMetersActual": 0.0,
-            "estimatedTimeSecondsActual": 0.0,
-        }
+        entry = _new_result_entry(end_ref, i)
         try:
             via_points: List[Tuple[float, float, float]] = []
             if use_waypoints and player_pos_t is not None and stage:
@@ -214,14 +285,7 @@ def compute_routes_to_exits(
         if on_progress is not None:
             on_progress(list(results), False)
 
-    def sort_key(r: Dict[str, Any]) -> Tuple[float, float]:
-        t_actual = r.get("estimatedTimeSecondsActual")
-        t_base = r.get("estimatedTimeSecondsBase", 0.0) or 0.0
-        if t_actual is not None and t_actual > 0:
-            return (t_actual, t_base)
-        return (float("inf"), t_base)
-
-    results.sort(key=sort_key)
+    results.sort(key=_sort_key)
     if on_progress is not None:
         on_progress(list(results), True)
     return results

@@ -7,6 +7,43 @@ import asyncio
 from .wiring import NavmeshWireContext
 
 
+def apply_shortcuts_state(ext, active: bool, *, broadcast: bool = True) -> None:
+    """Enable/disable elevator hops in guided routes (default ON for CU)."""
+    active = bool(active)
+    if ext._shortcut_router is not None:
+        if active:
+            try:
+                ext._shortcut_router.reload()
+            except Exception:
+                pass
+        ext._shortcut_router.set_enabled(active)
+        if active:
+            try:
+                groups = ext._shortcut_router.get_groups()
+                node_count = sum(len(g.nodes) for g in groups)
+                print(
+                    f"[navmesh_route] shortcuts ENABLED "
+                    f"({len(groups)} groups, {node_count} nodes)"
+                )
+                for g in groups:
+                    for n in g.nodes:
+                        print(
+                            f"[navmesh_route]   {g.group_id}/{n.node_id} "
+                            f"@ ({n.pos[0]:.1f}, {n.pos[1]:.1f}, {n.pos[2]:.1f})"
+                        )
+            except Exception:
+                pass
+        else:
+            print("[navmesh_route] shortcuts DISABLED")
+    ext._svc.set_shortcuts_active(active)
+    if broadcast:
+        from younite.messaging_core_extension.message_utils import (
+            dispatch_to_events2 as _d2e,
+        )
+
+        _d2e("shortcutsStatus", {"active": active})
+
+
 def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_view_transition_ready_after_settle) -> None:
     ext = ctx.ext
     observe = ctx.observe
@@ -87,37 +124,7 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
         try:
             payload = normalize_event_payload(getattr(evt, "payload", None) or {})
             active = bool(payload.get("active", False))
-            if ext._shortcut_router is not None:
-                if active:
-                    try:
-                        ext._shortcut_router.reload()
-                    except Exception:
-                        pass
-                ext._shortcut_router.set_enabled(active)
-                if active:
-                    try:
-                        groups = ext._shortcut_router.get_groups()
-                        node_count = sum(len(g.nodes) for g in groups)
-                        print(
-                            f"[navmesh_route] shortcuts ENABLED "
-                            f"({len(groups)} groups, {node_count} nodes)"
-                        )
-                        for g in groups:
-                            for n in g.nodes:
-                                print(
-                                    f"[navmesh_route]   {g.group_id}/{n.node_id} "
-                                    f"@ ({n.pos[0]:.1f}, {n.pos[1]:.1f}, {n.pos[2]:.1f})"
-                                )
-                    except Exception:
-                        pass
-                else:
-                    print("[navmesh_route] shortcuts DISABLED")
-            ext._svc.set_shortcuts_active(active)
-            from younite.messaging_core_extension.message_utils import (
-                dispatch_to_events2 as _d2e,
-            )
-
-            _d2e("shortcutsStatus", {"active": active})
+            apply_shortcuts_state(ext, active)
         except Exception as e:
             print(f"[navmesh_route] shortcutsToggle failed: {e}")
 

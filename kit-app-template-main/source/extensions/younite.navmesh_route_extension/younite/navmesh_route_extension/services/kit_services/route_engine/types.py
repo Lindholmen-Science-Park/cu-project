@@ -46,10 +46,8 @@ class RouteConfig:
     # (walk-to-entrance → shortcut hop → walk-from-exit). The
     # ``shortcut_traversal_service`` intercepts the resulting
     # ``"shortcut"`` path-class transition and runs a fade+teleport on
-    # the player. Set per-route by ``NavMeshRouteService`` from the
-    # ``_shortcuts_active`` flag (only guided routes — seat_nav,
-    # exit_nav, poi_nav, quiet_zone_nav — opt in; player click/drag is
-    # always direct walking).
+    # Guided routes (seat / POI / exit / quiet): elevator hops when shortcuts
+    # are active. Default ON; dev menu can disable for stair-only testing.
     use_shortcuts: bool = False
     # When True (and ``use_shortcuts`` is True) the shortcut router
     # returns the cheapest **valid** hop regardless of direct walk
@@ -58,9 +56,8 @@ class RouteConfig:
     # ``NavMeshRouteService._prefer_shortcuts`` which the dev "Prefer
     # elevators" toggle sets. No effect when ``use_shortcuts`` is False.
     prefer_shortcuts: bool = False
-    # Force shortcut router evaluation (bypass same-tier skip). Sticky on
-    # POI-list cache activation so periodic recalc still compares lift vs
-    # corridor walk (not only at list-build time).
+    # Force shortcut router evaluation (bypass same-tier skip). Auto-set
+    # for seat_nav / poi_nav / quiet_zone_nav when shortcuts are active.
     shortcut_eval_always: bool = False
     # Seat letter for ``waypoint_router.plan_route`` when rebuilding
     # corridor chains (shortcut outer legs, post-elevator resume with

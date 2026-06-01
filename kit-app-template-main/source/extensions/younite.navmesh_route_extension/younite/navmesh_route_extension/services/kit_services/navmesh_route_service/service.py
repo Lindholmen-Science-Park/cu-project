@@ -22,7 +22,11 @@ from ..route_measure import (
 )
 from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
-from .constants import DEFAULT_CAMERA_AREA_COSTS, SHORTCUT_ROUTE_IDS
+from .constants import (
+    DEFAULT_CAMERA_AREA_COSTS,
+    SHORTCUT_EVAL_ALWAYS_ROUTE_IDS,
+    SHORTCUT_ROUTE_IDS,
+)
 from .refs import normalize_vec3_ref
 from .waypoint_dispatch import dispatch_navmesh_route_waypoints
 
@@ -40,7 +44,7 @@ class NavMeshRouteService:
         self._player_costs_active: bool = False
         self._face_pending_routes: set = set()
         self._mode_cache = None
-        self._shortcuts_active: bool = False
+        self._shortcuts_active: bool = True
         self._prefer_shortcuts: bool = False
         self._player_osm_bridge_policy: Optional[Callable[[], bool]] = None
 
@@ -266,7 +270,10 @@ class NavMeshRouteService:
             route._auto_move_active = active
 
     def redispatch_cached_waypoints(self, route_id: str) -> bool:
-        """Re-publish the live polyline without recomposing (play / resume)."""
+        """Re-publish the stored polyline without recomposing.
+
+        Fallback when ``resume_route_from_player`` cannot rejoin or recalc.
+        """
         route = self._routes.get(str(route_id or ""))
         if route is None:
             return False
@@ -275,6 +282,24 @@ class NavMeshRouteService:
             return False
         self._dispatch_waypoints(str(route_id), True, list(pts), None, None)
         return True
+
+    def reconnect_route_from_player(self, route_id: str) -> bool:
+        """Trim/rejoin or full recalc from current player position."""
+        route = self._routes.get(str(route_id or ""))
+        if route is None:
+            return False
+        try:
+            route.reconnect_from_player_now()
+            return len(route.get_last_path_points()) >= 2
+        except Exception as exc:
+            print(f"[navmesh_route] reconnect_route_from_player failed: {exc}")
+            return False
+
+    def resume_route_from_player(self, route_id: str) -> bool:
+        """Play resume: rejoin from player, else redispatch cached polyline."""
+        if self.reconnect_route_from_player(route_id):
+            return True
+        return self.redispatch_cached_waypoints(route_id)
 
     def set_route_for_id(
         self,
@@ -322,7 +347,12 @@ class NavMeshRouteService:
                     path_prim = f"/World/NavmeshRoutes/{_safe_prim_name(rid)}"
 
             existing_route = self._routes.get(rid)
-            if via_points is not None:
+            if use_composer:
+                # OSM-bridge routes own corridor selection inside the composer;
+                # never carry restroom/quiet-zone corridor vias from a prior
+                # ``poi_nav`` session on the same route id.
+                resolved_via = list(via_points) if via_points is not None else []
+            elif via_points is not None:
                 resolved_via = list(via_points)
             elif existing_route is not None:
                 resolved_via = list(existing_route._cfg.via_points)
@@ -339,9 +369,11 @@ class NavMeshRouteService:
                 resolved_section = None
 
             resolved_shortcut_eval = bool(
-                shortcut_eval_always
-                and self._shortcuts_active
-                and rid in SHORTCUT_ROUTE_IDS
+                self._shortcuts_active and rid in SHORTCUT_ROUTE_IDS
+                and (
+                    shortcut_eval_always
+                    or rid in SHORTCUT_EVAL_ALWAYS_ROUTE_IDS
+                )
             )
             if existing_route is not None:
                 resolved_shortcut_eval = resolved_shortcut_eval or bool(

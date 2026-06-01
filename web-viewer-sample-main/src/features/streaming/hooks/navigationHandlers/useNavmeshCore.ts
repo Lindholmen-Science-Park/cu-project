@@ -65,22 +65,18 @@ export function useNavmeshCore(
      * Kit-side `ShortcutTraversalService` then handles the fade +
      * teleport + resume on the entrance vertex.
      *
-     * Off by default so production CU behaviour is unchanged. The CU
-     * "Prefer Elevators" setting in PreferencesGrids does not yet
-     * dispatch to Kit — wiring is a future task; the dev toggle below
-     * (`preferShortcutsActive`) covers test coverage in dev builds.
+     * Elevators in guided routes (seat / toilet / quiet zone / exit).
+     * ON by default in CU and dev; dev menu can turn OFF for testing.
      */
-    const [shortcutsActive, setShortcutsActive] = useState(false);
+    const [shortcutsActive, setShortcutsActive] = useState(true);
     /**
-     * "Prefer elevators" sub-toggle (dev-only). Mirrors the future CU
-     * preference. Effective only while `shortcutsActive` is also true.
+     * "Prefer shortcuts" sub-toggle (dev-only). Effective only while
+     * `shortcutsActive` is also true.
      *
-     * - Off (default): the composer picks the **strict shortest** of
-     *   walking and elevator routes.
-     * - On: the composer always picks the elevator route when a
-     *   **valid** hop exists (vertical filters in `ShortcutRouter`
-     *   reject basement-dip / wrong-way / same-band-dip rides), even
-     *   when walking would be shorter.
+     * - Off (default): strict shortest — walking wins unless a shortcut
+     *   hop is cheaper.
+     * - On: any feasible shortcut hop wins (vertical filters still apply),
+     *   even when walking would be shorter.
      */
     const [preferShortcutsActive, setPreferShortcutsActive] = useState(false);
     /** Dev: translucent OSM walk-graph overlay (`OsmRouteOverlayService`). */
@@ -135,6 +131,15 @@ export function useNavmeshCore(
         if (!streamReady) return;
         try { sendMessage('routeMeasureSet', { enabled: routeMeasureEnabled }); } catch {}
     }, [streamReady, routeMeasureEnabled]);
+
+    useEffect(() => {
+        if (!streamReady) return;
+        try {
+            sendMessage('shortcutsToggle', { active: shortcutsActive });
+        } catch { /* noop */ }
+    // Sync Kit once per stream connect; default is shortcuts ON.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: not on every toggle
+    }, [streamReady]);
 
     useEffect(() => {
         if (!streamReady) return;

@@ -243,6 +243,52 @@ def compose_with_measure(
     return primary, measure
 
 
+def compose_guided_with_measure(
+    composer,
+    start_world: Sequence[float],
+    end_world: Sequence[float],
+    plan,
+    *,
+    camera_area_costs: Optional[Dict[str, float]] = None,
+    sound_area_costs: Optional[Dict[str, float]] = None,
+    speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
+) -> Tuple[Optional[ComposedRoute], Optional[Dict[str, Optional[float]]]]:
+    """Single NavMesh stitch + measure for a precomputed graph plan."""
+    cam = dict(camera_area_costs or {})
+    snd = dict(sound_area_costs or {})
+    has_crowd = _cost_active(cam)
+    has_sound = _cost_active(snd)
+
+    primary = composer.compose_from_guided_plan(
+        start_world,
+        end_world,
+        plan,
+        camera_area_costs=cam if (has_crowd or has_sound) else None,
+        sound_area_costs=snd if (has_crowd or has_sound) else None,
+        apply_navmesh_validated_straighten=False,
+        prune_progress=True,
+    )
+    if primary is None:
+        return None, None
+
+    measure: Dict[str, Optional[float]] = {
+        "distance_meters_base": _route_distance_meters(primary),
+        "estimated_time_seconds_base": _route_time_seconds(
+            primary, speed_m_per_s=speed_m_per_s,
+        ),
+        "distance_meters_actual": None,
+        "estimated_time_seconds_actual": None,
+        "distance_meters_crowd_delta": None,
+        "estimated_time_seconds_crowd_delta": None,
+        "distance_meters_sound_delta": None,
+        "estimated_time_seconds_sound_delta": None,
+    }
+    measure["distance_meters_actual"] = measure["distance_meters_base"]
+    measure["estimated_time_seconds_actual"] = measure["estimated_time_seconds_base"]
+    return primary, measure
+
+
 __all__ = [
     "compose_with_measure",
+    "compose_guided_with_measure",
 ]

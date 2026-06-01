@@ -91,6 +91,15 @@ def load_poi_state(ctx: NavmeshWireContext) -> None:
         if cfg.get("use_waypoints") and "route_id" in cfg
     )
 
+    try:
+        from ..services.kit_services.route_measure.corridor_graph_estimate import (
+            load_corridor_map,
+        )
+
+        load_corridor_map(data_dir)
+    except Exception as exc:
+        print(f"[navmesh_route] corridor_map preload skipped: {exc}")
+
 
 def _load_poi_data_file(data_dir: str | None, filename: str) -> dict:
     """Load source/data/<filename> -> {xform_id: {full entry dict}}."""

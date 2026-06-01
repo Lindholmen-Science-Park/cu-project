@@ -63,6 +63,31 @@ const MapMarkerDirectionsPanel: React.FC = () => {
         setSwapped(false);
     }, [previewRouteKey, setSwapped]);
 
+    // Pin-anywhere: redraw the bird-eye preview when the user swaps start/end
+    // so the dashed polyline matches the direction Start navigation will use.
+    useEffect(() => {
+        if (!preview || preview.kind !== 'pin') return;
+        if (env.currentCamera !== 'bird_eye') return;
+        const wp = preview.worldPos;
+        if (!wp) return;
+        const pinPos = [wp.x, wp.y, wp.z];
+        try {
+            if (swapped) {
+                const fp = env.firstPersonLocation;
+                if (!fp) return;
+                sendMessage('birdEyeRouteRequest', {
+                    startPos: pinPos,
+                    endPos: [fp.x, fp.y, fp.z],
+                });
+            } else {
+                sendMessage('birdEyeRouteRequest', {
+                    startPos: null,
+                    endPos: pinPos,
+                });
+            }
+        } catch { /* ignore */ }
+    }, [preview, swapped, env.currentCamera, env.firstPersonLocation]);
+
     const dismiss = useCallback(() => {
         // Stop both routes — the directions panel is shared between POI and
         // seat sessions, and we may have only the bird-eye SVG up at this

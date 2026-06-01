@@ -96,6 +96,7 @@ class _ComposeContext:
     # ``player`` point-and-click unless bird-eye or the dev OSM overlay
     # is active.
     allow_osm_bridge: bool = True
+    corridor_graph_end: Optional[Vec3] = None
 
     @property
     def merged_costs(self) -> Optional[Dict[str, float]]:
@@ -314,6 +315,45 @@ class RouteComposer:
             float(end_world[2]),
         )
 
+        corridor_graph_end: Optional[Vec3] = None
+        if ctx.corridor_section:
+            try:
+                import omni.usd
+
+                from ..route_measure.corridor_shortcut_plan import (
+                    corridor_graph_end_point,
+                )
+
+                stage = omni.usd.get_context().get_stage()
+                if stage is not None:
+                    ge = corridor_graph_end_point(
+                        end,
+                        corridor_section=ctx.corridor_section,
+                        stage=stage,
+                    )
+                    corridor_graph_end = (
+                        float(ge[0]),
+                        float(ge[1]),
+                        float(ge[2]),
+                    )
+            except Exception:
+                corridor_graph_end = None
+        ctx = _ComposeContext(
+            camera_area_costs=ctx.camera_area_costs,
+            sound_area_costs=ctx.sound_area_costs,
+            via_points=ctx.via_points,
+            enable_corridor_routing=ctx.enable_corridor_routing,
+            corridor_section=ctx.corridor_section,
+            enable_shortcuts=ctx.enable_shortcuts,
+            prefer_shortcuts=ctx.prefer_shortcuts,
+            shortcut_eval_always=ctx.shortcut_eval_always,
+            apply_navmesh_validated_straighten=ctx.apply_navmesh_validated_straighten,
+            is_stale=ctx.is_stale,
+            debug_log=ctx.debug_log,
+            allow_osm_bridge=ctx.allow_osm_bridge,
+            corridor_graph_end=corridor_graph_end,
+        )
+
         if ctx.stale():
             return None
 
@@ -431,13 +471,16 @@ class RouteComposer:
     def _try_shortcut_route(
         self, start: Vec3, end: Vec3, ctx: _ComposeContext,
     ) -> Optional[ComposedRoute]:
-        """Build a 3-leg ComposedRoute when a shortcut beats direct walking.
+        """Build a ComposedRoute when a shortcut chain beats direct walking.
 
-        Layout:
+        Layout (one hop):
 
             * leg[0]: navmesh, start → entrance Xform
             * leg[1]: shortcut, [entrance, exit] (2 points)
             * leg[2]: navmesh, exit → end
+
+        Two-hop seat chains insert ring walk + second shortcut between
+        hop 1 exit and the final branch leg.
 
         The router answers ``None`` whenever shortcuts are disabled,
         not configured, or no hop produces a lower Dijkstra cost than
@@ -446,6 +489,10 @@ class RouteComposer:
         """
         try:
             from ..shortcut_router import get_shortcut_router
+            from ..shortcut_router.vertical_filters import (
+                elevator_tier_cut_cm,
+                is_same_tier_span,
+            )
         except Exception as exc:
             print(f"[shortcut_router] import failed: {exc}")
             return None
@@ -454,13 +501,19 @@ class RouteComposer:
             print("[shortcut_router] singleton not registered")
             return None
         if not router.is_enabled():
-            print("[shortcut_router] disabled — toggle 'Use shortcuts' first")
+            print("[shortcut_router] disabled — route shortcuts turned off")
             return None
         try:
             groups = router.get_groups()
         except Exception as exc:
             print(f"[shortcut_router] get_groups failed: {exc}")
             return None
+        if not groups:
+            try:
+                router.reload()
+                groups = router.get_groups()
+            except Exception:
+                groups = []
         if not groups:
             print("[shortcut_router] no groups loaded (check shortcuts.json + USD)")
             return None
@@ -499,101 +552,264 @@ class RouteComposer:
         # (POI-list cache) — we must compare lift vs walk for list sorting.
         if not ctx.prefer_shortcuts and not ctx.shortcut_eval_always:
             try:
-                ys: List[float] = []
-                for g in groups:
-                    for n in g.nodes:
-                        ys.append(float(n.pos[1]))
-                if len(ys) >= 2:
-                    ys_sorted = sorted(set(round(y, 1) for y in ys))
-                    min_gap = min(
-                        (ys_sorted[i + 1] - ys_sorted[i] for i in range(len(ys_sorted) - 1)),
-                        default=0.0,
-                    )
-                    if min_gap > 0.0:
-                        dy = abs(float(start[1]) - float(end[1]))
-                        # Half the smallest lift landing gap alone can be too small
-                        # when floors are dense — also require |ΔY| ≥ 750 cm so
-                        # concourse → nearby section-A row stays out of the lift
-                        # pre-pass.
-                        tier_cut = max(float(min_gap) * 0.5, 750.0)
-                        if dy < tier_cut and _walk_len(start, end) is not None:
-                            return None
+                tier_cut = elevator_tier_cut_cm(groups)
+                if tier_cut is not None and is_same_tier_span(start, end, tier_cut):
+                    if _walk_len(start, end) is not None:
+                        return None
             except Exception:
                 pass
 
-        baseline_cm: Optional[float] = None
-        if ctx.shortcut_eval_always and ctx.via_points:
-            chain: List[Vec3] = [start] + list(ctx.via_points) + [end]
-            corridor_total = 0.0
-            corridor_ok = True
-            for i in range(len(chain) - 1):
-                leg_cm = _walk_len(chain[i], chain[i + 1])
-                if leg_cm is None:
-                    corridor_ok = False
-                    break
-                corridor_total += float(leg_cm)
-            if corridor_ok:
-                baseline_cm = corridor_total
+        preset_vias = list(ctx.via_points) if ctx.via_points else None
+        graph_end: Vec3 = (
+            ctx.corridor_graph_end
+            if ctx.corridor_graph_end is not None
+            else end
+        )
 
         try:
-            plan = router.find_best_plan(
-                start, end, _walk_len,
-                prefer_shortcut=ctx.prefer_shortcuts,
+            import omni.usd
+
+            from ..route_measure.corridor_shortcut_plan import (
+                corridor_graph_end_point,
+                evaluate_corridor_shortcut_chain,
+            )
+
+            stage = omni.usd.get_context().get_stage()
+            if ctx.corridor_graph_end is None and ctx.corridor_section and stage:
+                ge = corridor_graph_end_point(
+                    end,
+                    corridor_section=ctx.corridor_section,
+                    stage=stage,
+                )
+                graph_end = (float(ge[0]), float(ge[1]), float(ge[2]))
+
+            chain, _resolved = evaluate_corridor_shortcut_chain(
+                start,
+                graph_end,
+                _walk_len,
                 corridor_section=ctx.corridor_section,
-                baseline_cm=baseline_cm,
+                via_points=preset_vias,
+                stage=stage,
+                prefer_shortcut=ctx.prefer_shortcuts,
+                max_navmesh_confirms=None,
+                log_decision=True,
             )
         except Exception as exc:
             print(f"[route_composer] shortcut router failed: {exc}")
             return None
-        if plan is None:
+        if chain is None or not chain.hops:
             return None
 
-        # Re-run the navmesh legs to obtain the actual polylines (the
-        # router only kept lengths). Corridor routing applies to each
-        # outer leg when enabled on the compose context.
-        in_island = self._identify_island(plan.hop.from_node.pos)
-        out_island = self._identify_island(plan.hop.to_node.pos)
-        leg_in = self._shortcut_navmesh_walk_polyline(
-            start,
-            plan.hop.from_node.pos,
-            in_island,
-            ctx,
-            shortcut_walk_to_entrance=True,
+        if ctx.corridor_graph_end is None:
+            ctx = _ComposeContext(
+                camera_area_costs=ctx.camera_area_costs,
+                sound_area_costs=ctx.sound_area_costs,
+                via_points=ctx.via_points,
+                enable_corridor_routing=ctx.enable_corridor_routing,
+                corridor_section=ctx.corridor_section,
+                enable_shortcuts=ctx.enable_shortcuts,
+                prefer_shortcuts=ctx.prefer_shortcuts,
+                shortcut_eval_always=ctx.shortcut_eval_always,
+                apply_navmesh_validated_straighten=ctx.apply_navmesh_validated_straighten,
+                is_stale=ctx.is_stale,
+                debug_log=ctx.debug_log,
+                allow_osm_bridge=ctx.allow_osm_bridge,
+                corridor_graph_end=graph_end,
+            )
+
+        return self._composed_route_from_shortcut_chain(start, end, chain, ctx)
+
+    def compose_from_guided_plan(
+        self,
+        start: Vec3,
+        end: Vec3,
+        plan,
+        *,
+        camera_area_costs: Optional[Dict[str, float]] = None,
+        sound_area_costs: Optional[Dict[str, float]] = None,
+        apply_navmesh_validated_straighten: bool = False,
+        prune_progress: bool = True,
+    ) -> Optional[ComposedRoute]:
+        """Phase 2: NavMesh-only stitch along a graph-phase :class:`GuidedRoutePlan`.
+
+        Does **not** re-run the shortcut router or NavMesh scoring loops.
+
+        When ``prune_progress`` is True (default), corridor via-lists are trimmed
+        for ``start`` so periodic rejoin does not loop back through passed ring
+        waypoints. Lift hops the player already bypassed are dropped via
+        ``_should_skip_shortcut_hop``.
+        """
+        if prune_progress:
+            try:
+                from ..route_measure.guided_route_progress import (
+                    prune_guided_plan_for_player,
+                )
+
+                plan = prune_guided_plan_for_player(plan, start, end)
+            except Exception:
+                pass
+        ctx = _ComposeContext(
+            camera_area_costs=dict(camera_area_costs) if camera_area_costs else None,
+            sound_area_costs=dict(sound_area_costs) if sound_area_costs else None,
+            via_points=None,
+            enable_corridor_routing=False,
+            corridor_section=getattr(plan, "corridor_section", None),
+            enable_shortcuts=False,
+            prefer_shortcuts=False,
+            apply_navmesh_validated_straighten=bool(apply_navmesh_validated_straighten),
+            corridor_graph_end=getattr(plan, "graph_end", None),
         )
-        if not leg_in:
-            return None
+        if plan.has_shortcut and plan.chain and plan.chain.hops:
+            return self._composed_route_from_shortcut_chain(
+                start, end, plan.chain, ctx,
+            )
+        vias = list(plan.walk_only_vias or [])
+        if vias:
+            island = self._identify_island(start) or DEFAULT_ISLAND
+            corridor_end = ctx.corridor_graph_end if ctx.corridor_graph_end is not None else end
+            return self._build_multi_segment_navmesh_route(
+                start, end, island, vias, ctx, corridor_end=corridor_end,
+            )
+        return self._same_navmesh(start, end, self._identify_island(start) or DEFAULT_ISLAND, ctx)
+
+    def _shortcut_leg_meta(self, plan) -> dict:
+        h = plan.hop
+        return {
+            "groupId": h.group_id,
+            "type": h.type_,
+            "fromPrimPath": h.from_node.prim_path,
+            "toPrimPath": h.to_node.prim_path,
+            "fromNodeId": h.from_node.node_id,
+            "toNodeId": h.to_node.node_id,
+            "fromLabel": h.from_node.label,
+            "toLabel": h.to_node.label,
+            "traversalSeconds": h.traversal_seconds,
+        }
+
+    @staticmethod
+    def _should_skip_shortcut_hop(player_pos: Vec3, plan) -> bool:
+        """True when the player is already on the hop exit tier (e.g. took stairs)."""
+        try:
+            from ..shortcut_router.constants import (
+                NEAR_SHORTCUT_NODE_XZ_CM,
+                NEAR_SHORTCUT_NODE_Y_CM,
+            )
+            from ..shortcut_router.plan_helpers import _xz_dist_cm
+        except Exception:
+            return False
+
+        entrance = plan.hop.from_node.pos
+        exit_ = plan.hop.to_node.pos
+        py = float(player_pos[1])
+        dy_exit = abs(py - float(exit_[1]))
+        dy_entrance = abs(py - float(entrance[1]))
+        xz_exit = _xz_dist_cm(player_pos, exit_)
+
+        if dy_exit <= NEAR_SHORTCUT_NODE_Y_CM and dy_exit + 80.0 < dy_entrance:
+            return True
+        if (
+            dy_exit <= NEAR_SHORTCUT_NODE_Y_CM
+            and xz_exit <= NEAR_SHORTCUT_NODE_XZ_CM
+        ):
+            return True
+        return False
+
+    def _composed_route_from_shortcut_chain(
+        self,
+        start: Vec3,
+        end: Vec3,
+        chain,
+        ctx: _ComposeContext,
+    ) -> Optional[ComposedRoute]:
+        """Build navmesh / shortcut legs for one- or two-hop chains."""
+        legs: List[ComposedLeg] = []
+        start_island: Optional[str] = None
+        end_island: Optional[str] = None
+        active_hops = list(chain.hops)
+        walk_start = start
+        exit_floor_y: Optional[float] = None
+
+        if (
+            active_hops
+            and self._should_skip_shortcut_hop(walk_start, active_hops[0])
+        ):
+            h = active_hops[0].hop
+            print(
+                "[route_composer] Skipping shortcut hop "
+                f"{h.group_id} {h.from_node.node_id}->{h.to_node.node_id} "
+                "— player already on exit tier (stairs / ring)"
+            )
+            exit_floor_y = float(active_hops[0].hop.to_node.pos[1])
+            active_hops = active_hops[1:]
+
+        for i, plan in enumerate(active_hops):
+            hop_start = (
+                walk_start if i == 0 else active_hops[i - 1].hop.to_node.pos
+            )
+            in_island = self._identify_island(plan.hop.from_node.pos)
+            if start_island is None:
+                start_island = in_island
+            leg_in = self._shortcut_navmesh_walk_polyline(
+                hop_start,
+                plan.hop.from_node.pos,
+                in_island,
+                ctx,
+                shortcut_walk_to_entrance=(i == 0 and walk_start == start),
+                inter_shortcut_walk=(i > 0),
+                post_elevator_floor_y=(
+                    float(active_hops[i - 1].hop.to_node.pos[1]) if i > 0 else None
+                ),
+            )
+            if not leg_in:
+                return None
+            legs.append(ComposedLeg("navmesh", in_island, leg_in))
+            legs.append(
+                ComposedLeg(
+                    kind="shortcut",
+                    island=None,
+                    points=[plan.hop.from_node.pos, plan.hop.to_node.pos],
+                    shortcut_meta=self._shortcut_leg_meta(plan),
+                )
+            )
+            exit_floor_y = float(plan.hop.to_node.pos[1])
+
+        if active_hops:
+            last = active_hops[-1]
+            leg_out_start = last.hop.to_node.pos
+            out_island = self._identify_island(last.hop.to_node.pos)
+            end_island = out_island
+            if exit_floor_y is None:
+                exit_floor_y = float(last.hop.to_node.pos[1])
+        else:
+            leg_out_start = walk_start
+            out_island = self._identify_island(walk_start)
+            end_island = out_island
+            if exit_floor_y is None:
+                exit_floor_y = float(walk_start[1])
+
+        corridor_end: Vec3 = (
+            ctx.corridor_graph_end
+            if ctx.corridor_graph_end is not None
+            else end
+        )
+
         leg_out = self._shortcut_navmesh_walk_polyline(
-            plan.hop.to_node.pos,
-            end,
+            leg_out_start,
+            corridor_end,
             out_island,
             ctx,
-            post_elevator_floor_y=float(plan.hop.to_node.pos[1]),
+            post_elevator_floor_y=exit_floor_y,
         )
         if not leg_out:
             return None
-
-        shortcut_leg = ComposedLeg(
-            kind="shortcut",
-            island=None,
-            points=[plan.hop.from_node.pos, plan.hop.to_node.pos],
-            shortcut_meta={
-                "groupId": plan.hop.group_id,
-                "type": plan.hop.type_,
-                "fromPrimPath": plan.hop.from_node.prim_path,
-                "toPrimPath": plan.hop.to_node.prim_path,
-                "fromNodeId": plan.hop.from_node.node_id,
-                "toNodeId": plan.hop.to_node.node_id,
-                "fromLabel": plan.hop.from_node.label,
-                "toLabel": plan.hop.to_node.label,
-                "traversalSeconds": plan.hop.traversal_seconds,
-            },
-        )
-        legs = [
-            ComposedLeg("navmesh", in_island, leg_in),
-            shortcut_leg,
-            ComposedLeg("navmesh", out_island, leg_out),
-        ]
-        return self._finalize(legs, in_island, out_island)
+        legs.append(ComposedLeg("navmesh", out_island, leg_out))
+        tail = self._navmesh_tail_leg(corridor_end, end, out_island, ctx)
+        if tail is None and corridor_end != end:
+            return None
+        if tail is not None:
+            legs.append(tail)
+            end_island = out_island
+        return self._finalize(legs, start_island, end_island)
 
     def _shortcut_leg_vias(
         self,
@@ -603,14 +819,18 @@ class RouteComposer:
         *,
         shortcut_walk_to_entrance: bool = False,
         post_elevator_floor_y: Optional[float] = None,
+        inter_shortcut_walk: bool = False,
     ) -> Optional[List[Vec3]]:
         """Corridor via-points for one NavMesh leg of a shortcut route.
 
-        The walk **to** the shortcut entrance must not use ``plan_route``
-        with a seat section — that would append the full upper-bowl
-        staircase chain toward a lift that may sit on the ring/foyer.
-        That leg uses ``plan_route_to_position`` whenever any corridor
-        mode is active.
+        The walk **to** the shortcut entrance uses **direct NavMesh only**
+        (no corridor vias). ``plan_route_to_position`` routes via the main
+        ring even when the lift door is nearby on another tier, which causes
+        basement zigzags (stairs up to ``nav_waypoint_A``, ring arc, back
+        down to the elevator).
+
+        **Between two lifts** (``inter_shortcut_walk``), stay on the ring
+        graph only — never append the upper-bowl branch.
 
         The walk **from** the shortcut exit toward the real destination
         uses ``plan_route(player, seat, corridor_section)`` — the same
@@ -621,13 +841,7 @@ class RouteComposer:
         ``corridor_section`` is unset (typical for ``player`` / POI), this
         branch is not used.
         """
-        if shortcut_walk_to_entrance:
-            if not (
-                ctx.corridor_section
-                or ctx.via_points
-                or ctx.enable_corridor_routing
-            ):
-                return None
+        if inter_shortcut_walk:
             try:
                 from ..waypoint_router import plan_route_to_position
 
@@ -639,11 +853,19 @@ class RouteComposer:
                 return None
             return v if v else None
 
+        if shortcut_walk_to_entrance:
+            return None
+
         sec = ctx.corridor_section
         if sec and str(sec).strip():
             try:
                 from ..waypoint_router import plan_route
 
+                corridor_dest = (
+                    ctx.corridor_graph_end
+                    if ctx.corridor_graph_end is not None
+                    else b
+                )
                 join_xyz: Optional[Tuple[float, float, float]] = None
                 if post_elevator_floor_y is not None:
                     join_xyz = (
@@ -653,7 +875,11 @@ class RouteComposer:
                     )
                 v = plan_route(
                     (float(a[0]), float(a[1]), float(a[2])),
-                    (float(b[0]), float(b[1]), float(b[2])),
+                    (
+                        float(corridor_dest[0]),
+                        float(corridor_dest[1]),
+                        float(corridor_dest[2]),
+                    ),
                     str(sec).strip(),
                     floor_hint_y=post_elevator_floor_y,
                     branch_join_pos=join_xyz,
@@ -686,6 +912,7 @@ class RouteComposer:
         *,
         shortcut_walk_to_entrance: bool = False,
         post_elevator_floor_y: Optional[float] = None,
+        inter_shortcut_walk: bool = False,
     ) -> Optional[List[Vec3]]:
         """NavMesh polyline for one shortcut outer leg (walk segment)."""
         isl = island or self._identify_island(start) or DEFAULT_ISLAND
@@ -695,6 +922,7 @@ class RouteComposer:
             ctx,
             shortcut_walk_to_entrance=shortcut_walk_to_entrance,
             post_elevator_floor_y=post_elevator_floor_y,
+            inter_shortcut_walk=inter_shortcut_walk,
         )
         if vias:
             r = self._build_multi_segment_navmesh_route(start, end, isl, vias, ctx)
@@ -1103,19 +1331,10 @@ class RouteComposer:
         island: str,
         via: List[Vec3],
         ctx: _ComposeContext,
+        *,
+        corridor_end: Optional[Vec3] = None,
     ) -> Optional[ComposedRoute]:
-        """Walk ``start → via[0] → via[1] → … → end`` via NavMesh legs.
-
-        Each leg is individually pathfound by :meth:`_navmesh_leg` so
-        crowd / sound costs apply per-segment. Multi-segment routes
-        skip the expensive O(n²) validated straightener (the per-leg
-        result is already corridor-bounded) — caller intent matches
-        the old ``_compute_multi_segment`` behaviour.
-        """
-        # Multi-segment legs always use raw native straightening to
-        # match the legacy `_compute_multi_segment` performance.
-        # Override the ctx for these inner calls without mutating the
-        # outer ctx (other code paths still want validated straight).
+        """Walk ``start → vias → corridor_end`` (+ optional NavMesh tail to ``end``)."""
         seg_ctx = _ComposeContext(
             camera_area_costs=ctx.camera_area_costs,
             sound_area_costs=ctx.sound_area_costs,
@@ -1125,15 +1344,12 @@ class RouteComposer:
             debug_log=ctx.debug_log,
         )
 
-        anchors: List[Vec3] = [start] + list(via) + [end]
+        route_end = corridor_end if corridor_end is not None else end
+        anchors: List[Vec3] = [start] + list(via) + [route_end]
         leg_points: List[List[Vec3]] = []
         for i in range(len(anchors) - 1):
             seg = self._navmesh_leg(anchors[i], anchors[i + 1], seg_ctx)
             if seg is None:
-                # Fallback: try the raw single-leg pathfinder so the
-                # caller still gets *something* rather than ``None``
-                # (the user asked for a route, a possibly-imperfect
-                # path is better than no path).
                 pts = self._navmesh_leg(start, end, ctx)
                 if pts is None:
                     return None
@@ -1143,7 +1359,31 @@ class RouteComposer:
             leg_points.append(seg)
 
         legs = [ComposedLeg("navmesh", island, pts) for pts in leg_points]
+        tail = self._navmesh_tail_leg(route_end, end, island, ctx)
+        if tail is None and route_end != end:
+            return None
+        if tail is not None:
+            legs.append(tail)
         return self._finalize(legs, island, island)
+
+    def _navmesh_tail_leg(
+        self,
+        route_end: Vec3,
+        end: Vec3,
+        island: str,
+        ctx: _ComposeContext,
+    ) -> Optional[ComposedLeg]:
+        """Plain NavMesh from corridor terminal to exact destination (seat / POI)."""
+        if (
+            abs(float(route_end[0]) - float(end[0])) < 1.0
+            and abs(float(route_end[1]) - float(end[1])) < 1.0
+            and abs(float(route_end[2]) - float(end[2])) < 1.0
+        ):
+            return None
+        pts = self._navmesh_leg(route_end, end, ctx)
+        if pts is None:
+            return None
+        return ComposedLeg("navmesh", island, pts)
 
     def _navmesh_to_osm(
         self, start: Vec3, end: Vec3, start_island: str, ctx: _ComposeContext,
