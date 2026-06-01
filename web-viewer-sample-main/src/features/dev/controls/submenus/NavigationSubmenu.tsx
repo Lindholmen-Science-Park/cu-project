@@ -192,6 +192,47 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 </>
             )}
 
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Bird&apos;s Eye Map Speed (dev)</h4>
+            <p className="controls-menu-hint">
+                Drag-pan and map-rotation speed relative to the tuned default (1.0×). Resets on each stream connect.
+            </p>
+            <div className="speed-control">
+                <label className="controls-menu-hint" htmlFor="bird-eye-pan-speed">Drag-pan speed</label>
+                <div className="speed-slider-container">
+                    <input
+                        id="bird-eye-pan-speed"
+                        type="range"
+                        min="0.1"
+                        max="3.0"
+                        step="0.05"
+                        value={appUI.birdEyePanSpeedMultiplier}
+                        onChange={(e) => appUI.handleBirdEyePanSpeedChange(parseFloat(e.target.value))}
+                        className="speed-slider"
+                    />
+                    <div className="speed-display">
+                        <span className="speed-value">{appUI.birdEyePanSpeedMultiplier.toFixed(2)}×</span>
+                    </div>
+                </div>
+            </div>
+            <div className="speed-control">
+                <label className="controls-menu-hint" htmlFor="bird-eye-rotate-speed">Map rotation speed</label>
+                <div className="speed-slider-container">
+                    <input
+                        id="bird-eye-rotate-speed"
+                        type="range"
+                        min="0.1"
+                        max="3.0"
+                        step="0.05"
+                        value={appUI.birdEyeRotateSpeedMultiplier}
+                        onChange={(e) => appUI.handleBirdEyeRotateSpeedChange(parseFloat(e.target.value))}
+                        className="speed-slider"
+                    />
+                    <div className="speed-display">
+                        <span className="speed-value">{appUI.birdEyeRotateSpeedMultiplier.toFixed(2)}×</span>
+                    </div>
+                </div>
+            </div>
+
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Touch Look Direction</h4>
             <div className="control-mode-toggle">
                 <button className={`control-mode-btn ${!appUI.invertTouchLook ? 'active' : ''}`} onClick={() => { if (appUI.invertTouchLook) appUI.handleInvertTouchLookToggle(); }}>Direct</button>

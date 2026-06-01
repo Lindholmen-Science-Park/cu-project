@@ -22,6 +22,14 @@ import '../../../../cu/controls/LanguageDropdown.css';
 export interface SeatChoiceDropdownProps {
     /** id of the trigger button (also drives the listbox aria-controls). */
     id: string;
+    /** id of the visible <label> (WCAG 3.3.2 / 4.1.2). */
+    labelId: string;
+    /** Input name for programmatic purpose (WCAG 1.3.5 — no HTML token for stadium seats). */
+    inputName: string;
+    /** autocomplete token when applicable; use `off` for custom venue fields. */
+    autoComplete?: string;
+    /** ids of hint/error elements (space-separated) for aria-describedby. */
+    describedBy?: string;
     /** Currently selected value (must be a member of `options` to highlight it). */
     value: string;
     /** Visible options. */
@@ -48,6 +56,10 @@ const TYPEAHEAD_RESET_MS = 700;
 
 const SeatChoiceDropdown: React.FC<SeatChoiceDropdownProps> = ({
     id,
+    labelId,
+    inputName,
+    autoComplete = 'off',
+    describedBy,
     value,
     options,
     placeholder,
@@ -92,14 +104,26 @@ const SeatChoiceDropdown: React.FC<SeatChoiceDropdownProps> = ({
         };
     }, []);
 
-    /** When opening, seed the active highlight on the current value (or 0). */
+    const focusOptionAt = useCallback((idx: number) => {
+        const last = options.length - 1;
+        const clamped = Math.max(0, Math.min(last, idx));
+        setActiveIndex(clamped);
+        optionRefs.current[clamped]?.focus({ preventScroll: true });
+    }, [options.length]);
+
+    /** When opening, seed highlight and move focus into the list (WCAG 2.4.3). */
     useEffect(() => {
         if (!open) return;
         const initial = value ? options.indexOf(value) : -1;
-        setActiveIndex(initial >= 0 ? initial : (options.length > 0 ? 0 : null));
+        const idx = initial >= 0 ? initial : (options.length > 0 ? 0 : null);
+        setActiveIndex(idx);
         const el = listRef.current;
         if (el) el.scrollTop = 0;
-    }, [open, options, value]);
+        if (idx !== null) {
+            const raf = requestAnimationFrame(() => focusOptionAt(idx));
+            return () => cancelAnimationFrame(raf);
+        }
+    }, [open, options, value, focusOptionAt]);
 
     /** Keep the active option scrolled into view as the highlight moves. */
     useEffect(() => {
@@ -287,13 +311,17 @@ const SeatChoiceDropdown: React.FC<SeatChoiceDropdownProps> = ({
                 <button
                     type="button"
                     id={id}
-                    name={id}
+                    name={inputName}
+                    autoComplete={autoComplete}
                     className="cu-lang-dropdown-trigger"
+                    tabIndex={0}
                     disabled={triggerDisabled}
-                    aria-invalid={error}
+                    aria-invalid={error || undefined}
+                    aria-labelledby={labelId}
+                    aria-describedby={describedBy || undefined}
                     aria-haspopup="listbox"
                     aria-expanded={open}
-                    aria-controls={listId}
+                    aria-controls={open ? listId : undefined}
                     aria-activedescendant={open ? activeId : undefined}
                     onClick={() => {
                         if (!triggerDisabled) setOpen((v) => !v);
@@ -329,12 +357,44 @@ const SeatChoiceDropdown: React.FC<SeatChoiceDropdownProps> = ({
                                     id={`${id}-opt-${idx}`}
                                     type="button"
                                     role="option"
+                                    tabIndex={0}
                                     aria-selected={isSelected}
                                     className={`cu-lang-dropdown-option${isSelected ? ' cu-lang-dropdown-option--selected' : ''}${isActive && !isSelected ? ' cu-lang-dropdown-option--active' : ''}`}
+                                    onFocus={() => setActiveIndex(idx)}
                                     onMouseEnter={() => setActiveIndex(idx)}
                                     onClick={() => {
                                         onChange(opt);
                                         setOpen(false);
+                                    }}
+                                    onKeyDown={(e) => {
+                                        const last = options.length - 1;
+                                        if (e.key === 'ArrowDown') {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            focusOptionAt(idx + 1);
+                                        } else if (e.key === 'ArrowUp') {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            focusOptionAt(idx - 1);
+                                        } else if (e.key === 'Home') {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            focusOptionAt(0);
+                                        } else if (e.key === 'End') {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            focusOptionAt(last);
+                                        } else if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            onChange(opt);
+                                            setOpen(false);
+                                        } else if (e.key === 'Escape') {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            setOpen(false);
+                                            document.getElementById(id)?.focus();
+                                        }
                                     }}
                                 >
                                     <span className="cu-lang-dropdown-option-name">

@@ -120,7 +120,7 @@ Placed cameras (`placed_cam_*`) use a separate message `placedCameraRotate` hand
 
 ## Bird-eye view: same `touchLookDelta` events, different consumer
 
-When `viewType === "birdEye"`, `PlayerInputController.update()` uses **`tick_bird_eye_pan(dt)`** (not `tick(dt)`) to fill `movement_state["forward"]` / `["right"]` with sign inversion for "grab the world" panning. **`touchLookEnd`** arms bird-eye pan coast as well as FP look coast. Map **rotation** coast is separate (`birdEyeYawEnd` → `BirdEyeYawService`). See `bird-eye-map-controls.mdc`.
+When `viewType === "birdEye"`, `PlayerInputController.update()` uses **`tick_bird_eye_pan(dt)`** (not `tick(dt)`) to fill `movement_state["forward"]` / `["right"]` with sign inversion for "grab the world" panning. **`touchLookEnd`** arms bird-eye pan coast as well as FP look coast. Actual pan **speed** is set in `BirdEyeUsdTranslateMover` (gesture mult + normalization) — not in `TouchLookHandler`. Map **rotation** uses `ROTATE_DEG_PER_PX` in `useRemoteVideoPointerGestures.ts` + optional `birdEyeYawSpeedTune`. See `bird-eye-map-controls.mdc`.
 
 ## Events (Web → Kit)
 

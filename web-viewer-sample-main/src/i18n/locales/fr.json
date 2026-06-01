@@ -14,7 +14,8 @@
     "off": "OFF",
     "on": "ON",
     "listen": "Écouter",
-    "stopListening": "Arrêter l'écoute"
+    "stopListening": "Arrêter l'écoute",
+    "mediaSeekPosition": "{{current}} sur {{total}}"
   },
   "onboarding": {
     "ariaLabel": "Introduction de bienvenue",
@@ -144,6 +145,11 @@
     "toiletFilterNoMatch": "Aucune toilette ne correspond à ces filtres.",
     "toiletEmpty": "Aucune toilette trouvée. Calcul en cours\u2026",
     "toiletUnreachable": "Aucun itinéraire vers ces toilettes.",
+    "poiRouteUnreachable": "Aucun itinéraire piéton n'a pu être trouvé vers cet endroit.",
+    "poiRouteErrorSuggestion": "Essayez un autre endroit, changez de mode marche/fauteuil roulant, ou choisissez un point plus proche d'une entrée.",
+    "quietRouteUnreachable": "Aucun itinéraire piéton n'a pu être trouvé vers cette zone calme.",
+    "directionsRouteFailed": "Impossible de calculer un itinéraire pour ces directions.",
+    "directionsRouteErrorSuggestion": "Essayez d'inverser le départ et la destination, changez de mode de navigation ou choisissez une destination plus proche.",
     "toiletSection": "Toilettes — section {{n}}",
     "toiletMinAway": "{{count}} min de marche",
     "toiletSecAway": "{{count}} sec de marche",
@@ -239,6 +245,12 @@
     "switchingOverview": "Passage en vue d'ensemble\u2026",
     "goingToEntrance": "En route vers l'entrée du stade\u2026",
     "closeChat": "Fermer le chat",
+    "chatTourGuideTitle": "Guide touristique virtuel",
+    "chatConfirm": "Confirmer",
+    "chatCancel": "Annuler",
+    "chatInputLabel": "Message au guide touristique",
+    "chatInputPlaceholder": "Demandez-moi de vous guider\u2026 (Entrée pour envoyer)",
+    "chatTyping": "Le guide touristique écrit",
     "viewOnly": "Lecture seule",
     "resolutionAdjusting": "Ajustement de la résolution de l'écran\u2026",
     "resolutionSyncing": "Synchronisation de la résolution à {{width}}\u00d7{{height}}\u2026",
@@ -294,10 +306,15 @@
     "byFoot": "À pied",
     "standard": "Standard",
     "wheelchair": "Fauteuil roulant",
+    "formInstructions": "Choisissez la section, le rang et la place dans les listes, puis appuyez sur Itinéraire.",
     "doesNotExist": "La place {{id}} n'existe pas",
     "notAvailable": "La place {{id}} n'est pas disponible",
     "unreachable": "La place {{id}} est inaccessible \u2014 aucun chemin praticable trouvé",
     "genericNotAvailable": "La place n'est pas disponible",
+    "errorSuggestionNotFound": "Cette place n'a pas pu être chargée dans le stade. Choisissez une autre place dans les listes.",
+    "errorSuggestionNotAvailable": "La navigation vers cette place n'est pas disponible pour le moment. Essayez une autre place ou changez de mode marche/fauteuil roulant.",
+    "errorSuggestionUnreachable": "Aucun itinéraire piéton n'a été trouvé vers cette place. Essayez une autre place, changez de mode ou choisissez une place plus proche d'une entrée.",
+    "errorSuggestionGeneric": "Essayez une autre place ou changez de mode, puis appuyez à nouveau sur Itinéraire.",
     "routeTo": "Itinéraire vers la place {{id}}",
     "label": "Place {{id}}",
     "sectionRowSeatLabel": "Section {{section}}, Rangée {{row}}, Place {{seat}}",
@@ -307,6 +324,7 @@
     "muteAudio": "Couper le son des indications",
     "dismissArrival": "Fermer l'avis d'arrivée",
     "closeSeatRoute": "Fermer les indications vers votre place",
+    "navigationRoute": "Navigation sur l'itinéraire à pied",
     "minutesLeft": "{{count}} min restantes",
     "secondsLeft": "{{count}} s restantes",
     "metersLeft": "{{count}} m restants",
@@ -338,7 +356,13 @@
     "navApproachGeneric": "{{meters}} m jusqu'à la destination"
   },
   "videobook": {
+    "bubbleLine1": "Regardez le Vidéobook :",
+    "chapterMenuHint": "Choisissez un chapitre dans la liste. Ou sélectionnez la lecture automatique pour voir la vidéo complète.",
     "chaptersLabel": "Chapitres",
+    "openChapters": "Ouvrir les chapitres",
+    "seek": "Parcourir la timeline",
+    "previousChapter": "Chapitre précédent",
+    "nextChapter": "Chapitre suivant",
     "backToVideo": "Retour à la vidéo",
     "backToVideoLabel": "Lecteur",
     "autoplay": "Lecture automatique",
@@ -375,10 +399,7 @@
       "quickAction_horseshow_info": "Parlez-moi du Gothenburg Horseshow"
     },
     "icon_ipad": {
-      "greeting": "Consultez le Vidéobook",
-      "bubbleLine1": "Regardez le Vidéobook :",
       "title": "Arrivée & Sécurité",
-      "subtitle": "Choisissez un chapitre dans la liste. Ou sélectionnez la lecture automatique pour voir la vidéo complète.",
       "chapter_queues": "Files d'attente",
       "chapter_what_can_i_bring": "Que puis-je apporter ?",
       "chapter_tickets": "Billets",
@@ -500,6 +521,7 @@
     }
   },
   "spatialSound": {
+    "seek": "Parcourir la timeline",
     "label": "Son spatial",
     "settingsTitle": "Paramètres du son spatial",
     "listenButton": "Écouter le son spatial : {{title}}",
@@ -521,6 +543,7 @@
     }
   },
   "video360": {
+    "seek": "Parcourir la timeline",
     "label": "VIDÉO 360°",
     "settingsTitle": "Paramètres de la vidéo 360°",
     "watchButton": "Regarder la vidéo 360° : {{title}}",

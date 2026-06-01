@@ -53,6 +53,12 @@ class _ConfigHandler:
                 active=spec.active,
             )
 
+        # Rebuild pyramid markers so paths/positions match the current stage.
+        try:
+            self._marker_service.destroy()
+        except Exception as e:
+            print(f"[interactions] marker destroy before reload: {e}")
+
         if cfg.npc_marker_paths:
             try:
                 self._marker_service.create_markers(cfg.npc_marker_paths, mode="npc")

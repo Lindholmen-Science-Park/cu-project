@@ -50,10 +50,13 @@ def build_trip_plan(
     start: float,
     end: float,
     params: MotionProfileParams,
+    *,
+    v_cap_override: Optional[float] = None,
 ) -> TripPlan:
     """
     Plan a full move using the same jerk-limited integrator as the KONE reference
-    (v_nom, accel/decel, jerk, reduced-speed approach zone). The curve ends exactly
+    (v_nom or ``v_cap_override``, accel/decel, jerk, reduced-speed approach zone).
+    The curve ends exactly
     at ``end`` with zero velocity — deceleration begins where braking distance
     requires it, not via a runtime snap.
     """
@@ -66,7 +69,9 @@ def build_trip_plan(
     t = 0.0
 
     while t < _MAX_PLAN_SEC:
-        pos, vel, acc, arrived = advance_motion(pos, vel, acc, end, _PLAN_DT, params)
+        pos, vel, acc, arrived = advance_motion(
+            pos, vel, acc, end, _PLAN_DT, params, v_cap_override=v_cap_override
+        )
         t += _PLAN_DT
         times.append(t)
         positions.append(pos)

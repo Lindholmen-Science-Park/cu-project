@@ -12,6 +12,8 @@ import {
 } from '../../../cu/controls/MediaPlayerControls';
 import VideoBookSettingsPanel from '../../../cu/videobook/VideoBookSettingsPanel';
 import headphonesSvg from '@icons/map-markers/headphones.svg';
+import { useControlsAutoHide } from '../../hooks/useControlsAutoHide';
+import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 import { useAmbisonicPlayer } from './useAmbisonicPlayer';
 import './SpatialSoundOverlay.css';
 
@@ -88,7 +90,7 @@ const SSP_INTRO_DWELL_MS = 4000;
 type Phase = 'intro' | 'player';
 
 const SpatialSoundOverlayInner: React.FC = () => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const spatialSound = useSpatialSound();
     const entry = spatialSound.entry!;
     const seekBarRef = useRef<HTMLDivElement>(null);
@@ -106,9 +108,14 @@ const SpatialSoundOverlayInner: React.FC = () => {
 
     // Every open starts on the cinematic intro; main audio waits for player phase.
     const [phase, setPhase] = useState<Phase>('intro');
-    const [showControls, setShowControls] = useState(true);
     const [settingsOpen, setSettingsOpen] = useState(false);
-    const controlsTimerRef = useRef<number | null>(null);
+    const {
+        chromeVisible,
+        chromeRootRef,
+        resetControlsTimer,
+        onChromeFocusCapture,
+        onChromeBlurCapture,
+    } = useControlsAutoHide(SSP_CONTROLS_AUTO_HIDE_MS);
 
     const player = useAmbisonicPlayer();
     const {
@@ -145,19 +152,6 @@ const SpatialSoundOverlayInner: React.FC = () => {
     useEffect(() => {
         setPlayerMuted(muted);
     }, [muted, resolvedSource, setPlayerMuted]);
-
-    /** Wake chrome + arm auto-hide. Runs in both play and pause states. */
-    const resetControlsTimer = useCallback(() => {
-        setShowControls(true);
-        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
-        controlsTimerRef.current = window.setTimeout(() => {
-            setShowControls(false);
-        }, SSP_CONTROLS_AUTO_HIDE_MS);
-    }, []);
-
-    useEffect(() => () => {
-        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
-    }, []);
 
     const toggleMuted = useCallback(() => {
         const next = !muted;
@@ -235,7 +229,6 @@ const SpatialSoundOverlayInner: React.FC = () => {
     }, []);
 
     const handleClose = useCallback(() => {
-        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
         pause();
         spatialSound.close();
     }, [spatialSound, pause]);
@@ -310,26 +303,31 @@ const SpatialSoundOverlayInner: React.FC = () => {
 
     const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
 
-    // Hide chrome while settings is open so the panel reads as a true modal.
-    const chromeVisible = phase === 'player' && showControls && !settingsOpen;
-    const topBarVisible = (phase === 'intro' && !settingsOpen)
-        || (phase === 'player' && chromeVisible);
+    const playerChromeVisible = phase === 'player' && chromeVisible && !settingsOpen;
+    const topBarVisible = (phase === 'intro' && !settingsOpen) || playerChromeVisible;
 
     return (
-        <div className={`ssp-overlay ssp-overlay--${phase}`}>
+        <div
+            ref={chromeRootRef}
+            className={`ssp-overlay ssp-overlay--${phase}`}
+            onMouseMove={phase === 'player' ? resetControlsTimer : undefined}
+            onFocusCapture={phase === 'player' ? onChromeFocusCapture : undefined}
+            onBlurCapture={phase === 'player' ? onChromeBlurCapture : undefined}
+        >
             {/* Top bar — visible in intro (unless settings modal); auto-hides with chrome in player. */}
             <div
                 className={`ssp-top-bar${topBarVisible ? ' ssp-top-bar--visible' : ''}`}
-                aria-hidden={!topBarVisible ? true : undefined}
             >
                 <div className="ssp-top-bar-right">
                     <PanelCloseButton
                         className="ssp-close-btn"
+                        title={t('common.close')}
                         onClick={(e) => { e.stopPropagation(); handleClose(); }}
                     />
                     <MediaSettingsButton
                         onClick={(e) => { e.stopPropagation(); handleOpenSettings(); }}
                         ariaLabel={t('spatialSound.openSettings', 'Open audio settings')}
+                        title={t('spatialSound.openSettings', 'Open audio settings')}
                     />
                 </div>
             </div>
@@ -338,7 +336,10 @@ const SpatialSoundOverlayInner: React.FC = () => {
             {phase === 'intro' && (
                 <div className="ssp-header ssp-header--intro-center">
                     <span className="ssp-label">{t('spatialSound.label')}</span>
-                    <h1 className="ssp-title">{t(entry.soundTitle) || t(entry.title)}</h1>
+                    <h1 className="ssp-title">
+                        {resolveInteractionConfigString(entry.soundTitle, i18n.language, t)
+                            || resolveInteractionConfigString(entry.title, i18n.language, t)}
+                    </h1>
                 </div>
             )}
 
@@ -368,7 +369,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
 
                 {phase === 'player' && hasCaptions && captionsOn && activeCueText && (
                     <div
-                        className={`ssp-captions${chromeVisible ? ' ssp-captions--with-controls' : ''}`}
+                        className={`ssp-captions${playerChromeVisible ? ' ssp-captions--with-controls' : ''}`}
                         role="status"
                         aria-live="polite"
                         data-caption-size={captionSizeIndex}
@@ -382,9 +383,8 @@ const SpatialSoundOverlayInner: React.FC = () => {
 
             {/* Bottom controls — player phase only, auto-fades. */}
             {phase === 'player' && <div
-                className={`ssp-controls${chromeVisible ? ' ssp-controls--visible' : ''}`}
+                className={`ssp-controls${playerChromeVisible ? ' ssp-controls--visible' : ''}`}
                 onClick={(e) => e.stopPropagation()}
-                aria-hidden={!chromeVisible}
             >
                 <div className="ssp-seek-row">
                     <div
@@ -395,7 +395,11 @@ const SpatialSoundOverlayInner: React.FC = () => {
                         aria-valuemin={0}
                         aria-valuemax={duration}
                         aria-valuenow={currentTime}
-                        aria-label="Seek"
+                        aria-valuetext={t('common.mediaSeekPosition', {
+                            current: formatTime(currentTime),
+                            total: formatTime(duration),
+                        })}
+                        aria-label={t('spatialSound.seek')}
                         tabIndex={0}
                     >
                         <div className="ssp-seek-track" />
@@ -421,7 +425,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
                         className="ssp-transport-btn"
                         isPlaying={isPlaying}
                         onClick={togglePlayPause}
-                        ariaLabel={isPlaying ? 'Pause' : 'Play'}
+                        ariaLabel={isPlaying ? t('video.pause') : t('video.play')}
                     />
 
                     <MediaCaptionsButton

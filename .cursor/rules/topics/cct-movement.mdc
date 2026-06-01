@@ -192,7 +192,8 @@ The UI speed slider affects all movement modes: **WASD**, **joystick** (CCT-base
 |------|-------------------|-----------|
 | WASD / Joystick | `ControlState.speed` | CCT's built-in `update_movement` reads `state.speed * dt` each **physics** step |
 | Point-and-click | `_movement_speed_multiplier` | `PointClickAutoMover.update(dt)` — time budget `dt` × ease scale × `get_speed_multiplier()` × base **300 cm/s**; **120 cm** ease-in, **450 cm** ease-out (smoothstep, min 5% speed) |
-| Bird-eye | `_movement_speed_multiplier` | `BirdEyeUsdTranslateMover.drive(dt=…)` — `move_speed * dt` × base 10000 cm/s × bird-eye multiplier |
+| Bird-eye (touch drag-pan) | `_movement_speed_multiplier` + `pan_gesture_multiplier` (default 1.0) | `BirdEyeUsdTranslateMover` — `BIRD_EYE_BASE_SPEED_CM` × `BIRD_EYE_GESTURE_PAN_SPEED_MULT` (4.0) × global speed × runtime tune. Analog forward/right are **normalized** to unit direction — tune applies on `move_speed`, not swipe size (`bird-eye-map-controls.mdc`) |
+| Bird-eye (WASD) | `_movement_speed_multiplier` | Same mover with `BIRD_EYE_SPEED_MULT_LEGACY` (8.0) — no `pan_gesture_multiplier` |
 
 ### CCT speed initialization
 

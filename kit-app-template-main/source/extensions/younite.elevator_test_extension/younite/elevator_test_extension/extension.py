@@ -45,6 +45,7 @@ class ElevatorTestExtension(omni.ext.IExt):
 
         motion = MotionProfileParams(
             v_nom=_f("rated_speed", 1.0),
+            v_inspection=_f("inspection_speed", 0.3),
             accel=_f("accel", 0.5),
             decel=_f("decel", 0.5),
             jerk_max=_f("jerk_max", 1.0),
@@ -56,6 +57,8 @@ class ElevatorTestExtension(omni.ext.IExt):
             stop_eps=_f("stop_eps", 0.005),
             start_delay_sec=_f("start_delay_sec", 0.4),
             stop_delay_sec=_f("stop_delay_sec", 0.4),
+            leveling_speed=_f("leveling_speed", 0.2),
+            leveling_distance=_f("leveling_distance", 0.05),
         )
         door_open_sec = _f("door_open_duration_sec", 1.8)
         door_close_sec = _f("door_close_duration_sec", 2.2)

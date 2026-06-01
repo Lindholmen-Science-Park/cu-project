@@ -393,6 +393,14 @@
     height: 16px;
 }
 
+.cu-quiet-widget__route-error {
+    margin: 0 16px 8px;
+}
+
+.cu-quiet-widget__route-error--sheet {
+    margin: 0 0 12px;
+}
+
 .cu-quiet-card__error {
     font-size: 13px;
     color: #b00020;

@@ -1,0 +1,105 @@
+{
+  "_comment": "Copy-paste templates for content/manifests/<pack>.json data[] rows. Authoring: USD Edit → Copy transform JSON → placement block. Schema: cms-manifest.schema.json",
+  "examples": {
+    "spatialSound_anchor": {
+      "id": "icon_spatial_sound_02",
+      "kind": "spatialSound",
+      "enabled": true,
+      "placement": {
+        "mode": "anchor",
+        "anchorId": "spatial_sound_02",
+        "offset": [0, 0, 0]
+      },
+      "trigger": { "radiusMeters": 3 },
+      "media": { "inheritEngineMedia": true },
+      "presentation": {
+        "strings": {
+          "greeting": { "en": "…", "sv": "…", "fr": "…", "es": "…" },
+          "title": { "en": "…", "sv": "…", "fr": "…", "es": "…" },
+          "subtitle": { "en": "…", "sv": "…", "fr": "…", "es": "…" },
+          "soundTitle": { "en": "…", "sv": "…", "fr": "…", "es": "…" }
+        }
+      }
+    },
+    "spatialSound_transform": {
+      "id": "icon_spatial_sound_new",
+      "kind": "spatialSound",
+      "enabled": true,
+      "placement": {
+        "mode": "transform",
+        "position": [-5069.21630859375, 2332.102294921875, -5424.994140625],
+        "rotationEulerDeg": [0, 298.93588, 0],
+        "offset": [0, 0, 0]
+      },
+      "trigger": { "radiusMeters": 3 },
+      "media": {
+        "inheritEngineMedia": true,
+        "soundUrl": "02_scandinavium_entrance.wav",
+        "captionsUrl": "02_scandinavium_entrance.vtt"
+      },
+      "presentation": {
+        "strings": {
+          "title": { "en": "…", "sv": "…", "fr": "…", "es": "…" },
+          "soundTitle": { "en": "…", "sv": "…", "fr": "…", "es": "…" }
+        }
+      }
+    },
+    "videobook_transform": {
+      "id": "icon_videobook_new",
+      "kind": "videobook",
+      "enabled": true,
+      "placement": {
+        "mode": "transform",
+        "position": [-2485.087890625, 2351.800048828125, -5193.10009765625],
+        "rotationEulerDeg": [0, 0, 0],
+        "offset": [0, 0, 0]
+      },
+      "trigger": { "radiusMeters": 3 },
+      "media": {
+        "videoUrl": "security_4.mp4",
+        "chapters": [{ "id": "intro", "timestampSeconds": 0, "label": { "en": "…" } }]
+      },
+      "presentation": {
+        "strings": {
+          "title": { "en": "…", "sv": "…", "fr": "…", "es": "…" }
+        }
+      }
+    },
+    "video360_transform": {
+      "id": "icon_video_360_new",
+      "kind": "video360",
+      "enabled": true,
+      "placement": {
+        "mode": "transform",
+        "position": [-5069.21630859375, 2332.102294921875, -5424.994140625],
+        "rotationEulerDeg": [0, 298.93588, 0],
+        "offset": [0, 0, 0]
+      },
+      "trigger": { "radiusMeters": 3 },
+      "media": { "inheritEngineMedia": true },
+      "presentation": {
+        "strings": {
+          "title": { "en": "…", "sv": "…", "fr": "…", "es": "…" },
+          "videoTitle": { "en": "…", "sv": "…", "fr": "…", "es": "…" }
+        }
+      }
+    },
+    "video360_anchor": {
+      "id": "icon_video_360_1",
+      "kind": "video360",
+      "enabled": true,
+      "placement": {
+        "mode": "anchor",
+        "anchorId": "video_360_1"
+      },
+      "trigger": { "radiusMeters": 3 },
+      "media": { "inheritEngineMedia": true },
+      "presentation": {
+        "strings": {
+          "title": { "en": "…", "sv": "…", "fr": "…", "es": "…" },
+          "videoTitle": { "en": "…", "sv": "…", "fr": "…", "es": "…" }
+        }
+      }
+    }
+  }
+}

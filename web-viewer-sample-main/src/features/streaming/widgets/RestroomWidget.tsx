@@ -21,6 +21,7 @@ import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
 import funnelUrl from '@icons/restrooms/funnel.svg';
 import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
+<<<<<<< HEAD
 import {
     comparePoiListResults,
     poiListDistanceMeters,
@@ -28,6 +29,10 @@ import {
     poiListRowSelectable,
     poiListTimeSeconds,
 } from '../utils/poiListEstimate';
+=======
+import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import RouteErrorAlert from './RouteErrorAlert';
+>>>>>>> d9852e389ce0f97ca226abc82b6723041fabbe5f
 import './RestroomWidget.css';
 
 /** Unfiltered list shows only the nearest N; filters search the full Kit result set. */
@@ -109,6 +114,7 @@ const RestroomWidget: React.FC = () => {
     const env = useEnvironment();
     const { t } = useTranslation();
     const isBirdEye = env.currentCamera === 'bird_eye';
+    const dialogRef = useRef<HTMLDivElement>(null);
 
     const {
         restroomResults: results,
@@ -128,6 +134,13 @@ const RestroomWidget: React.FC = () => {
     const [filterPanelOpen, setFilterPanelOpen] = useState(false);
     const restroomWidgetWasOpenRef = useRef(false);
 
+    const widgetOpen =
+        nav.restroomWidgetOpen &&
+        !restroomTrackingScreen &&
+        !appUI.seatArrivalCelebrationVisible &&
+        !appUI.poiArrivalVisible;
+    useModalAccessibility(dialogRef, { enabled: widgetOpen });
+
     useEffect(() => {
         if (nav.restroomWidgetOpen && !restroomWidgetWasOpenRef.current) {
             setActiveFilterKeys([]);
@@ -144,6 +157,14 @@ const RestroomWidget: React.FC = () => {
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
     }, [filterPanelOpen]);
+
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && !filterPanelOpen) onClose();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [onClose, filterPanelOpen]);
 
     const sortedResults = useMemo(() => {
         const copy = [...results];
@@ -182,6 +203,7 @@ const RestroomWidget: React.FC = () => {
     const isMoving = !!movingToId;
 
     const poiRouteReady = nav.routeReadyByRouteId['poi_nav'] === true;
+    const poiRouteError = nav.routeErrorByRouteId['poi_nav'];
 
     const activePrimPath = useMemo(() => {
         if (!activeRouteId) return '';
@@ -240,12 +262,11 @@ const RestroomWidget: React.FC = () => {
         return () => document.removeEventListener('mousedown', onDoc);
     }, [filterPanelOpen]);
 
-    if (appUI.seatArrivalCelebrationVisible || appUI.poiArrivalVisible) return null;
-    if (!nav.restroomWidgetOpen) return null;
-    if (restroomTrackingScreen) return null;
+    if (!widgetOpen) return null;
 
     return (
         <div
+            ref={dialogRef}
             className={`cu-restroom-widget${activeRouteId ? ' cu-restroom-widget--sheet-open' : ''}`}
             role="dialog"
             aria-modal="true"
@@ -259,6 +280,10 @@ const RestroomWidget: React.FC = () => {
                     <img src={closeXUrl} alt="" className="cu-restroom-widget__close-img" width={23} height={23} />
                 </button>
             </header>
+
+            {poiRouteError ? (
+                <RouteErrorAlert id="cu-restroom-route-error" error={poiRouteError} />
+            ) : null}
 
             <div className="cu-restroom-widget__filter-slot">
                 <div
@@ -379,7 +404,12 @@ const RestroomWidget: React.FC = () => {
                                     <button
                                         type="button"
                                         className={`cu-restroom-card${isActive ? ' cu-restroom-card--active' : ''}`}
+<<<<<<< HEAD
                                         disabled={!rowSelectable}
+=======
+                                        disabled={!r.success || !primPath}
+                                        aria-describedby={!r.success ? `cu-restroom-card-error-${key}` : undefined}
+>>>>>>> d9852e389ce0f97ca226abc82b6723041fabbe5f
                                         onClick={() => {
                                             if (!rowSelectable) return;
                                             const displayName =
@@ -439,7 +469,14 @@ const RestroomWidget: React.FC = () => {
                                                     </span>
                                                 </div>
                                             ) : (
-                                                <div className="cu-restroom-card__error">{r.error || t('search.toiletUnreachable')}</div>
+                                                <span
+                                                    id={`cu-restroom-card-error-${key}`}
+                                                    className="sr-only"
+                                                    role="alert"
+                                                    aria-live="assertive"
+                                                >
+                                                    {r.error || t('search.toiletUnreachable')}
+                                                </span>
                                             )}
                                         </div>
                                     </button>

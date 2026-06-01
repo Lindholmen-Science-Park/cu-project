@@ -6,7 +6,13 @@ from ..core_services.world_conventions import (
     PLAYER_FIRST_PERSON_CAMERA_NAME,
     player_camera_path,
 )
-from ..core_services.usd_xform_helpers import read_authored_world_transform
+from ..core_services.usd_xform_helpers import (
+    read_authored_world_transform,
+    read_placement_world_transform,
+)
+
+# CMS runtime anchors from interactions_extension (session-layer only).
+_CMS_PLACEMENT_PREFIX = "/World/CmsPlacements/"
 
 
 _CCT_UNAVAILABLE = object()
@@ -309,7 +315,11 @@ class CameraService:
                 self._dispatch_xform_view_ready(xform_prim_path, ok=False)
                 return False
 
-            pose = read_authored_world_transform(stage, xform_prim)
+            if xform_prim_path.startswith(_CMS_PLACEMENT_PREFIX):
+                # Session placement rotateXYZ; icon spin is on ``rotateY:spin``.
+                pose = read_placement_world_transform(stage, xform_prim)
+            else:
+                pose = read_authored_world_transform(stage, xform_prim)
             if pose is None:
                 print(
                     f"[camera_service] enter_xform_view: cannot read authored pose for {xform_prim_path}"

@@ -1,13 +1,15 @@
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import PanelCloseButton from '../controls/PanelCloseButton';
 import { useVideoBookSettings } from '../../streaming/contexts';
+import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import {
     CAPTION_SIZE_STEPS,
     PLAYBACK_SPEED_STEPS,
     type CaptionSizeIndex,
     type PlaybackSpeedIndex,
 } from './videoBookSettings';
+import { stopRangeSliderKeyPropagation } from '../../streaming/utils/immersiveMediaKeyboard';
 import './VideoBookSettingsPanel.css';
 
 /**
@@ -66,7 +68,7 @@ export interface VideoBookSettingsPanelProps {
 function RangeWithDots(
     props: React.InputHTMLAttributes<HTMLInputElement> & { ariaLabel: string; tickCount?: 2 | 3 },
 ) {
-    const { ariaLabel, className, tickCount = 2, ...rest } = props;
+    const { ariaLabel, className, tickCount = 2, onKeyDown, ...rest } = props;
     return (
         <span className="vbsp-range-wrap">
             <span className="vbsp-range-dot vbsp-range-dot--start" aria-hidden />
@@ -76,8 +78,13 @@ function RangeWithDots(
             <input
                 {...rest}
                 type="range"
+                tabIndex={0}
                 className={`vbsp-range${className ? ` ${className}` : ''}`}
                 aria-label={ariaLabel}
+                onKeyDown={(e) => {
+                    stopRangeSliderKeyPropagation(e);
+                    onKeyDown?.(e);
+                }}
             />
             <span className="vbsp-range-dot vbsp-range-dot--end" aria-hidden />
         </span>
@@ -180,6 +187,9 @@ const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({
     const captionStep = CAPTION_SIZE_STEPS[captionSizeIndex] ?? CAPTION_SIZE_STEPS[1];
     const speedStep = PLAYBACK_SPEED_STEPS[playbackSpeedIndex] ?? PLAYBACK_SPEED_STEPS[1];
 
+    const panelRef = useRef<HTMLDivElement>(null);
+    useModalAccessibility(panelRef);
+
     const handleBackdropClick = useCallback(() => {
         onClose();
     }, [onClose]);
@@ -198,6 +208,7 @@ const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({
     return (
         <div className="vbsp-overlay" onClick={handleBackdropClick}>
             <div
+                ref={panelRef}
                 className="vbsp-panel"
                 role="dialog"
                 aria-modal="true"
@@ -237,6 +248,10 @@ const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({
                                 step: t(captionStep.labelKey),
                                 pct: captionStep.pct,
                             })}
+                            aria-valuemin={0}
+                            aria-valuemax={CAPTION_SIZE_STEPS.length - 1}
+                            aria-valuenow={captionSizeIndex}
+                            aria-valuetext={t(captionStep.labelKey)}
                         />
                         <span className="vbsp-aa vbsp-aa--lg" aria-hidden>Aa</span>
                     </div>
@@ -278,6 +293,10 @@ const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({
                                     step: t(speedStep.labelKey),
                                     speed: speedStep.rate.toFixed(2),
                                 })}
+                                aria-valuemin={0}
+                                aria-valuemax={PLAYBACK_SPEED_STEPS.length - 1}
+                                aria-valuenow={playbackSpeedIndex}
+                                aria-valuetext={t(speedStep.labelKey)}
                             />
                             <SpeedMaxIcon />
                         </div>

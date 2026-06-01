@@ -218,7 +218,6 @@ export const MediaPlayPauseButton: React.FC<PlayPauseButtonProps> = ({
         className={joinClasses('mpc-btn', 'mpc-btn--play', className)}
         onClick={onClick}
         aria-label={ariaLabel}
-        aria-pressed={isPlaying}
         title={title ?? ariaLabel}
         disabled={disabled}
     >

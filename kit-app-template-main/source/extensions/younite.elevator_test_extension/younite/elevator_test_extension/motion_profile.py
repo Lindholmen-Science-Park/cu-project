@@ -9,6 +9,7 @@ class MotionProfileParams:
     """Stage-axis units per second (1 local Z unit ≈ 1 m on the Aalto test rig)."""
 
     v_nom: float = 1.0
+    v_inspection: float = 0.3
     accel: float = 0.5
     decel: float = 0.5
     jerk_max: float = 1.0
@@ -18,6 +19,8 @@ class MotionProfileParams:
     stop_eps: float = 0.005
     start_delay_sec: float = 0.4
     stop_delay_sec: float = 0.4
+    leveling_speed: float = 0.2
+    leveling_distance: float = 0.05
 
 
 def advance_motion(

@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { SettingsLanguageId } from '../types';
 import { SETTINGS_LANGUAGES, settingsLanguageLabel, settingsLanguageCode } from '../constants';
 import { useTranslation } from 'react-i18next';
@@ -11,36 +11,37 @@ interface LanguageDropdownProps {
 }
 
 /**
- * WCAG 1.4.13 / 2.1.1 — keyboard-friendly listbox combobox.
- *
- * Trigger toggles the popup. Once open:
- *   - ↑ / ↓     move active option (visual highlight + aria-activedescendant)
- *   - Home/End  jump to first/last
- *   - Enter / Space commit the active option
- *   - Esc       closes the popup and returns focus to the trigger
- *   - Click outside also closes the popup
- *
- * Options use `<div role="option">` rather than nested `<button>` elements
- * (anti-pattern for ARIA listboxes — buttons inside an explicit `listbox` role
- * confuse the role's accessibility tree).
+ * WCAG 2.1.1 — listbox combobox: Tab reaches trigger and each option when open;
+ * ↑/↓ also move highlight. Used in onboarding and settings.
  */
 const LanguageDropdown: React.FC<LanguageDropdownProps> = ({ value, onChange }) => {
     const [open, setOpen] = useState(false);
     const { t } = useTranslation();
     const triggerRef = useRef<HTMLButtonElement>(null);
+    const anchorRef = useRef<HTMLDivElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
+    const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
     const reactId = useId();
     const listId = `cu-settings-lang-listbox-${reactId}`;
     const triggerId = `cu-settings-lang-trigger-${reactId}`;
     const optionId = (id: string) => `cu-lang-opt-${reactId}-${id}`;
 
-    const initialIdx = Math.max(0, SETTINGS_LANGUAGES.findIndex((o) => o.id === value));
-    const [activeIdx, setActiveIdx] = useState<number>(initialIdx);
+    const selectedIdx = Math.max(0, SETTINGS_LANGUAGES.findIndex((o) => o.id === value));
+    const [activeIdx, setActiveIdx] = useState<number>(selectedIdx);
+
+    const focusOption = useCallback((idx: number) => {
+        const last = SETTINGS_LANGUAGES.length - 1;
+        const clamped = Math.max(0, Math.min(last, idx));
+        setActiveIdx(clamped);
+        optionRefs.current[clamped]?.focus({ preventScroll: true });
+    }, []);
 
     useEffect(() => {
-        if (open) setActiveIdx(initialIdx);
-    }, [open, initialIdx]);
+        if (!open) return;
+        const raf = requestAnimationFrame(() => focusOption(selectedIdx));
+        return () => cancelAnimationFrame(raf);
+    }, [open, selectedIdx, focusOption]);
 
     useEffect(() => {
         if (!open) return;
@@ -62,11 +63,24 @@ const LanguageDropdown: React.FC<LanguageDropdownProps> = ({ value, onChange }) 
             }
         };
         window.addEventListener('mousedown', onClickAway);
-        window.addEventListener('keydown', onKey);
+        window.addEventListener('keydown', onKey, true);
         return () => {
             window.removeEventListener('mousedown', onClickAway);
-            window.removeEventListener('keydown', onKey);
+            window.removeEventListener('keydown', onKey, true);
         };
+    }, [open]);
+
+    useEffect(() => {
+        if (!open) return;
+        const anchor = anchorRef.current;
+        if (!anchor) return;
+        const onFocusOut = (e: FocusEvent) => {
+            const next = e.relatedTarget as Node | null;
+            if (next && anchor.contains(next)) return;
+            setOpen(false);
+        };
+        anchor.addEventListener('focusout', onFocusOut);
+        return () => anchor.removeEventListener('focusout', onFocusOut);
     }, [open]);
 
     const commit = (idx: number) => {
@@ -78,50 +92,77 @@ const LanguageDropdown: React.FC<LanguageDropdownProps> = ({ value, onChange }) 
     };
 
     const onTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-        if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+        if (e.key === 'ArrowDown') {
             e.preventDefault();
-            setOpen(true);
-            setActiveIdx(initialIdx);
+            e.stopPropagation();
+            if (!open) {
+                setOpen(true);
+            } else {
+                focusOption(selectedIdx);
+            }
+            return;
+        }
+        if (e.key === 'ArrowUp' && open) {
+            e.preventDefault();
+            e.stopPropagation();
+            focusOption(selectedIdx);
+            return;
+        }
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!open) {
+                setOpen(true);
+            } else {
+                focusOption(selectedIdx);
+            }
         }
     };
 
-    const onListKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const onOptionKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
         const last = SETTINGS_LANGUAGES.length - 1;
         switch (e.key) {
             case 'ArrowDown':
                 e.preventDefault();
-                setActiveIdx((i) => Math.min(last, i + 1));
+                e.stopPropagation();
+                focusOption(idx + 1);
                 return;
             case 'ArrowUp':
                 e.preventDefault();
-                setActiveIdx((i) => Math.max(0, i - 1));
+                e.stopPropagation();
+                focusOption(idx - 1);
                 return;
             case 'Home':
                 e.preventDefault();
-                setActiveIdx(0);
+                e.stopPropagation();
+                focusOption(0);
                 return;
             case 'End':
                 e.preventDefault();
-                setActiveIdx(last);
+                e.stopPropagation();
+                focusOption(last);
                 return;
             case 'Enter':
             case ' ':
                 e.preventDefault();
-                commit(activeIdx);
+                e.stopPropagation();
+                commit(idx);
                 return;
-            case 'Tab':
+            case 'Escape':
+                e.preventDefault();
+                e.stopPropagation();
                 setOpen(false);
+                triggerRef.current?.focus();
                 return;
             default:
                 return;
         }
     };
 
-    const activeOption = SETTINGS_LANGUAGES[activeIdx];
-
     return (
         <div className="Dropdown_Language_LIGHT">
             <div
+                ref={anchorRef}
                 className={`cu-lang-dropdown-anchor${open ? ' cu-lang-dropdown-anchor--open' : ''}`}
             >
                 <button
@@ -129,10 +170,11 @@ const LanguageDropdown: React.FC<LanguageDropdownProps> = ({ value, onChange }) 
                     type="button"
                     id={triggerId}
                     className="cu-lang-dropdown-trigger"
+                    tabIndex={0}
                     aria-label={`${t('onboarding.selectLanguage')}: ${settingsLanguageLabel(value)} (${settingsLanguageCode(value)})`}
                     aria-haspopup="listbox"
                     aria-expanded={open}
-                    aria-controls={listId}
+                    aria-controls={open ? listId : undefined}
                     onClick={() => setOpen((v) => !v)}
                     onKeyDown={onTriggerKeyDown}
                 >
@@ -149,38 +191,36 @@ const LanguageDropdown: React.FC<LanguageDropdownProps> = ({ value, onChange }) 
                 </button>
                 {open ? (
                     <div
-                        // Combined callback ref: store DOM node and auto-focus
-                        // the listbox so arrow keys work without an extra Tab.
-                        ref={(el) => {
-                            listRef.current = el;
-                            if (el && document.activeElement !== el) {
-                                try { el.focus({ preventScroll: true }); } catch { el.focus(); }
-                            }
-                        }}
+                        ref={listRef}
                         id={listId}
                         role="listbox"
                         className="cu-lang-dropdown-list"
                         aria-label={t('onboarding.selectLanguage')}
-                        aria-activedescendant={activeOption ? optionId(activeOption.id) : undefined}
-                        tabIndex={-1}
-                        onKeyDown={onListKeyDown}
                     >
                         {SETTINGS_LANGUAGES.map((opt, idx) => {
                             const selected = value === opt.id;
                             const active = idx === activeIdx;
                             return (
-                                <div
+                                <button
                                     key={opt.id}
+                                    ref={(el) => {
+                                        optionRefs.current[idx] = el;
+                                    }}
+                                    type="button"
                                     id={optionId(opt.id)}
                                     role="option"
+                                    tabIndex={0}
                                     aria-selected={selected}
                                     className={`cu-lang-dropdown-option${selected ? ' cu-lang-dropdown-option--selected' : ''}${active ? ' cu-lang-dropdown-option--active' : ''}`}
+                                    title={opt.label}
+                                    onFocus={() => setActiveIdx(idx)}
                                     onMouseEnter={() => setActiveIdx(idx)}
                                     onClick={() => commit(idx)}
+                                    onKeyDown={(e) => onOptionKeyDown(e, idx)}
                                 >
                                     <span className="cu-lang-dropdown-option-name">{opt.label}</span>
                                     <span className="cu-lang-dropdown-code">{opt.code}</span>
-                                </div>
+                                </button>
                             );
                         })}
                     </div>

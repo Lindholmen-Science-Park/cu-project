@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "_comment": "Per-kind engine defaults merged by cms_normalize.py. Icons and mediaType are not authored in CMS.",
+  "kinds": {
+    "spatialSound": {
+      "interactionType": "icon",
+      "scene": ["main_scene", "main_scene_light"],
+      "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
+      "position": { "type": "xform", "positionOffset": [0, 0, 0] },
+      "iconConfig": {
+        "iconId": "headphones",
+        "iconName": "Headphones",
+        "iconImage": "headphones_avatar.svg",
+        "mediaType": "spatialSound",
+        "iconAsset": "interaction_icons/headphones.usd"
+      }
+    },
+    "video360": {
+      "interactionType": "icon",
+      "scene": ["main_scene", "main_scene_light"],
+      "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
+      "position": { "type": "xform", "positionOffset": [0, 0, 0] },
+      "iconConfig": {
+        "iconId": "vr",
+        "iconName": "VR",
+        "iconImage": "vr_avatar.svg",
+        "mediaType": "video360",
+        "iconAsset": "interaction_icons/vr.usd"
+      }
+    },
+    "videobook": {
+      "interactionType": "icon",
+      "scene": ["main_scene", "main_scene_light"],
+      "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
+      "position": { "type": "xform", "positionOffset": [0, 0, 0] },
+      "iconConfig": {
+        "iconId": "ipad",
+        "iconName": "Ipad",
+        "iconImage": "group_163_avatar.svg",
+        "mediaType": "videobook"
+      }
+    },
+    "coin": {
+      "interactionType": "icon",
+      "scene": ["main_scene", "main_scene_light"],
+      "trigger": {
+        "type": "proximity",
+        "radiusMeters": 3,
+        "maxVerticalMeters": 1.5,
+        "activation": "always"
+      },
+      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "approach": { "distanceMeters": 2.0 },
+      "iconConfig": {
+        "mediaType": "coinPoi"
+      }
+    }
+  }
+}

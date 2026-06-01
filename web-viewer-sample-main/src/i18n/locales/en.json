@@ -14,7 +14,8 @@
     "off": "OFF",
     "on": "ON",
     "listen": "Listen",
-    "stopListening": "Stop listening"
+    "stopListening": "Stop listening",
+    "mediaSeekPosition": "{{current}} of {{total}}"
   },
   "onboarding": {
     "ariaLabel": "Welcome onboarding",
@@ -144,6 +145,11 @@
     "toiletFilterNoMatch": "No toilets match these filters.",
     "toiletEmpty": "No toilets found. Calculating\u2026",
     "toiletUnreachable": "No route to this toilet.",
+    "poiRouteUnreachable": "No walking route could be found to this location.",
+    "poiRouteErrorSuggestion": "Try another location, switch between walking and wheelchair mode, or choose one closer to an entrance.",
+    "quietRouteUnreachable": "No walking route could be found to this quiet area.",
+    "directionsRouteFailed": "Could not calculate a route for these directions.",
+    "directionsRouteErrorSuggestion": "Try swapping start and destination, switching navigation mode, or choosing a closer destination.",
     "toiletSection": "Toilet Section {{n}}",
     "toiletMinAway": "{{count}} min away",
     "toiletSecAway": "{{count}} sec away",
@@ -239,6 +245,12 @@
     "switchingOverview": "Switching to overview\u2026",
     "goingToEntrance": "Going to stadium entrance\u2026",
     "closeChat": "Close chat",
+    "chatTourGuideTitle": "Virtual tour guide",
+    "chatConfirm": "Confirm",
+    "chatCancel": "Cancel",
+    "chatInputLabel": "Message to tour guide",
+    "chatInputPlaceholder": "Ask me to guide you\u2026 (Press Enter to send)",
+    "chatTyping": "Tour guide is typing",
     "viewOnly": "View Only",
     "resolutionAdjusting": "Readjusting screen resolution\u2026",
     "resolutionSyncing": "Syncing resolution to {{width}}\u00d7{{height}}\u2026",
@@ -294,10 +306,15 @@
     "byFoot": "By foot",
     "standard": "Standard",
     "wheelchair": "Wheelchair",
+    "formInstructions": "Pick section, row, and seat from the lists, then tap Get directions.",
     "doesNotExist": "Seat {{id}} does not exist",
     "notAvailable": "Seat {{id}} is not available",
     "unreachable": "Seat {{id}} is unreachable \u2014 no walkable path found",
     "genericNotAvailable": "Seat is not available",
+    "errorSuggestionNotFound": "This seat could not be loaded in the stadium. Try another seat from the lists.",
+    "errorSuggestionNotAvailable": "Navigation to this seat is not available right now. Try another seat or switch between walking and wheelchair mode.",
+    "errorSuggestionUnreachable": "No walking route was found to this seat. Try another seat, switch navigation mode, or choose one closer to an entrance.",
+    "errorSuggestionGeneric": "Try another seat or change navigation mode, then tap Get directions again.",
     "routeTo": "Route to seat {{id}}",
     "label": "Seat {{id}}",
     "sectionRowSeatLabel": "Section {{section}}, Row {{row}}, Seat {{seat}}",
@@ -307,6 +324,7 @@
     "muteAudio": "Mute directions audio",
     "dismissArrival": "Close arrival notice",
     "closeSeatRoute": "Close seat directions",
+    "navigationRoute": "Walking route navigation",
     "minutesLeft": "{{count}} min remaining",
     "secondsLeft": "{{count}} s remaining",
     "metersLeft": "{{count}} m remaining",
@@ -338,7 +356,13 @@
     "navApproachGeneric": "{{meters}} m to destination"
   },
   "videobook": {
+    "bubbleLine1": "Watch Video Book:",
+    "chapterMenuHint": "Choose a chapter from the list. Or select autoplay to watch the whole video.",
     "chaptersLabel": "Chapters",
+    "openChapters": "Open chapters",
+    "seek": "Seek",
+    "previousChapter": "Previous chapter",
+    "nextChapter": "Next chapter",
     "backToVideo": "Back to video",
     "backToVideoLabel": "Player",
     "autoplay": "Autoplay",
@@ -375,10 +399,7 @@
       "quickAction_horseshow_info": "Tell me about Gothenburg Horseshow"
     },
     "icon_ipad": {
-      "greeting": "Take a look at the Video book",
-      "bubbleLine1": "Watch Video Book:",
       "title": "Arrival & Security",
-      "subtitle": "Choose a chapter from the list. Or select autoplay to watch the whole video.",
       "chapter_queues": "Queues",
       "chapter_what_can_i_bring": "What can I bring?",
       "chapter_tickets": "Tickets",
@@ -500,6 +521,7 @@
     }
   },
   "spatialSound": {
+    "seek": "Seek",
     "label": "Spatial sound",
     "settingsTitle": "Spatial sound settings",
     "listenButton": "Listen to spatial sound: {{title}}",
@@ -521,6 +543,7 @@
     }
   },
   "video360": {
+    "seek": "Seek",
     "label": "360° VIDEO",
     "settingsTitle": "360° Video settings",
     "watchButton": "Watch 360° video: {{title}}",

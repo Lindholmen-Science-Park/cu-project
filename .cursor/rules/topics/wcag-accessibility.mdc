@@ -8,6 +8,8 @@ The CU mode is a **mobile-first, public-facing application** used by visitors at
 
 > **If a proposed design conflicts with WCAG**, do NOT silently work around it. Surface the conflict to the user explicitly so they can talk it through with the designer. State which WCAG criterion is at risk, what the violation is, and what alternatives exist.
 
+> **Do not add visible copy that is not in the design** for accessibility alone. Use existing labels/placeholders, ARIA, and `.sr-only` helper text when a programmatic hint helps screen readers. If visible instructions or error copy are needed, escalate to design — do not invent new on-screen sentences in code.
+
 Examples of conflicts worth escalating: contrast ratios under 4.5:1 for body text, touch targets under 44×44 px, keyboard-inaccessible custom widgets, animations without a reduced-motion fallback, color-only state indication, untranslatable hardcoded strings.
 
 ## Scope
@@ -26,7 +28,7 @@ Run through this **before** writing the code, not after:
 4. **Focus visible** — never `outline: none` without a `:focus-visible` replacement. Project default in `src/app/index.css` already handles this.
 5. **ARIA where needed** — `aria-label` for icon-only buttons, `aria-pressed` for toggles, `aria-expanded`/`aria-controls` for disclosures, `aria-modal="true"` for modals, `aria-live="polite"` for status regions, `role="tabpanel"`/`role="tablist"` for tabbed UIs.
 6. **Touch target ≥ 44×44 px** (WCAG 2.5.5 AAA, but our minimum). For tiny visual elements use `border: <n>px solid transparent` + negative margin to expand the hit area without changing layout — see `OnboardingOverlay.css` `.onboarding-dot`.
-7. **Don't rely on color alone** — pair color with icon, label, or pattern.
+7. **Don't rely on color alone** — pair color with icon, label, or pattern. **Checklist 1.4.1 = Yes** (May 2026 audit): CU controls use non-color cues (`aria-pressed`, switch glyphs, icons + text on chips, active borders) — re-verify when adding new toggle-only or icon-only controls.
 8. **Respect `prefers-reduced-motion`** — `index.css` already disables long animations globally; new bespoke animations should also honour it.
 9. **TTS for any read-aloud content** — see `text-to-speech.mdc`. Voice language must match text language.
 10. **Restore focus** when closing modals/overlays (capture `document.activeElement` on mount, restore on unmount).
@@ -36,14 +38,26 @@ Run through this **before** writing the code, not after:
 
 | Pattern | Reference implementation |
 |---------|--------------------------|
-| Combobox / listbox dropdown (keyboard nav, roving tabindex, click-away) | `features/cu/controls/LanguageDropdown.tsx` |
+| Combobox / listbox dropdown (keyboard nav, roving tabindex, click-away) | `features/cu/controls/LanguageDropdown.tsx`, `EventDropdown.tsx`, `seat-navigate/components/SeatChoiceDropdown.tsx` |
+| Seat route errors + suggestions (3.3.1 / 3.3.3 / 4.1.3) | `SeatFormBody.tsx` — visible `#cu-seat-form-error` (engineering i18n; may not match current nav — product left as-is). Dropdowns only list valid seats. `.sr-only` `seat.formInstructions` only. |
+| POI / restroom / quiet-zone / directions route failures (4.1.3 / 3.3.x) | **Evaluated Partial** — interim only: `RouteErrorAlert.tsx` (`.sr-only`), `navRouteErrorMessages.ts`, `routeErrorByRouteId`; list rows `.sr-only` + `aria-describedby`. **Do not add visible error UI** until design supplies per-case copy; then replace sr-only with approved strings. |
 | Tablist + tabpanel (carousel with arrow keys) | `features/cu/overlays/onboarding/OnboardingOverlay.tsx` |
-| Tabbed settings panel | `features/cu/controls/SettingsPanel.tsx` |
-| Modal with `Escape` to close + focus trap | `features/cu/controls/SettingsPanel.tsx`, `PeoplePanel.tsx`, `ControlsMenu.tsx` |
+| Tabbed settings panel (all tabs in Tab order; Arrow Left/Right optional) | `features/cu/controls/SettingsPanel.tsx` |
+| Stacked modal: foreground sheet + `inert` background | `useSeatSheetForeground` + `inert` on Controls menu / Settings / People when Find my seat sheet is open (`SeatNavigateWidget`, `ControlsMenu.tsx`, etc.) |
+| Modal: focus restore + Tab trap | `useModalAccessibility` in `features/streaming/hooks/useModalAccessibility.ts` (wraps `useFocusRestore` + `useFocusTrap`) — Settings/People/Controls menu, PoiInfoCard, videobook overlays, `ChatWidget`, restroom/quiet-zone/map-marker sheets, directions panel, seat dock |
+| Focus trap only (no restore) | `useFocusTrap` in `features/streaming/hooks/useFocusTrap.ts` — **only wraps Tab when focus is already inside the container** (never pull focus in from behind) |
+| Immersive chrome while keyboard-focused | `useControlsAutoHide` in `features/streaming/hooks/useControlsAutoHide.ts` |
+| Focus-not-obscured scroll margin | `:focus-visible { scroll-margin: 8px; }` in `src/app/index.css` (WCAG 2.4.11) |
+| Async status / toast announcements | `role="status"` + `aria-live="polite"` — `TriggerZoneToast`, `ControlsMenu` AI bubble, `ChatWidget` typing, loading overlays |
 | Slider with `aria-valuetext` | `features/cu/controls/SettingsPanel.tsx` (text size, environment volume) |
 | Push-to-talk + click-to-toggle voice button | `features/cu/hooks/useVoiceSearch.ts` |
 | Map marker with text alt + `aria-label` | `streaming/overlays/interactionBoxes/InteractionBoxesOverlay.tsx` (`MapMarkerPin`) |
 | Video player with focus-within reveal, keyboard play/pause/seek | `streaming/overlays/videoPlayer/VideoPlayerOverlay.tsx` |
+| Immersive media transport (mute/CC/play/seek) | `features/cu/controls/MediaPlayerControls.tsx` — mute + CC use `aria-pressed`; play/pause uses **dynamic `aria-label` only** (not `aria-pressed`); seek bars use `aria-valuetext` via `common.mediaSeekPosition` |
+| Immersive media auto-hide chrome (360° / spatial / videobook) | Tab or pointer into overlay calls the same `resetControlsTimer` as tap — do **not** use `aria-hidden` on faded toolbars; `onFocusCapture` reveals chrome for keyboard users (`Video360Overlay`, `SpatialSoundOverlay`, `VideoBookPlayer`) |
+| Controls menu search chips | `ControlsMenu.tsx` — `role="group"` + `aria-label`; each chip `button` + `aria-pressed` + visible label |
+| Interaction overlay cards | `InteractionBoxesOverlay.tsx` — map pins `aria-label`; clickable speech bubbles `aria-label`; video trigger labeled; TTS speaker `aria-pressed` |
+| Flat video modal player | `VideoPlayerOverlay.tsx` — `role="dialog"`; play/pause via `aria-label` only (not `aria-pressed`); seek `aria-valuetext` |
 | TTS "Listen" button with `aria-pressed` | `streaming/overlays/avatarChat/AvatarChatOverlay.tsx`, `npcBubble/NpcBubbleOverlay.tsx` |
 | Loading status with `aria-live="polite"` + `sr-only` text | `app/App.tsx` |
 | Document `<html lang>` and `<title>` synced to i18n | `i18n/index.ts` |
@@ -139,6 +153,14 @@ The project imports `bootstrap/dist/css/bootstrap.min.css` globally. Bootstrap r
 
 If your element has `transition: background-color 0.25s ease` and you write a `:hover` rule that sets the same colour the element already has, Chromium can still trigger a transient repaint that — combined with `background-clip` mid-paint — looks like a halo flicker. Don't write hover rules just to "be defensive" if they don't change anything. Only restate properties on `:hover/:focus/:active` if you actually need to override an inherited value.
 
+### 5. CU keyboard vs dev stream focus
+
+**CU production** uses point-and-click / touch — **not** WASD (`controlMode === 'wasd'` is dev-only, `DevViewLayer` / Navigation submenu). When auditing CU Tab order, ignore WASD.
+
+- `#remote-video` stays **`tabIndex={-1}`** (`AppStreamCore`) so the stream canvas is not a tab stop in CU.
+- Dev WASD may set `tabIndex={0}` and refocus the video in `StreamOnlyWindow` only when `controlMode === 'wasd'`; refocus must **not** run when Tab moves to another control (`relatedTarget` must be empty).
+- When a **foreground bottom sheet** stacks over an still-visible modal (Find my seat over Search), mark the background dialog **`inert`** and disable its focus trap — see `useSeatSheetForeground`.
+
 ## Localization & TTS cross-references
 
 - **Localization**: `localization.mdc` — i18next setup, EN/SV/FR/ES, AI API en/sv constraint, `aiLanguageFor()` for outgoing AI requests.
@@ -150,3 +172,8 @@ If your element has `transition: background-color 0.25s ease` and you write a `:
 2. If the design needs something not in the table, decide: is there a WCAG-compliant way to express the intent? If yes, do that.
 3. If no — **stop and tell the user**: "This design proposes X, which conflicts with WCAG criterion Y because Z. Options are A, B, C. Should I check with design before implementing?"
 4. Don't ship a workaround that silently fails WCAG just to match a mockup.
+
+## Checklist & backlog
+
+- **Spreadsheet:** `kit-app-template-main/source/data/WCAG/Checklist.WCAG2.2(WCAG 2.csv`
+- **Further rounds (open work):** `kit-app-template-main/source/data/WCAG/WCAG_FURTHER_ROUNDS.md`

@@ -6,6 +6,7 @@ import type { NearestNpcInfo, NearestIconInfo, BirdEyeRouteData } from '../useCo
 import type { WeatherOption, SeasonOption } from '../../../cu/types';
 import type { AppMode } from '../../../../context/AppModeContext';
 import type { MapMarkerSheetData } from '../navigationHandlers/useMapMarkerPoiNavigation';
+import type { RouteErrorAnnouncement } from '../../utils/navRouteErrorMessages';
 
 export interface EventStateSetters {
     appModeRef: React.MutableRefObject<AppMode>;
@@ -21,6 +22,8 @@ export interface EventStateSetters {
     setRouteReadyByRouteId: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
     markRouteCalculating: (routeId: string) => void;
     markRouteReady: (routeId: string, ready: boolean) => void;
+    setRouteError: (routeId: string, error: RouteErrorAnnouncement) => void;
+    clearRouteError: (routeId: string) => void;
     setExitsResults: React.Dispatch<React.SetStateAction<ExitResult[]>>;
     setActiveSeatRouteId: React.Dispatch<React.SetStateAction<string | null>>;
     setMovingToSeatId: React.Dispatch<React.SetStateAction<string | null>>;

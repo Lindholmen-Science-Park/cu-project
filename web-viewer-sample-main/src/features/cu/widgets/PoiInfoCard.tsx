@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { resolvePoiLocalizedTitle } from '../../streaming/utils/poiLocalizedTitle';
 import closeXUrl from '@icons/restrooms/close-x.svg';
@@ -6,6 +6,7 @@ import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
 import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
 import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
 import { parseElevatorRide, type ElevatorRideDestination } from './elevatorRideTypes';
+import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import './PoiInfoCard.css';
 
 const CLEANING_SCHEDULE_I18N: Record<string, string> = {
@@ -67,6 +68,9 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({
 }) => {
     const { t } = useTranslation();
 
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useModalAccessibility(dialogRef);
+
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Escape') onClose();
@@ -104,7 +108,13 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({
     const showElevatorRide = Boolean(elevatorRide?.destinations.length && onElevatorRide);
 
     return (
-        <div className="cu-poi-info-card-root" role="dialog" aria-modal="true" aria-labelledby="cu-poi-info-card-title">
+        <div
+            ref={dialogRef}
+            className="cu-poi-info-card-root"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cu-poi-info-card-title"
+        >
             <button
                 type="button"
                 className="cu-poi-info-card__backdrop"
