@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AccessCity Pixel Streaming</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./config.js"></script>
+  </head>
+  <body>
+    <main class="loading-screen">
+      <img
+        class="loading-screen__arcs"
+        src="./assets/loading/decorativeArcs.svg"
+        alt=""
+        aria-hidden="true"
+      />
+      <section class="loading-screen__center" aria-labelledby="session-title">
+        <img
+          class="loading-spinner"
+          src="./assets/loading/spinner.gif"
+          alt=""
+          role="progressbar"
+          aria-label="Cloud pixel streaming connection status"
+          draggable="false"
+        />
+
+        <p class="eyebrow">AccessCity</p>
+        <h1 id="session-title">Cloud Pixel Streaming</h1>
+        <div id="message" class="message" role="status" aria-live="polite">
+          Checking service availability...
+        </div>
+
+        <div class="availability-card" aria-label="Streaming availability">
+          <span id="status-pill" class="status-pill status-starting">
+            Checking availability
+          </span>
+          <p id="status-copy" class="status-copy">
+            Please wait while we check whether a streaming instance is available.
+          </p>
+          <button id="step-in-button" class="step-in-button" type="button" hidden disabled>
+            Step in
+          </button>
+        </div>
+      </section>
+
+      <footer class="loading-footer">
+        <div class="loading-footer__logos" aria-label="Project credits">
+          <img
+            class="loading-footer__logo loading-footer__logo--citiverses"
+            src="./assets/loading/citiverses-logo.svg"
+            alt="European Citiverses - Uniting for Inclusiveness"
+            draggable="false"
+          />
+          <img
+            class="loading-footer__logo loading-footer__logo--eu"
+            src="./assets/loading/eu-cofunded.png"
+            alt="Co-funded by the European Union"
+            draggable="false"
+          />
+        </div>
+        <p class="loading-footer__disclaimer">
+          Co-funded by the European Union. Views and opinions expressed are
+          however those of the author(s) only and do not necessarily reflect
+          those of the European Union. Neither the European Union nor the
+          granting authority can be held responsible for them.
+        </p>
+      </footer>
+    </main>
+
+    <script src="./app.js" type="module"></script>
+  </body>
+</html>
