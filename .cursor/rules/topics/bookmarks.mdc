@@ -1,0 +1,95 @@
+---
+description: CU bookmarks — save from POI sheets, localStorage persistence, browse panel, reorder, edit, directions/teleport; icons under src/icons/bookmarks/
+---
+
+# CU Bookmarks
+
+User-saved places in the Control Unit (CU). **Web-only** — no Kit extension. Data lives in `localStorage`; navigation reuses existing `NavigationContext` POI/pin routes and teleport messages.
+
+## Module layout
+
+`web-viewer-sample-main/src/features/cu/bookmarks/`
+
+| Area | Files |
+|------|--------|
+| **Types & storage** | `bookmarkTypes.ts`, `bookmarkStorage.ts`, `useBookmarks.ts` |
+| **Save flow** | `BookmarkSaveContext.tsx`, `SaveBookmarkModal.tsx`, `BookmarkSavedToast.tsx`, `PoiSheetHeaderActions.tsx`, `resolveBookmarkAnchor.ts`, `lastPlayerPose.ts`, `poiSheetAnchor.ts`, `captureStreamThumbnail.ts` |
+| **Browse panel** | `BookmarksPanel.tsx`, `BookmarksPanel.css`, `BookmarkCard.tsx`, `BookmarkReorderArrows.tsx`, `reorderList.ts` |
+| **Detail / edit** | `BookmarkDetailSheet.tsx`, `EditBookmarkModal.tsx`, `bookmarkNavigation.ts` |
+
+**Icons**: `web-viewer-sample-main/src/icons/bookmarks/` (`bookmark_flag`, `bookmark_checkmark`, `bookmark_edit`, `bookmark_bin`, `bookmark_export`, `bookmark_reorder`). Menu tile: `src/icons/main_menu/Bookmarks.svg`.
+
+**Composition root**: `BookmarkSaveProvider` wraps stream UI in `StreamOnlyWindow.tsx` (save modal/toast available from POI sheets). `BookmarksPanel` mounted from `CUControls.tsx` (hamburger → Bookmarks card).
+
+## Storage
+
+- **Key**: `goteverse.cu.bookmarks.v1` (`BOOKMARK_STORAGE_KEY`)
+- **Shape**: `{ version: 1, bookmarks: BookmarkEntry[] }`
+- **Cap**: `MAX_BOOKMARKS` (200)
+- **Change event**: `goteverse.bookmarks.changed` — all mutators dispatch; `useBookmarks()` subscribes
+
+### `BookmarkEntry` (persisted fields)
+
+| Field | Notes |
+|-------|--------|
+| `id`, `name`, `createdAt`, `kind` | `kind`: `'poi'` \| `'location'` |
+| `locationName` | Venue label on cards (default `Scandinavium` on save; migrated on load if missing) |
+| `thumbnailJpeg` | Optional small JPEG data URL from `#remote-video` snapshot on save |
+| `worldPos` | Navigation anchor (required for `location`; POI may also have `primPath`) |
+| `playerPos` | Where user stood when saving (context only) |
+| `primPath`, `xformId`, `poiType`, … | Optional Kit hints for POI teleport / `forceActivatePoiRoute` |
+
+**Future**: replace hardcoded `DEFAULT_BOOKMARK_LOCATION_NAME` with API-fetched venue name when saving or syncing.
+
+## Save flow
+
+1. POI sheets pass `BookmarkSaveInput` to `PoiSheetHeaderActions` → `openSave()`.
+2. `resolveBookmarkWorldPos()`: explicit `worldPos` → else `anchorAtPlayer` + `getLastPlayerPose()` (updated from Kit `playerPose` in `worldStateHandlers.ts`).
+3. `captureStreamThumbnail()` — one frame from `#remote-video` (no CU chrome); omitted if storage quota fails.
+4. `addBookmark()` prepends entry; toast positioned above active POI sheet (`poiSheetAnchor.ts`).
+
+**Integrations**: `PoiInfoCard`, `RestroomWidget`, `QuietZoneWidget`, `MapMarkerPoiSheet` (ad-hoc pins → `kind: 'location'`, no `primPath`).
+
+## Browse panel
+
+- **Open**: Controls menu → Bookmarks (`onOpenBookmarks` in `CUControls.tsx`).
+- **Empty state**: large menu bookmark icon, copy, **Start exploring** (closes panel; walk icon from `@icons/seat-navigation/PersonSimpleWalk.svg`).
+- **List**: 2-column grid; card ribbon = `bookmark_flag.svg`; location row uses `Pin_scandinavium.svg` + `locationName`.
+- **Reorder mode**: pill → banner; drag whole card + 6-dot handle + L/R arrow buttons + keyboard (WCAG); `reorderBookmarks(orderedIds)`.
+- **Export**: footer button **disabled** until backend share API exists (`bookmarks.exportComingSoon` via `aria-describedby`).
+
+## Card tap → detail sheet
+
+`BookmarkDetailSheet` reuses `RestroomWidget.css` sheet styles.
+
+- **Get directions**: `worldPos` → `forceActivatePinRoute`; `primPath` → `forceActivatePoiRoute` with `useNavmeshPoiTeleport: true`.
+- **Teleport**: `pinTeleport` / `poiTeleportFromBirdEye` / `handlePoiTeleport` — see `bookmarkNavigation.ts` (mirrors `MapMarkerPoiSheet.tsx`).
+- **Edit** → `EditBookmarkModal` (rename, delete with confirm).
+
+Closes panel on navigation actions so bird-eye / directions UI is visible.
+
+## i18n
+
+Namespace `bookmarks.*` and `controls.bookmarksTitle` / `bookmarksSubtitle` / `bookmarksDescription` in `en/sv/fr/es.json`.
+
+## WCAG
+
+Follow `wcag-accessibility.mdc`. Panel/sheet/modal use `useModalAccessibility`, `useSeatSheetForeground` (`inert`), focus restore, 44×44 targets, `aria-live` on reorder, disabled export with screen-reader hint.
+
+## Deferred / out of scope
+
+- Export modal + expiring share links (needs backend API)
+- Reorder-only thumbnail chevrons are optional; L/R buttons + drag + keyboard are required
+- Kit `viewportCaptureRequest` for HQ thumbnails (optional upgrade; same `thumbnailJpeg` field)
+
+## Adding a new save entry point
+
+1. Build `BookmarkSaveInput` (`defaultName`, `worldPos` and/or `anchorAtPlayer`, optional `primPath`).
+2. Mount `PoiSheetHeaderActions` with `bookmarkInput` or call `useBookmarkSave().openSave(input)`.
+3. Ensure `canSaveBookmark(input)` is true before showing control.
+
+## Related topics
+
+- `map-markers.mdc`, `poi-teleport.mdc`, `route-composer.mdc` — navigation from bookmarks
+- `wcag-accessibility.mdc`, `localization.mdc`
+- `viewport-capture.mdc` — Kit render capture (not used for bookmark thumbs today)

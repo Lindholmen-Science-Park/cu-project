@@ -11,6 +11,7 @@ import {
 import { useVoiceSearch } from '../hooks/useVoiceSearch';
 import overviewMapGif from '../menu-icons/OverviewMap.gif';
 import settingsMenuGif from '../menu-icons/Settings.gif';
+import bookmarksMenuIconUrl from '@icons/main_menu/Bookmarks.svg';
 import searchAssistantAvatarUrl from '@icons/search-bar/search-assistant-avatar.svg';
 import searchBarSearchSvg from '@icons/search-bar/Search.svg';
 import listSvg from '@icons/search-bar/List.svg';
@@ -24,12 +25,14 @@ import './ControlsMenu.css';
 
 interface ControlsMenuProps {
     onClose: () => void;
+    onOpenBookmarks: () => void;
     onOpenSettings: () => void;
     onSwitchToDevMode: () => void;
 }
 
 const ControlsMenu: React.FC<ControlsMenuProps> = ({
     onClose,
+    onOpenBookmarks,
     onOpenSettings,
     onSwitchToDevMode,
 }) => {
@@ -263,6 +266,30 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                 <span className="cu-figma-action-btn-text-stack">
                                     <span className="cu-figma-action-btn-title">{t('controls.explore')}</span>
                                     <span className="cu-figma-action-btn-sub">{t('controls.visitVirtually')}</span>
+                                </span>
+                            </div>
+                        </button>
+                        <button
+                            type="button"
+                            className="cu-figma-action-btn cu-figma-action-btn--featured"
+                            title={t('controls.bookmarksTitle')}
+                            aria-label={t('controls.bookmarksDescription')}
+                            onClick={onOpenBookmarks}
+                        >
+                            <div className="cu-figma-action-btn-row">
+                                <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
+                                    <img
+                                        className="cu-figma-action-btn-gif cu-figma-action-btn-gif--featured"
+                                        src={bookmarksMenuIconUrl}
+                                        alt=""
+                                        width={72}
+                                        height={72}
+                                        draggable={false}
+                                    />
+                                </span>
+                                <span className="cu-figma-action-btn-text-stack">
+                                    <span className="cu-figma-action-btn-title">{t('controls.bookmarksTitle')}</span>
+                                    <span className="cu-figma-action-btn-sub">{t('controls.bookmarksSubtitle')}</span>
                                 </span>
                             </div>
                         </button>

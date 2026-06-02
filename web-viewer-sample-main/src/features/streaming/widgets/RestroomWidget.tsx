@@ -30,6 +30,8 @@ import {
 } from '../utils/poiListEstimate';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import RouteErrorAlert from './RouteErrorAlert';
+import PoiSheetHeaderActions from '../../cu/bookmarks/PoiSheetHeaderActions';
+import type { BookmarkSaveInput } from '../../cu/bookmarks/bookmarkTypes';
 import './RestroomWidget.css';
 
 /** Unfiltered list shows only the nearest N; filters search the full Kit result set. */
@@ -228,6 +230,22 @@ const RestroomWidget: React.FC = () => {
         ? resolvePoiLocalizedTitle('restroom', activeResult.metadata as Record<string, unknown>, t)
             || t('search.findToilet')
         : t('search.findToilet');
+
+    const sheetBookmarkInput = useMemo((): BookmarkSaveInput | null => {
+        if (!activeResult) return null;
+        const primPath = typeof activeResult.poiRef === 'string' ? activeResult.poiRef : '';
+        const md = activeResult.metadata as Record<string, unknown> | undefined;
+        const xformId =
+            typeof md?.xform_id === 'string' ? md.xform_id : activeResult.poiId || undefined;
+        return {
+            defaultName: sheetTitle,
+            poiType: 'restroom',
+            primPath: primPath || undefined,
+            xformId,
+            metadata: md,
+            displayName: typeof md?.display_name === 'string' ? md.display_name : undefined,
+        };
+    }, [activeResult, sheetTitle]);
 
     const dismissSheet = useCallback(() => {
         if (activePrimPath && activeRouteId) onItemClick(activePrimPath, activeRouteId);
@@ -498,14 +516,22 @@ const RestroomWidget: React.FC = () => {
                             <h2 id="cu-restroom-sheet-title" className="cu-restroom-widget__sheet-title">
                                 {sheetTitle}
                             </h2>
-                            <button
-                                type="button"
-                                className="cu-restroom-widget__sheet-close"
-                                onClick={dismissSheet}
-                                aria-label={t('people.closePanel')}
-                            >
-                                <img src={closeXUrl} alt="" className="cu-restroom-widget__sheet-close-img" width={23} height={23} />
-                            </button>
+                            {sheetBookmarkInput ? (
+                                <PoiSheetHeaderActions
+                                    bookmarkInput={sheetBookmarkInput}
+                                    onClose={dismissSheet}
+                                    closeAriaLabel={t('people.closePanel')}
+                                />
+                            ) : (
+                                <button
+                                    type="button"
+                                    className="cu-restroom-widget__sheet-close"
+                                    onClick={dismissSheet}
+                                    aria-label={t('people.closePanel')}
+                                >
+                                    <img src={closeXUrl} alt="" className="cu-restroom-widget__sheet-close-img" width={23} height={23} />
+                                </button>
+                            )}
                         </div>
                         <div className="cu-restroom-widget__sheet-actions">
                             <button
