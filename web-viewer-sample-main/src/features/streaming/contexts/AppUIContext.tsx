@@ -3,6 +3,13 @@ import { useNavigation } from './NavigationContext';
 import { useStream } from './StreamContext';
 import { useEnvironment } from './EnvironmentContext';
 import { sendMessage } from '../messaging';
+import type { SettingsBundleV1, SettingsBundleWorldV1 } from '../../../services/settingsBundle';
+import {
+    applyUiPrefsFromBundle,
+    peekSettingsBundleFromUrl,
+    resetCuUiPrefsToAppDefaults,
+    stripSettingsBundleParamsFromWindowUrl,
+} from '../../../services/settingsBundle';
 
 /** Slider baseline (1.0× = tuned default bird-eye pan/rotate feel). */
 export const BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT = 1.0;
@@ -15,10 +22,23 @@ export function birdEyeMapSpeedDisplayToApplied(displayMultiplier: number): numb
 /** Stable interaction id of the bird-eye arena map marker (see `interactions.json`). */
 const ARENA_MAP_MARKER_ID = 'map_marker_arena';
 
+export type OnboardingVariant = 'full' | 'minimal';
+
 export interface AppUIContextType {
     isViewer: boolean;
     onboardingVisible: boolean;
+    onboardingVariant: OnboardingVariant;
     handleOnboardingDone: () => void;
+    /** Non-null while the import-settings prompt is shown. */
+    settingsImportBundle: SettingsBundleV1 | null;
+    acceptSettingsImport: () => void;
+    declineSettingsImport: () => void;
+    /** World slice to apply once the stream is ready (after user accepted import). */
+    pendingWorldAfterImport: SettingsBundleWorldV1 | null;
+    clearPendingWorldAfterImport: () => void;
+    /** After declining a share link, re-apply factory world defaults once Kit is ready. */
+    pendingWorldDefaultsApply: boolean;
+    clearPendingWorldDefaultsApply: () => void;
     invertTouchLook: boolean;
     handleInvertTouchLookToggle: () => void;
     /** Dev: bird-eye drag-pan slider (1.0× = tuned default; Kit runtime multiplier). */
@@ -71,8 +91,58 @@ export function AppUIProvider({ isViewer, children }: {
     const env = useEnvironment();
 
     const [onboardingVisible, setOnboardingVisible] = useState(true);
+    const [onboardingVariant, setOnboardingVariant] = useState<OnboardingVariant>('full');
+    const [settingsImportBundle, setSettingsImportBundle] = useState<SettingsBundleV1 | null>(null);
+    const [pendingWorldAfterImport, setPendingWorldAfterImport] = useState<SettingsBundleWorldV1 | null>(null);
+    const [pendingWorldDefaultsApply, setPendingWorldDefaultsApply] = useState(false);
+
+    const settingsImportConsumedRef = useRef(false);
+    useEffect(() => {
+        if (isViewer || settingsImportConsumedRef.current) return;
+        if (typeof window === 'undefined') return;
+        const bundle = peekSettingsBundleFromUrl(window.location.href);
+        if (!bundle) return;
+        settingsImportConsumedRef.current = true;
+        setSettingsImportBundle(bundle);
+    }, [isViewer]);
+
+    const clearPendingWorldAfterImport = useCallback(() => {
+        setPendingWorldAfterImport(null);
+    }, []);
+
+    const clearPendingWorldDefaultsApply = useCallback(() => {
+        setPendingWorldDefaultsApply(false);
+    }, []);
+
+    const acceptSettingsImport = useCallback(() => {
+        setPendingWorldDefaultsApply(false);
+        setSettingsImportBundle((bundle) => {
+            if (bundle) {
+                applyUiPrefsFromBundle(bundle);
+                if (bundle.world) {
+                    setPendingWorldAfterImport(bundle.world);
+                } else {
+                    setPendingWorldAfterImport(null);
+                }
+            }
+            return null;
+        });
+        setOnboardingVariant('minimal');
+        stripSettingsBundleParamsFromWindowUrl();
+    }, []);
+
+    const declineSettingsImport = useCallback(() => {
+        resetCuUiPrefsToAppDefaults();
+        setSettingsImportBundle(null);
+        setPendingWorldAfterImport(null);
+        setPendingWorldDefaultsApply(true);
+        setOnboardingVariant('full');
+        stripSettingsBundleParamsFromWindowUrl();
+    }, []);
+
     const handleOnboardingDone = useCallback(() => {
         setOnboardingVisible(false);
+        setOnboardingVariant('full');
         requestAnimationFrame(() => {
             const active = document.activeElement;
             if (active instanceof HTMLElement && active !== document.body) {
@@ -279,7 +349,16 @@ export function AppUIProvider({ isViewer, children }: {
 
     const value = useMemo<AppUIContextType>(() => ({
         isViewer,
-        onboardingVisible, handleOnboardingDone,
+        onboardingVisible,
+        onboardingVariant,
+        handleOnboardingDone,
+        settingsImportBundle,
+        acceptSettingsImport,
+        declineSettingsImport,
+        pendingWorldAfterImport,
+        clearPendingWorldAfterImport,
+        pendingWorldDefaultsApply,
+        clearPendingWorldDefaultsApply,
         invertTouchLook, handleInvertTouchLookToggle,
         birdEyePanSpeedMultiplier, birdEyeRotateSpeedMultiplier,
         handleBirdEyePanSpeedChange, handleBirdEyeRotateSpeedChange,
@@ -299,7 +378,16 @@ export function AppUIProvider({ isViewer, children }: {
         handleSearchChipNavigate,
     }), [
         isViewer,
-        onboardingVisible, handleOnboardingDone,
+        onboardingVisible,
+        onboardingVariant,
+        handleOnboardingDone,
+        settingsImportBundle,
+        acceptSettingsImport,
+        declineSettingsImport,
+        pendingWorldAfterImport,
+        clearPendingWorldAfterImport,
+        pendingWorldDefaultsApply,
+        clearPendingWorldDefaultsApply,
         invertTouchLook, handleInvertTouchLookToggle,
         birdEyePanSpeedMultiplier, birdEyeRotateSpeedMultiplier,
         handleBirdEyePanSpeedChange, handleBirdEyeRotateSpeedChange,

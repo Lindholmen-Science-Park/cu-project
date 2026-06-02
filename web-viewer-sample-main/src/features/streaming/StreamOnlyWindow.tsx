@@ -39,6 +39,7 @@ import DevViewLayer from './DevViewLayer';
 import CuViewLayer from './CuViewLayer';
 import GlobeViewOverlay from './overlays/globeView/GlobeViewOverlay';
 import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
+import { APP_DEFAULT_WORLD_V1, applyWorldFromBundle } from '../../services/settingsBundle';
 import SpectatorJoinGate from './components/SpectatorJoinGate';
 import './StreamOnlyWindow.css';
 /**
@@ -146,6 +147,58 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         stripGeoQueryParamsFromWindowUrl();
         nav.handleGeoTeleport(coords.lat, coords.lon, coords.height);
     }, [stream.streamReady, stream.sceneLoading, appProps.isViewer, nav.handleGeoTeleport]);
+
+    const worldApplyHandlers = useMemo(
+        () => ({
+            applyTimeOfDay: env.applyTimeOfDay,
+            handleCameraHeightChange: env.handleCameraHeightChange,
+            handleNavmeshModeChange: nav.handleNavmeshModeChange,
+            handlePeopleToggle: ctrl.handlePeopleToggle,
+            handlePoiMarkersToggle: ctrl.handlePoiMarkersToggle,
+            peopleVisible: ctrl.peopleVisible,
+            poiMarkersVisible: ctrl.poiMarkersVisible,
+        }),
+        [
+            env.applyTimeOfDay,
+            env.handleCameraHeightChange,
+            nav.handleNavmeshModeChange,
+            ctrl.handlePeopleToggle,
+            ctrl.handlePoiMarkersToggle,
+            ctrl.peopleVisible,
+            ctrl.poiMarkersVisible,
+        ],
+    );
+
+    // Apply imported world settings once Kit stream is ready (accept path only).
+    useEffect(() => {
+        if (!stream.streamReady || stream.sceneLoading || appProps.isViewer) return;
+        const world = appUI.pendingWorldAfterImport;
+        if (!world) return;
+        applyWorldFromBundle(world, worldApplyHandlers);
+        appUI.clearPendingWorldAfterImport();
+    }, [
+        stream.streamReady,
+        stream.sceneLoading,
+        appProps.isViewer,
+        appUI.pendingWorldAfterImport,
+        appUI.clearPendingWorldAfterImport,
+        worldApplyHandlers,
+    ]);
+
+    // Declined share link — push factory world defaults to Kit (same as a fresh session).
+    useEffect(() => {
+        if (!stream.streamReady || stream.sceneLoading || appProps.isViewer) return;
+        if (!appUI.pendingWorldDefaultsApply) return;
+        applyWorldFromBundle(APP_DEFAULT_WORLD_V1, worldApplyHandlers);
+        appUI.clearPendingWorldDefaultsApply();
+    }, [
+        stream.streamReady,
+        stream.sceneLoading,
+        appProps.isViewer,
+        appUI.pendingWorldDefaultsApply,
+        appUI.clearPendingWorldDefaultsApply,
+        worldApplyHandlers,
+    ]);
 
     // Chrome extension (web-plugin): content script → window.postMessage → same path as manual geo teleport.
     const streamReadyGeoBridgeRef = useRef(stream.streamReady);

@@ -25,7 +25,9 @@
     "welcomeBody": "Explore the city digitally. Walk around, speak with virtual citizens, and get the guidance you need for a smooth real-world visit.",
     "selectLanguage": "Select your language",
     "allSet": "You're all set!",
-    "startExploring": "Start exploring"
+    "startExploring": "Start exploring",
+    "letsStartExploring": "Let's start exploring",
+    "languagePrompt": "What language do you prefer?"
   },
   "settings": {
     "title": "Settings",
@@ -40,6 +42,32 @@
     "tabGeneral": "General",
     "tabPreferences": "Preferences",
     "tabWorld3d": "3D world",
+    "sectionNav": "Settings sections",
+    "aiChat": "AI chat",
+    "deleteChatHistory": "Delete chat history",
+    "export": {
+      "open": "Export settings",
+      "title": "Export settings",
+      "description": "Export your settings and bookmarks to another device.",
+      "includeBookmarks": "Include bookmarks",
+      "expiryComingSoon": "Expiring share links will be available in a future update.",
+      "shareVia": "Share via…",
+      "shareNative": "Share…",
+      "shareSms": "Text message",
+      "shareEmail": "Email",
+      "shareWhatsapp": "WhatsApp",
+      "copyLink": "Copy link",
+      "copied": "Link copied",
+      "copyFailed": "Could not copy link",
+      "shareTitle": "Goteverse settings",
+      "shareText": "Open this link to apply my Goteverse settings:"
+    },
+    "import": {
+      "title": "Change settings",
+      "description": "Would you like to overwrite your current settings with the ones shared with you?",
+      "accept": "Use new settings",
+      "decline": "Use default settings"
+    },
     "visualSettings": "Visual settings",
     "audioSettings": "Audio settings",
     "textSize": "Font size",

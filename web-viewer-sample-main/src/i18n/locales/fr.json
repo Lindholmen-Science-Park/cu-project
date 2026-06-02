@@ -25,7 +25,9 @@
     "welcomeBody": "Explorez la ville numériquement. Promenez-vous, discutez avec des citoyens virtuels et obtenez les conseils nécessaires pour une visite en personne agréable.",
     "selectLanguage": "Sélectionnez votre langue",
     "allSet": "Vous êtes prêt !",
-    "startExploring": "Commencer l'exploration"
+    "startExploring": "Commencer l'exploration",
+    "letsStartExploring": "Commençons l'exploration",
+    "languagePrompt": "Quelle langue préférez-vous ?"
   },
   "settings": {
     "title": "Paramètres",
@@ -40,6 +42,32 @@
     "tabGeneral": "Général",
     "tabPreferences": "Préférences",
     "tabWorld3d": "Monde 3D",
+    "sectionNav": "Sections des paramètres",
+    "aiChat": "Chat IA",
+    "deleteChatHistory": "Supprimer l'historique du chat",
+    "export": {
+      "open": "Exporter les paramètres",
+      "title": "Exporter les paramètres",
+      "description": "Exportez vos paramètres et favoris vers un autre appareil.",
+      "includeBookmarks": "Inclure les favoris",
+      "expiryComingSoon": "Les liens avec expiration seront disponibles dans une prochaine mise à jour.",
+      "shareVia": "Partager via…",
+      "shareNative": "Partager…",
+      "shareSms": "SMS",
+      "shareEmail": "E-mail",
+      "shareWhatsapp": "WhatsApp",
+      "copyLink": "Copier le lien",
+      "copied": "Lien copié",
+      "copyFailed": "Impossible de copier le lien",
+      "shareTitle": "Paramètres Goteverse",
+      "shareText": "Ouvrez ce lien pour appliquer mes paramètres Goteverse :"
+    },
+    "import": {
+      "title": "Modifier les paramètres",
+      "description": "Souhaitez-vous remplacer vos paramètres actuels par ceux partagés avec vous ?",
+      "accept": "Utiliser les nouveaux paramètres",
+      "decline": "Utiliser les paramètres par défaut"
+    },
     "visualSettings": "Paramètres visuels",
     "audioSettings": "Paramètres audio",
     "textSize": "Taille de police",

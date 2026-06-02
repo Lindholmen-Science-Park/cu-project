@@ -25,7 +25,9 @@
     "welcomeBody": "Utforska staden digitalt. Gå runt, prata med virtuella medborgare och få den vägledning du behöver för ett smidigt verkligt besök.",
     "selectLanguage": "Välj ditt språk",
     "allSet": "Nu är du redo!",
-    "startExploring": "Börja utforska"
+    "startExploring": "Börja utforska",
+    "letsStartExploring": "Börja utforska",
+    "languagePrompt": "Vilket språk föredrar du?"
   },
   "settings": {
     "title": "Inställningar",
@@ -40,6 +42,32 @@
     "tabGeneral": "Allmänt",
     "tabPreferences": "Preferenser",
     "tabWorld3d": "3D-värld",
+    "sectionNav": "Inställningsavsnitt",
+    "aiChat": "AI-chatt",
+    "deleteChatHistory": "Radera chatthistorik",
+    "export": {
+      "open": "Exportera inställningar",
+      "title": "Exportera inställningar",
+      "description": "Exportera dina inställningar och bokmärken till en annan enhet.",
+      "includeBookmarks": "Inkludera bokmärken",
+      "expiryComingSoon": "Länkar med utgångsdatum kommer i en framtida uppdatering.",
+      "shareVia": "Dela via…",
+      "shareNative": "Dela…",
+      "shareSms": "SMS",
+      "shareEmail": "E-post",
+      "shareWhatsapp": "WhatsApp",
+      "copyLink": "Kopiera länk",
+      "copied": "Länk kopierad",
+      "copyFailed": "Kunde inte kopiera länken",
+      "shareTitle": "Goteverse-inställningar",
+      "shareText": "Öppna den här länken för att använda mina Goteverse-inställningar:"
+    },
+    "import": {
+      "title": "Ändra inställningar",
+      "description": "Vill du skriva över dina nuvarande inställningar med de som delats med dig?",
+      "accept": "Använd nya inställningar",
+      "decline": "Använd standardinställningar"
+    },
     "visualSettings": "Visuella inställningar",
     "audioSettings": "Ljudinställningar",
     "textSize": "Teckenstorlek",

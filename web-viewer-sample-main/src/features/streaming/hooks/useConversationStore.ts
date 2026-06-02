@@ -6,6 +6,7 @@ export interface ConversationStore {
     addMessage: (avatarId: string, msg: AvatarChatMessage) => void;
     hasConversation: (avatarId: string) => boolean;
     clearConversation: (avatarId: string) => void;
+    clearAllConversations: () => void;
 }
 
 /**
@@ -53,5 +54,9 @@ export function useConversationStore(): ConversationStore {
         [],
     );
 
-    return { getMessages, addMessage, hasConversation, clearConversation };
+    const clearAllConversations = useCallback(() => {
+        setStore({});
+    }, []);
+
+    return { getMessages, addMessage, hasConversation, clearConversation, clearAllConversations };
 }
