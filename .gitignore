@@ -24,3 +24,7 @@ kit-app-template-main/source/data/Assets/Elevator/
 # Local scratch / temp folders (never commit vendored wheels or one-off experiments).
 _tmp_*/
 
+# Local project documentation (not committed) — ignore new loose files here by default
+Goteverse Documentation/*
+!Goteverse Documentation/wp4_reports_archive/
+!Goteverse Documentation/wp4_reports_archive/**
