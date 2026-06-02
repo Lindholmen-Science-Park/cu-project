@@ -22,6 +22,8 @@ import {
 } from '../utils/poiListEstimate';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import RouteErrorAlert from './RouteErrorAlert';
+import PoiSheetHeaderActions from '../../cu/bookmarks/PoiSheetHeaderActions';
+import type { BookmarkSaveInput } from '../../cu/bookmarks/bookmarkTypes';
 import './QuietZoneWidget.css';
 
 function formatDistanceMeters(d: number): string {
@@ -127,6 +129,22 @@ const QuietZoneWidget: React.FC = () => {
         ? resolvePoiLocalizedTitle('quiet_zone', activeResult.metadata as Record<string, unknown>, t)
             || t('search.findQuietArea')
         : t('search.findQuietArea');
+
+    const sheetBookmarkInput = useMemo((): BookmarkSaveInput | null => {
+        if (!activeResult) return null;
+        const primPath = typeof activeResult.poiRef === 'string' ? activeResult.poiRef : '';
+        const md = activeResult.metadata as Record<string, unknown> | undefined;
+        const xformId =
+            typeof md?.xform_id === 'string' ? md.xform_id : activeResult.poiId || undefined;
+        return {
+            defaultName: sheetTitle,
+            poiType: 'quiet_zone',
+            primPath: primPath || undefined,
+            xformId,
+            metadata: md,
+            displayName: typeof md?.display_name === 'string' ? md.display_name : undefined,
+        };
+    }, [activeResult, sheetTitle]);
 
     const dismissSheet = useCallback(() => {
         if (activePrimPath && activeRouteId) onItemClick(activePrimPath, activeRouteId);
@@ -281,14 +299,22 @@ const QuietZoneWidget: React.FC = () => {
                             <h2 id="cu-quiet-sheet-title" className="cu-quiet-widget__sheet-title">
                                 {sheetTitle}
                             </h2>
-                            <button
-                                type="button"
-                                className="cu-quiet-widget__sheet-close"
-                                onClick={dismissSheet}
-                                aria-label={t('people.closePanel')}
-                            >
-                                <img src={demoCloseXUrl} alt="" className="cu-quiet-widget__sheet-close-img" width={23} height={23} />
-                            </button>
+                            {sheetBookmarkInput ? (
+                                <PoiSheetHeaderActions
+                                    bookmarkInput={sheetBookmarkInput}
+                                    onClose={dismissSheet}
+                                    closeAriaLabel={t('people.closePanel')}
+                                />
+                            ) : (
+                                <button
+                                    type="button"
+                                    className="cu-quiet-widget__sheet-close"
+                                    onClick={dismissSheet}
+                                    aria-label={t('people.closePanel')}
+                                >
+                                    <img src={demoCloseXUrl} alt="" className="cu-quiet-widget__sheet-close-img" width={23} height={23} />
+                                </button>
+                            )}
                         </div>
                         <div className="cu-quiet-widget__sheet-actions">
                             <button

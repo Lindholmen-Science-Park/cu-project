@@ -1,0 +1,176 @@
+import React, {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
+import { useTranslation } from 'react-i18next';
+import type { BookmarkEntry, BookmarkSaveInput } from './bookmarkTypes';
+import { DEFAULT_BOOKMARK_LOCATION_NAME } from './bookmarkTypes';
+import { addBookmark } from './bookmarkStorage';
+import { captureStreamThumbnail } from './captureStreamThumbnail';
+import { getLastPlayerPose } from './lastPlayerPose';
+import {
+    bookmarkKindForInput,
+    canSaveBookmark,
+    resolveBookmarkWorldPos,
+} from './resolveBookmarkAnchor';
+import SaveBookmarkModal from './SaveBookmarkModal';
+import BookmarkSavedToast from './BookmarkSavedToast';
+
+const SAVED_TOAST_MS = 3500;
+
+export interface BookmarkSaveContextValue {
+    saveModalOpen: boolean;
+    savedToastVisible: boolean;
+    saveError: string | null;
+    draftName: string;
+    setDraftName: (name: string) => void;
+    openSave: (input: BookmarkSaveInput) => void;
+    closeSaveModal: () => void;
+    confirmSave: () => void;
+    dismissSavedToast: () => void;
+}
+
+const BookmarkSaveContext = createContext<BookmarkSaveContextValue | null>(null);
+
+export function useBookmarkSave(): BookmarkSaveContextValue {
+    const ctx = useContext(BookmarkSaveContext);
+    if (!ctx) {
+        throw new Error('useBookmarkSave must be used within BookmarkSaveProvider');
+    }
+    return ctx;
+}
+
+export const BookmarkSaveProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    const { t } = useTranslation();
+    const [saveModalOpen, setSaveModalOpen] = useState(false);
+    const [savedToastVisible, setSavedToastVisible] = useState(false);
+    const [draftName, setDraftName] = useState('');
+    const [saveError, setSaveError] = useState<string | null>(null);
+    const pendingInputRef = useRef<BookmarkSaveInput | null>(null);
+    const toastTimerRef = useRef<number | null>(null);
+
+    const clearToastTimer = useCallback(() => {
+        if (toastTimerRef.current != null) {
+            window.clearTimeout(toastTimerRef.current);
+            toastTimerRef.current = null;
+        }
+    }, []);
+
+    const dismissSavedToast = useCallback(() => {
+        clearToastTimer();
+        setSavedToastVisible(false);
+    }, [clearToastTimer]);
+
+    const showSavedToast = useCallback(() => {
+        clearToastTimer();
+        setSavedToastVisible(true);
+        toastTimerRef.current = window.setTimeout(() => {
+            setSavedToastVisible(false);
+            toastTimerRef.current = null;
+        }, SAVED_TOAST_MS);
+    }, [clearToastTimer]);
+
+    const closeSaveModal = useCallback(() => {
+        setSaveModalOpen(false);
+        setSaveError(null);
+        pendingInputRef.current = null;
+    }, []);
+
+    const openSave = useCallback((input: BookmarkSaveInput) => {
+        pendingInputRef.current = input;
+        setDraftName(input.defaultName.trim() || '');
+        setSaveError(null);
+        setSaveModalOpen(true);
+    }, []);
+
+    const confirmSave = useCallback(() => {
+        const input = pendingInputRef.current;
+        if (!input) return;
+
+        if (!canSaveBookmark(input)) {
+            setSaveError(t('bookmarks.saveErrorNoLocation'));
+            return;
+        }
+
+        const worldPos = resolveBookmarkWorldPos(input);
+        const kind = bookmarkKindForInput(input, worldPos);
+        if (kind === 'location' && !worldPos) {
+            setSaveError(t('bookmarks.saveErrorNoLocation'));
+            return;
+        }
+
+        const trimmed = draftName.trim() || input.defaultName.trim() || t('bookmarks.unnamed');
+        const thumbnailJpeg = captureStreamThumbnail();
+        const entry: BookmarkEntry = {
+            id: typeof crypto !== 'undefined' && crypto.randomUUID
+                ? crypto.randomUUID()
+                : `bkm_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+            name: trimmed,
+            createdAt: Date.now(),
+            kind,
+            locationName: DEFAULT_BOOKMARK_LOCATION_NAME,
+            thumbnailJpeg,
+            worldPos,
+            playerPos: getLastPlayerPose(),
+            poiType: input.poiType,
+            xformId: input.xformId,
+            coinType: input.coinType,
+            primPath: input.primPath,
+            displayName: input.displayName,
+            metadata: input.metadata,
+        };
+
+        let ok = addBookmark(entry);
+        if (!ok && thumbnailJpeg) {
+            ok = addBookmark({ ...entry, thumbnailJpeg: undefined });
+        }
+        if (ok) {
+            closeSaveModal();
+            showSavedToast();
+        } else {
+            setSaveError(t('bookmarks.saveError'));
+        }
+    }, [draftName, closeSaveModal, showSavedToast, t]);
+
+    useEffect(() => () => clearToastTimer(), [clearToastTimer]);
+
+    const value = useMemo(
+        (): BookmarkSaveContextValue => ({
+            saveModalOpen,
+            savedToastVisible,
+            saveError,
+            draftName,
+            setDraftName: (name: string) => {
+                setDraftName(name);
+                setSaveError(null);
+            },
+            openSave,
+            closeSaveModal,
+            confirmSave,
+            dismissSavedToast,
+        }),
+        [
+            saveModalOpen,
+            savedToastVisible,
+            saveError,
+            draftName,
+            openSave,
+            closeSaveModal,
+            confirmSave,
+            dismissSavedToast,
+        ],
+    );
+
+    return (
+        <BookmarkSaveContext.Provider value={value}>
+            {children}
+            <SaveBookmarkModal />
+            <BookmarkSavedToast />
+        </BookmarkSaveContext.Provider>
+    );
+};

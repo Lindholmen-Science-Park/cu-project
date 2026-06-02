@@ -37,6 +37,7 @@ import SharedWidgetLayer from './SharedWidgetLayer';
 import SharedOverlayLayer from './SharedOverlayLayer';
 import DevViewLayer from './DevViewLayer';
 import CuViewLayer from './CuViewLayer';
+import { BookmarkSaveProvider } from '../cu/bookmarks/BookmarkSaveContext';
 import GlobeViewOverlay from './overlays/globeView/GlobeViewOverlay';
 import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
 import { APP_DEFAULT_WORLD_V1, applyWorldFromBundle } from '../../services/settingsBundle';
@@ -72,7 +73,9 @@ const StreamOnlyWindowBody: React.FC<{ appProps: AppProps }> = ({ appProps }) =>
         <VideoBookSettingsProvider>
         <ChatProvider>
         <AppUIProvider isViewer={isViewer}>
+        <BookmarkSaveProvider>
             <StreamOnlyWindowInner appProps={appProps} />
+        </BookmarkSaveProvider>
         </AppUIProvider>
         </ChatProvider>
         </VideoBookSettingsProvider>
