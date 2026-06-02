@@ -14,9 +14,14 @@ distance pass.
 """
 from __future__ import annotations
 
-from typing import Callable, Optional
+from typing import Callable, Optional, Tuple
 
 from ... import usd_helpers
+
+# Default vertical tolerance for coin POI bottom-pill proximity (meters).
+# Multi-floor stacks can be <4 m apart horizontally while several meters
+# apart in Y; horizontal range + this cap avoids pills on the wrong floor.
+_COIN_POI_DEFAULT_MAX_VERTICAL_M = 1.5
 
 
 class NearestEntityTracker:
@@ -112,6 +117,8 @@ class NearestEntityTracker:
             dy = float(world[1]) - float(player_pos[1])
             dz = float(world[2]) - float(player_pos[2])
             dist_m = ((dx * dx + dy * dy + dz * dz) ** 0.5) * meters_per_unit
+            dist_xz_m = ((dx * dx + dz * dz) ** 0.5) * meters_per_unit
+            vert_m = abs(dy) * meters_per_unit
 
             r_cfg = entry.get(self._registry_cfg_field)
             cfg_dict = r_cfg if isinstance(r_cfg, dict) else {}
@@ -125,11 +132,27 @@ class NearestEntityTracker:
                     coin_vis_pending.append((prim_path, visible))
 
             radius_m = entry.get("radius_meters")
-            if radius_m is not None and dist_m > float(radius_m):
-                continue
+            prox_dist_m = dist_m
+            if radius_m is not None:
+                max_vert_m = entry.get("max_vertical_meters")
+                if max_vert_m is None and cfg_dict.get("mediaType") == "coinPoi":
+                    max_vert_m = _COIN_POI_DEFAULT_MAX_VERTICAL_M
+                if max_vert_m is not None and vert_m > float(max_vert_m):
+                    continue
+                if cfg_dict.get("mediaType") == "coinPoi":
+                    prox_dist_m = dist_xz_m
+                elif cfg_dict.get("mediaType") in (
+                    "spatialSound",
+                    "video360",
+                    "videobook",
+                ):
+                    # Vertical offset is for floating icon mesh / projection only.
+                    prox_dist_m = dist_xz_m
+                if prox_dist_m > float(radius_m):
+                    continue
 
-            if dist_m < nearest_dist:
-                nearest_dist = dist_m
+            if prox_dist_m < nearest_dist:
+                nearest_dist = prox_dist_m
                 nearest_id = entity_id
                 nearest_cfg = entry.get(self._registry_cfg_field)
 

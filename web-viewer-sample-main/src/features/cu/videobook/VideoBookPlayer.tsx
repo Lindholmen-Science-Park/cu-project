@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../../streaming/messaging';
+import { shouldDeferImmersiveMediaShortcut } from '../../streaming/utils/immersiveMediaKeyboard';
 import { useVideoBookSettings } from '../../streaming/contexts';
+import { useControlsAutoHide } from '../../streaming/hooks/useControlsAutoHide';
 import { PLAYBACK_SPEED_STEPS } from './videoBookSettings';
 import type { VideoBookEntry } from './VideoBookOverlay';
 import PanelCloseButton from '../../cu/controls/PanelCloseButton';
@@ -214,7 +216,6 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
     const pickedSecondDotPausedRef = useRef(false);
     /** Autoplay just turned off while playing: keep playing until this segment’s end (next dot), then pause. */
     const playToSegmentEndAfterAutoplayOffRef = useRef(false);
-    const controlsTimerRef = useRef<number | null>(null);
     const seekBarRef = useRef<HTMLDivElement>(null);
 
     const resolvedSource = useMemo(() => resolveVideoSource(entry.videoUrl), [entry.videoUrl]);
@@ -227,7 +228,13 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
-    const [showControls, setShowControls] = useState(true);
+    const {
+        chromeVisible,
+        chromeRootRef,
+        resetControlsTimer,
+        onChromeFocusCapture,
+        onChromeBlurCapture,
+    } = useControlsAutoHide(3000);
     /** true = continuous playback; false = pause at each chapter segment boundary. */
     const [fullVideoMode, setFullVideoMode] = useState(initialFullVideoAutoplay);
     /**
@@ -305,17 +312,6 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
         }
     }, [startAtSeconds, resolvedSource, pickedChapterSegment]);
 
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') { onClose(); }
-            else if (e.key === ' ' || e.key === 'k') { e.preventDefault(); togglePlayPause(); }
-            else if (e.key === 'ArrowLeft') { e.preventDefault(); skipPrev(); }
-            else if (e.key === 'ArrowRight') { e.preventDefault(); skipNext(); }
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    });
-
     const activeChapterIndex = useMemo(() => {
         const chapters = sortedChapters;
         for (let i = chapters.length - 1; i >= 0; i--) {
@@ -323,15 +319,6 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
         }
         return -1;
     }, [currentTime, sortedChapters]);
-
-    /** Show controls and (re)arm the auto-hide. Hides after the timeout in both play and pause states. */
-    const resetControlsTimer = useCallback(() => {
-        setShowControls(true);
-        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
-        controlsTimerRef.current = window.setTimeout(() => {
-            setShowControls(false);
-        }, 3000);
-    }, []);
 
     /** Tap on the video area: bring controls back and re-arm the auto-hide. Never affects play/pause — that's the play button's job only. */
     const handleVideoAreaTap = useCallback(() => {
@@ -374,6 +361,18 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
         const target = activeChapterIndex < chapters.length - 1 ? activeChapterIndex + 1 : activeChapterIndex;
         seekTo(chapters[target].timestampSeconds);
     }, [sortedChapters, activeChapterIndex, seekTo]);
+
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (topBarHidden || shouldDeferImmersiveMediaShortcut(e)) return;
+            if (e.key === 'Escape') { onClose(); }
+            else if (e.key === ' ' || e.key === 'k') { e.preventDefault(); togglePlayPause(); }
+            else if (e.key === 'ArrowLeft') { e.preventDefault(); skipPrev(); }
+            else if (e.key === 'ArrowRight') { e.preventDefault(); skipNext(); }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [topBarHidden, onClose, togglePlayPause, skipPrev, skipNext]);
 
     /**
      * Apply a target value for `fullVideoMode` and run the same side-effects the in-player
@@ -629,7 +628,13 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
     const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
 
     return (
-        <div className="vbp-overlay" onMouseMove={resetControlsTimer}>
+        <div
+            ref={chromeRootRef}
+            className="vbp-overlay"
+            onMouseMove={resetControlsTimer}
+            onFocusCapture={onChromeFocusCapture}
+            onBlurCapture={onChromeBlurCapture}
+        >
             <div className="vbp-video-area" onClick={handleVideoAreaTap}>
                 <video
                     ref={videoRef}
@@ -660,7 +665,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
 
                 {captionsOn && activeCueText && (
                     <div
-                        className={`vbp-captions${showControls ? ' vbp-captions--with-controls' : ''}`}
+                        className={`vbp-captions${chromeVisible ? ' vbp-captions--with-controls' : ''}`}
                         data-caption-size={captionSizeIndex}
                         aria-live="polite"
                         aria-atomic="true"
@@ -683,7 +688,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
             </div>
 
             {/* Top bar */}
-            <div className={`vbp-top-bar ${showControls && !topBarHidden ? 'vbp-visible' : ''}`} aria-hidden={topBarHidden || undefined}>
+            <div className={`vbp-top-bar ${chromeVisible && !topBarHidden ? 'vbp-visible' : ''}`} aria-hidden={topBarHidden ? true : undefined}>
                 <div className="vbp-top-bar-right">
                     <PanelCloseButton
                         className="vbp-close-btn vbp-top-bar-close"
@@ -697,8 +702,8 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                         type="button"
                         className="vbook-floating-btn vbook-floating-btn--videobook vbook-floating-btn--videobook-inline"
                         onClick={(e) => { e.stopPropagation(); onBack(); }}
-                        aria-label={t('videobook.openChapters', 'Open chapters')}
-                        title={t('videobook.openChapters', 'Open chapters')}
+                        aria-label={t('videobook.openChapters')}
+                        title={t('videobook.openChapters')}
                     >
                         <VideoBookFloatingChipIcon />
                         <span className="vbook-floating-btn-label" aria-hidden="true">
@@ -709,7 +714,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
             </div>
 
             {/* Bottom controls */}
-            <div className={`vbp-controls ${showControls ? 'vbp-visible' : ''}`} onClick={(e) => e.stopPropagation()}>
+            <div className={`vbp-controls ${chromeVisible ? 'vbp-visible' : ''}`} onClick={(e) => e.stopPropagation()}>
                 {/* Seek bar */}
                 <div className="vbp-seek-row">
                     <div className="vbp-seek-dot-left" aria-hidden />
@@ -721,7 +726,11 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                         aria-valuemin={0}
                         aria-valuemax={duration}
                         aria-valuenow={currentTime}
-                        aria-label="Seek"
+                        aria-valuetext={t('common.mediaSeekPosition', {
+                            current: formatTime(currentTime),
+                            total: formatTime(duration),
+                        })}
+                        aria-label={t('videobook.seek')}
                         tabIndex={0}
                     >
                         <div className="vbp-seek-track" />
@@ -734,7 +743,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                                     key={ch.id}
                                     className={`vbp-chapter-dot${sortedChapters[activeChapterIndex]?.id === ch.id ? ' vbp-chapter-dot--active' : ''}`}
                                     style={{ left: `${pos}%` }}
-                                    title={ch.label}
+                                    aria-hidden
                                 />
                             );
                         })}
@@ -758,7 +767,13 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                         ariaLabel={muted ? t('videobook.unmute') : t('videobook.mute')}
                     />
 
-                    <button type="button" className="vbp-ctrl-btn vbp-ctrl-btn--md" onClick={skipPrev} aria-label="Previous chapter" title="Previous chapter">
+                    <button
+                        type="button"
+                        className="vbp-ctrl-btn vbp-ctrl-btn--md"
+                        onClick={skipPrev}
+                        aria-label={t('videobook.previousChapter')}
+                        title={t('videobook.previousChapter')}
+                    >
                         <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden>
                             <path d="M19 20L9 12l10-8v16z" fill="currentColor" />
                             <rect x="5" y="5" width="2.5" height="14" rx="1" fill="currentColor" />
@@ -769,10 +784,16 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                         className="vbp-transport-btn"
                         isPlaying={isPlaying}
                         onClick={togglePlayPause}
-                        ariaLabel={isPlaying ? 'Pause' : 'Play'}
+                        ariaLabel={isPlaying ? t('video.pause') : t('video.play')}
                     />
 
-                    <button type="button" className="vbp-ctrl-btn vbp-ctrl-btn--md" onClick={skipNext} aria-label="Next chapter" title="Next chapter">
+                    <button
+                        type="button"
+                        className="vbp-ctrl-btn vbp-ctrl-btn--md"
+                        onClick={skipNext}
+                        aria-label={t('videobook.nextChapter')}
+                        title={t('videobook.nextChapter')}
+                    >
                         <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden>
                             <path d="M5 4l10 8-10 8V4z" fill="currentColor" />
                             <rect x="16.5" y="5" width="2.5" height="14" rx="1" fill="currentColor" />

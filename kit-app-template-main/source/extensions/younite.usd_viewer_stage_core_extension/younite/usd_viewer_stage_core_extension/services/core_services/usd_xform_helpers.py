@@ -8,7 +8,9 @@ skip session opinions or it inherits whatever spin sample was live
 when the request arrived.
 
 * ``read_authored_world_transform(stage, prim)`` →
-  ``(translate_world, yaw_degrees)``
+  ``(translate_world, yaw_degrees)`` (skips session opinions)
+* ``read_composed_world_transform(stage, prim)`` → same, full composed pose
+* ``read_placement_world_transform(stage, prim)`` → pose without ``*:spin`` ops
 * ``compute_authored_local_transform(stage, prim)`` → local matrix
 
 Both walk ``GetPropertyStack()`` for the strongest non-session opinion,
@@ -64,6 +66,104 @@ def compute_authored_local_transform(stage, prim):
                 op_matrix = _build_op_matrix(op, authored_value)
             local = op_matrix * local
         return local
+    except Exception:
+        return None
+
+
+def compute_placement_local_transform(stage, prim):
+    """Local matrix from xform ops, excluding ``xformOp:*:spin`` (icon idle spin)."""
+    try:
+        from pxr import UsdGeom, Usd, Gf
+
+        if not (prim and prim.IsValid()):
+            return None
+        xformable = UsdGeom.Xformable(prim)
+        ops = xformable.GetOrderedXformOps()
+        if not ops:
+            return None
+
+        time = Usd.TimeCode.Default()
+        local = Gf.Matrix4d(1.0)
+        for op in ops:
+            if ":spin" in str(op.GetOpName()).lower():
+                continue
+            local = op.GetOpTransform(time) * local
+        return local
+    except Exception:
+        return None
+
+
+def read_placement_world_transform(
+    stage, prim
+) -> Optional[Tuple[Tuple[float, float, float], float]]:
+    """World pose from placement ops only (translate/rotate/scale/offset, no spin).
+
+    Used for CMS ``/World/CmsPlacements/*`` where placement lives on the session
+    layer but per-frame icon spin must not affect listen-mode camera yaw.
+    """
+    try:
+        from pxr import UsdGeom, Usd, Gf
+
+        if not (prim and prim.IsValid()):
+            return None
+
+        local = compute_placement_local_transform(stage, prim)
+        parent_prim = prim.GetParent()
+        if parent_prim and parent_prim.IsValid() and local is not None:
+            parent_world = UsdGeom.Xformable(parent_prim).ComputeLocalToWorldTransform(
+                Usd.TimeCode.Default()
+            )
+            world = local * parent_world
+        elif local is not None:
+            world = local
+        else:
+            world = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(
+                Usd.TimeCode.Default()
+            )
+
+        translate = world.ExtractTranslation()
+        fwd = world.TransformDir(Gf.Vec3d(0.0, 0.0, -1.0))
+        fx, fz = float(fwd[0]), float(fwd[2])
+        if (fx * fx + fz * fz) < 1e-12:
+            yaw_deg = 0.0
+        else:
+            yaw_deg = math.degrees(math.atan2(-fx, -fz))
+        return (
+            (float(translate[0]), float(translate[1]), float(translate[2])),
+            float(yaw_deg),
+        )
+    except Exception:
+        return None
+
+
+def read_composed_world_transform(
+    stage, prim
+) -> Optional[Tuple[Tuple[float, float, float], float]]:
+    """Return ``(translate_world, yaw_deg)`` from the prim's full composed pose.
+
+    Includes session-layer opinions (required for CMS ``/World/CmsPlacements/*``
+    anchors authored entirely on the session layer).
+    """
+    try:
+        from pxr import UsdGeom, Usd, Gf
+
+        if not (prim and prim.IsValid()):
+            return None
+
+        world = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(
+            Usd.TimeCode.Default()
+        )
+        translate = world.ExtractTranslation()
+        fwd = world.TransformDir(Gf.Vec3d(0.0, 0.0, -1.0))
+        fx, fz = float(fwd[0]), float(fwd[2])
+        if (fx * fx + fz * fz) < 1e-12:
+            yaw_deg = 0.0
+        else:
+            yaw_deg = math.degrees(math.atan2(-fx, -fz))
+        return (
+            (float(translate[0]), float(translate[1]), float(translate[2])),
+            float(yaw_deg),
+        )
     except Exception:
         return None
 

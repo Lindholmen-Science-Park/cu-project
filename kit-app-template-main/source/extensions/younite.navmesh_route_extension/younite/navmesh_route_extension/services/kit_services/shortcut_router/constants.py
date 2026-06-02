@@ -22,4 +22,21 @@ ELEVATOR_EXIT_TO_DEST_MAX_CM = 100.0
 # fraction. Default 0.0 → strict shortest.
 SHORTCUT_SLACK_FRACTION = 0.0
 
+# After corridor-map graph picks a winning hop, compose verifies that single
+# plan has walkable NavMesh approach/exit legs before drawing polylines.
+MAX_SHORTCUT_GRAPH_NAVMESH_CONFIRMS = 1
+
+NEAR_SHORTCUT_NODE_XZ_CM = 2500.0
+# Stacked lift nodes share XZ; only treat as "beside the door" when Y matches too.
+NEAR_SHORTCUT_NODE_Y_CM = 250.0
+# Board at the landing on your floor; exit at the landing on the destination floor.
+SHORTCUT_FLOOR_MATCH_CM = 250.0
+# When |start→end| Y exceeds this, the corridor-map via-chain baseline is
+# flattened onto the ring and understates real walk cost — compare hops against
+# max(baseline, direct NavMesh) so lifts can win cross-floor POI/seat routes.
+CROSS_FLOOR_COMPARE_DY_CM = 350.0
+# When player or destination is within this XZ distance of a shortcut node,
+# hop ranking uses straight XZ instead of the corridor ring (avoids routing
+# "around the ring" when already standing at the lift door).
+
 LOG_PREFIX = "[shortcut_router]"

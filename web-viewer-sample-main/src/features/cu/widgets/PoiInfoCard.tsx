@@ -1,9 +1,12 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { resolvePoiLocalizedTitle } from '../../streaming/utils/poiLocalizedTitle';
 import closeXUrl from '@icons/restrooms/close-x.svg';
 import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
 import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
 import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
+import { parseElevatorRide, type ElevatorRideDestination } from './elevatorRideTypes';
+import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import './PoiInfoCard.css';
 
 const CLEANING_SCHEDULE_I18N: Record<string, string> = {
@@ -27,10 +30,12 @@ export interface PoiInfoCardProps {
     poiType: string;
     /** Full metadata entry (mirrors restroom_data / quiet_zone_data / exit_data row). */
     metadata: Record<string, unknown> | null | undefined;
-    /** Resolved display name; falls back to metadata.display_name if omitted. */
+    /** Legacy Kit English label; ignored when a structured localized title exists. */
     displayName?: string;
     /** Close handler — invoked on close button, backdrop tap, or Escape. */
     onClose: () => void;
+    /** Teleport to another floor (NavShortcuts spawn); used for elevator coins only. */
+    onElevatorRide?: (primPath: string) => void;
 }
 
 /**
@@ -41,8 +46,30 @@ export interface PoiInfoCardProps {
  * physically approached the POI in 3D space; navigating to it would be
  * redundant.
  */
-const PoiInfoCard: React.FC<PoiInfoCardProps> = ({ poiType, metadata, displayName, onClose }) => {
+function destinationLabel(
+    dest: ElevatorRideDestination,
+    t: (k: string, o?: Record<string, unknown>) => string,
+): string {
+    const key = dest.i18n_key?.trim();
+    if (key && key.length > 0) {
+        const translated = t(key);
+        if (translated !== key) return translated;
+    }
+    if (dest.label_en?.trim()) return dest.label_en.trim();
+    return dest.node_id;
+}
+
+const PoiInfoCard: React.FC<PoiInfoCardProps> = ({
+    poiType,
+    metadata,
+    displayName,
+    onClose,
+    onElevatorRide,
+}) => {
     const { t } = useTranslation();
+
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useModalAccessibility(dialogRef);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -53,7 +80,16 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({ poiType, metadata, displayNam
     }, [onClose]);
 
     const md = metadata || {};
-    const title = displayName || (typeof md.display_name === 'string' ? (md.display_name as string) : t('search.findToilet'));
+    const title = useMemo(() => {
+        const m = metadata || {};
+        const localized = resolvePoiLocalizedTitle(poiType, m, t);
+        if (localized) return localized;
+        if (typeof displayName === 'string' && displayName.trim()) return displayName;
+        if (typeof m.display_name === 'string' && (m.display_name as string).trim()) return m.display_name as string;
+        if (poiType === 'quiet_zone') return t('search.findQuietArea');
+        if (poiType === 'exit') return t('search.poiNameEmergencyExit');
+        return t('search.findToilet');
+    }, [poiType, metadata, t, displayName]);
 
     const isAccessible = md.is_accessible === true;
     const fee = md.fee;
@@ -65,8 +101,20 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({ poiType, metadata, displayNam
     const showCleaning = poiType === 'restroom' || poiType === 'quiet_zone';
     const showSeats = poiType === 'restroom' && seats !== null;
 
+    const elevatorRide = useMemo(
+        () => (poiType === 'elevator' ? parseElevatorRide(md) : null),
+        [poiType, md],
+    );
+    const showElevatorRide = Boolean(elevatorRide?.destinations.length && onElevatorRide);
+
     return (
-        <div className="cu-poi-info-card-root" role="dialog" aria-modal="true" aria-labelledby="cu-poi-info-card-title">
+        <div
+            ref={dialogRef}
+            className="cu-poi-info-card-root"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cu-poi-info-card-title"
+        >
             <button
                 type="button"
                 className="cu-poi-info-card__backdrop"
@@ -120,6 +168,27 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({ poiType, metadata, displayNam
                                 <span className="cu-poi-info-card__row-value">{seats}</span>
                             </div>
                         )}
+                    </div>
+                )}
+                {showElevatorRide && elevatorRide && (
+                    <div className="cu-poi-info-card__elevator">
+                        <h3 className="cu-poi-info-card__elevator-heading">{t('coin.elevatorUse')}</h3>
+                        <ul className="cu-poi-info-card__elevator-list">
+                            {elevatorRide.destinations.map((dest) => {
+                                const label = destinationLabel(dest, t);
+                                return (
+                                    <li key={dest.node_id}>
+                                        <button
+                                            type="button"
+                                            className="cu-poi-info-card__elevator-btn"
+                                            onClick={() => onElevatorRide?.(dest.prim_path)}
+                                        >
+                                            {label}
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                        </ul>
                     </div>
                 )}
             </div>

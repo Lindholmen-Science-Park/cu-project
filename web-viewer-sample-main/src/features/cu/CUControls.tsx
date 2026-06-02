@@ -7,6 +7,7 @@ import ControlsMenu from './controls/ControlsMenu';
 import { SettingsMenuListIcon } from './controls/settings-icons/SettingsIcons';
 import './CUControls.css';
 import '../streaming/DarkMode.css';
+import { useCuModalBackgroundInert } from './hooks/useCuModalBackgroundInert';
 
 import { useStream, useNavigation, useControl, useAppUI, useEnvironment } from '../streaming/contexts';
 import { beginViewTransition } from '../streaming/viewTransition';
@@ -54,6 +55,9 @@ const CUControls: React.FC = () => {
 
     const hideCuChrome =
         appUI.streamNavOverlayActive || nav.restroomWidgetOpen || nav.quietZoneWidgetOpen;
+
+    const cuModalOpen = isPeopleOpen || isMenuOpen || isSettingsPanelOpen;
+    useCuModalBackgroundInert(cuModalOpen);
 
     useEffect(() => {
         if (typeof window === 'undefined') return;

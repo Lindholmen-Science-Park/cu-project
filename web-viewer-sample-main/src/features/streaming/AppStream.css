@@ -82,6 +82,7 @@
     flex-direction: column;
     align-items: stretch;
     gap: 0;
+    pointer-events: auto;
     padding: 0;
     border: none;
     background: transparent;
@@ -187,6 +188,7 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
     align-items: center;
     align-self: center;
     gap: 8px;
+    pointer-events: auto;
 }
 
 /* Left: pennant + route title (title wraps to extra lines when needed) */

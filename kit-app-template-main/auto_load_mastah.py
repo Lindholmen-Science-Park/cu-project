@@ -4,7 +4,7 @@ Auto-load script for USD Composer to load a scene on startup.
 This script is executed when USD Composer starts up via the --exec flag.
 Behavior:
 - If environment variable YOUNITE_SCENE_NAME is set, tries to open that scene
-  from source/data/scenes (adds .usda if missing).
+  from source/data/scenes or source/data/Assets/Elevator (adds .usda if missing).
 - Otherwise opens source/data/scenes/main_scene.usda by default.
 """
 
@@ -26,14 +26,21 @@ async def open_mastah_stage():
         # Construct the path to mastah.usda relative to this script
         script_dir = Path(__file__).parent
         scenes_dir = script_dir / "source" / "data" / "scenes"
+        elevator_test_dir = script_dir / "source" / "data" / "Assets" / "Elevator"
+
+        def resolve_scene_path(scene_name: str):
+            if not scene_name.lower().endswith(".usda"):
+                scene_name = f"{scene_name}.usda"
+            for folder in (scenes_dir, elevator_test_dir):
+                path = (folder / scene_name).resolve()
+                if path.exists():
+                    return path
+            return (scenes_dir / scene_name).resolve()
 
         # Determine desired scene from environment variable (if provided)
         desired_scene_name = os.environ.get("YOUNITE_SCENE_NAME", "").strip()
         if desired_scene_name:
-            # Ensure .usda extension
-            if not desired_scene_name.lower().endswith(".usda"):
-                desired_scene_name = f"{desired_scene_name}.usda"
-            candidate_path = (scenes_dir / desired_scene_name).resolve()
+            candidate_path = resolve_scene_path(desired_scene_name)
         else:
             candidate_path = None
 

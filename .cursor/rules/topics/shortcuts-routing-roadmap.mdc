@@ -1,0 +1,248 @@
+---
+description: Elevator / transfer-edge routing roadmap — time-based hop costs, ring integration, planning vs traversal, multi-hop, POI list perf. Read when extending shortcuts beyond v1 or changing how lifts compete with stairs.
+alwaysApply: false
+---
+
+# Elevator & transfer routing — roadmap
+
+Living plan for evolving **navigation transfers** (elevators today; buses/tunnels later) inside the existing `RouteComposer` + `waypoint_router` stack. Complements committed **v1** behavior documented in `shortcuts.mdc`.
+
+**Design stance:** lifts are **not free shortcuts**. They are **edges with a time budget** that must beat walking (corridor + stairs + NavMesh area costs) in normal mode. **No proximity-based rules** — elevators may be placed anywhere; only **total time / distance** decides.
+
+---
+
+## Goals
+
+| Goal | Normal (cost-based) | Prefer elevators |
+|------|---------------------|------------------|
+| Pick fastest route | Yes — stairs/corridor vs lift(s) on **time** | No — valid lift path wins even if slower |
+| Realistic one-floor behavior | Stairs beside lift → **walk**, not ride | May still use lift |
+| Many elevators in Scandinavium | All groups scored fairly; no `servesSections` gate | May chain **2 hops** when implemented |
+| POI / seat lists | Always **evaluate** lifts for measure/sort; traversal can stay gated | Same + prefer policy |
+| Main ring | Corridor graph for walking baseline and outer legs; lifts as **vertical connectors** off the ring | Same |
+
+---
+
+## Current baseline (already landed)
+
+- **`servesSections` removed from routing** — all loaded groups compete on cost (`shortcut_router.py`).
+- **Seat shortcut baseline** — `corridor_section` + `via_points` → `baseline_cm` = sum of NavMesh legs along `plan_route` chain (`composer._try_shortcut_route`).
+- **Fair hop eval** — candidates interleaved **by group** before `MAX_SHORTCUT_FULL_EVALS` (`_fair_eval_candidate_order`); logs `groups_evaluated=[...]`.
+- **Single hop per trip** — `ShortcutPlan` + `ShortcutTraversalService` fade/teleport once; recalc may pick a **different** lift from a new position (not multi-hop).
+- **Hop cost today** — `(traversalSeconds + waitSeconds) × 130 cm/s` only (~5 s → 650 cm); **too cheap** vs stairs when standing at the door.
+
+---
+
+## Architecture (target)
+
+```mermaid
+flowchart TB
+  subgraph walk [Walking layer]
+    WR[waypoint_router: ring + branches]
+    NM[NavMesh legs + area costs]
+    WR --> NM
+  end
+  subgraph transfer [Transfer layer]
+    TR[ShortcutRouter: transfer edges]
+    TC[hop time model from shortcuts.json]
+    TR --> TC
+  end
+  subgraph compose [RouteComposer]
+    C[compose: walk legs + 0–N transfer legs]
+    C --> walk
+    C --> transfer
+  end
+  subgraph modes [Policy]
+    N[Normal: min time vs corridor baseline]
+    P[Prefer: valid transfer wins]
+  end
+  modes --> TR
+  compose --> N
+  compose --> P
+```
+
+**Terminology (optional rename later):** treat `"shortcut"` segment class as **`transfer`** in docs/UI; code can keep `kind="shortcut"` until a breaking pass.
+
+**Split planning vs traversal (product):**
+
+| Layer | Responsibility |
+|-------|----------------|
+| **Planning / measure** | Always run transfer search when feature enabled for route id; use full hop friction in normal mode; populate lists + ETAs + `viaShortcut`. |
+| **Traversal** | CU: walk only, or walk + one transfer, or prefer + multi-hop when built; dev toggles mirror policy for testing. |
+
+CU **“Elevators” preference** should drive `prefer_shortcuts` (future wire from `PreferencesGrids.tsx`), not duplicate logic.
+
+---
+
+## Phase 1 — Transfer time model (next implementation)
+
+**Problem:** Hop cost ~5 s equivalent makes lifts beat stairs when `walk_in` is tiny, even though enter + wait + ride + exit is slower IRL.
+
+**Approach:** Per-group seconds in `shortcuts.json`, converted to selection units (cm equivalent or direct seconds compare).
+
+### JSON schema (extend `groups[]`)
+
+| Field | Purpose | Example default |
+|-------|---------|-----------------|
+| `waitSeconds` | Call / door dwell | 8 |
+| `approachSeconds` | Walk to door, press, enter | 12 |
+| `exitSeconds` | Leave cab, clear door | 6 |
+| `traversalSecondsPerFloor` | Ride time × floor span | 5 |
+| `traversalSeconds` | Legacy fallback if per-floor omitted | 4 |
+| `minimumHopSeconds` | Floor for any hop | 25 |
+
+**Per directed hop** (entrance node → exit node):
+
+```text
+floors = max(1, abs(level_exit - level_entrance))   # use node `level` when present
+T_hop = approachSeconds + waitSeconds + traversalSecondsPerFloor * floors + exitSeconds
+T_hop = max(T_hop, minimumHopSeconds)
+hop_cost_cm = T_hop * DEFAULT_WALK_CM_PER_SEC        # selection / lower bound only
+```
+
+**Explicitly out of scope:** proximity penalties, “near stairs” heuristics, or XZ gates tied to elevator placement.
+
+### Strict comparison (normal mode)
+
+Compare in **seconds** end-to-end:
+
+```text
+T_walk  = estimated_time along corridor baseline (via chain + area costs)
+T_lift  = T(walk_in) + T_hop + T(walk_out)          # NavMesh legs → time at walk speed + costs
+```
+
+Win lift only if `T_lift < T_walk` (keep `SHORTCUT_SLACK_FRACTION = 0` unless product asks for margin).
+
+**Files:** `shortcut_router/groups.py`, `shortcut_router/shortcut_router.py`, `shortcut_router/constants.py`, `shortcuts.json`, log line shows `T_hop=…s`.
+
+### Prefer mode
+
+- `best_cost = inf`; skip strict time beat.
+- Use **reduced** hop friction (e.g. only `waitSeconds + traversalSecondsPerFloor * floors` for UX/fade), or full friction but ignore baseline — product choice; document in `shortcuts.mdc` when picked.
+
+### Tuning
+
+- Playtest: one floor beside lift → stairs win.
+- Concourse → upper bowl P → lift can win when cross-building walk dominates.
+- Wheelchair + blocked stairs: unreachable walking probe → lift still wins (existing composer behavior).
+
+---
+
+## Phase 2 — Scoring quality (seat + ring)
+
+**Problem:** `walk_out` for hop selection uses **direct** NavMesh to seat; drawn post-hop leg uses **`plan_route(section)`** on ring/branch. Wrong floor hop can win on paper (e.g. `floor_0→floor_1` + huge `walk_out`).
+
+**Approach (no proximity):**
+
+1. **Seat `walk_out` cost** — For `corridor_section` set, score exit→seat with **corridor-aware** length (same `plan_route` + `floor_hint_y` / `branch_join_pos` as compose), or sum NavMesh along branch vias only.
+2. **Y in lower bound** — Already partial; keep emphasizing exit floor vs seat tier in logs.
+3. **Ring as walking baseline only** — `plan_route` / `plan_route_to_position` defines **stairs path**; transfers do not replace ring graph.
+
+**Files:** `shortcut_router.py` (optional `WalkLenFn` variant or callback), `composer._try_shortcut_route`, `waypoint_router/plan_to_seat.py`.
+
+---
+
+## Phase 3 — Ring-aware performance (POI lists + many elevators)
+
+**Problem:** N toilets × full `compose_with_measure` × multi-leg NavMesh is heavy; ring planning is cheap but repeated NavMesh along shared prefix is not.
+
+**Approach (optional, measure-only first):**
+
+1. **Single compose per list row** — Replace triple `compose_with_measure` with one `compose(..., merged costs)` for sorting; full breakdown on navigation start if needed.
+2. **Shared corridor prefix cache** — Per panel open (player pose + mode + cost generation):
+   - `plan_route_to_position` once per target still needed (different `end_idx` on ring).
+   - Cache NavMesh cost for **shared prefix** of via lists (player → common ring nodes) when targets share start ring index; add **tail** cost per POI only.
+   - Invalidate on player move, mode change, cost toggle, shortcuts toggle.
+3. **Do not** use ring XZ distance as final ETA — mesh + area costs remain truth for walking legs.
+
+**Out of scope:** Skipping NavMesh on ring legs without a prebuilt ring–ring matrix (future optimization if profiling demands).
+
+**Files:** `route_measure/exits.py`, new small helper e.g. `route_measure/poi_list_prefix_cache.py`.
+
+---
+
+## Phase 4 — Multi-hop transfers (prefer first, then cost-based)
+
+**Problem:** Optimal route may be `elevator_1` → walk ring → `elevator_2` → branch; single-hop + recalc looks like “two different plans,” not one committed journey.
+
+**Approach:**
+
+1. **Planner** — Bounded **2-hop** search:
+   - Best hop per group from `start` (fair interleave, capped evals).
+   - From exit₁, best hop per group to `end` (or NavMesh-only finish).
+   - `T_total = T_leg0 + T_hop1 + T_leg1 + T_hop2 + T_leg2`; compare to best 1-hop and corridor baseline.
+2. **Composer** — `ComposedRoute` with two `kind="shortcut"` legs (generalize leg list).
+3. **Traversal** — `ShortcutTraversalService` tracks `hop_index`; after resume, continue plan (do not re-run shortcut search for hop 2 until plan complete — `disable_shortcuts_on_resume` or carry `ShortcutPlan` on route config).
+4. **Normal mode** — Enable 2-hop only when `T_total` beats 1-hop and walking.
+5. **Prefer mode** — Allow 2-hop when each hop passes vertical filters even if slower.
+
+**Max hops:** 2 for stadium v2; graph search later if bus stops added.
+
+---
+
+## Phase 5 — Production policy & UX
+
+1. **Always plan lifts for measure** — `compute_routes_to_exits` / `compose_poi_list_route`: `enable_shortcuts=True` for evaluation when product wants lift in ETAs; `cfg.use_shortcuts` only gates auto-ride.
+2. **CU prefer elevators** — Wire preference → `set_prefer_shortcuts` + WCAG copy (“via elevator”, time includes ride).
+3. **ETA alignment** — `SHORTCUT_SEGMENT_SPEED` / measure should reflect `T_hop` so list time ≈ walked time + ride (audit `ComposedRoute.estimated_time_seconds`).
+4. **More elevators** — JSON + USD only; no Python allow-lists.
+
+---
+
+## Decision log
+
+| Decision | Rationale |
+|----------|-----------|
+| No proximity penalty | Lifts can be anywhere; only total time counts |
+| No `servesSections` routing | Cost + NavMesh legs pick correct lift/side |
+| Time-based hop cost | Matches user mental model vs stairs |
+| Ring stays waypoint graph | Authoring structure; not a replacement for NavMesh |
+| 2-hop before N-hop | Resume/traversal complexity; enough for Scandinavium |
+| Planning ≠ traversal | Honest POI list + optional CU ride |
+
+---
+
+## Open questions (resolve with designer / PM)
+
+1. **Prefer mode friction** — Full `T_hop` but ignore baseline, or reduced friction for UX only?
+2. **List measure** — Always include area costs in production without dev crowd/sound toggle?
+3. **Multi-hop in normal mode** — Only when faster than 1-hop, or never until product requests?
+4. **Rename “shortcut” in UI** — “Elevator” / “Lift” / “Transfer” for CU strings?
+
+---
+
+## File map (implementation touch points)
+
+| Area | Files |
+|------|--------|
+| Transfer cost | `shortcut_router/constants.py`, `groups.py`, `shortcut_router.py`, `data/shortcuts.json` |
+| Compose / baseline | `route_composer/composer.py`, `measure.py` |
+| Ring / seat | `waypoint_router/plan_to_seat.py`, `plan_to_position.py` |
+| POI lists | `route_measure/exits.py`, `poi_list_compose.py`, `poi_list_route_cache.py` |
+| Traversal | `shortcut_traversal_service.py`, `route_engine/types.py`, `navmesh_route_service/service.py` |
+| Events / dev UI | `events/geo_and_shortcuts.py`, web `NavigationSubmenu.tsx`, `useNavmeshCore.ts` |
+| Docs | `shortcuts.mdc` (behavior), this file (roadmap) |
+
+---
+
+## Suggested implementation order
+
+1. **Phase 1** — Transfer time model + seconds-based strict compare (biggest behavioral fix).
+2. **Phase 2** — Seat corridor `walk_out` scoring.
+3. **Phase 3a** — Single compose for POI list sorting.
+4. **Phase 3b** — Ring prefix cache (if lists still slow).
+5. **Phase 4** — 2-hop + traversal chain (prefer mode first).
+6. **Phase 5** — CU wiring + UX copy.
+
+When a phase ships, update **`shortcuts.mdc`** (behavior) and tick items here. New chats on elevators should read **this roadmap** + **`shortcuts.mdc`** + **`waypoint-routing.mdc`**.
+
+---
+
+## Related
+
+- `shortcuts.mdc` — v1 runtime contract, events, dev toggles
+- `waypoint-routing.mdc` — main ring, branches, `plan_route`
+- `route-composer.mdc` — compose options, measure wrapper
+- `route-measurement.mdc` — POI list measure, bird-eye player ref
+- `navmesh-areas.mdc` — stair / area costs on mesh queries
+- `poi-coins.mdc` — CU manual elevator ride (teleport, not this planner)

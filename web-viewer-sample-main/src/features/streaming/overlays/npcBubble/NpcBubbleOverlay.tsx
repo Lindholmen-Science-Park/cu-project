@@ -50,10 +50,19 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
             <span className="npc-bubble-avatar-wrap" aria-hidden>
                 <img src={imageAvatarSvg} alt="" draggable={false} />
             </span>
-            <div className="npc-bubble-body" onClick={handleClick}>
-                <p className="npc-bubble-text">{greeting}</p>
+            <div className="npc-bubble-body">
                 <button
                     type="button"
+                    tabIndex={appUI.streamNavOverlayActive ? -1 : 0}
+                    className="npc-bubble-open"
+                    aria-label={t('avatar.openChatWithGuide')}
+                    onClick={handleClick}
+                >
+                    <span className="npc-bubble-text">{greeting}</span>
+                </button>
+                <button
+                    type="button"
+                    tabIndex={appUI.streamNavOverlayActive ? -1 : 0}
                     className={`npc-bubble-speaker${ttsPlaying ? ' npc-bubble-speaker--playing' : ''}`}
                     title={ttsPlaying ? t('common.stopListening') : t('common.listen')}
                     aria-label={ttsPlaying ? t('common.stopListening') : t('common.listen')}

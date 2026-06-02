@@ -10,6 +10,7 @@ import seatNavPlayIcon from '@icons/seat-route/figma-5706-play.svg';
 import seatNavPauseIcon from '@icons/seat-route/figma-april-pause.svg';
 import StreamCloseXIcon from '@icons/seat-route/StreamCloseXIcon';
 import FlagPennantIcon from '@icons/seat-navigation/FlagPennantIcon';
+import NavArrivalCheckIcon from '@icons/seat-navigation/NavArrivalCheckIcon';
 import SeatNavSpeakerMutedIcon from '@icons/seat-route/SeatNavSpeakerMutedIcon';
 import { MediaVolumeOnIcon } from '../cu/controls/MediaPlayerControls';
 import clockSvg from '@icons/seat-route/clock.svg';
@@ -69,7 +70,7 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                         <div className="stream-seat-nav-info__route-row">
                             <div className="stream-seat-nav-info__header-row">
                                 <div className="stream-seat-nav-info__title-block">
-                                    <FlagPennantIcon className="stream-seat-nav-info__route-flag" />
+                                    <NavArrivalCheckIcon className="stream-seat-nav-info__route-flag" />
                                     <div className="cu-seat-panel__status">
                                         {formatSeatLabel(seatArrivalLabel, t)}
                                     </div>
@@ -87,6 +88,7 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                                                 ? t('seat.unmuteAudio')
                                                 : t('seat.muteAudio')
                                         }
+                                        aria-pressed={seatRouteStreamAudioMuted}
                                         onClick={() => {
                                             const a = document.getElementById(
                                                 'remote-audio',
@@ -125,7 +127,7 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                         <div className="stream-seat-nav-info__route-row">
                             <div className="stream-seat-nav-info__header-row">
                                 <div className="stream-seat-nav-info__title-block">
-                                    <FlagPennantIcon className="stream-seat-nav-info__route-flag" />
+                                    <NavArrivalCheckIcon className="stream-seat-nav-info__route-flag" />
                                     <div className="cu-seat-panel__status">{poiArrivalLabel}</div>
                                 </div>
                                 <div className="stream-seat-nav-info__actions">
@@ -141,6 +143,7 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                                                 ? t('seat.unmuteAudio')
                                                 : t('seat.muteAudio')
                                         }
+                                        aria-pressed={seatRouteStreamAudioMuted}
                                         onClick={() => {
                                             const a = document.getElementById(
                                                 'remote-audio',
@@ -182,7 +185,11 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
 
             {seatNavigationOverlay && !isViewer && !seatArrivalCelebrationVisible && !poiArrivalVisible && (
                 <>
-                    <div className="stream-seat-nav-info">
+                    <div
+                        className="stream-seat-nav-info"
+                        role="navigation"
+                        aria-label={t('seat.navigationRoute')}
+                    >
                         <div className="stream-seat-nav-info__shell">
                             <div className="stream-seat-nav-info__route-row">
                                 <div className="stream-seat-nav-info__header-row">
@@ -206,6 +213,7 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                                                     ? t('seat.unmuteAudio')
                                                     : t('seat.muteAudio')
                                             }
+                                            aria-pressed={seatRouteStreamAudioMuted}
                                             onClick={() => {
                                                 const a = document.getElementById(
                                                     'remote-audio',

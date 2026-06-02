@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppMode } from '../../../../context/AppModeContext';
 import { useNavigation, useAppUI, useEnvironment } from '../../contexts';
@@ -15,6 +15,9 @@ import {
 } from './constants';
 import { requestSeatTeleportFromBirdEyeCheck } from './seatBirdEyeTeleportRpc';
 import { useBottomSheet } from './hooks/useBottomSheet';
+import { useModalAccessibility } from '../../hooks/useModalAccessibility';
+import { FOCUSABLE_SELECTOR } from '../../hooks/useFocusTrap';
+import { useSeatSheetForeground } from '../../hooks/useSeatSheetForeground';
 import { useCuModeSwitching } from './hooks/useCuModeSwitching';
 import SeatFormBody from './components/SeatFormBody';
 import CuBottomSheet from './components/CuBottomSheet';
@@ -126,6 +129,30 @@ const SeatNavigateWidget: React.FC = () => {
         forceExpandSignal,
         shouldAutoCollapse: shouldAutoCollapseSheet,
     });
+
+    const seatDockRef = useRef<HTMLDivElement>(null);
+    const seatSheetForeground = useSeatSheetForeground();
+    const cuSeatPanelVisible = isCu && seatSheetForeground;
+    useModalAccessibility(seatDockRef, { enabled: cuSeatPanelVisible });
+
+    // When opened over Search/Controls menu, move focus into the sheet (menu is `inert` behind it).
+    useEffect(() => {
+        if (!cuSeatPanelVisible) return;
+        const raf = requestAnimationFrame(() => {
+            const dock = seatDockRef.current;
+            if (!dock) return;
+            const items = Array.from(
+                dock.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+            ).filter((el) => el.getAttribute('aria-hidden') !== 'true');
+            const closeBtn = dock.querySelector<HTMLElement>('.cu-seat-panel__close');
+            const target =
+                (closeBtn && items.includes(closeBtn) ? closeBtn : null) ??
+                items.find((el) => !el.classList.contains('cu-seat-panel__handlebar-hit')) ??
+                items[0];
+            target?.focus({ preventScroll: true });
+        });
+        return () => cancelAnimationFrame(raf);
+    }, [cuSeatPanelVisible, forceExpandSignal]);
 
     useEffect(() => {
         if (!isCu || !hideBottomSheetHandlebar) return;
@@ -356,7 +383,8 @@ const SeatNavigateWidget: React.FC = () => {
         : undefined;
 
     // Seat status text
-    const seatInputError =
+    /** Kit/route failure after a valid dropdown selection — not a form validation error. */
+    const seatRouteError =
         !!activeSeatRouteId &&
         (activeSeatRouteId.startsWith('not_found:') ||
             activeSeatRouteId.startsWith('not_available:') ||
@@ -377,6 +405,18 @@ const SeatNavigateWidget: React.FC = () => {
               : activeSeatRouteId.includes(':')
                 ? t('seat.genericNotAvailable')
                 : t('seat.routeTo', { id: isComplete ? currentSeatId : activeSeatRouteId });
+
+    const seatErrorSuggestion = !seatRouteError
+        ? ''
+        : activeSeatRouteId?.startsWith('not_found:')
+          ? t('seat.errorSuggestionNotFound')
+          : activeSeatRouteId?.startsWith('not_available:')
+            ? t('seat.errorSuggestionNotAvailable')
+            : activeSeatRouteId?.startsWith('unreachable:')
+              ? isWheelchair
+                  ? t('seat.errorSuggestionNotAvailable')
+                  : t('seat.errorSuggestionUnreachable')
+              : t('seat.errorSuggestionGeneric');
 
     const hasMeasure =
         hasValidRoute &&
@@ -401,8 +441,9 @@ const SeatNavigateWidget: React.FC = () => {
             onSeatChange={onSeatChange}
             onEnterSubmit={handleGo}
             disabled={!!cuMode.cuInteractLocked}
-            seatInputError={seatInputError}
+            seatRouteError={seatRouteError}
             seatStatusText={seatStatusText}
+            seatErrorSuggestion={seatErrorSuggestion}
             activeSeatRouteId={activeSeatRouteId}
             hasValidRoute={hasValidRoute}
             isComplete={isComplete}
@@ -426,6 +467,7 @@ const SeatNavigateWidget: React.FC = () => {
     if (isCu) {
         return (
             <CuBottomSheet
+                rootRef={seatDockRef}
                 sheetShellRef={sheetShellRef}
                 handlebarHitRef={handlebarHitRef}
                 sheetExiting={sheetExiting}

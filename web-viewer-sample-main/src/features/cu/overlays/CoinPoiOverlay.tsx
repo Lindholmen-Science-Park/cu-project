@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { useControl } from '../../streaming/contexts';
+import { useControl, useNavigation } from '../../streaming/contexts';
 import PoiInfoCard from '../widgets/PoiInfoCard';
 
 /**
@@ -10,11 +10,20 @@ import PoiInfoCard from '../widgets/PoiInfoCard';
  */
 const CoinPoiOverlay: React.FC = () => {
     const ctrl = useControl();
+    const nav = useNavigation();
 
     const handleClose = useCallback(() => {
         ctrl.setCoinPoiOpen(false);
         ctrl.setCoinPoiPayload(null);
     }, [ctrl.setCoinPoiOpen, ctrl.setCoinPoiPayload]);
+
+    const handleElevatorRide = useCallback(
+        (primPath: string) => {
+            handleClose();
+            nav.handlePoiTeleport(primPath, { transitionMessageKey: 'coin.elevatorRiding' });
+        },
+        [handleClose, nav.handlePoiTeleport],
+    );
 
     if (!ctrl.coinPoiOpen || !ctrl.coinPoiPayload) return null;
     const p = ctrl.coinPoiPayload;
@@ -24,6 +33,7 @@ const CoinPoiOverlay: React.FC = () => {
             metadata={p.metadata}
             displayName={p.displayName}
             onClose={handleClose}
+            onElevatorRide={p.poiType === 'elevator' ? handleElevatorRide : undefined}
         />
     );
 };

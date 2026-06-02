@@ -1,5 +1,10 @@
 ---
-description: Touch/drag look — pointer drag camera rotation, touchLookDelta pipeline, placed camera rotation, invert toggle for mobile-natural scrolling. Read when working on camera drag, touch look, swipe-to-look, or pointer gestures on the stream viewport.
+description: Touch/drag look — touchLookDelta + touchLookEnd, FP + bird-eye post-release coast, pointer gestures via useRemoteVideoPointerGestures, placed camera rotation, invert toggle. Read when working on camera drag, swipe-to-look, coast tuning, or stream viewport pointers.
+globs:
+  - "**/touch_look_handler*"
+  - "**/useRemoteVideoPointerGestures*"
+  - "**/player_input_controller*"
+  - "**/StreamOnlyWindow*"
 ---
 
 # Touch look (drag-to-rotate camera)
@@ -12,31 +17,51 @@ Hold-and-drag on the stream viewport rotates the camera (first-person look-aroun
 
 ```
 Frontend (pointer drag on #remote-video)
-  → sendCustomMessage('touchLookDelta', { dx, dy })
-    → Kit: TouchLookHandler accumulates yaw/pitch deltas
-      → PlayerInputController.update() applies to camera RotateXYZ
+  → sendCustomMessage('touchLookDelta', { dx, dy }) while dragging
+  → sendCustomMessage('touchLookEnd', {}) on pointer-up after a drag
+    → Kit: TouchLookHandler accumulates yaw/pitch deltas; arms release coast on end
+      → PlayerInputController.update() → tick(dt) applies drag + exponential coast
+        → camera RotateXYZ
 ```
 
-### Frontend: `AppStream.tsx`
+### Frontend: `useRemoteVideoPointerGestures.ts`
 
-Pointer gesture handler (lines ~449–615):
+Hook wired from `AppStream.tsx` / `StreamOnlyWindow` (not inline in `AppStream.tsx`).
 
 - `DRAG_THRESHOLD_PX = 8` — drag must exceed 8 px before counting as a drag (avoids treating taps as look).
 - `pointerdown`: captures pointer (left button only), records start position.
-- `pointermove`: computes frame deltas `dx`, `dy` from `clientX/clientY`. If threshold exceeded, sends either:
+- `pointermove`: frame deltas `dx`, `dy`. If threshold exceeded, sends either:
   - **Placed camera**: `placedCameraRotate` with `{ cameraId, deltaYaw: -dx * 0.15, deltaPitch: -dy * 0.15 }`
-  - **First-person**: `touchLookDelta` with `{ dx, dy }`
-- `pointerup`: if no drag occurred, sends a pick request (NDC for object-fit: cover).
+  - **Stream drag** (FP or bird-eye): `touchLookDelta` with `{ dx, dy }` (invert applied when `invertTouchLook`)
+- `pointerup`: after a drag on stream look (not placed-cam / vertex drag / map twist), sends **`touchLookEnd`** `{}`; if no drag, sends pick request (NDC, object-fit: cover).
 
 ### Kit: `TouchLookHandler`
 
 **File:** `younite.usd_viewer_player_core_extension` → `inputs/point_click/touch_look_handler.py`
 
-- Subscribes to carb event `touchLookDelta`.
-- Sensitivity: `0.15` (constructor default).
-- Accumulates: `yaw += -dx * sensitivity`, `pitch += dy * sensitivity`.
-- `ACTIVE_TIMEOUT_S = 0.15` — `is_active()` returns true if a delta arrived within this window; used by auto-mover to defer look-ahead smoothing.
-- `consume_delta()` returns `(yaw, pitch)` and resets accumulators.
+- Subscribes to **`touchLookDelta`** and **`touchLookEnd`** (Events 2.0; both registered via `register_event_alias`).
+- Sensitivity: `0.15` (constructor default) — `yaw += -dx * sensitivity`, `pitch += dy * sensitivity`.
+- **`ACTIVE_TIMEOUT_S = 0.15`** — recent delta ⇒ dragging; `is_active()` is also true during release coast (auto-mover defers path look-ahead while coast runs).
+- **`tick(dt)`** — **first-person only** (called from `PlayerInputController`): applies drag deltas this frame, then optional **release coast** after `touchLookEnd`. Coast uses velocity from the last drag frame (`vel = delta / dt`) and exponential decay. **`dt`** must come from `PlayerUpdateLoop` → `event.payload["dt"]` (see `events-api.mdc` / `cct-movement.mdc`).
+- **`tick_bird_eye_pan(dt)`** — **bird-eye pan** (called from `PlayerInputController`): drag deltas this frame, then a **very short** post-release coast after `touchLookEnd` (same event as FP; both coast flags arm together).
+
+#### Release coast tuning (class constants in `touch_look_handler.py`)
+
+| Constant | Default | Effect |
+|----------|---------|--------|
+| `COAST_DECAY_PER_SEC` | `12.0` | Lower = longer coast (was `22.5`, too short) |
+| `COAST_STOP_VEL` | `0.25` | deg/s cutoff — coast ends below this |
+
+Coast is armed only on **`touchLookEnd`** (not when the finger is held still without new deltas), so mid-drag pauses do not drift.
+
+#### Bird-eye pan coast tuning (same file)
+
+| Constant | Default | Effect |
+|----------|---------|--------|
+| `BIRD_EYE_COAST_DECAY_PER_SEC` | `95.0` | Higher = shorter coast |
+| `BIRD_EYE_COAST_STOP_VEL` | `0.18` | analog units/s cutoff for forward/right coast |
+
+Shared exponential decay: `inputs/point_click/ease_helpers.py` → `apply_exponential_coast`.
 
 ### Kit: `PlayerInputController.update()`
 
@@ -45,7 +70,7 @@ Pointer gesture handler (lines ~449–615):
 Merges multiple look sources (desktop mouse, Q/E keyboard, mobile joystick, touch look):
 
 ```
-self._yaw  += t_yaw          # from consume_delta()
+self._yaw  += t_yaw          # from tick(dt) in first-person (drag + coast)
 self._pitch += -t_pitch       # negated
 ```
 
@@ -64,7 +89,7 @@ Final camera write: `RotateXYZ(pitch, yaw, 0)` in degrees, pitch clamped to ±89
 
 For mobile-first UX, an **Invert Touch Look** toggle is available in dev mode under **Navigation → Touch Look Direction**.
 
-When inverted, `dx` and `dy` are negated in `AppStream.tsx` before sending to Kit. Effect: swipe right → look left (like dragging a map).
+When inverted, `dx` and `dy` are negated in `useRemoteVideoPointerGestures.ts` before sending to Kit. Effect: swipe right → look left (like dragging a map).
 
 ### State flow
 
@@ -95,15 +120,31 @@ Placed cameras (`placed_cam_*`) use a separate message `placedCameraRotate` hand
 
 ## Bird-eye view: same `touchLookDelta` events, different consumer
 
-When `viewType === "birdEye"`, `PlayerInputController.update()` re-routes the same `touchLookDelta` deltas into `movement_state["forward"]` / `["right"]` (with sign inversion for "grab the world" panning) and feeds them to `BirdEyeUsdTranslateMover` instead of the camera RotateXYZ pipeline. See `bird-eye-map-controls.mdc` for the basis derivation, sign convention, and the cinematic tilt that runs on top of it while a bottom sheet is open.
+When `viewType === "birdEye"`, `PlayerInputController.update()` uses **`tick_bird_eye_pan(dt)`** (not `tick(dt)`) to fill `movement_state["forward"]` / `["right"]` with sign inversion for "grab the world" panning. **`touchLookEnd`** arms bird-eye pan coast as well as FP look coast. Actual pan **speed** is set in `BirdEyeUsdTranslateMover` (gesture mult + normalization) — not in `TouchLookHandler`. Map **rotation** uses `ROTATE_DEG_PER_PX` in `useRemoteVideoPointerGestures.ts` + optional `birdEyeYawSpeedTune`. See `bird-eye-map-controls.mdc`.
+
+## Events (Web → Kit)
+
+| Event | Payload | Consumer |
+|-------|---------|----------|
+| `touchLookDelta` | `{ dx, dy }` | `TouchLookHandler` — accumulate rotation |
+| `touchLookEnd` | `{}` | `TouchLookHandler` — arm FP look coast + bird-eye pan coast |
 
 ## Key files
 
 | File | Role |
 |------|------|
-| `web-viewer-sample-main/src/features/streaming/AppStream.tsx` | Pointer drag → `touchLookDelta` / `placedCameraRotate`, invert logic |
-| `...player_core_extension/.../inputs/point_click/touch_look_handler.py` | Accumulates web deltas → yaw/pitch |
-| `...player_core_extension/.../inputs/player_input_controller.py` | Merges all look sources, writes camera rotation |
-| `...camera_placement_extension/.../extension.py` | Placed camera rotation handler |
-| `web-viewer-sample-main/src/features/dev/controls/UIControls.tsx` | Dev mode toggle (Navigation → Touch Look Direction) |
-| `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx` | `invertTouchLook` state wiring |
+| `web-viewer-sample-main/src/features/streaming/useRemoteVideoPointerGestures.ts` | Pointer drag → `touchLookDelta`, pointer-up → `touchLookEnd`, invert, pick vs drag |
+| `web-viewer-sample-main/src/features/streaming/AppStream.tsx` | Wires `useRemoteVideoPointerGestures` |
+| `.../inputs/point_click/touch_look_handler.py` | Deltas + coast; class constants for tuning |
+| `.../inputs/player_input_controller.py` | `tick(dt)` (FP) vs `tick_bird_eye_pan(dt)` (bird-eye); writes `RotateXYZ` |
+| `.../inputs/point_click/ease_helpers.py` | Shared smoothstep + exponential coast helpers |
+| `.../runtime/update_loop.py` | Supplies `payload["dt"]` to `PlayerInputController` |
+| `...camera_placement_extension/.../extension.py` | Placed camera `placedCameraRotate` (no coast) |
+| `web-viewer-sample-main/src/features/dev/controls/UIControls.tsx` | Dev toggle: Navigation → Touch Look Direction |
+| `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx` | `invertTouchLook` state |
+
+## Related topics
+
+- Auto-move walk ease + frame `dt`: `cct-movement.mdc`
+- Bird-eye pan + map rotation coast: `bird-eye-map-controls.mdc`
+- Events 2.0 `payload["dt"]`: `events-api.mdc`

@@ -14,7 +14,8 @@
     "off": "OFF",
     "on": "ON",
     "listen": "Escuchar",
-    "stopListening": "Detener la escucha"
+    "stopListening": "Detener la escucha",
+    "mediaSeekPosition": "{{current}} de {{total}}"
   },
   "onboarding": {
     "ariaLabel": "Introducción de bienvenida",
@@ -144,6 +145,11 @@
     "toiletFilterNoMatch": "Ningún baño coincide con estos filtros.",
     "toiletEmpty": "No se encontraron baños. Calculando\u2026",
     "toiletUnreachable": "No hay ruta a este baño.",
+    "poiRouteUnreachable": "No se encontró una ruta a pie a este lugar.",
+    "poiRouteErrorSuggestion": "Prueba otro lugar, cambia entre modo a pie y silla de ruedas, o elige uno más cerca de una entrada.",
+    "quietRouteUnreachable": "No se encontró una ruta a pie a esta zona tranquila.",
+    "directionsRouteFailed": "No se pudo calcular una ruta para estas indicaciones.",
+    "directionsRouteErrorSuggestion": "Prueba a intercambiar inicio y destino, cambiar el modo de navegación o elegir un destino más cercano.",
     "toiletSection": "Baño — sección {{n}}",
     "toiletMinAway": "A {{count}} min",
     "toiletSecAway": "A {{count}} seg",
@@ -172,7 +178,16 @@
     "poiFeeFree": "Gratis",
     "poiFeeAmount": "{{amount}} SEK",
     "poiCleaningOnceDaily": "Una vez al d\u00eda",
-    "poiCleaningTwiceDaily": "Dos veces al d\u00eda"
+    "poiCleaningTwiceDaily": "Dos veces al d\u00eda",
+    "poiNameRestroomWomen": "Baño de mujeres",
+    "poiNameRestroomMen": "Baño de hombres",
+    "poiNameRestroomUnisex": "Baño unisex",
+    "poiNameRestroomAccessibleSingular": "Baño accesible",
+    "poiNameRestroomAccessiblePlural": "Baños accesibles",
+    "poiNameEmergencyExit": "Salida de emergencia",
+    "poiNameKiosk": "Quiosco",
+    "poiNameElevator": "Ascensor",
+    "poiNameTicketOffice": "Taquilla"
   },
   "people": {
     "quickSettingsTitle": "Ajustes rápidos",
@@ -230,6 +245,12 @@
     "switchingOverview": "Cambiando a vista general\u2026",
     "goingToEntrance": "Dirigiéndose a la entrada del estadio\u2026",
     "closeChat": "Cerrar chat",
+    "chatTourGuideTitle": "Guía turística virtual",
+    "chatConfirm": "Confirmar",
+    "chatCancel": "Cancelar",
+    "chatInputLabel": "Mensaje al guía turístico",
+    "chatInputPlaceholder": "Pídeme que te guíe\u2026 (Enter para enviar)",
+    "chatTyping": "El guía turístico está escribiendo",
     "viewOnly": "Solo lectura",
     "resolutionAdjusting": "Ajustando la resolución de pantalla\u2026",
     "resolutionSyncing": "Sincronizando resolución a {{width}}\u00d7{{height}}\u2026",
@@ -285,10 +306,15 @@
     "byFoot": "A pie",
     "standard": "Estándar",
     "wheelchair": "Silla de ruedas",
+    "formInstructions": "Elige sección, fila y asiento en las listas, luego pulsa Cómo llegar.",
     "doesNotExist": "El asiento {{id}} no existe",
     "notAvailable": "El asiento {{id}} no está disponible",
     "unreachable": "El asiento {{id}} es inaccesible \u2014 no se encontró un camino transitable",
     "genericNotAvailable": "El asiento no está disponible",
+    "errorSuggestionNotFound": "No se pudo cargar este asiento en el estadio. Elige otro asiento de las listas.",
+    "errorSuggestionNotAvailable": "La navegación a este asiento no está disponible ahora. Prueba otro asiento o cambia entre modo a pie y silla de ruedas.",
+    "errorSuggestionUnreachable": "No se encontró una ruta a pie a este asiento. Prueba otro asiento, cambia el modo o elige uno más cerca de una entrada.",
+    "errorSuggestionGeneric": "Prueba otro asiento o cambia el modo y pulsa Cómo llegar de nuevo.",
     "routeTo": "Ruta al asiento {{id}}",
     "label": "Asiento {{id}}",
     "sectionRowSeatLabel": "Sección {{section}}, Fila {{row}}, Asiento {{seat}}",
@@ -298,6 +324,7 @@
     "muteAudio": "Silenciar audio de las indicaciones",
     "dismissArrival": "Cerrar el aviso de llegada",
     "closeSeatRoute": "Cerrar las indicaciones al asiento",
+    "navigationRoute": "Navegación de la ruta a pie",
     "minutesLeft": "{{count}} min restantes",
     "secondsLeft": "{{count}} s restantes",
     "metersLeft": "{{count}} m restantes",
@@ -329,7 +356,13 @@
     "navApproachGeneric": "{{meters}} m hasta el destino"
   },
   "videobook": {
+    "bubbleLine1": "Mira el Videobook:",
+    "chapterMenuHint": "Elige un capítulo de la lista. O selecciona reproducción automática para ver el vídeo completo.",
     "chaptersLabel": "Capítulos",
+    "openChapters": "Abrir capítulos",
+    "seek": "Buscar en la línea de tiempo",
+    "previousChapter": "Capítulo anterior",
+    "nextChapter": "Capítulo siguiente",
     "backToVideo": "Volver al vídeo",
     "backToVideoLabel": "Reproductor",
     "autoplay": "Reproducción automática",
@@ -366,10 +399,7 @@
       "quickAction_horseshow_info": "Cuéntame sobre el Gothenburg Horseshow"
     },
     "icon_ipad": {
-      "greeting": "Echa un vistazo al Videobook",
-      "bubbleLine1": "Mira el Videobook:",
       "title": "Llegada y Seguridad",
-      "subtitle": "Elige un capítulo de la lista. O selecciona reproducción automática para ver el vídeo completo.",
       "chapter_queues": "Colas",
       "chapter_what_can_i_bring": "¿Qué puedo llevar?",
       "chapter_tickets": "Entradas",
@@ -491,6 +521,7 @@
     }
   },
   "spatialSound": {
+    "seek": "Buscar en la línea de tiempo",
     "label": "Sonido espacial",
     "settingsTitle": "Ajustes de sonido espacial",
     "listenButton": "Escuchar sonido espacial: {{title}}",
@@ -501,17 +532,18 @@
     "unmute": "Activar sonido",
     "openSettings": "Abrir ajustes de audio",
     "onboarding": {
-      "title": "¿Cómo funciona?",
-      "description": "Desliza a izquierda y derecha para experimentar el entorno sonoro desde este punto.",
-      "descriptionDesktop": "Haz clic y arrastra para experimentar el entorno sonoro desde este punto.",
-      "descLine1": "Desliza a izquierda y derecha para experimentar el entorno sonoro",
-      "descLine2": "desde este punto.",
-      "descDesktopLine1": "Haz clic y arrastra para experimentar el entorno sonoro",
-      "descDesktopLine2": "desde este punto.",
-      "startButton": "Iniciar la experiencia ahora"
+      "description": "Desliza a izquierda y derecha\npara experimentar el entorno sonoro\ndesde este punto.",
+      "descriptionDesktop": "Haz clic y arrastra\npara experimentar el entorno sonoro\ndesde este punto.",
+      "descLine1": "Desliza a izquierda y derecha",
+      "descLine2": "para experimentar el entorno sonoro",
+      "descLine3": "desde este punto.",
+      "descDesktopLine1": "Haz clic y arrastra",
+      "descDesktopLine2": "para experimentar el entorno sonoro",
+      "descDesktopLine3": "desde este punto."
     }
   },
   "video360": {
+    "seek": "Buscar en la línea de tiempo",
     "label": "VÍDEO 360°",
     "settingsTitle": "Ajustes del vídeo 360°",
     "watchButton": "Ver vídeo 360°: {{title}}",
@@ -566,5 +598,19 @@
     "previous": "Diapositiva anterior",
     "next": "Diapositiva siguiente",
     "goToSlide": "Ir a la diapositiva {{number}}"
+  },
+  "coin": {
+    "elevatorUse": "Usar ascensor",
+    "elevatorRiding": "Tomando el ascensor…"
+  },
+  "shortcuts": {
+    "elevatorSectionA": "Ascensor sección A",
+    "sectionA.floor0": "Sección A — Planta baja",
+    "sectionA.floor1": "Sección A — Planta 1",
+    "sectionA.floor2": "Sección A — Planta 2",
+    "sectionA.floor3": "Sección A — Planta 3",
+    "elevatorSectionR": "Ascensor sección R",
+    "sectionR.floor1": "Sección R — Planta 1",
+    "sectionR.floor2": "Sección R — Planta 2"
   }
 }

@@ -12,10 +12,12 @@ import { AppProps } from './connection/Window';
 import { registerViewTransitionBegin, useViewTransitionController } from './viewTransition';
 import LoadingOverlay from './components/LoadingOverlay';
 import PlacementButtons from './components/PlacementButtons';
+import SkipToMainLink from './components/SkipToMainLink';
 
 import { aiLanguageFor } from '../../services/aiLanguage';
 import { useCustomEventHandler } from './hooks/useCustomEventHandler';
 import { useAmbientSoundEngine } from './hooks/useAmbientSoundEngine';
+import { useReleaseFocusOnStreamSurface } from './hooks/useReleaseFocusOnStreamSurface';
 import {
     StreamProvider, useStream,
     EnvironmentProvider, useEnvironment,
@@ -39,7 +41,6 @@ import GlobeViewOverlay from './overlays/globeView/GlobeViewOverlay';
 import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
 import SpectatorJoinGate from './components/SpectatorJoinGate';
 import './StreamOnlyWindow.css';
-
 /**
  * Outer shell: spectator join gate + provider stack entry.
  */
@@ -103,6 +104,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
     const viewTransitionCtrl = useViewTransitionController();
 
     useAmbientSoundEngine();
+    useReleaseFocusOnStreamSurface(stream.streamReady);
 
     useEffect(() => {
         registerViewTransitionBegin(viewTransitionCtrl.begin);
@@ -183,12 +185,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         video.tabIndex = 0;
         video.focus();
         const refocus = (e: FocusEvent) => {
-            const target = e.relatedTarget as HTMLElement | null;
-            if (target?.tagName === 'TEXTAREA') return;
-            if (target?.tagName === 'INPUT') {
-                const inputType = (target as HTMLInputElement).type?.toLowerCase();
-                if (inputType === 'text' || inputType === 'search' || inputType === 'email' || inputType === 'password') return;
-            }
+            // Tab/Shift+Tab sets relatedTarget to the next focusable — never steal focus back to the stream.
+            if (e.relatedTarget) return;
             requestAnimationFrame(() => video.focus());
         };
         video.addEventListener('blur', refocus);
@@ -208,6 +206,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setRouteReadyByRouteId: nav.setRouteReadyByRouteId,
         markRouteCalculating: nav.markRouteCalculating,
         markRouteReady: nav.markRouteReady,
+        setRouteError: nav.setRouteError,
+        clearRouteError: nav.clearRouteError,
         setExitsResults: nav.setExitsResults,
         setActiveSeatRouteId: nav.setActiveSeatRouteId,
         setMovingToSeatId: nav.setMovingToSeatId,
@@ -245,14 +245,20 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setMovingToExitId: nav.setMovingToExitId,
         lastExitPrimPathRef: nav.lastExitPrimPathRef,
         setRestroomResults: nav.setRestroomResults,
+        restroomResultsRef: nav.restroomResultsRef,
+        setRestroomPoiListLoading: nav.setRestroomPoiListLoading,
         setActivePoiRouteId: nav.setActivePoiRouteId,
+        activePoiRouteIdRef: nav.activePoiRouteIdRef,
         setMovingToPoiId: nav.setMovingToPoiId,
         lastPoiPrimPathRef: nav.lastPoiPrimPathRef,
         lastPoiDisplayNameRef: nav.lastPoiDisplayNameRef,
         lastPoiEndPosRef: nav.lastPoiEndPosRef,
         setRestroomWidgetOpen: nav.setRestroomWidgetOpen,
         setQuietZoneResults: nav.setQuietZoneResults,
+        setQuietZonePoiListLoading: nav.setQuietZonePoiListLoading,
+        quietZoneResultsRef: nav.quietZoneResultsRef,
         setActiveQuietZoneRouteId: nav.setActiveQuietZoneRouteId,
+        activeQuietZoneRouteIdRef: nav.activeQuietZoneRouteIdRef,
         setMovingToQuietZoneId: nav.setMovingToQuietZoneId,
         lastQuietZonePrimPathRef: nav.lastQuietZonePrimPathRef,
         lastQuietZoneDisplayNameRef: nav.lastQuietZoneDisplayNameRef,
@@ -385,10 +391,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
 
     return (
         <div className="stream-only-window">
-            {/* WCAG 2.4.1 — skip past the chrome straight to the main viewer */}
-            <a href="#main-content" className="skip-to-content">
-                {t('app.skipToContent')}
-            </a>
+            <SkipToMainLink />
 
             <LoadingOverlay />
 
@@ -403,6 +406,14 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                 id="streamonly-wrapper"
                 className={`stream-only-wrapper ${stream.streamReady ? 'stream-only-wrapper--visible' : 'stream-only-wrapper--hidden'}`}
             >
+                <span
+                    id="main-viewer-focus-start"
+                    tabIndex={-1}
+                    className="sr-only"
+                >
+                    {t('app.mainLandmark')}
+                </span>
+
                 <SharedWidgetLayer />
 
                 <SharedOverlayLayer

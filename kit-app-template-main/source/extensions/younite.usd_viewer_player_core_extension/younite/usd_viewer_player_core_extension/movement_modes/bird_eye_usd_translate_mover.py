@@ -3,6 +3,12 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, Optional, Tuple
 
+# Bird-eye XZ translate tuning (cm/s scale via base_speed × mult × dt).
+BIRD_EYE_BASE_SPEED_CM = 10000.0
+BIRD_EYE_SPEED_MULT_LEGACY = 8.0  # WASD / keyboard in bird-eye
+# Tuned default drag-pan: half of legacy gesture speed (was 8.0 × runtime 0.5).
+BIRD_EYE_GESTURE_PAN_SPEED_MULT = BIRD_EYE_SPEED_MULT_LEGACY * 0.5
+
 
 class BirdEyeUsdTranslateMover:
     """
@@ -28,6 +34,7 @@ class BirdEyeUsdTranslateMover:
         dt: float,
         speed_multiplier: float,
         fallback_yaw_deg: float = 0.0,
+        pan_gesture_multiplier: float = 1.0,
     ) -> bool:
         """
         Returns True if handled (bird-eye path), False otherwise.
@@ -108,9 +115,24 @@ class BirdEyeUsdTranslateMover:
                 if mag > 0.0:
                     f /= mag
                     r /= mag
-                base_speed = 10000.0
-                bird_eye_speed_multiplier = 8.0
-                move_speed = float(base_speed) * float(speed_multiplier) * float(bird_eye_speed_multiplier)
+                is_touch_pan = bool(movement_state.get("_bird_eye_touch_drag"))
+                bird_eye_speed_mult = (
+                    BIRD_EYE_GESTURE_PAN_SPEED_MULT
+                    if is_touch_pan
+                    else BIRD_EYE_SPEED_MULT_LEGACY
+                )
+                move_speed = (
+                    float(BIRD_EYE_BASE_SPEED_CM)
+                    * float(speed_multiplier)
+                    * float(bird_eye_speed_mult)
+                )
+                # Touch/mouse drag-pan: analog forward/right are normalized to unit direction,
+                # so per-frame swipe size does not affect speed — only mult × move_speed does.
+                if is_touch_pan:
+                    try:
+                        move_speed *= max(0.1, min(3.0, float(pan_gesture_multiplier or 1.0)))
+                    except (TypeError, ValueError):
+                        pass
                 delta = (forward_dir * (f * move_speed * float(dt))) + (right_dir * (r * move_speed * float(dt)))
                 new_pos = Gf.Vec3d(
                     float(cur_local[0] + delta[0]),

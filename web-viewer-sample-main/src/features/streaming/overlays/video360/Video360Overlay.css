@@ -428,8 +428,17 @@
     transition: opacity 0.3s ease;
 }
 
-.v360-controls--visible {
+.v360-controls--visible,
+.v360-controls:focus-within {
     opacity: 1;
+    pointer-events: auto;
+}
+
+.v360-top-bar:focus-within {
+    opacity: 1;
+}
+
+.v360-top-bar:focus-within .v360-top-bar-right {
     pointer-events: auto;
 }
 

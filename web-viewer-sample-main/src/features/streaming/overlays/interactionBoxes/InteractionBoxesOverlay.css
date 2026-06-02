@@ -357,6 +357,10 @@ img.ibox-speech-bottom-avatar {
 
 /* Pin-only (e.g. avatar): triangular / icon marker at ground point — no speech bubble */
 .ibox-map-marker.ibox-map-marker--pin-only {
+  /* WCAG 2.5.8 — minimum 44×44 px hit area on keyboard-focusable pins */
+  box-sizing: content-box;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
   gap: 0;
   background: transparent;
@@ -364,6 +368,7 @@ img.ibox-speech-bottom-avatar {
   box-shadow: none;
   white-space: normal;
   transform: translate(-50%, -100%);
+  justify-content: center;
 }
 
 .ibox-map-marker.ibox-map-marker--pin-only::after {

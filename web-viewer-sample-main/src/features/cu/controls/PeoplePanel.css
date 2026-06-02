@@ -1,17 +1,28 @@
 /* People / environment panel — Quick settings card 358px Figma */
 .cu-people-overlay {
     position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.5);
+    inset: 0;
     z-index: 10051;
-    display: flex;
-    justify-content: flex-end;
-    align-items: flex-start;
-    padding: 40px var(--page-edge-right) 24px var(--page-edge-left);
+    pointer-events: auto;
+    isolation: isolate;
     animation: cu-fadeIn 0.2s ease;
+}
+
+/* Blocks stream picks / movement / look while Quick settings is open */
+.cu-people-overlay__backdrop {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: rgba(0, 0, 0, 0.5);
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.cu-people-overlay .cu-people-panel.cu-people-card.cu-world-settings-panel {
+    z-index: 1;
+    pointer-events: auto;
 }
 
 /* Panel centered horizontally; --cu-panel-lift = how much above top edge (64px) */
@@ -156,7 +167,8 @@
     width: 100%;
     min-width: 0;
     border-radius: 12px;
-    overflow: hidden;
+    /* overflow: visible — hidden clipped the event trigger from sequential Tab in some browsers */
+    overflow: visible;
     isolation: isolate;
 }
 

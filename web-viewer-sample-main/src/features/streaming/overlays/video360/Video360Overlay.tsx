@@ -16,6 +16,8 @@ import {
 } from '../../../cu/controls/MediaPlayerControls';
 import VideoBookSettingsPanel from '../../../cu/videobook/VideoBookSettingsPanel';
 import { PLAYBACK_SPEED_STEPS } from '../../../cu/videobook/videoBookSettings';
+import { useControlsAutoHide } from '../../hooks/useControlsAutoHide';
+import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 import { useVideoSphere } from './useVideoSphere';
 import './Video360Overlay.css';
 
@@ -89,7 +91,7 @@ function IntroGyroIcon() {
 }
 
 const Video360OverlayInner: React.FC = () => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const video360 = useVideo360();
     const entry = video360.entry!;
     const seekBarRef = useRef<HTMLDivElement>(null);
@@ -110,10 +112,15 @@ const Video360OverlayInner: React.FC = () => {
     // the dwell. (Onboarding card was removed in favour of the Gyro toggle in
     // the top bar, which doubles as the iOS orientation-permission gesture.)
     const [phase, setPhase] = useState<Phase>('intro');
-    const [showControls, setShowControls] = useState(true);
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [gyroEnabled, setGyroEnabled] = useState(false);
-    const controlsTimerRef = useRef<number | null>(null);
+    const {
+        chromeVisible,
+        chromeRootRef,
+        resetControlsTimer,
+        onChromeFocusCapture,
+        onChromeBlurCapture,
+    } = useControlsAutoHide(V360_CONTROLS_AUTO_HIDE_MS);
 
     const sphere = useVideoSphere();
     const {
@@ -146,25 +153,16 @@ const Video360OverlayInner: React.FC = () => {
         setPlaybackRate(rate);
     }, [playbackSpeedIndex, resolvedSource, setPlaybackRate]);
 
-    /** Wake chrome + arm auto-hide. Runs in both play and pause states. */
-    const resetControlsTimer = useCallback(() => {
-        setShowControls(true);
-        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
-        controlsTimerRef.current = window.setTimeout(() => {
-            setShowControls(false);
-        }, V360_CONTROLS_AUTO_HIDE_MS);
-    }, []);
-
-    useEffect(() => () => {
-        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
-    }, []);
-
     /** Sphere tap wakes the chrome. Play/pause is the play button. */
     const handleSphereTap = useCallback(() => {
         resetControlsTimer();
     }, [resetControlsTimer]);
 
-    const toggleMuted = useCallback(() => setMuted(!muted), [muted, setMuted]);
+    const toggleMuted = useCallback(() => {
+        const next = !muted;
+        setVideoMuted(next);
+        setMuted(next);
+    }, [muted, setMuted, setVideoMuted]);
 
     const toggleCaptions = useCallback(() => {
         if (!hasCaptions) return;
@@ -302,16 +300,22 @@ const Video360OverlayInner: React.FC = () => {
     }, [handleSeekBarInteraction]);
 
     const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
-    const titleText = t(entry.videoTitle) || t(entry.title);
+    const titleText =
+        resolveInteractionConfigString(entry.videoTitle, i18n.language, t)
+        || resolveInteractionConfigString(entry.title, i18n.language, t);
 
-    // Hide chrome while settings is open so the panel reads as a true modal.
-    const chromeVisible = phase === 'player' && showControls && !settingsOpen;
+    const playerChromeVisible = phase === 'player' && chromeVisible && !settingsOpen;
 
     return (
-        <div className={`v360-overlay v360-overlay--${phase}`}>
+        <div
+            ref={chromeRootRef}
+            className={`v360-overlay v360-overlay--${phase}`}
+            onMouseMove={phase === 'player' ? resetControlsTimer : undefined}
+            onFocusCapture={phase === 'player' ? onChromeFocusCapture : undefined}
+            onBlurCapture={phase === 'player' ? onChromeBlurCapture : undefined}
+        >
             <div
-                className={`v360-top-bar${phase !== 'player' || chromeVisible ? ' v360-top-bar--visible' : ''}`}
-                aria-hidden={phase === 'player' && !chromeVisible ? true : undefined}
+                className={`v360-top-bar${phase !== 'player' || playerChromeVisible ? ' v360-top-bar--visible' : ''}`}
             >
                 <div className="v360-top-bar-right">
                     <PanelCloseButton
@@ -395,12 +399,13 @@ const Video360OverlayInner: React.FC = () => {
                             />
                         ) : (
                             <div className="v360-loading" role="status" aria-live="polite">
-                                <span className="v360-loading-spinner" aria-hidden="true" />
+                                <span className="v360-loading-spinner essential-motion" aria-hidden="true" />
+                                <span className="sr-only">{t('loading.loadingScene')}</span>
                             </div>
                         )}
                         {hasCaptions && captionsOn && activeCueText && (
                             <div
-                                className={`v360-captions${chromeVisible ? ' v360-captions--with-controls' : ''}`}
+                                className={`v360-captions${playerChromeVisible ? ' v360-captions--with-controls' : ''}`}
                                 role="status"
                                 aria-live="polite"
                                 data-caption-size={captionSizeIndex}
@@ -416,9 +421,8 @@ const Video360OverlayInner: React.FC = () => {
 
             {phase === 'player' && (
                 <div
-                    className={`v360-controls${chromeVisible ? ' v360-controls--visible' : ''}`}
+                    className={`v360-controls${playerChromeVisible ? ' v360-controls--visible' : ''}`}
                     onClick={(e) => e.stopPropagation()}
-                    aria-hidden={!chromeVisible}
                 >
                     <div className="v360-seek-row">
                         <div className="v360-seek-dot-left" aria-hidden />
@@ -430,7 +434,11 @@ const Video360OverlayInner: React.FC = () => {
                             aria-valuemin={0}
                             aria-valuemax={duration}
                             aria-valuenow={currentTime}
-                            aria-label="Seek"
+                            aria-valuetext={t('common.mediaSeekPosition', {
+                                current: formatTime(currentTime),
+                                total: formatTime(duration),
+                            })}
+                            aria-label={t('video360.seek')}
                             tabIndex={0}
                         >
                             <div className="v360-seek-track" />
@@ -456,7 +464,7 @@ const Video360OverlayInner: React.FC = () => {
                             className="v360-transport-btn"
                             isPlaying={isPlaying}
                             onClick={togglePlayPause}
-                            ariaLabel={isPlaying ? 'Pause' : 'Play'}
+                            ariaLabel={isPlaying ? t('video.pause') : t('video.play')}
                         />
 
                         <MediaCaptionsButton

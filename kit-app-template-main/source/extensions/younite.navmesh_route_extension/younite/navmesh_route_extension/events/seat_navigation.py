@@ -34,6 +34,12 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
             from ..seat_nav_target_bridge import set_seat_nav_target_seat_id
 
             set_seat_nav_target_seat_id(None)
+            try:
+                from ..services.kit_services.route_measure import guided_route_cache
+
+                guided_route_cache.clear_route(route_id)
+            except Exception:
+                pass
             ext._svc.stop_route(route_id)
             ext._svc.stop_route("player")
             try:
@@ -87,36 +93,48 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
             use_waypoints = use_waypoints.lower() not in ("false", "0", "no")
         section = str(payload.get("section") or "").strip()
 
-        via_points = []
-        if use_waypoints and section:
-            try:
-                import omni.usd
-
-                from ..services.kit_services import waypoint_router
-                from ..scripts.navmesh_shortest_path import resolve_position
-
-                ctx_usd = omni.usd.get_context()
-                stage = ctx_usd.get_stage() if ctx_usd else None
-                if stage:
-                    player_pos_gf = resolve_position(stage, "/World/PlayerCharacter", use_ground=True)
-                    player_pos_t = (float(player_pos_gf[0]), float(player_pos_gf[1]), float(player_pos_gf[2]))
-                    via_points = waypoint_router.plan_route(player_pos_t, pos, section)
-            except Exception as e:
-                print(f"[navmesh_route] Waypoint routing failed, using direct path: {e}")
-                via_points = []
-
-        print(
-            f"[navmesh_route] Navigating to seat {seat_number} at ({pos[0]:.1f}, {pos[1]:.1f}, {pos[2]:.1f}), "
-            f"via {len(via_points)} waypoints (useWaypoints={use_waypoints})"
-        )
-        from ..seat_nav_target_bridge import set_seat_nav_target_seat_id
-
-        set_seat_nav_target_seat_id(seat_number, pos)
         corridor_sec = (
             section.strip() or None
             if (use_waypoints and section)
             else None
         )
+
+        from .helpers import (
+            corridor_section_walk_vias_fallback,
+            prepare_guided_route_for_nav,
+        )
+
+        prep = prepare_guided_route_for_nav(
+            route_id,
+            "/World/PlayerCharacter",
+            pos,
+            corridor_section=corridor_sec,
+            enable_shortcuts=bool(ext._svc._shortcuts_active),
+            prefer_shortcuts=bool(ext._svc._prefer_shortcuts),
+        )
+        guided_plan = prep.plan
+        if prep.via_points is not None:
+            via_points = prep.via_points
+        elif use_waypoints and corridor_sec:
+            via_points = corridor_section_walk_vias_fallback(corridor_sec, pos)
+        else:
+            via_points = []
+
+        hop_note = ""
+        if guided_plan is not None and guided_plan.has_shortcut:
+            hop_note = (
+                f", graph_plan={guided_plan.chain_hops} lift(s) "
+                f"(~{guided_plan.graph_distance_m:.0f} m graph est)"
+            )
+        print(
+            f"[navmesh_route] Navigating to seat {seat_number} at "
+            f"({pos[0]:.1f}, {pos[1]:.1f}, {pos[2]:.1f}), "
+            f"via {len(via_points)} waypoints (useWaypoints={use_waypoints})"
+            f"{hop_note}"
+        )
+        from ..seat_nav_target_bridge import set_seat_nav_target_seat_id
+
+        set_seat_nav_target_seat_id(seat_number, pos)
         ext._svc.set_route_for_id(
             route_id,
             "/World/PlayerCharacter",
@@ -127,6 +145,7 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
             recalc_now_if_active=True,
             face_direction=True,
             via_points=via_points if via_points else None,
+            use_composer=True,
             corridor_section=corridor_sec,
         )
         try:

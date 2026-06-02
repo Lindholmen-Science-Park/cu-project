@@ -22,7 +22,11 @@ from ..route_measure import (
 )
 from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
-from .constants import DEFAULT_CAMERA_AREA_COSTS, SHORTCUT_ROUTE_IDS
+from .constants import (
+    DEFAULT_CAMERA_AREA_COSTS,
+    SHORTCUT_EVAL_ALWAYS_ROUTE_IDS,
+    SHORTCUT_ROUTE_IDS,
+)
 from .refs import normalize_vec3_ref
 from .waypoint_dispatch import dispatch_navmesh_route_waypoints
 
@@ -40,7 +44,7 @@ class NavMeshRouteService:
         self._player_costs_active: bool = False
         self._face_pending_routes: set = set()
         self._mode_cache = None
-        self._shortcuts_active: bool = False
+        self._shortcuts_active: bool = True
         self._prefer_shortcuts: bool = False
         self._player_osm_bridge_policy: Optional[Callable[[], bool]] = None
 
@@ -265,6 +269,38 @@ class NavMeshRouteService:
         if route is not None:
             route._auto_move_active = active
 
+    def redispatch_cached_waypoints(self, route_id: str) -> bool:
+        """Re-publish the stored polyline without recomposing.
+
+        Fallback when ``resume_route_from_player`` cannot rejoin or recalc.
+        """
+        route = self._routes.get(str(route_id or ""))
+        if route is None:
+            return False
+        pts = route.get_last_path_points()
+        if len(pts) < 2:
+            return False
+        self._dispatch_waypoints(str(route_id), True, list(pts), None, None)
+        return True
+
+    def reconnect_route_from_player(self, route_id: str) -> bool:
+        """Trim/rejoin or full recalc from current player position."""
+        route = self._routes.get(str(route_id or ""))
+        if route is None:
+            return False
+        try:
+            route.reconnect_from_player_now()
+            return len(route.get_last_path_points()) >= 2
+        except Exception as exc:
+            print(f"[navmesh_route] reconnect_route_from_player failed: {exc}")
+            return False
+
+    def resume_route_from_player(self, route_id: str) -> bool:
+        """Play resume: rejoin from player, else redispatch cached polyline."""
+        if self.reconnect_route_from_player(route_id):
+            return True
+        return self.redispatch_cached_waypoints(route_id)
+
     def set_route_for_id(
         self,
         route_id: str,
@@ -284,6 +320,7 @@ class NavMeshRouteService:
         auto_move: bool = False,
         use_composer: bool = False,
         corridor_section: Optional[str] = None,
+        shortcut_eval_always: bool = False,
     ) -> bool:
         """Create/update a route identified by route_id.
 
@@ -310,7 +347,12 @@ class NavMeshRouteService:
                     path_prim = f"/World/NavmeshRoutes/{_safe_prim_name(rid)}"
 
             existing_route = self._routes.get(rid)
-            if via_points is not None:
+            if use_composer:
+                # OSM-bridge routes own corridor selection inside the composer;
+                # never carry restroom/quiet-zone corridor vias from a prior
+                # ``poi_nav`` session on the same route id.
+                resolved_via = list(via_points) if via_points is not None else []
+            elif via_points is not None:
                 resolved_via = list(via_points)
             elif existing_route is not None:
                 resolved_via = list(existing_route._cfg.via_points)
@@ -325,6 +367,18 @@ class NavMeshRouteService:
                 )
             else:
                 resolved_section = None
+
+            resolved_shortcut_eval = bool(
+                self._shortcuts_active and rid in SHORTCUT_ROUTE_IDS
+                and (
+                    shortcut_eval_always
+                    or rid in SHORTCUT_EVAL_ALWAYS_ROUTE_IDS
+                )
+            )
+            if existing_route is not None:
+                resolved_shortcut_eval = resolved_shortcut_eval or bool(
+                    getattr(existing_route._cfg, "shortcut_eval_always", False)
+                )
 
             cfg = RouteConfig(
                 route_id=rid,
@@ -344,6 +398,7 @@ class NavMeshRouteService:
                 use_shortcuts=bool(self._shortcuts_active and rid in SHORTCUT_ROUTE_IDS),
                 prefer_shortcuts=bool(self._prefer_shortcuts and rid in SHORTCUT_ROUTE_IDS),
                 corridor_section=resolved_section,
+                shortcut_eval_always=resolved_shortcut_eval,
             )
 
             route = existing_route
@@ -430,6 +485,8 @@ class NavMeshRouteService:
         exit_refs: List[Union[str, Tuple[float, float, float]]],
         player_ref: Any = "/World/PlayerCharacter",
         use_waypoints: bool = False,
+        poi_list_cache_type: Optional[str] = None,
+        on_progress: Optional[Any] = None,
     ) -> List[Dict[str, Any]]:
         """Delegate to route measure service; one-shot player->exits for exit widget.
 
@@ -452,4 +509,109 @@ class NavMeshRouteService:
             use_waypoints=use_waypoints,
             navmesh_override=override,
             enable_shortcuts=bool(self._shortcuts_active),
+            prefer_shortcuts=bool(self._prefer_shortcuts),
+            poi_list_cache_type=poi_list_cache_type,
+            on_progress=on_progress,
         )
+
+    def try_activate_from_poi_list_cache(
+        self,
+        route_id: str,
+        start_ref: Any,
+        end_ref: Any,
+        *,
+        poi_type: str,
+        path_prim: Optional[str] = None,
+        curve_width: Optional[float] = None,
+        draw_path: bool = True,
+        enable_periodic_recalc: bool = True,
+        start_use_ground: bool = True,
+        face_direction: bool = True,
+        auto_move: bool = False,
+    ) -> bool:
+        """Draw a guided route from the bulk POI-list cache (no pathfinding re-query)."""
+        from ..route_measure import poi_list_route_cache
+
+        cached = poi_list_route_cache.get(poi_type, start_ref, end_ref)
+        if not cached:
+            return False
+        points = cached.get("points")
+        if not isinstance(points, list) or len(points) < 2:
+            return False
+        measure = cached.get("measure")
+        cached_via = cached.get("via_points")
+        via_points = list(cached_via) if isinstance(cached_via, list) else None
+        cached_speeds = cached.get("segment_speeds")
+        cached_classes = cached.get("segment_classes")
+        segment_speeds = (
+            list(cached_speeds)
+            if isinstance(cached_speeds, list)
+            else None
+        )
+        segment_classes = (
+            list(cached_classes)
+            if isinstance(cached_classes, list)
+            else None
+        )
+
+        rid = str(route_id or "default")
+        if face_direction:
+            self._face_pending_routes.add(rid)
+
+        if not path_prim:
+            path_prim = (
+                "/World/ShortestPathCurve"
+                if rid == "default"
+                else f"/World/NavmeshRoutes/{_safe_prim_name(rid)}"
+            )
+
+        existing = self._routes.get(rid)
+        if existing is not None:
+            try:
+                existing.stop()
+            except Exception:
+                pass
+            self._routes.pop(rid, None)
+
+        ok = self.set_route_for_id(
+            rid,
+            start_ref,
+            end_ref,
+            path_prim=str(path_prim),
+            curve_width=float(curve_width) if curve_width is not None else None,
+            enable_periodic_recalc=bool(enable_periodic_recalc),
+            start_use_ground=bool(start_use_ground),
+            draw_path=bool(draw_path),
+            recalc_now_if_active=False,
+            face_direction=face_direction,
+            auto_move=auto_move,
+            via_points=via_points,
+            shortcut_eval_always=bool(
+                self._shortcuts_active and rid in SHORTCUT_ROUTE_IDS
+            ),
+        )
+        route = self._routes.get(rid)
+        if not route:
+            return False
+
+        try:
+            if route._initial_task and not route._initial_task.done():
+                route._initial_task.cancel()
+        except Exception:
+            pass
+        route._initial_task = None
+
+        apply_ok, out_pts, err, out_measure = route.apply_precomputed_path(
+            points,
+            measure if isinstance(measure, RouteMeasure) else None,
+            segment_speeds=segment_speeds,
+            segment_classes=segment_classes,
+        )
+        self._dispatch_waypoints(rid, apply_ok, out_pts, err, out_measure)
+        if apply_ok:
+            shortcut_tag = " shortcut" if cached.get("has_shortcut") else ""
+            print(
+                f"[NAVMESH_ROUTE] {rid} activated from POI-list cache "
+                f"({len(out_pts)} waypoints, poiType={poi_type}{shortcut_tag})"
+            )
+        return apply_ok

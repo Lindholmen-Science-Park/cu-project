@@ -64,7 +64,9 @@ def load_poi_state(ctx: NavmeshWireContext) -> None:
         "restroom": {
             "prefix": "restroom_",
             "route_id": "poi_nav",
-            "max_results": 10,
+            # None — return every in-use restroom so the web filter is not limited
+            # to the nearest N; RestroomWidget caps the unfiltered list at 10.
+            "max_results": None,
             "use_waypoints": True,
             "data_file": "restroom_data.json",
         },
@@ -88,6 +90,15 @@ def load_poi_state(ctx: NavmeshWireContext) -> None:
         for cfg in poi_configs.values()
         if cfg.get("use_waypoints") and "route_id" in cfg
     )
+
+    try:
+        from ..services.kit_services.route_measure.corridor_graph_estimate import (
+            load_corridor_map,
+        )
+
+        load_corridor_map(data_dir)
+    except Exception as exc:
+        print(f"[navmesh_route] corridor_map preload skipped: {exc}")
 
 
 def _load_poi_data_file(data_dir: str | None, filename: str) -> dict:

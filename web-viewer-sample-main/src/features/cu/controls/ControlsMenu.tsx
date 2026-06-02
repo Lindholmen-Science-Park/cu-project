@@ -18,6 +18,8 @@ import chatsSvg from '@icons/map-markers/Chats.svg';
 import PanelCloseButton from './PanelCloseButton';
 import { MicButton } from '../../../components/mic/MicButton';
 import { useChat, useAppUI, useNavigation, useEnvironment } from '../../streaming/contexts';
+import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
+import { useSeatSheetForeground } from '../../streaming/hooks/useSeatSheetForeground';
 import './ControlsMenu.css';
 
 interface ControlsMenuProps {
@@ -52,8 +54,12 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const [explorePressedFlash, setExplorePressedFlash] = useState(false);
     const explorePressedFlashTimerRef = useRef<number | null>(null);
     const searchInputRef = useRef<HTMLInputElement>(null);
+    const dialogRef = useRef<HTMLDivElement>(null);
 
     const voiceSearch = useVoiceSearch(setSearchText);
+
+    const seatSheetForeground = useSeatSheetForeground();
+    useModalAccessibility(dialogRef, { enabled: !seatSheetForeground });
 
     // Clear filter text when leaving search view
     useEffect(() => {
@@ -191,11 +197,14 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
 
     return (
         <div
+            ref={dialogRef}
             id="cu-controls-menu-dialog"
             className="cu-controls-menu-frost"
             role="dialog"
             aria-modal="true"
             aria-label={isSearchOverlayOpen ? t('common.search') : t('controls.controls')}
+            aria-hidden={seatSheetForeground ? true : undefined}
+            inert={seatSheetForeground ? true : undefined}
             onClick={closeMenu}
         >
             {isSearchOverlayOpen ? (
@@ -238,7 +247,6 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                             }`}
                             title={t('controls.explore')}
                             aria-label={t('controls.exploreDescription')}
-                            aria-pressed={explorePressedFlash}
                             onClick={handleExploreClick}
                         >
                             <div className="cu-figma-action-btn-row">
@@ -342,7 +350,12 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                                 <span className="cu-controls-search-typing-dot" />
                                             </div>
                                         ) : (
-                                            <p className={`cu-controls-search-assistant-bubble-text${lastAIResponseText && lastAIResponseIsError ? ' cu-controls-search-assistant-bubble-text--error' : ''}`}>
+                                            <p
+                                                className={`cu-controls-search-assistant-bubble-text${lastAIResponseText && lastAIResponseIsError ? ' cu-controls-search-assistant-bubble-text--error' : ''}`}
+                                                role="status"
+                                                aria-live="polite"
+                                                aria-atomic="true"
+                                            >
                                                 {lastAIResponseText || t('controls.continueConversation')}
                                             </p>
                                         )}
@@ -381,11 +394,12 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                         </div>
                     )}
 
-                    <section
-                        className="cu-controls-search-section"
-                        aria-label={t('controls.searchSuggestions')}
-                    >
-                        <div className="cu-controls-search-chips" role="group">
+                    <section className="cu-controls-search-section">
+                        <div
+                            className="cu-controls-search-chips"
+                            role="group"
+                            aria-label={t('controls.searchSuggestions')}
+                        >
                             {filteredChips.length === 0 ? (
                                 <p className="cu-controls-search-chips-empty" role="status">
                                     {t('controls.noMatchingSuggestions')}
@@ -437,9 +451,14 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
             >
                 <div className="cu-controls-menu-search-shell">
                     <div className="cu-controls-menu-search-inner cu-controls-menu-search-inner--collapsed">
-                        <div
+                        <form
                             className="cu-controls-menu-search-field-row"
+                            role="search"
                             onClick={(e) => e.stopPropagation()}
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                if (searchText.trim()) submitDockSearch();
+                            }}
                         >
                             <img
                                 src={searchBarSearchSvg}
@@ -458,7 +477,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                 className="cu-controls-menu-search-filter-input"
                                 placeholder={t('controls.searchPlaceholder')}
                                 aria-label={t('common.search')}
-                                autoComplete="off"
+                                autoComplete="search"
                                 autoCorrect="off"
                                 autoCapitalize="none"
                                 spellCheck={false}
@@ -473,7 +492,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                     }
                                 }}
                             />
-                        </div>
+                        </form>
                     </div>
                     {dockSearchHasText ? (
                         <button

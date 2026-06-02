@@ -221,6 +221,13 @@
     text-align: left;
 }
 
+button.cu-lang-dropdown-option {
+    appearance: none;
+    -webkit-appearance: none;
+    font: inherit;
+    text-align: left;
+}
+
 .cu-lang-dropdown-option {
     display: flex;
     flex-direction: row;

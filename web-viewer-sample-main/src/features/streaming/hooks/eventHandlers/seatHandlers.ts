@@ -1,6 +1,24 @@
+import i18n from '../../../../i18n';
 import { sendMessage } from '../../messaging';
 import type { EventStateSetters } from './types';
-import { showTriggerNotification, scheduleSeatArrivalCelebration, schedulePoiArrival, revertWheelchairMode } from './helpers';
+import {
+    showTriggerNotification,
+    scheduleSeatArrivalCelebration,
+    schedulePoiArrival,
+    revertWheelchairMode,
+    clearPoiNavigationAfterTeleport,
+} from './helpers';
+
+function resolvePoiArrivalLabel(payload: Record<string, unknown> | undefined): string {
+    const primPath = String(payload?.primPath || '');
+    const i18nKey = String(payload?.arrivalLabelI18nKey || payload?.arrivalLabelI18n || '').trim();
+    if (i18nKey && i18n.exists(i18nKey)) {
+        return i18n.t(i18nKey);
+    }
+    const arrivalLabel = String(payload?.arrivalLabel || '').trim();
+    if (arrivalLabel) return arrivalLabel;
+    return primPath ? primPath.replace(/^.*\//, '') : 'location';
+}
 import { resolveSeatTeleportFromBirdEyeCheck } from '../../widgets/seat-navigate/seatBirdEyeTeleportRpc';
 
 export function handleSeatEvents(event: any, s: EventStateSetters): void {
@@ -69,8 +87,8 @@ export function handleSeatEvents(event: any, s: EventStateSetters): void {
 
     if (event.event_type === 'poiTeleportResult') {
         if (event.payload?.success) {
-            const primPath = event.payload?.primPath || '';
-            const label = primPath ? primPath.replace(/^.*\//, '') : 'location';
+            clearPoiNavigationAfterTeleport(s);
+            const label = resolvePoiArrivalLabel(event.payload);
             if (s.appModeRef.current === 'cu') {
                 schedulePoiArrival(s, label);
             } else {

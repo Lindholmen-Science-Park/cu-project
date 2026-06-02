@@ -14,7 +14,8 @@
     "off": "AV",
     "on": "PÅ",
     "listen": "Lyssna",
-    "stopListening": "Sluta lyssna"
+    "stopListening": "Sluta lyssna",
+    "mediaSeekPosition": "{{current}} av {{total}}"
   },
   "onboarding": {
     "ariaLabel": "Välkomstintroduktion",
@@ -144,6 +145,11 @@
     "toiletFilterNoMatch": "Inga toaletter matchar filtren.",
     "toiletEmpty": "Inga toaletter hittades. Beräknar\u2026",
     "toiletUnreachable": "Ingen väg till denna toalett.",
+    "poiRouteUnreachable": "Ingen gångväg kunde hittas till denna plats.",
+    "poiRouteErrorSuggestion": "Prova en annan plats, byt mellan gång och rullstol, eller välj en närmare entré.",
+    "quietRouteUnreachable": "Ingen gångväg kunde hittas till detta lugna område.",
+    "directionsRouteFailed": "Det gick inte att beräkna en väg för denna rutt.",
+    "directionsRouteErrorSuggestion": "Prova att byta start och mål, byt navigationsläge eller välj ett närmare mål.",
     "toiletSection": "Toalett sektion {{n}}",
     "toiletMinAway": "{{count}} min bort",
     "toiletSecAway": "{{count}} sek bort",
@@ -172,7 +178,16 @@
     "poiFeeFree": "Gratis",
     "poiFeeAmount": "{{amount}} SEK",
     "poiCleaningOnceDaily": "En g\u00e5ng per dag",
-    "poiCleaningTwiceDaily": "Tv\u00e5 g\u00e5nger per dag"
+    "poiCleaningTwiceDaily": "Tv\u00e5 g\u00e5nger per dag",
+    "poiNameRestroomWomen": "Damtoalett",
+    "poiNameRestroomMen": "Herrtoalett",
+    "poiNameRestroomUnisex": "Unisextoalett",
+    "poiNameRestroomAccessibleSingular": "tillg\u00e4nglig toalett",
+    "poiNameRestroomAccessiblePlural": "tillg\u00e4ngliga toaletter",
+    "poiNameEmergencyExit": "n\u00f6dutg\u00e5ng",
+    "poiNameKiosk": "Kiosk",
+    "poiNameElevator": "Hiss",
+    "poiNameTicketOffice": "Biljettkontor"
   },
   "people": {
     "quickSettingsTitle": "Snabbinställningar",
@@ -230,6 +245,12 @@
     "switchingOverview": "Byter till översikt\u2026",
     "goingToEntrance": "Går till arenans entré\u2026",
     "closeChat": "Stäng chatt",
+    "chatTourGuideTitle": "Virtuell reseguide",
+    "chatConfirm": "Bekräfta",
+    "chatCancel": "Avbryt",
+    "chatInputLabel": "Meddelande till reseledaren",
+    "chatInputPlaceholder": "Be mig visa dig runt\u2026 (Tryck Enter för att skicka)",
+    "chatTyping": "Reseledaren skriver",
     "viewOnly": "Endast visning",
     "resolutionAdjusting": "Justerar skärmupplösning\u2026",
     "resolutionSyncing": "Synkroniserar upplösning till {{width}}\u00d7{{height}}\u2026",
@@ -285,10 +306,15 @@
     "byFoot": "Till fots",
     "standard": "Standard",
     "wheelchair": "Rullstol",
+    "formInstructions": "Välj sektion, rad och plats i listorna, tryck sedan Hitta vägen.",
     "doesNotExist": "Plats {{id}} finns inte",
     "notAvailable": "Plats {{id}} är inte tillgänglig",
     "unreachable": "Plats {{id}} går inte att nå \u2014 ingen framkomlig väg hittades",
     "genericNotAvailable": "Platsen är inte tillgänglig",
+    "errorSuggestionNotFound": "Platsen kunde inte laddas i arenan. Välj en annan plats i listorna.",
+    "errorSuggestionNotAvailable": "Navigation till denna plats är inte tillgänglig just nu. Prova en annan plats eller byt mellan gång och rullstol.",
+    "errorSuggestionUnreachable": "Ingen gångväg hittades till platsen. Prova en annan plats, byt navigationsläge eller välj en närmare entré.",
+    "errorSuggestionGeneric": "Prova en annan plats eller ändra navigationsläge och tryck Hitta vägen igen.",
     "routeTo": "Rutt till plats {{id}}",
     "label": "Plats {{id}}",
     "sectionRowSeatLabel": "Sektion {{section}}, Rad {{row}}, Plats {{seat}}",
@@ -298,6 +324,7 @@
     "muteAudio": "Stäng av ljud för vägledning",
     "dismissArrival": "Stäng ankomstmeddelandet",
     "closeSeatRoute": "Stäng vägbeskrivning till platsen",
+    "navigationRoute": "Navigation längs gångrutt",
     "minutesLeft": "{{count}} min kvar",
     "secondsLeft": "{{count}} s kvar",
     "metersLeft": "{{count}} m kvar",
@@ -329,7 +356,13 @@
     "navApproachGeneric": "{{meters}} m kvar till målet"
   },
   "videobook": {
+    "bubbleLine1": "Titta på videoboken:",
+    "chapterMenuHint": "Välj ett kapitel från listan. Eller välj autoplay för att se hela videon.",
     "chaptersLabel": "Kapitel",
+    "openChapters": "Öppna kapitel",
+    "seek": "Sök i tidslinjen",
+    "previousChapter": "Föregående kapitel",
+    "nextChapter": "Nästa kapitel",
     "backToVideo": "Tillbaka till video",
     "backToVideoLabel": "Spelare",
     "autoplay": "Automatisk uppspelning",
@@ -366,10 +399,7 @@
       "quickAction_horseshow_info": "Berätta om Gothenburg Horse Show"
     },
     "icon_ipad": {
-      "greeting": "Titta i Videoboken",
-      "bubbleLine1": "Titta på videoboken:",
       "title": "Ankomst & Säkerhet",
-      "subtitle": "Välj ett kapitel från listan. Eller välj autoplay för att se hela videon.",
       "chapter_queues": "Köer",
       "chapter_what_can_i_bring": "Vad kan jag ta med?",
       "chapter_tickets": "Biljetter",
@@ -491,6 +521,7 @@
     }
   },
   "spatialSound": {
+    "seek": "Sök i tidslinjen",
     "label": "Rumsligt ljud",
     "settingsTitle": "Inställningar för rumsligt ljud",
     "listenButton": "Lyssna på rumsligt ljud: {{title}}",
@@ -501,17 +532,18 @@
     "unmute": "Sätt på ljudet",
     "openSettings": "Öppna ljudinställningar",
     "onboarding": {
-      "title": "Hur fungerar det?",
-      "description": "Svep åt vänster och höger för att uppleva ljudmiljön från den här platsen.",
-      "descriptionDesktop": "Klicka och dra för att uppleva ljudmiljön från den här platsen.",
-      "descLine1": "Svep åt vänster och höger för att uppleva ljudmiljön",
-      "descLine2": "från den här platsen.",
-      "descDesktopLine1": "Klicka och dra för att uppleva ljudmiljön",
-      "descDesktopLine2": "från den här platsen.",
-      "startButton": "Starta upplevelsen nu"
+      "description": "Svep åt vänster och höger\nför att uppleva ljudmiljön\nfrån den här platsen.",
+      "descriptionDesktop": "Klicka och dra\nför att uppleva ljudmiljön\nfrån den här platsen.",
+      "descLine1": "Svep åt vänster och höger",
+      "descLine2": "för att uppleva ljudmiljön",
+      "descLine3": "från den här platsen.",
+      "descDesktopLine1": "Klicka och dra",
+      "descDesktopLine2": "för att uppleva ljudmiljön",
+      "descDesktopLine3": "från den här platsen."
     }
   },
   "video360": {
+    "seek": "Sök i tidslinjen",
     "label": "360°-VIDEO",
     "settingsTitle": "Inställningar för 360°-video",
     "watchButton": "Titta på 360°-video: {{title}}",
@@ -566,5 +598,19 @@
     "previous": "Föregående bild",
     "next": "Nästa bild",
     "goToSlide": "Gå till bild {{number}}"
+  },
+  "coin": {
+    "elevatorUse": "Använd hiss",
+    "elevatorRiding": "Tar hissen…"
+  },
+  "shortcuts": {
+    "elevatorSectionA": "Hiss sektion A",
+    "sectionA.floor0": "Sektion A — Bottenvåning",
+    "sectionA.floor1": "Sektion A — Våning 1",
+    "sectionA.floor2": "Sektion A — Våning 2",
+    "sectionA.floor3": "Sektion A — Våning 3",
+    "elevatorSectionR": "Hiss sektion R",
+    "sectionR.floor1": "Sektion R — Våning 1",
+    "sectionR.floor2": "Sektion R — Våning 2"
   }
 }

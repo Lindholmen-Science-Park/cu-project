@@ -2,11 +2,17 @@ import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import i18n from '../../../../i18n';
 import { sendMessage } from '../../messaging';
 import type { RouteMeasure } from '../../types';
+import type { CameraType } from '../../types';
 import { NavigationSpot, InteractionPointDef } from '../../types';
 import { beginGeoTeleport } from '../../geoTeleport';
 import { beginViewTransition } from '../../viewTransition';
+import type { RouteErrorAnnouncement } from '../../utils/navRouteErrorMessages';
 
-export function useNavmeshCore(streamReady: boolean) {
+export function useNavmeshCore(
+    streamReady: boolean,
+    currentCamera: CameraType,
+    setCurrentCamera: (camera: CameraType) => void,
+) {
     const [navmeshActive, setNavmeshActive] = useState(false);
     const [navmeshMode, setNavmeshMode] = useState<'wheelchair' | 'walking'>('walking');
     const [navmeshBaking, setNavmeshBaking] = useState(false);
@@ -26,28 +32,55 @@ export function useNavmeshCore(streamReady: boolean) {
      * so the gate closes before Kit's confirmation arrives.
      */
     const [routeReadyByRouteId, setRouteReadyByRouteId] = useState<Record<string, boolean>>({});
+    /** Kit `navmeshRouteError` copy for POI / directions widgets (WCAG 4.1.3). */
+    const [routeErrorByRouteId, setRouteErrorByRouteId] = useState<
+        Record<string, RouteErrorAnnouncement>
+    >({});
 
-    const markRouteCalculating = useCallback((routeId: string) => {
+    const clearRouteError = useCallback((routeId: string) => {
         if (!routeId) return;
-        setRouteReadyByRouteId((prev) => {
-            if (prev[routeId] !== true) return prev;
+        setRouteErrorByRouteId((prev) => {
+            if (!prev[routeId]) return prev;
             const next = { ...prev };
             delete next[routeId];
             return next;
         });
     }, []);
 
-    const markRouteReady = useCallback((routeId: string, ready: boolean) => {
+    const setRouteError = useCallback((routeId: string, error: RouteErrorAnnouncement) => {
         if (!routeId) return;
-        setRouteReadyByRouteId((prev) => {
-            const cur = prev[routeId] === true;
-            if (cur === ready) return prev;
-            const next = { ...prev };
-            if (ready) next[routeId] = true;
-            else delete next[routeId];
-            return next;
-        });
+        setRouteErrorByRouteId((prev) => ({ ...prev, [routeId]: error }));
     }, []);
+
+    const markRouteCalculating = useCallback(
+        (routeId: string) => {
+            if (!routeId) return;
+            setRouteReadyByRouteId((prev) => {
+                if (prev[routeId] !== true) return prev;
+                const next = { ...prev };
+                delete next[routeId];
+                return next;
+            });
+            clearRouteError(routeId);
+        },
+        [clearRouteError],
+    );
+
+    const markRouteReady = useCallback(
+        (routeId: string, ready: boolean) => {
+            if (!routeId) return;
+            setRouteReadyByRouteId((prev) => {
+                const cur = prev[routeId] === true;
+                if (cur === ready) return prev;
+                const next = { ...prev };
+                if (ready) next[routeId] = true;
+                else delete next[routeId];
+                return next;
+            });
+            if (ready) clearRouteError(routeId);
+        },
+        [clearRouteError],
+    );
     const [avoidCrowds, setAvoidCrowds] = useState(false);
     const [avoidNoise, setAvoidNoise] = useState(false);
     const [pointClickCostsActive, setPointClickCostsActive] = useState(false);
@@ -60,22 +93,18 @@ export function useNavmeshCore(streamReady: boolean) {
      * Kit-side `ShortcutTraversalService` then handles the fade +
      * teleport + resume on the entrance vertex.
      *
-     * Off by default so production CU behaviour is unchanged. The CU
-     * "Prefer Elevators" setting in PreferencesGrids does not yet
-     * dispatch to Kit — wiring is a future task; the dev toggle below
-     * (`preferShortcutsActive`) covers test coverage in dev builds.
+     * Elevators in guided routes (seat / toilet / quiet zone / exit).
+     * ON by default in CU and dev; dev menu can turn OFF for testing.
      */
-    const [shortcutsActive, setShortcutsActive] = useState(false);
+    const [shortcutsActive, setShortcutsActive] = useState(true);
     /**
-     * "Prefer elevators" sub-toggle (dev-only). Mirrors the future CU
-     * preference. Effective only while `shortcutsActive` is also true.
+     * "Prefer shortcuts" sub-toggle (dev-only). Effective only while
+     * `shortcutsActive` is also true.
      *
-     * - Off (default): the composer picks the **strict shortest** of
-     *   walking and elevator routes.
-     * - On: the composer always picks the elevator route when a
-     *   **valid** hop exists (vertical filters in `ShortcutRouter`
-     *   reject basement-dip / wrong-way / same-band-dip rides), even
-     *   when walking would be shorter.
+     * - Off (default): strict shortest — walking wins unless a shortcut
+     *   hop is cheaper.
+     * - On: any feasible shortcut hop wins (vertical filters still apply),
+     *   even when walking would be shorter.
      */
     const [preferShortcutsActive, setPreferShortcutsActive] = useState(false);
     /** Dev: translucent OSM walk-graph overlay (`OsmRouteOverlayService`). */
@@ -130,6 +159,15 @@ export function useNavmeshCore(streamReady: boolean) {
         if (!streamReady) return;
         try { sendMessage('routeMeasureSet', { enabled: routeMeasureEnabled }); } catch {}
     }, [streamReady, routeMeasureEnabled]);
+
+    useEffect(() => {
+        if (!streamReady) return;
+        try {
+            sendMessage('shortcutsToggle', { active: shortcutsActive });
+        } catch { /* noop */ }
+    // Sync Kit once per stream connect; default is shortcuts ON.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: not on every toggle
+    }, [streamReady]);
 
     useEffect(() => {
         if (!streamReady) return;
@@ -239,17 +277,25 @@ export function useNavmeshCore(streamReady: boolean) {
         } catch {}
     }, [preferShortcutsActive]);
 
-    const handlePoiTeleport = useCallback((primPath: string) => {
+    const handlePoiTeleport = useCallback((primPath: string, options?: { transitionMessageKey?: string }) => {
         if (!primPath) return;
+        const msgKey = options?.transitionMessageKey || 'streaming.switchingFirstPerson';
         beginViewTransition({
             target: 'firstPerson',
-            message: i18n.t('streaming.switchingFirstPerson'),
+            message: i18n.t(msgKey),
             onFadeOutComplete: () => {
-                try { sendMessage('poiTeleport', { primPath }); } catch {}
+                try {
+                    if (currentCamera === 'bird_eye') {
+                        sendMessage('poiTeleportFromBirdEye', { primPath });
+                        setCurrentCamera('first_person');
+                    } else {
+                        sendMessage('poiTeleport', { primPath });
+                    }
+                } catch { /* stream */ }
                 console.log(`POI teleport request sent: ${primPath}`);
             },
         });
-    }, []);
+    }, [currentCamera, setCurrentCamera]);
 
     const handleGeoTeleport = useCallback(
         (lat: number, lon: number, height?: number) => {
@@ -294,6 +340,9 @@ export function useNavmeshCore(streamReady: boolean) {
         navmeshBaking, setNavmeshBaking,
         routeMeasureByRouteId, setRouteMeasureByRouteId,
         routeReadyByRouteId, setRouteReadyByRouteId,
+        routeErrorByRouteId,
+        setRouteError,
+        clearRouteError,
         markRouteCalculating, markRouteReady,
         routeMeasureEnabled,
         avoidCrowds, avoidNoise,

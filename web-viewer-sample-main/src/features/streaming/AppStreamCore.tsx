@@ -294,14 +294,19 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
             gfnPlayer.muted = true;
             gfnPlayer.play().catch(() => {});
         }
-        // Ensure the direct video element can receive focus for keyboard events
+        // Keep #remote-video out of the tab order (CU production). Dev-only WASD may focus it in StreamOnlyWindow.
         const video = document.getElementById('remote-video') as HTMLVideoElement | null;
         if (video) {
-            try { (video as any).tabIndex = 0; } catch {}
-            try { video.focus(); } catch {}
+            try {
+                video.tabIndex = -1;
+            } catch {
+                /* ignore */
+            }
             try {
                 video.play().catch((e) => console.warn('[stream] video.play() after start:', e));
-            } catch {}
+            } catch {
+                /* ignore */
+            }
         }
 
         // Log remote video stream dimensions (videoWidth / videoHeight = actual decoded stream size)

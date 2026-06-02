@@ -116,6 +116,8 @@ Markers are empty `UsdGeom.Xform` prims used as location/reference points (spawn
 #### Leaf marker detection
 `MarkerService.find_leaf_markers()` scans direct children of `/World` that are `UsdGeom.Xform` (but not `Mesh` or `Camera`) and have **no children** — matching the pattern in `restroom_layer.usda`, `player_spawnpoints_layer.usda`, etc.
 
+It also scans **leaf Xforms under `/World/NavShortcuts`** (elevator floor points from `nav_shortcuts_layer.usda`, e.g. `/World/NavShortcuts/elevator_1/floor_0`). Those are nested two levels below `/World`, so the top-level scan alone would skip them. World translation for dots/selection uses `ComputeLocalToWorldTransform` (same rule as `shortcut_router.usd_scan`); nudges still write `xformOp:translate` on the floor prim with **Edit original layer** targeting `nav_shortcuts_layer.usda`.
+
 #### Create marker
 1. User selects a target sublayer from a dropdown (populated by `list_active_sublayers()` scanning `rootLayer.subLayerPaths`).
 2. User enters a name and clicks "Place Marker" → arms placement (`arm_placement()`).
@@ -137,8 +139,8 @@ Markers are empty `UsdGeom.Xform` prims used as location/reference points (spawn
 #### Copy transform JSON (clipboard)
 When a marker is selected and **Show Markers** is on, **Copy transform JSON** asks Kit for a JSON string the browser copies to the system clipboard.
 
-1. **Default (checkbox off)** — flat JSON for non-USD consumers: `primPath`, `primName`, `location` (world translation from `ComputeLocalToWorldTransform().ExtractTranslation()`), `rotationDegWorld` (RotateXYZ degrees from the composed world rotation matrix), and a short `units` string. **No** `rotationDegPanel` in minimal mode (avoids confusion with Markers slider values on iconGroup prims).
-2. **Include full diagnostic (checkbox on)** — nested `essential` (includes `rotationDegPanel`, long `note`) plus `full` (`matrix4RowMajor`, `rotationQuaternion`, `scale`, `localXformPanel`, field notes). Use for debugging / comparing panel vs composed world.
+1. **Default (checkbox off)** — flat **CMS-ready** JSON: `primPath`, `primName`, `placement` (`mode: "transform"`, `position` from `xformOp:translate`, `rotationEulerDeg` from `xformOp:rotateXYZ` skipping `*:spin`, `offset` from `translate:offset` or `[0,0,0]`), and `units`. Paste `placement` into `content/manifests/*.json` — **not** `rotationDegWorld` (composed matrix Euler can differ, e.g. gimbal).
+2. **Include full diagnostic (checkbox on)** — same `placement` at top level, plus nested `essential` / `full` (`rotationDegWorld`, `matrix4RowMajor`, `rotationQuaternion`, `localXformPanel`, notes). Use only when debugging panel vs composed world.
 3. **Web state** — `markerCopyIncludeFullDiagnostic` in `useControlHandlers` (default `false`); reset to `false` when exiting USD edit mode.
 4. **Kit details** — `MarkerService.get_selected_marker_world_transform_json(include_full_diagnostic)`. World Euler uses `ExtractRotationMatrix` → quaternion (Shepperd/trace; `Gf.Rotation(Matrix3d)` is not bound in some Kit builds) → `Gf.Rotation(Quatd).Decompose` for X,Y,Z. Near-zero floats normalized via `_jf()` for clean JSON.
 

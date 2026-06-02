@@ -6,6 +6,8 @@ import modeWheelchairIcon from '@icons/seat-navigation/Wheelchair.svg';
 
 interface CuBottomSheetProps {
     children: React.ReactNode;
+    /** Focus-trap root — the fixed dock wrapping the sheet (WCAG keyboard). */
+    rootRef?: React.RefObject<HTMLDivElement | null>;
     /** useBottomSheet return values */
     sheetShellRef: React.RefObject<HTMLDivElement>;
     handlebarHitRef: React.RefObject<HTMLDivElement>;
@@ -33,6 +35,7 @@ interface CuBottomSheetProps {
 
 const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
     children,
+    rootRef,
     sheetShellRef,
     handlebarHitRef,
     sheetExiting,
@@ -57,8 +60,11 @@ const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
     const { t } = useTranslation();
     return (
     <div
+        ref={rootRef}
         className={`cu-seat-panel__dock${sheetExiting ? ' cu-seat-panel__dock--exiting' : ''}`}
         aria-label={t('seat.findMySeat')}
+        role="dialog"
+        aria-modal="true"
     >
         <div
             ref={sheetShellRef}

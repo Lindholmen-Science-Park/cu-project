@@ -23,7 +23,7 @@ const PanelCloseButton: React.FC<PanelCloseButtonProps> = ({
             className={className ? `cu-panel-close-btn ${className}` : 'cu-panel-close-btn'}
             onClick={onClick}
             aria-label={ariaLabel ?? t('common.close')}
-            title={title}
+            title={title ?? ariaLabel ?? t('common.close')}
         >
             <svg
                 className="cu-panel-close-btn__icon"
