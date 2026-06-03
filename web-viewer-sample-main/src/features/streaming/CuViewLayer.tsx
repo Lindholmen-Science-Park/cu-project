@@ -52,6 +52,7 @@ const CuViewLayer: React.FC = () => {
                 <ImportSettingsDialog
                     onAccept={appUI.acceptSettingsImport}
                     onDecline={appUI.declineSettingsImport}
+                    shareIncludesBookmarks={appUI.settingsImportBundle?.bookmarks != null}
                 />
             )}
 

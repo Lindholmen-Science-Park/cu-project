@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SettingsBundleV1 } from '../../../services/settingsBundle';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
@@ -53,10 +53,17 @@ function CloseXIcon(props: React.SVGProps<SVGSVGElement>) {
 export interface ImportSettingsDialogProps {
     onAccept: () => void;
     onDecline: () => void;
+    /** Shared link includes bookmark data (thumbnails omitted from URL). */
+    shareIncludesBookmarks?: boolean;
 }
 
-const ImportSettingsDialog: React.FC<ImportSettingsDialogProps> = ({ onAccept, onDecline }) => {
+const ImportSettingsDialog: React.FC<ImportSettingsDialogProps> = ({
+    onAccept,
+    onDecline,
+    shareIncludesBookmarks = false,
+}) => {
     const { t } = useTranslation();
+    const bookmarksNoteId = useId();
     const dialogRef = useRef<HTMLDivElement>(null);
     useModalAccessibility(dialogRef, { enabled: true });
 
@@ -76,7 +83,11 @@ const ImportSettingsDialog: React.FC<ImportSettingsDialogProps> = ({ onAccept, o
                 role="alertdialog"
                 aria-modal="true"
                 aria-labelledby="cu-import-settings-title"
-                aria-describedby="cu-import-settings-desc"
+                aria-describedby={
+                    shareIncludesBookmarks
+                        ? `cu-import-settings-desc ${bookmarksNoteId}`
+                        : 'cu-import-settings-desc'
+                }
             >
                 <header className="cu-import-settings-header">
                     <div className="cu-import-settings-title-row">
@@ -97,6 +108,11 @@ const ImportSettingsDialog: React.FC<ImportSettingsDialogProps> = ({ onAccept, o
                 <p id="cu-import-settings-desc" className="cu-import-settings-desc">
                     {t('settings.import.description')}
                 </p>
+                {shareIncludesBookmarks ? (
+                    <p id={bookmarksNoteId} className="sr-only">
+                        {t('settings.import.bookmarksImportNote')}
+                    </p>
+                ) : null}
                 <div className="cu-import-settings-actions">
                     <button
                         type="button"

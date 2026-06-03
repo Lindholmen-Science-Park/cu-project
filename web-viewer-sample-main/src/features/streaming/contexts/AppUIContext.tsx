@@ -7,7 +7,9 @@ import type { SettingsBundleV1, SettingsBundleWorldV1 } from '../../../services/
 import {
     applyUiPrefsFromBundle,
     peekSettingsBundleFromUrl,
+    removeLinkOnlyBookmarks,
     resetCuUiPrefsToAppDefaults,
+    snapshotBookmarkIds,
     stripSettingsBundleParamsFromWindowUrl,
 } from '../../../services/settingsBundle';
 
@@ -97,12 +99,15 @@ export function AppUIProvider({ isViewer, children }: {
     const [pendingWorldDefaultsApply, setPendingWorldDefaultsApply] = useState(false);
 
     const settingsImportConsumedRef = useRef(false);
+    /** Bookmark ids saved before a share link import dialog (decline removes link-only ids). */
+    const bookmarkIdsBeforeImportRef = useRef<Set<string> | null>(null);
     useEffect(() => {
         if (isViewer || settingsImportConsumedRef.current) return;
         if (typeof window === 'undefined') return;
         const bundle = peekSettingsBundleFromUrl(window.location.href);
         if (!bundle) return;
         settingsImportConsumedRef.current = true;
+        bookmarkIdsBeforeImportRef.current = snapshotBookmarkIds();
         setSettingsImportBundle(bundle);
     }, [isViewer]);
 
@@ -127,13 +132,21 @@ export function AppUIProvider({ isViewer, children }: {
             }
             return null;
         });
+        bookmarkIdsBeforeImportRef.current = null;
         setOnboardingVariant('minimal');
         stripSettingsBundleParamsFromWindowUrl();
     }, []);
 
     const declineSettingsImport = useCallback(() => {
+        const idsBefore = bookmarkIdsBeforeImportRef.current ?? snapshotBookmarkIds();
+        setSettingsImportBundle((bundle) => {
+            if (bundle) {
+                removeLinkOnlyBookmarks(bundle, idsBefore);
+            }
+            return null;
+        });
+        bookmarkIdsBeforeImportRef.current = null;
         resetCuUiPrefsToAppDefaults();
-        setSettingsImportBundle(null);
         setPendingWorldAfterImport(null);
         setPendingWorldDefaultsApply(true);
         setOnboardingVariant('full');

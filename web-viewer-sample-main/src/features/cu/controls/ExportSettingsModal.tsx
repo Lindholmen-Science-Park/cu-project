@@ -11,6 +11,7 @@ import { ExportSettingsTitleIcon } from './settings-icons/SettingsIcons';
 import ExportExpiryDropdown, { type ExportExpiryOptionId } from './ExportExpiryDropdown';
 import ExportShareChannelButton from './ExportShareChannelButton';
 import { EXPORT_SHARE_CHANNELS, type ExportShareChannelId } from './exportShareChannels';
+import { useBookmarks } from '../bookmarks/useBookmarks';
 import './ExportSettingsModal.css';
 
 export interface ExportSettingsModalProps {
@@ -29,15 +30,18 @@ const ExportSettingsModal: React.FC<ExportSettingsModalProps> = ({ languageCode,
     const expiryLabelId = useId();
     const expiryHintId = useId();
     const copyStatusId = useId();
+    const bookmarksHintId = useId();
+    const savedBookmarks = useBookmarks();
+    const hasBookmarks = savedBookmarks.length > 0;
 
-    const [includeBookmarks, setIncludeBookmarks] = useState(true);
+    const [includeBookmarks, setIncludeBookmarks] = useState(false);
     const [expiryOption, setExpiryOption] = useState<ExportExpiryOptionId>('24h');
     const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
     const shareUrlRef = useRef('');
 
     const shareUrl = useCallback(() => {
         const bundle = collectSettingsBundle({
-            includeBookmarks,
+            includeBookmarks: includeBookmarks && hasBookmarks,
             language: languageCode,
             world: {
                 timeOfDayMinutes: env.timeOfDayMinutes,
@@ -50,6 +54,7 @@ const ExportSettingsModal: React.FC<ExportSettingsModalProps> = ({ languageCode,
         return buildSettingsShareUrl(bundle);
     }, [
         includeBookmarks,
+        hasBookmarks,
         languageCode,
         env.timeOfDayMinutes,
         env.cameraHeight,
@@ -195,13 +200,22 @@ const ExportSettingsModal: React.FC<ExportSettingsModalProps> = ({ languageCode,
                         <input
                             type="checkbox"
                             className="cu-export-settings-check-input"
-                            checked={includeBookmarks}
+                            checked={includeBookmarks && hasBookmarks}
+                            disabled={!hasBookmarks}
+                            aria-describedby={bookmarksHintId}
                             onChange={(e) => setIncludeBookmarks(e.target.checked)}
                         />
                         <span className="cu-export-settings-check-label">
                             {t('settings.export.includeBookmarks')}
                         </span>
                     </label>
+                    <span id={bookmarksHintId} className="sr-only">
+                        {hasBookmarks
+                            ? t('settings.export.includeBookmarksHint', {
+                                  count: savedBookmarks.length,
+                              })
+                            : t('settings.export.includeBookmarksEmpty')}
+                    </span>
 
                     <div className="cu-export-settings-expiry">
                         <span id={expiryLabelId} className="cu-export-settings-expiry-label">

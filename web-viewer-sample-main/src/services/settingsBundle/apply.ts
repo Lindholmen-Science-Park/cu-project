@@ -12,8 +12,18 @@ import {
     DEFAULT_TIME_OF_DAY_MINUTES,
     THEME_STORAGE_KEY,
 } from '../../features/cu/constants';
+import { BOOKMARKS_CHANGED_EVENT, type BookmarkStorageFile } from '../../features/cu/bookmarks/bookmarkTypes';
+import { mergeImportedBookmarks } from './bookmarksImport';
 import type { SettingsBundleV1, SettingsBundleWorldV1 } from './types';
-import { writeBookmarksToStorage, writeStorageString } from './storage';
+import { writeStorageString } from './storage';
+
+function isBookmarkStorageFile(value: unknown): value is BookmarkStorageFile {
+    return (
+        value != null &&
+        typeof value === 'object' &&
+        Array.isArray((value as BookmarkStorageFile).bookmarks)
+    );
+}
 
 /** Kit / CU factory defaults for a fresh session (matches `world_state_sync_service._DEFAULTS` + SettingsPanel). */
 export const APP_DEFAULT_WORLD_V1: SettingsBundleWorldV1 = {
@@ -88,9 +98,9 @@ export function applyUiPrefsFromBundle(bundle: SettingsBundleV1): void {
     if (bundle.envVolume != null) {
         writeStorageString(CU_SETTINGS_ENV_VOLUME_KEY, String(Math.min(100, Math.max(0, bundle.envVolume))));
     }
-    if (bundle.bookmarks != null) {
-        writeBookmarksToStorage(bundle.bookmarks);
-        window.dispatchEvent(new CustomEvent('goteverse:bookmarks-imported'));
+    if (bundle.bookmarks != null && isBookmarkStorageFile(bundle.bookmarks)) {
+        mergeImportedBookmarks(bundle.bookmarks);
+        window.dispatchEvent(new CustomEvent(BOOKMARKS_CHANGED_EVENT));
     }
 }
 

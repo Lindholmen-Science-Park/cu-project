@@ -1,3 +1,5 @@
+import type { BookmarkStorageFile } from '../../features/cu/bookmarks/bookmarkTypes';
+
 /** Exported / imported CU settings payload (v1). */
 export const SETTINGS_BUNDLE_SCHEMA_VERSION = 1 as const;
 
@@ -13,8 +15,8 @@ export type SettingsBundleV1 = {
     soundEffectsEnabled?: boolean;
     envVolume?: number;
     world?: SettingsBundleWorldV1;
-    /** Raw `goteverse.cu.bookmarks.v1` document when included */
-    bookmarks?: unknown;
+    /** `goteverse.cu.bookmarks.v1` document (`version` + `bookmarks[]`) when included */
+    bookmarks?: BookmarkStorageFile;
 };
 
 export type SettingsBundleWorldV1 = {

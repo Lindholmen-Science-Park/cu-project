@@ -56,7 +56,7 @@ User-saved places in the Control Unit (CU). **Web-only** — no Kit extension. D
 - **Empty state**: large menu bookmark icon, copy, **Start exploring** (closes panel; walk icon from `@icons/seat-navigation/PersonSimpleWalk.svg`).
 - **List**: 2-column grid; card ribbon = `bookmark_flag.svg`; location row uses `Pin_scandinavium.svg` + `locationName`.
 - **Reorder mode**: pill → banner; drag whole card + 6-dot handle + L/R arrow buttons + keyboard (WCAG); `reorderBookmarks(orderedIds)`.
-- **Export**: footer button **disabled** until backend share API exists (`bookmarks.exportComingSoon` via `aria-describedby`).
+- **Export**: footer button **disabled** (`bookmarks.exportComingSoon` via `aria-describedby`). **Sharing bookmarks** is via **Settings → Export settings** → optional “Include bookmarks” (see `cu-settings-share.mdc`).
 
 ## Card tap → detail sheet
 
@@ -78,7 +78,9 @@ Follow `wcag-accessibility.mdc`. Panel/sheet/modal use `useModalAccessibility`, 
 
 ## Deferred / out of scope
 
-- Export modal + expiring share links (needs backend API)
+- Bookmarks panel footer export (still disabled; use settings share link instead)
+- Expiring share links (needs backend API; settings export expiry dropdown is UI-only)
+- Thumbnail transfer in URL share (stripped on export — see `cu-settings-share.mdc`)
 - Reorder-only thumbnail chevrons are optional; L/R buttons + drag + keyboard are required
 - Kit `viewportCaptureRequest` for HQ thumbnails (optional upgrade; same `thumbnailJpeg` field)
 
@@ -91,5 +93,6 @@ Follow `wcag-accessibility.mdc`. Panel/sheet/modal use `useModalAccessibility`, 
 ## Related topics
 
 - `map-markers.mdc`, `poi-teleport.mdc`, `route-composer.mdc` — navigation from bookmarks
+- `cu-settings-share.mdc` — export/import bundle + bookmark merge
 - `wcag-accessibility.mdc`, `localization.mdc`
 - `viewport-capture.mdc` — Kit render capture (not used for bookmark thumbs today)

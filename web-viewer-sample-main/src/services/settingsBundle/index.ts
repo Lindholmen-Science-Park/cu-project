@@ -21,3 +21,8 @@ export {
     stripSettingsBundleParamsFromWindowUrl,
 } from './encode';
 export { readUiPrefsFromStorage, readBookmarksFromStorage } from './storage';
+export {
+    mergeImportedBookmarks,
+    removeLinkOnlyBookmarks,
+    snapshotBookmarkIds,
+} from './bookmarksImport';
