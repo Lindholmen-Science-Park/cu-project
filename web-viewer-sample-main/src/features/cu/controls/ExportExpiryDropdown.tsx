@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import clockIcon from '@icons/settings/icon_clock.svg';
+import type { SettingsShareExpiryId } from '../../../services/settingsBundle/expiry';
 import './LanguageDropdown.css';
 import './ExportExpiryDropdown.css';
 import { SettingsLangCaretIcon } from './settings-icons/SettingsIcons';
 
-export type ExportExpiryOptionId = '24h' | '7d' | '30d';
+export type ExportExpiryOptionId = SettingsShareExpiryId;
 
 const EXPIRY_OPTION_IDS: readonly ExportExpiryOptionId[] = ['24h', '7d', '30d'];
 
@@ -27,20 +28,13 @@ interface ExportExpiryDropdownProps {
     onChange: (id: ExportExpiryOptionId) => void;
     /** Visible label id from parent (`aria-labelledby`). */
     labelId: string;
-    /** Screen-reader hint (e.g. feature not wired yet). */
-    describedById?: string;
 }
 
 /**
  * Export modal expiry select — same listbox pattern as LanguageDropdown / EventDropdown.
  * No backend wiring yet; local state only.
  */
-const ExportExpiryDropdown: React.FC<ExportExpiryDropdownProps> = ({
-    value,
-    onChange,
-    labelId,
-    describedById,
-}) => {
+const ExportExpiryDropdown: React.FC<ExportExpiryDropdownProps> = ({ value, onChange, labelId }) => {
     const [open, setOpen] = useState(false);
     const { t } = useTranslation();
     const triggerRef = useRef<HTMLButtonElement>(null);
@@ -189,7 +183,6 @@ const ExportExpiryDropdown: React.FC<ExportExpiryDropdownProps> = ({
                     className="cu-lang-dropdown-trigger cu-export-expiry-dropdown__trigger"
                     tabIndex={0}
                     aria-labelledby={labelId}
-                    aria-describedby={describedById}
                     aria-haspopup="listbox"
                     aria-expanded={open}
                     aria-controls={open ? listId : undefined}

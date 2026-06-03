@@ -4,6 +4,7 @@ import {
     type BookmarkEntry,
     type BookmarkStorageFile,
 } from '../../features/cu/bookmarks/bookmarkTypes';
+import { expiresAtForShareOption } from './expiry';
 import type { CollectSettingsBundleOptions, SettingsBundleV1 } from './types';
 import { SETTINGS_BUNDLE_SCHEMA_VERSION } from './types';
 import { readUiPrefsFromStorage } from './storage';
@@ -36,6 +37,7 @@ export function collectSettingsBundle(options: CollectSettingsBundleOptions): Se
         soundEffectsEnabled: ui.soundEffectsEnabled,
         envVolume: ui.envVolume,
         world: options.world,
+        expiresAt: expiresAtForShareOption(options.shareExpiry),
     };
     if (options.includeBookmarks) {
         const bookmarks = buildBookmarksSharePayload();

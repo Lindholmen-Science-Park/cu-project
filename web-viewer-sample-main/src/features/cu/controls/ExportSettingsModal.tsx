@@ -28,7 +28,6 @@ const ExportSettingsModal: React.FC<ExportSettingsModalProps> = ({ languageCode,
     useModalAccessibility(dialogRef, { enabled: true });
 
     const expiryLabelId = useId();
-    const expiryHintId = useId();
     const copyStatusId = useId();
     const bookmarksHintId = useId();
     const savedBookmarks = useBookmarks();
@@ -42,6 +41,7 @@ const ExportSettingsModal: React.FC<ExportSettingsModalProps> = ({ languageCode,
     const shareUrl = useCallback(() => {
         const bundle = collectSettingsBundle({
             includeBookmarks: includeBookmarks && hasBookmarks,
+            shareExpiry: expiryOption,
             language: languageCode,
             world: {
                 timeOfDayMinutes: env.timeOfDayMinutes,
@@ -55,6 +55,7 @@ const ExportSettingsModal: React.FC<ExportSettingsModalProps> = ({ languageCode,
     }, [
         includeBookmarks,
         hasBookmarks,
+        expiryOption,
         languageCode,
         env.timeOfDayMinutes,
         env.cameraHeight,
@@ -221,12 +222,8 @@ const ExportSettingsModal: React.FC<ExportSettingsModalProps> = ({ languageCode,
                         <span id={expiryLabelId} className="cu-export-settings-expiry-label">
                             {t('settings.export.linkExpireLabel')}
                         </span>
-                        <span id={expiryHintId} className="sr-only">
-                            {t('settings.export.expiryComingSoon')}
-                        </span>
                         <ExportExpiryDropdown
                             labelId={expiryLabelId}
-                            describedById={expiryHintId}
                             value={expiryOption}
                             onChange={setExpiryOption}
                         />

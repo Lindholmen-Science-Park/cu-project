@@ -26,3 +26,8 @@ export {
     removeLinkOnlyBookmarks,
     snapshotBookmarkIds,
 } from './bookmarksImport';
+export {
+    expiresAtForShareOption,
+    isSettingsBundleExpired,
+    type SettingsShareExpiryId,
+} from './expiry';

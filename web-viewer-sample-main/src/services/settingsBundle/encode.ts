@@ -2,6 +2,7 @@ import {
     SETTINGS_BUNDLE_QUERY_PAYLOAD,
     SETTINGS_BUNDLE_QUERY_VERSION,
 } from '../../features/cu/constants';
+import { isSettingsBundleExpired } from './expiry';
 import type { SettingsBundleV1 } from './types';
 import { SETTINGS_BUNDLE_SCHEMA_VERSION } from './types';
 
@@ -58,7 +59,15 @@ export function peekSettingsBundleFromUrl(href: string): SettingsBundleV1 | null
     if (ver !== String(SETTINGS_BUNDLE_SCHEMA_VERSION)) return null;
     const cfg = u.searchParams.get(SETTINGS_BUNDLE_QUERY_PAYLOAD);
     if (!cfg) return null;
-    return decodeSettingsBundleFromPayload(cfg);
+    const bundle = decodeSettingsBundleFromPayload(cfg);
+    if (!bundle) return null;
+    if (isSettingsBundleExpired(bundle)) {
+        if (typeof window !== 'undefined' && window.location.href === href) {
+            stripSettingsBundleParamsFromWindowUrl();
+        }
+        return null;
+    }
+    return bundle;
 }
 
 export function stripSettingsBundleParamsFromWindowUrl(): void {

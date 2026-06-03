@@ -79,7 +79,7 @@ Follow `wcag-accessibility.mdc`. Panel/sheet/modal use `useModalAccessibility`, 
 ## Deferred / out of scope
 
 - Bookmarks panel footer export (still disabled; use settings share link instead)
-- Expiring share links (needs backend API; settings export expiry dropdown is UI-only)
+- Server-side link revocation (settings export uses client `expiresAt` in bundle)
 - Thumbnail transfer in URL share (stripped on export — see `cu-settings-share.mdc`)
 - Reorder-only thumbnail chevrons are optional; L/R buttons + drag + keyboard are required
 - Kit `viewportCaptureRequest` for HQ thumbnails (optional upgrade; same `thumbnailJpeg` field)
