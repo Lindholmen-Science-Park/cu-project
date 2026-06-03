@@ -16,6 +16,16 @@ over "World"
         double3 xformOp:translate = (-4203.029447903849, 2255.534545377493, -6104.411544911045)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
     }
+
+    def Xform "Oliv" (
+        displayName = "Oliv"
+    )
+    {
+        double3 xformOp:rotateXYZ = (0, 29, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-1333.558837890625, 2262.0, -3788.55517578125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
 }
 
 over "OmniverseKit_Persp"

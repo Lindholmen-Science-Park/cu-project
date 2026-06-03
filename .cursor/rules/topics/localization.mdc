@@ -51,6 +51,9 @@ Example keys for the NPC `avatar_red`:
 - `interactions.avatar_red.greeting` — bubble greeting
 - `interactions.avatar_red.quickAction_navigate_help` — quick action label
 
+Example keys for the NPC `avatar_oliv` (greeting-only; no quick actions until chat is enabled):
+- `interactions.avatar_oliv.greeting` — proximity bubble + TTS (not a chat opener while `chatEnabled: false`)
+
 Example keys for icon `icon_ipad` (videobook):
 - `videobook.bubbleLine1` — shared proximity-bubble CTA (frontend only; not in `interactions.json`)
 - `videobook.chapterMenuHint` — shared chapter-menu hint under the title (frontend only)

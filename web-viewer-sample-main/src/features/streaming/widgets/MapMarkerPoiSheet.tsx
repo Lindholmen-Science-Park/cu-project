@@ -143,6 +143,19 @@ const MapMarkerPoiSheet: React.FC = () => {
         });
     }, [sheet, close, nav]);
 
+    // Must run on every render (before any early return) — Rules of Hooks.
+    const sheetBookmarkInput = useMemo((): BookmarkSaveInput | null => {
+        if (!sheet) return null;
+        const { title, primPath, isAdHocPin, worldPos } = sheet;
+        const pos = worldPos ? { x: worldPos.x, y: worldPos.y, z: worldPos.z } : undefined;
+        return {
+            defaultName: title,
+            primPath: isAdHocPin ? undefined : primPath || undefined,
+            worldPos: pos,
+            anchorAtPlayer: !pos && env.currentCamera === 'first_person',
+        };
+    }, [sheet, env.currentCamera]);
+
     if (!sheet) return null;
 
     const { title, spawnPoint, primPath, isAccessible, isAdHocPin, worldPos, isInsideNavmesh, useNavmeshPoiTeleport } = sheet;
@@ -163,16 +176,6 @@ const MapMarkerPoiSheet: React.FC = () => {
         ? !!worldPos
         : Boolean(primPath);
     const showWheelchairRow = !isAdHocPin && typeof isAccessible === 'boolean';
-
-    const sheetBookmarkInput = useMemo((): BookmarkSaveInput => {
-        const pos = worldPos ? { x: worldPos.x, y: worldPos.y, z: worldPos.z } : undefined;
-        return {
-            defaultName: title,
-            primPath: isAdHocPin ? undefined : primPath || undefined,
-            worldPos: pos,
-            anchorAtPlayer: !pos && env.currentCamera === 'first_person',
-        };
-    }, [title, primPath, worldPos, isAdHocPin, env.currentCamera]);
 
     return (
         <div
@@ -202,7 +205,7 @@ const MapMarkerPoiSheet: React.FC = () => {
                         {title}
                     </h2>
                     <PoiSheetHeaderActions
-                        bookmarkInput={sheetBookmarkInput}
+                        bookmarkInput={sheetBookmarkInput ?? undefined}
                         onClose={close}
                         closeAriaLabel={t('people.closePanel')}
                     />

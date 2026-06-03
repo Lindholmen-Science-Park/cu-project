@@ -180,6 +180,22 @@
       }
     },
     {
+      "id": "avatar_oliv",
+      "interactionType": "npc",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primName": "Oliv", "positionOffset": [0, 170, 0] },
+      "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
+      "npcConfig": {
+        "avatarId": "oliv",
+        "avatarName": "Oliv",
+        "avatarAsset": "Assets/Avatars/Oliv.usda",
+        "avatarPayloadMount": "AvatarModel",
+        "chatEnabled": false,
+        "greeting": "interactions.avatar_oliv.greeting",
+        "quickActions": []
+      }
+    },
+    {
       "_comment": "POI coins — engine/POI pipeline only (not CMS rich media). See coins_loader.py + coins_registry.json.",
       "id": "coin_pois",
       "interactionType": "iconGroup",
@@ -303,6 +319,29 @@
             "icon": "Pin_scandinavium.svg",
             "spawnPoint": "PlayerSpawnPoint_Red",
             "routingPrimPath": "/World/Red/PlayerSpawnPoint_Red",
+            "is_accessible": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "map_marker_oliv",
+      "label": "Oliv",
+      "interactionType": "area",
+      "category": "mapMarker",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primPath": "/World/Oliv", "positionOffset": [0, 170, 0] },
+      "trigger": { "type": "proximity", "activation": "always" },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": {
+            "title": "Oliv",
+            "style": "mapMarker",
+            "markerVariant": "pinOnly",
+            "icon": "Pin_scandinavium.svg",
+            "spawnPoint": "PlayerSpawnPoint_Oliv",
+            "routingPrimPath": "/World/Oliv/PlayerSpawnPoint_Oliv",
             "is_accessible": true
           }
         }

@@ -436,6 +436,9 @@
       "quickAction_navigate_help": "¿Cómo navego?",
       "quickAction_horseshow_info": "Cuéntame sobre el Gothenburg Horseshow"
     },
+    "avatar_oliv": {
+      "greeting": "¡Hola! Qué alegría verte por aquí."
+    },
     "icon_ipad": {
       "title": "Llegada y Seguridad",
       "chapter_queues": "Colas",

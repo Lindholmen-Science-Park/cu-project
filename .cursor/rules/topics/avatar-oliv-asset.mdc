@@ -1,0 +1,101 @@
+---
+description: Oliv NPC avatar USD — Blender Z-up export, Y-up wrapper (Oliv.usda), avatarPayloadMount child payload, textures, chatEnabled greeting-only mode, Overview map pin
+---
+
+# Oliv NPC avatar (`Oliv.usda`)
+
+Second stadium NPC guide avatar (after **Red**). Oliv is wired through the same **NPC interactions** pipeline as Red (`interactionType: "npc"`, session-layer payload + Collider, NavMesh exclusion, nearest-NPC bubble) but ships **without AI chat** until product enables it.
+
+**Interaction / bubble / map pin**: `.cursor/rules/topics/interactions-avatars.mdc`  
+**Red-specific SkelAnimation / timeline notes**: `.cursor/rules/topics/avatar-red-asset.mdc`
+
+## Where it lives
+
+| Asset | Path |
+|-------|------|
+| Scene anchor | `source/data/scenes/sublayers/avatars_layer.usda` → `def Xform "Oliv"` (translate / `rotateXYZ` only — **no** inline payload) |
+| Wrapper | `source/data/Assets/Avatars/Oliv.usda` |
+| Rig + meshes | `source/data/Assets/Avatars/Oliv/Oliv_Standing_Idle.usd` |
+| Textures | `source/data/Assets/Avatars/Oliv/textures/` (`*.jpg`, `*.png` — keep paths **relative** inside the USD so Kit resolves them from the `Oliv/` folder) |
+| Config | `source/data/interactions/engine.json` → `avatar_oliv`, `map_marker_oliv` |
+| i18n | `web-viewer-sample-main/src/i18n/locales/*.json` → `interactions.avatar_oliv.greeting` |
+| Bird-eye spawn label | `bird_eye_pin_service/constants.py` → `"PlayerSpawnPoint_Oliv": "Oliv"` |
+
+## Model pipeline (Blender → stage)
+
+1. **Export** standing idle from Blender as **Z-up** USD (`Oliv_Standing_Idle.usd`) under `Assets/Avatars/Oliv/`.
+2. **Wrapper** `Oliv.usda` — Y-up stage file (`upAxis = "Y"`, `metersPerUnit = 0.01`) that payloads the rig and applies axis correction **in the asset**, not on the scene anchor:
+
+```usda
+def Xform "World" (
+    prepend payload = @./Oliv/Oliv_Standing_Idle.usd@
+)
+{
+    double3 xformOp:rotateXYZ = (-90, 0, 0)          # Blender Z-up → Y-up
+    double3 xformOp:rotateXYZ:facing = (0, 180, 0)   # body forward vs anchor yaw
+    double3 xformOp:scale = (100, 100, 100)
+    uniform token[] xformOpOrder = ["xformOp:rotateXYZ:facing", "xformOp:rotateXYZ", "xformOp:scale"]
+}
+```
+
+3. **Do not** payload `Oliv.usda` directly on `/World/Oliv` in `avatars_layer.usda`. The interactions extension attaches the wrapper at runtime; the anchor only holds placement.
+
+### Why `avatarPayloadMount` is required
+
+`Oliv.usda` uses **`defaultPrim = "World"`** with correction xforms on that root. If Kit prepends the payload **on the scene anchor** (`/World/Oliv`), USD **flattens** the asset children into the anchor and **drops** the wrapper’s rotate/scale — the rig appears wrong (wrong scale, lying on side, wrong facing).
+
+**Fix** (same pattern as POI coins): set in `npcConfig`:
+
+```json
+"avatarPayloadMount": "AvatarModel"
+```
+
+`session_authoring.attach_npc_payload_on_mount()` creates `/World/Oliv/AvatarModel` on the **session layer** and prepends the payload there so wrapper xforms compose under the anchor. **Red** does not need this because its asset structure differs and direct anchor payload works.
+
+After changing prim names (`Olive` → `Oliv`) or mount paths, do a **full Kit restart** so session-layer overrides and click registration rebuild.
+
+### Textures and materials
+
+- Ship texture files next to the rig (`Oliv/textures/…`).
+- Re-bind materials in the DCC or in USD so references are **relative** (e.g. `@textures/eyes_brown.jpg@`), not absolute disk paths — absolute paths break on other machines and in streaming builds (same pitfall as seated crowd MDL paths; see `seated-crowd.mdc`).
+
+## Runtime behavior (vs Red)
+
+| Feature | Red (`avatar_red`) | Oliv (`avatar_oliv`) |
+|---------|-------------------|----------------------|
+| Proximity greeting + TTS | Yes | Yes |
+| Click avatar → chat | Yes (`avatar_red__chat`) | **No** — `chatEnabled: false` |
+| Click greeting bubble → chat | Yes | **No** — plain text in `NpcBubbleOverlay` |
+| `approach` walk-before-chat | Yes (3 m) | Omitted |
+| `avatarImage` / `chatBackgroundImage` | Yes | Omitted until chat is enabled |
+| `quickActions` | Two actions | `[]` |
+| Overview map pin | `map_marker_red` | `map_marker_oliv` (`pinOnly`, `routingPrimPath` → `PlayerSpawnPoint_Oliv`) |
+
+### `chatEnabled: false`
+
+- **`engine.json`**: `"chatEnabled": false` in `npcConfig`.
+- **Kit** (`expansion.py`): skips synthetic `__chat` click point (no `avatarChat.open` on pick).
+- **Web** (`NpcBubbleOverlay.tsx`, `ChatContext.tsx`): greeting remains; bubble is not a chat button; `avatarChat.open` is ignored if payload has `chatEnabled: false`.
+
+To turn chat on later: set `chatEnabled: true` (or remove the field), add `avatarImage`, `quickActions`, optional `approach`, restart Kit.
+
+## NavMesh exclusion
+
+Same stack as other NPCs with `avatarAsset`:
+
+- `attach_npc_payload` → rectangular `NavMeshVolume` Exclude under `/World/AvatarNavExclusions/Oliv` (see `avatar-red-asset.mdc` § NavMesh exclusion).
+- `_apply_navmesh_exclude_on_asset_root` with `avatarPayloadMount` resolves exclude API on `{primPath}/AvatarModel` (and `…/World` candidates) so the skinned mesh does not add walkable islands.
+
+Tune `npcConfig.collider` if the default humanoid box does not fit Oliv’s silhouette.
+
+## Adding another Blender Z-up NPC
+
+Reuse this checklist:
+
+1. Export rig USD under `Assets/Avatars/<Name>/`.
+2. Author Y-up wrapper `<Name>.usda` with axis/facing/scale ops on **`World`** defaultPrim.
+3. Anchor Xform in `avatars_layer.usda` (placement only).
+4. `engine.json` entry with `avatarAsset`, **`avatarPayloadMount": "AvatarModel"`** (or custom leaf name matching mount).
+5. i18n keys under `interactions.avatar_<id>.*`.
+6. Optional `map_marker_*` with `spawnPoint` / `routingPrimPath` for nested `PlayerSpawnPoint_<Name>`.
+7. Set `chatEnabled` explicitly if the NPC should be greeting-only.

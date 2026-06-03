@@ -37,6 +37,10 @@ def expand_npc_entry(pt: dict) -> list:
         ],
     }
 
+    chat_enabled = npc_cfg.get("chatEnabled", True)
+    if chat_enabled is False:
+        return [pt, pointer_pt]
+
     click_pt = {
         "id": f"{_id}__chat",
         "label": f"{npc_cfg.get('avatarName', _id)} Chat",

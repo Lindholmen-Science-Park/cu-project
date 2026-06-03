@@ -77,6 +77,8 @@ Key fields:
 - `"icon"` — basename of an SVG in `web-viewer-sample-main/src/features/cu/figma-export-icons/` (e.g. `Entrance.svg`, `arena.svg`, `Find seat.svg`, `Pin_scandinavium.svg`). Registered in `InteractionBoxesOverlay.tsx` via `import.meta.glob('.../figma-export-icons/*.svg')`.
 - `"spawnPoint"` — spawn point prim **leaf name** (e.g. `PlayerSpawnPoint_Foyer`) passed to `teleportToSpawnpoint` / bird-eye routing; Kit resolves nested paths such as `/World/Red/PlayerSpawnPoint_Red` when the spawn is not a direct child of `/World`.
 - `"routingPrimPath"` (optional) — full USD path used as the map-marker sheet / **Get directions** destination (`primPath` on the web). Use when `position` anchors the pin on one prim (e.g. avatar `/World/Red`) but walking routes should end at another (e.g. `.../PlayerSpawnPoint_Red`). If omitted, `primPath` defaults to the projectable `path` from Kit (same as the position prim).
+
+**Avatar NPC pins** (Red, Oliv): `map_marker_red` / `map_marker_oliv` in `engine.json` use `"markerVariant": "pinOnly"`, `"icon": "Pin_scandinavium.svg"`, `position` on `/World/Red` or `/World/Oliv`, `spawnPoint` / `routingPrimPath` on nested `PlayerSpawnPoint_<Name>` authored under the avatar when `npcConfig.avatarAsset` loads. See `interactions-avatars.mdc` and `avatar-oliv-asset.mdc`.
 - No `radiusMeters` / `radius` in trigger — skips range gating, marker is always visible when in camera view
 - `"positionOffset": [0, 300, 0]` — raises the overlay anchor above the ground-level spawn point
 

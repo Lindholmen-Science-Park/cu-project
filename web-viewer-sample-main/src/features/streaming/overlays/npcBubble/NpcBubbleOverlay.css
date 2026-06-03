@@ -82,6 +82,10 @@
   border-radius: 4px;
 }
 
+.npc-bubble-open--no-chat {
+  cursor: default;
+}
+
 .npc-bubble-text {
   flex: 0 1 auto;
   width: 100%;

@@ -61,12 +61,13 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Touch/drag look** (`touchLookDelta` + `touchLookEnd`, first-person release coast, bird-eye pan via same deltas, invert toggle) → `touch-look.mdc`
 - **POI teleportation** ("Take Me There", seats/exits/restrooms, camera_local_yaw_deg) → `poi-teleport.mdc`
 - **Red avatar asset** (Red.usda, SkelAnimation time samples, scene length alignment, runtime NavMesh Exclude cutout) → `avatar-red-asset.mdc`
+- **Oliv NPC avatar** (Blender Z-up export, Oliv.usda wrapper, `avatarPayloadMount`, `chatEnabled` greeting-only, Overview pin) → `avatar-oliv-asset.mdc`
 
 ## Interactions & Content
 
 - **Content Media System (CMS) refactor plan** (engine vs CMS data split, manifest schema, placement anchor/transform/geo, merge pipeline, `enabled`, phased rollout — **status: PLAN, pre-implementation**) → `content-media-system.mdc`
 - **Interactions framework** (spatial triggers, click detection, Collider convention, overlays, `interactions.json`; Kit code under `services/kit_services/` + `config_loader` package) → `interactions.mdc`
-- **NPC avatar interactions** (face-player rotation, chat overlay, avatar images, data-driven NPCs) → `interactions-avatars.mdc`
+- **NPC avatar interactions** (Red + Oliv, `chatEnabled`, `avatarPayloadMount`, face-player rotation, chat overlay, data-driven NPCs) → `interactions-avatars.mdc`
 - **Map markers** (bird's eye markers, spawn point teleport, projectable style) → `map-markers.mdc`
 - **CU bookmarks** (save from POI sheets, `localStorage`, browse/reorder/edit panel, stream thumbnails, directions/teleport; icons `src/icons/bookmarks/`; share via settings export link) → `bookmarks.mdc`
 - **CU settings share** (export/import `?gv=1&cfg=` bundle, UI + world + optional bookmarks, merge/decline rules, share channels) → `cu-settings-share.mdc`
