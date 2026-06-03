@@ -5,6 +5,7 @@ from typing import List
 
 from .... import usd_helpers
 from .constants import NPC_KIT_ONLY_KEYS
+from .npc_body_forward import npc_face_player_yaw_offset_deg
 
 
 def npc_config_for_web(npc_cfg: dict) -> dict:
@@ -38,18 +39,18 @@ def expand_npc_entry(pt: dict) -> list:
     }
 
     chat_enabled = npc_cfg.get("chatEnabled", True)
-    if chat_enabled is False:
-        return [pt, pointer_pt]
-
     click_pt = {
-        "id": f"{_id}__chat",
+        "id": f"{_id}__chat" if chat_enabled is not False else f"{_id}__click",
         "label": f"{npc_cfg.get('avatarName', _id)} Chat",
         "interactionType": "npc",
         "category": "interactive",
         "scene": scene,
         "position": {k: v for k, v in pos_cfg.items() if k != "positionOffset"},
         "trigger": {"type": "click", "activation": "always"},
-        "behaviors": [
+        "behaviors": [],
+    }
+    if chat_enabled is not False:
+        click_pt["behaviors"] = [
             {
                 "type": "action",
                 "actions": {
@@ -62,10 +63,12 @@ def expand_npc_entry(pt: dict) -> list:
                     ]
                 },
             }
-        ],
-    }
+        ]
     if approach_cfg:
         click_pt["approach"] = dict(approach_cfg)
+    yaw_off = npc_face_player_yaw_offset_deg(npc_cfg)
+    if yaw_off:
+        click_pt["_face_yaw_offset_deg"] = yaw_off
 
     return [pt, pointer_pt, click_pt]
 

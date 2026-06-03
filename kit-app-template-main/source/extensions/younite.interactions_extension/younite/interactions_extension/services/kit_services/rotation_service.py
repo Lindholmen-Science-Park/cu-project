@@ -20,6 +20,7 @@ class RotationService:
         prim_path: str,
         target_pos: Tuple[float, float, float],
         duration: float = 0.6,
+        yaw_offset_deg: float = 0.0,
     ) -> None:
         """Queue a smooth Y-axis rotation of ``prim_path`` toward ``target_pos``.
 
@@ -50,7 +51,7 @@ class RotationService:
 
             dx = float(target_pos[0]) - float(prim_pos[0])
             dz = float(target_pos[2]) - float(prim_pos[2])
-            end_angle = math.atan2(dx, dz)
+            end_angle = math.atan2(dx, dz) + math.radians(float(yaw_offset_deg or 0.0))
 
             diff = end_angle - start_angle
             while diff > math.pi:

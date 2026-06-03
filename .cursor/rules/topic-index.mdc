@@ -61,7 +61,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Touch/drag look** (`touchLookDelta` + `touchLookEnd`, first-person release coast, bird-eye pan via same deltas, invert toggle) → `touch-look.mdc`
 - **POI teleportation** ("Take Me There", seats/exits/restrooms, camera_local_yaw_deg) → `poi-teleport.mdc`
 - **Red avatar asset** (Red.usda, SkelAnimation time samples, scene length alignment, runtime NavMesh Exclude cutout) → `avatar-red-asset.mdc`
-- **Oliv NPC avatar** (Blender Z-up export, Oliv.usda wrapper, `avatarPayloadMount`, `chatEnabled` greeting-only, Overview pin) → `avatar-oliv-asset.mdc`
+- **Oliv NPC avatar** (full implementation record vs Red: assets, engine.json, Kit/web changes, body-forward, verification checklist) → `avatar-oliv-asset.mdc`
 
 ## Interactions & Content
 
