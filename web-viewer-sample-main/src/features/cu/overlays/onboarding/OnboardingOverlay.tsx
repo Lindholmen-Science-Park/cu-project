@@ -4,6 +4,8 @@ import { SettingsLanguageId } from '../../types';
 import { SETTINGS_LANGUAGES } from '../../constants';
 import LanguageDropdown from '../../controls/LanguageDropdown';
 import aLetterSvg from '@icons/map-markers/a_letter.svg';
+import girlAvt2Url from '@icons/onboarding/girl-avt2.svg';
+import { CU_SETTINGS_LANGUAGE_KEY } from '../../constants';
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../../../streaming/messaging';
 import { useAppUI } from '../../../streaming/contexts';
@@ -29,6 +31,7 @@ const INTERACTIVE_SELECTOR =
 const OnboardingOverlay: React.FC = () => {
     const appUI = useAppUI();
     const onDone = appUI.handleOnboardingDone;
+    const isMinimal = appUI.onboardingVariant === 'minimal';
     const { t, i18n } = useTranslation();
     useCuModalBackgroundInert(true);
     const overlayRef = useRef<HTMLDivElement>(null);
@@ -45,7 +48,14 @@ const OnboardingOverlay: React.FC = () => {
         setLanguage(id);
         const lang = SETTINGS_LANGUAGES.find((o) => o.id === id);
         sendMessage('ai.agent.setLanguage', { language: aiLanguageFor(lang?.i18nCode) });
-        if (lang?.i18nCode) i18n.changeLanguage(lang.i18nCode);
+        if (lang?.i18nCode) {
+            i18n.changeLanguage(lang.i18nCode);
+            try {
+                window.localStorage.setItem(CU_SETTINGS_LANGUAGE_KEY, lang.i18nCode);
+            } catch {
+                /* ignore */
+            }
+        }
     }, [i18n]);
 
     const handleDone = useCallback(() => {
@@ -120,7 +130,48 @@ const OnboardingOverlay: React.FC = () => {
             trigger?.focus({ preventScroll: true });
         });
         return () => cancelAnimationFrame(raf);
-    }, []);
+    }, [isMinimal]);
+
+    if (isMinimal) {
+        return (
+            <div
+                ref={overlayRef}
+                className="onboarding-overlay onboarding-overlay--minimal-link"
+                aria-label={t('onboarding.ariaLabel')}
+            >
+                <div className="onboarding-minimal-layout">
+                    <div className="onboarding-minimal-card">
+                        <h2 className="onboarding-minimal-heading">{t('onboarding.welcomeHeading')}</h2>
+                        <p className="onboarding-minimal-subheading" id="onboarding-minimal-lang-prompt">
+                            {t('onboarding.languagePrompt')}
+                        </p>
+                        <div
+                            className="onboarding-language-wrap onboarding-language-wrap--minimal"
+                            aria-labelledby="onboarding-minimal-lang-prompt"
+                        >
+                            <LanguageDropdown value={language} onChange={handleLanguageChange} />
+                        </div>
+                    </div>
+                    <div className="onboarding-minimal-avatar-wrap" aria-hidden="true">
+                        <img
+                            className="onboarding-minimal-avatar"
+                            src={girlAvt2Url}
+                            alt=""
+                            draggable={false}
+                        />
+                    </div>
+                    <button
+                        type="button"
+                        className="onboarding-cta onboarding-cta--minimal-link"
+                        onClick={handleDone}
+                    >
+                        <img className="onboarding-cta-logo" src={aLetterSvg} alt="" aria-hidden="true" draggable={false} />
+                        <span className="onboarding-cta-label">{t('onboarding.letsStartExploring')}</span>
+                    </button>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div

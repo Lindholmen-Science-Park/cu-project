@@ -1,0 +1,55 @@
+/* Export expiry select — lavender Figma trigger; reuses LanguageDropdown listbox shell */
+
+.cu-export-expiry-dropdown {
+    width: 100%;
+    max-width: 325px;
+}
+
+.cu-export-expiry-dropdown .cu-export-expiry-dropdown__trigger {
+    min-height: 48px;
+    height: 48px;
+    padding: 12px;
+    border-radius: 16px;
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    background: var(--Lighter-Purple, #d8cfff);
+    background: color-mix(in srgb, var(--Lighter-Purple, #d8cfff) 100%, transparent);
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 130%;
+}
+
+.cu-export-expiry-dropdown .cu-export-expiry-dropdown__trigger:hover {
+    border-color: rgba(33, 23, 64, 0.4);
+    background: var(--Lighter-Purple, #d8cfff);
+}
+
+.cu-export-expiry-dropdown .cu-export-expiry-dropdown__trigger-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+}
+
+.cu-export-expiry-dropdown__clock {
+    flex-shrink: 0;
+    display: block;
+    width: 20px;
+    height: 20px;
+}
+
+.cu-export-expiry-dropdown__value {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cu-export-expiry-dropdown .cu-lang-dropdown-anchor--open {
+    border-radius: 16px;
+    border-color: rgba(33, 23, 64, 0.3);
+    background: var(--Lighter-Purple, #d8cfff);
+}
+
+.cu-export-expiry-dropdown .cu-lang-dropdown-anchor--open .cu-export-expiry-dropdown__trigger {
+    background: transparent;
+}

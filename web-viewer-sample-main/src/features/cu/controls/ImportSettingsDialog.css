@@ -1,0 +1,134 @@
+.cu-import-settings-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10070;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px var(--page-edge-right) 24px var(--page-edge-left);
+    box-sizing: border-box;
+    background: var(--Dark-Purple, #351a84);
+}
+
+.cu-import-settings-dialog {
+    width: 100%;
+    max-width: min(390px, var(--page-max-width-gutter));
+    padding: 24px 20px 28px;
+    border-radius: 24px;
+    background: #fff;
+    font-family: Lexend, system-ui, sans-serif;
+    color: var(--Dark-Purple, #351a84);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+
+.cu-import-settings-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.cu-import-settings-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.cu-import-settings-gear {
+    flex-shrink: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-import-settings-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+}
+
+.cu-import-settings-close {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin: -8px -8px 0 0;
+    padding: 0;
+    border: 2px solid var(--Dark-Purple, #351a84);
+    border-radius: 50%;
+    background: #fff;
+    color: var(--Dark-Purple, #351a84);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cu-import-settings-close:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
+
+.cu-import-settings-desc {
+    margin: 0 0 24px;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.45;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-import-settings-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.cu-import-settings-btn {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 52px;
+    padding: 14px 20px;
+    border-radius: 16px;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cu-import-settings-btn-icon {
+    flex-shrink: 0;
+}
+
+.cu-import-settings-btn--primary {
+    border: none;
+    background: var(--Dark-Purple, #351a84);
+    color: #fff;
+}
+
+.cu-import-settings-btn--secondary {
+    border: 2px solid var(--Dark-Purple, #351a84);
+    background: #fff;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-import-settings-btn:focus {
+    outline: none;
+}
+
+.cu-import-settings-btn:focus-visible {
+    outline: 2px solid var(--Lemon, #dcff7d);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cu-import-settings-btn {
+        transition: none;
+    }
+}

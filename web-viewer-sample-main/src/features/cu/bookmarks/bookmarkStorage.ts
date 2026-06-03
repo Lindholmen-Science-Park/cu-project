@@ -129,6 +129,11 @@ export function deleteBookmark(id: string): boolean {
     return persistBookmarks(next);
 }
 
+/** Replace the full list (e.g. settings import merge / link-only cleanup). */
+export function replaceAllBookmarks(bookmarks: BookmarkEntry[]): boolean {
+    return persistBookmarks(bookmarks);
+}
+
 export function reorderBookmarks(orderedIds: string[]): boolean {
     const existing = loadBookmarks();
     const byId = new Map(existing.map((b) => [b.id, b]));

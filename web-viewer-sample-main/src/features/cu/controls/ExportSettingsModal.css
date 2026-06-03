@@ -1,0 +1,188 @@
+.cu-export-settings-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10060;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 93px var(--page-edge-right) 24px var(--page-edge-left);
+    box-sizing: border-box;
+    background: rgba(53, 26, 132, 0.35);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+/* Figma: 357×660, radius 24, padding/gap 16, beige + blur(20), shadow */
+.cu-export-settings-modal {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    max-width: 357px;
+    max-height: min(660px, calc(100dvh - 117px));
+    overflow: hidden;
+    box-sizing: border-box;
+    padding: 16px;
+    border-radius: 24px;
+    background: var(--Beige, #eae7e5);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+    font-family: Lexend, system-ui, sans-serif;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-export-settings-header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 48px;
+}
+
+.cu-export-settings-title-row {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.cu-export-settings-title-icon {
+    flex-shrink: 0;
+    display: block;
+    width: 20px;
+    height: 20px;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-export-settings-title {
+    margin: 0;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 24px;
+    font-weight: 500;
+    line-height: 120%;
+    letter-spacing: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-export-settings-close.cu-panel-close-btn {
+    margin: 0;
+}
+
+.cu-export-settings-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    /* Share-row box-shadow (0 2px 3px) extends past the button box; scrollport clips it without this */
+    padding-bottom: 8px;
+}
+
+.cu-export-settings-desc {
+    margin: 0;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 140%;
+    letter-spacing: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-export-settings-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 325px;
+    min-height: 44px;
+    margin: 0;
+    cursor: pointer;
+}
+
+.cu-export-settings-check-input {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    border: 1px solid var(--Dark-Purple, #351a84);
+    border-radius: 4px;
+    background: #fff;
+    accent-color: var(--Dark-Purple, #351a84);
+    cursor: pointer;
+}
+
+.cu-export-settings-check-input:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
+
+.cu-export-settings-check-label {
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-export-settings-expiry {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+    max-width: 325px;
+}
+
+.cu-export-settings-expiry-label {
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 130%;
+    letter-spacing: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+/* Share via — Figma 325×346 stack, 16px gap */
+.cu-export-settings-share-section {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    width: 100%;
+    max-width: 325px;
+    flex-shrink: 0;
+}
+
+.cu-export-settings-share-heading {
+    margin: 0;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 130%;
+    letter-spacing: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-export-settings-share-list {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cu-export-settings-share-list-item {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+}
