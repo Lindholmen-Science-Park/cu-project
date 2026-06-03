@@ -12,7 +12,7 @@ Share CU **UI prefs**, optional **3D world** snapshot, and optional **bookmarks*
 |------|------|
 | **Bundle service** | `web-viewer-sample-main/src/services/settingsBundle/` (`types`, `collect`, `apply`, `encode`, `storage`, `bookmarksImport`) |
 | **Constants** | `SETTINGS_BUNDLE_QUERY_VERSION`, `SETTINGS_BUNDLE_QUERY_PAYLOAD` in `features/cu/constants.ts` |
-| **Export UI** | `features/cu/controls/ExportSettingsModal.tsx`, `ExportShareChannelButton.tsx`, `exportShareChannels.ts`, `ExportExpiryDropdown.tsx` |
+| **Export UI** | `features/cu/controls/ExportShareModal.tsx` (shared), `ExportSettingsModal.tsx` (settings wrapper), `ExportShareChannelButton.tsx`, `exportShareChannels.ts`, `ExportExpiryDropdown.tsx` |
 | **Import UI** | `features/cu/controls/ImportSettingsDialog.tsx` |
 | **Settings shell** | `features/cu/controls/SettingsPanel.tsx` (tabs General / 3D world, export footer CTA, opens export modal as sibling — `inert` on settings while export open) |
 | **Orchestration** | `features/streaming/contexts/AppUIContext.tsx` (peek URL, accept/decline, bookmark snapshot ref) |
@@ -33,13 +33,14 @@ Share CU **UI prefs**, optional **3D world** snapshot, and optional **bookmarks*
 
 ## Bookmarks in share links
 
-- **Export** (`collect.ts`): `loadBookmarks()` → strip `thumbnailJpeg` (keeps URL short) → embed in bundle.
-- **Checkbox**: `Include bookmarks` — default **unchecked**; disabled when list empty (`useBookmarks()`).
+- **Export** (`collect.ts`): `loadBookmarks()` → strip `thumbnailJpeg` (keeps URL short) → embed in bundle when `includeBookmarks`.
+- **Settings export checkbox**: `Include bookmarks` — default **unchecked**; disabled when list empty (`useBookmarks()`).
+- **Bookmarks export** (`ExportShareModal variant="bookmarks"`): bookmarks always included; optional **Include settings** via `includeSettings` in `collect.ts`.
 - **Accept** (`mergeImportedBookmarks`): upsert by `id`; imported row wins on id collision; other local ids kept.
 - **Decline** (`removeLinkOnlyBookmarks`): remove ids present in link but **not** in snapshot taken when import dialog opens (`snapshotBookmarkIds()` in `AppUIContext`). Does not wipe unrelated local bookmarks.
 - New saves always get `crypto.randomUUID()` — id collision across users is negligible.
 
-Bookmarks panel footer export remains disabled (`bookmarks.exportComingSoon`); sharing bookmarks is via **Settings → Export settings**.
+Bookmarks panel footer opens the same `ExportShareModal` with `variant="bookmarks"`.
 
 ## Share channels (export modal)
 

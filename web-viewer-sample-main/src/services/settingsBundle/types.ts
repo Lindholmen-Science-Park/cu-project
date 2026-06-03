@@ -32,6 +32,8 @@ export type SettingsBundleWorldV1 = {
 
 export type CollectSettingsBundleOptions = {
     includeBookmarks?: boolean;
+    /** When false, only bookmarks (if requested) and expiry are exported. Defaults to true. */
+    includeSettings?: boolean;
     language: string;
     world: SettingsBundleWorldV1;
     shareExpiry: SettingsShareExpiryId;

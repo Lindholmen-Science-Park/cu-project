@@ -6,6 +6,7 @@ import bookmarkReorderUrl from '@icons/bookmarks/bookmark_reorder.svg';
 import bookmarkExportUrl from '@icons/bookmarks/bookmark_export.svg';
 import closeXUrl from '@icons/restrooms/close-x.svg';
 import { SettingsMenuListIcon } from '../controls/settings-icons/SettingsIcons';
+import ExportShareModal from '../controls/ExportShareModal';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import { useSeatSheetForeground } from '../../streaming/hooks/useSeatSheetForeground';
 import BookmarkCard from './BookmarkCard';
@@ -23,10 +24,11 @@ interface BookmarksPanelProps {
 }
 
 const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const bookmarks = useBookmarks();
     const dialogRef = useRef<HTMLDivElement>(null);
     const seatSheetForeground = useSeatSheetForeground();
+    const [exportOpen, setExportOpen] = useState(false);
 
     const [selectedBookmark, setSelectedBookmark] = useState<BookmarkEntry | null>(null);
     const [editingBookmark, setEditingBookmark] = useState<BookmarkEntry | null>(null);
@@ -51,7 +53,9 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
         else setSelectedBookmark(null);
     }, [bookmarks, selectedBookmark?.id]);
 
-    useModalAccessibility(dialogRef, { enabled: !selectedBookmark && !editingBookmark });
+    useModalAccessibility(dialogRef, {
+        enabled: !selectedBookmark && !editingBookmark && !exportOpen,
+    });
 
     const handleNavigateAway = useCallback(() => {
         setSelectedBookmark(null);
@@ -63,6 +67,11 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key !== 'Escape') return;
+            if (exportOpen) {
+                setExportOpen(false);
+                e.stopPropagation();
+                return;
+            }
             if (editingBookmark) return;
             if (selectedBookmark) {
                 setSelectedBookmark(null);
@@ -76,10 +85,11 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [editingBookmark, selectedBookmark, isReorderMode, exitReorderMode]);
+    }, [editingBookmark, selectedBookmark, isReorderMode, exitReorderMode, exportOpen]);
 
     const hasBookmarks = bookmarks.length > 0;
-    const exportDescId = 'bkm-export-coming-soon-hint';
+    const bookmarksBackgroundInert = seatSheetForeground || exportOpen;
+    const languageCode = i18n.language.split('-')[0];
     const liveRegionId = 'bkm-reorder-live';
 
     return (
@@ -90,10 +100,10 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
                 id="cu-bookmarks-dialog"
                 className="bkm-panel-frost"
                 role="dialog"
-                aria-modal="true"
+                aria-modal={exportOpen ? undefined : true}
                 aria-labelledby="cu-bookmarks-panel-title"
-                aria-hidden={seatSheetForeground ? true : undefined}
-                inert={seatSheetForeground ? true : undefined}
+                aria-hidden={bookmarksBackgroundInert ? true : undefined}
+                inert={bookmarksBackgroundInert ? true : undefined}
                 onClick={onClose}
             >
                 <header className="bkm-panel-header-bar" onClick={(e) => e.stopPropagation()}>
@@ -208,9 +218,7 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
                         <button
                             type="button"
                             className="bkm-panel-export"
-                            disabled
-                            aria-disabled="true"
-                            aria-describedby={exportDescId}
+                            onClick={() => setExportOpen(true)}
                         >
                             <img
                                 src={bookmarkExportUrl}
@@ -221,12 +229,17 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
                             />
                             <span>{t('bookmarks.exportLabel')}</span>
                         </button>
-                        <span id={exportDescId} className="sr-only">
-                            {t('bookmarks.exportComingSoon')}
-                        </span>
                     </div>
                 ) : null}
             </div>
+
+            {exportOpen ? (
+                <ExportShareModal
+                    variant="bookmarks"
+                    languageCode={languageCode}
+                    onClose={() => setExportOpen(false)}
+                />
+            ) : null}
 
             {selectedBookmark && !editingBookmark ? (
                 <>

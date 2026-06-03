@@ -204,6 +204,41 @@ export function SettingsEnvTrackDotIcon(props: React.SVGProps<SVGSVGElement>) {
     );
 }
 
+/** Settings scroll section — General (gear) */
+export function SettingsSectionGearIcon(props: React.SVGProps<SVGSVGElement>) {
+    return (
+        <svg width={24} height={24} viewBox="0 0 24 24" fill="none" aria-hidden {...props}>
+            <path
+                d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"
+                stroke="currentColor"
+                strokeWidth="1.75"
+            />
+            <path
+                d="M19.4 13.5a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.36 1H21a2 2 0 1 1 0 4h-.09c-.59 0-1.1.4-1.36 1Z"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+            />
+        </svg>
+    );
+}
+
+/** Settings scroll section — 3D world (cube) */
+export function SettingsSectionCubeIcon(props: React.SVGProps<SVGSVGElement>) {
+    return (
+        <svg width={24} height={24} viewBox="0 0 24 24" fill="none" aria-hidden {...props}>
+            <path
+                d="M12 3 19 7.5V16.5L12 21 5 16.5V7.5L12 3Z"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinejoin="round"
+            />
+            <path d="M12 3v9M12 12 19 7.5M12 12 5 7.5M12 12v9" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+        </svg>
+    );
+}
+
 /** Figma menu / list (hamburger menu) */
 export function SettingsMenuListIcon(props: React.SVGProps<SVGSVGElement>) {
     return (
@@ -248,12 +283,12 @@ export function SettingsAboutChevronIcon({ expanded, ...rest }: { expanded: bool
     );
 }
 
-/** Export modal title — purple glyph, no background (footer CTA uses lemon `export_icon.svg`). */
-export function ExportSettingsTitleIcon(props: React.SVGProps<SVGSVGElement>) {
+/** Export share modal title — purple glyph, no background (footer CTA uses lemon `export_icon.svg`). */
+export function ExportShareTitleIcon(props: React.SVGProps<SVGSVGElement>) {
     const { className, ...rest } = props;
     return (
         <svg
-            className={className ? `cu-export-settings-title-icon ${className}` : 'cu-export-settings-title-icon'}
+            className={className ? `cu-export-share-title-icon ${className}` : 'cu-export-share-title-icon'}
             width={20}
             height={20}
             viewBox="0 0 20 20"
