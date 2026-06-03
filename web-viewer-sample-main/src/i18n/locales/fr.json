@@ -669,7 +669,14 @@
     "saveChanges": "Enregistrer les modifications",
     "deleteBookmark": "Supprimer le favori",
     "exportLabel": "Exporter les favoris",
-    "exportComingSoon": "L'export arrive bientôt.",
+    "export": {
+      "title": "Exporter les favoris",
+      "description": "Exportez vos favoris et paramètres vers un autre appareil.",
+      "includeSettings": "Inclure les paramètres",
+      "includeSettingsHint": "Inclut la langue, l'apparence, le son et les préférences du monde 3D.",
+      "shareTitle": "Favoris Goteverse",
+      "shareText": "Ouvrez ce lien pour importer mes favoris Goteverse :"
+    },
     "reorderAction": "Réorganiser les favoris",
     "reorderExitAria": "Quitter le mode réorganisation",
     "reorderDragHandleAria": "Glisser pour réorganiser {{name}}",

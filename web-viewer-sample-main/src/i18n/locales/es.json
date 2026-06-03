@@ -669,7 +669,14 @@
     "saveChanges": "Guardar cambios",
     "deleteBookmark": "Eliminar marcador",
     "exportLabel": "Exportar marcadores",
-    "exportComingSoon": "La exportación estará disponible pronto.",
+    "export": {
+      "title": "Exportar marcadores",
+      "description": "Exporta tus marcadores y ajustes a otro dispositivo.",
+      "includeSettings": "Incluir ajustes",
+      "includeSettingsHint": "Incluye idioma, apariencia, sonido y preferencias del mundo 3D.",
+      "shareTitle": "Marcadores de Goteverse",
+      "shareText": "Abre este enlace para importar mis marcadores de Goteverse:"
+    },
     "reorderAction": "Reordenar marcadores",
     "reorderExitAria": "Salir del modo reordenar",
     "reorderDragHandleAria": "Arrastrar para reordenar {{name}}",

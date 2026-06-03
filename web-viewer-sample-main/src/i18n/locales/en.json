@@ -669,7 +669,14 @@
     "saveChanges": "Save changes",
     "deleteBookmark": "Delete bookmark",
     "exportLabel": "Export bookmarks",
-    "exportComingSoon": "Export is coming soon.",
+    "export": {
+      "title": "Export bookmarks",
+      "description": "Export your bookmarks & settings to another device.",
+      "includeSettings": "Include settings",
+      "includeSettingsHint": "Includes language, appearance, sound, and 3D world preferences.",
+      "shareTitle": "Goteverse bookmarks",
+      "shareText": "Open this link to import my Goteverse bookmarks:"
+    },
     "reorderAction": "Reorder bookmarks",
     "reorderExitAria": "Exit reorder mode",
     "reorderDragHandleAria": "Drag to reorder {{name}}",

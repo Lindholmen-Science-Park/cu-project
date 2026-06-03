@@ -669,7 +669,14 @@
     "saveChanges": "Spara ändringar",
     "deleteBookmark": "Ta bort bokmärke",
     "exportLabel": "Exportera bokmärken",
-    "exportComingSoon": "Export kommer snart.",
+    "export": {
+      "title": "Exportera bokmärken",
+      "description": "Exportera dina bokmärken och inställningar till en annan enhet.",
+      "includeSettings": "Inkludera inställningar",
+      "includeSettingsHint": "Inkluderar språk, utseende, ljud och 3D-världspreferenser.",
+      "shareTitle": "Goteverse-bokmärken",
+      "shareText": "Öppna länken för att importera mina Goteverse-bokmärken:"
+    },
     "reorderAction": "Ordna om bokmärken",
     "reorderExitAria": "Avsluta omordningsläge",
     "reorderDragHandleAria": "Dra för att ordna om {{name}}",

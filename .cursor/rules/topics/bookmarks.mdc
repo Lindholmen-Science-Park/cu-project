@@ -55,7 +55,7 @@ On load, legacy entries with `bodyYawDeg` migrate to `camRotY` in `bookmarkStora
 - **Empty state**: large menu bookmark icon, copy, **Start exploring** (closes panel; walk icon from `@icons/seat-navigation/PersonSimpleWalk.svg`).
 - **List**: 2-column grid; card ribbon = `bookmark_flag.svg`; location row uses `Pin_scandinavium.svg` + `locationName`.
 - **Reorder mode**: `useBookmarkReorder` — pill → banner; pointer drag + ghost + before/after drop lines; 6-dot handle + L/R arrows + keyboard (WCAG); persists via `reorderBookmarks`.
-- **Export**: footer button **disabled** (`bookmarks.exportComingSoon` via `aria-describedby`). **Sharing bookmarks** is via **Settings → Export settings** → optional “Include bookmarks” (see `cu-settings-share.mdc`).
+- **Export**: footer opens shared `ExportShareModal` (`variant="bookmarks"`); optional “Include settings”. Settings panel uses the same modal with `variant="settings"` and optional “Include bookmarks” (see `cu-settings-share.mdc`).
 
 ## Card tap → detail sheet
 

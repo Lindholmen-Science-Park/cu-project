@@ -1,4 +1,4 @@
-.cu-export-settings-backdrop {
+.cu-export-share-backdrop {
     position: fixed;
     inset: 0;
     z-index: 10060;
@@ -13,7 +13,7 @@
 }
 
 /* Figma: 357×660, radius 24, padding/gap 16, beige + blur(20), shadow */
-.cu-export-settings-modal {
+.cu-export-share-modal {
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -32,7 +32,7 @@
     color: var(--Dark-Purple, #351a84);
 }
 
-.cu-export-settings-header {
+.cu-export-share-header {
     display: flex;
     flex-shrink: 0;
     align-items: flex-start;
@@ -41,7 +41,7 @@
     min-height: 48px;
 }
 
-.cu-export-settings-title-row {
+.cu-export-share-title-row {
     display: flex;
     flex: 1;
     align-items: center;
@@ -49,7 +49,7 @@
     min-width: 0;
 }
 
-.cu-export-settings-title-icon {
+.cu-export-share-title-icon {
     flex-shrink: 0;
     display: block;
     width: 20px;
@@ -57,7 +57,7 @@
     color: var(--Dark-Purple, #351a84);
 }
 
-.cu-export-settings-title {
+.cu-export-share-title {
     margin: 0;
     font-family: Lexend, system-ui, sans-serif;
     font-size: 24px;
@@ -67,11 +67,11 @@
     color: var(--Dark-Purple, #351a84);
 }
 
-.cu-export-settings-close.cu-panel-close-btn {
+.cu-export-share-close.cu-panel-close-btn {
     margin: 0;
 }
 
-.cu-export-settings-body {
+.cu-export-share-body {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
@@ -83,7 +83,7 @@
     padding-bottom: 8px;
 }
 
-.cu-export-settings-desc {
+.cu-export-share-desc {
     margin: 0;
     font-family: Lexend, system-ui, sans-serif;
     font-size: 16px;
@@ -93,7 +93,7 @@
     color: var(--Dark-Purple, #351a84);
 }
 
-.cu-export-settings-check {
+.cu-export-share-check {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -104,7 +104,7 @@
     cursor: pointer;
 }
 
-.cu-export-settings-check-input {
+.cu-export-share-check-input {
     flex-shrink: 0;
     width: 24px;
     height: 24px;
@@ -116,12 +116,12 @@
     cursor: pointer;
 }
 
-.cu-export-settings-check-input:focus-visible {
+.cu-export-share-check-input:focus-visible {
     outline: 2px solid var(--Dark-Purple, #351a84);
     outline-offset: 2px;
 }
 
-.cu-export-settings-check-label {
+.cu-export-share-check-label {
     font-family: Lexend, system-ui, sans-serif;
     font-size: 15px;
     font-weight: 600;
@@ -130,7 +130,7 @@
     color: var(--Dark-Purple, #351a84);
 }
 
-.cu-export-settings-expiry {
+.cu-export-share-expiry {
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -139,7 +139,7 @@
     max-width: 325px;
 }
 
-.cu-export-settings-expiry-label {
+.cu-export-share-expiry-label {
     font-family: Lexend, system-ui, sans-serif;
     font-size: 17px;
     font-weight: 500;
@@ -149,7 +149,7 @@
 }
 
 /* Share via — Figma 325×346 stack, 16px gap */
-.cu-export-settings-share-section {
+.cu-export-share-via-section {
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -159,7 +159,7 @@
     flex-shrink: 0;
 }
 
-.cu-export-settings-share-heading {
+.cu-export-share-via-heading {
     margin: 0;
     font-family: Lexend, system-ui, sans-serif;
     font-size: 20px;
@@ -169,7 +169,7 @@
     color: var(--Dark-Purple, #351a84);
 }
 
-.cu-export-settings-share-list {
+.cu-export-share-via-list {
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -179,7 +179,7 @@
     list-style: none;
 }
 
-.cu-export-settings-share-list-item {
+.cu-export-share-via-list-item {
     display: flex;
     justify-content: center;
     width: 100%;

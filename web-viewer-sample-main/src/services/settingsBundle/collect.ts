@@ -25,20 +25,23 @@ function buildBookmarksSharePayload(): BookmarkStorageFile | undefined {
 }
 
 export function collectSettingsBundle(options: CollectSettingsBundleOptions): SettingsBundleV1 {
-    const ui = readUiPrefsFromStorage();
+    const includeSettings = options.includeSettings !== false;
     const bundle: SettingsBundleV1 = {
         v: SETTINGS_BUNDLE_SCHEMA_VERSION,
-        language: options.language || ui.language,
-        theme: ui.theme,
-        textSizePct: ui.textSizePct,
-        fullScreenNarration: ui.fullScreenNarration,
-        narrateTextByDefault: ui.narrateTextByDefault,
-        environmentSoundEnabled: ui.environmentSoundEnabled,
-        soundEffectsEnabled: ui.soundEffectsEnabled,
-        envVolume: ui.envVolume,
-        world: options.world,
         expiresAt: expiresAtForShareOption(options.shareExpiry),
     };
+    if (includeSettings) {
+        const ui = readUiPrefsFromStorage();
+        bundle.language = options.language || ui.language;
+        bundle.theme = ui.theme;
+        bundle.textSizePct = ui.textSizePct;
+        bundle.fullScreenNarration = ui.fullScreenNarration;
+        bundle.narrateTextByDefault = ui.narrateTextByDefault;
+        bundle.environmentSoundEnabled = ui.environmentSoundEnabled;
+        bundle.soundEffectsEnabled = ui.soundEffectsEnabled;
+        bundle.envVolume = ui.envVolume;
+        bundle.world = options.world;
+    }
     if (options.includeBookmarks) {
         const bookmarks = buildBookmarksSharePayload();
         if (bookmarks != null) bundle.bookmarks = bookmarks;
