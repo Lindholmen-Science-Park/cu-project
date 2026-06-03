@@ -306,14 +306,38 @@ Panel dismissed, in-flight navigation pill shown
 
 ### Two paired state items per kind (must always move together)
 
-To prevent silent label/UX drift, each kind has a **single combined setter**. Never touch the underlying ref/state directly from outside the hook — go through the API so both move at once:
+To prevent silent label/UX drift, each kind has a **single combined setter**. Never touch only `poiRouteDisplayLabel` (React state) or only `lastPoiDisplayNameRef` in isolation — the in-flight stream overlay reads **state** (`AppStreamConnected` → `seatNavigationOverlay.displayLabel`) while Kit arrival handlers read the **ref** (`resolveRestroomArrivalLabel` in `helpers.ts`). If they diverge, the route pill shows the correct destination but the CU arrival card falls back to **`search.findToilet`** ("Find toilets").
 
 | Kind | Combined setter | Underlying fields | What they drive |
 |---|---|---|---|
-| POI | `adoptPoiRouteTarget(routeKey, { ..., displayLabel })` | `poiRouteDisplayLabel` (state) + `lastPoiDisplayNameRef` (ref) | In-flight pill + arrival overlay text |
+| POI | **`applyPoiRouteDisplayLabel(label)`** in `usePoiNavigation.ts` | `poiRouteDisplayLabel` (state) + `lastPoiDisplayNameRef` (ref) | In-flight pill header + POI arrival overlay (`schedulePoiArrival`) |
+| POI (directions commit) | `adoptPoiRouteTarget(routeKey, { ..., displayLabel })` | same (calls `applyPoiRouteDisplayLabel` when `displayLabel` is passed) | After **Start navigation** from `MapMarkerDirectionsPanel` |
+| POI (route activation) | `forceActivatePoiRoute(..., { displayLabel })`, `forceActivatePinRoute({ title })`, `handlePoiGetDirections(..., displayName)` | same | Map-marker sheet, bird-eye pin, bookmark pin, restroom list **Get directions** |
 | Seat | `setSeatRouteSwapState({ fromSeat, displayLabel })` / `clearSeatRouteSwapState()` | `seatRouteFromSeatRef` (ref) + `seatRouteDisplayLabel` (state) | Swap-arrival suppression + in-flight pill override |
 
-The seat ref is intentionally a `ref` (not state) because `seatHandlers.ts` (`seatTeleportResult`) and `navigationHandlers.ts` (arrival paths) need to read it synchronously at event-dispatch time without re-render delays. The POI display name is also a ref for the same reason — arrival happens synchronously in handlers.
+**Seat** arrival uses a separate path: `setSeatArrivalLabel` + `scheduleSeatArrivalCelebration` (not `lastPoiDisplayNameRef`). That is why seat navigation was unaffected by the historic POI-only regression.
+
+Refs are intentional: `seatHandlers.ts`, `navigationHandlers.ts`, and `helpers.ts` read them synchronously at event-dispatch time without waiting for a re-render.
+
+#### POI arrival label resolution (`resolveRestroomArrivalLabel`)
+
+Called from `handleAutoMoveStatus` and `handleRouteArrival` when `routeId === 'poi_nav'`. Resolution order:
+
+1. `lastPoiDisplayNameRef` (trimmed) — must stay in sync via `applyPoiRouteDisplayLabel`
+2. `mapMarkerDirectionsPreviewRef.current.displayLabel` — directions panel preview survives transient `activePoiRouteId` clears
+3. Restroom search list lookup (`restroomResultsRef` + `activePoiRouteIdRef` / `lastPoiPrimPathRef`) — search-list flows only
+4. Fallback `i18n.t('search.findToilet')`
+
+Quiet-zone routes mirror this with `resolveQuietZoneArrivalLabel` + `lastQuietZoneDisplayNameRef`.
+
+#### Dual Kit events on POI arrival (do not regress)
+
+Both **`autoMoveStatus { reason: 'arrived' }`** and **`navmeshRouteArrival`** can fire for the same `poi_nav` leg. Handlers must:
+
+- **Not** clear `lastPoiDisplayNameRef` in `handleRouteArrival` before the other handler runs (only clear `lastPoiPrimPathRef` / route ids there; label ref is cleared in `clearPoiRouteState` / next route).
+- **Guard** `schedulePoiArrival` in `handleAutoMoveStatus` when `poiArrivalVisibleRef.current` is already true so a second pass cannot overwrite a good label with the `findToilet` fallback.
+
+CU arrival UI: `AppStreamSeatOverlays` — `poiArrivalVisible` + `poiArrivalLabel` (checkmark header + `seat.arrived` pill). Dev mode uses `showTriggerNotification` instead.
 
 ### Navmesh-POI variant (restroom / quiet zone)
 

@@ -448,10 +448,12 @@ For current data, wheelchair keys match the same **section / row / seat** patter
 
 Seat and POI arrival feedback is split by app mode (`appModeRef` on `EventStateSetters`). Kit sends the same events regardless of mode; the frontend event handlers branch:
 
-| Mode | Seat arrival | POI arrival (restroom, quiet zone, POI/geo teleport) |
+| Mode | Seat arrival | POI arrival (restroom, quiet zone, map pin, bookmark, map-marker POI) |
 |---|---|---|
-| **CU** | `scheduleSeatArrivalCelebration` — full-screen confetti overlay + arrival card (5 s) | `schedulePoiArrival` — top-bar arrival overlay (5 s) |
+| **CU** | `scheduleSeatArrivalCelebration` — full-screen confetti overlay + arrival card (5 s); label from `seatArrivalLabel` | `schedulePoiArrival` — top-bar arrival overlay (5 s, no confetti); label from `resolveRestroomArrivalLabel` / `resolveQuietZoneArrivalLabel` |
 | **Dev** | `showTriggerNotification` — compact bottom toast (5 s) | `showTriggerNotification` — compact bottom toast (5 s) |
+
+POI arrival title must match the in-flight route header. Use `applyPoiRouteDisplayLabel` (or `adoptPoiRouteTarget` with `displayLabel`) — never set only `poiRouteDisplayLabel` state. Details: `.cursor/rules/topics/bird-eye-route.mdc` § "Two paired state items".
 
 This prevents CU celebration overlays from appearing in dev mode and dev toasts from appearing in CU mode.
 

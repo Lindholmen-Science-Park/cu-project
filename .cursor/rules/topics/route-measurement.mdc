@@ -111,6 +111,8 @@ When auto-move is active (`_auto_move_active` flag on `_RouteInstance`), the per
 
 When any route completes (arrival or manual stop), the web sends `navigationStateSet { routeId: 'player', autoMove: false, endPos: null, endpointPath: null }` to reset the navigation orchestrator. The `endPos: null, endpointPath: null` fields are **critical** — without them, the orchestrator's `_apply_state()` still holds the old destination in `end_pos` and would silently create a new `player` route pointing to the stale endpoint. Any subsequent rebake (e.g. from a mode switch) would then recalculate and redraw this ghost route via `recalc_all_routes()`.
 
+**POI / quiet-zone arrival copy (web):** Kit fires `navmeshRouteArrival` and/or `autoMoveStatus { reason: 'arrived' }` for `poi_nav` / `quiet_zone_nav`. The CU top-bar title comes from `resolveRestroomArrivalLabel` / `resolveQuietZoneArrivalLabel` (`helpers.ts`), not from the turn-by-turn measure fields. Keep `poiRouteDisplayLabel` and `lastPoiDisplayNameRef` in sync via `applyPoiRouteDisplayLabel` in `usePoiNavigation.ts` — see `.cursor/rules/topics/bird-eye-route.mdc` § "Two paired state items".
+
 Additionally, when a `seat_nav` route is stopped, Kit also calls `stop_route("player")` to remove any stale `player` route instance and its path curve from the stage.
 
 ## Who uses it
