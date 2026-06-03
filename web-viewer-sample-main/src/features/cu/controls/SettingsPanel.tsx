@@ -117,8 +117,11 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
     const dialogRef = useRef<HTMLDivElement>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
+    const generalTabRef = useRef<HTMLButtonElement>(null);
+    const world3dTabRef = useRef<HTMLButtonElement>(null);
     const seatSheetForeground = useSeatSheetForeground();
-    useModalAccessibility(dialogRef, { enabled: !seatSheetForeground });
+    const settingsBackgroundInert = seatSheetForeground || exportOpen;
+    useModalAccessibility(dialogRef, { enabled: !settingsBackgroundInert });
 
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
@@ -190,6 +193,26 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
         setActiveAnchor(anchor);
     }, []);
 
+    const onSettingsTabListKeyDown = useCallback(
+        (e: React.KeyboardEvent<HTMLElement>) => {
+            const order: SettingsAnchor[] = ['general', 'world3d'];
+            const idx = order.indexOf(activeAnchor);
+            if (idx < 0) return;
+
+            let next: SettingsAnchor | null = null;
+            if (e.key === 'ArrowRight') next = order[(idx + 1) % order.length];
+            else if (e.key === 'ArrowLeft') next = order[(idx - 1 + order.length) % order.length];
+            else if (e.key === 'Home') next = order[0];
+            else if (e.key === 'End') next = order[order.length - 1];
+            else return;
+
+            e.preventDefault();
+            switchAnchor(next);
+            (next === 'general' ? generalTabRef : world3dTabRef).current?.focus({ preventScroll: true });
+        },
+        [activeAnchor, switchAnchor],
+    );
+
     const onTextSizeInput = (e: React.ChangeEvent<HTMLInputElement>) => {
         const v = Number(e.target.value);
         if (Number.isFinite(v)) setTextSizePct(Math.min(115, Math.max(85, v)));
@@ -210,6 +233,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
     const useDarkFrost = !isSettingsLightMode && activeAnchor !== 'world3d';
 
     return (
+        <>
         <div
             ref={dialogRef}
             id="cu-settings-dialog"
@@ -217,11 +241,11 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 activeAnchor === 'world3d' ? ' cu-settings-frost--world3d-tab' : ''
             } cu-settings-frost--scroll`}
             role="dialog"
-            aria-modal="true"
+            aria-modal={exportOpen ? undefined : true}
             aria-labelledby="cu-settings-panel-title"
             aria-label={t('settings.title')}
-            aria-hidden={seatSheetForeground ? true : undefined}
-            inert={seatSheetForeground ? true : undefined}
+            aria-hidden={settingsBackgroundInert ? true : undefined}
+            inert={settingsBackgroundInert ? true : undefined}
             onClick={onClose}
         >
             <header className="cu-settings-header-bar" onClick={(e) => e.stopPropagation()}>
@@ -242,8 +266,14 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         <SettingsMenuListIcon />
                     </button>
                 </div>
-                <nav className="cu-settings-anchor-nav" role="tablist" aria-label={t('settings.sectionNav')}>
+                <nav
+                    className="cu-settings-anchor-nav"
+                    role="tablist"
+                    aria-label={t('settings.sectionNav')}
+                    onKeyDown={onSettingsTabListKeyDown}
+                >
                     <button
+                        ref={generalTabRef}
                         type="button"
                         id="cu-settings-tab-general"
                         role="tab"
@@ -256,6 +286,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         {t('settings.tabGeneral')}
                     </button>
                     <button
+                        ref={world3dTabRef}
                         type="button"
                         id="cu-settings-tab-world3d"
                         role="tab"
@@ -554,14 +585,15 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 </button>
             </footer>
             </div>
-
-            {exportOpen && (
-                <ExportSettingsModal
-                    languageCode={languageCode}
-                    onClose={() => setExportOpen(false)}
-                />
-            )}
         </div>
+
+        {exportOpen ? (
+            <ExportSettingsModal
+                languageCode={languageCode}
+                onClose={() => setExportOpen(false)}
+            />
+        ) : null}
+        </>
     );
 };
 

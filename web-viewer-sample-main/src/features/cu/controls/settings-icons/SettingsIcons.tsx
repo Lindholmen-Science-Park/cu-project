@@ -247,3 +247,25 @@ export function SettingsAboutChevronIcon({ expanded, ...rest }: { expanded: bool
         </svg>
     );
 }
+
+/** Export modal title — purple glyph, no background (footer CTA uses lemon `export_icon.svg`). */
+export function ExportSettingsTitleIcon(props: React.SVGProps<SVGSVGElement>) {
+    const { className, ...rest } = props;
+    return (
+        <svg
+            className={className ? `cu-export-settings-title-icon ${className}` : 'cu-export-settings-title-icon'}
+            width={20}
+            height={20}
+            viewBox="0 0 20 20"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden
+            {...rest}
+        >
+            <path
+                d="M12 0C11.3363 0 10.8 0.53625 10.8 1.2C10.8 1.86375 11.3363 2.4 12 2.4H15.1013L7.54875 9.9525C7.08 10.4213 7.08 11.1825 7.54875 11.6513C8.0175 12.12 8.77875 12.12 9.2475 11.6513L16.8 4.09875V7.2C16.8 7.86375 17.3363 8.4 18 8.4C18.6638 8.4 19.2 7.86375 19.2 7.2V1.2C19.2 0.53625 18.6638 0 18 0H12ZM3 3.6C1.3425 3.6 0 4.9425 0 6.6V16.2C0 17.8575 1.3425 19.2 3 19.2H12.6C14.2575 19.2 15.6 17.8575 15.6 16.2V13.2C15.6 12.5363 15.0638 12 14.4 12C13.7363 12 13.2 12.5363 13.2 13.2V16.2C13.2 16.53 12.93 16.8 12.6 16.8H3C2.67 16.8 2.4 16.53 2.4 16.2V6.6C2.4 6.27 2.67 6 3 6H6C6.66375 6 7.2 5.46375 7.2 4.8C7.2 4.13625 6.66375 3.6 6 3.6H3Z"
+                fill="currentColor"
+            />
+        </svg>
+    );
+}

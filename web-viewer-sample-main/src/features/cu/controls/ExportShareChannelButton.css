@@ -1,0 +1,37 @@
+.cu-export-share-channel-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 325px;
+    height: 48px;
+    margin: 0;
+    padding: 14px 16px;
+    border: none;
+    border-radius: 32px;
+    background: var(--Off-white, #f6f6f6);
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.25);
+    font-family: Lexend, system-ui, sans-serif;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cu-export-share-channel-btn__icon {
+    flex-shrink: 0;
+    display: block;
+}
+
+.cu-export-share-channel-btn__label {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-export-share-channel-btn:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
