@@ -218,19 +218,32 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
             # local rotateXYZ / rotateYXZ via TeleportService.
             spawn_translate, spawn_rotate, _rot_type = tp._read_spawn_point_transform(prim)
             body_yaw_deg = float(spawn_rotate[1])
-
-            ok = tp.teleport_to_coordinates(
-                float(spawn_translate[0]),
-                float(spawn_translate[1]),
-                float(spawn_translate[2]),
-                world_body_yaw_deg=body_yaw_deg,
+            from younite.usd_viewer_stage_core_extension.services.core_services.geo_coordinate_service import (
+                GeoCoordinateService,
             )
+            from younite.navmesh_route_extension.services.kit_services.coin_teleport_guard import (
+                suppress_coins_for_teleport,
+            )
+
+            with suppress_coins_for_teleport(stage):
+                tx, ty, tz = GeoCoordinateService._snap_scene_xyz(
+                    float(spawn_translate[0]),
+                    float(spawn_translate[1]),
+                    float(spawn_translate[2]),
+                )
+
+                ok = tp.teleport_to_coordinates(
+                    tx,
+                    ty,
+                    tz,
+                    world_body_yaw_deg=body_yaw_deg,
+                )
             if not ok:
                 raise RuntimeError("teleport_to_coordinates returned False")
 
             print(
                 f"[navmesh_route] POI teleport to {prim_path} at "
-                f"({spawn_translate[0]:.1f}, {spawn_translate[1]:.1f}, {spawn_translate[2]:.1f}), "
+                f"({tx:.1f}, {ty:.1f}, {tz:.1f}), "
                 f"yaw={body_yaw_deg:.1f}°"
             )
             from younite.messaging_core_extension.message_utils import dispatch_to_events2

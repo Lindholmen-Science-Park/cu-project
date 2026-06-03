@@ -109,8 +109,7 @@ class MessagingCoreExtension(omni.ext.IExt):
             # Ambient sound emitters (published by sound_emitter_extension,
             # folded into worldStateSync via WorldStateSyncService).
             "soundEmittersStatus",
-            # Player pose for 3D ambient audio (position + forward/up),
-            # throttled and gated on the emitter list being non-empty.
+            # Player pose for ambient audio + CU bookmarks (position, basis, view angles, ~20 Hz).
             "playerPose",
             # Walking vs wheelchair NavMesh diff visibility ack (dev Scene menu)
             "accessibilityDiffStatus",
@@ -120,6 +119,13 @@ class MessagingCoreExtension(omni.ext.IExt):
             "seatDirectionsResolved",
             # Seat teleport preflight from bird-eye (validate before fade)
             "seatTeleportFromBirdEyeCheckResult",
+            # GeoCoordinateService RPC (WGS84 ↔ USD, prim spawn lookup, ground snap).
+            # Not used by CU bookmarks — those store OV worldPos + view angles only.
+            "usdToLatlonResult",
+            "latlonToUsdResult",
+            "primWorldPositionResult",
+            "poiSpawnPositionResult",
+            "sceneGroundSnapResult",
             # Dev-only media CMS (web admin panel)
             "devMediaRegistryResponse",
             "devLocaleJsonWriteResult",

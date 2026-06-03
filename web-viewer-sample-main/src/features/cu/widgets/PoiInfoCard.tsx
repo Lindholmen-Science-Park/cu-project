@@ -38,8 +38,8 @@ export interface PoiInfoCardProps {
     onClose: () => void;
     /** Teleport to another floor (NavShortcuts spawn); used for elevator coins only. */
     onElevatorRide?: (primPath: string) => void;
+    /** Save-time Kit hints (coin POI world position). */
     xformId?: string;
-    coinType?: string;
     primPath?: string;
 }
 
@@ -71,7 +71,6 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({
     onClose,
     onElevatorRide,
     xformId,
-    coinType,
     primPath,
 }) => {
     const { t } = useTranslation();
@@ -118,14 +117,12 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({
 
     const bookmarkInput = useMemo((): BookmarkSaveInput => ({
         defaultName: title,
-        anchorAtPlayer: true,
         poiType,
-        xformId,
-        coinType,
         primPath,
+        xformId,
         displayName,
         metadata: metadata ?? undefined,
-    }), [title, poiType, xformId, coinType, primPath, displayName, metadata]);
+    }), [title, poiType, primPath, xformId, displayName, metadata]);
 
     return (
         <div

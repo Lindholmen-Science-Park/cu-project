@@ -10,8 +10,15 @@ import './SaveBookmarkModal.css';
 
 const SaveBookmarkModal: React.FC = () => {
     const { t } = useTranslation();
-    const { saveModalOpen, draftName, setDraftName, closeSaveModal, confirmSave, saveError } =
-        useBookmarkSave();
+    const {
+        saveModalOpen,
+        saveInProgress,
+        draftName,
+        setDraftName,
+        closeSaveModal,
+        confirmSave,
+        saveError,
+    } = useBookmarkSave();
     const panelRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
 
@@ -111,7 +118,7 @@ const SaveBookmarkModal: React.FC = () => {
                             </p>
                         ) : null}
                     </div>
-                    <button type="submit" className="bkm-save-panel__save">
+                    <button type="submit" className="bkm-save-panel__save" disabled={saveInProgress}>
                         <img
                             src={bookmarkCheckmarkUrl}
                             alt=""

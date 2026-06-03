@@ -8,8 +8,9 @@ Phase 0 / Chrome "Explore in 3D" pipeline:
   without silently failing (PlayerSpawnPoint_01 world translate — see player_spawnpoints_layer.usda).
 
 Ellipsoid / georeference height rarely matches authored mesh ground. After lat/lon → (x,y,z),
-we gather PhysX + tight + loose NavMesh Y candidates, drop implausible lows (tunnels), pick the
-closest to reference ground height, else fall back to max(raw, default spawn Y); then a small lift.
+we gather PhysX (multi-pass, skipping interaction pick colliders) + NavMesh Y candidates,
+drop implausible lows (tunnels), pick walkable height (elevated references snap to floor under XZ),
+then a small lift. Used by pin teleport, POI teleport, and geo teleports.
 """
 
 from __future__ import annotations
@@ -97,9 +98,17 @@ def _hit_prim_path_lower(hit) -> str:
     return ""
 
 
+def _is_ephemeral_pick_collider_hit(path_l: str) -> bool:
+    """Interaction extension pick cubes (UsdGeom Cube named Collider) are not walkable ground."""
+    return bool(path_l) and path_l.endswith("/collider")
+
 
 def _physx_ground_y_from_above(x: float, z: float, player_path: str) -> Optional[float]:
-    """Shoot downward from high Y; skip player capsule and Cesium tile colliders (often below city mesh)."""
+    """Raycast down from high Y; skip player, Cesium tiles, and interaction pick colliders.
+
+    Uses multi-pass raycasts (restart below each skipped hit) so a POI pick cube or
+  3D marker mesh above the pavement does not become the teleport floor.
+    """
     try:
         import omni.physx
         import carb._carb as _carb_c
@@ -108,26 +117,73 @@ def _physx_ground_y_from_above(x: float, z: float, player_path: str) -> Optional
         if not sqi:
             return None
 
-        origin = _carb_c.Float3(float(x), float(_RAY_START_Y_CM), float(z))
         direction = _carb_c.Float3(0.0, -1.0, 0.0)
-        hit = sqi.raycast_closest(origin, direction, float(_RAY_MAX_DIST_CM), True)
-        if not hit or not hit.get("hit", False):
-            return None
+        player_l = player_path.lower()
+        ground_ys: list[float] = []
+        ray_y = float(_RAY_START_Y_CM)
+        max_passes = 8
 
-        path_l = _hit_prim_path_lower(hit)
-        if player_path.lower() in path_l:
-            return None
-        if "cesium" in path_l:
-            return None
+        for _ in range(max_passes):
+            origin = _carb_c.Float3(float(x), ray_y, float(z))
+            hit = sqi.raycast_closest(origin, direction, float(_RAY_MAX_DIST_CM), True)
+            if not hit or not hit.get("hit", False):
+                break
 
-        hit_pos = hit.get("position")
-        if hit_pos is None:
+            path_l = _hit_prim_path_lower(hit)
+            hit_pos = hit.get("position")
+            if hit_pos is None or not hasattr(hit_pos, "__getitem__") or len(hit_pos) < 2:
+                break
+            hit_y = float(hit_pos[1])
+
+            skip = player_l in path_l or "cesium" in path_l or _is_ephemeral_pick_collider_hit(path_l)
+            if not skip and hit_y >= float(_REASONABLE_Y_MIN_CM):
+                ground_ys.append(hit_y)
+
+            ray_y = hit_y - 100.0
+            if ray_y < -100_000.0:
+                break
+
+        if not ground_ys:
             return None
-        if hasattr(hit_pos, "__getitem__") and len(hit_pos) >= 2:
-            return float(hit_pos[1])
-        return None
+        return min(ground_ys)
     except Exception:
         return None
+
+
+def _select_ground_candidate(
+    candidates: list[tuple[str, float]],
+    y_raw: float,
+    ref_y: float,
+) -> tuple[str, float]:
+    """Pick walkable Y from PhysX + NavMesh probes (handles elevated reference points)."""
+    if not candidates:
+        return ("fallback", max(y_raw, ref_y))
+
+    navmesh = [(s, y) for s, y in candidates if s.startswith("navmesh")]
+    physx = [(s, y) for s, y in candidates if s == "physx"]
+
+    y_auth = float(y_raw)
+
+    # Elevated anchor (sign, pin in air): walkable near exterior grade, not the highest
+    # navmesh deck tucked under the marker (max(below) was landing ~70 cm too high).
+    if y_auth > ref_y + 80.0 and navmesh:
+        floor_band = [
+            y
+            for _, y in navmesh
+            if y <= y_auth + 150.0 and y >= ref_y - 500.0
+        ]
+        if floor_band:
+            y_floor = min(floor_band, key=lambda y: abs(y - ref_y))
+            return ("navmesh_exterior_floor", y_floor)
+
+    if physx and navmesh:
+        y_px = physx[0][1]
+        y_nm_best = max(y for _, y in navmesh)
+        if y_px > y_nm_best + 100.0 and y_auth > y_nm_best + 50.0:
+            candidates = [c for c in candidates if c[0] != "physx"]
+
+    target_y = max(y_auth, ref_y)
+    return min(candidates, key=lambda t: abs(t[1] - target_y))
 
 
 def snap_geo_scene_position_to_ground(
@@ -174,14 +230,12 @@ def snap_geo_scene_position_to_ground(
     if y_nm_loose is not None and y_nm_loose >= float(_REASONABLE_Y_MIN_CM):
         candidates.append(("navmesh_loose", float(y_nm_loose)))
 
-    target_y = max(y_raw, ref_y)
-
     if candidates:
-        source, y_best = min(candidates, key=lambda t: abs(t[1] - target_y))
+        source, y_best = _select_ground_candidate(candidates, y_raw, ref_y)
         if not quiet:
             print(
                 f"[geo_teleport_transform] ground snap chose {source} among {len(candidates)} "
-                f"candidate(s); y_hit={y_best:.1f} (target≈{target_y:.1f})"
+                f"candidate(s); y_hit={y_best:.1f} (raw_y={y_raw:.1f})"
             )
         return _apply_lift(y_best, source)
 

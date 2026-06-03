@@ -234,6 +234,58 @@ class ViewSwitcher:
                 )
                 return False
 
+    async def async_ensure_fp_for_directions(
+        self,
+        spawn_point: str,
+        *,
+        dispatch_ready: bool = True,
+        preserve_player_pose: bool = False,
+    ) -> bool:
+        """Prepare FP for directions without moving the player when requested.
+
+        Bookmark / pin directions from an already-walking first-person view
+        must not call :meth:`async_first_person_enter` with an empty spawn:
+        that restores the consumed FP snapshot (teleport + rotation) before
+        the route handler also snaps body yaw to the preview polyline.
+        Bird-eye flows pass ``preserve_player_pose=False`` and keep the full
+        enter path (LOD, spawn or stored FP, settle frames).
+        """
+        if not preserve_player_pose:
+            return await self.async_first_person_enter(
+                spawn_point, dispatch_ready=dispatch_ready
+            )
+
+        from ....first_person_navmesh_bridge import (
+            await_first_person_navmesh_prepare,
+        )
+
+        svc = self._svc
+        cam = svc.camera
+        if cam is None:
+            return False
+
+        import omni.kit.app as kit_app
+
+        async with self._fp_enter_lock:
+            try:
+                cam._apply_view_type("firstPerson")
+                await await_first_person_navmesh_prepare()
+                for _ in range(STREAM_SETTLE_FRAMES):
+                    await kit_app.get_app().next_update_async()
+                if dispatch_ready:
+                    svc.dispatch_view_transition_ready(
+                        "firstPerson", True, "", spawn_point=spawn_point or ""
+                    )
+                return True
+            except Exception as e:
+                svc.dispatch_view_transition_ready(
+                    "firstPerson",
+                    False,
+                    str(e),
+                    spawn_point=spawn_point or "",
+                )
+                return False
+
     async def async_non_fp_view_switch(
         self, view_type: str, spawn_point: str
     ) -> None:

@@ -1,11 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useControl, useEnvironment, useNavigation } from '../contexts';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sendMessage } from '../messaging';
 import { beginViewTransition } from '../viewTransition';
 import PoiSheetHeaderActions from '../../cu/bookmarks/PoiSheetHeaderActions';
-import type { BookmarkSaveInput } from '../../cu/bookmarks/bookmarkTypes';
 import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
 import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
 import './RestroomWidget.css';
@@ -164,16 +163,6 @@ const MapMarkerPoiSheet: React.FC = () => {
         : Boolean(primPath);
     const showWheelchairRow = !isAdHocPin && typeof isAccessible === 'boolean';
 
-    const sheetBookmarkInput = useMemo((): BookmarkSaveInput => {
-        const pos = worldPos ? { x: worldPos.x, y: worldPos.y, z: worldPos.z } : undefined;
-        return {
-            defaultName: title,
-            primPath: isAdHocPin ? undefined : primPath || undefined,
-            worldPos: pos,
-            anchorAtPlayer: !pos && env.currentCamera === 'first_person',
-        };
-    }, [title, primPath, worldPos, isAdHocPin, env.currentCamera]);
-
     return (
         <div
             className="cu-restroom-widget cu-restroom-widget--sheet-open"
@@ -202,7 +191,7 @@ const MapMarkerPoiSheet: React.FC = () => {
                         {title}
                     </h2>
                     <PoiSheetHeaderActions
-                        bookmarkInput={sheetBookmarkInput}
+                        showBookmark={false}
                         onClose={close}
                         closeAriaLabel={t('people.closePanel')}
                     />

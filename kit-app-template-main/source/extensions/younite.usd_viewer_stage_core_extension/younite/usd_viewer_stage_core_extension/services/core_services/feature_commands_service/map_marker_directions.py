@@ -135,8 +135,27 @@ class MapMarkerDirectionsHandler:
             # composed, so the user fades into a scene with the path
             # visible. On failure we still dispatch ready below so the
             # user never gets stuck on a black screen.
-            fp_ok = await svc.async_first_person_enter(
-                start_spawn, dispatch_ready=False
+            #
+            # When already in FP with no spawn override (bookmark / pin
+            # from the POI panel), do not restore the consumed FP snapshot
+            # or snap body yaw to the preview polyline — that caused a
+            # wrong turn that corrected only after waypoints arrived.
+            cam = svc.camera
+            preserve_fp_view = False
+            if (
+                cam is not None
+                and start_pos is None
+                and not (start_spawn or "").strip()
+            ):
+                preserve_fp_view = (
+                    str(getattr(cam, "_current_view_type", "") or "")
+                    == "firstPerson"
+                )
+
+            fp_ok = await svc.async_ensure_fp_for_directions(
+                start_spawn,
+                dispatch_ready=False,
+                preserve_player_pose=preserve_fp_view,
             )
             if not fp_ok:
                 return
@@ -200,10 +219,11 @@ class MapMarkerDirectionsHandler:
                 [list(p) for p in composed.polyline]
             )
 
-            self._apply_start_rotation(
-                start_pos=start_pos,
-                initial_yaw_deg=initial_yaw_deg,
-            )
+            if not preserve_fp_view:
+                self._apply_start_rotation(
+                    start_pos=start_pos,
+                    initial_yaw_deg=initial_yaw_deg,
+                )
 
             # Hand off to the orchestrator-driven route pipeline. From
             # here on the route lives on the *exact* same lifecycle as

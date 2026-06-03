@@ -153,6 +153,11 @@
     outline-offset: 2px;
 }
 
+.bkm-save-panel__save:disabled {
+    cursor: wait;
+    opacity: 0.85;
+}
+
 .bkm-save-panel__save-icon {
     display: block;
     width: 22px;

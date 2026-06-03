@@ -8,10 +8,52 @@ import {
     type BookmarkStorageFile,
 } from './bookmarkTypes';
 
-function normalizeEntry(raw: BookmarkEntry): BookmarkEntry {
+/** Pre-rotation-migration entries stored `bodyYawDeg` instead of `camRotY`. */
+type StoredBookmarkRaw = BookmarkEntry & { bodyYawDeg?: number };
+
+function normalizeEntry(raw: StoredBookmarkRaw): BookmarkEntry {
     return {
-        ...raw,
+        id: raw.id,
+        name: raw.name,
+        createdAt: raw.createdAt,
+        kind: raw.kind,
         locationName: raw.locationName?.trim() || DEFAULT_BOOKMARK_LOCATION_NAME,
+        thumbnailJpeg: raw.thumbnailJpeg,
+        worldPos: raw.worldPos
+            ? {
+                  x: raw.worldPos.x,
+                  y: raw.worldPos.y,
+                  z: raw.worldPos.z,
+              }
+            : undefined,
+        bodyRotX:
+            typeof raw.bodyRotX === 'number' && Number.isFinite(raw.bodyRotX)
+                ? raw.bodyRotX
+                : undefined,
+        bodyRotY:
+            typeof raw.bodyRotY === 'number' && Number.isFinite(raw.bodyRotY)
+                ? raw.bodyRotY
+                : undefined,
+        bodyRotZ:
+            typeof raw.bodyRotZ === 'number' && Number.isFinite(raw.bodyRotZ)
+                ? raw.bodyRotZ
+                : undefined,
+        camRotX:
+            typeof raw.camRotX === 'number' && Number.isFinite(raw.camRotX)
+                ? raw.camRotX
+                : undefined,
+        camRotY:
+            typeof raw.camRotY === 'number' && Number.isFinite(raw.camRotY)
+                ? raw.camRotY
+                : typeof raw.bodyYawDeg === 'number' && Number.isFinite(raw.bodyYawDeg)
+                  ? raw.bodyYawDeg
+                  : undefined,
+        poiType: raw.poiType,
+        xformId: raw.xformId,
+        coinType: raw.coinType,
+        primPath: raw.primPath?.trim() || undefined,
+        displayName: raw.displayName,
+        metadata: raw.metadata,
     };
 }
 

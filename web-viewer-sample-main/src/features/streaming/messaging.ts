@@ -19,6 +19,10 @@ export function sendMessage(eventType: string, payload: Record<string, any> = {}
     _messageSender?.(eventType, payload);
 }
 
+export function isMessagingAvailable(): boolean {
+    return _messageSender != null;
+}
+
 export function shouldLogEvent(event: any): boolean {
     if (!event || typeof event !== 'object') return false;
     if (DEBUG_VERBOSE) return true;
