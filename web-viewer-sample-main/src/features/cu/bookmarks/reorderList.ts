@@ -19,3 +19,22 @@ export function moveIdLater(ids: string[], id: string): string[] {
     if (i < 0 || i >= ids.length - 1) return ids;
     return moveIdInOrder(ids, i, i + 1);
 }
+
+export type ReorderInsertSide = 'before' | 'after';
+
+/** Insert `sourceId` immediately before or after `targetId` in list order. */
+export function moveIdRelativeTo(
+    ids: string[],
+    sourceId: string,
+    targetId: string,
+    side: ReorderInsertSide,
+): string[] {
+    const from = ids.indexOf(sourceId);
+    const targetIndex = ids.indexOf(targetId);
+    if (from < 0 || targetIndex < 0 || sourceId === targetId) return ids;
+
+    let insertAt = side === 'before' ? targetIndex : targetIndex + 1;
+    if (from < insertAt) insertAt -= 1;
+
+    return moveIdInOrder(ids, from, insertAt);
+}

@@ -70,12 +70,11 @@ const EditBookmarkModal: React.FC<EditBookmarkModalProps> = ({ bookmark, onClose
 
     const handleDelete = useCallback(() => {
         if (!bookmark) return;
-        if (!window.confirm(t('bookmarks.deleteConfirm', { name: bookmark.name }))) return;
         if (deleteBookmark(bookmark.id)) {
             onDeleted();
             onClose();
         }
-    }, [bookmark, onClose, onDeleted, t]);
+    }, [bookmark, onClose, onDeleted]);
 
     if (!open || !bookmark) return null;
 
