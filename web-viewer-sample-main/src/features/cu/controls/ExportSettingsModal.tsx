@@ -81,13 +81,27 @@ const ExportSettingsModal: React.FC<ExportSettingsModalProps> = ({ languageCode,
         }
     }, [shareUrl]);
 
+    const shareBodyEncoded = useCallback(() => {
+        const url = shareUrl();
+        return encodeURIComponent(`${t('settings.export.shareText')}\n${url}`);
+    }, [shareUrl, t]);
+
+    /** https — new tab; mailto/sms — OS handler (never window.open, or Chrome opens a blank tab). */
     const openShareHref = useCallback(
-        (href: string) => {
-            const url = shareUrl();
-            const body = encodeURIComponent(`${t('settings.export.shareText')}\n${url}`);
-            window.open(`${href}${body}`, '_blank', 'noopener,noreferrer');
+        (hrefPrefix: string) => {
+            const fullHref = `${hrefPrefix}${shareBodyEncoded()}`;
+            if (/^https?:/i.test(hrefPrefix)) {
+                window.open(fullHref, '_blank', 'noopener,noreferrer');
+                return;
+            }
+            const link = document.createElement('a');
+            link.href = fullHref;
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
         },
-        [shareUrl, t],
+        [shareBodyEncoded],
     );
 
     const shareChannelLabel = useCallback(
