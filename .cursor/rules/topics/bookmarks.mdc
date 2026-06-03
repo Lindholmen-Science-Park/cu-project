@@ -12,7 +12,7 @@ User-saved places in the Control Unit (CU). **Web-only** — no Kit extension. D
 
 | Area | Files |
 |------|--------|
-| **Types & storage** | `bookmarkTypes.ts`, `bookmarkStorage.ts`, `useBookmarks.ts` |
+| **Types & storage** | `bookmarkTypes.ts`, `bookmarkStorage.ts`, `useBookmarks.ts`, `useBookmarkReorder.ts` |
 | **Save flow** | `BookmarkSaveContext.tsx`, `SaveBookmarkModal.tsx`, `bookmarkSavePose.ts`, `lastPlayerPose.ts`, `captureStreamThumbnail.ts` |
 | **Navigation** | `bookmarkNavigation.ts` |
 | **Browse / edit** | `BookmarksPanel.tsx`, `BookmarkDetailSheet.tsx`, `EditBookmarkModal.tsx`, … |
@@ -54,7 +54,7 @@ On load, legacy entries with `bodyYawDeg` migrate to `camRotY` in `bookmarkStora
 - **Open**: Controls menu → Bookmarks (`onOpenBookmarks` in `CUControls.tsx`).
 - **Empty state**: large menu bookmark icon, copy, **Start exploring** (closes panel; walk icon from `@icons/seat-navigation/PersonSimpleWalk.svg`).
 - **List**: 2-column grid; card ribbon = `bookmark_flag.svg`; location row uses `Pin_scandinavium.svg` + `locationName`.
-- **Reorder mode**: pill → banner; drag whole card + 6-dot handle + L/R arrow buttons + keyboard (WCAG); `reorderBookmarks(orderedIds)`.
+- **Reorder mode**: `useBookmarkReorder` — pill → banner; pointer drag + ghost + before/after drop lines; 6-dot handle + L/R arrows + keyboard (WCAG); persists via `reorderBookmarks`.
 - **Export**: footer button **disabled** (`bookmarks.exportComingSoon` via `aria-describedby`). **Sharing bookmarks** is via **Settings → Export settings** → optional “Include bookmarks” (see `cu-settings-share.mdc`).
 
 ## Card tap → detail sheet
@@ -63,7 +63,7 @@ On load, legacy entries with `bodyYawDeg` migrate to `camRotY` in `bookmarkStora
 
 - **Get directions**: `worldPos` → `forceActivatePinRoute` (pin route / `poi_nav`).
 - **Teleport**: `pinTeleport` via `bookmarkNavigation.ts` (`skipGroundSnap`, `restoreFpView` when rotation saved).
-- **Edit** → `EditBookmarkModal` (rename, delete with confirm).
+- **Edit** → `EditBookmarkModal` (rename; delete via dedicated button).
 
 Closes panel on navigation actions so bird-eye / directions UI is visible.
 

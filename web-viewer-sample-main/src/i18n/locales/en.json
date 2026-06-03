@@ -668,7 +668,6 @@
     "renameRequired": "Enter a name for your bookmark.",
     "saveChanges": "Save changes",
     "deleteBookmark": "Delete bookmark",
-    "deleteConfirm": "Delete bookmark \"{{name}}\"?",
     "exportLabel": "Export bookmarks",
     "exportComingSoon": "Export is coming soon.",
     "reorderAction": "Reorder bookmarks",

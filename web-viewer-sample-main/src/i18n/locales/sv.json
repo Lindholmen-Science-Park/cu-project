@@ -668,7 +668,6 @@
     "renameRequired": "Ange ett namn för bokmärket.",
     "saveChanges": "Spara ändringar",
     "deleteBookmark": "Ta bort bokmärke",
-    "deleteConfirm": "Ta bort bokmärket \"{{name}}\"?",
     "exportLabel": "Exportera bokmärken",
     "exportComingSoon": "Export kommer snart.",
     "reorderAction": "Ordna om bokmärken",

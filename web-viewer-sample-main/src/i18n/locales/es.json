@@ -668,7 +668,6 @@
     "renameRequired": "Introduce un nombre para el marcador.",
     "saveChanges": "Guardar cambios",
     "deleteBookmark": "Eliminar marcador",
-    "deleteConfirm": "¿Eliminar el marcador «{{name}}»?",
     "exportLabel": "Exportar marcadores",
     "exportComingSoon": "La exportación estará disponible pronto.",
     "reorderAction": "Reordenar marcadores",

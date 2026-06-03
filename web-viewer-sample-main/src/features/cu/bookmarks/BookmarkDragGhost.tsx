@@ -8,7 +8,6 @@ export interface BookmarkDragGhostState {
     x: number;
     y: number;
     width: number;
-    height: number;
     offsetX: number;
     offsetY: number;
 }
