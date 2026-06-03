@@ -32,6 +32,8 @@ import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibili
 import { useSeatSheetForeground } from '../../streaming/hooks/useSeatSheetForeground';
 import { useChat } from '../../streaming/contexts';
 import { readStorageString } from '../../../services/settingsBundle/storage';
+import exportSettingsIcon from '@icons/settings/export_icon.svg';
+import trashCanIcon from '@icons/settings/icon_trashcan.svg';
 import './SettingsPanel.css';
 
 interface SettingsPanelProps {
@@ -85,7 +87,6 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
 }) => {
     const { t, i18n } = useTranslation();
     const chat = useChat();
-    /** Which section is in view (scroll spy — visual + aria-pressed only; never aria-current). */
     const [activeAnchor, setActiveAnchor] = useState<SettingsAnchor>('general');
     const [exportOpen, setExportOpen] = useState(false);
     const [settingsLightMode, setSettingsLightMode] = useState(getInitialLightMode);
@@ -116,10 +117,6 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
     const dialogRef = useRef<HTMLDivElement>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
-    const generalSectionRef = useRef<HTMLElement>(null);
-    const worldSectionRef = useRef<HTMLElement>(null);
-    const activeAnchorRef = useRef<SettingsAnchor>(activeAnchor);
-    activeAnchorRef.current = activeAnchor;
     const seatSheetForeground = useSeatSheetForeground();
     useModalAccessibility(dialogRef, { enabled: !seatSheetForeground });
 
@@ -186,39 +183,11 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
     }, [soundEffectsEnabled]);
 
     useEffect(() => {
-        const root = scrollRef.current;
-        const general = generalSectionRef.current;
-        const world = worldSectionRef.current;
-        if (!root || !general || !world) return;
+        scrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    }, [activeAnchor]);
 
-        const sections: { id: SettingsAnchor; el: HTMLElement }[] = [
-            { id: 'general', el: general },
-            { id: 'world3d', el: world },
-        ];
-
-        const observer = new IntersectionObserver(
-            (entries) => {
-                const visible = entries
-                    .filter((e) => e.isIntersecting)
-                    .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-                const top = visible[0]?.target;
-                if (!top) return;
-                const match = sections.find((s) => s.el === top);
-                if (!match || match.id === activeAnchorRef.current) return;
-                setActiveAnchor(match.id);
-            },
-            { root, threshold: [0.15, 0.35, 0.55], rootMargin: '-12% 0px -45% 0px' },
-        );
-
-        sections.forEach((s) => observer.observe(s.el));
-        return () => observer.disconnect();
-    }, []);
-
-    const scrollToAnchor = useCallback((anchor: SettingsAnchor) => {
-        const el = anchor === 'general' ? generalSectionRef.current : worldSectionRef.current;
-        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const switchAnchor = useCallback((anchor: SettingsAnchor) => {
         setActiveAnchor(anchor);
-        activeAnchorRef.current = anchor;
     }, []);
 
     const onTextSizeInput = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -273,42 +242,47 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         <SettingsMenuListIcon />
                     </button>
                 </div>
-                <nav className="cu-settings-anchor-nav" aria-label={t('settings.sectionNav')}>
+                <nav className="cu-settings-anchor-nav" role="tablist" aria-label={t('settings.sectionNav')}>
                     <button
                         type="button"
+                        id="cu-settings-tab-general"
+                        role="tab"
                         className={`cu-settings-anchor-pill${activeAnchor === 'general' ? ' cu-settings-anchor-pill--active' : ''}`}
-                        aria-pressed={activeAnchor === 'general'}
-                        onClick={() => scrollToAnchor('general')}
+                        aria-selected={activeAnchor === 'general'}
+                        aria-controls="cu-settings-panel-general"
+                        tabIndex={activeAnchor === 'general' ? 0 : -1}
+                        onClick={() => switchAnchor('general')}
                     >
                         {t('settings.tabGeneral')}
                     </button>
                     <button
                         type="button"
+                        id="cu-settings-tab-world3d"
+                        role="tab"
                         className={`cu-settings-anchor-pill${activeAnchor === 'world3d' ? ' cu-settings-anchor-pill--active' : ''}`}
-                        aria-pressed={activeAnchor === 'world3d'}
-                        onClick={() => scrollToAnchor('world3d')}
+                        aria-selected={activeAnchor === 'world3d'}
+                        aria-controls="cu-settings-panel-world3d"
+                        tabIndex={activeAnchor === 'world3d' ? 0 : -1}
+                        onClick={() => switchAnchor('world3d')}
                     >
                         {t('settings.tabWorld3d')}
                     </button>
                 </nav>
             </header>
 
+            <div className="cu-settings-scroll-stage" onClick={(e) => e.stopPropagation()}>
             <div
                 ref={scrollRef}
-                className="cu-settings-frost-body cu-settings-frost-body--with-footer"
-                onClick={(e) => e.stopPropagation()}
+                className="cu-settings-frost-body"
             >
                 <div className="cu-settings-stack">
                     <section
-                        ref={generalSectionRef}
-                        id="cu-settings-section-general"
-                        className="cu-settings-scroll-section"
-                        aria-labelledby="cu-settings-section-general-title"
+                        id="cu-settings-panel-general"
+                        role="tabpanel"
+                        aria-labelledby="cu-settings-tab-general"
+                        className="cu-settings-tab-panel"
+                        hidden={activeAnchor !== 'general'}
                     >
-                        <h2 className="cu-settings-section-heading" id="cu-settings-section-general-title">
-                            {t('settings.tabGeneral')}
-                        </h2>
-
                         <div className="cu-settings-section" aria-labelledby="cu-settings-grp-global">
                             <div className="cu-settings-switch-host cu-settings-switch-host--global">
                                 <h3
@@ -352,7 +326,17 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                     className="cu-settings-delete-chat-btn"
                                     onClick={handleClearChatHistory}
                                 >
-                                    {t('settings.deleteChatHistory')}
+                                    <img
+                                        className="cu-settings-delete-chat-btn-icon"
+                                        src={trashCanIcon}
+                                        alt=""
+                                        width={17}
+                                        height={20}
+                                        aria-hidden
+                                    />
+                                    <span className="cu-settings-delete-chat-btn-label">
+                                        {t('settings.deleteChatHistory')}
+                                    </span>
                                 </button>
                             </div>
                         </div>
@@ -539,14 +523,12 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     </section>
 
                     <section
-                        ref={worldSectionRef}
-                        id="cu-settings-section-world3d"
-                        className="cu-settings-scroll-section cu-settings-scroll-section--world3d"
-                        aria-labelledby="cu-settings-section-world3d-title"
+                        id="cu-settings-panel-world3d"
+                        role="tabpanel"
+                        aria-labelledby="cu-settings-tab-world3d"
+                        className="cu-settings-tab-panel cu-settings-tab-panel--world3d"
+                        hidden={activeAnchor !== 'world3d'}
                     >
-                        <h2 className="cu-settings-section-heading" id="cu-settings-section-world3d-title">
-                            {t('settings.tabWorld3d')}
-                        </h2>
                         <div className="cu-settings-section cu-settings-section--world3d">
                             <World3dSettings />
                         </div>
@@ -554,15 +536,24 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 </div>
             </div>
 
-            <footer className="cu-settings-export-footer" onClick={(e) => e.stopPropagation()}>
+            <footer className="cu-settings-export-footer">
                 <button
                     type="button"
                     className="cu-settings-export-cta"
                     onClick={() => setExportOpen(true)}
                 >
-                    {t('settings.export.open')}
+                    <img
+                        className="cu-settings-export-cta-icon"
+                        src={exportSettingsIcon}
+                        alt=""
+                        width={20}
+                        height={20}
+                        aria-hidden
+                    />
+                    <span className="cu-settings-export-cta-label">{t('settings.export.open')}</span>
                 </button>
             </footer>
+            </div>
 
             {exportOpen && (
                 <ExportSettingsModal
