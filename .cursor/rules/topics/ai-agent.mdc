@@ -48,7 +48,7 @@ All events use Events 2.0 (`carb.eventdispatcher`). Outbound events are register
 
 ## NPC avatar visibility
 
-When the chat is opened by clicking an NPC avatar or its speech bubble (`chatOpenSource === 'npc'`), the 3D avatar prim and its projectable indicators are hidden from the scene so the frontend can display a static avatar image in the chat overlay instead. Everything is shown again when the chat closes. This does **not** apply when the chat is opened from the search view.
+When the chat is opened by clicking an NPC avatar or its speech bubble (`chatOpenSource === 'npc'`), the 3D avatar prim and its projectable indicators are hidden from the scene. **Oliv** (`chatEnabled: false`) does not open chat from click/bubble — only **Red** (and future chat-enabled NPCs) hit this path today; see `interactions-avatars.mdc` / `avatar-oliv-asset.mdc`. so the frontend can display a static avatar image in the chat overlay instead. Everything is shown again when the chat closes. This does **not** apply when the chat is opened from the search view.
 
 - **Web side**: a `useEffect` in `StreamOnlyWindow.tsx` sends `avatarPrim.hide` / `avatarPrim.show` with `{ primPath }` — only when `chatOpenSource === 'npc'`
 - **Projectable hiding**: `InteractionBoxesOverlay` `hiddenStyles` includes both `'speechBubbleBottom'` and `'interactivePointer'` when `avatarChatOpen` is true — hides the speech bubble and the yellow triangle indicator

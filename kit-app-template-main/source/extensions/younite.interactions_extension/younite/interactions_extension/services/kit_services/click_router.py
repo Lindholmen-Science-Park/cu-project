@@ -177,10 +177,17 @@ class ClickRouter:
 
         click_prim = usd_helpers.resolve_prim_path_from_config(clickable.get("position") or {})
         player_pos = self._get_player_pos()
+        face_yaw_offset_deg = 0.0
+        try:
+            face_yaw_offset_deg = float(clickable.get("_face_yaw_offset_deg") or 0.0)
+        except (TypeError, ValueError):
+            face_yaw_offset_deg = 0.0
 
         # NPCs: rotate to face the player on initial click.
         if is_npc and click_prim and player_pos:
-            self._rotation.start_rotation_toward(click_prim, player_pos)
+            self._rotation.start_rotation_toward(
+                click_prim, player_pos, yaw_offset_deg=face_yaw_offset_deg,
+            )
 
         approach_cfg = clickable.get("approach")
         if isinstance(approach_cfg, dict) and click_prim:
@@ -195,7 +202,11 @@ class ClickRouter:
                     if npc_prim_for_arrival:
                         pp = self._get_player_pos()
                         if pp:
-                            self._rotation.start_rotation_toward(npc_prim_for_arrival, pp)
+                            self._rotation.start_rotation_toward(
+                                npc_prim_for_arrival,
+                                pp,
+                                yaw_offset_deg=face_yaw_offset_deg,
+                            )
                     self._actions.execute_onclick(interactable_id=iid, actions=acts)
 
                 if self._approach.request(

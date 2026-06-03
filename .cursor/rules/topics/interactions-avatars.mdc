@@ -1,21 +1,34 @@
 ---
-description: NPC avatar interactions — single-entry config, auto-expansion, nearest-NPC bubble, collider-box visibility, face-player rotation, chat overlay, avatar image serving, adding new NPCs
+description: NPC avatar interactions — single-entry config, auto-expansion, nearest-NPC bubble, collider-box visibility, face-player rotation, chat overlay, chatEnabled, avatarPayloadMount, Red and Oliv, adding new NPCs
 ---
 
 # NPC Avatar Interactions
 
 NPC-specific features built on the interactions extension. Covers the single-entry NPC config pattern, auto-expansion into pointer + click + proximity tracking, nearest-NPC bubble overlay, collider-box visibility, avatar chat, face-player rotation, skeletal mesh gotchas, and the data-driven workflow for adding new NPCs.
 
-**Builds on**: `.cursor/rules/topics/interactions.mdc` (general interaction framework)
-**Frontend components**: `AvatarChatOverlay.tsx` + `.css` (chat panel), `NpcBubbleOverlay.tsx` + `.css` (proximity bubble)
-**Avatar assets**: `source/data/Assets/Avatars/` (portrait images, `.usda` payloads)
+**Builds on**: `.cursor/rules/topics/interactions.mdc` (general interaction framework)  
+**Shipped NPCs**: **Red** (`avatar_red`) — full chat + approach; **Oliv** (`avatar_oliv`) — proximity greeting + TTS only (`chatEnabled: false`).  
+**Oliv full implementation record** (assets, `engine.json`, Kit/web file list, Red vs Oliv table, verification): `.cursor/rules/topics/avatar-oliv-asset.mdc`  
+**Frontend components**: `AvatarChatOverlay.tsx` + `.css` (chat panel), `NpcBubbleOverlay.tsx` + `.css` (proximity bubble)  
+**Avatar assets**: `source/data/Assets/Avatars/` (portrait images, `.usda` payloads)  
+**Config file**: `source/data/interactions/engine.json` (merged into runtime `interactions.json`)
+
+## Rig conventions (dynamic, not Oliv hacks)
+
+| Concern | Red (RPM-style) | Wrapper rig (Oliv) | Config |
+|--------|-----------------|-------------------|--------|
+| Payload on anchor flattens wrapper xforms | No | Yes | `avatarPayloadMount` (structural) |
+| Visible body forward vs anchor +Z | Same (+Z) | Opposite (−Z) | `npcSpawnForwardLocalZ`: `1` vs `-1` |
+| Face-player + spawn in front | Defaults | Same one flag | derived in `npc_body_forward.py` |
+
+**Not** per-character rotation overrides in code paths — one **body-forward** sign per NPC. The 180° in `Oliv.usda` stays in the **asset** (correct mesh orientation); `npcSpawnForwardLocalZ: -1` tells Kit how that rig relates to the scene anchor.
 
 ## Single-entry NPC config
 
-Each NPC avatar requires only **one entry** in `interactions.json` with `"interactionType": "npc"` and a `"npcConfig"` block. The interactions extension auto-expands this into:
+Each NPC avatar requires only **one entry** in `engine.json` / `interactions.json` with `"interactionType": "npc"` and a `"npcConfig"` block. The interactions extension auto-expands this into:
 
 - **Pointer overlay** (`interactivePointer` style) — 3D-projected green triangle above the avatar, uses collider-box visibility
-- **Click handler** — dispatches `avatarChat.open` with the `npcConfig` payload, with optional `approach` before action
+- **Click handler** (`{id}__chat`) — unless `npcConfig.chatEnabled` is `false`, dispatches `avatarChat.open` with the web-facing `npcConfig` payload, with optional `approach` before action
 - **NPC registry entry** — tracked for nearest-NPC proximity system
 
 ## interactionType: "npc"
@@ -34,10 +47,22 @@ Setting `"interactionType": "npc"` in `interactions.json` enables NPC-specific b
 The bottom-sheet speech bubble (greeting + TTS) is driven by the **nearest-NPC proximity system**, not by 3D projection:
 
 - **Kit-side**: `_update_nearest_npc()` iterates `_npc_registry`, computes player distance to each NPC, picks the nearest one within its `radiusMeters`, dispatches `npcNearestUpdate` only when the nearest NPC changes (different id or in/out of range)
-- **Web-side**: `NpcBubbleOverlay` component renders a fixed bottom bubble with the nearest NPC's greeting, TTS speaker button, and click-to-open-chat action
+- **Web-side**: `NpcBubbleOverlay` component renders a fixed bottom bubble with the nearest NPC's greeting, TTS speaker button, and (when `chatEnabled !== false`) a click-to-open-chat control
 - **Greeting localization**: the `greeting` field in `npcConfig` is an i18n key reference (e.g. `"interactions.avatar_red.greeting"`). `NpcBubbleOverlay` resolves it via `t(cfg.greeting)` — i18next handles language selection automatically. No per-language `greeting_<lang>` fields are needed.
 - **Only one bubble at a time**: when multiple NPCs are in range, only the closest one's bubble is shown
 - **Hidden when**: avatar chat is open, scene is loading, seat arrival celebration is active
+
+### `chatEnabled` (greeting-only NPCs)
+
+Set `"chatEnabled": false` in `npcConfig` when the NPC should show proximity greeting + TTS but **not** open `AvatarChatOverlay` (current **Oliv** behavior).
+
+| Layer | Behavior |
+|-------|----------|
+| `expansion.py` | Emits `{id}__click` (no `avatarChat.open` in behaviors) — pick still runs NPC face-player rotation |
+| `NpcBubbleOverlay.tsx` | Greeting is non-clickable copy; Listen button unchanged |
+| `ChatContext.tsx` | Ignores `avatarChat.open` when `payload.chatEnabled === false` |
+
+Default when omitted: chat enabled ( **Red** ). Oliv also omits `approach`, `avatarImage`, and `quickActions` until chat is product-ready.
 
 ## Face-player rotation
 
@@ -57,7 +82,7 @@ When `npcConfig.avatarAsset` is set, Kit authors a `PlayerSpawnPoint_<Name>` Xfo
 **Local transform (child of avatar)**:
 - Translate: `(0, 0, z_sign * step)` where `step = npcSpawnMeters / metersPerUnit`. Default `npcSpawnMeters = 1.0`; override per-NPC via `npcConfig.npcSpawnMeters`.
 - **No local rotate.** The player rig's default forward is **−Z**, so inheriting the avatar's orientation makes the player at the spawn face `-spawn_fwd = -avatar_fwd` — i.e. *back at the avatar*. Authoring a 180° here would double-flip and make the player face away.
-- `npcSpawnForwardLocalZ` (default `1`, RPM-style local **+Z** body forward; use `-1` for camera-style rigs facing **−Z**) controls only the **sign of the translate**, not rotation.
+- **`npcSpawnForwardLocalZ`** (default `1`) — **body-forward convention** on the scene anchor (±1). Controls **both** where `PlayerSpawnPoint_*` is placed (local Z translate) **and** face-player yaw offset (+180° when `-1`). Implemented in `config_loader/npc_body_forward.py`; optional **`facePlayerYawOffsetDeg`** overrides only the rotation part for edge cases.
 
 **Authoring details** (`create_or_update_npc_spawn_point` in `services/kit_services/config_loader/session_authoring.py`, invoked from `attach_npc_payload` while parsing NPCs with `avatarAsset`):
 - Created as `Sdf.SpecifierDef` with `typeName = "Xform"` — an *over* with no underlying def would not materialize on the composed stage and `find_spawn_point_prim` would fail to resolve it.
@@ -152,7 +177,7 @@ Fully data-driven — no code changes needed:
 
 1. **Avatar asset**: place `.usda` model in `source/data/Assets/Avatars/` (path referenced from data root).
 2. **Avatar layer** (`avatars_layer.usda`): define **only** an Xform prim at the desired location (translate / orient / scale). Do **not** author `prepend payload` or `Collider` here — the interactions extension attaches both on the **session layer** when `interactions.json` loads (same mechanism as `iconGroup` + `iconAsset`).
-3. **interactions.json**: add a single entry with `npcConfig` that includes **`avatarAsset`**: a path relative to `source/data/` (e.g. `Assets/Avatars/Red.usda`). Optional **`collider`**: `{ "translate": [x,y,z], "scale": [x,y,z] }` in **stage units**; if omitted, humanoid defaults match the former authored Red box (`translate` `[0, 90, 0]`, `scale` `[30, 90, 20]`). Kit-only keys (`avatarAsset`, `collider`, `npcSpawnMeters`, `spawnPointPrimName`, `skipNpcSpawn`, `npcSpawnForwardLocalZ`) are **not** sent to the web (`avatarChat.open`, `npcNearestUpdate`).
+3. **`engine.json`**: add a single entry with `npcConfig` that includes **`avatarAsset`**: a path relative to `source/data/` (e.g. `Assets/Avatars/Red.usda`). For **Blender Z-up** rigs wrapped in a `defaultPrim = "World"` `.usda`, also set **`avatarPayloadMount`**: `"AvatarModel"` (session-layer child mount — see `avatar-oliv-asset.mdc`). Optional **`collider`**: `{ "translate": [x,y,z], "scale": [x,y,z] }` in **stage units**; if omitted, humanoid defaults match the former authored Red box (`translate` `[0, 90, 0]`, `scale` `[30, 90, 20]`). Optional **`chatEnabled`**: `false` for greeting-only NPCs. Kit-only keys (`avatarAsset`, `avatarPayloadMount`, `collider`, `npcSpawnMeters`, `spawnPointPrimName`, `skipNpcSpawn`, `npcSpawnForwardLocalZ`, `facePlayerYawOffsetDeg`) are **not** sent to the web (`avatarChat.open`, `npcNearestUpdate`). **`chatEnabled`** is sent to the web for bubble behavior.
 4. **Portrait image**: place in `source/data/Assets/Avatars/` — frontend discovers it automatically via glob
 5. **NPC spawn (teleport / bird-eye magnet)** — see § Avatar-attached NPC spawn point below. Map markers / `teleportToSpawnpoint` can target the spawn either by its **prim name** (`PlayerSpawnPoint_Red`) or its **full prim path** (`/World/Red/PlayerSpawnPoint_Red`).
 6. **NavMesh exclusion** — automatic for NPCs with `avatarAsset`: `register_avatar_nav_exclusion` + `ensure_avatar_nav_exclusion(primPath)` place one POI-style `NavMeshVolume` `Exclude` on `navigation_layer.usda` (rectangular cutout, not a disc mesh). See `avatar-red-asset.mdc` § NavMesh exclusion for lifecycle, tuning, and pitfalls.
@@ -186,8 +211,32 @@ All user-facing text fields (`greeting`, quick action `label`) are **i18n key re
 
 The extension auto-expands this into:
 - `avatar_blue__pointer` — projectable `interactivePointer` with collider-box visibility
-- `avatar_blue__chat` — click handler with `avatarChat.open` action + approach
+- `avatar_blue__chat` — click handler with `avatarChat.open` action + approach (skipped when `chatEnabled: false`)
 - NPC registry entry for nearest-NPC proximity tracking
+
+### Shipped example — Oliv (greeting only, Z-up wrapper)
+
+```json
+{
+  "id": "avatar_oliv",
+  "interactionType": "npc",
+  "scene": ["main_scene", "main_scene_light"],
+  "position": { "type": "xform", "primName": "Oliv", "positionOffset": [0, 170, 0] },
+  "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
+  "npcConfig": {
+    "avatarId": "oliv",
+    "avatarName": "Oliv",
+    "avatarAsset": "Assets/Avatars/Oliv.usda",
+    "avatarPayloadMount": "AvatarModel",
+    "npcSpawnForwardLocalZ": -1,
+    "chatEnabled": false,
+    "greeting": "interactions.avatar_oliv.greeting",
+    "quickActions": []
+  }
+}
+```
+
+Overview bird's-eye pin: `map_marker_oliv` (`markerVariant: "pinOnly"`, `routingPrimPath` → `/World/Oliv/PlayerSpawnPoint_Oliv`). Full model checklist: **`avatar-oliv-asset.mdc`**.
 
 ### NPC approach behavior in detail
 
@@ -216,5 +265,8 @@ This is handled by `ApproachService` in the interactions extension — see `.cur
 ## Related
 
 - General interactions framework: `.cursor/rules/topics/interactions.mdc`
+- Oliv USD / Blender Z-up / `avatarPayloadMount`: `.cursor/rules/topics/avatar-oliv-asset.mdc`
+- Red SkelAnimation / NavMesh cutout detail: `.cursor/rules/topics/avatar-red-asset.mdc`
+- Overview map pins (Red, Oliv): `.cursor/rules/topics/map-markers.mdc`
 - Collider convention + click detection: `.cursor/rules/topics/interactions.mdc` § Collider convention
 - Picking extension: `younite.picking_extension`

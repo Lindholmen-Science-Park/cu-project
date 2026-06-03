@@ -15,6 +15,7 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
     const ttsControllerRef = useRef<SpeechController | null>(null);
 
     const cfg = npc.npcConfig;
+    const chatEnabled = cfg.chatEnabled !== false;
 
     const greeting = t(cfg.greeting || '');
 
@@ -42,8 +43,9 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
     }, [greeting, ttsPlaying, i18n.language, cfg.voiceProfile]);
 
     const handleClick = useCallback(() => {
+        if (!chatEnabled) return;
         chat.interactionActions.dispatch('overlay', 'avatarChat.open', cfg as Record<string, any>);
-    }, [chat.interactionActions, cfg]);
+    }, [chat.interactionActions, cfg, chatEnabled]);
 
     return (
         <div className={`npc-bubble-wrap${appUI.streamNavOverlayActive ? ' npc-bubble-wrap--automove' : ''}`}>
@@ -51,6 +53,7 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
                 <img src={imageAvatarSvg} alt="" draggable={false} />
             </span>
             <div className="npc-bubble-body">
+                {chatEnabled ? (
                 <button
                     type="button"
                     tabIndex={appUI.streamNavOverlayActive ? -1 : 0}
@@ -60,6 +63,11 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
                 >
                     <span className="npc-bubble-text">{greeting}</span>
                 </button>
+                ) : (
+                <p className="npc-bubble-open npc-bubble-open--no-chat">
+                    <span className="npc-bubble-text">{greeting}</span>
+                </p>
+                )}
                 <button
                     type="button"
                     tabIndex={appUI.streamNavOverlayActive ? -1 : 0}

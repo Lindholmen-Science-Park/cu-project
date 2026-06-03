@@ -96,7 +96,7 @@ def Cube "Collider" (
 4. Any pending approach is **cancelled** (new click supersedes)
 5. **Parent-path traversal** walks up the path hierarchy checking `_click_points_by_path`:
    - `/World/Red/Collider` → not registered
-   - `/World/Red` → matched to `avatar_red_chat` entry
+   - `/World/Red` → matched to `avatar_red__chat` entry (`avatar_oliv` → `avatar_oliv__click` when `chatEnabled: false` — face-player only, no chat)
 6. If the entry has `"approach"` config and the player is far: walk the player first, defer actions (see § Approach before action)
 7. Otherwise `ActionHandlerService.execute_onclick()` dispatches the configured actions immediately
 

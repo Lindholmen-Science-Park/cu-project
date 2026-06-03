@@ -87,6 +87,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     // Register avatarChat.open interaction
     useEffect(() => {
         interactionActions.register('avatarChat.open', (_interactableId: string, payload: any) => {
+            if (payload?.chatEnabled === false) {
+                return;
+            }
             const avatarId = String(payload.avatarId || '');
 
             // Voice character lives in `interactions.json` (avatar's

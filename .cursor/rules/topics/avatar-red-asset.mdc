@@ -7,7 +7,7 @@ description: Red player avatar USD asset — SkelRoot payload, SkelAnimation tim
 ## Where it lives
 
 - **File**: `kit-app-template-main/source/data/Assets/Avatars/Red.usda`
-- **Composed via**: `source/data/scenes/sublayers/avatars_layer.usda` → `prepend payload = @../../Assets/Avatars/Red.usda@` under the scene `Red` prim (display name "Red").
+- **Scene anchor**: `source/data/scenes/sublayers/avatars_layer.usda` → `def Xform "Red"` (placement only). **`Red.usda`** is session-payload’d at runtime when `avatar_red` loads (`npcConfig.avatarAsset` in `engine.json`), same pattern as Oliv — see `interactions-avatars.mdc`.
 
 ## Structure (runtime)
 
@@ -71,6 +71,8 @@ Kit only carves **axis-aligned boxes** from the baked navmesh via `NavMeshVolume
 
 The approach ring (`approach.distanceMeters` = 3 m in `avatar_red`) and default `PlayerSpawnPoint_*` offset (`npcSpawnMeters` = 1 m) stay outside the exclusion footprint.
 
-## Distinction from NPC avatars
+## Distinction from other avatar guides
 
-**Red** is a **scene payload character** (SkelRoot in USD). **NPC** speech bubbles, chat overlays, and **`interactions.json`** are covered in **`interactions-avatars.mdc`** — different pipeline.
+**Red** is also registered as an NPC (`avatar_red` in `engine.json`) — speech bubble, chat, approach, and `map_marker_red` are in **`interactions-avatars.mdc`**. This file focuses on **Red.usda** structure (SkelAnimation time samples, parse failures, NavMesh cutout mechanics).
+
+The second guide NPC **Oliv** (Blender Z-up wrapper, `avatarPayloadMount`, greeting-only `chatEnabled`) is documented in **`avatar-oliv-asset.mdc`**.
