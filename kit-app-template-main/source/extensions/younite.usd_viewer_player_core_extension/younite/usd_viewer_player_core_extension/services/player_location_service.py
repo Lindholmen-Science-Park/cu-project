@@ -33,9 +33,9 @@ class PlayerLocationService:
     These are consumed by the browser-side ambient sound engine so
     ``PannerNode``s can pan individual emitters around the listener.
 
-    Dispatch is gated on the sound emitter list being non-empty (observed
-    via the ``soundEmittersStatus`` event) so we pay zero bandwidth cost
-    while the world has no ambient emitters authored.
+    ``playerPose`` is dispatched whenever the player moves (throttled ~20 Hz)
+    for ambient audio and CU bookmark save on the web. View angles ride on the
+    same event; ``_last_fp_snapshot`` is for Kit-only consumers (bird-eye return).
     """
 
     def __init__(
@@ -59,17 +59,11 @@ class PlayerLocationService:
         self._last_pose_dispatch_s: float = 0.0
         self._last_pose_pos: Optional[Tuple[float, float, float]] = None
         self._last_pose_forward: Optional[Tuple[float, float, float]] = None
-        self._has_emitters: bool = False
-        self._emitters_sub = None
-        self._subscribe_to_emitter_status()
+        self._last_pose_up: Optional[Tuple[float, float, float]] = None
+        self._last_fp_snapshot: Optional[dict] = None
 
     def stop(self) -> None:
         self.reset()
-        if getattr(self, "_emitters_sub", None) is not None:
-            try:
-                self._emitters_sub = None
-            except Exception:
-                pass
 
     def reset(self) -> None:
         self._last_location = None
@@ -78,10 +72,16 @@ class PlayerLocationService:
         self._last_pose_dispatch_s = 0.0
         self._last_pose_pos = None
         self._last_pose_forward = None
+        self._last_pose_up = None
+        self._last_fp_snapshot = None
 
     def get_player_world_position(self) -> Optional[Tuple[float, float, float]]:
         loc = self._last_location
         return loc.pos if loc else None
+
+    def get_fp_pose_snapshot(self) -> Optional[dict]:
+        """Latest FP pose from the per-frame ``update()`` cache (bird-eye return, etc.)."""
+        return self._last_fp_snapshot
 
     def get_player_geo_position(self) -> Optional[Tuple[float, float, float]]:
         """Return the player's current position as (latitude, longitude, height) in WGS84.
@@ -100,42 +100,6 @@ class PlayerLocationService:
         except Exception:
             pass
         return None
-
-    # ── emitter-list gating ─────────────────────────────────────────
-    def _subscribe_to_emitter_status(self) -> None:
-        try:
-            import carb
-            import carb.eventdispatcher
-            import omni.kit.app as kit_app
-
-            name = "soundEmittersStatus"
-            try:
-                kit_app.register_event_alias(carb.events.type_from_string(name), name)
-            except Exception:
-                pass
-
-            ed = carb.eventdispatcher.get_eventdispatcher()
-
-            def _on_status(event):
-                try:
-                    from younite.messaging_core_extension.message_utils import (
-                        normalize_event_payload,
-                    )
-                    payload = normalize_event_payload(getattr(event, "payload", None) or {})
-                    emitters = payload.get("emitters")
-                    count = len(emitters) if isinstance(emitters, list) else 0
-                    self._has_emitters = count > 0
-                except Exception:
-                    pass
-
-            self._emitters_sub = ed.observe_event(
-                observer_name="younite.player_location/soundEmittersStatus",
-                event_name=name,
-                on_event=_on_status,
-                order=0,
-            )
-        except Exception:
-            self._emitters_sub = None
 
     def update(self, _dt: float = 0.0) -> None:
         try:
@@ -163,7 +127,9 @@ class PlayerLocationService:
             self._last_print_s = 0.0
             self._last_pose_pos = None
             self._last_pose_forward = None
+            self._last_pose_up = None
             self._last_pose_dispatch_s = 0.0
+            self._last_fp_snapshot = None
 
         player_path = None
         try:
@@ -197,6 +163,21 @@ class PlayerLocationService:
         now_s = time.time()
         last = self._last_location
         self._last_location = PlayerWorldLocation(prim_path=str(player_path), pos=pos, timestamp_s=now_s)
+
+        try:
+            from younite.usd_viewer_stage_core_extension.services.core_services.fp_pose_snapshot import (
+                build_fp_pose_snapshot,
+            )
+
+            self._last_fp_snapshot = build_fp_pose_snapshot(
+                pos[0], pos[1], pos[2], prim, stage
+            )
+        except Exception:
+            self._last_fp_snapshot = None
+
+        basis = self._extract_forward_up(m, Gf)
+        if basis is not None:
+            self._last_pose_forward, self._last_pose_up = basis
 
         # ── playerPose dispatch (gated + throttled) ──
         self._maybe_dispatch_pose(m, pos, now_s, Gf)
@@ -249,8 +230,6 @@ class PlayerLocationService:
             return None
 
     def _maybe_dispatch_pose(self, matrix, pos: Tuple[float, float, float], now_s: float, Gf) -> None:
-        if not self._has_emitters:
-            return
         if (now_s - self._last_pose_dispatch_s) < _POSE_MIN_INTERVAL_S:
             return
 
@@ -275,12 +254,24 @@ class PlayerLocationService:
 
         try:
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
-            dispatch_to_events2("playerPose", {
+            payload = {
                 "pos": [pos[0], pos[1], pos[2]],
                 "forward": [forward[0], forward[1], forward[2]],
                 "up": [up[0], up[1], up[2]],
                 "t": now_s,
-            })
+            }
+            snap = self._last_fp_snapshot
+            if snap:
+                for key in (
+                    "bodyRotX",
+                    "bodyRotY",
+                    "bodyRotZ",
+                    "camRotX",
+                    "camRotY",
+                ):
+                    if key in snap:
+                        payload[key] = float(snap[key])
+            dispatch_to_events2("playerPose", payload)
             self._last_pose_dispatch_s = now_s
             self._last_pose_pos = pos
             self._last_pose_forward = forward

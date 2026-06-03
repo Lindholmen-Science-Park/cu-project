@@ -12,12 +12,7 @@ import type { BookmarkEntry, BookmarkSaveInput } from './bookmarkTypes';
 import { DEFAULT_BOOKMARK_LOCATION_NAME } from './bookmarkTypes';
 import { addBookmark } from './bookmarkStorage';
 import { captureStreamThumbnail } from './captureStreamThumbnail';
-import { getLastPlayerPose } from './lastPlayerPose';
-import {
-    bookmarkKindForInput,
-    canSaveBookmark,
-    resolveBookmarkWorldPos,
-} from './resolveBookmarkAnchor';
+import { bookmarkKindForInput, getBookmarkSaveCoords } from './bookmarkSavePose';
 import SaveBookmarkModal from './SaveBookmarkModal';
 import BookmarkSavedToast from './BookmarkSavedToast';
 
@@ -26,6 +21,7 @@ const SAVED_TOAST_MS = 3500;
 export interface BookmarkSaveContextValue {
     saveModalOpen: boolean;
     savedToastVisible: boolean;
+    saveInProgress: boolean;
     saveError: string | null;
     draftName: string;
     setDraftName: (name: string) => void;
@@ -49,6 +45,7 @@ export const BookmarkSaveProvider: React.FC<{ children: React.ReactNode }> = ({ 
     const { t } = useTranslation();
     const [saveModalOpen, setSaveModalOpen] = useState(false);
     const [savedToastVisible, setSavedToastVisible] = useState(false);
+    const [saveInProgress, setSaveInProgress] = useState(false);
     const [draftName, setDraftName] = useState('');
     const [saveError, setSaveError] = useState<string | null>(null);
     const pendingInputRef = useRef<BookmarkSaveInput | null>(null);
@@ -76,10 +73,11 @@ export const BookmarkSaveProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }, [clearToastTimer]);
 
     const closeSaveModal = useCallback(() => {
+        if (saveInProgress) return;
         setSaveModalOpen(false);
         setSaveError(null);
         pendingInputRef.current = null;
-    }, []);
+    }, [saveInProgress]);
 
     const openSave = useCallback((input: BookmarkSaveInput) => {
         pendingInputRef.current = input;
@@ -90,33 +88,38 @@ export const BookmarkSaveProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     const confirmSave = useCallback(() => {
         const input = pendingInputRef.current;
-        if (!input) return;
+        if (!input || saveInProgress) return;
 
-        if (!canSaveBookmark(input)) {
+        setSaveInProgress(true);
+        setSaveError(null);
+
+        const coords = getBookmarkSaveCoords();
+        if (!coords) {
+            setSaveInProgress(false);
             setSaveError(t('bookmarks.saveErrorNoLocation'));
             return;
         }
 
-        const worldPos = resolveBookmarkWorldPos(input);
+        const { worldPos, bodyRotX, bodyRotY, bodyRotZ, camRotX, camRotY } = coords;
         const kind = bookmarkKindForInput(input, worldPos);
-        if (kind === 'location' && !worldPos) {
-            setSaveError(t('bookmarks.saveErrorNoLocation'));
-            return;
-        }
-
         const trimmed = draftName.trim() || input.defaultName.trim() || t('bookmarks.unnamed');
         const thumbnailJpeg = captureStreamThumbnail();
         const entry: BookmarkEntry = {
-            id: typeof crypto !== 'undefined' && crypto.randomUUID
-                ? crypto.randomUUID()
-                : `bkm_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+            id:
+                typeof crypto !== 'undefined' && crypto.randomUUID
+                    ? crypto.randomUUID()
+                    : `bkm_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
             name: trimmed,
             createdAt: Date.now(),
             kind,
             locationName: DEFAULT_BOOKMARK_LOCATION_NAME,
             thumbnailJpeg,
             worldPos,
-            playerPos: getLastPlayerPose(),
+            bodyRotX,
+            bodyRotY,
+            bodyRotZ,
+            camRotX,
+            camRotY,
             poiType: input.poiType,
             xformId: input.xformId,
             coinType: input.coinType,
@@ -129,13 +132,14 @@ export const BookmarkSaveProvider: React.FC<{ children: React.ReactNode }> = ({ 
         if (!ok && thumbnailJpeg) {
             ok = addBookmark({ ...entry, thumbnailJpeg: undefined });
         }
+        setSaveInProgress(false);
         if (ok) {
             closeSaveModal();
             showSavedToast();
         } else {
             setSaveError(t('bookmarks.saveError'));
         }
-    }, [draftName, closeSaveModal, showSavedToast, t]);
+    }, [saveInProgress, draftName, closeSaveModal, showSavedToast, t]);
 
     useEffect(() => () => clearToastTimer(), [clearToastTimer]);
 
@@ -143,6 +147,7 @@ export const BookmarkSaveProvider: React.FC<{ children: React.ReactNode }> = ({ 
         (): BookmarkSaveContextValue => ({
             saveModalOpen,
             savedToastVisible,
+            saveInProgress,
             saveError,
             draftName,
             setDraftName: (name: string) => {
@@ -157,6 +162,7 @@ export const BookmarkSaveProvider: React.FC<{ children: React.ReactNode }> = ({ 
         [
             saveModalOpen,
             savedToastVisible,
+            saveInProgress,
             saveError,
             draftName,
             openSave,

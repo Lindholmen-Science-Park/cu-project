@@ -9,8 +9,7 @@ import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibili
 import type { BookmarkEntry } from './bookmarkTypes';
 import { getBookmarkLocationName } from './bookmarkStorage';
 import {
-    bookmarkCanGetDirections,
-    bookmarkCanTeleport,
+    bookmarkCanNavigate,
     runBookmarkGetDirections,
     runBookmarkTeleport,
 } from './bookmarkNavigation';
@@ -32,8 +31,8 @@ const BookmarkDetailSheet: React.FC<BookmarkDetailSheetProps> = ({
 }) => {
     const { t } = useTranslation();
     const nav = useNavigation();
-    const ctrl = useControl();
     const env = useEnvironment();
+    const ctrl = useControl();
     const sheetRef = useRef<HTMLDivElement>(null);
     const locationName = getBookmarkLocationName(bookmark);
 
@@ -46,12 +45,9 @@ const BookmarkDetailSheet: React.FC<BookmarkDetailSheetProps> = ({
         clearPoiRouteState: nav.clearPoiRouteState,
         setBirdEyeRoutePoints: ctrl.setBirdEyeRoutePoints,
         forceActivatePinRoute: nav.forceActivatePinRoute,
-        forceActivatePoiRoute: nav.forceActivatePoiRoute,
-        handlePoiTeleport: nav.handlePoiTeleport,
     };
 
-    const canDirections = bookmarkCanGetDirections(bookmark);
-    const canTeleport = bookmarkCanTeleport(bookmark);
+    const canNavigate = bookmarkCanNavigate(bookmark);
 
     const handleGetDirections = useCallback(() => {
         runBookmarkGetDirections(bookmark, navCtx);
@@ -109,7 +105,7 @@ const BookmarkDetailSheet: React.FC<BookmarkDetailSheetProps> = ({
                     <button
                         type="button"
                         className="cu-restroom-widget__btn cu-restroom-widget__btn--go"
-                        disabled={!canDirections}
+                        disabled={!canNavigate}
                         onClick={handleGetDirections}
                     >
                         <img
@@ -121,7 +117,7 @@ const BookmarkDetailSheet: React.FC<BookmarkDetailSheetProps> = ({
                         />
                         {t('bookmarks.getDirections')}
                     </button>
-                    {canTeleport ? (
+                    {canNavigate ? (
                         <button
                             type="button"
                             className="cu-restroom-widget__btn cu-restroom-widget__btn--tele"

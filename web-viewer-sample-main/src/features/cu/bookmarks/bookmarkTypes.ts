@@ -21,15 +21,21 @@ export interface BookmarkEntry {
     kind: BookmarkKind;
     /** Venue/area label shown on cards (persisted in localStorage; default applied on save/migrate). */
     locationName: string;
-    /** Small JPEG data URL for list / edit preview */
+    /** Small JPEG data URL for list / edit preview (stream camera at save time). */
     thumbnailJpeg?: string;
-    /** Scene-world destination for routing / teleport / map pin (required for `kind: location`). */
+    /** Omniverse scene-world position from Kit player prim at save time. */
     worldPos?: Vec3;
-    /** Where the player stood when saving (context only; optional). */
-    playerPos?: Vec3;
+    /** Player body RotateXYZ/YXZ (degrees) at save time — restored on bookmark `pinTeleport`. */
+    bodyRotX?: number;
+    bodyRotY?: number;
+    bodyRotZ?: number;
+    /** First-person camera local pitch/yaw (degrees) at save time. */
+    camRotX?: number;
+    camRotY?: number;
     poiType?: string;
     xformId?: string;
     coinType?: string;
+    /** POI label metadata only — not used for position. */
     primPath?: string;
     displayName?: string;
     metadata?: Record<string, unknown>;
@@ -37,13 +43,6 @@ export interface BookmarkEntry {
 
 export interface BookmarkSaveInput {
     defaultName: string;
-    /** Explicit destination (bird-eye pin, future map pick, etc.). */
-    worldPos?: Vec3;
-    /**
-     * When no `worldPos`, use the latest Kit `playerPose` as destination
-     * (coin approach — user is standing at the POI).
-     */
-    anchorAtPlayer?: boolean;
     poiType?: string;
     xformId?: string;
     coinType?: string;

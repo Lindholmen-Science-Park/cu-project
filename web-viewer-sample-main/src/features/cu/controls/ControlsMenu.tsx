@@ -9,9 +9,12 @@ import {
     SEARCH_CHIP_FIND_QUIET,
 } from '../constants';
 import { useVoiceSearch } from '../hooks/useVoiceSearch';
-import overviewMapGif from '../menu-icons/OverviewMap.gif';
-import settingsMenuGif from '../menu-icons/Settings.gif';
+import exploreMenuIconUrl from '@icons/main_menu/Explore illu.svg';
+import overviewMenuIconUrl from '@icons/main_menu/Overview.svg';
 import bookmarksMenuIconUrl from '@icons/main_menu/Bookmarks.svg';
+import venueMapMenuIconUrl from '@icons/main_menu/Venue-map.svg';
+import settingsMenuIconUrl from '@icons/main_menu/Settings.svg';
+import { beginViewTransition } from '../../streaming/viewTransition';
 import searchAssistantAvatarUrl from '@icons/search-bar/search-assistant-avatar.svg';
 import searchBarSearchSvg from '@icons/search-bar/Search.svg';
 import listSvg from '@icons/search-bar/List.svg';
@@ -40,6 +43,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const appUI = useAppUI();
     const nav = useNavigation();
     const env = useEnvironment();
+    const isOverview = env.currentCamera === 'bird_eye';
     const onSearchChipNavigate = appUI.handleSearchChipNavigate;
     const onSendToAI = chat.handleSearchSendToAI;
     const hasActiveConversation = chat.conversation.hasConversation(chat.welcomeAvatarChatConfig.avatarId);
@@ -174,6 +178,25 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
         closeMenu();
     };
 
+    const handleOverviewClick = () => {
+        if (isOverview) {
+            closeMenu();
+            return;
+        }
+        beginViewTransition({
+            target: 'birdEye',
+            message: t('streaming.switchingOverview'),
+            onFadeOutComplete: () => {
+                env.handleCameraChange('bird_eye');
+            },
+        });
+        closeMenu();
+    };
+
+    const handleVenueMapClick = () => {
+        /* Placeholder — venue map UI not wired yet */
+    };
+
     const handleDockSearchInputFocus = () => {
         if (isSearchOverlayOpen) return;
         flushSync(() => setIsSearchOverlayOpen(true));
@@ -255,11 +278,11 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                             <div className="cu-figma-action-btn-row">
                                 <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
                                     <img
-                                        className="cu-figma-action-btn-gif cu-figma-action-btn-gif--featured"
-                                        src={overviewMapGif}
+                                        className="cu-figma-action-btn-menu-icon--featured"
+                                        src={exploreMenuIconUrl}
                                         alt=""
-                                        width={96}
-                                        height={96}
+                                        width={72}
+                                        height={72}
                                         draggable={false}
                                     />
                                 </span>
@@ -269,6 +292,36 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                 </span>
                             </div>
                         </button>
+                        {!isOverview && (
+                            <button
+                                type="button"
+                                className="cu-figma-action-btn cu-figma-action-btn--featured"
+                                title={t('controls.overviewMenuTitle')}
+                                aria-label={t('controls.overviewMenuDescription')}
+                                onClick={handleOverviewClick}
+                            >
+                                <div className="cu-figma-action-btn-row">
+                                    <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
+                                        <img
+                                            className="cu-figma-action-btn-menu-icon--featured"
+                                            src={overviewMenuIconUrl}
+                                            alt=""
+                                            width={72}
+                                            height={72}
+                                            draggable={false}
+                                        />
+                                    </span>
+                                    <span className="cu-figma-action-btn-text-stack">
+                                        <span className="cu-figma-action-btn-title">
+                                            {t('controls.overviewMenuTitle')}
+                                        </span>
+                                        <span className="cu-figma-action-btn-sub">
+                                            {t('controls.overviewMenuSubtitle')}
+                                        </span>
+                                    </span>
+                                </div>
+                            </button>
+                        )}
                         <button
                             type="button"
                             className="cu-figma-action-btn cu-figma-action-btn--featured"
@@ -279,7 +332,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                             <div className="cu-figma-action-btn-row">
                                 <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
                                     <img
-                                        className="cu-figma-action-btn-gif cu-figma-action-btn-gif--featured"
+                                        className="cu-figma-action-btn-menu-icon--featured"
                                         src={bookmarksMenuIconUrl}
                                         alt=""
                                         width={72}
@@ -296,6 +349,30 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                         <button
                             type="button"
                             className="cu-figma-action-btn cu-figma-action-btn--featured"
+                            title={t('controls.venueMapTitle')}
+                            aria-label={t('controls.venueMapDescription')}
+                            onClick={handleVenueMapClick}
+                        >
+                            <div className="cu-figma-action-btn-row">
+                                <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
+                                    <img
+                                        className="cu-figma-action-btn-menu-icon--featured"
+                                        src={venueMapMenuIconUrl}
+                                        alt=""
+                                        width={72}
+                                        height={72}
+                                        draggable={false}
+                                    />
+                                </span>
+                                <span className="cu-figma-action-btn-text-stack">
+                                    <span className="cu-figma-action-btn-title">{t('controls.venueMapTitle')}</span>
+                                    <span className="cu-figma-action-btn-sub">{t('controls.venueMapSubtitle')}</span>
+                                </span>
+                            </div>
+                        </button>
+                        <button
+                            type="button"
+                            className="cu-figma-action-btn cu-figma-action-btn--featured"
                             title={t('controls.settingsTitle')}
                             aria-label={t('controls.settingsDescription')}
                             onClick={onOpenSettings}
@@ -303,11 +380,11 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                             <div className="cu-figma-action-btn-row">
                                 <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
                                     <img
-                                        className="cu-figma-action-btn-gif cu-figma-action-btn-gif--featured"
-                                        src={settingsMenuGif}
+                                        className="cu-figma-action-btn-menu-icon--featured"
+                                        src={settingsMenuIconUrl}
                                         alt=""
-                                        width={96}
-                                        height={96}
+                                        width={72}
+                                        height={72}
                                         draggable={false}
                                     />
                                 </span>

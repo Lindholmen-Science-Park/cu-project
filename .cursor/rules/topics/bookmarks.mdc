@@ -4,7 +4,7 @@ description: CU bookmarks — save from POI sheets, localStorage persistence, br
 
 # CU Bookmarks
 
-User-saved places in the Control Unit (CU). **Web-only** — no Kit extension. Data lives in `localStorage`; navigation reuses existing `NavigationContext` POI/pin routes and teleport messages.
+User-saved places in the Control Unit (CU). **Web-only** — no Kit extension. Data lives in `localStorage`; navigation reuses `pinTeleport` and pin/POI routes.
 
 ## Module layout
 
@@ -12,59 +12,58 @@ User-saved places in the Control Unit (CU). **Web-only** — no Kit extension. D
 
 | Area | Files |
 |------|--------|
-| **Types & storage** | `bookmarkTypes.ts`, `bookmarkStorage.ts`, `useBookmarks.ts` |
-| **Save flow** | `BookmarkSaveContext.tsx`, `SaveBookmarkModal.tsx`, `BookmarkSavedToast.tsx`, `PoiSheetHeaderActions.tsx`, `resolveBookmarkAnchor.ts`, `lastPlayerPose.ts`, `poiSheetAnchor.ts`, `captureStreamThumbnail.ts` |
-| **Browse panel** | `BookmarksPanel.tsx`, `BookmarksPanel.css`, `BookmarkCard.tsx`, `BookmarkReorderArrows.tsx`, `reorderList.ts` |
-| **Detail / edit** | `BookmarkDetailSheet.tsx`, `EditBookmarkModal.tsx`, `bookmarkNavigation.ts` |
+| **Types & storage** | `bookmarkTypes.ts`, `bookmarkStorage.ts`, `useBookmarks.ts`, `useBookmarkReorder.ts` |
+| **Save flow** | `BookmarkSaveContext.tsx`, `SaveBookmarkModal.tsx`, `bookmarkSavePose.ts`, `lastPlayerPose.ts`, `captureStreamThumbnail.ts` |
+| **Navigation** | `bookmarkNavigation.ts` |
+| **Browse / edit** | `BookmarksPanel.tsx`, `BookmarkDetailSheet.tsx`, `EditBookmarkModal.tsx`, … |
 
-**Icons**: `web-viewer-sample-main/src/icons/bookmarks/` (`bookmark_flag`, `bookmark_checkmark`, `bookmark_edit`, `bookmark_bin`, `bookmark_export`, `bookmark_reorder`). Menu tile: `src/icons/main_menu/Bookmarks.svg`.
+## What is stored
 
-**Composition root**: `BookmarkSaveProvider` wraps stream UI in `StreamOnlyWindow.tsx` (save modal/toast available from POI sheets). `BookmarksPanel` mounted from `CUControls.tsx` (hamburger → Bookmarks card).
+OV scene-world only (no WGS84, no prim-path position):
 
-## Storage
+- `worldPos` — from Kit `playerPose` (same stream as ambient audio)
+- `bodyRot*` / `camRot*` — view angles on the same `playerPose` payload
+- `primPath` / POI ids — labels and card metadata only
 
-- **Key**: `goteverse.cu.bookmarks.v1` (`BOOKMARK_STORAGE_KEY`)
-- **Shape**: `{ version: 1, bookmarks: BookmarkEntry[] }`
-- **Cap**: `MAX_BOOKMARKS` (200)
-- **Change event**: `goteverse.bookmarks.changed` — all mutators dispatch; `useBookmarks()` subscribes
+Save calls `getBookmarkSaveCoords()` → `getLastPlayerPoseSnapshot()` when the user confirms — no bookmark-specific Kit RPC. Player is expected to be stationary in first person.
 
-### `BookmarkEntry` (persisted fields)
-
-| Field | Notes |
-|-------|--------|
-| `id`, `name`, `createdAt`, `kind` | `kind`: `'poi'` \| `'location'` |
-| `locationName` | Venue label on cards (default `Scandinavium` on save; migrated on load if missing) |
-| `thumbnailJpeg` | Optional small JPEG data URL from `#remote-video` snapshot on save |
-| `worldPos` | Navigation anchor (required for `location`; POI may also have `primPath`) |
-| `playerPos` | Where user stood when saving (context only) |
-| `primPath`, `xformId`, `poiType`, … | Optional Kit hints for POI teleport / `forceActivatePoiRoute` |
-
-**Future**: replace hardcoded `DEFAULT_BOOKMARK_LOCATION_NAME` with API-fetched venue name when saving or syncing.
+On load, legacy entries with `bodyYawDeg` migrate to `camRotY` in `bookmarkStorage.ts`.
 
 ## Save flow
 
 1. POI sheets pass `BookmarkSaveInput` to `PoiSheetHeaderActions` → `openSave()`.
-2. `resolveBookmarkWorldPos()`: explicit `worldPos` → else `anchorAtPlayer` + `getLastPlayerPose()` (updated from Kit `playerPose` in `worldStateHandlers.ts`).
+2. `confirmSave()` reads `getBookmarkSaveCoords()` (pose cached from `playerPose` in `worldStateHandlers.ts`).
 3. `captureStreamThumbnail()` — one frame from `#remote-video` (no CU chrome); omitted if storage quota fails.
 4. `addBookmark()` prepends entry; toast positioned above active POI sheet (`poiSheetAnchor.ts`).
 
-**Integrations**: `PoiInfoCard`, `RestroomWidget`, `QuietZoneWidget`, `MapMarkerPoiSheet` (ad-hoc pins → `kind: 'location'`, no `primPath`).
+**Integrations**: `PoiInfoCard`, `RestroomWidget`, `QuietZoneWidget`, `MapMarkerPoiSheet` (ad-hoc pins → `kind: 'location'`).
+
+## Kit
+
+| Event | Role |
+|-------|------|
+| `playerPose` | ~20 Hz when pose changes: pos, forward, up, body/camera rotation |
+| `pinTeleport` | Restore bookmark with `skipGroundSnap` + `restoreFpView` |
+
+`PlayerLocationService.update()` is the single USD read per frame (interactions range, `playerPose`, internal `_last_fp_snapshot` for bird-eye `FpStateStore`).
+
+**Directions (already in FP):** `mapMarkerDirectionsStart` uses `async_ensure_fp_for_directions(preserve_player_pose=True)` so the camera is not restored from consumed FP state or snapped to preview polyline yaw.
 
 ## Browse panel
 
 - **Open**: Controls menu → Bookmarks (`onOpenBookmarks` in `CUControls.tsx`).
 - **Empty state**: large menu bookmark icon, copy, **Start exploring** (closes panel; walk icon from `@icons/seat-navigation/PersonSimpleWalk.svg`).
 - **List**: 2-column grid; card ribbon = `bookmark_flag.svg`; location row uses `Pin_scandinavium.svg` + `locationName`.
-- **Reorder mode**: pill → banner; drag whole card + 6-dot handle + L/R arrow buttons + keyboard (WCAG); `reorderBookmarks(orderedIds)`.
+- **Reorder mode**: `useBookmarkReorder` — pill → banner; pointer drag + ghost + before/after drop lines; 6-dot handle + L/R arrows + keyboard (WCAG); persists via `reorderBookmarks`.
 - **Export**: footer button **disabled** (`bookmarks.exportComingSoon` via `aria-describedby`). **Sharing bookmarks** is via **Settings → Export settings** → optional “Include bookmarks” (see `cu-settings-share.mdc`).
 
 ## Card tap → detail sheet
 
 `BookmarkDetailSheet` reuses `RestroomWidget.css` sheet styles.
 
-- **Get directions**: `worldPos` → `forceActivatePinRoute`; `primPath` → `forceActivatePoiRoute` with `useNavmeshPoiTeleport: true`.
-- **Teleport**: `pinTeleport` / `poiTeleportFromBirdEye` / `handlePoiTeleport` — see `bookmarkNavigation.ts` (mirrors `MapMarkerPoiSheet.tsx`).
-- **Edit** → `EditBookmarkModal` (rename, delete with confirm).
+- **Get directions**: `worldPos` → `forceActivatePinRoute` (pin route / `poi_nav`).
+- **Teleport**: `pinTeleport` via `bookmarkNavigation.ts` (`skipGroundSnap`, `restoreFpView` when rotation saved).
+- **Edit** → `EditBookmarkModal` (rename; delete via dedicated button).
 
 Closes panel on navigation actions so bird-eye / directions UI is visible.
 
@@ -81,18 +80,19 @@ Follow `wcag-accessibility.mdc`. Panel/sheet/modal use `useModalAccessibility`, 
 - Bookmarks panel footer export (still disabled; use settings share link instead)
 - Server-side link revocation (settings export uses client `expiresAt` in bundle)
 - Thumbnail transfer in URL share (stripped on export — see `cu-settings-share.mdc`)
-- Reorder-only thumbnail chevrons are optional; L/R buttons + drag + keyboard are required
+- Bird's-eye bookmark save (save expects FP + live `playerPose`)
 - Kit `viewportCaptureRequest` for HQ thumbnails (optional upgrade; same `thumbnailJpeg` field)
 
 ## Adding a new save entry point
 
-1. Build `BookmarkSaveInput` (`defaultName`, `worldPos` and/or `anchorAtPlayer`, optional `primPath`).
+1. Build `BookmarkSaveInput` (`defaultName`, optional `primPath` / POI ids for metadata).
 2. Mount `PoiSheetHeaderActions` with `bookmarkInput` or call `useBookmarkSave().openSave(input)`.
-3. Ensure `canSaveBookmark(input)` is true before showing control.
+3. Only show save when the user is in first person and `playerPose` has populated the cache (save error otherwise).
 
 ## Related topics
 
-- `map-markers.mdc`, `poi-teleport.mdc`, `route-composer.mdc` — navigation from bookmarks
+- `map-markers.mdc`, `camera-teleport.mdc`, `route-composer.mdc` — navigation from bookmarks
 - `cu-settings-share.mdc` — export/import bundle + bookmark merge
+- `spatial-audio.mdc` — shared `playerPose` consumer
 - `wcag-accessibility.mdc`, `localization.mdc`
 - `viewport-capture.mdc` — Kit render capture (not used for bookmark thumbs today)

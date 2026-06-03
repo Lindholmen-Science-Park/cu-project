@@ -1,11 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useControl, useEnvironment, useNavigation } from '../contexts';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sendMessage } from '../messaging';
 import { beginViewTransition } from '../viewTransition';
 import PoiSheetHeaderActions from '../../cu/bookmarks/PoiSheetHeaderActions';
-import type { BookmarkSaveInput } from '../../cu/bookmarks/bookmarkTypes';
 import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
 import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
 import './RestroomWidget.css';
@@ -143,19 +142,6 @@ const MapMarkerPoiSheet: React.FC = () => {
         });
     }, [sheet, close, nav]);
 
-    // Must run on every render (before any early return) — Rules of Hooks.
-    const sheetBookmarkInput = useMemo((): BookmarkSaveInput | null => {
-        if (!sheet) return null;
-        const { title, primPath, isAdHocPin, worldPos } = sheet;
-        const pos = worldPos ? { x: worldPos.x, y: worldPos.y, z: worldPos.z } : undefined;
-        return {
-            defaultName: title,
-            primPath: isAdHocPin ? undefined : primPath || undefined,
-            worldPos: pos,
-            anchorAtPlayer: !pos && env.currentCamera === 'first_person',
-        };
-    }, [sheet, env.currentCamera]);
-
     if (!sheet) return null;
 
     const { title, spawnPoint, primPath, isAccessible, isAdHocPin, worldPos, isInsideNavmesh, useNavmeshPoiTeleport } = sheet;
@@ -205,7 +191,7 @@ const MapMarkerPoiSheet: React.FC = () => {
                         {title}
                     </h2>
                     <PoiSheetHeaderActions
-                        bookmarkInput={sheetBookmarkInput ?? undefined}
+                        showBookmark={false}
                         onClose={close}
                         closeAriaLabel={t('people.closePanel')}
                     />

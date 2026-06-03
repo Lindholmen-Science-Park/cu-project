@@ -54,12 +54,15 @@
     }
 
     .cu-figma-action-btn--featured {
-        padding: 4px 14px;
+        padding: 6px 14px;
+        min-height: 72px;
+        max-height: 72px;
     }
 
-    .cu-figma-action-btn--featured .cu-figma-action-btn-gif--featured {
-        width: 64px;
-        height: 64px;
+    .cu-figma-action-btn--featured .cu-figma-action-btn-gif--featured,
+    .cu-figma-action-btn--featured .cu-figma-action-btn-menu-icon--featured {
+        width: 56px;
+        height: 56px;
     }
 
     .cu-figma-action-btn--featured .cu-figma-action-btn-title {
@@ -122,11 +125,13 @@
     -webkit-tap-highlight-color: transparent;
 }
 
-/* Shorter card (more compact vertically) */
+/* Main menu cards — 88px tall, 16px gap in .cu-controls-menu-actions */
 .cu-figma-action-btn--featured {
-    padding: 6px 18px;
-    min-height: 0;
+    padding: 8px 18px;
+    min-height: 88px;
+    max-height: 88px;
     justify-content: center;
+    overflow: hidden;
 }
 
 .cu-figma-action-btn--compact {
@@ -307,9 +312,15 @@
     user-select: none;
 }
 
-.cu-figma-action-btn-gif--featured {
-    width: 96px;
-    height: 96px;
+.cu-figma-action-btn-gif--featured,
+.cu-figma-action-btn-menu-icon--featured {
+    width: 72px;
+    height: 72px;
+    object-fit: contain;
+    display: block;
+    flex-shrink: 0;
+    pointer-events: none;
+    user-select: none;
 }
 
 .cu-figma-action-btn-icon-wrap--featured {

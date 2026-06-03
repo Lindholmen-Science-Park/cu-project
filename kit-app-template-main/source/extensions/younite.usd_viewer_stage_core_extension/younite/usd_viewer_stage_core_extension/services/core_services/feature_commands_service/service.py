@@ -266,6 +266,20 @@ class FeatureCommandsService:
             spawn_point, dispatch_ready=dispatch_ready
         )
 
+    async def async_ensure_fp_for_directions(
+        self,
+        spawn_point: str,
+        *,
+        dispatch_ready: bool = True,
+        preserve_player_pose: bool = False,
+    ) -> bool:
+        """Directions entry: full FP enter, or navmesh-only when already walking."""
+        return await self._view_switcher.async_ensure_fp_for_directions(
+            spawn_point,
+            dispatch_ready=dispatch_ready,
+            preserve_player_pose=preserve_player_pose,
+        )
+
     # ------------------------------------------------------------------
     # Simple event handlers (fog, fixed camera, reset, speed, height, physics)
     # ------------------------------------------------------------------
