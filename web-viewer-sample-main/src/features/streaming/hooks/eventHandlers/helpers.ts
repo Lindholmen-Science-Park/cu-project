@@ -6,6 +6,7 @@
 import i18n from 'i18next';
 import { sendMessage } from '../../messaging';
 import type { PoiResult } from '../../types';
+import type { MapMarkerDirectionsPreview } from '../navigationHandlers/usePoiNavigation';
 import { resolvePoiLocalizedTitle } from '../../utils/poiLocalizedTitle';
 
 export function revertWheelchairMode(ctx: { setNavmeshMode: React.Dispatch<React.SetStateAction<'wheelchair' | 'walking'>> }): void {
@@ -100,9 +101,13 @@ export function resolveRestroomArrivalLabel(args: {
     primPathRef: React.MutableRefObject<string | null>;
     routeIdRef: React.MutableRefObject<string | null>;
     resultsRef: React.MutableRefObject<PoiResult[]>;
+    /** Directions-panel preview — survives transient route-id clears. */
+    directionsPreviewRef?: React.MutableRefObject<MapMarkerDirectionsPreview | null>;
 }): string {
     const fromRef = args.displayNameRef.current?.trim();
     if (fromRef) return fromRef;
+    const fromPreview = args.directionsPreviewRef?.current?.displayLabel?.trim();
+    if (fromPreview) return fromPreview;
     return lookupPoiListTitle(
         'restroom',
         args.resultsRef.current,

@@ -92,12 +92,22 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
     const lastPoiDisplayNameRef = useRef<string | null>(null);
     const restroomResultsRef = useRef<PoiResult[]>([]);
     const activePoiRouteIdRef = useRef<string | null>(null);
+    const mapMarkerDirectionsPreviewRef = useRef<MapMarkerDirectionsPreview | null>(null);
+    /** Keeps pill label + arrival overlay in sync (see `applyPoiRouteDisplayLabel`). */
+    const applyPoiRouteDisplayLabel = useCallback((label: string | null | undefined) => {
+        const trimmed = label?.trim() || null;
+        lastPoiDisplayNameRef.current = trimmed;
+        setPoiRouteDisplayLabel(trimmed);
+    }, []);
     useEffect(() => {
         restroomResultsRef.current = restroomResults;
     }, [restroomResults]);
     useEffect(() => {
         activePoiRouteIdRef.current = activePoiRouteId;
     }, [activePoiRouteId]);
+    useEffect(() => {
+        mapMarkerDirectionsPreviewRef.current = mapMarkerDirectionsPreview;
+    }, [mapMarkerDirectionsPreview]);
     /**
      * Active route's end position (world coordinates), when the destination is
      * NOT a USD prim (e.g. swapped map-marker directions where the destination
@@ -129,10 +139,9 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
             setActivePoiRouteId(null);
             lastPoiPrimPathRef.current = null;
         }
-        lastPoiDisplayNameRef.current = null;
         lastPoiEndPosRef.current = null;
         setPoiRouteSource(null);
-        setPoiRouteDisplayLabel(null);
+        applyPoiRouteDisplayLabel(null);
         setMapMarkerDirectionsPreview(null);
         markRouteCalculating('poi_nav');
         try {
@@ -140,7 +149,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         } catch {
             /* ignore */
         }
-    }, [movingToPoiId, activePoiRouteId, markRouteCalculating]);
+    }, [movingToPoiId, activePoiRouteId, markRouteCalculating, applyPoiRouteDisplayLabel]);
 
     const dispatchPoiSearchRouteCalculate = useCallback((primPath: string) => {
         markRouteCalculating('poi_nav');
@@ -170,9 +179,8 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         if (isSame) {
             setActivePoiRouteId(null);
             lastPoiPrimPathRef.current = null;
-            lastPoiDisplayNameRef.current = null;
             setPoiRouteSource(null);
-            setPoiRouteDisplayLabel(null);
+            applyPoiRouteDisplayLabel(null);
             setMapMarkerDirectionsPreview(null);
             setRestroomTrackingScreen(false);
             markRouteCalculating('poi_nav');
@@ -183,10 +191,10 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         lastPoiPrimPathRef.current = primPath;
         lastPoiEndPosRef.current = null;
         setPoiRouteSource('search');
-        setPoiRouteDisplayLabel(null);
+        applyPoiRouteDisplayLabel(null);
         setMapMarkerDirectionsPreview(null);
         markRouteCalculating('poi_nav');
-    }, [activePoiRouteId, movingToPoiId, markRouteCalculating]);
+    }, [activePoiRouteId, movingToPoiId, markRouteCalculating, applyPoiRouteDisplayLabel]);
 
     /** Restroom / quiet-zone sheet "Get directions" — draw `poi_nav` and enable the stream overlay. */
     const handlePoiGetDirections = useCallback((
@@ -203,13 +211,9 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         lastPoiPrimPathRef.current = primPath;
         lastPoiEndPosRef.current = null;
         setPoiRouteSource('search');
-        const label = displayName?.trim() || null;
-        if (label) {
-            lastPoiDisplayNameRef.current = label;
-            setPoiRouteDisplayLabel(label);
-        }
+        applyPoiRouteDisplayLabel(displayName);
         dispatchPoiSearchRouteCalculate(primPath);
-    }, [movingToPoiId, dispatchPoiSearchRouteCalculate]);
+    }, [movingToPoiId, dispatchPoiSearchRouteCalculate, applyPoiRouteDisplayLabel]);
 
     /**
      * Activate NavMesh route to a POI without going through the search list
@@ -234,7 +238,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         lastPoiEndPosRef.current = null;
         const src = opts?.source ?? 'search';
         setPoiRouteSource(src);
-        setPoiRouteDisplayLabel(opts?.displayLabel ?? null);
+        applyPoiRouteDisplayLabel(opts?.displayLabel);
         markRouteCalculating('poi_nav');
         if (src === 'mapMarker') {
             setMapMarkerDirectionsPreview({
@@ -269,7 +273,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
                 /* ignore */
             }
         }
-    }, [activePoiRouteId, movingToPoiId, markRouteCalculating]);
+    }, [activePoiRouteId, movingToPoiId, markRouteCalculating, applyPoiRouteDisplayLabel]);
 
     /**
      * Activate a route to an ad-hoc bird-eye pin — the click-anywhere
@@ -302,7 +306,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
             lastPoiPrimPathRef.current = null;
             lastPoiEndPosRef.current = [worldPos.x, worldPos.y, worldPos.z];
             setPoiRouteSource('mapMarker');
-            setPoiRouteDisplayLabel(title);
+            applyPoiRouteDisplayLabel(title);
             markRouteCalculating('poi_nav');
             setMapMarkerDirectionsPreview({
                 kind: 'pin',
@@ -319,7 +323,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
                 /* ignore */
             }
         },
-        [activePoiRouteId, movingToPoiId, markRouteCalculating],
+        [activePoiRouteId, movingToPoiId, markRouteCalculating, applyPoiRouteDisplayLabel],
     );
 
     /** Computes path + starts auto-move in one tick (avoids stale `activePoiRouteId` in `handlePoiMoveStart`). */
@@ -511,11 +515,10 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
             // never have to touch lastPoiDisplayNameRef directly when going
             // through this entry point.
             if (target.displayLabel !== undefined) {
-                setPoiRouteDisplayLabel(target.displayLabel);
-                lastPoiDisplayNameRef.current = target.displayLabel;
+                applyPoiRouteDisplayLabel(target.displayLabel);
             }
         },
-        [],
+        [applyPoiRouteDisplayLabel],
     );
 
     return {
@@ -529,6 +532,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         movingToPoiId, setMovingToPoiId,
         lastPoiPrimPathRef,
         lastPoiDisplayNameRef,
+        mapMarkerDirectionsPreviewRef,
         restroomResultsRef,
         activePoiRouteIdRef,
         lastPoiEndPosRef,

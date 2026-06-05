@@ -75,6 +75,7 @@ export interface AppUIContextType {
     // POI arrival (restroom/quiet zone) — top bar without celebration image
     poiArrivalVisible: boolean;
     setPoiArrivalVisible: React.Dispatch<React.SetStateAction<boolean>>;
+    poiArrivalVisibleRef: React.MutableRefObject<boolean>;
     poiArrivalTimerRef: React.MutableRefObject<number | null>;
     poiArrivalLabel: string | null;
     setPoiArrivalLabel: React.Dispatch<React.SetStateAction<string | null>>;
@@ -286,8 +287,13 @@ export function AppUIProvider({ isViewer, children }: {
 
     // POI arrival state (restroom / quiet zone)
     const [poiArrivalVisible, setPoiArrivalVisible] = useState(false);
+    const poiArrivalVisibleRef = useRef(false);
     const poiArrivalTimerRef = useRef<number | null>(null);
     const [poiArrivalLabel, setPoiArrivalLabel] = useState<string | null>(null);
+
+    useEffect(() => {
+        poiArrivalVisibleRef.current = poiArrivalVisible;
+    }, [poiArrivalVisible]);
 
     const dismissPoiArrival = useCallback(() => {
         setPoiArrivalVisible(false);
@@ -386,7 +392,7 @@ export function AppUIProvider({ isViewer, children }: {
         seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
         closeSeatPanel, dismissArrivalCelebration,
-        poiArrivalVisible, setPoiArrivalVisible, poiArrivalTimerRef,
+        poiArrivalVisible, setPoiArrivalVisible, poiArrivalVisibleRef, poiArrivalTimerRef,
         poiArrivalLabel, setPoiArrivalLabel, dismissPoiArrival,
         handleSearchChipNavigate,
     }), [

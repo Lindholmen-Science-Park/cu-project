@@ -465,12 +465,13 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                     primPathRef: s.lastPoiPrimPathRef,
                     routeIdRef: s.activePoiRouteIdRef,
                     resultsRef: s.restroomResultsRef,
+                    directionsPreviewRef: s.mapMarkerDirectionsPreviewRef,
                 })
                 : null;
         if (reason === 'arrived') {
-            if (s.appModeRef.current === 'cu') {
+            if (s.appModeRef.current === 'cu' && !s.poiArrivalVisibleRef.current) {
                 schedulePoiArrival(s, arrivedPoiName!);
-            } else {
+            } else if (s.appModeRef.current !== 'cu') {
                 showTriggerNotification(s, `Arrived at ${arrivedPoiName}`, 'navigation_arrival');
             }
         }
@@ -647,8 +648,8 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
             primPathRef: s.lastPoiPrimPathRef,
             routeIdRef: s.activePoiRouteIdRef,
             resultsRef: s.restroomResultsRef,
+            directionsPreviewRef: s.mapMarkerDirectionsPreviewRef,
         });
-        s.lastPoiDisplayNameRef.current = null;
         s.lastPoiPrimPathRef.current = null;
         s.setActivePoiRouteId(null);
         s.setMovingToPoiId(null);
