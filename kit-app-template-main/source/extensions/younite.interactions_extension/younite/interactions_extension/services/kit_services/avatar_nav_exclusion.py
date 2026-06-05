@@ -16,6 +16,7 @@ DEFAULT_RADIUS_CM = 75.0
 GROUND_OFFSET_CM = 0.5
 # POI holes use (2, 2, 2) on the ±50 cm box → 200 cm cube. Thin Y (0.12) carved a ragged slice.
 POI_VOLUME_Y_SCALE = 2.0
+_ANCHOR_EPS_CM = 0.5
 
 _pending_avatar_paths: Set[str] = set()
 _post_snap_rebake_done = False
@@ -117,6 +118,53 @@ def _purge_avatar_exclusion_root(stage, root_path: str) -> None:
         stage.RemovePrim(root_path)
 
 
+def _exclusion_matches_anchor(
+    stage,
+    root_path: str,
+    volume_path: str,
+    anchor: Tuple[float, float, float],
+    vol_scale: Tuple[float, float, float],
+) -> bool:
+    from pxr import UsdGeom
+
+    root = stage.GetPrimAtPath(root_path)
+    volume = stage.GetPrimAtPath(volume_path)
+    if not root or not root.IsValid() or not volume or not volume.IsValid():
+        return False
+    vol_type = volume.GetAttribute("nav:volume:type")
+    if not vol_type or vol_type.Get() != "Exclude":
+        return False
+
+    xf = UsdGeom.Xformable(root)
+    ops = xf.GetOrderedXformOps()
+    if not ops:
+        return False
+    t = ops[0].Get()
+    if t is None:
+        return False
+    wx, wy, wz = anchor
+    if (
+        abs(float(t[0]) - wx) > _ANCHOR_EPS_CM
+        or abs(float(t[1]) - wy) > _ANCHOR_EPS_CM
+        or abs(float(t[2]) - wz) > _ANCHOR_EPS_CM
+    ):
+        return False
+
+    vol_xf = UsdGeom.Xformable(volume)
+    vol_ops = vol_xf.GetOrderedXformOps()
+    if len(vol_ops) < 2:
+        return False
+    s = vol_ops[-1].Get()
+    if s is None:
+        return False
+    sx, sy, sz = vol_scale
+    return (
+        abs(float(s[0]) - sx) < 0.01
+        and abs(float(s[1]) - sy) < 0.01
+        and abs(float(s[2]) - sz) < 0.01
+    )
+
+
 def ensure_avatar_nav_exclusion(
     avatar_prim_path: str,
     *,
@@ -150,6 +198,9 @@ def ensure_avatar_nav_exclusion(
             nav_layer = stage.GetRootLayer()
 
         vol_scale = _exclude_volume_scale(radius_cm)
+
+        if _exclusion_matches_anchor(stage, root_path, volume_path, (wx, wy, wz), vol_scale):
+            return root_path
 
         with Usd.EditContext(stage, nav_layer):
             parent = stage.GetPrimAtPath(EXCLUSIONS_PARENT_PATH)
@@ -267,4 +318,4 @@ def subscribe_avatar_nav_exclusion_events(subs: list) -> None:
         )
     except Exception as ex:
         print(f"[interactions] avatar nav exclusion event subscribe failed: {ex}")
-
+

@@ -661,14 +661,10 @@ def attach_npc_payload(prim_path: str, npc_cfg: dict, *, data_root) -> None:
     _apply_navmesh_exclude_on_asset_root(prim_path, payload_mount)
     create_or_update_npc_spawn_point(prim_path, npc_cfg)
     try:
-        from ..avatar_nav_exclusion import (
-            ensure_avatar_nav_exclusion,
-            register_avatar_nav_exclusion,
-        )
+        from ..avatar_nav_exclusion import register_avatar_nav_exclusion
 
-        register_avatar_nav_exclusion(prim_path)
         # Place volume before bake; Y is refined on navmeshDualBakeComplete + one rebake.
-        ensure_avatar_nav_exclusion(prim_path, request_rebake=False)
+        register_avatar_nav_exclusion(prim_path)
     except Exception as ex:
         print(f"[interactions] npc: avatar nav exclusion skipped for {prim_path}: {ex}")
 

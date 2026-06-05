@@ -5,7 +5,7 @@ from __future__ import annotations
 class _ConfigHandler:
     """Base supplying config reload / apply / sync methods on InteractionsExtension."""
 
-    def _force_reload_config(self) -> None:
+    def _try_reload_config(self, *, force: bool = False) -> None:
         try:
             import omni.usd
 
@@ -17,12 +17,15 @@ class _ConfigHandler:
                 now_ms=self._now_ms(),
                 stage=stage,
                 media_content_theme=self._read_media_content_theme(),
-                force=True,
+                force=force,
             )
         except Exception:
             result = None
         if result is not None:
             self._apply_loaded_config(result)
+
+    def _force_reload_config(self) -> None:
+        self._try_reload_config(force=True)
 
     def _apply_loaded_config(self, cfg) -> None:
         self._all_points = cfg.all_points
