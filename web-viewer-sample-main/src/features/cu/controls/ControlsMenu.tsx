@@ -292,36 +292,37 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                 </span>
                             </div>
                         </button>
-                        {!isOverview && (
-                            <button
-                                type="button"
-                                className="cu-figma-action-btn cu-figma-action-btn--featured"
-                                title={t('controls.overviewMenuTitle')}
-                                aria-label={t('controls.overviewMenuDescription')}
-                                onClick={handleOverviewClick}
-                            >
-                                <div className="cu-figma-action-btn-row">
-                                    <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
-                                        <img
-                                            className="cu-figma-action-btn-menu-icon--featured"
-                                            src={overviewMenuIconUrl}
-                                            alt=""
-                                            width={72}
-                                            height={72}
-                                            draggable={false}
-                                        />
+                        <button
+                            type="button"
+                            className={`cu-figma-action-btn cu-figma-action-btn--featured${
+                                isOverview ? ' cu-figma-action-btn--pressed' : ''
+                            }`}
+                            title={t('controls.overviewMenuTitle')}
+                            aria-label={t('controls.overviewMenuDescription')}
+                            aria-pressed={isOverview}
+                            onClick={handleOverviewClick}
+                        >
+                            <div className="cu-figma-action-btn-row">
+                                <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
+                                    <img
+                                        className="cu-figma-action-btn-menu-icon--featured"
+                                        src={overviewMenuIconUrl}
+                                        alt=""
+                                        width={72}
+                                        height={72}
+                                        draggable={false}
+                                    />
+                                </span>
+                                <span className="cu-figma-action-btn-text-stack">
+                                    <span className="cu-figma-action-btn-title">
+                                        {t('controls.overviewMenuTitle')}
                                     </span>
-                                    <span className="cu-figma-action-btn-text-stack">
-                                        <span className="cu-figma-action-btn-title">
-                                            {t('controls.overviewMenuTitle')}
-                                        </span>
-                                        <span className="cu-figma-action-btn-sub">
-                                            {t('controls.overviewMenuSubtitle')}
-                                        </span>
+                                    <span className="cu-figma-action-btn-sub">
+                                        {t('controls.overviewMenuSubtitle')}
                                     </span>
-                                </div>
-                            </button>
-                        )}
+                                </span>
+                            </div>
+                        </button>
                         <button
                             type="button"
                             className="cu-figma-action-btn cu-figma-action-btn--featured"
