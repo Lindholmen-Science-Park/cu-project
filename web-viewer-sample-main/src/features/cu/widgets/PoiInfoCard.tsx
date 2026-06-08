@@ -1,11 +1,14 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { resolvePoiLocalizedTitle } from '../../streaming/utils/poiLocalizedTitle';
-import closeXUrl from '@icons/restrooms/close-x.svg';
+import PoiSheetHeaderActions from '../bookmarks/PoiSheetHeaderActions';
+import type { BookmarkSaveInput } from '../bookmarks/bookmarkTypes';
+import { useBookmarkSave } from '../bookmarks/BookmarkSaveContext';
 import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
 import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
 import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
 import { parseElevatorRide, type ElevatorRideDestination } from './elevatorRideTypes';
+import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import './PoiInfoCard.css';
 
 const CLEANING_SCHEDULE_I18N: Record<string, string> = {
@@ -35,6 +38,9 @@ export interface PoiInfoCardProps {
     onClose: () => void;
     /** Teleport to another floor (NavShortcuts spawn); used for elevator coins only. */
     onElevatorRide?: (primPath: string) => void;
+    /** Save-time Kit hints (coin POI world position). */
+    xformId?: string;
+    primPath?: string;
 }
 
 /**
@@ -64,16 +70,22 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({
     displayName,
     onClose,
     onElevatorRide,
+    xformId,
+    primPath,
 }) => {
     const { t } = useTranslation();
+    const { saveModalOpen } = useBookmarkSave();
+
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useModalAccessibility(dialogRef);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
+            if (e.key === 'Escape' && !saveModalOpen) onClose();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
+    }, [onClose, saveModalOpen]);
 
     const md = metadata || {};
     const title = useMemo(() => {
@@ -103,8 +115,23 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({
     );
     const showElevatorRide = Boolean(elevatorRide?.destinations.length && onElevatorRide);
 
+    const bookmarkInput = useMemo((): BookmarkSaveInput => ({
+        defaultName: title,
+        poiType,
+        primPath,
+        xformId,
+        displayName,
+        metadata: metadata ?? undefined,
+    }), [title, poiType, primPath, xformId, displayName, metadata]);
+
     return (
-        <div className="cu-poi-info-card-root" role="dialog" aria-modal="true" aria-labelledby="cu-poi-info-card-title">
+        <div
+            ref={dialogRef}
+            className="cu-poi-info-card-root"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cu-poi-info-card-title"
+        >
             <button
                 type="button"
                 className="cu-poi-info-card__backdrop"
@@ -117,14 +144,10 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({
                     <h2 id="cu-poi-info-card-title" className="cu-poi-info-card__title">
                         {title}
                     </h2>
-                    <button
-                        type="button"
-                        className="cu-poi-info-card__close"
-                        onClick={onClose}
-                        aria-label={t('common.close')}
-                    >
-                        <img src={closeXUrl} alt="" className="cu-poi-info-card__close-img" width={23} height={23} />
-                    </button>
+                    <PoiSheetHeaderActions
+                        bookmarkInput={bookmarkInput}
+                        onClose={onClose}
+                    />
                 </div>
                 {(showFee || showAccessibility || showCleaning || showSeats) && (
                     <div className="cu-poi-info-card__info">

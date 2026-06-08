@@ -166,33 +166,42 @@ class ProjectablesLoop:
             if world is None:
                 return None
 
+            anchor_world = world
             offset = pos_cfg.get("positionOffset")
-            if isinstance(offset, (list, tuple)) and len(offset) >= 3:
-                world = (
-                    world[0] + float(offset[0]),
-                    world[1] + float(offset[1]),
-                    world[2] + float(offset[2]),
-                )
+            has_offset = isinstance(offset, (list, tuple)) and len(offset) >= 3
 
-            # Range gating uses the prim root position.
+            # Range gating uses anchor XZ (player is on the ground near the xform).
             trigger_cfg = pt.get("trigger") or {}
             r_meters = trigger_cfg.get("radiusMeters")
             r_units = trigger_cfg.get("radius")
             if r_meters is not None and player_pos is not None:
-                dx = float(world[0]) - float(player_pos[0])
-                dy = float(world[1]) - float(player_pos[1])
-                dz = float(world[2]) - float(player_pos[2])
-                dist_units = (dx * dx + dy * dy + dz * dz) ** 0.5
+                dx = float(anchor_world[0]) - float(player_pos[0])
+                dy = float(anchor_world[1]) - float(player_pos[1])
+                dz = float(anchor_world[2]) - float(player_pos[2])
+                if has_offset:
+                    dist_units = (dx * dx + dz * dz) ** 0.5
+                else:
+                    dist_units = (dx * dx + dy * dy + dz * dz) ** 0.5
                 dist_m = float(dist_units) * float(meters_per_unit)
                 if dist_m > float(r_meters):
                     return None
             elif r_units is not None and player_pos is not None:
-                dx = float(world[0]) - float(player_pos[0])
-                dy = float(world[1]) - float(player_pos[1])
-                dz = float(world[2]) - float(player_pos[2])
-                dist_units = (dx * dx + dy * dy + dz * dz) ** 0.5
+                dx = float(anchor_world[0]) - float(player_pos[0])
+                dy = float(anchor_world[1]) - float(player_pos[1])
+                dz = float(anchor_world[2]) - float(player_pos[2])
+                if has_offset:
+                    dist_units = (dx * dx + dz * dz) ** 0.5
+                else:
+                    dist_units = (dx * dx + dy * dy + dz * dz) ** 0.5
                 if dist_units > float(r_units):
                     return None
+
+            if has_offset:
+                world = (
+                    anchor_world[0] + float(offset[0]),
+                    anchor_world[1] + float(offset[1]),
+                    anchor_world[2] + float(offset[2]),
+                )
 
             # After range gating, adjust anchor for display styles that anchor
             # above the Collider (speechBubble and NPC pointer).

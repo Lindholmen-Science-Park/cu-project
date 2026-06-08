@@ -1,0 +1,70 @@
+.poi-sheet-header-actions {
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+}
+
+.poi-sheet-header-actions__bookmark {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: var(--Dark-Purple, #351a84);
+    cursor: pointer;
+    line-height: 0;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.poi-sheet-header-actions__bookmark:hover {
+    background: #4a2599;
+}
+
+.poi-sheet-header-actions__bookmark:focus-visible {
+    outline: 2px solid #351a84;
+    outline-offset: 2px;
+}
+
+.poi-sheet-header-actions__bookmark-icon {
+    display: block;
+    width: 20px;
+    height: 20px;
+    filter: brightness(0) invert(1);
+}
+
+.poi-sheet-header-actions__close {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: #ffffff;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    line-height: 0;
+}
+
+.poi-sheet-header-actions__close:hover {
+    background: #fafafa;
+}
+
+.poi-sheet-header-actions__close:focus-visible {
+    outline: 2px solid #351a84;
+    outline-offset: 2px;
+}
+
+.poi-sheet-header-actions__close-img {
+    display: block;
+    width: 23px;
+    height: 23px;
+}

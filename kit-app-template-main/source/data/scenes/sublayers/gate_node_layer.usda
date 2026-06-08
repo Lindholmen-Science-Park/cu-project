@@ -1,0 +1,28 @@
+#usda 1.0
+(
+    customLayerData = {
+        string description = "GATE nodes and plains model placement for main_scene."
+        dictionary metricsAssembler = {
+            dictionary "/World/nodes_and_plains" = {
+            }
+            int version = 1
+        }
+    }
+    defaultPrim = "World"
+)
+
+over "World"
+{
+    def "nodes_and_plains" (
+        prepend payload = @../../GATE/nodes_and_plains.usda@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (100, 100, 100)
+        double3 xformOp:translate = (-3942.4136014656674, 5051.683262693639, -541.2200656546048)
+        double3 xformOp:translate:pivot = (4265.155, -2207.845, 12.4)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve", "!invert!xformOp:translate:pivot"]
+
+    }
+}

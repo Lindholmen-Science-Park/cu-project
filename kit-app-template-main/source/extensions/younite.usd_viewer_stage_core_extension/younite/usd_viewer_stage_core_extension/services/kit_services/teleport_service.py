@@ -421,3 +421,52 @@ class TeleportService:
             print(f"[TELEPORT] Teleport failure: {e}")
             return False
 
+    def restore_first_person_view_rotation(
+        self,
+        *,
+        body_rot_x: float = 0.0,
+        body_rot_y: float = 0.0,
+        body_rot_z: float = 0.0,
+        cam_rot_x: float = 0.0,
+        cam_rot_y: float = 0.0,
+    ) -> None:
+        """Restore body + camera local rotation and sync the movement controller."""
+        try:
+            import omni.usd as _omni_usd
+
+            stage = _omni_usd.get_context().get_stage()
+            if not stage:
+                return
+
+            player_path, player_prim = self._resolve_player_path()
+            if player_prim:
+                px = UsdGeom.Xformable(player_prim)
+                rot_op = px.GetRotateYXZOp() or px.GetRotateXYZOp()
+                if rot_op:
+                    rot_op.Set(
+                        Gf.Vec3d(
+                            float(body_rot_x),
+                            float(body_rot_y),
+                            float(body_rot_z),
+                        )
+                    )
+
+            cam_path = f"{player_path}/first_person_camera"
+            cam_prim = stage.GetPrimAtPath(cam_path)
+            if cam_prim and cam_prim.IsValid():
+                cx = UsdGeom.Xformable(cam_prim)
+                cam_rot = cx.GetRotateXYZOp() or cx.AddRotateXYZOp()
+                cam_rot.Set(Gf.Vec3d(float(cam_rot_x), float(cam_rot_y), 0.0))
+
+            try:
+                from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+                dispatch_to_events2(
+                    "younite.player.immediateViewAngles",
+                    {"yaw": float(cam_rot_y), "pitch": float(cam_rot_x)},
+                )
+            except Exception:
+                pass
+        except Exception as e:
+            print(f"[TELEPORT] restore_first_person_view_rotation failed: {e}")
+

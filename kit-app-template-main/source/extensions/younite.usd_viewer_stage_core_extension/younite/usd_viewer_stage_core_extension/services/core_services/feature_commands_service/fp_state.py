@@ -23,49 +23,22 @@ class FpStateStore:
         self._world_state = world_state
 
     def capture(self) -> Optional[dict]:
-        """Snapshot FP position + body/camera rotation from the live USD stage."""
+        """Snapshot FP position + body/camera rotation (player location cache or USD)."""
         try:
-            import omni.usd
-            from pxr import Usd, UsdGeom
+            import sys
 
-            from ..world_conventions import (
-                PLAYER_CHARACTER_PATH,
-                PLAYER_FIRST_PERSON_CAMERA_PATH,
-            )
+            _mod = sys.modules.get("younite.usd_viewer_player_core_extension.extension")
+            inst = getattr(_mod, "_instance", None) if _mod else None
+            pls = inst.get_player_location_service() if inst else None
+            snap = pls.get_fp_pose_snapshot() if pls else None
+            if snap:
+                return dict(snap)
+        except Exception:
+            pass
+        try:
+            from ..fp_pose_snapshot import read_fp_pose_snapshot
 
-            stage = omni.usd.get_context().get_stage()
-            if not stage:
-                return None
-            prim = stage.GetPrimAtPath(PLAYER_CHARACTER_PATH)
-            if not prim or not prim.IsValid():
-                return None
-            cache = UsdGeom.XformCache(Usd.TimeCode.Default())
-            m = cache.GetLocalToWorldTransform(prim)
-            t = m.ExtractTranslation()
-            result = {"x": float(t[0]), "y": float(t[1]), "z": float(t[2])}
-
-            player_xform = UsdGeom.Xformable(prim)
-            body_rot_op = (
-                player_xform.GetRotateYXZOp() or player_xform.GetRotateXYZOp()
-            )
-            if body_rot_op:
-                br = body_rot_op.Get()
-                if br is not None:
-                    result["bodyRotX"] = float(br[0])
-                    result["bodyRotY"] = float(br[1])
-                    result["bodyRotZ"] = float(br[2])
-
-            cam_prim = stage.GetPrimAtPath(PLAYER_FIRST_PERSON_CAMERA_PATH)
-            if cam_prim and cam_prim.IsValid():
-                cam_xform = UsdGeom.Xformable(cam_prim)
-                cam_rot_op = cam_xform.GetRotateXYZOp()
-                if cam_rot_op:
-                    cr = cam_rot_op.Get()
-                    if cr is not None:
-                        result["camRotX"] = float(cr[0])
-                        result["camRotY"] = float(cr[1])
-
-            return result
+            return read_fp_pose_snapshot()
         except Exception:
             return None
 

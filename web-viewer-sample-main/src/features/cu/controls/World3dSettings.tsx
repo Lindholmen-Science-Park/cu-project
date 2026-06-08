@@ -3,22 +3,11 @@ import { useTranslation } from 'react-i18next';
 import SettingsTrackSwitch from './SettingsTrackSwitch';
 import CuCameraHeightSlider from './CuCameraHeightSlider';
 import CuTimeOfDaySlider from './CuTimeOfDaySlider';
-import { SettingsIconAssets } from './settings-icons/SettingsIcons';
-import { useControl, useNavigation } from '../../streaming/contexts';
+import { useControl } from '../../streaming/contexts';
 
 const World3dSettings: React.FC = () => {
     const { peopleVisible, handlePeopleToggle, poiMarkersVisible, handlePoiMarkersToggle } = useControl();
     const { t } = useTranslation();
-
-    // "Exploring mode" is the user-facing label for the NavMesh walking /
-    // wheelchair mode owned by `useNavmeshCore`. Reading + writing through
-    // the shared `useNavigation` context keeps the CU radio in lockstep with
-    // the dev sidebar's Walking/Wheelchair button group, the seat-navigate
-    // CU bottom-sheet tabs, and Kit's NavMesh state. Kit persists the mode
-    // for the lifetime of its process and rehydrates the browser via the
-    // `worldStateSync` snapshot on connect/reconnect, so this control needs
-    // no localStorage of its own (see `world-state-sync.mdc`).
-    const { navmeshMode, handleNavmeshModeChange } = useNavigation();
 
     return (
         <div className="cu-settings-world3d">
@@ -83,37 +72,6 @@ const World3dSettings: React.FC = () => {
                             }}
                         />
                     </div>
-                </div>
-            </section>
-
-            <section
-                className="cu-settings-world3d-card cu-settings-world3d-card--exploring-mode"
-                aria-labelledby="cu-w3d-explore-title"
-            >
-                <h3 className="cu-settings-world3d-card-title" id="cu-w3d-explore-title">
-                    {t('settings.exploringMode')}
-                </h3>
-                <div className="cu-settings-world3d-explore" role="radiogroup" aria-label={t('settings.exploringMode')}>
-                    <button
-                        type="button"
-                        role="radio"
-                        aria-checked={navmeshMode === 'walking'}
-                        className={`cu-settings-world3d-explore-btn${navmeshMode === 'walking' ? ' cu-settings-world3d-explore-btn--active' : ''}`}
-                        onClick={() => handleNavmeshModeChange('walking')}
-                    >
-                        <img src={SettingsIconAssets.personWalkExplore} alt="" width={22} height={22} className="cu-settings-world3d-explore-btn-icon" draggable={false} />
-                        <span className="cu-settings-world3d-explore-btn-label">{t('settings.walking')}</span>
-                    </button>
-                    <button
-                        type="button"
-                        role="radio"
-                        aria-checked={navmeshMode === 'wheelchair'}
-                        className={`cu-settings-world3d-explore-btn${navmeshMode === 'wheelchair' ? ' cu-settings-world3d-explore-btn--active' : ''}`}
-                        onClick={() => handleNavmeshModeChange('wheelchair')}
-                    >
-                        <img src={SettingsIconAssets.wheelchairAccessible} alt="" width={22} height={22} className="cu-settings-world3d-explore-btn-icon" draggable={false} />
-                        <span className="cu-settings-world3d-explore-btn-label">{t('settings.wheelchair')}</span>
-                    </button>
                 </div>
             </section>
         </div>

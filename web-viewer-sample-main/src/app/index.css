@@ -140,6 +140,19 @@ button:focus-visible {
     outline-offset: 2px;
 }
 
+/* WCAG 2.4.11 — keep focused controls visible when sticky chrome overlaps. */
+:where(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    [tabindex]:not([tabindex="-1"])
+):focus-visible {
+    scroll-margin: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
+        max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+
 /*
  * Honor reduced-motion for decorative transitions and animations.
  *
@@ -187,27 +200,42 @@ button:focus-visible {
 
 /*
  * Skip-to-content link (WCAG 2.4.1 — Bypass Blocks).
- * Hidden until focused via the Tab key.
+ * Visually hidden but kept in sequential focus order (clip, not off-screen translate).
  */
 .skip-to-content {
-    position: absolute;
-    top: 0;
-    left: 0;
-    transform: translateY(-150%);
-    z-index: 10000;
+    position: fixed;
+    top: max(0.5rem, env(safe-area-inset-top, 0px));
+    left: max(0.5rem, env(safe-area-inset-left, 0px));
+    z-index: 2147483647;
     padding: 0.75rem 1rem;
     background: var(--Dark-Purple, #351A84);
     color: #ffffff;
     border-radius: 0 0 8px 0;
     text-decoration: none;
     font-weight: 600;
-    transition: transform 0.15s ease;
+    outline: 4px auto transparent;
+    outline-offset: 2px;
+}
+.skip-to-content:not(:focus):not(:focus-visible) {
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
 }
 .skip-to-content:focus,
 .skip-to-content:focus-visible {
-    transform: translateY(0);
-    outline: 4px auto -webkit-focus-ring-color;
-    outline-offset: 2px;
+    width: auto;
+    height: auto;
+    padding: 0.75rem 1rem;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
+    outline-color: -webkit-focus-ring-color;
 }
 
 /* Visually hidden but available to screen readers. */

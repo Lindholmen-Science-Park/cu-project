@@ -65,7 +65,8 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         const ZOOM_MIN = 1.0;
         const ZOOM_MAX = 4.0;
         const ZOOM_WHEEL_STEP = 0.12;
-        const ROTATE_DEG_PER_PX = 0.4;
+        // Tuned default: half of legacy 0.4°/px (runtime tune via birdEyeYawSpeedTune).
+        const ROTATE_DEG_PER_PX = 0.2;
         let activePointerId: number | null = null;
         let startX = 0;
         let startY = 0;
@@ -80,6 +81,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         let pinchStartLevel = 1.0;
         let zoomLevel = 1.0;
         let twistLastAngleRad: number | null = null;
+        let twistActiveInPinch = false;
 
         const sendZoomLevel = (level: number) => {
             const clamped = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, level));
@@ -95,6 +97,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             if (!isFinite(deltaDeg) || Math.abs(deltaDeg) < 0.05) return;
             try {
                 sendCustomMessage('birdEyeYawDelta', { deltaDeg });
+                twistActiveInPinch = true;
             } catch {}
         };
 
@@ -139,6 +142,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                     pinchStartDist = Math.max(1, Math.hypot(dx, dy));
                     pinchStartLevel = zoomLevel;
                     twistLastAngleRad = angleBetweenRad(pts[0], pts[1]);
+                    twistActiveInPinch = false;
                     evt.preventDefault();
                     return;
                 }
@@ -221,6 +225,10 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 twistLastAngleRad = null;
             }
             if (endedPinch) {
+                if (isBirdEye && twistActiveInPinch) {
+                    sendCustomMessage('birdEyeYawEnd', {});
+                }
+                twistActiveInPinch = false;
                 return;
             }
             if (evt.pointerId !== activePointerId) return;
@@ -231,8 +239,22 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             isRotateDrag = false;
             try { video.releasePointerCapture(evt.pointerId); } catch {}
 
-            if (wasRotateDrag) return;
-            if (wasDragging) return;
+            if (wasRotateDrag) {
+                if (isBirdEye) {
+                    sendCustomMessage('birdEyeYawEnd', {});
+                }
+                return;
+            }
+            if (wasDragging) {
+                // Arm Kit-side release coast for stream drag-look (not placed-cam / map twist).
+                if (
+                    !activeFixedCamera?.startsWith('placed_cam_')
+                    && !vertexDragActive
+                ) {
+                    sendCustomMessage('touchLookEnd', {});
+                }
+                return;
+            }
 
             const rect = video.getBoundingClientRect();
             const videoW = video.videoWidth || 1920;

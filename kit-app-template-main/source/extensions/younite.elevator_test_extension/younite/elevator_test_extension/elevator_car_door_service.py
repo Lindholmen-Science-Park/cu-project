@@ -17,14 +17,16 @@ class ElevatorCarDoorService:
     def __init__(
         self,
         car_root: str = "/World/elevator_edit/elevator_car",
-        door_travel_duration_sec: float = 2.0,
+        door_open_duration_sec: float = 1.8,
+        door_close_duration_sec: float = 2.2,
     ):
         self._car_root = car_root.rstrip("/")
         self._controller = DoorPairController(
             f"{self._car_root}/elevator_car_door_1",
             f"{self._car_root}/elevator_car_door_2",
             CAR_DOOR_STOPS,
-            door_travel_duration_sec,
+            open_duration_sec=door_open_duration_sec,
+            close_duration_sec=door_close_duration_sec,
         )
 
     @property

@@ -5,6 +5,16 @@ import searchChipQuietPng from './search-suggestion-icons/search-chip-quiet.png'
 
 export const THEME_STORAGE_KEY = 'cuThemeMode';
 
+/** POI bookmarks — written by CU bookmarks feature (`{ version, bookmarks }`). */
+export const CU_BOOKMARKS_STORAGE_KEY = 'goteverse.cu.bookmarks.v1';
+
+/** i18n language code persisted for settings export/import (en | sv | fr | es). */
+export const CU_SETTINGS_LANGUAGE_KEY = 'cu.settings.language';
+
+/** URL query keys for shared settings deep links. */
+export const SETTINGS_BUNDLE_QUERY_VERSION = 'gv';
+export const SETTINGS_BUNDLE_QUERY_PAYLOAD = 'cfg';
+
 /** General settings — persisted UI preferences */
 export const CU_SETTINGS_TEXT_SIZE_KEY = 'cu.settings.textSizePct';
 export const CU_SETTINGS_FULLSCREEN_NARRATION_KEY = 'cu.settings.fullScreenNarration';

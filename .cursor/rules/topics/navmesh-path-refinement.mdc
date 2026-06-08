@@ -122,9 +122,9 @@ Interior points blend their **X/Z** toward the midpoint of neighbors; endpoints 
 
 ## Auto-mover camera yaw
 
-During auto-move, `PointClickAutoMover.update()` controls camera yaw via look-ahead direction + exponential smoothing (`YAW_SMOOTH_FACTOR = 0.08`) + rate-limited rotation (`turn_rate_deg_per_s = 140`). Key details:
+During auto-move, `PointClickAutoMover.update(dt)` controls camera yaw via look-ahead direction + exponential smoothing (`YAW_SMOOTH_FACTOR = 0.095`) + rate-limited rotation (`turn_rate_deg_per_s * dt * turn_ease`; walk `ease_scale` is separate — see `cct-movement.mdc`). User swipe defers look-ahead while `TouchLookHandler.is_active()` (includes release coast). Key details:
 
-- **`_smoothed_yaw` initialization**: When a new path starts (`_smoothed_yaw is None`), the smoother is seeded from `raw_target_yaw` (the look-ahead direction), **not** `cur_yaw`. This ensures the camera immediately begins turning toward the route direction, matching the concurrent `_face_route_direction` turn (200 deg/s) on path start. The rate limiter keeps the transition smooth.
+- **`_smoothed_yaw` initialization**: When a new path starts (`_smoothed_yaw is None`), the smoother is seeded from **`cur_yaw`**, then low-passes toward `raw_target_yaw` — avoids an instant heading snap on ground click. Guided routes (`faceDirection: true`) also run **`_face_route_direction`** → orchestrator **`profile="route"`** on the first waypoint dispatch; auto-mover defers yaw until that turn completes (`is_face_turn_active`). Seat **arrival** bowl-center turn is separate: **`profile="stadium"`** smootherstep — see `cct-movement.mdc`.
 - **Touch/swipe override**: While the user swipes (`touch_active`), camera control is skipped and `_user_looking` is set. On release, `_smoothed_yaw` is reset to `None` → re-seeded from the look-ahead direction on the next frame, providing a smooth return to the path heading.
 - **Movement controller sync**: After setting the camera yaw, `mc.set_view_angles()` is called to keep the movement controller's internal state in sync, preventing snap-back on the next `mc.update()` call.
 

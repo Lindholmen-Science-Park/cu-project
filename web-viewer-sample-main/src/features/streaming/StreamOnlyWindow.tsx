@@ -12,10 +12,12 @@ import { AppProps } from './connection/Window';
 import { registerViewTransitionBegin, useViewTransitionController } from './viewTransition';
 import LoadingOverlay from './components/LoadingOverlay';
 import PlacementButtons from './components/PlacementButtons';
+import SkipToMainLink from './components/SkipToMainLink';
 
 import { aiLanguageFor } from '../../services/aiLanguage';
 import { useCustomEventHandler } from './hooks/useCustomEventHandler';
 import { useAmbientSoundEngine } from './hooks/useAmbientSoundEngine';
+import { useReleaseFocusOnStreamSurface } from './hooks/useReleaseFocusOnStreamSurface';
 import {
     StreamProvider, useStream,
     EnvironmentProvider, useEnvironment,
@@ -35,11 +37,12 @@ import SharedWidgetLayer from './SharedWidgetLayer';
 import SharedOverlayLayer from './SharedOverlayLayer';
 import DevViewLayer from './DevViewLayer';
 import CuViewLayer from './CuViewLayer';
+import { BookmarkSaveProvider } from '../cu/bookmarks/BookmarkSaveContext';
 import GlobeViewOverlay from './overlays/globeView/GlobeViewOverlay';
 import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
+import { APP_DEFAULT_WORLD_V1, applyWorldFromBundle } from '../../services/settingsBundle';
 import SpectatorJoinGate from './components/SpectatorJoinGate';
 import './StreamOnlyWindow.css';
-
 /**
  * Outer shell: spectator join gate + provider stack entry.
  */
@@ -70,7 +73,9 @@ const StreamOnlyWindowBody: React.FC<{ appProps: AppProps }> = ({ appProps }) =>
         <VideoBookSettingsProvider>
         <ChatProvider>
         <AppUIProvider isViewer={isViewer}>
+        <BookmarkSaveProvider>
             <StreamOnlyWindowInner appProps={appProps} />
+        </BookmarkSaveProvider>
         </AppUIProvider>
         </ChatProvider>
         </VideoBookSettingsProvider>
@@ -103,6 +108,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
     const viewTransitionCtrl = useViewTransitionController();
 
     useAmbientSoundEngine();
+    useReleaseFocusOnStreamSurface(stream.streamReady);
 
     useEffect(() => {
         registerViewTransitionBegin(viewTransitionCtrl.begin);
@@ -145,6 +151,58 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         nav.handleGeoTeleport(coords.lat, coords.lon, coords.height);
     }, [stream.streamReady, stream.sceneLoading, appProps.isViewer, nav.handleGeoTeleport]);
 
+    const worldApplyHandlers = useMemo(
+        () => ({
+            applyTimeOfDay: env.applyTimeOfDay,
+            handleCameraHeightChange: env.handleCameraHeightChange,
+            handleNavmeshModeChange: nav.handleNavmeshModeChange,
+            handlePeopleToggle: ctrl.handlePeopleToggle,
+            handlePoiMarkersToggle: ctrl.handlePoiMarkersToggle,
+            peopleVisible: ctrl.peopleVisible,
+            poiMarkersVisible: ctrl.poiMarkersVisible,
+        }),
+        [
+            env.applyTimeOfDay,
+            env.handleCameraHeightChange,
+            nav.handleNavmeshModeChange,
+            ctrl.handlePeopleToggle,
+            ctrl.handlePoiMarkersToggle,
+            ctrl.peopleVisible,
+            ctrl.poiMarkersVisible,
+        ],
+    );
+
+    // Apply imported world settings once Kit stream is ready (accept path only).
+    useEffect(() => {
+        if (!stream.streamReady || stream.sceneLoading || appProps.isViewer) return;
+        const world = appUI.pendingWorldAfterImport;
+        if (!world) return;
+        applyWorldFromBundle(world, worldApplyHandlers);
+        appUI.clearPendingWorldAfterImport();
+    }, [
+        stream.streamReady,
+        stream.sceneLoading,
+        appProps.isViewer,
+        appUI.pendingWorldAfterImport,
+        appUI.clearPendingWorldAfterImport,
+        worldApplyHandlers,
+    ]);
+
+    // Declined share link — push factory world defaults to Kit (same as a fresh session).
+    useEffect(() => {
+        if (!stream.streamReady || stream.sceneLoading || appProps.isViewer) return;
+        if (!appUI.pendingWorldDefaultsApply) return;
+        applyWorldFromBundle(APP_DEFAULT_WORLD_V1, worldApplyHandlers);
+        appUI.clearPendingWorldDefaultsApply();
+    }, [
+        stream.streamReady,
+        stream.sceneLoading,
+        appProps.isViewer,
+        appUI.pendingWorldDefaultsApply,
+        appUI.clearPendingWorldDefaultsApply,
+        worldApplyHandlers,
+    ]);
+
     // Chrome extension (web-plugin): content script → window.postMessage → same path as manual geo teleport.
     const streamReadyGeoBridgeRef = useRef(stream.streamReady);
     const sceneLoadingGeoBridgeRef = useRef(stream.sceneLoading);
@@ -183,12 +241,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         video.tabIndex = 0;
         video.focus();
         const refocus = (e: FocusEvent) => {
-            const target = e.relatedTarget as HTMLElement | null;
-            if (target?.tagName === 'TEXTAREA') return;
-            if (target?.tagName === 'INPUT') {
-                const inputType = (target as HTMLInputElement).type?.toLowerCase();
-                if (inputType === 'text' || inputType === 'search' || inputType === 'email' || inputType === 'password') return;
-            }
+            // Tab/Shift+Tab sets relatedTarget to the next focusable — never steal focus back to the stream.
+            if (e.relatedTarget) return;
             requestAnimationFrame(() => video.focus());
         };
         video.addEventListener('blur', refocus);
@@ -208,6 +262,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setRouteReadyByRouteId: nav.setRouteReadyByRouteId,
         markRouteCalculating: nav.markRouteCalculating,
         markRouteReady: nav.markRouteReady,
+        setRouteError: nav.setRouteError,
+        clearRouteError: nav.clearRouteError,
         setExitsResults: nav.setExitsResults,
         setActiveSeatRouteId: nav.setActiveSeatRouteId,
         setMovingToSeatId: nav.setMovingToSeatId,
@@ -245,15 +301,21 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setMovingToExitId: nav.setMovingToExitId,
         lastExitPrimPathRef: nav.lastExitPrimPathRef,
         setRestroomResults: nav.setRestroomResults,
+        restroomResultsRef: nav.restroomResultsRef,
         setRestroomPoiListLoading: nav.setRestroomPoiListLoading,
         setActivePoiRouteId: nav.setActivePoiRouteId,
+        activePoiRouteIdRef: nav.activePoiRouteIdRef,
         setMovingToPoiId: nav.setMovingToPoiId,
         lastPoiPrimPathRef: nav.lastPoiPrimPathRef,
         lastPoiDisplayNameRef: nav.lastPoiDisplayNameRef,
+        mapMarkerDirectionsPreviewRef: nav.mapMarkerDirectionsPreviewRef,
         lastPoiEndPosRef: nav.lastPoiEndPosRef,
         setRestroomWidgetOpen: nav.setRestroomWidgetOpen,
         setQuietZoneResults: nav.setQuietZoneResults,
+        setQuietZonePoiListLoading: nav.setQuietZonePoiListLoading,
+        quietZoneResultsRef: nav.quietZoneResultsRef,
         setActiveQuietZoneRouteId: nav.setActiveQuietZoneRouteId,
+        activeQuietZoneRouteIdRef: nav.activeQuietZoneRouteIdRef,
         setMovingToQuietZoneId: nav.setMovingToQuietZoneId,
         lastQuietZonePrimPathRef: nav.lastQuietZonePrimPathRef,
         lastQuietZoneDisplayNameRef: nav.lastQuietZoneDisplayNameRef,
@@ -277,6 +339,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         seatArrivalCelebrationTimerRef: appUI.seatArrivalCelebrationTimerRef,
         setSeatArrivalLabel: appUI.setSeatArrivalLabel,
         setPoiArrivalVisible: appUI.setPoiArrivalVisible,
+        poiArrivalVisibleRef: appUI.poiArrivalVisibleRef,
         poiArrivalTimerRef: appUI.poiArrivalTimerRef,
         setPoiArrivalLabel: appUI.setPoiArrivalLabel,
         setUsdEditPhase: ctrl.setUsdEditPhase,
@@ -386,10 +449,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
 
     return (
         <div className="stream-only-window">
-            {/* WCAG 2.4.1 — skip past the chrome straight to the main viewer */}
-            <a href="#main-content" className="skip-to-content">
-                {t('app.skipToContent')}
-            </a>
+            <SkipToMainLink />
 
             <LoadingOverlay />
 
@@ -404,6 +464,14 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                 id="streamonly-wrapper"
                 className={`stream-only-wrapper ${stream.streamReady ? 'stream-only-wrapper--visible' : 'stream-only-wrapper--hidden'}`}
             >
+                <span
+                    id="main-viewer-focus-start"
+                    tabIndex={-1}
+                    className="sr-only"
+                >
+                    {t('app.mainLandmark')}
+                </span>
+
                 <SharedWidgetLayer />
 
                 <SharedOverlayLayer

@@ -23,7 +23,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Turn-by-turn navigation** (polyline guide, RDP simplification, turn detection, seat pill) → `navigation-turn-by-turn.mdc`
 - **Route measurement** (distance/time, move-to-x, routes to exits) → `route-measurement.mdc`
 - **Bird's-eye route overlay** (NavMesh path → RDP → per-frame projection → SVG polyline, corridor waypoint support) → `bird-eye-route.mdc`
-- **Bird-eye map controls** (drag-pan "grab the world", cinematic camera tilt while panels are open, endpoint icon swap, inert-backdrop rule, `birdEyePanFocusWorld` pan-to-target) → `bird-eye-map-controls.mdc`
+- **Bird-eye map controls** (drag-pan "grab the world", map rotation, tuned pan/rotate constants + dev speed sliders, cinematic tilt while panels open, inert-backdrop rule, `birdEyePanFocusWorld`) → `bird-eye-map-controls.mdc`
 - **Live transit overlay** (Västtrafik Planera Resa v4 `/positions`, USD cubes, `transitLiveOverlayStatus` + dev vehicle list, `TRANSIT_LIVE_*` env; Kit: `younite.open_data_live_extension`) → `transit-live-overlay.mdc`
 - **OSM POI overlay (baked)** (`export_osm_pois.py`, `osm_pois_gbg.json`, dev IoT category toggle + `iotOsmPois*` markers; web uses shared `iotShared` list shell on mobile; complements live transit with static stops) → `osm-poi-overlay.mdc`
 - **Bird-eye pin anywhere** (focalLength zoom, click-anywhere pin with magnet snap inside NavMesh / OSM node outside, directions hand-off to RouteComposer for unified multi-leg planning, cached polyline replayed for Play/Pause) → `bird-eye-pin-anywhere.mdc`
@@ -32,6 +32,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **OSM route overlay (dev)** (translucent glass-tinted walk-graph mesh on the session layer, click-to-walk along visible routes via direct `navmeshRouteWaypoints` dispatch bypassing the route composer, Play/Pause floating button auto-advances to the next junction or dead-end using camera yaw as the straightest tie-breaker, `osmRouteOverlayAttached` event mirrors the player↔route binding to gate FAB visibility + provide click-landed-on-route visual feedback) → `osm-route-overlay.mdc`
 - **Sound NavMesh areas** (fixed-size radial zones, raycasting, cost sliders) → `sound-areas.mdc`
 - **Navigation shortcuts** (elevators v1, dev-gated cross-floor hops; **two dev toggles**: "Use shortcuts" (gates everything) + "Prefer elevators" (always-lift-if-valid); strict-shortest by default, no slack; seat post-hop uses same `plan_route(section)` + `corridor_section` as non-shortcut seat nav with `floor_hint_y` / `branch_join_pos` branch rejoin; POI routes stay `plan_route_to_position` unless `corridorSection` added; USD `nav_shortcuts_layer.usda` + `shortcuts.json`, `ShortcutRouter`, `ShortcutTraversalService`, single-hop, known limitations) → `shortcuts.mdc`
+- **Elevator / transfer routing roadmap** (time-based hop costs, no proximity rules, ring + baseline integration, multi-hop + POI perf phases, planning vs traversal) → `shortcuts-routing-roadmap.mdc`
 
 ## Camera, Rendering & Visuals
 
@@ -56,16 +57,20 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 
 ## Player & Movement
 
-- **PhysX CCT movement** (WASD/joystick, on-demand CCT, jump, Composer UI suppression) → `cct-movement.mdc`
-- **Touch/drag look** (pointer drag rotation, touchLookDelta, invert toggle) → `touch-look.mdc`
+- **PhysX CCT movement** (WASD/joystick, point-and-click auto-move, `PlayerUpdateLoop` + `payload["dt"]`, bird-eye pan, jump, face-turn profiles route/stadium, Composer UI suppression) → `cct-movement.mdc`
+- **Touch/drag look** (`touchLookDelta` + `touchLookEnd`, first-person release coast, bird-eye pan via same deltas, invert toggle) → `touch-look.mdc`
 - **POI teleportation** ("Take Me There", seats/exits/restrooms, camera_local_yaw_deg) → `poi-teleport.mdc`
-- **Red avatar asset** (Red.usda, SkelAnimation time samples, scene length alignment) → `avatar-red-asset.mdc`
+- **Red avatar asset** (Red.usda, SkelAnimation time samples, scene length alignment, runtime NavMesh Exclude cutout) → `avatar-red-asset.mdc`
+- **Oliv NPC avatar** (full implementation record vs Red: assets, engine.json, Kit/web changes, body-forward, verification checklist) → `avatar-oliv-asset.mdc`
 
 ## Interactions & Content
 
+- **Content Media System (CMS) refactor plan** (engine vs CMS data split, manifest schema, placement anchor/transform/geo, merge pipeline, `enabled`, phased rollout — **status: PLAN, pre-implementation**) → `content-media-system.mdc`
 - **Interactions framework** (spatial triggers, click detection, Collider convention, overlays, `interactions.json`; Kit code under `services/kit_services/` + `config_loader` package) → `interactions.mdc`
-- **NPC avatar interactions** (face-player rotation, chat overlay, avatar images, data-driven NPCs) → `interactions-avatars.mdc`
+- **NPC avatar interactions** (Red + Oliv, `chatEnabled`, `avatarPayloadMount`, face-player rotation, chat overlay, data-driven NPCs) → `interactions-avatars.mdc`
 - **Map markers** (bird's eye markers, spawn point teleport, projectable style) → `map-markers.mdc`
+- **CU bookmarks** (save from POI sheets, `localStorage`, browse/reorder/edit panel, stream thumbnails, directions/teleport; icons `src/icons/bookmarks/`; share via settings export link) → `bookmarks.mdc`
+- **CU settings share** (export/import `?gv=1&cfg=` bundle, UI + world + optional bookmarks, merge/decline rules, share channels) → `cu-settings-share.mdc`
 - **Seated crowd** (~11.5k static sitting characters as a single PointInstancer, crowd_density VariantSet, three red-character pitfalls (GeomSubset under PointInstancer, absolute MDL paths in baked `.usdc`, missing prod-kit MDL deps) with triage decision tree, NavMesh exclusion, per-seat character hide on seat-nav highlight) → `seated-crowd.mdc`
 - **Video playback** (pre-rendered overlay, Kit video catalog, trigger boxes, videobook + sidecar locale-aware WebVTT captions; shared Figma caption-size tokens with 360° and spatial) → `video-playback.mdc`
 - **Spatial audio** (ambisonic overlay via Omnitone FOA, browser-side ambient emitter engine, JSON-driven `sound_emitters.json` + matching empty Xforms, `playerPose` dispatch) → `spatial-audio.mdc`
@@ -77,12 +82,12 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Incidents** (NavMesh-blocking obstacles, shape selection, size presets) → `incidents.mdc`
 - **Maintenance bots** (incident orchestrator, bot spawning, travel time dispatch, deferred rebake) → `maintenance-bots.mdc`
 - **USD editing** (vertex nudging, prim transforms, markers, pose clipboard minimal/full, distance measurement, edit sublayer) → `usd-editing.mdc`
-- **Elevator test (Composer)** (`younite.elevator_test_extension`, experimental local `Assets/Elevator/` gitignored, opt-in via `startcomposer_elevator_test.bat`, cab ease-in-out Z + piecewise-linear doors with last-5% decel, trip orchestration, vertical toggle panel; future robot teach-in — cab occupancy, coupling vs friction vs hybrid rider; optional local physics colliders; not streaming or nav shortcuts) → `elevator-test-composer.mdc`
+- **Elevator test (Composer only)** → `elevator-test-composer.mdc`
 
 ## Infrastructure & Streaming
 
 - **Stage init** (loading phases, readyForPlayer, scene.loaded, USD time range) → `stage-init.mdc`
-- **Events API** (1.0 vs 2.0, stage-event bridge, migration rules, NVST_R_BUSY) → `events-api.mdc`
+- **Events API** (1.0 vs 2.0, `GLOBAL_EVENT_UPDATE` `payload["dt"]`, stage-event bridge, migration rules, NVST_R_BUSY) → `events-api.mdc`
 - **Streaming profiles** (dev vs prod, extension separation, adding new extensions, MDL/material plugin chain must be explicit in prod kit deps to avoid red-material / "Unable to find SdrShaderNode" failures on prod-only fresh builds) → `streaming-profiles.mdc`
 - **Resolution streaming** (viewport sync, safeTerminateStream, NDC mapping, reconnect) → `resolution-streaming.mdc`
 - **Payload Orchestrator** (centralised visibility/payload queue, frame-budgeted execution) → `payload-orchestrator.mdc`

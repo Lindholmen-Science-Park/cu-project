@@ -48,6 +48,12 @@ const AvoidanceToggles: React.FC<AvoidanceTogglesProps> = ({
                 type="button"
                 onClick={onAvoidCrowdsToggle}
                 className={`seat-panel-default__toggle${avoidCrowds ? ' seat-panel-default__toggle--crowd-on' : ''}`}
+                aria-pressed={avoidCrowds}
+                aria-label={
+                    avoidCrowds
+                        ? t('seat.disableCrowdAvoidance')
+                        : t('seat.enableCrowdAvoidance', { value: PRESET_COST_VALUE })
+                }
                 title={
                     avoidCrowds
                         ? t('seat.disableCrowdAvoidance')
@@ -60,6 +66,12 @@ const AvoidanceToggles: React.FC<AvoidanceTogglesProps> = ({
                 type="button"
                 onClick={onAvoidNoiseToggle}
                 className={`seat-panel-default__toggle${avoidNoise ? ' seat-panel-default__toggle--noise-on' : ''}`}
+                aria-pressed={avoidNoise}
+                aria-label={
+                    avoidNoise
+                        ? t('seat.disableNoiseAvoidance')
+                        : t('seat.enableNoiseAvoidance', { value: PRESET_COST_VALUE })
+                }
                 title={
                     avoidNoise
                         ? t('seat.disableNoiseAvoidance')

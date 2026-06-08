@@ -7,7 +7,7 @@ description: Interactions extension — spatial triggers, click detection, Colli
 Unified spatial interaction system: proximity triggers, projectable overlays, click detection with parent-path traversal, and web-side action dispatch. Data-driven via `interactions.json` — new interaction points require no code changes.
 
 **Extension**: `younite.interactions_extension`
-**Config**: `source/data/interactions.json` (hot-reloaded every ~1s when file hash changes)
+**Config**: `source/data/interactions/engine.json` (+ CMS `source/data/content/manifests/<pack>.json`, merged at load). Legacy shim: `interactions.json`. Hot-reloaded every ~1s when engine or manifest mtime changes. See `content-media-system.mdc`.
 **Depends on**: `younite.picking_extension`, `younite.messaging_core_extension`, `younite.usd_viewer_player_core_extension`
 **Frontend**: `InteractionBoxesOverlay.tsx` (projectable overlays), `useInteractionActions.ts` (action registry)
 
@@ -96,7 +96,7 @@ def Cube "Collider" (
 4. Any pending approach is **cancelled** (new click supersedes)
 5. **Parent-path traversal** walks up the path hierarchy checking `_click_points_by_path`:
    - `/World/Red/Collider` → not registered
-   - `/World/Red` → matched to `avatar_red_chat` entry
+   - `/World/Red` → matched to `avatar_red__chat` entry (`avatar_oliv` → `avatar_oliv__click` when `chatEnabled: false` — face-player only, no chat)
 6. If the entry has `"approach"` config and the player is far: walk the player first, defer actions (see § Approach before action)
 7. Otherwise `ActionHandlerService.execute_onclick()` dispatches the configured actions immediately
 

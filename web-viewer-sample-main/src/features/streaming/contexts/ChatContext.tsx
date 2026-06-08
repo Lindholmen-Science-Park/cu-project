@@ -10,6 +10,7 @@ import { useControl } from './ControlContext';
 import { useStream } from './StreamContext';
 import { useSpatialSound } from './SpatialSoundContext';
 import { useVideo360 } from './Video360Context';
+import { resolveInteractionConfigString } from '../utils/cmsLocalizedString';
 
 // NOTE: avatar identity (id, name, image, primPath, chatBackgroundImage,
 // voiceProfile) lives in Kit's `interactions.json` (`avatar_red.npcConfig`).
@@ -86,6 +87,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     // Register avatarChat.open interaction
     useEffect(() => {
         interactionActions.register('avatarChat.open', (_interactableId: string, payload: any) => {
+            if (payload?.chatEnabled === false) {
+                return;
+            }
             const avatarId = String(payload.avatarId || '');
 
             // Voice character lives in `interactions.json` (avatar's
@@ -128,19 +132,23 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         interactionActions.register('videobook.open', (_interactableId: string, payload: any) => {
             if (!payload || !payload.iconId) return;
             ctrl.setVideobookShowEntrySplash(true);
+            const chapters = Array.isArray(payload.chapters) ? payload.chapters : [];
             ctrl.setVideobookEntry({
                 id: String(payload.iconId),
                 iconId: String(payload.iconId),
-                title: String(payload.title || ''),
-                subtitle: String(payload.subtitle || ''),
+                title: resolveInteractionConfigString(payload.title, i18n.language, t),
                 videoUrl: String(payload.videoUrl || ''),
                 captionsUrl: payload.captionsUrl ? String(payload.captionsUrl) : undefined,
-                chapters: Array.isArray(payload.chapters) ? payload.chapters : [],
+                chapters: chapters.map((ch: { id?: string; label?: unknown; timestampSeconds?: number }) => ({
+                    id: String(ch.id || ''),
+                    label: resolveInteractionConfigString(ch.label, i18n.language, t),
+                    timestampSeconds: Number(ch.timestampSeconds || 0),
+                })),
             });
             ctrl.setVideobookOpen(true);
         });
         return () => { interactionActions.unregister('videobook.open'); };
-    }, [interactionActions, ctrl.setVideobookEntry, ctrl.setVideobookOpen, ctrl.setVideobookShowEntrySplash]);
+    }, [interactionActions, ctrl.setVideobookEntry, ctrl.setVideobookOpen, ctrl.setVideobookShowEntrySplash, i18n.language, t]);
 
     // Register spatialSound.open interaction
     useEffect(() => {
@@ -150,15 +158,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             spatialSound.open({
                 id: String(payload.iconId),
                 iconId: String(payload.iconId),
-                title: String(payload.title || ''),
+                title: resolveInteractionConfigString(payload.title, i18n.language, t),
                 soundUrl: String(payload.soundUrl || ''),
-                soundTitle: String(payload.soundTitle || ''),
+                soundTitle: resolveInteractionConfigString(payload.soundTitle, i18n.language, t),
                 captionsUrl: payload.captionsUrl ? String(payload.captionsUrl) : undefined,
                 primPath: payload.primPath || (primName ? `/World/${primName}` : undefined),
             });
         });
         return () => { interactionActions.unregister('spatialSound.open'); };
-    }, [interactionActions, spatialSound.open]);
+    }, [interactionActions, spatialSound.open, i18n.language, t]);
 
     // Register coinPoi.open interaction — POI coins (round signs) clicked
     // in 3D. Payload carries the linked POI's metadata so the info card can
@@ -191,15 +199,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             video360.open({
                 id: String(payload.iconId),
                 iconId: String(payload.iconId),
-                title: String(payload.title || ''),
+                title: resolveInteractionConfigString(payload.title, i18n.language, t),
                 videoUrl: String(payload.videoUrl || ''),
-                videoTitle: String(payload.videoTitle || ''),
+                videoTitle: resolveInteractionConfigString(payload.videoTitle, i18n.language, t),
                 captionsUrl: payload.captionsUrl ? String(payload.captionsUrl) : undefined,
                 primPath: payload.primPath || (primName ? `/World/${primName}` : undefined),
             });
         });
         return () => { interactionActions.unregister('video360.open'); };
-    }, [interactionActions, video360.open]);
+    }, [interactionActions, video360.open, i18n.language, t]);
 
     // Request video catalog from Kit on scene ready
     useEffect(() => {

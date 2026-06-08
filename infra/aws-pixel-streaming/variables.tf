@@ -1,0 +1,179 @@
+variable "project_name" {
+  description = "Name prefix used for AWS resources."
+  type        = string
+  default     = "goteverse-pixel-streaming"
+}
+
+variable "environment" {
+  description = "Deployment environment name."
+  type        = string
+  default     = "poc"
+}
+
+variable "aws_region" {
+  description = "AWS region for the PoC environment."
+  type        = string
+  default     = "eu-central-1"
+}
+
+variable "vpc_cidr" {
+  description = "CIDR block for the PoC VPC."
+  type        = string
+  default     = "10.42.0.0/16"
+}
+
+variable "public_subnet_cidrs" {
+  description = "CIDR blocks for public worker subnets."
+  type        = list(string)
+  default     = ["10.42.10.0/24", "10.42.20.0/24"]
+}
+
+variable "worker_subnet_ids_override" {
+  description = "Optional existing subnet IDs to use for GPU worker launches. Leave empty to use Terraform-created public subnets."
+  type        = list(string)
+  default     = []
+}
+
+variable "allowed_webrtc_cidrs" {
+  description = "CIDR ranges allowed to reach worker signaling and media ports."
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+}
+
+variable "allowed_ssh_cidrs" {
+  description = "CIDR ranges allowed to SSH into GPU workers for operational debugging."
+  type        = list(string)
+  default     = []
+}
+
+variable "worker_ami_id" {
+  description = "Custom GPU worker AMI ID. Leave empty until the AMI has been built."
+  type        = string
+  default     = ""
+}
+
+variable "worker_instance_type" {
+  description = "GPU worker EC2 instance type."
+  type        = string
+  default     = "g6e.xlarge"
+}
+
+variable "worker_key_name" {
+  description = "Optional EC2 key pair name for SSH access to PoC GPU workers."
+  type        = string
+  default     = ""
+}
+
+variable "max_concurrent_sessions" {
+  description = "Maximum number of simultaneous streaming sessions allowed by the broker."
+  type        = number
+  default     = 1
+}
+
+variable "landing_page_domain_names" {
+  description = "Custom hostnames for the landing page CloudFront distribution, for example accesscity.io and www.accesscity.io."
+  type        = list(string)
+  default     = []
+}
+
+variable "create_landing_page_acm_certificate" {
+  description = "Request a DNS-validated ACM certificate in us-east-1 for landing_page_domain_names."
+  type        = bool
+  default     = false
+}
+
+variable "landing_page_acm_certificate_arn" {
+  description = "Issued us-east-1 ACM certificate ARN to attach to the landing page CloudFront distribution."
+  type        = string
+  default     = ""
+}
+
+variable "attach_landing_page_custom_domain" {
+  description = "Attach landing_page_domain_names to CloudFront. Enable only after the ACM certificate is issued."
+  type        = bool
+  default     = false
+}
+
+variable "viewer_domain_names" {
+  description = "Optional custom hostnames for the hosted WebRTC viewer CloudFront distribution."
+  type        = list(string)
+  default     = []
+}
+
+variable "create_viewer_acm_certificate" {
+  description = "Request a DNS-validated ACM certificate in us-east-1 for viewer_domain_names."
+  type        = bool
+  default     = false
+}
+
+variable "viewer_acm_certificate_arn" {
+  description = "Issued us-east-1 ACM certificate ARN to attach to the viewer CloudFront distribution."
+  type        = string
+  default     = ""
+}
+
+variable "attach_viewer_custom_domain" {
+  description = "Attach viewer_domain_names to CloudFront. Enable only after the ACM certificate is issued."
+  type        = bool
+  default     = false
+}
+
+variable "worker_root_volume_size_gb" {
+  description = "Root EBS volume size for GPU workers."
+  type        = number
+  default     = 256
+}
+
+variable "worker_idle_timeout_minutes" {
+  description = "Minutes before idle workers are terminated by cleanup."
+  type        = number
+  default     = 10
+}
+
+variable "stale_session_timeout_minutes" {
+  description = "Minutes before starting sessions without a ready worker are considered stale."
+  type        = number
+  default     = 30
+}
+
+variable "warm_pool_enabled" {
+  description = "Keep pre-warmed GPU workers available during the configured local-hours schedule."
+  type        = bool
+  default     = false
+}
+
+variable "warm_pool_target_ready" {
+  description = "Number of ready spare workers to keep available while the warm pool schedule is active."
+  type        = number
+  default     = 1
+}
+
+variable "warm_pool_start_hour" {
+  description = "Local hour when scheduled warm capacity starts, inclusive."
+  type        = number
+  default     = 8
+}
+
+variable "warm_pool_end_hour" {
+  description = "Local hour when scheduled warm capacity ends, exclusive."
+  type        = number
+  default     = 18
+}
+
+variable "warm_pool_timezone" {
+  description = "IANA timezone used for the warm pool schedule."
+  type        = string
+  default     = "Europe/Stockholm"
+}
+
+variable "monthly_budget_limit_usd" {
+  description = "Monthly cost budget limit in USD for this PoC."
+  type        = string
+  default     = "500"
+}
+
+variable "budget_alert_emails" {
+  description = "Email addresses that receive AWS Budgets alerts."
+  type        = list(string)
+  default     = []
+}

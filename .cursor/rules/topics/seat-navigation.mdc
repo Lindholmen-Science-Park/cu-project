@@ -420,7 +420,7 @@ The available seating layouts are queried from Kit at two points:
 2. `handleSeatNavigate(query)` sets `activeSeatRouteId = seatKey`, calls `markRouteCalculating('seat_nav')` to **close the ready gate**, then sends `seatNavigate` with `{ section, row, seat }` to Kit. The seat panel stays visible (button label flips to "Stop") because `seatStreamOverlayActive` is gated on `routeReadyByRouteId['seat_nav']`.
 3. Kit resolves the seat ID, highlights the seat, dispatches `seatNavigateResult { success: true, position }` (position saved to `lastSeatPositionRef`), then computes the route (`face_direction=True`).
 4. When pathfinding completes, Kit's `navmesh_route_extension` relays a **`navmeshRouteReady { routeId: 'seat_nav' }`** ping to web. The handler calls `markRouteReady('seat_nav', true)` → `seatStreamOverlayActive` flips true → the seat panel auto-collapses → the **stream overlay + play FAB appear**. Without this gate the FAB would appear immediately on click and silently no-op (because `lastSeatPositionRef` was still empty) — see "Route ready gating" in `bird-eye-route.mdc` for the full rationale.
-5. On the first successful waypoint dispatch, the player's camera **smoothly rotates** to face the route direction (rate-limited at 200 deg/s, look-ahead 800 units along the path). Periodic recalculations do not trigger this -- only the initial calculation after clicking the button.
+5. On the first successful waypoint dispatch (`faceDirection: true`), the player's camera **smoothly rotates** to face the route direction (`_face_route_direction` → `_start_face_turn(profile="route")`, **`FACE_ROUTE_*`**: 132°/s peak with `ease_scale_remaining`, look-ahead **800** stage units). Auto-mover yaw is deferred until the turn finishes (`is_face_turn_active`). Periodic recalculations do not trigger this — only the initial calculation after clicking the button.
 6. Route is drawn on screen. Route measure (distance + time) is displayed in the widget and below the floating move button.
 7. If the NavMesh path query fails, `navmeshRouteError` is received -> `activeSeatRouteId` set to `unreachable:X` and `markRouteReady('seat_nav', false)` keeps the overlay/FAB hidden. The user stays in first-person — we do **not** roll back to bird-eye on failure (there's nowhere good to roll back to and the inline error in the seat panel is enough surface area).
 
@@ -448,10 +448,12 @@ For current data, wheelchair keys match the same **section / row / seat** patter
 
 Seat and POI arrival feedback is split by app mode (`appModeRef` on `EventStateSetters`). Kit sends the same events regardless of mode; the frontend event handlers branch:
 
-| Mode | Seat arrival | POI arrival (restroom, quiet zone, POI/geo teleport) |
+| Mode | Seat arrival | POI arrival (restroom, quiet zone, map pin, bookmark, map-marker POI) |
 |---|---|---|
-| **CU** | `scheduleSeatArrivalCelebration` — full-screen confetti overlay + arrival card (5 s) | `schedulePoiArrival` — top-bar arrival overlay (5 s) |
+| **CU** | `scheduleSeatArrivalCelebration` — full-screen confetti overlay + arrival card (5 s); label from `seatArrivalLabel` | `schedulePoiArrival` — top-bar arrival overlay (5 s, no confetti); label from `resolveRestroomArrivalLabel` / `resolveQuietZoneArrivalLabel` |
 | **Dev** | `showTriggerNotification` — compact bottom toast (5 s) | `showTriggerNotification` — compact bottom toast (5 s) |
+
+POI arrival title must match the in-flight route header. Use `applyPoiRouteDisplayLabel` (or `adoptPoiRouteTarget` with `displayLabel`) — never set only `poiRouteDisplayLabel` state. Details: `.cursor/rules/topics/bird-eye-route.mdc` § "Two paired state items".
 
 This prevents CU celebration overlays from appearing in dev mode and dev toasts from appearing in CU mode.
 
@@ -481,7 +483,17 @@ When the celebration starts, `scheduleSeatArrivalCelebration()` in `hooks/eventH
 
 **Kit bridge** (`navmesh_route_extension/extension.py`): observes `playerFaceStadiumCenter`, reads `get_seat_positions_bbox_center_xz()`, dispatches **`playerFaceWorldXZ`** `{ x, z }`.
 
-**Player core** (`navigation_orchestrator_service.py`): observes `playerFaceWorldXZ`, calls **`face_toward_world_xz`** -> same smooth rate-limited yaw as route facing (`_start_face_turn`, 200 deg/s). **`NavigationOrchestratorService.stop_face_turn_if_active()`** cancels an in-progress smooth turn when a synchronous teleport applies yaw.
+**Player core** (`navigation_orchestrator_service.py`): observes `playerFaceWorldXZ`, calls **`face_toward_world_xz`** → `_start_face_turn(profile="stadium")`.
+
+**Stadium profile motion** (tuned for continuous sweep, no rate×ease cruise plateau):
+
+1. `_capture_face_turn_span` stores `start_yaw`, signed `total_delta`, and `duration_s = clamp(|Δ| / FACE_STADIUM_AVG_DEG_PER_S, FACE_STADIUM_DURATION_MIN_S, FACE_STADIUM_DURATION_MAX_S)`.
+2. Each `GLOBAL_EVENT_UPDATE` frame: `yaw = start_yaw + total_delta × smootherstep01(elapsed_s / duration_s)` (`ease_helpers.smootherstep01`).
+3. Current constants: **`FACE_STADIUM_AVG_DEG_PER_S`** **74**, min duration **0.45 s**, max **1.65 s**, snap within **0.35°**.
+
+Tune stadium speed by lowering/raising **`FACE_STADIUM_AVG_DEG_PER_S`** only (hot-reload). Route-start facing uses a different profile — **`FACE_ROUTE_*`** rate×ease — see `cct-movement.mdc` and `route-measurement.mdc`.
+
+**`stop_face_turn_if_active()`** cancels an in-progress turn when teleport or **`immediateViewAngles`** applies yaw synchronously.
 
 ### Seat teleport: view fade + spawn facing (no post-teleport smooth turn)
 

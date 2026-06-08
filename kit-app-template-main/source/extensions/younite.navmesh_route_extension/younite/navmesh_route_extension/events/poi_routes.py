@@ -146,14 +146,35 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
 
             use_wp = cfg.get("use_waypoints", False)
             player_ref = _resolve_player_ref_for_poi_lists()
+            data_lookup = cfg.get("_data_lookup")
+            stream_list = poi_type in ("restroom", "quiet_zone")
+            max_results = cfg["max_results"] if "max_results" in cfg else None
+
+            def _emit_poi_results(chunk: list, done: bool) -> None:
+                enrich_results(chunk, data_lookup)
+                out = list(chunk)
+                if done and max_results is not None:
+                    out = out[:max_results]
+                dispatch_to_events2("navmeshRoutesToPoisResult", {
+                    "poiType": poi_type,
+                    "results": out,
+                    "partial": not done,
+                })
+
             results = ext._svc.compute_routes_to_exits(
-                list(refs), player_ref=player_ref, use_waypoints=use_wp,
+                list(refs),
+                player_ref=player_ref,
+                use_waypoints=use_wp,
+                poi_list_cache_type=poi_type if stream_list else None,
+                on_progress=_emit_poi_results if stream_list else None,
             )
-            enrich_results(results, cfg.get("_data_lookup"))
-            max_results = cfg.get("max_results", 10)
-            dispatch_to_events2("navmeshRoutesToPoisResult", {
-                "poiType": poi_type, "results": results[:max_results]
-            })
+            if not stream_list:
+                enrich_results(results, data_lookup)
+                max_results = cfg["max_results"] if "max_results" in cfg else 10
+                capped = results if max_results is None else results[:max_results]
+                dispatch_to_events2("navmeshRoutesToPoisResult", {
+                    "poiType": poi_type, "results": capped,
+                })
         except Exception as e:
             print(f"[navmesh_route] navmeshRoutesToPoisRequest failed: {e}")
             try:
@@ -197,19 +218,32 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
             # local rotateXYZ / rotateYXZ via TeleportService.
             spawn_translate, spawn_rotate, _rot_type = tp._read_spawn_point_transform(prim)
             body_yaw_deg = float(spawn_rotate[1])
-
-            ok = tp.teleport_to_coordinates(
-                float(spawn_translate[0]),
-                float(spawn_translate[1]),
-                float(spawn_translate[2]),
-                world_body_yaw_deg=body_yaw_deg,
+            from younite.usd_viewer_stage_core_extension.services.core_services.geo_coordinate_service import (
+                GeoCoordinateService,
             )
+            from younite.navmesh_route_extension.services.kit_services.coin_teleport_guard import (
+                suppress_coins_for_teleport,
+            )
+
+            with suppress_coins_for_teleport(stage):
+                tx, ty, tz = GeoCoordinateService._snap_scene_xyz(
+                    float(spawn_translate[0]),
+                    float(spawn_translate[1]),
+                    float(spawn_translate[2]),
+                )
+
+                ok = tp.teleport_to_coordinates(
+                    tx,
+                    ty,
+                    tz,
+                    world_body_yaw_deg=body_yaw_deg,
+                )
             if not ok:
                 raise RuntimeError("teleport_to_coordinates returned False")
 
             print(
                 f"[navmesh_route] POI teleport to {prim_path} at "
-                f"({spawn_translate[0]:.1f}, {spawn_translate[1]:.1f}, {spawn_translate[2]:.1f}), "
+                f"({tx:.1f}, {ty:.1f}, {tz:.1f}), "
                 f"yaw={body_yaw_deg:.1f}°"
             )
             from younite.messaging_core_extension.message_utils import dispatch_to_events2

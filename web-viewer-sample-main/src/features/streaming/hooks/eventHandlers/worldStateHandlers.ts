@@ -2,6 +2,7 @@ import type { EventStateSetters } from './types';
 import type { WeatherOption, SeasonOption } from '../../../cu/types';
 import { notifyViewTransitionKitReady } from '../../viewTransition';
 import { getAmbientSoundEngine, type SoundEmitter, type PlayerPose } from '../../audio/ambientSoundEngine';
+import { setLastPlayerPoseFromKit } from '../../../cu/bookmarks/lastPlayerPose';
 
 const PRESET_TO_WEATHER: Record<string, WeatherOption> = {
     partlyCloudy: 'sun',
@@ -35,6 +36,15 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
     if (event.event_type === 'playerPose') {
         const p = event.payload ?? {};
         if (Array.isArray(p.pos) && Array.isArray(p.forward) && Array.isArray(p.up)) {
+            setLastPlayerPoseFromKit({
+                pos: p.pos,
+                forward: p.forward,
+                bodyRotX: p.bodyRotX,
+                bodyRotY: p.bodyRotY,
+                bodyRotZ: p.bodyRotZ,
+                camRotX: p.camRotX,
+                camRotY: p.camRotY,
+            });
             getAmbientSoundEngine().updateListener({
                 pos: [Number(p.pos[0]), Number(p.pos[1]), Number(p.pos[2])],
                 forward: [Number(p.forward[0]), Number(p.forward[1]), Number(p.forward[2])],
@@ -118,11 +128,12 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
 
     if (s.setFirstPersonLocation) {
         if (p.lastFirstPersonPosition != null && typeof p.lastFirstPersonPosition === 'object') {
-            s.setFirstPersonLocation({
+            const fp = {
                 x: Number(p.lastFirstPersonPosition.x),
                 y: Number(p.lastFirstPersonPosition.y),
                 z: Number(p.lastFirstPersonPosition.z),
-            });
+            };
+            s.setFirstPersonLocation(fp);
         } else if ('lastFirstPersonPosition' in p && p.lastFirstPersonPosition == null) {
             s.setFirstPersonLocation(null);
         }

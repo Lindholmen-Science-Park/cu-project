@@ -164,7 +164,7 @@ const GlobeViewOverlay: React.FC<Props> = ({ onExitToView }) => {
 
     return (
         <div className="globe-view-overlay">
-            <button className="globe-view-back-button" onClick={handleBackClick}>
+            <button type="button" className="globe-view-back-button" onClick={handleBackClick}>
                 ‹ {t('common.back')}
             </button>
 

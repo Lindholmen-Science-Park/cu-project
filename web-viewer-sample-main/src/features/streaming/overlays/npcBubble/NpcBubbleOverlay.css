@@ -61,7 +61,29 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15), 0 2px 8px rgba(0, 0, 0, 0.1);
   box-sizing: border-box;
   pointer-events: auto;
+}
+
+.npc-bubble-open {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
   cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+
+.npc-bubble-open:focus-visible {
+  outline: 2px solid var(--Dark-Purple, #351a84);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.npc-bubble-open--no-chat {
+  cursor: default;
 }
 
 .npc-bubble-text {

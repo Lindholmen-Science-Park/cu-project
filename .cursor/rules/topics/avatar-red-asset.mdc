@@ -1,5 +1,5 @@
 ---
-description: Red player avatar USD asset — SkelRoot payload, SkelAnimation time samples, aligning clip length with scene endTimeCode, repair/truncation gotchas
+description: Red player avatar USD asset — SkelRoot payload, SkelAnimation time samples, scene length alignment, runtime NavMesh Exclude volume (POI-style rectangular cutout)
 ---
 
 # Red player avatar (`Red.usda`)
@@ -7,7 +7,7 @@ description: Red player avatar USD asset — SkelRoot payload, SkelAnimation tim
 ## Where it lives
 
 - **File**: `kit-app-template-main/source/data/Assets/Avatars/Red.usda`
-- **Composed via**: `source/data/scenes/sublayers/avatars_layer.usda` → `prepend payload = @../../Assets/Avatars/Red.usda@` under the scene `Red` prim (display name "Red").
+- **Scene anchor**: `source/data/scenes/sublayers/avatars_layer.usda` → `def Xform "Red"` (placement only). **`Red.usda`** is session-payload’d at runtime when `avatar_red` loads (`npcConfig.avatarAsset` in `engine.json`), same pattern as Oliv — see `interactions-avatars.mdc`.
 
 ## Structure (runtime)
 
@@ -29,6 +29,50 @@ Kit evaluates skel animation at the **stage time**. If the scene root has **`end
 
 A **truncated** `.usda` (e.g. cut off mid-`translations.timeSamples`) breaks **Sdf/Usd** open — **restore from backup or re-export** when possible. Emergency repair involved completing the broken sample and closing braces so the layer parses; **git history may not help** if the broken file was already committed.
 
-## Distinction from NPC avatars
+## NavMesh exclusion (walk-through prevention)
 
-**Red** is a **scene payload character** (SkelRoot in USD). **NPC** speech bubbles, chat overlays, and **`interactions.json`** are covered in **`interactions-avatars.mdc`** — different pipeline.
+Players must not path onto the avatar mesh (especially on mobile, where the camera can end up inside the collider with no ground to tap). Two mechanisms work together:
+
+### 1. Rectangular cutout — `NavMeshVolume` Exclude (POI / 360° pattern)
+
+**Module**: `younite.interactions_extension` → `services/kit_services/avatar_nav_exclusion.py`
+
+Kit only carves **axis-aligned boxes** from the baked navmesh via `NavMeshVolume` + `nav:volume:type = "Exclude"` — the same authored pattern as `NavMeshVolume_01`–`_07` in `navigation_layer.usda` (360° video / spatial-sound POI holes). A **single** scaled box produces a **solid rectangular** grey void in Show NavMesh; do **not** use multiple overlapping boxes (ring layouts leave a jagged star-shaped hole) or a very thin Y scale (e.g. `0.12` — only slices a few triangles and looks tattered in the overlay).
+
+**Runtime prims** (on `navigation_layer.usda`, not session layer — baker ignores session-only prims):
+
+| Path | Role |
+|------|------|
+| `/World/AvatarNavExclusions/<AvatarName>` | Xform at snapped world position |
+| `…/ExcludeVolume` | One `NavMeshVolume` Exclude box |
+
+**Lifecycle**
+
+1. `session_authoring.attach_npc_payload` → `register_avatar_nav_exclusion(primPath)` + `ensure_avatar_nav_exclusion(primPath)` when `npcConfig.avatarAsset` is set.
+2. `ensure` **purges and recreates** the avatar subtree on the nav layer (drops stale `ExcludeRing_*` / `ExcludeFill_*` / disc experiments from earlier sessions).
+3. Scale: XZ = `diameter / 100` from `DEFAULT_RADIUS_CM` (default **75 cm** → ~**1.5 m** square footprint, sized so default `npcSpawnMeters` **1.0 m** stays outside the hole); Y = `POI_VOLUME_Y_SCALE` (**2.0**, matching POI `(2, 2, 2)`).
+4. `payload_orchestrator` `show()` on the exclusion paths so the volume participates in the stage.
+5. **Rebake required** — the hole exists only in the **baked** mesh. On `navmeshDualBakeComplete`, Y is re-snapped with `query_closest_point`, the volume is replaced, and **one** corrective `navmeshRebakeRequest` runs (`_post_snap_rebake_done` guard).
+6. `interactions` extension subscribes to `navmeshDualBakeComplete` via `subscribe_avatar_nav_exclusion_events` (wired from `extension.py`).
+
+**Tuning constants** (`avatar_nav_exclusion.py`): `DEFAULT_RADIUS_CM`, `POI_VOLUME_Y_SCALE`, `GROUND_OFFSET_CM`, `VOLUME_HALF_EXTENT_CM` (±50 cm base extent, same as authored POI volumes).
+
+**What does not work for this visual**
+
+| Attempt | Result |
+|---------|--------|
+| Flat disc mesh + `incident_blocked` | Cost-area tagging; not the same geometric void as `NavMeshVolume` Exclude |
+| Many overlapping exclude boxes (ring) | Jagged star-shaped carved hole |
+| Thin Y scale on one box | Ragged triangular overlay edge |
+
+### 2. Mesh exclude from bake
+
+`session_authoring._apply_navmesh_exclude_on_asset_root` prepends `NavMeshExcludeAPI` on `{primPath}/World` so SkelRoot geometry does not add stray walkable islands during bake. Complements the floor cutout; does not replace it.
+
+The approach ring (`approach.distanceMeters` = 3 m in `avatar_red`) and default `PlayerSpawnPoint_*` offset (`npcSpawnMeters` = 1 m) stay outside the exclusion footprint.
+
+## Distinction from other avatar guides
+
+**Red** is also registered as an NPC (`avatar_red` in `engine.json`) — speech bubble, chat, approach, and `map_marker_red` are in **`interactions-avatars.mdc`**. This file focuses on **Red.usda** structure (SkelAnimation time samples, parse failures, NavMesh cutout mechanics).
+
+The second guide NPC **Oliv** (Blender Z-up wrapper, `avatarPayloadMount`, greeting-only `chatEnabled`) is documented in **`avatar-oliv-asset.mdc`**.

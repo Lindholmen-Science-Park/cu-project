@@ -28,44 +28,64 @@ class ElevatorTestExtension(omni.ext.IExt):
         floor_high = settings.get_as_float(prefix + "floor_high")
         if floor_high == 0.0:
             floor_high = 1.74
-        travel_duration_sec = settings.get_as_float(prefix + "travel_duration_sec") or 2.5
-        min_travel_duration_sec = (
-            settings.get_as_float(prefix + "min_travel_duration_sec") or 0.35
-        )
-
         payload_root = (
             settings.get_as_string(prefix + "payload_root") or "/World/elevator_edit"
         )
-        door_travel_duration_sec = (
-            settings.get_as_float(prefix + "door_travel_duration_sec") or 2.0
-        )
 
+        from .motion_profile import MotionProfileParams
         from .elevator_service import ElevatorService
         from .landing_door_service import LandingDoorService
         from .elevator_car_door_service import ElevatorCarDoorService
         from .elevator_door_coordinator import ElevatorDoorCoordinator
         from .elevator_panel import ElevatorTestPanel
 
+        def _f(key: str, default: float) -> float:
+            value = settings.get_as_float(prefix + key)
+            return default if value == 0.0 and default != 0.0 else value
+
+        motion = MotionProfileParams(
+            v_nom=_f("rated_speed", 1.0),
+            v_inspection=_f("inspection_speed", 0.3),
+            accel=_f("accel", 0.5),
+            decel=_f("decel", 0.5),
+            jerk_max=_f("jerk_max", 1.0),
+            v_reduced=_f("reduced_speed", 0.8),
+            approach_distance=_f("approach_distance", 0.4),
+            use_reduced_near_target=settings.get_as_bool(
+                prefix + "use_reduced_speed_near_target"
+            ),
+            stop_eps=_f("stop_eps", 0.005),
+            start_delay_sec=_f("start_delay_sec", 0.4),
+            stop_delay_sec=_f("stop_delay_sec", 0.4),
+            leveling_speed=_f("leveling_speed", 0.2),
+            leveling_distance=_f("leveling_distance", 0.05),
+        )
+        door_open_sec = _f("door_open_duration_sec", 1.8)
+        door_close_sec = _f("door_close_duration_sec", 2.2)
+        door_dwell_sec = _f("door_dwell_sec", 3.0)
+
         self._service = ElevatorService(
             prim_path=prim_path,
             travel_axis=travel_axis,
             floor_low=floor_low,
             floor_high=floor_high,
-            travel_duration_sec=travel_duration_sec,
-            min_travel_duration_sec=min_travel_duration_sec,
+            motion=motion,
         )
         self._landing_doors = LandingDoorService(
             payload_root=payload_root,
-            door_travel_duration_sec=door_travel_duration_sec,
+            door_open_duration_sec=door_open_sec,
+            door_close_duration_sec=door_close_sec,
         )
         self._car_doors = ElevatorCarDoorService(
             car_root=prim_path,
-            door_travel_duration_sec=door_travel_duration_sec,
+            door_open_duration_sec=door_open_sec,
+            door_close_duration_sec=door_close_sec,
         )
         self._door_coordinator = ElevatorDoorCoordinator(
             self._service,
             self._landing_doors,
             self._car_doors,
+            door_dwell_sec=door_dwell_sec,
         )
         self._panel = ElevatorTestPanel(self._service, self._door_coordinator)
 

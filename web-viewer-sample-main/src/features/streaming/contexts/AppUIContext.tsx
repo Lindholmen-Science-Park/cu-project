@@ -2,16 +2,53 @@ import React, { createContext, useContext, useState, useCallback, useRef, useEff
 import { useNavigation } from './NavigationContext';
 import { useStream } from './StreamContext';
 import { useEnvironment } from './EnvironmentContext';
+import { sendMessage } from '../messaging';
+import type { SettingsBundleV1, SettingsBundleWorldV1 } from '../../../services/settingsBundle';
+import {
+    applyUiPrefsFromBundle,
+    peekSettingsBundleFromUrl,
+    removeLinkOnlyBookmarks,
+    resetCuUiPrefsToAppDefaults,
+    snapshotBookmarkIds,
+    stripSettingsBundleParamsFromWindowUrl,
+} from '../../../services/settingsBundle';
+
+/** Slider baseline (1.0× = tuned default bird-eye pan/rotate feel). */
+export const BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT = 1.0;
+
+/** Dev/runtime tune sent to Kit (1.0 = product default baked in mover / ROTATE_DEG_PER_PX). */
+export function birdEyeMapSpeedDisplayToApplied(displayMultiplier: number): number {
+    return Math.max(0.1, Math.min(3.0, displayMultiplier));
+}
 
 /** Stable interaction id of the bird-eye arena map marker (see `interactions.json`). */
 const ARENA_MAP_MARKER_ID = 'map_marker_arena';
 
+export type OnboardingVariant = 'full' | 'minimal';
+
 export interface AppUIContextType {
     isViewer: boolean;
     onboardingVisible: boolean;
+    onboardingVariant: OnboardingVariant;
     handleOnboardingDone: () => void;
+    /** Non-null while the import-settings prompt is shown. */
+    settingsImportBundle: SettingsBundleV1 | null;
+    acceptSettingsImport: () => void;
+    declineSettingsImport: () => void;
+    /** World slice to apply once the stream is ready (after user accepted import). */
+    pendingWorldAfterImport: SettingsBundleWorldV1 | null;
+    clearPendingWorldAfterImport: () => void;
+    /** After declining a share link, re-apply factory world defaults once Kit is ready. */
+    pendingWorldDefaultsApply: boolean;
+    clearPendingWorldDefaultsApply: () => void;
     invertTouchLook: boolean;
     handleInvertTouchLookToggle: () => void;
+    /** Dev: bird-eye drag-pan slider (1.0× = tuned default; Kit runtime multiplier). */
+    birdEyePanSpeedMultiplier: number;
+    /** Dev: bird-eye map rotation slider value (same mapping). */
+    birdEyeRotateSpeedMultiplier: number;
+    handleBirdEyePanSpeedChange: (multiplier: number) => void;
+    handleBirdEyeRotateSpeedChange: (multiplier: number) => void;
     availableScenes: Array<{ id: string; label: string }>;
     setAvailableScenes: React.Dispatch<React.SetStateAction<Array<{ id: string; label: string }>>>;
     viewportCaptureStatus: 'idle' | 'capturing';
@@ -38,6 +75,7 @@ export interface AppUIContextType {
     // POI arrival (restroom/quiet zone) — top bar without celebration image
     poiArrivalVisible: boolean;
     setPoiArrivalVisible: React.Dispatch<React.SetStateAction<boolean>>;
+    poiArrivalVisibleRef: React.MutableRefObject<boolean>;
     poiArrivalTimerRef: React.MutableRefObject<number | null>;
     poiArrivalLabel: string | null;
     setPoiArrivalLabel: React.Dispatch<React.SetStateAction<string | null>>;
@@ -56,10 +94,124 @@ export function AppUIProvider({ isViewer, children }: {
     const env = useEnvironment();
 
     const [onboardingVisible, setOnboardingVisible] = useState(true);
-    const handleOnboardingDone = useCallback(() => setOnboardingVisible(false), []);
+    const [onboardingVariant, setOnboardingVariant] = useState<OnboardingVariant>('full');
+    const [settingsImportBundle, setSettingsImportBundle] = useState<SettingsBundleV1 | null>(null);
+    const [pendingWorldAfterImport, setPendingWorldAfterImport] = useState<SettingsBundleWorldV1 | null>(null);
+    const [pendingWorldDefaultsApply, setPendingWorldDefaultsApply] = useState(false);
+
+    const settingsImportConsumedRef = useRef(false);
+    /** Bookmark ids saved before a share link import dialog (decline removes link-only ids). */
+    const bookmarkIdsBeforeImportRef = useRef<Set<string> | null>(null);
+    useEffect(() => {
+        if (isViewer || settingsImportConsumedRef.current) return;
+        if (typeof window === 'undefined') return;
+        const bundle = peekSettingsBundleFromUrl(window.location.href);
+        if (!bundle) return;
+        settingsImportConsumedRef.current = true;
+        bookmarkIdsBeforeImportRef.current = snapshotBookmarkIds();
+        setSettingsImportBundle(bundle);
+    }, [isViewer]);
+
+    const clearPendingWorldAfterImport = useCallback(() => {
+        setPendingWorldAfterImport(null);
+    }, []);
+
+    const clearPendingWorldDefaultsApply = useCallback(() => {
+        setPendingWorldDefaultsApply(false);
+    }, []);
+
+    const acceptSettingsImport = useCallback(() => {
+        setPendingWorldDefaultsApply(false);
+        setSettingsImportBundle((bundle) => {
+            if (bundle) {
+                applyUiPrefsFromBundle(bundle);
+                if (bundle.world) {
+                    setPendingWorldAfterImport(bundle.world);
+                } else {
+                    setPendingWorldAfterImport(null);
+                }
+            }
+            return null;
+        });
+        bookmarkIdsBeforeImportRef.current = null;
+        setOnboardingVariant('minimal');
+        stripSettingsBundleParamsFromWindowUrl();
+    }, []);
+
+    const declineSettingsImport = useCallback(() => {
+        const idsBefore = bookmarkIdsBeforeImportRef.current ?? snapshotBookmarkIds();
+        setSettingsImportBundle((bundle) => {
+            if (bundle) {
+                removeLinkOnlyBookmarks(bundle, idsBefore);
+            }
+            return null;
+        });
+        bookmarkIdsBeforeImportRef.current = null;
+        resetCuUiPrefsToAppDefaults();
+        setPendingWorldAfterImport(null);
+        setPendingWorldDefaultsApply(true);
+        setOnboardingVariant('full');
+        stripSettingsBundleParamsFromWindowUrl();
+    }, []);
+
+    const handleOnboardingDone = useCallback(() => {
+        setOnboardingVisible(false);
+        setOnboardingVariant('full');
+        requestAnimationFrame(() => {
+            const active = document.activeElement;
+            if (active instanceof HTMLElement && active !== document.body) {
+                active.blur();
+            }
+        });
+    }, []);
 
     const [invertTouchLook, setInvertTouchLook] = useState(true);
     const handleInvertTouchLookToggle = useCallback(() => setInvertTouchLook(prev => !prev), []);
+
+    const [birdEyePanSpeedMultiplier, setBirdEyePanSpeedMultiplier] = useState(
+        BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT,
+    );
+    const [birdEyeRotateSpeedMultiplier, setBirdEyeRotateSpeedMultiplier] = useState(
+        BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT,
+    );
+
+    const sendBirdEyeMapSpeedTuning = useCallback((panDisplay: number, rotateDisplay: number) => {
+        sendMessage('birdEyePanSpeedTune', {
+            multiplier: birdEyeMapSpeedDisplayToApplied(panDisplay),
+        });
+        sendMessage('birdEyeYawSpeedTune', {
+            multiplier: birdEyeMapSpeedDisplayToApplied(rotateDisplay),
+        });
+    }, []);
+
+    const handleBirdEyePanSpeedChange = useCallback((displayMultiplier: number) => {
+        const d = Math.max(0.1, Math.min(3.0, displayMultiplier));
+        setBirdEyePanSpeedMultiplier(d);
+        if (stream.streamReady) {
+            sendMessage('birdEyePanSpeedTune', { multiplier: birdEyeMapSpeedDisplayToApplied(d) });
+        }
+    }, [stream.streamReady]);
+
+    const handleBirdEyeRotateSpeedChange = useCallback((displayMultiplier: number) => {
+        const d = Math.max(0.1, Math.min(3.0, displayMultiplier));
+        setBirdEyeRotateSpeedMultiplier(d);
+        if (stream.streamReady) {
+            sendMessage('birdEyeYawSpeedTune', { multiplier: birdEyeMapSpeedDisplayToApplied(d) });
+        }
+    }, [stream.streamReady]);
+
+    const prevStreamReadyRef = useRef(false);
+    useEffect(() => {
+        if (stream.streamReady && !prevStreamReadyRef.current) {
+            setBirdEyePanSpeedMultiplier(BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT);
+            setBirdEyeRotateSpeedMultiplier(BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT);
+            sendBirdEyeMapSpeedTuning(
+                BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT,
+                BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT,
+            );
+        }
+        prevStreamReadyRef.current = stream.streamReady;
+    }, [stream.streamReady, sendBirdEyeMapSpeedTuning]);
 
     const [availableScenes, setAvailableScenes] = useState<{ id: string; label: string }[]>([]);
     const [viewportCaptureStatus, setViewportCaptureStatus] = useState<'idle' | 'capturing'>('idle');
@@ -135,8 +287,13 @@ export function AppUIProvider({ isViewer, children }: {
 
     // POI arrival state (restroom / quiet zone)
     const [poiArrivalVisible, setPoiArrivalVisible] = useState(false);
+    const poiArrivalVisibleRef = useRef(false);
     const poiArrivalTimerRef = useRef<number | null>(null);
     const [poiArrivalLabel, setPoiArrivalLabel] = useState<string | null>(null);
+
+    useEffect(() => {
+        poiArrivalVisibleRef.current = poiArrivalVisible;
+    }, [poiArrivalVisible]);
 
     const dismissPoiArrival = useCallback(() => {
         setPoiArrivalVisible(false);
@@ -211,8 +368,19 @@ export function AppUIProvider({ isViewer, children }: {
 
     const value = useMemo<AppUIContextType>(() => ({
         isViewer,
-        onboardingVisible, handleOnboardingDone,
+        onboardingVisible,
+        onboardingVariant,
+        handleOnboardingDone,
+        settingsImportBundle,
+        acceptSettingsImport,
+        declineSettingsImport,
+        pendingWorldAfterImport,
+        clearPendingWorldAfterImport,
+        pendingWorldDefaultsApply,
+        clearPendingWorldDefaultsApply,
         invertTouchLook, handleInvertTouchLookToggle,
+        birdEyePanSpeedMultiplier, birdEyeRotateSpeedMultiplier,
+        handleBirdEyePanSpeedChange, handleBirdEyeRotateSpeedChange,
         availableScenes, setAvailableScenes,
         viewportCaptureStatus, setViewportCaptureStatus,
         seatArrivalCelebrationVisible, setSeatArrivalCelebrationVisible,
@@ -224,13 +392,24 @@ export function AppUIProvider({ isViewer, children }: {
         seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
         closeSeatPanel, dismissArrivalCelebration,
-        poiArrivalVisible, setPoiArrivalVisible, poiArrivalTimerRef,
+        poiArrivalVisible, setPoiArrivalVisible, poiArrivalVisibleRef, poiArrivalTimerRef,
         poiArrivalLabel, setPoiArrivalLabel, dismissPoiArrival,
         handleSearchChipNavigate,
     }), [
         isViewer,
-        onboardingVisible, handleOnboardingDone,
+        onboardingVisible,
+        onboardingVariant,
+        handleOnboardingDone,
+        settingsImportBundle,
+        acceptSettingsImport,
+        declineSettingsImport,
+        pendingWorldAfterImport,
+        clearPendingWorldAfterImport,
+        pendingWorldDefaultsApply,
+        clearPendingWorldDefaultsApply,
         invertTouchLook, handleInvertTouchLookToggle,
+        birdEyePanSpeedMultiplier, birdEyeRotateSpeedMultiplier,
+        handleBirdEyePanSpeedChange, handleBirdEyeRotateSpeedChange,
         availableScenes, viewportCaptureStatus,
         seatArrivalCelebrationVisible, seatArrivalLabel,
         seatForceExpandSignal, seatPanelStickyOpen, seatPanelDraft,

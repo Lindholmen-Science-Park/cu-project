@@ -48,7 +48,7 @@ All events use Events 2.0 (`carb.eventdispatcher`). Outbound events are register
 
 ## NPC avatar visibility
 
-When the chat is opened by clicking an NPC avatar or its speech bubble (`chatOpenSource === 'npc'`), the 3D avatar prim and its projectable indicators are hidden from the scene so the frontend can display a static avatar image in the chat overlay instead. Everything is shown again when the chat closes. This does **not** apply when the chat is opened from the search view.
+When the chat is opened by clicking an NPC avatar or its speech bubble (`chatOpenSource === 'npc'`), the 3D avatar prim and its projectable indicators are hidden from the scene. **Oliv** (`chatEnabled: false`) does not open chat from click/bubble — only **Red** (and future chat-enabled NPCs) hit this path today; see `interactions-avatars.mdc` / `avatar-oliv-asset.mdc`. so the frontend can display a static avatar image in the chat overlay instead. Everything is shown again when the chat closes. This does **not** apply when the chat is opened from the search view.
 
 - **Web side**: a `useEffect` in `StreamOnlyWindow.tsx` sends `avatarPrim.hide` / `avatarPrim.show` with `{ primPath }` — only when `chatOpenSource === 'npc'`
 - **Projectable hiding**: `InteractionBoxesOverlay` `hiddenStyles` includes both `'speechBubbleBottom'` and `'interactivePointer'` when `avatarChatOpen` is true — hides the speech bubble and the yellow triangle indicator
@@ -103,13 +103,13 @@ On each `ai.agent.request`, `_on_request()` resolves the player's current WGS84 
 ### `api_client.py` — HTTP client
 
 - Endpoint, credentials, timeout configured via environment variables
-- HTTP Basic Auth (`Authorization: Basic base64(user:pass)`)
+- Optional HTTP Basic Auth when `AI_AGENT_USERNAME` and `AI_AGENT_PASSWORD` are both set
 - Sends `{"prompt": "...", "session_id": "...", "language": "en"|"sv"}` (all three fields required by the API)
 - Optionally includes `latitude` and `longitude` (WGS84, 6 decimal places) when the player's geo position is available — resolved in `extension.py` via `PlayerLocationService.get_player_geo_position()`
 - `close_session(session_id)` sends `{"action": "close_session", "session_id": "..."}` (best-effort, errors swallowed)
 - Raises `APIError(message, error_type, cause)` for all failure modes
 - `error_type` values: `offline`, `http_error`, `connection_error`, `timeout`, `parse_error`
-- If credentials are missing at init time, client reports itself as offline; `send_message()` immediately raises `APIError` with `error_type="offline"`
+- If `AI_AGENT_API_URL` is missing at init time, client reports itself as offline; `send_message()` immediately raises `APIError` with `error_type="offline"`
 
 ### `session_manager.py` — Per-avatar sessions
 
@@ -131,9 +131,18 @@ Credentials are **never** committed to version control.
 
 | Env var | Default | Purpose |
 |---------|---------|---------|
-| `AI_AGENT_API_URL` | `https://esbst.goteborg.se/citiverse/chat` | Chat endpoint |
-| `AI_AGENT_USERNAME` | *(none)* | HTTP Basic Auth username |
-| `AI_AGENT_PASSWORD` | *(none)* | HTTP Basic Auth password |
+| `AI_AGENT_API_URL` | `https://accesscity-agent-002t-serverapp-praktikant-ai.apps.k8st.gbgpaas.se/chat` | Chat endpoint (`POST /chat`) |
+| `AI_AGENT_USERNAME` | *(none)* | Optional HTTP Basic Auth username |
+| `AI_AGENT_PASSWORD` | *(none)* | Optional HTTP Basic Auth password |
+
+**Hosted agent URLs** (same API paths on each base):
+
+| Space | Base URL | Notes |
+|-------|----------|-------|
+| Dev (use now) | `https://accesscity-agent-002t-serverapp-praktikant-ai.apps.k8st.gbgpaas.se` | Full agent + tools |
+| Prod (future) | `https://accesscity-agent-002t-da-cu-test.apps.k8st.gbgpaas.se` | Stable CU test space; set `AI_AGENT_API_URL` to `{base}/chat` when migrating |
+
+Health: `{base}/health`. OpenAPI: `{base}/openapi.json`. No credentials required.
 | `AI_AGENT_TIMEOUT` | `30` | Request timeout in seconds |
 | `AI_AGENT_LANGUAGE` | `en` | Language for API responses (`"en"` or `"sv"`) |
 | `AI_AGENT_DISCONNECT_GRACE` | `300` | Seconds to wait after WebRTC disconnect before closing sessions |
@@ -196,7 +205,7 @@ The search view doubles as a lightweight AI chat entry point. Behaviour depends 
 | | AI Agent (`ai.agent.*`) | Ollama chat (`ai.chat.*`) |
 |---|---|---|
 | **Purpose** | Avatar NPC conversations (production) | Dev/testing with local models |
-| **API** | External HTTP API with Basic Auth | Local Ollama (`localhost:11434`) |
+| **API** | External HTTP API (open endpoint on k8st) | Local Ollama (`localhost:11434`) |
 | **Frontend** | `AvatarChatOverlay` | `ChatWidget` |
 | **Extension** | `younite.ai_agent_extension` | `younite.ai_chat_extension` |
 | **Kit profile** | dev (future: also prod) | dev only |

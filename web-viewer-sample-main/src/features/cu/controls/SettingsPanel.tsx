@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { SettingsLanguageId } from '../types';
 import {
     THEME_STORAGE_KEY,
@@ -10,11 +10,12 @@ import {
     CU_SETTINGS_ENV_VOLUME_KEY,
     CU_SETTINGS_ENVIRONMENT_SOUND_ENABLED_KEY,
     CU_SETTINGS_SOUND_EFFECTS_ENABLED_KEY,
+    CU_SETTINGS_LANGUAGE_KEY,
 } from '../constants';
 import SettingsSwitch from './SettingsSwitch';
 import SettingsTrackSwitch from './SettingsTrackSwitch';
 import LanguageDropdown from './LanguageDropdown';
-import PreferencesGrids from './PreferencesGrids';
+import ExportSettingsModal from './ExportSettingsModal';
 import { ThemeCloudSunIcon, ThemeMoonIcon } from '../ThemeAppearanceIcons';
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../../streaming/messaging';
@@ -23,10 +24,18 @@ import {
     SettingsAboutChevronIcon,
     SettingsEnvTrackDotIcon,
     SettingsMenuListIcon,
+    SettingsSectionCubeIcon,
+    SettingsSectionGearIcon,
     SettingsSpeakerHighIcon,
     SettingsSpeakerLowIcon,
 } from './settings-icons/SettingsIcons';
 import World3dSettings from './World3dSettings';
+import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
+import { useSeatSheetForeground } from '../../streaming/hooks/useSeatSheetForeground';
+import { useChat } from '../../streaming/contexts';
+import { readStorageString } from '../../../services/settingsBundle/storage';
+import exportSettingsIcon from '@icons/settings/export_icon.svg';
+import trashCanIcon from '@icons/settings/icon_trashcan.svg';
 import './SettingsPanel.css';
 
 interface SettingsPanelProps {
@@ -34,7 +43,7 @@ interface SettingsPanelProps {
     onBackToMenu: () => void;
 }
 
-type SettingsTab = 'general' | 'preferences' | 'world3d';
+type SettingsAnchor = 'general' | 'world3d';
 
 function readNum(key: string, fallback: number): number {
     if (typeof window === 'undefined') return fallback;
@@ -68,16 +77,24 @@ function persist(key: string, value: string) {
     }
 }
 
+function initialLanguageId(i18nCode: string): SettingsLanguageId {
+    const saved = readStorageString(CU_SETTINGS_LANGUAGE_KEY);
+    const code = saved ?? i18nCode;
+    return SETTINGS_LANGUAGES.find((o) => o.i18nCode === code)?.id ?? 'english';
+}
+
 const SettingsPanel: React.FC<SettingsPanelProps> = ({
     onClose,
     onBackToMenu,
 }) => {
     const { t, i18n } = useTranslation();
-    const [activeTab, setActiveTab] = useState<SettingsTab>('general');
+    const chat = useChat();
+    const [activeAnchor, setActiveAnchor] = useState<SettingsAnchor>('general');
+    const [exportOpen, setExportOpen] = useState(false);
     const [settingsLightMode, setSettingsLightMode] = useState(getInitialLightMode);
     const isSettingsLightMode = settingsLightMode;
-    const [settingsLanguage, setSettingsLanguage] = useState<SettingsLanguageId>(
-        () => SETTINGS_LANGUAGES.find((o) => o.i18nCode === i18n.language)?.id ?? 'english',
+    const [settingsLanguage, setSettingsLanguage] = useState<SettingsLanguageId>(() =>
+        initialLanguageId(i18n.language),
     );
     const [isAboutExpanded, setIsAboutExpanded] = useState(false);
 
@@ -100,21 +117,37 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
         Math.min(100, Math.max(0, readNum(CU_SETTINGS_ENV_VOLUME_KEY, 70))),
     );
 
-    // WCAG 2.1.1 — Escape closes the modal Settings dialog.
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const generalSectionRef = useRef<HTMLElement>(null);
+    const world3dSectionRef = useRef<HTMLElement>(null);
+    const generalPillRef = useRef<HTMLButtonElement>(null);
+    const world3dPillRef = useRef<HTMLButtonElement>(null);
+    const scrollLockRef = useRef(false);
+    const seatSheetForeground = useSeatSheetForeground();
+    const settingsBackgroundInert = seatSheetForeground || exportOpen;
+    useModalAccessibility(dialogRef, { enabled: !settingsBackgroundInert });
+
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
+            if (e.key === 'Escape') {
+                if (exportOpen) setExportOpen(false);
+                else onClose();
+            }
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [onClose]);
+    }, [onClose, exportOpen]);
 
     const handleLanguageChange = useCallback(
         (id: SettingsLanguageId) => {
             setSettingsLanguage(id);
             const lang = SETTINGS_LANGUAGES.find((o) => o.id === id);
             sendMessage('ai.agent.setLanguage', { language: aiLanguageFor(lang?.i18nCode) });
-            if (lang?.i18nCode) i18n.changeLanguage(lang.i18nCode);
+            if (lang?.i18nCode) {
+                i18n.changeLanguage(lang.i18nCode);
+                persist(CU_SETTINGS_LANGUAGE_KEY, lang.i18nCode);
+            }
         },
         [i18n],
     );
@@ -157,13 +190,54 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
         persist(CU_SETTINGS_SOUND_EFFECTS_ENABLED_KEY, String(soundEffectsEnabled));
     }, [soundEffectsEnabled]);
 
+    const scrollToAnchor = useCallback((anchor: SettingsAnchor) => {
+        const target = anchor === 'general' ? generalSectionRef.current : world3dSectionRef.current;
+        if (!target) return;
+        scrollLockRef.current = true;
+        setActiveAnchor(anchor);
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window.setTimeout(() => {
+            scrollLockRef.current = false;
+        }, 500);
+    }, []);
+
     useEffect(() => {
-        const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
+        const scroller = scrollRef.current;
+        const world3d = world3dSectionRef.current;
+        if (!scroller || !world3d) return;
+
+        const syncActiveFromScroll = () => {
+            if (scrollLockRef.current) return;
+            const rootRect = scroller.getBoundingClientRect();
+            const mid = rootRect.top + rootRect.height * 0.35;
+            const worldTop = world3d.getBoundingClientRect().top;
+            setActiveAnchor(worldTop <= mid ? 'world3d' : 'general');
         };
-        window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
-    }, [onClose]);
+
+        scroller.addEventListener('scroll', syncActiveFromScroll, { passive: true });
+        syncActiveFromScroll();
+        return () => scroller.removeEventListener('scroll', syncActiveFromScroll);
+    }, []);
+
+    const onSettingsAnchorNavKeyDown = useCallback(
+        (e: React.KeyboardEvent<HTMLElement>) => {
+            const order: SettingsAnchor[] = ['general', 'world3d'];
+            const idx = order.indexOf(activeAnchor);
+            if (idx < 0) return;
+
+            let next: SettingsAnchor | null = null;
+            if (e.key === 'ArrowRight') next = order[(idx + 1) % order.length];
+            else if (e.key === 'ArrowLeft') next = order[(idx - 1 + order.length) % order.length];
+            else if (e.key === 'Home') next = order[0];
+            else if (e.key === 'End') next = order[order.length - 1];
+            else return;
+
+            e.preventDefault();
+            scrollToAnchor(next);
+            (next === 'general' ? generalPillRef : world3dPillRef).current?.focus({ preventScroll: true });
+        },
+        [activeAnchor, scrollToAnchor],
+    );
 
     const onTextSizeInput = (e: React.ChangeEvent<HTMLInputElement>) => {
         const v = Number(e.target.value);
@@ -175,18 +249,29 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
         if (Number.isFinite(v)) setEnvVolume(Math.min(100, Math.max(0, v)));
     };
 
-    const useDarkFrost = !isSettingsLightMode && activeTab !== 'world3d';
+    const handleClearChatHistory = useCallback(() => {
+        chat.conversation.clearAllConversations();
+    }, [chat.conversation]);
+
+    const languageCode =
+        SETTINGS_LANGUAGES.find((o) => o.id === settingsLanguage)?.i18nCode ?? i18n.language.split('-')[0];
+
+    const useDarkFrost = !isSettingsLightMode && activeAnchor !== 'world3d';
 
     return (
+        <>
         <div
+            ref={dialogRef}
             id="cu-settings-dialog"
             className={`cu-settings-frost${useDarkFrost ? ' cu-settings-frost--dark' : ''}${
-                activeTab === 'world3d' ? ' cu-settings-frost--world3d-tab' : ''
-            }`}
+                activeAnchor === 'world3d' ? ' cu-settings-frost--world3d-tab' : ''
+            } cu-settings-frost--scroll`}
             role="dialog"
-            aria-modal="true"
+            aria-modal={exportOpen ? undefined : true}
             aria-labelledby="cu-settings-panel-title"
             aria-label={t('settings.title')}
+            aria-hidden={settingsBackgroundInert ? true : undefined}
+            inert={settingsBackgroundInert ? true : undefined}
             onClick={onClose}
         >
             <header className="cu-settings-header-bar" onClick={(e) => e.stopPropagation()}>
@@ -207,343 +292,333 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         <SettingsMenuListIcon />
                     </button>
                 </div>
-                <nav className="cu-settings-tabs-wrap" aria-label={t('settings.title')}>
-                    <div
-                        className="cu-settings-tabs"
-                        role="tablist"
-                        aria-label={t('settings.title')}
-                        // WCAG 2.1.1 — arrow keys move tab focus, per the
-                        // WAI-ARIA Authoring Practices "Tabs" pattern.
-                        onKeyDown={(e) => {
-                            const order: SettingsTab[] = ['general', 'preferences', 'world3d'];
-                            const currentIdx = order.indexOf(activeTab);
-                            if (currentIdx < 0) return;
-                            let nextIdx = currentIdx;
-                            if (e.key === 'ArrowRight') nextIdx = (currentIdx + 1) % order.length;
-                            else if (e.key === 'ArrowLeft') nextIdx = (currentIdx - 1 + order.length) % order.length;
-                            else if (e.key === 'Home') nextIdx = 0;
-                            else if (e.key === 'End') nextIdx = order.length - 1;
-                            else return;
-                            e.preventDefault();
-                            setActiveTab(order[nextIdx]);
-                            const target = e.currentTarget.querySelector<HTMLButtonElement>(
-                                `[data-tab-id="${order[nextIdx]}"]`,
-                            );
-                            target?.focus();
-                        }}
+                <nav
+                    className="cu-settings-anchor-nav"
+                    aria-label={t('settings.sectionNav')}
+                    onKeyDown={onSettingsAnchorNavKeyDown}
+                >
+                    <button
+                        ref={generalPillRef}
+                        type="button"
+                        id="cu-settings-anchor-general"
+                        className={`cu-settings-anchor-pill${activeAnchor === 'general' ? ' cu-settings-anchor-pill--active' : ''}`}
+                        aria-current={activeAnchor === 'general' ? 'true' : undefined}
+                        onClick={() => scrollToAnchor('general')}
                     >
-                        <button
-                            type="button"
-                            role="tab"
-                            id="cu-settings-tab-general"
-                            data-tab-id="general"
-                            aria-selected={activeTab === 'general'}
-                            aria-controls="cu-settings-panel-general"
-                            tabIndex={activeTab === 'general' ? 0 : -1}
-                            className={`cu-settings-tab${activeTab === 'general' ? ' cu-settings-tab--active' : ''}`}
-                            onClick={() => setActiveTab('general')}
-                        >
-                            {t('settings.tabGeneral')}
-                        </button>
-                        <button
-                            type="button"
-                            role="tab"
-                            id="cu-settings-tab-preferences"
-                            data-tab-id="preferences"
-                            aria-selected={activeTab === 'preferences'}
-                            aria-controls="cu-settings-panel-preferences"
-                            tabIndex={activeTab === 'preferences' ? 0 : -1}
-                            className={`cu-settings-tab${activeTab === 'preferences' ? ' cu-settings-tab--active' : ''}`}
-                            onClick={() => setActiveTab('preferences')}
-                        >
-                            {t('settings.tabPreferences')}
-                        </button>
-                        <button
-                            type="button"
-                            role="tab"
-                            id="cu-settings-tab-world3d"
-                            data-tab-id="world3d"
-                            aria-selected={activeTab === 'world3d'}
-                            aria-controls="cu-settings-panel-world3d"
-                            tabIndex={activeTab === 'world3d' ? 0 : -1}
-                            className={`cu-settings-tab${activeTab === 'world3d' ? ' cu-settings-tab--active' : ''}`}
-                            onClick={() => setActiveTab('world3d')}
-                        >
-                            {t('settings.tabWorld3d')}
-                        </button>
-                    </div>
+                        {t('settings.tabGeneral')}
+                    </button>
+                    <button
+                        ref={world3dPillRef}
+                        type="button"
+                        id="cu-settings-anchor-world3d"
+                        className={`cu-settings-anchor-pill${activeAnchor === 'world3d' ? ' cu-settings-anchor-pill--active' : ''}`}
+                        aria-current={activeAnchor === 'world3d' ? 'true' : undefined}
+                        onClick={() => scrollToAnchor('world3d')}
+                    >
+                        {t('settings.tabWorld3d')}
+                    </button>
                 </nav>
             </header>
 
-            <div className="cu-settings-frost-body" onClick={(e) => e.stopPropagation()}>
-                <div
-                    className="cu-settings-stack"
-                >
-                    {activeTab === 'general' && (
+            <div className="cu-settings-scroll-stage" onClick={(e) => e.stopPropagation()}>
+            <div
+                ref={scrollRef}
+                className="cu-settings-frost-body"
+            >
+                <div className="cu-settings-stack">
+                    <section
+                        ref={generalSectionRef}
+                        id="cu-settings-section-general"
+                        className="cu-settings-anchor-section"
+                        aria-labelledby="cu-settings-heading-general"
+                    >
+                        <h2 className="cu-settings-anchor-section-title" id="cu-settings-heading-general">
+                            <SettingsSectionGearIcon className="cu-settings-anchor-section-title-icon" />
+                            <span>{t('settings.tabGeneral')}</span>
+                        </h2>
+                        <div className="cu-settings-section" aria-labelledby="cu-settings-grp-global">
+                            <div className="cu-settings-switch-host cu-settings-switch-host--global">
+                                <h3
+                                    className="cu-settings-card-title cu-settings-switch-host-title"
+                                    id="cu-settings-grp-global"
+                                >
+                                    {t('settings.global')}
+                                </h3>
+                                <div className="cu-settings-global-theme-lang">
+                                    <SettingsSwitch
+                                        id="cu-settings-theme"
+                                        label={t('settings.themeAppearance')}
+                                        checked={settingsLightMode}
+                                        onChange={setSettingsLightMode}
+                                        variant="theme"
+                                        leftContent={
+                                            <>
+                                                <ThemeMoonIcon className="cu-settings-switch-seg-icon" />
+                                                <span className="cu-settings-switch-seg-text">{t('settings.dark')}</span>
+                                            </>
+                                        }
+                                        rightContent={
+                                            <>
+                                                <ThemeCloudSunIcon className="cu-settings-switch-seg-icon" />
+                                                <span className="cu-settings-switch-seg-text">{t('settings.light')}</span>
+                                            </>
+                                        }
+                                    />
+                                    <LanguageDropdown value={settingsLanguage} onChange={handleLanguageChange} />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="cu-settings-section cu-settings-section--ai" aria-labelledby="cu-settings-grp-ai">
+                            <div className="cu-settings-switch-host cu-settings-switch-host--ai">
+                                <h3 className="cu-settings-card-title cu-settings-switch-host-title" id="cu-settings-grp-ai">
+                                    {t('settings.aiChat')}
+                                </h3>
+                                <button
+                                    type="button"
+                                    className="cu-settings-delete-chat-btn"
+                                    onClick={handleClearChatHistory}
+                                >
+                                    <img
+                                        className="cu-settings-delete-chat-btn-icon"
+                                        src={trashCanIcon}
+                                        alt=""
+                                        width={17}
+                                        height={20}
+                                        aria-hidden
+                                    />
+                                    <span className="cu-settings-delete-chat-btn-label">
+                                        {t('settings.deleteChatHistory')}
+                                    </span>
+                                </button>
+                            </div>
+                        </div>
+
                         <div
-                            role="tabpanel"
-                            id="cu-settings-panel-general"
-                            className="cu-settings-tab-panel"
-                            aria-labelledby="cu-settings-tab-general"
-                            tabIndex={0}
+                            className="cu-settings-section cu-settings-section--visual"
+                            aria-labelledby="cu-settings-grp-visual"
                         >
-                            <section className="cu-settings-section" aria-labelledby="cu-settings-grp-global">
-                                <div className="cu-settings-switch-host cu-settings-switch-host--global">
-                                    <h2
-                                        className="cu-settings-card-title cu-settings-switch-host-title"
-                                        id="cu-settings-grp-global"
-                                    >
-                                        {t('settings.global')}
-                                    </h2>
-                                    <div className="cu-settings-global-theme-lang">
-                                        <SettingsSwitch
-                                            id="cu-settings-theme"
-                                            label={t('settings.themeAppearance')}
-                                            checked={settingsLightMode}
-                                            onChange={setSettingsLightMode}
-                                            variant="theme"
-                                            leftContent={
-                                                <>
-                                                    <ThemeMoonIcon className="cu-settings-switch-seg-icon" />
-                                                    <span className="cu-settings-switch-seg-text">{t('settings.dark')}</span>
-                                                </>
-                                            }
-                                            rightContent={
-                                                <>
-                                                    <ThemeCloudSunIcon className="cu-settings-switch-seg-icon" />
-                                                    <span className="cu-settings-switch-seg-text">{t('settings.light')}</span>
-                                                </>
-                                            }
-                                        />
-                                        <LanguageDropdown value={settingsLanguage} onChange={handleLanguageChange} />
+                            <div className="cu-settings-switch-host cu-settings-switch-host--visual">
+                                <h3 className="cu-settings-card-title cu-settings-switch-host-title" id="cu-settings-grp-visual">
+                                    {t('settings.visualSettings')}
+                                </h3>
+                                <div className="cu-settings-slider-block">
+                                    <div className="cu-settings-slider-label-row">
+                                        <span className="cu-settings-slider-label">{t('settings.textSize')}</span>
                                     </div>
-                                </div>
-                            </section>
-
-                            <section
-                                className="cu-settings-section cu-settings-section--visual"
-                                aria-labelledby="cu-settings-grp-visual"
-                            >
-                                <div className="cu-settings-switch-host cu-settings-switch-host--visual">
-                                    <h2 className="cu-settings-card-title cu-settings-switch-host-title" id="cu-settings-grp-visual">
-                                        {t('settings.visualSettings')}
-                                    </h2>
-                                    <div className="cu-settings-slider-block">
-                                        <div className="cu-settings-slider-label-row">
-                                            <span className="cu-settings-slider-label">{t('settings.textSize')}</span>
-                                        </div>
-                                        <div className="cu-settings-slider-rail cu-settings-slider-rail--text-size">
-                                            <span
-                                                className="cu-settings-slider-icon-a cu-settings-slider-icon-a--track-start"
-                                                aria-hidden
-                                            >
-                                                Aa
-                                            </span>
-                                            <input
-                                                type="range"
-                                                className="cu-settings-range cu-settings-range--text-size"
-                                                min={85}
-                                                max={115}
-                                                step={1}
-                                                value={textSizePct}
-                                                onChange={onTextSizeInput}
-                                                aria-valuemin={85}
-                                                aria-valuemax={115}
-                                                aria-valuenow={textSizePct}
-                                                aria-valuetext={t('settings.textSizeAria', { pct: textSizePct })}
-                                                aria-label={t('settings.textSize')}
-                                            />
-                                            <span
-                                                className="cu-settings-slider-icon-a cu-settings-slider-icon-a--lg cu-settings-slider-icon-a--track-end"
-                                                aria-hidden
-                                            >
-                                                Aa
-                                            </span>
-                                            <div className="cu-settings-env-track-dots" aria-hidden="true">
-                                                <span className="cu-settings-env-track-dot-wrap">
-                                                    <SettingsEnvTrackDotIcon />
-                                                </span>
-                                                <span className="cu-settings-env-track-dot-wrap">
-                                                    <SettingsEnvTrackDotIcon />
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className="cu-settings-toggle-row">
-                                        <span className="cu-settings-toggle-row-label" id="cu-settings-fs-narr-label">
-                                            {t('settings.fullScreenNarration')}
-                                        </span>
-                                        <span className="cu-settings-toggle-row-state" aria-hidden={true}>
-                                            {fullScreenNarration ? t('common.on') : t('common.off')}
-                                        </span>
-                                        <SettingsTrackSwitch
-                                            id="cu-settings-fullscreen-narration"
-                                            label={t('settings.fullScreenNarration')}
-                                            checked={fullScreenNarration}
-                                            onChange={setFullScreenNarration}
-                                        />
-                                    </div>
-                                    <div className="cu-settings-toggle-row">
-                                        <span className="cu-settings-toggle-row-label" id="cu-settings-narr-default-label">
-                                            {t('settings.narrateTextByDefault')}
-                                        </span>
-                                        <span className="cu-settings-toggle-row-state" aria-hidden={true}>
-                                            {narrateByDefault ? t('common.on') : t('common.off')}
-                                        </span>
-                                        <SettingsTrackSwitch
-                                            id="cu-settings-narrate-default"
-                                            label={t('settings.narrateTextByDefault')}
-                                            checked={narrateByDefault}
-                                            onChange={setNarrateByDefault}
-                                        />
-                                    </div>
-                                </div>
-                            </section>
-
-                            <section
-                                className="cu-settings-section cu-settings-section--audio"
-                                aria-labelledby="cu-settings-grp-audio"
-                            >
-                                <div className="cu-settings-switch-host cu-settings-switch-host--audio">
-                                    <h2 className="cu-settings-card-title cu-settings-switch-host-title" id="cu-settings-grp-audio">
-                                        {t('settings.audioSettings')}
-                                    </h2>
-                                    <div
-                                        className={`cu-settings-slider-block${
-                                            !environmentSoundEnabled ? ' cu-settings-slider-block--disabled' : ''
-                                        }`}
-                                    >
-                                        <div className="cu-settings-slider-label-row">
-                                            <span className="cu-settings-slider-label">{t('settings.volume')}</span>
-                                        </div>
-                                        <div className="cu-settings-slider-rail cu-settings-slider-rail--volume">
-                                            <span
-                                                className="cu-settings-volume-icon cu-settings-volume-icon--env-start"
-                                                aria-hidden
-                                            >
-                                                <SettingsSpeakerLowIcon />
-                                            </span>
-                                            <input
-                                                type="range"
-                                                className="cu-settings-range cu-settings-range--volume"
-                                                min={0}
-                                                max={100}
-                                                step={1}
-                                                value={envVolume}
-                                                onChange={onEnvVolumeInput}
-                                                disabled={!environmentSoundEnabled}
-                                                aria-valuemin={0}
-                                                aria-valuemax={100}
-                                                aria-valuenow={envVolume}
-                                                aria-valuetext={t('settings.environmentSoundsAria', { pct: envVolume })}
-                                                aria-label={t('settings.environmentSounds')}
-                                            />
-                                            <span
-                                                className="cu-settings-volume-icon cu-settings-volume-icon--env-end"
-                                                aria-hidden
-                                            >
-                                                <SettingsSpeakerHighIcon />
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <div className="cu-settings-toggle-row">
-                                        <span className="cu-settings-toggle-row-label">{t('settings.environmentSound')}</span>
-                                        <span className="cu-settings-toggle-row-state" aria-hidden={true}>
-                                            {environmentSoundEnabled ? t('common.on') : t('common.off')}
-                                        </span>
-                                        <SettingsTrackSwitch
-                                            id="cu-settings-environment-sound"
-                                            label={t('settings.environmentSound')}
-                                            checked={environmentSoundEnabled}
-                                            onChange={setEnvironmentSoundEnabled}
-                                        />
-                                    </div>
-                                    <div className="cu-settings-toggle-row">
-                                        <span className="cu-settings-toggle-row-label">{t('settings.soundEffects')}</span>
-                                        <span className="cu-settings-toggle-row-state" aria-hidden={true}>
-                                            {soundEffectsEnabled ? t('common.on') : t('common.off')}
-                                        </span>
-                                        <SettingsTrackSwitch
-                                            id="cu-settings-sound-effects"
-                                            label={t('settings.soundEffects')}
-                                            checked={soundEffectsEnabled}
-                                            onChange={setSoundEffectsEnabled}
-                                        />
-                                    </div>
-                                </div>
-                            </section>
-
-                            <section
-                                className="cu-settings-section cu-settings-section--about"
-                                aria-labelledby="cu-settings-grp-about"
-                            >
-                                <div className="cu-settings-switch-host cu-settings-about-host">
-                                    <button
-                                        type="button"
-                                        className={`cu-settings-about-trigger${isAboutExpanded ? ' cu-settings-about-trigger--open' : ''}`}
-                                        aria-expanded={isAboutExpanded}
-                                        aria-controls="cu-settings-about-content"
-                                        onClick={() => setIsAboutExpanded((v) => !v)}
-                                    >
-                                        <span className="cu-settings-about-trigger-label">{t('settings.about')}</span>
-                                        <SettingsAboutChevronIcon expanded={isAboutExpanded} />
-                                    </button>
-                                    {isAboutExpanded && (
-                                        <div
-                                            id="cu-settings-about-content"
-                                            className="cu-settings-about-body"
-                                            role="region"
-                                            aria-labelledby="cu-settings-grp-about"
+                                    <div className="cu-settings-slider-rail cu-settings-slider-rail--text-size">
+                                        <span
+                                            className="cu-settings-slider-icon-a cu-settings-slider-icon-a--track-start"
+                                            aria-hidden
                                         >
-                                            <dl className="cu-settings-about-list">
-                                                <div className="cu-settings-about-row">
-                                                    <dt className="cu-settings-about-dt">{t('settings.version')}</dt>
-                                                    <dd className="cu-settings-about-dd">0.1</dd>
-                                                </div>
-                                            </dl>
+                                            Aa
+                                        </span>
+                                        <input
+                                            type="range"
+                                            className="cu-settings-range cu-settings-range--text-size"
+                                            min={85}
+                                            max={115}
+                                            step={1}
+                                            value={textSizePct}
+                                            onChange={onTextSizeInput}
+                                            aria-valuemin={85}
+                                            aria-valuemax={115}
+                                            aria-valuenow={textSizePct}
+                                            aria-valuetext={t('settings.textSizeAria', { pct: textSizePct })}
+                                            aria-label={t('settings.textSize')}
+                                        />
+                                        <span
+                                            className="cu-settings-slider-icon-a cu-settings-slider-icon-a--lg cu-settings-slider-icon-a--track-end"
+                                            aria-hidden
+                                        >
+                                            Aa
+                                        </span>
+                                        <div className="cu-settings-env-track-dots" aria-hidden="true">
+                                            <span className="cu-settings-env-track-dot-wrap">
+                                                <SettingsEnvTrackDotIcon />
+                                            </span>
+                                            <span className="cu-settings-env-track-dot-wrap">
+                                                <SettingsEnvTrackDotIcon />
+                                            </span>
                                         </div>
-                                    )}
+                                    </div>
                                 </div>
-                            </section>
+                                <div className="cu-settings-toggle-row">
+                                    <span className="cu-settings-toggle-row-label" id="cu-settings-fs-narr-label">
+                                        {t('settings.fullScreenNarration')}
+                                    </span>
+                                    <span className="cu-settings-toggle-row-state" aria-hidden={true}>
+                                        {fullScreenNarration ? t('common.on') : t('common.off')}
+                                    </span>
+                                    <SettingsTrackSwitch
+                                        id="cu-settings-fullscreen-narration"
+                                        label={t('settings.fullScreenNarration')}
+                                        checked={fullScreenNarration}
+                                        onChange={setFullScreenNarration}
+                                    />
+                                </div>
+                                <div className="cu-settings-toggle-row">
+                                    <span className="cu-settings-toggle-row-label" id="cu-settings-narr-default-label">
+                                        {t('settings.narrateTextByDefault')}
+                                    </span>
+                                    <span className="cu-settings-toggle-row-state" aria-hidden={true}>
+                                        {narrateByDefault ? t('common.on') : t('common.off')}
+                                    </span>
+                                    <SettingsTrackSwitch
+                                        id="cu-settings-narrate-default"
+                                        label={t('settings.narrateTextByDefault')}
+                                        checked={narrateByDefault}
+                                        onChange={setNarrateByDefault}
+                                    />
+                                </div>
+                            </div>
                         </div>
-                    )}
 
-                    {activeTab === 'preferences' && (
                         <div
-                            role="tabpanel"
-                            id="cu-settings-panel-preferences"
-                            className="cu-settings-tab-panel"
-                            aria-labelledby="cu-settings-tab-preferences"
-                            tabIndex={0}
+                            className="cu-settings-section cu-settings-section--audio"
+                            aria-labelledby="cu-settings-grp-audio"
                         >
-                            <section className="cu-settings-section cu-settings-section--prefs" aria-labelledby="cu-settings-prefs-heading">
-                                <h2 className="cu-settings-sr-only" id="cu-settings-prefs-heading">
-                                    {t('settings.tabPreferences')}
-                                </h2>
-                                <PreferencesGrids />
-                            </section>
+                            <div className="cu-settings-switch-host cu-settings-switch-host--audio">
+                                <h3 className="cu-settings-card-title cu-settings-switch-host-title" id="cu-settings-grp-audio">
+                                    {t('settings.audioSettings')}
+                                </h3>
+                                <div
+                                    className={`cu-settings-slider-block${
+                                        !environmentSoundEnabled ? ' cu-settings-slider-block--disabled' : ''
+                                    }`}
+                                >
+                                    <div className="cu-settings-slider-label-row">
+                                        <span className="cu-settings-slider-label">{t('settings.volume')}</span>
+                                    </div>
+                                    <div className="cu-settings-slider-rail cu-settings-slider-rail--volume">
+                                        <span className="cu-settings-volume-icon cu-settings-volume-icon--env-start" aria-hidden>
+                                            <SettingsSpeakerLowIcon />
+                                        </span>
+                                        <input
+                                            type="range"
+                                            className="cu-settings-range cu-settings-range--volume"
+                                            min={0}
+                                            max={100}
+                                            step={1}
+                                            value={envVolume}
+                                            onChange={onEnvVolumeInput}
+                                            disabled={!environmentSoundEnabled}
+                                            aria-valuemin={0}
+                                            aria-valuemax={100}
+                                            aria-valuenow={envVolume}
+                                            aria-valuetext={t('settings.environmentSoundsAria', { pct: envVolume })}
+                                            aria-label={t('settings.environmentSounds')}
+                                        />
+                                        <span className="cu-settings-volume-icon cu-settings-volume-icon--env-end" aria-hidden>
+                                            <SettingsSpeakerHighIcon />
+                                        </span>
+                                    </div>
+                                </div>
+                                <div className="cu-settings-toggle-row">
+                                    <span className="cu-settings-toggle-row-label">{t('settings.environmentSound')}</span>
+                                    <span className="cu-settings-toggle-row-state" aria-hidden={true}>
+                                        {environmentSoundEnabled ? t('common.on') : t('common.off')}
+                                    </span>
+                                    <SettingsTrackSwitch
+                                        id="cu-settings-environment-sound"
+                                        label={t('settings.environmentSound')}
+                                        checked={environmentSoundEnabled}
+                                        onChange={setEnvironmentSoundEnabled}
+                                    />
+                                </div>
+                                <div className="cu-settings-toggle-row">
+                                    <span className="cu-settings-toggle-row-label">{t('settings.soundEffects')}</span>
+                                    <span className="cu-settings-toggle-row-state" aria-hidden={true}>
+                                        {soundEffectsEnabled ? t('common.on') : t('common.off')}
+                                    </span>
+                                    <SettingsTrackSwitch
+                                        id="cu-settings-sound-effects"
+                                        label={t('settings.soundEffects')}
+                                        checked={soundEffectsEnabled}
+                                        onChange={setSoundEffectsEnabled}
+                                    />
+                                </div>
+                            </div>
                         </div>
-                    )}
 
-                    {activeTab === 'world3d' && (
                         <div
-                            role="tabpanel"
-                            id="cu-settings-panel-world3d"
-                            className="cu-settings-tab-panel"
-                            aria-labelledby="cu-settings-tab-world3d"
-                            tabIndex={0}
+                            className="cu-settings-section cu-settings-section--about"
+                            aria-labelledby="cu-settings-grp-about"
                         >
-                            <section className="cu-settings-section cu-settings-section--world3d" aria-labelledby="cu-settings-world-heading">
-                                <h2 className="cu-settings-sr-only" id="cu-settings-world-heading">
-                                    {t('settings.tabWorld3d')}
-                                </h2>
-                                <World3dSettings />
-                            </section>
+                            <div className="cu-settings-switch-host cu-settings-about-host">
+                                <button
+                                    type="button"
+                                    className={`cu-settings-about-trigger${isAboutExpanded ? ' cu-settings-about-trigger--open' : ''}`}
+                                    aria-expanded={isAboutExpanded}
+                                    aria-controls="cu-settings-about-content"
+                                    onClick={() => setIsAboutExpanded((v) => !v)}
+                                >
+                                    <span className="cu-settings-about-trigger-label">{t('settings.about')}</span>
+                                    <SettingsAboutChevronIcon expanded={isAboutExpanded} />
+                                </button>
+                                {isAboutExpanded && (
+                                    <div
+                                        id="cu-settings-about-content"
+                                        className="cu-settings-about-body"
+                                        role="region"
+                                        aria-labelledby="cu-settings-grp-about"
+                                    >
+                                        <dl className="cu-settings-about-list">
+                                            <div className="cu-settings-about-row">
+                                                <dt className="cu-settings-about-dt">{t('settings.version')}</dt>
+                                                <dd className="cu-settings-about-dd">0.1</dd>
+                                            </div>
+                                        </dl>
+                                    </div>
+                                )}
+                            </div>
                         </div>
-                    )}
+                    </section>
+
+                    <section
+                        ref={world3dSectionRef}
+                        id="cu-settings-section-world3d"
+                        className="cu-settings-anchor-section cu-settings-anchor-section--world3d"
+                        aria-labelledby="cu-settings-heading-world3d"
+                    >
+                        <h2 className="cu-settings-anchor-section-title" id="cu-settings-heading-world3d">
+                            <SettingsSectionCubeIcon className="cu-settings-anchor-section-title-icon" />
+                            <span>{t('settings.tabWorld3d')}</span>
+                        </h2>
+                        <div className="cu-settings-section cu-settings-section--world3d">
+                            <World3dSettings />
+                        </div>
+                    </section>
                 </div>
             </div>
+
+            <footer className="cu-settings-export-footer">
+                <button
+                    type="button"
+                    className="cu-settings-export-cta"
+                    onClick={() => setExportOpen(true)}
+                >
+                    <img
+                        className="cu-settings-export-cta-icon"
+                        src={exportSettingsIcon}
+                        alt=""
+                        width={20}
+                        height={20}
+                        aria-hidden
+                    />
+                    <span className="cu-settings-export-cta-label">{t('settings.export.open')}</span>
+                </button>
+            </footer>
+            </div>
         </div>
+
+        {exportOpen ? (
+            <ExportSettingsModal
+                languageCode={languageCode}
+                onClose={() => setExportOpen(false)}
+            />
+        ) : null}
+        </>
     );
 };
 

@@ -6,6 +6,8 @@ import type { NearestNpcInfo, NearestIconInfo, BirdEyeRouteData } from '../useCo
 import type { WeatherOption, SeasonOption } from '../../../cu/types';
 import type { AppMode } from '../../../../context/AppModeContext';
 import type { MapMarkerSheetData } from '../navigationHandlers/useMapMarkerPoiNavigation';
+import type { MapMarkerDirectionsPreview } from '../navigationHandlers/usePoiNavigation';
+import type { RouteErrorAnnouncement } from '../../utils/navRouteErrorMessages';
 
 export interface EventStateSetters {
     appModeRef: React.MutableRefObject<AppMode>;
@@ -21,6 +23,8 @@ export interface EventStateSetters {
     setRouteReadyByRouteId: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
     markRouteCalculating: (routeId: string) => void;
     markRouteReady: (routeId: string, ready: boolean) => void;
+    setRouteError: (routeId: string, error: RouteErrorAnnouncement) => void;
+    clearRouteError: (routeId: string) => void;
     setExitsResults: React.Dispatch<React.SetStateAction<ExitResult[]>>;
     setActiveSeatRouteId: React.Dispatch<React.SetStateAction<string | null>>;
     setMovingToSeatId: React.Dispatch<React.SetStateAction<string | null>>;
@@ -59,15 +63,21 @@ export interface EventStateSetters {
     setMovingToExitId: React.Dispatch<React.SetStateAction<string | null>>;
     lastExitPrimPathRef: React.MutableRefObject<string | null>;
     setRestroomResults: React.Dispatch<React.SetStateAction<PoiResult[]>>;
+    restroomResultsRef: React.MutableRefObject<PoiResult[]>;
     setRestroomPoiListLoading: React.Dispatch<React.SetStateAction<boolean>>;
     setActivePoiRouteId: React.Dispatch<React.SetStateAction<string | null>>;
+    activePoiRouteIdRef: React.MutableRefObject<string | null>;
     setMovingToPoiId: React.Dispatch<React.SetStateAction<string | null>>;
     lastPoiPrimPathRef: React.MutableRefObject<string | null>;
     lastPoiDisplayNameRef: React.MutableRefObject<string | null>;
+    mapMarkerDirectionsPreviewRef: React.MutableRefObject<MapMarkerDirectionsPreview | null>;
     lastPoiEndPosRef: React.MutableRefObject<[number, number, number] | null>;
     setRestroomWidgetOpen: React.Dispatch<React.SetStateAction<boolean>>;
     setQuietZoneResults: React.Dispatch<React.SetStateAction<PoiResult[]>>;
+    setQuietZonePoiListLoading: React.Dispatch<React.SetStateAction<boolean>>;
+    quietZoneResultsRef: React.MutableRefObject<PoiResult[]>;
     setActiveQuietZoneRouteId: React.Dispatch<React.SetStateAction<string | null>>;
+    activeQuietZoneRouteIdRef: React.MutableRefObject<string | null>;
     setMovingToQuietZoneId: React.Dispatch<React.SetStateAction<string | null>>;
     lastQuietZonePrimPathRef: React.MutableRefObject<string | null>;
     lastQuietZoneDisplayNameRef: React.MutableRefObject<string | null>;
@@ -93,6 +103,7 @@ export interface EventStateSetters {
     setPoiArrivalVisible: React.Dispatch<React.SetStateAction<boolean>>;
     poiArrivalTimerRef: React.MutableRefObject<number | null>;
     setPoiArrivalLabel: React.Dispatch<React.SetStateAction<string | null>>;
+    poiArrivalVisibleRef: React.MutableRefObject<boolean>;
     setUsdEditPhase?: React.Dispatch<React.SetStateAction<'idle' | 'selectMesh' | 'selectVertex' | 'selectPrim' | 'primSelected' | 'markerCreated' | 'markerSelected'>>;
     setSelectedVertexInfo?: React.Dispatch<React.SetStateAction<{ index: number; x: number; y: number; z: number } | null>>;
     setEditingMeshPath?: React.Dispatch<React.SetStateAction<string | null>>;

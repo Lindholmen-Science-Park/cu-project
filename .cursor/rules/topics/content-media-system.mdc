@@ -1,0 +1,397 @@
+---
+description: Content Media System (CMS) refactor plan — engine vs CMS data split, manifest schema, placement modes, merge pipeline, phased rollout. Read before implementing CMS-driven interactions. Status PLAN (pre-implementation).
+alwaysApply: false
+---
+
+# Content Media System (CMS) — Refactor Plan
+
+**Status:** IN PROGRESS — CMS scope = **rich media only** (spatial sound, 360° video, videobook) in `content/manifests/<pack>.json` → `data[]`. Coins, NPCs, map markers, test scenes stay on **engine** (`engine.json`, POI JSON, `coins_loader`).
+
+**Goal:** Let third parties maintain interaction locations, copy, media URLs, and on/off state in a CMS **without** developer edits to `interactions.json`, USD sublayers, or locale files for every change. Kit and web keep the **same runtime pipeline** (`interactionPoints` → `ConfigLoader` → overlays / actions).
+
+**Aligned with:** team base flow (OV placement tool → CMS content → Kit type + placement). USD Edit marker tooling is **existing and out of scope** for this refactor (see § Authoring workflow).
+
+---
+
+## Problem today
+
+| Issue | Detail |
+|-------|--------|
+| **Monolithic config** | `source/data/interactions.json` mixes engine templates, per-instance copy, media paths, and i18n key references. |
+| **USD-bound instances** | `iconGroup` scans `spatial_sound_*`, `video_360_*`, `coin_*` prims; media bound by filename prefix. |
+| **Fragmented metadata** | POI `*_data.json`, `coins_registry.json`, `sound_emitters.json`, video catalog — multiple files, no single CMS view. |
+| **No CMS off switch** | Coins render if USD prim exists; `in_use: false` in POI JSON does **not** hide coins (metadata only). |
+| **Coins not theme-gated** | Spatial/360 use `contentThemes`; `coin_pois` does not. |
+| **`geoCoords` stub** | Schema exists in `interactions.json` test entries; `ConfigLoader` skips them (geo math exists via `GeoCoordinateService`). |
+
+---
+
+## Target architecture
+
+```text
+┌─────────────────────┐     ┌─────────────────────┐
+│  Engine (repo)      │     │  CMS (API / file)   │
+│  engine.json        │     │  manifests/<pack>   │
+│  kind_defaults.json │     │  data[]             │
+│  coins_registry…    │     │  enabled, media,    │
+└──────────┬──────────┘     │  presentation       │
+           │                └──────────┬──────────┘
+           │                           │
+           └───────────┬───────────────┘
+                       ▼
+              merge + normalize_cms_placements()
+                       ▼
+              interactionPoints[]  (same shape as today)
+                       ▼
+              ConfigLoader._parse()  (unchanged)
+                       ▼
+              interactionPointsSync → web overlays
+```
+
+**Invariant:** Web and Kit feature code consume **merged** `interactionPoints`, not raw CMS JSON directly (except optional inline locale resolution on web).
+
+---
+
+## Planned data layout (repo)
+
+```text
+kit-app-template-main/source/data/
+├── interactions/
+│   ├── engine.json              # Templates, system entries, test scene, map markers structure
+│   └── kind_defaults.json       # Per-kind icons, mediaType, default trigger/offset, bubble line 1 keys
+├── content/
+│   └── manifests/
+│       ├── cms-manifest.schema.json   # JSON Schema — canonical row + placement shape
+│       ├── manifest-row.examples.json # Copy-paste templates (anchor / transform / 360)
+│       ├── horseshow.json       # CMS { "data": [...] } per pack (mock → API later)
+│       └── hockey.json          # Optional second content pack
+├── interactions.json            # Transitional: keep until merge loader lands; then thin or remove
+├── coins_registry.json          # Stays engine (coin type → 3D asset + labelIcon)
+└── …                            # POI *_data.json migrate into CMS metadata over time
+```
+
+**Carb settings (planned):**
+
+| Key | Purpose |
+|-----|---------|
+| `/exts/younite.interactions_extension/data_file` | `interactions/engine.json` |
+| `/exts/younite.interactions_extension/content_manifest` | `content/manifests/<pack>.json` (empty / unset = CMS off) |
+
+**Content pack (theme id):** Chosen by the **caller**, not repeated inside every placement:
+
+- **Future API:** `GET /content/{packId}` → body `{ "data": [ ... ] }` or bare array (see below). `packId` = `horseshow` | `hockey` | …
+- **Kit today:** `mediaContentTheme` from world state + file `content/manifests/{pack}.json` (filename = pack id)
+
+Optional `contentPackId` in a JSON file is legacy validation only; omit it when the pack is already known from the URL/path.
+
+---
+
+## CMS data model (canonical files)
+
+| File | Purpose |
+|------|---------|
+| **`content/manifests/cms-manifest.schema.json`** | Machine-readable schema: required fields, `placement` oneOf (anchor / transform / geo), per-`kind` `media` |
+| **`content/manifests/manifest-row.examples.json`** | Human copy-paste templates aligned with `horseshow.json` |
+| **`interactions/kind_defaults.json`** | Engine-owned icons, `mediaType`, default trigger (not per CMS row) |
+
+**Add a new item:** copy an example → set `id`, `placement`, `presentation.strings`, `media` → append to pack `data[]`. Transform placement: paste `placement` from USD Edit **Copy transform JSON** (default copy, not full diagnostic).
+
+---
+
+## CMS API payload (v1) — what you actually need
+
+The CMS service returns a **`data` array** for the requested theme (one array per pack — horseshow vs hockey are separate responses/files). **v1 CMS scope:** rich media items only — spatial sound, 360° video, videobook. Coins and other POIs are **out of scope** for the CMS (engine + POI data files).
+
+**Preferred API response** (theme in URL, not in body):
+
+```json
+{
+  "data": [
+  {
+    "id": "icon_spatial_sound_02",
+    "kind": "spatialSound",
+    "enabled": true,
+    "placement": {
+      "mode": "anchor",
+      "anchorId": "spatial_sound_02"
+    },
+    "trigger": { "radiusMeters": 3 },
+    "media": {
+      "inheritEngineMedia": true,
+      "soundUrl": "02_scandinavium_entrance.wav",
+      "captionsUrl": "02_scandinavium_entrance.vtt"
+    },
+    "presentation": {
+      "strings": {
+        "title": { "en": "Scandinavium entrance", "sv": "…" },
+        "soundTitle": { "en": "Scandinavium entrance", "sv": "…" }
+      }
+    }
+  }
+  ]
+}
+```
+
+**Also accepted:** bare array `[ ... ]` (no wrapper). Legacy dev files may use `"placements"` instead of `"data"` until updated.
+
+**Not required on the CMS response:** `version`, `sceneId`, `contentPackId`, `localeDefault` — Kit/runtime already knows theme (`horseshow`), default scene (`main_scene` + `main_scene_light`), and the web picks UI language from i18n. Those fields may appear in dev JSON files for documentation only.
+
+| Field | Who owns it |
+|-------|-------------|
+| Theme / pack (`horseshow`, `hockey`) | API path or `mediaContentTheme` + manifest filename |
+| Scene filter | Kit (`main_scene` unless a placement overrides later) |
+| UI language | Web (`resolveInteractionConfigString` on inline locale maps) |
+| **`data[]`** | **CMS** — the product data (interactive items) |
+
+### `media` (rich assets + subtitles)
+
+| Field | Kinds | Meaning |
+|-------|-------|---------|
+| **`inheritEngineMedia`** | spatial, 360, videobook | When `true`, Kit fills missing URLs from local `nucleus/` files using the `NN_` prefix (anchor name or video basename). Use until CDN is ready. |
+| **`soundUrl`** | spatialSound | Ambisonic `.wav` — basename under `nucleus/sounds/spatial/` or `https://…` |
+| **`videoUrl`** | video360, videobook | `.mp4` — basename under `nucleus/videos/` or `https://…` |
+| **`captionsUrl`** | all three | **WebVTT subtitles** — basename (same folders as media) or `https://…`. Omit or leave empty with `inheritEngineMedia` to auto-pick `NN_*.vtt` sidecar if present. No file → CC control stays off. |
+| **`chapters`** | videobook | `[{ id, timestampSeconds, label: { en, sv, … } }]` |
+
+**CMS rule of thumb:** always ship **`captionsUrl` when subtitles exist** (even before CDN: basename). When you move to a bucket, replace with the full HTTPS URL — same field, no schema change.
+
+**Local sidecar conventions (dev):**
+
+- Spatial: `nucleus/sounds/spatial/NN_name.wav` + optional `NN_name.vtt`
+- 360°: `nucleus/videos/NN_name.mp4` + optional `NN_name.vtt`
+- Videobook: `nucleus/videos/security_4.mp4` + optional matching-prefix `.vtt` in same folder; web can also use `nucleus/videos/captions/<lang>/<basename>.vtt` when `captionsUrl` is omitted (videobook player only).
+
+### Placement modes
+
+| `placement.mode` | CMS meaning | Normalizer → engine `position` |
+|------------------|-------------|--------------------------------|
+| **`anchor`** | Pre-placed Xform in USD (`interactions_layer.usda`, `spatial_sound_locations_layer.usda`, `coins_layer.usda`, …) | `{ "type": "xform", "primName": "<anchorId>", "positionOffset": [...] }` |
+| **`transform`** | OV scene XYZ + rotation (from USD Edit copy JSON or CMS numeric entry) | Session Xform `/World/CmsPlacements/<id>` (translate + `rotationEulerDeg`); same attach/pill/click path as anchor |
+| **`geo`** | WGS84 lat/lon (optional height, `snapToGround`) | `latlon_to_scene_xyz_for_teleport` → session Xform (same as transform) |
+
+**Rules:**
+
+- **`anchorId`** = leaf name under `/World` unless `primPath` is added later for nested anchors.
+- **`offset`** (optional) = extra lift in **stage units (cm)** above the anchor Xform, applied as session `xformOp:translate:offset` (mesh, collider, dev pyramids move together). **Omit `offset`** to use the USD anchor pose as authored — Kit does **not** fall back to `kind_defaults.json` `positionOffset`.
+- Only set `offset` when a POI needs deliberate vertical (or XZ) tweak; do not rely on a global default like +50 cm.
+- **`rotationEulerDeg`** on transform/geo — `[x, y, z]` degrees on the session placement Xform (`rotateXYZ`).
+- **Transform/geo media:** supply explicit `soundUrl` / `videoUrl` (or HTTPS). `inheritEngineMedia` needs an `anchorId` prefix for `NN_*` folder lookup — use **`mode: anchor`** for legacy nucleus files.
+- **Spatial-sound / 360° open camera:** CMS placements use `read_placement_world_transform` (session translate/rotateXYZ, excludes `xformOp:rotateY:spin` driven by the icon idle loop). Scene anchors use `read_authored_world_transform` (skips all session overrides). **360°** uses the same CMS transform + `playerEnterXformView` path as spatial sound. **Videobook** uses the same placement Xform + pill/click path but does **not** teleport the Kit camera on open (overlay only).
+- **Videobook transform:** `kind_defaults` has no `iconAsset`; loader attaches `interaction_icons/ipad.usd` on `/World/CmsPlacements/*` only (scene `ipad` anchor keeps its own payload).
+- Do not send conflicting anchor + full transform without team precedence rule (**anchor wins** or reject).
+
+**Example — CMS placement without a scene anchor:**
+
+```json
+{
+  "id": "icon_spatial_sound_api_01",
+  "kind": "spatialSound",
+  "enabled": true,
+  "placement": {
+    "mode": "transform",
+    "position": [-5069.2, 2332.1, -5425.0],
+    "rotationEulerDeg": [0, 298.9, 0],
+    "offset": [0, 0, 0]
+  },
+  "trigger": { "radiusMeters": 3 },
+  "media": { "soundUrl": "02_scandinavium_entrance.wav" },
+  "presentation": { "strings": { "title": { "en": "…" } } }
+}
+```
+
+### Control fields
+
+| Field | Behavior |
+|-------|----------|
+| **`enabled: false`** | **Hard off** — omit from merge; no interaction, no pill, no 3D payload (hybrid: also hide session payload if USD prim remains). |
+| **`metadata.in_use: false`** | **Soft off** — product choice: still show coin with “closed” UI, or treat like `enabled: false`. Align with `poi_state` route lists (`in_use` gates restrooms in search). |
+| **`contentPackId` (optional)** | If present on a file envelope, must match active theme; omit on API responses. |
+
+### What CMS does **not** maintain
+
+| Engine-owned | Reason |
+|--------------|--------|
+| `iconImage`, `iconId`, `iconAsset` per instance | One icon set per **kind** (`kind_defaults.json`) |
+| `mediaType`, action names (`spatialSound.open`, …) | Stable contracts |
+| Collider conventions, pyramid markers (npc vs icon) | `InteractionMarkerService` |
+| `coins_registry.json` coin **types** | Art / axis correction |
+| Shell i18n (`videobook.bubbleLine1`, `interactions.icon_headphones.bubbleLine1`) | Generic CTA line 1 |
+
+**Coins:** `labelIcon` comes from registry by **coin type**, not CMS. CMS sends `coinType` or uses anchor naming convention (`coin_restroom_05_unisex`).
+
+---
+
+## `kind_defaults.json` (engine)
+
+Extract from current `interactions.json` iconGroup templates, e.g.:
+
+| `kind` | `mediaType` | Default icon / asset |
+|--------|-------------|----------------------|
+| `spatialSound` | `spatialSound` | headphones / `headphones_avatar.svg` / `interaction_icons/headphones.usd` |
+| `video360` | `video360` | vr / `vr_avatar.svg` / `interaction_icons/vr.usd` |
+| `videobook` | `videobook` | ipad defaults (chapters from CMS) |
+| `coin` | — | **Not CMS v1** — stays `engine.json` `coin_pois` + `coins_loader` + POI JSON |
+| `videoTrigger` | projectable `videoTrigger` | style + `video.open` |
+
+Normalizer: `placement + media + presentation + kind_defaults[kind] → interactionPoint` → existing `expand_icon_entry` / `expand_npc_entry` / coin expansion. **`entry["position"]` is replaced** by CMS `placement` resolution — template `positionOffset` in `kind_defaults` is not merged when CMS omits `offset`.
+
+---
+
+## Merge policy
+
+```text
+1. Load engine.json + normalize CMS payload (may be empty `data[]`)
+2. CMS rows: resolve media (explicit URL/basename, or legacy NN_* by anchor prefix)
+3. Skip CMS row if enabled but no resolvable media (engine keeps that anchor)
+4. Merge by id (CMS replaces engine row with same id only)
+5. iconGroup scan skips anchors claimed by active CMS rows (soundUrl/videoUrl set)
+6. ConfigLoader._parse(merged) — same overlays/actions as today
+```
+
+**Hybrid rollout:** `content/manifests/horseshow.json` with `"data": []` → engine-only until items are added — all spatial/360/coins still come from `engine.json` iconGroup + `nucleus/sounds/` + locale i18n. Add CMS rows incrementally when copy or CDN URLs exist.
+
+| CMS manifest | Runtime |
+|--------------|---------|
+| `data: []` | Engine only (demo / pre-CMS) |
+| Row `enabled: false` | Omitted |
+| Row enabled, no `media`, anchor `spatial_sound_02` | Kit tries `02_*.wav` in `NUCLEUS_SPATIAL_SOUNDS_FOLDER`; if missing, row skipped, engine keeps anchor |
+| `media.inheritEngineMedia: true` or placeholder `cdn.example` URL | Same legacy folder resolve |
+| Row enabled + resolved `soundUrl` | CMS owns anchor; engine does not synthesize `icon_spatial_sound_02` |
+| Explicit `soundUrl` basename or `https://…` | Used as today (Vite glob / browser fetch) |
+
+---
+
+## Authoring workflow (team base flow — already built)
+
+| Step | Owner | Tool / artifact |
+|------|-------|-----------------|
+| 1. Pick location | Dev / world building | **USD Edit → Markers** (dev stream): place Xform, rotate, **Copy transform JSON** → paste `placement` (`position`, `rotationEulerDeg`). See `usd-editing.mdc`. |
+| 1b. Optional static anchor | Dev | Empty Xform in `interactions_layer.usda` or kind-specific sublayer |
+| 2. Content | Third party (CMS) | `kind`, titles, chapters, media URLs, `enabled`, placement mode anchor vs transform |
+| 3. Runtime | Kit | Merge + type defaults + placement → existing interactions extension |
+
+**Dev marker JSON (default copy)** is already CMS-shaped:
+
+- `placement.position` ← `xformOp:translate`
+- `placement.rotationEulerDeg` ← `xformOp:rotateXYZ` (Markers panel; not composed-world Euler)
+- `placement.offset` ← `xformOp:translate:offset` when present, else `[0,0,0]`
+- Optional static anchor: `primName` → `placement.anchorId` with `mode: "anchor"`
+- Full diagnostic copy adds `rotationDegWorld` for debugging only — do not paste into manifest
+
+---
+
+## Geolocation (optional placement)
+
+- **Already available:** `GeoCoordinateService` (`cesium-geolocation.mdc`), `PlayerLocationService.get_player_geo_position()`, `latlon_to_scene_xyz_for_teleport` (with ground snap).
+- **CMS:** `placement.mode: geo` with full-precision lat/lon (6–8 decimals); height + `snapToGround` for walkable Y.
+- **Not required for v1** if team standardizes on anchor + transform from OV.
+
+---
+
+## Kind reference (CMS `kind` → runtime)
+
+| `kind` | Today | CMS supplies |
+|--------|-------|------------|
+| `spatialSound` | `iconGroup` + `spatial_sound_*` | URLs, titles, placement, `enabled` |
+| `video360` | `iconGroup` + `video_360_*` | Same |
+| `videobook` | `icon_ipad` | `videoUrl`, `chapters`, strings |
+| `coin` | `coin_pois` + registry + POI JSON | placement, `enabled`, `metadata` (fee, elevator ride, …) |
+| `videoTrigger` | `video_trigger_01` | title, description, `source` / `videoId` |
+| `npc` | `avatar_red`, `avatar_oliv` | greetings, quick actions (Oliv: greeting only, `chatEnabled: false`); avatar USD stays engine |
+| `ambientEmitter` | `sound_emitters.json` (future) | Same manifest family |
+
+---
+
+## Web changes (planned)
+
+- **`interactionPointsSync`:** unchanged if merge happens in Kit.
+- **Inline locales:** `presentation.strings` as `{ "en": "...", "sv": "..." }` — Kit must pass the **full map** to the web (do not pick `localeDefault` at load). Web resolves via `resolveInteractionConfigString()` / `cmsLocalizedString.ts` using the active UI language.
+- **Language switch:** changing language re-renders overlays; walk away and back if a pill still shows a stale string after a Kit config hot-reload.
+
+---
+
+## Implementation phases
+
+| Phase | Deliverable | Risk |
+|-------|-------------|------|
+| **0** | This plan doc + topic-index entry | Done |
+| **1** | `engine.json` + empty `manifests/horseshow.json` + merge loader (behavior unchanged) | Done |
+| **2** | `kind_defaults.json` + `cms_normalize.py` (add mock placement to verify) | Done (mock optional) |
+| **3** | `enabled: false` + coin skip/hide policy in merge or `coins_loader` | Medium |
+| **4** | Migrate `icon_ipad` / one iconGroup kind off USD scan | Medium |
+| **5** | `placement.mode: geo` in normalizer | Medium |
+| **6** | HTTP manifest provider + hot-reload | Later |
+
+**Do not change in early phases:** `expansion.py` contracts, `nearest_entity_tracker` loop structure, overlay mount order.
+
+---
+
+## Code touchpoints (when implementing)
+
+| Area | Files |
+|------|--------|
+| Merge / normalize | `config_loader/loader.py`, new `cms_normalize.py`, `merge.py` |
+| Kind defaults | `source/data/interactions/kind_defaults.json` |
+| Coins + enabled | `config_loader/coins_loader.py` |
+| Session anchors for CMS transform | `config_loader/session_authoring.py` |
+| Geo placement | `geo_coordinate_service.py`, `geo_teleport_transform.py` |
+| Web strings | `IconBubbleOverlay.tsx`, `VideoBookOverlay.tsx`, `PoiInfoCard.tsx` |
+| Settings | extension `config/extension.toml` or `.kit` defaults |
+
+---
+
+## Migration map (current `interactions.json`)
+
+| Entry | Engine after split | CMS |
+|-------|-------------------|-----|
+| `icon_spatial_sound`, `icon_video_360` | Template or `kind_defaults` only | Per-prim placements |
+| `coin_pois` | Template + registry | Per-coin + metadata |
+| `avatar_red` | Avatar asset, voice | Greeting, quick actions |
+| `avatar_oliv` | Avatar asset, `avatarPayloadMount`, `chatEnabled` | Greeting only (no chat until enabled) |
+| `icon_ipad` | Defaults | Chapters, video URL, titles |
+| Map markers | spawnPoint, variant, icon | title strings |
+| `iBox_*`, `trigger_volume`, … | engine only | — |
+
+---
+
+## Open decisions (resolve before / during Phase 3)
+
+1. **`in_use: false` on coins:** hide completely vs show with “unavailable” banner?
+2. **Hybrid USD + CMS:** CMS id overrides scan, or manifest is exclusive list?
+3. **Transform mode:** session Xform path vs `coordinates`-only for v1?
+4. **API auth / cache / offline** when moving off JSON files?
+5. **Production Kit:** CMS fetch in base profile or dev-first?
+
+---
+
+## Verification checklist (per phase)
+
+- [ ] Stream loads `main_scene`; no new `[interactions]` errors on startup
+- [ ] `interactionPointsSync` count stable vs pre-refactor (Phase 1)
+- [ ] Mock CMS spatial sound: pill + overlay at correct place
+- [ ] `enabled: false` removes coin/pill after manifest reload
+- [ ] Horseshow vs hockey pack switch filters CMS + `contentThemes` entries
+- [ ] Language switch resolves CMS inline strings
+- [ ] USD Edit marker copy JSON round-trips into manifest transform mode
+
+---
+
+## Related topics
+
+- `interactions.mdc` — runtime framework, iconGroup, position types
+- `poi-coins.mdc` — coin naming, registry, `in_use` vs render
+- `poi-data-pipeline.mdc` — route POI `in_use` gating
+- `usd-editing.mdc` — marker placement + copy transform JSON (**existing**, out of scope)
+- `cesium-geolocation.mdc` — geo placement
+- `video-playback.mdc`, `360-video.mdc`, `spatial-audio.mdc` — per-kind behavior
+- `localization.mdc` — shell vs interaction strings
+- `world-state-sync.mdc` — `mediaContentTheme`
+
+---
+
+## Revision log
+
+| Date | Change |
+|------|--------|
+| 2026-05-27 | Initial plan (pre-implementation) |
+| 2026-05-27 | Phase 1–2: `engine.json`, `horseshow.json`, `kind_defaults.json`, `paths.py`, `merge.py`, `cms_normalize.py`, `ConfigLoader` merge |

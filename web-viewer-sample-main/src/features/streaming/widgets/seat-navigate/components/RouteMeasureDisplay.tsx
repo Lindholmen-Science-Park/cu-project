@@ -42,6 +42,7 @@ const RouteMeasureDisplay: React.FC<RouteMeasureDisplayProps> = ({
                         disabled={refreshDisabled}
                         className={isCu ? 'cu-seat-panel__icon-btn' : 'seat-panel-default__icon-btn'}
                         title={t('seat.recalculate')}
+                        aria-label={t('seat.recalculate')}
                     >
                         {'\u21BB'}
                     </button>

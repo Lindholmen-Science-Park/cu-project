@@ -1,0 +1,217 @@
+---
+description: Oliv NPC avatar — full implementation record vs Red, Blender Z-up pipeline, engine.json, Kit code (payload mount, body forward, chatEnabled), web, verification
+---
+
+# Oliv NPC avatar — implementation record
+
+Second stadium guide NPC (**Oliv**), wired like **Red** through the NPC interactions pipeline (`interactionType: "npc"`), with extra steps for a **Blender Z-up** export and **greeting-only** mode (no AI chat yet).
+
+**Red (reference)**: `.cursor/rules/topics/avatar-red-asset.mdc` (SkelAnimation, NavMesh cutout) + `avatar_red` in `engine.json`  
+**NPC framework**: `.cursor/rules/topics/interactions-avatars.mdc`  
+**General interactions**: `.cursor/rules/topics/interactions.mdc`
+
+---
+
+## Red vs Oliv at a glance
+
+| Area | Red (`avatar_red`) | Oliv (`avatar_oliv`) |
+|------|-------------------|----------------------|
+| Asset style | RPM / in-file SkelRoot (`Red.usda`) | Blender export + Y-up **wrapper** (`Oliv.usda` → `Oliv_Standing_Idle.usd`) |
+| Scene anchor | `avatars_layer.usda` → `/World/Red`, `xformOp:orient` | `/World/Oliv`, `xformOp:orient` (yaw as quaternion, not `rotateXYZ`) |
+| Runtime payload | Direct on anchor (`attach_npc_payload`) | Child mount **`avatarPayloadMount: "AvatarModel"`** |
+| Body forward vs anchor +Z | Same (+Z) — **defaults** | Opposite (−Z) — **`npcSpawnForwardLocalZ: -1`** |
+| Face-player on click | Yes, 0° extra offset | Yes, +180° derived from body-forward |
+| Spawn / route / teleport target | In front (default +Z) | In front (local −Z on anchor) |
+| Proximity greeting + TTS | Yes | Yes |
+| Click → chat | Yes (`__chat` + `approach` 3 m) | **No** — `chatEnabled: false` → `__click` only |
+| Chat images / quick actions | Yes | Omitted until chat enabled |
+| Bird's-eye map pin | `map_marker_red` | `map_marker_oliv` |
+
+**Red is unchanged** when Oliv was added: no extra fields on `avatar_red`; Oliv-only behavior uses defaults for Red and explicit `npcConfig` for Oliv.
+
+---
+
+## Complete checklist (what had to be done)
+
+### A. USD assets (`source/data/Assets/Avatars/`)
+
+1. **`Oliv/Oliv_Standing_Idle.usd`** — rig/meshes exported from Blender (**Z-up**).
+2. **`Oliv.usda`** — Y-up wrapper (`upAxis = "Y"`, `metersPerUnit = 0.01`):
+   - `prepend payload` → `./Oliv/Oliv_Standing_Idle.usd@`
+   - `rotateXYZ (-90, 0, 0)` — Z-up → Y-up
+   - `rotateXYZ:facing (0, 180, 0)` — mesh faces correctly in world (body forward ends up **anchor −Z** after mount)
+   - `scale (100, 100, 100)` — cm → stage units
+3. **`Oliv/textures/`** — texture files; material paths **relative** to the rig folder (no absolute disk paths).
+
+### B. Scene sublayer (`source/data/scenes/sublayers/avatars_layer.usda`)
+
+1. **`def Xform "Oliv"`** — placement only (`xformOp:translate`, authored yaw as **`quatf xformOp:orient`**, scale).
+2. **Do not** add `prepend payload` or `Collider` on the anchor — Kit session-authors those at runtime (same as Red).
+
+**Why `orient` on the anchor:** `RotationService` only animates `xformOp:orient` for face-player-on-click. `rotateXYZ` on the anchor is ignored.
+
+### C. Interactions config (`source/data/interactions/engine.json`)
+
+**`avatar_oliv`** (single NPC entry):
+
+```json
+{
+  "id": "avatar_oliv",
+  "interactionType": "npc",
+  "scene": ["main_scene", "main_scene_light"],
+  "position": { "type": "xform", "primName": "Oliv", "positionOffset": [0, 170, 0] },
+  "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
+  "npcConfig": {
+    "avatarId": "oliv",
+    "avatarName": "Oliv",
+    "avatarAsset": "Assets/Avatars/Oliv.usda",
+    "avatarPayloadMount": "AvatarModel",
+    "npcSpawnForwardLocalZ": -1,
+    "chatEnabled": false,
+    "greeting": "interactions.avatar_oliv.greeting",
+    "quickActions": []
+  }
+}
+```
+
+| Field | Purpose |
+|-------|---------|
+| `avatarAsset` | Runtime payload + Collider + NavMesh exclude + `PlayerSpawnPoint_Oliv` |
+| `avatarPayloadMount` | Payload on `/World/Oliv/AvatarModel` so wrapper xforms are not flattened |
+| `npcSpawnForwardLocalZ: -1` | Body faces anchor −Z → spawn in front + face-player offset (see § Body forward) |
+| `chatEnabled: false` | Greeting/TTS only; no `avatarChat.open` |
+
+**`map_marker_oliv`** — bird's-eye Overview pin:
+
+- `position` on `/World/Oliv`, `markerVariant: "pinOnly"`
+- `spawnPoint`: `PlayerSpawnPoint_Oliv`
+- `routingPrimPath`: `/World/Oliv/PlayerSpawnPoint_Oliv` (directions end at spawn in front of body)
+
+### D. Kit extension (shared code — not Oliv-hardcoded)
+
+| File | Change |
+|------|--------|
+| `config_loader/session_authoring.py` | **`attach_npc_payload_on_mount()`** — child Xform + payload + Collider (already existed; required for wrapper rigs) |
+| `config_loader/expansion.py` | Always emit click point; `__chat` vs `__click`; attach `_face_yaw_offset_deg` from body-forward helper |
+| `config_loader/npc_body_forward.py` | **New** — `npcSpawnForwardLocalZ` ±1 → spawn sign + face-player yaw offset (+180° when −1) |
+| `config_loader/constants.py` | Kit-only keys: `avatarPayloadMount`, `facePlayerYawOffsetDeg`, `npcSpawnForwardLocalZ`, … |
+| `rotation_service.py` | Optional `yaw_offset_deg` on `start_rotation_toward()` |
+| `click_router.py` | Pass `_face_yaw_offset_deg` from clickable into rotation |
+| `navmesh_route_extension/.../bird_eye_pin_service/constants.py` | `"PlayerSpawnPoint_Oliv": "Oliv"` label |
+
+**Runtime authoring flow** (same pipeline as Red, different `npcConfig`):
+
+1. Config load → `expand_npc_entry` → pointer + click + registry.
+2. `attach_npc_payload` → mount or direct payload, load/show, NavMesh exclude volume, **`create_or_update_npc_spawn_point`**.
+3. Pick on `/World/Oliv` / `Collider` → `click_router` → face-player rotation (+ approach/actions only if configured).
+
+### E. Web (`web-viewer-sample-main/`)
+
+| File | Change |
+|------|--------|
+| `src/i18n/locales/en.json` (and sv, fr, es) | `interactions.avatar_oliv.greeting` |
+| `overlays/npcBubble/NpcBubbleOverlay.tsx` | Respect `chatEnabled: false` — non-clickable greeting |
+| `contexts/ChatContext.tsx` | Ignore `avatarChat.open` when `payload.chatEnabled === false` |
+| `widgets/MapMarkerPoiSheet.tsx` | `showBookmark={false}` on map-marker sheet (merge with bookmarks work; not Oliv-specific) |
+
+No Oliv portrait in `@kit-avatars` until chat is enabled (`avatarImage`).
+
+### F. Documentation (`.cursor/rules/topics/`)
+
+- **`avatar-oliv-asset.mdc`** (this file)
+- **`interactions-avatars.mdc`** — rig conventions table, `chatEnabled`, body-forward
+- **`topic-index.mdc`**, **`sublayers.mdc`**, **`map-markers.mdc`**, **`localization.mdc`**, **`interactions.mdc`** — cross-links
+
+---
+
+## Why `avatarPayloadMount` is required
+
+`Oliv.usda` **`defaultPrim = "World"`** with correction xforms on that root. Payload **on the scene anchor** (`/World/Oliv`) merges children into the anchor and **drops** wrapper rotate/scale → wrong scale, lying on side, wrong facing.
+
+**Fix:** `session_authoring.attach_npc_payload_on_mount()` creates **`/World/Oliv/AvatarModel`** on the session layer and prepends `Oliv.usda` there. **Red** uses direct anchor payload because `Red.usda` structure does not need a mount.
+
+---
+
+## Body forward (`npcSpawnForwardLocalZ`)
+
+The wrapper’s **`rotateXYZ:facing (0, 180, 0)`** is an **asset** correction (Blender orientation). The **scene anchor** still uses USD’s usual yaw math (**+Z** = logical forward for `RotationService`).
+
+| Visible body faces | Config | Spawn (`PlayerSpawnPoint_*`) | Face-player |
+|--------------------|--------|------------------------------|-------------|
+| Anchor **+Z** (Red) | default `1` or omit | Local `(0, 0, +step)` | No extra offset |
+| Anchor **−Z** (Oliv) | **`-1`** | Local `(0, 0, −step)` | **+180°** (via `npc_body_forward.py`) |
+
+**One flag per NPC** — not separate “Oliv rotation hacks.” Optional **`facePlayerYawOffsetDeg`** overrides only the rotation part.
+
+**Code:** `config_loader/npc_body_forward.py` → used from `expansion.py` (`_face_yaw_offset_deg` on click point) and `session_authoring.create_or_update_npc_spawn_point` (translate sign).
+
+---
+
+## `chatEnabled: false` (greeting-only)
+
+| Layer | Behavior |
+|-------|----------|
+| `expansion.py` | `{id}__click` with **no** `avatarChat.open`; pick still hits NPC click router |
+| `NpcBubbleOverlay.tsx` | Greeting + TTS; text not a chat button |
+| `ChatContext.tsx` | Drops `avatarChat.open` if `chatEnabled === false` |
+
+**Enable chat later:** remove `chatEnabled: false` (or set `true`), add `avatarImage`, `chatBackgroundImage`, `quickActions`, optional `approach` like Red, restart Kit.
+
+---
+
+## NavMesh exclusion
+
+Same as any NPC with `avatarAsset`:
+
+- Rectangular **`NavMeshVolume` Exclude** under `/World/AvatarNavExclusions/Oliv` (`avatar_nav_exclusion.py`).
+- **`NavMeshExcludeAPI`** on payload root (`_apply_navmesh_exclude_on_asset_root` with `avatarPayloadMount`).
+
+Optional: tune `npcConfig.collider` if default humanoid box does not fit Oliv.
+
+---
+
+## Verification (after pull / local changes)
+
+1. **Full Kit restart** — session payload, spawn point, click map rebuild.
+2. **Oliv visible** at `avatars_layer` position, correct scale/upright, textures load.
+3. **Walk within 4 m** — proximity greeting bubble + Listen (no chat on bubble click).
+4. **Click Oliv** — turns **toward** player; chat does **not** open.
+5. **Bird's-eye** — Oliv pin; directions/teleport target **in front** of character (not behind heels).
+6. **Red regression** — bubble, click → approach + chat, spawn in front, unchanged.
+
+---
+
+## Adding another Blender Z-up NPC (copy Oliv pattern)
+
+1. Export rig + author Y-up wrapper (`World` defaultPrim, axis + facing + scale in **asset**).
+2. Anchor in `avatars_layer.usda` — placement + **`xformOp:orient`** only.
+3. `engine.json`: `avatarAsset`, **`avatarPayloadMount": "AvatarModel"`**, **`npcSpawnForwardLocalZ": -1`** if body faces anchor −Z (else omit for Red-style).
+4. i18n `interactions.avatar_<id>.*`.
+5. Optional `map_marker_*` + `bird_eye_pin_service/constants.py` spawn label.
+6. Set **`chatEnabled`** explicitly (`false` for greeting-only).
+7. Kit restart.
+
+**Optional asset-only fix:** re-export so body forward = anchor +Z → then omit `npcSpawnForwardLocalZ: -1` and wrapper 180° facing if DCC allows.
+
+---
+
+## File index (repo paths)
+
+```
+kit-app-template-main/source/data/Assets/Avatars/Oliv.usda
+kit-app-template-main/source/data/Assets/Avatars/Oliv/Oliv_Standing_Idle.usd
+kit-app-template-main/source/data/Assets/Avatars/Oliv/textures/*
+kit-app-template-main/source/data/scenes/sublayers/avatars_layer.usda
+kit-app-template-main/source/data/interactions/engine.json          # avatar_oliv, map_marker_oliv
+kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/expansion.py
+kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/npc_body_forward.py
+kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/session_authoring.py
+kit-app-template-main/source/extensions/younite.interactions_extension/.../rotation_service.py
+kit-app-template-main/source/extensions/younite.interactions_extension/.../click_router.py
+kit-app-template-main/source/extensions/younite.navmesh_route_extension/.../bird_eye_pin_service/constants.py
+web-viewer-sample-main/src/i18n/locales/{en,sv,fr,es}.json
+web-viewer-sample-main/src/features/streaming/overlays/npcBubble/NpcBubbleOverlay.tsx
+web-viewer-sample-main/src/features/streaming/contexts/ChatContext.tsx
+.cursor/rules/topics/avatar-oliv-asset.mdc
+.cursor/rules/topics/interactions-avatars.mdc
+```

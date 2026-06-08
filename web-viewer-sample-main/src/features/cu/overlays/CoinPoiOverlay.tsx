@@ -32,6 +32,8 @@ const CoinPoiOverlay: React.FC = () => {
             poiType={p.poiType}
             metadata={p.metadata}
             displayName={p.displayName}
+            primPath={p.primPath}
+            xformId={p.xformId}
             onClose={handleClose}
             onElevatorRide={p.poiType === 'elevator' ? handleElevatorRide : undefined}
         />

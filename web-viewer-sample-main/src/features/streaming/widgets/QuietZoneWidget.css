@@ -199,6 +199,8 @@
 }
 
 .cu-quiet-widget__scroll {
+    position: relative;
+    z-index: 0;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -389,6 +391,14 @@
     flex-shrink: 0;
     width: 16px;
     height: 16px;
+}
+
+.cu-quiet-widget__route-error {
+    margin: 0 16px 8px;
+}
+
+.cu-quiet-widget__route-error--sheet {
+    margin: 0 0 12px;
 }
 
 .cu-quiet-card__error {

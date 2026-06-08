@@ -9,8 +9,12 @@ import {
     SEARCH_CHIP_FIND_QUIET,
 } from '../constants';
 import { useVoiceSearch } from '../hooks/useVoiceSearch';
-import overviewMapGif from '../menu-icons/OverviewMap.gif';
-import settingsMenuGif from '../menu-icons/Settings.gif';
+import exploreMenuIconUrl from '@icons/main_menu/Explore illu.svg';
+import overviewMenuIconUrl from '@icons/main_menu/Overview.svg';
+import bookmarksMenuIconUrl from '@icons/main_menu/Bookmarks.svg';
+import venueMapMenuIconUrl from '@icons/main_menu/Venue-map.svg';
+import settingsMenuIconUrl from '@icons/main_menu/Settings.svg';
+import { beginViewTransition } from '../../streaming/viewTransition';
 import searchAssistantAvatarUrl from '@icons/search-bar/search-assistant-avatar.svg';
 import searchBarSearchSvg from '@icons/search-bar/Search.svg';
 import listSvg from '@icons/search-bar/List.svg';
@@ -18,16 +22,20 @@ import chatsSvg from '@icons/map-markers/Chats.svg';
 import PanelCloseButton from './PanelCloseButton';
 import { MicButton } from '../../../components/mic/MicButton';
 import { useChat, useAppUI, useNavigation, useEnvironment } from '../../streaming/contexts';
+import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
+import { useSeatSheetForeground } from '../../streaming/hooks/useSeatSheetForeground';
 import './ControlsMenu.css';
 
 interface ControlsMenuProps {
     onClose: () => void;
+    onOpenBookmarks: () => void;
     onOpenSettings: () => void;
     onSwitchToDevMode: () => void;
 }
 
 const ControlsMenu: React.FC<ControlsMenuProps> = ({
     onClose,
+    onOpenBookmarks,
     onOpenSettings,
     onSwitchToDevMode,
 }) => {
@@ -35,6 +43,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const appUI = useAppUI();
     const nav = useNavigation();
     const env = useEnvironment();
+    const isOverview = env.currentCamera === 'bird_eye';
     const onSearchChipNavigate = appUI.handleSearchChipNavigate;
     const onSendToAI = chat.handleSearchSendToAI;
     const hasActiveConversation = chat.conversation.hasConversation(chat.welcomeAvatarChatConfig.avatarId);
@@ -52,8 +61,12 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const [explorePressedFlash, setExplorePressedFlash] = useState(false);
     const explorePressedFlashTimerRef = useRef<number | null>(null);
     const searchInputRef = useRef<HTMLInputElement>(null);
+    const dialogRef = useRef<HTMLDivElement>(null);
 
     const voiceSearch = useVoiceSearch(setSearchText);
+
+    const seatSheetForeground = useSeatSheetForeground();
+    useModalAccessibility(dialogRef, { enabled: !seatSheetForeground });
 
     // Clear filter text when leaving search view
     useEffect(() => {
@@ -165,6 +178,25 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
         closeMenu();
     };
 
+    const handleOverviewClick = () => {
+        if (isOverview) {
+            closeMenu();
+            return;
+        }
+        beginViewTransition({
+            target: 'birdEye',
+            message: t('streaming.switchingOverview'),
+            onFadeOutComplete: () => {
+                env.handleCameraChange('bird_eye');
+            },
+        });
+        closeMenu();
+    };
+
+    const handleVenueMapClick = () => {
+        /* Placeholder — venue map UI not wired yet */
+    };
+
     const handleDockSearchInputFocus = () => {
         if (isSearchOverlayOpen) return;
         flushSync(() => setIsSearchOverlayOpen(true));
@@ -191,11 +223,14 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
 
     return (
         <div
+            ref={dialogRef}
             id="cu-controls-menu-dialog"
             className="cu-controls-menu-frost"
             role="dialog"
             aria-modal="true"
             aria-label={isSearchOverlayOpen ? t('common.search') : t('controls.controls')}
+            aria-hidden={seatSheetForeground ? true : undefined}
+            inert={seatSheetForeground ? true : undefined}
             onClick={closeMenu}
         >
             {isSearchOverlayOpen ? (
@@ -238,23 +273,101 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                             }`}
                             title={t('controls.explore')}
                             aria-label={t('controls.exploreDescription')}
-                            aria-pressed={explorePressedFlash}
                             onClick={handleExploreClick}
                         >
                             <div className="cu-figma-action-btn-row">
                                 <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
                                     <img
-                                        className="cu-figma-action-btn-gif cu-figma-action-btn-gif--featured"
-                                        src={overviewMapGif}
+                                        className="cu-figma-action-btn-menu-icon--featured"
+                                        src={exploreMenuIconUrl}
                                         alt=""
-                                        width={96}
-                                        height={96}
+                                        width={72}
+                                        height={72}
                                         draggable={false}
                                     />
                                 </span>
                                 <span className="cu-figma-action-btn-text-stack">
                                     <span className="cu-figma-action-btn-title">{t('controls.explore')}</span>
                                     <span className="cu-figma-action-btn-sub">{t('controls.visitVirtually')}</span>
+                                </span>
+                            </div>
+                        </button>
+                        <button
+                            type="button"
+                            className={`cu-figma-action-btn cu-figma-action-btn--featured${
+                                isOverview ? ' cu-figma-action-btn--pressed' : ''
+                            }`}
+                            title={t('controls.overviewMenuTitle')}
+                            aria-label={t('controls.overviewMenuDescription')}
+                            aria-pressed={isOverview}
+                            onClick={handleOverviewClick}
+                        >
+                            <div className="cu-figma-action-btn-row">
+                                <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
+                                    <img
+                                        className="cu-figma-action-btn-menu-icon--featured"
+                                        src={overviewMenuIconUrl}
+                                        alt=""
+                                        width={72}
+                                        height={72}
+                                        draggable={false}
+                                    />
+                                </span>
+                                <span className="cu-figma-action-btn-text-stack">
+                                    <span className="cu-figma-action-btn-title">
+                                        {t('controls.overviewMenuTitle')}
+                                    </span>
+                                    <span className="cu-figma-action-btn-sub">
+                                        {t('controls.overviewMenuSubtitle')}
+                                    </span>
+                                </span>
+                            </div>
+                        </button>
+                        <button
+                            type="button"
+                            className="cu-figma-action-btn cu-figma-action-btn--featured"
+                            title={t('controls.bookmarksTitle')}
+                            aria-label={t('controls.bookmarksDescription')}
+                            onClick={onOpenBookmarks}
+                        >
+                            <div className="cu-figma-action-btn-row">
+                                <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
+                                    <img
+                                        className="cu-figma-action-btn-menu-icon--featured"
+                                        src={bookmarksMenuIconUrl}
+                                        alt=""
+                                        width={72}
+                                        height={72}
+                                        draggable={false}
+                                    />
+                                </span>
+                                <span className="cu-figma-action-btn-text-stack">
+                                    <span className="cu-figma-action-btn-title">{t('controls.bookmarksTitle')}</span>
+                                    <span className="cu-figma-action-btn-sub">{t('controls.bookmarksSubtitle')}</span>
+                                </span>
+                            </div>
+                        </button>
+                        <button
+                            type="button"
+                            className="cu-figma-action-btn cu-figma-action-btn--featured"
+                            title={t('controls.venueMapTitle')}
+                            aria-label={t('controls.venueMapDescription')}
+                            onClick={handleVenueMapClick}
+                        >
+                            <div className="cu-figma-action-btn-row">
+                                <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
+                                    <img
+                                        className="cu-figma-action-btn-menu-icon--featured"
+                                        src={venueMapMenuIconUrl}
+                                        alt=""
+                                        width={72}
+                                        height={72}
+                                        draggable={false}
+                                    />
+                                </span>
+                                <span className="cu-figma-action-btn-text-stack">
+                                    <span className="cu-figma-action-btn-title">{t('controls.venueMapTitle')}</span>
+                                    <span className="cu-figma-action-btn-sub">{t('controls.venueMapSubtitle')}</span>
                                 </span>
                             </div>
                         </button>
@@ -268,11 +381,11 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                             <div className="cu-figma-action-btn-row">
                                 <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
                                     <img
-                                        className="cu-figma-action-btn-gif cu-figma-action-btn-gif--featured"
-                                        src={settingsMenuGif}
+                                        className="cu-figma-action-btn-menu-icon--featured"
+                                        src={settingsMenuIconUrl}
                                         alt=""
-                                        width={96}
-                                        height={96}
+                                        width={72}
+                                        height={72}
                                         draggable={false}
                                     />
                                 </span>
@@ -342,7 +455,12 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                                 <span className="cu-controls-search-typing-dot" />
                                             </div>
                                         ) : (
-                                            <p className={`cu-controls-search-assistant-bubble-text${lastAIResponseText && lastAIResponseIsError ? ' cu-controls-search-assistant-bubble-text--error' : ''}`}>
+                                            <p
+                                                className={`cu-controls-search-assistant-bubble-text${lastAIResponseText && lastAIResponseIsError ? ' cu-controls-search-assistant-bubble-text--error' : ''}`}
+                                                role="status"
+                                                aria-live="polite"
+                                                aria-atomic="true"
+                                            >
                                                 {lastAIResponseText || t('controls.continueConversation')}
                                             </p>
                                         )}
@@ -381,11 +499,12 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                         </div>
                     )}
 
-                    <section
-                        className="cu-controls-search-section"
-                        aria-label={t('controls.searchSuggestions')}
-                    >
-                        <div className="cu-controls-search-chips" role="group">
+                    <section className="cu-controls-search-section">
+                        <div
+                            className="cu-controls-search-chips"
+                            role="group"
+                            aria-label={t('controls.searchSuggestions')}
+                        >
                             {filteredChips.length === 0 ? (
                                 <p className="cu-controls-search-chips-empty" role="status">
                                     {t('controls.noMatchingSuggestions')}
@@ -437,9 +556,14 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
             >
                 <div className="cu-controls-menu-search-shell">
                     <div className="cu-controls-menu-search-inner cu-controls-menu-search-inner--collapsed">
-                        <div
+                        <form
                             className="cu-controls-menu-search-field-row"
+                            role="search"
                             onClick={(e) => e.stopPropagation()}
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                if (searchText.trim()) submitDockSearch();
+                            }}
                         >
                             <img
                                 src={searchBarSearchSvg}
@@ -458,7 +582,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                 className="cu-controls-menu-search-filter-input"
                                 placeholder={t('controls.searchPlaceholder')}
                                 aria-label={t('common.search')}
-                                autoComplete="off"
+                                autoComplete="search"
                                 autoCorrect="off"
                                 autoCapitalize="none"
                                 spellCheck={false}
@@ -473,7 +597,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                     }
                                 }}
                             />
-                        </div>
+                        </form>
                     </div>
                     {dockSearchHasText ? (
                         <button

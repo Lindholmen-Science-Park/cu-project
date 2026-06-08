@@ -11,6 +11,12 @@ NAV_GUIDE_ROUTE_IDS = frozenset({"seat_nav", "exit_nav", "poi_nav", "quiet_zone_
 # guided walks should not silently insert teleports.
 SHORTCUT_ROUTE_IDS = frozenset({"seat_nav", "exit_nav", "poi_nav", "quiet_zone_nav"})
 
+# Guided routes that always evaluate lifts vs corridor walk (bypass
+# RouteComposer same-tier skip when |ΔY| is modest but stairs are long).
+SHORTCUT_EVAL_ALWAYS_ROUTE_IDS = frozenset(
+    {"seat_nav", "poi_nav", "quiet_zone_nav"},
+)
+
 NAV_GUIDE_DESTINATION_KIND = {
     "seat_nav": "seat",
     "exit_nav": "exit",

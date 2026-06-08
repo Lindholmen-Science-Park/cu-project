@@ -4,9 +4,11 @@ import { useAppMode } from '../../context/AppModeContext';
 import SettingsPanel from './controls/SettingsPanel';
 import PeoplePanel from './controls/PeoplePanel';
 import ControlsMenu from './controls/ControlsMenu';
+import BookmarksPanel from './bookmarks/BookmarksPanel';
 import { SettingsMenuListIcon } from './controls/settings-icons/SettingsIcons';
 import './CUControls.css';
 import '../streaming/DarkMode.css';
+import { useCuModalBackgroundInert } from './hooks/useCuModalBackgroundInert';
 
 import { useStream, useNavigation, useControl, useAppUI, useEnvironment } from '../streaming/contexts';
 import { beginViewTransition } from '../streaming/viewTransition';
@@ -51,9 +53,13 @@ const CUControls: React.FC = () => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
     const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
+    const [isBookmarksPanelOpen, setIsBookmarksPanelOpen] = useState(false);
 
     const hideCuChrome =
         appUI.streamNavOverlayActive || nav.restroomWidgetOpen || nav.quietZoneWidgetOpen;
+
+    const cuModalOpen = isPeopleOpen || isMenuOpen || isSettingsPanelOpen || isBookmarksPanelOpen;
+    useCuModalBackgroundInert(cuModalOpen);
 
     useEffect(() => {
         if (typeof window === 'undefined') return;
@@ -61,17 +67,20 @@ const CUControls: React.FC = () => {
             setIsMenuOpen((prev) => !prev);
             setIsPeopleOpen(false);
             setIsSettingsPanelOpen(false);
+            setIsBookmarksPanelOpen(false);
         };
         const onReopen = () => {
             setIsMenuOpen(false);
             setIsPeopleOpen(false);
             setIsSettingsPanelOpen(false);
+            setIsBookmarksPanelOpen(false);
             requestAnimationFrame(() => setIsMenuOpen(true));
         };
         window.addEventListener('cu-controls-toggle-menu', onToggle);
         window.addEventListener('cu-controls-reopen-menu', onReopen);
         const onOpenWorldSettings = () => {
             setIsSettingsPanelOpen(false);
+            setIsBookmarksPanelOpen(false);
             setIsMenuOpen(false);
             setIsPeopleOpen(true);
         };
@@ -87,6 +96,7 @@ const CUControls: React.FC = () => {
         if (hideCuChrome) {
             setIsMenuOpen(false);
             setIsSettingsPanelOpen(false);
+            setIsBookmarksPanelOpen(false);
             setIsPeopleOpen(false);
         }
     }, [hideCuChrome]);
@@ -97,12 +107,14 @@ const CUControls: React.FC = () => {
         setIsMenuOpen((prev) => !prev);
         if (isPeopleOpen) setIsPeopleOpen(false);
         setIsSettingsPanelOpen(false);
+        setIsBookmarksPanelOpen(false);
     };
 
     const togglePeople = () => {
         setIsPeopleOpen((prev) => !prev);
         if (isMenuOpen) setIsMenuOpen(false);
         setIsSettingsPanelOpen(false);
+        setIsBookmarksPanelOpen(false);
     };
 
     const closeMenu = () => setIsMenuOpen(false);
@@ -110,12 +122,30 @@ const CUControls: React.FC = () => {
     const openSettingsPanel = () => {
         setIsPeopleOpen(false);
         setIsSettingsPanelOpen(true);
+        setIsBookmarksPanelOpen(false);
+        setIsMenuOpen(false);
+    };
+
+    const openBookmarksPanel = () => {
+        setIsPeopleOpen(false);
+        setIsBookmarksPanelOpen(true);
+        setIsSettingsPanelOpen(false);
         setIsMenuOpen(false);
     };
 
     const closeSettingsPanel = () => setIsSettingsPanelOpen(false);
 
+    const closeBookmarksPanel = () => setIsBookmarksPanelOpen(false);
+
     const closeSettingsAndOpenControlsMenu = () => {
+        setIsSettingsPanelOpen(false);
+        setIsBookmarksPanelOpen(false);
+        setIsPeopleOpen(false);
+        setIsMenuOpen(true);
+    };
+
+    const closeBookmarksAndOpenControlsMenu = () => {
+        setIsBookmarksPanelOpen(false);
         setIsSettingsPanelOpen(false);
         setIsPeopleOpen(false);
         setIsMenuOpen(true);
@@ -125,6 +155,7 @@ const CUControls: React.FC = () => {
         setIsMenuOpen(false);
         setIsPeopleOpen(false);
         setIsSettingsPanelOpen(false);
+        setIsBookmarksPanelOpen(false);
         setMode('dev');
     };
 
@@ -226,8 +257,16 @@ const CUControls: React.FC = () => {
             {isMenuOpen && !hideCuChrome && (
                 <ControlsMenu
                     onClose={closeMenu}
+                    onOpenBookmarks={openBookmarksPanel}
                     onOpenSettings={openSettingsPanel}
                     onSwitchToDevMode={switchToDevMode}
+                />
+            )}
+
+            {isBookmarksPanelOpen && !hideCuChrome && (
+                <BookmarksPanel
+                    onClose={closeBookmarksPanel}
+                    onBackToMenu={closeBookmarksAndOpenControlsMenu}
                 />
             )}
 

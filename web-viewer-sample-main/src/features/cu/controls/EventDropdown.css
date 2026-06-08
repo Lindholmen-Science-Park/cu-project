@@ -49,6 +49,14 @@
     justify-content: flex-start;
 }
 
+/* Options are <button> so Tab can move between choices (WCAG keyboard). */
+button.cu-lang-dropdown-option.cu-event-dropdown-option {
+    appearance: none;
+    -webkit-appearance: none;
+    font: inherit;
+    text-align: left;
+}
+
 /*
  * Quick settings: same inner card as time / seasons / camera (#FFFFFF80, #2117404D, 12px radius/pad).
  * Not the lavender language-dropdown treatment used in Settings.

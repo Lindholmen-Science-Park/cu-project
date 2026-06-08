@@ -203,14 +203,14 @@ Icon interactions (`interactionType: "icon"`) open the `VideoBookOverlay` — a 
 
 ### Localization
 
-All user-facing videobook text is localized via i18n key references in `interactions.json`:
+Per-entry videobook copy in `interactions.json` uses i18n key references; the proximity-bubble CTA line is **not** in data — it is `videobook.bubbleLine1` in locale files (same for every `mediaType: "videobook"` icon).
 
-- `iconConfig.greeting` — icon bubble greeting (e.g. `"interactions.icon_ipad.greeting"`)
 - `iconConfig.title` — videobook title (e.g. `"interactions.icon_ipad.title"`)
-- `iconConfig.subtitle` — videobook subtitle
 - `iconConfig.chapters[n].label` — chapter button labels (e.g. `"interactions.icon_ipad.chapter_queues"`)
 
-`VideoBookOverlay.tsx` creates a `localizedEntry` via `useMemo` that resolves all text fields through `t()`. The "Autoplay" and "Settings" UI labels use the `videobook.autoplay` and `videobook.settings` keys from the `"videobook"` section of each locale file.
+Shared videobook UI copy (not in `interactions.json`): `videobook.bubbleLine1` (proximity pill), `videobook.chapterMenuHint` (hint under the title on the chapter menu).
+
+`VideoBookOverlay.tsx` creates a `localizedEntry` via `useMemo` that resolves title and chapter labels through `t()`. The "Autoplay" and "Settings" UI labels use the `videobook` section of each locale file.
 
 See `.cursor/rules/topics/localization.mdc` § Interaction locale keys for the full key structure.
 

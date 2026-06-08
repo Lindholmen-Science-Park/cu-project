@@ -1,0 +1,76 @@
+---
+description: CU settings export/import share links — settingsBundle service, URL ?gv=1&cfg=, ExportSettingsModal, ImportSettingsDialog, bookmark merge on accept
+---
+
+# CU settings share (export / import)
+
+Share CU **UI prefs**, optional **3D world** snapshot, and optional **bookmarks** via a URL query payload (no backend). Link **expiry** is `expiresAt` (Unix ms) inside the bundle, set from the export dropdown (24h / 7d / 30d).
+
+## Module layout
+
+| Area | Path |
+|------|------|
+| **Bundle service** | `web-viewer-sample-main/src/services/settingsBundle/` (`types`, `collect`, `apply`, `encode`, `storage`, `bookmarksImport`) |
+| **Constants** | `SETTINGS_BUNDLE_QUERY_VERSION`, `SETTINGS_BUNDLE_QUERY_PAYLOAD` in `features/cu/constants.ts` |
+| **Export UI** | `features/cu/controls/ExportShareModal.tsx` (shared), `ExportSettingsModal.tsx` (settings wrapper), `ExportShareChannelButton.tsx`, `exportShareChannels.ts`, `ExportExpiryDropdown.tsx` |
+| **Import UI** | `features/cu/controls/ImportSettingsDialog.tsx` |
+| **Settings shell** | `features/cu/controls/SettingsPanel.tsx` (tabs General / 3D world, export footer CTA, opens export modal as sibling — `inert` on settings while export open) |
+| **Orchestration** | `features/streaming/contexts/AppUIContext.tsx` (peek URL, accept/decline, bookmark snapshot ref) |
+
+## URL format
+
+- `?gv=1&cfg=<base64url(JSON SettingsBundleV1)>`
+- Encode/decode: `encodeSettingsBundleToPayload` / `decodeSettingsBundleFromPayload`
+- On accept or decline: `stripSettingsBundleParamsFromWindowUrl()`
+
+## Bundle contents (`SettingsBundleV1`)
+
+- `v: 1`
+- UI: `language`, `theme`, `textSizePct`, narration toggles, env/sfx volume toggles (from `localStorage` keys in `constants.ts`)
+- `world`: time of day, camera height, navmesh mode, people/POI visibility (applied after Kit ready via `pendingWorldAfterImport`)
+- `bookmarks` (optional): full `goteverse.cu.bookmarks.v1` document when export checkbox checked
+- `expiresAt` (optional): Unix ms; after this instant `peekSettingsBundleFromUrl` returns null (no import dialog — page loads normally; `?gv=&cfg=` stripped from the address bar when opened on current page)
+
+## Bookmarks in share links
+
+- **Export** (`collect.ts`): `loadBookmarks()` → strip `thumbnailJpeg` (keeps URL short) → embed in bundle when `includeBookmarks`.
+- **Settings export checkbox**: `Include bookmarks` — default **unchecked**; disabled when list empty (`useBookmarks()`).
+- **Bookmarks export** (`ExportShareModal variant="bookmarks"`): bookmarks always included; optional **Include settings** via `includeSettings` in `collect.ts`.
+- **Accept** (`mergeImportedBookmarks`): upsert by `id`; imported row wins on id collision; other local ids kept.
+- **Decline** (`removeLinkOnlyBookmarks`): remove ids present in link but **not** in snapshot taken when import dialog opens (`snapshotBookmarkIds()` in `AppUIContext`). Does not wipe unrelated local bookmarks.
+- New saves always get `crypto.randomUUID()` — id collision across users is negligible.
+
+Bookmarks panel footer opens the same `ExportShareModal` with `variant="bookmarks"`.
+
+## Share channels (export modal)
+
+| Channel | Mechanism |
+|---------|-----------|
+| Text message | `sms:?body=` via hidden `<a>` click (not `window.open`) |
+| WhatsApp | `https://wa.me/?text=` new tab |
+| Email | `mailto:?subject=&body=` via `<a>` click |
+| Messenger | `facebook.com/dialog/send?link=` (link only) |
+| Copy link | `navigator.clipboard` + `aria-live` status |
+
+## Import dialog
+
+- Shown when `peekSettingsBundleFromUrl` succeeds (`CuViewLayer` → `ImportSettingsDialog`).
+- **Accept**: `applyUiPrefsFromBundle` + minimal onboarding; world via `pendingWorldAfterImport`.
+- **Decline**: `resetCuUiPrefsToAppDefaults()` + `removeLinkOnlyBookmarks` + full onboarding.
+- `aria-describedby` includes `settings.import.bookmarksImportNote` when bundle has `bookmarks`.
+
+## WCAG
+
+Follow `wcag-accessibility.mdc`: `useModalAccessibility`, stacked export modal (`inert` + disabled settings trap), listbox expiry dropdown, `role="status"` on copy, 44px checkbox row, tablist arrow keys on settings pills, `.sr-only` hints (bookmarks/thumbnails).
+
+## Deferred
+
+- Server-side revocation / signed payloads (client `expiresAt` is not tamper-proof)
+- Thumbnail transfer (needs upload API or accept very long URLs)
+- `navigator.share` native row (not in UI)
+
+## Related topics
+
+- `bookmarks.mdc` — save/browse/reorder; share via settings bundle
+- `wcag-accessibility.mdc`, `localization.mdc`
+- `world-state-sync.mdc` — world fields after import

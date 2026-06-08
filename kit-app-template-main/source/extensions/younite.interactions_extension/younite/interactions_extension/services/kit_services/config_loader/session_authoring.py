@@ -3,7 +3,19 @@ from __future__ import annotations
 
 from typing import Optional, Tuple
 
+from .cms_normalize import CMS_PLACEMENTS_ROOT
+
 from .... import usd_helpers
+
+
+def position_offset_tuple(pos_cfg: Optional[dict]) -> Optional[Tuple[float, float, float]]:
+    """Parse ``position.positionOffset`` from an interaction point (stage units, typically cm)."""
+    if not isinstance(pos_cfg, dict):
+        return None
+    offset = pos_cfg.get("positionOffset")
+    if not isinstance(offset, (list, tuple)) or len(offset) < 3:
+        return None
+    return (float(offset[0]), float(offset[1]), float(offset[2]))
 
 
 def attach_payload_and_collider(
@@ -30,6 +42,12 @@ def attach_payload_and_collider(
         if not data_root:
             return
         abs_asset = (data_root / asset_rel_path).resolve()
+        if not abs_asset.is_file():
+            print(
+                f"[interactions] {purpose_label}: avatar asset not found: {abs_asset} "
+                f"(prim={prim_path})"
+            )
+            return
         asset_str = str(abs_asset).replace("\\", "/")
 
         session_layer = stage.GetSessionLayer()
@@ -80,15 +98,146 @@ def attach_payload_and_collider(
         print(f"[interactions] {purpose_label}: attach_payload_and_collider failed for {prim_path}: {ex}")
 
 
-def attach_icon_payload(prim_path: str, asset_rel_path: str, *, data_root) -> None:
-    """Icon defaults: collider centered ~waist height for the speaker mesh."""
+def _set_icon_visual_offset(
+    prim_path: str,
+    offset: Tuple[float, float, float],
+    *,
+    stage,
+    session_layer,
+) -> None:
+    """Session-layer vertical offset for CMS ``placement.offset`` (mesh + markers)."""
+    from pxr import Usd, UsdGeom, Gf
+
+    with Usd.EditContext(stage, session_layer):
+        prim = stage.GetPrimAtPath(prim_path)
+        if not prim or not prim.IsValid():
+            return
+        xf = UsdGeom.Xformable(prim)
+        translate_attr = "xformOp:translate:offset"
+        translate_op = None
+        for op in xf.GetOrderedXformOps():
+            if str(op.GetOpName()) == translate_attr:
+                translate_op = op
+                break
+        if translate_op is None:
+            translate_op = xf.AddTranslateOp(
+                UsdGeom.XformOp.PrecisionDouble, opSuffix="offset"
+            )
+            order = list(xf.GetXformOpOrderAttr().Get() or [])
+            if translate_attr not in order:
+                xf.GetXformOpOrderAttr().Set([translate_attr] + order)
+        translate_op.Set(Gf.Vec3d(float(offset[0]), float(offset[1]), float(offset[2])))
+
+
+def ensure_cms_placement_xform(
+    prim_path: str,
+    coordinates: Tuple[float, float, float],
+    *,
+    rotation_euler_deg: Optional[Tuple[float, float, float]] = None,
+    offset: Optional[Tuple[float, float, float]] = None,
+) -> bool:
+    """Create or update a session-layer Xform for CMS transform/geo placement.
+
+    Used when there is no pre-authored anchor in scene USD. Pose is re-applied on
+    each config reload so manifest edits hot-update.
+    """
+    try:
+        import omni.usd
+        from pxr import Usd, UsdGeom, Gf
+
+        stage = omni.usd.get_context().get_stage()
+        if stage is None:
+            return False
+        session_layer = stage.GetSessionLayer()
+        if session_layer is None:
+            return False
+
+        rot = rotation_euler_deg or (0.0, 0.0, 0.0)
+        translate = (
+            float(coordinates[0]),
+            float(coordinates[1]),
+            float(coordinates[2]),
+        )
+
+        with Usd.EditContext(stage, session_layer):
+            root = stage.GetPrimAtPath(CMS_PLACEMENTS_ROOT)
+            if not root or not root.IsValid():
+                UsdGeom.Xform.Define(stage, CMS_PLACEMENTS_ROOT)
+
+            prim = stage.GetPrimAtPath(prim_path)
+            if not prim or not prim.IsValid():
+                UsdGeom.Xform.Define(stage, prim_path)
+                prim = stage.GetPrimAtPath(prim_path)
+            if not prim or not prim.IsValid():
+                return False
+
+            xf = UsdGeom.Xformable(prim)
+            xf.ClearXformOpOrder()
+            xf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
+                Gf.Vec3d(translate[0], translate[1], translate[2])
+            )
+            xf.AddRotateXYZOp(UsdGeom.XformOp.PrecisionDouble).Set(
+                Gf.Vec3f(float(rot[0]), float(rot[1]), float(rot[2]))
+            )
+            xf.AddScaleOp().Set(Gf.Vec3f(1.0, 1.0, 1.0))
+            # Icon spin drives ``rotateY:spin`` only — never overwrites placement
+            # ``rotateXYZ`` (see InteractionMarkerService + enter_xform_view).
+            xf.AddRotateYOp(opSuffix="spin").Set(0.0)
+
+        if offset is not None:
+            apply_icon_visual_offset(prim_path, offset)
+        return True
+    except Exception as ex:
+        print(f"[interactions] cms placement xform failed for {prim_path}: {ex}")
+        return False
+
+
+def apply_icon_visual_offset(
+    prim_path: str,
+    offset: Tuple[float, float, float],
+) -> None:
+    """Session-layer offset on anchor — moves payload, Collider, and dev pyramid markers."""
+    try:
+        import omni.usd
+
+        stage = omni.usd.get_context().get_stage()
+        if stage is None:
+            return
+        session_layer = stage.GetSessionLayer()
+        if session_layer is None:
+            return
+        _set_icon_visual_offset(
+            prim_path,
+            (float(offset[0]), float(offset[1]), float(offset[2])),
+            stage=stage,
+            session_layer=session_layer,
+        )
+    except Exception as ex:
+        print(f"[interactions] icon visual offset failed for {prim_path}: {ex}")
+
+
+def attach_icon_payload(
+    prim_path: str,
+    asset_rel_path: str,
+    *,
+    data_root,
+    model_translate: Optional[Tuple[float, float, float]] = None,
+) -> None:
+    """Payload on anchor (Kit-visible) + optional CMS offset + waist-height collider.
+
+    ``model_translate`` is applied on the anchor Xform so the payload, pick Collider,
+    and dev pyramid markers (via ``xformOp:translate:offset``) share the same offset.
+    """
     attach_payload_and_collider(
         prim_path,
         asset_rel_path,
         data_root=data_root,
         collider_translate=(0.0, 30.0, 0.0),
         collider_scale=(20.0, 30.0, 20.0),
+        purpose_label="iconGroup",
     )
+    if model_translate is not None:
+        apply_icon_visual_offset(prim_path, model_translate)
 
 
 def attach_coin_payload(
@@ -293,6 +442,174 @@ def attach_coin_payload(
         print(f"[interactions] coin: attach_coin_payload failed for {prim_path}: {ex}")
 
 
+def _npc_payload_candidate_paths(prim_path: str, payload_mount: str = "") -> list[str]:
+    """Prim paths that may host the loaded avatar asset root (for load/show / nav exclude)."""
+    mount = str(payload_mount or "").strip()
+    candidates: list[str] = []
+    if mount:
+        candidates.append(f"{prim_path}/{mount}")
+    candidates.append(prim_path)
+    out: list[str] = []
+    for prefix in candidates:
+        for child_name in ("World", "root"):
+            out.append(f"{prefix}/{child_name}")
+    return out
+
+
+def _apply_navmesh_exclude_on_asset_root(prim_path: str, payload_mount: str = "") -> None:
+    """Exclude the loaded avatar payload meshes from NavMesh baking."""
+    try:
+        import omni.usd
+        from pxr import Sdf, Usd
+
+        stage = omni.usd.get_context().get_stage()
+        if stage is None:
+            return
+        session_layer = stage.GetSessionLayer()
+        if session_layer is None:
+            return
+
+        asset_prim = None
+        asset_root_path = ""
+        mount = str(payload_mount or "").strip()
+        candidates: list[str] = []
+        if mount:
+            candidates.append(f"{prim_path}/{mount}")
+        candidates.extend(_npc_payload_candidate_paths(prim_path, payload_mount))
+        for candidate in candidates:
+            prim = stage.GetPrimAtPath(candidate)
+            if prim and prim.IsValid():
+                asset_root_path = candidate
+                asset_prim = prim
+                break
+        if not asset_prim or not asset_root_path:
+            return
+
+        with Usd.EditContext(stage, session_layer):
+            edit_prim = stage.GetPrimAtPath(asset_root_path)
+            if not (edit_prim and edit_prim.IsValid()):
+                spec = session_layer.GetPrimAtPath(Sdf.Path(asset_root_path))
+                if spec is None:
+                    spec = Sdf.CreatePrimInLayer(session_layer, Sdf.Path(asset_root_path))
+                if spec is None:
+                    return
+                edit_prim = stage.GetPrimAtPath(asset_root_path)
+            if not (edit_prim and edit_prim.IsValid()):
+                return
+            existing = edit_prim.GetMetadata("apiSchemas")
+            tokens: list = []
+            if existing:
+                try:
+                    tokens = list(existing.prependedItems or [])
+                except Exception:
+                    tokens = []
+            if "NavMeshExcludeAPI" not in tokens:
+                tokens.insert(0, "NavMeshExcludeAPI")
+                edit_prim.SetMetadata(
+                    "apiSchemas",
+                    Sdf.TokenListOp.Create(tokens, [], []),
+                )
+    except Exception as ex:
+        print(
+            f"[interactions] npc: NavMeshExcludeAPI on asset root failed for {prim_path}: {ex}"
+        )
+
+
+def attach_npc_payload_on_mount(
+    prim_path: str,
+    asset_rel_path: str,
+    *,
+    data_root,
+    payload_mount: str,
+    collider_translate: Tuple[float, float, float],
+    collider_scale: Tuple[float, float, float],
+) -> None:
+    """Payload on a child xform so wrapper defaultPrim xforms are not flattened away.
+
+    When ``avatarAsset`` defaultPrim is ``World`` but the scene anchor is e.g. ``Oliv``,
+    a direct payload on the anchor merges the asset's children into the anchor and drops
+    the wrapper rotate/scale (Blender Z-up correction). A ``CoinModel``-style child mount
+    preserves those ops — required for ``Oliv.usda``.
+    """
+    try:
+        import omni.usd
+        from pxr import Sdf, Usd, UsdGeom, UsdPhysics, Gf
+
+        stage = omni.usd.get_context().get_stage()
+        if stage is None or not data_root:
+            return
+        prim = stage.GetPrimAtPath(prim_path)
+        if not prim or not prim.IsValid():
+            return
+
+        abs_asset = (data_root / asset_rel_path).resolve()
+        if not abs_asset.is_file():
+            print(
+                f"[interactions] npc: avatar asset not found: {abs_asset} "
+                f"(prim={prim_path})"
+            )
+            return
+        asset_str = str(abs_asset).replace("\\", "/")
+
+        mount_leaf = str(payload_mount or "").strip() or "AvatarModel"
+        session_layer = stage.GetSessionLayer()
+        parent_spec = Sdf.CreatePrimInLayer(session_layer, Sdf.Path(prim_path))
+        if parent_spec is None:
+            print(
+                f"[interactions] npc: cannot create primSpec on session layer for {prim_path}"
+            )
+            return
+
+        model_path = Sdf.Path(prim_path).AppendChild(mount_leaf)
+        model_spec = session_layer.GetPrimAtPath(model_path)
+        if model_spec is None:
+            model_spec = Sdf.PrimSpec(parent_spec, mount_leaf, Sdf.SpecifierDef, "Xform")
+        else:
+            model_spec.specifier = Sdf.SpecifierDef
+            if not model_spec.typeName:
+                model_spec.typeName = "Xform"
+
+        existing_assets = {
+            str(item.assetPath)
+            for item in list(model_spec.payloadList.prependedItems)
+            + list(model_spec.payloadList.appendedItems)
+        }
+        if asset_str not in existing_assets:
+            model_spec.payloadList.prependedItems.append(Sdf.Payload(asset_str))
+
+        collider_path = Sdf.Path(prim_path).AppendChild("Collider")
+        collider_existing = stage.GetPrimAtPath(collider_path)
+        if collider_existing and collider_existing.IsValid():
+            return
+        if session_layer.GetPrimAtPath(collider_path) is not None:
+            return
+        Sdf.PrimSpec(parent_spec, "Collider", Sdf.SpecifierDef, "Cube")
+
+        with Usd.EditContext(stage, session_layer):
+            cube_prim = stage.GetPrimAtPath(collider_path)
+            if cube_prim and cube_prim.IsValid():
+                cube = UsdGeom.Cube(cube_prim)
+                cube.AddTranslateOp().Set(
+                    Gf.Vec3d(collider_translate[0], collider_translate[1], collider_translate[2])
+                )
+                cube.AddScaleOp().Set(
+                    Gf.Vec3f(collider_scale[0], collider_scale[1], collider_scale[2])
+                )
+                cube.CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
+                try:
+                    collision = UsdPhysics.CollisionAPI.Apply(cube_prim)
+                    collision.CreateCollisionEnabledAttr().Set(True)
+                except Exception:
+                    pass
+                try:
+                    from pxr import PhysxSchema
+                    PhysxSchema.PhysxCollisionAPI.Apply(cube_prim)
+                except Exception:
+                    pass
+    except Exception as ex:
+        print(f"[interactions] npc: attach_npc_payload_on_mount failed for {prim_path}: {ex}")
+
+
 def attach_npc_payload(prim_path: str, npc_cfg: dict, *, data_root) -> None:
     """Session-layer character payload + invisible Collider (humanoid defaults)."""
     asset_rel = str(npc_cfg.get("avatarAsset") or "").strip()
@@ -308,15 +625,48 @@ def attach_npc_payload(prim_path: str, npc_cfg: dict, *, data_root) -> None:
         sc = cc.get("scale")
         if isinstance(sc, (list, tuple)) and len(sc) >= 3:
             sx, sy, sz = float(sc[0]), float(sc[1]), float(sc[2])
-    attach_payload_and_collider(
-        prim_path,
-        asset_rel,
-        data_root=data_root,
-        collider_translate=(tx, ty, tz),
-        collider_scale=(sx, sy, sz),
-        purpose_label="npc",
-    )
+    payload_mount = str(npc_cfg.get("avatarPayloadMount") or "").strip()
+    if payload_mount:
+        attach_npc_payload_on_mount(
+            prim_path,
+            asset_rel,
+            data_root=data_root,
+            payload_mount=payload_mount,
+            collider_translate=(tx, ty, tz),
+            collider_scale=(sx, sy, sz),
+        )
+    else:
+        attach_payload_and_collider(
+            prim_path,
+            asset_rel,
+            data_root=data_root,
+            collider_translate=(tx, ty, tz),
+            collider_scale=(sx, sy, sz),
+            purpose_label="npc",
+        )
+    try:
+        import omni.usd
+        from younite.payload_orchestrator_core_extension import Priority, load_prim, show
+
+        stage = omni.usd.get_context().get_stage()
+        load_prim(prim_path, Priority.HIGH, source="interactions_npc")
+        show(prim_path, Priority.HIGH, source="interactions_npc")
+        if stage:
+            for nested in _npc_payload_candidate_paths(prim_path, payload_mount):
+                if stage.GetPrimAtPath(nested).IsValid():
+                    load_prim(nested, Priority.HIGH, source="interactions_npc")
+                    show(nested, Priority.HIGH, source="interactions_npc")
+    except Exception as ex:
+        print(f"[interactions] npc: load/show payload skipped for {prim_path}: {ex}")
+    _apply_navmesh_exclude_on_asset_root(prim_path, payload_mount)
     create_or_update_npc_spawn_point(prim_path, npc_cfg)
+    try:
+        from ..avatar_nav_exclusion import register_avatar_nav_exclusion
+
+        # Place volume before bake; Y is refined on navmeshDualBakeComplete + one rebake.
+        register_avatar_nav_exclusion(prim_path)
+    except Exception as ex:
+        print(f"[interactions] npc: avatar nav exclusion skipped for {prim_path}: {ex}")
 
 
 def create_or_update_npc_spawn_point(avatar_prim_path: str, npc_cfg: dict) -> None:

@@ -1,8 +1,11 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { useCuModalBackgroundInert } from '../../hooks/useCuModalBackgroundInert';
 import { SettingsLanguageId } from '../../types';
 import { SETTINGS_LANGUAGES } from '../../constants';
 import LanguageDropdown from '../../controls/LanguageDropdown';
 import aLetterSvg from '@icons/map-markers/a_letter.svg';
+import girlAvt2Url from '@icons/onboarding/girl-avt2.svg';
+import { CU_SETTINGS_LANGUAGE_KEY } from '../../constants';
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../../../streaming/messaging';
 import { useAppUI } from '../../../streaming/contexts';
@@ -22,10 +25,16 @@ const SLIDE_AVATARS: { src: string; mirrored?: boolean }[] = [
 const SLIDE_COUNT = 3;
 const SWIPE_THRESHOLD = 50;
 
+const INTERACTIVE_SELECTOR =
+    '.onboarding-language-wrap, .onboarding-dots, .onboarding-cta, .cu-lang-dropdown-anchor';
+
 const OnboardingOverlay: React.FC = () => {
     const appUI = useAppUI();
     const onDone = appUI.handleOnboardingDone;
+    const isMinimal = appUI.onboardingVariant === 'minimal';
     const { t, i18n } = useTranslation();
+    useCuModalBackgroundInert(true);
+    const overlayRef = useRef<HTMLDivElement>(null);
     const [slide, setSlide] = useState(0);
     const [language, setLanguage] = useState<SettingsLanguageId>(
         () => SETTINGS_LANGUAGES.find((o) => o.i18nCode === i18n.language)?.id ?? 'english',
@@ -39,7 +48,14 @@ const OnboardingOverlay: React.FC = () => {
         setLanguage(id);
         const lang = SETTINGS_LANGUAGES.find((o) => o.id === id);
         sendMessage('ai.agent.setLanguage', { language: aiLanguageFor(lang?.i18nCode) });
-        if (lang?.i18nCode) i18n.changeLanguage(lang.i18nCode);
+        if (lang?.i18nCode) {
+            i18n.changeLanguage(lang.i18nCode);
+            try {
+                window.localStorage.setItem(CU_SETTINGS_LANGUAGE_KEY, lang.i18nCode);
+            } catch {
+                /* ignore */
+            }
+        }
     }, [i18n]);
 
     const handleDone = useCallback(() => {
@@ -88,6 +104,7 @@ const OnboardingOverlay: React.FC = () => {
      */
     const onOverlayKeyDown = useCallback(
         (e: React.KeyboardEvent<HTMLDivElement>) => {
+            if ((e.target as HTMLElement).closest(INTERACTIVE_SELECTOR)) return;
             if (e.key === 'ArrowRight') {
                 e.preventDefault();
                 goTo(slide + 1);
@@ -105,21 +122,74 @@ const OnboardingOverlay: React.FC = () => {
         [goTo, slide],
     );
 
+    useEffect(() => {
+        const raf = requestAnimationFrame(() => {
+            const trigger = overlayRef.current?.querySelector<HTMLButtonElement>(
+                '.cu-lang-dropdown-trigger',
+            );
+            trigger?.focus({ preventScroll: true });
+        });
+        return () => cancelAnimationFrame(raf);
+    }, [isMinimal]);
+
+    if (isMinimal) {
+        return (
+            <div
+                ref={overlayRef}
+                className="onboarding-overlay onboarding-overlay--minimal-link"
+                aria-label={t('onboarding.ariaLabel')}
+            >
+                <div className="onboarding-minimal-layout">
+                    <div className="onboarding-minimal-card">
+                        <h2 className="onboarding-minimal-heading">{t('onboarding.welcomeHeading')}</h2>
+                        <p className="onboarding-minimal-subheading" id="onboarding-minimal-lang-prompt">
+                            {t('onboarding.languagePrompt')}
+                        </p>
+                        <div
+                            className="onboarding-language-wrap onboarding-language-wrap--minimal"
+                            aria-labelledby="onboarding-minimal-lang-prompt"
+                        >
+                            <LanguageDropdown value={language} onChange={handleLanguageChange} />
+                        </div>
+                    </div>
+                    <div className="onboarding-minimal-avatar-wrap" aria-hidden="true">
+                        <img
+                            className="onboarding-minimal-avatar"
+                            src={girlAvt2Url}
+                            alt=""
+                            draggable={false}
+                        />
+                    </div>
+                    <button
+                        type="button"
+                        className="onboarding-cta onboarding-cta--minimal-link"
+                        onClick={handleDone}
+                    >
+                        <img className="onboarding-cta-logo" src={aLetterSvg} alt="" aria-hidden="true" draggable={false} />
+                        <span className="onboarding-cta-label">{t('onboarding.letsStartExploring')}</span>
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div
+            ref={overlayRef}
             className="onboarding-overlay"
             aria-label={t('onboarding.ariaLabel')}
             aria-roledescription="carousel"
             onKeyDown={onOverlayKeyDown}
         >
-            <div
-                className={`onboarding-track${dragging ? ' onboarding-track--dragging' : ''}`}
-                style={{ transform: trackTransform }}
-                onPointerDown={onPointerDown}
-                onPointerMove={onPointerMove}
-                onPointerUp={onPointerUp}
-                onPointerCancel={onPointerUp}
-            >
+            <div className="onboarding-carousel">
+                <div
+                    className={`onboarding-track${dragging ? ' onboarding-track--dragging' : ''}`}
+                    style={{ transform: trackTransform }}
+                    onPointerDown={onPointerDown}
+                    onPointerMove={onPointerMove}
+                    onPointerUp={onPointerUp}
+                    onPointerCancel={onPointerUp}
+                >
                 {/* Slide 1: Language */}
                 <div
                     className="onboarding-slide"
@@ -128,6 +198,7 @@ const OnboardingOverlay: React.FC = () => {
                     aria-labelledby="onboarding-tab-0"
                     aria-roledescription="slide"
                     aria-hidden={slide !== 0}
+                    {...(slide !== 0 ? { inert: '' as const } : {})}
                 >
                     <div className="onboarding-avatar-bg" aria-hidden="true">
                         <img className="onboarding-avatar-img" src={SLIDE_AVATARS[0].src} alt="" draggable={false} />
@@ -142,7 +213,6 @@ const OnboardingOverlay: React.FC = () => {
                                 />
                             </div>
                         </div>
-                        <Dots current={slide} onDotClick={goTo} />
                     </div>
                 </div>
 
@@ -154,6 +224,7 @@ const OnboardingOverlay: React.FC = () => {
                     aria-labelledby="onboarding-tab-1"
                     aria-roledescription="slide"
                     aria-hidden={slide !== 1}
+                    {...(slide !== 1 ? { inert: '' as const } : {})}
                 >
                     <div className="onboarding-avatar-bg" aria-hidden="true">
                         <img className="onboarding-avatar-img" src={SLIDE_AVATARS[1].src} alt="" draggable={false} />
@@ -167,7 +238,6 @@ const OnboardingOverlay: React.FC = () => {
                                 {t('onboarding.welcomeBody')}
                             </p>
                         </div>
-                        <Dots current={slide} onDotClick={goTo} />
                     </div>
                 </div>
 
@@ -179,6 +249,7 @@ const OnboardingOverlay: React.FC = () => {
                     aria-labelledby="onboarding-tab-2"
                     aria-roledescription="slide"
                     aria-hidden={slide !== 2}
+                    {...(slide !== 2 ? { inert: '' as const } : {})}
                 >
                     <div className="onboarding-avatar-bg" aria-hidden="true">
                         <img className="onboarding-avatar-img onboarding-avatar-img--mirrored" src={SLIDE_AVATARS[2].src} alt="" draggable={false} />
@@ -195,10 +266,11 @@ const OnboardingOverlay: React.FC = () => {
                                 <span className="onboarding-cta-label">{t('onboarding.startExploring')}</span>
                             </button>
                         </div>
-                        <Dots current={slide} onDotClick={goTo} />
                     </div>
                 </div>
+                </div>
             </div>
+            <Dots current={slide} onDotClick={goTo} />
         </div>
     );
 };

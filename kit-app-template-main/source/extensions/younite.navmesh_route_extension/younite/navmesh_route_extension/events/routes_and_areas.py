@@ -4,8 +4,14 @@ from __future__ import annotations
 
 import asyncio
 
-from .helpers import compute_poi_waypoints, parse_vec3
+from .helpers import compute_poi_waypoints, parse_vec3, prepare_guided_route_for_nav
 from .wiring import NavmeshWireContext
+
+# ``fromPoiList`` on navmeshRouteCalculate → bulk-list cache (restroom / quiet-zone).
+POI_LIST_CACHE_BY_ROUTE_ID = {
+    "poi_nav": "restroom",
+    "quiet_zone_nav": "quiet_zone",
+}
 
 
 def register(ctx: NavmeshWireContext) -> None:
@@ -81,6 +87,29 @@ def register(ctx: NavmeshWireContext) -> None:
         is_user_route = route_id not in ("player", "default")
         auto_move = bool(payload.get("autoMove", False))
 
+        use_composer = bool(payload.get("useComposer", False))
+        from_poi_list = bool(
+            payload.get("fromPoiList") or payload.get("from_poi_list"),
+        )
+        poi_type_for_cache = ""
+        if from_poi_list:
+            poi_type_for_cache = POI_LIST_CACHE_BY_ROUTE_ID.get(route_id, "")
+
+        # Bulk-list cache only for the first "Get directions" draw. Pause/Play
+        # must not reload the original polyline (resets progress + camera yaw).
+        existing_route = (
+            ext._svc._routes.get(route_id) if is_user_route else None
+        )
+        has_live_path = (
+            existing_route is not None
+            and len(existing_route.get_last_path_points()) >= 2
+        )
+        # Orchestrator play/pause re-dispatches navmeshRouteCalculate on every
+        # navigationStateSet; only toggle auto-move on the cached polyline.
+        auto_move_toggle_only = bool(
+            has_live_path and not from_poi_list and is_user_route,
+        )
+
         via_points = None
         explicit_via = payload.get("viaPoints") or payload.get("via_points")
         if isinstance(explicit_via, (list, tuple)):
@@ -93,10 +122,54 @@ def register(ctx: NavmeshWireContext) -> None:
                         continue
             if parsed_via:
                 via_points = parsed_via
-        if via_points is None and route_id in ctx.waypoint_route_ids:
-            via_points = compute_poi_waypoints(start, end)
+        # Map-marker / pin-anywhere flows set ``useComposer`` so the engine
+        # runs full ``RouteComposer.compose`` (NavMesh ↔ OSM bridges). The
+        # guided corridor graph path is NavMesh-only and breaks outside pins.
+        if (
+            via_points is None
+            and route_id in ctx.waypoint_route_ids
+            and not auto_move_toggle_only
+            and not use_composer
+        ):
+            prep = prepare_guided_route_for_nav(
+                route_id,
+                start,
+                end,
+                enable_shortcuts=bool(ext._svc._shortcuts_active),
+                prefer_shortcuts=bool(ext._svc._prefer_shortcuts),
+            )
+            if prep.via_points is not None:
+                via_points = prep.via_points
+            else:
+                via_points = compute_poi_waypoints(start, end)
+        elif use_composer and via_points is None:
+            via_points = []
 
-        use_composer = bool(payload.get("useComposer", False))
+        use_poi_cache = bool(poi_type_for_cache and is_user_route and not has_live_path)
+
+        if auto_move_toggle_only:
+            ext._svc.set_auto_move(route_id, auto_move)
+            # Auto-mover ignores waypoints until ``routeId`` matches; Get
+            # directions often dispatches before Play sets poi_nav.
+            if auto_move:
+                ext._svc.resume_route_from_player(route_id)
+            return
+
+        if use_poi_cache:
+            if ext._svc.try_activate_from_poi_list_cache(
+                route_id,
+                start,
+                end,
+                poi_type=poi_type_for_cache,
+                path_prim=str(path_prim) if path_prim else None,
+                curve_width=float(curve_width) if curve_width is not None else None,
+                draw_path=bool(draw_path),
+                enable_periodic_recalc=bool(enable_periodic_recalc),
+                start_use_ground=bool(start_use_ground),
+                face_direction=is_user_route,
+                auto_move=auto_move,
+            ):
+                return
 
         raw_sec = payload.get("corridorSection") or payload.get(
             "corridor_section",
@@ -117,7 +190,7 @@ def register(ctx: NavmeshWireContext) -> None:
             start_use_ground=bool(start_use_ground),
             draw_path=bool(draw_path),
             recalc_now_if_active=True,
-            face_direction=is_user_route,
+            face_direction=is_user_route and not has_live_path,
             auto_move=auto_move,
             via_points=via_points if via_points else None,
             use_composer=use_composer,
@@ -146,6 +219,12 @@ def register(ctx: NavmeshWireContext) -> None:
                 from ..seat_nav_target_bridge import set_seat_nav_target_seat_id
 
                 set_seat_nav_target_seat_id(None)
+                try:
+                    from ..services.kit_services.route_measure import guided_route_cache
+
+                    guided_route_cache.clear_route(rid)
+                except Exception:
+                    pass
             ext._svc.stop_route(rid)
         else:
             ext._svc.stop_route_calculation()
@@ -155,11 +234,24 @@ def register(ctx: NavmeshWireContext) -> None:
         route_id = str(payload.get("routeId") or "")
         active = bool(payload.get("active", False))
         if route_id:
+            was_active = False
+            route = ext._svc._routes.get(route_id)
+            if route is not None:
+                was_active = bool(getattr(route, "_auto_move_active", False))
             ext._svc.set_auto_move(route_id, active)
-            if not active:
-                route = ext._svc._routes.get(route_id)
-                if route is not None:
-                    route.recalc_now()
+            if route is not None:
+                if active and not was_active:
+                    ext._svc.resume_route_from_player(route_id)
+                elif not active:
+                    from ..services.kit_services.route_measure.guided_route_progress import (
+                        GUIDED_REJOIN_ROUTE_IDS,
+                    )
+
+                    if str(route_id) in GUIDED_REJOIN_ROUTE_IDS:
+                        if not ext._svc.reconnect_route_from_player(route_id):
+                            route.recalc_now()
+                    else:
+                        route.recalc_now()
 
     observe("navmeshRouteCalculate", _on_calc)
     observe("navmeshRouteStop", _on_stop)

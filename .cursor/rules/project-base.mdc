@@ -145,19 +145,23 @@ Frontend connects via `AppStream.tsx`; config in `web-viewer-sample-main/src/con
 
 ## Git Safety
 
-**Never** perform destructive or state-changing git operations automatically. The following require **explicit user request** before executing:
+Agents must **never** change remote or local git history unless the user has **clearly and explicitly** asked for that specific action in the **current** message.
 
-- `git commit` / `git commit --amend`
-- `git push` / `git push --force`
-- `git reset` (any mode)
-- `git rebase`
-- `git merge`
-- `git checkout` / `git switch` (changing branches)
-- `git stash drop` / `git stash pop`
-- `git tag` (creating/deleting)
-- `git config` (never modify)
+### Commits and pushes (strict)
 
-**Allowed without asking**: read-only commands used as investigation tools -- `git status`, `git diff`, `git log`, `git show`, `git branch` (list only), `git stash list`. Use these freely to understand the current state, track changes, and inform decisions.
+- **Do not** run `git commit`, `git commit --amend`, `git push`, or `git push --force` unless the user explicitly requests that exact operation (e.g. “commit these changes”, “push to origin/main”).
+- **Not permission**: vague or hypothetical phrasing (“I could push”, “ready to commit?”, “should we push?”, “make a push of these fixes”) — treat those as discussion only; **propose** a commit message and ask what they want; **do not** run commit/push.
+- **Even when the user explicitly asks to commit or push**: first show a short summary (files/areas, proposed commit message, target branch/remote), then ask **“Confirm commit?”** / **“Confirm push?”** and wait for a clear yes before running the command.
+- Before a confirmed push, run read-only checks (`git status`, `git log` vs remote) and mention if `git fetch` / pull might be needed; do not push on a stale assumption of “up to date” without saying so.
+- **Never** `git config` (any subcommand). **Never** force-push to `main`/`master` unless the user explicitly requests it and understands the risk.
+
+### Other state-changing git (also require explicit request)
+
+- `git reset` (any mode), `git rebase`, `git merge`, `git checkout` / `git switch`, `git stash drop` / `git stash pop`, `git tag` (create/delete)
+
+### Allowed without asking
+
+Read-only investigation only: `git status`, `git diff`, `git log`, `git show`, `git branch` (list), `git stash list`, `git fetch` (when checking whether push is safe — still **no** push until confirmed).
 
 ---
 

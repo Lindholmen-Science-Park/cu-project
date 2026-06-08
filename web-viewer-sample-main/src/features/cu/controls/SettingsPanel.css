@@ -1,4 +1,4 @@
-/* Settings — Figma 2026-APRIL-DEMO: frame 390×1081, token --Beige, blur 12.5px */
+/* Settings — Figma 2026-APRIL-DEMO: frame 390×1081, token --Beige, blur 25px */
 .cu-settings-frost {
     position: fixed;
     inset: 0;
@@ -8,9 +8,9 @@
     flex-direction: column;
     min-height: 100dvh;
     font-family: Lexend, system-ui, sans-serif;
-    background: var(--Beige, #eae7e5);
-    backdrop-filter: blur(12.5px);
-    -webkit-backdrop-filter: blur(12.5px);
+    background: rgba(234, 231, 229, 0.88);
+    backdrop-filter: blur(25px);
+    -webkit-backdrop-filter: blur(25px);
     animation: cu-fadeIn 0.22s ease;
 }
 
@@ -24,9 +24,9 @@
 
 /* 3D world tab — same shell; cards stay 390px max in stack */
 .cu-settings-frost--world3d-tab {
-    background: var(--Beige, #eae7e5);
-    backdrop-filter: blur(12.5px);
-    -webkit-backdrop-filter: blur(12.5px);
+    background: rgba(234, 231, 229, 0.88);
+    backdrop-filter: blur(25px);
+    -webkit-backdrop-filter: blur(25px);
 }
 
 /* Title row + tab row (stacked; tabs match Figma tablist layout) */
@@ -53,7 +53,258 @@
     box-sizing: border-box;
 }
 
-/* Tabs — General | Preferences | 3D world (Figma: flex, 24px gap, stretch) */
+/* Anchor pills — scroll to General / 3D world (replaces tab panels) */
+.cu-settings-anchor-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: min(390px, var(--page-max-width-gutter));
+    margin: 12px auto 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+.cu-settings-anchor-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 10px 20px;
+    border: 2px solid var(--Dark-Purple, #351a84);
+    border-radius: 999px;
+    background: transparent;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--Dark-Purple, #351a84);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cu-settings-anchor-pill--active {
+    background: var(--Dark-Purple, #351a84);
+    color: #fff;
+}
+
+.cu-settings-anchor-pill:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
+
+/* Scroll area with frosted export footer overlay (stack grows naturally; padding reserves footer height) */
+.cu-settings-scroll-stage {
+    /* Figma footer frost: 390×128 */
+    --cu-settings-export-footer-reserve: 128px;
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.cu-settings-scroll-stage .cu-settings-frost-body {
+    flex: 1;
+    min-height: 0;
+    padding-bottom: calc(
+        var(--cu-settings-export-footer-reserve) + env(safe-area-inset-bottom, 0px)
+    );
+}
+
+.cu-settings-anchor-section {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    scroll-margin-top: 8px;
+}
+
+.cu-settings-anchor-section + .cu-settings-anchor-section {
+    margin-top: 8px;
+}
+
+.cu-settings-anchor-section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-anchor-section-title-icon {
+    flex-shrink: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-frost--dark .cu-settings-anchor-section-title,
+.cu-settings-frost--dark .cu-settings-anchor-section-title-icon {
+    color: var(--Off-white, #f6f6f6);
+}
+
+/* AI chat card — Figma title + pill delete button */
+.cu-settings-switch-host--ai {
+    gap: 16px;
+}
+
+.cu-settings-switch-host--ai .cu-settings-switch-host-title {
+    margin: 0;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 130%;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-delete-chat-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-sizing: border-box;
+    align-self: center;
+    width: 100%;
+    max-width: 326px;
+    height: 56px;
+    margin: 0;
+    padding: 16px 18px;
+    border: 1px solid var(--Dark-Purple, #351a84);
+    border-radius: 32px;
+    background: transparent;
+    font-family: Lexend, system-ui, sans-serif;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cu-settings-delete-chat-btn-icon {
+    flex-shrink: 0;
+    width: 17px;
+    height: 20px;
+    display: block;
+}
+
+.cu-settings-delete-chat-btn-label {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-delete-chat-btn:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
+
+.cu-settings-frost--dark .cu-settings-delete-chat-btn {
+    border-color: rgba(236, 228, 255, 0.55);
+}
+
+.cu-settings-frost--dark .cu-settings-delete-chat-btn-label {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-settings-delete-chat-btn-icon {
+    filter: brightness(0) invert(1);
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host--ai .cu-settings-switch-host-title {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-export-footer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: calc(var(--cu-settings-export-footer-reserve) + env(safe-area-inset-bottom, 0px));
+    height: calc(var(--cu-settings-export-footer-reserve) + env(safe-area-inset-bottom, 0px));
+    padding: 0 var(--page-edge-right) env(safe-area-inset-bottom, 0px) var(--page-edge-left);
+    pointer-events: none;
+    background: transparent;
+    isolation: isolate;
+}
+
+/* Figma: 390×128 frost — gradient tint + progressive blur (0→20, approximated with backdrop blur) */
+.cu-settings-export-footer::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    z-index: -1;
+    width: min(390px, 100%);
+    height: 128px;
+    pointer-events: none;
+    transform: translateX(-50%) translateZ(0);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    background: linear-gradient(180deg, rgba(33, 23, 64, 0) 0%, rgba(33, 23, 64, 0.08) 100%);
+}
+
+/* Light / beige settings shell — same 0→8% structure on --Beige */
+.cu-settings-frost:not(.cu-settings-frost--dark) .cu-settings-export-footer::before {
+    background: linear-gradient(180deg, rgba(234, 231, 229, 0) 0%, rgba(234, 231, 229, 0.08) 100%);
+}
+
+.cu-settings-export-footer .cu-settings-export-cta {
+    position: relative;
+    z-index: 1;
+    pointer-events: auto;
+}
+
+.cu-settings-export-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 358px;
+    height: 56px;
+    margin: 0 auto;
+    padding: 16px 18px;
+    border: none;
+    border-radius: 32px;
+    background: var(--Dark-Purple, #351a84);
+    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
+    font-family: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cu-settings-export-cta-icon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    display: block;
+}
+
+.cu-settings-export-cta-label {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0;
+    color: var(--Lemon, #dcff7d);
+}
+
+.cu-settings-export-cta:focus-visible {
+    outline: 2px solid var(--Lemon, #dcff7d);
+    outline-offset: 2px;
+}
+
+/* Tabs — General | Preferences | 3D world (legacy; preferences tab removed) */
 .cu-settings-tabs-wrap {
     display: flex;
     flex-direction: column;
@@ -152,10 +403,6 @@
 }
 
 .cu-settings-frost-body {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
@@ -165,7 +412,7 @@
     width: 100%;
     max-width: none;
     margin: 0;
-    padding: 0 var(--page-edge-right) 40px var(--page-edge-left);
+    padding: 0 var(--page-edge-right) 16px var(--page-edge-left);
     box-sizing: border-box;
 }
 
@@ -182,8 +429,6 @@
     max-width: min(390px, var(--page-max-width-gutter));
     margin-left: auto;
     margin-right: auto;
-    flex: 1 1 auto;
-    min-height: 0;
     box-sizing: border-box;
 }
 
@@ -396,17 +641,8 @@
     box-shadow: 0 1px 3px rgba(53, 26, 132, 0.07);
 }
 
-/* Tabpanel wrapper — creates the vertical gap between setting cards */
-.cu-settings-tab-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    width: 100%;
-}
-
-#cu-settings-panel-general,
-#cu-settings-panel-preferences {
-    padding-bottom: 40px;
+#cu-settings-section-general {
+    padding-bottom: 8px;
     box-sizing: border-box;
 }
 
@@ -1112,7 +1348,7 @@
 .cu-settings-section--world3d {
     width: 100%;
     align-self: stretch;
-    padding-bottom: 40px;
+    padding-bottom: 8px;
     box-sizing: border-box;
 }
 
@@ -1247,10 +1483,6 @@
 
 /* Display: 24px title → toggles; toggle stack uses same 24px between rows */
 .cu-settings-world3d-card--display {
-    gap: 24px;
-}
-
-.cu-settings-world3d-card--exploring-mode {
     gap: 24px;
 }
 
@@ -1571,72 +1803,6 @@ h3.cu-settings-world3d-card-title,
     width: 100%;
 }
 
-.cu-settings-world3d-explore {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    align-self: stretch;
-    gap: 8px;
-    width: 100%;
-    padding: 8px;
-    box-sizing: border-box;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 18%, #ffffff);
-    border: 1px solid rgba(33, 23, 64, 0.1);
-}
-
-.cu-settings-world3d-explore-btn {
-    flex: 1 1 50%;
-    display: inline-flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 48px;
-    padding: 10px 14px;
-    border: none;
-    border-radius: 999px;
-    cursor: pointer;
-    font-family: Lexend, system-ui, sans-serif;
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 1.2;
-    color: var(--Dark-Purple, #351a84);
-    background: transparent;
-    -webkit-tap-highlight-color: transparent;
-    transition:
-        background 0.18s ease,
-        color 0.18s ease;
-}
-
-.cu-settings-world3d-explore-btn:focus {
-    outline: none;
-}
-
-.cu-settings-world3d-explore-btn:focus-visible {
-    outline: 2px solid var(--Dark-Purple, #351a84);
-    outline-offset: 2px;
-}
-
-.cu-settings-world3d-explore-btn--active {
-    background: var(--Dark-Purple, #351a84);
-    color: var(--Off-white, #f6f6f6);
-}
-
-.cu-settings-world3d-explore-btn--active .cu-settings-world3d-explore-btn-icon {
-    filter: brightness(0) invert(1);
-}
-
-.cu-settings-world3d-explore-btn-icon {
-    flex-shrink: 0;
-    display: block;
-    object-fit: contain;
-}
-
-.cu-settings-world3d-explore-btn-label {
-    text-align: center;
-}
-
 /* Preferences / 3D world placeholder */
 .cu-settings-placeholder-card {
     gap: 16px;
@@ -1683,8 +1849,8 @@ h3.cu-settings-world3d-card-title,
 /* Settings Dark mode variant */
 .cu-settings-frost--dark {
     background: rgba(24, 17, 48, 0.62);
-    backdrop-filter: blur(12.5px);
-    -webkit-backdrop-filter: blur(12.5px);
+    backdrop-filter: blur(25px);
+    -webkit-backdrop-filter: blur(25px);
 }
 
 .cu-settings-frost--dark .cu-settings-page-title,

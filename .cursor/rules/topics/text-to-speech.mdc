@@ -97,10 +97,10 @@ chat.conversation.addMessage(avatarId, { role: 'assistant', text, lang });
 
 Frontend changes: **none** for voice. Kit changes:
 
-1. Add the NPC entry to `interactions.json` with a `voice` key in its `npcConfig`.
+1. Add the NPC entry to `engine.json` with a `voice` key in its `npcConfig` (when chat is enabled).
 2. Add the i18n key for the avatar's greeting / quick actions in `src/i18n/locales/*.json`.
 
-That's it — `parseVoiceProfile` reads the `voice` field on the `avatarChat.open` payload and the listen button picks the right voice automatically.
+That's it — `parseVoiceProfile` reads the `voice` field on the `avatarChat.open` payload and the listen button picks the right voice automatically. **Proximity bubble TTS** (`NpcBubbleOverlay`) also uses `voiceProfile` when present; **Oliv** has no `voice` key yet and uses the neutral TTS fallback for greeting-only mode (`chatEnabled: false`).
 
 ## Pitfalls
 

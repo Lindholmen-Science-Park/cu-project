@@ -77,10 +77,10 @@ class _InteractionEventHandler:
         return normalize_event_payload(getattr(evt, "payload", None) or {})
 
     def _on_scene_loaded_retry_config(self, _evt=None) -> None:
+        # Late-connect / scene-ready retry only — skip if config already applied
+        # (stage_core and ui.ready both dispatch scene.loaded more than once).
         try:
-            if self._config_loader is not None:
-                self._config_loader.reset()
-            self._force_reload_config()
+            self._try_reload_config(force=False)
         except Exception:
             pass
 

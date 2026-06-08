@@ -141,6 +141,13 @@ class NearestEntityTracker:
                     continue
                 if cfg_dict.get("mediaType") == "coinPoi":
                     prox_dist_m = dist_xz_m
+                elif cfg_dict.get("mediaType") in (
+                    "spatialSound",
+                    "video360",
+                    "videobook",
+                ):
+                    # Vertical offset is for floating icon mesh / projection only.
+                    prox_dist_m = dist_xz_m
                 if prox_dist_m > float(radius_m):
                     continue
 

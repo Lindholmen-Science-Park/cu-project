@@ -39,6 +39,10 @@ its affiliates is strictly prohibited.
         </script>
     </head>
     <body>
+        <!-- WCAG 2.4.1: first Tab stop — React wires i18n + focus handler after hydrate -->
+        <div id="skip-to-main">
+            <a href="#main-content" id="skip-to-content-link" class="skip-to-content" tabindex="1">Skip to main content</a>
+        </div>
         <div id="root"></div>
         <!-- gfn-client-sdk.js source only needed when connecting to GDN/GFN stream -->
         <script src="https://sdk.nvidia.com/gfn/client-sdk/1.x/gfn-client-sdk.js"></script>

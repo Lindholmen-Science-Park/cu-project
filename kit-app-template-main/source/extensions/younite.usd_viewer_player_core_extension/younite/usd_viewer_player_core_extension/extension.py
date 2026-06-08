@@ -54,6 +54,8 @@ class PlayerCoreExtension(omni.ext.IExt):
         self._nvidia_controls_active = False
         self._nvidia_input_bound = False
         self._movement_speed_multiplier = 1.0
+        self._bird_eye_pan_gesture_multiplier = 1.0
+        self._bird_eye_yaw_speed_multiplier = 1.0
         self._camera_view_type = "firstPerson"
 
         self._manual_input_enabled = True
@@ -87,7 +89,7 @@ class PlayerCoreExtension(omni.ext.IExt):
         self._point_click_mover = PointClickAutoMover(
             route_id="player",
             arrive_threshold=50.0,
-            turn_rate_deg_per_s=140.0,
+            turn_rate_deg_per_s=124.0,
             get_stage=lambda: __import__("omni.usd").usd.get_context().get_stage(),
             get_player_path=lambda: getattr(self, "_player_character_path", None) or "/World/PlayerCharacter",
             get_camera_path=lambda: getattr(self, "_camera_path", None) or f"{getattr(self, '_player_character_path', '/World/PlayerCharacter')}/first_person_camera",
@@ -118,7 +120,10 @@ class PlayerCoreExtension(omni.ext.IExt):
                 "birdEyeFrameRestore",
                 "birdEyeZoomLevel",
                 "birdEyeYawDelta",
+                "birdEyeYawEnd",
                 "birdEyePanFocusWorld",
+                "birdEyePanSpeedTune",
+                "birdEyeYawSpeedTune",
             ):
                 try:
                     kit_app.register_event_alias(
@@ -153,7 +158,7 @@ class PlayerCoreExtension(omni.ext.IExt):
                     from younite.messaging_core_extension.message_utils import normalize_event_payload
                     pl = normalize_event_payload(getattr(evt, "payload", None) or {})
                     delta = pl.get("deltaDeg", pl.get("delta", pl.get("dyawDeg", 0.0)))
-                    self._bird_eye_yaw.apply_delta(float(delta))
+                    self._bird_eye_yaw.queue_delta(float(delta))
                 except Exception as e:
                     print(f"[player_core] birdEyeYawDelta handler failed: {e}")
 
@@ -201,6 +206,32 @@ class PlayerCoreExtension(omni.ext.IExt):
                     order=0,
                 )
             )
+            def _on_yaw_end(_evt):
+                try:
+                    self._bird_eye_yaw.arm_coast()
+                except Exception as e:
+                    print(f"[player_core] birdEyeYawEnd handler failed: {e}")
+
+            def _on_pan_speed_tune(evt):
+                try:
+                    from younite.messaging_core_extension.message_utils import normalize_event_payload
+
+                    pl = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    mult = pl.get("multiplier", pl.get("speed", pl.get("scale", 1.0)))
+                    self.set_bird_eye_pan_gesture_multiplier(float(mult))
+                except Exception as e:
+                    print(f"[player_core] birdEyePanSpeedTune handler failed: {e}")
+
+            def _on_yaw_speed_tune(evt):
+                try:
+                    from younite.messaging_core_extension.message_utils import normalize_event_payload
+
+                    pl = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    mult = pl.get("multiplier", pl.get("speed", pl.get("scale", 1.0)))
+                    self.set_bird_eye_yaw_speed_multiplier(float(mult))
+                except Exception as e:
+                    print(f"[player_core] birdEyeYawSpeedTune handler failed: {e}")
+
             self._bird_eye_frame_subs.append(
                 _ed.observe_event(
                     observer_name="younite.usd_viewer_player_core_extension/birdEyeYawDelta",
@@ -211,9 +242,33 @@ class PlayerCoreExtension(omni.ext.IExt):
             )
             self._bird_eye_frame_subs.append(
                 _ed.observe_event(
+                    observer_name="younite.usd_viewer_player_core_extension/birdEyeYawEnd",
+                    event_name="birdEyeYawEnd",
+                    on_event=_on_yaw_end,
+                    order=0,
+                )
+            )
+            self._bird_eye_frame_subs.append(
+                _ed.observe_event(
                     observer_name="younite.usd_viewer_player_core_extension/birdEyePanFocusWorld",
                     event_name="birdEyePanFocusWorld",
                     on_event=_on_bird_eye_pan_focus_world,
+                    order=0,
+                )
+            )
+            self._bird_eye_frame_subs.append(
+                _ed.observe_event(
+                    observer_name="younite.usd_viewer_player_core_extension/birdEyePanSpeedTune",
+                    event_name="birdEyePanSpeedTune",
+                    on_event=_on_pan_speed_tune,
+                    order=0,
+                )
+            )
+            self._bird_eye_frame_subs.append(
+                _ed.observe_event(
+                    observer_name="younite.usd_viewer_player_core_extension/birdEyeYawSpeedTune",
+                    event_name="birdEyeYawSpeedTune",
+                    on_event=_on_yaw_speed_tune,
                     order=0,
                 )
             )
@@ -232,6 +287,13 @@ class PlayerCoreExtension(omni.ext.IExt):
                 or f"{getattr(self, '_player_character_path', '/World/PlayerCharacter')}/first_person_camera",
             )
             self._nav_orchestrator.start()
+            try:
+                pcm = getattr(self, "_point_click_mover", None)
+                no = getattr(self, "_nav_orchestrator", None)
+                if pcm and no and hasattr(pcm, "set_is_face_turn_active"):
+                    pcm.set_is_face_turn_active(no.is_face_turn_active)
+            except Exception:
+                pass
         except Exception as e:
             self._nav_orchestrator = None
             print(f"[player_core] nav orchestrator init failed: {e}")
@@ -624,6 +686,19 @@ class PlayerCoreExtension(omni.ext.IExt):
 
     def set_movement_speed(self, speed_multiplier: float):
         return bool(self._speed_tuner.set_movement_speed(speed_multiplier))
+
+    def set_bird_eye_pan_gesture_multiplier(self, multiplier: float) -> None:
+        try:
+            m = max(0.1, min(3.0, float(multiplier)))
+        except (TypeError, ValueError):
+            m = 1.0
+        self._bird_eye_pan_gesture_multiplier = m
+
+    def set_bird_eye_yaw_speed_multiplier(self, multiplier: float) -> None:
+        try:
+            self._bird_eye_yaw_speed_multiplier = max(0.1, min(3.0, float(multiplier)))
+        except (TypeError, ValueError):
+            self._bird_eye_yaw_speed_multiplier = 1.0
 
     def jump(self):
         try:

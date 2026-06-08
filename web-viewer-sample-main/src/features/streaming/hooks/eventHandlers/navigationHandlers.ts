@@ -1,8 +1,16 @@
 import i18n from '../../../../i18n';
 import { sendMessage } from '../../messaging';
+import { buildNavRouteErrorAnnouncement } from '../../utils/navRouteErrorMessages';
 import type { NavigationGuideAction, NavigationGuideStep, PoiResult } from '../../types';
 import type { EventStateSetters } from './types';
-import { showTriggerNotification, scheduleSeatArrivalCelebration, schedulePoiArrival, revertWheelchairMode } from './helpers';
+import {
+    showTriggerNotification,
+    scheduleSeatArrivalCelebration,
+    schedulePoiArrival,
+    revertWheelchairMode,
+    resolveRestroomArrivalLabel,
+    resolveQuietZoneArrivalLabel,
+} from './helpers';
 
 function parseNavigationGuideSteps(raw: unknown): NavigationGuideStep[] | undefined {
     if (!Array.isArray(raw)) return undefined;
@@ -179,13 +187,28 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
             estimatedTimeSecondsBase: Number(r.estimatedTimeSecondsBase) || 0,
             distanceMetersActual: Number(r.distanceMetersActual) || 0,
             estimatedTimeSecondsActual: Number(r.estimatedTimeSecondsActual) || 0,
+            distanceMetersGraph: r.distanceMetersGraph != null ? Number(r.distanceMetersGraph) : undefined,
+            estimatedTimeSecondsGraph:
+                r.estimatedTimeSecondsGraph != null ? Number(r.estimatedTimeSecondsGraph) : undefined,
+            hasGraphEstimate: r.hasGraphEstimate === true,
+            listEstimateOnly: r.listEstimateOnly === true,
+            corridorSection: r.corridorSection ?? undefined,
+            corridorZone: r.corridorZone ?? undefined,
+            estimateSource: r.estimateSource ?? undefined,
             metadata: r.metadata ?? undefined,
         });
         if (poiType === 'restroom') {
             s.setRestroomResults(results.map(mapResult));
-            s.setRestroomPoiListLoading(false);
+            if (p.partial !== true) {
+                s.setRestroomPoiListLoading(false);
+            }
         }
-        if (poiType === 'quiet_zone') s.setQuietZoneResults(results.map(mapResult));
+        if (poiType === 'quiet_zone') {
+            s.setQuietZoneResults(results.map(mapResult));
+            if (p.partial !== true) {
+                s.setQuietZonePoiListLoading(false);
+            }
+        }
         return;
     }
 
@@ -203,7 +226,14 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'navmeshRouteError') {
         const routeId = event.payload?.routeId;
         const error = event.payload?.error || 'Route calculation failed';
-        if (routeId) s.markRouteReady(String(routeId), false);
+        const routeIdStr = routeId ? String(routeId) : '';
+        if (routeIdStr) s.markRouteReady(routeIdStr, false);
+        const announcement = routeIdStr
+            ? buildNavRouteErrorAnnouncement(routeIdStr, String(error), i18n.t)
+            : null;
+        if (announcement && routeIdStr) {
+            s.setRouteError(routeIdStr, announcement);
+        }
         if (routeId === 'seat_nav') {
             try { sendMessage('seatNavigate', { action: 'stop' }); } catch {}
             try { sendMessage('navmeshRouteStop', { routeId: 'seat_nav' }); } catch {}
@@ -428,13 +458,20 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
 
     // POI auto-move (restroom search, map-marker POI sheet, map-marker directions)
     if (rid === 'poi_nav') {
-        const arrivedPoiName = reason === 'arrived' ? (s.lastPoiDisplayNameRef.current ?? 'destination') : null;
+        const arrivedPoiName =
+            reason === 'arrived'
+                ? resolveRestroomArrivalLabel({
+                    displayNameRef: s.lastPoiDisplayNameRef,
+                    primPathRef: s.lastPoiPrimPathRef,
+                    routeIdRef: s.activePoiRouteIdRef,
+                    resultsRef: s.restroomResultsRef,
+                    directionsPreviewRef: s.mapMarkerDirectionsPreviewRef,
+                })
+                : null;
         if (reason === 'arrived') {
-            s.lastPoiDisplayNameRef.current = null;
-            s.lastPoiPrimPathRef.current = null;
-            if (s.appModeRef.current === 'cu') {
+            if (s.appModeRef.current === 'cu' && !s.poiArrivalVisibleRef.current) {
                 schedulePoiArrival(s, arrivedPoiName!);
-            } else {
+            } else if (s.appModeRef.current !== 'cu') {
                 showTriggerNotification(s, `Arrived at ${arrivedPoiName}`, 'navigation_arrival');
             }
         }
@@ -455,6 +492,7 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                             drawPath: true,
                             enablePeriodicRecalc: true,
                             startUseGround: true,
+                            fromPoiList: true,
                         });
                     } catch {}
                 }
@@ -468,10 +506,16 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
 
     // Quiet zone auto-move
     if (rid === 'quiet_zone_nav') {
-        const arrivedQuietZoneName = reason === 'arrived' ? (s.lastQuietZoneDisplayNameRef.current ?? 'quiet zone') : null;
+        const arrivedQuietZoneName =
+            reason === 'arrived'
+                ? resolveQuietZoneArrivalLabel({
+                    displayNameRef: s.lastQuietZoneDisplayNameRef,
+                    primPathRef: s.lastQuietZonePrimPathRef,
+                    routeIdRef: s.activeQuietZoneRouteIdRef,
+                    resultsRef: s.quietZoneResultsRef,
+                })
+                : null;
         if (reason === 'arrived') {
-            s.lastQuietZoneDisplayNameRef.current = null;
-            s.lastQuietZonePrimPathRef.current = null;
             if (s.appModeRef.current === 'cu') {
                 schedulePoiArrival(s, arrivedQuietZoneName!);
             } else {
@@ -495,6 +539,7 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                             drawPath: true,
                             enablePeriodicRecalc: true,
                             startUseGround: true,
+                            fromPoiList: true,
                         });
                     } catch {}
                 }
@@ -598,8 +643,13 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
     }
 
     if (rid === 'poi_nav') {
-        const displayName = s.lastPoiDisplayNameRef.current ?? 'destination';
-        s.lastPoiDisplayNameRef.current = null;
+        const displayName = resolveRestroomArrivalLabel({
+            displayNameRef: s.lastPoiDisplayNameRef,
+            primPathRef: s.lastPoiPrimPathRef,
+            routeIdRef: s.activePoiRouteIdRef,
+            resultsRef: s.restroomResultsRef,
+            directionsPreviewRef: s.mapMarkerDirectionsPreviewRef,
+        });
         s.lastPoiPrimPathRef.current = null;
         s.setActivePoiRouteId(null);
         s.setMovingToPoiId(null);
@@ -614,7 +664,12 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
     }
 
     if (rid === 'quiet_zone_nav') {
-        const displayName = s.lastQuietZoneDisplayNameRef.current ?? 'quiet zone';
+        const displayName = resolveQuietZoneArrivalLabel({
+            displayNameRef: s.lastQuietZoneDisplayNameRef,
+            primPathRef: s.lastQuietZonePrimPathRef,
+            routeIdRef: s.activeQuietZoneRouteIdRef,
+            resultsRef: s.quietZoneResultsRef,
+        });
         s.lastQuietZoneDisplayNameRef.current = null;
         s.lastQuietZonePrimPathRef.current = null;
         s.setActiveQuietZoneRouteId(null);

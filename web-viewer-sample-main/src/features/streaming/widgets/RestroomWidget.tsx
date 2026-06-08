@@ -21,7 +21,21 @@ import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
 import funnelUrl from '@icons/restrooms/funnel.svg';
 import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
+import {
+    comparePoiListResults,
+    poiListDistanceMeters,
+    poiListEstimateIsApproximate,
+    poiListRowSelectable,
+    poiListTimeSeconds,
+} from '../utils/poiListEstimate';
+import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import RouteErrorAlert from './RouteErrorAlert';
+import PoiSheetHeaderActions from '../../cu/bookmarks/PoiSheetHeaderActions';
+import type { BookmarkSaveInput } from '../../cu/bookmarks/bookmarkTypes';
 import './RestroomWidget.css';
+
+/** Unfiltered list shows only the nearest N; filters search the full Kit result set. */
+const RESTROOM_DEFAULT_LIST_LIMIT = 10;
 
 const RESTROOM_FILTER_KEYS = ['unisex', 'men', 'accessible', 'women', 'baby'] as const;
 type RestroomFilterKey = (typeof RESTROOM_FILTER_KEYS)[number];
@@ -99,6 +113,7 @@ const RestroomWidget: React.FC = () => {
     const env = useEnvironment();
     const { t } = useTranslation();
     const isBirdEye = env.currentCamera === 'bird_eye';
+    const dialogRef = useRef<HTMLDivElement>(null);
 
     const {
         restroomResults: results,
@@ -109,6 +124,7 @@ const RestroomWidget: React.FC = () => {
         enterRestroomTrackingScreen,
         handleRestroomWidgetClose: onClose,
         handlePoiClick: onItemClick,
+        handlePoiGetDirections: onGetDirections,
         handlePoiMoveStop: onMoveStop,
         handlePoiTeleport: onTeleport,
         lastPoiDisplayNameRef,
@@ -116,6 +132,13 @@ const RestroomWidget: React.FC = () => {
     const [activeFilterKeys, setActiveFilterKeys] = useState<RestroomFilterKey[]>([]);
     const [filterPanelOpen, setFilterPanelOpen] = useState(false);
     const restroomWidgetWasOpenRef = useRef(false);
+
+    const widgetOpen =
+        nav.restroomWidgetOpen &&
+        !restroomTrackingScreen &&
+        !appUI.seatArrivalCelebrationVisible &&
+        !appUI.poiArrivalVisible;
+    useModalAccessibility(dialogRef, { enabled: widgetOpen });
 
     useEffect(() => {
         if (nav.restroomWidgetOpen && !restroomWidgetWasOpenRef.current) {
@@ -134,19 +157,29 @@ const RestroomWidget: React.FC = () => {
         return () => window.removeEventListener('keydown', onKey);
     }, [filterPanelOpen]);
 
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && !filterPanelOpen) onClose();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [onClose, filterPanelOpen]);
+
     const sortedResults = useMemo(() => {
         const copy = [...results];
-        copy.sort((a, b) => {
-            const da = a.success ? (a.distanceMetersActual ?? a.distanceMetersBase) : Number.POSITIVE_INFINITY;
-            const db = b.success ? (b.distanceMetersActual ?? b.distanceMetersBase) : Number.POSITIVE_INFINITY;
-            return da - db;
-        });
+        copy.sort(comparePoiListResults);
         return copy;
     }, [results]);
 
     const displayResults = useMemo(() => {
-        if (activeFilterKeys.length === 0) return sortedResults;
-        return sortedResults.filter((r) => activeFilterKeys.some((k) => poiMatchesFilter(r, k)));
+        const filtered =
+            activeFilterKeys.length === 0
+                ? sortedResults
+                : sortedResults.filter((r) => activeFilterKeys.some((k) => poiMatchesFilter(r, k)));
+        if (activeFilterKeys.length === 0) {
+            return filtered.slice(0, RESTROOM_DEFAULT_LIST_LIMIT);
+        }
+        return filtered;
     }, [sortedResults, activeFilterKeys]);
 
     const toggleFilterKey = useCallback((key: RestroomFilterKey) => {
@@ -169,6 +202,7 @@ const RestroomWidget: React.FC = () => {
     const isMoving = !!movingToId;
 
     const poiRouteReady = nav.routeReadyByRouteId['poi_nav'] === true;
+    const poiRouteError = nav.routeErrorByRouteId['poi_nav'];
 
     const activePrimPath = useMemo(() => {
         if (!activeRouteId) return '';
@@ -196,6 +230,22 @@ const RestroomWidget: React.FC = () => {
         ? resolvePoiLocalizedTitle('restroom', activeResult.metadata as Record<string, unknown>, t)
             || t('search.findToilet')
         : t('search.findToilet');
+
+    const sheetBookmarkInput = useMemo((): BookmarkSaveInput | null => {
+        if (!activeResult) return null;
+        const primPath = typeof activeResult.poiRef === 'string' ? activeResult.poiRef : '';
+        const md = activeResult.metadata as Record<string, unknown> | undefined;
+        const xformId =
+            typeof md?.xform_id === 'string' ? md.xform_id : activeResult.poiId || undefined;
+        return {
+            defaultName: sheetTitle,
+            poiType: 'restroom',
+            primPath: primPath || undefined,
+            xformId,
+            metadata: md,
+            displayName: typeof md?.display_name === 'string' ? md.display_name : undefined,
+        };
+    }, [activeResult, sheetTitle]);
 
     const dismissSheet = useCallback(() => {
         if (activePrimPath && activeRouteId) onItemClick(activePrimPath, activeRouteId);
@@ -227,12 +277,11 @@ const RestroomWidget: React.FC = () => {
         return () => document.removeEventListener('mousedown', onDoc);
     }, [filterPanelOpen]);
 
-    if (appUI.seatArrivalCelebrationVisible || appUI.poiArrivalVisible) return null;
-    if (!nav.restroomWidgetOpen) return null;
-    if (restroomTrackingScreen) return null;
+    if (!widgetOpen) return null;
 
     return (
         <div
+            ref={dialogRef}
             className={`cu-restroom-widget${activeRouteId ? ' cu-restroom-widget--sheet-open' : ''}`}
             role="dialog"
             aria-modal="true"
@@ -246,6 +295,10 @@ const RestroomWidget: React.FC = () => {
                     <img src={closeXUrl} alt="" className="cu-restroom-widget__close-img" width={23} height={23} />
                 </button>
             </header>
+
+            {poiRouteError ? (
+                <RouteErrorAlert id="cu-restroom-route-error" error={poiRouteError} />
+            ) : null}
 
             <div className="cu-restroom-widget__filter-slot">
                 <div
@@ -353,8 +406,10 @@ const RestroomWidget: React.FC = () => {
                             const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
                             const key = itemKey(r, i);
                             const isActive = activeRouteId === key;
-                            const dist = r.distanceMetersActual ?? r.distanceMetersBase;
-                            const sec = r.estimatedTimeSecondsActual ?? r.estimatedTimeSecondsBase;
+                            const dist = poiListDistanceMeters(r);
+                            const sec = poiListTimeSeconds(r);
+                            const approx = poiListEstimateIsApproximate(r);
+                            const rowSelectable = poiListRowSelectable(r, primPath);
                             const glyphSrc = cardGlyphUrl(r);
                             const title =
                                 resolvePoiLocalizedTitle('restroom', (r.metadata || {}) as Record<string, unknown>, t)
@@ -364,9 +419,10 @@ const RestroomWidget: React.FC = () => {
                                     <button
                                         type="button"
                                         className={`cu-restroom-card${isActive ? ' cu-restroom-card--active' : ''}`}
-                                        disabled={!r.success || !primPath}
+                                        disabled={!rowSelectable}
+                                        aria-describedby={!rowSelectable ? `cu-restroom-card-error-${key}` : undefined}
                                         onClick={() => {
-                                            if (!r.success || !primPath) return;
+                                            if (!rowSelectable) return;
                                             const displayName =
                                                 resolvePoiLocalizedTitle('restroom', (r.metadata || {}) as Record<string, unknown>, t)
                                                 || t('search.toiletSection', { n: i + 1 });
@@ -405,22 +461,33 @@ const RestroomWidget: React.FC = () => {
                                         </div>
                                         <div className="cu-restroom-card__body">
                                             <div className="cu-restroom-card__title">{title}</div>
-                                            {r.success ? (
+                                            {rowSelectable ? (
                                                 <div className="cu-restroom-card__meta">
                                                     <span className="cu-restroom-card__meta-item">
                                                         <img src={mapPinUrl} alt="" className="cu-restroom-card__meta-icon" width={16} height={16} />
-                                                        {formatDistanceMeters(dist)}
+                                                        {approx ? `~${formatDistanceMeters(dist)}` : formatDistanceMeters(dist)}
                                                     </span>
                                                     <span className="cu-restroom-card__dot" aria-hidden />
                                                     <span className="cu-restroom-card__meta-item">
                                                         <img src={clockUrl} alt="" className="cu-restroom-card__meta-icon" width={16} height={16} />
                                                         {sec < 60
-                                                            ? t('search.toiletSecAway', { count: Math.max(1, Math.round(sec)) })
-                                                            : t('search.toiletMinAway', { count: Math.round(sec / 60) })}
+                                                            ? (approx
+                                                                ? `~${t('search.toiletSecAway', { count: Math.max(1, Math.round(sec)) })}`
+                                                                : t('search.toiletSecAway', { count: Math.max(1, Math.round(sec)) }))
+                                                            : (approx
+                                                                ? `~${t('search.toiletMinAway', { count: Math.max(1, Math.round(sec / 60)) })}`
+                                                                : t('search.toiletMinAway', { count: Math.round(sec / 60) }))}
                                                     </span>
                                                 </div>
                                             ) : (
-                                                <div className="cu-restroom-card__error">{r.error || t('search.toiletUnreachable')}</div>
+                                                <span
+                                                    id={`cu-restroom-card-error-${key}`}
+                                                    className="sr-only"
+                                                    role="alert"
+                                                    aria-live="assertive"
+                                                >
+                                                    {r.error || t('search.toiletUnreachable')}
+                                                </span>
                                             )}
                                         </div>
                                     </button>
@@ -449,24 +516,41 @@ const RestroomWidget: React.FC = () => {
                             <h2 id="cu-restroom-sheet-title" className="cu-restroom-widget__sheet-title">
                                 {sheetTitle}
                             </h2>
-                            <button
-                                type="button"
-                                className="cu-restroom-widget__sheet-close"
-                                onClick={dismissSheet}
-                                aria-label={t('people.closePanel')}
-                            >
-                                <img src={closeXUrl} alt="" className="cu-restroom-widget__sheet-close-img" width={23} height={23} />
-                            </button>
+                            {sheetBookmarkInput ? (
+                                <PoiSheetHeaderActions
+                                    bookmarkInput={sheetBookmarkInput}
+                                    onClose={dismissSheet}
+                                    closeAriaLabel={t('people.closePanel')}
+                                />
+                            ) : (
+                                <button
+                                    type="button"
+                                    className="cu-restroom-widget__sheet-close"
+                                    onClick={dismissSheet}
+                                    aria-label={t('people.closePanel')}
+                                >
+                                    <img src={closeXUrl} alt="" className="cu-restroom-widget__sheet-close-img" width={23} height={23} />
+                                </button>
+                            )}
                         </div>
                         <div className="cu-restroom-widget__sheet-actions">
                             <button
                                 type="button"
                                 className={`cu-restroom-widget__btn ${isMoving ? 'cu-restroom-widget__btn--stop' : 'cu-restroom-widget__btn--go'}`}
-                                disabled={!isMoving && !poiRouteReady}
-                                title={!isMoving && !poiRouteReady ? t('search.poiWaitForRoute') : undefined}
+                                disabled={!isMoving && restroomTrackingScreen && !poiRouteReady}
+                                title={
+                                    !isMoving && restroomTrackingScreen && !poiRouteReady
+                                        ? t('search.poiWaitForRoute')
+                                        : undefined
+                                }
                                 onClick={() => {
                                     if (isMoving) onMoveStop();
-                                    else enterRestroomTrackingScreen();
+                                    else {
+                                        if (activePrimPath && activeRouteId) {
+                                            onGetDirections(activePrimPath, activeRouteId, sheetTitle);
+                                        }
+                                        enterRestroomTrackingScreen();
+                                    }
                                 }}
                             >
                                 {!isMoving && (
@@ -485,7 +569,7 @@ const RestroomWidget: React.FC = () => {
                                     type="button"
                                     className="cu-restroom-widget__btn cu-restroom-widget__btn--tele"
                                     onClick={() => {
-                                        enterRestroomTrackingScreen();
+                                        try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch { /* ignore */ }
                                         onTeleport(activePrimPath);
                                     }}
                                 >

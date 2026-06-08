@@ -1,0 +1,313 @@
+"""Graph-only guided route planning (corridor + elevators) — phase 1 before NavMesh."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import List, Optional, Tuple
+
+from ..shortcut_router.types import ShortcutChainPlan
+from .constants import DEFAULT_WALK_SPEED_M_PER_S
+from .corridor_graph_estimate import _active_navmesh_mode, _active_navmesh_override
+from .corridor_shortcut_plan import (
+    corridor_graph_end_point,
+    evaluate_corridor_shortcut_chain,
+    navmesh_walk_len_or_inf,
+)
+
+Point = Tuple[float, float, float]
+
+# NavMesh leg checks per hop when planning in wheelchair mode (stairs often fail).
+_WHEELCHAIR_PLAN_NAVMESH_CONFIRMS = 6
+
+
+@dataclass
+class GuidedRoutePlan:
+    """Fixed corridor / elevator decision from the lightweight graph phase."""
+
+    chain: Optional[ShortcutChainPlan] = None
+    walk_only_vias: List[Point] = field(default_factory=list)
+    corridor_section: Optional[str] = None
+    resolved_corridor_vias: List[Point] = field(default_factory=list)
+    graph_end: Optional[Point] = None
+    has_shortcut: bool = False
+    chain_hops: int = 0
+    graph_distance_m: float = 0.0
+    graph_time_s: float = 0.0
+
+
+def corridor_chain_walkable_on_active_mesh(
+    player_pos: Point,
+    graph_end: Point,
+    walk_vias: List[Point],
+    dest_pos: Point,
+) -> bool:
+    """True when every leg of the walk-only corridor chain exists on the active NavMesh."""
+    from ....scripts.navmesh_shortest_path import navmesh_path_length_cm
+
+    override = _active_navmesh_override()
+    anchors: List[Point] = [
+        (float(player_pos[0]), float(player_pos[1]), float(player_pos[2])),
+    ]
+    for p in walk_vias or []:
+        anchors.append((float(p[0]), float(p[1]), float(p[2])))
+    anchors.append((float(graph_end[0]), float(graph_end[1]), float(graph_end[2])))
+    anchors.append((float(dest_pos[0]), float(dest_pos[1]), float(dest_pos[2])))
+
+    for i in range(len(anchors) - 1):
+        d = navmesh_path_length_cm(
+            anchors[i], anchors[i + 1], navmesh_override=override,
+        )
+        if d is None or d <= 0 or d == float("inf"):
+            return False
+    return True
+
+
+def _evaluate_shortcuts(
+    player_pos: Point,
+    graph_end: Point,
+    *,
+    corridor_section: Optional[str],
+    stage,
+    prefer_shortcuts: bool,
+    max_navmesh_confirms: Optional[int],
+):
+    return evaluate_corridor_shortcut_chain(
+        player_pos,
+        graph_end,
+        navmesh_walk_len_or_inf,
+        corridor_section=corridor_section,
+        stage=stage,
+        prefer_shortcut=prefer_shortcuts,
+        max_navmesh_confirms=max_navmesh_confirms,
+        log_decision=True,
+    )
+
+
+def replan_guided_route_for_wheelchair(
+    player_pos: Point,
+    dest_pos: Point,
+    *,
+    corridor_section: Optional[str] = None,
+    enable_shortcuts: bool = True,
+    speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
+    stage=None,
+) -> Optional[GuidedRoutePlan]:
+    """Phase-1 replan forcing lift evaluation when walk-only stitch failed."""
+    if _active_navmesh_mode() != "wheelchair":
+        return None
+    if not enable_shortcuts:
+        return None
+    print(
+        "[guided_route] Wheelchair phase-2 stitch failed — replanning graph phase "
+        "with lift preference"
+    )
+    return plan_guided_route(
+        player_pos,
+        dest_pos,
+        corridor_section=corridor_section,
+        enable_shortcuts=True,
+        prefer_shortcuts=True,
+        force_lift_eval=True,
+        speed_m_per_s=speed_m_per_s,
+        stage=stage,
+    )
+
+
+def plan_guided_route(
+    player_pos: Point,
+    dest_pos: Point,
+    *,
+    corridor_section: Optional[str] = None,
+    enable_shortcuts: bool = False,
+    prefer_shortcuts: bool = False,
+    force_lift_eval: bool = False,
+    speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
+    stage=None,
+) -> Optional[GuidedRoutePlan]:
+    """Pick corridor vias + elevator chain on the corridor map only (no NavMesh).
+
+    **Seat** (``corridor_section``): graph target is the section terminal
+    (e.g. ``nav_waypoint_P``); walk vias use ``plan_ring_connect_vias`` plus
+    ring arc and upper-bowl branch.  **POI** (no section): same as active
+    ``poi_nav`` / ``quiet_zone_nav`` — ``plan_route_to_position`` to the POI.
+
+    Phase-2 NavMesh adds a shortest-path leg from the terminal to ``dest_pos``.
+    """
+    sec = str(corridor_section).strip() if corridor_section else ""
+    graph_end = corridor_graph_end_point(
+        dest_pos,
+        corridor_section=sec or None,
+        stage=stage,
+    )
+
+    if not enable_shortcuts:
+        from .corridor_shortcut_plan import resolve_corridor_vias_for_graph
+
+        walk_vias = resolve_corridor_vias_for_graph(
+            player_pos,
+            graph_end,
+            corridor_section=sec or None,
+            stage=stage,
+        ) or []
+        if sec and walk_vias:
+            print(
+                f"[guided_route] corridor vias for section {sec}: "
+                f"{len(walk_vias)} waypoints → terminal "
+                f"(graph phase; NavMesh tail to seat)"
+            )
+        graph_distance_cm = _estimate_walk_graph_cm(
+            player_pos, graph_end, walk_vias, sec, stage, speed_m_per_s,
+        )
+        return GuidedRoutePlan(
+            chain=None,
+            walk_only_vias=walk_vias,
+            corridor_section=sec or None,
+            resolved_corridor_vias=walk_vias,
+            graph_end=graph_end,
+            has_shortcut=False,
+            chain_hops=0,
+            graph_distance_m=graph_distance_cm / 100.0,
+            graph_time_s=graph_distance_cm / 100.0 / max(speed_m_per_s, 0.1),
+        )
+
+    wheelchair = _active_navmesh_mode() == "wheelchair"
+    max_confirms = _WHEELCHAIR_PLAN_NAVMESH_CONFIRMS if wheelchair else 0
+
+    if force_lift_eval and wheelchair:
+        chain, walk_vias = _evaluate_shortcuts(
+            player_pos,
+            graph_end,
+            corridor_section=sec or None,
+            stage=stage,
+            prefer_shortcuts=True,
+            max_navmesh_confirms=max_confirms,
+        )
+    else:
+        chain, walk_vias = _evaluate_shortcuts(
+            player_pos,
+            graph_end,
+            corridor_section=sec or None,
+            stage=stage,
+            prefer_shortcuts=prefer_shortcuts,
+            max_navmesh_confirms=max_confirms,
+        )
+
+    if (
+        wheelchair
+        and not force_lift_eval
+        and (chain is None or not chain.hops)
+    ):
+        if not corridor_chain_walkable_on_active_mesh(
+            player_pos, graph_end, walk_vias, dest_pos,
+        ):
+            print(
+                "[guided_route] Wheelchair: graph walk corridor not on wheelchair "
+                "NavMesh — re-evaluating with lift preference"
+            )
+            chain_lift, walk_vias_lift = _evaluate_shortcuts(
+                player_pos,
+                graph_end,
+                corridor_section=sec or None,
+                stage=stage,
+                prefer_shortcuts=True,
+                max_navmesh_confirms=_WHEELCHAIR_PLAN_NAVMESH_CONFIRMS,
+            )
+            if chain_lift is not None and chain_lift.hops:
+                chain, walk_vias = chain_lift, walk_vias_lift
+
+    if sec and walk_vias:
+        print(
+            f"[guided_route] corridor vias for section {sec}: "
+            f"{len(walk_vias)} waypoints → terminal "
+            f"(graph phase; NavMesh tail to seat)"
+        )
+
+    if chain is None or not chain.hops:
+        return _walk_only_plan(
+            player_pos,
+            dest_pos,
+            graph_end,
+            walk_vias,
+            sec,
+            stage,
+            speed_m_per_s,
+        )
+
+    graph_distance_cm = float(chain.total_cost_cm)
+    if graph_distance_cm <= 0:
+        graph_distance_cm = _estimate_walk_graph_cm(
+            player_pos, graph_end, walk_vias, sec, stage, speed_m_per_s,
+        )
+
+    return GuidedRoutePlan(
+        chain=chain,
+        walk_only_vias=[],
+        corridor_section=sec or None,
+        resolved_corridor_vias=walk_vias,
+        graph_end=graph_end,
+        has_shortcut=True,
+        chain_hops=len(chain.hops),
+        graph_distance_m=graph_distance_cm / 100.0,
+        graph_time_s=graph_distance_cm / 100.0 / max(speed_m_per_s, 0.1),
+    )
+
+
+def _walk_only_plan(
+    player_pos: Point,
+    dest_pos: Point,
+    graph_end: Point,
+    walk_vias: List[Point],
+    sec: str,
+    stage,
+    speed_m_per_s: float,
+) -> GuidedRoutePlan:
+    graph_distance_cm = _estimate_walk_graph_cm(
+        player_pos, graph_end, walk_vias, sec, stage, speed_m_per_s,
+    )
+    return GuidedRoutePlan(
+        chain=None,
+        walk_only_vias=walk_vias,
+        corridor_section=sec or None,
+        resolved_corridor_vias=walk_vias,
+        graph_end=graph_end,
+        has_shortcut=False,
+        chain_hops=0,
+        graph_distance_m=graph_distance_cm / 100.0,
+        graph_time_s=graph_distance_cm / 100.0 / max(speed_m_per_s, 0.1),
+    )
+
+
+def _estimate_walk_graph_cm(
+    player_pos: Point,
+    graph_end: Point,
+    walk_vias: List[Point],
+    sec: str,
+    stage,
+    speed_m_per_s: float,
+) -> float:
+    if stage is not None and walk_vias:
+        try:
+            from .corridor_graph_estimate import (
+                estimate_graph_corridor_chain_cm,
+                prepare_graph_context,
+            )
+
+            ctx = prepare_graph_context(stage, player_pos, speed_m_per_s=speed_m_per_s)
+            if ctx is not None:
+                chain = [player_pos] + list(walk_vias) + [graph_end]
+                est = estimate_graph_corridor_chain_cm(
+                    ctx, chain, corridor_section=sec or None,
+                )
+                if est is not None and est > 0:
+                    return float(est)
+        except Exception:
+            pass
+    try:
+        from ..waypoint_router.geom import dist_xz
+
+        total = dist_xz(player_pos, graph_end)
+        return float(total)
+    except Exception:
+        dx = float(graph_end[0]) - float(player_pos[0])
+        dz = float(graph_end[2]) - float(player_pos[2])
+        return (dx * dx + dz * dz) ** 0.5

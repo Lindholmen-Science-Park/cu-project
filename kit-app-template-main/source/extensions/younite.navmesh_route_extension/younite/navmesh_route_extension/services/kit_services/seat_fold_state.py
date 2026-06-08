@@ -177,16 +177,32 @@ def _compute_overrides() -> Tuple[Optional[Dict[int, Tuple[int, int]]], int]:
     return overrides, len(occupied)
 
 
+def _active_fold_overrides() -> Dict[int, int]:
+    """Current fold-priority opinions in ``seat_proto_override``."""
+    prio = seat_proto_override.FOLD_PRIORITY
+    return {
+        idx: proto
+        for idx, (proto, p) in seat_proto_override.get_active_overrides().items()
+        if p == prio
+    }
+
+
 def refresh() -> bool:
     """Recompute occupied → Down overrides and flush via seat_proto_override.
 
     Idempotent — safe to call repeatedly. Silent no-op if crowd not
-    loaded.
+    loaded or fold map unchanged (e.g. duplicate ``seatedCrowdLayoutChanged``
+    from repeated ``scene.loaded`` / ``ui.ready`` on the web).
     """
     overrides, occ_count = _compute_overrides()
     if overrides is None:
         # Crowd payload not loaded yet — defer.
         return False
+
+    desired = {idx: proto for idx, (proto, _prio) in overrides.items()}
+    if desired == _active_fold_overrides():
+        return True
+
     seat_proto_override.set_overrides(
         overrides, clear_priority=seat_proto_override.FOLD_PRIORITY)
     print(f"[SEAT_FOLD] Applied Down-state to {len(overrides)} occupied "

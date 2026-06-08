@@ -1,13 +1,135 @@
-/* Onboarding intro overlay — 4-slide carousel */
+/* Onboarding intro overlay — 3-slide carousel + link-import minimal flow */
+
+/* ── Minimal flow (shared settings link): language card + Saga avatar ── */
+
+.onboarding-overlay--minimal-link {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 0 0 max(16px, env(safe-area-inset-bottom));
+    box-sizing: border-box;
+}
+
+.onboarding-minimal-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    max-width: min(390px, var(--page-max-width-gutter));
+    margin: 0 auto;
+    padding: 0 var(--page-edge-right) 0 var(--page-edge-left);
+    box-sizing: border-box;
+    gap: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    justify-content: flex-end;
+}
+
+.onboarding-minimal-card {
+    flex-shrink: 0;
+    margin-bottom: 8px;
+    padding: 28px 20px 24px;
+    border-radius: 24px;
+    background: #fff;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+}
+
+.onboarding-minimal-heading {
+    margin: 0 0 12px;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+    text-align: center;
+    color: var(--Dark-Purple, #351a84);
+    white-space: pre-line;
+}
+
+.onboarding-minimal-subheading {
+    margin: 0 0 16px;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.35;
+    text-align: center;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.onboarding-language-wrap--minimal {
+    width: 100%;
+    max-width: none;
+}
+
+.onboarding-overlay--minimal-link .cu-lang-dropdown-trigger:focus-visible,
+.onboarding-overlay--minimal-link .cu-lang-dropdown-option:focus-visible {
+    outline-color: var(--Dark-Purple, #351a84);
+}
+
+.onboarding-minimal-avatar-wrap {
+    flex: 1 1 auto;
+    min-height: 120px;
+    max-height: min(48vh, 420px);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.onboarding-minimal-avatar {
+    width: 100%;
+    max-width: 320px;
+    height: 100%;
+    object-fit: contain;
+    object-position: bottom center;
+    user-select: none;
+    pointer-events: none;
+}
+
+.onboarding-cta--minimal-link {
+    flex-shrink: 0;
+    margin-top: 12px;
+    border-radius: 20px;
+    background: var(--Lemon, #dcff7d);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.onboarding-cta--minimal-link:hover {
+    background: #e8ff9a;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18);
+}
+
+.onboarding-cta--minimal-link:active {
+    background: #d0f06e;
+}
+
+.onboarding-cta--minimal-link .onboarding-cta-label {
+    color: var(--Dark-Purple, #351a84);
+    font-weight: 600;
+}
+
+.onboarding-cta--minimal-link:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
 
 .onboarding-overlay {
     position: fixed;
     inset: 0;
     z-index: 10060;
+    display: flex;
+    flex-direction: column;
     background: var(--Dark-Purple, #351a84);
     overflow: hidden;
     touch-action: pan-y;
     -webkit-tap-highlight-color: transparent;
+}
+
+.onboarding-carousel {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
 }
 
 /* ── Carousel track ── */
@@ -144,6 +266,11 @@
     max-width: 340px;
 }
 
+.onboarding-overlay .cu-lang-dropdown-trigger:focus-visible,
+.onboarding-overlay .cu-lang-dropdown-option:focus-visible {
+    outline-color: var(--Lemon, #dcff7d);
+}
+
 /* ── "Start exploring" CTA ── */
 
 .onboarding-cta {
@@ -201,6 +328,7 @@
 /* ── Dot indicators ── */
 
 .onboarding-dots {
+    flex: 0 0 auto;
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -208,6 +336,7 @@
     gap: 24px;
     height: 16px;
     padding: 16px 0 calc(20px + env(safe-area-inset-bottom, 0px));
+    background: #211740d9;
 }
 
 .onboarding-dot {

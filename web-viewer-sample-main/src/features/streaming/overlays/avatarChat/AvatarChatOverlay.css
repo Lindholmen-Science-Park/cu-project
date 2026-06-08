@@ -227,9 +227,10 @@
   background: transparent;
 }
 
-/* Pushes messages to the bottom when few, collapses when many */
+/* Pushes messages to the bottom when few; may shrink when the thread overflows */
 .avatar-chat-messages-spacer {
-  flex: 1 0 0px;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 /* ── Message rows ── */
@@ -762,4 +763,23 @@ p.avatar-chat-bubble-text {
     opacity: 1;
     transform: translateY(-2px);
   }
+}
+
+/* ── Mobile software keyboard (visualViewport shrink) ── */
+
+.avatar-chat--keyboard-open .avatar-chat-panel {
+  padding-top: 8px;
+}
+
+.avatar-chat--keyboard-open .avatar-chat-panel--with-character {
+  padding-top: 8px;
+}
+
+.avatar-chat--keyboard-open .avatar-chat-messages {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 100%);
+}
+
+.avatar-chat--keyboard-open .avatar-chat-input-dock {
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
 }

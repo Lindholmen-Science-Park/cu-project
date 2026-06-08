@@ -51,16 +51,19 @@ Example keys for the NPC `avatar_red`:
 - `interactions.avatar_red.greeting` — bubble greeting
 - `interactions.avatar_red.quickAction_navigate_help` — quick action label
 
-Example keys for icon `icon_ipad`:
-- `interactions.icon_ipad.greeting` — icon bubble greeting
+Example keys for the NPC `avatar_oliv` (greeting-only; no quick actions until chat is enabled):
+- `interactions.avatar_oliv.greeting` — proximity bubble + TTS (not a chat opener while `chatEnabled: false`)
+
+Example keys for icon `icon_ipad` (videobook):
+- `videobook.bubbleLine1` — shared proximity-bubble CTA (frontend only; not in `interactions.json`)
+- `videobook.chapterMenuHint` — shared chapter-menu hint under the title (frontend only)
 - `interactions.icon_ipad.title` — videobook title
-- `interactions.icon_ipad.subtitle` — videobook subtitle
 - `interactions.icon_ipad.chapter_queues` — chapter label
 
 Frontend resolution:
 - `NpcBubbleOverlay.tsx` — `t(cfg.greeting)`
-- `IconBubbleOverlay.tsx` — `t(cfg.greeting)`
-- `VideoBookOverlay.tsx` — `t(entry.title)`, `t(entry.subtitle)`, `t(ch.label)` via a `localizedEntry` memo
+- `IconBubbleOverlay.tsx` — `videobook.bubbleLine1` + per-entry `title` for videobook; `cfg.greeting` only for generic single-line icons
+- `VideoBookOverlay.tsx` — `t(entry.title)`, `videobook.chapterMenuHint`, `t(ch.label)` via a `localizedEntry` memo
 - `ChatContext.tsx` — `t('interactions.avatar_red.greeting')` for the welcome chat config
 
 The `videobook` section in locale files holds UI labels for the videobook player (`videobook.autoplay`, `videobook.settings`).
