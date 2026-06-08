@@ -97,6 +97,7 @@ def terminate_services(services: Sequence[RunningService], grace_s: float = 10.0
             service.process.wait(timeout=remaining_s)
         except subprocess.TimeoutExpired:
             service.process.kill()
+            service.process.wait(timeout=5.0)
 
     for service in services:
         service.output_thread.join(timeout=1.0)

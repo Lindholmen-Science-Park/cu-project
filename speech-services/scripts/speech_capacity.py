@@ -246,7 +246,7 @@ def _error_codes(results: list[dict[str, Any]]) -> dict[str, int]:
     return counts
 
 
-def main() -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run local speech service capacity checks through the gateway.")
     parser.add_argument(
         "--scenario",
@@ -260,7 +260,7 @@ def main() -> int:
     parser.add_argument("--sample", action="append", default=[], help="STT sample in language=/path/audio form.")
     parser.add_argument("--stt-engine", default="whisper", help="STT engine for STT and mixed scenarios.")
     parser.add_argument("--force-language", action="store_true", help="Send explicit language hints to STT.")
-    parser.add_argument("--tts-engine", default="piper", help="TTS engine for tts-only scenario.")
+    parser.add_argument("--tts-engine", default="chatterbox", help="TTS engine for tts-only scenario.")
     parser.add_argument("--tts-language", default="en-US", help="TTS language tag.")
     parser.add_argument(
         "--tts-text",
@@ -274,6 +274,11 @@ def main() -> int:
     parser.add_argument("--tts-resource-port", type=int, help="TTS sidecar port for RAM/VRAM sampling.")
     parser.add_argument("--gpu-baseline-mb", type=int, help="nvidia-smi memory.used value before starting workers.")
     parser.add_argument("--output", type=Path, help="Optional JSON report path, normally under reports/local/.")
+    return parser
+
+
+def main() -> int:
+    parser = build_parser()
     args = parser.parse_args()
     if not args.tts_text:
         args.tts_text = ["Hello from the Goteverse speech service."]
