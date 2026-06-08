@@ -46,14 +46,28 @@ Run the gateway:
 scripts/run_gateway.sh
 ```
 
-Check the skeleton API:
+After the Whisper and Chatterbox runtime profiles, model cache, and local voice
+manifest are present, run the default local stack in one shell:
+
+```bash
+uv run python scripts/run_local_stack.py
+```
+
+The stack runner starts Whisper ASR, Chatterbox TTS, and the gateway as
+separate processes, prefixes their logs, and waits for
+`/speech/v1/health/ready`. Piper is not part of the default stack.
+
+Check the gateway process API:
 
 ```bash
 curl http://127.0.0.1:8088/speech/v1/health/live
-curl http://127.0.0.1:8088/speech/v1/health/ready
 curl http://127.0.0.1:8088/speech/v1/capabilities
 curl http://127.0.0.1:8088/speech/v1/metrics
 ```
+
+`/speech/v1/health/ready` returns `503` until the default ASR and TTS
+sidecars are accepting requests. With the default local stack running it should
+return `200`.
 
 ## Local STT
 
@@ -193,16 +207,23 @@ In another shell, run the gateway:
 scripts/run_gateway.sh
 ```
 
-Smoke-test synthesis through the public gateway:
+Smoke-test default Chatterbox synthesis through the public gateway:
 
 ```bash
 uv run python scripts/tts_smoke.py \
   --text "Hello from the Goteverse speech service." \
   --language en-US \
-  --engine chatterbox \
   --voice-id en-US-guide-chatterbox \
   --format wav \
   --output reports/local/tts-smoke.wav
+```
+
+Run the default TTS plus STT roundtrip smoke:
+
+```bash
+uv run python scripts/speech_roundtrip_smoke.py \
+  --voice-id en-US-guide-chatterbox \
+  --output reports/local/speech-roundtrip-tts.wav
 ```
 
 The public TTS endpoint is:

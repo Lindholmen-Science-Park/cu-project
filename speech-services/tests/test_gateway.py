@@ -102,9 +102,9 @@ def test_ready_health_reports_stub_workers() -> None:
 
     response = client.get("/speech/v1/health/ready")
 
-    assert response.status_code == 200
+    assert response.status_code == 503
     data = response.json()
-    assert data["status"] == "ready"
+    assert data["status"] == "unavailable"
     components = {component["name"]: component for component in data["components"]}
     assert components["asr"]["status"] == "stub"
     assert components["asr"]["models_loaded"] is False
@@ -112,6 +112,19 @@ def test_ready_health_reports_stub_workers() -> None:
     assert components["tts"]["status"] == "stub"
     assert components["tts"]["models_loaded"] is False
     assert components["tts"]["accepting_requests"] is False
+
+
+def test_ready_health_reports_ready_default_workers() -> None:
+    client = TestClient(create_app(_stub_settings(), asr_worker=FakeASRWorker(), tts_worker=FakeTTSWorker()))
+
+    response = client.get("/speech/v1/health/ready")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "ready"
+    components = {component["name"]: component for component in data["components"]}
+    assert components["asr"]["accepting_requests"] is True
+    assert components["tts"]["accepting_requests"] is True
 
 
 def test_capabilities_include_initial_language_and_model_contract() -> None:
@@ -411,6 +424,33 @@ def test_tts_synthesis_routes_explicit_chatterbox_engine() -> None:
     assert response.json()["language"] == "sv-SE"
     assert len(piper.items) == 0
     assert chatterbox.items[0].language == "sv-SE"
+
+
+def test_tts_synthesis_routes_explicit_piper_engine() -> None:
+    piper = FakeTTSWorker(
+        result=SynthesisResult(
+            audio_url="/speech/v1/tts/cache/test.wav",
+            language="en-US",
+            voice_id="en-US-guide-piper",
+            engine="piper",
+            cached=False,
+            duration_ms=700,
+            format="wav",
+        )
+    )
+    chatterbox = FakeTTSWorker()
+    client = TestClient(create_app(_stub_settings(), tts_workers={"piper": piper, "chatterbox": chatterbox}))
+
+    response = client.post(
+        "/speech/v1/tts",
+        json={"text": "Hello", "language": "en-US", "engine": "piper", "format": "wav"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["engine"] == "piper"
+    assert response.json()["voice_id"] == "en-US-guide-piper"
+    assert len(chatterbox.items) == 0
+    assert piper.items[0].engine == "piper"
 
 
 def test_tts_synthesis_rejects_unsupported_language() -> None:

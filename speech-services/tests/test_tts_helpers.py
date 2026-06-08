@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from tts.cache import cache_filename, normalize_tts_format, normalize_tts_text, safe_cache_path
+from tts.engines import normalize_tts_engine
 from tts.languages import normalize_tts_language, to_model_language
 
 
@@ -17,6 +18,12 @@ def test_tts_language_normalization_accepts_supported_primary_or_region_tags() -
 def test_tts_language_normalization_rejects_unsupported_language() -> None:
     with pytest.raises(ValueError, match="de-DE"):
         normalize_tts_language("de-DE")
+
+
+def test_tts_engine_auto_defaults_to_chatterbox() -> None:
+    assert normalize_tts_engine(None) == "chatterbox"
+    assert normalize_tts_engine("auto") == "chatterbox"
+    assert normalize_tts_engine("auto", default="piper") == "piper"
 
 
 def test_tts_cache_filename_is_stable_and_path_safe(tmp_path) -> None:

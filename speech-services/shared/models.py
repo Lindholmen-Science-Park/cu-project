@@ -21,7 +21,7 @@ class ComponentStatus(BaseModel):
 
 
 class ReadyHealthResponse(BaseModel):
-    status: Literal["ready"]
+    status: Literal["ready", "unavailable"]
     service: str
     version: str
     components: list[ComponentStatus]

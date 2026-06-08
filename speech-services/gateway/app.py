@@ -4,7 +4,7 @@ import time
 import uuid
 from typing import Annotated
 
-from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi import FastAPI, File, Form, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 
@@ -199,15 +199,19 @@ def create_app(
         )
 
     @app.get(f"{prefix}/health/ready", response_model=ReadyHealthResponse)
-    async def health_ready(request: Request) -> ReadyHealthResponse:
+    async def health_ready(request: Request, response: Response) -> ReadyHealthResponse:
+        components = [
+            request.app.state.asr_workers[request.app.state.default_asr_engine].status(),
+            request.app.state.tts_workers[request.app.state.default_tts_engine].status(),
+        ]
+        ready = all(component.accepting_requests for component in components)
+        if not ready:
+            response.status_code = 503
         return ReadyHealthResponse(
-            status="ready",
+            status="ready" if ready else "unavailable",
             service=settings.service_name,
             version=settings.version,
-            components=[
-                request.app.state.asr_workers[request.app.state.default_asr_engine].status(),
-                request.app.state.tts_workers[request.app.state.default_tts_engine].status(),
-            ],
+            components=components,
         )
 
     @app.get(f"{prefix}/capabilities", response_model=CapabilitiesResponse)
