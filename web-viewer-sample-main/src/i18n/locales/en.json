@@ -437,7 +437,7 @@
     }
   },
   "interactions": {
-    "avatar_red": {
+    "avatar_saga": {
       "greeting": "Welcome to Scandinavium\nHow can I help?",
       "quickAction_navigate_help": "How do I navigate",
       "quickAction_horseshow_info": "Tell me about Gothenburg Horseshow"

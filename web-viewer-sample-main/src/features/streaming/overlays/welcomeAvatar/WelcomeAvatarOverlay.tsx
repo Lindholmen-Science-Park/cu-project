@@ -23,7 +23,7 @@ interface WelcomeAvatarOverlayProps {
  * Bird's eye -näkymän welcome-avatar ilman puhekuplaa (tervehdys vain chatissa).
  */
 const WelcomeAvatarOverlay: React.FC<WelcomeAvatarOverlayProps> = ({
-    avatarImage = 'red_wave.png',
+    avatarImage = 'saga_wave.png',
     onAvatarPress,
 }) => {
     const { t } = useTranslation();

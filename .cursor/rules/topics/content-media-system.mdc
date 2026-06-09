@@ -297,7 +297,7 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 | `videobook` | `icon_ipad` | `videoUrl`, `chapters`, strings |
 | `coin` | `coin_pois` + registry + POI JSON | placement, `enabled`, `metadata` (fee, elevator ride, …) |
 | `videoTrigger` | `video_trigger_01` | title, description, `source` / `videoId` |
-| `npc` | `avatar_red`, `avatar_oliv` | greetings, quick actions (Oliv: greeting only, `chatEnabled: false`); avatar USD stays engine |
+| `npc` | `avatar_saga`, `avatar_oliv` | greetings, quick actions (Oliv: greeting only, `chatEnabled: false`); avatar USD stays engine |
 | `ambientEmitter` | `sound_emitters.json` (future) | Same manifest family |
 
 ---
@@ -346,7 +346,7 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 |-------|-------------------|-----|
 | `icon_spatial_sound`, `icon_video_360` | Template or `kind_defaults` only | Per-prim placements |
 | `coin_pois` | Template + registry | Per-coin + metadata |
-| `avatar_red` | Avatar asset, voice | Greeting, quick actions |
+| `avatar_saga` | Avatar asset, voice | Greeting, quick actions |
 | `avatar_oliv` | Avatar asset, `avatarPayloadMount`, `chatEnabled` | Greeting only (no chat until enabled) |
 | `icon_ipad` | Defaults | Chapters, video URL, titles |
 | Map markers | spawnPoint, variant, icon | title strings |

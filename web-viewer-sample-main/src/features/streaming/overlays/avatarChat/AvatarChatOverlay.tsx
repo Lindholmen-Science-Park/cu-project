@@ -23,7 +23,7 @@ import {
 import LanguageDropdown from '../../../cu/controls/LanguageDropdown';
 import { SETTINGS_LANGUAGES, settingsLanguageLabel } from '../../../cu/constants';
 import type { SettingsLanguageId } from '../../../cu/types';
-import redAvatarImageUrl from '../../../../../../kit-app-template-main/source/data/Assets/Avatars/red_image.png';
+import sagaAvatarImageUrl from '../../../../../../kit-app-template-main/source/data/Assets/Avatars/saga_image.png';
 import TtsSpeakerIcon from '../TtsSpeakerIcon';
 
 const MAX_WORD_LENGTH = 60;
@@ -173,13 +173,13 @@ export interface AvatarChatConfig {
     avatarImage?: string;
     greeting: string;
     quickActions?: QuickAction[];
-    /** USD prim path of the NPC in the scene (e.g. "/World/Red"). Used to hide the 3D avatar while the chat overlay is open. */
+    /** USD prim path of the NPC in the scene (e.g. "/World/Saga"). Used to hide the 3D avatar while the chat overlay is open. */
     primPath?: string;
     /** Full-body character image shown behind the chat when opened from NPC click (not search). Per-avatar so each NPC can have its own. */
     chatBackgroundImage?: string;
     /**
      * Per-character voice settings for the "Listen" buttons. Keeps a given
-     * avatar consistent across UI languages (e.g. Red sounds female in both
+     * avatar consistent across UI languages (e.g. Saga sounds female in both
      * English and Swedish). Sourced from `interactions.json`'s `npcConfig.voice`
      * on the Kit side — when omitted, the shared TTS layer falls back to the
      * neutral profile (OS default voice for the spoken language).
@@ -233,11 +233,11 @@ const AvatarChatOverlayInner: React.FC = () => {
     const announcedMessageCountRef = useRef<number | null>(null);
     const prevTypingForAnnounceRef = useRef(false);
 
-    const avatarImgUrl = resolveAvatarImage(config.avatarImage) ?? redAvatarImageUrl;
+    const avatarImgUrl = resolveAvatarImage(config.avatarImage) ?? sagaAvatarImageUrl;
     const chatBgUrl = showCharacterBackground
         ? resolveChatBackgroundImage(config.chatBackgroundImage)
         : undefined;
-    const normalizedGreeting = String(config.greeting || '').trim() || t('interactions.avatar_red.greeting');
+    const normalizedGreeting = String(config.greeting || '').trim() || t('interactions.avatar_saga.greeting');
 
     // Seed the greeting into the store if this avatar has no messages yet.
     useEffect(() => {

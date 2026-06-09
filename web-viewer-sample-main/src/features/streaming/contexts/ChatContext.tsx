@@ -13,7 +13,7 @@ import { useVideo360 } from './Video360Context';
 import { resolveInteractionConfigString } from '../utils/cmsLocalizedString';
 
 // NOTE: avatar identity (id, name, image, primPath, chatBackgroundImage,
-// voiceProfile) lives in Kit's `interactions.json` (`avatar_red.npcConfig`).
+// voiceProfile) lives in Kit's `interactions.json` (`avatar_saga.npcConfig`).
 // We mirror just enough here to drive the search-bar "welcome" entry point,
 // which has no real interaction click — without this mirror the search-bar
 // chat would have no avatar config to attach to.
@@ -21,7 +21,7 @@ import { resolveInteractionConfigString } from '../utils/cmsLocalizedString';
 // Voice is mirrored alongside the rest because the search-bar entry path
 // never receives a Kit `avatarChat.open` payload, so without a frontend
 // default the chat falls through to NEUTRAL_VOICE_PROFILE → the OS default
-// voice, which on most machines is male (mismatching Red's character).
+// voice, which on most machines is male (mismatching Saga's character).
 // Whenever Kit *does* send an `avatarChat.open` payload (NPC click path),
 // the parsed payload voice still overrides this default — see line ~88 —
 // so Kit remains the source of truth for runtime voice changes.
@@ -32,11 +32,11 @@ import { resolveInteractionConfigString } from '../utils/cmsLocalizedString';
 // full config to the frontend at scene-ready time, so all avatar identity
 // (name, image, voice, …) is data-driven from Kit instead of hardcoded.
 const WELCOME_AVATAR_CHAT_BASE = {
-    avatarId: 'red' as const,
-    avatarName: 'Red',
-    avatarImage: 'red_image.png',
-    primPath: '/World/Red',
-    chatBackgroundImage: 'red.svg',
+    avatarId: 'saga' as const,
+    avatarName: 'Saga',
+    avatarImage: 'saga_image.png',
+    primPath: '/World/Saga',
+    chatBackgroundImage: 'saga.svg',
     voiceProfile: FEMALE_VOICE_PROFILE,
 };
 
@@ -70,10 +70,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
     const welcomeAvatarChatConfig = useMemo<AvatarChatConfig>(() => ({
         ...WELCOME_AVATAR_CHAT_BASE,
-        greeting: t('interactions.avatar_red.greeting'),
+        greeting: t('interactions.avatar_saga.greeting'),
         quickActions: [
-            { id: 'navigate_help', label: t('interactions.avatar_red.quickAction_navigate_help') },
-            { id: 'horseshow_info', label: t('interactions.avatar_red.quickAction_horseshow_info') },
+            { id: 'navigate_help', label: t('interactions.avatar_saga.quickAction_navigate_help') },
+            { id: 'horseshow_info', label: t('interactions.avatar_saga.quickAction_horseshow_info') },
         ],
     }), [t]);
 
@@ -100,7 +100,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             const voiceProfile = parseVoiceProfile(payload.voice ?? payload.voiceProfile);
 
             if (avatarId === WELCOME_AVATAR_CHAT_BASE.avatarId) {
-                // Red uses the i18n-resolved welcome config (Kit ships i18n
+                // Saga uses the i18n-resolved welcome config (Kit ships i18n
                 // keys for greeting / quickActions), but voice still comes
                 // from the Kit payload so it doesn't get re-duplicated here.
                 ctrl.setAvatarChatConfig({ ...welcomeAvatarChatConfig, voiceProfile });

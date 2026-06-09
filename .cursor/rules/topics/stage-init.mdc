@@ -53,7 +53,7 @@ The **root scene** layer (e.g. `main_scene.usda`) sets **`startTimeCode`**, **`e
 - **Time-sampled** USD (SkelAnimation, many effects, some sky/material clocks) evaluates at **current stage time**. If authored keys **do not cover** the full **[start, end]** range, content **holds** after the last key until time resets or loops.
 - **Streaming viewport** target rate is configured in **`younite.usd_viewer_streaming_base.kit`** (`viewport.defaults.tickRate`, typically **60**); the **web** streamer also requests **60 fps** in `AppStream.tsx`. That is **display/update** rate; **animation phase** still follows **USD time codes** and `timeCodesPerSecond`.
 
-For the **Red** player avatar clip length vs `endTimeCode`, see **`avatar-red-asset.mdc`**.
+For the **Saga** player avatar clip length vs `endTimeCode`, see **`avatar-saga-asset.mdc`**.
 
 ## Late-connecting or re-requesting client
 

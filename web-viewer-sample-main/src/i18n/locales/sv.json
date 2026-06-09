@@ -437,7 +437,7 @@
     }
   },
   "interactions": {
-    "avatar_red": {
+    "avatar_saga": {
       "greeting": "Välkommen till Scandinavium\nHur kan jag hjälpa?",
       "quickAction_navigate_help": "Hur navigerar jag",
       "quickAction_horseshow_info": "Berätta om Gothenburg Horse Show"
