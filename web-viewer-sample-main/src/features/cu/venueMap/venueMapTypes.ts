@@ -3,6 +3,8 @@ export type VenueMapPinType = 'accessible' | 'unisex';
 export interface VenueMapMarker {
     primPath: string;
     poiId: string;
+    /** POI category for sheet info rows — `restroom` today; future amenity types extend Kit collection. */
+    poiType: string;
     pinType: VenueMapPinType;
     worldX: number;
     worldZ: number;

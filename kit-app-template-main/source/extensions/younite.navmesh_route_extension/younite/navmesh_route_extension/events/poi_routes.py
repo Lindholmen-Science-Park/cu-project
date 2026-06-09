@@ -218,20 +218,15 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
             # local rotateXYZ / rotateYXZ via TeleportService.
             spawn_translate, spawn_rotate, _rot_type = tp._read_spawn_point_transform(prim)
             body_yaw_deg = float(spawn_rotate[1])
-            from younite.usd_viewer_stage_core_extension.services.core_services.geo_coordinate_service import (
-                GeoCoordinateService,
-            )
+            tx = float(spawn_translate[0])
+            ty = float(spawn_translate[1])
+            tz = float(spawn_translate[2])
+            # Authored spawn height only — see poi-teleport.mdc (no geo ground snap).
             from younite.navmesh_route_extension.services.kit_services.coin_teleport_guard import (
                 suppress_coins_for_teleport,
             )
 
             with suppress_coins_for_teleport(stage):
-                tx, ty, tz = GeoCoordinateService._snap_scene_xyz(
-                    float(spawn_translate[0]),
-                    float(spawn_translate[1]),
-                    float(spawn_translate[2]),
-                )
-
                 ok = tp.teleport_to_coordinates(
                     tx,
                     ty,

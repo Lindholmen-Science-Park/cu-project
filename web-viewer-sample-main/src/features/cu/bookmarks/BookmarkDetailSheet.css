@@ -1,6 +1,4 @@
-.bkm-detail-host {
-    pointer-events: none;
-}
+/* Layout overrides — z-index / pointer-events live in RestroomWidget.css `.cu-poi-sheet-host`. */
 
 .bkm-detail-sheet__head {
     align-items: flex-start;

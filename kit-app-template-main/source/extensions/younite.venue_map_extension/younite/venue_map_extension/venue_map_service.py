@@ -54,6 +54,7 @@ def collect_restroom_venue_map_markers() -> tuple[dict[str, float] | None, list[
             markers.append({
                 "primPath": prim_path,
                 "poiId": poi_id,
+                "poiType": "restroom",
                 "pinType": pin_type,
                 "worldX": float(pos[0]),
                 "worldZ": float(pos[2]),

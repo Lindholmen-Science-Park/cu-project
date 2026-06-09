@@ -4,28 +4,10 @@ import { resolvePoiLocalizedTitle } from '../../streaming/utils/poiLocalizedTitl
 import PoiSheetHeaderActions from '../bookmarks/PoiSheetHeaderActions';
 import type { BookmarkSaveInput } from '../bookmarks/bookmarkTypes';
 import { useBookmarkSave } from '../bookmarks/BookmarkSaveContext';
-import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
-import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
-import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
 import { parseElevatorRide, type ElevatorRideDestination } from './elevatorRideTypes';
+import PoiMetadataRows from './PoiMetadataRows';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import './PoiInfoCard.css';
-
-const CLEANING_SCHEDULE_I18N: Record<string, string> = {
-    once_daily: 'search.poiCleaningOnceDaily',
-    twice_daily: 'search.poiCleaningTwiceDaily',
-};
-
-function formatFee(fee: unknown, t: (k: string, o?: Record<string, unknown>) => string): string {
-    if (typeof fee !== 'number') return '\u2014';
-    return fee === 0 ? t('search.poiFeeFree') : t('search.poiFeeAmount', { amount: fee });
-}
-
-function formatCleaning(code: unknown, t: (k: string) => string): string {
-    if (typeof code !== 'string') return '\u2014';
-    const key = CLEANING_SCHEDULE_I18N[code];
-    return key ? t(key) : String(code);
-}
 
 export interface PoiInfoCardProps {
     /** POI category — 'restroom' | 'quiet_zone' | 'exit' | future types. Drives which info rows render. */
@@ -99,16 +81,6 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({
         return t('search.findToilet');
     }, [poiType, metadata, t, displayName]);
 
-    const isAccessible = md.is_accessible === true;
-    const fee = md.fee;
-    const cleaning = md.cleaning_schedule;
-    const seats = typeof md.toilet_seats === 'number' ? md.toilet_seats : null;
-
-    const showAccessibility = poiType === 'restroom' || poiType === 'quiet_zone';
-    const showFee = poiType === 'restroom' || poiType === 'quiet_zone';
-    const showCleaning = poiType === 'restroom' || poiType === 'quiet_zone';
-    const showSeats = poiType === 'restroom' && seats !== null;
-
     const elevatorRide = useMemo(
         () => (poiType === 'elevator' ? parseElevatorRide(md) : null),
         [poiType, md],
@@ -149,40 +121,7 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({
                         onClose={onClose}
                     />
                 </div>
-                {(showFee || showAccessibility || showCleaning || showSeats) && (
-                    <div className="cu-poi-info-card__info">
-                        {showFee && (
-                            <div className="cu-poi-info-card__row">
-                                <img src={sheetFeeUrl} alt="" className="cu-poi-info-card__row-icon" width={16} height={16} />
-                                <span className="cu-poi-info-card__row-label">{t('search.toiletInfoFee')}</span>
-                                <span className="cu-poi-info-card__row-value">{formatFee(fee, t)}</span>
-                            </div>
-                        )}
-                        {showAccessibility && (
-                            <div className="cu-poi-info-card__row">
-                                <img src={sheetWheelchairDetailUrl} alt="" className="cu-poi-info-card__row-icon" width={16} height={16} />
-                                <span className="cu-poi-info-card__row-label">{t('search.toiletInfoAccessible')}</span>
-                                <span className="cu-poi-info-card__row-value">
-                                    {isAccessible ? t('search.toiletInfoAccessibleYes') : t('search.toiletInfoAccessibleNo')}
-                                </span>
-                            </div>
-                        )}
-                        {showCleaning && (
-                            <div className="cu-poi-info-card__row">
-                                <img src={sheetSprayUrl} alt="" className="cu-poi-info-card__row-icon" width={16} height={16} />
-                                <span className="cu-poi-info-card__row-label">{t('search.toiletInfoCleaning')}</span>
-                                <span className="cu-poi-info-card__row-value">{formatCleaning(cleaning, t)}</span>
-                            </div>
-                        )}
-                        {showSeats && (
-                            <div className="cu-poi-info-card__row">
-                                <img src={sheetSprayUrl} alt="" className="cu-poi-info-card__row-icon" width={16} height={16} />
-                                <span className="cu-poi-info-card__row-label">{t('search.toiletInfoSeats')}</span>
-                                <span className="cu-poi-info-card__row-value">{seats}</span>
-                            </div>
-                        )}
-                    </div>
-                )}
+                <PoiMetadataRows poiType={poiType} metadata={metadata} variant="card" />
                 {showElevatorRide && elevatorRide && (
                     <div className="cu-poi-info-card__elevator">
                         <h3 className="cu-poi-info-card__elevator-heading">{t('coin.elevatorUse')}</h3>

@@ -14,7 +14,9 @@ Filter and floor footer pills are **placeholders only** (disabled, no logic).
 
 | File | Role |
 |------|------|
-| `VenueMapPanel.tsx` / `.css` | Full-screen dialog, pin + player overlays |
+| `VenueMapPanel.tsx` / `.css` | Full-screen dialog, clickable pins + player overlays |
+| `VenueMapPoiSheet.tsx` | Inline bottom POI sheet (bookmark, directions, teleport, metadata rows) |
+| `venueMapPoiNavigation.ts` | Camera-mode branches → `NavigationContext` + Kit events |
 | `venueMapConfig.ts` | **Single tuning surface** — `VENUE_MAP_CONFIG`, `venueMapTransformRevision()` for HMR |
 | `worldToVenueMap.ts` | World XZ → schematic fractions; `placeVenueMapMarkers()` / `placeVenueMapPlayer()` |
 | `playerMapHeading.ts` | Body+camera look direction → CSS arrow rotation |
@@ -52,6 +54,30 @@ Player (parallel):
 
 Subscribe **before** `sendMessage` in `useVenueMapMarkers` (race on fast Kit response).
 
+### Pin tap → POI sheet
+
+Pins are `<button>` elements (44×44 px touch target). Tap toggles selection and opens **`VenueMapPoiSheet`** inline (`z-index: 10055` above the schematic — not global `MapMarkerPoiSheet`, which sits behind this dialog).
+
+```
+Pin click
+  → selectedPrimPath + VenueMapPoiSheet (RestroomWidget sheet CSS)
+  → PoiMetadataRows (poiType-driven info — shared with PoiInfoCard)
+  → bird-eye only: birdEyePinShowAtPrim on open; birdEyePinDismiss on dismiss
+     (skipped when transitioning to directions — same ref pattern as MapMarkerPoiSheet)
+
+Get directions
+  → FP: handlePoiGetDirections → close venue map → stream play FAB when poi_nav ready
+  → bird-eye: forceActivatePoiRoute (source mapMarker, useNavmeshPoiTeleport) → close venue map
+     → MapMarkerDirectionsPanel → Start navigation
+
+Teleport
+  → handlePoiTeleport (poiTeleport / poiTeleportFromBirdEye) → close venue map
+```
+
+**Escape:** dismiss sheet first, then close the venue map panel.
+
+**Reuse:** `PoiSheetHeaderActions`, `PoiMetadataRows`, `resolvePoiLocalizedTitle`, `NavigationContext` handlers — same contracts as find-toilets / bird-eye restroom list.
+
 ## Kit marker collection
 
 `venue_map_service.collect_restroom_venue_map_markers()`:
@@ -59,6 +85,7 @@ Subscribe **before** `sendMessage` in `useVenueMapMarkers` (race on fast Kit res
 1. **Origin** — seat-bbox centre XZ via `get_seat_positions_bbox_center_xz()` (fallback in config: `VENUE_MAP_DEFAULT_ORIGIN_XZ`).
 2. **Markers** — `discover_pois("restroom_", restroom_data.json)`; include only `is_accessible` or `is_unisex` rows.
 3. **Position** — `resolve_position(stage, prim_path, use_ground=False)` → `worldX` / `worldZ`.
+4. **Payload** — each marker includes `poiType: "restroom"` (for web sheet info rows; future amenity types extend collection).
 
 Reuses navmesh route POI helpers; does **not** duplicate restroom discovery.
 
@@ -98,7 +125,7 @@ Player arrow is **centre**-anchored.
 
 ## WCAG
 
-Dialog: `role="dialog"`, `aria-modal`, `Escape` closes, `useModalAccessibility`, pin `aria-label` via `resolvePoiLocalizedTitle`, `aria-live` for marker load status. Footer placeholders `aria-disabled` with `title` explaining coming soon.
+Dialog: `role="dialog"`, `aria-modal`, layered `Escape` (sheet then panel), `useModalAccessibility` (disabled while sheet open), pin `aria-label` + `aria-pressed` when selected, `focus-visible` on pins, `aria-live` for marker load status. Footer placeholders `aria-disabled` with `title` explaining coming soon.
 
 ## i18n
 
@@ -108,12 +135,12 @@ Dialog: `role="dialog"`, `aria-modal`, `Escape` closes, `useModalAccessibility`,
 
 - Filter by amenity type
 - Multi-floor selector
-- Pin tap → directions / POI sheet
-- Non-restroom amenities on schematic
+- Non-restroom amenities on schematic (marker contract already carries `poiType` + `PoiMetadataRows` per type)
 
 ## Related topics
 
 - `map-markers.mdc` — bird-eye markers (different projection)
 - `poi-data-pipeline.mdc` — `restroom_data.json`
+- `poi-coins.mdc` — `PoiMetadataRows` shared with `PoiInfoCard`
 - `bookmarks.mdc` — same `playerPose` / `lastPlayerPose` source
 - `wcag-accessibility.mdc` — CU overlay patterns

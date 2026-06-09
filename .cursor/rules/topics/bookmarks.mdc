@@ -14,7 +14,7 @@ User-saved places in the Control Unit (CU). **Web-only** — no Kit extension. D
 |------|--------|
 | **Types & storage** | `bookmarkTypes.ts`, `bookmarkStorage.ts`, `useBookmarks.ts`, `useBookmarkReorder.ts` |
 | **Save flow** | `BookmarkSaveContext.tsx`, `SaveBookmarkModal.tsx`, `bookmarkSavePose.ts`, `lastPlayerPose.ts`, `captureStreamThumbnail.ts` |
-| **Navigation** | `bookmarkNavigation.ts` |
+| **Navigation** | `bookmarkNavigation.ts` (uses shared `pinTeleport.ts`, `poiRouteOverlayReset.ts`) |
 | **Browse / edit** | `BookmarksPanel.tsx`, `BookmarkDetailSheet.tsx`, `EditBookmarkModal.tsx`, … |
 
 ## What is stored
@@ -43,7 +43,7 @@ On load, legacy entries with `bodyYawDeg` migrate to `camRotY` in `bookmarkStora
 | Event | Role |
 |-------|------|
 | `playerPose` | ~20 Hz when pose changes: pos, forward, up, body/camera rotation |
-| `pinTeleport` | Restore bookmark with `skipGroundSnap` + `restoreFpView` |
+| `pinTeleport` | Restore bookmark at saved `worldPos` + optional `restoreFpView` |
 
 `PlayerLocationService.update()` is the single USD read per frame (interactions range, `playerPose`, internal `_last_fp_snapshot` for bird-eye `FpStateStore`).
 
@@ -62,7 +62,7 @@ On load, legacy entries with `bodyYawDeg` migrate to `camRotY` in `bookmarkStora
 `BookmarkDetailSheet` reuses `RestroomWidget.css` sheet styles.
 
 - **Get directions**: `worldPos` → `forceActivatePinRoute` (pin route / `poi_nav`).
-- **Teleport**: `pinTeleport` via `bookmarkNavigation.ts` (`skipGroundSnap`, `restoreFpView` when rotation saved).
+- **Teleport**: `pinTeleport` via `bookmarkNavigation.ts` (exact saved coords; `restoreFpView` when rotation saved). No ground snap — unlike bird-eye ad-hoc pins (`snapToGround: true` on `pinTeleport`).
 - **Edit** → `EditBookmarkModal` (rename; delete via dedicated button).
 
 Closes panel on navigation actions so bird-eye / directions UI is visible.

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import venueMapImgUrl from './assets/venue_map.svg';
 import venueMapAccessiblePinUrl from '@icons/venue_map_icons/venue_map_toilet_accessible.svg';
@@ -12,7 +12,8 @@ import { mapHeadingToCssRotation, poseToMapHeadingDeg } from './playerMapHeading
 import { placeVenueMapMarkers, placeVenueMapPlayer } from './worldToVenueMap';
 import { useVenueMapMarkers } from './useVenueMapMarkers';
 import { useVenueMapPlayerLocation } from './useVenueMapPlayerLocation';
-import type { VenueMapPinType } from './venueMapTypes';
+import VenueMapPoiSheet from './VenueMapPoiSheet';
+import type { VenueMapMarker, VenueMapPinType } from './venueMapTypes';
 import './VenueMapPanel.css';
 
 interface VenueMapPanelProps {
@@ -49,18 +50,30 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
     const dialogRef = useRef<HTMLDivElement>(null);
     const { markers, originXz, loading, error } = useVenueMapMarkers(true);
     const playerPose = useVenueMapPlayerLocation(true);
+    const [selectedPrimPath, setSelectedPrimPath] = useState<string | null>(null);
 
-    useModalAccessibility(dialogRef, { enabled: true });
+    const sheetOpen = selectedPrimPath !== null;
+
+    useModalAccessibility(dialogRef, { enabled: !sheetOpen });
+
+    const dismissSheet = useCallback(() => {
+        setSelectedPrimPath(null);
+    }, []);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key !== 'Escape') return;
+            if (selectedPrimPath) {
+                dismissSheet();
+                e.stopPropagation();
+                return;
+            }
             onClose();
             e.stopPropagation();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
+    }, [onClose, selectedPrimPath, dismissSheet]);
 
     const transformRevision = venueMapTransformRevision(VENUE_MAP_CONFIG);
 
@@ -68,6 +81,11 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
         () => placeVenueMapMarkers(markers, VENUE_MAP_CONFIG, originXz),
         [markers, originXz, transformRevision],
     );
+
+    const selectedMarker = useMemo((): VenueMapMarker | null => {
+        if (!selectedPrimPath) return null;
+        return markers.find((m) => m.primPath === selectedPrimPath) ?? null;
+    }, [markers, selectedPrimPath]);
 
     const playerPlacement = useMemo(() => {
         if (!playerPose) return null;
@@ -104,6 +122,16 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
             ? t('venueMap.pinUnisexAria', { name: title })
             : t('venueMap.pinUnisexGeneric');
     };
+
+    const handlePinClick = useCallback((marker: VenueMapMarker, e: React.MouseEvent) => {
+        e.stopPropagation();
+        setSelectedPrimPath((prev) => (prev === marker.primPath ? null : marker.primPath));
+    }, []);
+
+    const handleNavigate = useCallback(() => {
+        setSelectedPrimPath(null);
+        onClose();
+    }, [onClose]);
 
     return (
         <div
@@ -143,20 +171,30 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                         alt=""
                         draggable={false}
                     />
-                    {placements.map(({ marker, xFrac, yFrac }) => (
-                        <img
-                            key={marker.primPath}
-                            className="vm-panel-pin"
-                            src={PIN_ICON_URL[marker.pinType]}
-                            alt=""
-                            aria-label={pinAriaLabel(marker.pinType, marker.metadata)}
-                            style={{
-                                left: `${xFrac * 100}%`,
-                                top: `${yFrac * 100}%`,
-                            }}
-                            draggable={false}
-                        />
-                    ))}
+                    {placements.map(({ marker, xFrac, yFrac }) => {
+                        const isSelected = selectedPrimPath === marker.primPath;
+                        return (
+                            <button
+                                key={marker.primPath}
+                                type="button"
+                                className={`vm-panel-pin${isSelected ? ' vm-panel-pin--selected' : ''}`}
+                                aria-label={pinAriaLabel(marker.pinType, marker.metadata)}
+                                aria-pressed={isSelected}
+                                style={{
+                                    left: `${xFrac * 100}%`,
+                                    top: `${yFrac * 100}%`,
+                                }}
+                                onClick={(e) => handlePinClick(marker, e)}
+                            >
+                                <img
+                                    className="vm-panel-pin-icon"
+                                    src={PIN_ICON_URL[marker.pinType]}
+                                    alt=""
+                                    draggable={false}
+                                />
+                            </button>
+                        );
+                    })}
                     {playerPlacement && (
                         <div
                             className="vm-panel-player-location"
@@ -207,6 +245,14 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                     </span>
                 </div>
             </footer>
+
+            {selectedMarker && (
+                <VenueMapPoiSheet
+                    marker={selectedMarker}
+                    onClose={dismissSheet}
+                    onNavigate={handleNavigate}
+                />
+            )}
 
             <p id="vm-panel-live" className="vm-panel-live" aria-live="polite">
                 {liveStatus}

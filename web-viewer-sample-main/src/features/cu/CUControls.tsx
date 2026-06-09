@@ -13,7 +13,7 @@ import { useCuModalBackgroundInert } from './hooks/useCuModalBackgroundInert';
 
 import { useStream, useNavigation, useControl, useAppUI, useEnvironment } from '../streaming/contexts';
 import { beginViewTransition } from '../streaming/viewTransition';
-import { sendMessage } from '../streaming/messaging';
+import { resetPoiRouteOverlay } from '../streaming/poiRouteOverlayReset';
 import toggleOverviewSvg from '@icons/map-markers/toggleOverview.svg';
 
 const ViewToggleExploreIcon: React.FC = () => (
@@ -196,10 +196,10 @@ const CUControls: React.FC = () => {
         const target = isBirdEye ? 'first_person' : 'bird_eye';
 
         if (isBirdEye) {
-            nav.clearPoiRouteState();
-            ctrl.setBirdEyeRoutePoints(null);
-            try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch {}
-            try { sendMessage('birdEyeRouteClear', {}); } catch {}
+            resetPoiRouteOverlay({
+                clearPoiRouteState: nav.clearPoiRouteState,
+                setBirdEyeRoutePoints: ctrl.setBirdEyeRoutePoints,
+            });
         }
 
         beginViewTransition({
