@@ -31,27 +31,11 @@ function worldDeltaToSvgOffset(
     return { offsetX, offsetY };
 }
 
-function applyScreenOffset(
-    xFrac: number,
-    yFrac: number,
-    config: VenueMapTransformConfig,
-    offset?: { x: number; y: number } | null,
-): { xFrac: number; yFrac: number } {
-    const dx = offset?.x ?? 0;
-    const dy = offset?.y ?? 0;
-    if (dx === 0 && dy === 0) return { xFrac, yFrac };
-    return {
-        xFrac: (xFrac * config.mapWidthSvg + dx) / config.mapWidthSvg,
-        yFrac: (yFrac * config.mapHeightSvg + dy) / config.mapHeightSvg,
-    };
-}
-
 export function worldXzToMapFraction(
     worldX: number,
     worldZ: number,
     config: VenueMapTransformConfig,
     originOverride?: VenueMapOriginXz | null,
-    screenOffset?: { x: number; y: number } | null,
 ): { xFrac: number; yFrac: number } {
     const origin = originOverride ?? config.worldOriginXz;
     const { offsetX, offsetY } = worldDeltaToSvgOffset(
@@ -61,12 +45,10 @@ export function worldXzToMapFraction(
     );
     const svgX = config.mapCenterSvg.x + offsetX;
     const svgY = config.mapCenterSvg.y + offsetY;
-    return applyScreenOffset(
-        svgX / config.mapWidthSvg,
-        svgY / config.mapHeightSvg,
-        config,
-        screenOffset,
-    );
+    return {
+        xFrac: svgX / config.mapWidthSvg,
+        yFrac: svgY / config.mapHeightSvg,
+    };
 }
 
 /** World forward (XZ unit vector) → map-plane offset; used for player arrow heading. */
@@ -89,7 +71,6 @@ export function placeVenueMapMarkers(
             marker.worldZ,
             config,
             originOverride,
-            config.pinOffsetSvg,
         );
         return { marker, xFrac, yFrac };
     });
@@ -102,11 +83,5 @@ export function placeVenueMapPlayer(
     config: VenueMapTransformConfig,
     originOverride?: VenueMapOriginXz | null,
 ): { xFrac: number; yFrac: number } {
-    return worldXzToMapFraction(
-        worldX,
-        worldZ,
-        config,
-        originOverride,
-        config.playerOffsetSvg,
-    );
+    return worldXzToMapFraction(worldX, worldZ, config, originOverride);
 }

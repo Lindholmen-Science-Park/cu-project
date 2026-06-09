@@ -25,10 +25,6 @@ export interface VenueMapTransformConfig {
     layoutRotationDeg?: number;
     /** Mirror placement horizontally in screen space (fixes left/right toilet order vs schematic). */
     layoutMirrorX?: boolean;
-    /** Extra SVG-pixel nudge for toilet pins (screen right/down = +x/+y). */
-    pinOffsetSvg?: { x: number; y: number };
-    /** Extra SVG-pixel nudge for player arrow centre. */
-    playerOffsetSvg?: { x: number; y: number };
 }
 
 export interface VenueMapMarkersResultPayload {

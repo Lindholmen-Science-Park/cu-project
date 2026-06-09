@@ -8,7 +8,6 @@
  * - axis.z: flip world +Z onto screen Y (−1 = north/up on the map).
  * - layoutRotationDeg: extra CW rotation in screen space (90° aligns schematic left entrance with world).
  * - layoutMirrorX: horizontal mirror after rotation (accessible/unisex order vs Figma top row).
- * - pinOffsetSvg / playerOffsetSvg: global screen nudges (not per-pin).
  *
  * Pin anchor: world coord = tip of the triangular pointer (see venue_map_toilet_*.svg viewBox).
  */
@@ -26,14 +25,12 @@ export const VENUE_MAP_DEFAULT_ORIGIN_XZ = { x: 202.5, z: 846.8 };
 export const VENUE_MAP_CONFIG: VenueMapTransformConfig = {
     mapWidthSvg: VENUE_MAP_SVG_WIDTH,
     mapHeightSvg: VENUE_MAP_SVG_HEIGHT,
-    mapCenterSvg: { x: 196, y: 165 },
+    mapCenterSvg: { x: 218, y: 167 },
     worldOriginXz: VENUE_MAP_DEFAULT_ORIGIN_XZ,
     svgUnitsPerWorldUnit: 0.0267,
     axis: { x: 1, z: -1 },
     layoutRotationDeg: 96,
     layoutMirrorX: true,
-    pinOffsetSvg: { x: 22, y: 2 },
-    playerOffsetSvg: { x: 22, y: 2 },
 };
 
 /** useMemo revision when tunable fields change via HMR (config object identity is stable). */
@@ -44,7 +41,5 @@ export function venueMapTransformRevision(config: VenueMapTransformConfig): stri
         svgUnitsPerWorldUnit: config.svgUnitsPerWorldUnit,
         mapCenterSvg: config.mapCenterSvg,
         axis: config.axis,
-        pinOffsetSvg: config.pinOffsetSvg,
-        playerOffsetSvg: config.playerOffsetSvg,
     });
 }

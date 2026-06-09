@@ -69,9 +69,9 @@ Shared pipeline in `worldDeltaToSvgOffset()`:
 1. Delta from origin × `svgUnitsPerWorldUnit` × `axis` (default `z: -1`).
 2. **`layoutRotationDeg`** — clockwise screen-space rotation (tune against twisted schematic).
 3. **`layoutMirrorX`** — horizontal mirror (toilet pin order vs Figma).
-4. `mapCenterSvg` anchor + **screen-pixel** offsets (`pinOffsetSvg` / `playerOffsetSvg`).
+4. `mapCenterSvg` anchor on the schematic (tune for bowl centre vs seat-bbox origin).
 
-Pins and player use the **same** base transform. Heading maps world forward through the same rotation via `worldForwardToMapPlaneOffset()` + `atan2`.
+Pins and player share the **same** transform. Heading maps world forward through the same rotation via `worldForwardToMapPlaneOffset()` + `atan2`.
 
 ### Calibration knobs (`venueMapConfig.ts`)
 
@@ -80,10 +80,9 @@ Pins and player use the **same** base transform. Heading maps world forward thro
 | `layoutRotationDeg` | Primary alignment vs stylised SVG |
 | `layoutMirrorX` | Left/right flip after rotate |
 | `svgUnitsPerWorldUnit` | Scale (lower = less radial stretch) |
-| `mapCenterSvg` | Schematic anchor (≈ field centre) |
-| `pinOffsetSvg` / `playerOffsetSvg` | Global screen nudge (+x right, +y down) |
+| `mapCenterSvg` | Schematic anchor (white-field centre on `venue_map.svg`) |
 
-**HMR:** `venueMapTransformRevision()` lists every tunable field; `VenueMapPanel` useMemos depend on it so rotation/offset edits reposition overlays without reopening the panel.
+**HMR:** `venueMapTransformRevision()` lists every tunable field; `VenueMapPanel` useMemos depend on it so rotation/centre edits reposition overlays without reopening the panel.
 
 ### Pin anchor
 
@@ -94,9 +93,8 @@ Player arrow is **centre**-anchored.
 ## Tuning workflow
 
 1. Set `layoutRotationDeg` + `layoutMirrorX` until pin ring matches schematic.
-2. Adjust `svgUnitsPerWorldUnit` / `mapCenterSvg` if scale or centre drift.
-3. `pinOffsetSvg` global nudge for all toilets.
-4. Match `playerOffsetSvg` (typically same values as pins).
+2. Adjust `svgUnitsPerWorldUnit` for radial scale.
+3. Adjust `mapCenterSvg` for global centre bias (pins and player move together).
 
 ## WCAG
 
