@@ -8,6 +8,7 @@ import type { MapMarkerSheetData } from '../../hooks/navigationHandlers/useMapMa
 import interactivePointerSvg from '@icons/interaction/interactive-pointer.svg';
 import imageAvatarSvg from '@icons/interaction/image-avatar.svg';
 import userLocationSvg from '@icons/map-markers/location_arrow.svg';
+import { USER_LOCATION_ARROW_SVG_OFFSET_DEG } from '../../mapMarkers/userLocationArrow';
 import {
   speakText,
   parseVoiceProfile,
@@ -17,15 +18,6 @@ import {
 import TtsSpeakerIcon from '../TtsSpeakerIcon';
 import { computeVideoContentRect, type ContentRect } from '../overlayUtils';
 import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
-
-/**
- * The location-arrow SVG (Figma export) points ~39.2° counter-clockwise of
- * straight-up in its natural orientation — that's the screen angle between
- * its base→tip axis and the SVG y-axis. Kit emits ``headingDeg`` in CSS
- * rotate() convention (0° = screen-up, CW positive); adding this offset
- * makes the arrow tip align with the published heading.
- */
-const USER_LOCATION_ARROW_SVG_OFFSET_DEG = 39.2;
 
 /**
  * Map raw severity strings (from Kit/interactions.json) to a display label and

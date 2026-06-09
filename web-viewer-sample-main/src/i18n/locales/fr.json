@@ -646,6 +646,22 @@
     "next": "Diapositive suivante",
     "goToSlide": "Aller à la diapositive {{number}}"
   },
+  "venueMap": {
+    "filterBy": "Filtrer",
+    "floors": "Étages",
+    "groundFloor": "RC",
+    "filterComingSoon": "Filtres bientôt disponibles",
+    "floorsComingSoon": "Sélection d'étage bientôt disponible",
+    "loadingMarkers": "Chargement des repères…",
+    "markersEmpty": "Aucune toilette sur la carte — vérifiez que le flux est connecté.",
+    "markersError": "Impossible de charger les repères. Redémarrez le flux et réessayez.",
+    "markersLoaded": "{{count}} équipements sur la carte",
+    "pinAccessibleAria": "Toilettes accessibles, {{name}}",
+    "pinAccessibleGeneric": "Toilettes accessibles",
+    "pinUnisexAria": "Toilettes unisexes, {{name}}",
+    "pinUnisexGeneric": "Toilettes unisexes",
+    "playerLocationAria": "Votre position sur le plan"
+  },
   "bookmarks": {
     "bookmarkAria": "Enregistrer dans les favoris",
     "saveTitle": "Enregistrer dans les favoris",

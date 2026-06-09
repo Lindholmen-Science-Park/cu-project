@@ -2,6 +2,7 @@ import { sendMessage } from '../../messaging';
 import type { InteractionPointDef, InteractionBehavior } from '../../types';
 import type { EventStateSetters } from './types';
 import { showTriggerNotification } from './helpers';
+import { dispatchVenueMapMarkers } from '../../../cu/venueMap/venueMapEventBus';
 
 export function handleInteractionEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'uiInteractionBoxesUpdate') {
@@ -202,6 +203,18 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
                     });
                 }
             }
+        } catch {}
+        return;
+    }
+
+    if (event.event_type === 'venueMapMarkersResult') {
+        try {
+            const p = event.payload || {};
+            dispatchVenueMapMarkers({
+                markers: Array.isArray(p.markers) ? p.markers : [],
+                originXz: p.originXz,
+                error: typeof p.error === 'string' ? p.error : undefined,
+            });
         } catch {}
         return;
     }

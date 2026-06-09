@@ -646,6 +646,22 @@
     "next": "Nästa bild",
     "goToSlide": "Gå till bild {{number}}"
   },
+  "venueMap": {
+    "filterBy": "Filtrera",
+    "floors": "Våningar",
+    "groundFloor": "BV",
+    "filterComingSoon": "Filter kommer snart",
+    "floorsComingSoon": "Våningsval kommer snart",
+    "loadingMarkers": "Laddar kartmarkörer…",
+    "markersEmpty": "Inga toaletter på kartan ännu — kontrollera att strömmen är ansluten.",
+    "markersError": "Kunde inte ladda kartmarkörer. Starta om strömmen och försök igen.",
+    "markersLoaded": "{{count}} bekvämligheter på kartan",
+    "pinAccessibleAria": "Tillgänglig toalett, {{name}}",
+    "pinAccessibleGeneric": "Tillgänglig toalett",
+    "pinUnisexAria": "Unisex-toalett, {{name}}",
+    "pinUnisexGeneric": "Unisex-toalett",
+    "playerLocationAria": "Din position på kartan"
+  },
   "bookmarks": {
     "bookmarkAria": "Spara som bokmärke",
     "saveTitle": "Spara som bokmärke",

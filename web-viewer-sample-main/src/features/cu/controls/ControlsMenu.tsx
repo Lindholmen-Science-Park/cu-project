@@ -29,6 +29,7 @@ import './ControlsMenu.css';
 interface ControlsMenuProps {
     onClose: () => void;
     onOpenBookmarks: () => void;
+    onOpenVenueMap: () => void;
     onOpenSettings: () => void;
     onSwitchToDevMode: () => void;
 }
@@ -36,6 +37,7 @@ interface ControlsMenuProps {
 const ControlsMenu: React.FC<ControlsMenuProps> = ({
     onClose,
     onOpenBookmarks,
+    onOpenVenueMap,
     onOpenSettings,
     onSwitchToDevMode,
 }) => {
@@ -194,7 +196,8 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     };
 
     const handleVenueMapClick = () => {
-        /* Placeholder — venue map UI not wired yet */
+        onOpenVenueMap();
+        closeMenu();
     };
 
     const handleDockSearchInputFocus = () => {

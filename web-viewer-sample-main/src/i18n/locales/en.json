@@ -646,6 +646,22 @@
     "next": "Next slide",
     "goToSlide": "Go to slide {{number}}"
   },
+  "venueMap": {
+    "filterBy": "Filter by",
+    "floors": "Floors",
+    "groundFloor": "GF",
+    "filterComingSoon": "Filters coming soon",
+    "floorsComingSoon": "Floor selection coming soon",
+    "loadingMarkers": "Loading map markers…",
+    "markersEmpty": "No toilets on map yet — check that the stream is connected.",
+    "markersError": "Could not load map markers. Restart the stream and try again.",
+    "markersLoaded": "{{count}} amenities on map",
+    "pinAccessibleAria": "Accessible toilet, {{name}}",
+    "pinAccessibleGeneric": "Accessible toilet",
+    "pinUnisexAria": "Unisex toilet, {{name}}",
+    "pinUnisexGeneric": "Unisex toilet",
+    "playerLocationAria": "Your location on the map"
+  },
   "bookmarks": {
     "bookmarkAria": "Save in bookmarks",
     "saveTitle": "Save in bookmarks",

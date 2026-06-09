@@ -646,6 +646,22 @@
     "next": "Diapositiva siguiente",
     "goToSlide": "Ir a la diapositiva {{number}}"
   },
+  "venueMap": {
+    "filterBy": "Filtrar",
+    "floors": "Plantas",
+    "groundFloor": "PB",
+    "filterComingSoon": "Filtros próximamente",
+    "floorsComingSoon": "Selección de planta próximamente",
+    "loadingMarkers": "Cargando marcadores…",
+    "markersEmpty": "Aún no hay aseos en el mapa — comprueba que la transmisión está conectada.",
+    "markersError": "No se pudieron cargar los marcadores. Reinicia la transmisión e inténtalo de nuevo.",
+    "markersLoaded": "{{count}} servicios en el mapa",
+    "pinAccessibleAria": "Aseo accesible, {{name}}",
+    "pinAccessibleGeneric": "Aseo accesible",
+    "pinUnisexAria": "Aseo unisex, {{name}}",
+    "pinUnisexGeneric": "Aseo unisex",
+    "playerLocationAria": "Tu ubicación en el mapa"
+  },
   "bookmarks": {
     "bookmarkAria": "Guardar en marcadores",
     "saveTitle": "Guardar en marcadores",
