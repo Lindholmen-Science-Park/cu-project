@@ -471,6 +471,174 @@ p.avatar-chat-bubble-text {
   gap: 8px;
 }
 
+/* Language-switch confirm row (Figma: 222×40, 12px gap, 72px pill buttons). */
+.avatar-chat-actions--language-confirm {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 222px;
+  min-height: 44px;
+}
+
+.avatar-chat-lang-confirm-btn {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 72px;
+  min-height: 44px;
+  margin: 0;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  border-radius: 32px;
+  border: 1px solid var(--Dark-Purple, #351a84);
+  background: #ffffff;
+  font-family: Lexend, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--Dark-Purple, #351a84);
+  cursor: pointer;
+  flex: 0 0 auto;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.avatar-chat-lang-confirm-btn__arrow {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--Dark-Purple, #351a84);
+}
+
+.avatar-chat-lang-confirm-btn__label {
+  flex: 0 1 auto;
+  text-align: right;
+}
+
+.avatar-chat-lang-confirm-btn:focus {
+  outline: none;
+}
+
+.avatar-chat-lang-confirm-btn:focus-visible {
+  outline: 2px solid var(--Dark-Purple, #351a84);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .avatar-chat-lang-confirm-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 6%, #ffffff);
+  }
+}
+
+/* Selected Yes after confirm (Figma: inverted fill + lemon label). */
+.avatar-chat-lang-confirm-btn--selected {
+  background: var(--Dark-Purple, #351a84);
+  border-color: var(--Dark-Purple, #351a84);
+  color: var(--Lemon, #dcff7d);
+  cursor: default;
+}
+
+.avatar-chat-lang-confirm-btn--selected .avatar-chat-lang-confirm-btn__arrow {
+  color: var(--Lemon, #dcff7d);
+}
+
+.avatar-chat-lang-confirm-btn:disabled:not(.avatar-chat-lang-confirm-btn--selected) {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Dark-mode assistant bubble: lemon outline pills (match quick-action buttons). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn {
+    background: transparent;
+    border-color: var(--Lemon, #dcff7d);
+    color: var(--Lemon, #dcff7d);
+  }
+
+  :root:not([data-theme='light']) .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn__arrow {
+    color: var(--Lemon, #dcff7d);
+  }
+
+  :root:not([data-theme='light']) .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn:focus-visible {
+    outline-color: var(--Lemon, #dcff7d);
+  }
+
+  @media (hover: hover) {
+    :root:not([data-theme='light']) .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn:hover:not(:disabled) {
+      background: rgba(220, 255, 125, 0.14);
+      border-color: var(--Lemon, #dcff7d);
+      color: var(--Lemon, #dcff7d);
+    }
+  }
+
+  :root:not([data-theme='light']) .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn--selected {
+    background: var(--Lemon, #dcff7d);
+    border-color: var(--Lemon, #dcff7d);
+    color: var(--Dark-Purple, #351a84);
+  }
+
+  :root:not([data-theme='light']) .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn--selected .avatar-chat-lang-confirm-btn__arrow {
+    color: var(--Dark-Purple, #351a84);
+  }
+}
+
+:root[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn,
+body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn {
+  background: transparent;
+  border-color: var(--Lemon, #dcff7d);
+  color: var(--Lemon, #dcff7d);
+}
+
+:root[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn__arrow,
+body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn__arrow {
+  color: var(--Lemon, #dcff7d);
+}
+
+:root[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn:focus-visible,
+body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn:focus-visible {
+  outline-color: var(--Lemon, #dcff7d);
+}
+
+@media (hover: hover) {
+  :root[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn:hover:not(:disabled),
+  body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn:hover:not(:disabled) {
+    background: rgba(220, 255, 125, 0.14);
+    border-color: var(--Lemon, #dcff7d);
+    color: var(--Lemon, #dcff7d);
+  }
+}
+
+:root[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn--selected,
+body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn--selected {
+  background: var(--Lemon, #dcff7d);
+  border-color: var(--Lemon, #dcff7d);
+  color: var(--Dark-Purple, #351a84);
+}
+
+:root[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn--selected .avatar-chat-lang-confirm-btn__arrow,
+body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn--selected .avatar-chat-lang-confirm-btn__arrow {
+  color: var(--Dark-Purple, #351a84);
+}
+
+.avatar-chat-language-picker {
+  margin-top: 4px;
+}
+
+/* Dropdown keeps Figma colours inside assistant bubble (incl. dark-mode bubble text). */
+.avatar-chat-language-picker .Dropdown_Language_LIGHT--chat {
+  color: var(--Dark-Purple, #351a84);
+}
+
 .avatar-chat-action-btn {
   padding: 8px 16px;
   border-radius: 999px;

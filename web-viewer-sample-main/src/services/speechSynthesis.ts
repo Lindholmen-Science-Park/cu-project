@@ -18,7 +18,7 @@
  *
  * 2. **Voice character** (gender, rate, pitch, optional name hint) — driven by
  *    the speaker's `AvatarVoiceProfile`. This keeps a given character (e.g.
- *    Red) consistent across languages: female in English, female in Swedish,
+ *    Saga) consistent across languages: female in English, female in Swedish,
  *    rather than collapsing to whatever the OS happened to ship as the default
  *    voice for that locale.
  *
@@ -66,7 +66,7 @@ export interface AvatarVoiceProfile {
 }
 
 /**
- * Default profile for female-presenting characters (e.g. Red). Mildly slower
+ * Default profile for female-presenting characters (e.g. Saga). Mildly slower
  * + slightly higher pitch matches what NpcBubble / AvatarChat used previously.
  */
 export const FEMALE_VOICE_PROFILE: AvatarVoiceProfile = {

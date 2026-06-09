@@ -18,9 +18,9 @@ CU frontend localization via **i18next** + **react-i18next**. All CU UI strings 
 | `web-viewer-sample-main/src/features/cu/constants.ts` | `SETTINGS_LANGUAGES` with `i18nCode` per language |
 | `web-viewer-sample-main/src/features/cu/controls/SettingsPanel.tsx` | Language selector + `ai.agent.setLanguage` dispatch |
 | `web-viewer-sample-main/src/features/cu/overlays/onboarding/OnboardingOverlay.tsx` | Onboarding language selector (same logic) |
-| `kit-app-template-main/source/data/interactions.json` | Interaction entries — localizable fields contain i18n key references (e.g. `"interactions.avatar_red.greeting"`) |
+| `kit-app-template-main/source/data/interactions.json` | Interaction entries — localizable fields contain i18n key references (e.g. `"interactions.avatar_saga.greeting"`) |
 | `web-viewer-sample-main/src/features/streaming/overlays/interactionBoxes/InteractionBoxesOverlay.tsx` | `resolveLocalized()` — picks `title_{lang}` from Kit payloads (area/object interactions) |
-| `web-viewer-sample-main/src/features/streaming/contexts/ChatContext.tsx` | `welcomeAvatarChatConfig` — translated greeting + quick actions via `t('interactions.avatar_red.*')` |
+| `web-viewer-sample-main/src/features/streaming/contexts/ChatContext.tsx` | `welcomeAvatarChatConfig` — translated greeting + quick actions via `t('interactions.avatar_saga.*')` |
 | `web-viewer-sample-main/src/features/streaming/overlays/avatarChat/AvatarChatOverlay.tsx` | Overrides first message with current translated greeting on language change |
 
 ## How it works
@@ -28,9 +28,9 @@ CU frontend localization via **i18next** + **react-i18next**. All CU UI strings 
 1. **Startup** — `i18n/index.ts` initializes with `fallbackLng: 'en'`. Language detection is disabled (empty `order`/`caches`), so every session starts English.
 2. **Language change** — Dropdown calls `i18n.changeLanguage(code)`. All components using `useTranslation()` / `t()` re-render with the new locale.
 3. **AI API fallback** — `services/aiLanguage.ts` exports `aiLanguageFor(uiLang)` (single source of truth, knows only `en`/`sv`). All outgoing AI request payloads include `language: aiLanguageFor(i18n.language)` (`ai.agent.setLanguage`, `ai.agent.request`, `ai.chat.request`). Incoming `ai.agent.response` messages are tagged with the same lang so the TTS "Listen" button uses the correct voice — see `text-to-speech.mdc`. The UI itself stays in the selected language.
-4. **Interaction strings (i18n key pattern)** — NPC and icon interaction entries in `interactions.json` store **i18n key references** (e.g. `"greeting": "interactions.avatar_red.greeting"`) instead of literal text. Frontend components resolve these via `t(cfg.greeting)`. Translations live in the `"interactions"` section of each locale file.
+4. **Interaction strings (i18n key pattern)** — NPC and icon interaction entries in `interactions.json` store **i18n key references** (e.g. `"greeting": "interactions.avatar_saga.greeting"`) instead of literal text. Frontend components resolve these via `t(cfg.greeting)`. Translations live in the `"interactions"` section of each locale file.
 5. **Area/object interaction strings** — `InteractionBoxesOverlay` still uses the `title_{lang}` fallback pattern via `resolveLocalized()` for area/object interaction payloads. These may be migrated to the i18n key pattern in the future.
-6. **Chat greeting** — `welcomeAvatarChatConfig` in `ChatContext.tsx` is a `useMemo` using `t('interactions.avatar_red.*')` keys. `AvatarChatOverlay` dynamically patches the first displayed message with the current translation.
+6. **Chat greeting** — `welcomeAvatarChatConfig` in `ChatContext.tsx` is a `useMemo` using `t('interactions.avatar_saga.*')` keys. `AvatarChatOverlay` dynamically patches the first displayed message with the current translation.
 
 ## Persistence (currently disabled)
 
@@ -47,9 +47,9 @@ For theme, uncomment the `localStorage` read in `constants.ts` (`getInitialLight
 
 NPC (`npcConfig`) and icon (`iconConfig`) entries in `interactions.json` use i18n key references for all user-facing text. The keys follow the pattern `interactions.<entry_id>.<field>`.
 
-Example keys for the NPC `avatar_red`:
-- `interactions.avatar_red.greeting` — bubble greeting
-- `interactions.avatar_red.quickAction_navigate_help` — quick action label
+Example keys for the NPC `avatar_saga`:
+- `interactions.avatar_saga.greeting` — bubble greeting
+- `interactions.avatar_saga.quickAction_navigate_help` — quick action label
 
 Example keys for the NPC `avatar_oliv` (greeting-only; no quick actions until chat is enabled):
 - `interactions.avatar_oliv.greeting` — proximity bubble + TTS (not a chat opener while `chatEnabled: false`)
@@ -64,7 +64,7 @@ Frontend resolution:
 - `NpcBubbleOverlay.tsx` — `t(cfg.greeting)`
 - `IconBubbleOverlay.tsx` — `videobook.bubbleLine1` + per-entry `title` for videobook; `cfg.greeting` only for generic single-line icons
 - `VideoBookOverlay.tsx` — `t(entry.title)`, `videobook.chapterMenuHint`, `t(ch.label)` via a `localizedEntry` memo
-- `ChatContext.tsx` — `t('interactions.avatar_red.greeting')` for the welcome chat config
+- `ChatContext.tsx` — `t('interactions.avatar_saga.greeting')` for the welcome chat config
 
 The `videobook` section in locale files holds UI labels for the videobook player (`videobook.autoplay`, `videobook.settings`).
 

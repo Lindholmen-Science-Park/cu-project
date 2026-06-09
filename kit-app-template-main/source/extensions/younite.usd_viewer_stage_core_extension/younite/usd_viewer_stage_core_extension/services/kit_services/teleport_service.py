@@ -73,7 +73,7 @@ class TeleportService:
           (matrix→Euler decomposition does not round-trip these reliably,
           which previously broke ``PlayerSpawnPoint_02``).
         * **Nested under another Xform** (e.g. NPC meet point parented under
-          ``/World/Red``): read the **composed world** transform via
+          ``/World/Saga``): read the **composed world** transform via
           ``UsdGeom.XformCache`` so the spawn follows the avatar's
           rotation/translation through USD compose, with no per-frame work.
         """
@@ -122,7 +122,7 @@ class TeleportService:
         """Composed world translate + **body yaw only** for nested spawn prims.
 
         Used only when the spawn is parented somewhere other than ``/World`` (e.g.
-        an NPC meet point under ``/World/Red``). The player rig is upright and
+        an NPC meet point under ``/World/Saga``). The player rig is upright and
         only needs Y-axis body rotation — pitch/roll come from the camera + input
         controller. We compute yaw directly from the spawn's **world forward
         vector** (transform of local ``+Z``), which is robust to the avatar's

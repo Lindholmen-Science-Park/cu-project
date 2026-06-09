@@ -11,7 +11,7 @@ CU "Listen" buttons read out content via the browser **Web Speech API** (`Speech
 | Axis | Driven by | Why |
 |------|-----------|-----|
 | **Voice language** (e.g. `fr-FR`, `sv-SE`) | The language of the *text* being spoken | WCAG 3.1.2 — words must be pronounced with the right phonetic rules. |
-| **Voice character** (gender, rate, pitch, name hint) | `AvatarVoiceProfile` from Kit | Keeps a given avatar consistent across UI languages (Red sounds female in en *and* sv). |
+| **Voice character** (gender, rate, pitch, name hint) | `AvatarVoiceProfile` from Kit | Keeps a given avatar consistent across UI languages (Saga sounds female in en *and* sv). |
 
 Voice gender is a **preference**, not a hard filter — many OSes only ship one voice per locale.
 
@@ -35,8 +35,8 @@ Voice is a **string** (gender shorthand) or **object** (full descriptor) on the 
 ```jsonc
 // NPC: simple gender shorthand
 "npcConfig": {
-  "avatarId": "red",
-  "avatarName": "Red",
+  "avatarId": "saga",
+  "avatarName": "Saga",
   "voice": "female",          // "female" | "male" | "any"
   ...
 }

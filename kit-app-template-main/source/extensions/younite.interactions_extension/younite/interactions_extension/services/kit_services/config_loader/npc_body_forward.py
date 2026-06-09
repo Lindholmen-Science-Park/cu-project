@@ -5,7 +5,7 @@ logical forward for yaw math. The **visible** character may face **−Z** when t
 payload applies a 180° correction (e.g. Blender Z-up wrappers). ``npcConfig``
 uses ``npcSpawnForwardLocalZ`` (±1) to mean "which local axis the **body** faces":
 
-  ``+1`` — RPM / Red style (body forward = anchor +Z); default spawn and face-player.
+  ``+1`` — Saga / RPM style (body forward = anchor +Z); default spawn and face-player.
   ``-1`` — body forward = anchor −Z; spawn along −Z and +180° face-player offset.
 
 Optional ``facePlayerYawOffsetDeg`` overrides the derived face-player offset only.

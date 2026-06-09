@@ -68,4 +68,4 @@ Because the baker only reads definitions at stage load, adding a new area requir
 - **Camera areas** (frustum ground footprints): `.cursor/rules/topics/camera_navmesh_areas.mdc`
 - **Sound areas** (radial ground zones): `.cursor/rules/topics/sound-areas.mdc`
 - **Incidents** (NavMesh-blocking obstacles): `.cursor/rules/topics/incidents.mdc`
-- **Avatar NPC cutout** (runtime `NavMeshVolume` Exclude on `navigation_layer.usda`, POI-style box): `.cursor/rules/topics/avatar-red-asset.mdc` § NavMesh exclusion
+- **Avatar NPC cutout** (runtime `NavMeshVolume` Exclude on `navigation_layer.usda`, POI-style box): `.cursor/rules/topics/avatar-saga-asset.mdc` § NavMesh exclusion

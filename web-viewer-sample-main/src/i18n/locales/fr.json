@@ -437,7 +437,7 @@
     }
   },
   "interactions": {
-    "avatar_red": {
+    "avatar_saga": {
       "greeting": "Bienvenue au Scandinavium\nComment puis-je vous aider ?",
       "quickAction_navigate_help": "Comment naviguer",
       "quickAction_horseshow_info": "Parlez-moi du Gothenburg Horseshow"
@@ -622,7 +622,13 @@
     "voiceInputToggle": "Activer/désactiver la saisie vocale",
     "openChat": "Ouvrir le chat",
     "openChatWithGuide": "Ouvrir le chat avec le guide",
-    "welcomeAvatar": "Avatar de bienvenue"
+    "welcomeAvatar": "Avatar de bienvenue",
+    "languageSwitchConfirm": "Bien sûr, êtes-vous sûr de vouloir passer au {{language}} ?",
+    "languageSwitchDone": "Nous pouvons maintenant parler français.",
+    "languageSwitchYes": "Oui",
+    "languageSwitchNo": "Non",
+    "typing": "{{name}} est en train d'écrire",
+    "messageFrom": "{{name}} a dit : {{text}}"
   },
   "video": {
     "play": "Lire",

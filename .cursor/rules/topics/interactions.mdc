@@ -55,7 +55,7 @@ Key fields:
 User-facing text in `npcConfig` and `iconConfig` entries (greetings, titles, subtitles, quick action labels, chapter labels) are stored as **i18n key references**, not literal text:
 
 ```json
-"greeting": "interactions.avatar_red.greeting",
+"greeting": "interactions.avatar_saga.greeting",
 "title": "interactions.icon_ipad.title",
 "chapters": [{ "id": "queues", "label": "interactions.icon_ipad.chapter_queues", ... }]
 ```
@@ -92,11 +92,11 @@ def Cube "Collider" (
 
 1. User clicks in viewport → web sends `younite.pick.request` with `intent: "pointClick"`
 2. `younite.picking_extension` → PhysX `raycast_closest` → `younite.pick.response` with `hit.primPath`
-3. `InteractionsExtension._on_pick_response` (from `_InteractionEventHandler`) receives the hit path (e.g. `/World/Red/Collider`)
+3. `InteractionsExtension._on_pick_response` (from `_InteractionEventHandler`) receives the hit path (e.g. `/World/Saga/Collider`)
 4. Any pending approach is **cancelled** (new click supersedes)
 5. **Parent-path traversal** walks up the path hierarchy checking `_click_points_by_path`:
-   - `/World/Red/Collider` → not registered
-   - `/World/Red` → matched to `avatar_red__chat` entry (`avatar_oliv` → `avatar_oliv__click` when `chatEnabled: false` — face-player only, no chat)
+   - `/World/Saga/Collider` → not registered
+   - `/World/Saga` → matched to `avatar_saga__chat` entry (`avatar_oliv` → `avatar_oliv__click` when `chatEnabled: false` — face-player only, no chat)
 6. If the entry has `"approach"` config and the player is far: walk the player first, defer actions (see § Approach before action)
 7. Otherwise `ActionHandlerService.execute_onclick()` dispatches the configured actions immediately
 

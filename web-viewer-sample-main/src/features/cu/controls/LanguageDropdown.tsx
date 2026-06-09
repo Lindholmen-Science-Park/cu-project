@@ -5,16 +5,24 @@ import { useTranslation } from 'react-i18next';
 import './LanguageDropdown.css';
 import { SettingsGlobeIcon, SettingsLangCaretIcon } from './settings-icons/SettingsIcons';
 
+export type LanguageDropdownVariant = 'settings' | 'chat';
+
 interface LanguageDropdownProps {
     value: SettingsLanguageId;
     onChange: (id: SettingsLanguageId) => void;
+    /** `settings` = full-size (Settings/Onboarding). `chat` = compact Figma chat-bubble style. */
+    variant?: LanguageDropdownVariant;
 }
 
 /**
  * WCAG 2.1.1 — listbox combobox: Tab reaches trigger and each option when open;
  * ↑/↓ also move highlight. Used in onboarding and settings.
  */
-const LanguageDropdown: React.FC<LanguageDropdownProps> = ({ value, onChange }) => {
+const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
+    value,
+    onChange,
+    variant = 'settings',
+}) => {
     const [open, setOpen] = useState(false);
     const { t } = useTranslation();
     const triggerRef = useRef<HTMLButtonElement>(null);
@@ -159,8 +167,13 @@ const LanguageDropdown: React.FC<LanguageDropdownProps> = ({ value, onChange }) 
         }
     };
 
+    const rootClass =
+        variant === 'chat'
+            ? 'Dropdown_Language_LIGHT Dropdown_Language_LIGHT--chat'
+            : 'Dropdown_Language_LIGHT';
+
     return (
-        <div className="Dropdown_Language_LIGHT">
+        <div className={rootClass}>
             <div
                 ref={anchorRef}
                 className={`cu-lang-dropdown-anchor${open ? ' cu-lang-dropdown-anchor--open' : ''}`}
