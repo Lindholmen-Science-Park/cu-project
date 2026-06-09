@@ -622,7 +622,13 @@
     "voiceInputToggle": "Toggle voice input",
     "openChat": "Open chat",
     "openChatWithGuide": "Open chat with guide",
-    "welcomeAvatar": "Welcome avatar"
+    "welcomeAvatar": "Welcome avatar",
+    "languageSwitchConfirm": "Of course, are you sure you want to switch to {{language}}?",
+    "languageSwitchDone": "Now we can speak English.",
+    "languageSwitchYes": "Yes",
+    "languageSwitchNo": "No",
+    "typing": "{{name}} is typing",
+    "messageFrom": "{{name}} said: {{text}}"
   },
   "video": {
     "play": "Play",

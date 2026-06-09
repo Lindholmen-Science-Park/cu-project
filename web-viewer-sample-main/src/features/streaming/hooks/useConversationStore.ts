@@ -4,6 +4,7 @@ import type { AvatarChatMessage } from '../overlays/avatarChat/AvatarChatOverlay
 export interface ConversationStore {
     getMessages: (avatarId: string) => AvatarChatMessage[];
     addMessage: (avatarId: string, msg: AvatarChatMessage) => void;
+    updateMessage: (avatarId: string, index: number, patch: Partial<AvatarChatMessage>) => void;
     hasConversation: (avatarId: string) => boolean;
     clearConversation: (avatarId: string) => void;
     clearAllConversations: () => void;
@@ -34,6 +35,19 @@ export function useConversationStore(): ConversationStore {
         [],
     );
 
+    const updateMessage = useCallback(
+        (avatarId: string, index: number, patch: Partial<AvatarChatMessage>) => {
+            setStore((prev) => {
+                const msgs = prev[avatarId];
+                if (!msgs || index < 0 || index >= msgs.length) return prev;
+                const nextMsgs = [...msgs];
+                nextMsgs[index] = { ...nextMsgs[index], ...patch };
+                return { ...prev, [avatarId]: nextMsgs };
+            });
+        },
+        [],
+    );
+
     const hasConversation = useCallback(
         (avatarId: string): boolean => {
             const msgs = storeRef.current[avatarId];
@@ -58,5 +72,12 @@ export function useConversationStore(): ConversationStore {
         setStore({});
     }, []);
 
-    return { getMessages, addMessage, hasConversation, clearConversation, clearAllConversations };
+    return {
+        getMessages,
+        addMessage,
+        updateMessage,
+        hasConversation,
+        clearConversation,
+        clearAllConversations,
+    };
 }

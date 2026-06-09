@@ -622,7 +622,13 @@
     "voiceInputToggle": "Växla röstinmatning",
     "openChat": "Öppna chatt",
     "openChatWithGuide": "Öppna chatt med guide",
-    "welcomeAvatar": "Välkomstavatar"
+    "welcomeAvatar": "Välkomstavatar",
+    "languageSwitchConfirm": "Självklart, är du säker på att du vill byta till {{language}}?",
+    "languageSwitchDone": "Nu kan vi prata svenska.",
+    "languageSwitchYes": "Ja",
+    "languageSwitchNo": "Nej",
+    "typing": "{{name}} skriver",
+    "messageFrom": "{{name}} sa: {{text}}"
   },
   "video": {
     "play": "Spela",

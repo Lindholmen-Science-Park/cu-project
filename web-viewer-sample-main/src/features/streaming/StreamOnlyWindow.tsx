@@ -411,15 +411,26 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                 chat.setAvatarAgentTyping(false);
             } else if (evt.event_type === 'ai.agent.response') {
                 chat.setAvatarAgentTyping(false);
+                const proposedAction = p.proposedAction ?? p.proposed_action;
+                if (proposedAction === 'switch_language') {
+                    const text = String(p.text ?? '');
+                    const lang = String(
+                        p.language ?? p.responseLanguage ?? p.response_language ?? aiLanguageFor(i18n.language),
+                    );
+                    chat.conversation.addMessage(avatarId, {
+                        role: 'assistant',
+                        text,
+                        lang,
+                        showLanguagePicker: true,
+                    });
+                    return;
+                }
                 const text = p.text ?? '';
                 if (text) {
-                    // AI replies in the language we asked for in the request.
-                    // Prefer the backend-echoed `language` when present; fall
-                    // back to whatever `aiLanguageFor` mapped the UI to (en/sv
-                    // for now). This drives the "Listen" voice so French/
-                    // Spanish UIs don't try to pronounce English text with a
-                    // French/Spanish voice.
-                    const lang = String(p.language ?? aiLanguageFor(i18n.language));
+                    // Prefer API reply language for TTS; fall back to request/UI mapping.
+                    const lang = String(
+                        p.language ?? p.responseLanguage ?? p.response_language ?? aiLanguageFor(i18n.language),
+                    );
                     chat.conversation.addMessage(avatarId, { role: 'assistant', text, lang });
                 }
             } else if (evt.event_type === 'ai.agent.error') {
@@ -435,7 +446,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
             }
         };
         combinedHandleCustomEvent(handler);
-    }, [combinedHandleCustomEvent, chat, t, i18n.language]);
+    }, [combinedHandleCustomEvent, chat, t, i18n]);
 
     useEffect(() => {
         if (stream.loadingPhase.phase === 'ready') env.setActiveFixedCamera(null);

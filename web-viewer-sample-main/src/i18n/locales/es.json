@@ -622,7 +622,13 @@
     "voiceInputToggle": "Activar/desactivar entrada de voz",
     "openChat": "Abrir chat",
     "openChatWithGuide": "Abrir chat con el guía",
-    "welcomeAvatar": "Avatar de bienvenida"
+    "welcomeAvatar": "Avatar de bienvenida",
+    "languageSwitchConfirm": "Por supuesto, ¿seguro que quieres cambiar a {{language}}?",
+    "languageSwitchDone": "Ahora podemos hablar español.",
+    "languageSwitchYes": "Sí",
+    "languageSwitchNo": "No",
+    "typing": "{{name}} está escribiendo",
+    "messageFrom": "{{name}} dijo: {{text}}"
   },
   "video": {
     "play": "Reproducir",

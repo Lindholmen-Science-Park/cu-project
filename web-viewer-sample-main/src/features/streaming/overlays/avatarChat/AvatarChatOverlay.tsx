@@ -12,14 +12,48 @@ import { useModalAccessibility } from '../../hooks/useModalAccessibility';
 import { useChat, useControl } from '../../contexts';
 import { sendMessage } from '../../messaging';
 import {
+    applyCuLanguageChange,
+    settingsLanguageIdForI18nCode,
+} from '../../../../services/applyCuLanguageChange';
+import {
     speakText,
     type AvatarVoiceProfile,
     type SpeechController,
 } from '../../../../services/speechSynthesis';
+import LanguageDropdown from '../../../cu/controls/LanguageDropdown';
+import { SETTINGS_LANGUAGES, settingsLanguageLabel } from '../../../cu/constants';
+import type { SettingsLanguageId } from '../../../cu/types';
 import redAvatarImageUrl from '../../../../../../kit-app-template-main/source/data/Assets/Avatars/red_image.png';
 import TtsSpeakerIcon from '../TtsSpeakerIcon';
 
 const MAX_WORD_LENGTH = 60;
+
+/** Visible assistant copy for screen-reader status announcements (WCAG 4.1.3). */
+function assistantAnnounceText(m: AvatarChatMessage): string {
+    return (m.languageSwitchConfirmText ?? m.text).trim();
+}
+
+/** Figma language-confirm row: 16×16 left arrow, inherits `currentColor`. */
+function LangConfirmArrowIcon({ className }: { className?: string }) {
+    return (
+        <svg
+            className={className}
+            width={16}
+            height={16}
+            viewBox="0 0 16 16"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden
+            focusable="false"
+        >
+            <path
+                d="M13.333 8H4.276l2.724 2.724a.667.667 0 0 1-.943.943l-3.667-3.667a.667.667 0 0 1 0-.943l3.667-3.667a.667.667 0 1 1 .943.943L4.276 7.333H13.333a.667.667 0 1 1 0 1.334Z"
+                fill="currentColor"
+            />
+        </svg>
+    );
+}
+
 function truncateLongWords(text: string): string {
     return text.replace(/\S+/g, (word) =>
         word.length > MAX_WORD_LENGTH ? word.slice(0, MAX_WORD_LENGTH) + '\u2026' : word
@@ -122,6 +156,15 @@ export interface AvatarChatMessage {
      * the current UI language.
      */
     lang?: string;
+    /** When true, render the in-bubble language picker (switch_language flow). */
+    showLanguagePicker?: boolean;
+    /** Localized "are you sure…" question while confirming a language switch. */
+    languageSwitchConfirmText?: string;
+    /** UI locale used for `languageSwitchConfirmText` (TTS). */
+    languageSwitchConfirmLang?: string;
+    languageSwitchPendingId?: SettingsLanguageId;
+    /** Set after the user taps Yes — keeps confirm row visible with Yes highlighted. */
+    languageSwitchConfirmed?: 'yes';
 }
 
 export interface AvatarChatConfig {
@@ -186,6 +229,9 @@ const AvatarChatOverlayInner: React.FC = () => {
     );
     /** Dark mode: Lemon press — luokka + flushSync, ei pelkkä :active (selain voi jättää :active jumiin). */
     const [pressedQuickActionId, setPressedQuickActionId] = useState<string | null>(null);
+    const [liveAnnouncement, setLiveAnnouncement] = useState('');
+    const announcedMessageCountRef = useRef<number | null>(null);
+    const prevTypingForAnnounceRef = useRef(false);
 
     const avatarImgUrl = resolveAvatarImage(config.avatarImage) ?? redAvatarImageUrl;
     const chatBgUrl = showCharacterBackground
@@ -263,6 +309,41 @@ const AvatarChatOverlayInner: React.FC = () => {
             messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
         }
     }, [messages, typing]);
+
+    // WCAG 4.1.3 — announce new assistant replies and typing without moving focus.
+    useEffect(() => {
+        if (announcedMessageCountRef.current === null) {
+            announcedMessageCountRef.current = messages.length;
+            prevTypingForAnnounceRef.current = typing;
+            return;
+        }
+
+        const prevCount = announcedMessageCountRef.current;
+        if (messages.length > prevCount) {
+            const newMessages = messages.slice(prevCount);
+            const lastAssistant = [...newMessages].reverse().find((m) => m.role === 'assistant');
+            if (lastAssistant) {
+                const text = assistantAnnounceText(lastAssistant);
+                if (text) {
+                    setLiveAnnouncement(
+                        t('avatar.messageFrom', { name: config.avatarName, text }),
+                    );
+                }
+            }
+            announcedMessageCountRef.current = messages.length;
+            prevTypingForAnnounceRef.current = typing;
+            return;
+        }
+
+        if (messages.length < prevCount) {
+            announcedMessageCountRef.current = messages.length;
+        }
+
+        if (typing && !prevTypingForAnnounceRef.current) {
+            setLiveAnnouncement(t('avatar.typing', { name: config.avatarName }));
+        }
+        prevTypingForAnnounceRef.current = typing;
+    }, [messages, typing, t, config.avatarName]);
 
     // Shrink-wrap user bubbles to the width of their longest wrapped line
     useLayoutEffect(() => {
@@ -437,6 +518,65 @@ const AvatarChatOverlayInner: React.FC = () => {
         onQuickAction?.(actionId);
     };
 
+    const currentLanguageId = settingsLanguageIdForI18nCode(i18n.language);
+
+    const handleLanguagePickerChange = useCallback(
+        (messageIndex: number, id: SettingsLanguageId) => {
+            if (id === currentLanguageId) {
+                chat.conversation.updateMessage(config.avatarId, messageIndex, {
+                    languageSwitchConfirmText: undefined,
+                    languageSwitchConfirmLang: undefined,
+                    languageSwitchPendingId: undefined,
+                });
+                return;
+            }
+            const languageName = settingsLanguageLabel(id);
+            chat.conversation.updateMessage(config.avatarId, messageIndex, {
+                languageSwitchConfirmText: t('avatar.languageSwitchConfirm', { language: languageName }),
+                languageSwitchConfirmLang: i18n.language,
+                languageSwitchPendingId: id,
+            });
+        },
+        [chat.conversation, config.avatarId, currentLanguageId, i18n.language, t],
+    );
+
+    const handleLanguageSwitchYes = useCallback(
+        (messageIndex: number) => {
+            const msgs = chat.conversation.getMessages(config.avatarId);
+            const msg = msgs[messageIndex];
+            if (!msg || msg.languageSwitchConfirmed === 'yes') return;
+            const pendingId = msg.languageSwitchPendingId;
+            if (!pendingId) return;
+            const langEntry = SETTINGS_LANGUAGES.find((o) => o.id === pendingId);
+            applyCuLanguageChange(pendingId, i18n);
+            const newI18nCode = langEntry?.i18nCode ?? i18n.language.split('-')[0];
+            const confirmText = msg.languageSwitchConfirmText ?? msg.text;
+            chat.conversation.updateMessage(config.avatarId, messageIndex, {
+                text: confirmText,
+                lang: msg.languageSwitchConfirmLang ?? msg.lang,
+                languageSwitchConfirmed: 'yes',
+            });
+            const successText = i18n.getFixedT(newI18nCode)('avatar.languageSwitchDone');
+            chat.conversation.addMessage(config.avatarId, {
+                role: 'assistant',
+                text: successText,
+                lang: newI18nCode,
+            });
+        },
+        [chat.conversation, config.avatarId, i18n],
+    );
+
+    const handleLanguageSwitchNo = useCallback(
+        (messageIndex: number) => {
+            chat.conversation.updateMessage(config.avatarId, messageIndex, {
+                languageSwitchConfirmText: undefined,
+                languageSwitchConfirmLang: undefined,
+                languageSwitchPendingId: undefined,
+            });
+        },
+        [chat.conversation, config.avatarId],
+    );
+
     const handleBackdropClick = (e: React.MouseEvent) => {
         if (hideBackdrop) return;
         if (sheetRef.current && !sheetRef.current.contains(e.target as Node)) {
@@ -549,8 +689,35 @@ const AvatarChatOverlayInner: React.FC = () => {
                 >
                     <div className={`avatar-chat-panel${showCharacterBackground ? ' avatar-chat-panel--with-character' : ''}`}>
                         <div ref={messagesContainerRef} className="avatar-chat-messages">
+                            <div
+                                className="sr-only"
+                                role="status"
+                                aria-live="polite"
+                                aria-atomic="true"
+                            >
+                                {liveAnnouncement}
+                            </div>
                             <div className="avatar-chat-messages-spacer" />
-                            {messages.map((m, i) => (
+                            {messages.map((m, i) => {
+                                const confirmText = m.languageSwitchConfirmText;
+                                const showLanguageSwitchUi = Boolean(m.showLanguagePicker);
+                                const showConfirmButtons =
+                                    showLanguageSwitchUi && Boolean(confirmText);
+                                const showPicker =
+                                    showLanguageSwitchUi && !confirmText;
+                                const yesSelected = m.languageSwitchConfirmed === 'yes';
+                                const displayText = confirmText ?? m.text;
+                                const displayLang = confirmText
+                                    ? (m.languageSwitchConfirmLang ?? m.lang)
+                                    : m.lang;
+                                const confirmTextId = `avatar-chat-lang-confirm-${i}`;
+                                const confirmLabels = confirmText
+                                    ? i18n.getFixedT(
+                                          m.languageSwitchConfirmLang ?? i18n.language,
+                                      )
+                                    : t;
+
+                                return (
                                 <div key={i} className={`avatar-chat-msg ${m.role}`}>
                                     {m.role === 'assistant' && showPortrait(i) && avatarImgUrl ? (
                                         <AvatarPortrait
@@ -566,7 +733,12 @@ const AvatarChatOverlayInner: React.FC = () => {
                                             {m.role === 'assistant' ? (
                                                 <>
                                                     <div className="avatar-chat-bubble-head">
-                                                        <p className="avatar-chat-bubble-text">{m.text}</p>
+                                                        <p
+                                                            id={showConfirmButtons ? confirmTextId : undefined}
+                                                            className="avatar-chat-bubble-text"
+                                                        >
+                                                            {displayText}
+                                                        </p>
                                                         {!m.isError && (
                                                             <button
                                                                 type="button"
@@ -578,12 +750,62 @@ const AvatarChatOverlayInner: React.FC = () => {
                                                                 title={t('avatar.listen')}
                                                                 aria-label={t('avatar.listen')}
                                                                 aria-pressed={ttsPlayingMessageIndex === i}
-                                                                onClick={() => handleListenClick(m.text, i, m.lang)}
+                                                                onClick={() =>
+                                                                    handleListenClick(displayText, i, displayLang)
+                                                                }
                                                             >
                                                                 <TtsSpeakerIcon className="avatar-chat-speaker-icon" />
                                                             </button>
                                                         )}
                                                     </div>
+                                                    {showConfirmButtons ? (
+                                                        <div
+                                                            role="group"
+                                                            aria-labelledby={confirmTextId}
+                                                            className="avatar-chat-actions avatar-chat-actions--in-bubble avatar-chat-actions--language-confirm"
+                                                        >
+                                                            <button
+                                                                type="button"
+                                                                className={`avatar-chat-lang-confirm-btn${
+                                                                    yesSelected
+                                                                        ? ' avatar-chat-lang-confirm-btn--selected'
+                                                                        : ''
+                                                                }`}
+                                                                aria-describedby={confirmTextId}
+                                                                aria-pressed={yesSelected}
+                                                                disabled={yesSelected}
+                                                                onClick={() => handleLanguageSwitchYes(i)}
+                                                            >
+                                                                <LangConfirmArrowIcon className="avatar-chat-lang-confirm-btn__arrow" />
+                                                                <span className="avatar-chat-lang-confirm-btn__label">
+                                                                    {confirmLabels('avatar.languageSwitchYes')}
+                                                                </span>
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className="avatar-chat-lang-confirm-btn"
+                                                                aria-describedby={confirmTextId}
+                                                                disabled={yesSelected}
+                                                                onClick={() => handleLanguageSwitchNo(i)}
+                                                            >
+                                                                <LangConfirmArrowIcon className="avatar-chat-lang-confirm-btn__arrow" />
+                                                                <span className="avatar-chat-lang-confirm-btn__label">
+                                                                    {confirmLabels('avatar.languageSwitchNo')}
+                                                                </span>
+                                                            </button>
+                                                        </div>
+                                                    ) : null}
+                                                    {showPicker ? (
+                                                        <div className="avatar-chat-actions avatar-chat-actions--in-bubble avatar-chat-language-picker">
+                                                            <LanguageDropdown
+                                                                variant="chat"
+                                                                value={currentLanguageId}
+                                                                onChange={(id) =>
+                                                                    handleLanguagePickerChange(i, id)
+                                                                }
+                                                            />
+                                                        </div>
+                                                    ) : null}
                                                     {m.quickActions && m.quickActions.length > 0 ? (
                                                         <div className="avatar-chat-actions avatar-chat-actions--in-bubble">
                                                             {m.quickActions.map(qa => (
@@ -642,7 +864,8 @@ const AvatarChatOverlayInner: React.FC = () => {
                                         </div>
                                     </div>
                                 </div>
-                            ))}
+                                );
+                            })}
                             {typing && (
                                 <div className="avatar-chat-msg assistant">
                                     {avatarImgUrl ? (

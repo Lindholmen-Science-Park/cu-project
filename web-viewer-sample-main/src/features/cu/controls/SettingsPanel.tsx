@@ -18,8 +18,7 @@ import LanguageDropdown from './LanguageDropdown';
 import ExportSettingsModal from './ExportSettingsModal';
 import { ThemeCloudSunIcon, ThemeMoonIcon } from '../ThemeAppearanceIcons';
 import { useTranslation } from 'react-i18next';
-import { sendMessage } from '../../streaming/messaging';
-import { aiLanguageFor } from '../../../services/aiLanguage';
+import { applyCuLanguageChange } from '../../../services/applyCuLanguageChange';
 import {
     SettingsAboutChevronIcon,
     SettingsEnvTrackDotIcon,
@@ -142,12 +141,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
     const handleLanguageChange = useCallback(
         (id: SettingsLanguageId) => {
             setSettingsLanguage(id);
-            const lang = SETTINGS_LANGUAGES.find((o) => o.id === id);
-            sendMessage('ai.agent.setLanguage', { language: aiLanguageFor(lang?.i18nCode) });
-            if (lang?.i18nCode) {
-                i18n.changeLanguage(lang.i18nCode);
-                persist(CU_SETTINGS_LANGUAGE_KEY, lang.i18nCode);
-            }
+            applyCuLanguageChange(id, i18n);
         },
         [i18n],
     );

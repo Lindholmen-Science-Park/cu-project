@@ -35,12 +35,24 @@ All events use Events 2.0 (`carb.eventdispatcher`). Outbound events are register
 |-------|-----------|---------|-------------|
 | `ai.agent.request` | Web → Kit | `{ text, avatarId, [quickActionId] }` | User sends a message |
 | `ai.agent.typing` | Kit → Web | `{ avatarId, sessionId }` | API call started, show typing indicator |
-| `ai.agent.response` | Kit → Web | `{ avatarId, sessionId, text, language, results[], [meta] }` | Successful API response — `language` is the code (`"en"`/`"sv"`) we asked the API to reply in; the frontend uses it to pick the matching TTS voice on the per-message "Listen" button so e.g. a Swedish reply is read with the Swedish voice |
+| `ai.agent.response` | Kit → Web | `{ avatarId, sessionId, text, language, results[], [proposedAction, actionPayload, meta] }` | Successful API response — `language` is the reply language for TTS (API `response_language` when present, else request language). When `proposedAction` is `"switch_language"`, the frontend shows API `text` verbatim plus the in-chat `LanguageDropdown` instead of auto-switching |
 | `ai.agent.error` | Kit → Web | `{ avatarId, sessionId, text, errorType }` | API call failed |
 | `ai.agent.done` | Kit → Web | `{ avatarId, sessionId }` | Request complete (always sent, after response or error) |
 
 | `avatarPrim.hide` | Web → Kit | `{ primPath }` | Hide the NPC prim in the scene (chat opened via avatar click) |
 | `avatarPrim.show` | Web → Kit | `{ primPath }` | Show the NPC prim again (chat closed) |
+
+### `switch_language` proposed action
+
+When the API returns `proposed_action: "switch_language"`, Kit forwards `proposedAction` + `actionPayload` on `ai.agent.response`. The web frontend:
+
+1. Displays the API's `response_text` verbatim plus the shared **`LanguageDropdown`** (`variant="chat"`), initially showing the **current UI language**.
+2. When the user picks a **different** language: bubble copy switches to i18n `avatar.languageSwitchConfirm` and **Yes / No** buttons appear (dropdown hidden). Confirm copy + button labels are pinned to the pre-switch UI locale (`languageSwitchConfirmLang` on the stored message).
+3. **Yes** applies `applyCuLanguageChange`, keeps the confirm bubble in chat with **Yes highlighted** (`languageSwitchConfirmed: 'yes'`, `aria-pressed`), and appends a **new** assistant message with i18n `avatar.languageSwitchDone` in the target locale. `showLanguagePicker` stays true on the confirm message so the resolved row survives chat close/reopen.
+4. **No** clears confirm state on the message and returns to the dropdown step without changing the app language.
+5. Does **not** apply a language change on dropdown selection alone, and does **not** show Yes/No until step 2.
+
+**WCAG**: reuses `LanguageDropdown` listbox pattern; confirm row is `role="group"` + `aria-labelledby`; Yes uses `aria-pressed` when selected (not color-only). See `wcag-accessibility.mdc`.
 
 **Reserved for future use** (not yet implemented):
 - `ai.agent.command` — AI instructs Kit to perform an action (e.g. teleport)

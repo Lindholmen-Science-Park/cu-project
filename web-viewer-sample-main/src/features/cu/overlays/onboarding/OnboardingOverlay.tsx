@@ -5,11 +5,9 @@ import { SETTINGS_LANGUAGES } from '../../constants';
 import LanguageDropdown from '../../controls/LanguageDropdown';
 import aLetterSvg from '@icons/map-markers/a_letter.svg';
 import girlAvt2Url from '@icons/onboarding/girl-avt2.svg';
-import { CU_SETTINGS_LANGUAGE_KEY } from '../../constants';
 import { useTranslation } from 'react-i18next';
-import { sendMessage } from '../../../streaming/messaging';
 import { useAppUI } from '../../../streaming/contexts';
-import { aiLanguageFor } from '../../../../services/aiLanguage';
+import { applyCuLanguageChange } from '../../../../services/applyCuLanguageChange';
 import './OnboardingOverlay.css';
 
 import screen1Url from '@icons/chat/backgrounds/screen1.png';
@@ -46,16 +44,7 @@ const OnboardingOverlay: React.FC = () => {
 
     const handleLanguageChange = useCallback((id: SettingsLanguageId) => {
         setLanguage(id);
-        const lang = SETTINGS_LANGUAGES.find((o) => o.id === id);
-        sendMessage('ai.agent.setLanguage', { language: aiLanguageFor(lang?.i18nCode) });
-        if (lang?.i18nCode) {
-            i18n.changeLanguage(lang.i18nCode);
-            try {
-                window.localStorage.setItem(CU_SETTINGS_LANGUAGE_KEY, lang.i18nCode);
-            } catch {
-                /* ignore */
-            }
-        }
+        applyCuLanguageChange(id, i18n);
     }, [i18n]);
 
     const handleDone = useCallback(() => {

@@ -371,3 +371,161 @@ button.cu-lang-dropdown-option {
     filter: none !important;
     box-shadow: none !important;
 }
+
+/* ------------------------------------------------------------------ */
+/* Chat variant — compact in-bubble language picker (avatar chat)      */
+/* ------------------------------------------------------------------ */
+
+.Dropdown_Language_LIGHT--chat {
+    width: 100%;
+    max-width: 222px;
+    /* Isolate from assistant-bubble `color: off-white` in dark mode. */
+    color: var(--Dark-Purple, #351a84);
+}
+
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-trigger {
+    gap: 10px;
+    min-height: 44px;
+    height: auto;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid #2117404d;
+    background: var(--Lighter-Purple, #d8cfff);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    box-shadow: none;
+}
+
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-trigger:hover {
+    border-color: #21174066;
+    background: var(--Lighter-Purple, #d8cfff);
+    filter: brightness(0.98);
+}
+
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-trigger-main {
+    gap: 8px;
+}
+
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-globe {
+    width: 13px;
+    height: 13px;
+    color: var(--Dark-Purple, #351a84);
+}
+
+/* Trigger only: pill sits next to label (Figma). List options keep space-between below. */
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-trigger .cu-lang-dropdown-value-row {
+    justify-content: flex-start;
+    flex: 0 1 auto;
+    gap: 6px;
+}
+
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-trigger .cu-lang-dropdown-code {
+    min-width: 19px;
+    min-height: 16px;
+    padding: 2px 4px;
+    border-radius: 4px;
+    border: none;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    background: var(--Medium-Purple, #5421cc);
+    color: var(--Off-white, #f6f6f6);
+}
+
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-caret {
+    width: 14px;
+    height: auto;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-anchor--open {
+    border-radius: 8px;
+    border: 1px solid #2117404d;
+    background: var(--Lighter-Purple, #d8cfff);
+    box-shadow: 0 8px 24px rgba(33, 23, 64, 0.12);
+    overflow: hidden;
+}
+
+/* Closed-state trigger border must not persist when open (chat rules sit later in file). */
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger {
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    filter: none;
+    padding: 10px 12px 6px;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger:hover,
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger:focus-visible {
+    border: none;
+    background: transparent;
+    filter: none;
+    color: var(--Dark-Purple, #351a84);
+}
+
+/* Keep header EN pill when open (not inherited from assistant bubble text colour). */
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger .cu-lang-dropdown-code {
+    background: var(--Medium-Purple, #5421cc);
+    color: var(--Off-white, #f6f6f6);
+    border: none;
+}
+
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger .cu-lang-dropdown-globe,
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger .cu-lang-dropdown-caret {
+    color: var(--Dark-Purple, #351a84);
+}
+
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-anchor--open .cu-lang-dropdown-list {
+    padding: 4px 8px 8px;
+    gap: 8px;
+}
+
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-option {
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-option:not(.cu-lang-dropdown-option--selected) {
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    background: transparent;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-option--selected {
+    border: none;
+    box-shadow: none;
+    background: var(--Dark-Purple, #351a84);
+    color: var(--Off-white, #f6f6f6);
+}
+
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-option--selected:hover {
+    border: none;
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 90%, #ffffff);
+    color: var(--Off-white, #f6f6f6);
+}
+
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-option .cu-lang-dropdown-code {
+    min-width: 19px;
+    min-height: 16px;
+    padding: 2px 4px;
+    border-radius: 4px;
+    border: none;
+    font-size: 10px;
+}
+
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-option:not(.cu-lang-dropdown-option--selected) .cu-lang-dropdown-code {
+    background: var(--Medium-Purple, #5421cc);
+    color: var(--Off-white, #f6f6f6);
+}
+
+.Dropdown_Language_LIGHT--chat .cu-lang-dropdown-option--selected .cu-lang-dropdown-code {
+    background: var(--Lighter-Purple, #d8cfff);
+    color: var(--Medium-Purple, #5421cc);
+    border: none;
+}
