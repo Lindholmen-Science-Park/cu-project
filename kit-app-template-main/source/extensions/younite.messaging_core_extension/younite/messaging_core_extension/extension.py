@@ -131,6 +131,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             "devLocaleJsonWriteResult",
             # Live GTFS-RT transit overlay (dev kit)
             "transitLiveOverlayStatus",
+            # CU static venue map (xform-resolved POI pins)
+            "venueMapMarkersResult",
         ]
         try:
             register_outbound_events(outbound_events)

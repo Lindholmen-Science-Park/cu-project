@@ -5,6 +5,7 @@ import SettingsPanel from './controls/SettingsPanel';
 import PeoplePanel from './controls/PeoplePanel';
 import ControlsMenu from './controls/ControlsMenu';
 import BookmarksPanel from './bookmarks/BookmarksPanel';
+import VenueMapPanel from './venueMap/VenueMapPanel';
 import { SettingsMenuListIcon } from './controls/settings-icons/SettingsIcons';
 import './CUControls.css';
 import '../streaming/DarkMode.css';
@@ -54,11 +55,13 @@ const CUControls: React.FC = () => {
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
     const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
     const [isBookmarksPanelOpen, setIsBookmarksPanelOpen] = useState(false);
+    const [isVenueMapPanelOpen, setIsVenueMapPanelOpen] = useState(false);
 
     const hideCuChrome =
         appUI.streamNavOverlayActive || nav.restroomWidgetOpen || nav.quietZoneWidgetOpen;
 
-    const cuModalOpen = isPeopleOpen || isMenuOpen || isSettingsPanelOpen || isBookmarksPanelOpen;
+    const cuModalOpen =
+        isPeopleOpen || isMenuOpen || isSettingsPanelOpen || isBookmarksPanelOpen || isVenueMapPanelOpen;
     useCuModalBackgroundInert(cuModalOpen);
 
     useEffect(() => {
@@ -68,12 +71,14 @@ const CUControls: React.FC = () => {
             setIsPeopleOpen(false);
             setIsSettingsPanelOpen(false);
             setIsBookmarksPanelOpen(false);
+            setIsVenueMapPanelOpen(false);
         };
         const onReopen = () => {
             setIsMenuOpen(false);
             setIsPeopleOpen(false);
             setIsSettingsPanelOpen(false);
             setIsBookmarksPanelOpen(false);
+            setIsVenueMapPanelOpen(false);
             requestAnimationFrame(() => setIsMenuOpen(true));
         };
         window.addEventListener('cu-controls-toggle-menu', onToggle);
@@ -81,6 +86,7 @@ const CUControls: React.FC = () => {
         const onOpenWorldSettings = () => {
             setIsSettingsPanelOpen(false);
             setIsBookmarksPanelOpen(false);
+            setIsVenueMapPanelOpen(false);
             setIsMenuOpen(false);
             setIsPeopleOpen(true);
         };
@@ -97,6 +103,7 @@ const CUControls: React.FC = () => {
             setIsMenuOpen(false);
             setIsSettingsPanelOpen(false);
             setIsBookmarksPanelOpen(false);
+            setIsVenueMapPanelOpen(false);
             setIsPeopleOpen(false);
         }
     }, [hideCuChrome]);
@@ -108,6 +115,7 @@ const CUControls: React.FC = () => {
         if (isPeopleOpen) setIsPeopleOpen(false);
         setIsSettingsPanelOpen(false);
         setIsBookmarksPanelOpen(false);
+        setIsVenueMapPanelOpen(false);
     };
 
     const togglePeople = () => {
@@ -115,6 +123,7 @@ const CUControls: React.FC = () => {
         if (isMenuOpen) setIsMenuOpen(false);
         setIsSettingsPanelOpen(false);
         setIsBookmarksPanelOpen(false);
+        setIsVenueMapPanelOpen(false);
     };
 
     const closeMenu = () => setIsMenuOpen(false);
@@ -123,6 +132,7 @@ const CUControls: React.FC = () => {
         setIsPeopleOpen(false);
         setIsSettingsPanelOpen(true);
         setIsBookmarksPanelOpen(false);
+        setIsVenueMapPanelOpen(false);
         setIsMenuOpen(false);
     };
 
@@ -130,6 +140,15 @@ const CUControls: React.FC = () => {
         setIsPeopleOpen(false);
         setIsBookmarksPanelOpen(true);
         setIsSettingsPanelOpen(false);
+        setIsVenueMapPanelOpen(false);
+        setIsMenuOpen(false);
+    };
+
+    const openVenueMapPanel = () => {
+        setIsPeopleOpen(false);
+        setIsVenueMapPanelOpen(true);
+        setIsSettingsPanelOpen(false);
+        setIsBookmarksPanelOpen(false);
         setIsMenuOpen(false);
     };
 
@@ -137,9 +156,12 @@ const CUControls: React.FC = () => {
 
     const closeBookmarksPanel = () => setIsBookmarksPanelOpen(false);
 
+    const closeVenueMapPanel = () => setIsVenueMapPanelOpen(false);
+
     const closeSettingsAndOpenControlsMenu = () => {
         setIsSettingsPanelOpen(false);
         setIsBookmarksPanelOpen(false);
+        setIsVenueMapPanelOpen(false);
         setIsPeopleOpen(false);
         setIsMenuOpen(true);
     };
@@ -147,6 +169,15 @@ const CUControls: React.FC = () => {
     const closeBookmarksAndOpenControlsMenu = () => {
         setIsBookmarksPanelOpen(false);
         setIsSettingsPanelOpen(false);
+        setIsVenueMapPanelOpen(false);
+        setIsPeopleOpen(false);
+        setIsMenuOpen(true);
+    };
+
+    const closeVenueMapAndOpenControlsMenu = () => {
+        setIsVenueMapPanelOpen(false);
+        setIsSettingsPanelOpen(false);
+        setIsBookmarksPanelOpen(false);
         setIsPeopleOpen(false);
         setIsMenuOpen(true);
     };
@@ -156,6 +187,7 @@ const CUControls: React.FC = () => {
         setIsPeopleOpen(false);
         setIsSettingsPanelOpen(false);
         setIsBookmarksPanelOpen(false);
+        setIsVenueMapPanelOpen(false);
         setMode('dev');
     };
 
@@ -258,6 +290,7 @@ const CUControls: React.FC = () => {
                 <ControlsMenu
                     onClose={closeMenu}
                     onOpenBookmarks={openBookmarksPanel}
+                    onOpenVenueMap={openVenueMapPanel}
                     onOpenSettings={openSettingsPanel}
                     onSwitchToDevMode={switchToDevMode}
                 />
@@ -274,6 +307,13 @@ const CUControls: React.FC = () => {
                 <SettingsPanel
                     onClose={closeSettingsPanel}
                     onBackToMenu={closeSettingsAndOpenControlsMenu}
+                />
+            )}
+
+            {isVenueMapPanelOpen && !hideCuChrome && (
+                <VenueMapPanel
+                    onClose={closeVenueMapPanel}
+                    onBackToMenu={closeVenueMapAndOpenControlsMenu}
                 />
             )}
         </div>

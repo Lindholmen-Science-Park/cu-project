@@ -1,0 +1,119 @@
+---
+description: CU venue map — static schematic overlay, restroom pins from Kit xforms, live player arrow, world XZ→SVG calibration in venueMapConfig.ts
+---
+
+# CU Venue Map
+
+Full-screen **2D schematic** (not bird-eye projection) opened from the CU controls menu. Shows `venue_map.svg` with **accessible / unisex toilet pins** from Kit restroom xforms and a **live player arrow** (`location_arrow.svg`) while the panel is open.
+
+Filter and floor footer pills are **placeholders only** (disabled, no logic).
+
+## Module layout
+
+`web-viewer-sample-main/src/features/cu/venueMap/`
+
+| File | Role |
+|------|------|
+| `VenueMapPanel.tsx` / `.css` | Full-screen dialog, pin + player overlays |
+| `venueMapConfig.ts` | **Single tuning surface** — `VENUE_MAP_CONFIG`, `venueMapTransformRevision()` for HMR |
+| `worldToVenueMap.ts` | World XZ → schematic fractions; `placeVenueMapMarkers()` / `placeVenueMapPlayer()` |
+| `playerMapHeading.ts` | Body+camera look direction → CSS arrow rotation |
+| `venueMapTypes.ts` | Markers, transform config, event payloads |
+| `useVenueMapMarkers.ts` | Request markers on panel open |
+| `useVenueMapPlayerLocation.ts` | Poll `lastPlayerPose` while panel open |
+| `venueMapEventBus.ts` | In-process bus for `venueMapMarkersResult` |
+| `assets/venue_map.svg` | Figma schematic (viewBox 390×328) |
+
+**Kit:** `kit-app-template-main/source/extensions/younite.venue_map_extension/` — registered on **production base** `.kit` (`order = 1205`).
+
+**Menu:** `CUControls.tsx` → `VenueMapPanel`; entry in `ControlsMenu.tsx`.
+
+**Icons:** toilet pins `@icons/venue_map_icons/`; player arrow `@icons/map-markers/location_arrow.svg` (39.2° artwork offset in `userLocationArrow.ts`).
+
+## Event flow
+
+```
+VenueMapPanel open
+  → useVenueMapMarkers: subscribe venueMapEventBus, send venueMapMarkersRequest
+  → Kit venue_map_extension: collect_restroom_venue_map_markers()
+  → venueMapMarkersResult { markers[], originXz? }
+  → interactionHandlers.ts dispatches to venueMapEventBus
+  → parse + placeVenueMapMarkers()
+
+Player (parallel):
+  → useVenueMapPlayerLocation polls getLastPlayerPoseSnapshot() (~rAF)
+  → placeVenueMapPlayer() + poseToMapHeadingDeg()
+```
+
+| Event | Direction | Payload |
+|-------|-----------|---------|
+| `venueMapMarkersRequest` | Web → Kit | `{}` |
+| `venueMapMarkersResult` | Kit → Web | `markers[]`, `originXz?`, `error?` |
+
+Subscribe **before** `sendMessage` in `useVenueMapMarkers` (race on fast Kit response).
+
+## Kit marker collection
+
+`venue_map_service.collect_restroom_venue_map_markers()`:
+
+1. **Origin** — seat-bbox centre XZ via `get_seat_positions_bbox_center_xz()` (fallback in config: `VENUE_MAP_DEFAULT_ORIGIN_XZ`).
+2. **Markers** — `discover_pois("restroom_", restroom_data.json)`; include only `is_accessible` or `is_unisex` rows.
+3. **Position** — `resolve_position(stage, prim_path, use_ground=False)` → `worldX` / `worldZ`.
+
+Reuses navmesh route POI helpers; does **not** duplicate restroom discovery.
+
+## Coordinate transform
+
+Shared pipeline in `worldDeltaToSvgOffset()`:
+
+1. Delta from origin × `svgUnitsPerWorldUnit` × `axis` (default `z: -1`).
+2. **`layoutRotationDeg`** — clockwise screen-space rotation (tune against twisted schematic).
+3. **`layoutMirrorX`** — horizontal mirror (toilet pin order vs Figma).
+4. `mapCenterSvg` anchor on the schematic (tune for bowl centre vs seat-bbox origin).
+
+Pins and player share the **same** transform. Heading maps world forward through the same rotation via `worldForwardToMapPlaneOffset()` + `atan2`.
+
+### Calibration knobs (`venueMapConfig.ts`)
+
+| Knob | Purpose |
+|------|---------|
+| `layoutRotationDeg` | Primary alignment vs stylised SVG |
+| `layoutMirrorX` | Left/right flip after rotate |
+| `svgUnitsPerWorldUnit` | Scale (lower = less radial stretch) |
+| `mapCenterSvg` | Schematic anchor (white-field centre on `venue_map.svg`) |
+
+**HMR:** `venueMapTransformRevision()` lists every tunable field; `VenueMapPanel` useMemos depend on it so rotation/centre edits reposition overlays without reopening the panel.
+
+### Pin anchor
+
+Toilet SVG tip (not centre) — CSS `translate(-50%, calc(-100% * 49/57))` using `VENUE_MAP_PIN_TIP_Y_FRAC`.
+
+Player arrow is **centre**-anchored.
+
+## Tuning workflow
+
+1. Set `layoutRotationDeg` + `layoutMirrorX` until pin ring matches schematic.
+2. Adjust `svgUnitsPerWorldUnit` for radial scale.
+3. Adjust `mapCenterSvg` for global centre bias (pins and player move together).
+
+## WCAG
+
+Dialog: `role="dialog"`, `aria-modal`, `Escape` closes, `useModalAccessibility`, pin `aria-label` via `resolvePoiLocalizedTitle`, `aria-live` for marker load status. Footer placeholders `aria-disabled` with `title` explaining coming soon.
+
+## i18n
+
+`controls.venueMap*` and `venueMap.*` in `en/sv/fr/es.json`.
+
+## Deferred
+
+- Filter by amenity type
+- Multi-floor selector
+- Pin tap → directions / POI sheet
+- Non-restroom amenities on schematic
+
+## Related topics
+
+- `map-markers.mdc` — bird-eye markers (different projection)
+- `poi-data-pipeline.mdc` — `restroom_data.json`
+- `bookmarks.mdc` — same `playerPose` / `lastPlayerPose` source
+- `wcag-accessibility.mdc` — CU overlay patterns
