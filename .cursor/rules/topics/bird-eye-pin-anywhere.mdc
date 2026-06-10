@@ -262,7 +262,7 @@ All three channels have independent lifetimes (the pin sheet may still be open a
 | `younite.pick.result` (intent `birdEyePin`) | Kit → internal | Consumed by `BirdEyePinService` |
 | `birdEyePinSheet` | Kit → Web | Sheet payload (pos, isInsideNavmesh, label) |
 | `birdEyePinError` | Kit → Web | Diagnostic (no hit, OSM graph unavailable) |
-| `pinTeleport` | Web → Kit | Teleport to an inside pin's world coords |
+| `pinTeleport` | Web → Kit | Teleport to an inside pin's world coords; ad-hoc pins send `snapToGround: true` so Kit snaps Y to walkable navmesh (bookmarks omit this — they use exact saved `worldPos`) |
 | `birdEyePinDismiss` | Web → Kit | Clear pin marker on sheet dismissal; skipped via `transitioningToDirectionsRef` on "Get directions" |
 | `birdEyeRouteRequest` | Web → Kit | Composer-driven preview — `{ startPos?, endPos \| endSpawnPoint \| endpointPath }` |
 | `birdEyeRouteOverlay` | Kit → Web | Projected overlay payload (`points`, `osmPoints`, `pinMarker`) |

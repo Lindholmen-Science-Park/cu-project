@@ -112,6 +112,8 @@ Flow:
 1. Reads prim at `primPath` from the USD stage
 2. Resolves world position + body yaw via `TeleportService._read_spawn_point_transform(prim)` (same rules as named spawn points: nested prims such as `/World/NavShortcuts/.../floor_*` use world forward from local `+Z`; direct `/World` children use authored `rotateXYZ` / `rotateYXZ`)
 3. Calls `TeleportService.teleport_to_coordinates(x, y, z, world_body_yaw_deg=yaw)` so the player body and camera align with the target Xform (zeros camera local yaw and syncs `immediateViewAngles`)
+
+**Do not** run ground snap on this path. Snap is opt-in on `pinTeleport` (`snapToGround: true`, bird-eye ad-hoc pins only via `buildPinTeleportPayload`) and on lat/lon flows — not on authored POI prims. Indoor xforms are already at walkable height; loose navmesh snap often picks a basement island (regression from Jun 2026 bookmark work — fixed by authored transform only). Kit: `GeoCoordinateService.resolve_pin_teleport_xyz`.
 4. Dispatches `poiTeleportResult` with `arrivalLabel` / `arrivalLabelI18nKey` (from `shortcuts.json` node labels for NavShortcuts teleports, else POI `display_name` by prim leaf) + `viewTransitionReady`
 
 This handler is type-agnostic — works for any Xform prim (exits, restrooms, kiosks, etc.).

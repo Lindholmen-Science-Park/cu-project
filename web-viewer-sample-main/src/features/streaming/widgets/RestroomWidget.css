@@ -817,3 +817,15 @@ img.cu-restroom-widget__filter-type-icon {
     max-width: 52%;
     text-align: right;
 }
+
+/* Inline POI sheets above venue map / bookmarks (z-index above vm-panel-frost 10052). */
+.cu-poi-sheet-host {
+    background: transparent;
+    z-index: 10055;
+    pointer-events: none;
+}
+
+.cu-poi-sheet-host .cu-restroom-widget__sheet,
+.cu-poi-sheet-host .cu-restroom-widget__sheet-backdrop {
+    pointer-events: auto;
+}

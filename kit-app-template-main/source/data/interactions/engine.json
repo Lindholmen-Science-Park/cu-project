@@ -159,23 +159,24 @@
       ]
     },
     {
-      "id": "avatar_red",
+      "id": "avatar_saga",
       "interactionType": "npc",
       "scene": ["main_scene", "main_scene_light"],
-      "position": { "type": "xform", "primName": "Red", "positionOffset": [0, 170, 0] },
+      "position": { "type": "xform", "primName": "Saga", "positionOffset": [0, 170, 0] },
       "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
       "approach": { "distanceMeters": 3.0 },
       "npcConfig": {
-        "avatarId": "red",
-        "avatarName": "Red",
-        "avatarAsset": "Assets/Avatars/Red.usda",
-        "avatarImage": "red_image.png",
-        "chatBackgroundImage": "red.svg",
-        "greeting": "interactions.avatar_red.greeting",
+        "avatarId": "saga",
+        "avatarName": "Saga",
+        "avatarAsset": "Assets/Avatars/Saga.usda",
+        "avatarPayloadMount": "AvatarModel",
+        "avatarImage": "image_avatar_saga.svg",
+        "chatBackgroundImage": "saga_static.svg",
+        "greeting": "interactions.avatar_saga.greeting",
         "voice": "female",
         "quickActions": [
-          { "id": "navigate_help", "label": "interactions.avatar_red.quickAction_navigate_help" },
-          { "id": "horseshow_info", "label": "interactions.avatar_red.quickAction_horseshow_info" }
+          { "id": "navigate_help", "label": "interactions.avatar_saga.quickAction_navigate_help" },
+          { "id": "horseshow_info", "label": "interactions.avatar_saga.quickAction_horseshow_info" }
         ]
       }
     },
@@ -303,23 +304,23 @@
       ]
     },
     {
-      "id": "map_marker_red",
-      "label": "Red",
+      "id": "map_marker_saga",
+      "label": "Saga",
       "interactionType": "area",
       "category": "mapMarker",
       "scene": ["main_scene", "main_scene_light"],
-      "position": { "type": "xform", "primPath": "/World/Red", "positionOffset": [0, 170, 0] },
+      "position": { "type": "xform", "primPath": "/World/Saga", "positionOffset": [0, 170, 0] },
       "trigger": { "type": "proximity", "activation": "always" },
       "behaviors": [
         {
           "type": "projectable",
           "ui": {
-            "title": "Red",
+            "title": "Saga",
             "style": "mapMarker",
             "markerVariant": "pinOnly",
             "icon": "Pin_scandinavium.svg",
-            "spawnPoint": "PlayerSpawnPoint_Red",
-            "routingPrimPath": "/World/Red/PlayerSpawnPoint_Red",
+            "spawnPoint": "PlayerSpawnPoint_Saga",
+            "routingPrimPath": "/World/Saga/PlayerSpawnPoint_Saga",
             "is_accessible": true
           }
         }

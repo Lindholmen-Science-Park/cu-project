@@ -4,7 +4,7 @@ import {
     buildSettingsShareUrl,
     collectSettingsBundle,
 } from '../../../services/settingsBundle';
-import { useControl, useEnvironment, useNavigation } from '../../streaming/contexts';
+import { useControl, useCuUiPrefs, useEnvironment, useNavigation } from '../../streaming/contexts';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import PanelCloseButton from './PanelCloseButton';
 import { ExportShareTitleIcon } from './settings-icons/SettingsIcons';
@@ -27,6 +27,7 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
     const env = useEnvironment();
     const nav = useNavigation();
     const ctrl = useControl();
+    const uiPrefs = useCuUiPrefs();
     const dialogRef = useRef<HTMLDivElement>(null);
     useModalAccessibility(dialogRef, { enabled: true });
 
@@ -61,12 +62,12 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
             includeSettings,
             shareExpiry: expiryOption,
             language: languageCode,
+            uiPrefs: uiPrefs.prefs,
             world: {
                 timeOfDayMinutes: env.timeOfDayMinutes,
                 cameraHeight: env.cameraHeight,
                 navmeshMode: nav.navmeshMode,
                 peopleVisible: ctrl.peopleVisible,
-                poiMarkersVisible: ctrl.poiMarkersVisible,
             },
         });
         return buildSettingsShareUrl(bundle);
@@ -76,11 +77,11 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
         hasBookmarks,
         expiryOption,
         languageCode,
+        uiPrefs.prefs,
         env.timeOfDayMinutes,
         env.cameraHeight,
         nav.navmeshMode,
         ctrl.peopleVisible,
-        ctrl.poiMarkersVisible,
     ]);
 
     useEffect(() => {

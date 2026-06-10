@@ -201,9 +201,19 @@ class GeoCoordinateService:
 
     @staticmethod
     def _snap_scene_xyz(x: float, y: float, z: float) -> Tuple[float, float, float]:
+        """Navmesh ground snap for geo / bird-eye ad-hoc pin coords — not indoor POI prims."""
         from .geo_teleport_transform import snap_geo_scene_position_to_ground
 
         return snap_geo_scene_position_to_ground(float(x), float(y), float(z), quiet=True)
+
+    @staticmethod
+    def resolve_pin_teleport_xyz(
+        x: float, y: float, z: float, *, snap_to_ground: bool
+    ) -> Tuple[float, float, float]:
+        """World coords for ``pinTeleport`` — snap only when the web client opts in."""
+        if not snap_to_ground:
+            return float(x), float(y), float(z)
+        return GeoCoordinateService._snap_scene_xyz(x, y, z)
 
     @staticmethod
     def _dispatch_geo_results(event_names: tuple, response: dict) -> None:
@@ -275,14 +285,13 @@ class GeoCoordinateService:
                 return
             mat = xformable.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
             t = mat.ExtractTranslation()
-            sx, sy, sz = self._snap_scene_xyz(float(t[0]), float(t[1]), float(t[2]))
             response.update(
                 {
                     "success": True,
                     "primPath": prim_path,
-                    "x": sx,
-                    "y": sy,
-                    "z": sz,
+                    "x": float(t[0]),
+                    "y": float(t[1]),
+                    "z": float(t[2]),
                 }
             )
             self._dispatch_geo_results(("primWorldPositionResult",), response)
@@ -332,18 +341,14 @@ class GeoCoordinateService:
                 self._dispatch_geo_results(("poiSpawnPositionResult",), response)
                 return
             spawn_translate, _, _ = tp._read_spawn_point_transform(prim)
-            sx, sy, sz = self._snap_scene_xyz(
-                float(spawn_translate[0]),
-                float(spawn_translate[1]),
-                float(spawn_translate[2]),
-            )
+            # Match poiTeleport — authored POI height, not geo ground snap (see poi_routes.py).
             response.update(
                 {
                     "success": True,
                     "primPath": prim_path,
-                    "x": sx,
-                    "y": sy,
-                    "z": sz,
+                    "x": float(spawn_translate[0]),
+                    "y": float(spawn_translate[1]),
+                    "z": float(spawn_translate[2]),
                 }
             )
             self._dispatch_geo_results(("poiSpawnPositionResult",), response)
@@ -355,6 +360,7 @@ class GeoCoordinateService:
             )
 
     def _on_scene_ground_snap(self, event):
+        """Explicit RPC: snap arbitrary scene XYZ to walkable navmesh (geo tooling — not CU bookmarks)."""
         request_id = ""
         try:
             from younite.messaging_core_extension.message_utils import normalize_event_payload

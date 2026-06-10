@@ -16,9 +16,9 @@ import './VideoBookSettingsPanel.css';
  * Shared media player settings panel — used by the videobook (`VideoBookOverlay`),
  * the 360° video overlay (`Video360Overlay`), and the spatial sound overlay
  * (`SpatialSoundOverlay`). Every control is bound to `VideoBookSettingsContext` so
- * the choices survive view transitions, panel re-mounts, and even player close/reopen
- * within the same browser session (refreshing the page resets to the defaults — no
- * localStorage involved).
+ * the choices survive view transitions, panel re-mounts, player close/reopen, and page
+ * refresh (`captionSizeIndex`, `playbackSpeedIndex`, `mediaMuted`, `mediaCaptionsOn` in
+ * `goteverse.cu.userPrefs.v1`; videobook autoplay stays session-only).
  *
  * Cards per Figma:
  *   1. Captions font size — Aa↔Aa range slider, bound to `captionSizeIndex`. Each player

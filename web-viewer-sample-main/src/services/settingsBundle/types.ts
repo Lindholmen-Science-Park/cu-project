@@ -1,4 +1,5 @@
 import type { BookmarkStorageFile } from '../../features/cu/bookmarks/bookmarkTypes';
+import type { CuUserPrefsV1 } from '../userPrefs/userPrefsStorage';
 import type { SettingsShareExpiryId } from './expiry';
 
 /** Exported / imported CU settings payload (v1). */
@@ -15,6 +16,12 @@ export type SettingsBundleV1 = {
     environmentSoundEnabled?: boolean;
     soundEffectsEnabled?: boolean;
     envVolume?: number;
+    /** Videobook / 360° / spatial-sound caption size (0–2). */
+    captionSizeIndex?: 0 | 1 | 2;
+    /** Videobook / 360° playback speed (0–2). */
+    playbackSpeedIndex?: 0 | 1 | 2;
+    mediaMuted?: boolean;
+    mediaCaptionsOn?: boolean;
     world?: SettingsBundleWorldV1;
     /** `goteverse.cu.bookmarks.v1` document (`version` + `bookmarks[]`) when included */
     bookmarks?: BookmarkStorageFile;
@@ -27,7 +34,6 @@ export type SettingsBundleWorldV1 = {
     cameraHeight?: number;
     navmeshMode?: 'walking' | 'wheelchair';
     peopleVisible?: boolean;
-    poiMarkersVisible?: boolean;
 };
 
 export type CollectSettingsBundleOptions = {
@@ -35,6 +41,8 @@ export type CollectSettingsBundleOptions = {
     /** When false, only bookmarks (if requested) and expiry are exported. Defaults to true. */
     includeSettings?: boolean;
     language: string;
+    /** Runtime UI prefs; falls back to `goteverse.cu.userPrefs.v1` when omitted. */
+    uiPrefs?: CuUserPrefsV1;
     world: SettingsBundleWorldV1;
     shareExpiry: SettingsShareExpiryId;
 };

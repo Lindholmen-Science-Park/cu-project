@@ -5,13 +5,13 @@ import { useEnvironment } from './EnvironmentContext';
 import { sendMessage } from '../messaging';
 import type { SettingsBundleV1, SettingsBundleWorldV1 } from '../../../services/settingsBundle';
 import {
-    applyUiPrefsFromBundle,
     peekSettingsBundleFromUrl,
     removeLinkOnlyBookmarks,
-    resetCuUiPrefsToAppDefaults,
     snapshotBookmarkIds,
     stripSettingsBundleParamsFromWindowUrl,
 } from '../../../services/settingsBundle';
+import { readUserPrefs } from '../../../services/userPrefs/userPrefsStorage';
+import { useCuUiPrefs } from './CuUiPrefsContext';
 
 /** Slider baseline (1.0× = tuned default bird-eye pan/rotate feel). */
 export const BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT = 1.0;
@@ -38,9 +38,6 @@ export interface AppUIContextType {
     /** World slice to apply once the stream is ready (after user accepted import). */
     pendingWorldAfterImport: SettingsBundleWorldV1 | null;
     clearPendingWorldAfterImport: () => void;
-    /** After declining a share link, re-apply factory world defaults once Kit is ready. */
-    pendingWorldDefaultsApply: boolean;
-    clearPendingWorldDefaultsApply: () => void;
     invertTouchLook: boolean;
     handleInvertTouchLookToggle: () => void;
     /** Dev: bird-eye drag-pan slider (1.0× = tuned default; Kit runtime multiplier). */
@@ -92,13 +89,12 @@ export function AppUIProvider({ isViewer, children }: {
     const nav = useNavigation();
     const stream = useStream();
     const env = useEnvironment();
+    const cuUiPrefs = useCuUiPrefs();
 
     const [onboardingVisible, setOnboardingVisible] = useState(true);
     const [onboardingVariant, setOnboardingVariant] = useState<OnboardingVariant>('full');
     const [settingsImportBundle, setSettingsImportBundle] = useState<SettingsBundleV1 | null>(null);
     const [pendingWorldAfterImport, setPendingWorldAfterImport] = useState<SettingsBundleWorldV1 | null>(null);
-    const [pendingWorldDefaultsApply, setPendingWorldDefaultsApply] = useState(false);
-
     const settingsImportConsumedRef = useRef(false);
     /** Bookmark ids saved before a share link import dialog (decline removes link-only ids). */
     const bookmarkIdsBeforeImportRef = useRef<Set<string> | null>(null);
@@ -116,15 +112,10 @@ export function AppUIProvider({ isViewer, children }: {
         setPendingWorldAfterImport(null);
     }, []);
 
-    const clearPendingWorldDefaultsApply = useCallback(() => {
-        setPendingWorldDefaultsApply(false);
-    }, []);
-
     const acceptSettingsImport = useCallback(() => {
-        setPendingWorldDefaultsApply(false);
         setSettingsImportBundle((bundle) => {
             if (bundle) {
-                applyUiPrefsFromBundle(bundle);
+                cuUiPrefs.applyFromBundle(bundle);
                 if (bundle.world) {
                     setPendingWorldAfterImport(bundle.world);
                 } else {
@@ -136,7 +127,7 @@ export function AppUIProvider({ isViewer, children }: {
         bookmarkIdsBeforeImportRef.current = null;
         setOnboardingVariant('minimal');
         stripSettingsBundleParamsFromWindowUrl();
-    }, []);
+    }, [cuUiPrefs]);
 
     const declineSettingsImport = useCallback(() => {
         const idsBefore = bookmarkIdsBeforeImportRef.current ?? snapshotBookmarkIds();
@@ -147,12 +138,11 @@ export function AppUIProvider({ isViewer, children }: {
             return null;
         });
         bookmarkIdsBeforeImportRef.current = null;
-        resetCuUiPrefsToAppDefaults();
+        cuUiPrefs.rehydrateFromStorage();
         setPendingWorldAfterImport(null);
-        setPendingWorldDefaultsApply(true);
-        setOnboardingVariant('full');
+        setOnboardingVariant(readUserPrefs().languageEverConfirmed ? 'minimal' : 'full');
         stripSettingsBundleParamsFromWindowUrl();
-    }, []);
+    }, [cuUiPrefs]);
 
     const handleOnboardingDone = useCallback(() => {
         setOnboardingVisible(false);
@@ -376,8 +366,6 @@ export function AppUIProvider({ isViewer, children }: {
         declineSettingsImport,
         pendingWorldAfterImport,
         clearPendingWorldAfterImport,
-        pendingWorldDefaultsApply,
-        clearPendingWorldDefaultsApply,
         invertTouchLook, handleInvertTouchLookToggle,
         birdEyePanSpeedMultiplier, birdEyeRotateSpeedMultiplier,
         handleBirdEyePanSpeedChange, handleBirdEyeRotateSpeedChange,
@@ -405,8 +393,6 @@ export function AppUIProvider({ isViewer, children }: {
         declineSettingsImport,
         pendingWorldAfterImport,
         clearPendingWorldAfterImport,
-        pendingWorldDefaultsApply,
-        clearPendingWorldDefaultsApply,
         invertTouchLook, handleInvertTouchLookToggle,
         birdEyePanSpeedMultiplier, birdEyeRotateSpeedMultiplier,
         handleBirdEyePanSpeedChange, handleBirdEyeRotateSpeedChange,

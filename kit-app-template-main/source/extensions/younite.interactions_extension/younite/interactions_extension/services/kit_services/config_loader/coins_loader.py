@@ -533,4 +533,14 @@ def expand_coin_group_entry(
         if icon_entry:
             expanded.extend(exp.expand_icon_entry(icon_entry))
 
+    if expanded:
+        try:
+            from younite.navmesh_route_extension.navmesh_route_bridge import (
+                schedule_navmesh_rebake_if_idle,
+            )
+
+            schedule_navmesh_rebake_if_idle()
+        except Exception:
+            pass
+
     return expanded

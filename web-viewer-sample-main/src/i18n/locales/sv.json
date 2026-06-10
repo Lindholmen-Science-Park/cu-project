@@ -72,8 +72,8 @@
       "title": "Ändra inställningar",
       "description": "Vill du skriva över dina nuvarande inställningar med de som delats med dig?",
       "accept": "Använd nya inställningar",
-      "decline": "Använd standardinställningar",
-      "bookmarksImportNote": "Länken kan innehålla sparade platser utan förhandsbilder. Om du accepterar läggs de till eller uppdateras och dina egna bokmärken behålls. Standardinställningar tar bort endast platser från länken som du inte hade sparat innan du öppnade den."
+      "decline": "Behåll mina inställningar",
+      "bookmarksImportNote": "Länken kan innehålla sparade platser utan förhandsbilder. Om du accepterar läggs de till eller uppdateras och dina egna bokmärken behålls. Om du behåller dina inställningar tas endast platser från länken bort som du inte hade sparat innan du öppnade den."
     },
     "visualSettings": "Visuella inställningar",
     "audioSettings": "Ljudinställningar",
@@ -118,7 +118,6 @@
     "timeOfDay1900": "19.00",
     "timeOfDay0000": "00.00",
     "display": "Visning",
-    "showSigns": "Visa skyltar",
     "exploringMode": "Utforskningsläge",
     "walking": "Till fots",
     "wheelchair": "Rullstol"
@@ -437,7 +436,7 @@
     }
   },
   "interactions": {
-    "avatar_red": {
+    "avatar_saga": {
       "greeting": "Välkommen till Scandinavium\nHur kan jag hjälpa?",
       "quickAction_navigate_help": "Hur navigerar jag",
       "quickAction_horseshow_info": "Berätta om Gothenburg Horse Show"
@@ -622,7 +621,13 @@
     "voiceInputToggle": "Växla röstinmatning",
     "openChat": "Öppna chatt",
     "openChatWithGuide": "Öppna chatt med guide",
-    "welcomeAvatar": "Välkomstavatar"
+    "welcomeAvatar": "Välkomstavatar",
+    "languageSwitchConfirm": "Självklart, är du säker på att du vill byta till {{language}}?",
+    "languageSwitchDone": "Nu kan vi prata svenska.",
+    "languageSwitchYes": "Ja",
+    "languageSwitchNo": "Nej",
+    "typing": "{{name}} skriver",
+    "messageFrom": "{{name}} sa: {{text}}"
   },
   "video": {
     "play": "Spela",
@@ -645,6 +650,22 @@
     "previous": "Föregående bild",
     "next": "Nästa bild",
     "goToSlide": "Gå till bild {{number}}"
+  },
+  "venueMap": {
+    "filterBy": "Filtrera",
+    "floors": "Våningar",
+    "groundFloor": "BV",
+    "filterComingSoon": "Filter kommer snart",
+    "floorsComingSoon": "Våningsval kommer snart",
+    "loadingMarkers": "Laddar kartmarkörer…",
+    "markersEmpty": "Inga toaletter på kartan ännu — kontrollera att strömmen är ansluten.",
+    "markersError": "Kunde inte ladda kartmarkörer. Starta om strömmen och försök igen.",
+    "markersLoaded": "{{count}} bekvämligheter på kartan",
+    "pinAccessibleAria": "Tillgänglig toalett, {{name}}",
+    "pinAccessibleGeneric": "Tillgänglig toalett",
+    "pinUnisexAria": "Unisex-toalett, {{name}}",
+    "pinUnisexGeneric": "Unisex-toalett",
+    "playerLocationAria": "Din position på kartan"
   },
   "bookmarks": {
     "bookmarkAria": "Spara som bokmärke",

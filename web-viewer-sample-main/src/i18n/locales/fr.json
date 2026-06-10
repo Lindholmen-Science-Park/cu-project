@@ -72,8 +72,8 @@
       "title": "Modifier les paramètres",
       "description": "Souhaitez-vous remplacer vos paramètres actuels par ceux partagés avec vous ?",
       "accept": "Utiliser les nouveaux paramètres",
-      "decline": "Utiliser les paramètres par défaut",
-      "bookmarksImportNote": "Ce lien peut inclure des lieux enregistrés sans aperçu. En acceptant, ils sont ajoutés ou mis à jour et vos favoris sont conservés. Les paramètres par défaut retirent uniquement les lieux de ce lien que vous n'aviez pas enregistrés avant de l'ouvrir."
+      "decline": "Garder mes paramètres",
+      "bookmarksImportNote": "Ce lien peut inclure des lieux enregistrés sans aperçu. En acceptant, ils sont ajoutés ou mis à jour et vos favoris sont conservés. Si vous gardez vos paramètres, seuls les lieux de ce lien que vous n'aviez pas enregistrés avant de l'ouvrir sont retirés."
     },
     "visualSettings": "Paramètres visuels",
     "audioSettings": "Paramètres audio",
@@ -118,7 +118,6 @@
     "timeOfDay1900": "19h00",
     "timeOfDay0000": "00h00",
     "display": "Affichage",
-    "showSigns": "Afficher les panneaux",
     "exploringMode": "Mode d’exploration",
     "walking": "Marche",
     "wheelchair": "Fauteuil roulant"
@@ -437,7 +436,7 @@
     }
   },
   "interactions": {
-    "avatar_red": {
+    "avatar_saga": {
       "greeting": "Bienvenue au Scandinavium\nComment puis-je vous aider ?",
       "quickAction_navigate_help": "Comment naviguer",
       "quickAction_horseshow_info": "Parlez-moi du Gothenburg Horseshow"
@@ -622,7 +621,13 @@
     "voiceInputToggle": "Activer/désactiver la saisie vocale",
     "openChat": "Ouvrir le chat",
     "openChatWithGuide": "Ouvrir le chat avec le guide",
-    "welcomeAvatar": "Avatar de bienvenue"
+    "welcomeAvatar": "Avatar de bienvenue",
+    "languageSwitchConfirm": "Bien sûr, êtes-vous sûr de vouloir passer au {{language}} ?",
+    "languageSwitchDone": "Nous pouvons maintenant parler français.",
+    "languageSwitchYes": "Oui",
+    "languageSwitchNo": "Non",
+    "typing": "{{name}} est en train d'écrire",
+    "messageFrom": "{{name}} a dit : {{text}}"
   },
   "video": {
     "play": "Lire",
@@ -645,6 +650,22 @@
     "previous": "Diapositive précédente",
     "next": "Diapositive suivante",
     "goToSlide": "Aller à la diapositive {{number}}"
+  },
+  "venueMap": {
+    "filterBy": "Filtrer",
+    "floors": "Étages",
+    "groundFloor": "RC",
+    "filterComingSoon": "Filtres bientôt disponibles",
+    "floorsComingSoon": "Sélection d'étage bientôt disponible",
+    "loadingMarkers": "Chargement des repères…",
+    "markersEmpty": "Aucune toilette sur la carte — vérifiez que le flux est connecté.",
+    "markersError": "Impossible de charger les repères. Redémarrez le flux et réessayez.",
+    "markersLoaded": "{{count}} équipements sur la carte",
+    "pinAccessibleAria": "Toilettes accessibles, {{name}}",
+    "pinAccessibleGeneric": "Toilettes accessibles",
+    "pinUnisexAria": "Toilettes unisexes, {{name}}",
+    "pinUnisexGeneric": "Toilettes unisexes",
+    "playerLocationAria": "Votre position sur le plan"
   },
   "bookmarks": {
     "bookmarkAria": "Enregistrer dans les favoris",

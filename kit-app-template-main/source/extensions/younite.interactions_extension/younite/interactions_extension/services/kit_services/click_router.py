@@ -1,7 +1,7 @@
 """Routes viewport pick responses to registered clickables.
 
 Receives ``younite.pick.response`` payloads, walks the hit prim path up the
-hierarchy (``/World/Red/Collider`` → ``/World/Red``) to find a registered
+hierarchy (``/World/Saga/Collider`` → ``/World/Saga``) to find a registered
 click entry, and then dispatches either a deferred approach (walk first,
 act on arrival) or the configured onClick actions immediately.
 

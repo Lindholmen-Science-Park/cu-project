@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useControl, useEnvironment, useNavigation } from '../contexts';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sendMessage } from '../messaging';
+import { buildPinTeleportPayload } from '../pinTeleport';
+import { resetPoiRouteOverlay } from '../poiRouteOverlayReset';
 import { beginViewTransition } from '../viewTransition';
 import PoiSheetHeaderActions from '../../cu/bookmarks/PoiSheetHeaderActions';
 import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
@@ -74,22 +76,20 @@ const MapMarkerPoiSheet: React.FC = () => {
         // unmount cleanup fires `birdEyePinDismiss` automatically, which
         // drops the pin marker + OSM preview before the view transition.
         close();
-        nav.clearPoiRouteState();
-        ctrl.setBirdEyeRoutePoints(null);
-        try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch {}
-        try { sendMessage('birdEyeRouteClear', {}); } catch {}
+        resetPoiRouteOverlay({
+            clearPoiRouteState: nav.clearPoiRouteState,
+            setBirdEyeRoutePoints: ctrl.setBirdEyeRoutePoints,
+        });
         beginViewTransition({
             target: 'firstPerson',
             message: t('streaming.switchingFirstPerson'),
             onFadeOutComplete: () => {
                 try {
                     if (isAdHocPin && worldPos) {
-                        sendMessage('pinTeleport', {
-                            x: worldPos.x,
-                            y: worldPos.y,
-                            z: worldPos.z,
-                            viewType: 'firstPerson',
-                        });
+                        sendMessage(
+                            'pinTeleport',
+                            buildPinTeleportPayload(worldPos, { snapToGround: true }),
+                        );
                     } else if (spawnPoint) {
                         sendMessage('teleportToSpawnpoint', {
                             spawnpointName: spawnPoint,

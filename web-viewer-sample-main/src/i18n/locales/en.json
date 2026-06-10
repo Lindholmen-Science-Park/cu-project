@@ -72,8 +72,8 @@
       "title": "Change settings",
       "description": "Would you like to overwrite your current settings with the ones shared with you?",
       "accept": "Use new settings",
-      "decline": "Use default settings",
-      "bookmarksImportNote": "This link may include saved places without preview photos. Accepting adds or updates those places and keeps your own bookmarks. Choosing default settings removes only places from this link that you had not saved before opening the link."
+      "decline": "Keep my settings",
+      "bookmarksImportNote": "This link may include saved places without preview photos. Accepting adds or updates those places and keeps your own bookmarks. Keeping your settings removes only places from this link that you had not saved before opening the link."
     },
     "visualSettings": "Visual settings",
     "audioSettings": "Audio settings",
@@ -118,7 +118,6 @@
     "timeOfDay1900": "19h00",
     "timeOfDay0000": "00h00",
     "display": "Display",
-    "showSigns": "Show signs",
     "exploringMode": "Exploring mode",
     "walking": "Walking",
     "wheelchair": "Wheelchair"
@@ -437,7 +436,7 @@
     }
   },
   "interactions": {
-    "avatar_red": {
+    "avatar_saga": {
       "greeting": "Welcome to Scandinavium\nHow can I help?",
       "quickAction_navigate_help": "How do I navigate",
       "quickAction_horseshow_info": "Tell me about Gothenburg Horseshow"
@@ -622,7 +621,13 @@
     "voiceInputToggle": "Toggle voice input",
     "openChat": "Open chat",
     "openChatWithGuide": "Open chat with guide",
-    "welcomeAvatar": "Welcome avatar"
+    "welcomeAvatar": "Welcome avatar",
+    "languageSwitchConfirm": "Of course, are you sure you want to switch to {{language}}?",
+    "languageSwitchDone": "Now we can speak English.",
+    "languageSwitchYes": "Yes",
+    "languageSwitchNo": "No",
+    "typing": "{{name}} is typing",
+    "messageFrom": "{{name}} said: {{text}}"
   },
   "video": {
     "play": "Play",
@@ -645,6 +650,22 @@
     "previous": "Previous slide",
     "next": "Next slide",
     "goToSlide": "Go to slide {{number}}"
+  },
+  "venueMap": {
+    "filterBy": "Filter by",
+    "floors": "Floors",
+    "groundFloor": "GF",
+    "filterComingSoon": "Filters coming soon",
+    "floorsComingSoon": "Floor selection coming soon",
+    "loadingMarkers": "Loading map markers…",
+    "markersEmpty": "No toilets on map yet — check that the stream is connected.",
+    "markersError": "Could not load map markers. Restart the stream and try again.",
+    "markersLoaded": "{{count}} amenities on map",
+    "pinAccessibleAria": "Accessible toilet, {{name}}",
+    "pinAccessibleGeneric": "Accessible toilet",
+    "pinUnisexAria": "Unisex toilet, {{name}}",
+    "pinUnisexGeneric": "Unisex toilet",
+    "playerLocationAria": "Your location on the map"
   },
   "bookmarks": {
     "bookmarkAria": "Save in bookmarks",

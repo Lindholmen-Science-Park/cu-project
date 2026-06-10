@@ -72,8 +72,8 @@
       "title": "Cambiar ajustes",
       "description": "¿Quieres sobrescribir tu configuración actual con la que se compartió contigo?",
       "accept": "Usar nuevos ajustes",
-      "decline": "Usar ajustes predeterminados",
-      "bookmarksImportNote": "Este enlace puede incluir lugares guardados sin miniatura. Al aceptar, se añaden o actualizan y se conservan tus marcadores. Los ajustes predeterminados quitan solo los lugares de este enlace que no habías guardado antes de abrirlo."
+      "decline": "Mantener mis ajustes",
+      "bookmarksImportNote": "Este enlace puede incluir lugares guardados sin miniatura. Al aceptar, se añaden o actualizan y se conservan tus marcadores. Si mantienes tus ajustes, solo se quitan los lugares de este enlace que no habías guardado antes de abrirlo."
     },
     "visualSettings": "Ajustes visuales",
     "audioSettings": "Ajustes de audio",
@@ -118,7 +118,6 @@
     "timeOfDay1900": "19h00",
     "timeOfDay0000": "00h00",
     "display": "Visualización",
-    "showSigns": "Mostrar señales",
     "exploringMode": "Modo de exploración",
     "walking": "A pie",
     "wheelchair": "Silla de ruedas"
@@ -437,7 +436,7 @@
     }
   },
   "interactions": {
-    "avatar_red": {
+    "avatar_saga": {
       "greeting": "Bienvenido al Scandinavium\n¿Cómo puedo ayudarte?",
       "quickAction_navigate_help": "¿Cómo navego?",
       "quickAction_horseshow_info": "Cuéntame sobre el Gothenburg Horseshow"
@@ -622,7 +621,13 @@
     "voiceInputToggle": "Activar/desactivar entrada de voz",
     "openChat": "Abrir chat",
     "openChatWithGuide": "Abrir chat con el guía",
-    "welcomeAvatar": "Avatar de bienvenida"
+    "welcomeAvatar": "Avatar de bienvenida",
+    "languageSwitchConfirm": "Por supuesto, ¿seguro que quieres cambiar a {{language}}?",
+    "languageSwitchDone": "Ahora podemos hablar español.",
+    "languageSwitchYes": "Sí",
+    "languageSwitchNo": "No",
+    "typing": "{{name}} está escribiendo",
+    "messageFrom": "{{name}} dijo: {{text}}"
   },
   "video": {
     "play": "Reproducir",
@@ -645,6 +650,22 @@
     "previous": "Diapositiva anterior",
     "next": "Diapositiva siguiente",
     "goToSlide": "Ir a la diapositiva {{number}}"
+  },
+  "venueMap": {
+    "filterBy": "Filtrar",
+    "floors": "Plantas",
+    "groundFloor": "PB",
+    "filterComingSoon": "Filtros próximamente",
+    "floorsComingSoon": "Selección de planta próximamente",
+    "loadingMarkers": "Cargando marcadores…",
+    "markersEmpty": "Aún no hay aseos en el mapa — comprueba que la transmisión está conectada.",
+    "markersError": "No se pudieron cargar los marcadores. Reinicia la transmisión e inténtalo de nuevo.",
+    "markersLoaded": "{{count}} servicios en el mapa",
+    "pinAccessibleAria": "Aseo accesible, {{name}}",
+    "pinAccessibleGeneric": "Aseo accesible",
+    "pinUnisexAria": "Aseo unisex, {{name}}",
+    "pinUnisexGeneric": "Aseo unisex",
+    "playerLocationAria": "Tu ubicación en el mapa"
   },
   "bookmarks": {
     "bookmarkAria": "Guardar en marcadores",

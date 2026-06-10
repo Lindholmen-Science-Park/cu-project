@@ -17,8 +17,6 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const onMarkerPlacementToggle = ctrl.handleMarkerPlacementToggle;
     const incidentPlacementEnabled = ctrl.incidentPlacementEnabled;
     const onIncidentPlacementToggle = ctrl.handleIncidentPlacementToggle;
-    const poiMarkersVisible = ctrl.poiMarkersVisible;
-    const onPoiMarkersToggle = ctrl.handlePoiMarkersToggle;
     const usdEditMode = ctrl.usdEditMode;
     const onUsdEditToggle = ctrl.handleUsdEditToggle;
     const mediaAdminOpen = ctrl.mediaAdminOpen;
@@ -69,9 +67,6 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                         <div className="controls-button-icon">{incidentPlacementEnabled ? '⚠️' : '🚧'}</div><span>{incidentPlacementEnabled ? 'Disable incidents' : 'Create incident'}</span>
                     </button>
                 )}
-                <button className={`controls-menu-button ${poiMarkersVisible ? 'active' : ''}`} onClick={() => { onPoiMarkersToggle(); closeMenu(); }}>
-                    <div className="controls-button-icon">{poiMarkersVisible ? '🗺️' : '🚫'}</div><span>{poiMarkersVisible ? 'Hide POI Markers' : 'Show POI Markers'}</span>
-                </button>
                 <button className={`controls-menu-button ${isChatOpen ? 'active' : ''}`} onClick={() => { try { window.dispatchEvent(new CustomEvent('toggleChat')); } catch {} setIsChatOpen(prev => !prev); closeMenu(); }}>
                     <div className="controls-button-icon">💬</div><span>{isChatOpen ? 'Close AI Chat' : 'Open AI Chat'}</span>
                 </button>
@@ -133,6 +128,67 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 </button>
             </div>
             <p className="controls-menu-hint">Snapshot: instant stream frame. Rendered: full GPU quality from Kit.</p>
+
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Saga animations (dev)</h4>
+            <div className="controls-menu-buttons">
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devAvatarAnimationPlay', {
+                            avatarId: 'saga',
+                            clipId: 'thoughtful_head_nod',
+                            loop: true,
+                        });
+                    }}
+                >
+                    <div className="controls-button-icon">🧍</div>
+                    <span>Nod (loop)</span>
+                </button>
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devAvatarAnimationPlay', {
+                            avatarId: 'saga',
+                            clipId: 'talking',
+                            loop: true,
+                        });
+                    }}
+                >
+                    <div className="controls-button-icon">💬</div>
+                    <span>Talking (loop)</span>
+                </button>
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devAvatarAnimationPlay', {
+                            avatarId: 'saga',
+                            clipId: 'thoughtful_head_nod',
+                            loop: false,
+                        });
+                    }}
+                >
+                    <div className="controls-button-icon">👋</div>
+                    <span>Nod once → idle</span>
+                </button>
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devAvatarAnimationPlay', {
+                            avatarId: 'saga',
+                            clipId: 'idle',
+                            loop: false,
+                        });
+                    }}
+                >
+                    <div className="controls-button-icon">🛑</div>
+                    <span>Static idle</span>
+                </button>
+            </div>
+            <p className="controls-menu-hint">Idle = frozen first frame of the nod clip (natural stand). Nod once returns to idle after one playthrough.</p>
 
             {onCameraDepthCapture && (<>
                 <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Depth Capture</h4>

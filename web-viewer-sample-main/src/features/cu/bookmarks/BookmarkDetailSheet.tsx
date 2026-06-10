@@ -61,9 +61,8 @@ const BookmarkDetailSheet: React.FC<BookmarkDetailSheetProps> = ({
 
     return (
         <div
-            className="cu-restroom-widget cu-restroom-widget--sheet-open bkm-detail-host"
+            className="cu-restroom-widget cu-restroom-widget--sheet-open cu-poi-sheet-host bkm-detail-host"
             role="presentation"
-            style={{ background: 'transparent', zIndex: 10055, pointerEvents: 'none' }}
         >
             <div
                 ref={sheetRef}
@@ -71,7 +70,6 @@ const BookmarkDetailSheet: React.FC<BookmarkDetailSheetProps> = ({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="bkm-detail-sheet-title"
-                style={{ pointerEvents: 'auto' }}
             >
                 <div className="cu-restroom-widget__sheet-handle" aria-hidden />
                 <div className="cu-restroom-widget__sheet-head bkm-detail-sheet__head">

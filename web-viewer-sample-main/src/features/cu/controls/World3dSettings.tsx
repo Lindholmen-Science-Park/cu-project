@@ -6,7 +6,7 @@ import CuTimeOfDaySlider from './CuTimeOfDaySlider';
 import { useControl } from '../../streaming/contexts';
 
 const World3dSettings: React.FC = () => {
-    const { peopleVisible, handlePeopleToggle, poiMarkersVisible, handlePoiMarkersToggle } = useControl();
+    const { peopleVisible, handlePeopleToggle } = useControl();
     const { t } = useTranslation();
 
     return (
@@ -53,22 +53,6 @@ const World3dSettings: React.FC = () => {
                             checked={peopleVisible}
                             onChange={(next) => {
                                 if (next !== peopleVisible) handlePeopleToggle();
-                            }}
-                        />
-                    </div>
-                    <div className="cu-settings-toggle-row">
-                        <span className="cu-settings-toggle-row-label" id="cu-w3d-signs-lbl">
-                            {t('settings.showSigns')}
-                        </span>
-                        <span className="cu-settings-toggle-row-state" aria-hidden={true}>
-                            {poiMarkersVisible ? t('common.on') : t('common.off')}
-                        </span>
-                        <SettingsTrackSwitch
-                            id="cu-w3d-signs"
-                            label={t('settings.showSigns')}
-                            checked={poiMarkersVisible}
-                            onChange={(next) => {
-                                if (next !== poiMarkersVisible) handlePoiMarkersToggle();
                             }}
                         />
                     </div>

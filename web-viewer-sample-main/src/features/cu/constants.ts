@@ -1,27 +1,15 @@
+import { readThemeForEarlyPaint } from '../../services/userPrefs/userPrefsStorage';
 import { CUControlsSearchChipIntent, SettingsLanguageId } from './types';
 import searchChipSeatPng from './search-suggestion-icons/search-chip-seat.png';
 import searchChipToiletPng from './search-suggestion-icons/search-chip-toilet.png';
 import searchChipQuietPng from './search-suggestion-icons/search-chip-quiet.png';
 
-export const THEME_STORAGE_KEY = 'cuThemeMode';
-
 /** POI bookmarks — written by CU bookmarks feature (`{ version, bookmarks }`). */
 export const CU_BOOKMARKS_STORAGE_KEY = 'goteverse.cu.bookmarks.v1';
-
-/** i18n language code persisted for settings export/import (en | sv | fr | es). */
-export const CU_SETTINGS_LANGUAGE_KEY = 'cu.settings.language';
 
 /** URL query keys for shared settings deep links. */
 export const SETTINGS_BUNDLE_QUERY_VERSION = 'gv';
 export const SETTINGS_BUNDLE_QUERY_PAYLOAD = 'cfg';
-
-/** General settings — persisted UI preferences */
-export const CU_SETTINGS_TEXT_SIZE_KEY = 'cu.settings.textSizePct';
-export const CU_SETTINGS_FULLSCREEN_NARRATION_KEY = 'cu.settings.fullScreenNarration';
-export const CU_SETTINGS_NARRATE_DEFAULT_KEY = 'cu.settings.narrateTextByDefault';
-export const CU_SETTINGS_ENV_VOLUME_KEY = 'cu.settings.environmentVolume';
-export const CU_SETTINGS_ENVIRONMENT_SOUND_ENABLED_KEY = 'cu.settings.environmentSoundEnabled';
-export const CU_SETTINGS_SOUND_EFFECTS_ENABLED_KEY = 'cu.settings.soundEffectsEnabled';
 export const MINUTES_PER_DAY = 24 * 60;
 export const DEFAULT_TIME_OF_DAY_MINUTES = 12 * 60;
 export const CU_SLIDER_MIN_MINUTES = 8 * 60;   // 08:00
@@ -109,16 +97,8 @@ export function formatTimeOfDayLabelHh(totalMinutes: number): string {
 }
 
 export function getInitialLightMode(): boolean {
-    if (typeof window !== 'undefined') {
-        try {
-            const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-            if (saved === 'light') return true;
-            if (saved === 'dark') return false;
-        } catch {
-            /* ignore */
-        }
-    }
-    return true;
+    if (typeof window === 'undefined') return true;
+    return readThemeForEarlyPaint() === 'light';
 }
 
 export function settingsLanguageLabel(id: SettingsLanguageId): string {

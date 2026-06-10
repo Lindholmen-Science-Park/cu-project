@@ -1,0 +1,69 @@
+---
+description: CU browser UI preferences — single localStorage blob, CuUiPrefsContext, theme/language/text/audio, onboarding vs settings persistence
+---
+
+# CU UI preferences (browser)
+
+Cross-visit **Control Unit chrome** preferences: theme, language, text size, narration toggles, environment/sfx volume UI. **Not** 3D world state (time of day, crowd, camera height) — that stays on Kit via `world-state-sync.mdc`.
+
+## localStorage keys (CU)
+
+| Key | Contents |
+|-----|----------|
+| `goteverse.cu.userPrefs.v1` | Single JSON blob (`CuUserPrefsV1`) — all UI prefs below |
+| `goteverse.cu.bookmarks.v1` | Bookmarks only — see `bookmarks.mdc` |
+
+## Module layout
+
+| Layer | Path |
+|-------|------|
+| **Schema + read/write + defaults** | `web-viewer-sample-main/src/services/userPrefs/userPrefsStorage.ts` |
+| **DOM paint** (theme + font scale on `<html>`) | `web-viewer-sample-main/src/services/userPrefs/userPrefsDom.ts` |
+| **React provider + `useCuUiPrefs()`** | `web-viewer-sample-main/src/features/streaming/contexts/CuUiPrefsContext.tsx` |
+| **Early anti-FOUC** | `web-viewer-sample-main/index.html` inline script + `readThemeForEarlyPaint()` |
+
+`CuUiPrefsProvider` nests **inside** `ChatProvider`, **outside** `AppUIProvider` (`StreamOnlyWindow.tsx`).
+
+## `CuUserPrefsV1` fields
+
+- `theme`: `light` \| `dark`
+- `language`: `en` \| `sv` \| `fr` \| `es`
+- `languageEverConfirmed`: `true` after onboarding CTA or Settings language change — controls whether saved language is applied on load (avoids English copy with Swedish pre-selected on first visit)
+- `textSizePct`: 85–115
+- `environmentSoundEnabled`, `soundEffectsEnabled`, `envVolume`
+- `fullScreenNarration`, `narrateTextByDefault` (UI + export only until wired to TTS/ambient engine)
+- `captionSizeIndex`, `playbackSpeedIndex`, `mediaMuted`, `mediaCaptionsOn` — shared videobook / 360° / spatial-sound (`VideoBookSettingsContext`; videobook autoplay **not** persisted)
+
+Factory defaults: `DEFAULT_CU_USER_PREFS` in `userPrefsStorage.ts`.
+
+## Who reads/writes
+
+| Consumer | Pattern |
+|----------|---------|
+| Settings panel, onboarding | `useCuUiPrefs()` setters (write-through to blob) |
+| Settings export | `collectSettingsBundle` reads `uiPrefs` from context or `readUserPrefs()` |
+| Share link accept | `CuUiPrefsContext.applyFromBundle` |
+| Share link decline | `CuUiPrefsContext.rehydrateFromStorage()` — **keep** saved blob; do **not** factory-reset |
+| Avatar language switch | `applyCuLanguageChange(..., { confirm: true })` updates blob + dispatches `USER_PREFS_CHANGED_EVENT` |
+| Non-React callers | `readUserPrefs()` / `writeUserPrefs()` only |
+
+## Language persistence rules
+
+1. **First visit** — i18n starts `en`; onboarding dropdown previews language live (`setLanguage(id, { persist: false })`); CTA calls `confirmOnboardingLanguage` → sets `languageEverConfirmed` and persists.
+2. **Return visit** — on mount, if `languageEverConfirmed`, apply blob language to i18n + `ai.agent.setLanguage` before/during onboarding; dropdown pre-selected.
+3. **Settings** — `setLanguage(id, { confirm: true })` persists immediately.
+4. **Share URL open** — hydration deferred until import dialog accept/decline (`peekSettingsBundleFromUrl`).
+
+i18next **detection** stays disabled in `i18n/index.ts`; language is driven by `CuUiPrefsContext`, not i18next `localStorage` cache.
+
+## DOM prefs
+
+`applyUserPrefsToDom` sets `document.documentElement` `data-theme` and CSS variable `--cu-app-font-scale`. Called from `CuUiPrefsContext` on hydrate/change and share-link import (`applyFromBundle`).
+
+## Related topics
+
+- `cu-settings-share.mdc` — export/import bundle includes UI slice from this blob + optional world snapshot
+- `localization.mdc` — i18n files and AI language mapping
+- `world-state-sync.mdc` — world knobs are **not** in `userPrefs`
+- `react-contexts.mdc` — provider tree including `CuUiPrefsProvider`
+- `wcag-accessibility.mdc` — text size, language, contrast

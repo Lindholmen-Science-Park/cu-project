@@ -75,7 +75,10 @@ class BirdEyePinService:
 
     def _on_pin_teleport(self, evt) -> None:
         try:
-            from younite.messaging_core_extension.message_utils import normalize_event_payload
+            from younite.messaging_core_extension.message_utils import (
+                normalize_event_payload,
+                payload_truthy,
+            )
 
             payload = normalize_event_payload(getattr(evt, "payload", None) or {})
             try:
@@ -92,11 +95,12 @@ class BirdEyePinService:
                 )
                 from younite.usd_viewer_stage_core_extension.teleport_registry import get_teleport_service
 
-                skip_snap = payload.get("skipGroundSnap") in (True, "true", 1, "1")
-                if not skip_snap:
-                    x, y, z = GeoCoordinateService._snap_scene_xyz(x, y, z)
+                snap_to_ground = payload_truthy(payload, "snapToGround")
+                x, y, z = GeoCoordinateService.resolve_pin_teleport_xyz(
+                    x, y, z, snap_to_ground=snap_to_ground
+                )
 
-                restore_fp_view = payload.get("restoreFpView") in (True, "true", 1, "1")
+                restore_fp_view = payload_truthy(payload, "restoreFpView")
                 world_body_yaw_deg = None
                 if not restore_fp_view:
                     try:

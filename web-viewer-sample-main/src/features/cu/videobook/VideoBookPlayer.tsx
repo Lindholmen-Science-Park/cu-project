@@ -250,10 +250,8 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
     const [activeCueText, setActiveCueText] = useState<string>('');
     const [isSeeking, setIsSeeking] = useState(false);
     /**
-     * Mute, captions on/off, and playback speed live in `VideoBookSettingsContext` so the
-     * choices survive view transitions and videobook close/reopen within the same session
-     * (the panel exposes speed; the in-player buttons toggle mute and CC). Caption-strip
-     * font size is also read here for the `data-caption-size` attribute below.
+     * Mute, captions, speed, and caption size come from `VideoBookSettingsContext`
+     * (persisted in `goteverse.cu.userPrefs.v1` except videobook autoplay).
      */
     const {
         muted,

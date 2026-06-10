@@ -5,7 +5,7 @@ globs: web-viewer-sample-main/src/features/**/*.tsx,web-viewer-sample-main/src/f
 
 # React Context Architecture
 
-All shared web-side state lives in **nine domain-specific React Contexts** plus
+All shared web-side state lives in **ten domain-specific React Contexts** plus
 **`StreamShellContext`** (spectator join only) under
 `web-viewer-sample-main/src/features/streaming/contexts/`. Six broad-domain
 contexts cover most of the app; three narrow feature contexts
@@ -38,8 +38,10 @@ parallel `useState` for the same knob.
 
 Reconnect and refresh: Kit is authoritative. See `world-state-sync.mdc` —
 `worldStateSync` updates the same context setters via `worldStateHandlers.ts`.
-Purely **browser** preferences (theme, CU text size, some audio UI) stay out of
-world sync as documented there.
+Purely **browser** preferences (theme, language, CU text size, narration/audio
+UI toggles) live in **`CuUiPrefsContext`** + `goteverse.cu.userPrefs.v1` — see
+`cu-ui-prefs.mdc`. They stay out of world sync as documented in
+`world-state-sync.mdc`.
 
 ## Provider Hierarchy
 
@@ -68,8 +70,12 @@ StreamProvider              → stream connection, loading phases
           VideoBookSettingsProvider → session media prefs: caption size index,
                               mute, CC, autoplay, playback speed (see below)
             ChatProvider    → conversation store, AI chat, interaction actions
-              AppUIProvider → isViewer, onboarding, scenes, viewport,
-                              seat ceremony
+              CuUiPrefsProvider → CU browser UI prefs (theme, language,
+                              text size, audio/narration UI); write-through
+                              to `goteverse.cu.userPrefs.v1` — see
+                              `cu-ui-prefs.mdc`
+                AppUIProvider → isViewer, onboarding, settings import dialog,
+                              scenes, viewport, seat ceremony
 ```
 
 Each provider **calls its hook internally** (e.g. `EnvironmentProvider` calls
@@ -200,17 +206,28 @@ See `360-video.mdc` for the full pipeline.
 ### `VideoBookSettingsContext` — session media preferences (web streaming tree)
 - `captionSizeIndex` (0/1/2) — small / default / large caption typography; used by
   `VideoBookSettingsPanel` and by `data-caption-size` on caption strips in
-  `VideoBookPlayer`, `Video360Overlay`, and `SpatialSoundOverlay` (shared Figma
-  tokens: `video-playback.mdc` § Caption size).
-- `autoplayEnabled`, `muted`, `captionsOn`, `playbackSpeedIndex` — same session
-  lifetime as the caption index; videobook player and settings panel read/write
-  these. 360° / spatial use caption size (and where applicable CC) from here.
+  `VideoBookPlayer`, `Video360Overlay`, and `SpatialSoundOverlay`. **Persisted** in
+  `goteverse.cu.userPrefs.v1` across refresh.
+- `playbackSpeedIndex` (0/1/2) — videobook + 360° only; **persisted** in user prefs blob.
+- `muted`, `captionsOn` — **persisted** as `mediaMuted` / `mediaCaptionsOn` in user prefs blob.
+- `autoplayEnabled` — session-only (not in localStorage).
 - File: `contexts/VideoBookSettingsContext.tsx` — `useVideoBookSettings()`. Provider
   is mounted in `StreamOnlyWindow.tsx` between `Video360Provider` and
   `ChatProvider` so `ChatContext` and all underlays can consume it.
 
+### `CuUiPrefsContext` — CU browser UI preferences
+- `prefs: CuUserPrefsV1` — theme, language, text size, narration/audio UI toggles
+- `settingsLightMode`, `settingsLanguageId` — derived for controls
+- Setters write through to `goteverse.cu.userPrefs.v1` via `userPrefsStorage.ts`
+- `rehydrateFromStorage()` — apply saved blob after declining a settings share link
+- `applyFromBundle()` — import UI slice from settings share payload (uses `mergeUiPrefsFromBundle`)
+- Provider mounts between `ChatProvider` and `AppUIProvider`. Persistence/DOM/onboarding
+  rules: **`cu-ui-prefs.mdc`**.
+
 ### `AppUIContext` — app-level & seat ceremony
-- `isViewer`, `onboardingVisible`, `handleOnboardingDone`
+- `isViewer`, `onboardingVisible`, `onboardingVariant`, settings import dialog
+  (`settingsImportBundle`, `acceptSettingsImport`, `declineSettingsImport`)
+- `handleOnboardingDone`
 - `invertTouchLook`, `handleInvertTouchLookToggle`
 - `availableScenes`, `viewportCaptureStatus`
 - Seat ceremony: `seatArrivalCelebrationVisible`, `seatStreamOverlayActive`,

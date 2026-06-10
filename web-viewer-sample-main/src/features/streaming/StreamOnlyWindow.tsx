@@ -25,6 +25,7 @@ import {
     ControlProvider, useControl,
     ChatProvider, useChat,
     AppUIProvider, useAppUI,
+    CuUiPrefsProvider,
     SpatialSoundProvider,
     Video360Provider,
     VideoBookSettingsProvider,
@@ -40,7 +41,7 @@ import CuViewLayer from './CuViewLayer';
 import { BookmarkSaveProvider } from '../cu/bookmarks/BookmarkSaveContext';
 import GlobeViewOverlay from './overlays/globeView/GlobeViewOverlay';
 import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
-import { APP_DEFAULT_WORLD_V1, applyWorldFromBundle } from '../../services/settingsBundle';
+import { applyWorldFromBundle } from '../../services/settingsBundle';
 import SpectatorJoinGate from './components/SpectatorJoinGate';
 import './StreamOnlyWindow.css';
 /**
@@ -72,11 +73,13 @@ const StreamOnlyWindowBody: React.FC<{ appProps: AppProps }> = ({ appProps }) =>
         <Video360Provider>
         <VideoBookSettingsProvider>
         <ChatProvider>
+        <CuUiPrefsProvider>
         <AppUIProvider isViewer={isViewer}>
         <BookmarkSaveProvider>
             <StreamOnlyWindowInner appProps={appProps} />
         </BookmarkSaveProvider>
         </AppUIProvider>
+        </CuUiPrefsProvider>
         </ChatProvider>
         </VideoBookSettingsProvider>
         </Video360Provider>
@@ -157,18 +160,14 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
             handleCameraHeightChange: env.handleCameraHeightChange,
             handleNavmeshModeChange: nav.handleNavmeshModeChange,
             handlePeopleToggle: ctrl.handlePeopleToggle,
-            handlePoiMarkersToggle: ctrl.handlePoiMarkersToggle,
             peopleVisible: ctrl.peopleVisible,
-            poiMarkersVisible: ctrl.poiMarkersVisible,
         }),
         [
             env.applyTimeOfDay,
             env.handleCameraHeightChange,
             nav.handleNavmeshModeChange,
             ctrl.handlePeopleToggle,
-            ctrl.handlePoiMarkersToggle,
             ctrl.peopleVisible,
-            ctrl.poiMarkersVisible,
         ],
     );
 
@@ -185,21 +184,6 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         appProps.isViewer,
         appUI.pendingWorldAfterImport,
         appUI.clearPendingWorldAfterImport,
-        worldApplyHandlers,
-    ]);
-
-    // Declined share link — push factory world defaults to Kit (same as a fresh session).
-    useEffect(() => {
-        if (!stream.streamReady || stream.sceneLoading || appProps.isViewer) return;
-        if (!appUI.pendingWorldDefaultsApply) return;
-        applyWorldFromBundle(APP_DEFAULT_WORLD_V1, worldApplyHandlers);
-        appUI.clearPendingWorldDefaultsApply();
-    }, [
-        stream.streamReady,
-        stream.sceneLoading,
-        appProps.isViewer,
-        appUI.pendingWorldDefaultsApply,
-        appUI.clearPendingWorldDefaultsApply,
         worldApplyHandlers,
     ]);
 
@@ -411,15 +395,26 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                 chat.setAvatarAgentTyping(false);
             } else if (evt.event_type === 'ai.agent.response') {
                 chat.setAvatarAgentTyping(false);
+                const proposedAction = p.proposedAction ?? p.proposed_action;
+                if (proposedAction === 'switch_language') {
+                    const text = String(p.text ?? '');
+                    const lang = String(
+                        p.language ?? p.responseLanguage ?? p.response_language ?? aiLanguageFor(i18n.language),
+                    );
+                    chat.conversation.addMessage(avatarId, {
+                        role: 'assistant',
+                        text,
+                        lang,
+                        showLanguagePicker: true,
+                    });
+                    return;
+                }
                 const text = p.text ?? '';
                 if (text) {
-                    // AI replies in the language we asked for in the request.
-                    // Prefer the backend-echoed `language` when present; fall
-                    // back to whatever `aiLanguageFor` mapped the UI to (en/sv
-                    // for now). This drives the "Listen" voice so French/
-                    // Spanish UIs don't try to pronounce English text with a
-                    // French/Spanish voice.
-                    const lang = String(p.language ?? aiLanguageFor(i18n.language));
+                    // Prefer API reply language for TTS; fall back to request/UI mapping.
+                    const lang = String(
+                        p.language ?? p.responseLanguage ?? p.response_language ?? aiLanguageFor(i18n.language),
+                    );
                     chat.conversation.addMessage(avatarId, { role: 'assistant', text, lang });
                 }
             } else if (evt.event_type === 'ai.agent.error') {
@@ -435,7 +430,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
             }
         };
         combinedHandleCustomEvent(handler);
-    }, [combinedHandleCustomEvent, chat, t, i18n.language]);
+    }, [combinedHandleCustomEvent, chat, t, i18n]);
 
     useEffect(() => {
         if (stream.loadingPhase.phase === 'ready') env.setActiveFixedCamera(null);

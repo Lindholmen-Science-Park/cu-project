@@ -1,25 +1,11 @@
 import React, { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { SettingsLanguageId } from '../types';
-import {
-    THEME_STORAGE_KEY,
-    SETTINGS_LANGUAGES,
-    getInitialLightMode,
-    CU_SETTINGS_TEXT_SIZE_KEY,
-    CU_SETTINGS_FULLSCREEN_NARRATION_KEY,
-    CU_SETTINGS_NARRATE_DEFAULT_KEY,
-    CU_SETTINGS_ENV_VOLUME_KEY,
-    CU_SETTINGS_ENVIRONMENT_SOUND_ENABLED_KEY,
-    CU_SETTINGS_SOUND_EFFECTS_ENABLED_KEY,
-    CU_SETTINGS_LANGUAGE_KEY,
-} from '../constants';
+import { SETTINGS_LANGUAGES } from '../constants';
 import SettingsSwitch from './SettingsSwitch';
 import SettingsTrackSwitch from './SettingsTrackSwitch';
 import LanguageDropdown from './LanguageDropdown';
 import ExportSettingsModal from './ExportSettingsModal';
 import { ThemeCloudSunIcon, ThemeMoonIcon } from '../ThemeAppearanceIcons';
 import { useTranslation } from 'react-i18next';
-import { sendMessage } from '../../streaming/messaging';
-import { aiLanguageFor } from '../../../services/aiLanguage';
 import {
     SettingsAboutChevronIcon,
     SettingsEnvTrackDotIcon,
@@ -32,8 +18,7 @@ import {
 import World3dSettings from './World3dSettings';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import { useSeatSheetForeground } from '../../streaming/hooks/useSeatSheetForeground';
-import { useChat } from '../../streaming/contexts';
-import { readStorageString } from '../../../services/settingsBundle/storage';
+import { useChat, useCuUiPrefs } from '../../streaming/contexts';
 import exportSettingsIcon from '@icons/settings/export_icon.svg';
 import trashCanIcon from '@icons/settings/icon_trashcan.svg';
 import './SettingsPanel.css';
@@ -45,77 +30,30 @@ interface SettingsPanelProps {
 
 type SettingsAnchor = 'general' | 'world3d';
 
-function readNum(key: string, fallback: number): number {
-    if (typeof window === 'undefined') return fallback;
-    try {
-        const s = window.localStorage.getItem(key);
-        if (s == null) return fallback;
-        const n = Number(s);
-        return Number.isFinite(n) ? n : fallback;
-    } catch {
-        return fallback;
-    }
-}
-
-function readBool(key: string, fallback: boolean): boolean {
-    if (typeof window === 'undefined') return fallback;
-    try {
-        const s = window.localStorage.getItem(key);
-        if (s === 'true') return true;
-        if (s === 'false') return false;
-        return fallback;
-    } catch {
-        return fallback;
-    }
-}
-
-function persist(key: string, value: string) {
-    try {
-        window.localStorage.setItem(key, value);
-    } catch {
-        /* ignore */
-    }
-}
-
-function initialLanguageId(i18nCode: string): SettingsLanguageId {
-    const saved = readStorageString(CU_SETTINGS_LANGUAGE_KEY);
-    const code = saved ?? i18nCode;
-    return SETTINGS_LANGUAGES.find((o) => o.i18nCode === code)?.id ?? 'english';
-}
-
 const SettingsPanel: React.FC<SettingsPanelProps> = ({
     onClose,
     onBackToMenu,
 }) => {
     const { t, i18n } = useTranslation();
     const chat = useChat();
+    const uiPrefs = useCuUiPrefs();
     const [activeAnchor, setActiveAnchor] = useState<SettingsAnchor>('general');
     const [exportOpen, setExportOpen] = useState(false);
-    const [settingsLightMode, setSettingsLightMode] = useState(getInitialLightMode);
-    const isSettingsLightMode = settingsLightMode;
-    const [settingsLanguage, setSettingsLanguage] = useState<SettingsLanguageId>(() =>
-        initialLanguageId(i18n.language),
-    );
     const [isAboutExpanded, setIsAboutExpanded] = useState(false);
 
-    const [textSizePct, setTextSizePct] = useState(() =>
-        Math.min(115, Math.max(85, readNum(CU_SETTINGS_TEXT_SIZE_KEY, 100))),
-    );
-    const [fullScreenNarration, setFullScreenNarration] = useState(() =>
-        readBool(CU_SETTINGS_FULLSCREEN_NARRATION_KEY, false),
-    );
-    const [narrateByDefault, setNarrateByDefault] = useState(() =>
-        readBool(CU_SETTINGS_NARRATE_DEFAULT_KEY, true),
-    );
-    const [environmentSoundEnabled, setEnvironmentSoundEnabled] = useState(() =>
-        readBool(CU_SETTINGS_ENVIRONMENT_SOUND_ENABLED_KEY, true),
-    );
-    const [soundEffectsEnabled, setSoundEffectsEnabled] = useState(() =>
-        readBool(CU_SETTINGS_SOUND_EFFECTS_ENABLED_KEY, true),
-    );
-    const [envVolume, setEnvVolume] = useState(() =>
-        Math.min(100, Math.max(0, readNum(CU_SETTINGS_ENV_VOLUME_KEY, 70))),
-    );
+    const {
+        settingsLightMode,
+        settingsLanguageId,
+        prefs,
+        setThemeLightMode,
+        setLanguage,
+        setTextSizePct,
+        setFullScreenNarration,
+        setNarrateByDefault,
+        setEnvironmentSoundEnabled,
+        setSoundEffectsEnabled,
+        setEnvVolume,
+    } = uiPrefs;
 
     const dialogRef = useRef<HTMLDivElement>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -140,55 +78,17 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
     }, [onClose, exportOpen]);
 
     const handleLanguageChange = useCallback(
-        (id: SettingsLanguageId) => {
-            setSettingsLanguage(id);
-            const lang = SETTINGS_LANGUAGES.find((o) => o.id === id);
-            sendMessage('ai.agent.setLanguage', { language: aiLanguageFor(lang?.i18nCode) });
-            if (lang?.i18nCode) {
-                i18n.changeLanguage(lang.i18nCode);
-                persist(CU_SETTINGS_LANGUAGE_KEY, lang.i18nCode);
-            }
+        (id: typeof settingsLanguageId) => {
+            setLanguage(id, { confirm: true });
         },
-        [i18n],
+        [setLanguage],
     );
 
     useLayoutEffect(() => {
         if (typeof document === 'undefined') return;
         document.documentElement.setAttribute('data-theme', settingsLightMode ? 'light' : 'dark');
-        document.documentElement.style.setProperty('--cu-app-font-scale', String(textSizePct / 100));
-    }, [settingsLightMode, textSizePct]);
-
-    useEffect(() => {
-        try {
-            window.localStorage.setItem(THEME_STORAGE_KEY, settingsLightMode ? 'light' : 'dark');
-        } catch {
-            /* ignore */
-        }
-    }, [settingsLightMode]);
-
-    useEffect(() => {
-        persist(CU_SETTINGS_TEXT_SIZE_KEY, String(textSizePct));
-    }, [textSizePct]);
-
-    useEffect(() => {
-        persist(CU_SETTINGS_FULLSCREEN_NARRATION_KEY, String(fullScreenNarration));
-    }, [fullScreenNarration]);
-
-    useEffect(() => {
-        persist(CU_SETTINGS_NARRATE_DEFAULT_KEY, String(narrateByDefault));
-    }, [narrateByDefault]);
-
-    useEffect(() => {
-        persist(CU_SETTINGS_ENV_VOLUME_KEY, String(envVolume));
-    }, [envVolume]);
-
-    useEffect(() => {
-        persist(CU_SETTINGS_ENVIRONMENT_SOUND_ENABLED_KEY, String(environmentSoundEnabled));
-    }, [environmentSoundEnabled]);
-
-    useEffect(() => {
-        persist(CU_SETTINGS_SOUND_EFFECTS_ENABLED_KEY, String(soundEffectsEnabled));
-    }, [soundEffectsEnabled]);
+        document.documentElement.style.setProperty('--cu-app-font-scale', String(prefs.textSizePct / 100));
+    }, [settingsLightMode, prefs.textSizePct]);
 
     const scrollToAnchor = useCallback((anchor: SettingsAnchor) => {
         const target = anchor === 'general' ? generalSectionRef.current : world3dSectionRef.current;
@@ -241,12 +141,12 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
     const onTextSizeInput = (e: React.ChangeEvent<HTMLInputElement>) => {
         const v = Number(e.target.value);
-        if (Number.isFinite(v)) setTextSizePct(Math.min(115, Math.max(85, v)));
+        if (Number.isFinite(v)) setTextSizePct(v);
     };
 
     const onEnvVolumeInput = (e: React.ChangeEvent<HTMLInputElement>) => {
         const v = Number(e.target.value);
-        if (Number.isFinite(v)) setEnvVolume(Math.min(100, Math.max(0, v)));
+        if (Number.isFinite(v)) setEnvVolume(v);
     };
 
     const handleClearChatHistory = useCallback(() => {
@@ -254,9 +154,9 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
     }, [chat.conversation]);
 
     const languageCode =
-        SETTINGS_LANGUAGES.find((o) => o.id === settingsLanguage)?.i18nCode ?? i18n.language.split('-')[0];
+        SETTINGS_LANGUAGES.find((o) => o.id === settingsLanguageId)?.i18nCode ?? i18n.language.split('-')[0];
 
-    const useDarkFrost = !isSettingsLightMode && activeAnchor !== 'world3d';
+    const useDarkFrost = !settingsLightMode && activeAnchor !== 'world3d';
 
     return (
         <>
@@ -349,7 +249,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         id="cu-settings-theme"
                                         label={t('settings.themeAppearance')}
                                         checked={settingsLightMode}
-                                        onChange={setSettingsLightMode}
+                                        onChange={setThemeLightMode}
                                         variant="theme"
                                         leftContent={
                                             <>
@@ -364,7 +264,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                             </>
                                         }
                                     />
-                                    <LanguageDropdown value={settingsLanguage} onChange={handleLanguageChange} />
+                                    <LanguageDropdown value={settingsLanguageId} onChange={handleLanguageChange} />
                                 </div>
                             </div>
                         </div>
@@ -419,12 +319,12 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                             min={85}
                                             max={115}
                                             step={1}
-                                            value={textSizePct}
+                                            value={prefs.textSizePct}
                                             onChange={onTextSizeInput}
                                             aria-valuemin={85}
                                             aria-valuemax={115}
-                                            aria-valuenow={textSizePct}
-                                            aria-valuetext={t('settings.textSizeAria', { pct: textSizePct })}
+                                            aria-valuenow={prefs.textSizePct}
+                                            aria-valuetext={t('settings.textSizeAria', { pct: prefs.textSizePct })}
                                             aria-label={t('settings.textSize')}
                                         />
                                         <span
@@ -448,12 +348,12 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         {t('settings.fullScreenNarration')}
                                     </span>
                                     <span className="cu-settings-toggle-row-state" aria-hidden={true}>
-                                        {fullScreenNarration ? t('common.on') : t('common.off')}
+                                        {prefs.fullScreenNarration ? t('common.on') : t('common.off')}
                                     </span>
                                     <SettingsTrackSwitch
                                         id="cu-settings-fullscreen-narration"
                                         label={t('settings.fullScreenNarration')}
-                                        checked={fullScreenNarration}
+                                        checked={prefs.fullScreenNarration}
                                         onChange={setFullScreenNarration}
                                     />
                                 </div>
@@ -462,12 +362,12 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         {t('settings.narrateTextByDefault')}
                                     </span>
                                     <span className="cu-settings-toggle-row-state" aria-hidden={true}>
-                                        {narrateByDefault ? t('common.on') : t('common.off')}
+                                        {prefs.narrateTextByDefault ? t('common.on') : t('common.off')}
                                     </span>
                                     <SettingsTrackSwitch
                                         id="cu-settings-narrate-default"
                                         label={t('settings.narrateTextByDefault')}
-                                        checked={narrateByDefault}
+                                        checked={prefs.narrateTextByDefault}
                                         onChange={setNarrateByDefault}
                                     />
                                 </div>
@@ -484,7 +384,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                 </h3>
                                 <div
                                     className={`cu-settings-slider-block${
-                                        !environmentSoundEnabled ? ' cu-settings-slider-block--disabled' : ''
+                                        !prefs.environmentSoundEnabled ? ' cu-settings-slider-block--disabled' : ''
                                     }`}
                                 >
                                     <div className="cu-settings-slider-label-row">
@@ -500,13 +400,13 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                             min={0}
                                             max={100}
                                             step={1}
-                                            value={envVolume}
+                                            value={prefs.envVolume}
                                             onChange={onEnvVolumeInput}
-                                            disabled={!environmentSoundEnabled}
+                                            disabled={!prefs.environmentSoundEnabled}
                                             aria-valuemin={0}
                                             aria-valuemax={100}
-                                            aria-valuenow={envVolume}
-                                            aria-valuetext={t('settings.environmentSoundsAria', { pct: envVolume })}
+                                            aria-valuenow={prefs.envVolume}
+                                            aria-valuetext={t('settings.environmentSoundsAria', { pct: prefs.envVolume })}
                                             aria-label={t('settings.environmentSounds')}
                                         />
                                         <span className="cu-settings-volume-icon cu-settings-volume-icon--env-end" aria-hidden>
@@ -517,24 +417,24 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                 <div className="cu-settings-toggle-row">
                                     <span className="cu-settings-toggle-row-label">{t('settings.environmentSound')}</span>
                                     <span className="cu-settings-toggle-row-state" aria-hidden={true}>
-                                        {environmentSoundEnabled ? t('common.on') : t('common.off')}
+                                        {prefs.environmentSoundEnabled ? t('common.on') : t('common.off')}
                                     </span>
                                     <SettingsTrackSwitch
                                         id="cu-settings-environment-sound"
                                         label={t('settings.environmentSound')}
-                                        checked={environmentSoundEnabled}
+                                        checked={prefs.environmentSoundEnabled}
                                         onChange={setEnvironmentSoundEnabled}
                                     />
                                 </div>
                                 <div className="cu-settings-toggle-row">
                                     <span className="cu-settings-toggle-row-label">{t('settings.soundEffects')}</span>
                                     <span className="cu-settings-toggle-row-state" aria-hidden={true}>
-                                        {soundEffectsEnabled ? t('common.on') : t('common.off')}
+                                        {prefs.soundEffectsEnabled ? t('common.on') : t('common.off')}
                                     </span>
                                     <SettingsTrackSwitch
                                         id="cu-settings-sound-effects"
                                         label={t('settings.soundEffects')}
-                                        checked={soundEffectsEnabled}
+                                        checked={prefs.soundEffectsEnabled}
                                         onChange={setSoundEffectsEnabled}
                                     />
                                 </div>

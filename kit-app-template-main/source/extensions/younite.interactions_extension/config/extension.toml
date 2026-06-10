@@ -12,6 +12,7 @@ category = "Feature"
 "younite.picking_extension" = {}
 "younite.usd_viewer_player_core_extension" = {}
 "omni.usd" = {}
+"omni.timeline" = {}
 "omni.kit.viewport.utility" = {}
 
 [[python.module]]
