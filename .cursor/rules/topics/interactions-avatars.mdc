@@ -116,7 +116,7 @@ interface AvatarChatConfig {
   avatarId: string;
   avatarName: string;
   avatarImage: string;            // portrait filename, e.g. "saga_image.png" (from @kit-avatars)
-  chatBackgroundImage?: string;   // full-body background filename, e.g. "saga.svg" (from avatarChat/backgrounds/)
+  chatBackgroundImage?: string;   // full-body background filename, e.g. "saga_static.svg" (from avatarChat/backgrounds/)
   greeting: string;
   quickActions: Array<{ id: string; label: string }>;
   primPath?: string;              // USD prim path, e.g. "/World/Saga" — derived from avatarName
@@ -132,7 +132,7 @@ Dispatched from Kit via `"action": "avatarChat.open"` behavior in `interactions.
 When the chat is opened by clicking an NPC (`chatOpenSource === 'npc'`), a full-body character image is displayed behind the chat bubbles. This does **not** apply when the chat is opened from the search view.
 
 - **Assets**: `src/features/streaming/overlays/avatarChat/backgrounds/` — co-located with the chat component
-- **Naming**: filename matches the `chatBackgroundImage` field in the config (e.g. `saga.svg`)
+- **Naming**: filename matches the `chatBackgroundImage` field in the config (e.g. `saga_static.svg`)
 - **Resolution**: `import.meta.glob('./backgrounds/*.{png,jpg,webp,svg}')` discovers available images; `resolveChatBackgroundImage()` maps filename → Vite URL
 - **Rendering**: a `position: fixed; inset: 0` container with `z-index: 1995` (below the chat at 2001, above the backdrop at 1990); `object-fit: contain; object-position: bottom center` anchors the character to the bottom
 - **Sizing**: `height: 91%` of the container — positions the character's head roughly at the hamburger menu level

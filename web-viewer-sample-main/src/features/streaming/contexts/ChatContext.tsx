@@ -34,9 +34,9 @@ import { resolveInteractionConfigString } from '../utils/cmsLocalizedString';
 const WELCOME_AVATAR_CHAT_BASE = {
     avatarId: 'saga' as const,
     avatarName: 'Saga',
-    avatarImage: 'saga_image.png',
+    avatarImage: 'image_avatar_saga.svg',
     primPath: '/World/Saga',
-    chatBackgroundImage: 'saga.svg',
+    chatBackgroundImage: 'saga_static.svg',
     voiceProfile: FEMALE_VOICE_PROFILE,
 };
 
