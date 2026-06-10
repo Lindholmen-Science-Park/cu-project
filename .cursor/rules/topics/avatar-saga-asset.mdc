@@ -21,7 +21,7 @@ description: Saga player avatar USD asset — Blender export, Y-up wrapper, Skel
 Kit evaluates skel animation at the **stage time**. If the scene root has **`endTimeCode = 3600`** and **`timeCodesPerSecond = 60`** (see `main_scene.usda`), one full authored timeline span is **60 seconds** of real time.
 
 - If SkelAnimation keys exist only for **0–N** and **N < endTimeCode**, USD **holds the last sample** from frame **N+1** through **endTimeCode** — the avatar **freezes** until stage time wraps or resets.
-- Saga clips are often authored at **30 fps** with frame ranges **1–N**; runtime clip switching (planned) should set clip time range or loop idle explicitly.
+- Saga clips are often authored at **30 fps** with frame ranges **1–N**; runtime clip switching is implemented as a **Phase 1 dev spike** — see **`avatar-animation.mdc`** (`AvatarAnimationService`, idle freeze, `devAvatarAnimationPlay`).
 
 **Legacy Red approach**: repeat a short cycle with **`frame % period`** when filling **378…3600** in inline time samples — see git history on `Red.usda` if needed.
 

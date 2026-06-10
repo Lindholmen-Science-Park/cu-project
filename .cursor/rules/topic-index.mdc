@@ -62,6 +62,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **POI teleportation** ("Take Me There", seats/exits/restrooms, camera_local_yaw_deg) → `poi-teleport.mdc`
 - **Saga avatar asset** (Saga.usda, SkelAnimation clips, scene length alignment, runtime NavMesh Exclude cutout) → `avatar-saga-asset.mdc`
 - **Oliv NPC avatar** (full implementation record vs Saga: assets, engine.json, Kit/web changes, body-forward, verification checklist) → `avatar-oliv-asset.mdc`
+- **Avatar skeletal animation** (Phase 1 dev: `AvatarAnimationService`, `devAvatarAnimationPlay`, Tools menu Saga buttons, idle = frozen clip frame 1, Phase 2 config/triggers/multi-avatar) → `avatar-animation.mdc`
 
 ## Interactions & Content
 

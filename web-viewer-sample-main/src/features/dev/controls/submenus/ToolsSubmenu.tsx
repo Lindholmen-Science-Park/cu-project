@@ -134,6 +134,67 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
             </div>
             <p className="controls-menu-hint">Snapshot: instant stream frame. Rendered: full GPU quality from Kit.</p>
 
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Saga animations (dev)</h4>
+            <div className="controls-menu-buttons">
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devAvatarAnimationPlay', {
+                            avatarId: 'saga',
+                            clipId: 'thoughtful_head_nod',
+                            loop: true,
+                        });
+                    }}
+                >
+                    <div className="controls-button-icon">🧍</div>
+                    <span>Nod (loop)</span>
+                </button>
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devAvatarAnimationPlay', {
+                            avatarId: 'saga',
+                            clipId: 'talking',
+                            loop: true,
+                        });
+                    }}
+                >
+                    <div className="controls-button-icon">💬</div>
+                    <span>Talking (loop)</span>
+                </button>
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devAvatarAnimationPlay', {
+                            avatarId: 'saga',
+                            clipId: 'thoughtful_head_nod',
+                            loop: false,
+                        });
+                    }}
+                >
+                    <div className="controls-button-icon">👋</div>
+                    <span>Nod once → idle</span>
+                </button>
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devAvatarAnimationPlay', {
+                            avatarId: 'saga',
+                            clipId: 'idle',
+                            loop: false,
+                        });
+                    }}
+                >
+                    <div className="controls-button-icon">🛑</div>
+                    <span>Static idle</span>
+                </button>
+            </div>
+            <p className="controls-menu-hint">Idle = frozen first frame of the nod clip (natural stand). Nod once returns to idle after one playthrough.</p>
+
             {onCameraDepthCapture && (<>
                 <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Depth Capture</h4>
                 <div className="controls-menu-buttons">

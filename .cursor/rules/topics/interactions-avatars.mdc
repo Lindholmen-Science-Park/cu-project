@@ -40,7 +40,7 @@ Setting `"interactionType": "npc"` in `interactions.json` enables NPC-specific b
 - **Approach before action**: when `"approach"` is set, the player walks to the NPC first; the NPC re-rotates on arrival, then actions fire (see general topic § Approach before action)
 - **Collider-box visibility**: the pointer overlay uses `is_collider_visible()` — projects 8 corners of the `Collider` child to NDC, shows the overlay if **any** corner is in the camera frustum (short-circuits on first visible corner)
 - **Nearest-NPC proximity**: Kit computes distance from player to all registered NPCs each frame, dispatches `npcNearestUpdate` event with the closest NPC's config (only on change)
-- Future: animation triggers, dialogue state, etc.
+- **Skeletal animation (Phase 1 dev)**: manual clip play via `devAvatarAnimationPlay`; Phase 2 proximity/chat/TTS triggers — see **`avatar-animation.mdc`**
 
 ## Nearest-NPC bubble overlay
 

@@ -1,0 +1,158 @@
+---
+description: NPC skeletal clip playback (Phase 1 dev spike) — AvatarAnimationService, devAvatarAnimationPlay events, idle freeze, Saga clips, Phase 2 config/triggers/multi-avatar roadmap
+---
+
+# Avatar skeletal animation (Phase 1 dev)
+
+Manual NPC clip switching for proof-of-concept. Binds `skel:animationSource` on the avatar skeleton and drives playback via **`omni.timeline`** (not `Usd.Stage.GetTimeCode` — that API does not exist on `Usd.Stage`).
+
+**Status**: Phase 1 dev spike (Tools menu buttons → Saga only). Phase 2 will be config-driven triggers (proximity → wave, chat → talking, etc.).
+
+**Kit module**: `younite.interactions_extension` → `services/kit_services/avatar_animation_service.py`  
+**Wiring**: `extension.py` (`AvatarAnimationService` instance), `extension_handlers/event_handler.py` (`devAvatarAnimationPlay`), `extension_handlers/update_handler.py` (`tick()` each frame)  
+**Depends on**: `omni.timeline`, `omni.usd`, `younite.payload_orchestrator_core_extension` (load/show clip prims)  
+**Web dev UI**: `web-viewer-sample-main/src/features/dev/controls/submenus/ToolsSubmenu.tsx` — section **“Saga animations (dev)”**  
+**Related**: `avatar-saga-asset.mdc` (Saga USD clips), `interactions-avatars.mdc` (NPC config, proximity/chat hooks for Phase 2)
+
+## Phase 1 behaviour
+
+| Action | `clipId` | `loop` | Result |
+|--------|----------|--------|--------|
+| Nod (loop) | `thoughtful_head_nod` | `true` | Nod clip repeats |
+| Talking (loop) | `talking` | `true` | Talking clip repeats |
+| Nod once → idle | `thoughtful_head_nod` | `false` | One nod, then idle |
+| Static idle | `idle` (also `static`, `tpose`) | — | Freeze on idle pose |
+
+### Idle semantics (important)
+
+- **Idle is not a separate animation asset yet** — Phase 1 uses frame **1** of `thoughtful_head_nod` as a stand-in natural stand.
+- **Do not clear `skel:animationSource` for idle** — that reverts to skeleton **bind pose** (Mixamo T-pose).
+- Idle = keep nod clip bound + **freeze** timeline at frame 1; `tick()` re-applies that time each frame so the global timeline cannot drift the pose.
+
+When a dedicated `idle` clip arrives, Phase 2 config should point `idle` at that clip (and optional `freezeFrame`).
+
+## Event contract
+
+### Web → Kit: `devAvatarAnimationPlay`
+
+```json
+{
+  "avatarId": "saga",
+  "clipId": "thoughtful_head_nod",
+  "loop": true
+}
+```
+
+- `avatarId` — resolved to scene anchor via `resolve_avatar_anchor_path()` (`npc_registry` + fallbacks `/World/Saga`, `/World/Oliv`).
+- `clipId` — SkelAnimation prim **name** under the avatar payload (discovered by traversing the anchor). Aliases in `_CLIP_NAME_ALIASES` (Saga-only today).
+- `loop` — when `false`, playback stops at clip end and calls `stop_to_idle()`.
+
+### Kit → Web: `devAvatarAnimationPlayResult`
+
+```json
+{
+  "ok": true,
+  "message": "ok",
+  "avatarId": "saga",
+  "clipId": "thoughtful_head_nod",
+  "loop": true,
+  "anchorPath": "/World/Saga"
+}
+```
+
+## Kit implementation notes
+
+### Rig discovery (`_discover_rig`)
+
+Under `avatar_anchor_path` (e.g. `/World/Saga`):
+
+1. Find first `SkelRoot` → skeleton = child/descendant `Skeleton` (e.g. `saga_tpose_armature`). **Do not** pick the first `Skeleton` in traversal — clip armatures must be ignored.
+2. Collect all `SkelAnimation` prims by prim name → clip map (`thoughtful_head_nod`, `talking`, …).
+
+Payload mount: clips live under `/World/<Name>/AvatarModel/...` when `avatarPayloadMount: "AvatarModel"` is set in `npcConfig` (see `interactions-avatars.mdc`).
+
+### Playback
+
+1. `load_prim` / `show` on animation prim path (payload orchestrator).
+2. Session-layer `skel:animationSource` on the main skeleton → target `SkelAnimation` path.
+3. Timeline `set_current_time()` — convert USD time codes via `time_code_to_seconds` / `seconds_to_time_code`.
+4. `tick()` advances `current_tc` by `dt * clip_tps` while playing; freeze mode holds `freeze_tc`.
+
+### Time range (`_anim_time_range`)
+
+Clip metadata from prim/layer `startTimeCode` / `endTimeCode` / `timeCodesPerSecond`, with Saga fallbacks (nod 1–61 @ 30 fps, talking 1–242 @ 30 fps). **Never** call `prim.GetStartTimeCode()` — not valid on `Usd.Prim`.
+
+### Saga clip assets (current)
+
+| Clip id | USD | Frames (approx) |
+|---------|-----|-----------------|
+| `thoughtful_head_nod` | `Assets/Avatars/Saga/SubUSDs/saga_thoughtful_head_nod_61frame.usd` | 1–61 @ 30 fps |
+| `talking` | `Assets/Avatars/Saga/SubUSDs/saga_talking_242frame.usd` | 1–242 @ 30 fps |
+
+SkelAnimation prim names match clip ids (`thoughtful_head_nod`, `talking`).
+
+## Phase 1 limitations
+
+| Limit | Impact |
+|-------|--------|
+| **Global timeline** | Stage time drives all time-sampled content — not isolated per avatar. |
+| **Single `_state`** | Only one avatar playback/freeze at a time; starting Oliv while Saga plays overrides Saga. |
+| **Hardcoded idle clip** | `_IDLE_CLIP_ID = "thoughtful_head_nod"` — Saga-specific until config exists. |
+| **Dev UI** | Tools menu targets `avatarId: 'saga'` only. |
+| **No crossfade** | Instant `skel:animationSource` switch. |
+
+## Phase 2 roadmap
+
+### Config per avatar (`engine.json` / `npcConfig`)
+
+```json
+"animations": {
+  "idle":   { "clipId": "saga_idle", "freezeFrame": 1 },
+  "wave":   { "clipId": "wave", "loop": false, "then": "idle" },
+  "talking": { "clipId": "talking", "loop": true }
+}
+```
+
+Replace hardcoded `_IDLE_CLIP_ID` and `_CLIP_NAME_ALIASES` with per-avatar catalogs.
+
+### Trigger router (examples)
+
+| Trigger | Clip | Notes |
+|---------|------|-------|
+| Player approaches NPC | `wave` once → `idle` | Wire from proximity / `npcNearestUpdate` |
+| Chat opens | `talking` loop | `avatarChat.open` |
+| Chat / TTS ends | `idle` | Chat close + TTS end |
+| Greeting bubble | optional `wave` | Nearest-NPC bubble |
+
+Same event shape: `{ avatarId, clipId, loop }` — triggers call `AvatarAnimationService` instead of dev buttons.
+
+### Multi-avatar
+
+**Already works at the core**: `avatarId` → anchor → discover that avatar’s skeleton + clips → bind on that skeleton only.
+
+**Phase 2 additions**:
+
+- `dict[avatar_id] → state` instead of single `_state`
+- Per-avatar idle clip from config
+- Per-avatar playback time (move off global timeline when two NPCs must animate simultaneously)
+
+### Production playback
+
+- Dedicated **idle** clip (no nod frame-1 hack)
+- Optional **crossfade** (`skel:animBlend` / blend weights)
+- **Value clips** or Omniverse animation graph for per-character time without affecting stadium timeline
+
+## Adding clips (dev workflow)
+
+1. Export SkelAnimation USD under avatar payload (same joint naming as main rig).
+2. Ensure `SkelAnimation` prim name is stable (used as `clipId`).
+3. Add dev button or send `devAvatarAnimationPlay` with `{ avatarId, clipId, loop }`.
+4. If new alias needed, add to `_CLIP_NAME_ALIASES` until Phase 2 config exists.
+
+## Log strings (debugging)
+
+```
+[avatar_anim] play thoughtful_head_nod loop=True skeleton=... anim=... range=1.0-61.0 tps=30.0
+[avatar_anim] idle (frozen frame 1.0) skeleton=... anim=.../thoughtful_head_nod
+[avatar_anim] play failed: ...
+```
