@@ -23,7 +23,7 @@ import {
 import LanguageDropdown from '../../../cu/controls/LanguageDropdown';
 import { SETTINGS_LANGUAGES, settingsLanguageLabel } from '../../../cu/constants';
 import type { SettingsLanguageId } from '../../../cu/types';
-import sagaAvatarImageUrl from '../../../../../../kit-app-template-main/source/data/Assets/Avatars/saga_image.png';
+import { npcPortraitIconUrl } from '@icons/npcPortraitIcons';
 import TtsSpeakerIcon from '../TtsSpeakerIcon';
 
 const MAX_WORD_LENGTH = 60;
@@ -60,21 +60,6 @@ function truncateLongWords(text: string): string {
     );
 }
 
-const avatarModules: Record<string, string> = {};
-const rawModules = import.meta.glob(
-    '../../../../../../kit-app-template-main/source/data/Assets/Avatars/*.{png,jpg,webp,svg}',
-    { eager: true, import: 'default' },
-);
-for (const [path, url] of Object.entries(rawModules)) {
-    const filename = path.split('/').pop();
-    if (filename) avatarModules[filename] = url as string;
-}
-
-function resolveAvatarImage(filename: string | undefined): string | undefined {
-    if (!filename) return undefined;
-    return avatarModules[filename];
-}
-
 const chatBgModules: Record<string, string> = {};
 const rawChatBgModules = import.meta.glob('../../../../icons/chat/backgrounds/*.{png,jpg,webp,svg}', {
     eager: true,
@@ -90,10 +75,9 @@ function resolveChatBackgroundImage(filename: string | undefined): string | unde
     return chatBgModules[filename];
 }
 
-/** 32×32 Figma portrait: Lemon fill + circular clip (same structure as exported SVG, uses bundled PNG URL). */
+/** 32×32 circular NPC portrait (precomposed SVG from design export). */
 const AvatarPortrait = React.forwardRef<HTMLSpanElement, { src: string; alt: string }>(
     function AvatarPortrait({ src, alt }, ref) {
-        const clipId = React.useId().replace(/:/g, '');
         return (
             <span
                 ref={ref}
@@ -102,35 +86,14 @@ const AvatarPortrait = React.forwardRef<HTMLSpanElement, { src: string; alt: str
                 aria-label={alt}
                 tabIndex={-1}
             >
-                <svg
+                <img
+                    src={src}
+                    alt=""
                     width={32}
                     height={32}
-                    viewBox="0 0 32 32"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                    xmlnsXlink="http://www.w3.org/1999/xlink"
-                    aria-hidden
-                    focusable="false"
-                    className="avatar-chat-portrait-svg"
-                >
-                    <defs>
-                        <clipPath id={clipId}>
-                            <circle cx={16} cy={16} r={16} />
-                        </clipPath>
-                    </defs>
-                    <circle cx={16} cy={16} r={16} fill="#DCFF7D" />
-                    <g clipPath={`url(#${clipId})`}>
-                        {/* Figma: bg-size 163.125% 163.125%, position -9.8px 0 — 32 * 1.63125 ≈ 52.2 */}
-                        <image
-                            href={src}
-                            x={-9.8}
-                            y={0}
-                            width={52.2}
-                            height={52.2}
-                            preserveAspectRatio="xMidYMid slice"
-                        />
-                    </g>
-                </svg>
+                    draggable={false}
+                    className="avatar-chat-portrait-img"
+                />
             </span>
         );
     },
@@ -233,7 +196,7 @@ const AvatarChatOverlayInner: React.FC = () => {
     const announcedMessageCountRef = useRef<number | null>(null);
     const prevTypingForAnnounceRef = useRef(false);
 
-    const avatarImgUrl = resolveAvatarImage(config.avatarImage) ?? sagaAvatarImageUrl;
+    const avatarImgUrl = npcPortraitIconUrl(config.avatarId);
     const chatBgUrl = showCharacterBackground
         ? resolveChatBackgroundImage(config.chatBackgroundImage)
         : undefined;

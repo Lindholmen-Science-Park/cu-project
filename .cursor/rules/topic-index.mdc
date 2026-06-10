@@ -62,6 +62,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **POI teleportation** ("Take Me There", seats/exits/restrooms, camera_local_yaw_deg) → `poi-teleport.mdc`
 - **Saga avatar asset** (Saga.usda, SkelAnimation clips, scene length alignment, runtime NavMesh Exclude cutout) → `avatar-saga-asset.mdc`
 - **Oliv NPC avatar** (full implementation record vs Saga: assets, engine.json, Kit/web changes, body-forward, verification checklist) → `avatar-oliv-asset.mdc`
+- **Avatar skeletal animation** (Phase 1 dev: `AvatarAnimationService`, `devAvatarAnimationPlay`, Tools menu Saga buttons, idle = frozen clip frame 1, Phase 2 config/triggers/multi-avatar) → `avatar-animation.mdc`
 
 ## Interactions & Content
 
@@ -80,7 +81,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **AI Agent** (external API chat, per-avatar sessions, credentials, error handling) → `ai-agent.mdc`
 - **Text-to-Speech** ("Listen" buttons, `AvatarVoiceProfile`, per-avatar voice data in `interactions.json`, voice vs text language separation, AI reply lang tagging) → `text-to-speech.mdc`
 - **POI data pipeline** (data-driven restrooms/quiet zones/exits, JSON schemas, Kit enrichment, web filtering, adding new POI types) → `poi-data-pipeline.mdc`
-- **POI coins (round signs)** (3D coin tokens near POIs via `iconGroup` + `coins_loader.py`; proximity pill 3 m horizontal / 1.5 m vertical; click or pill → `PoiInfoCard`; **elevator coins** link `elevator_data.json` + `shortcuts.json` for CU **Use elevator** floor buttons → `poiTeleport` + spawn rotation + localized arrival label; distinct from dev route `ShortcutTraversalService`) → `poi-coins.mdc`
+- **POI coins (round signs)** (3D coin tokens near POIs via `iconGroup` + `coins_loader.py`; proximity pill 3 m horizontal / 1.5 m vertical; click or pill → `PoiInfoCard`; `NavMeshExcludeAPI` on coin mesh + pick collider so floor stays walkable — no `NavMeshVolume` carve-out; idle rebake after expand; **elevator coins** link `elevator_data.json` + `shortcuts.json` for CU **Use elevator** floor buttons → `poiTeleport` + spawn rotation + localized arrival label; distinct from dev route `ShortcutTraversalService`) → `poi-coins.mdc`
 - **Incidents** (NavMesh-blocking obstacles, shape selection, size presets) → `incidents.mdc`
 - **Maintenance bots** (incident orchestrator, bot spawning, travel time dispatch, deferred rebake) → `maintenance-bots.mdc`
 - **USD editing** (vertex nudging, prim transforms, markers, pose clipboard minimal/full, distance measurement, edit sublayer) → `usd-editing.mdc`

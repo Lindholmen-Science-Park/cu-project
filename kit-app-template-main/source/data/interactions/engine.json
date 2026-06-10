@@ -170,8 +170,8 @@
         "avatarName": "Saga",
         "avatarAsset": "Assets/Avatars/Saga.usda",
         "avatarPayloadMount": "AvatarModel",
-        "avatarImage": "saga_image.png",
-        "chatBackgroundImage": "saga.svg",
+        "avatarImage": "image_avatar_saga.svg",
+        "chatBackgroundImage": "saga_static.svg",
         "greeting": "interactions.avatar_saga.greeting",
         "voice": "female",
         "quickActions": [

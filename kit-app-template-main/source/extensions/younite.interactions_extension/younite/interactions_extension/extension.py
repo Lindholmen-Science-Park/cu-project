@@ -51,6 +51,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         from .services.kit_services.nearest_entity_tracker import NearestEntityTracker
         from .services.kit_services.projectables_loop import ProjectablesLoop
         from .services.kit_services.projection_service import ProjectionService
+        from .services.kit_services.avatar_animation_service import AvatarAnimationService
         from .services.kit_services.rotation_service import RotationService
         from .services.kit_services.spatial_trigger_service import SpatialTriggerService
         from . import usd_helpers
@@ -60,6 +61,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
 
         self._projection = ProjectionService()
         self._rotation = RotationService()
+        self._avatar_animation = AvatarAnimationService()
         self._config_loader = ConfigLoader(settings=self._settings)
         self._marker_service = InteractionMarkerService()
 
@@ -194,6 +196,10 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         if getattr(self, "_rotation", None):
             _safe("rotation", self._rotation.clear)
         self._rotation = None
+
+        if getattr(self, "_avatar_animation", None):
+            _safe("avatar_animation", self._avatar_animation.clear)
+        self._avatar_animation = None
 
         self._projection = None
         self._action_handler = None

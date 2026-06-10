@@ -280,6 +280,10 @@ def attach_coin_payload(
     keeps matching the registered click prim path. Collider size is
     scaled by ``model_scale_xyz`` so picking stays consistent when the
     anchor no longer carries a scale op.
+
+    ``NavMeshExcludeAPI`` is applied on the coin asset root and pick
+    collider so the baker ignores floating coin geometry (no floor
+    carve-out — unlike avatar ``NavMeshVolume`` excludes).
     """
     try:
         import omni.usd
@@ -416,30 +420,102 @@ def attach_coin_payload(
 
         collider_path = Sdf.Path(prim_path).AppendChild("Collider")
         collider_existing = stage.GetPrimAtPath(collider_path)
-        if collider_existing and collider_existing.IsValid():
-            return
-        if session_layer.GetPrimAtPath(collider_path) is not None:
-            return
-        Sdf.PrimSpec(parent_spec, "Collider", Sdf.SpecifierDef, "Cube")
+        need_collider = not (
+            (collider_existing and collider_existing.IsValid())
+            or session_layer.GetPrimAtPath(collider_path) is not None
+        )
+        if need_collider:
+            Sdf.PrimSpec(parent_spec, "Collider", Sdf.SpecifierDef, "Cube")
 
-        with Usd.EditContext(stage, session_layer):
-            cube_prim = stage.GetPrimAtPath(collider_path)
-            if cube_prim and cube_prim.IsValid():
-                cube = UsdGeom.Cube(cube_prim)
-                cube.AddTranslateOp().Set(Gf.Vec3d(0.0, 30.0 * sy, 0.0))
-                cube.AddScaleOp().Set(Gf.Vec3f(20.0 * sx, 30.0 * sy, 20.0 * sz))
-                cube.CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
-                try:
-                    UsdPhysics.CollisionAPI.Apply(cube_prim).CreateCollisionEnabledAttr().Set(True)
-                except Exception:
-                    pass
-                try:
-                    from pxr import PhysxSchema
-                    PhysxSchema.PhysxCollisionAPI.Apply(cube_prim)
-                except Exception:
-                    pass
+            with Usd.EditContext(stage, session_layer):
+                cube_prim = stage.GetPrimAtPath(collider_path)
+                if cube_prim and cube_prim.IsValid():
+                    cube = UsdGeom.Cube(cube_prim)
+                    cube.AddTranslateOp().Set(Gf.Vec3d(0.0, 30.0 * sy, 0.0))
+                    cube.AddScaleOp().Set(Gf.Vec3f(20.0 * sx, 30.0 * sy, 20.0 * sz))
+                    cube.CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
+                    try:
+                        UsdPhysics.CollisionAPI.Apply(cube_prim).CreateCollisionEnabledAttr().Set(True)
+                    except Exception:
+                        pass
+                    try:
+                        from pxr import PhysxSchema
+                        PhysxSchema.PhysxCollisionAPI.Apply(cube_prim)
+                    except Exception:
+                        pass
+
+        _apply_navmesh_exclude_on_coin_payload(prim_path)
     except Exception as ex:
         print(f"[interactions] coin: attach_coin_payload failed for {prim_path}: {ex}")
+
+
+def _prepend_navmesh_exclude_api(stage, session_layer, asset_root_path: str) -> bool:
+    """Session-layer ``NavMeshExcludeAPI`` so bake ignores decorative mesh geometry."""
+    from pxr import Sdf, Usd
+
+    with Usd.EditContext(stage, session_layer):
+        edit_prim = stage.GetPrimAtPath(asset_root_path)
+        if not (edit_prim and edit_prim.IsValid()):
+            spec = session_layer.GetPrimAtPath(Sdf.Path(asset_root_path))
+            if spec is None:
+                spec = Sdf.CreatePrimInLayer(session_layer, Sdf.Path(asset_root_path))
+            if spec is None:
+                return False
+            edit_prim = stage.GetPrimAtPath(asset_root_path)
+        if not (edit_prim and edit_prim.IsValid()):
+            return False
+        existing = edit_prim.GetMetadata("apiSchemas")
+        tokens: list = []
+        if existing:
+            try:
+                tokens = list(existing.prependedItems or [])
+            except Exception:
+                tokens = []
+        if "NavMeshExcludeAPI" in tokens:
+            return False
+        tokens.insert(0, "NavMeshExcludeAPI")
+        edit_prim.SetMetadata(
+            "apiSchemas",
+            Sdf.TokenListOp.Create(tokens, [], []),
+        )
+    return True
+
+
+def _first_valid_prim_path(stage, candidates: list[str]) -> str:
+    for candidate in candidates:
+        prim = stage.GetPrimAtPath(candidate)
+        if prim and prim.IsValid():
+            return str(candidate)
+    return ""
+
+
+def _coin_payload_candidate_paths(prim_path: str) -> list[str]:
+    """Paths that may host the loaded coin asset root (for NavMesh mesh exclude)."""
+    mount = f"{prim_path}/CoinModel"
+    return [mount, f"{mount}/World", f"{mount}/root"]
+
+
+def _apply_navmesh_exclude_on_coin_payload(prim_path: str) -> None:
+    """Exclude coin mesh + pick collider from NavMesh baking (no floor carve-out)."""
+    try:
+        import omni.usd
+
+        stage = omni.usd.get_context().get_stage()
+        if stage is None:
+            return
+        session_layer = stage.GetSessionLayer()
+        if session_layer is None:
+            return
+
+        asset_root = _first_valid_prim_path(stage, _coin_payload_candidate_paths(prim_path))
+        if asset_root:
+            _prepend_navmesh_exclude_api(stage, session_layer, asset_root)
+
+        collider_path = f"{prim_path}/Collider"
+        if stage.GetPrimAtPath(collider_path).IsValid():
+            _prepend_navmesh_exclude_api(stage, session_layer, collider_path)
+    except Exception as ex:
+        print(f"[interactions] coin: NavMeshExcludeAPI failed for {prim_path}: {ex}")
 
 
 def _npc_payload_candidate_paths(prim_path: str, payload_mount: str = "") -> list[str]:
@@ -460,7 +536,6 @@ def _apply_navmesh_exclude_on_asset_root(prim_path: str, payload_mount: str = ""
     """Exclude the loaded avatar payload meshes from NavMesh baking."""
     try:
         import omni.usd
-        from pxr import Sdf, Usd
 
         stage = omni.usd.get_context().get_stage()
         if stage is None:
@@ -469,46 +544,16 @@ def _apply_navmesh_exclude_on_asset_root(prim_path: str, payload_mount: str = ""
         if session_layer is None:
             return
 
-        asset_prim = None
-        asset_root_path = ""
         mount = str(payload_mount or "").strip()
         candidates: list[str] = []
         if mount:
             candidates.append(f"{prim_path}/{mount}")
         candidates.extend(_npc_payload_candidate_paths(prim_path, payload_mount))
-        for candidate in candidates:
-            prim = stage.GetPrimAtPath(candidate)
-            if prim and prim.IsValid():
-                asset_root_path = candidate
-                asset_prim = prim
-                break
-        if not asset_prim or not asset_root_path:
+        asset_root_path = _first_valid_prim_path(stage, candidates)
+        if not asset_root_path:
             return
 
-        with Usd.EditContext(stage, session_layer):
-            edit_prim = stage.GetPrimAtPath(asset_root_path)
-            if not (edit_prim and edit_prim.IsValid()):
-                spec = session_layer.GetPrimAtPath(Sdf.Path(asset_root_path))
-                if spec is None:
-                    spec = Sdf.CreatePrimInLayer(session_layer, Sdf.Path(asset_root_path))
-                if spec is None:
-                    return
-                edit_prim = stage.GetPrimAtPath(asset_root_path)
-            if not (edit_prim and edit_prim.IsValid()):
-                return
-            existing = edit_prim.GetMetadata("apiSchemas")
-            tokens: list = []
-            if existing:
-                try:
-                    tokens = list(existing.prependedItems or [])
-                except Exception:
-                    tokens = []
-            if "NavMeshExcludeAPI" not in tokens:
-                tokens.insert(0, "NavMeshExcludeAPI")
-                edit_prim.SetMetadata(
-                    "apiSchemas",
-                    Sdf.TokenListOp.Create(tokens, [], []),
-                )
+        _prepend_navmesh_exclude_api(stage, session_layer, asset_root_path)
     except Exception as ex:
         print(
             f"[interactions] npc: NavMeshExcludeAPI on asset root failed for {prim_path}: {ex}"

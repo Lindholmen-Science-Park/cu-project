@@ -2,7 +2,7 @@ import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppUI, useChat, useControl, useStream } from '../../contexts';
 import './NpcBubbleOverlay.css';
-import imageAvatarSvg from '@icons/interaction/image-avatar.svg';
+import { npcPortraitIconUrl } from '@icons/npcPortraitIcons';
 import type { NearestNpcInfo } from '../../hooks/useControlHandlers';
 import { speakText, type SpeechController } from '../../../../services/speechSynthesis';
 import TtsSpeakerIcon from '../TtsSpeakerIcon';
@@ -16,6 +16,7 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
 
     const cfg = npc.npcConfig;
     const chatEnabled = cfg.chatEnabled !== false;
+    const avatarIconSrc = npcPortraitIconUrl(cfg.avatarId);
 
     const greeting = t(cfg.greeting || '');
 
@@ -50,7 +51,7 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
     return (
         <div className={`npc-bubble-wrap${appUI.streamNavOverlayActive ? ' npc-bubble-wrap--automove' : ''}`}>
             <span className="npc-bubble-avatar-wrap" aria-hidden>
-                <img src={imageAvatarSvg} alt="" draggable={false} />
+                <img src={avatarIconSrc} alt="" draggable={false} />
             </span>
             <div className="npc-bubble-body">
                 {chatEnabled ? (

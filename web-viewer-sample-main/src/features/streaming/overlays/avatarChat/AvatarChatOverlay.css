@@ -284,7 +284,8 @@
   line-height: 0;
 }
 
-.avatar-chat-portrait-svg {
+.avatar-chat-portrait-svg,
+.avatar-chat-portrait-img {
   display: block;
   width: 32px;
   height: 32px;

@@ -54,6 +54,7 @@ class _InteractionEventHandler:
             _observe("navmeshRouteWaypoints", self._on_waypoints, order=10)
             _observe("devMediaRegistryRequest", self._on_dev_media_registry_request)
             _observe("devLocaleJsonWrite", self._on_dev_locale_json_write)
+            _observe("devAvatarAnimationPlay", self._on_dev_avatar_animation_play)
             _observe("scene.loaded", self._on_scene_loaded_retry_config)
         except Exception as e:
             print(f"[interactions] subscribe failed: {e}")
@@ -260,6 +261,56 @@ class _InteractionEventHandler:
 
                 dispatch_to_events2(
                     "devLocaleJsonWriteResult",
+                    {"ok": False, "error": str(e)},
+                )
+            except Exception:
+                pass
+
+    def _on_dev_avatar_animation_play(self, evt) -> None:
+        try:
+            from younite.messaging_core_extension.message_utils import (
+                dispatch_to_events2,
+            )
+            from ..avatar_animation_service import resolve_avatar_anchor_path
+
+            payload = self._payload(evt)
+            avatar_id = str(payload.get("avatarId") or payload.get("avatar_id") or "saga")
+            clip_id = str(payload.get("clipId") or payload.get("clip_id") or "thoughtful_head_nod")
+            loop = bool(payload.get("loop", False))
+
+            anchor = resolve_avatar_anchor_path(avatar_id, getattr(self, "_npc_registry", None))
+            svc = getattr(self, "_avatar_animation", None)
+            if not anchor or svc is None:
+                dispatch_to_events2(
+                    "devAvatarAnimationPlayResult",
+                    {"ok": False, "error": "avatar anchor or animation service unavailable"},
+                )
+                return
+
+            ok, message = svc.play_for_avatar(
+                avatar_anchor_path=anchor,
+                clip_id=clip_id,
+                loop=loop,
+            )
+            dispatch_to_events2(
+                "devAvatarAnimationPlayResult",
+                {
+                    "ok": ok,
+                    "message": message,
+                    "avatarId": avatar_id,
+                    "clipId": clip_id,
+                    "loop": loop,
+                    "anchorPath": anchor,
+                },
+            )
+        except Exception as e:
+            try:
+                from younite.messaging_core_extension.message_utils import (
+                    dispatch_to_events2,
+                )
+
+                dispatch_to_events2(
+                    "devAvatarAnimationPlayResult",
                     {"ok": False, "error": str(e)},
                 )
             except Exception:

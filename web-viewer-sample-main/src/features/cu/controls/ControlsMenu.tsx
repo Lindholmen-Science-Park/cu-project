@@ -15,7 +15,7 @@ import bookmarksMenuIconUrl from '@icons/main_menu/Bookmarks.svg';
 import venueMapMenuIconUrl from '@icons/main_menu/Venue-map.svg';
 import settingsMenuIconUrl from '@icons/main_menu/Settings.svg';
 import { beginViewTransition } from '../../streaming/viewTransition';
-import searchAssistantAvatarUrl from '@icons/search-bar/search-assistant-avatar.svg';
+import { npcPortraitIconUrl } from '@icons/npcPortraitIcons';
 import searchBarSearchSvg from '@icons/search-bar/Search.svg';
 import listSvg from '@icons/search-bar/List.svg';
 import chatsSvg from '@icons/map-markers/Chats.svg';
@@ -49,6 +49,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const onSearchChipNavigate = appUI.handleSearchChipNavigate;
     const onSendToAI = chat.handleSearchSendToAI;
     const hasActiveConversation = chat.conversation.hasConversation(chat.welcomeAvatarChatConfig.avatarId);
+    const searchAssistantAvatarUrl = npcPortraitIconUrl(chat.welcomeAvatarChatConfig.avatarId);
     const onOpenAssistantChat = chat.handleOpenAssistantChat;
     const lastAIResponseText = chat.lastAIResponseText;
     const lastAIResponseIsError = chat.lastAIResponseIsError ?? false;

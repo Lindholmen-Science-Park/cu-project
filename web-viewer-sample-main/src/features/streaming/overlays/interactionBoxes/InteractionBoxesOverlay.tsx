@@ -6,7 +6,7 @@ import '../../DarkMode.css';
 import { useAppUI, useChat, useControl, useEnvironment, useNavigation, useStream } from '../../contexts';
 import type { MapMarkerSheetData } from '../../hooks/navigationHandlers/useMapMarkerPoiNavigation';
 import interactivePointerSvg from '@icons/interaction/interactive-pointer.svg';
-import imageAvatarSvg from '@icons/interaction/image-avatar.svg';
+import { imageAvatarSagaSvg } from '@icons/npcPortraitIcons';
 import userLocationSvg from '@icons/map-markers/location_arrow.svg';
 import { USER_LOCATION_ARROW_SVG_OFFSET_DEG } from '../../mapMarkers/userLocationArrow';
 import {
@@ -194,7 +194,7 @@ function buildStyleRenderers(
           }}
         >
           <span className="ibox-speech-bottom-avatar-wrap" aria-hidden>
-            <img className="ibox-speech-bottom-avatar" src={imageAvatarSvg} alt="" draggable={false} />
+            <img className="ibox-speech-bottom-avatar" src={imageAvatarSagaSvg} alt="" draggable={false} />
           </span>
           <div className="ibox-speech-bubble ibox-speech-bubble--bottom">
             <p className="ibox-speech-text">{c.title}</p>

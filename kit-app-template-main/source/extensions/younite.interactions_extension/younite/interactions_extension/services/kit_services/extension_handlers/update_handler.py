@@ -27,6 +27,11 @@ class _UpdateHandler:
         except Exception:
             pass
         try:
+            if getattr(self, "_avatar_animation", None):
+                self._avatar_animation.tick()
+        except Exception:
+            pass
+        try:
             if self._marker_service:
                 self._marker_service.update()
         except Exception:
