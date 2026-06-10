@@ -5,14 +5,8 @@ export type {
 } from './types';
 export { SETTINGS_BUNDLE_SCHEMA_VERSION } from './types';
 export { collectSettingsBundle } from './collect';
-export {
-    applySettingsBundle,
-    applyUiPrefsFromBundle,
-    applyWorldFromBundle,
-    resetCuUiPrefsToAppDefaults,
-    APP_DEFAULT_WORLD_V1,
-    type ApplyWorldHandlers,
-} from './apply';
+export { applyWorldFromBundle, type ApplyWorldHandlers } from './apply';
+export { mergeUiPrefsFromBundle } from './mergeUiPrefsFromBundle';
 export {
     encodeSettingsBundleToPayload,
     decodeSettingsBundleFromPayload,
@@ -20,7 +14,6 @@ export {
     peekSettingsBundleFromUrl,
     stripSettingsBundleParamsFromWindowUrl,
 } from './encode';
-export { readUiPrefsFromStorage, readBookmarksFromStorage } from './storage';
 export {
     mergeImportedBookmarks,
     removeLinkOnlyBookmarks,

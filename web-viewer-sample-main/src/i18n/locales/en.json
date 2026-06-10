@@ -72,8 +72,8 @@
       "title": "Change settings",
       "description": "Would you like to overwrite your current settings with the ones shared with you?",
       "accept": "Use new settings",
-      "decline": "Use default settings",
-      "bookmarksImportNote": "This link may include saved places without preview photos. Accepting adds or updates those places and keeps your own bookmarks. Choosing default settings removes only places from this link that you had not saved before opening the link."
+      "decline": "Keep my settings",
+      "bookmarksImportNote": "This link may include saved places without preview photos. Accepting adds or updates those places and keeps your own bookmarks. Keeping your settings removes only places from this link that you had not saved before opening the link."
     },
     "visualSettings": "Visual settings",
     "audioSettings": "Audio settings",
@@ -118,7 +118,6 @@
     "timeOfDay1900": "19h00",
     "timeOfDay0000": "00h00",
     "display": "Display",
-    "showSigns": "Show signs",
     "exploringMode": "Exploring mode",
     "walking": "Walking",
     "wheelchair": "Wheelchair"

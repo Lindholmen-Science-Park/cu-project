@@ -1,13 +1,11 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useCuModalBackgroundInert } from '../../hooks/useCuModalBackgroundInert';
 import { SettingsLanguageId } from '../../types';
-import { SETTINGS_LANGUAGES } from '../../constants';
 import LanguageDropdown from '../../controls/LanguageDropdown';
 import aLetterSvg from '@icons/map-markers/a_letter.svg';
 import girlAvt2Url from '@icons/onboarding/girl-avt2.svg';
 import { useTranslation } from 'react-i18next';
-import { useAppUI } from '../../../streaming/contexts';
-import { applyCuLanguageChange } from '../../../../services/applyCuLanguageChange';
+import { useAppUI, useCuUiPrefs } from '../../../streaming/contexts';
 import './OnboardingOverlay.css';
 
 import screen1Url from '@icons/chat/backgrounds/screen1.png';
@@ -30,26 +28,30 @@ const OnboardingOverlay: React.FC = () => {
     const appUI = useAppUI();
     const onDone = appUI.handleOnboardingDone;
     const isMinimal = appUI.onboardingVariant === 'minimal';
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
+    const { settingsLanguageId, setLanguage, confirmOnboardingLanguage } = useCuUiPrefs();
     useCuModalBackgroundInert(true);
     const overlayRef = useRef<HTMLDivElement>(null);
     const [slide, setSlide] = useState(0);
-    const [language, setLanguage] = useState<SettingsLanguageId>(
-        () => SETTINGS_LANGUAGES.find((o) => o.i18nCode === i18n.language)?.id ?? 'english',
-    );
+    const [language, setLanguageSelection] = useState<SettingsLanguageId>(settingsLanguageId);
+
+    useEffect(() => {
+        setLanguageSelection(settingsLanguageId);
+    }, [settingsLanguageId]);
     const [dragOffset, setDragOffset] = useState(0);
     const [dragging, setDragging] = useState(false);
     const dragStartX = useRef(0);
     const dragStartSlide = useRef(0);
 
     const handleLanguageChange = useCallback((id: SettingsLanguageId) => {
-        setLanguage(id);
-        applyCuLanguageChange(id, i18n);
-    }, [i18n]);
+        setLanguageSelection(id);
+        setLanguage(id, { persist: false });
+    }, [setLanguage]);
 
     const handleDone = useCallback(() => {
+        confirmOnboardingLanguage(language);
         onDone();
-    }, [onDone]);
+    }, [confirmOnboardingLanguage, language, onDone]);
 
     const goTo = useCallback((idx: number) => {
         setSlide(Math.max(0, Math.min(SLIDE_COUNT - 1, idx)));

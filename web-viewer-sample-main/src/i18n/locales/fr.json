@@ -72,8 +72,8 @@
       "title": "Modifier les paramètres",
       "description": "Souhaitez-vous remplacer vos paramètres actuels par ceux partagés avec vous ?",
       "accept": "Utiliser les nouveaux paramètres",
-      "decline": "Utiliser les paramètres par défaut",
-      "bookmarksImportNote": "Ce lien peut inclure des lieux enregistrés sans aperçu. En acceptant, ils sont ajoutés ou mis à jour et vos favoris sont conservés. Les paramètres par défaut retirent uniquement les lieux de ce lien que vous n'aviez pas enregistrés avant de l'ouvrir."
+      "decline": "Garder mes paramètres",
+      "bookmarksImportNote": "Ce lien peut inclure des lieux enregistrés sans aperçu. En acceptant, ils sont ajoutés ou mis à jour et vos favoris sont conservés. Si vous gardez vos paramètres, seuls les lieux de ce lien que vous n'aviez pas enregistrés avant de l'ouvrir sont retirés."
     },
     "visualSettings": "Paramètres visuels",
     "audioSettings": "Paramètres audio",
@@ -118,7 +118,6 @@
     "timeOfDay1900": "19h00",
     "timeOfDay0000": "00h00",
     "display": "Affichage",
-    "showSigns": "Afficher les panneaux",
     "exploringMode": "Mode d’exploration",
     "walking": "Marche",
     "wheelchair": "Fauteuil roulant"

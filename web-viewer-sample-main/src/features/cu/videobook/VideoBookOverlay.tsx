@@ -92,11 +92,7 @@ const VideoBookOverlayInner: React.FC = () => {
     const [settingsOpen, setSettingsOpen] = useState(false);
     useModalAccessibility(overlayRef, { enabled: activeView === 'splash' || activeView === 'menu' });
     useModalAccessibility(playerRootRef, { enabled: activeView === 'playing' && !settingsOpen });
-    /**
-     * Captions font-size lives at the app root in `VideoBookSettingsContext` so the value
-     * survives videobook close/reopen cycles within a session (refresh resets to default).
-     * The overlay just relays the current index down to the player.
-     */
+    /** Caption size (and other media prefs) from `VideoBookSettingsContext` / user prefs blob. */
     const { captionSizeIndex } = useVideoBookSettings();
 
     const localizedEntry = useMemo(() => {

@@ -4,10 +4,10 @@ import {
     type BookmarkEntry,
     type BookmarkStorageFile,
 } from '../../features/cu/bookmarks/bookmarkTypes';
+import { readUserPrefs } from '../userPrefs/userPrefsStorage';
 import { expiresAtForShareOption } from './expiry';
 import type { CollectSettingsBundleOptions, SettingsBundleV1 } from './types';
 import { SETTINGS_BUNDLE_SCHEMA_VERSION } from './types';
-import { readUiPrefsFromStorage } from './storage';
 
 /** Share links omit JPEG thumbnails so `?cfg=` stays within practical URL limits. */
 function bookmarkEntryForShareExport(entry: BookmarkEntry): BookmarkEntry {
@@ -31,7 +31,7 @@ export function collectSettingsBundle(options: CollectSettingsBundleOptions): Se
         expiresAt: expiresAtForShareOption(options.shareExpiry),
     };
     if (includeSettings) {
-        const ui = readUiPrefsFromStorage();
+        const ui = options.uiPrefs ?? readUserPrefs();
         bundle.language = options.language || ui.language;
         bundle.theme = ui.theme;
         bundle.textSizePct = ui.textSizePct;
@@ -40,6 +40,10 @@ export function collectSettingsBundle(options: CollectSettingsBundleOptions): Se
         bundle.environmentSoundEnabled = ui.environmentSoundEnabled;
         bundle.soundEffectsEnabled = ui.soundEffectsEnabled;
         bundle.envVolume = ui.envVolume;
+        bundle.captionSizeIndex = ui.captionSizeIndex;
+        bundle.playbackSpeedIndex = ui.playbackSpeedIndex;
+        bundle.mediaMuted = ui.mediaMuted;
+        bundle.mediaCaptionsOn = ui.mediaCaptionsOn;
         bundle.world = options.world;
     }
     if (options.includeBookmarks) {

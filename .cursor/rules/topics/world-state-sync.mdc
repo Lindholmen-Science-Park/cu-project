@@ -109,4 +109,4 @@ The connect-time `skyControlRequest` in `useStreamConnection.ts` was **removed**
 
 ## No localStorage / sessionStorage
 
-World state is **never** persisted in browser storage. Kit is the single source of truth. User preferences (theme, text size, sound) correctly use `localStorage` — those are not world state.
+World state is **never** persisted in browser storage. Kit is the single source of truth. CU **browser UI** preferences (theme, language, text size, narration/audio UI) use `goteverse.cu.userPrefs.v1` via `CuUiPrefsContext` — see `cu-ui-prefs.mdc`. Those are not world state.

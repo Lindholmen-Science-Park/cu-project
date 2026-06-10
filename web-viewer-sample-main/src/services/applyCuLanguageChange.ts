@@ -1,8 +1,9 @@
 import type { i18n as I18nInstance } from 'i18next';
-import { CU_SETTINGS_LANGUAGE_KEY, SETTINGS_LANGUAGES } from '../features/cu/constants';
+import { SETTINGS_LANGUAGES } from '../features/cu/constants';
 import type { SettingsLanguageId } from '../features/cu/types';
 import { sendMessage } from '../features/streaming/messaging';
 import { aiLanguageFor } from './aiLanguage';
+import { readUserPrefs, USER_PREFS_CHANGED_EVENT, writeUserPrefs } from './userPrefs/userPrefsStorage';
 
 /** Map an i18next locale to the settings language id (en/fr/es/sv). */
 export function settingsLanguageIdForI18nCode(
@@ -34,14 +35,24 @@ export function i18nCodeForAiLang(
     return String(fallbackI18nCode || 'en').split('-')[0] || 'en';
 }
 
-/** Switch CU UI language, persist, and sync Kit AI request language. */
-export function applyCuLanguageChange(id: SettingsLanguageId, i18n: I18nInstance): void {
+/** Switch CU UI language, persist to userPrefs blob, and sync Kit AI request language. */
+export function applyCuLanguageChange(
+    id: SettingsLanguageId,
+    i18n: I18nInstance,
+    options?: { confirm?: boolean },
+): void {
     const lang = SETTINGS_LANGUAGES.find((o) => o.id === id);
     if (!lang?.i18nCode) return;
     sendMessage('ai.agent.setLanguage', { language: aiLanguageFor(lang.i18nCode) });
     void i18n.changeLanguage(lang.i18nCode);
+    const current = readUserPrefs();
+    writeUserPrefs({
+        ...current,
+        language: lang.i18nCode,
+        languageEverConfirmed: options?.confirm ? true : current.languageEverConfirmed,
+    });
     try {
-        window.localStorage.setItem(CU_SETTINGS_LANGUAGE_KEY, lang.i18nCode);
+        window.dispatchEvent(new CustomEvent(USER_PREFS_CHANGED_EVENT));
     } catch {
         /* ignore */
     }

@@ -85,7 +85,6 @@ export function useControlHandlers() {
     const [nextClickPlacesIncident, setNextClickPlacesIncident] = useState(false);
     const [incidentSizePreset, setIncidentSizePreset] = useState<'1x1' | '2x2' | '2x1'>('1x1');
     const [incidentShape, setIncidentShape] = useState<'cube' | 'cone' | 'torus'>('cube');
-    const [poiMarkersVisible, setPoiMarkersVisible] = useState(false);
     const [iotAirStations, setIotAirStations] = useState<IotAirQualityStation[] | null>(null);
     const [iotAirStationsPanelOpen, setIotAirStationsPanelOpen] = useState(false);
     const [iotAirSelectedStationId, setIotAirSelectedStationId] = useState<string | null>(null);
@@ -252,13 +251,6 @@ export function useControlHandlers() {
         setIotTransitLivePanelOpen(false);
         setIotTransitLiveSelectedVehicleToken(null);
     }, []);
-
-    const handlePoiMarkersToggle = useCallback(() => {
-        const newState = !poiMarkersVisible;
-        setPoiMarkersVisible(newState);
-        console.log(`POI markers ${newState ? 'visible' : 'hidden'}`);
-        sendMessage('poiMarkersToggle', { enabled: newState });
-    }, [poiMarkersVisible]);
 
     const handleTransitLiveOverlayToggle = useCallback(() => {
         const cur = transitLiveOverlayStatus?.enabled === true;
@@ -523,7 +515,7 @@ export function useControlHandlers() {
         incidentPlacementEnabled, nextClickPlacesIncident,
         incidentSizePreset, setIncidentSizePreset,
         incidentShape, setIncidentShape,
-        poiMarkersVisible, peopleVisible, setPeopleVisible,
+        peopleVisible, setPeopleVisible,
         iotAirStations, setIotAirStations,
         iotAirStationsPanelOpen, setIotAirStationsPanelOpen,
         iotAirSelectedStationId, setIotAirSelectedStationId,
@@ -594,7 +586,7 @@ export function useControlHandlers() {
         handleAddMarkerClick, handleMarkerClickConsumed,
         handleAddIncidentClick, handleIncidentClickConsumed,
         handleAddCameraClick, handleCameraClickConsumed,
-        handlePoiMarkersToggle, handlePeopleToggle,
+        handlePeopleToggle,
         handleLightCullingToggle,
         handleTileCullingToggle,
         handleStadiumLodToggle,

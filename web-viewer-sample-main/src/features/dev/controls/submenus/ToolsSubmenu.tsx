@@ -17,8 +17,6 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const onMarkerPlacementToggle = ctrl.handleMarkerPlacementToggle;
     const incidentPlacementEnabled = ctrl.incidentPlacementEnabled;
     const onIncidentPlacementToggle = ctrl.handleIncidentPlacementToggle;
-    const poiMarkersVisible = ctrl.poiMarkersVisible;
-    const onPoiMarkersToggle = ctrl.handlePoiMarkersToggle;
     const usdEditMode = ctrl.usdEditMode;
     const onUsdEditToggle = ctrl.handleUsdEditToggle;
     const mediaAdminOpen = ctrl.mediaAdminOpen;
@@ -69,9 +67,6 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                         <div className="controls-button-icon">{incidentPlacementEnabled ? '⚠️' : '🚧'}</div><span>{incidentPlacementEnabled ? 'Disable incidents' : 'Create incident'}</span>
                     </button>
                 )}
-                <button className={`controls-menu-button ${poiMarkersVisible ? 'active' : ''}`} onClick={() => { onPoiMarkersToggle(); closeMenu(); }}>
-                    <div className="controls-button-icon">{poiMarkersVisible ? '🗺️' : '🚫'}</div><span>{poiMarkersVisible ? 'Hide POI Markers' : 'Show POI Markers'}</span>
-                </button>
                 <button className={`controls-menu-button ${isChatOpen ? 'active' : ''}`} onClick={() => { try { window.dispatchEvent(new CustomEvent('toggleChat')); } catch {} setIsChatOpen(prev => !prev); closeMenu(); }}>
                     <div className="controls-button-icon">💬</div><span>{isChatOpen ? 'Close AI Chat' : 'Open AI Chat'}</span>
                 </button>

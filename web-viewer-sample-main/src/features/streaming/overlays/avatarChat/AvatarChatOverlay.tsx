@@ -548,7 +548,7 @@ const AvatarChatOverlayInner: React.FC = () => {
             const pendingId = msg.languageSwitchPendingId;
             if (!pendingId) return;
             const langEntry = SETTINGS_LANGUAGES.find((o) => o.id === pendingId);
-            applyCuLanguageChange(pendingId, i18n);
+            applyCuLanguageChange(pendingId, i18n, { confirm: true });
             const newI18nCode = langEntry?.i18nCode ?? i18n.language.split('-')[0];
             const confirmText = msg.languageSwitchConfirmText ?? msg.text;
             chat.conversation.updateMessage(config.avatarId, messageIndex, {

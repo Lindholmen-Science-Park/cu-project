@@ -17,6 +17,7 @@ export { NavigationContext, NavigationProvider, useNavigation, type NavigationCo
 export { ControlContext, ControlProvider, useControl, type ControlContextType } from './ControlContext';
 export { ChatContext, ChatProvider, useChat, type ChatContextType } from './ChatContext';
 export { AppUIContext, AppUIProvider, useAppUI, type AppUIContextType } from './AppUIContext';
+export { CuUiPrefsProvider, useCuUiPrefs, type CuUiPrefsContextType } from './CuUiPrefsContext';
 export {
     SpatialSoundContext, SpatialSoundProvider, useSpatialSound,
     type SpatialSoundContextType, type SpatialSoundEntry,

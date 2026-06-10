@@ -25,6 +25,7 @@ import {
     ControlProvider, useControl,
     ChatProvider, useChat,
     AppUIProvider, useAppUI,
+    CuUiPrefsProvider,
     SpatialSoundProvider,
     Video360Provider,
     VideoBookSettingsProvider,
@@ -40,7 +41,7 @@ import CuViewLayer from './CuViewLayer';
 import { BookmarkSaveProvider } from '../cu/bookmarks/BookmarkSaveContext';
 import GlobeViewOverlay from './overlays/globeView/GlobeViewOverlay';
 import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
-import { APP_DEFAULT_WORLD_V1, applyWorldFromBundle } from '../../services/settingsBundle';
+import { applyWorldFromBundle } from '../../services/settingsBundle';
 import SpectatorJoinGate from './components/SpectatorJoinGate';
 import './StreamOnlyWindow.css';
 /**
@@ -72,11 +73,13 @@ const StreamOnlyWindowBody: React.FC<{ appProps: AppProps }> = ({ appProps }) =>
         <Video360Provider>
         <VideoBookSettingsProvider>
         <ChatProvider>
+        <CuUiPrefsProvider>
         <AppUIProvider isViewer={isViewer}>
         <BookmarkSaveProvider>
             <StreamOnlyWindowInner appProps={appProps} />
         </BookmarkSaveProvider>
         </AppUIProvider>
+        </CuUiPrefsProvider>
         </ChatProvider>
         </VideoBookSettingsProvider>
         </Video360Provider>
@@ -157,18 +160,14 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
             handleCameraHeightChange: env.handleCameraHeightChange,
             handleNavmeshModeChange: nav.handleNavmeshModeChange,
             handlePeopleToggle: ctrl.handlePeopleToggle,
-            handlePoiMarkersToggle: ctrl.handlePoiMarkersToggle,
             peopleVisible: ctrl.peopleVisible,
-            poiMarkersVisible: ctrl.poiMarkersVisible,
         }),
         [
             env.applyTimeOfDay,
             env.handleCameraHeightChange,
             nav.handleNavmeshModeChange,
             ctrl.handlePeopleToggle,
-            ctrl.handlePoiMarkersToggle,
             ctrl.peopleVisible,
-            ctrl.poiMarkersVisible,
         ],
     );
 
@@ -185,21 +184,6 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         appProps.isViewer,
         appUI.pendingWorldAfterImport,
         appUI.clearPendingWorldAfterImport,
-        worldApplyHandlers,
-    ]);
-
-    // Declined share link — push factory world defaults to Kit (same as a fresh session).
-    useEffect(() => {
-        if (!stream.streamReady || stream.sceneLoading || appProps.isViewer) return;
-        if (!appUI.pendingWorldDefaultsApply) return;
-        applyWorldFromBundle(APP_DEFAULT_WORLD_V1, worldApplyHandlers);
-        appUI.clearPendingWorldDefaultsApply();
-    }, [
-        stream.streamReady,
-        stream.sceneLoading,
-        appProps.isViewer,
-        appUI.pendingWorldDefaultsApply,
-        appUI.clearPendingWorldDefaultsApply,
         worldApplyHandlers,
     ]);
 
