@@ -20,7 +20,7 @@ resource "aws_lambda_function" "broker" {
   timeout          = 30
 
   environment {
-    variables = {
+    variables = merge({
       SESSION_TABLE_NAME        = aws_dynamodb_table.sessions.name
       WORKER_LAUNCH_TEMPLATE_ID = aws_launch_template.worker.id
       WORKER_SUBNET_IDS         = join(",", length(var.worker_subnet_ids_override) > 0 ? var.worker_subnet_ids_override : aws_subnet.public[*].id)
@@ -35,7 +35,7 @@ resource "aws_lambda_function" "broker" {
       WARM_POOL_START_HOUR      = tostring(var.warm_pool_start_hour)
       WARM_POOL_END_HOUR        = tostring(var.warm_pool_end_hour)
       WARM_POOL_TIMEZONE        = var.warm_pool_timezone
-    }
+    }, var.enable_multi_region_workers ? { WORKER_REGIONS_JSON = local.worker_regions_json } : {})
   }
 
   depends_on = [
@@ -54,7 +54,7 @@ resource "aws_lambda_function" "cleanup" {
   timeout          = 60
 
   environment {
-    variables = {
+    variables = merge({
       SESSION_TABLE_NAME            = aws_dynamodb_table.sessions.name
       WORKER_IDLE_TIMEOUT_MINUTES   = tostring(var.worker_idle_timeout_minutes)
       STALE_SESSION_TIMEOUT_MINUTES = tostring(var.stale_session_timeout_minutes)
@@ -71,7 +71,7 @@ resource "aws_lambda_function" "cleanup" {
       WARM_POOL_START_HOUR          = tostring(var.warm_pool_start_hour)
       WARM_POOL_END_HOUR            = tostring(var.warm_pool_end_hour)
       WARM_POOL_TIMEZONE            = var.warm_pool_timezone
-    }
+    }, var.enable_multi_region_workers ? { WORKER_REGIONS_JSON = local.worker_regions_json } : {})
   }
 
   depends_on = [
@@ -114,6 +114,12 @@ resource "aws_apigatewayv2_route" "availability" {
 resource "aws_apigatewayv2_route" "get_session" {
   api_id    = aws_apigatewayv2_api.broker.id
   route_key = "GET /sessions/{sessionId}"
+  target    = "integrations/${aws_apigatewayv2_integration.broker.id}"
+}
+
+resource "aws_apigatewayv2_route" "authorize_session" {
+  api_id    = aws_apigatewayv2_api.broker.id
+  route_key = "GET /sessions/{sessionId}/authorize"
   target    = "integrations/${aws_apigatewayv2_integration.broker.id}"
 }
 

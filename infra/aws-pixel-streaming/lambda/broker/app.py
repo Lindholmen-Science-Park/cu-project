@@ -1,5 +1,6 @@
 import json
 import os
+import secrets
 import time
 import uuid
 from datetime import datetime, timezone
@@ -11,7 +12,7 @@ from botocore.exceptions import ClientError
 
 
 dynamodb = boto3.resource("dynamodb")
-ec2 = boto3.client("ec2")
+ec2_clients = {}
 
 TABLE = dynamodb.Table(os.environ["SESSION_TABLE_NAME"])
 LAUNCH_TEMPLATE_ID = os.environ["WORKER_LAUNCH_TEMPLATE_ID"]
@@ -19,6 +20,7 @@ SUBNET_IDS = [subnet_id for subnet_id in os.environ["WORKER_SUBNET_IDS"].split("
 SECURITY_GROUP_IDS = [sg_id for sg_id in os.environ["WORKER_SECURITY_GROUP_IDS"].split(",") if sg_id]
 WORKER_AMI_ID = os.environ.get("WORKER_AMI_ID", "")
 WORKER_INSTANCE_TYPE = os.environ["WORKER_INSTANCE_TYPE"]
+WORKER_REGIONS = None
 MAX_CONCURRENT_SESSIONS = int(os.environ.get("MAX_CONCURRENT_SESSIONS", "1"))
 PROJECT_NAME = os.environ["PROJECT_NAME"]
 ENVIRONMENT = os.environ["ENVIRONMENT"]
@@ -34,10 +36,13 @@ SESSION_TTL_SECONDS = 24 * 60 * 60
 CAPACITY_ERROR_CODES = {
     "InsufficientInstanceCapacity",
     "InsufficientHostCapacity",
+}
+QUOTA_ERROR_CODES = {
     "InstanceLimitExceeded",
     "MaxSpotInstanceCountExceeded",
     "VcpuLimitExceeded",
 }
+RETRYABLE_LAUNCH_ERROR_CODES = CAPACITY_ERROR_CODES | QUOTA_ERROR_CODES
 
 
 class ServiceUnavailableError(Exception):
@@ -55,6 +60,9 @@ def handler(event, _context):
             return _json_response(200, get_availability())
         if method == "POST" and path == "/sessions":
             return _json_response(202, create_session())
+        if method == "GET" and path.startswith("/sessions/") and path.endswith("/authorize"):
+            session_id = path.split("/")[2]
+            return authorize_session(session_id, event.get("queryStringParameters") or {})
         if method == "GET" and path.startswith("/sessions/"):
             return _json_response(200, get_session(path.rsplit("/", 1)[-1]))
         if method == "DELETE" and path.startswith("/sessions/"):
@@ -74,7 +82,7 @@ def handler(event, _context):
 
 
 def create_session():
-    if not WORKER_AMI_ID:
+    if not _worker_regions():
         raise ValueError("worker_ami_id is not configured")
 
     availability = get_availability()
@@ -84,13 +92,14 @@ def create_session():
         )
 
     now = int(time.time())
+    connection_token = _new_connection_token()
     warm_session = _claim_warm_worker(now)
     if warm_session:
         _ensure_warm_pool(now)
         return warm_session
 
     session_id = str(uuid.uuid4())
-    response = _run_worker_instance(session_id, now, worker_role="user")
+    response, worker_region = _run_worker_instance(session_id, now, worker_role="user")
     instance = response["Instances"][0]
 
     TABLE.put_item(
@@ -100,6 +109,9 @@ def create_session():
             "status": "starting",
             "workerStatus": "starting",
             "workerInstanceId": instance["InstanceId"],
+            "workerRegion": worker_region["region"],
+            "connectionToken": connection_token,
+            "sessionGeneration": 1,
             "createdAt": now,
             "updatedAt": now,
             "expiresAt": now + 3600,
@@ -112,6 +124,9 @@ def create_session():
         "sessionId": session_id,
         "status": "starting",
         "workerInstanceId": instance["InstanceId"],
+        "workerRegion": worker_region["region"],
+        "connectionToken": connection_token,
+        "sessionGeneration": 1,
     }
 
 
@@ -129,11 +144,13 @@ def _claim_warm_worker(now):
                 continue
 
             try:
+                session_generation = int(item.get("sessionGeneration", 0)) + 1
                 response = TABLE.update_item(
                     Key={"sessionId": item["sessionId"]},
                     UpdateExpression=(
                         "SET sessionType = :user_type, #status = :assigned, "
-                        "assignedAt = :now, updatedAt = :now, expiresAt = :expires_at"
+                        "assignedAt = :now, updatedAt = :now, expiresAt = :expires_at, "
+                        "connectionToken = :connection_token, sessionGeneration = :session_generation"
                     ),
                     ConditionExpression=(
                         "sessionType = :warm_type AND #status = :claim_status"
@@ -144,6 +161,8 @@ def _claim_warm_worker(now):
                         ":warm_type": "warm",
                         ":assigned": "assigned",
                         ":claim_status": claim_status,
+                        ":connection_token": _new_connection_token(),
+                        ":session_generation": session_generation,
                         ":now": now,
                         ":expires_at": now + SESSION_TTL_SECONDS,
                     },
@@ -157,50 +176,55 @@ def _claim_warm_worker(now):
 
 
 def _run_worker_instance(session_id, now, worker_role):
-    if not SUBNET_IDS:
-        raise ValueError("worker subnet IDs are not configured")
+    for worker_region in _worker_regions():
+        subnet_ids = worker_region["subnetIds"]
+        first_index = now % len(subnet_ids)
+        ordered_subnets = subnet_ids[first_index:] + subnet_ids[:first_index]
 
-    first_index = now % len(SUBNET_IDS)
-    ordered_subnets = SUBNET_IDS[first_index:] + SUBNET_IDS[:first_index]
-    capacity_errors = []
-
-    for subnet_id in ordered_subnets:
-        try:
-            return ec2.run_instances(
-                LaunchTemplate={"LaunchTemplateId": LAUNCH_TEMPLATE_ID, "Version": "$Latest"},
-                MinCount=1,
-                MaxCount=1,
-                ImageId=WORKER_AMI_ID,
-                InstanceType=WORKER_INSTANCE_TYPE,
-                NetworkInterfaces=[
-                    {
-                        "DeviceIndex": 0,
-                        "AssociatePublicIpAddress": True,
-                        "SubnetId": subnet_id,
-                        "Groups": SECURITY_GROUP_IDS,
-                    }
-                ],
-                TagSpecifications=[
-                    {
-                        "ResourceType": "instance",
-                        "Tags": _worker_tags(session_id, worker_role),
+        for subnet_id in ordered_subnets:
+            try:
+                response = _ec2_client(worker_region["region"]).run_instances(
+                    LaunchTemplate={
+                        "LaunchTemplateId": worker_region["launchTemplateId"],
+                        "Version": "$Latest",
                     },
-                    {
-                        "ResourceType": "volume",
-                        "Tags": _worker_tags(session_id, worker_role),
-                    },
-                ],
-            )
-        except ClientError as exc:
-            error = exc.response.get("Error", {})
-            code = error.get("Code", "")
-            if code not in CAPACITY_ERROR_CODES:
-                raise
-            print(f"Worker capacity unavailable in subnet {subnet_id}: {error.get('Message', code)}")
-            capacity_errors.append({"subnetId": subnet_id, "code": code})
+                    MinCount=1,
+                    MaxCount=1,
+                    ImageId=worker_region["amiId"],
+                    InstanceType=worker_region["instanceType"],
+                    NetworkInterfaces=[
+                        {
+                            "DeviceIndex": 0,
+                            "AssociatePublicIpAddress": True,
+                            "SubnetId": subnet_id,
+                            "Groups": worker_region["securityGroupIds"],
+                        }
+                    ],
+                    TagSpecifications=[
+                        {
+                            "ResourceType": "instance",
+                            "Tags": _worker_tags(session_id, worker_role),
+                        },
+                        {
+                            "ResourceType": "volume",
+                            "Tags": _worker_tags(session_id, worker_role),
+                        },
+                    ],
+                )
+                return response, worker_region
+            except ClientError as exc:
+                error = exc.response.get("Error", {})
+                code = error.get("Code", "")
+                if code not in RETRYABLE_LAUNCH_ERROR_CODES:
+                    raise
+                error_type = "quota" if code in QUOTA_ERROR_CODES else "capacity"
+                print(
+                    f"Worker {error_type} unavailable in region {worker_region['region']} "
+                    f"subnet {subnet_id}: {error.get('Message', code)}"
+                )
 
     raise ServiceUnavailableError(
-        "Cloud streaming capacity is temporarily unavailable in the configured AWS availability zones. Please try again later.",
+        "Cloud streaming capacity is temporarily unavailable in the configured AWS regions. Please try again later.",
         error_type="capacity_unavailable",
     )
 
@@ -211,11 +235,11 @@ def get_availability():
     available_slots = max(MAX_CONCURRENT_SESSIONS - active_count, 0)
 
     return {
-        "available": available_slots > 0 and bool(WORKER_AMI_ID),
+        "available": available_slots > 0 and bool(_worker_regions()),
         "activeSessions": active_count,
         "availableSlots": available_slots,
         "maxConcurrentSessions": MAX_CONCURRENT_SESSIONS,
-        "workerConfigured": bool(WORKER_AMI_ID),
+        "workerConfigured": bool(_worker_regions()),
         "readyWarmWorkers": counts["readyWarmWorkers"],
         "warmPoolEnabled": WARM_POOL_ENABLED,
         "warmPoolInSchedule": _warm_pool_in_schedule(),
@@ -230,6 +254,31 @@ def get_session(session_id):
     return _to_jsonable(item)
 
 
+def authorize_session(session_id, query):
+    response = TABLE.get_item(Key={"sessionId": session_id})
+    item = response.get("Item")
+    if not item:
+        return _json_response(403, {"authorized": False, "message": "session not found"})
+
+    expected_token = item.get("connectionToken")
+    expected_generation = str(_to_jsonable(item.get("sessionGeneration", "")))
+    expected_server = item.get("publicIp")
+    expected_port = str(_to_jsonable(item.get("signalingPort", "")))
+
+    if (
+        item.get("sessionType") != "user"
+        or item.get("status") not in USER_SESSION_STATUSES
+        or not expected_token
+        or query.get("connectionToken") != expected_token
+        or query.get("generation") != expected_generation
+        or query.get("server") != expected_server
+        or query.get("signalingPort") != expected_port
+    ):
+        return _json_response(403, {"authorized": False, "message": "invalid session lease"})
+
+    return _json_response(200, {"authorized": True})
+
+
 def delete_session(session_id):
     response = TABLE.get_item(Key={"sessionId": session_id})
     item = response.get("Item")
@@ -238,7 +287,7 @@ def delete_session(session_id):
 
     instance_id = item.get("workerInstanceId")
     if instance_id:
-        ec2.terminate_instances(InstanceIds=[instance_id])
+        _ec2_client(item.get("workerRegion")).terminate_instances(InstanceIds=[instance_id])
 
     now = int(time.time())
     TABLE.update_item(
@@ -260,7 +309,7 @@ def _ensure_warm_pool(now):
     if (
         not WARM_POOL_ENABLED
         or WARM_POOL_TARGET_READY <= 0
-        or not WORKER_AMI_ID
+        or not _worker_regions()
         or not _warm_pool_in_schedule()
     ):
         return
@@ -273,7 +322,7 @@ def _ensure_warm_pool(now):
     for _ in range(missing_warm_workers):
         warm_session_id = str(uuid.uuid4())
         try:
-            response = _run_worker_instance(warm_session_id, now, worker_role="warm")
+            response, worker_region = _run_worker_instance(warm_session_id, now, worker_role="warm")
         except ServiceUnavailableError as exc:
             print(f"Warm worker launch skipped: {exc}")
             return
@@ -286,6 +335,7 @@ def _ensure_warm_pool(now):
                 "status": "warming",
                 "workerStatus": "starting",
                 "workerInstanceId": instance["InstanceId"],
+                "workerRegion": worker_region["region"],
                 "createdAt": now,
                 "updatedAt": now,
                 "expiresAt": now + SESSION_TTL_SECONDS,
@@ -295,22 +345,25 @@ def _ensure_warm_pool(now):
 
 def _warm_pool_in_schedule():
     try:
-        local_hour = datetime.now(ZoneInfo(WARM_POOL_TIMEZONE)).hour
+        local_time = datetime.now(ZoneInfo(WARM_POOL_TIMEZONE))
     except ZoneInfoNotFoundError:
-        local_hour = datetime.now(timezone.utc).hour
+        local_time = datetime.now(timezone.utc)
+
+    if local_time.weekday() >= 5:
+        return False
 
     if WARM_POOL_START_HOUR == WARM_POOL_END_HOUR:
         return True
     if WARM_POOL_START_HOUR < WARM_POOL_END_HOUR:
-        return WARM_POOL_START_HOUR <= local_hour < WARM_POOL_END_HOUR
-    return local_hour >= WARM_POOL_START_HOUR or local_hour < WARM_POOL_END_HOUR
+        return WARM_POOL_START_HOUR <= local_time.hour < WARM_POOL_END_HOUR
+    return local_time.hour >= WARM_POOL_START_HOUR or local_time.hour < WARM_POOL_END_HOUR
 
 
 def _scan_sessions():
     response = TABLE.scan(
         ProjectionExpression=(
-            "sessionId, sessionType, #status, workerStatus, workerInstanceId, "
-            "publicIp, signalingPort, mediaPort"
+            "sessionId, sessionType, #status, workerStatus, workerInstanceId, workerRegion, "
+            "publicIp, signalingPort, mediaPort, sessionGeneration"
         ),
         ExpressionAttributeNames={"#status": "status"},
     )
@@ -320,8 +373,8 @@ def _scan_sessions():
         response = TABLE.scan(
             ExclusiveStartKey=response["LastEvaluatedKey"],
             ProjectionExpression=(
-                "sessionId, sessionType, #status, workerStatus, workerInstanceId, "
-                "publicIp, signalingPort, mediaPort"
+                "sessionId, sessionType, #status, workerStatus, workerInstanceId, workerRegion, "
+                "publicIp, signalingPort, mediaPort, sessionGeneration"
             ),
             ExpressionAttributeNames={"#status": "status"},
         )
@@ -362,6 +415,51 @@ def _worker_tags(session_id, worker_role):
         {"Key": "SessionId", "Value": session_id},
         {"Key": "WorkerRole", "Value": worker_role},
     ]
+
+
+def _new_connection_token():
+    return secrets.token_urlsafe(32)
+
+
+def _worker_regions():
+    global WORKER_REGIONS
+    if WORKER_REGIONS is not None:
+        return WORKER_REGIONS
+
+    configured_regions = []
+    worker_regions_json = os.environ.get("WORKER_REGIONS_JSON", "").strip()
+    if worker_regions_json:
+        configured_regions = json.loads(worker_regions_json)
+    elif WORKER_AMI_ID and SUBNET_IDS:
+        configured_regions = [
+            {
+                "region": os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION"),
+                "launchTemplateId": LAUNCH_TEMPLATE_ID,
+                "amiId": WORKER_AMI_ID,
+                "instanceType": WORKER_INSTANCE_TYPE,
+                "subnetIds": SUBNET_IDS,
+                "securityGroupIds": SECURITY_GROUP_IDS,
+            }
+        ]
+
+    WORKER_REGIONS = [
+        worker_region
+        for worker_region in configured_regions
+        if worker_region.get("region")
+        and worker_region.get("launchTemplateId")
+        and worker_region.get("amiId")
+        and worker_region.get("instanceType")
+        and worker_region.get("subnetIds")
+        and worker_region.get("securityGroupIds")
+    ]
+    return WORKER_REGIONS
+
+
+def _ec2_client(region):
+    ec2_region = region or os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION")
+    if ec2_region not in ec2_clients:
+        ec2_clients[ec2_region] = boto3.client("ec2", region_name=ec2_region)
+    return ec2_clients[ec2_region]
 
 
 def _json_response(status_code, body):

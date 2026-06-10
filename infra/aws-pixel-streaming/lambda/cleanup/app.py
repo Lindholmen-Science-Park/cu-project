@@ -212,15 +212,18 @@ def _warm_pool_in_schedule():
         return False
 
     try:
-        local_hour = datetime.now(ZoneInfo(WARM_POOL_TIMEZONE)).hour
+        local_time = datetime.now(ZoneInfo(WARM_POOL_TIMEZONE))
     except ZoneInfoNotFoundError:
-        local_hour = datetime.now(timezone.utc).hour
+        local_time = datetime.now(timezone.utc)
+
+    if local_time.weekday() >= 5:
+        return False
 
     if WARM_POOL_START_HOUR == WARM_POOL_END_HOUR:
         return True
     if WARM_POOL_START_HOUR < WARM_POOL_END_HOUR:
-        return WARM_POOL_START_HOUR <= local_hour < WARM_POOL_END_HOUR
-    return local_hour >= WARM_POOL_START_HOUR or local_hour < WARM_POOL_END_HOUR
+        return WARM_POOL_START_HOUR <= local_time.hour < WARM_POOL_END_HOUR
+    return local_time.hour >= WARM_POOL_START_HOUR or local_time.hour < WARM_POOL_END_HOUR
 
 
 def _worker_tags(session_id, worker_role):
