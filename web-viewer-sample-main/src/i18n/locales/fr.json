@@ -4,6 +4,9 @@
     "skipToContent": "Aller au contenu principal",
     "mainLandmark": "Vue principale"
   },
+  "mapMarkers": {
+    "avatarCluster": "{{count}} avatars"
+  },
   "common": {
     "back": "Retour",
     "close": "Fermer",

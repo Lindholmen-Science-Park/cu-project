@@ -236,7 +236,7 @@ The extension auto-expands this into:
 }
 ```
 
-Overview bird's-eye pin: `map_marker_oliv` (`markerVariant: "pinOnly"`, `routingPrimPath` → `/World/Oliv/PlayerSpawnPoint_Oliv`). Full model checklist: **`avatar-oliv-asset.mdc`**.
+Overview bird's-eye pin: `map_marker_oliv` (`markerVariant: "pinOnly"`, `routingPrimPath` → `/World/Oliv/PlayerSpawnPoint_Oliv`). Nearby avatar pins cluster in overview — see **`map-markers.mdc`** § Avatar pin clustering. Full model checklist: **`avatar-oliv-asset.mdc`**.
 
 ### NPC approach behavior in detail
 

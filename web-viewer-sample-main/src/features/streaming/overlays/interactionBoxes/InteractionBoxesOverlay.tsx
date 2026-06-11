@@ -8,7 +8,12 @@ import type { MapMarkerSheetData } from '../../hooks/navigationHandlers/useMapMa
 import interactivePointerSvg from '@icons/interaction/interactive-pointer.svg';
 import { imageAvatarSagaSvg } from '@icons/npcPortraitIcons';
 import userLocationSvg from '@icons/map-markers/location_arrow.svg';
+import {
+  AVATAR_PIN_CLUSTER_FOCUS_ZOOM_LEVEL,
+  clusterAvatarMapPins,
+} from '../../mapMarkers/clusterAvatarMapPins';
 import { USER_LOCATION_ARROW_SVG_OFFSET_DEG } from '../../mapMarkers/userLocationArrow';
+import { sendMessage } from '../../messaging';
 import {
   speakText,
   parseVoiceProfile,
@@ -72,6 +77,7 @@ type CardData = {
   severity: string;
   style: string;
   ui?: Record<string, any>;
+  world?: { x: number; y: number; z: number };
   onTeleport?: () => void;
   onAction?: (action: string, payload: Record<string, any>) => void;
   onSpeak?: () => void;
@@ -79,6 +85,10 @@ type CardData = {
   mapMarkerPayload?: MapMarkerSheetData;
 };
 
+/** Bird's-eye avatar NPC pins (`markerVariant: pinOnly`). */
+function isAvatarMapPin(ui: Record<string, any> | undefined): boolean {
+  return ui?.markerVariant === 'pinOnly';
+}
 
 type RendererStrings = {
   listen: string;
@@ -360,6 +370,46 @@ function MapMarkerPin({
   );
 }
 
+function AvatarPinCluster({
+  x,
+  y,
+  count,
+  ariaLabel,
+  onActivate,
+  keyboardTabStop,
+}: {
+  x: number;
+  y: number;
+  count: number;
+  ariaLabel: string;
+  onActivate: () => void;
+  keyboardTabStop: boolean;
+}) {
+  return (
+    <SmoothedOverlayAnchor
+      className="ibox-avatar-pin-cluster"
+      targetX={x}
+      targetY={y}
+      role="button"
+      tabIndex={keyboardTabStop ? 0 : -1}
+      aria-label={ariaLabel}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onActivate();
+        }
+      }}
+      onClick={() => {
+        onActivate();
+      }}
+    >
+      <span className="ibox-avatar-pin-cluster__inner" aria-hidden>
+        <span className="ibox-avatar-pin-cluster__count">{count}</span>
+      </span>
+    </SmoothedOverlayAnchor>
+  );
+}
+
 export type InteractionBoxesOverlayProps = { videoElementId?: string };
 
 export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = ({
@@ -390,6 +440,17 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     },
     [nav, appUI, findSeatTitleLower],
   );
+
+  const handleAvatarClusterActivate = useCallback((members: CardData[]) => {
+    const worlds = members.map((m) => m.world).filter((w): w is NonNullable<CardData['world']> => !!w);
+    if (worlds.length > 0) {
+      const cx = worlds.reduce((s, w) => s + w.x, 0) / worlds.length;
+      const cy = worlds.reduce((s, w) => s + w.y, 0) / worlds.length;
+      const cz = worlds.reduce((s, w) => s + w.z, 0) / worlds.length;
+      sendMessage('birdEyePanFocusWorld', { worldPos: [cx, cy, cz] });
+    }
+    sendMessage('birdEyeZoomLevel', { level: AVATAR_PIN_CLUSTER_FOCUS_ZOOM_LEVEL });
+  }, []);
 
   const update: UiInteractionBoxesUpdate | null = stream.sceneLoading ? null : ctrl.uiInteractionBoxes;
   /** Hide default POI pins + player pin while map-marker "Get directions" preview is open (custom route overlay replaces them). */
@@ -579,6 +640,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
           severity,
           style,
           ui,
+          world: it.world,
           mapMarkerPayload,
           onAction,
           onSpeak: style === 'speechBubbleBottom'
@@ -594,12 +656,47 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
       });
   }, [update, contentRect, hiddenStyles, autoMoveActive, onAction, handleSpeakToggle, ttsPlayingCardKey, resolveLocalized]);
 
+  const { nonMapMarkerCards, avatarPinClusters, otherMapMarkerCards } = useMemo(() => {
+    const nonMapMarkerCards: CardData[] = [];
+    const avatarPins: CardData[] = [];
+    const otherMapMarkerCards: CardData[] = [];
+
+    for (const card of cards) {
+      if (card.style !== 'mapMarker') {
+        nonMapMarkerCards.push(card);
+        continue;
+      }
+      if (isAvatarMapPin(card.ui)) avatarPins.push(card);
+      else otherMapMarkerCards.push(card);
+    }
+
+    return {
+      nonMapMarkerCards,
+      avatarPinClusters: clusterAvatarMapPins(avatarPins),
+      otherMapMarkerCards,
+    };
+  }, [cards]);
+
   if (!update || !update.viewport) return null;
 
   return (
     <div ref={rootRef} className={`ibox-overlay-root${autoMoveActive ? ' ibox-overlay-root--automove' : ''}`}>
-      {cards.map((c) => {
-        if (c.style === 'mapMarker') {
+      {nonMapMarkerCards.map((c) => {
+        const renderer = styleRenderers[c.style] || styleRenderers.infoCard;
+        return renderer(c);
+      })}
+      {otherMapMarkerCards.map((c) => (
+        <MapMarkerPin
+          key={c.key}
+          c={c}
+          onActivate={handleMapMarkerActivate}
+          selectedMapMarkerId={nav.mapMarkerSheet?.id ?? nav.birdEyeMapMarkerFocusId ?? null}
+          keyboardTabStop={!autoMoveActive}
+        />
+      ))}
+      {avatarPinClusters.map((cluster) => {
+        if (cluster.members.length === 1) {
+          const c = cluster.members[0];
           return (
             <MapMarkerPin
               key={c.key}
@@ -610,8 +707,18 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
             />
           );
         }
-        const renderer = styleRenderers[c.style] || styleRenderers.infoCard;
-        return renderer(c);
+        const clusterLabel = t('mapMarkers.avatarCluster', { count: cluster.members.length });
+        return (
+          <AvatarPinCluster
+            key={cluster.key}
+            x={cluster.x}
+            y={cluster.y}
+            count={cluster.members.length}
+            ariaLabel={clusterLabel}
+            onActivate={() => handleAvatarClusterActivate(cluster.members)}
+            keyboardTabStop={!autoMoveActive}
+          />
+        );
       })}
     </div>
   );

@@ -1,12 +1,12 @@
 ---
-description: Map marker overlays — bird's eye view markers, spawn point teleport, mapMarker projectable style, adding new markers
+description: Map marker overlays — bird's eye view markers, spawn point teleport, avatar pin clustering, mapMarker projectable style, adding new markers
 ---
 
 # Map Marker Overlays
 
 Clickable map markers projected onto spawn point positions in the bird's eye view. Uses the interactions extension projectable overlay system with a custom `mapMarker` style renderer. Clicking a marker teleports the player to that spawn point.
 
-**Bird's eye only**: Map markers are filtered out when not in bird's eye camera mode. `StreamOnlyWindow.tsx` passes `hiddenStyles={['mapMarker']}` to `InteractionBoxesOverlay` when `currentCamera !== 'bird_eye'`. The `hiddenStyles` prop filters items by their `ui.style` before rendering.
+**Bird's eye only**: Map markers are filtered out when not in bird's eye camera mode. `InteractionBoxesOverlay.tsx` builds an internal `hiddenStyles` list that includes `mapMarker` and `userLocation` when `currentCamera !== 'bird_eye'` (or while a map-marker directions preview is active).
 
 ## Visibility gotcha — `_auto_move_active` gating
 
@@ -78,7 +78,7 @@ Key fields:
 - `"spawnPoint"` — spawn point prim **leaf name** (e.g. `PlayerSpawnPoint_Foyer`) passed to `teleportToSpawnpoint` / bird-eye routing; Kit resolves nested paths such as `/World/Saga/PlayerSpawnPoint_Saga` when the spawn is not a direct child of `/World`.
 - `"routingPrimPath"` (optional) — full USD path used as the map-marker sheet / **Get directions** destination (`primPath` on the web). Use when `position` anchors the pin on one prim (e.g. avatar `/World/Saga`) but walking routes should end at another (e.g. `.../PlayerSpawnPoint_Saga`). If omitted, `primPath` defaults to the projectable `path` from Kit (same as the position prim).
 
-**Avatar NPC pins** (Saga, Oliv): `map_marker_saga` / `map_marker_oliv` in `engine.json` use `"markerVariant": "pinOnly"`, `"icon": "Pin_scandinavium.svg"`, `position` on `/World/Saga` or `/World/Oliv`, `spawnPoint` / `routingPrimPath` on nested `PlayerSpawnPoint_<Name>` authored under the avatar when `npcConfig.avatarAsset` loads. See `interactions-avatars.mdc` and `avatar-oliv-asset.mdc`.
+**Avatar NPC pins** (Saga, Oliv): `map_marker_saga` / `map_marker_oliv` in `engine.json` use `"markerVariant": "pinOnly"`, `"icon": "Pin_scandinavium.svg"`, `position` on `/World/Saga` or `/World/Oliv`, `spawnPoint` / `routingPrimPath` on nested `PlayerSpawnPoint_<Name>` authored under the avatar when `npcConfig.avatarAsset` loads. See `interactions-avatars.mdc` and `avatar-oliv-asset.mdc`. When several avatar pins overlap on screen in bird's-eye, they **cluster** — see § Avatar pin clustering below.
 - No `radiusMeters` / `radius` in trigger — skips range gating, marker is always visible when in camera view
 - `"positionOffset": [0, 300, 0]` — raises the overlay anchor above the ground-level spawn point
 
@@ -89,6 +89,42 @@ Key fields:
 3. **interactions.json**: Add an entry following the format above, with matching `primName`, `icon`, and `spawnPoint`
 
 Most markers are **data-only**. Shared label typography for CU bird-eye pins (Entrance + Foyer + Find my seat) is in `InteractionBoxesOverlay.css` (classes `ibox-map-marker--entrance`, `ibox-map-marker--cu-poi-label`); `InteractionBoxesOverlay.tsx` assigns `cu-poi-label` by interaction id for foyer/arena.
+
+## Avatar pin clustering (bird's-eye overview)
+
+**Web-only** — no Kit changes. When multiple avatar map pins (`markerVariant: "pinOnly"`) project close together on screen, they merge into a single **count badge** instead of stacking individual pin SVGs. Pinch **zoom in** spreads screen positions apart so clusters break up naturally; pinch **zoom out** can re-merge nearby pins.
+
+### Algorithm
+
+`mapMarkers/clusterAvatarMapPins.ts`:
+
+| Constant | Default | Purpose |
+|---|---|---|
+| `AVATAR_PIN_CLUSTER_THRESHOLD_PX` | `52` | Screen-space distance (px) — pins within this radius join one cluster |
+| `AVATAR_PIN_CLUSTER_FOCUS_ZOOM_LEVEL` | `2.5` | Zoom level sent when the user activates a cluster badge |
+
+Union-find over pairwise screen distance; cluster position is the member centroid. Singletons render as the normal `MapMarkerPin`; groups of 2+ render `AvatarPinCluster`.
+
+### Visual (Figma)
+
+| Layer | Size | Styles |
+|---|---|---|
+| Hit target | 44×44 px | Transparent wrapper (WCAG 2.5.8 touch target) |
+| Outer ring (`::before`) | 40×40 px | Off-white `#F6F6F6`, 1px border `#2117404D`, drop shadow |
+| Inner disc | 32×32 px | Lemon `#DCFF7D` |
+| Count | 14px Lexend SemiBold | Dark purple `#351A84` |
+
+CSS classes: `ibox-avatar-pin-cluster`, `__inner`, `__count` in `InteractionBoxesOverlay.css`.
+
+### Interaction
+
+| Action | Behavior |
+|---|---|
+| Tap / keyboard activate cluster | `birdEyePanFocusWorld` to member world-position centroid, then `birdEyeZoomLevel` at `AVATAR_PIN_CLUSTER_FOCUS_ZOOM_LEVEL` |
+| Tap individual avatar pin (unclustered) | Same as any map marker — opens POI sheet via `openMapMarkerSheet` |
+| Screen reader | `mapMarkers.avatarCluster` i18n key (`"{{count}} avatars"`) |
+
+POI pins (`entrance`, `findSeat`, labelled bubbles) are **not** clustered — only `pinOnly` avatar NPC markers.
 
 ## Marker image serving
 
@@ -101,9 +137,10 @@ Map marker icons are **SVG files** next to other CU Figma exports. `InteractionB
 | `source/data/interactions.json` | Map marker interaction point definitions |
 | `web-viewer-sample-main/src/features/cu/figma-export-icons/*.svg` | Map marker (and other CU) icons — basename in `interactions.json` |
 | `source/data/scenes/sublayers/player_spawnpoints_layer.usda` | Spawn point Xform prims |
-| `InteractionBoxesOverlay.tsx` + `.css` | mapMarker renderer; `resolveLocalized` + `titleI18nKey` / `subtitleI18nKey` / `bodyI18nKey` |
-| `web-viewer-sample-main/src/i18n/locales/*.json` | Map marker titles via `interactions.map_marker_*` (or shared keys e.g. `search.findSeat`) |
-| `messaging.ts` | `sendMessage` helper used for teleport |
+| `InteractionBoxesOverlay.tsx` + `.css` | mapMarker renderer; avatar pin clustering; `resolveLocalized` + `titleI18nKey` / `subtitleI18nKey` / `bodyI18nKey` |
+| `mapMarkers/clusterAvatarMapPins.ts` | Screen-space union-find clustering + tuning constants |
+| `web-viewer-sample-main/src/i18n/locales/*.json` | Map marker titles via `interactions.map_marker_*`; cluster badge via `mapMarkers.avatarCluster` |
+| `messaging.ts` | `sendMessage` helper (teleport, `birdEyePanFocusWorld`, `birdEyeZoomLevel`) |
 
 ## Related
 
@@ -112,3 +149,4 @@ Map marker icons are **SVG files** next to other CU Figma exports. `InteractionB
 - Teleport service: `younite.usd_viewer_stage_core_extension/.../teleport_service.py`
 - User location marker (player position pin in bird's eye, same overlay system): `.cursor/rules/topics/camera-teleport.mdc` § "User location marker"
 - Bird-eye pin anywhere (ad-hoc pin dropped by tap + directions panel integration): `.cursor/rules/topics/bird-eye-pin-anywhere.mdc`
+- Bird-eye map controls (pan, zoom, rotation): `.cursor/rules/topics/bird-eye-map-controls.mdc`

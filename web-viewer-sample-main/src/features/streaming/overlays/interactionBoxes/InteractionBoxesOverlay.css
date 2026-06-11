@@ -394,6 +394,72 @@ img.ibox-speech-bottom-avatar {
   user-select: none;
 }
 
+/* Avatar pin cluster — zoomed-out overview badge (count of nearby avatar pins) */
+.ibox-avatar-pin-cluster {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  /* WCAG 2.5.8 — 44×44 hit area; visual badge is 40×40 centered inside */
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 2;
+  transition: transform 0.15s ease;
+}
+
+.ibox-avatar-pin-cluster::before {
+  content: "";
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  border-radius: 100px;
+  background: var(--Off-white, #f6f6f6);
+  border: 1px solid #2117404d;
+  box-shadow: 0 4px 4px 0 #00000040;
+  pointer-events: none;
+}
+
+.ibox-avatar-pin-cluster:hover {
+  transform: translate(-50%, -50%) scale(1.06);
+}
+
+.ibox-avatar-pin-cluster:hover::before {
+  box-shadow: 0 6px 10px 0 #00000045;
+}
+
+.ibox-avatar-pin-cluster:active {
+  transform: translate(-50%, -50%) scale(0.96);
+}
+
+.ibox-avatar-pin-cluster__inner {
+  position: relative;
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  border-radius: 100px;
+  background: var(--Lemon, #dcff7d);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ibox-avatar-pin-cluster__count {
+  font-family: Lexend, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--Dark-Purple, #351a84);
+  user-select: none;
+}
+
 /* “Find my seat” bird’s-eye — idle (nothing focused): solid off-white #F6F6F6; selected: lime; peers: faded */
 .ibox-map-marker.ibox-map-marker--find-seat {
   border-width: 1px;
