@@ -160,10 +160,6 @@ Same event shape: `{ avatarId, clipId, loop }` — triggers call `AvatarAnimatio
 3. Add dev button or send `devAvatarAnimationPlay` with `{ avatarId, clipId, loop }`.
 4. If new alias needed, add to `_CLIP_NAME_ALIASES` until Phase 2 config exists.
 
-## Log strings (debugging)
+## Logging
 
-```
-[avatar_anim] play idle loop=True skeleton=... anim=.../saga_idle_frame_349_total range=1.0-349.0 tps=30.0
-[avatar_anim] idle (frozen frame 1.0) skeleton=... anim=.../saga_idle_frame_349_total
-[avatar_anim] play failed: ...
-```
+`AvatarAnimationService` does **not** print to the Kit console. Failures are returned via `devAvatarAnimationPlayResult` (`ok`, `message`) for dev Tools; autoplay/combo errors are silent unless you add temporary breakpoints.

@@ -81,11 +81,6 @@ class AvatarAnimationService:
         for anchor, info in list(self._pending_autoplay.items()):
             attempts = int(info.get("attempts") or 0)
             if attempts >= _BOOTSTRAP_MAX_ATTEMPTS:
-                avatar_id = str(info.get("avatar_id") or "?")
-                print(
-                    f"[avatar_anim] autoplay gave up for {avatar_id} "
-                    f"at {anchor} after {attempts} attempts"
-                )
                 self._pending_autoplay.pop(anchor, None)
                 continue
             if self._is_autoplay_active(anchor):
@@ -94,10 +89,6 @@ class AvatarAnimationService:
             ok, _message = self.start_combo_loop(anchor)
             info["attempts"] = attempts + 1
             if ok:
-                avatar_id = str(info.get("avatar_id") or "?")
-                print(
-                    f"[avatar_anim] combo autoplay started for {avatar_id} at {anchor}"
-                )
                 self._pending_autoplay.pop(anchor, None)
 
     def on_nearest_npc(self, nearest_id: str, npc_registry: Optional[dict]) -> None:
@@ -233,13 +224,8 @@ class AvatarAnimationService:
                 "freeze_tc": start,
                 "stage_tps": stage_tps,
             }
-            print(
-                f"[avatar_anim] idle (frozen frame {start}) "
-                f"skeleton={skeleton_path} anim={anim_path}"
-            )
             return True, "ok"
         except Exception as exc:
-            print(f"[avatar_anim] idle failed: {exc}")
             return False, str(exc)
 
     def play_for_avatar(
@@ -313,14 +299,8 @@ class AvatarAnimationService:
             if sequence is not None:
                 self._state["sequence"] = tuple(sequence)
                 self._state["sequence_index"] = int(sequence_index)
-            print(
-                f"[avatar_anim] play {clip_id} loop={loop} mode={mode} "
-                f"skeleton={skeleton_path} anim={anim_path} "
-                f"range={start}-{end} tps={tps}"
-            )
             return True, "ok"
         except Exception as exc:
-            print(f"[avatar_anim] play failed: {exc}")
             return False, str(exc)
 
     def tick(self) -> None:
@@ -359,8 +339,8 @@ class AvatarAnimationService:
 
             self._state["current_tc"] = t
             self._set_time_code(t, stage_tps)
-        except Exception as exc:
-            print(f"[avatar_anim] tick failed: {exc}")
+        except Exception:
+            pass
 
     def clear(self) -> None:
         anchor = self._state.get("anchor") if self._state else None
@@ -547,8 +527,8 @@ class AvatarAnimationService:
 
             load_prim(prim_path, Priority.HIGH, source="avatar_anim_dev")
             show(prim_path, Priority.HIGH, source="avatar_anim_dev")
-        except Exception as exc:
-            print(f"[avatar_anim] load/show skipped for {prim_path}: {exc}")
+        except Exception:
+            pass
 
 def resolve_avatar_anchor_path(
     avatar_id: str, npc_registry: Optional[dict]
