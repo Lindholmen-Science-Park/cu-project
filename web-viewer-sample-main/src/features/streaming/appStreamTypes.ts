@@ -26,7 +26,7 @@ export interface SeatNavigationOverlayProps {
     approachUsesGenericLabel?: boolean;
 }
 
-/** Full prop surface for the WebRTC canvas (used by `Window.tsx` and `AppStreamConnected`). */
+/** Full prop surface for the WebRTC canvas (`AppStreamConnected`). */
 export interface AppStreamCoreProps {
     sessionId: string;
     backendUrl: string;

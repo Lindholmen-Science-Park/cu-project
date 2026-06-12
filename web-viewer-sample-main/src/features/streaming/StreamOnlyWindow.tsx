@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AppStreamConnected } from './AppStream';
 import './DarkMode.css';
-import { AppProps } from './connection/Window';
+import type { AppProps } from './connection/types';
 import { registerViewTransitionBegin, useViewTransitionController } from './viewTransition';
 import LoadingOverlay from './components/LoadingOverlay';
 import PlacementButtons from './components/PlacementButtons';

@@ -13,7 +13,7 @@ import React, { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import StreamConfig from '../../config/stream.config.json';
-import type { AppProps } from './connection/Window';
+import type { AppProps } from './connection/types';
 import { useStream, useEnvironment, useNavigation, useControl, useAppUI } from './contexts';
 import { resolvePoiLocalizedTitle } from './utils/poiLocalizedTitle';
 import AppStreamCore from './AppStreamCore';
