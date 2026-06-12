@@ -70,7 +70,7 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `restroom_layer.usda` | Restroom location Xforms |
 | `sensor_layer.usda` | Sensor placement prims |
 | `sound_location_layer.usda` | Sound NavMesh area location Xforms (`sound_location_01`–`sound_location_04`); inputs to the sound-area NavMesh modifier |
-| `spatial_sound_locations_layer.usda` | Spatial Sound Overlay trigger locations (`spatial_sound_NN` bare Xforms). The `icon_spatial_sound` iconGroup template in `interactions.json` auto-discovers them and runtime-attaches the headphones payload + Collider via session-layer override; wav file binds by matching `NN` prefix in `nucleus/sounds/`. See `topics/interactions.mdc` § iconGroup template. |
+| `spatial_sound_locations_layer.usda` | Spatial Sound Overlay trigger locations (`spatial_sound_NN` bare Xforms). The `icon_spatial_sound` iconGroup template in `interactions/engine.json` auto-discovers them and runtime-attaches the headphones payload + Collider via session-layer override; wav file binds by matching `NN` prefix in `nucleus/sounds/`. See `topics/interactions.mdc` § iconGroup template. |
 
 ## Caveats
 

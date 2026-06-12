@@ -161,13 +161,13 @@ export function pickVoice(
 // ---------------------------------------------------------------------------
 // parseVoiceProfile — single source of truth for turning Kit-side voice
 // descriptors into an AvatarVoiceProfile. Used by every overlay that needs to
-// honour `voice` (or `voiceProfile`) data shipped from `interactions.json`.
+// honour `voice` (or `voiceProfile`) data shipped from `engine.json`.
 // ---------------------------------------------------------------------------
 
 /**
  * Coerce a Kit-side voice descriptor into an {@link AvatarVoiceProfile}.
  *
- * Accepted shapes (all data lives in `interactions.json` on the Kit side; the
+ * Accepted shapes (all data lives in `engine.json` on the Kit side; the
  * frontend never picks a default character — it only knows how to render the
  * data Kit gives it):
  *

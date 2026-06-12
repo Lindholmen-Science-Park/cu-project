@@ -13,7 +13,7 @@ import { useVideo360 } from './Video360Context';
 import { resolveInteractionConfigString } from '../utils/cmsLocalizedString';
 
 // NOTE: avatar identity (id, name, image, primPath, chatBackgroundImage,
-// voiceProfile) lives in Kit's `interactions.json` (`avatar_saga.npcConfig`).
+// voiceProfile) lives in Kit's `engine.json` (`avatar_saga.npcConfig`).
 // We mirror just enough here to drive the search-bar "welcome" entry point,
 // which has no real interaction click — without this mirror the search-bar
 // chat would have no avatar config to attach to.
@@ -28,7 +28,7 @@ import { resolveInteractionConfigString } from '../utils/cmsLocalizedString';
 //
 // TODO(multi-avatar): when a second chat-capable NPC is added, drop this
 // constant entirely. Have Kit pick one NPC as the "search assistant" (e.g.
-// via an `isSearchAssistant: true` flag in interactions.json) and ship its
+// via an `isSearchAssistant: true` flag in engine.json) and ship its
 // full config to the frontend at scene-ready time, so all avatar identity
 // (name, image, voice, …) is data-driven from Kit instead of hardcoded.
 const WELCOME_AVATAR_CHAT_BASE = {
@@ -92,7 +92,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             }
             const avatarId = String(payload.avatarId || '');
 
-            // Voice character lives in `interactions.json` (avatar's
+            // Voice character lives in `engine.json` (avatar's
             // `npcConfig.voice`). `undefined` means "no preference" → the
             // shared TTS layer falls back to NEUTRAL_VOICE_PROFILE. The
             // frontend deliberately doesn't pick a default so Kit stays

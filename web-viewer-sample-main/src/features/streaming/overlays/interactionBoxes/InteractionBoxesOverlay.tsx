@@ -25,7 +25,7 @@ import { computeVideoContentRect, type ContentRect } from '../overlayUtils';
 import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
 
 /**
- * Map raw severity strings (from Kit/interactions.json) to a display label and
+ * Map raw severity strings (from Kit/interactions/engine.json) to a display label and
  * (separately) to an accessible long-form for the badge so screen readers don't
  * just announce "INFO" / "DANGER" without context.
  */

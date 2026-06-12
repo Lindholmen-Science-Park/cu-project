@@ -7,7 +7,7 @@ alwaysApply: false
 
 **Status:** IN PROGRESS — CMS scope = **rich media only** (spatial sound, 360° video, videobook) in `content/manifests/<pack>.json` → `data[]`. Coins, NPCs, map markers, test scenes stay on **engine** (`engine.json`, POI JSON, `coins_loader`).
 
-**Goal:** Let third parties maintain interaction locations, copy, media URLs, and on/off state in a CMS **without** developer edits to `interactions.json`, USD sublayers, or locale files for every change. Kit and web keep the **same runtime pipeline** (`interactionPoints` → `ConfigLoader` → overlays / actions).
+**Goal:** Let third parties maintain interaction locations, copy, media URLs, and on/off state in a CMS **without** developer edits to `interactions/engine.json`, USD sublayers, or locale files for every change. Kit and web keep the **same runtime pipeline** (`interactionPoints` → `ConfigLoader` → overlays / actions).
 
 **Aligned with:** team base flow (OV placement tool → CMS content → Kit type + placement). USD Edit marker tooling is **existing and out of scope** for this refactor (see § Authoring workflow).
 
@@ -17,12 +17,12 @@ alwaysApply: false
 
 | Issue | Detail |
 |-------|--------|
-| **Monolithic config** | `source/data/interactions.json` mixes engine templates, per-instance copy, media paths, and i18n key references. |
+| **Split config (done)** | Engine templates live in `source/data/interactions/engine.json`; rich media instances in `content/manifests/<pack>.json`. Legacy root `interactions.json` shim removed. |
 | **USD-bound instances** | `iconGroup` scans `spatial_sound_*`, `video_360_*`, `coin_*` prims; media bound by filename prefix. |
 | **Fragmented metadata** | POI `*_data.json`, `coins_registry.json`, `sound_emitters.json`, video catalog — multiple files, no single CMS view. |
 | **No CMS off switch** | Coins render if USD prim exists; `in_use: false` in POI JSON does **not** hide coins (metadata only). |
 | **Coins not theme-gated** | Spatial/360 use `contentThemes`; `coin_pois` does not. |
-| **`geoCoords` stub** | Schema exists in `interactions.json` test entries; `ConfigLoader` skips them (geo math exists via `GeoCoordinateService`). |
+| **`geoCoords` stub** | Schema exists in `engine.json` test entries; `ConfigLoader` skips them (geo math exists via `GeoCoordinateService`). |
 
 ---
 
@@ -65,7 +65,6 @@ kit-app-template-main/source/data/
 │       ├── manifest-row.examples.json # Copy-paste templates (anchor / transform / 360)
 │       ├── horseshow.json       # CMS { "data": [...] } per pack (mock → API later)
 │       └── hockey.json          # Optional second content pack
-├── interactions.json            # Transitional: keep until merge loader lands; then thin or remove
 ├── coins_registry.json          # Stays engine (coin type → 3D asset + labelIcon)
 └── …                            # POI *_data.json migrate into CMS metadata over time
 ```
@@ -223,7 +222,7 @@ The CMS service returns a **`data` array** for the requested theme (one array pe
 
 ## `kind_defaults.json` (engine)
 
-Extract from current `interactions.json` iconGroup templates, e.g.:
+Extract from current `engine.json` iconGroup templates, e.g.:
 
 | `kind` | `mediaType` | Default icon / asset |
 |--------|-------------|----------------------|
@@ -340,7 +339,7 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 
 ---
 
-## Migration map (current `interactions.json`)
+## Migration map (current `engine.json` + CMS manifests)
 
 | Entry | Engine after split | CMS |
 |-------|-------------------|-----|

@@ -240,7 +240,7 @@ class _InteractionEventHandler:
             if not cfg_path:
                 dispatch_to_events2(
                     "devLocaleJsonWriteResult",
-                    {"ok": False, "error": "interactions.json path not resolved"},
+                    {"ok": False, "error": "interactions/engine.json path not resolved"},
                 )
                 return
 

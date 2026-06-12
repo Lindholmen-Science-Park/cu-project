@@ -19,7 +19,7 @@ goteverse_omniverse_study/
 │   └── source/
 │       ├── apps/            # .kit profile files (base, dev, composer)
 │       ├── extensions/      # Kit Python extensions (younite.*)
-│       ├── data/            # USD assets, scenes, config, POI data (interactions.json, poi_index.json, *_data.json)
+│       ├── data/            # USD assets, scenes, config, POI data (interactions/engine.json, poi_index.json, *_data.json)
 │       │   ├── scenes/      # USD scene files
 │       │   ├── Assets/      # Shared USD assets (snowflake, etc.)
 │       │   ├── nucleus/     # Pulled Nucleus assets (gitignored binaries)
@@ -65,7 +65,8 @@ Wire new features to these; never reimplement them.
 | **Web ↔ Kit messaging** | `younite.messaging_core_extension` | `IncomingMessageBridge`, `events_contracts.py` |
 | **Payload/visibility orchestrator** | `younite.payload_orchestrator_core_extension` | Use helpers: `show`, `hide`, `show_hide`, `batch_show_hide`, `load_prim`, `unload_prim`. **Never** call `MakeVisible()`/`MakeInvisible()`/`prim.Load()`/`prim.Unload()` directly. |
 | **OSM city navigation** | `younite.osm_navigation_extension` | `OsmGraphService` (Dijkstra), `osm_route_drawer` (BasisCurves). Reusable for city-scale pathfinding. |
-| **Interactions** (triggers, NPC chat, clicks) | `younite.interactions_extension` | Data-driven via `interactions.json`. Add new NPCs/objects via config only. |
+| **Interactions** (triggers, NPC chat, clicks) | `younite.interactions_extension` | Data-driven via `interactions/engine.json` (+ CMS manifests). Add new NPCs/objects via config only. |
+| **AI Agent** (avatar NPC chat) | `younite.ai_agent_extension` | Production CU chat via external API (`ai.agent.*`). Loaded in streaming base kit. |
 | **World state sync** | `world_state_sync_service.py` in `younite.usd_viewer_stage_core_extension` | Centralised registry; pushes snapshot on `ui.ready`. **All new world-affecting features must publish state here.** |
 | **Open data live (dev)** | `younite.open_data_live_extension` | WAQI air + GBFS bike-share docks + baked OSM POIs → USD markers (`iotAirQuality*` / `iotBikeShare*` / `iotOsmPois*` events) + Västtrafik live transit (`transitLiveOverlay*`). **Dev streaming kit only.** See `open-data-live-waqi-gbfs.mdc`, `osm-poi-overlay.mdc`, and `transit-live-overlay.mdc`. |
 
@@ -86,7 +87,7 @@ All prim visibility and payload load/unload operations **must** go through the P
 All new world-affecting features must publish their state to `WorldStateSyncService`. Never rely solely on browser-side `useState` for world state persistence. See `world-state-sync.mdc`.
 
 ### Accessibility (WCAG)
-The CU mode is mobile-first and public-facing — all new CU UI **and any text Kit projects to the frontend** (via `interactions.json` etc.) must follow WCAG 2.1/2.2 AA. Before implementing UI work, consider semantic HTML, ARIA, keyboard reachability + `Escape` dismissal, `:focus-visible`, color-contrast, 44×44 px touch targets, `prefers-reduced-motion`, full localization (every string via `t()`), and TTS voice-language matching the text language.
+The CU mode is mobile-first and public-facing — all new CU UI **and any text Kit projects to the frontend** (via `interactions/engine.json` etc.) must follow WCAG 2.1/2.2 AA. Before implementing UI work, consider semantic HTML, ARIA, keyboard reachability + `Escape` dismissal, `:focus-visible`, color-contrast, 44×44 px touch targets, `prefers-reduced-motion`, full localization (every string via `t()`), and TTS voice-language matching the text language.
 
 **Escalation rule**: if a proposed design conflicts with a WCAG criterion, do **not** silently ship a workaround. Stop, name the criterion + the conflict, suggest WCAG-compliant alternatives, and ask the user to discuss with the designer before implementing. Reusable patterns and the full checklist live in `wcag-accessibility.mdc`; TTS specifics in `text-to-speech.mdc`.
 
@@ -218,7 +219,7 @@ Keep **layout and visual styling out of component logic** for readability: use d
 
 **Do not** scatter new `.svg` files under random feature folders. Add them under **`web-viewer-sample-main/src/icons/`** in an existing semantic subfolder (`map-markers/`, `chat/`, `navigation/`, `restrooms/`, `seat-route/`, `weather-season/`, etc.) or create a small new subfolder if none fits. Import with the Vite/TS alias **`@icons/...`** (see `vite.config.ts`) so paths stay short and agents can grep one tree.
 
-- **Kit-driven filenames** (`interactions.json` `ui.icon` basenames, bird-eye markers) live only in **`icons/map-markers/`** — never rename without updating Kit config. Bulk loading: **`icons/kitMarkersRegistry.ts`** (and **`icons/iconBubbleAvatars.ts`** for `*_avatar` globs).
+- **Kit-driven filenames** (`engine.json` `ui.icon` basenames, bird-eye markers) live only in **`icons/map-markers/`** — never rename without updating Kit config. Bulk loading: **`icons/kitMarkersRegistry.ts`** (and **`icons/iconBubbleAvatars.ts`** for `*_avatar` globs).
 - **Reuse before inventing**: shared glyphs (e.g. media mute/volume) already live as React SVG components in **`features/cu/controls/MediaPlayerControls.tsx`** (`MediaVolumeOnIcon`, `MediaMuteIcon`, etc.).
 - **Token efficiency**: one canonical asset root + `@icons` reduces blind repo-wide `.svg` hunts; prefer extending `src/icons/` over co-locating duplicates next to a single consumer.
 

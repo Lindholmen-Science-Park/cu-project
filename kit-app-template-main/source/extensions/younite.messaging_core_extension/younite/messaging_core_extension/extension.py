@@ -28,8 +28,6 @@ class MessagingCoreExtension(omni.ext.IExt):
             "updateProgressActivity",
             "loadingStateResponse",
             # Misc responses used by legacy UI/features (safe to register even if unused)
-            "getChildrenResponse",
-            "makePrimsPickableResponse",
             "resetStageResponse",
             "cameraViewSwitchResponse",
             "viewTransitionReady",
@@ -43,10 +41,6 @@ class MessagingCoreExtension(omni.ext.IExt):
             "movementSpeedChangeResponse",
             "cameraHeightChangeResponse",
             "changeResolutionConfirmation",
-            # AI chat (Ollama / dev)
-            "ai.chat.response",
-            "ai.chat.typing",
-            "ai.chat.done",
             # AI agent (avatar chat -> external API)
             "ai.agent.response",
             "ai.agent.typing",

@@ -381,7 +381,7 @@ class MarkerService:
     # ── Leaf marker scanning ─────────────────────────────────────────
 
     def _load_icon_group_patterns(self) -> list:
-        """Read every ``iconGroup.primNamePattern`` from interactions.json.
+        """Read every ``iconGroup.primNamePattern`` from interactions/engine.json.
 
         Comma-separated patterns (e.g. ``coin_*,exit_point_*``) are split into
         separate fnmatch globs so marker mode matches each prim name correctly.
@@ -411,15 +411,13 @@ class MarkerService:
         data_dir = os.path.dirname(scenes_dir)
         interactions_path = os.path.join(data_dir, "interactions", "engine.json")
         if not os.path.isfile(interactions_path):
-            interactions_path = os.path.join(data_dir, "interactions.json")
-        if not os.path.isfile(interactions_path):
             return []
 
         try:
             with open(interactions_path, "r", encoding="utf-8") as f:
                 cfg = json.load(f)
         except Exception as exc:
-            print(f"[usd_edit:marker] could not read interactions.json: {exc}")
+            print(f"[usd_edit:marker] could not read interactions/engine.json: {exc}")
             return []
 
         entries = (
@@ -437,7 +435,7 @@ class MarkerService:
             pat = str(entry.get("primNamePattern") or "").strip()
             if not pat:
                 continue
-            # ``coins_loader`` / ``interactions.json`` may use comma-separated
+            # ``coins_loader`` / ``engine.json`` may use comma-separated
             # globs (e.g. ``coin_*,exit_point_*``). Each segment must be its own
             # fnmatch pattern — a single string with a comma matches nothing.
             for segment in (s.strip() for s in pat.split(",")):
@@ -533,7 +531,7 @@ class MarkerService:
             # Treat as a marker if either:
             #   (a) it's a true leaf Xform (no children at all), OR
             #   (b) its leaf name matches an iconGroup primNamePattern from
-            #       interactions.json. iconGroups (spatial_sound_*, video_360_*,
+            #       engine.json. iconGroups (spatial_sound_*, video_360_*,
             #       videobook_*, ...) attach a payload + Collider at runtime,
             #       so the prim has children in the composed stage but was
             #       authored as an empty marker.

@@ -37,7 +37,7 @@ function resolveVideoSource(source: string): string {
  * Sidecar WebVTT captions live next to the videos under
  * `nucleus/videos/captions/<lang>/<videoBasename>.vtt`. The expander on the Kit side does
  * not need to know about them — the convention is purely a frontend lookup so localised
- * captions can be shipped without touching `interactions.json`. An explicit `captionsUrl`
+ * captions can be shipped without touching `engine.json`. An explicit `captionsUrl`
  * on the entry still wins (back-compat with spatialSound / video360 plumbing).
  */
 const captionVttModules: Record<string, Record<string, string>> = {};

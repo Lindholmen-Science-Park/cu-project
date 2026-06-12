@@ -228,7 +228,7 @@ const MediaAdminPanel: React.FC = () => {
                     {t('dev.mediaAdmin.refreshKit', 'Refresh Kit Xforms')}
                 </button>
                 <span style={{ fontSize: 11, opacity: 0.7 }}>
-                    {t('dev.mediaAdmin.themeHint', 'Hockey pack: add a second iconGroup in interactions.json with contentThemes ["hockey"].')}
+                    {t('dev.mediaAdmin.themeHint', 'Hockey pack: add a second iconGroup in engine.json with contentThemes ["hockey"].')}
                 </span>
             </div>
 

@@ -35,7 +35,7 @@ export default defineConfig({
             // Filenames are looked up by basename, so subfolder layout
             // (spatial/, ambient/, ui/, …) is purely organisational and must
             // stay unique across subfolders. Mirror the Kit indexer with
-            // `iconConfig.soundsDir` in `kit-app-template-main/source/data/interactions.json`.
+            // `iconConfig.soundsDir` in `kit-app-template-main/source/data/interactions/engine.json`.
             '@nucleus-sounds': resolve(__dirname, '../kit-app-template-main/source/data/nucleus/sounds'),
         },
     },

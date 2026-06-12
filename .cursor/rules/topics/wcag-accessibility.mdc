@@ -15,7 +15,7 @@ Examples of conflicts worth escalating: contrast ratios under 4.5:1 for body tex
 ## Scope
 
 - **Always applies**: `web-viewer-sample-main/src/features/cu/**` and any `streaming/overlays/**` rendered in CU mode.
-- **Also applies**: text projected from Kit (`interactions.json` `ui.title`, `npcConfig.greeting`, etc.) — Kit text becomes part of the CU UI.
+- **Also applies**: text projected from Kit (`interactions/engine.json` `ui.title`, `npcConfig.greeting`, etc.) — Kit text becomes part of the CU UI.
 - **Doesn't apply**: `features/dev/**` (developer tools, intentionally English-only and not user-facing).
 
 ## Checklist for new CU features
@@ -23,7 +23,7 @@ Examples of conflicts worth escalating: contrast ratios under 4.5:1 for body tex
 Run through this **before** writing the code, not after:
 
 1. **Semantic HTML first** — `<button>`, `<a>`, `<nav>`, `<main>`, `<dialog>` etc. before custom `<div role="...">`.
-2. **Localize every string** from day 1 via `t('namespace.key')`. Add the key to `en/sv/fr/es.json` simultaneously. Kit-projected text uses i18n key references in `interactions.json` (e.g. `"interactions.<id>.greeting"`) — see `localization.mdc`.
+2. **Localize every string** from day 1 via `t('namespace.key')`. Add the key to `en/sv/fr/es.json` simultaneously. Kit-projected text uses i18n key references in `interactions/engine.json` (e.g. `"interactions.<id>.greeting"`) — see `localization.mdc`.
 3. **Keyboard reachable** — every interactive element via Tab; arrow keys for listbox/tablist/carousel; `Escape` closes modals and panels.
 4. **Focus visible** — never `outline: none` without a `:focus-visible` replacement. Project default in `src/app/index.css` already handles this.
 5. **ARIA where needed** — `aria-label` for icon-only buttons, `aria-pressed` for toggles, `aria-expanded`/`aria-controls` for disclosures, `aria-modal="true"` for modals, `aria-live="polite"` for status regions, `role="tabpanel"`/`role="tablist"` for tabbed UIs.
@@ -44,11 +44,11 @@ Run through this **before** writing the code, not after:
 | Tablist + tabpanel (carousel with arrow keys) | `features/cu/overlays/onboarding/OnboardingOverlay.tsx` |
 | Tabbed settings panel (all tabs in Tab order; Arrow Left/Right optional) | `features/cu/controls/SettingsPanel.tsx` |
 | Stacked modal: foreground sheet + `inert` background | `useSeatSheetForeground` + `inert` on Controls menu / Settings / People when Find my seat sheet is open (`SeatNavigateWidget`, `ControlsMenu.tsx`, etc.) |
-| Modal: focus restore + Tab trap | `useModalAccessibility` in `features/streaming/hooks/useModalAccessibility.ts` (wraps `useFocusRestore` + `useFocusTrap`) — Settings/People/Controls menu, PoiInfoCard, videobook overlays, `ChatWidget`, restroom/quiet-zone/map-marker sheets, directions panel, seat dock |
+| Modal: focus restore + Tab trap | `useModalAccessibility` in `features/streaming/hooks/useModalAccessibility.ts` (wraps `useFocusRestore` + `useFocusTrap`) — Settings/People/Controls menu, PoiInfoCard, videobook overlays, restroom/quiet-zone/map-marker sheets, directions panel, seat dock |
 | Focus trap only (no restore) | `useFocusTrap` in `features/streaming/hooks/useFocusTrap.ts` — **only wraps Tab when focus is already inside the container** (never pull focus in from behind) |
 | Immersive chrome while keyboard-focused | `useControlsAutoHide` in `features/streaming/hooks/useControlsAutoHide.ts` |
 | Focus-not-obscured scroll margin | `:focus-visible { scroll-margin: 8px; }` in `src/app/index.css` (WCAG 2.4.11) |
-| Async status / toast announcements | `role="status"` + `aria-live="polite"` — `TriggerZoneToast`, `ControlsMenu` AI bubble, `ChatWidget` typing, loading overlays |
+| Async status / toast announcements | `role="status"` + `aria-live="polite"` — `TriggerZoneToast`, `ControlsMenu` AI bubble, `AvatarChatOverlay` typing, loading overlays |
 | Slider with `aria-valuetext` | `features/cu/controls/SettingsPanel.tsx` (text size, environment volume) |
 | Push-to-talk + click-to-toggle voice button | `features/cu/hooks/useVoiceSearch.ts` |
 | Map marker with text alt + `aria-label` | `streaming/overlays/interactionBoxes/InteractionBoxesOverlay.tsx` (`MapMarkerPin`) |
@@ -166,7 +166,7 @@ If your element has `transition: background-color 0.25s ease` and you write a `:
 ## Localization & TTS cross-references
 
 - **Localization**: `localization.mdc` — i18next setup, EN/SV/FR/ES, AI API en/sv constraint, `aiLanguageFor()` for outgoing AI requests.
-- **Text-to-Speech**: `text-to-speech.mdc` — voice language vs text language, `AvatarVoiceProfile`, per-avatar voice data in `interactions.json`.
+- **Text-to-Speech**: `text-to-speech.mdc` — voice language vs text language, `AvatarVoiceProfile`, per-avatar voice data in `interactions/engine.json`.
 
 ## Workflow when uncertain
 

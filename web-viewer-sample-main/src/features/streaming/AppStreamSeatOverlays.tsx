@@ -5,7 +5,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import InteractionButtons from './components/InteractionButtons';
-import ChatWidget from './components/ChatWidget';
 import seatNavPlayIcon from '@icons/seat-route/figma-5706-play.svg';
 import seatNavPauseIcon from '@icons/seat-route/figma-april-pause.svg';
 import StreamCloseXIcon from '@icons/seat-route/StreamCloseXIcon';
@@ -179,7 +178,6 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
             {!isViewer && !seatArrivalCelebrationVisible && !poiArrivalVisible && (
                 <>
                     <InteractionButtons isActive={streamReady} onCustomEvent={handleCustomEvent} />
-                    <ChatWidget isActive={streamReady} onCustomEvent={handleCustomEvent} />
                 </>
             )}
 

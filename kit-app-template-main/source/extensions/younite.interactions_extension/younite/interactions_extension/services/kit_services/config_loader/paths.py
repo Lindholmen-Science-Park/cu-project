@@ -38,9 +38,6 @@ def resolve_engine_config_path(settings=None) -> str:
         engine = data / "interactions" / "engine.json"
         if engine.is_file():
             return str(engine)
-        legacy = data / "interactions.json"
-        if legacy.is_file():
-            return str(legacy)
     return ""
 
 
@@ -68,7 +65,4 @@ def resolve_interactions_json_for_tools(data_dir: Optional[Path] = None) -> str:
     if not data:
         return ""
     engine = data / "interactions" / "engine.json"
-    if engine.is_file():
-        return str(engine)
-    legacy = data / "interactions.json"
-    return str(legacy) if legacy.is_file() else ""
+    return str(engine) if engine.is_file() else ""

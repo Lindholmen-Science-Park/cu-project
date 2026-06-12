@@ -99,9 +99,9 @@ Handlers: `handlePlayVideo(video?)`, `handleVideoClose()`, `handleVideoComplete(
 
 ## Trigger-box integration (videoTrigger overlay style)
 
-Videos are triggered in-scene via the interactions system. A single `interactions.json` entry with the `videoTrigger` projectable style shows a proximity-gated bubble with a clickable "Watch" button. No separate click entry is needed.
+Videos are triggered in-scene via the interactions system. A single `interactions/engine.json` entry with the `videoTrigger` projectable style shows a proximity-gated bubble with a clickable "Watch" button. No separate click entry is needed.
 
-### interactions.json entry pattern
+### interactions/engine.json entry pattern
 
 ```json
 {
@@ -180,7 +180,7 @@ Hamburger menu → **Media** → **Play Video**. The Media category is a top-lev
 1. Place the video in `source/data/nucleus/videos/` (sync via `pullnucleus.bat`) or use a full `https://` URL in `actionPayload.source`
 2. Optionally add an entry to `_DEFAULT_VIDEOS` in `younite.video_extension/extension.py` for the hamburger **Media → Play Video** menu (`videoListSync`)
 3. Create an Xform with a Collider child in a scene sublayer (or use an existing prim)
-4. Add a `videoTrigger` interaction entry to `interactions.json` (`style: "videoTrigger"`, `action: "video.open"`, `actionPayload` with `source` basename or URL)
+4. Add a `videoTrigger` interaction entry to `interactions/engine.json` (`style: "videoTrigger"`, `action: "video.open"`, `actionPayload` with `source` basename or URL)
 5. The bubble appears when the player is near; clicking "Watch" opens `VideoPlayerOverlay`
 
 For **videobook** and **360°** icons, use `iconConfig` / CMS manifest rows instead — see sections below and `360-video.mdc`.
@@ -189,7 +189,7 @@ For **videobook** and **360°** icons, use `iconConfig` / CMS manifest rows inst
 
 `VideoConfig.onCompleteAction` supports dispatching actions after the video ends. To implement:
 
-1. Set `onCompleteAction` in the video data (interactions.json `actionPayload` or Kit catalog):
+1. Set `onCompleteAction` in the video data (interactions/engine.json `actionPayload` or Kit catalog):
    ```json
    "onCompleteAction": { "type": "teleport", "payload": { "primPath": "/World/PlayerSpawnPoint_Arena" } }
    ```
@@ -199,16 +199,16 @@ Possible action types: `teleport`, `video.open` (chain), `avatarChat.open`, `sen
 
 ## Videobook (chapter-based video for icon interactions)
 
-Icon interactions (`interactionType: "icon"`) open the `VideoBookOverlay` — a chapter-based video player with a menu of chapters, autoplay, and settings buttons. Data is defined in `iconConfig` within `interactions.json`.
+Icon interactions (`interactionType: "icon"`) open the `VideoBookOverlay` — a chapter-based video player with a menu of chapters, autoplay, and settings buttons. Data is defined in `iconConfig` within `interactions/engine.json`.
 
 ### Localization
 
-Per-entry videobook copy in `interactions.json` uses i18n key references; the proximity-bubble CTA line is **not** in data — it is `videobook.bubbleLine1` in locale files (same for every `mediaType: "videobook"` icon).
+Per-entry videobook copy in `interactions/engine.json` uses i18n key references; the proximity-bubble CTA line is **not** in data — it is `videobook.bubbleLine1` in locale files (same for every `mediaType: "videobook"` icon).
 
 - `iconConfig.title` — videobook title (e.g. `"interactions.icon_ipad.title"`)
 - `iconConfig.chapters[n].label` — chapter button labels (e.g. `"interactions.icon_ipad.chapter_queues"`)
 
-Shared videobook UI copy (not in `interactions.json`): `videobook.bubbleLine1` (proximity pill), `videobook.chapterMenuHint` (hint under the title on the chapter menu).
+Shared videobook UI copy (not in `interactions/engine.json`): `videobook.bubbleLine1` (proximity pill), `videobook.chapterMenuHint` (hint under the title on the chapter menu).
 
 `VideoBookOverlay.tsx` creates a `localizedEntry` via `useMemo` that resolves title and chapter labels through `t()`. The "Autoplay" and "Settings" UI labels use the `videobook` section of each locale file.
 
@@ -232,7 +232,7 @@ source/data/nucleus/videos/
     es/security_4.vtt
 ```
 
-The basename must match the video filename (sans extension). `interactions.json` does **not** need a `captionsUrl` field for this to work — `VideoBookPlayer.tsx` runs a build-time `import.meta.glob` over `nucleus/videos/captions/*/*.vtt`, and `resolveCaptionSource(videoUrl, lang)` looks up the URL using the active locale (with `en-GB → en` fallback). If no VTT exists for the active language the CC button stays disabled (greyed out), matching the spatial-sound pattern.
+The basename must match the video filename (sans extension). `interactions/engine.json` does **not** need a `captionsUrl` field for this to work — `VideoBookPlayer.tsx` runs a build-time `import.meta.glob` over `nucleus/videos/captions/*/*.vtt`, and `resolveCaptionSource(videoUrl, lang)` looks up the URL using the active locale (with `en-GB → en` fallback). If no VTT exists for the active language the CC button stays disabled (greyed out), matching the spatial-sound pattern.
 
 Explicit `iconConfig.captionsUrl` (used by spatialSound / video360 plumbing — see `topics/spatial-audio.mdc` and `topics/360-video.mdc`) still wins, so a Kit-side payload can override the convention if needed.
 
@@ -263,7 +263,7 @@ See `react-contexts.mdc` for where `VideoBookSettingsProvider` sits in the tree.
 | `useCustomEventHandler.ts` | `videoListSync` / `videoOpen` event handling |
 | `UIControls.tsx` | Media → Play Video menu entry |
 | `StreamOnlyWindow.tsx` | Wiring: overlay render, `video.open` action, `onAction` callback, catalog request |
-| `interactions.json` / CMS manifests | Video trigger + icon interaction definitions (hot-reloaded) |
+| `interactions/engine.json` / CMS manifests | Video trigger + icon interaction definitions (hot-reloaded) |
 | `vite.config.ts` | `@nucleus-videos` alias |
 | `source/data/nucleus/videos/` | Video file storage (pulled from Nucleus; captions under `captions/<lang>/`) |
 
