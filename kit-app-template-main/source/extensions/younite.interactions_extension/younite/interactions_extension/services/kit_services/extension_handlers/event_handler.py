@@ -275,7 +275,7 @@ class _InteractionEventHandler:
 
             payload = self._payload(evt)
             avatar_id = str(payload.get("avatarId") or payload.get("avatar_id") or "saga")
-            clip_id = str(payload.get("clipId") or payload.get("clip_id") or "thoughtful_head_nod")
+            clip_id = str(payload.get("clipId") or payload.get("clip_id") or "idle")
             loop = bool(payload.get("loop", False))
 
             anchor = resolve_avatar_anchor_path(avatar_id, getattr(self, "_npc_registry", None))

@@ -77,6 +77,12 @@ class _ConfigHandler:
         except Exception as e:
             print(f"[interactions] Coin spinner registration error: {e}")
 
+        try:
+            if getattr(self, "_avatar_animation", None):
+                self._avatar_animation.schedule_idle_loops(self._npc_registry)
+        except Exception as e:
+            print(f"[interactions] avatar idle loop schedule failed: {e}")
+
         self._sync_to_web()
 
     def _sync_to_web(self) -> None:

@@ -60,6 +60,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **PhysX CCT movement** (WASD/joystick, point-and-click auto-move, `PlayerUpdateLoop` + `payload["dt"]`, bird-eye pan, jump, face-turn profiles route/stadium, Composer UI suppression) → `cct-movement.mdc`
 - **Touch/drag look** (`touchLookDelta` + `touchLookEnd`, first-person release coast, bird-eye pan via same deltas, invert toggle) → `touch-look.mdc`
 - **POI teleportation** ("Take Me There", seats/exits/restrooms, camera_local_yaw_deg) → `poi-teleport.mdc`
+- **Add new NPC avatar** (checklist, wrapper template, engine.json, verify — start here) → `avatar-blender-wrapper.mdc`
 - **Saga avatar asset** (Saga.usda, SkelAnimation clips, scene length alignment, runtime NavMesh Exclude cutout) → `avatar-saga-asset.mdc`
 - **Oliv NPC avatar** (full implementation record vs Saga: assets, engine.json, Kit/web changes, body-forward, verification checklist) → `avatar-oliv-asset.mdc`
 - **Avatar skeletal animation** (Phase 1 dev: `AvatarAnimationService`, `devAvatarAnimationPlay`, Tools menu Saga buttons, idle = frozen clip frame 1, Phase 2 config/triggers/multi-avatar) → `avatar-animation.mdc`

@@ -137,13 +137,13 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     onClick={() => {
                         sendMessage('devAvatarAnimationPlay', {
                             avatarId: 'saga',
-                            clipId: 'thoughtful_head_nod',
+                            clipId: 'idle',
                             loop: true,
                         });
                     }}
                 >
                     <div className="controls-button-icon">🧍</div>
-                    <span>Nod (loop)</span>
+                    <span>Idle (loop)</span>
                 </button>
                 <button
                     type="button"
@@ -151,13 +151,13 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     onClick={() => {
                         sendMessage('devAvatarAnimationPlay', {
                             avatarId: 'saga',
-                            clipId: 'talking',
+                            clipId: 'waving',
                             loop: true,
                         });
                     }}
                 >
-                    <div className="controls-button-icon">💬</div>
-                    <span>Talking (loop)</span>
+                    <div className="controls-button-icon">👋</div>
+                    <span>Wave (loop)</span>
                 </button>
                 <button
                     type="button"
@@ -165,13 +165,27 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     onClick={() => {
                         sendMessage('devAvatarAnimationPlay', {
                             avatarId: 'saga',
-                            clipId: 'thoughtful_head_nod',
+                            clipId: 'looking',
+                            loop: true,
+                        });
+                    }}
+                >
+                    <div className="controls-button-icon">👀</div>
+                    <span>Looking (loop)</span>
+                </button>
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devAvatarAnimationPlay', {
+                            avatarId: 'saga',
+                            clipId: 'waving',
                             loop: false,
                         });
                     }}
                 >
-                    <div className="controls-button-icon">👋</div>
-                    <span>Nod once → idle</span>
+                    <div className="controls-button-icon">🤚</div>
+                    <span>Wave once → idle</span>
                 </button>
                 <button
                     type="button"
@@ -179,7 +193,7 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     onClick={() => {
                         sendMessage('devAvatarAnimationPlay', {
                             avatarId: 'saga',
-                            clipId: 'idle',
+                            clipId: 'static',
                             loop: false,
                         });
                     }}
@@ -188,7 +202,7 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     <span>Static idle</span>
                 </button>
             </div>
-            <p className="controls-menu-hint">Idle = frozen first frame of the nod clip (natural stand). Nod once returns to idle after one playthrough.</p>
+            <p className="controls-menu-hint">Production: idle then wave ×5 when far; idle loop in greeting range (4 m). Dev buttons override until clip ends.</p>
 
             {onCameraDepthCapture && (<>
                 <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Depth Capture</h4>
