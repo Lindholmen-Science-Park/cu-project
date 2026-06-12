@@ -44,9 +44,8 @@ FRUSTUM_HYSTERESIS = 1.15
 UNLOAD_COOLDOWN = 10.0
 
 TILE_PARENTS = [
-    "/World/CU_DT_8km2_Project_Scene/Geometry",
+    "/World/CU_DT_8km2_Project_Scene/CU_8km2_with_hole_v3",
 ]
-EDITED_TILE_PREFIX = "/World/edited_tile_"
 NEVER_MANAGE = {
     "/World/Skandinavium",
     "/World/Skandinavium_lights",
@@ -105,12 +104,6 @@ class TileManager:
                 continue
             for child in parent.GetChildren():
                 self._try_register(child, bbox_cache)
-
-        world = stage.GetPrimAtPath("/World")
-        if world and world.IsValid():
-            for child in world.GetChildren():
-                if str(child.GetPath()).startswith(EDITED_TILE_PREFIX):
-                    self._try_register(child, bbox_cache)
 
         return len(self._tiles)
 

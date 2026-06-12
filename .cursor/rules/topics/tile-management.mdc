@@ -48,12 +48,11 @@ Both modes use 15% hysteresis on zone boundaries to prevent flickering.
 
 Discovered at runtime after `scene.loaded`:
 
-- **CU_DT tiles** — children of `/World/CU_DT_8km2_Project_Scene/Geometry/`. Each tile has its own **payload arc** (restructured from stacked references via `convert_refs_to_payloads.py`) — **full load/unload supported**, freeing GPU memory.
+- **City tiles** — children of `/World/CU_DT_8km2_Project_Scene/CU_8km2_with_hole_v3/` (Nucleus `CU-DT-8km2.Project.Scene.usd`, e.g. `_00001_CU_8km2_with_hole_v3` … `_00128_CU_8km2_with_hole_v3`). Each tile has its own **payload arc** — **full load/unload supported**, freeing GPU memory. Stadium cutout tiles (`_00129_*_cutout`, `_00130_*_cutout`) are direct children of `CU_DT_8km2_Project_Scene`, not under `CU_8km2_with_hole_v3`, and are **not** managed by tile culling today.
 - **Legacy tiles** — children of `/World/legacy_buildings/`. No payload arcs — **visibility only**.
-- **Edited tiles** — `/World/edited_tile_*`. Each has its own payload arc — **full load/unload supported**.
 - **Never managed** — Skandinavium, Skandinavium_lights.
 
-Tiles with payload arcs (~132 of ~137) are fully unloaded from VRAM in the Outer zone. Tiles without payloads (legacy) are only hidden.
+Tiles with payload arcs are fully unloaded from VRAM in the Outer zone. Tiles without payloads (legacy) are only hidden.
 
 ## Web UI toggle
 
@@ -87,7 +86,6 @@ At the top of `tile_manager.py`:
 | `FRUSTUM_HYSTERESIS` | 1.15 | Frustum mode hysteresis |
 | `UNLOAD_COOLDOWN` | 10.0 | Seconds tile must stay in OUTER before payload unload |
 | `TILE_PARENTS` | — | Parent prim paths to scan |
-| `EDITED_TILE_PREFIX` | — | Prefix for edited tile prims |
 | `NEVER_MANAGE` | — | Prim paths always kept active |
 
 ## Relationship to other extensions

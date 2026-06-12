@@ -296,7 +296,7 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 | `video360` | `iconGroup` + `video_360_*` | Same |
 | `videobook` | `icon_ipad` | `videoUrl`, `chapters`, strings |
 | `coin` | `coin_pois` + registry + POI JSON | placement, `enabled`, `metadata` (fee, elevator ride, …) |
-| `videoTrigger` | `video_trigger_01` | title, description, `source` / `videoId` |
+| `videoTrigger` | scene Xform + Collider | title, description, `source` (Nucleus basename or URL) / `videoId` |
 | `npc` | `avatar_saga`, `avatar_oliv` | greetings, quick actions (Oliv: greeting only, `chatEnabled: false`); avatar USD stays engine |
 | `ambientEmitter` | `sound_emitters.json` (future) | Same manifest family |
 

@@ -211,31 +211,6 @@
       }
     },
     {
-      "id": "video_trigger_01_card",
-      "label": "Watch Video",
-      "interactionType": "object",
-      "category": "interactive",
-      "scene": [],
-      "position": { "type": "xform", "primName": "video_trigger_01", "positionOffset": [0, -25, 0] },
-      "trigger": { "type": "proximity", "radiusMeters": 10, "activation": "always" },
-      "behaviors": [
-        {
-          "type": "projectable",
-          "ui": {
-            "title": "Welcome to the Arena",
-            "style": "videoTrigger",
-            "action": "video.open",
-            "actionPayload": {
-              "videoId": "test_video_01",
-              "title": "Welcome to the Arena",
-              "description": "A short introduction to the venue and its facilities.",
-              "source": "test_video.mp4"
-            }
-          }
-        }
-      ]
-    },
-    {
       "id": "map_marker_stadium_entrance",
       "label": "Entrance",
       "interactionType": "area",

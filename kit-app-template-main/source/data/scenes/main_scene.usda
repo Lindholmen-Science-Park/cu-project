@@ -21,14 +21,6 @@
             string boundCamera = "/OmniverseKit_Persp"
         }
         dictionary metricsAssembler = {
-            dictionary "/World/edited_tile_1" = {
-            }
-            dictionary "/World/edited_tile_2" = {
-            }
-            dictionary "/World/edited_tile_3" = {
-            }
-            dictionary "/World/edited_tile_4" = {
-            }
             dictionary "/World/peoples_test_02" = {
             }
             int version = 1
@@ -106,7 +98,7 @@
             bool excludeRigidBodies = 1
         }
         dictionary omni_layer = {
-            string authoring_layer = "./main_scene.usda"
+            string authoring_layer = "./sublayers/user_edits_layer.usda"
         }
         dictionary renderSettings = {
             double "rtx:directLighting:sampledLighting:maxRayUnexposedIntensity" = 6399.9990234375
@@ -124,7 +116,6 @@
     startTimeCode = 0
     subLayers = [
         @./sublayers/nav_waypoints_layer.usda@,
-        @./sublayers/video_stream_trigger_layer.usda@,
         @./sublayers/restroom_layer.usda@,
         @./sublayers/sensor_layer.usda@,
         @./sublayers/material_edit_layer.usda@,
@@ -152,7 +143,8 @@
         @./sublayers/iot_bike_share_layer.usda@,
         @./sublayers/iot_osm_pois_layer.usda@,
         @./sublayers/nav_shortcuts_layer.usda@,
-        @./sublayers/coins_layer.usda@
+        @./sublayers/coins_layer.usda@,
+        @./sublayers/user_edits_layer.usda@
     ]
     timeCodesPerSecond = 60
     upAxis = "Y"
@@ -168,10 +160,6 @@ def Xform "World"
         float physics:maxDepenetrationVelocity = 10
         rel physics:rigidBodies = [
             </World/PlayerCharacter>,
-            </World/City_tile_01/_0071_CU_DT_8km2_Terrain_Generation>,
-            </World/City_tile_02/_0071_CU_DT_8km2_Terrain_Generation>,
-            </World/City_tile_03/_0071_CU_DT_8km2_Terrain_Generation>,
-            </World/City_tile_04/_0071_CU_DT_8km2_Terrain_Generation>,
         ]
     }
 
@@ -236,7 +224,7 @@ def Xform "World"
     }
 
     def "CU_DT_8km2_Project_Scene" (
-        prepend payload = @../environment/city/CU-DT-8km2.Project.Scene.usda@
+        prepend payload = @../nucleus/city_tiles/Tiles/CU-DT-8km2.Project.Scene.usd@
     )
     {
         token visibility = "inherited"
@@ -245,124 +233,6 @@ def Xform "World"
         double3 xformOp:scale:unitsResolve = (100, 100, 100)
         double3 xformOp:translate = (-426145.64630092634, 1699.8588867187814, -221340.6800121309)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:scale:unitsResolve"]
-
-        over "Geometry"
-        {
-            over "_00053_CU_DT_8km2"
-            {
-                over "_00053_CU_DT_8km2_Buildings"
-                {
-                }
-            }
-
-            over "_00054_CU_DT_8km2"
-            {
-                over "_00054_CU_DT_8km2_Buildings"
-                {
-                }
-            }
-
-            over "_00086_CU_DT_8km2"
-            {
-                over "_00086_CU_DT_8km2_Buildings"
-                {
-                    over "A4378a2327"
-                    {
-                        token visibility = "inherited"
-                    }
-                }
-
-                over "_00086_CU_DT_8km2_Terrain"
-                {
-                    over "Misc"
-                    {
-                        token visibility = "inherited"
-                    }
-                }
-            }
-
-            over "_00070_CU_DT_8km2"
-            {
-                over "_00070_CU_DT_8km2_Buildings"
-                {
-                    token visibility = "inherited"
-
-                    over "A4245a2315"
-                    {
-                        token visibility = "invisible"
-                    }
-
-                    over "A4254a2373"
-                    {
-                        token visibility = "invisible"
-                    }
-
-                    over "A4378a2327"
-                    {
-                        token visibility = "invisible"
-                    }
-
-                    over "_178"
-                    {
-                        token visibility = "invisible"
-                    }
-                }
-            }
-        }
-    }
-
-    def "edited_tile_1" (
-        prepend payload = @../environment/edited_tile_1.usdc@
-    )
-    {
-        token visibility = "inherited"
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:scale:unitsResolve = (100, 100, 100)
-        double3 xformOp:translate = (-426132.7719001367, 1688.4065647378443, -221322.24843368967)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve", "xformOp:scale:unitsResolve"]
-    }
-
-    def "edited_tile_3" (
-        prepend payload = @../environment/edited_tile_3.usdc@
-    )
-    {
-        token visibility = "inherited"
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:scale:unitsResolve = (100, 100, 100)
-        double3 xformOp:translate = (-426136.2428207975, 1698.0769535821346, -221340.40014782813)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve", "xformOp:scale:unitsResolve"]
-    }
-
-    def "edited_tile_4" (
-        prepend payload = @../environment/edited_tile_4.usdc@
-    )
-    {
-        token visibility = "inherited"
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:scale:unitsResolve = (100, 100, 100)
-        double3 xformOp:translate = (-17730.9690054041, 6038.900089986688, 16381.578532266352)
-        double3 xformOp:translate:pivot = (4124.9997541308385, -2374.9999986765024, 19.65192971832099)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve", "xformOp:scale:unitsResolve", "!invert!xformOp:translate:pivot"]
-    }
-
-    def "edited_tile_2" (
-        prepend payload = @../environment/edited_tile_2.usdc@
-    )
-    {
-        token visibility = "inherited"
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:scale:unitsResolve = (100, 100, 100)
-        double3 xformOp:translate = (6988.23136292552, 4261.900063507266, -8865.721843924046)
-        double3 xformOp:translate:pivot = (4375.009016572874, -2124.8250117221796, 4.420483760644032)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve", "xformOp:scale:unitsResolve", "!invert!xformOp:translate:pivot"]
     }
 }
 

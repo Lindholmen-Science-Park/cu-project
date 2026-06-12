@@ -29,7 +29,6 @@ export default defineConfig({
         alias: {
             '@icons': resolve(__dirname, 'src/icons'),
             '@kit-avatars': resolve(__dirname, '../kit-app-template-main/source/data/Assets/Avatars'),
-            '@kit-videos': resolve(__dirname, '../kit-app-template-main/source/data/Assets/Videos'),
             '@nucleus-videos': resolve(__dirname, '../kit-app-template-main/source/data/nucleus/videos'),
             // Audio root — globbed RECURSIVELY by SpatialSoundOverlay,
             // ambientSoundEngine and mediaRegistryUtils via `@nucleus-sounds/**`.

@@ -28,19 +28,9 @@ for (const [path, url] of Object.entries(rawNucleusVideos)) {
     if (filename) nucleusVideoModules[filename] = url as string;
 }
 
-const kitVideoModules: Record<string, string> = {};
-const rawKitVideos = import.meta.glob(
-    '../../../../../kit-app-template-main/source/data/Assets/Videos/*.{mp4,webm,ogg}',
-    { eager: true, import: 'default' },
-);
-for (const [path, url] of Object.entries(rawKitVideos)) {
-    const filename = path.split('/').pop();
-    if (filename) kitVideoModules[filename] = url as string;
-}
-
 function resolveVideoSource(source: string): string {
     if (source.startsWith('http://') || source.startsWith('https://')) return source;
-    return nucleusVideoModules[source] || kitVideoModules[source] || source;
+    return nucleusVideoModules[source] || source;
 }
 
 /**
