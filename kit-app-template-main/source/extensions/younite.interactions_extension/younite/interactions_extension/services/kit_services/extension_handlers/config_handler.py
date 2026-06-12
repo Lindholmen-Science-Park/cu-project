@@ -1,4 +1,4 @@
-"""Apply parsed ``interactions.json`` (LoadedConfig) to live services + web sync."""
+"""Apply parsed interaction config (LoadedConfig) to live services + web sync."""
 from __future__ import annotations
 
 

@@ -6,7 +6,7 @@ The extension holds the video registry (hardcoded for now, JSON-driven later)
 and responds to frontend requests with video metadata including source URLs.
 Videos are played client-side; the stream continues running underneath.
 
-Videobook data is managed via interactions.json (iconConfig) and flows
+Videobook data is managed via interactions/engine.json (iconConfig) and flows
 through the interactions extension — no separate catalog needed here.
 """
 

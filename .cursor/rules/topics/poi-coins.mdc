@@ -122,11 +122,11 @@ flowchart TD
 Each frame, **one** iteration over `icon_registry` runs in `nearest_entity_tracker.py` (`NearestEntityTracker.update()`): for each entry it resolves the prim once and computes **one** `dist_m`. That number drives:
 
 1. **Coin draw distance** — the icon tracker is constructed with `coin_poi_max_visible_m` (50 m in `extension.py`). For `icon_config.mediaType == "coinPoi"`, the same `dist_m` toggles the coin anchor via `younite.payload_orchestrator_core_extension.batch_show_hide` (no second loop over coins).
-2. **Bottom pill** — entries outside their interaction `radius_meters` (horizontal XZ distance for `coinPoi`) or above `maxVerticalMeters` (default 1.5 m, from `trigger.maxVerticalMeters` in `interactions.json`) are skipped for “nearest”; the closest remaining candidate triggers `iconNearestUpdate` when its identity changes (unchanged contract for the web). This prevents the pill on an upper floor when standing above a coin on a lower level (3D sphere alone would still fit inside the horizontal radius).
+2. **Bottom pill** — entries outside their interaction `radius_meters` (horizontal XZ distance for `coinPoi`) or above `maxVerticalMeters` (default 1.5 m, from `trigger.maxVerticalMeters` in `interactions/engine.json`) are skipped for “nearest”; the closest remaining candidate triggers `iconNearestUpdate` when its identity changes (unchanged contract for the web). This prevents the pill on an upper floor when standing above a coin on a lower level (3D sphere alone would still fit inside the horizontal radius).
 
 **Rule for future work:** do **not** add another Kit-side pass that recomputes player ↔ the same icon/coin prims for range. If you need more behaviour (extra Kit effects, richer web state), extend this single pass—e.g. more keyed side effects inside `NearestEntityTracker.update()` from the same `dist_m`, or one outbound event with a larger payload and fan-out on the web.
 
-### `interactions.json` template (single entry covers all coins)
+### `interactions/engine.json` template (single entry covers all coins)
 
 ```json
 {

@@ -1,5 +1,0 @@
-{
-  "_comment": "Shim for legacy paths. Engine: interactions/engine.json. CMS content: content/manifests/<pack>.json ({ \"data\": [...] }). ConfigLoader merges at runtime.",
-  "version": 2,
-  "interactionPoints": []
-}

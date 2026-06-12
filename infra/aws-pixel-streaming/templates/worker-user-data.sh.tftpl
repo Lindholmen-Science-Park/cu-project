@@ -51,7 +51,7 @@ if [ -x /opt/goteverse/start-streaming.sh ]; then
 from pathlib import Path
 
 script_path = Path("/opt/goteverse/start-streaming.sh")
-setting = "  --/exts/younite.interactions_extension/data_file=/opt/goteverse/app/source/data/interactions.json"
+setting = "  --/exts/younite.interactions_extension/data_file=/opt/goteverse/app/source/data/interactions/engine.json"
 text = script_path.read_text(encoding="utf-8")
 if "--/exts/younite.interactions_extension/data_file=" not in text:
     lines = text.splitlines()

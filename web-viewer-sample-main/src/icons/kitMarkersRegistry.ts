@@ -1,5 +1,5 @@
 /**
- * Kit-driven map marker icons (`interactions.json` `ui.icon` uses these basenames).
+ * Kit-driven map marker icons (`engine.json` `ui.icon` uses these basenames).
  * Do not rename files here without updating Kit config.
  */
 export const kitMarkerIconUrlByBasename: Record<string, string> = (() => {

@@ -20,7 +20,7 @@ def locale_json_path_from_interactions(interactions_path: str, locale: str) -> O
     """``repo/web-viewer-sample-main/src/i18n/locales/{locale}.json`` next to kit-app."""
     try:
         p = Path(interactions_path).resolve()
-        # .../source/data/interactions/engine.json or .../source/data/interactions.json
+        # .../source/data/interactions/engine.json
         if p.parent.name == "interactions":
             data_dir = p.parent.parent
         else:

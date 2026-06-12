@@ -11,7 +11,7 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 **Oliv full implementation record** (assets, `engine.json`, Kit/web file list, Saga vs Oliv table, verification): `.cursor/rules/topics/avatar-oliv-asset.mdc`
 **Frontend components**: `AvatarChatOverlay.tsx` + `.css` (chat panel), `NpcBubbleOverlay.tsx` + `.css` (proximity bubble)  
 **Avatar assets**: `source/data/Assets/Avatars/` (portrait images, `.usda` payloads)  
-**Config file**: `source/data/interactions/engine.json` (merged into runtime `interactions.json`)
+**Config file**: `source/data/interactions/engine.json` (merged into runtime `interactions/engine.json`)
 
 ## Rig conventions (dynamic, not Oliv hacks)
 
@@ -27,7 +27,7 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 
 ## Single-entry NPC config
 
-Each NPC avatar requires only **one entry** in `engine.json` / `interactions.json` with `"interactionType": "npc"` and a `"npcConfig"` block. The interactions extension auto-expands this into:
+Each NPC avatar requires only **one entry** in `engine.json` / `interactions/engine.json` with `"interactionType": "npc"` and a `"npcConfig"` block. The interactions extension auto-expands this into:
 
 - **Pointer overlay** (`interactivePointer` style) — 3D-projected green triangle above the avatar, uses collider-box visibility
 - **Click handler** (`{id}__chat`) — unless `npcConfig.chatEnabled` is `false`, dispatches `avatarChat.open` with the web-facing `npcConfig` payload, with optional `approach` before action
@@ -35,7 +35,7 @@ Each NPC avatar requires only **one entry** in `engine.json` / `interactions.jso
 
 ## interactionType: "npc"
 
-Setting `"interactionType": "npc"` in `interactions.json` enables NPC-specific behavior:
+Setting `"interactionType": "npc"` in `interactions/engine.json` enables NPC-specific behavior:
 
 - **Auto-expansion**: entries with `npcConfig` are expanded into pointer + click synthetic points at config load time (`expand_npc_entry` in `services/kit_services/config_loader/expansion.py`)
 - **Face-player on click**: when clicked, the prim smoothly rotates to face the player
@@ -97,9 +97,9 @@ When `npcConfig.avatarAsset` is set, Kit authors a `PlayerSpawnPoint_<Name>` Xfo
 
 **Bird-eye pin discovery** (`bird_eye_pin_service.magnets.iter_named_spawn_points`; also re-exported as `bird_eye_pin_service._iter_named_spawn_points`) uses `Usd.PrimRange(world)` rather than `world.GetChildren()` so nested spawns under avatar prims are found alongside flat `/World/PlayerSpawnPoint_*` ones.
 
-**Composition timing — `scene.loaded` retry**: NPC spawn authoring requires the avatar prim to exist on the composed stage. The interactions extension subscribes to `scene.loaded` and runs a one-shot `_on_scene_loaded_retry_config` that calls `ConfigLoader.reset()` + `_force_reload_config()` — re-parsing `interactions.json` after composition guarantees `/World/Saga` etc. are present when spawn authoring runs. This is the only path that bypasses the loader's "same file/scene" guard.
+**Composition timing — `scene.loaded` retry**: NPC spawn authoring requires the avatar prim to exist on the composed stage. The interactions extension subscribes to `scene.loaded` and runs a one-shot `_on_scene_loaded_retry_config` that calls `ConfigLoader.reset()` + `_force_reload_config()` — re-parsing `interactions/engine.json` after composition guarantees `/World/Saga` etc. are present when spawn authoring runs. This is the only path that bypasses the loader's "same file/scene" guard.
 
-**Runtime invariant — `interactions.json` is never reloaded mid-session.** The per-tick `ConfigLoader.maybe_reload(...)` mtime check is effectively a no-op after the first parse, and the click router does **not** trigger a reload on pick — that path was removed because forcing a re-parse on every click caused multi-second freezes (full session-layer re-author of all NPC spawns + payloads). If you ever need a hot-reload dev tool, gate it explicitly behind a debug command, not behind user input.
+**Runtime invariant — `interactions/engine.json` is never reloaded mid-session.** The per-tick `ConfigLoader.maybe_reload(...)` mtime check is effectively a no-op after the first parse, and the click router does **not** trigger a reload on pick — that path was removed because forcing a re-parse on every click caused multi-second freezes (full session-layer re-author of all NPC spawns + payloads). If you ever need a hot-reload dev tool, gate it explicitly behind a debug command, not behind user input.
 
 ## Skeletal mesh gotchas
 
@@ -125,7 +125,7 @@ interface AvatarChatConfig {
 }
 ```
 
-Dispatched from Kit via `"action": "avatarChat.open"` behavior in `interactions.json`. The action payload contains the full config including `chatBackgroundImage`. Web-side handler in `StreamOnlyWindow.tsx` sets the overlay state.
+Dispatched from Kit via `"action": "avatarChat.open"` behavior in `interactions/engine.json`. The action payload contains the full config including `chatBackgroundImage`. Web-side handler in `StreamOnlyWindow.tsx` sets the overlay state.
 
 **Closing**: chat closes when clicking outside the chat panel / avatar (handled by the `avatarChat.close` action dispatched on off-target picks).
 
@@ -144,7 +144,7 @@ When the chat is opened by clicking an NPC (`chatOpenSource === 'npc'`), a full-
 
 **SVG vs PNG**: prefer portrait-oriented SVGs (e.g. 328×731 viewBox) over square PNGs — the portrait aspect ratio fills mobile screens naturally with `object-fit: contain`. Note: Figma-exported SVGs with embedded raster images (`<pattern>` + `<image>`) don't scale better than PNG — the advantage is purely the aspect ratio.
 
-**Adding a background for a new NPC**: place the image in `src/features/streaming/overlays/avatarChat/backgrounds/` and set `chatBackgroundImage` in the `interactions.json` payload (and `WELCOME_AVATAR_CHAT_CONFIG` if the NPC has a welcome config).
+**Adding a background for a new NPC**: place the image in `src/features/streaming/overlays/avatarChat/backgrounds/` and set `chatBackgroundImage` in the `interactions/engine.json` payload (and `WELCOME_AVATAR_CHAT_CONFIG` if the NPC has a welcome config).
 
 ### Avatar image serving
 
@@ -185,7 +185,7 @@ Vite serves them to the web frontend via alias:
 
 **Optional `npcConfig`:** `collider`, `chatEnabled: false`, `npcSpawnMeters`, `npcSpawnForwardLocalZ` (Oliv), `facePlayerYawOffsetDeg`. Kit-only keys are not sent to the web except `chatEnabled`.
 
-### Example interactions.json entry for an NPC
+### Example interactions/engine.json entry for an NPC
 
 ```json
 {
