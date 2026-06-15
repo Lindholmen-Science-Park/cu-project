@@ -13,20 +13,123 @@ from pxr import Sdf, Usd, UsdSkel
 
 # Clip id -> SkelAnimation prim name(s) under the avatar anchor.
 _CLIP_NAME_ALIASES: Dict[str, Tuple[str, ...]] = {
-    "thoughtful_head_nod": ("thoughtful_head_nod",),
-    "talking": ("talking",),
+    "idle": ("saga_idle_frame_349_total",),
+    "saga_idle_frame_349_total": ("saga_idle_frame_349_total",),
+    "waving": ("saga_waving_frame_30_total",),
+    "wave": ("saga_waving_frame_30_total",),
+    "saga_waving_frame_30_total": ("saga_waving_frame_30_total",),
+    "looking": ("saga_looking_frame_144_total",),
+    "look": ("saga_looking_frame_144_total",),
+    "saga_looking_frame_144_total": ("saga_looking_frame_144_total",),
 }
 
-_STATIC_IDLE_CLIP_IDS = frozenset({"idle", "static", "tpose"})
+# Freeze frame 1 of the idle clip — not the animated idle loop.
+_STATIC_IDLE_CLIP_IDS = frozenset({"static", "tpose"})
 
-# Natural standing pose: first frame of this clip (not skeleton bind / T-pose).
-_IDLE_CLIP_ID = "thoughtful_head_nod"
+# Freeze frame 1 of the idle clip (not skeleton bind / T-pose).
+_IDLE_CLIP_ID = "idle"
+
+# Inline bind-pose SkelAnimation on the main armature — not a gameplay clip.
+_IGNORE_ANIM_PRIM_NAMES = frozenset({"saga_tpose"})
+
+# NPCs with scripted autoplay after payload mount (Phase 1: Saga only).
+_AUTO_PLAY_AVATAR_IDS = frozenset({"saga"})
+_SAGA_WAVE_REPEAT_COUNT = 5
+_SAGA_COMBO_SEQUENCE: Tuple[str, ...] = ("idle",) + ("waving",) * _SAGA_WAVE_REPEAT_COUNT
+_BOOTSTRAP_MAX_ATTEMPTS = 180
 
 
 class AvatarAnimationService:
     def __init__(self) -> None:
         self._state: Optional[dict] = None
         self._saved_timeline: Optional[dict] = None
+        # anchor path -> {avatar_id, attempts}
+        self._pending_autoplay: Dict[str, dict] = {}
+        self._saga_npc_id: str = ""
+        self._saga_anchor: str = ""
+        self._saga_in_greeting_range: bool = False
+
+    def schedule_idle_loops(self, npc_registry: Optional[dict]) -> None:
+        """Queue default autoplay for avatars in ``_AUTO_PLAY_AVATAR_IDS``."""
+        self._saga_npc_id = ""
+        self._saga_anchor = ""
+        self._saga_in_greeting_range = False
+        if not isinstance(npc_registry, dict):
+            return
+        for npc_id, entry in npc_registry.items():
+            if not isinstance(entry, dict):
+                continue
+            cfg = entry.get("npc_config") or {}
+            avatar_id = str(cfg.get("avatarId") or "").strip().lower()
+            if avatar_id not in _AUTO_PLAY_AVATAR_IDS:
+                continue
+            anchor = str(entry.get("prim_path") or "").strip()
+            if not anchor:
+                continue
+            if avatar_id == "saga":
+                self._saga_npc_id = str(npc_id)
+                self._saga_anchor = anchor
+            self._pending_autoplay[anchor] = {
+                "avatar_id": avatar_id,
+                "attempts": 0,
+            }
+
+    def bootstrap_idle_loops(self) -> None:
+        """Retry autoplay start until skeleton/clips are composed (payload async)."""
+        if not self._pending_autoplay:
+            return
+        for anchor, info in list(self._pending_autoplay.items()):
+            attempts = int(info.get("attempts") or 0)
+            if attempts >= _BOOTSTRAP_MAX_ATTEMPTS:
+                self._pending_autoplay.pop(anchor, None)
+                continue
+            if self._is_autoplay_active(anchor):
+                self._pending_autoplay.pop(anchor, None)
+                continue
+            ok, _message = self.start_combo_loop(anchor)
+            info["attempts"] = attempts + 1
+            if ok:
+                self._pending_autoplay.pop(anchor, None)
+
+    def on_nearest_npc(self, nearest_id: str, npc_registry: Optional[dict]) -> None:
+        """Switch Saga between greeting idle loop and idle→wave×5 combo."""
+        if not self._saga_anchor or not self._saga_npc_id:
+            return
+        in_range = bool(nearest_id and nearest_id == self._saga_npc_id)
+        if in_range == self._saga_in_greeting_range:
+            return
+        self._saga_in_greeting_range = in_range
+        if in_range:
+            self.enter_greeting_mode(self._saga_anchor)
+        else:
+            self.start_combo_loop(self._saga_anchor)
+
+    def start_combo_loop(self, avatar_anchor_path: str) -> Tuple[bool, str]:
+        """Idle once → wave ×5 → repeat (clip-local timing)."""
+        return self._begin_playback(
+            avatar_anchor_path,
+            clip_id=_SAGA_COMBO_SEQUENCE[0],
+            loop=False,
+            mode="combo",
+            sequence=_SAGA_COMBO_SEQUENCE,
+            sequence_index=0,
+        )
+
+    def enter_greeting_mode(self, avatar_anchor_path: str) -> Tuple[bool, str]:
+        """Loop idle while the player is in NPC greeting proximity."""
+        return self._begin_playback(
+            avatar_anchor_path,
+            clip_id="idle",
+            loop=True,
+            mode="greeting",
+        )
+
+    def _is_autoplay_active(self, anchor: str) -> bool:
+        if not self._state or self._state.get("freeze"):
+            return False
+        if str(self._state.get("anchor") or "") != anchor:
+            return False
+        return self._state.get("mode") in {"combo", "greeting"}
 
     @staticmethod
     def _timeline():
@@ -121,13 +224,8 @@ class AvatarAnimationService:
                 "freeze_tc": start,
                 "stage_tps": stage_tps,
             }
-            print(
-                f"[avatar_anim] idle (frozen frame {start}) "
-                f"skeleton={skeleton_path} anim={anim_path}"
-            )
             return True, "ok"
         except Exception as exc:
-            print(f"[avatar_anim] idle failed: {exc}")
             return False, str(exc)
 
     def play_for_avatar(
@@ -137,11 +235,27 @@ class AvatarAnimationService:
         clip_id: str,
         loop: bool = False,
     ) -> Tuple[bool, str]:
-        try:
-            clip_key = str(clip_id or "").strip().lower()
-            if clip_key in _STATIC_IDLE_CLIP_IDS:
-                return self.stop_to_idle(avatar_anchor_path=avatar_anchor_path)
+        clip_key = str(clip_id or "").strip().lower()
+        if clip_key in _STATIC_IDLE_CLIP_IDS:
+            return self.stop_to_idle(avatar_anchor_path=avatar_anchor_path)
+        return self._begin_playback(
+            avatar_anchor_path,
+            clip_id=clip_id,
+            loop=loop,
+            mode="manual",
+        )
 
+    def _begin_playback(
+        self,
+        avatar_anchor_path: str,
+        *,
+        clip_id: str,
+        loop: bool,
+        mode: str,
+        sequence: Optional[Tuple[str, ...]] = None,
+        sequence_index: int = 0,
+    ) -> Tuple[bool, str]:
+        try:
             import omni.usd
 
             stage = omni.usd.get_context().get_stage()
@@ -163,7 +277,10 @@ class AvatarAnimationService:
             self._bind_animation_source(stage, skeleton_path, anim_path)
 
             stage_tps = self._stage_tps(stage)
-            self._save_timeline_if_needed(stage_tps)
+            if mode == "manual":
+                self._save_timeline_if_needed(stage_tps)
+            else:
+                self._saved_timeline = None
             self._set_time_code(start, stage_tps)
             self._state = {
                 "anchor": avatar_anchor_path,
@@ -176,16 +293,14 @@ class AvatarAnimationService:
                 "stage_tps": stage_tps,
                 "current_tc": start,
                 "loop": bool(loop),
+                "mode": mode,
                 "last_wall": time.time(),
             }
-            print(
-                f"[avatar_anim] play {clip_id} loop={loop} "
-                f"skeleton={skeleton_path} anim={anim_path} "
-                f"range={start}-{end} tps={tps}"
-            )
+            if sequence is not None:
+                self._state["sequence"] = tuple(sequence)
+                self._state["sequence_index"] = int(sequence_index)
             return True, "ok"
         except Exception as exc:
-            print(f"[avatar_anim] play failed: {exc}")
             return False, str(exc)
 
     def tick(self) -> None:
@@ -219,13 +334,13 @@ class AvatarAnimationService:
                 if self._state["loop"]:
                     t = start + ((t - start) % period)
                 else:
-                    self.stop_to_idle(avatar_anchor_path=self._state["anchor"])
+                    self._handle_clip_end()
                     return
 
             self._state["current_tc"] = t
             self._set_time_code(t, stage_tps)
-        except Exception as exc:
-            print(f"[avatar_anim] tick failed: {exc}")
+        except Exception:
+            pass
 
     def clear(self) -> None:
         anchor = self._state.get("anchor") if self._state else None
@@ -244,6 +359,39 @@ class AvatarAnimationService:
         except Exception:
             pass
         self._state = None
+        self._pending_autoplay.clear()
+        self._saga_in_greeting_range = False
+
+    def _handle_clip_end(self) -> None:
+        if not self._state:
+            return
+        anchor = str(self._state.get("anchor") or "")
+        mode = str(self._state.get("mode") or "")
+        if mode == "combo":
+            self._advance_combo(anchor)
+            return
+        if (
+            self._saga_in_greeting_range
+            and anchor == self._saga_anchor
+        ):
+            self.enter_greeting_mode(anchor)
+            return
+        if anchor == self._saga_anchor:
+            self.start_combo_loop(anchor)
+            return
+        self.stop_to_idle(avatar_anchor_path=anchor)
+
+    def _advance_combo(self, anchor: str) -> None:
+        seq = tuple(self._state.get("sequence") or _SAGA_COMBO_SEQUENCE)
+        idx = (int(self._state.get("sequence_index") or 0) + 1) % len(seq)
+        self._begin_playback(
+            anchor,
+            clip_id=seq[idx],
+            loop=False,
+            mode="combo",
+            sequence=seq,
+            sequence_index=idx,
+        )
 
     # ------------------------------------------------------------------
     # Discovery / USD helpers
@@ -264,6 +412,8 @@ class AvatarAnimationService:
             type_name = prim.GetTypeName()
             name = prim.GetName()
             if type_name == "SkelAnimation":
+                if name in _IGNORE_ANIM_PRIM_NAMES:
+                    continue
                 clips[name] = prim.GetPath()
             elif type_name == "SkelRoot" and skel_root_path is None:
                 skel_root_path = prim.GetPath()
@@ -327,7 +477,13 @@ class AvatarAnimationService:
         path_str = str(anim_path).lower()
         name_str = prim.GetName().lower()
         if end is None:
-            if "61frame" in path_str or "thoughtful" in name_str:
+            if "349" in path_str or "idle" in name_str:
+                end = 349.0
+            elif "30" in path_str and "waving" in name_str:
+                end = 30.0
+            elif "144" in path_str or "looking" in name_str:
+                end = 144.0
+            elif "61frame" in path_str or "thoughtful" in name_str:
                 end = 61.0
             elif "242frame" in path_str or "talking" in name_str:
                 end = 242.0
@@ -371,8 +527,8 @@ class AvatarAnimationService:
 
             load_prim(prim_path, Priority.HIGH, source="avatar_anim_dev")
             show(prim_path, Priority.HIGH, source="avatar_anim_dev")
-        except Exception as exc:
-            print(f"[avatar_anim] load/show skipped for {prim_path}: {exc}")
+        except Exception:
+            pass
 
 def resolve_avatar_anchor_path(
     avatar_id: str, npc_registry: Optional[dict]

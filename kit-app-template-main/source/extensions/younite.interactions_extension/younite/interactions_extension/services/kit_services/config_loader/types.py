@@ -26,7 +26,7 @@ class SpatialTriggerSpec:
 
 @dataclass
 class LoadedConfig:
-    """Parsed output of one ``interactions.json`` reload."""
+    """Parsed output of one engine + CMS config reload."""
 
     all_points: list = field(default_factory=list)
     projectable_points: list = field(default_factory=list)

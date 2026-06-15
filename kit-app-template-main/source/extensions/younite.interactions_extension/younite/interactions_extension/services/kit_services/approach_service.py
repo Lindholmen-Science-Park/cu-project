@@ -4,7 +4,7 @@ Walks the player to a computed position near a target before firing a
 callback.  Reusable for any interaction type that requires the player to be
 close before an action triggers (NPCs, interactive objects, etc.).
 
-Usage in ``interactions.json``::
+Usage in ``interactions/engine.json``::
 
     "approach": { "distanceMeters": 3.0 }
 

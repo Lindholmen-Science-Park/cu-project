@@ -215,8 +215,8 @@ class StageWatcher:
                 print("[stage_core] ⚠️ No stage for terrain payload load")
                 return
             terrain_paths = [
-                "/main_scene/World/City_tile_01/Root/_0071_CU_DT_8km2_Terrain_Generation",
-                "/World/City_tile_01/Root/_0071_CU_DT_8km2_Terrain_Generation",
+                "/main_scene/World/CU_DT_8km2_Project_Scene/CU_8km2_with_hole_v3/_00071_CU_8km2_with_hole_v3",
+                "/World/CU_DT_8km2_Project_Scene/CU_8km2_with_hole_v3/_00071_CU_8km2_with_hole_v3",
             ]
             for path in terrain_paths:
                 prim = stage.GetPrimAtPath(path)

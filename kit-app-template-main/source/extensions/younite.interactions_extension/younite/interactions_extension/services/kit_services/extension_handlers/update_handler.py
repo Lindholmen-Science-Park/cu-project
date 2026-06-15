@@ -28,6 +28,7 @@ class _UpdateHandler:
             pass
         try:
             if getattr(self, "_avatar_animation", None):
+                self._avatar_animation.bootstrap_idle_loops()
                 self._avatar_animation.tick()
         except Exception:
             pass
@@ -53,6 +54,11 @@ class _UpdateHandler:
 
         try:
             self._nearest_npc.update(self._npc_registry)
+            if getattr(self, "_avatar_animation", None):
+                self._avatar_animation.on_nearest_npc(
+                    self._nearest_npc.nearest_id,
+                    self._npc_registry,
+                )
         except Exception:
             pass
         try:

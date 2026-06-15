@@ -13,9 +13,9 @@
 | Bucket | Count | Notes |
 |--------|------:|-------|
 | **OK (no change)** | Majority | Native controls, visible labels, or fixed in Round C passes |
-| **Minor fixes applied** | 5 | See “Fixed in this audit” |
+| **Minor fixes applied** | 4 | See “Fixed in this audit” |
 | **Open — CU** | 0 | Polish rows 1–3 resolved or excluded (see below) |
-| **Open — dev / debug only** | 7 | Includes legacy `ChatWidget` (Ollama); not required for CU sign-off |
+| **Open — dev / debug only** | 6 | Dev panels / legacy test UI; not required for CU sign-off |
 | **Out of scope (other criteria)** | 1 | WebRTC focus (2.4.3) |
 
 ---
@@ -36,7 +36,6 @@
 
 | File | Change |
 |------|--------|
-| `ChatWidget.tsx` | Dev-only widget hygiene: close `type="button"`; send `aria-label` (not a CU product surface) |
 | `SeatFormBody.tsx` | CU teleport: `aria-label` (was `title` only) |
 | `AppStreamSeatOverlays.tsx` | Route-bar mute: `aria-pressed` |
 | `VideoBookOverlay.tsx` | Splash chip button: correct settings `aria-label` (was `peopleGroups`) |
@@ -78,7 +77,6 @@
 
 | Location | Issue |
 |----------|--------|
-| `ChatWidget.tsx` | **Legacy Ollama UI** (`younite.ai_chat_extension` / `ai.chat.*`) — still mounted in the stream shell but **not** production CU chat (`AvatarChatOverlay` + `ai.agent.*`). Move CTA (“Do you want me to take you there?” + Yes/No) is hardcoded English; **no CU CTA product yet** — do not track as a CU 4.1.2 or i18n gap. Localize or remove only if `ai_chat_extension` is revived. |
 | `PlacementButtons.tsx` | Shown when dev placement modes enabled; inline English; some toggles lack `aria-pressed` |
 | `PoiRoutesWidget.tsx` | Icon-only close/refresh; list rows are `<li onClick>` not buttons |
 | `OsmNavigateWidget.tsx` | Dev-opened; mixed English |

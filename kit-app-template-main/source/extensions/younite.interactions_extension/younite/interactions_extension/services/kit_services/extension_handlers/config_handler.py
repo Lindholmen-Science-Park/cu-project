@@ -1,4 +1,4 @@
-"""Apply parsed ``interactions.json`` (LoadedConfig) to live services + web sync."""
+"""Apply parsed interaction config (LoadedConfig) to live services + web sync."""
 from __future__ import annotations
 
 
@@ -76,6 +76,12 @@ class _ConfigHandler:
             self._marker_service.register_coin_spinners(cfg.coin_marker_paths)
         except Exception as e:
             print(f"[interactions] Coin spinner registration error: {e}")
+
+        try:
+            if getattr(self, "_avatar_animation", None):
+                self._avatar_animation.schedule_idle_loops(self._npc_registry)
+        except Exception as e:
+            print(f"[interactions] avatar idle loop schedule failed: {e}")
 
         self._sync_to_web()
 

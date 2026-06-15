@@ -4,8 +4,6 @@
  */
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import InteractionButtons from './components/InteractionButtons';
-import ChatWidget from './components/ChatWidget';
 import seatNavPlayIcon from '@icons/seat-route/figma-5706-play.svg';
 import seatNavPauseIcon from '@icons/seat-route/figma-april-pause.svg';
 import StreamCloseXIcon from '@icons/seat-route/StreamCloseXIcon';
@@ -27,8 +25,6 @@ import type { SeatNavigationOverlayProps } from './appStreamTypes';
 
 export interface AppStreamSeatOverlaysProps {
     isViewer: boolean;
-    streamReady: boolean;
-    handleCustomEvent: (event: any) => void;
     seatRouteStreamAudioMuted: boolean;
     setSeatRouteStreamAudioMuted: React.Dispatch<React.SetStateAction<boolean>>;
     seatArrivalCelebrationVisible: boolean;
@@ -42,8 +38,6 @@ export interface AppStreamSeatOverlaysProps {
 
 const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
     isViewer,
-    streamReady,
-    handleCustomEvent,
     seatRouteStreamAudioMuted,
     setSeatRouteStreamAudioMuted,
     seatArrivalCelebrationVisible,
@@ -174,13 +168,6 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                         </div>
                     </div>
                 </div>
-            )}
-
-            {!isViewer && !seatArrivalCelebrationVisible && !poiArrivalVisible && (
-                <>
-                    <InteractionButtons isActive={streamReady} onCustomEvent={handleCustomEvent} />
-                    <ChatWidget isActive={streamReady} onCustomEvent={handleCustomEvent} />
-                </>
             )}
 
             {seatNavigationOverlay && !isViewer && !seatArrivalCelebrationVisible && !poiArrivalVisible && (

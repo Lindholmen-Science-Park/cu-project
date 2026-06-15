@@ -60,6 +60,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **PhysX CCT movement** (WASD/joystick, point-and-click auto-move, `PlayerUpdateLoop` + `payload["dt"]`, bird-eye pan, jump, face-turn profiles route/stadium, Composer UI suppression) → `cct-movement.mdc`
 - **Touch/drag look** (`touchLookDelta` + `touchLookEnd`, first-person release coast, bird-eye pan via same deltas, invert toggle) → `touch-look.mdc`
 - **POI teleportation** ("Take Me There", seats/exits/restrooms, camera_local_yaw_deg) → `poi-teleport.mdc`
+- **Add new NPC avatar** (checklist, wrapper template, engine.json, verify — start here) → `avatar-blender-wrapper.mdc`
 - **Saga avatar asset** (Saga.usda, SkelAnimation clips, scene length alignment, runtime NavMesh Exclude cutout) → `avatar-saga-asset.mdc`
 - **Oliv NPC avatar** (full implementation record vs Saga: assets, engine.json, Kit/web changes, body-forward, verification checklist) → `avatar-oliv-asset.mdc`
 - **Avatar skeletal animation** (Phase 1 dev: `AvatarAnimationService`, `devAvatarAnimationPlay`, Tools menu Saga buttons, idle = frozen clip frame 1, Phase 2 config/triggers/multi-avatar) → `avatar-animation.mdc`
@@ -67,9 +68,9 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 ## Interactions & Content
 
 - **Content Media System (CMS) refactor plan** (engine vs CMS data split, manifest schema, placement anchor/transform/geo, merge pipeline, `enabled`, phased rollout — **status: PLAN, pre-implementation**) → `content-media-system.mdc`
-- **Interactions framework** (spatial triggers, click detection, Collider convention, overlays, `interactions.json`; Kit code under `services/kit_services/` + `config_loader` package) → `interactions.mdc`
+- **Interactions framework** (spatial triggers, click detection, Collider convention, overlays, `interactions/engine.json`; Kit code under `services/kit_services/` + `config_loader` package) → `interactions.mdc`
 - **NPC avatar interactions** (Saga + Oliv, `chatEnabled`, `avatarPayloadMount`, face-player rotation, chat overlay, data-driven NPCs) → `interactions-avatars.mdc`
-- **Map markers** (bird's eye markers, spawn point teleport, projectable style) → `map-markers.mdc`
+- **Map markers** (bird's eye markers, spawn point teleport, avatar pin clustering, projectable style) → `map-markers.mdc`
 - **CU venue map** (static `venue_map.svg` schematic, restroom pins from Kit xforms, live player arrow, `venueMapConfig` rotation/scale tuning, `younite.venue_map_extension`) → `venue-map.mdc`
 - **CU UI preferences** (`goteverse.cu.userPrefs.v1` blob, `CuUiPrefsContext`, theme/language/text/audio, onboarding vs Settings persist, `languageEverConfirmed`) → `cu-ui-prefs.mdc`
 - **CU bookmarks** (save from POI sheets, `goteverse.cu.bookmarks.v1`, browse/reorder/edit panel, stream thumbnails, directions/teleport; icons `src/icons/bookmarks/`; share via settings export link) → `bookmarks.mdc`
@@ -78,8 +79,8 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Video playback** (pre-rendered overlay, Kit video catalog, trigger boxes, videobook + sidecar locale-aware WebVTT captions; shared Figma caption-size tokens with 360° and spatial) → `video-playback.mdc`
 - **Spatial audio** (ambisonic overlay via Omnitone FOA, browser-side ambient emitter engine, JSON-driven `sound_emitters.json` + matching empty Xforms, `playerPose` dispatch) → `spatial-audio.mdc`
 - **360° video** (browser-side equirectangular sphere via Three.js, iconGroup template, per-session onboarding, mount-ordering trap, optional WebVTT captions) → `360-video.mdc`
-- **AI Agent** (external API chat, per-avatar sessions, credentials, error handling) → `ai-agent.mdc`
-- **Text-to-Speech** ("Listen" buttons, `AvatarVoiceProfile`, per-avatar voice data in `interactions.json`, voice vs text language separation, AI reply lang tagging) → `text-to-speech.mdc`
+- **AI Agent** (external API chat, per-avatar sessions, production streaming base kit, credentials, error handling) → `ai-agent.mdc`
+- **Text-to-Speech** ("Listen" buttons, `AvatarVoiceProfile`, per-avatar voice data in `interactions/engine.json`, voice vs text language separation, AI reply lang tagging) → `text-to-speech.mdc`
 - **POI data pipeline** (data-driven restrooms/quiet zones/exits, JSON schemas, Kit enrichment, web filtering, adding new POI types) → `poi-data-pipeline.mdc`
 - **POI coins (round signs)** (3D coin tokens near POIs via `iconGroup` + `coins_loader.py`; proximity pill 3 m horizontal / 1.5 m vertical; click or pill → `PoiInfoCard`; `NavMeshExcludeAPI` on coin mesh + pick collider so floor stays walkable — no `NavMeshVolume` carve-out; idle rebake after expand; **elevator coins** link `elevator_data.json` + `shortcuts.json` for CU **Use elevator** floor buttons → `poiTeleport` + spawn rotation + localized arrival label; distinct from dev route `ShortcutTraversalService`) → `poi-coins.mdc`
 - **Incidents** (NavMesh-blocking obstacles, shape selection, size presets) → `incidents.mdc`

@@ -5,7 +5,6 @@ class UiStageService:
     """
     Always-on UI/stage commands that must work even before appReady:
     - ui.ready: re-emit scene.loaded if already initialized
-    - getChildrenRequest: stage tree browsing in the web UI
 
     Includes a lightweight streaming health monitor that logs diagnostics
     when the ui.ready frequency suggests a poisoned session.  No automatic
@@ -56,7 +55,6 @@ class UiStageService:
                     pass
 
             _observe("ui.ready", self._on_ui_ready)
-            _observe("getChildrenRequest", self._on_get_children)
         except Exception:
             pass
 
@@ -121,20 +119,6 @@ class UiStageService:
                     print("[ui_stage] ui.ready — pushed worldStateSync snapshot")
                 except Exception:
                     pass
-        except Exception:
-            pass
-
-    def _on_get_children(self, event):
-        try:
-            if not self._stage_manager:
-                return
-            payload = getattr(event, "payload", None) or {}
-            prim_path = payload.get("prim_path", "/")
-            filters = payload.get("filters")
-            children = self._stage_manager.get_children(prim_path=prim_path, filters=filters)
-            import carb.eventdispatcher as _ed
-
-            _ed.get_eventdispatcher().dispatch_event("getChildrenResponse", {"prim_path": prim_path, "children": children})
         except Exception:
             pass
 

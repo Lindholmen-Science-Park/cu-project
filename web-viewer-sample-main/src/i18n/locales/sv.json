@@ -4,6 +4,9 @@
     "skipToContent": "Hoppa till huvudinnehåll",
     "mainLandmark": "Huvudvy"
   },
+  "mapMarkers": {
+    "avatarCluster": "{{count}} avatarer"
+  },
   "common": {
     "back": "Tillbaka",
     "close": "Stäng",

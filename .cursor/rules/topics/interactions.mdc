@@ -1,17 +1,17 @@
 ---
-description: Interactions extension — spatial triggers, click detection, Collider convention, projectable overlays, web action registry, approach-before-action, interactions.json schema; `services/kit_services/` + `config_loader` + `extension_handlers`
+description: Interactions extension — spatial triggers, click detection, Collider convention, projectable overlays, web action registry, approach-before-action, engine.json schema; `services/kit_services/` + `config_loader` + `extension_handlers`
 ---
 
 # Interactions Extension
 
-Unified spatial interaction system: proximity triggers, projectable overlays, click detection with parent-path traversal, and web-side action dispatch. Data-driven via `interactions.json` — new interaction points require no code changes.
+Unified spatial interaction system: proximity triggers, projectable overlays, click detection with parent-path traversal, and web-side action dispatch. Data-driven via `interactions/engine.json` (+ CMS manifests) — new interaction points require no code changes.
 
 **Extension**: `younite.interactions_extension`
-**Config**: `source/data/interactions/engine.json` (+ CMS `source/data/content/manifests/<pack>.json`, merged at load). Legacy shim: `interactions.json`. Hot-reloaded every ~1s when engine or manifest mtime changes. See `content-media-system.mdc`.
+**Config**: `source/data/interactions/engine.json` (+ CMS `source/data/content/manifests/<pack>.json`, merged at load). Hot-reloaded every ~1s when engine or manifest mtime changes. See `content-media-system.mdc`.
 **Depends on**: `younite.picking_extension`, `younite.messaging_core_extension`, `younite.usd_viewer_player_core_extension`
 **Frontend**: `InteractionBoxesOverlay.tsx` (projectable overlays), `useInteractionActions.ts` (action registry)
 
-## interactions.json schema
+## engine.json schema
 
 ```json
 {
@@ -167,7 +167,7 @@ When `interactionType == "npc"` and `approach` is set:
 
 ### Adding approach to an interaction
 
-Data-driven — add `"approach": { "distanceMeters": X }` to any click-triggered entry in `interactions.json`. No code changes needed.
+Data-driven — add `"approach": { "distanceMeters": X }` to any click-triggered entry in `interactions/engine.json`. No code changes needed.
 
 ## Projectable overlay anchoring
 
@@ -193,7 +193,7 @@ interactionActions.register('door.toggle', (interactableId, payload) => { ... })
 - `useCustomEventHandler` delegates `interactionTriggered` events to this registry
 - New interaction types register handlers in `StreamOnlyWindow.tsx` via `useEffect`
 
-To add a new web-side interaction: register a handler for a new action string, then reference that action in `interactions.json` behaviors.
+To add a new web-side interaction: register a handler for a new action string, then reference that action in `interactions/engine.json` behaviors.
 
 ## UI styles (InteractionBoxesOverlay)
 
@@ -225,11 +225,11 @@ Both behaviors are driven by the `autoMoveActive` prop on `InteractionBoxesOverl
 onAction={(action, payload) => interactionActions.dispatch('overlay', action, payload)}
 ```
 
-Styles that use `onAction` read `ui.action` and `ui.actionPayload` from the interaction config and pass them to `onAction` when the user clicks. This allows data-driven action dispatch from projectable overlays without separate click entries in `interactions.json`.
+Styles that use `onAction` read `ui.action` and `ui.actionPayload` from the interaction config and pass them to `onAction` when the user clicks. This allows data-driven action dispatch from projectable overlays without separate click entries in `interactions/engine.json`.
 
 ## Key files
 
-The extension uses a **thin** `extension.py` (`IExt` entrypoint only: `on_startup` / `on_shutdown`, event-name constants, service wiring). Behaviour lives under **`services/kit_services/`** (mirrors the pattern in `younite.navmesh_route_extension`). All `interactions.json` loading and types live in the **`config_loader/`** subpackage only (`import` from `younite.interactions_extension.services.kit_services.config_loader`, e.g. `from .services.kit_services.config_loader import ConfigLoader, LoadedConfig`). Events 2.0 wiring and frame updates use **handler base classes** in **`extension_handlers/`** (`_ConfigHandler`, `_InteractionEventHandler`, `_UpdateHandler` — merged into `InteractionsExtension` via multiple inheritance). There is no `config_loader` at the package root.
+The extension uses a **thin** `extension.py` (`IExt` entrypoint only: `on_startup` / `on_shutdown`, event-name constants, service wiring). Behaviour lives under **`services/kit_services/`** (mirrors the pattern in `younite.navmesh_route_extension`). All `interactions/engine.json` loading and types live in the **`config_loader/`** subpackage only (`import` from `younite.interactions_extension.services.kit_services.config_loader`, e.g. `from .services.kit_services.config_loader import ConfigLoader, LoadedConfig`). Events 2.0 wiring and frame updates use **handler base classes** in **`extension_handlers/`** (`_ConfigHandler`, `_InteractionEventHandler`, `_UpdateHandler` — merged into `InteractionsExtension` via multiple inheritance). There is no `config_loader` at the package root.
 
 ### Package layout (`younite.interactions_extension/`)
 
@@ -268,7 +268,7 @@ younite/interactions_extension/
 |------|------|
 | `extension.py` | Constructs services, registers outbound events, calls `_subscribe_events`, `_subscribe_stage_events`, `_start_update_loop` |
 | `extension_handlers/*.py` | Config apply + web sync, Carb/stage event handlers, per-frame update (base classes for `InteractionsExtension`) |
-| `config_loader/*` | Single source for `interactions.json`: discovery, expansion, session-layer USD side-effects |
+| `config_loader/*` | Single source for `interactions/engine.json`: discovery, expansion, session-layer USD side-effects |
 | `usd_helpers.py` | Stateless USD helpers — `resolve_prim_position`, `resolve_prim_bounds`, `resolve_prim_top`, `resolve_prim_path_from_config`, `get_stage_meters_per_unit`, `stage_has_world_children`, `find_xforms_by_glob` |
 | `services/kit_services/*.py` | Same classes as pre-refactor (`RotationService`, `ClickRouter`, `SpatialTriggerService`, `ApproachService`, `ProjectionService`, `ActionHandlerService`, `InteractionMarkerService`, `NearestEntityTracker`, `ProjectablesLoop`); paths now live under `services/kit_services/` |
 
@@ -276,7 +276,7 @@ younite/interactions_extension/
 
 | File | Purpose |
 |------|---------|
-| `source/data/interactions.json` | Interaction point definitions (hot-reloaded) |
+| `source/data/interactions/engine.json` | Interaction point definitions (hot-reloaded) |
 | `InteractionBoxesOverlay.tsx` + `.css` | Projectable overlay rendering |
 | `useInteractionActions.ts` | Web-side pluggable action registry |
 | `useCustomEventHandler.ts` | Routes `interactionTriggered` events to action registry |

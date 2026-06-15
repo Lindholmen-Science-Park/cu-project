@@ -1,4 +1,4 @@
-"""Constants for ``interactions.json`` parsing and iconGroup media indexing."""
+"""Constants for ``engine.json`` parsing and iconGroup media indexing."""
 
 # Kit-only npcConfig keys (paths / collider / spawn tuning) — stripped from web payloads.
 NPC_KIT_ONLY_KEYS = frozenset({

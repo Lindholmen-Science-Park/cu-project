@@ -13,6 +13,7 @@ category = "Core"
 "omni.timeline" = {}
 "omni.anim.navigation.core" = {}  # REQUIRED: register NavSchema types before opening navmesh USDs
 "omni.kit.viewport.utility" = {}  # camera switch + viewport camera binding
+"younite.viewport_safety_extension" = {}  # loaded before stage_core on_startup enables it (streaming viewer input lockdown)
 "omni.physx.cct" = {}  # teleport + gravity toggling uses PhysX CCT utils
 
 [[python.module]]

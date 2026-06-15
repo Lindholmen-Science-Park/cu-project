@@ -6,6 +6,8 @@ description: Oliv NPC avatar — full implementation record vs Saga, Blender Z-u
 
 Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interactions pipeline (`interactionType: "npc"`), with extra steps for a **Blender Z-up** export and **greeting-only** mode (no AI chat yet).
 
+**Standard Blender wrapper** (Saga-like `−90° X` + scale 100): **`avatar-blender-wrapper.mdc`**. Oliv adds **`180° Y`** on top — see § Body forward below.
+
 **Saga (reference)**: `.cursor/rules/topics/avatar-saga-asset.mdc` (SkelAnimation clips, NavMesh cutout) + `avatar_saga` in `engine.json`  
 **NPC framework**: `.cursor/rules/topics/interactions-avatars.mdc`  
 **General interactions**: `.cursor/rules/topics/interactions.mdc`
@@ -16,7 +18,7 @@ Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interac
 
 | Area | Saga (`avatar_saga`) | Oliv (`avatar_oliv`) |
 |------|---------------------|----------------------|
-| Asset style | Blender export + Y-up **wrapper** (`Saga.usda` → `Saga/saga.usd`) | Blender export + Y-up **wrapper** (`Oliv.usda` → `Oliv_Standing_Idle.usd`) |
+| Asset style | Blender export + Y-up **wrapper** (`Saga.usda` → `Saga/saga_20260611.usd`) | Blender export + Y-up **wrapper** (`Oliv.usda` → `Oliv_Standing_Idle.usd`) |
 | Scene anchor | `avatars_layer.usda` → `/World/Saga`, `xformOp:orient` | `/World/Oliv`, `xformOp:orient` (yaw as quaternion, not `rotateXYZ`) |
 | Runtime payload | Direct on anchor (`attach_npc_payload`) | Child mount **`avatarPayloadMount: "AvatarModel"`** |
 | Body forward vs anchor +Z | Same (+Z) — **defaults** | Opposite (−Z) — **`npcSpawnForwardLocalZ: -1`** |
@@ -86,6 +88,7 @@ Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interac
 - `position` on `/World/Oliv`, `markerVariant: "pinOnly"`
 - `spawnPoint`: `PlayerSpawnPoint_Oliv`
 - `routingPrimPath`: `/World/Oliv/PlayerSpawnPoint_Oliv` (directions end at spawn in front of body)
+- Clusters with other nearby `pinOnly` avatar pins in overview — `map-markers.mdc` § Avatar pin clustering
 
 ### D. Kit extension (shared code — not Oliv-hardcoded)
 

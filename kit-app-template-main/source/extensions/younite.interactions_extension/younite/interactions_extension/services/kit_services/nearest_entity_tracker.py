@@ -48,6 +48,11 @@ class NearestEntityTracker:
     # Public API
     # ------------------------------------------------------------------
 
+    @property
+    def nearest_id(self) -> str:
+        """Entity id of the current nearest in-range target, or ``""`` if none."""
+        return self._last_nearest_id
+
     def reset(self) -> None:
         """Clear internal bookkeeping silently — no event is dispatched.
 

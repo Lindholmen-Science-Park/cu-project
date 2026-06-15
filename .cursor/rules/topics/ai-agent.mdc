@@ -6,8 +6,7 @@ description: AI Agent extension — external API chat for avatar NPCs, per-avata
 
 External API-backed AI chat for NPC avatars. Kit handles the API connection; the web frontend sends/receives messages via the livestream messaging bridge. Each avatar gets its own session so the API can maintain separate conversation histories per personality.
 
-**Extension**: `younite.ai_agent_extension`
-**Separate from**: `younite.ai_chat_extension` (local Ollama, dev/testing only, wired to `ChatWidget`)
+**Extension**: `younite.ai_agent_extension` — loaded in **`younite.usd_viewer_streaming_base.kit`** (production + dev)
 **Frontend components**: `AvatarChatOverlay.tsx` (avatar NPC chat panel), `CUControls.tsx` (search view AI bubble)
 **Depends on**: `younite.messaging_core_extension` (outbound event bridge), `younite.payload_orchestrator_core_extension` (avatar visibility)
 
@@ -211,18 +210,6 @@ The search view doubles as a lightweight AI chat entry point. Behaviour depends 
 - **"Open chat" button** inside the bubble opens the full `AvatarChatOverlay` on top (z-index layering) — search view stays mounted underneath (no unmount/remount blink)
 - **Back arrow** in chat returns to search view; X close button is hidden when chat is opened from search
 - **Props flow**: `StreamOnlyWindow` passes `onSendToAI`, `lastAIResponseText`, `lastAIResponseIsError`, and `aiTyping` to `CUControls`
-
-## Relationship to Ollama chat
-
-| | AI Agent (`ai.agent.*`) | Ollama chat (`ai.chat.*`) |
-|---|---|---|
-| **Purpose** | Avatar NPC conversations (production) | Dev/testing with local models |
-| **API** | External HTTP API (open endpoint on k8st) | Local Ollama (`localhost:11434`) |
-| **Frontend** | `AvatarChatOverlay` | `ChatWidget` |
-| **Extension** | `younite.ai_agent_extension` | `younite.ai_chat_extension` |
-| **Kit profile** | dev (future: also prod) | dev only |
-
-The two systems are completely independent; they share no code paths, events, or state.
 
 ## Future extensibility
 

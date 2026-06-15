@@ -21,7 +21,7 @@ export function birdEyeMapSpeedDisplayToApplied(displayMultiplier: number): numb
     return Math.max(0.1, Math.min(3.0, displayMultiplier));
 }
 
-/** Stable interaction id of the bird-eye arena map marker (see `interactions.json`). */
+/** Stable interaction id of the bird-eye arena map marker (see `engine.json`). */
 const ARENA_MAP_MARKER_ID = 'map_marker_arena';
 
 export type OnboardingVariant = 'full' | 'minimal';

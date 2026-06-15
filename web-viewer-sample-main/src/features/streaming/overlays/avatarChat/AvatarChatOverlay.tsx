@@ -143,7 +143,7 @@ export interface AvatarChatConfig {
     /**
      * Per-character voice settings for the "Listen" buttons. Keeps a given
      * avatar consistent across UI languages (e.g. Saga sounds female in both
-     * English and Swedish). Sourced from `interactions.json`'s `npcConfig.voice`
+     * English and Swedish). Sourced from `engine.json`'s `npcConfig.voice`
      * on the Kit side — when omitted, the shared TTS layer falls back to the
      * neutral profile (OS default voice for the spoken language).
      */

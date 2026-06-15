@@ -6,23 +6,16 @@ The extension holds the video registry (hardcoded for now, JSON-driven later)
 and responds to frontend requests with video metadata including source URLs.
 Videos are played client-side; the stream continues running underneath.
 
-Videobook data is managed via interactions.json (iconConfig) and flows
+Videobook data is managed via interactions/engine.json (iconConfig) and flows
 through the interactions extension — no separate catalog needed here.
 """
 
 import omni.ext
 
 
-# Default video catalog — replace with JSON file or DB lookup later
-_DEFAULT_VIDEOS = [
-    {
-        "id": "test_video_01",
-        "title": "Welcome to the Arena",
-        "description": "A short introduction to the venue and its facilities.",
-        "source": "test_video.mp4",
-        "durationSeconds": 30,
-    },
-]
+# Kit-side catalog for menu / videoListSync (videoTrigger, future CMS).
+# Videobook, 360°, and icon media resolve sources via interactions iconConfig.
+_DEFAULT_VIDEOS: list[dict] = []
 
 
 class VideoExtension(omni.ext.IExt):

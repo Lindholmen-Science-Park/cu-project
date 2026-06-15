@@ -168,7 +168,7 @@ A **flag pin** is also injected at the POI's prim location while the sheet is op
 
 Both wrap the Kit command in **`beginViewTransition({ onFadeOutComplete })`** — the message is sent once the overlay is fully black. Fade-in is driven by **`viewTransitionReady`**.
 
-The overlay label for every teleport flow (seat, POI, MapMarkerPoiSheet, ChatWidget move-accept, geo) is **`i18n.t('streaming.switchingFirstPerson')`** — the convention is to name the overlay by the destination view, never by the action. See `camera-teleport.mdc` → "Overlay message convention" for the rationale and the historic bugs this avoids (e.g. the Foyer map-marker briefly showing the *button label* "Teleport me there" as the overlay text).
+The overlay label for every teleport flow (seat, POI, MapMarkerPoiSheet, geo) is **`i18n.t('streaming.switchingFirstPerson')`** — the convention is to name the overlay by the destination view, never by the action. See `camera-teleport.mdc` → "Overlay message convention" for the rationale and the historic bugs this avoids (e.g. the Foyer map-marker briefly showing the *button label* "Teleport me there" as the overlay text).
 
 **Seat arrival celebration** (`helpers.ts`): **`scheduleSeatArrivalCelebration(ctx, { skipFaceTowardCenter: true })`** on **`seatTeleportResult`** so Kit-applied spawn yaw is not followed by a second smooth turn from **`playerFaceStadiumCenter`**. Walk arrivals omit the flag → **`playerFaceStadiumCenter`** → navmesh bridge → **`playerFaceWorldXZ`**. Details: `.cursor/rules/topics/seat-navigation.mdc`.
 

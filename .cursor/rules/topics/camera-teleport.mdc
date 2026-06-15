@@ -73,7 +73,7 @@ Every entry point that calls `beginViewTransition({ message })` must label the o
 | Space view (Globe view) | `streaming.enteringSpace` | "Entering space view…" |
 
 **Anti-patterns to avoid** (historic bugs):
-- Hard-coding `'Teleporting…'` in non-component modules (`useSeatNavigation`, `useNavmeshCore`, `geoTeleport`, `ChatWidget`) — bypasses i18n and reads as an *action* not a destination.
+- Hard-coding `'Teleporting…'` in non-component modules (`useSeatNavigation`, `useNavmeshCore`, `geoTeleport`) — bypasses i18n and reads as an *action* not a destination.
 - Reusing a button label as the overlay text (e.g. `t('search.toiletTeleportThere')` → "Teleport me there") — describes the click intent, not the resulting view.
 
 For non-component modules, use `import i18n from '../.../i18n'` and `i18n.t('streaming.switchingFirstPerson')` directly (this is the same pattern `navigationHandlers.ts` uses).
@@ -307,7 +307,7 @@ Both call the same `_on_view_type_changed` callback which:
 | `PlayerSpawnPoint_Foyer` | Named spawn — foyer |
 | `PlayerSpawnPoint_Entrance` | Named spawn — stadium entrance (bird-eye map marker) |
 
-Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a new spawn point: add a new Xform to this layer, then reference its name in `interactions.json` (for map markers) or use it directly via `teleportToSpawnpoint` events.
+Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a new spawn point: add a new Xform to this layer, then reference its name in `interactions/engine.json` (for map markers) or use it directly via `teleportToSpawnpoint` events.
 
 ## Events summary
 

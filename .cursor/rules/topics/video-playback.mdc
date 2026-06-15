@@ -26,12 +26,12 @@ Kit (video catalog)  ──videoListSync──▶  Frontend (video list state)
 
 ## Video source resolution
 
-`VideoPlayerOverlay` resolves `source` strings in this order:
+`VideoPlayerOverlay`, `VideoBookPlayer`, and `Video360Overlay` resolve `source` strings in this order:
 
-1. **Full URL** (`http://` / `https://`) — used as-is (future: S3/CDN)
-2. **Filename** — resolved via Vite alias `@kit-videos` → `source/data/Assets/Videos/`
+1. **Full URL** (`http://` / `https://`) — used as-is (CDN / CMS)
+2. **Filename** — resolved from `source/data/nucleus/videos/` via build-time `import.meta.glob` (Vite alias `@nucleus-videos` in `vite.config.ts`; `server.fs.allow` includes the Kit data path)
 
-The Vite alias is defined in `web-viewer-sample-main/vite.config.ts` and the `server.fs.allow` includes the Kit data path. Videos are discovered at build time via `import.meta.glob('@kit-videos/*.{mp4,webm,ogg}')`.
+Videobook chapter `videoUrl` values and `videoTrigger` `actionPayload.source` use the same basename lookup against pulled Nucleus clips (`NN_<name>.mp4`, etc.).
 
 ## Messaging contracts
 
@@ -99,9 +99,9 @@ Handlers: `handlePlayVideo(video?)`, `handleVideoClose()`, `handleVideoComplete(
 
 ## Trigger-box integration (videoTrigger overlay style)
 
-Videos are triggered in-scene via the interactions system. A single `interactions.json` entry with the `videoTrigger` projectable style shows a proximity-gated bubble with a clickable "Watch" button. No separate click entry is needed.
+Videos are triggered in-scene via the interactions system. A single `interactions/engine.json` entry with the `videoTrigger` projectable style shows a proximity-gated bubble with a clickable "Watch" button. No separate click entry is needed.
 
-### interactions.json entry pattern
+### interactions/engine.json entry pattern
 
 ```json
 {
@@ -120,9 +120,9 @@ Videos are triggered in-scene via the interactions system. A single `interaction
                 "style": "videoTrigger",
                 "action": "video.open",
                 "actionPayload": {
-                    "videoId": "test_video_01",
+                    "videoId": "arena_intro",
                     "title": "Welcome to the Arena",
-                    "source": "test_video.mp4"
+                    "source": "2_horseshow_pitch.mp4"
                 }
             }
         }
@@ -177,19 +177,19 @@ Hamburger menu → **Media** → **Play Video**. The Media category is a top-lev
 
 ## Adding a new video trigger
 
-1. Place the video file in `source/data/Assets/Videos/` (`.mp4`, `.webm`, or `.ogg`)
-2. Add an entry to `_DEFAULT_VIDEOS` in `younite.video_extension/extension.py`
-3. Create an Xform with a Collider child in a sublayer (or use an existing prim)
-4. Add a `videoTrigger` interaction entry to `interactions.json` (copy the pattern above, update `primName`, `videoId`, `source`, `title`)
-5. The bubble appears when the player is near; clicking "Watch" opens the video
+1. Place the video in `source/data/nucleus/videos/` (sync via `pullnucleus.bat`) or use a full `https://` URL in `actionPayload.source`
+2. Optionally add an entry to `_DEFAULT_VIDEOS` in `younite.video_extension/extension.py` for the hamburger **Media → Play Video** menu (`videoListSync`)
+3. Create an Xform with a Collider child in a scene sublayer (or use an existing prim)
+4. Add a `videoTrigger` interaction entry to `interactions/engine.json` (`style: "videoTrigger"`, `action: "video.open"`, `actionPayload` with `source` basename or URL)
+5. The bubble appears when the player is near; clicking "Watch" opens `VideoPlayerOverlay`
 
-For external URLs (S3, CDN), set `source` to the full URL — no local file needed.
+For **videobook** and **360°** icons, use `iconConfig` / CMS manifest rows instead — see sections below and `360-video.mdc`.
 
 ## Post-video actions (onCompleteAction)
 
 `VideoConfig.onCompleteAction` supports dispatching actions after the video ends. To implement:
 
-1. Set `onCompleteAction` in the video data (interactions.json `actionPayload` or Kit catalog):
+1. Set `onCompleteAction` in the video data (interactions/engine.json `actionPayload` or Kit catalog):
    ```json
    "onCompleteAction": { "type": "teleport", "payload": { "primPath": "/World/PlayerSpawnPoint_Arena" } }
    ```
@@ -199,16 +199,16 @@ Possible action types: `teleport`, `video.open` (chain), `avatarChat.open`, `sen
 
 ## Videobook (chapter-based video for icon interactions)
 
-Icon interactions (`interactionType: "icon"`) open the `VideoBookOverlay` — a chapter-based video player with a menu of chapters, autoplay, and settings buttons. Data is defined in `iconConfig` within `interactions.json`.
+Icon interactions (`interactionType: "icon"`) open the `VideoBookOverlay` — a chapter-based video player with a menu of chapters, autoplay, and settings buttons. Data is defined in `iconConfig` within `interactions/engine.json`.
 
 ### Localization
 
-Per-entry videobook copy in `interactions.json` uses i18n key references; the proximity-bubble CTA line is **not** in data — it is `videobook.bubbleLine1` in locale files (same for every `mediaType: "videobook"` icon).
+Per-entry videobook copy in `interactions/engine.json` uses i18n key references; the proximity-bubble CTA line is **not** in data — it is `videobook.bubbleLine1` in locale files (same for every `mediaType: "videobook"` icon).
 
 - `iconConfig.title` — videobook title (e.g. `"interactions.icon_ipad.title"`)
 - `iconConfig.chapters[n].label` — chapter button labels (e.g. `"interactions.icon_ipad.chapter_queues"`)
 
-Shared videobook UI copy (not in `interactions.json`): `videobook.bubbleLine1` (proximity pill), `videobook.chapterMenuHint` (hint under the title on the chapter menu).
+Shared videobook UI copy (not in `interactions/engine.json`): `videobook.bubbleLine1` (proximity pill), `videobook.chapterMenuHint` (hint under the title on the chapter menu).
 
 `VideoBookOverlay.tsx` creates a `localizedEntry` via `useMemo` that resolves title and chapter labels through `t()`. The "Autoplay" and "Settings" UI labels use the `videobook` section of each locale file.
 
@@ -232,7 +232,7 @@ source/data/nucleus/videos/
     es/security_4.vtt
 ```
 
-The basename must match the video filename (sans extension). `interactions.json` does **not** need a `captionsUrl` field for this to work — `VideoBookPlayer.tsx` runs a build-time `import.meta.glob` over `nucleus/videos/captions/*/*.vtt`, and `resolveCaptionSource(videoUrl, lang)` looks up the URL using the active locale (with `en-GB → en` fallback). If no VTT exists for the active language the CC button stays disabled (greyed out), matching the spatial-sound pattern.
+The basename must match the video filename (sans extension). `interactions/engine.json` does **not** need a `captionsUrl` field for this to work — `VideoBookPlayer.tsx` runs a build-time `import.meta.glob` over `nucleus/videos/captions/*/*.vtt`, and `resolveCaptionSource(videoUrl, lang)` looks up the URL using the active locale (with `en-GB → en` fallback). If no VTT exists for the active language the CC button stays disabled (greyed out), matching the spatial-sound pattern.
 
 Explicit `iconConfig.captionsUrl` (used by spatialSound / video360 plumbing — see `topics/spatial-audio.mdc` and `topics/360-video.mdc`) still wins, so a Kit-side payload can override the convention if needed.
 
@@ -263,10 +263,9 @@ See `react-contexts.mdc` for where `VideoBookSettingsProvider` sits in the tree.
 | `useCustomEventHandler.ts` | `videoListSync` / `videoOpen` event handling |
 | `UIControls.tsx` | Media → Play Video menu entry |
 | `StreamOnlyWindow.tsx` | Wiring: overlay render, `video.open` action, `onAction` callback, catalog request |
-| `interactions.json` | Video trigger + icon interaction definitions (hot-reloaded) |
-| `video_stream_trigger_layer.usda` | Video trigger Xform prims with Colliders |
-| `vite.config.ts` | `@kit-videos` alias |
-| `source/data/Assets/Videos/` | Video file storage |
+| `interactions/engine.json` / CMS manifests | Video trigger + icon interaction definitions (hot-reloaded) |
+| `vite.config.ts` | `@nucleus-videos` alias |
+| `source/data/nucleus/videos/` | Video file storage (pulled from Nucleus; captions under `captions/<lang>/`) |
 
 ## Related topics
 
