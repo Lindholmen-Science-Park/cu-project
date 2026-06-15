@@ -25,10 +25,15 @@ class BirdEyeRouteProjector:
 
     def start(self):
         try:
-            import omni.kit.app
+            import carb.eventdispatcher
+            import omni.kit.app as kit_app
 
-            self._update_sub = omni.kit.app.get_app().get_update_event_stream().create_subscription_to_pop(
-                self._on_update, name="younite.navmesh_route_extension/birdEyeRouteUpdate"
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            self._update_sub = ed.observe_event(
+                observer_name="younite.navmesh_route_extension/birdEyeRouteUpdate",
+                event_name=kit_app.GLOBAL_EVENT_UPDATE,
+                on_event=self._on_update,
+                order=0,
             )
         except Exception as e:
             print(f"[bird_eye_route] update subscription failed: {e}")
