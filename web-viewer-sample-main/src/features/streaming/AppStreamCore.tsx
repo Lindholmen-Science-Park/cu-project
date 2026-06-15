@@ -593,8 +593,6 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
 
                 <AppStreamSeatOverlays
                     isViewer={!!isViewer}
-                    streamReady={streamReady}
-                    handleCustomEvent={handleCustomEvent}
                     seatRouteStreamAudioMuted={seatRouteStreamAudioMuted}
                     setSeatRouteStreamAudioMuted={setSeatRouteStreamAudioMuted}
                     seatArrivalCelebrationVisible={!!seatArrivalCelebrationVisible}
