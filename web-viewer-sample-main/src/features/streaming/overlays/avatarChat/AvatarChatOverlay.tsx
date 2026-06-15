@@ -20,6 +20,13 @@ import {
     type AvatarVoiceProfile,
     type SpeechController,
 } from '../../../../services/speechSynthesis';
+import {
+    fetchSpeechCapabilities,
+    isAbortError,
+    SpeechServiceClientError,
+    transcribeSpeechAudio,
+} from '../../../../services/speechService';
+import { speechSttLanguageFor } from '../../../../services/speechLanguage';
 import LanguageDropdown from '../../../cu/controls/LanguageDropdown';
 import { SETTINGS_LANGUAGES, settingsLanguageLabel } from '../../../cu/constants';
 import type { SettingsLanguageId } from '../../../cu/types';
@@ -27,6 +34,66 @@ import { npcPortraitIconUrl } from '@icons/npcPortraitIcons';
 import TtsSpeakerIcon from '../TtsSpeakerIcon';
 
 const MAX_WORD_LENGTH = 60;
+const AVATAR_MIC_MIME_TYPES = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/ogg;codecs=opus',
+    'audio/ogg',
+    'audio/mp4',
+];
+
+type AvatarMicStatus = 'idle' | 'recording' | 'transcribing';
+type AvatarMicErrorKey =
+    | 'avatar.voiceInputServiceUnavailable'
+    | 'avatar.voiceInputPermissionDenied'
+    | 'avatar.voiceInputNoSpeech'
+    | 'avatar.voiceInputBusy'
+    | 'avatar.voiceInputRecordingUnsupported'
+    | 'avatar.voiceInputFailed';
+
+function getPreferredAvatarMicMimeType(): string | undefined {
+    if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+        return undefined;
+    }
+    return AVATAR_MIC_MIME_TYPES.find((mimeType) => MediaRecorder.isTypeSupported(mimeType));
+}
+
+function isDomErrorNamed(err: unknown, names: string[]): boolean {
+    return Boolean(
+        err &&
+        typeof err === 'object' &&
+        'name' in err &&
+        names.includes(String((err as { name?: string }).name || ''))
+    );
+}
+
+function avatarMicErrorKeyFor(err: unknown): AvatarMicErrorKey {
+    if (isDomErrorNamed(err, ['NotAllowedError', 'PermissionDeniedError', 'SecurityError'])) {
+        return 'avatar.voiceInputPermissionDenied';
+    }
+
+    if (err instanceof SpeechServiceClientError) {
+        if (err.code === 'queue_full' || err.code === 'rate_limited') return 'avatar.voiceInputBusy';
+        if (err.code === 'vad_no_speech') return 'avatar.voiceInputNoSpeech';
+        if (
+            err.code === 'network_error' ||
+            err.code === 'model_unavailable' ||
+            err.code === 'auth_required' ||
+            err.status === 503
+        ) {
+            return 'avatar.voiceInputServiceUnavailable';
+        }
+    }
+
+    return 'avatar.voiceInputFailed';
+}
+
+function createAvatarSpeechRequestId(): string {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return `avatar_${crypto.randomUUID()}`;
+    }
+    return `avatar_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+}
 
 /** Visible assistant copy for screen-reader status announcements (WCAG 4.1.3). */
 function assistantAnnounceText(m: AvatarChatMessage): string {
@@ -175,9 +242,16 @@ const AvatarChatOverlayInner: React.FC = () => {
     useModalAccessibility(overlayRootRef);
     const previouslyFocusedRef = useRef<HTMLElement | null>(null);
     const speechControllerRef = useRef<SpeechController | null>(null);
-    const avatarMicRecognitionRef = useRef<{ stop: () => void } | null>(null);
+    const avatarMicRecorderRef = useRef<MediaRecorder | null>(null);
+    const avatarMicChunksRef = useRef<Blob[]>([]);
+    const avatarMicMimeTypeRef = useRef('application/octet-stream');
+    const avatarMicDiscardStopRef = useRef(false);
     const avatarMicStreamRef = useRef<MediaStream | null>(null);
-    const [avatarMicRecording, setAvatarMicRecording] = useState(false);
+    const avatarMicAbortRef = useRef<AbortController | null>(null);
+    const avatarMicMaxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const [avatarMicStatus, setAvatarMicStatus] = useState<AvatarMicStatus>('idle');
+    const [avatarMicStarting, setAvatarMicStarting] = useState(false);
+    const [avatarMicErrorKey, setAvatarMicErrorKey] = useState<AvatarMicErrorKey | null>(null);
     const [ttsPlayingMessageIndex, setTtsPlayingMessageIndex] = useState<number | null>(null);
     const isDarkMode = useDocumentDarkMode();
     const visualViewport = useVisualViewportInsets();
@@ -201,6 +275,16 @@ const AvatarChatOverlayInner: React.FC = () => {
         ? resolveChatBackgroundImage(config.chatBackgroundImage)
         : undefined;
     const normalizedGreeting = String(config.greeting || '').trim() || t('interactions.avatar_saga.greeting');
+    const avatarMicRecording = avatarMicStatus === 'recording';
+    const avatarMicTranscribing = avatarMicStatus === 'transcribing';
+    const avatarMicDisabled = avatarMicStarting || avatarMicTranscribing;
+    const avatarMicStatusText = avatarMicErrorKey
+        ? t(avatarMicErrorKey)
+        : avatarMicRecording
+            ? t('avatar.voiceInputRecording')
+            : avatarMicTranscribing
+                ? t('avatar.voiceInputTranscribing')
+                : '';
 
     // Seed the greeting into the store if this avatar has no messages yet.
     useEffect(() => {
@@ -215,12 +299,11 @@ const AvatarChatOverlayInner: React.FC = () => {
         }
     }, [externalMessages, normalizedGreeting, config.quickActions, onUserMessage]);
 
-    const rawMessages = externalMessages ?? [];
-
     // Always reflect the current language for the initial greeting and quick actions.
     // The conversation store keeps the original seeded text, but we override the
     // first assistant message so a language switch takes effect immediately.
     const messages = useMemo(() => {
+        const rawMessages = externalMessages ?? [];
         if (!rawMessages.length) return rawMessages;
         const first = rawMessages[0];
         if (first.role !== 'assistant') return rawMessages;
@@ -228,7 +311,7 @@ const AvatarChatOverlayInner: React.FC = () => {
             { ...first, text: normalizedGreeting, quickActions: config.quickActions },
             ...rawMessages.slice(1),
         ];
-    }, [rawMessages, normalizedGreeting, config.quickActions]);
+    }, [externalMessages, normalizedGreeting, config.quickActions]);
 
     const mountedRef = useRef(false);
 
@@ -262,7 +345,7 @@ const AvatarChatOverlayInner: React.FC = () => {
     useEffect(() => {
         const t = setTimeout(() => scrollToBottom(true), 80);
         return () => clearTimeout(t);
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    }, []);
 
     useEffect(() => {
         if (!mountedRef.current) {
@@ -382,88 +465,185 @@ const AvatarChatOverlayInner: React.FC = () => {
         };
     }, []);
 
-    const startAvatarVoiceInput = useCallback(async () => {
-        if (typeof window === 'undefined') return;
-        type RecInstance = {
-            lang: string;
-            interimResults: boolean;
-            continuous?: boolean;
-            maxAlternatives: number;
-            onresult: ((ev: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
-            onerror: (() => void) | null;
-            onend: (() => void) | null;
-            start: () => void;
-            stop: () => void;
-        };
-        type RecCtor = new () => RecInstance;
-        const w = window as typeof window & {
-            SpeechRecognition?: RecCtor;
-            webkitSpeechRecognition?: RecCtor;
-        };
-        const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
-        if (!Ctor) return;
-
-        if (navigator.mediaDevices?.getUserMedia) {
-            try {
-                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                avatarMicStreamRef.current = stream;
-            } catch {
-                // Continue anyway: some browsers handle mic permission inside SpeechRecognition.
-                avatarMicStreamRef.current = null;
-            }
-        }
-
-        try { avatarMicRecognitionRef.current?.stop(); } catch {}
-        try {
-            const rec = new Ctor();
-            rec.lang = /^fi/i.test(navigator.language || '') ? 'fi-FI' : 'en-US';
-            rec.interimResults = true;
-            rec.continuous = true;
-            rec.maxAlternatives = 1;
-            rec.onresult = (event: any) => {
-                const results = event?.results;
-                if (!results) return;
-                let text = '';
-                for (let i = 0; i < results.length; i++) {
-                    const alt = results[i]?.[0];
-                    if (!alt?.transcript) continue;
-                    text += `${alt.transcript} `;
-                }
-                const normalized = text.trim();
-                if (normalized) setInput(normalized);
-            };
-            rec.onerror = () => { avatarMicRecognitionRef.current = null; };
-            rec.onend = () => {
-                avatarMicRecognitionRef.current = null;
-                setAvatarMicRecording(false);
-            };
-            avatarMicRecognitionRef.current = rec;
-            rec.start();
-            setAvatarMicRecording(true);
-        } catch {
-            avatarMicRecognitionRef.current = null;
-            setAvatarMicRecording(false);
+    const clearAvatarMicMaxTimer = useCallback(() => {
+        if (avatarMicMaxTimerRef.current) {
+            clearTimeout(avatarMicMaxTimerRef.current);
+            avatarMicMaxTimerRef.current = null;
         }
     }, []);
 
-    const stopAvatarVoiceInput = useCallback(() => {
-        try { avatarMicRecognitionRef.current?.stop(); } catch {}
-        setAvatarMicRecording(false);
+    const releaseAvatarMicStream = useCallback(() => {
         const stream = avatarMicStreamRef.current;
         if (stream) {
             stream.getTracks().forEach((t) => t.stop());
             avatarMicStreamRef.current = null;
         }
     }, []);
+
+    const submitAvatarMicAudio = useCallback(async (blob: Blob, mimeType: string) => {
+        const controller = new AbortController();
+        avatarMicAbortRef.current?.abort();
+        avatarMicAbortRef.current = controller;
+        setAvatarMicStatus('transcribing');
+        setAvatarMicErrorKey(null);
+
+        try {
+            const result = await transcribeSpeechAudio({
+                audio: blob,
+                mimeType,
+                language: speechSttLanguageFor(i18n.language),
+                requestId: createAvatarSpeechRequestId(),
+                signal: controller.signal,
+            });
+            const transcript = String(result.text || '').trim();
+            if (!transcript) {
+                setAvatarMicErrorKey('avatar.voiceInputNoSpeech');
+                return;
+            }
+            setInput(transcript);
+            setAvatarMicErrorKey(null);
+            requestAnimationFrame(() => inputRef.current?.focus());
+        } catch (err) {
+            if (!isAbortError(err)) {
+                setAvatarMicErrorKey(avatarMicErrorKeyFor(err));
+            }
+        } finally {
+            if (avatarMicAbortRef.current === controller) avatarMicAbortRef.current = null;
+            setAvatarMicStatus('idle');
+        }
+    }, [i18n.language]);
+
+    const handleAvatarMicRecorderStop = useCallback(() => {
+        clearAvatarMicMaxTimer();
+        releaseAvatarMicStream();
+
+        const discard = avatarMicDiscardStopRef.current;
+        const chunks = avatarMicChunksRef.current;
+        const mimeType = avatarMicMimeTypeRef.current || 'application/octet-stream';
+        avatarMicDiscardStopRef.current = false;
+        avatarMicChunksRef.current = [];
+        avatarMicRecorderRef.current = null;
+
+        if (discard) {
+            setAvatarMicStatus('idle');
+            return;
+        }
+
+        const blob = new Blob(chunks, { type: mimeType });
+        if (!blob.size) {
+            setAvatarMicStatus('idle');
+            setAvatarMicErrorKey('avatar.voiceInputNoSpeech');
+            return;
+        }
+
+        void submitAvatarMicAudio(blob, mimeType);
+    }, [clearAvatarMicMaxTimer, releaseAvatarMicStream, submitAvatarMicAudio]);
+
+    const stopAvatarVoiceInput = useCallback((discard = false) => {
+        clearAvatarMicMaxTimer();
+        const recorder = avatarMicRecorderRef.current;
+        if (recorder && recorder.state !== 'inactive') {
+            avatarMicDiscardStopRef.current = discard;
+            try {
+                recorder.stop();
+            } catch {
+                avatarMicRecorderRef.current = null;
+                avatarMicChunksRef.current = [];
+                releaseAvatarMicStream();
+                setAvatarMicStatus('idle');
+                setAvatarMicErrorKey('avatar.voiceInputFailed');
+            }
+            return;
+        }
+
+        releaseAvatarMicStream();
+        avatarMicRecorderRef.current = null;
+        avatarMicChunksRef.current = [];
+        setAvatarMicStatus('idle');
+    }, [clearAvatarMicMaxTimer, releaseAvatarMicStream]);
+
+    const startAvatarVoiceInput = useCallback(async () => {
+        if (
+            typeof window === 'undefined' ||
+            avatarMicStatus !== 'idle' ||
+            avatarMicStarting
+        ) {
+            return;
+        }
+        if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+            setAvatarMicErrorKey('avatar.voiceInputRecordingUnsupported');
+            return;
+        }
+
+        const controller = new AbortController();
+        avatarMicAbortRef.current?.abort();
+        avatarMicAbortRef.current = controller;
+        setAvatarMicStarting(true);
+        setAvatarMicErrorKey(null);
+
+        try {
+            const capabilities = await fetchSpeechCapabilities({ signal: controller.signal });
+            if (capabilities.stt.status !== 'ready') {
+                setAvatarMicErrorKey('avatar.voiceInputServiceUnavailable');
+                return;
+            }
+
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            if (controller.signal.aborted) {
+                stream.getTracks().forEach((track) => track.stop());
+                return;
+            }
+
+            const preferredMimeType = getPreferredAvatarMicMimeType();
+            avatarMicStreamRef.current = stream;
+            const recorder = new MediaRecorder(
+                stream,
+                preferredMimeType ? { mimeType: preferredMimeType } : undefined,
+            );
+            avatarMicRecorderRef.current = recorder;
+            avatarMicChunksRef.current = [];
+            avatarMicMimeTypeRef.current =
+                recorder.mimeType || preferredMimeType || 'application/octet-stream';
+            avatarMicDiscardStopRef.current = false;
+
+            recorder.ondataavailable = (event) => {
+                if (event.data.size > 0) avatarMicChunksRef.current.push(event.data);
+            };
+            recorder.onstop = handleAvatarMicRecorderStop;
+            recorder.onerror = () => {
+                avatarMicDiscardStopRef.current = true;
+                setAvatarMicErrorKey('avatar.voiceInputFailed');
+                stopAvatarVoiceInput(true);
+            };
+            recorder.start();
+            setAvatarMicStatus('recording');
+
+            const maxDurationMs = Math.max(1, capabilities.stt.max_duration_s || 60) * 1000;
+            avatarMicMaxTimerRef.current = setTimeout(() => {
+                stopAvatarVoiceInput();
+            }, maxDurationMs);
+        } catch (err) {
+            if (!isAbortError(err)) {
+                releaseAvatarMicStream();
+                setAvatarMicStatus('idle');
+                setAvatarMicErrorKey(avatarMicErrorKeyFor(err));
+            }
+        } finally {
+            if (avatarMicAbortRef.current === controller) avatarMicAbortRef.current = null;
+            setAvatarMicStarting(false);
+        }
+    }, [
+        avatarMicStarting,
+        avatarMicStatus,
+        handleAvatarMicRecorderStop,
+        releaseAvatarMicStream,
+        stopAvatarVoiceInput,
+    ]);
 
     useEffect(() => () => {
-        try { avatarMicRecognitionRef.current?.stop(); } catch {}
-        const stream = avatarMicStreamRef.current;
-        if (stream) {
-            stream.getTracks().forEach((t) => t.stop());
-            avatarMicStreamRef.current = null;
-        }
-    }, []);
+        avatarMicAbortRef.current?.abort();
+        stopAvatarVoiceInput(true);
+    }, [stopAvatarVoiceInput]);
 
     const handleSend = () => {
         const text = input.trim();
@@ -851,93 +1031,108 @@ const AvatarChatOverlayInner: React.FC = () => {
 
                     {/* Täysleveä pohja: reunat kiinni näyttöön, yläkulmat pyöristetyt */}
                     <div className="avatar-chat-input-dock">
-                        <form
-                            className="avatar-chat-input-bar"
-                            onSubmit={e => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                handleSend();
-                            }}
-                        >
-                            <div className="avatar-chat-input-wrapper">
-                                <input
-                                    ref={inputRef}
-                                    className="avatar-chat-input"
-                                    type="text"
-                                    value={input}
-                                    onChange={e => setInput(e.target.value)}
-                                    placeholder={t('avatar.askQuestion')}
-                                    aria-label={t('avatar.askQuestion')}
-                                    onKeyDownCapture={e => {
-                                        e.nativeEvent?.stopImmediatePropagation?.();
-                                        e.stopPropagation();
-                                    }}
-                                    onKeyUpCapture={e => {
-                                        e.nativeEvent?.stopImmediatePropagation?.();
-                                        e.stopPropagation();
-                                    }}
-                                />
-                            </div>
-                            {canSend && !isDarkMode ? (
-                                <button
-                                    type="submit"
-                                    className="avatar-chat-send-btn"
-                                    title={t('common.send')}
-                                    aria-label={t('avatar.sendMessage')}
-                                    onMouseDown={e => {
-                                        e.preventDefault();
-                                    }}
-                                >
-                                    <svg
-                                        className="avatar-chat-send-icon"
-                                        viewBox="0 0 23 23"
-                                        fill="none"
-                                        xmlns="http://www.w3.org/2000/svg"
-                                        aria-hidden
-                                    >
-                                        <path
-                                            d="M21.563 11.4905C21.5636 11.7466 21.4958 11.9983 21.3666 12.2194C21.2374 12.4406 21.0515 12.6232 20.828 12.7483L5.74112 21.3744C5.52462 21.4972 5.2802 21.5621 5.03134 21.5631C4.80204 21.5619 4.57637 21.5058 4.37316 21.3996C4.16994 21.2934 3.99509 21.1401 3.86319 20.9525C3.73128 20.765 3.64616 20.5486 3.61493 20.3214C3.5837 20.0942 3.60726 19.8629 3.68365 19.6467L6.10949 12.4635C6.1332 12.3933 6.17804 12.3321 6.23787 12.2884C6.29771 12.2446 6.3696 12.2204 6.44371 12.2191H12.9378C13.0363 12.2194 13.1338 12.1993 13.2243 12.1603C13.3148 12.1212 13.3962 12.0639 13.4636 11.9921C13.531 11.9202 13.5829 11.8352 13.6161 11.7425C13.6493 11.6497 13.6631 11.5511 13.6565 11.4528C13.6402 11.2679 13.5547 11.0961 13.4171 10.9716C13.2795 10.8472 13.0999 10.7793 12.9144 10.7816H6.44551C6.37032 10.7816 6.29703 10.758 6.23594 10.7142C6.17485 10.6704 6.12906 10.6085 6.105 10.5372L3.67916 3.35495C3.5826 3.07966 3.5721 2.7815 3.64903 2.5001C3.72596 2.21869 3.88669 1.96735 4.10987 1.77946C4.33305 1.59158 4.60812 1.47604 4.89852 1.44821C5.18892 1.42037 5.48092 1.48156 5.73573 1.62363L20.8298 10.2389C21.052 10.3638 21.237 10.5455 21.3658 10.7655C21.4946 10.9854 21.5627 11.2356 21.563 11.4905Z"
-                                            fill="currentColor"
-                                        />
-                                    </svg>
-                                </button>
-                            ) : null}
-                        </form>
-                        {isDarkMode && canSend ? (
-                            <button
-                                type="button"
-                                className="avatar-chat-dock-send-fab"
-                                title={t('common.send')}
-                                aria-label={t('avatar.sendMessage')}
-                                onClick={(e) => {
+                        <div className="avatar-chat-input-row">
+                            <form
+                                className="avatar-chat-input-bar"
+                                onSubmit={e => {
                                     e.preventDefault();
                                     e.stopPropagation();
                                     handleSend();
                                 }}
                             >
-                                <img
-                                    src={avatarChatSendDarkSvg}
-                                    alt=""
-                                    width={20}
-                                    height={20}
-                                    draggable={false}
-                                    className="avatar-chat-dock-send-fab__icon"
+                                <div className="avatar-chat-input-wrapper">
+                                    <input
+                                        ref={inputRef}
+                                        className="avatar-chat-input"
+                                        type="text"
+                                        value={input}
+                                        onChange={e => setInput(e.target.value)}
+                                        placeholder={t('avatar.askQuestion')}
+                                        aria-label={t('avatar.askQuestion')}
+                                        onKeyDownCapture={e => {
+                                            e.nativeEvent?.stopImmediatePropagation?.();
+                                            e.stopPropagation();
+                                        }}
+                                        onKeyUpCapture={e => {
+                                            e.nativeEvent?.stopImmediatePropagation?.();
+                                            e.stopPropagation();
+                                        }}
+                                    />
+                                </div>
+                                {canSend && !isDarkMode ? (
+                                    <button
+                                        type="submit"
+                                        className="avatar-chat-send-btn"
+                                        title={t('common.send')}
+                                        aria-label={t('avatar.sendMessage')}
+                                        onMouseDown={e => {
+                                            e.preventDefault();
+                                        }}
+                                    >
+                                        <svg
+                                            className="avatar-chat-send-icon"
+                                            viewBox="0 0 23 23"
+                                            fill="none"
+                                            xmlns="http://www.w3.org/2000/svg"
+                                            aria-hidden
+                                        >
+                                            <path
+                                                d="M21.563 11.4905C21.5636 11.7466 21.4958 11.9983 21.3666 12.2194C21.2374 12.4406 21.0515 12.6232 20.828 12.7483L5.74112 21.3744C5.52462 21.4972 5.2802 21.5621 5.03134 21.5631C4.80204 21.5619 4.57637 21.5058 4.37316 21.3996C4.16994 21.2934 3.99509 21.1401 3.86319 20.9525C3.73128 20.765 3.64616 20.5486 3.61493 20.3214C3.5837 20.0942 3.60726 19.8629 3.68365 19.6467L6.10949 12.4635C6.1332 12.3933 6.17804 12.3321 6.23787 12.2884C6.29771 12.2446 6.3696 12.2204 6.44371 12.2191H12.9378C13.0363 12.2194 13.1338 12.1993 13.2243 12.1603C13.3148 12.1212 13.3962 12.0639 13.4636 11.9921C13.531 11.9202 13.5829 11.8352 13.6161 11.7425C13.6493 11.6497 13.6631 11.5511 13.6565 11.4528C13.6402 11.2679 13.5547 11.0961 13.4171 10.9716C13.2795 10.8472 13.0999 10.7793 12.9144 10.7816H6.44551C6.37032 10.7816 6.29703 10.758 6.23594 10.7142C6.17485 10.6704 6.12906 10.6085 6.105 10.5372L3.67916 3.35495C3.5826 3.07966 3.5721 2.7815 3.64903 2.5001C3.72596 2.21869 3.88669 1.96735 4.10987 1.77946C4.33305 1.59158 4.60812 1.47604 4.89852 1.44821C5.18892 1.42037 5.48092 1.48156 5.73573 1.62363L20.8298 10.2389C21.052 10.3638 21.237 10.5455 21.3658 10.7655C21.4946 10.9854 21.5627 11.2356 21.563 11.4905Z"
+                                                fill="currentColor"
+                                            />
+                                        </svg>
+                                    </button>
+                                ) : null}
+                            </form>
+                            {isDarkMode && canSend && !avatarMicRecording && !avatarMicTranscribing && !avatarMicStarting ? (
+                                <button
+                                    type="button"
+                                    className="avatar-chat-dock-send-fab"
+                                    title={t('common.send')}
+                                    aria-label={t('avatar.sendMessage')}
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        handleSend();
+                                    }}
+                                >
+                                    <img
+                                        src={avatarChatSendDarkSvg}
+                                        alt=""
+                                        width={20}
+                                        height={20}
+                                        draggable={false}
+                                        className="avatar-chat-dock-send-fab__icon"
+                                    />
+                                </button>
+                            ) : (
+                                <MicButton
+                                    className="avatar-chat-mic-outside"
+                                    title={avatarMicRecording ? t('avatar.voiceInputListening') : t('avatar.voiceInput')}
+                                    aria-label={avatarMicRecording ? t('avatar.voiceInputListening') : t('avatar.voiceInput')}
+                                    pressed={avatarMicRecording}
+                                    disabled={avatarMicDisabled}
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        if (avatarMicDisabled) return;
+                                        if (avatarMicRecording) stopAvatarVoiceInput();
+                                        else startAvatarVoiceInput();
+                                    }}
                                 />
-                            </button>
-                        ) : (
-                            <MicButton
-                                className="avatar-chat-mic-outside"
-                                title={t('avatar.voiceInput')}
-                                aria-label={t('avatar.voiceInput')}
-                                pressed={avatarMicRecording}
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    if (avatarMicRecording) stopAvatarVoiceInput();
-                                    else startAvatarVoiceInput();
-                                }}
-                            />
-                        )}
+                            )}
+                        </div>
+                        {avatarMicStatusText ? (
+                            <div
+                                className={`avatar-chat-voice-status${
+                                    avatarMicErrorKey ? ' avatar-chat-voice-status--error' : ''
+                                }`}
+                                role={avatarMicErrorKey ? 'alert' : 'status'}
+                                aria-live="polite"
+                            >
+                                {avatarMicStatusText}
+                            </div>
+                        ) : null}
                     </div>
                 </div>
             </div>
