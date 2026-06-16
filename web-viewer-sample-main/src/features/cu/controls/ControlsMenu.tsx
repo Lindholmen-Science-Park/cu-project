@@ -1,14 +1,14 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
-import { CUControlsSearchChipIntent, ControlsMenuCardId } from '../types';
+import { CUControlsSearchChipIntent } from '../types';
 import {
     SEARCH_SUGGESTION_CHIPS,
     SEARCH_CHIP_FIND_SEAT,
     SEARCH_CHIP_FIND_TOILET,
     SEARCH_CHIP_FIND_QUIET,
 } from '../constants';
-import { useVoiceSearch } from '../hooks/useVoiceSearch';
+import { useVoiceSearch, type VoiceSearchErrorCode } from '../hooks/useVoiceSearch';
 import exploreMenuIconUrl from '@icons/main_menu/Explore illu.svg';
 import overviewMenuIconUrl from '@icons/main_menu/Overview.svg';
 import bookmarksMenuIconUrl from '@icons/main_menu/Bookmarks.svg';
@@ -34,6 +34,32 @@ interface ControlsMenuProps {
     onSwitchToDevMode: () => void;
 }
 
+type ControlsVoiceSearchErrorKey =
+    | 'controls.voiceSearchServiceUnavailable'
+    | 'controls.voiceSearchPermissionDenied'
+    | 'controls.voiceSearchNoSpeech'
+    | 'controls.voiceSearchBusy'
+    | 'controls.voiceSearchRecordingUnsupported'
+    | 'controls.voiceSearchFailed';
+
+function controlsVoiceSearchErrorKeyForCode(code: VoiceSearchErrorCode): ControlsVoiceSearchErrorKey {
+    switch (code) {
+        case 'service_unavailable':
+            return 'controls.voiceSearchServiceUnavailable';
+        case 'permission_denied':
+            return 'controls.voiceSearchPermissionDenied';
+        case 'no_speech':
+            return 'controls.voiceSearchNoSpeech';
+        case 'busy':
+            return 'controls.voiceSearchBusy';
+        case 'recording_unsupported':
+            return 'controls.voiceSearchRecordingUnsupported';
+        case 'failed':
+        default:
+            return 'controls.voiceSearchFailed';
+    }
+}
+
 const ControlsMenu: React.FC<ControlsMenuProps> = ({
     onClose,
     onOpenBookmarks,
@@ -54,19 +80,24 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const lastAIResponseText = chat.lastAIResponseText;
     const lastAIResponseIsError = chat.lastAIResponseIsError ?? false;
     const aiTyping = chat.avatarAgentTyping;
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const [searchText, setSearchText] = useState('');
     const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false);
     /** Stays set after chip click until menu closes, another chip is chosen, or seat sheet closes (seat intent). */
     const [activeSearchChipIntent, setActiveSearchChipIntent] = useState<CUControlsSearchChipIntent | null>(null);
     const prevSeatWidgetOpenRef = useRef(false);
-    const [pressedCard, setPressedCard] = useState<ControlsMenuCardId | null>(null);
     const [explorePressedFlash, setExplorePressedFlash] = useState(false);
     const explorePressedFlashTimerRef = useRef<number | null>(null);
     const searchInputRef = useRef<HTMLInputElement>(null);
     const dialogRef = useRef<HTMLDivElement>(null);
 
-    const voiceSearch = useVoiceSearch(setSearchText);
+    const handleVoiceSearchText = useCallback((text: string) => {
+        setSearchText(text);
+        queueMicrotask(() => searchInputRef.current?.focus({ preventScroll: true }));
+    }, []);
+
+    const voiceSearch = useVoiceSearch(handleVoiceSearchText, i18n.language);
+    const cleanupVoiceSearch = voiceSearch.cleanup;
 
     const seatSheetForeground = useSeatSheetForeground();
     useModalAccessibility(dialogRef, { enabled: !seatSheetForeground });
@@ -103,10 +134,10 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [isSearchOverlayOpen, onClose]);
 
-    // Stop voice recognition when search overlay closes
+    // Stop voice recording when search overlay closes
     useEffect(() => {
-        if (!isSearchOverlayOpen) voiceSearch.cleanup();
-    }, [isSearchOverlayOpen, voiceSearch]);
+        if (!isSearchOverlayOpen) cleanupVoiceSearch();
+    }, [cleanupVoiceSearch, isSearchOverlayOpen]);
 
     useEffect(() => {
         return () => {
@@ -138,7 +169,6 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
         setSearchText('');
         setIsSearchOverlayOpen(false);
         setActiveSearchChipIntent(null);
-        setPressedCard(null);
         onClose();
     };
 
@@ -149,7 +179,6 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
         }
         // Do not mirror the chip label into `searchText` — pressed styling uses `activeSearchChipIntent` + filter match.
         setSearchText('');
-        setPressedCard(null);
         setActiveSearchChipIntent(intent);
         if (intent === 'seat') {
             // First-person: keep search + frosted controls visible so the seat
@@ -224,6 +253,19 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     };
 
     const dockSearchHasText = searchText.trim().length > 0;
+    const voiceSearchRecording = voiceSearch.isListening;
+    const voiceSearchTranscribing = voiceSearch.isTranscribing;
+    const voiceSearchDisabled =
+        voiceSearch.isStarting ||
+        voiceSearchTranscribing ||
+        (voiceSearchRecording && !voiceSearch.canStop);
+    const voiceSearchStatusText = voiceSearch.errorCode
+        ? t(controlsVoiceSearchErrorKeyForCode(voiceSearch.errorCode))
+        : voiceSearchRecording
+            ? t('controls.voiceSearchRecording')
+            : voiceSearchTranscribing
+                ? t('controls.voiceSearchTranscribing')
+                : '';
 
     return (
         <div
@@ -603,7 +645,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                             />
                         </form>
                     </div>
-                    {dockSearchHasText ? (
+                    {dockSearchHasText && !voiceSearch.isActive ? (
                         <button
                             type="button"
                             className="cu-controls-menu-search-edge-btn cu-controls-menu-search-send-btn"
@@ -630,49 +672,45 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                     ) : (
                         <MicButton
                             className="cu-controls-menu-search-mic"
-                            title={voiceSearch.isListening
+                            title={voiceSearchRecording
                                 ? t('controls.voiceSearchListening')
-                                : t('controls.voiceSearchHold')}
-                            aria-label={voiceSearch.isListening
+                                : voiceSearchTranscribing
+                                    ? t('controls.voiceSearchTranscribing')
+                                    : t('controls.voiceSearchHold')}
+                            aria-label={voiceSearchRecording
                                 ? t('controls.voiceSearchListening')
-                                : t('controls.voiceSearchHold')}
-                            pressed={voiceSearch.isListening}
-                            onPointerDown={(e) => {
-                                if (e.pointerType === '') return;
+                                : voiceSearchTranscribing
+                                    ? t('controls.voiceSearchTranscribing')
+                                    : t('controls.voiceSearchHold')}
+                            pressed={voiceSearchRecording}
+                            disabled={voiceSearchDisabled}
+                            onMouseDown={(e) => {
                                 e.preventDefault();
-                                e.stopPropagation();
-                                if (!isSearchOverlayOpen) {
-                                    flushSync(() => setIsSearchOverlayOpen(true));
-                                    queueMicrotask(() => voiceSearch.start());
-                                } else {
-                                    voiceSearch.start();
-                                }
-                            }}
-                            onPointerUp={(e) => {
-                                if (e.pointerType === '') return;
-                                e.preventDefault();
-                                e.stopPropagation();
-                                voiceSearch.stop();
-                            }}
-                            onPointerCancel={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                voiceSearch.stop();
                             }}
                             onClick={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
-                                if (e.detail === 0) {
-                                    if (!isSearchOverlayOpen) {
-                                        flushSync(() => setIsSearchOverlayOpen(true));
-                                        queueMicrotask(() => voiceSearch.toggle());
-                                    } else {
-                                        voiceSearch.toggle();
-                                    }
+                                if (voiceSearchDisabled) return;
+                                if (!isSearchOverlayOpen) {
+                                    flushSync(() => setIsSearchOverlayOpen(true));
+                                    queueMicrotask(() => voiceSearch.toggle());
+                                } else {
+                                    voiceSearch.toggle();
                                 }
                             }}
                         />
                     )}
+                    {voiceSearchStatusText ? (
+                        <div
+                            className={`cu-controls-menu-search-voice-status${
+                                voiceSearch.errorCode ? ' cu-controls-menu-search-voice-status--error' : ''
+                            }`}
+                            role={voiceSearch.errorCode ? 'alert' : 'status'}
+                            aria-live="polite"
+                        >
+                            {voiceSearchStatusText}
+                        </div>
+                    ) : null}
                 </div>
             </div>
         </div>

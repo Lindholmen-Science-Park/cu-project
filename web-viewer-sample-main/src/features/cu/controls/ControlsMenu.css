@@ -1048,6 +1048,28 @@
     flex-shrink: 0;
 }
 
+.cu-controls-menu-search-voice-status {
+    position: absolute;
+    left: 28px;
+    right: 28px;
+    bottom: 13px;
+    min-height: 16px;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: rgba(53, 26, 132, 0.78);
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
+
+.cu-controls-menu-search-voice-status--error {
+    color: #991b1b;
+}
+
 @keyframes cu-controls-menu-search-send-in {
     from {
         opacity: 0;
