@@ -72,7 +72,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **NPC avatar interactions** (Saga + Oliv, `chatEnabled`, `avatarPayloadMount`, face-player rotation, chat overlay, data-driven NPCs) → `interactions-avatars.mdc`
 - **Map markers** (bird's eye markers, spawn point teleport, avatar pin clustering, projectable style) → `map-markers.mdc`
 - **CU venue map** (static `venue_map.svg` schematic, restroom pins from Kit xforms, live player arrow, `venueMapConfig` rotation/scale tuning, `younite.venue_map_extension`) → `venue-map.mdc`
-- **CU UI preferences** (`goteverse.cu.userPrefs.v1` blob, `CuUiPrefsContext`, theme/language/text/audio, onboarding vs Settings persist, `languageEverConfirmed`) → `cu-ui-prefs.mdc`
+- **CU UI preferences** (`goteverse.cu.userPrefs.v1` blob, `CuUiPrefsContext`, theme/language/text/audio, two-phase onboarding + `onboardingCompleted`, `languageEverConfirmed`) → `cu-ui-prefs.mdc`
 - **CU bookmarks** (save from POI sheets, `goteverse.cu.bookmarks.v1`, browse/reorder/edit panel, stream thumbnails, directions/teleport; icons `src/icons/bookmarks/`; share via settings export link) → `bookmarks.mdc`
 - **CU settings share** (export/import `?gv=1&cfg=` bundle, UI + world + optional bookmarks, merge/decline rules, share channels) → `cu-settings-share.mdc`
 - **Seated crowd** (~11.5k static sitting characters as a single PointInstancer, crowd_density VariantSet, three red-character pitfalls (GeomSubset under PointInstancer, absolute MDL paths in baked `.usdc`, missing prod-kit MDL deps) with triage decision tree, NavMesh exclusion, per-seat character hide on seat-nav highlight) → `seated-crowd.mdc`

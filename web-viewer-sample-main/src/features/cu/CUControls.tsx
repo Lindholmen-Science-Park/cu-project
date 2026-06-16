@@ -108,6 +108,32 @@ const CUControls: React.FC = () => {
         }
     }, [hideCuChrome]);
 
+    const handleViewToggle = useCallback(() => {
+        const isBirdEye = env.currentCamera === 'bird_eye';
+        const target = isBirdEye ? 'first_person' : 'bird_eye';
+
+        if (!isBirdEye && appUI.sagaWelcomeOnboardingVisible) {
+            appUI.dismissSagaWelcomeOnboarding();
+        }
+
+        if (isBirdEye) {
+            resetPoiRouteOverlay({
+                clearPoiRouteState: nav.clearPoiRouteState,
+                setBirdEyeRoutePoints: ctrl.setBirdEyeRoutePoints,
+            });
+        }
+
+        beginViewTransition({
+            target: target === 'first_person' ? 'firstPerson' : 'birdEye',
+            message: target === 'first_person'
+                ? t('streaming.switchingFirstPerson')
+                : t('streaming.switchingOverview'),
+            onFadeOutComplete: () => {
+                env.handleCameraChange(target);
+            },
+        });
+    }, [env, nav, ctrl, t, appUI]);
+
     if (!stream.streamReady || appUI.isViewer) return null;
 
     const toggleMenu = () => {
@@ -190,28 +216,6 @@ const CUControls: React.FC = () => {
         setIsVenueMapPanelOpen(false);
         setMode('dev');
     };
-
-    const handleViewToggle = useCallback(() => {
-        const isBirdEye = env.currentCamera === 'bird_eye';
-        const target = isBirdEye ? 'first_person' : 'bird_eye';
-
-        if (isBirdEye) {
-            resetPoiRouteOverlay({
-                clearPoiRouteState: nav.clearPoiRouteState,
-                setBirdEyeRoutePoints: ctrl.setBirdEyeRoutePoints,
-            });
-        }
-
-        beginViewTransition({
-            target: target === 'first_person' ? 'firstPerson' : 'birdEye',
-            message: target === 'first_person'
-                ? t('streaming.switchingFirstPerson')
-                : t('streaming.switchingOverview'),
-            onFadeOutComplete: () => {
-                env.handleCameraChange(target);
-            },
-        });
-    }, [env, nav, ctrl, t]);
 
     return (
         <div className={`cu-controls${appUI.streamNavOverlayActive ? ' cu-controls--seat-route-embed' : ''}`}>

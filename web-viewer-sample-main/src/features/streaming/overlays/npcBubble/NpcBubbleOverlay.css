@@ -19,6 +19,29 @@
   bottom: max(96px, env(safe-area-inset-bottom, 0px) + 96px);
 }
 
+.npc-bubble-wrap--saga-welcome {
+  /* Figma welcome panel — bubble aligned to top of 390×165 block at y 679 */
+  top: calc(679 / 844 * 100%);
+  bottom: auto;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: min(390px, 100vw);
+  max-width: min(390px, 100vw);
+  padding: 0 16px;
+  box-sizing: border-box;
+  justify-content: flex-start;
+  align-items: flex-end;
+  pointer-events: auto;
+  /* Above saga-welcome-onboarding (905) so greeting text stays clickable */
+  z-index: 906;
+}
+
+.npc-bubble-wrap--saga-welcome .npc-bubble-body {
+  flex: 1 1 auto;
+  max-width: none;
+}
+
 @keyframes npc-bubble-fade-in {
   from { opacity: 0; transform: translateY(12px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -50,10 +73,9 @@
   max-width: min(360px, 100%);
   width: auto;
   padding: 10px;
-  flex-direction: column;
-  white-space: normal;
+  flex-direction: row;
   align-items: flex-start;
-  gap: 0;
+  gap: 8px;
   border-radius: 12px;
   border: 1px solid rgba(33, 23, 64, 0.30);
   background: var(--Off-white, #F6F6F6);
@@ -65,7 +87,8 @@
 
 .npc-bubble-open {
   display: block;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: none;
@@ -87,10 +110,9 @@
 }
 
 .npc-bubble-text {
-  flex: 0 1 auto;
+  display: block;
   width: 100%;
   min-width: 0;
-  padding-right: 40px;
   margin: 0;
   color: var(--Dark-Purple, #351A84);
   font-family: Lexend, sans-serif;
@@ -100,19 +122,18 @@
   line-height: 130%;
   white-space: pre-line;
   letter-spacing: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .npc-bubble-speaker {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 1;
+  position: static;
+  flex-shrink: 0;
   display: flex;
   width: 28px;
   height: 28px;
   justify-content: center;
   align-items: center;
-  flex-shrink: 0;
   margin: 0;
   padding: 0;
   border-radius: 80px;

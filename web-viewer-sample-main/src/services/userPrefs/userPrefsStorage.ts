@@ -10,6 +10,8 @@ export type CuUserPrefsV1 = {
     language: string;
     /** True after user confirms onboarding or changes language in Settings. */
     languageEverConfirmed: boolean;
+    /** True after saga welcome onboarding is dismissed (phase 2 complete). */
+    onboardingCompleted: boolean;
     textSizePct: number;
     environmentSoundEnabled: boolean;
     soundEffectsEnabled: boolean;
@@ -31,6 +33,7 @@ export const DEFAULT_CU_USER_PREFS: CuUserPrefsV1 = {
     theme: 'light',
     language: 'en',
     languageEverConfirmed: false,
+    onboardingCompleted: false,
     textSizePct: 100,
     environmentSoundEnabled: true,
     soundEffectsEnabled: true,
@@ -85,6 +88,7 @@ function parseUserPrefs(raw: string): CuUserPrefsV1 | null {
             theme: normalizeTheme(parsed.theme),
             language: normalizeLanguage(parsed.language),
             languageEverConfirmed: !!parsed.languageEverConfirmed,
+            onboardingCompleted: !!parsed.onboardingCompleted,
             textSizePct: clampTextSizePct(
                 typeof parsed.textSizePct === 'number' ? parsed.textSizePct : DEFAULT_CU_USER_PREFS.textSizePct,
             ),

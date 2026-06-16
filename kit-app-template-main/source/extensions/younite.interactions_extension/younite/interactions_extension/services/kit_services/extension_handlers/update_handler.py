@@ -119,6 +119,14 @@ class _UpdateHandler:
         except Exception:
             pass
 
+    def _refresh_nearest_proximity(self) -> None:
+        """Push current NPC/icon proximity to the web (client resync)."""
+        try:
+            self._nearest_npc.refresh_dispatch(self._npc_registry)
+            self._nearest_icon.refresh_dispatch(self._icon_registry)
+        except Exception:
+            pass
+
     def _get_player_world_pos(self):
         pls = getattr(self, "_player_location_service", None)
         return pls.get_player_world_position() if pls else None

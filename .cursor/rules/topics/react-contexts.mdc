@@ -220,14 +220,15 @@ See `360-video.mdc` for the full pipeline.
 - `settingsLightMode`, `settingsLanguageId` — derived for controls
 - Setters write through to `goteverse.cu.userPrefs.v1` via `userPrefsStorage.ts`
 - `rehydrateFromStorage()` — apply saved blob after declining a settings share link
+- `confirmOnboardingLanguage`, `markOnboardingCompleted()` — phase 1 / phase 2 onboarding persist hooks
 - `applyFromBundle()` — import UI slice from settings share payload (uses `mergeUiPrefsFromBundle`)
 - Provider mounts between `ChatProvider` and `AppUIProvider`. Persistence/DOM/onboarding
   rules: **`cu-ui-prefs.mdc`**.
 
 ### `AppUIContext` — app-level & seat ceremony
-- `isViewer`, `onboardingVisible`, `onboardingVariant`, settings import dialog
-  (`settingsImportBundle`, `acceptSettingsImport`, `declineSettingsImport`)
-- `handleOnboardingDone`
+- `isViewer`, `onboardingVisible` (phase 1), `sagaWelcomeOnboardingVisible` (phase 2)
+- `handleOnboardingLanguageDone`, `dismissSagaWelcomeOnboarding`
+- Settings import dialog (`settingsImportBundle`, `acceptSettingsImport`, `declineSettingsImport`)
 - `invertTouchLook`, `handleInvertTouchLookToggle`
 - `availableScenes`, `viewportCaptureStatus`
 - Seat ceremony: `seatArrivalCelebrationVisible`, `seatStreamOverlayActive`,

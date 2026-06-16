@@ -17,10 +17,11 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
     const cfg = npc.npcConfig;
     const chatEnabled = cfg.chatEnabled !== false;
     const avatarIconSrc = npcPortraitIconUrl(cfg.avatarId);
+    const greeting =
+        appUI.sagaWelcomeOnboardingVisible && npc.id === 'avatar_saga'
+            ? t('onboarding.sagaGreeting')
+            : t(cfg.greeting || '');
 
-    const greeting = t(cfg.greeting || '');
-
-    // Cancel any in-flight utterance on unmount.
     useEffect(() => {
         return () => {
             ttsControllerRef.current?.cancel();
@@ -49,7 +50,9 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
     }, [chat.interactionActions, cfg, chatEnabled]);
 
     return (
-        <div className={`npc-bubble-wrap${appUI.streamNavOverlayActive ? ' npc-bubble-wrap--automove' : ''}`}>
+        <div className={`npc-bubble-wrap${
+            appUI.streamNavOverlayActive ? ' npc-bubble-wrap--automove' : ''
+        }${appUI.sagaWelcomeOnboardingVisible ? ' npc-bubble-wrap--saga-welcome' : ''}`}>
             <span className="npc-bubble-avatar-wrap" aria-hidden>
                 <img src={avatarIconSrc} alt="" draggable={false} />
             </span>
@@ -88,7 +91,8 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
 const NpcBubbleOverlay: React.FC = () => {
     const ctrl = useControl();
     const stream = useStream();
-    if (ctrl.avatarChatOpen || stream.sceneLoading || !ctrl.nearestNpc) return null;
+    const appUI = useAppUI();
+    if (appUI.onboardingVisible || ctrl.avatarChatOpen || stream.sceneLoading || !ctrl.nearestNpc) return null;
     return <NpcBubbleOverlayInner npc={ctrl.nearestNpc} />;
 };
 

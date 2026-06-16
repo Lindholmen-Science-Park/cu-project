@@ -27,7 +27,7 @@ Run through this **before** writing the code, not after:
 3. **Keyboard reachable** — every interactive element via Tab; arrow keys for listbox/tablist/carousel; `Escape` closes modals and panels.
 4. **Focus visible** — never `outline: none` without a `:focus-visible` replacement. Project default in `src/app/index.css` already handles this.
 5. **ARIA where needed** — `aria-label` for icon-only buttons, `aria-pressed` for toggles, `aria-expanded`/`aria-controls` for disclosures, `aria-modal="true"` for modals, `aria-live="polite"` for status regions, `role="tabpanel"`/`role="tablist"` for tabbed UIs.
-6. **Touch target ≥ 44×44 px** (WCAG 2.5.5 AAA, but our minimum). For tiny visual elements use `border: <n>px solid transparent` + negative margin to expand the hit area without changing layout — see `OnboardingOverlay.css` `.onboarding-dot`.
+6. **Touch target ≥ 44×44 px** (WCAG 2.5.5 AAA, but our minimum). For tiny visual elements use `border: <n>px solid transparent` + negative margin to expand the hit area without changing layout.
 7. **Don't rely on color alone** — pair color with icon, label, or pattern. **Checklist 1.4.1 = Yes** (May 2026 audit): CU controls use non-color cues (`aria-pressed`, switch glyphs, icons + text on chips, active borders) — re-verify when adding new toggle-only or icon-only controls.
 8. **Respect `prefers-reduced-motion`** — `index.css` already disables long animations globally; new bespoke animations should also honour it.
 9. **TTS for any read-aloud content** — see `text-to-speech.mdc`. Voice language must match text language.
@@ -41,7 +41,7 @@ Run through this **before** writing the code, not after:
 | Combobox / listbox dropdown (keyboard nav, roving tabindex, click-away) | `features/cu/controls/LanguageDropdown.tsx`, `EventDropdown.tsx`, `seat-navigate/components/SeatChoiceDropdown.tsx` |
 | Seat route errors + suggestions (3.3.1 / 3.3.3 / 4.1.3) | `SeatFormBody.tsx` — visible `#cu-seat-form-error` (engineering i18n; may not match current nav — product left as-is). Dropdowns only list valid seats. `.sr-only` `seat.formInstructions` only. |
 | POI / restroom / quiet-zone / directions route failures (4.1.3 / 3.3.x) | **Evaluated Partial** — interim only: `RouteErrorAlert.tsx` (`.sr-only`), `navRouteErrorMessages.ts`, `routeErrorByRouteId`; list rows `.sr-only` + `aria-describedby`. **Do not add visible error UI** until design supplies per-case copy; then replace sr-only with approved strings. |
-| Tablist + tabpanel (carousel with arrow keys) | `features/cu/overlays/onboarding/OnboardingOverlay.tsx` |
+| Language card + combobox (phase 1 onboarding) | `features/cu/overlays/onboarding/OnboardingOverlay.tsx` + `LanguageDropdown.tsx` |
 | Tabbed settings panel (all tabs in Tab order; Arrow Left/Right optional) | `features/cu/controls/SettingsPanel.tsx` |
 | Stacked modal: foreground sheet + `inert` background | `useSeatSheetForeground` + `inert` on Controls menu / Settings / People when Find my seat sheet is open (`SeatNavigateWidget`, `ControlsMenu.tsx`, etc.) |
 | Modal: focus restore + Tab trap | `useModalAccessibility` in `features/streaming/hooks/useModalAccessibility.ts` (wraps `useFocusRestore` + `useFocusTrap`) — Settings/People/Controls menu, PoiInfoCard, videobook overlays, restroom/quiet-zone/map-marker sheets, directions panel, seat dock |
@@ -145,7 +145,7 @@ And in the TSX, suppress focus-on-pointer with:
 
 `mousedown` (not `pointerdown`) is the only spec-defined way to skip focus on click. Touch synthesises `mousedown`, so this covers tap and double-tap. Keyboard activation goes through `keydown`, so Enter/Space + Arrow-key navigation still focus the element correctly.
 
-Reference: `OnboardingOverlay.tsx` + `OnboardingOverlay.css` `.onboarding-dot`.
+Reference: `OnboardingOverlay.tsx` + `LanguageDropdown.tsx` (phase 1 CTA uses `ExportShareChannelButton`).
 
 ### 3. Bootstrap reboot leaks through
 

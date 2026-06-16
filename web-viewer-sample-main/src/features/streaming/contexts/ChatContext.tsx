@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../messaging';
 import { aiLanguageFor } from '../../../services/aiLanguage';
@@ -83,6 +83,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     const [avatarAgentTyping, setAvatarAgentTyping] = useState(false);
     const [chatOpenSource, setChatOpenSource] = useState<'npc' | 'search' | null>(null);
     const [sentFromSearchView, setSentFromSearchView] = useState(false);
+    /** Prim hidden for NPC chat — ref survives effect re-runs (e.g. onboarding dismiss). */
+    const hiddenNpcPrimRef = useRef<string | null>(null);
 
     // Register avatarChat.open interaction
     useEffect(() => {
@@ -229,14 +231,18 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         return () => { interactionActions.unregister('video.open'); };
     }, [interactionActions, ctrl.handlePlayVideo, t]);
 
-    // Hide/show avatar prim when chat opens/closes
+    // Hide/show avatar prim when chat opens/closes (NPC path only)
     useEffect(() => {
         if (!stream.streamReady || chatOpenSource !== 'npc') return;
         const primPath = ctrl.avatarChatConfig?.primPath;
         if (!primPath || !ctrl.avatarChatOpen) return;
+        hiddenNpcPrimRef.current = primPath;
         sendMessage('avatarPrim.hide', { primPath });
         return () => {
             sendMessage('avatarPrim.show', { primPath });
+            if (hiddenNpcPrimRef.current === primPath) {
+                hiddenNpcPrimRef.current = null;
+            }
         };
     }, [ctrl.avatarChatOpen, chatOpenSource, ctrl.avatarChatConfig?.primPath, stream.streamReady]);
 
@@ -271,9 +277,14 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
     // Chat handlers
     const handleChatClose = useCallback(() => {
+        const primPath = hiddenNpcPrimRef.current ?? ctrl.avatarChatConfig?.primPath;
+        if (chatOpenSource === 'npc' && primPath && stream.streamReady) {
+            try { sendMessage('avatarPrim.show', { primPath }); } catch {}
+            hiddenNpcPrimRef.current = null;
+        }
         ctrl.setAvatarChatOpen(false);
         setChatOpenSource(null);
-    }, [ctrl.setAvatarChatOpen]);
+    }, [ctrl.setAvatarChatOpen, ctrl.avatarChatConfig?.primPath, chatOpenSource, stream.streamReady]);
 
     const handleChatBack = useMemo(
         () => chatOpenSource === 'search' ? handleChatClose : undefined,

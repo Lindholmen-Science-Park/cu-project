@@ -1,5 +1,5 @@
 ---
-description: CU browser UI preferences — single localStorage blob, CuUiPrefsContext, theme/language/text/audio, onboarding vs settings persistence
+description: CU browser UI preferences — single localStorage blob, CuUiPrefsContext, theme/language/text/audio, two-phase onboarding vs settings persistence
 ---
 
 # CU UI preferences (browser)
@@ -21,6 +21,7 @@ Cross-visit **Control Unit chrome** preferences: theme, language, text size, nar
 | **DOM paint** (theme + font scale on `<html>`) | `web-viewer-sample-main/src/services/userPrefs/userPrefsDom.ts` |
 | **React provider + `useCuUiPrefs()`** | `web-viewer-sample-main/src/features/streaming/contexts/CuUiPrefsContext.tsx` |
 | **Early anti-FOUC** | `web-viewer-sample-main/index.html` inline script + `readThemeForEarlyPaint()` |
+| **Onboarding orchestration** | `web-viewer-sample-main/src/features/streaming/contexts/AppUIContext.tsx` |
 
 `CuUiPrefsProvider` nests **inside** `ChatProvider`, **outside** `AppUIProvider` (`StreamOnlyWindow.tsx`).
 
@@ -29,6 +30,7 @@ Cross-visit **Control Unit chrome** preferences: theme, language, text size, nar
 - `theme`: `light` \| `dark`
 - `language`: `en` \| `sv` \| `fr` \| `es`
 - `languageEverConfirmed`: `true` after onboarding CTA or Settings language change — controls whether saved language is applied on load (avoids English copy with Swedish pre-selected on first visit)
+- `onboardingCompleted`: `true` after saga welcome onboarding (phase 2) is dismissed — skips both onboarding phases on return visits
 - `textSizePct`: 85–115
 - `environmentSoundEnabled`, `soundEffectsEnabled`, `envVolume`
 - `fullScreenNarration`, `narrateTextByDefault` (UI + export only until wired to TTS/ambient engine)
@@ -36,13 +38,32 @@ Cross-visit **Control Unit chrome** preferences: theme, language, text size, nar
 
 Factory defaults: `DEFAULT_CU_USER_PREFS` in `userPrefsStorage.ts`.
 
+## Two-phase CU onboarding
+
+| Phase | UI | Trigger | Persisted on complete |
+|-------|-----|---------|---------------------|
+| **1** | `OnboardingOverlay` — language card + avatar + “Let’s start exploring” CTA | First visit (`!languageEverConfirmed`) | `confirmOnboardingLanguage` → `languageEverConfirmed: true` |
+| **2** | `SagaWelcomeOnboarding` + `NpcBubbleOverlay` (onboarding greeting) at Saga spawn | After phase 1 CTA, or return visit with language confirmed but `!onboardingCompleted` | `dismissSagaWelcomeOnboarding` → `onboardingCompleted: true` |
+
+**Initial visibility** (`resolveInitialOnboarding` in `AppUIContext.tsx`):
+
+- `onboardingCompleted` → skip both phases
+- `languageEverConfirmed && !onboardingCompleted` → skip phase 1, show phase 2
+- otherwise → show phase 1
+
+**Phase 2 dismiss** when user: opens Saga chat, walks away from Saga (after first proximity sync), or opens bird-eye / overview.
+
+**Phase 2 Kit resync**: when phase 2 starts, `AppUIContext` sends `npcProximityRefreshRequest` (immediate + 500 ms retry) so the bubble appears when the player is already inside Saga's radius.
+
+**Saga greeting copy**: phase 2 bubble uses `onboarding.sagaGreeting`; normal proximity bubble + chat use `interactions.avatar_saga.greeting` — see `localization.mdc` / `interactions-avatars.mdc`.
+
 ## Who reads/writes
 
 | Consumer | Pattern |
 |----------|---------|
 | Settings panel, onboarding | `useCuUiPrefs()` setters (write-through to blob) |
 | Settings export | `collectSettingsBundle` reads `uiPrefs` from context or `readUserPrefs()` |
-| Share link accept | `CuUiPrefsContext.applyFromBundle` |
+| Share link accept | `CuUiPrefsContext.applyFromBundle` + `AppUIContext.syncOnboardingFromStoredPrefs` |
 | Share link decline | `CuUiPrefsContext.rehydrateFromStorage()` — **keep** saved blob; do **not** factory-reset |
 | Avatar language switch | `applyCuLanguageChange(..., { confirm: true })` updates blob + dispatches `USER_PREFS_CHANGED_EVENT` |
 | Non-React callers | `readUserPrefs()` / `writeUserPrefs()` only |
@@ -62,8 +83,9 @@ i18next **detection** stays disabled in `i18n/index.ts`; language is driven by `
 
 ## Related topics
 
-- `cu-settings-share.mdc` — export/import bundle includes UI slice from this blob + optional world snapshot
+- `cu-settings-share.mdc` — export/import bundle includes UI slice (incl. `onboardingCompleted`) + optional world snapshot
 - `localization.mdc` — i18n files and AI language mapping
+- `interactions-avatars.mdc` — Saga proximity bubble, dual greeting, chat hide/show
 - `world-state-sync.mdc` — world knobs are **not** in `userPrefs`
-- `react-contexts.mdc` — provider tree including `CuUiPrefsProvider`
+- `react-contexts.mdc` — provider tree including `CuUiPrefsProvider` / `AppUIProvider`
 - `wcag-accessibility.mdc` — text size, language, contrast

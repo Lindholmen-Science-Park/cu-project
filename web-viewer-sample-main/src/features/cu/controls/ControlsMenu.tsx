@@ -186,6 +186,9 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
             closeMenu();
             return;
         }
+        if (appUI.sagaWelcomeOnboardingVisible) {
+            appUI.dismissSagaWelcomeOnboarding();
+        }
         beginViewTransition({
             target: 'birdEye',
             message: t('streaming.switchingOverview'),

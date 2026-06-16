@@ -22,15 +22,15 @@
   },
   "onboarding": {
     "ariaLabel": "Välkomstintroduktion",
-    "slidesAriaLabel": "Introduktionsbilder",
-    "slide": "Bild {{number}}",
     "welcomeHeading": "Välkommen till AccessCity\nGöteborg!",
-    "welcomeBody": "Utforska staden digitalt. Gå runt, prata med virtuella medborgare och få den vägledning du behöver för ett smidigt verkligt besök.",
     "selectLanguage": "Välj ditt språk",
-    "allSet": "Nu är du redo!",
-    "startExploring": "Börja utforska",
     "letsStartExploring": "Börja utforska",
-    "languagePrompt": "Vilket språk föredrar du?"
+    "languagePrompt": "Vilket språk föredrar du?",
+    "howDoINavigate": "Hur navigerar jag?",
+    "takeWelcomeTour": "Ta en välkomsttur",
+    "sagaWelcomeAriaLabel": "Välkomstval med Saga",
+    "sagaWelcomeCtaGroup": "Snabb onboarding",
+    "sagaGreeting": "Välkommen till Scandinavium. Klicka på mig om du behöver hjälp!"
   },
   "settings": {
     "title": "Inställningar",

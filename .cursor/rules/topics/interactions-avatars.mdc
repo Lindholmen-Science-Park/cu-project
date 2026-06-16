@@ -52,7 +52,11 @@ The bottom-sheet speech bubble (greeting + TTS) is driven by the **nearest-NPC p
 - **Web-side**: `NpcBubbleOverlay` component renders a fixed bottom bubble with the nearest NPC's greeting, TTS speaker button, and (when `chatEnabled !== false`) a click-to-open-chat control
 - **Greeting localization**: the `greeting` field in `npcConfig` is an i18n key reference (e.g. `"interactions.avatar_saga.greeting"`). `NpcBubbleOverlay` resolves it via `t(cfg.greeting)` — i18next handles language selection automatically. No per-language `greeting_<lang>` fields are needed.
 - **Only one bubble at a time**: when multiple NPCs are in range, only the closest one's bubble is shown
-- **Hidden when**: avatar chat is open, scene is loading, seat arrival celebration is active
+- **Hidden when**: avatar chat is open, scene is loading, phase 1 onboarding visible, seat/POI arrival celebration (`SharedOverlayLayer` unmounts overlays)
+- **Phase 2 onboarding**: `NpcBubbleOverlay` uses `onboarding.sagaGreeting` when `sagaWelcomeOnboardingVisible && npc.id === 'avatar_saga'`; positions via `.npc-bubble-wrap--saga-welcome` (z-index above `SagaWelcomeOnboarding` panel). Bubble-slot spacer in `SagaWelcomeOnboarding` must stay `pointer-events: none` so greeting clicks open chat.
+- **Dual greeting**: normal play + chat → `interactions.avatar_saga.greeting` (`"Welcome to Scandinavium\nHow can I help?"`); onboarding phase 2 → `onboarding.sagaGreeting`. See `localization.mdc`.
+- **Chat open/close**: web sends `avatarPrim.hide` / `avatarPrim.show` for NPC chat (`ChatContext`, `chatOpenSource === 'npc'`). Explicit restore on `handleChatClose` + effect cleanup.
+- **Phase 2 proximity resync**: web → Kit `npcProximityRefreshRequest` when phase 2 starts (`AppUIContext`) so bubble appears if player is already in radius.
 
 ### `chatEnabled` (greeting-only NPCs)
 

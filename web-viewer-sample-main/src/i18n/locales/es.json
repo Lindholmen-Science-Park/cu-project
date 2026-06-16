@@ -22,15 +22,15 @@
   },
   "onboarding": {
     "ariaLabel": "Introducción de bienvenida",
-    "slidesAriaLabel": "Diapositivas de introducción",
-    "slide": "Diapositiva {{number}}",
     "welcomeHeading": "Bienvenido a AccessCity\n¡Gotemburgo!",
-    "welcomeBody": "Explora la ciudad digitalmente. Pasea, habla con ciudadanos virtuales y obtén la orientación que necesitas para una visita presencial sin contratiempos.",
     "selectLanguage": "Selecciona tu idioma",
-    "allSet": "¡Todo listo!",
-    "startExploring": "Empezar a explorar",
     "letsStartExploring": "Empecemos a explorar",
-    "languagePrompt": "¿Qué idioma prefieres?"
+    "languagePrompt": "¿Qué idioma prefieres?",
+    "howDoINavigate": "¿Cómo navego?",
+    "takeWelcomeTour": "Hacer tour de bienvenida",
+    "sagaWelcomeAriaLabel": "Opciones de bienvenida con Saga",
+    "sagaWelcomeCtaGroup": "Acciones rápidas de bienvenida",
+    "sagaGreeting": "Bienvenido a Scandinavium. ¡Haz clic en mí si necesitas ayuda!"
   },
   "settings": {
     "title": "Ajustes",

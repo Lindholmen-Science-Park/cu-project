@@ -56,6 +56,8 @@ class _InteractionEventHandler:
             _observe("devLocaleJsonWrite", self._on_dev_locale_json_write)
             _observe("devAvatarAnimationPlay", self._on_dev_avatar_animation_play)
             _observe("scene.loaded", self._on_scene_loaded_retry_config)
+            _observe("ui.ready", self._on_proximity_resync)
+            _observe("npcProximityRefreshRequest", self._on_proximity_resync)
         except Exception as e:
             print(f"[interactions] subscribe failed: {e}")
 
@@ -82,6 +84,12 @@ class _InteractionEventHandler:
         # (stage_core and ui.ready both dispatch scene.loaded more than once).
         try:
             self._try_reload_config(force=False)
+        except Exception:
+            pass
+
+    def _on_proximity_resync(self, _evt=None) -> None:
+        try:
+            self._refresh_nearest_proximity()
         except Exception:
             pass
 

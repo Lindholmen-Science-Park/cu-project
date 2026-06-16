@@ -44,6 +44,7 @@ export function collectSettingsBundle(options: CollectSettingsBundleOptions): Se
         bundle.playbackSpeedIndex = ui.playbackSpeedIndex;
         bundle.mediaMuted = ui.mediaMuted;
         bundle.mediaCaptionsOn = ui.mediaCaptionsOn;
+        bundle.onboardingCompleted = ui.onboardingCompleted;
         bundle.world = options.world;
     }
     if (options.includeBookmarks) {

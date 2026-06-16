@@ -73,6 +73,16 @@ class NearestEntityTracker:
             self._dispatch(None)
         self._coin_visibility_last.clear()
 
+    def refresh_dispatch(self, registry: dict) -> None:
+        """Re-run proximity and dispatch current nearest (even if unchanged).
+
+        Used when the web client connects or finishes onboarding while the
+        player is already inside a trigger — :meth:`update` alone would skip
+        dispatch because ``nearest_id == _last_nearest_id``.
+        """
+        self._last_nearest_id = ""
+        self.update(registry)
+
     def update(self, registry: dict) -> None:
         coin_vis_pending: list = []
 
