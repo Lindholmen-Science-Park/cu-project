@@ -13,26 +13,6 @@ IF NOT "%~1"=="" (
 )
 echo.
 
-REM Step 0: Check if Ollama is running (non-blocking)
-echo Step 0: Checking Ollama service...
-curl -s http://localhost:11434/api/tags >nul 2>&1
-if %ERRORLEVEL% neq 0 (
-    echo WARNING: Ollama does not appear to be running!
-    echo.
-    echo The app will start, but AI chat features will not work.
-    echo.
-    echo To enable AI chat:
-    echo   1. Install Ollama from https://ollama.ai
-    echo   2. Start Ollama (it runs as a service after installation)
-    echo   3. Train your model: starttraining.bat ollama llama3.1
-    echo.
-    echo Continuing with app startup...
-    echo.
-) else (
-    echo SUCCESS: Ollama is running - AI chat will be available
-)
-echo.
-
 REM Load credentials from .env (kept out of version control)
 if exist "%~dp0.env" (
     for /f "usebackq tokens=1,* delims==" %%A in ("%~dp0.env") do (
