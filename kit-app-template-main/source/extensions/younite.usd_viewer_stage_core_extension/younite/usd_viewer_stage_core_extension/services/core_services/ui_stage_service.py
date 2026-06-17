@@ -95,7 +95,7 @@ class UiStageService:
                 ed.dispatch_event("loading.phase", payload)
                 if phase != self._last_dispatched_loading_phase:
                     self._last_dispatched_loading_phase = phase
-                    print(f"[ui_stage] ui.ready received — dispatched loading.phase: {phase}")
+                print(f"[ui_stage] ui.ready received — dispatched loading.phase: {phase} ({message})")
             except Exception:
                 pass
 

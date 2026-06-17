@@ -466,7 +466,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         <dl className="cu-settings-about-list">
                                             <div className="cu-settings-about-row">
                                                 <dt className="cu-settings-about-dt">{t('settings.version')}</dt>
-                                                <dd className="cu-settings-about-dd">0.1</dd>
+                                                <dd className="cu-settings-about-dd">0.1.1</dd>
                                             </div>
                                         </dl>
                                     </div>
