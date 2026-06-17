@@ -57,15 +57,28 @@ Setting `"interactionType": "npc"` in `interactions/engine.json` enables NPC-spe
 
 The bottom-sheet speech bubble (greeting + TTS) is driven by the **nearest-NPC proximity system**, not by 3D projection:
 
-- **Kit-side**: `_update_nearest_npc()` iterates `_npc_registry`, computes player distance to each NPC, picks the nearest one within its `radiusMeters`, dispatches `npcNearestUpdate` only when the nearest NPC changes (different id or in/out of range)
-- **Web-side**: `NpcBubbleOverlay` component renders a fixed bottom bubble with the nearest NPC's greeting, TTS speaker button, and (when `chatEnabled !== false`) a click-to-open-chat control
+- **Kit-side**: `NearestEntityTracker` (`nearest_entity_tracker.py`) — each frame (including **during point-click auto-move**) iterates `_npc_registry`, computes player distance to each NPC prim, picks the nearest within `radiusMeters`, dispatches `npcNearestUpdate` only when the nearest id **changes**. `refresh_dispatch()` resets state and re-evaluates; if no NPC is in range it **always** dispatches `nearest: null` (so the web cannot keep a stale Saga entry after resync).
+- **Web-side**: `NpcBubbleOverlay` renders a fixed bottom bubble with the nearest NPC's greeting, TTS speaker button, and (when `chatEnabled !== false`) click-to-open-chat.
 - **Greeting localization**: the `greeting` field in `npcConfig` is an i18n key reference (e.g. `"interactions.avatar_saga.greeting"`). `NpcBubbleOverlay` resolves it via `t(cfg.greeting)` — i18next handles language selection automatically. No per-language `greeting_<lang>` fields are needed.
 - **Only one bubble at a time**: when multiple NPCs are in range, only the closest one's bubble is shown
 - **Hidden when**: avatar chat is open, scene is loading, phase 1 onboarding visible, seat/POI arrival celebration (`SharedOverlayLayer` unmounts overlays)
 - **Phase 2 onboarding**: `NpcBubbleOverlay` uses `onboarding.sagaGreeting` when `sagaWelcomeOnboardingVisible && npc.id === 'avatar_saga'`; positions via `.npc-bubble-wrap--saga-welcome` (z-index above `SagaWelcomeOnboarding` panel). Bubble-slot spacer in `SagaWelcomeOnboarding` must stay `pointer-events: none` so greeting clicks open chat.
 - **Dual greeting**: normal play + chat → `interactions.avatar_saga.greeting` (`"Welcome to Scandinavium\nHow can I help?"`); onboarding phase 2 → `onboarding.sagaGreeting`. See `localization.mdc`.
 - **Chat open/close**: web sends `avatarPrim.hide` / `avatarPrim.show` for NPC chat (`ChatContext`, `chatOpenSource === 'npc'`). Explicit restore on `handleChatClose` + effect cleanup.
-- **Phase 2 proximity resync**: web → Kit `npcProximityRefreshRequest` when phase 2 starts (`AppUIContext`) so bubble appears if player is already in radius.
+- **Phase 2 proximity resync**: web → Kit `npcProximityRefreshRequest` when phase 2 starts (`AppUIContext`, immediate + 500 ms retry) and when the scene becomes ready (`useStreamConnection.ts` on `scene.loaded` / `loading.phase: ready`). Kit handlers: `ui.ready`, `younite.player.ready`, `scene.loaded`, config apply — all call `_sync_proximity_after_world_ready()` (`event_handler.py` / `config_handler.py`).
+
+### Nearest-NPC proximity lifecycle (Kit)
+
+| Trigger | What runs |
+|---------|-----------|
+| Every `GLOBAL_EVENT_UPDATE` | `NearestEntityTracker.update()` for NPC + icon registries — **before** the auto-move early return so leave-zone clears while walking |
+| Auto-move start (no `preserveOverlays`) | `_clear_interaction_state()` → `clear_and_dispatch()` sends `nearest: null` once |
+| `refresh_dispatch()` / `_sync_proximity_after_world_ready()` | Force re-evaluate; push current nearest or explicit `null` |
+| Player pose | `_get_player_world_pos()` lazy-binds `PlayerLocationService` if interactions started before `player_core` |
+
+**Spawn already inside radius:** first `update()` may run before config/player pose/client are ready; resync on `scene.loaded` + `npcProximityRefreshRequest` recovers. **Do not** gate `nearest_npc.update` behind the auto-move return — that was the root cause of onboarding welcome UI sticking after click-to-move away from Saga.
+
+See `onboarding-nav-tour.mdc` § Phase 2 proximity & leave-zone.
 
 ### `chatEnabled` (greeting-only NPCs)
 
@@ -277,7 +290,9 @@ This is handled by `ApproachService` in the interactions extension — see `.cur
 | `avatars_layer.usda` | Avatar Xform placements (payload + Collider from `npcConfig.avatarAsset` at runtime) |
 | `source/data/Assets/Avatars/` | Avatar models (`.usda`) and portrait images |
 | `vite.config.ts` | `@kit-avatars` alias for image serving |
-| `projection_service.py` | `is_collider_visible()` — 8-corner NDC frustum check for pointer visibility |
+| `nearest_entity_tracker.py` | `NearestEntityTracker` — per-frame + `refresh_dispatch()` for `npcNearestUpdate` / `iconNearestUpdate` |
+| `extension_handlers/update_handler.py` | Per-frame loop; NPC/icon proximity **before** auto-move early return |
+| `extension_handlers/event_handler.py` | `_sync_proximity_after_world_ready` on `scene.loaded`, `younite.player.ready`, `ui.ready`, `npcProximityRefreshRequest` |
 
 ## Related
 

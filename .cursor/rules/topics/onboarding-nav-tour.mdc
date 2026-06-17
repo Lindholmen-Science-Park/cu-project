@@ -25,7 +25,23 @@ Both phases are gated in `CuViewLayer.tsx` and only render once `stream.streamRe
 
 - **Phase 1** (`OnboardingOverlay`) sets language via `useCuUiPrefs` with `{ persist: false }` until confirmed; `useCuModalBackgroundInert(true)` traps the background.
 - **Phase 2** (`SagaWelcomeOnboarding`) renders a bubble-slot spacer (kept `pointer-events: none` so the Saga greeting bubble behind it stays clickable — see `interactions-avatars.mdc`) plus two CTAs; only "How do I navigate?" is wired, the second is a disabled placeholder.
-- **Phase 2 auto-dismiss** (`dismissSagaWelcomeOnboarding`) fires when: the Saga chat opens (`avatarChatOpen` and not `suppressWelcomeDismiss`), the camera switches to `bird_eye`, or the player walks out of Saga proximity after having been in range. The tour itself suppresses these via `navTour.inTour` / `suppressWelcomeDismiss`.
+- **Phase 2 auto-dismiss** (`dismissSagaWelcomeOnboarding`) fires when: the Saga chat opens (`avatarChatOpen` and not `suppressWelcomeDismiss`), the camera switches to `bird_eye`, or the player **leaves Saga proximity after having been in range** (greeting bubble + CTA row hide together). The tour itself suppresses dismiss via `navTour.inTour` / `suppressWelcomeDismiss`.
+
+### Phase 2 proximity & leave-zone (web + Kit)
+
+Phase 2 shares the **nearest-NPC** pipeline with the normal greeting bubble (`npcNearestUpdate` → `ctrl.nearestNpc` → `NpcBubbleOverlay` + `CuViewLayer`).
+
+| Piece | Role |
+|-------|------|
+| `NpcBubbleOverlay` | Onboarding copy when `sagaWelcomeOnboardingVisible && npc.id === 'avatar_saga'` (`onboarding.sagaGreeting`); hidden when `nearestNpc` clears |
+| `SagaWelcomeOnboarding` | CTA row only; bubble-slot spacer stays `pointer-events: none` so the bubble behind stays clickable |
+| `CuViewLayer` `hadSagaProximityRef` | Set `true` once `nearestNpc.id === 'avatar_saga'`; **auto-dismiss** when proximity later clears (avoids dismiss before first Kit sync at spawn) |
+
+**Startup at spawn (inside Saga radius):** Kit must push `npcNearestUpdate` even when the player never *enters* the zone mid-session. Resync hooks: `younite.player.ready`, `scene.loaded`, config apply (`_sync_proximity_after_world_ready`), `ui.ready`, `npcProximityRefreshRequest`. Web also sends `npcProximityRefreshRequest` on `scene.loaded` / `loading.phase: ready` (`useStreamConnection.ts`). See `interactions-avatars.mdc` § Nearest-NPC proximity lifecycle.
+
+**Leave zone while walking away:** `NearestEntityTracker.update()` runs **during** point-click auto-move (before the auto-move early return in `update_handler.py`). Otherwise `npcNearestUpdate` would never clear mid-walk and phase 2 UI would stick. `refresh_dispatch()` always pushes `nearest: null` when out of range after a resync.
+
+**Phase 2 Kit resync on panel open:** `AppUIContext` sends `npcProximityRefreshRequest` when `sagaWelcomeOnboardingVisible` becomes true (immediate + 500 ms retry). See also `cu-ui-prefs.mdc`.
 
 ---
 
@@ -92,7 +108,7 @@ The tour reuses existing services — no Kit-side nav-tour code:
 | `navmeshRouteStop` | Stop the player route on arrival / finish |
 | `younite.pick.request` (`intent: navTourProbe`) | Center-ray probe to detect Saga during the look step |
 | `playerFaceWorldXZ` | Turn the player to face Saga on arrival |
-| `npcProximityRefreshRequest` / `npcMarkers.show` | Resync Saga bubble + pins after teleports |
+| `npcProximityRefreshRequest` / `npcMarkers.show` | Resync Saga bubble + pins after teleports; also on phase 2 open (`AppUIContext`) and after scene ready (`useStreamConnection.ts` → Kit `refresh_dispatch`) |
 
 ---
 
@@ -126,7 +142,8 @@ All copy is `onboarding.*` / `onboarding.navTour.*` i18n keys (EN/SV/FR/ES). Ste
 | `streaming/hooks/eventHandlers/interactionHandlers.ts` | Calls pick-probe / look-advance dispatchers |
 | `streaming/hooks/eventHandlers/navigationHandlers.ts` | Calls auto-move / arrival dispatchers |
 | `streaming/contexts/ChatContext.tsx` | `tryConsumeNavTourSagaClick` in `avatarChat.open` |
-| `streaming/CuViewLayer.tsx` | Mounts overlays + phase gating |
+| `streaming/CuViewLayer.tsx` | Mounts overlays + phase gating + `hadSagaProximityRef` leave-zone dismiss |
+| `streaming/hooks/useStreamConnection.ts` | `npcProximityRefreshRequest` on `scene.loaded` / `loading.phase: ready` |
 | `streaming/StreamOnlyWindow.tsx` | Mounts `NavTourProvider` |
 | `icons/onboarding/nav-tour/` | Step GIFs + `navTourAnimations.ts` |
 

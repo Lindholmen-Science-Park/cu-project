@@ -79,9 +79,15 @@ class NearestEntityTracker:
         Used when the web client connects or finishes onboarding while the
         player is already inside a trigger — :meth:`update` alone would skip
         dispatch because ``nearest_id == _last_nearest_id``.
+
+        After reset, if the player is out of range :meth:`update` may leave
+        ``_last_nearest_id`` empty without dispatching; push ``nearest: null``
+        explicitly so the web clears stale state.
         """
         self._last_nearest_id = ""
         self.update(registry)
+        if not self._last_nearest_id:
+            self._dispatch(None)
 
     def update(self, registry: dict) -> None:
         coin_vis_pending: list = []

@@ -84,6 +84,10 @@ class _ConfigHandler:
             print(f"[interactions] avatar idle loop schedule failed: {e}")
 
         self._sync_to_web()
+        try:
+            self._sync_proximity_after_world_ready()
+        except Exception:
+            pass
 
     def _sync_to_web(self) -> None:
         try:
