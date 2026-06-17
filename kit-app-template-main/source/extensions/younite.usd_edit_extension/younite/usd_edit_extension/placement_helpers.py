@@ -65,12 +65,28 @@ def gf_rotation_from_extracted_matrix3d(m3):
     return Gf.Rotation(Gf.Quatd(qw, Gf.Vec3d(qx, qy, qz)))
 
 
+def euler_xyz_deg_from_quat(qw, qx, qy, qz) -> list:
+    """Quaternion ``(w, x, y, z)`` → rotateXYZ Euler degrees (matches ``xformOp:rotateXYZ``)."""
+    from pxr import Gf
+
+    rotation = Gf.Rotation(
+        Gf.Quatd(float(qw), Gf.Vec3d(float(qx), float(qy), float(qz)))
+    )
+    angles = rotation.Decompose(
+        Gf.Vec3d(1, 0, 0),
+        Gf.Vec3d(0, 1, 0),
+        Gf.Vec3d(0, 0, 1),
+    )
+    return [jf(float(angles[0])), jf(float(angles[1])), jf(float(angles[2]))]
+
+
 def read_cms_placement_from_prim(prim) -> dict:
     """Build horseshow ``placement`` fields from local xform ops (not world matrix)."""
     from pxr import UsdGeom
 
     position = None
     rotation = None
+    single_axis = {"x": None, "y": None, "z": None}
     offset = [0.0, 0.0, 0.0]
 
     if not (prim and prim.IsValid()):
@@ -97,6 +113,34 @@ def read_cms_placement_from_prim(prim) -> dict:
             if ":spin" in op_name.lower():
                 continue
             rotation = [jf(float(val[0])), jf(float(val[1])), jf(float(val[2]))]
+        elif op_type == UsdGeom.XformOp.TypeOrient:
+            # Avatars/Composer-placed prims store rotation as a quaternion
+            # (xformOp:orient) rather than rotateXYZ. Convert so the copied
+            # placement carries the real facing instead of dropping to zero.
+            if ":spin" in op_name.lower():
+                continue
+            try:
+                qw = float(val.GetReal())
+                imag = val.GetImaginary()
+                rotation = euler_xyz_deg_from_quat(qw, imag[0], imag[1], imag[2])
+            except Exception:
+                pass
+        elif op_type == UsdGeom.XformOp.TypeRotateX:
+            if ":spin" not in op_name.lower():
+                single_axis["x"] = jf(float(val))
+        elif op_type == UsdGeom.XformOp.TypeRotateY:
+            if ":spin" not in op_name.lower():
+                single_axis["y"] = jf(float(val))
+        elif op_type == UsdGeom.XformOp.TypeRotateZ:
+            if ":spin" not in op_name.lower():
+                single_axis["z"] = jf(float(val))
+
+    if rotation is None and any(v is not None for v in single_axis.values()):
+        rotation = [
+            single_axis["x"] or 0.0,
+            single_axis["y"] or 0.0,
+            single_axis["z"] or 0.0,
+        ]
 
     if position is None:
         try:

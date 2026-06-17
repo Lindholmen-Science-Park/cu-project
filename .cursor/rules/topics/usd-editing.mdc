@@ -124,7 +124,7 @@ Markers are empty `UsdGeom.Xform` prims used as location/reference points (spawn
 #### Leaf marker detection
 `MarkerService.find_leaf_markers()` scans direct children of `/World` that are `UsdGeom.Xform` (but not `Mesh` or `Camera`) and have **no children** — matching the pattern in `restroom_layer.usda`, `player_spawnpoints_layer.usda`, etc.
 
-It also includes **NPC avatar anchors** (`/World/Saga`, `/World/Oliv`, …) listed in `interactions/engine.json` (`npcConfig.avatarAsset`). Those prims gain payload + Collider children at runtime (like iconGroups) and are skipped by the plain leaf scan even though their authored `xformOp:translate` / `xformOp:orient` on `avatars_layer.usda` are the editable anchor pose. With **Show Markers** on, avatar meshes are hidden via the Payload Orchestrator so the green dot + direction arrow stay visible.
+It also includes **NPC avatar anchors** (`/World/Saga`, `/World/Oliv`, …) listed in `interactions/engine.json` (`npcConfig.avatarAsset`). Those prims gain payload + Collider children at runtime (like iconGroups) and are skipped by the plain leaf scan even though their authored `xformOp:translate` / `xformOp:rotateXYZ` on `avatars_layer.usda` are the editable anchor pose. With **Show Markers** on, avatar meshes are hidden via the Payload Orchestrator so the green dot + direction arrow stay visible.
 
 **Direction arrow convention:** spawn/leaf markers use USD default **−Z** as forward. Avatar anchors use **anchor +Z** — the scene xform rotation you author in `avatars_layer.usda`. For standard Saga-style wrappers the runtime mesh faces that same axis (skel **−Y** = anchor **+Z**).
 
@@ -146,14 +146,18 @@ It also scans **leaf Xforms under `/World/NavShortcuts`** (elevator floor points
 
 #### Rotation nudge (all markers)
 
-The Markers panel X/Y/Z rotation buttons apply to **every** marker type — spawn points, exits, nav shortcuts, avatar anchors, newly placed markers, etc. Behaviour depends on how the prim stores rotation (not on marker category):
+The Markers panel X/Y/Z rotation buttons apply to **every** marker type — spawn points, exits, nav shortcuts, avatar anchors, newly placed markers, etc. The **nudge behaviour** depends on how the prim stores rotation (not on marker category):
 
-| Storage | Examples | Nudge behaviour | Direction arrow |
-|---|---|---|---|
-| `xformOp:rotateXYZ` | Spawn points, most leaf markers, newly placed markers | Add delta to the op's `(X, Y, Z)` degrees | Local **−Z** (USD default forward) |
-| `xformOp:orient` | Avatar anchors, any orient-authored Xform | Incremental quaternion axis nudge — world X pitch, world Y yaw, local Z roll; avoids euler round-trip corruption | **−Z** by default; **+Z** only for NPC anchors listed in `engine.json` (`npcConfig.avatarAsset`) |
+| Storage | Examples | Nudge behaviour |
+|---|---|---|
+| `xformOp:rotateXYZ` | Spawn points, most leaf markers, newly placed markers, **avatar anchors** (Saga, Oliv) | Add delta to the op's `(X, Y, Z)` degrees |
+| `xformOp:orient` | Any legacy orient-authored Xform | Incremental quaternion axis nudge — world X pitch, world Y yaw, local Z roll; avoids euler round-trip corruption |
 
-**Panel Euler vs arrow:** for `orient` markers the panel shows a decomposed `(rotX, rotY, rotZ)` triple for convenience. That triple is **not unique** — X/Z may jump ±180° when you nudge Y even though the gold arrow moves correctly. Trust the **arrow direction**, not the X number, when placing facing.
+Avatar anchors were migrated from `orient` to `rotateXYZ` (see `interactions-avatars.mdc` § Face-player rotation), so editing Saga/Oliv now uses the stable Euler-delta path.
+
+**Direction arrow (forward sign) is independent of the op.** `_forward_local_z_for_marker` returns local **+Z** for prims tagged `isAvatarAnchor` (NPC anchors from `engine.json` `npcConfig.avatarAsset`) and local **−Z** (USD default forward) for everything else; `_compute_world_forward` then uses the composed `ComputeLocalToWorldTransform`, so both `rotateXYZ` and `orient` markers get a correct arrow.
+
+**Panel Euler vs arrow:** for `orient` markers the panel shows a decomposed `(rotX, rotY, rotZ)` triple for convenience. That triple is **not unique** — X/Z may jump ±180° when you nudge Y even though the gold arrow moves correctly. Trust the **arrow direction**, not the X number, when placing facing. (`rotateXYZ` markers, including the migrated avatars, don't have this ambiguity.)
 
 **Arrow source of truth:** the arrow always reads the marker Xform's composed rotation (`ComputeLocalToWorldTransform` × local ±Z). It never samples payload meshes or runtime children.
 
@@ -210,7 +214,7 @@ Mutually exclusive with USD Edit mode (opening one closes the other).
 | Function | Purpose |
 |---|---|
 | `build_placement_clipboard_json(prim, …)` | CMS `placement` (geo) or full diagnostic bundle |
-| `read_cms_placement_from_prim(prim)` | Horseshow `placement` block from xform ops |
+| `read_cms_placement_from_prim(prim)` | `placement` block from local xform ops. Reads rotation from `xformOp:rotateXYZ`, `xformOp:orient` (quaternion → Euler XYZ via `euler_xyz_deg_from_quat`), or single-axis `rotateX/Y/Z`, so quaternion-authored prims (Composer-placed) keep their `rotationEulerDeg` instead of dropping to zero. `:spin` ops ignored. |
 | `read_local_xform_ops(prim)` | Panel `{x,y,z,rotX,rotY,rotZ}` from composed ops |
 | `show_facing_direction_line(stage, path, prim)` | Yellow arrow on session layer |
 | `clear_facing_direction_line(stage, path)` | Remove arrow prim |

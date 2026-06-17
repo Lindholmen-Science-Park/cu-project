@@ -9,13 +9,13 @@ description: Saga player avatar USD asset — Blender export, Y-up wrapper, Skel
 ## Where it lives
 
 - **Wrapper**: `kit-app-template-main/source/data/Assets/Avatars/Saga.usda` → payloads `Saga/saga_20260611.usd` (Blender 5.1.2 export, Mixamo rig).
-- **Scene anchor**: `source/data/scenes/sublayers/avatars_layer.usda` → `def Xform "Saga"` (placement only). **`Saga.usda`** is session-payload’d at runtime when `avatar_saga` loads (`npcConfig.avatarAsset` + `avatarPayloadMount: "AvatarModel"` in `engine.json`), same pattern as Oliv — see `interactions-avatars.mdc`.
+- **Scene anchor**: `source/data/scenes/sublayers/avatars_layer.usda` → `def Xform "Saga"` (placement only), authored as `translate` + `double3 xformOp:rotateXYZ` + `scale` (same form as `PlayerSpawnPoint_*`; the face-player `RotationService` writes the Y component). **`Saga.usda`** is session-payload’d at runtime when `avatar_saga` loads (`npcConfig.avatarAsset` + `avatarPayloadMount: "AvatarModel"` in `engine.json`), same pattern as Oliv — see `interactions-avatars.mdc`.
 - **Legacy**: `Red.usda` (RPM / inline SkelAnimation time samples) remains in-repo as an unused fallback; not referenced by `engine.json`.
 
 ## Structure (runtime)
 
-- **Wrapper** — standard Blender import pattern (**−90° X** + **scale 100**, `metersPerUnit = 0.01`). Full rationale (payload compose, Blender `world` −90°, +Z facing) → **`avatar-blender-wrapper.mdc`**.
-- **Facing**: body forward = scene anchor **+Z** (yaw with `avatars_layer` Xform; no `180°` wrapper, no `npcSpawnForwardLocalZ: -1`).
+- **Wrapper** — standard Blender import pattern (**−90° X** + **scale 100** only, `metersPerUnit = 0.01`). Full rationale (payload compose, Blender `world` −90°, +Z facing) → **`avatar-blender-wrapper.mdc`**.
+- **Facing**: body forward = scene anchor **+Z** (yaw with `avatars_layer` Xform). Saga's export already faces +Z, so it needs **no** facing correction — no `180°` in the wrapper, **no** `avatarMountRotateYDeg`, no `npcSpawnForwardLocalZ`. A new Saga-structured rig that comes in facing **backward** sets **`avatarMountRotateYDeg: 180`** in `engine.json`; Kit then rotates only the mounted mesh (session `AvatarModel` mount), leaving spawn/face-player on the anchor +Z. See `avatar-blender-wrapper.mdc` § Why the wrapper.
 - **Rig**: `SkelRoot` `/world/saga_tpose` with default `skel:animationSource` → idle clip. Playable clips are payload’d under `/world` from `Saga/SubUSDs/`:
   - `saga_idle_frame_349_total` (1–349 @ 30 fps)
   - `saga_waving_frame_30_total` (1–30 @ 30 fps)
