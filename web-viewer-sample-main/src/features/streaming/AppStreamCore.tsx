@@ -69,6 +69,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     onPoiArrivalDismiss,
     invertTouchLook = false,
     usdEditIntent = null,
+    copyLocationCoordinatesIntent = null,
     vertexDragActive = false,
 }) => {
     const { t } = useTranslation();
@@ -424,6 +425,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         activeFixedCamera,
         invertTouchLook,
         usdEditIntent,
+        copyLocationCoordinatesIntent,
         vertexDragActive,
     });
 

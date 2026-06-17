@@ -6,6 +6,7 @@ import {
     handleCameraEvents,
     handleInteractionEvents,
     handleUsdEditEvents,
+    handleCopyLocationCoordinatesEvents,
     handleSceneEvents,
     handleVideoEvents,
     handleWorldStateEvents,
@@ -36,6 +37,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         handleCameraEvents(event, s);
         handleInteractionEvents(event, s);
         handleUsdEditEvents(event, s);
+        handleCopyLocationCoordinatesEvents(event, s);
         handleVideoEvents(event, s);
         handleWorldStateEvents(event, s);
     }, []);

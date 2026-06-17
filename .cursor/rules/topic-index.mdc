@@ -85,7 +85,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **POI coins (round signs)** (3D coin tokens near POIs via `iconGroup` + `coins_loader.py`; proximity pill 3 m horizontal / 1.5 m vertical; click or pill → `PoiInfoCard`; `NavMeshExcludeAPI` on coin mesh + pick collider so floor stays walkable — no `NavMeshVolume` carve-out; idle rebake after expand; **elevator coins** link `elevator_data.json` + `shortcuts.json` for CU **Use elevator** floor buttons → `poiTeleport` + spawn rotation + localized arrival label; distinct from dev route `ShortcutTraversalService`) → `poi-coins.mdc`
 - **Incidents** (NavMesh-blocking obstacles, shape selection, size presets) → `incidents.mdc`
 - **Maintenance bots** (incident orchestrator, bot spawning, travel time dispatch, deferred rebake) → `maintenance-bots.mdc`
-- **USD editing** (vertex nudging, prim transforms, markers, pose clipboard minimal/full, distance measurement, edit sublayer) → `usd-editing.mdc`
+- **USD editing** (vertex nudging, prim transforms, markers, copy location coordinates, pose clipboard minimal/full, distance measurement, edit sublayer) → `usd-editing.mdc`
 - **Elevator test (Composer only)** → `elevator-test-composer.mdc`
 
 ## Infrastructure & Streaming

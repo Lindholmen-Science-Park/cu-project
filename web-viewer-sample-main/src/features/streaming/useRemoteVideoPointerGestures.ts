@@ -24,6 +24,7 @@ export interface RemoteVideoPointerGesturesParams {
     activeFixedCamera: string | null;
     invertTouchLook: boolean;
     usdEditIntent: string | null;
+    copyLocationCoordinatesIntent?: string | null;
     vertexDragActive: boolean;
 }
 
@@ -52,6 +53,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         activeFixedCamera,
         invertTouchLook,
         usdEditIntent,
+        copyLocationCoordinatesIntent = null,
         vertexDragActive,
     } = p;
 
@@ -283,7 +285,11 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
 
             try {
                 const base = `${Date.now()}_${Math.random().toString(16).slice(2)}`;
-                if (usdEditIntent) {
+                if (copyLocationCoordinatesIntent) {
+                    sendCustomMessage("younite.pick.request", {
+                        requestId: `copyLocCoords_${base}`, intent: copyLocationCoordinatesIntent, ndcX, ndcY,
+                    });
+                } else if (usdEditIntent) {
                     sendCustomMessage("younite.pick.request", {
                         requestId: `usdEdit_${base}`, intent: usdEditIntent, ndcX, ndcY,
                     });
@@ -407,6 +413,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         activeFixedCamera,
         invertTouchLook,
         usdEditIntent,
+        copyLocationCoordinatesIntent,
         vertexDragActive,
     ]);
 }

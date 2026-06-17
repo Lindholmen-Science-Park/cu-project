@@ -135,13 +135,18 @@ export const AppStreamConnected: React.FC<{
     ]);
 
     const usdEditIntent =
-        ctrl.usdEditMode
-            ? ctrl.usdEditSubMode === 'vertices'
-                ? (ctrl.usdEditPhase === 'selectMesh' || ctrl.nextClickSelectsVertex) ? 'vertexEdit' : null
-                : ctrl.usdEditSubMode === 'markers'
-                    ? 'usdEditMarker'
-                    : (ctrl.usdEditPhase === 'selectPrim' || ctrl.nextClickSelectsPrim) ? 'usdEditTransform' : null
-            : null;
+        ctrl.copyLocationCoordinatesMode
+            ? null
+            : ctrl.usdEditMode
+                ? ctrl.usdEditSubMode === 'vertices'
+                    ? (ctrl.usdEditPhase === 'selectMesh' || ctrl.nextClickSelectsVertex) ? 'vertexEdit' : null
+                    : ctrl.usdEditSubMode === 'markers'
+                        ? 'usdEditMarker'
+                        : (ctrl.usdEditPhase === 'selectPrim' || ctrl.nextClickSelectsPrim) ? 'usdEditTransform' : null
+                : null;
+
+    const copyLocationCoordinatesIntent =
+        ctrl.copyLocationCoordinatesMode && ctrl.copyLocationCoordinatesPlacementArmed ? 'copyLocationCoordinates' : null;
 
     return (
         <AppStreamCore
@@ -191,6 +196,7 @@ export const AppStreamConnected: React.FC<{
             onPoiArrivalDismiss={appUI.dismissPoiArrival}
             invertTouchLook={appUI.invertTouchLook}
             usdEditIntent={usdEditIntent}
+            copyLocationCoordinatesIntent={copyLocationCoordinatesIntent}
             vertexDragActive={ctrl.vertexDragEnabled && ctrl.selectedVertexInfo !== null}
         />
     );

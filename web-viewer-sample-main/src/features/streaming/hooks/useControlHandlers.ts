@@ -170,6 +170,23 @@ export function useControlHandlers() {
     const [editOriginalLayer, setEditOriginalLayer] = useState(false);
     const [markerCopyIncludeFullDiagnostic, setMarkerCopyIncludeFullDiagnostic] = useState(false);
 
+    const [copyLocationCoordinatesMode, setCopyLocationCoordinatesMode] = useState(false);
+    const [copyLocationCoordinatesPlacementArmed, setCopyLocationCoordinatesPlacementArmed] = useState(false);
+    const [copyLocationCoordinatesProbe, setCopyLocationCoordinatesProbe] = useState<{
+        x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number;
+    } | null>(null);
+    const [copyLocationCoordinatesIncludeFullDiagnostic, setCopyLocationCoordinatesIncludeFullDiagnostic] = useState(false);
+    const [copyLocationCoordinatesStatus, setCopyLocationCoordinatesStatus] = useState<{ status: string; message?: string } | null>(null);
+
+    const resetCopyLocationCoordinatesState = useCallback(() => {
+        setCopyLocationCoordinatesMode(false);
+        setCopyLocationCoordinatesPlacementArmed(false);
+        setCopyLocationCoordinatesProbe(null);
+        setCopyLocationCoordinatesIncludeFullDiagnostic(false);
+        setCopyLocationCoordinatesStatus(null);
+        try { sendMessage('copyLocationCoordinates.exitMode', {}); } catch {}
+    }, []);
+
     const handleControlModeChange = useCallback((mode: ControlMode) => {
         if (mode === controlMode) return;
         const prevMode = controlMode;
@@ -335,8 +352,28 @@ export function useControlHandlers() {
         try { sendMessage('usdEdit.clearMeasureLine', {}); } catch {}
     }, []);
 
+    const resetUsdEditState = useCallback(() => {
+        setUsdEditMode(false);
+        setUsdEditPhase('idle');
+        setSelectedVertexInfo(null);
+        setEditingMeshPath(null);
+        setEditingVertexCount(0);
+        setTransformInfo(null);
+        setSelectedMarkerInfo(null);
+        setMarkerPlacementArmed(false);
+        setNextClickSelectsVertex(false);
+        setNextClickSelectsPrim(false);
+        setVertexDragEnabled(false);
+        setMarkerCopyIncludeFullDiagnostic(false);
+        clearMeasureState();
+        try { sendMessage('usdEdit.exitEditMode', {}); } catch {}
+    }, [clearMeasureState]);
+
     const handleUsdEditToggle = useCallback(() => {
         const newState = !usdEditMode;
+        if (newState && copyLocationCoordinatesMode) {
+            resetCopyLocationCoordinatesState();
+        }
         setUsdEditMode(newState);
         if (newState) {
             if (usdEditSubMode === 'vertices') setUsdEditPhase('selectMesh');
@@ -359,7 +396,40 @@ export function useControlHandlers() {
             setMarkerCopyIncludeFullDiagnostic(false);
             sendMessage('usdEdit.exitEditMode', {});
         }
-    }, [usdEditMode, usdEditSubMode, clearMeasureState]);
+    }, [usdEditMode, usdEditSubMode, clearMeasureState, copyLocationCoordinatesMode, resetCopyLocationCoordinatesState]);
+
+    const handleCopyLocationCoordinatesToggle = useCallback(() => {
+        const newState = !copyLocationCoordinatesMode;
+        if (newState && usdEditMode) {
+            resetUsdEditState();
+        }
+        setCopyLocationCoordinatesMode(newState);
+        if (!newState) {
+            resetCopyLocationCoordinatesState();
+        } else {
+            setCopyLocationCoordinatesStatus(null);
+        }
+    }, [copyLocationCoordinatesMode, usdEditMode, resetCopyLocationCoordinatesState, resetUsdEditState]);
+
+    const handleCopyLocationCoordinatesArmPlacement = useCallback(() => {
+        sendMessage('copyLocationCoordinates.armPlacement', {});
+        setCopyLocationCoordinatesPlacementArmed(true);
+        setCopyLocationCoordinatesStatus(null);
+    }, []);
+
+    const handleCopyLocationCoordinatesNudgeTranslate = useCallback((dx: number, dy: number, dz: number) => {
+        sendMessage('copyLocationCoordinates.nudgeTranslate', { dx, dy, dz });
+    }, []);
+
+    const handleCopyLocationCoordinatesNudgeRotate = useCallback((dx: number, dy: number, dz: number) => {
+        sendMessage('copyLocationCoordinates.nudgeRotate', { dx, dy, dz });
+    }, []);
+
+    const handleCopyLocationCoordinatesWorldTransform = useCallback(() => {
+        sendMessage('copyLocationCoordinates.copyWorldTransform', {
+            includeFullDiagnostic: copyLocationCoordinatesIncludeFullDiagnostic,
+        });
+    }, [copyLocationCoordinatesIncludeFullDiagnostic]);
 
     const handleUsdEditSubModeChange = useCallback((mode: 'transform' | 'vertices' | 'markers') => {
         if (mode === usdEditSubMode) return;
@@ -571,6 +641,13 @@ export function useControlHandlers() {
         selectedMarkerInfo, setSelectedMarkerInfo,
         editOriginalLayer, setEditOriginalLayer,
         markerCopyIncludeFullDiagnostic, setMarkerCopyIncludeFullDiagnostic,
+        copyLocationCoordinatesMode, copyLocationCoordinatesPlacementArmed, setCopyLocationCoordinatesPlacementArmed,
+        copyLocationCoordinatesProbe, setCopyLocationCoordinatesProbe,
+        copyLocationCoordinatesIncludeFullDiagnostic, setCopyLocationCoordinatesIncludeFullDiagnostic,
+        copyLocationCoordinatesStatus, setCopyLocationCoordinatesStatus,
+        handleCopyLocationCoordinatesToggle, handleCopyLocationCoordinatesArmPlacement,
+        handleCopyLocationCoordinatesNudgeTranslate, handleCopyLocationCoordinatesNudgeRotate,
+        handleCopyLocationCoordinatesWorldTransform,
         nextClickSelectsVertex, setNextClickSelectsVertex,
         nextClickSelectsPrim, setNextClickSelectsPrim,
         vertexDragEnabled, setVertexDragEnabled,

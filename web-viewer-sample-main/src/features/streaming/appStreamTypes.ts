@@ -83,6 +83,8 @@ export interface AppStreamCoreProps {
     invertTouchLook?: boolean;
     /** When set, clicks send a pick request with this intent instead of normal navigation. */
     usdEditIntent?: string | null;
+    /** Session-only copy-location probe placement. */
+    copyLocationCoordinatesIntent?: string | null;
     /** When true, drag moves the selected vertex instead of rotating the camera. */
     vertexDragActive?: boolean;
 }
