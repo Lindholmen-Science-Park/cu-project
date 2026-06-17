@@ -118,7 +118,6 @@ class LightCullingManager:
                 hide_dist_sq=hide_sq,
             ))
 
-        print(f"[light_culling] discovered {len(self._lights)} cullable lights")
         return len(self._lights)
 
     # ── Async loop ───────────────────────────────────────────────────

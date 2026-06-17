@@ -80,6 +80,8 @@ class ConfigLoader:
                         return None
                 except Exception:
                     pass
+            if stage is not None and not self._stage_ready_for_interactions(stage):
+                return None
         try:
             self._cfg_last_check_ms = int(now_ms)
         except Exception:
@@ -175,6 +177,25 @@ class ConfigLoader:
         except Exception:
             pass
         return out
+
+    @staticmethod
+    def _stage_ready_for_interactions(stage) -> bool:
+        """Skip premature reload while sublayers are still composing on the stage."""
+        if not stage:
+            return False
+        try:
+            world = stage.GetPrimAtPath("/World")
+            if not world or not world.IsValid():
+                return False
+            for child in world.GetChildren():
+                name = child.GetName()
+                if name in ("Saga", "Oliv") or name.startswith(
+                    ("coin_", "sound_location_", "npc_")
+                ):
+                    return True
+            return False
+        except Exception:
+            return False
 
     @staticmethod
     def _scene_match(entry: dict, scene_candidates: set) -> bool:
