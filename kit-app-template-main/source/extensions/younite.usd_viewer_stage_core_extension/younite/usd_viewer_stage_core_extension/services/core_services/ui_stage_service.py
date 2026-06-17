@@ -28,6 +28,8 @@ class UiStageService:
         # health-monitor state
         self._wd_ui_ready_times: list = []
         self._wd_warned = False
+        self._last_dispatched_loading_phase = ""
+        self._logged_pre_init_ui_ready = False
 
     def start(self):
         try:
@@ -91,7 +93,9 @@ class UiStageService:
                     __import__("carb").events.type_from_string("loading.phase"), "loading.phase"
                 )
                 ed.dispatch_event("loading.phase", payload)
-                print(f"[ui_stage] ui.ready received — dispatched loading.phase: {phase}")
+                if phase != self._last_dispatched_loading_phase:
+                    self._last_dispatched_loading_phase = phase
+                    print(f"[ui_stage] ui.ready received — dispatched loading.phase: {phase}")
             except Exception:
                 pass
 
@@ -100,7 +104,12 @@ class UiStageService:
 
             # If already initialized, send scene.loaded so client can leave loading overlay
             if not self._stage_readiness.is_initialized():
-                print("[ui_stage] ui.ready received — stage not yet initialized, skipping scene.loaded")
+                if not self._logged_pre_init_ui_ready:
+                    print(
+                        "[ui_stage] ui.ready received — stage not yet initialized, "
+                        "skipping scene.loaded (further ui.ready acks suppressed until ready)"
+                    )
+                    self._logged_pre_init_ui_ready = True
                 return
             import omni.usd as _omni_usd
 

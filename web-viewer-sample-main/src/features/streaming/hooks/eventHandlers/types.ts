@@ -113,6 +113,9 @@ export interface EventStateSetters {
     setSublayerList?: React.Dispatch<React.SetStateAction<{ identifier: string; displayName: string }[]>>;
     setMarkerPlacementArmed?: React.Dispatch<React.SetStateAction<boolean>>;
     setSelectedMarkerInfo?: React.Dispatch<React.SetStateAction<{ primPath: string; primName: string; x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number; layerDisplayName?: string } | null>>;
+    setCopyLocationCoordinatesPlacementArmed?: React.Dispatch<React.SetStateAction<boolean>>;
+    setCopyLocationCoordinatesProbe?: React.Dispatch<React.SetStateAction<{ x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number } | null>>;
+    setCopyLocationCoordinatesStatus?: React.Dispatch<React.SetStateAction<{ status: string; message?: string } | null>>;
     setNextClickSelectsVertex?: React.Dispatch<React.SetStateAction<boolean>>;
     setNextClickSelectsPrim?: React.Dispatch<React.SetStateAction<boolean>>;
     measureModeRef?: React.MutableRefObject<'off' | 'pickFirst' | 'pickSecond'>;

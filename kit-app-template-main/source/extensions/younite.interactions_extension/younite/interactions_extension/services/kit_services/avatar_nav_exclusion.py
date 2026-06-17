@@ -17,6 +17,8 @@ GROUND_OFFSET_CM = 0.5
 # POI holes use (2, 2, 2) on the ±50 cm box → 200 cm cube. Thin Y (0.12) carved a ragged slice.
 POI_VOLUME_Y_SCALE = 2.0
 _ANCHOR_EPS_CM = 0.5
+# Post-bake Y snap is sub-decimetre; exclude volume is ~2 m tall — skip a full dual rebake.
+_REBAKE_Y_DELTA_THRESHOLD_CM = 10.0
 
 _pending_avatar_paths: Set[str] = set()
 _post_snap_rebake_done = False
@@ -165,12 +167,31 @@ def _exclusion_matches_anchor(
     )
 
 
+def _read_exclusion_root_y(stage, root_path: str) -> Optional[float]:
+    try:
+        from pxr import UsdGeom
+
+        root = stage.GetPrimAtPath(root_path)
+        if not root or not root.IsValid():
+            return None
+        xf = UsdGeom.Xformable(root)
+        ops = xf.GetOrderedXformOps()
+        if not ops:
+            return None
+        t = ops[0].Get()
+        if t is None:
+            return None
+        return float(t[1])
+    except Exception:
+        return None
+
+
 def ensure_avatar_nav_exclusion(
     avatar_prim_path: str,
     *,
     radius_cm: float = DEFAULT_RADIUS_CM,
     request_rebake: bool = False,
-) -> Optional[str]:
+) -> Tuple[Optional[str], float]:
     try:
         import omni.usd
         from pxr import Gf, Sdf, Usd, UsdGeom
@@ -178,14 +199,14 @@ def ensure_avatar_nav_exclusion(
         stage = omni.usd.get_context().get_stage()
         if not stage:
             print("[interactions] avatar nav exclusion: no stage")
-            return None
+            return None, 0.0
 
         anchor = _avatar_world_anchor(stage, avatar_prim_path)
         if anchor is None:
             print(
                 f"[interactions] avatar nav exclusion: avatar prim missing {avatar_prim_path}"
             )
-            return None
+            return None, 0.0
 
         wx, wy, wz = anchor
         leaf = avatar_prim_path.rstrip("/").split("/")[-1] or "Avatar"
@@ -200,7 +221,9 @@ def ensure_avatar_nav_exclusion(
         vol_scale = _exclude_volume_scale(radius_cm)
 
         if _exclusion_matches_anchor(stage, root_path, volume_path, (wx, wy, wz), vol_scale):
-            return root_path
+            return root_path, 0.0
+
+        old_y = _read_exclusion_root_y(stage, root_path)
 
         with Usd.EditContext(stage, nav_layer):
             parent = stage.GetPrimAtPath(EXCLUSIONS_PARENT_PATH)
@@ -247,13 +270,14 @@ def ensure_avatar_nav_exclusion(
 
                 dispatch_to_events2("navmeshRebakeRequest", {})
 
-        return root_path
+        y_delta_cm = abs(wy - old_y) if old_y is not None else 0.0
+        return root_path, y_delta_cm
     except Exception as ex:
         print(f"[interactions] avatar nav exclusion failed for {avatar_prim_path}: {ex}")
         import traceback
 
         traceback.print_exc()
-        return None
+        return None, 0.0
 
 
 def refresh_pending_avatar_exclusions_after_bake(*, request_rebake: bool = True) -> None:
@@ -269,18 +293,22 @@ def refresh_pending_avatar_exclusions_after_bake(*, request_rebake: bool = True)
         if not stage:
             return
 
-        any_placed = False
+        max_y_delta_cm = 0.0
         for path in list(_pending_avatar_paths):
-            if ensure_avatar_nav_exclusion(path, request_rebake=False):
-                any_placed = True
+            _, y_delta_cm = ensure_avatar_nav_exclusion(path, request_rebake=False)
+            max_y_delta_cm = max(max_y_delta_cm, y_delta_cm)
 
-        if any_placed and request_rebake and not _post_snap_rebake_done:
+        if (
+            max_y_delta_cm > _REBAKE_Y_DELTA_THRESHOLD_CM
+            and request_rebake
+            and not _post_snap_rebake_done
+        ):
             _post_snap_rebake_done = True
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
             print(
-                "[interactions] Avatar nav exclusions snapped — requesting one rebake "
-                "so single Exclude volume carves a clean box"
+                f"[interactions] Avatar nav exclusions moved {max_y_delta_cm:.1f}cm vertically "
+                f"after bake — requesting one rebake"
             )
             dispatch_to_events2("navmeshRebakeRequest", {})
     except Exception as ex:

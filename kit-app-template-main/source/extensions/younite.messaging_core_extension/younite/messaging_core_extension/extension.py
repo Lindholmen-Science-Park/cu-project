@@ -120,6 +120,7 @@ class MessagingCoreExtension(omni.ext.IExt):
             "primWorldPositionResult",
             "poiSpawnPositionResult",
             "sceneGroundSnapResult",
+            "crsToUsdResult",
             # Dev-only media CMS (web admin panel)
             "devMediaRegistryResponse",
             "devLocaleJsonWriteResult",

@@ -4,6 +4,7 @@ export { handleSeatEvents } from './seatHandlers';
 export { handleCameraEvents } from './cameraHandlers';
 export { handleInteractionEvents } from './interactionHandlers';
 export { handleUsdEditEvents } from './usdEditHandlers';
+export { handleCopyLocationCoordinatesEvents } from './copyLocationCoordinatesHandlers';
 export { handleSceneEvents } from './sceneHandlers';
 export { handleVideoEvents } from './videoHandlers';
 export { handleWorldStateEvents } from './worldStateHandlers';

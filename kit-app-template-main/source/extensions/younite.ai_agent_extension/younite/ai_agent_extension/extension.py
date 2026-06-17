@@ -140,7 +140,6 @@ class AiAgentExtension(omni.ext.IExt):
 
             def _on_ui_ready(_evt):
                 if self._hidden_avatar_path:
-                    print(f"[ai_agent] ui.ready — restoring hidden avatar: {self._hidden_avatar_path}")
                     self._set_avatar_visible(self._hidden_avatar_path, True)
 
             self._subs.append(
@@ -188,24 +187,80 @@ class AiAgentExtension(omni.ext.IExt):
             self._svc = None
             print(f"[ai_agent] AgentService init failed: {exc}")
 
+    @staticmethod
+    def _avatar_visibility_path_candidates(prim_path: str) -> list[str]:
+        """Root + payload-mount paths (matches interactions NPC attach/show)."""
+        root = str(prim_path or "").strip().rstrip("/")
+        if not root:
+            return []
+        ordered: list[str] = [root]
+        mount_path = f"{root}/AvatarModel"
+        ordered.append(mount_path)
+        for child in ("World", "root"):
+            ordered.append(f"{mount_path}/{child}")
+        seen: set[str] = set()
+        out: list[str] = []
+        for path in ordered:
+            if path not in seen:
+                seen.add(path)
+                out.append(path)
+        return out
+
+    def _resolve_avatar_visibility_paths(self, prim_path: str) -> list[str]:
+        candidates = self._avatar_visibility_path_candidates(prim_path)
+        try:
+            import omni.usd
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return candidates[:1]
+            valid = [
+                p
+                for p in candidates
+                if stage.GetPrimAtPath(p) and stage.GetPrimAtPath(p).IsValid()
+            ]
+            return valid or candidates[:1]
+        except Exception:
+            return candidates[:1]
+
     def _set_avatar_visible(self, prim_path: str, visible: bool):
         try:
-            from younite.payload_orchestrator_core_extension import show_hide, Priority
+            from younite.payload_orchestrator_core_extension import (
+                Priority,
+                hide,
+                load_prim,
+                show,
+            )
+
+            # Saga's mesh isn't only on /World/<Name>: interactions mounts the
+            # character on the payload child(ren) (/World/<Name>/AvatarModel and
+            # often .../World). Toggling just the root Xform restored the
+            # collider/proximity anchor while the body mesh stayed invisible
+            # (green pointer + bubble, no character). Resolve and toggle every
+            # path that exists on the stage.
+            paths = self._resolve_avatar_visibility_paths(prim_path)
+            if not paths:
+                return
 
             if visible:
-                # Clear the "needs restore" flag only once the SHOW actually
-                # executes. `show_hide` is async (just enqueues): if we cleared
-                # eagerly and the op later failed (e.g. prim not yet resolvable
-                # during a payload/LOD reload), the ui.ready safety-net would
-                # never retry and the avatar would stay invisible forever.
-                def _on_show_done(_request_id, success, _p=prim_path):
+                # Clear the "needs restore" flag only once the root SHOW
+                # actually executes. The orchestrator is async (ops are just
+                # enqueued): if we cleared eagerly and a show later failed
+                # (e.g. prim not yet resolvable during a payload/LOD reload),
+                # the ui.ready safety-net would never retry and the avatar
+                # would stay invisible forever.
+                def _on_root_show_done(_request_id, success, _p=prim_path):
                     if success and self._hidden_avatar_path == _p:
                         self._hidden_avatar_path = None
 
-                show_hide(prim_path, True, Priority.HIGH, source="ai_agent_chat",
-                          callback=_on_show_done)
+                for path in paths:
+                    load_prim(path, Priority.HIGH, source="ai_agent_chat")
+                for idx, path in enumerate(paths):
+                    show(path, Priority.HIGH, source="ai_agent_chat",
+                         callback=_on_root_show_done if idx == 0 else None)
             else:
-                show_hide(prim_path, False, Priority.HIGH, source="ai_agent_chat")
+                for path in paths:
+                    hide(path, Priority.HIGH, source="ai_agent_chat")
                 self._hidden_avatar_path = prim_path
         except Exception as exc:
             print(f"[ai_agent] avatar visibility failed: {exc}")

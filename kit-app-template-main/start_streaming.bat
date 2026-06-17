@@ -43,11 +43,6 @@ echo Launching USD Viewer Streaming with RTX Geometry Streaming...
 echo UJITSO LOD disabled (full-quality geometry for walkthrough experience).
 echo.
 
-REM Set the trained model to use
-if "%MODEL%"=="" set MODEL=llama3.1-younite
-echo Using AI model: %MODEL%
-echo.
-
 call repo.bat launch younite.usd_viewer_streaming_dev.kit -- ^
  !AUTO_LOAD_ARG! ^
  --no-window ^

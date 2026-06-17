@@ -1,12 +1,15 @@
 ---
-description: USD editing extension — dev-mode vertex nudging (button + drag-to-move), prim transform (move/rotate), marker create/edit/remove, marker pose clipboard (minimal vs full diagnostic), vertex distance measurement, persistent edit sublayer, session/hard reset
+description: USD editing extension — dev-mode vertex nudging, prim transforms, markers, copy location coordinates (session probe), marker pose clipboard (minimal vs full diagnostic), vertex distance measurement, persistent edit sublayer, session/hard reset
 globs:
   - kit-app-template-main/source/extensions/younite.usd_edit_extension/**
   - web-viewer-sample-main/src/features/dev/controls/UsdEditPanel.tsx
+  - web-viewer-sample-main/src/features/dev/controls/CopyLocationCoordinatesPanel.tsx
+  - web-viewer-sample-main/src/features/dev/controls/submenus/ToolsSubmenu.tsx
   - web-viewer-sample-main/src/features/streaming/AppStream.tsx
   - web-viewer-sample-main/src/features/streaming/hooks/useControlHandlers.ts
   - web-viewer-sample-main/src/features/streaming/hooks/useCustomEventHandler.ts
   - web-viewer-sample-main/src/features/streaming/hooks/eventHandlers/usdEditHandlers.ts
+  - web-viewer-sample-main/src/features/streaming/hooks/eventHandlers/copyLocationCoordinatesHandlers.ts
   - web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx
   - web-viewer-sample-main/src/features/streaming/DevViewLayer.tsx
   - web-viewer-sample-main/src/features/dev/controls/UIControls.tsx
@@ -30,10 +33,14 @@ Kit-side modules:
   vertex_edit_service.py   – mesh vertex read, PointInstancer dots, nudge, drag-to-move
   prim_transform_service.py – prim translate/rotate via session layer
   marker_service.py        – create/show/select/nudge/remove leaf Xform markers
+  copy_location_coordinates_service.py – session-only CMS coordinate probe
+  placement_helpers.py     – shared clipboard JSON + yellow facing arrow
 
 Web-side:
   UsdEditPanel.tsx         – floating panel with Transform / Vertices / Markers tabs
-  useControlHandlers.ts    – state + message dispatch (usdEdit.*), measure-distance state machine
+  CopyLocationCoordinatesPanel.tsx – Tools menu: place/nudge/copy coordinates (no save)
+  copyLocationCoordinatesHandlers.ts – Kit → clipboard/status events
+  useControlHandlers.ts    – state + message dispatch (usdEdit.*, copyLocationCoordinates.*), measure-distance state machine
   useCustomEventHandler.ts – incoming event routing
   usdEditHandlers.ts       – measure-mode interception of vertex picks
   AppStream.tsx            – pick intent routing, vertex drag interception
@@ -157,13 +164,59 @@ The Markers panel X/Y/Z rotation buttons apply to **every** marker type — spaw
 #### Copy transform JSON (clipboard)
 When a marker is selected and **Show Markers** is on, **Copy transform JSON** asks Kit for a JSON string the browser copies to the system clipboard.
 
-1. **Default (checkbox off)** — flat **CMS-ready** JSON: `primPath`, `primName`, `placement` (`mode: "transform"`, `position` from `xformOp:translate`, `rotationEulerDeg` from `xformOp:rotateXYZ` skipping `*:spin`, `offset` from `translate:offset` or `[0,0,0]`), and `units`. Paste `placement` into `content/manifests/*.json` — **not** `rotationDegWorld` (composed matrix Euler can differ, e.g. gimbal).
-2. **Include full diagnostic (checkbox on)** — same `placement` at top level, plus nested `essential` / `full` (`rotationDegWorld`, `matrix4RowMajor`, `rotationQuaternion`, `localXformPanel`, notes). Use only when debugging panel vs composed world.
+1. **Default (checkbox off)** — flat CMS **`placement`**: `crs`, `coordinates`, `axisOrder`, optional `rotationEulerDeg`. Marker copy: EPSG:5845 with 3 values (east, north, RH2000 height). No `mode`, no nested `geo`, no OV coords.
+2. **Include full diagnostic (checkbox on)** — OV transform + USD matrix bundle. Debug only.
 3. **Web state** — `markerCopyIncludeFullDiagnostic` in `useControlHandlers` (default `false`); reset to `false` when exiting USD edit mode.
-4. **Kit details** — `MarkerService.get_selected_marker_world_transform_json(include_full_diagnostic)`. World Euler uses `ExtractRotationMatrix` → quaternion (Shepperd/trace; `Gf.Rotation(Matrix3d)` is not bound in some Kit builds) → `Gf.Rotation(Quatd).Decompose` for X,Y,Z. Near-zero floats normalized via `_jf()` for clean JSON.
+4. **Kit details** — `MarkerService.get_selected_marker_world_transform_json()` delegates to `placement_helpers.build_placement_clipboard_json()`. Geo resolution via `crs_coordinate_service.world_xyz_to_geo_clipboard()`. World Euler uses `ExtractRotationMatrix` → quaternion (Shepperd/trace) → `Gf.Rotation(Quatd).Decompose` for X,Y,Z. Near-zero floats normalized via `jf()` for clean JSON. `clipKind`: `geo` (default) or `full`.
 
 #### Tab-switch cleanup
 Switching away from Markers sends `usdEdit.exitMarkerMode` → `MarkerService.exit_mode()` removes dots, clears selection and armed state.
+
+## Copy location coordinates (dev Tools menu)
+
+Separate from USD Edit — **session-only** coordinate picking for CMS admins. Nothing is written to scene sublayers; closing the tool removes the probe.
+
+**Tools → Copy location coordinates** opens `CopyLocationCoordinatesPanel.tsx`. Exit via panel **✕** or Tools menu **Exit**.
+
+### Flow
+1. **Place on ground** arms placement (`copyLocationCoordinates.armPlacement`).
+2. Next scene click (pick intent `copyLocationCoordinates`) creates `/World/CopyLocationCoordinatesProbe` on the **session layer** with a cyan dot child and yellow facing arrow (`placement_helpers.show_facing_direction_line`).
+3. Panel nudges position/rotation (`copyLocationCoordinates.nudgeTranslate` / `.nudgeRotate`).
+4. **Copy location JSON** → `copyLocationCoordinates.copyWorldTransform` → `copyLocationCoordinatesWorldTransform` → browser clipboard (same CRS contract as marker copy via `build_placement_clipboard_json`).
+5. **Exit** → `copyLocationCoordinates.exitMode` removes all session prims.
+
+Mutually exclusive with USD Edit mode (opening one closes the other).
+
+### Events (Kit → web)
+
+| Event | Payload | When |
+|---|---|---|
+| `copyLocationCoordinatesPlaced` | `{ x, y, z, rotX, rotY, rotZ, primPath }` | Probe placed or re-placed |
+| `copyLocationCoordinatesUpdate` | same + optional `error` | After nudge or error |
+| `copyLocationCoordinatesWorldTransform` | `{ clipboardJson, clipKind }` or `{ error }` | After copy request |
+
+### Messages (web → Kit)
+
+| Message | Payload | Purpose |
+|---|---|---|
+| `copyLocationCoordinates.armPlacement` | `{}` | Arm next click to place/re-place probe |
+| `copyLocationCoordinates.nudgeTranslate` | `{ dx, dy, dz }` | Nudge probe position |
+| `copyLocationCoordinates.nudgeRotate` | `{ dx, dy, dz }` | Nudge probe rotation (facing) |
+| `copyLocationCoordinates.copyWorldTransform` | `{ includeFullDiagnostic: bool }` | Build clipboard JSON |
+| `copyLocationCoordinates.exitMode` | `{}` | Remove session probe + arrow |
+
+### Shared helpers (`placement_helpers.py`)
+
+| Function | Purpose |
+|---|---|
+| `build_placement_clipboard_json(prim, …)` | CMS `placement` (geo) or full diagnostic bundle |
+| `read_cms_placement_from_prim(prim)` | Horseshow `placement` block from xform ops |
+| `read_local_xform_ops(prim)` | Panel `{x,y,z,rotX,rotY,rotZ}` from composed ops |
+| `show_facing_direction_line(stage, path, prim)` | Yellow arrow on session layer |
+| `clear_facing_direction_line(stage, path)` | Remove arrow prim |
+| `make_dot_material(stage, path, color)` | UsdPreviewSurface for edit dots |
+
+Used by both `MarkerService` (persistent markers) and `CopyLocationCoordinatesService` (session probe).
 
 ## Edit sublayer (`usd_edits.usda`)
 
@@ -191,7 +244,7 @@ Switching away from Markers sends `usdEdit.exitMarkerMode` → `MarkerService.ex
 | `usdEditMarkerList` | `{ markers: [...], visible }` | After show/hide markers |
 | `usdEditMarkerSelected` | `{ primPath, primName, x, y, z, rotX, rotY, rotZ, layerIdentifier, layerDisplayName }` | Marker selected or nudged |
 | `usdEditMarkerRemoved` | `{ primPath, primName, layerDisplayName }` | Marker deleted from its layer |
-| `usdEditMarkerWorldTransform` | `{ clipboardJson, clipKind }` or `{ error }` | After `usdEdit.copyMarkerWorldTransform`; web copies `clipboardJson` to clipboard. `clipKind` is `essential` or `full` (toast only). |
+| `usdEditMarkerWorldTransform` | `{ clipboardJson, clipKind }` or `{ error }` | After `usdEdit.copyMarkerWorldTransform`; web copies `clipboardJson` to clipboard. `clipKind` is `geo` or `full` (toast only). |
 
 ## Messages (web → Kit)
 
@@ -207,7 +260,7 @@ Switching away from Markers sends `usdEdit.exitMarkerMode` → `MarkerService.ex
 | `usdEdit.showMarkers` | `{ visible }` | Toggle marker dot visualization |
 | `usdEdit.nudgeMarkerTranslate` | `{ dx, dy, dz, editOriginal }` | Nudge marker position; `editOriginal` controls target layer |
 | `usdEdit.nudgeMarkerRotate` | `{ dx, dy, dz, editOriginal }` | Nudge marker rotation (degrees) |
-| `usdEdit.copyMarkerWorldTransform` | `{ includeFullDiagnostic: bool }` | Build JSON for clipboard; default `false` = minimal flat pose |
+| `usdEdit.copyMarkerWorldTransform` | `{ includeFullDiagnostic: bool }` | Build JSON for clipboard; default `false` = flat CRS placement |
 | `usdEdit.removeMarker` | `{}` | Delete selected marker from its defining layer |
 | `usdEdit.exitMarkerMode` | `{}` | Clean up marker dots (tab switch) |
 | `usdEdit.save` | `{}` | Persist session edits to sublayer |
