@@ -275,6 +275,16 @@ younite/interactions_extension/
 | `usd_helpers.py` | Stateless USD helpers — `resolve_prim_position`, `resolve_prim_bounds`, `resolve_prim_top`, `resolve_prim_path_from_config`, `get_stage_meters_per_unit`, `stage_has_world_children`, `find_xforms_by_glob` |
 | `services/kit_services/*.py` | Same classes as pre-refactor (`RotationService`, `ClickRouter`, `SpatialTriggerService`, `ApproachService`, `ProjectionService`, `ActionHandlerService`, `InteractionMarkerService`, `NearestEntityTracker`, `ProjectablesLoop`); paths now live under `services/kit_services/` |
 
+### Nearest-entity proximity (`NearestEntityTracker`)
+
+Shared by NPC greeting bubble (`npcNearestUpdate`) and icon bubble (`iconNearestUpdate`). Dispatches only on **nearest-id change** during normal `update()`; `refresh_dispatch()` forces a push (used when the web connects or the player was already inside a zone at startup).
+
+**Update loop gate (`update_handler._on_update`):** rotation, markers, approach, then **NPC + icon proximity**, then early return when `auto_move_active && !preserveOverlays` (skips spatial triggers + projectables only). Proximity must stay live during auto-move so leave-zone clears mid-walk.
+
+**Resync:** `_sync_proximity_after_world_ready()` after config apply; subscribed on `scene.loaded`, `younite.player.ready`, `ui.ready`, `npcProximityRefreshRequest`. Player location via lazy-bound `PlayerLocationService`.
+
+Details: `interactions-avatars.mdc` § Nearest-NPC proximity lifecycle; onboarding phase 2: `onboarding-nav-tour.mdc`.
+
 ### Config + web
 
 | File | Purpose |

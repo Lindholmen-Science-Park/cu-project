@@ -56,6 +56,7 @@ class _InteractionEventHandler:
             _observe("devLocaleJsonWrite", self._on_dev_locale_json_write)
             _observe("devAvatarAnimationPlay", self._on_dev_avatar_animation_play)
             _observe("scene.loaded", self._on_scene_loaded_retry_config)
+            _observe("younite.player.ready", self._on_proximity_resync)
             _observe("ui.ready", self._on_proximity_resync)
             _observe("npcProximityRefreshRequest", self._on_proximity_resync)
         except Exception as e:
@@ -86,10 +87,14 @@ class _InteractionEventHandler:
             self._try_reload_config(force=False)
         except Exception:
             pass
+        try:
+            self._sync_proximity_after_world_ready()
+        except Exception:
+            pass
 
     def _on_proximity_resync(self, _evt=None) -> None:
         try:
-            self._refresh_nearest_proximity()
+            self._sync_proximity_after_world_ready()
         except Exception:
             pass
 

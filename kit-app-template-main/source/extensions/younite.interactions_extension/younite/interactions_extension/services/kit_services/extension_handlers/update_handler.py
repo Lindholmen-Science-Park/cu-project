@@ -43,15 +43,10 @@ class _UpdateHandler:
         except Exception:
             pass
 
-        if self._auto_move_active and not getattr(self, "_auto_move_preserve_overlays", False):
-            return
-
-        try:
-            if self._spatial_service:
-                self._spatial_service.update()
-        except Exception:
-            pass
-
+        # Keep NPC/icon proximity live during auto-move. The early return below
+        # skips spatial triggers and projectables, but nearest-entity tracking
+        # must still run so leave-zone clears npcNearestUpdate (greeting bubble
+        # + onboarding welcome dismiss on the web).
         try:
             self._nearest_npc.update(self._npc_registry)
             if getattr(self, "_avatar_animation", None):
@@ -63,6 +58,15 @@ class _UpdateHandler:
             pass
         try:
             self._nearest_icon.update(self._icon_registry)
+        except Exception:
+            pass
+
+        if self._auto_move_active and not getattr(self, "_auto_move_preserve_overlays", False):
+            return
+
+        try:
+            if self._spatial_service:
+                self._spatial_service.update()
         except Exception:
             pass
 
@@ -127,6 +131,21 @@ class _UpdateHandler:
         except Exception:
             pass
 
+    def _sync_proximity_after_world_ready(self) -> None:
+        """Re-evaluate proximity when the player may already be inside a zone.
+
+        Startup spawn (e.g. PlayerSpawnPoint_01 near Saga) often places the
+        player inside an NPC radius before config/client/player pose are all
+        ready. The per-frame tracker only dispatches on *change*, so a missed
+        first delivery must be recovered with an explicit resync.
+        """
+        self._refresh_nearest_proximity()
+        try:
+            if self._spatial_service:
+                self._spatial_service.update()
+        except Exception:
+            pass
+
     def _flush_projectables_now(self) -> None:
         """Republish projectable overlays immediately (e.g. after auto-move ends)."""
         try:
@@ -153,6 +172,16 @@ class _UpdateHandler:
 
     def _get_player_world_pos(self):
         pls = getattr(self, "_player_location_service", None)
+        if pls is None:
+            try:
+                from younite.usd_viewer_player_core_extension import extension as _player_core_mod
+
+                inst = getattr(_player_core_mod, "_instance", None)
+                if inst is not None:
+                    pls = inst.get_player_location_service()
+                    self._player_location_service = pls
+            except Exception:
+                pls = None
         return pls.get_player_world_position() if pls else None
 
     @staticmethod

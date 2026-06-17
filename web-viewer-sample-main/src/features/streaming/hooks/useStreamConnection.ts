@@ -116,6 +116,8 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
                 console.log('Default navigation state sent: point-and-click mode');
                 try { sendMessage('seatLayoutChange', { variant: '' }); } catch {}
                 try { sendMessage('seatedCrowdLayoutChange', { variant: '' }); } catch {}
+                // Player may have spawned inside an NPC zone before Kit/web synced.
+                try { sendMessage('npcProximityRefreshRequest', {}); } catch {}
                 return true;
             }
             if (event.event_type === 'loading.phase') {
@@ -128,6 +130,7 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
                 if (phase === 'ready') {
                     sceneLoadedOnceRef.current = true;
                     setSceneLoading(false);
+                    try { sendMessage('npcProximityRefreshRequest', {}); } catch {}
                 }
                 return true;
             }
