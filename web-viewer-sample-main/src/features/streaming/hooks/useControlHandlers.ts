@@ -366,6 +366,9 @@ export function useControlHandlers() {
         if (usdEditSubMode === 'vertices') {
             sendMessage('usdEdit.exitVertexDots', {});
         }
+        if (usdEditSubMode === 'transform') {
+            sendMessage('usdEdit.exitTransformDots', {});
+        }
         if (usdEditSubMode === 'markers') {
             sendMessage('usdEdit.exitMarkerMode', {});
             setMarkerPlacementArmed(false);

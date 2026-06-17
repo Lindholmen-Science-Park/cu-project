@@ -30,7 +30,17 @@
     "takeWelcomeTour": "Ta en välkomsttur",
     "sagaWelcomeAriaLabel": "Välkomstval med Saga",
     "sagaWelcomeCtaGroup": "Snabb onboarding",
-    "sagaGreeting": "Välkommen till Scandinavium. Klicka på mig om du behöver hjälp!"
+    "sagaGreeting": "Välkommen till Scandinavium. Klicka på mig om du behöver hjälp!",
+    "navTour": {
+      "ariaLabel": "Handledning i navigering",
+      "close": "Stäng handledning",
+      "loading": "Laddar…",
+      "restoringView": "Återgår…",
+      "stepLook": "Håll och dra för att se dig omkring.",
+      "stepMove": "Tryck var som helst på golvet för att gå dit.",
+      "stepInteract": "Du kan interagera med alla objekt med en gul pil. Klicka bara på den.",
+      "moveHotspotLabel": "Tryck för att gå hit"
+    }
   },
   "settings": {
     "title": "Inställningar",

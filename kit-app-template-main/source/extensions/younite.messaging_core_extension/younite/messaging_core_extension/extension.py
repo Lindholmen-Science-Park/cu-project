@@ -127,6 +127,10 @@ class MessagingCoreExtension(omni.ext.IExt):
             "transitLiveOverlayStatus",
             # CU static venue map (xform-resolved POI pins)
             "venueMapMarkersResult",
+            # Pick probe responses (nav tour center raycast, dev tools)
+            "younite.pick.response",
+            # Nav tour look step — Kit detected Saga in center ray
+            "navTourLookAdvance",
         ]
         try:
             register_outbound_events(outbound_events)

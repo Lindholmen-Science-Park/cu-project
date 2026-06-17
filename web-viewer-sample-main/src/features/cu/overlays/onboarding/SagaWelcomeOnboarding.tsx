@@ -2,10 +2,12 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import navigationIconUrl from '@icons/navigation/navigation.svg';
 import flagPennantIconUrl from '@icons/onboarding/flag-pennant_lemon.svg';
+import { useNavTour } from './navTour/NavTourContext';
 import './SagaWelcomeOnboarding.css';
 
 const SagaWelcomeOnboarding: React.FC = () => {
     const { t } = useTranslation();
+    const navTour = useNavTour();
 
     return (
         <div
@@ -17,9 +19,8 @@ const SagaWelcomeOnboarding: React.FC = () => {
                 <div className="saga-welcome-onboarding__cta-row" role="group" aria-label={t('onboarding.sagaWelcomeCtaGroup')}>
                 <button
                     type="button"
-                    className="saga-welcome-onboarding__cta saga-welcome-onboarding__cta--placeholder"
-                    disabled
-                    aria-disabled="true"
+                    className="saga-welcome-onboarding__cta"
+                    onClick={navTour.startNavTour}
                 >
                     <img
                         className="saga-welcome-onboarding__cta-icon"

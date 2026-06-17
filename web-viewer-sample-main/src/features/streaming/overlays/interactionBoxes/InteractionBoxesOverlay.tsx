@@ -4,6 +4,7 @@ import { kitMarkerIconUrlByBasename } from '@icons/kitMarkersRegistry';
 import './InteractionBoxesOverlay.css';
 import '../../DarkMode.css';
 import { useAppUI, useChat, useControl, useEnvironment, useNavigation, useStream } from '../../contexts';
+import { useNavTour } from '../../../cu/overlays/onboarding/navTour/NavTourContext';
 import type { MapMarkerSheetData } from '../../hooks/navigationHandlers/useMapMarkerPoiNavigation';
 import interactivePointerSvg from '@icons/interaction/interactive-pointer.svg';
 import { imageAvatarSagaSvg } from '@icons/npcPortraitIcons';
@@ -421,6 +422,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   const nav = useNavigation();
   const chat = useChat();
   const appUI = useAppUI();
+  const navTour = useNavTour();
 
   const { t, i18n } = useTranslation();
   const findSeatTitleLower = useMemo(() => t('search.findSeat').trim().toLowerCase(), [t]);
@@ -460,9 +462,9 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   const hiddenStyles = useMemo(
     () => [
       ...(env.currentCamera !== 'bird_eye' || directionsPreviewActive ? ['mapMarker', 'userLocation'] : []),
-      ...(ctrl.avatarChatOpen ? ['interactivePointer'] : []),
+      ...(ctrl.avatarChatOpen && !navTour.inTour ? ['interactivePointer'] : []),
     ],
-    [env.currentCamera, ctrl.avatarChatOpen, directionsPreviewActive],
+    [env.currentCamera, ctrl.avatarChatOpen, directionsPreviewActive, navTour.inTour],
   );
   const autoMoveActive = appUI.streamNavOverlayActive;
   const onAction = useCallback(

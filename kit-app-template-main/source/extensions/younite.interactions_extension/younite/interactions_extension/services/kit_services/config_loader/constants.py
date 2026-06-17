@@ -10,6 +10,7 @@ NPC_KIT_ONLY_KEYS = frozenset({
     "skipNpcSpawn",
     "npcSpawnForwardLocalZ",
     "facePlayerYawOffsetDeg",
+    "avatarMountRotateYDeg",
 })
 
 # Extensions recognised when indexing iconGroup media folders.

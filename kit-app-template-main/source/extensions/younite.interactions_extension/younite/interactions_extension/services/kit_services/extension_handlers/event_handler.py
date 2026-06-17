@@ -131,18 +131,33 @@ class _InteractionEventHandler:
 
     def _on_navigation_state(self, evt) -> None:
         payload = self._payload(evt)
+        if "preserveOverlays" in payload:
+            self._auto_move_preserve_overlays = bool(payload.get("preserveOverlays"))
         if "autoMove" not in payload:
             return
         entering = bool(payload.get("autoMove"))
         if entering and not self._auto_move_active:
             self._auto_move_active = True
-            self._clear_interaction_state()
+            if not self._auto_move_preserve_overlays:
+                self._clear_interaction_state()
         elif not entering and self._auto_move_active:
             self._auto_move_active = False
+            self._auto_move_preserve_overlays = False
+            self._on_auto_move_ended()
 
     def _on_auto_move_status(self, evt) -> None:
         if not bool(self._payload(evt).get("active", False)) and self._auto_move_active:
             self._auto_move_active = False
+            self._auto_move_preserve_overlays = False
+            self._on_auto_move_ended()
+
+    def _on_auto_move_ended(self) -> None:
+        """Restore NPC pointers and proximity after navigation auto-move stops."""
+        try:
+            self._refresh_nearest_proximity()
+            self._flush_projectables_now()
+        except Exception:
+            pass
 
     def _on_waypoints(self, evt) -> None:
         payload = self._payload(evt)

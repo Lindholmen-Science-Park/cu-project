@@ -38,6 +38,7 @@ import SharedWidgetLayer from './SharedWidgetLayer';
 import SharedOverlayLayer from './SharedOverlayLayer';
 import DevViewLayer from './DevViewLayer';
 import CuViewLayer from './CuViewLayer';
+import { NavTourProvider } from '../cu/overlays/onboarding/navTour/NavTourContext';
 import { BookmarkSaveProvider } from '../cu/bookmarks/BookmarkSaveContext';
 import GlobeViewOverlay from './overlays/globeView/GlobeViewOverlay';
 import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
@@ -75,9 +76,11 @@ const StreamOnlyWindowBody: React.FC<{ appProps: AppProps }> = ({ appProps }) =>
         <ChatProvider>
         <CuUiPrefsProvider>
         <AppUIProvider isViewer={isViewer}>
+        <NavTourProvider>
         <BookmarkSaveProvider>
             <StreamOnlyWindowInner appProps={appProps} />
         </BookmarkSaveProvider>
+        </NavTourProvider>
         </AppUIProvider>
         </CuUiPrefsProvider>
         </ChatProvider>

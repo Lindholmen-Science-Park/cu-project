@@ -43,7 +43,7 @@ class _UpdateHandler:
         except Exception:
             pass
 
-        if self._auto_move_active:
+        if self._auto_move_active and not getattr(self, "_auto_move_preserve_overlays", False):
             return
 
         try:
@@ -124,6 +124,30 @@ class _UpdateHandler:
         try:
             self._nearest_npc.refresh_dispatch(self._npc_registry)
             self._nearest_icon.refresh_dispatch(self._icon_registry)
+        except Exception:
+            pass
+
+    def _flush_projectables_now(self) -> None:
+        """Republish projectable overlays immediately (e.g. after auto-move ends)."""
+        try:
+            import omni.usd
+            import omni.kit.viewport.utility as vp_util
+
+            usd_context = omni.usd.get_context()
+            stage = usd_context.get_stage() if usd_context else None
+            viewport = vp_util.get_active_viewport()
+            viewport_api = (
+                viewport.viewport_api if viewport and hasattr(viewport, "viewport_api") else viewport
+            )
+            if not stage or not viewport_api:
+                return
+            self._projectables_loop.force_tick(
+                now_ms=self._now_ms(),
+                stage=stage,
+                viewport_api=viewport_api,
+                usd_context=usd_context,
+                projectable_points=self._projectable_points,
+            )
         except Exception:
             pass
 

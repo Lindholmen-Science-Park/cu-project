@@ -12,6 +12,7 @@ import '../streaming/DarkMode.css';
 import { useCuModalBackgroundInert } from './hooks/useCuModalBackgroundInert';
 
 import { useStream, useNavigation, useControl, useAppUI, useEnvironment } from '../streaming/contexts';
+import { useNavTour } from './overlays/onboarding/navTour/NavTourContext';
 import { beginViewTransition } from '../streaming/viewTransition';
 import { resetPoiRouteOverlay } from '../streaming/poiRouteOverlayReset';
 import toggleOverviewSvg from '@icons/map-markers/toggleOverview.svg';
@@ -49,6 +50,7 @@ const CUControls: React.FC = () => {
     const nav = useNavigation();
     const ctrl = useControl();
     const appUI = useAppUI();
+    const navTour = useNavTour();
     const env = useEnvironment();
 
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -58,6 +60,7 @@ const CUControls: React.FC = () => {
     const [isVenueMapPanelOpen, setIsVenueMapPanelOpen] = useState(false);
 
     const hideCuChrome =
+        navTour.inTour ||
         appUI.streamNavOverlayActive || nav.restroomWidgetOpen || nav.quietZoneWidgetOpen;
 
     const cuModalOpen =

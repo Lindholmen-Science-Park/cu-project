@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppUI, useChat, useControl, useStream } from '../../contexts';
+import { useNavTour } from '../../../cu/overlays/onboarding/navTour/NavTourContext';
 import './NpcBubbleOverlay.css';
 import { npcPortraitIconUrl } from '@icons/npcPortraitIcons';
 import type { NearestNpcInfo } from '../../hooks/useControlHandlers';
@@ -92,7 +93,8 @@ const NpcBubbleOverlay: React.FC = () => {
     const ctrl = useControl();
     const stream = useStream();
     const appUI = useAppUI();
-    if (appUI.onboardingVisible || ctrl.avatarChatOpen || stream.sceneLoading || !ctrl.nearestNpc) return null;
+    const navTour = useNavTour();
+    if (appUI.onboardingVisible || navTour.inTour || ctrl.avatarChatOpen || stream.sceneLoading || !ctrl.nearestNpc) return null;
     return <NpcBubbleOverlayInner npc={ctrl.nearestNpc} />;
 };
 

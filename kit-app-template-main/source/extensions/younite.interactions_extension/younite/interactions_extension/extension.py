@@ -140,6 +140,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         self._icon_registry: dict = {}
 
         self._auto_move_active: bool = False
+        self._auto_move_preserve_overlays: bool = False
 
         try:
             register_outbound_events([

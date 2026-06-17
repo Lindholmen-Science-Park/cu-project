@@ -30,7 +30,17 @@
     "takeWelcomeTour": "Take welcome tour",
     "sagaWelcomeAriaLabel": "Saga welcome options",
     "sagaWelcomeCtaGroup": "Quick onboarding actions",
-    "sagaGreeting": "Welcome to Scandinavium. Just click on me if you need any help!"
+    "sagaGreeting": "Welcome to Scandinavium. Just click on me if you need any help!",
+    "navTour": {
+      "ariaLabel": "Navigation tutorial",
+      "close": "Close tutorial",
+      "loading": "Loading…",
+      "restoringView": "Returning…",
+      "stepLook": "Hold and drag to look around.",
+      "stepMove": "Press anywhere on the floor to move there.",
+      "stepInteract": "You can interact with all objects with a yellow arrow. Just click on it.",
+      "moveHotspotLabel": "Tap to move here"
+    }
   },
   "settings": {
     "title": "Settings",

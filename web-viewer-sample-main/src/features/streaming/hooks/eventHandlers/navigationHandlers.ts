@@ -11,6 +11,10 @@ import {
     resolveRestroomArrivalLabel,
     resolveQuietZoneArrivalLabel,
 } from './helpers';
+import {
+    dispatchNavTourAutoMoveStatus,
+    dispatchNavTourRouteArrival,
+} from '../../../cu/overlays/onboarding/navTour/navTourNavigationBridge';
 
 function parseNavigationGuideSteps(raw: unknown): NavigationGuideStep[] | undefined {
     if (!Array.isArray(raw)) return undefined;
@@ -307,11 +311,15 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
     }
 
     if (event.event_type === 'autoMoveStatus') {
+        const p = event.payload || {};
+        if (dispatchNavTourAutoMoveStatus(p)) return;
         handleAutoMoveStatus(event, s);
         return;
     }
 
     if (event.event_type === 'navmeshRouteArrival') {
+        const rid = String((event.payload || {}).routeId || '');
+        if (dispatchNavTourRouteArrival(rid)) return;
         handleRouteArrival(event, s);
         return;
     }

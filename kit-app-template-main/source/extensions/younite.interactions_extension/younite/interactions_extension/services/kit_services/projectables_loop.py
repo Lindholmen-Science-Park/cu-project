@@ -50,6 +50,25 @@ class ProjectablesLoop:
     def min_interval_ms(self, v: int) -> None:
         self._min_interval_ms = int(v)
 
+    def force_tick(
+        self,
+        *,
+        now_ms: int,
+        stage,
+        viewport_api,
+        usd_context,
+        projectable_points: list,
+    ) -> None:
+        """Bypass throttle and publish projectables immediately."""
+        self._last_sent_ms = 0
+        self.tick(
+            now_ms=now_ms,
+            stage=stage,
+            viewport_api=viewport_api,
+            usd_context=usd_context,
+            projectable_points=projectable_points,
+        )
+
     def clear_sent(self) -> None:
         """Emit one empty payload and reset counters.
 

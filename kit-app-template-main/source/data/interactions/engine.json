@@ -71,7 +71,6 @@
         "avatarName": "Oliv",
         "avatarAsset": "Assets/Avatars/Oliv.usda",
         "avatarPayloadMount": "AvatarModel",
-        "npcSpawnForwardLocalZ": -1,
         "chatEnabled": false,
         "greeting": "interactions.avatar_oliv.greeting",
         "quickActions": []

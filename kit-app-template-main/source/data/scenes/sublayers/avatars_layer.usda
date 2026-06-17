@@ -11,9 +11,9 @@ over "World"
         displayName = "Saga"
     )
     {
-        quatf xformOp:orient = (0.69889325, -1.9970475e-16, -0.715226, -6.743139e-17)
+        quatf xformOp:orient = (0.15364598, 3.1900074e-10, -0.988126, -2.4884528e-10)
         float3 xformOp:scale = (0.8250234, 0.8250234, 1)
-        double3 xformOp:translate = (-4203.029447903849, 2255.534545377493, -6104.411544911045)
+        double3 xformOp:translate = (-5873.029447903849, 2231.534545377493, -5504.411544911045)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
     }
 
@@ -21,10 +21,9 @@ over "World"
         displayName = "Oliv"
     )
     {
-        # Y=29° as quat — face-player rotation requires xformOp:orient (see RotationService).
-        quatf xformOp:orient = (0.96814764, 0, 0.25038011, 0)
+        quatf xformOp:orient = (0.96814764, 0, 0.2503801, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-1333.558837890625, 2262.0, -3788.55517578125)
+        double3 xformOp:translate = (-1333.558837890625, 2262, -3788.55517578125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
     }
 }

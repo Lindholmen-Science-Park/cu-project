@@ -8,9 +8,9 @@ over "World"
     def Xform "PlayerSpawnPoint_01"
     {
         token visibility = "inherited"
-        double3 xformOp:rotateXYZ = (0, -99.76279851329397, 0)
+        double3 xformOp:rotateXYZ = (0, -164.76280212402344, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-4448.041302571314, 2265.785888627629, -6137.339475028431)
+        double3 xformOp:translate = (-5945.041302571314, 2245.785888627629, -5742.339475028431)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -44,6 +44,14 @@ over "World"
         float3 xformOp:rotateXYZ = (0, 225, 0)
         float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (-3191.699462890625, 2289.593505859375, -6583.5830078125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "tutorial_spawnpoint"
+    {
+        float3 xformOp:rotateXYZ = (0, -118, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-5907.63671875, 2247.339599609375, -6118.78466796875)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }

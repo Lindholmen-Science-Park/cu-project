@@ -30,7 +30,17 @@
     "takeWelcomeTour": "Faire la visite de bienvenue",
     "sagaWelcomeAriaLabel": "Options de bienvenue avec Saga",
     "sagaWelcomeCtaGroup": "Actions d'accueil rapides",
-    "sagaGreeting": "Bienvenue à Scandinavium. Cliquez sur moi si vous avez besoin d'aide !"
+    "sagaGreeting": "Bienvenue à Scandinavium. Cliquez sur moi si vous avez besoin d'aide !",
+    "navTour": {
+      "ariaLabel": "Tutoriel de navigation",
+      "close": "Fermer le tutoriel",
+      "loading": "Chargement…",
+      "restoringView": "Retour…",
+      "stepLook": "Maintenez et faites glisser pour regarder autour de vous.",
+      "stepMove": "Appuyez n'importe où sur le sol pour vous y déplacer.",
+      "stepInteract": "Vous pouvez interagir avec tous les objets marqués d'une flèche jaune. Cliquez dessus.",
+      "moveHotspotLabel": "Appuyez pour vous déplacer ici"
+    }
   },
   "settings": {
     "title": "Paramètres",

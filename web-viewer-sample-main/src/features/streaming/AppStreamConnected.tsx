@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import StreamConfig from '../../config/stream.config.json';
 import type { AppProps } from './connection/types';
 import { useStream, useEnvironment, useNavigation, useControl, useAppUI } from './contexts';
+import { useNavTour } from '../cu/overlays/onboarding/navTour/NavTourContext';
 import { resolvePoiLocalizedTitle } from './utils/poiLocalizedTitle';
 import AppStreamCore from './AppStreamCore';
 
@@ -33,6 +34,7 @@ export const AppStreamConnected: React.FC<{
     const nav = useNavigation();
     const ctrl = useControl();
     const appUI = useAppUI();
+    const navTour = useNavTour();
 
     const seatNavigationOverlay = useMemo(() => {
         if (appUI.seatStreamOverlayActive) {
@@ -192,6 +194,9 @@ export const AppStreamConnected: React.FC<{
             invertTouchLook={appUI.invertTouchLook}
             usdEditIntent={usdEditIntent}
             vertexDragActive={ctrl.vertexDragEnabled && ctrl.selectedVertexInfo !== null}
+            navTourStep={navTour.step}
+            onNavTourLookDrag={navTour.notifyLookDrag}
+            onNavTourLookEnd={navTour.notifyLookEnd}
         />
     );
 };

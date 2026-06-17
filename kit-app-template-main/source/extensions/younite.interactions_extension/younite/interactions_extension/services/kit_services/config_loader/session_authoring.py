@@ -18,6 +18,74 @@ def position_offset_tuple(pos_cfg: Optional[dict]) -> Optional[Tuple[float, floa
     return (float(offset[0]), float(offset[1]), float(offset[2]))
 
 
+def _ensure_invisible_pick_collider(
+    *,
+    stage,
+    session_layer,
+    parent_spec,
+    prim_path: str,
+    collider_translate: Tuple[float, float, float],
+    collider_scale: Tuple[float, float, float],
+) -> None:
+    """Create or refresh session-layer ``Collider`` cube (pick + nav-tour frustum).
+
+    Idempotent: always re-applies translate/scale and physics APIs. Never skip
+    when a collider prim already exists — a prior partial attach must not leave
+    Saga clickable without PhysX after scene reload or anchor moves.
+    """
+    from pxr import Sdf, Usd, UsdGeom, UsdPhysics, Gf
+
+    collider_path = Sdf.Path(prim_path).AppendChild("Collider")
+    if session_layer.GetPrimAtPath(collider_path) is None:
+        Sdf.PrimSpec(parent_spec, "Collider", Sdf.SpecifierDef, "Cube")
+
+    with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
+        cube_prim = stage.GetPrimAtPath(collider_path)
+        if not cube_prim or not cube_prim.IsValid():
+            UsdGeom.Cube.Define(stage, str(collider_path))
+            cube_prim = stage.GetPrimAtPath(collider_path)
+        if not cube_prim or not cube_prim.IsValid():
+            return
+
+        cube = UsdGeom.Cube(cube_prim)
+        xf = UsdGeom.Xformable(cube_prim)
+
+        t_op = None
+        s_op = None
+        for op in xf.GetOrderedXformOps():
+            if op.GetOpType() == UsdGeom.XformOp.TypeTranslate:
+                t_op = op
+            elif op.GetOpType() == UsdGeom.XformOp.TypeScale:
+                s_op = op
+
+        if t_op:
+            t_op.Set(Gf.Vec3d(collider_translate[0], collider_translate[1], collider_translate[2]))
+        else:
+            xf.AddTranslateOp().Set(
+                Gf.Vec3d(collider_translate[0], collider_translate[1], collider_translate[2])
+            )
+
+        if s_op:
+            s_op.Set(Gf.Vec3f(collider_scale[0], collider_scale[1], collider_scale[2]))
+        else:
+            xf.AddScaleOp().Set(
+                Gf.Vec3f(collider_scale[0], collider_scale[1], collider_scale[2])
+            )
+
+        cube.CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
+        try:
+            collision = UsdPhysics.CollisionAPI.Apply(cube_prim)
+            collision.CreateCollisionEnabledAttr().Set(True)
+        except Exception:
+            pass
+        try:
+            from pxr import PhysxSchema
+
+            PhysxSchema.PhysxCollisionAPI.Apply(cube_prim)
+        except Exception:
+            pass
+
+
 def attach_payload_and_collider(
     prim_path: str,
     asset_rel_path: str,
@@ -65,35 +133,14 @@ def attach_payload_and_collider(
         if asset_str not in existing_assets:
             parent_spec.payloadList.prependedItems.append(Sdf.Payload(asset_str))
 
-        collider_path = Sdf.Path(prim_path).AppendChild("Collider")
-        collider_existing = stage.GetPrimAtPath(collider_path)
-        if collider_existing and collider_existing.IsValid():
-            return
-        if session_layer.GetPrimAtPath(collider_path) is not None:
-            return
-        Sdf.PrimSpec(parent_spec, "Collider", Sdf.SpecifierDef, "Cube")
-
-        with Usd.EditContext(stage, session_layer):
-            cube_prim = stage.GetPrimAtPath(collider_path)
-            if cube_prim and cube_prim.IsValid():
-                cube = UsdGeom.Cube(cube_prim)
-                cube.AddTranslateOp().Set(
-                    Gf.Vec3d(collider_translate[0], collider_translate[1], collider_translate[2])
-                )
-                cube.AddScaleOp().Set(
-                    Gf.Vec3f(collider_scale[0], collider_scale[1], collider_scale[2])
-                )
-                cube.CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
-                try:
-                    collision = UsdPhysics.CollisionAPI.Apply(cube_prim)
-                    collision.CreateCollisionEnabledAttr().Set(True)
-                except Exception:
-                    pass
-                try:
-                    from pxr import PhysxSchema
-                    PhysxSchema.PhysxCollisionAPI.Apply(cube_prim)
-                except Exception:
-                    pass
+        _ensure_invisible_pick_collider(
+            stage=stage,
+            session_layer=session_layer,
+            parent_spec=parent_spec,
+            prim_path=prim_path,
+            collider_translate=collider_translate,
+            collider_scale=collider_scale,
+        )
     except Exception as ex:
         print(f"[interactions] {purpose_label}: attach_payload_and_collider failed for {prim_path}: {ex}")
 
@@ -568,6 +615,7 @@ def attach_npc_payload_on_mount(
     payload_mount: str,
     collider_translate: Tuple[float, float, float],
     collider_scale: Tuple[float, float, float],
+    mount_rotate_y_deg: float = 0.0,
 ) -> None:
     """Payload on a child xform so wrapper defaultPrim xforms are not flattened away.
 
@@ -622,35 +670,38 @@ def attach_npc_payload_on_mount(
         if asset_str not in existing_assets:
             model_spec.payloadList.prependedItems.append(Sdf.Payload(asset_str))
 
-        collider_path = Sdf.Path(prim_path).AppendChild("Collider")
-        collider_existing = stage.GetPrimAtPath(collider_path)
-        if collider_existing and collider_existing.IsValid():
-            return
-        if session_layer.GetPrimAtPath(collider_path) is not None:
-            return
-        Sdf.PrimSpec(parent_spec, "Collider", Sdf.SpecifierDef, "Cube")
-
         with Usd.EditContext(stage, session_layer):
-            cube_prim = stage.GetPrimAtPath(collider_path)
-            if cube_prim and cube_prim.IsValid():
-                cube = UsdGeom.Cube(cube_prim)
-                cube.AddTranslateOp().Set(
-                    Gf.Vec3d(collider_translate[0], collider_translate[1], collider_translate[2])
-                )
-                cube.AddScaleOp().Set(
-                    Gf.Vec3f(collider_scale[0], collider_scale[1], collider_scale[2])
-                )
-                cube.CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
-                try:
-                    collision = UsdPhysics.CollisionAPI.Apply(cube_prim)
-                    collision.CreateCollisionEnabledAttr().Set(True)
-                except Exception:
-                    pass
-                try:
-                    from pxr import PhysxSchema
-                    PhysxSchema.PhysxCollisionAPI.Apply(cube_prim)
-                except Exception:
-                    pass
+            model_prim = stage.GetPrimAtPath(model_path)
+            if model_prim and model_prim.IsValid():
+                ry = float(mount_rotate_y_deg or 0.0)
+                if abs(ry) > 1e-6:
+                    try:
+                        xf = UsdGeom.Xformable(model_prim)
+                        op = xf.GetXformOp(UsdGeom.XformOp.TypeRotateY, "mountFacing")
+                        if not op:
+                            for existing in xf.GetOrderedXformOps():
+                                if existing.GetOpType() == UsdGeom.XformOp.TypeRotateY:
+                                    op = existing
+                                    break
+                        if not op:
+                            op = xf.AddRotateYOp(
+                                precision=UsdGeom.XformOp.PrecisionDouble,
+                                opSuffix="mountFacing",
+                            )
+                        op.Set(ry)
+                    except Exception as rot_ex:
+                        print(
+                            f"[interactions] npc: mount rotate Y skipped for {model_path}: {rot_ex}"
+                        )
+
+        _ensure_invisible_pick_collider(
+            stage=stage,
+            session_layer=session_layer,
+            parent_spec=parent_spec,
+            prim_path=prim_path,
+            collider_translate=collider_translate,
+            collider_scale=collider_scale,
+        )
     except Exception as ex:
         print(f"[interactions] npc: attach_npc_payload_on_mount failed for {prim_path}: {ex}")
 
@@ -671,6 +722,11 @@ def attach_npc_payload(prim_path: str, npc_cfg: dict, *, data_root) -> None:
         if isinstance(sc, (list, tuple)) and len(sc) >= 3:
             sx, sy, sz = float(sc[0]), float(sc[1]), float(sc[2])
     payload_mount = str(npc_cfg.get("avatarPayloadMount") or "").strip()
+    mount_rotate_y = 0.0
+    try:
+        mount_rotate_y = float(npc_cfg.get("avatarMountRotateYDeg", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        mount_rotate_y = 0.0
     if payload_mount:
         attach_npc_payload_on_mount(
             prim_path,
@@ -679,6 +735,7 @@ def attach_npc_payload(prim_path: str, npc_cfg: dict, *, data_root) -> None:
             payload_mount=payload_mount,
             collider_translate=(tx, ty, tz),
             collider_scale=(sx, sy, sz),
+            mount_rotate_y_deg=mount_rotate_y,
         )
     else:
         attach_payload_and_collider(

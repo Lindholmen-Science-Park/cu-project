@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: LicenseRef-NvidiaProprietary
  */
 import { useEffect } from 'react';
+import type { NavTourStep } from '../cu/overlays/onboarding/navTour/navTourConstants';
 
 export interface RemoteVideoPointerGesturesParams {
     streamReady: boolean;
@@ -25,6 +26,10 @@ export interface RemoteVideoPointerGesturesParams {
     invertTouchLook: boolean;
     usdEditIntent: string | null;
     vertexDragActive: boolean;
+    /** Guided nav tour — gates pick vs look per step. */
+    navTourStep?: NavTourStep | null;
+    onNavTourLookDrag?: () => void;
+    onNavTourLookEnd?: () => void;
 }
 
 /**
@@ -53,6 +58,9 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         invertTouchLook,
         usdEditIntent,
         vertexDragActive,
+        navTourStep,
+        onNavTourLookDrag,
+        onNavTourLookEnd,
     } = p;
 
     useEffect(() => {
@@ -214,6 +222,14 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
 
             if (activeFixedCamera) return;
 
+            if (navTourStep === 'move' || navTourStep === 'interact') {
+                return;
+            }
+
+            if (navTourStep === 'look') {
+                onNavTourLookDrag?.();
+            }
+
             sendCustomMessage('touchLookDelta', { dx: sx, dy: sy });
         };
 
@@ -253,6 +269,13 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 ) {
                     sendCustomMessage('touchLookEnd', {});
                 }
+                if (navTourStep === 'look') {
+                    onNavTourLookEnd?.();
+                }
+                return;
+            }
+
+            if (navTourStep === 'look' || navTourStep === 'move') {
                 return;
             }
 
@@ -328,6 +351,15 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                         ndcX,
                         ndcY,
                         allowNavigation: true,
+                    });
+                } else if (navTourStep === 'interact') {
+                    // Saga clickable only — block ground navigation on misclick.
+                    sendCustomMessage("younite.pick.request", {
+                        requestId: `pc_${base}`,
+                        intent: "pointClick",
+                        ndcX,
+                        ndcY,
+                        allowNavigation: false,
                     });
                 } else if (isBirdEye) {
                     if (birdEyeRouteActive) {
@@ -408,5 +440,8 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         invertTouchLook,
         usdEditIntent,
         vertexDragActive,
+        navTourStep,
+        onNavTourLookDrag,
+        onNavTourLookEnd,
     ]);
 }

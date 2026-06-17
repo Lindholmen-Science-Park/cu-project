@@ -192,8 +192,21 @@ class AiAgentExtension(omni.ext.IExt):
         try:
             from younite.payload_orchestrator_core_extension import show_hide, Priority
 
-            show_hide(prim_path, visible, Priority.HIGH, source="ai_agent_chat")
-            self._hidden_avatar_path = None if visible else prim_path
+            if visible:
+                # Clear the "needs restore" flag only once the SHOW actually
+                # executes. `show_hide` is async (just enqueues): if we cleared
+                # eagerly and the op later failed (e.g. prim not yet resolvable
+                # during a payload/LOD reload), the ui.ready safety-net would
+                # never retry and the avatar would stay invisible forever.
+                def _on_show_done(_request_id, success, _p=prim_path):
+                    if success and self._hidden_avatar_path == _p:
+                        self._hidden_avatar_path = None
+
+                show_hide(prim_path, True, Priority.HIGH, source="ai_agent_chat",
+                          callback=_on_show_done)
+            else:
+                show_hide(prim_path, False, Priority.HIGH, source="ai_agent_chat")
+                self._hidden_avatar_path = prim_path
         except Exception as exc:
             print(f"[ai_agent] avatar visibility failed: {exc}")
 

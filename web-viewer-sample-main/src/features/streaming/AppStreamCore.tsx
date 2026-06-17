@@ -70,6 +70,9 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     invertTouchLook = false,
     usdEditIntent = null,
     vertexDragActive = false,
+    navTourStep = null,
+    onNavTourLookDrag,
+    onNavTourLookEnd,
 }) => {
     const { t } = useTranslation();
     const [streamReady, setStreamReady] = useState(false);
@@ -425,6 +428,9 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         invertTouchLook,
         usdEditIntent,
         vertexDragActive,
+        navTourStep,
+        onNavTourLookDrag,
+        onNavTourLookEnd,
     });
 
     // ui.ready is sent by handleStreamStarted (useStreamConnection) when onStarted()

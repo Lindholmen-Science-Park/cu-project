@@ -56,7 +56,7 @@ def Xform "World" (
 }
 ```
 
-Replace `<Name>` and `<your_export>.usd`. **Do not** remove `−90° X` or `scale 100` unless you know the export differs from Saga v2.
+Replace `<Name>` and `<your_export>.usd`. **Do not** remove `−90° X` or `scale 100`. For Mixamo/Saga rigs add **`"avatarMountRotateYDeg": 180`** in `npcConfig` (session mount correction — see § Why the wrapper).
 
 ---
 
@@ -94,6 +94,7 @@ def Xform "MyNpc" (
     "avatarName": "MyNpc",
     "avatarAsset": "Assets/Avatars/MyNpc.usda",
     "avatarPayloadMount": "AvatarModel",
+    "avatarMountRotateYDeg": 180,
     "avatarImage": "image_avatar_mynpc.svg",
     "greeting": "interactions.avatar_mynpc.greeting",
     "voice": "female",
@@ -108,7 +109,7 @@ def Xform "MyNpc" (
 | `avatarPayloadMount` | **`"AvatarModel"`** — always for this pattern |
 | `positionOffset` | Tune **Y** if feet float/sink (stage cm; Saga uses `170`) |
 
-Omit `npcSpawnForwardLocalZ` for Saga-like (+Z forward). Use Oliv pattern only if character faces backward — `avatar-oliv-asset.mdc`.
+Omit `npcSpawnForwardLocalZ` for Saga-like rigs. If the character faces **backward** after §4 verify, add **`180° Y`** on the wrapper (Oliv pattern — `avatar-oliv-asset.mdc`) rather than fighting it in code.
 
 ---
 
@@ -141,7 +142,9 @@ Omit `npcSpawnForwardLocalZ` for Saga-like (+Z forward). Use Oliv pattern only i
 
 ## Why the wrapper (reference)
 
-Blender **Y-up** export puts **`−90° X`** on inner `world`/`root`. We payload onto `World`; that inner rotate is **dropped**, so we re-apply **`−90° X`** on our wrapper. Export is usually **meters** (`mpu 1.0`); stage is **cm** (`mpu 0.01`) → **`scale 100`**.
+Blender **Y-up** export puts **`−90° X`** on inner `world`/`root`. We payload onto `AvatarModel`; that inner rotate is **dropped**, so we re-apply **`−90° X`** on our wrapper. Export is usually **meters** (`mpu 1.0`); stage is **cm** (`mpu 0.01`) → **`scale 100`**.
+
+**Saga / Mixamo facing:** wrapper is `−90° X` + scale only. Set **`avatarMountRotateYDeg`: 180** in `engine.json` — Kit applies that on the session **`AvatarModel`** mount so mesh front = anchor **+Z** (marker arrow). Do **not** bake the 180° into `Saga.usda` and the mount (double flip). Oliv keeps `180° Y` in `Oliv.usda` only.
 
 ---
 

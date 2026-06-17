@@ -234,6 +234,10 @@ class UsdEditExtension(omni.ext.IExt):
                 """Clean up vertex dots only (tab switch), no phase dispatch."""
                 self._vertex_svc.exit_edit_mode()
 
+            def _on_exit_transform_dots(evt):
+                """Clean up transform pivot dot only (tab switch), no phase dispatch."""
+                self._transform_svc.exit_transform_dots()
+
             # ── Save / Reset (combined across all services) ──────
 
             def _on_save(evt):
@@ -273,6 +277,7 @@ class UsdEditExtension(omni.ext.IExt):
             _observe("usdEdit.nudgeRotate", _on_nudge_rotate)
             _observe("usdEdit.exitEditMode", _on_exit_edit_mode)
             _observe("usdEdit.exitVertexDots", _on_exit_vertex_dots)
+            _observe("usdEdit.exitTransformDots", _on_exit_transform_dots)
             _observe("usdEdit.requestSublayers", _on_request_sublayers)
             _observe("usdEdit.armMarkerPlacement", _on_arm_marker_placement)
             _observe("usdEdit.showMarkers", _on_show_markers)
@@ -360,7 +365,14 @@ class UsdEditExtension(omni.ext.IExt):
             dispatch("usdEditMarkerCreated", result)
             dispatch("usdEditStateUpdate", {"phase": "markerCreated"})
         elif self._marker_svc._show_active:
-            result = self._marker_svc.select_nearest_marker(wx, wy, wz)
+            try:
+                result = self._marker_svc.select_nearest_marker(wx, wy, wz)
+            except Exception as exc:
+                print(f"[usd_edit:marker] select_nearest_marker failed: {exc}")
+                import traceback
+                traceback.print_exc()
+                dispatch("usdEditStateUpdate", {"phase": "error", "error": str(exc)})
+                return
             if "error" not in result:
                 dispatch("usdEditMarkerSelected", result)
                 dispatch("usdEditStateUpdate", {"phase": "markerSelected"})
