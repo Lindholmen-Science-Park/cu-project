@@ -49,7 +49,7 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
 
         if (!sceneLoadedOnceRef.current) {
             setSceneLoading(true);
-            setLoadingPhase({ phase: 'connecting', message: 'Stream connected, waiting for scene...' });
+            setLoadingPhase({ phase: 'connecting', message: 'Stream connected, syncing with Kit...' });
         }
 
         try { sendMessage('ui.ready', {}); } catch {}
@@ -155,6 +155,11 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
                 return;
             }
             console.log(`[useStreamConnection] ui.ready retry ${uiReadyRetryCountRef.current}/${UI_READY_MAX_RETRIES}`);
+            setLoadingPhase((p) => ({
+                ...p,
+                phase: 'connecting',
+                message: `Syncing with Kit (${uiReadyRetryCountRef.current}/${UI_READY_MAX_RETRIES})…`,
+            }));
             try { sendMessage('ui.ready', {}); } catch {}
         }, UI_READY_RETRY_MS);
 

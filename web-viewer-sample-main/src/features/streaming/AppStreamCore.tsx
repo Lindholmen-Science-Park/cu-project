@@ -351,6 +351,17 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         if (message.action === 'start' && message.status === 'success') {
             console.info('streamReady');
             setStreamReady(true);
+            // Send ui.ready as soon as the stream session starts — do not wait for the
+            // 450 ms resolution-sync delay. Video often connects before the NVST data
+            // channel accepts custom messages; an early ui.ready lets Kit respond with
+            // loading.phase while the client is still on the loading overlay.
+            if (!isViewer) {
+                try {
+                    AppStreamer.sendMessage({ event_type: 'ui.ready', payload: {} });
+                } catch (error) {
+                    console.warn('[stream] early ui.ready failed:', error);
+                }
+            }
         }
 
         if (message.status === "error" && StreamConfig.source === "stream")
