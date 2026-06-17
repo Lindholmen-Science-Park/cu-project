@@ -1,6 +1,7 @@
 ---
 description: Globe "Space" view — CesiumJS/Resium globe overlay, cinematic fly-in with cloud layer, waypoint flight mechanics, view transition back to Kit. Read when working on the globe view, space camera mode, fly-in animation, cloud effects, or adding new globe locations.
 alwaysApply: false
+status: stable
 ---
 
 # Globe Space View
@@ -219,3 +220,7 @@ No native volumetric clouds in CesiumJS — the cloud pass-through is a CSS over
 | `globe.gothenburg` | Pin label |
 | `globe.clickPinHint` | Bottom hint on globe |
 | `common.back` | Back button |
+## Related
+
+- Hub: `geo-coordinates-hub.mdc`
+- See also: `topic-index.mdc`

@@ -1,5 +1,6 @@
 ---
 description: Text-to-Speech (TTS) — "Listen" buttons, AvatarVoiceProfile, per-avatar voice data in interactions/engine.json, voice vs text language separation, AI reply language tagging
+status: stable
 ---
 
 # Text-to-Speech (TTS)
@@ -108,3 +109,7 @@ That's it — `parseVoiceProfile` reads the `voice` field on the `avatarChat.ope
 - **Don't add new gender allowlists in `ttsLanguageFor`** — every UI language should get its own voice (the OS decides what's installed); the only "force-to-en" mapping lives in `aiLanguageFor`, scoped to AI request payloads and AI reply tagging.
 - **Voice list is async on first load** — `SpeechSynthesis.getVoices()` may return `[]` on the very first call. `pickVoice` returns `null` in that case and `speakText` falls back to the OS default; subsequent clicks pick correctly.
 - **Always cancel on unmount** — utterances continue speaking after the component unmounts unless you call `controller.cancel()` in a cleanup effect.
+## Related
+
+- Hub: `interactions-hub.mdc`
+- See also: `topic-index.mdc`

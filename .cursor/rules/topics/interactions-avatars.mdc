@@ -1,5 +1,6 @@
 ---
 description: NPC avatar interactions — single-entry config, auto-expansion, nearest-NPC bubble, collider-box visibility, face-player rotation, chat overlay, chatEnabled, avatarPayloadMount, Saga and Oliv, adding new NPCs
+status: stable
 ---
 
 # NPC Avatar Interactions

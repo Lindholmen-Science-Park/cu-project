@@ -1,0 +1,271 @@
+---
+description: CMS content pipeline — engine + manifest merge, kind_defaults, placement modes, normalize_cms_placements. Read before CMS work.
+status: in-progress
+alwaysApply: false
+---
+
+# CMS content pipeline
+
+**Shipped:** merge loader, `kind_defaults.json`, `cms_normalize.py`, CRS placement, USD Edit marker clipboard (phases 0–2, 5). **Open:** coin `enabled` policy, iconGroup migration off USD scan, HTTP provider (phases 3–4, 6) — see `cms-rollout-roadmap.mdc`.
+
+CMS scope = **rich media** (spatial sound, 360° video, videobook) in `content/manifests/<pack>.json` → `data[]`. Coins, NPCs, map markers, test scenes stay on **engine** (`engine.json`, POI JSON, `coins_loader`).
+
+**Goal:** Third parties maintain interaction locations, copy, media URLs, and on/off state in a CMS **without** developer edits to `interactions/engine.json`, USD sublayers, or locale files for every change. Kit and web keep the **same runtime pipeline** (`interactionPoints` → `ConfigLoader` → overlays / actions).
+
+**Aligned with:** team base flow (OV placement tool → CMS content → Kit type + placement). USD Edit marker tooling is **existing** — see `usd-editing.mdc`.
+
+---
+
+## Problem today
+
+| Issue | Detail |
+|-------|--------|
+| **Split config (done)** | Engine templates live in `source/data/interactions/engine.json`; rich media instances in `content/manifests/<pack>.json`. Legacy root `interactions.json` shim removed. |
+| **USD-bound instances** | `iconGroup` scans `spatial_sound_*`, `video_360_*`, `coin_*` prims; media bound by filename prefix. |
+| **Fragmented metadata** | POI `*_data.json`, `coins_registry.json`, `sound_emitters.json`, video catalog — multiple files, no single CMS view. |
+| **No CMS off switch** | Coins render if USD prim exists; `in_use: false` in POI JSON does **not** hide coins (metadata only). |
+| **Coins not theme-gated** | Spatial/360 use `contentThemes`; `coin_pois` does not. |
+| **`geoCoords` stub** | Schema exists in `engine.json` test entries; `ConfigLoader` skips them (geo math exists via `GeoCoordinateService`). |
+
+---
+
+## Target architecture
+
+```text
+┌─────────────────────┐     ┌─────────────────────┐
+│  Engine (repo)      │     │  CMS (API / file)   │
+│  engine.json        │     │  manifests/<pack>   │
+│  kind_defaults.json │     │  data[]             │
+│  coins_registry…    │     │  enabled, media,    │
+└──────────┬──────────┘     │  presentation       │
+           │                └──────────┬──────────┘
+           │                           │
+           └───────────┬───────────────┘
+                       ▼
+              merge + normalize_cms_placements()
+                       ▼
+              interactionPoints[]  (same shape as today)
+                       ▼
+              ConfigLoader._parse()  (unchanged)
+                       ▼
+              interactionPointsSync → web overlays
+```
+
+**Invariant:** Web and Kit feature code consume **merged** `interactionPoints`, not raw CMS JSON directly (except optional inline locale resolution on web).
+
+---
+
+## Planned data layout (repo)
+
+```text
+kit-app-template-main/source/data/
+├── interactions/
+│   ├── engine.json              # Templates, system entries, test scene, map markers structure
+│   └── kind_defaults.json       # Per-kind icons, mediaType, default trigger/offset, bubble line 1 keys
+├── content/
+│   └── manifests/
+│       ├── cms-manifest.schema.json   # JSON Schema — canonical row + placement shape
+│       ├── manifest-row.examples.json # Copy-paste templates (anchor / transform / 360)
+│       ├── horseshow.json       # CMS { "data": [...] } per pack (mock → API later)
+│       └── hockey.json          # Optional second content pack
+├── coins_registry.json          # Stays engine (coin type → 3D asset + labelIcon)
+└── …                            # POI *_data.json migrate into CMS metadata over time
+```
+
+**Carb settings:**
+
+| Key | Purpose |
+|-----|---------|
+| `/exts/younite.interactions_extension/data_file` | `interactions/engine.json` |
+| `/exts/younite.interactions_extension/content_manifest` | `content/manifests/<pack>.json` (empty / unset = CMS off) |
+
+**Content pack (theme id):** Chosen by the **caller**, not repeated inside every placement:
+
+- **Future API:** `GET /content/{packId}` → body `{ "data": [ ... ] }` or bare array. `packId` = `horseshow` | `hockey` | …
+- **Kit today:** `mediaContentTheme` from world state + file `content/manifests/{pack}.json` (filename = pack id)
+
+Optional `contentPackId` in a JSON file is legacy validation only; omit it when the pack is already known from the URL/path.
+
+---
+
+## CMS data model (canonical files)
+
+| File | Purpose |
+|------|---------|
+| **`content/manifests/cms-manifest.schema.json`** | Machine-readable schema: required fields, `placement` oneOf (anchor / transform / geo), per-`kind` `media` |
+| **`content/manifests/manifest-row.examples.json`** | Human copy-paste templates aligned with `horseshow.json` |
+| **`interactions/kind_defaults.json`** | Engine-owned icons, `mediaType`, default trigger (not per CMS row) |
+
+**Add a new item:** copy an example → set `id`, `placement`, `presentation.strings`, `media` → append to pack `data[]`. **Copy transform JSON** → paste as row `placement` (`crs`, `coordinates`, `axisOrder`, `rotationEulerDeg`).
+
+---
+
+## CMS API payload (v1) — what you actually need
+
+The CMS service returns a **`data` array** for the requested theme. **v1 CMS scope:** rich media items only — spatial sound, 360° video, videobook.
+
+**Preferred API response** (theme in URL, not in body):
+
+```json
+{
+  "data": [
+  {
+    "id": "icon_spatial_sound_02",
+    "kind": "spatialSound",
+    "enabled": true,
+    "placement": {
+      "mode": "anchor",
+      "anchorId": "spatial_sound_02"
+    },
+    "trigger": { "radiusMeters": 3 },
+    "media": {
+      "inheritEngineMedia": true,
+      "soundUrl": "02_scandinavium_entrance.wav",
+      "captionsUrl": "02_scandinavium_entrance.vtt"
+    },
+    "presentation": {
+      "strings": {
+        "title": { "en": "Scandinavium entrance", "sv": "…" },
+        "soundTitle": { "en": "Scandinavium entrance", "sv": "…" }
+      }
+    }
+  }
+  ]
+}
+```
+
+**Also accepted:** bare array `[ ... ]`. Legacy dev files may use `"placements"` instead of `"data"`.
+
+| Field | Who owns it |
+|-------|-------------|
+| Theme / pack (`horseshow`, `hockey`) | API path or `mediaContentTheme` + manifest filename |
+| Scene filter | Kit (`main_scene` unless a placement overrides later) |
+| UI language | Web (`resolveInteractionConfigString` on inline locale maps) |
+| **`data[]`** | **CMS** — the product data |
+
+### `media` (rich assets + subtitles)
+
+| Field | Kinds | Meaning |
+|-------|-------|---------|
+| **`inheritEngineMedia`** | spatial, 360, videobook | When `true`, Kit fills missing URLs from local `nucleus/` files using the `NN_` prefix |
+| **`soundUrl`** | spatialSound | Ambisonic `.wav` — basename or `https://…` |
+| **`videoUrl`** | video360, videobook | `.mp4` — basename or `https://…` |
+| **`captionsUrl`** | all three | WebVTT — basename or `https://…` |
+| **`chapters`** | videobook | `[{ id, timestampSeconds, label: { en, sv, … } }]` |
+
+### Placement modes
+
+| `placement.mode` | CMS meaning | Normalizer → engine `position` |
+|------------------|-------------|--------------------------------|
+| **`anchor`** | Pre-placed Xform in USD | `{ "type": "xform", "primName": "<anchorId>", "positionOffset": [...] }` |
+| **`transform`** | OV scene XYZ + rotation | Session Xform `/World/CmsPlacements/<id>` |
+| **`crs` placement** | Flat `crs` + `coordinates` + `axisOrder` — city tiles: EPSG:5845 | `goteverse_geo` → `GeoCoordinateService` → session Xform |
+| **`geo` (legacy)** | `mode: geo` or flat `latitude`/`longitude` | Same convert path; deprecated |
+
+**Rules:**
+
+- **`offset`** (optional) = extra lift in **stage units (cm)** above anchor; omit to use USD anchor pose as authored.
+- **Transform/geo media:** supply explicit URLs or use **`mode: anchor`** for legacy nucleus `NN_*` lookup.
+- **360° / spatial open camera:** CMS placements use `read_placement_world_transform`; videobook opens overlay only (no Kit camera teleport).
+
+### Control fields
+
+| Field | Behavior |
+|-------|----------|
+| **`enabled: false`** | **Hard off** — omit from merge |
+| **`metadata.in_use: false`** | **Soft off** — product choice for coins |
+
+---
+
+## `kind_defaults.json` (engine)
+
+| `kind` | `mediaType` | Default icon / asset |
+|--------|-------------|----------------------|
+| `spatialSound` | `spatialSound` | headphones / `headphones_avatar.svg` |
+| `video360` | `video360` | vr / `vr_avatar.svg` |
+| `videobook` | `videobook` | ipad defaults |
+| `coin` | — | Stays `engine.json` `coin_pois` + `coins_loader` |
+
+Normalizer: `placement + media + presentation + kind_defaults[kind] → interactionPoint` → existing expand helpers.
+
+---
+
+## Merge policy
+
+```text
+1. Load engine.json + normalize CMS payload (may be empty `data[]`)
+2. CMS rows: resolve media (explicit URL/basename, or legacy NN_* by anchor prefix)
+3. Skip CMS row if enabled but no resolvable media (engine keeps that anchor)
+4. Merge by id (CMS replaces engine row with same id only)
+5. iconGroup scan skips anchors claimed by active CMS rows
+6. ConfigLoader._parse(merged) — same overlays/actions as today
+```
+
+**Hybrid rollout:** `horseshow.json` with `"data": []` → engine-only until items are added.
+
+---
+
+## Authoring workflow
+
+| Step | Owner | Tool / artifact |
+|------|-------|-----------------|
+| 1. Pick location | Dev / world building | **USD Edit → Markers**: Copy transform JSON → `placement`. See `usd-editing.mdc`. |
+| 1b. Optional static anchor | Dev | Empty Xform in sublayer |
+| 2. Content | Third party (CMS) | `kind`, titles, chapters, media URLs, `enabled` |
+| 3. Runtime | Kit | Merge + type defaults + placement |
+
+---
+
+## Geolocation (optional placement)
+
+- **Kit math:** `GeoCoordinateService` — `cesium-geolocation.mdc`
+- **City tiles / SWEREF:** `city-tile-georeferencing.mdc` + `city_tile_georef.json`
+- **CMS placement:** flat `crs`, `coordinates`, `axisOrder` on `placement` — EPSG:5845 with 3 coordinates (east, north, RH2000 height)
+- **Height:** 3 coords = use height; 2 coords = `snapToGround: true` default
+
+See `geo-coordinates-hub.mdc` for decision tree.
+
+---
+
+## Kind reference (CMS `kind` → runtime)
+
+| `kind` | Today | CMS supplies |
+|--------|-------|--------------|
+| `spatialSound` | `iconGroup` + `spatial_sound_*` | URLs, titles, placement, `enabled` |
+| `video360` | `iconGroup` + `video_360_*` | Same |
+| `videobook` | `icon_ipad` | `videoUrl`, `chapters`, strings |
+| `coin` | `coin_pois` + registry | placement, `enabled`, `metadata` |
+| `videoTrigger` | scene Xform + Collider | title, description, `source` / `videoId` |
+| `npc` | `avatar_saga`, `avatar_oliv` | greetings, quick actions; avatar USD stays engine |
+
+---
+
+## Code touchpoints
+
+| Area | Files |
+|------|--------|
+| Merge / normalize | `config_loader/loader.py`, `cms_normalize.py`, `merge.py` |
+| Kind defaults | `source/data/interactions/kind_defaults.json` |
+| Coins + enabled | `config_loader/coins_loader.py` |
+| Session anchors | `config_loader/session_authoring.py` |
+| Geo placement | `geo_coordinate_service.py`, `geo_teleport_transform.py` |
+| Web strings | `IconBubbleOverlay.tsx`, `VideoBookOverlay.tsx`, `PoiInfoCard.tsx` |
+
+---
+
+## Verification checklist (current behavior)
+
+- [ ] Stream loads `main_scene`; no new `[interactions]` errors on startup
+- [ ] Mock CMS spatial sound: pill + overlay at correct place
+- [ ] Horseshow vs hockey pack switch filters CMS + `contentThemes` entries
+- [ ] USD Edit marker copy JSON round-trips into manifest transform mode
+
+---
+
+## Related
+
+- Hub: `interactions-hub.mdc`
+- `cms-rollout-roadmap.mdc` — phases 3–6, migration, open decisions
+- `interactions.mdc`, `poi-coins.mdc`, `poi-data-pipeline.mdc`, `usd-editing.mdc`
+- `cesium-geolocation.mdc`, `video-playback.mdc`, `360-video.mdc`, `spatial-audio.mdc`
+- `localization.mdc`, `world-state-sync.mdc`

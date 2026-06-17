@@ -1,0 +1,82 @@
+---
+description: CMS rollout roadmap — phases 3–6, migration map, open decisions, planned web work. Not current behavior.
+status: roadmap
+alwaysApply: false
+---
+
+# CMS rollout roadmap
+
+Living plan for remaining CMS work. **Current shipped behavior** is in `cms-content-pipeline.mdc`.
+
+---
+
+## Implementation phases
+
+| Phase | Deliverable | Risk | Status |
+|-------|-------------|------|--------|
+| **0** | Plan doc + topic-index entry | — | Done |
+| **1** | `engine.json` + empty `manifests/horseshow.json` + merge loader | Low | Done |
+| **2** | `kind_defaults.json` + `cms_normalize.py` | Low | Done |
+| **3** | `enabled: false` + coin skip/hide policy in merge or `coins_loader` | Medium | Open |
+| **4** | Migrate `icon_ipad` / one iconGroup kind off USD scan | Medium | Open |
+| **5** | CRS `placement` + USD Edit marker clipboard + schema | Medium | Done |
+| **6** | HTTP manifest provider + hot-reload | Later | Open |
+
+**Do not change in early phases:** `expansion.py` contracts, `nearest_entity_tracker` loop structure, overlay mount order.
+
+---
+
+## Web changes (planned)
+
+- **`interactionPointsSync`:** unchanged if merge happens in Kit.
+- **Inline locales:** `presentation.strings` as `{ "en": "...", "sv": "..." }` — Kit passes the **full map** to the web. Web resolves via `resolveInteractionConfigString()` / `cmsLocalizedString.ts`.
+- **Language switch:** changing language re-renders overlays; walk away and back if a pill shows stale string after Kit hot-reload.
+
+---
+
+## Migration map (engine.json → CMS)
+
+| Entry | Engine after split | CMS |
+|-------|-------------------|-----|
+| `icon_spatial_sound`, `icon_video_360` | Template or `kind_defaults` only | Per-prim placements |
+| `coin_pois` | Template + registry | Per-coin + metadata |
+| `avatar_saga` | Avatar asset, voice | Greeting, quick actions |
+| `avatar_oliv` | Avatar asset, `avatarPayloadMount`, `chatEnabled` | Greeting only |
+| `icon_ipad` | Defaults | Chapters, video URL, titles |
+| Map markers | spawnPoint, variant, icon | title strings |
+| `iBox_*`, `trigger_volume`, … | engine only | — |
+
+---
+
+## Open decisions (resolve before / during Phase 3)
+
+1. **`in_use: false` on coins:** hide completely vs show with "unavailable" banner?
+2. **Hybrid USD + CMS:** CMS id overrides scan, or manifest is exclusive list?
+3. **Transform mode:** session Xform path vs `coordinates`-only for v1?
+4. **API auth / cache / offline** when moving off JSON files?
+5. **Production Kit:** CMS fetch in base profile or dev-first?
+
+---
+
+## Verification checklist (per remaining phase)
+
+- [ ] `enabled: false` removes coin/pill after manifest reload
+- [ ] Language switch resolves CMS inline strings
+- [ ] `interactionPointsSync` count stable when migrating entries off engine
+
+---
+
+## Revision log
+
+| Date | Change |
+|------|--------|
+| 2026-05-27 | Initial plan; phases 1–2 shipped |
+| 2026-06-17 | Split from pipeline doc; phases 0–2, 5 marked done |
+
+---
+
+## Related
+
+- Hub: `interactions-hub.mdc`
+- `cms-content-pipeline.mdc` — current behavior
+- `interactions.mdc`, `poi-coins.mdc`

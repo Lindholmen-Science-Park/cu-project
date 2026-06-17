@@ -8,6 +8,7 @@ globs:
   - web-viewer-sample-main/src/features/streaming/hooks/useEnvironmentHandlers.ts
   - web-viewer-sample-main/src/features/streaming/hooks/useCustomEventHandler.ts
   - web-viewer-sample-main/src/features/streaming/components/PlacementButtons.tsx
+status: stable
 ---
 
 # Camera Placement Extension
@@ -83,3 +84,7 @@ Yaw and pitch are tracked as plain Python floats per camera (`_camera_orientatio
 | Focal length range | 4–200 mm | Clamped in `_set_focal_length` |
 | Pitch clamp | ±89° | Prevents gimbal lock |
 | Mouse sensitivity | 0.15 | `deltaYaw = -dx * 0.15`, `deltaPitch = -dy * 0.15` |
+## Related
+
+- Hub: `navigation-hub.mdc`
+- See also: `topic-index.mdc`

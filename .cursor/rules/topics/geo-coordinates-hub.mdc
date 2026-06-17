@@ -1,0 +1,41 @@
+---
+description: Geo coordinates hub — WGS84, SWEREF/city tiles, dev globe UI, CMS CRS placement. Read before geo work.
+status: stable
+alwaysApply: false
+---
+
+# Geo coordinates hub
+
+**Read this first** when work touches lat/lon, city tile alignment, CMS `placement.crs`, or the dev globe overlay.
+
+## Decision tree
+
+| Question | Topic |
+|----------|--------|
+| WGS84 ↔ USD in Kit (`GeoCoordinateService`)? | `cesium-geolocation.mdc` |
+| SWEREF EPSG:5845, city tiles, cm→metres migration? | `city-tile-georeferencing.mdc` |
+| Dev **web** globe (CesiumJS / Resium, `space` camera)? | `globe-space-view.mdc` |
+| CMS manifest `placement.crs` + coordinates? | `cms-content-pipeline.mdc` § Geolocation |
+| OSM graph / transit vehicle positions? | `osm-navigation.mdc`, `transit-live-overlay.mdc` |
+| Nucleus city asset pull / wrappers? | `nucleus-integration.mdc` |
+
+## Two Cesium stacks (do not conflate)
+
+| Stack | Where | Purpose |
+|-------|--------|---------|
+| **Kit / Composer** | `cesium-geolocation.mdc` | Georeference prim, tileset alignment, `GeoCoordinateService` math |
+| **Web dev overlay** | `globe-space-view.mdc` | CesiumJS globe UI; Kit stream stays alive in background |
+
+Composer calibration moves `/Cesium_World_Terrain` to match city tiles; the web globe uses Ion token + `globe-locations.json` independently.
+
+## CMS placement height
+
+- **3 coordinates** (e.g. EPSG:5845 east/north/RH2000 height) — use supplied height.
+- **2 coordinates** — Kit defaults `snapToGround: true`.
+- USD Edit marker copy → paste into manifest `placement` — see `usd-editing.mdc`.
+
+## Related
+
+- Hub: `interactions-hub.mdc` — CMS pipeline
+- Hub: `navigation-hub.mdc` — OSM legs in RouteComposer
+- `tile-management.mdc`, `sublayers.mdc`

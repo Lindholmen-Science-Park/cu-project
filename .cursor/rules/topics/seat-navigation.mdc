@@ -1,10 +1,17 @@
 ---
-description: Seat data generation pipeline, seat navigation, seat auto-move, seat highlighting, route measurement, seating layout variants -- read when working on seat-related features
+description: Seat navigation runtime — auto-move, highlighting, events, bird-eye directions. Data pipeline in seat-data-pipeline.mdc.
+status: stable
+globs:
+  - "**/seat_*.py"
+  - "**/SeatNavigate*"
+  - "**/seat-navigate/**"
 ---
 
-# Seat Navigation & Auto-Move
+# Seat navigation (runtime)
 
-Navigate to any seat by section, row, and seat number. The route is calculated via NavMesh; the player can auto-move along it -- same pattern as predefined spot navigation. The target seat is highlighted with a glowing green material during navigation.
+Navigate to any seat by section, row, and seat number. Route via NavMesh; auto-move along polyline; green highlight on target seat.
+
+**Offline data / DXF pipeline:** see `seat-data-pipeline.mdc`.
 
 ## Architecture overview
 
@@ -35,201 +42,7 @@ Route failure:
   navmeshRouteWaypoints { success: false } -> navmeshRouteError -> Web "unreachable"
 ```
 
-## Structured seat input (SeatQuery)
-
-The widget sends seat data as a structured object, not a string:
-
-```typescript
-interface SeatQuery {
-    section: string;   // e.g. "L" (uppercased on send)
-    row: string;       // e.g. "8" walking; wheelchair uses real row from data (typically "6")
-    seat: string;      // e.g. "14" — plain digits for both modes after WC→row-6 post-process
-}
-```
-
-**CU dropdowns (cascading)**: In CU mode all three fields are dropdowns powered by the offline-generated **`seat_hierarchy.json`** (see "Seat hierarchy data" below). Section options are the keys of `walking` / `wheelchair`; choosing a section populates **Row** → choosing a row populates **Seat** (same three-level cascade in **walking and wheelchair**). Picking an upstream value resets every downstream value (`onSectionChange` clears row + seat; `onRowChange` clears seat). Stale draft values that no longer exist in the active list are auto-cleared by guard `useEffect`s (mode switch, hierarchy regeneration, etc.). The shared dropdown chrome lives in `SeatChoiceDropdown.tsx` and reuses the same `cu-seat-panel__section-lang-dropdown` styles for all three fields.
-
-**Dev / default panel**: Free-text `<input>` fields (digits-only filter for row + seat). Wheelchair mode shows **section, row, and seat** like walking.
-
-**Wheelchair mode**: When `accessibilityMode === 'wheelchair'`, the widget still uses **section → row → seat**. Rows and seats come from the **`wheelchair`** branch of `seat_hierarchy.json` (nested like `walking`). After **`postprocess_wheelchair_wc_to_row6.py`**, data uses ticket-style row **`6`** and numeric seat ids such as **`C-6-14`**; `buildQuery()` sends **uppercase** `section`/`row` and **numeric** `seat` with **no** forced `"WC"` row and **no** `R` prefix on the wire. `activeSeatRouteId`, dismiss logic, and Kit payloads use the same `SECTION-ROW-SEAT` key shape as walking (e.g. `C-6-1`). `build_seat_hierarchy.py` still strips a legacy **`R`** prefix on `seat_number` when present so old JSON rows survive in the dropdown until post-process is applied.
-
-**Section filtering in wheelchair mode**: The Section dropdown switches to `CU_WHEELCHAIR_SECTION_LETTERS` (sections with `tier: "wheelchair"` seats — currently `['C', 'D', 'G', 'J', 'K', 'R', 'T']`). In walking mode it switches to `CU_STADIUM_SECTION_LETTERS` (the 19 sections that actually contain navigable non-wheelchair seats — derived from the hierarchy, **not** the full 26-letter alphabet). If the user has a section selected that is not in the active list, it's auto-cleared (along with row + seat).
-
-The backend's `_resolve_seat_number(payload)` helper builds the seat ID string (`"Section-Row-Seat"`) from the structured fields. It also supports legacy `seatNumber` string payloads for backward compatibility.
-
-## Seat hierarchy data (web dropdowns)
-
-The CU dropdowns are powered by a small JSON file generated offline from the master seat list:
-
-| File | Role |
-|---|---|
-| `data/Assets/Seats/Tools/build_seat_hierarchy.py` | Reads `extracted_seats_with_rows.json`, writes the compact tree to the frontend |
-| `web-viewer-sample-main/src/features/streaming/widgets/seat-navigate/data/seat_hierarchy.json` | Generated tree (~56 KB). **Vite imports it directly** — no runtime fetch. |
-| `widgets/seat-navigate/constants.ts` | Loads the JSON, exposes `CU_STADIUM_SECTION_LETTERS`, `CU_WHEELCHAIR_SECTION_LETTERS`, `getWalkingRowsForSection` / `getWalkingSeatsForRow`, `getWheelchairRowsForSection` / `getWheelchairSeatsForRow` |
-
-Structure:
-
-```json
-{
-  "walking":    { "A": { "1": ["1","2",…], "2": [...], … }, … },
-  "wheelchair": { "C": { "6": ["1","2",…] }, "D": { "6": ["1","2",…] }, … }
-}
-```
-
-Companion (MEDFOLJARE) seats are excluded — they are visual-only and not navigable. **`wheelchair`** mirrors **`walking`**: section → row string → sorted seat number strings. Legacy CAD extraction may still emit `row: "WC"` and `R`-prefixed `seat_number` until **`postprocess_wheelchair_wc_to_row6.py`** is run (see below).
-
-**Regenerate** when the source DXF / `extracted_seats_with_rows.json` changes: run **`build_seat_hierarchy.py`** after the JSON is final (Step 4 of `rebuild_seats.py`, or manually from `data/Assets/Seats/Tools/`). The generated JSON is committed. If you use **`rebuild_seats.py`** end-to-end, remember it **does not** invoke the WC→row-6 post-process — run **`postprocess_wheelchair_wc_to_row6.py`** after extraction when needed, then re-run **instancer → lookup → hierarchy** (see "Step 1a" below).
-
-## Offline data generation pipeline
-
-Scripts live in `data/Assets/Seats/Tools/`, data files in `data/Assets/Seats/Data/`, and USD outputs in `data/Assets/Seats/`. Requires `ezdxf`, `numpy`, and `pxr` (OpenUSD).
-
-**One-command rebuild**: `rebuild_seats.py` runs extraction plus steps 2–4 in sequence. It **does not** run `postprocess_wheelchair_wc_to_row6.py`; after a full rebuild that re-runs `extract_cad_seats`, wheelchair rows in JSON are again CAD-style (`WC` / `R*`) until you apply the post-process and regenerate instancer, lookup, and hierarchy (see Step 1a).
-
-```bash
-cd data/Assets/Seats/Tools
-python rebuild_seats.py              # outputs .usda
-python rebuild_seats.py --usdc       # outputs .usdc (binary, smaller/faster)
-```
-
-### Step 1: Extract seat data from DXF
-
-**Script**: `Tools/extract_cad_seats.py`
-**Input**: `Data/260113 Scandinavium Arenaplan.dxf` (CAD floor plan), `Data/tele_boundaries.json`, `Data/section_overrides.json`, `Data/row_heights.json`
-**Output**: `Data/extracted_seats_with_rows.json` (~11,691 seats)
-
-The script:
-1. Parses the DXF for INSERT entities (seat blocks), row label TEXT, wheelchair markers, and companion (MEDFOLJARE) polylines
-2. **Phase 1 (TELE/lower seats)**: Assigns sections via angular wedges from SEKTIONER divider lines, rows via fan-sweep with k-gap clustering
-3. **Phase 2 (Upper seats)**: Section from DXF layer name, rows via nearest row-label matching
-4. **Companion seats**: Parses LWPOLYLINE rectangles on `*-STOLAR MEDFOLJARE` layers (helper seats behind wheelchair positions, 65 across sections C, D, G, J, K, R, T). Computes center position from polyline vertices and resolves rotation from the nearest regular seat text entity. Tier is `"companion"`, row is `"COMP"`, IDs use format `"Section-COMP-N"` (e.g. `"C-COMP-1"`). These seats are visual-only -- not navigable.
-5. Applies per-seat overrides from `section_overrides.json` (row corrections, seat number fixes)
-6. Applies Z-heights from `row_heights.json` (40 row levels + wheelchair + companion height, in mm)
-7. Writes per-seat record: `{ id, section, row, seat_number, tier, x, y, rotation, handle, z }`
-
-Seat IDs use the format `"Section-Row-SeatNumber"` (e.g. `"A-4-15"`). Fresh **`extract_cad_seats.py`** output still uses **`C-WC-R1`**-style ids for wheelchair tier; after **`postprocess_wheelchair_wc_to_row6.py`** they become ticket-style **`C-6-1`**. Coordinates are in mm (`metersPerUnit=0.001`).
-
-```bash
-python extract_cad_seats.py
-```
-
-### Step 1a: Wheelchair WC → ticket row 6 (JSON post-process)
-
-**Script**: `Tools/postprocess_wheelchair_wc_to_row6.py`  
-**Input / output**: Rewrites **`Data/extracted_seats_with_rows.json`** in place. Also updates **`Data/extracted_event_seats.json`** if that file exists beside the baseline.
-
-**When to run** (every time baseline JSON is recreated with CAD legacy wheelchair rows):
-
-- Immediately after **`python extract_cad_seats.py`** (or after **`rebuild_seats.py`**, which starts with the same extractor). The extractor intentionally keeps **`row: "WC"`** and **`seat_number`** like **`R14`** so CAD tooling stays unchanged.
-- Any time you pull or merge a fresh `extracted_seats_with_rows.json` that still contains `"row": "WC"` for wheelchair-tier seats.
-
-The script maps each such seat to **`row: "6"`**, strips the leading **`R`** from **`seat_number`** (plain digits), sets **`id`** to **`{SECTION}-6-{n}`**, and uppercases **`section`**. **Idempotent**: rows already at `"6"` are skipped. See the script docstring for the **collision** note if numeric row `6` already exists for walking seats in the same section.
-
-```bash
-python postprocess_wheelchair_wc_to_row6.py
-```
-
-**Recommended order with event seating**: **`extract_cad_seats.py` → `postprocess_wheelchair_wc_to_row6.py` → `extract_event_seats.py`** so the event baseline inherits normalized wheelchair ids before **`generate_instancer.py`**. If you only regenerate the baseline, run post-process **after** Step 1 and **before** Step 2.
-
-**After post-process** (same as rest of pipeline): **`generate_instancer.py`** → **`create_lookup.py`** → **`build_seat_hierarchy.py`**. If you already ran a full `rebuild_seats.py` without post-process, run post-process once, then run those three steps again (no need to re-extract unless DXF changed).
-
-### Step 1b: Extract event seats (optional)
-
-**Script**: `Tools/extract_event_seats.py`
-**Input**: `Data/240904 Playstation C  Seating  (V1).dxf` (event CAD), `Data/extracted_seats_with_rows.json` (baseline), `Data/row_heights.json`
-**Output**: `Data/extracted_event_seats.json` (~10,087 seats)
-
-Creates event-specific seating by starting from the original baseline data (including companion seats) and applying removals + additions. Companion seats in removed sections are automatically filtered out by the section rules:
-
-1. **Color=9 STOLAR rectangles** -- scans for `LWPOLYLINE` entities with ACI color 9 on `STOLAR*` layers, matches each to the nearest `STOLNUMMER` TEXT label by position, removes those individual seats
-2. **Explicit section/tier rules** (constants in the script):
-   - `REMOVE_ALL_SECTIONS = {"K", "L", "M"}` -- entire sections removed
-   - `REMOVE_EXCEPT_WHITELIST_SECTIONS = {"J", "N"}` -- all seats removed except specific `KEEP_SEAT_IDS` (wheelchair accessibility positions)
-3. **Parkettstolar floor seats** -- parses `INSERT` entities from the `Parkettstolar` layer (arena floor), groups by X-position into rows (descending numbering), assigns sequential seat numbers by Y-position, sets Z-height to row 0. IDs use format `"PARKETT-Row-Seat"` with tier `"parkett"`.
-
-To add a new event variant: copy this script, adjust `REMOVE_ALL_SECTIONS`, `REMOVE_EXCEPT_WHITELIST_SECTIONS`, `KEEP_SEAT_IDS`, and floor-seat parsing as needed for the new CAD file.
-
-```bash
-python extract_event_seats.py
-```
-
-### Step 2: Generate the PointInstancer USD with variants
-
-**Script**: `Tools/generate_instancer.py`
-**Input**: `Scan-Arenaseats.usdc` (4 prototype meshes — Up/Down × Orange/White), `Data/extracted_seats_with_rows.json`, optionally `Data/extracted_event_seats.json`
-**Output**: `seats_instanced.usda` (or `.usdc`), `Data/availability_*.json`, plus config files in `navmesh_route_extension/config/`
-
-The script:
-1. Extracts Chair 0's mesh from the source USD as the prototype (geometry, UVs, materials with OmniPBR MDL, subsets)
-2. Creates 5 prototypes from `Scan-Arenaseats.usdc` (separate folded-Up and unfolded-Down meshes per colour, plus a green nav-target highlight):
-
-| Index | Prototype | Source mesh | Usage |
-|---|---|---|---|
-| 0 | ChairOrangeUp | `SeatScandOrange_Up_001` | **Default** for upper tier + companion seats (folded, empty) |
-| 1 | ChairWhiteUp | `SeatScandWhite_Up_001` | **Default** for lower tier (including `"parkett"`), folded |
-| 2 | ChairOrangeDown | `SeatScandOrange_Down_001` | Runtime: occupied / nav-visited upper-tier seat |
-| 3 | ChairWhiteDown | `SeatScandWhite_Down_001` | Runtime: occupied / nav-visited lower-tier seat |
-| 4 | ChairHighlight | `SeatScandOrange_Down_001` (Down geometry, every subset rebound to a green-glow OmniPBR material) | Runtime: active seat-nav target |
-
-The variant `protoIndices` array only ever contains Up indices (0/1) — every Down/Highlight transition is a runtime session-layer override applied through `seat_proto_override` (see "Seat prototype override service" below).
-
-The four chair meshes share identical pivots in the source asset, which is what makes them safely swappable as PointInstancer prototypes — flipping `protoIndices[i]` between Up/Down/Highlight at runtime is purely a draw-call swap, no per-seat re-positioning.
-
-3. Applies `ROTATION_OFFSET = 180 deg` to correct prototype orientation relative to DXF rotations
-4. Applies `PROTO_SCALE = 10.0` to scale the cm-based prototype mesh to mm coordinates
-
-**Source asset orientation pitfall**: `Scan-Arenaseats.usdc` is authored Y-up but every chair mesh is internally Z-up — a `(-90°, 0, 0)` parent xformOp + `(0, -2.748, 3.135)` cm translate makes them display correctly inside the source's Y-up stage. Our generator's instancer is **Z-up**, so the parent transform must NOT be applied during prototype extraction (`extract_arena_prototype` reads raw mesh points, dropping the parent's translate too so the pivot matches the previous pipeline — no retuning of `BACKREST_OFFSET_MM`, `Z_OFFSET`, or row Z-heights). Applying the rotation lays every chair flat on its back; the bbox check at the top of `extract_arena_prototype`'s docstring is the regression test.
-
-**Companion-seat XY pivot** (`seat_pivot_offset.py`): companion seats use their own `SEAT_PIVOT_COMPANION_MM = -250.0` (50 mm forward of `SEAT_PIVOT_UPPER_MM = -300.0`). The ArenaSeatV2 backrest curves rearward, and companion seats sit against a wall — the 5 cm forward bias keeps the curved back from clipping. Upper-tier seats keep the original -300 mm pivot. Companion seats are excluded from `seats_lookup.json` (visual-only, not navigable), so this change is purely visual.
-5. Builds a `PointInstancer` with positions, orientations, scales, proto-indices, and `primvars:seatId` (per-instance, `varying` interpolation, full IDs like `"A-4-15"`)
-6. **Companion seats** (tier `"companion"`) are appended to every variant's instance arrays -- they are always visible but never included in availability files (visual-only, not navigable). For baseline variants all 65 companion seats are included; for the event variant only companion seats from surviving sections are included (sections removed by the event rules lose their companion seats too).
-7. Wheelchair seats are placed as separate Xform prims under `/World/WheelchairSpots` (position markers, no mesh). Their IDs are included in every availability file (always available regardless of capacity variant, since they are accessibility positions).
-8. Every variant gets an explicit availability file -- no `null` entries in `seating_variants.json`. This ensures navigation/teleport is strictly limited to seats visible in the active variant.
-9. Creates a `VariantSet` named `"seating"` with variants: `all_seats`, `half_capacity`, `one_third_capacity`, and `event_playstation_c` (if event data exists)
-10. Writes `seating_variants.json` and copies availability JSONs to the extension config folder
-
-```bash
-python generate_instancer.py            # outputs .usda
-python generate_instancer.py --usdc     # outputs .usdc
-```
-
-The generated `seats_instanced.usda` is referenced by the scene at `/World/Skandinavium/seats_instanced/SeatInstancer`.
-
-### Step 3: Create the runtime lookup
-
-**Script**: `Tools/create_lookup.py`
-**Input**: `Data/extracted_seats_with_rows.json` + optionally `Data/extracted_event_seats.json` + `main_scene.usda` (for the instancer's world transform)
-**Output**: `navmesh_route_extension/config/seats_lookup.json` (compact `{ "A-4-15": [x,y,z], ... }`)
-
-Transforms each seat's local position (mm) to world space using the SeatInstancer's `ComputeLocalToWorldTransform`, so the Kit extension can navigate directly to world coordinates. Companion seats (tier `"companion"`) are excluded from the lookup since they are visual-only and not navigable. If `extracted_event_seats.json` exists, any new seat IDs (e.g. `PARKETT-*`) are merged into the lookup so they are navigable when the event variant is active.
-
-**After manually adjusting the Skandinavium model** (e.g. moving/rotating the Root or the seats in Skandinavium.usda): re-run only `create_lookup.py`. It opens the composed `main_scene.usda`, so the instancer's world transform will reflect your changes. No need to re-run extraction or instancer generation unless the source DXF or seat positions changed.
-
-```bash
-python create_lookup.py
-```
-
-### Data files (data/Assets/Seats/Data/)
-
-| File | Purpose |
-|---|---|
-| `extracted_seats_with_rows.json` | Master seat data: id, section, row, position, rotation, tier, z-height |
-| `extracted_event_seats.json` | Event seat data (filtered baseline + Parkettstolar floor seats) |
-| `row_heights.json` | Row Z-heights in mm (40 levels + WC + COMP), applied during extraction |
-| `section_overrides.json` | Per-section row ranges, anchor seats, and per-seat corrections |
-| `tele_boundaries.json` | Boundary lines for TELE section wedge assignment |
-| `availability_all_seats.json` | Full-capacity availability (all chairs + all wheelchair spots) |
-| `availability_half.json` | Half-capacity availability (every 2nd chair per row + all wheelchair spots) |
-| `availability_third.json` | One-third-capacity availability (every 3rd chair per row + all wheelchair spots) |
-| `availability_event_playstation_c.json` | Event availability (filtered chairs + event wheelchair spots + floor seats) |
-
-### Generated config files (navmesh_route_extension/config/)
-
-| File | Purpose |
-|---|---|
-| `seats_lookup.json` | Seat ID -> world-space `[x,y,z]` (union of all variants' seats) |
-| `seating_variants.json` | Maps variant name -> availability filename (every variant has an explicit file) |
-| `availability_*.json` | Per-variant availability sets (copied from Data/) |
+**Offline data / DXF pipeline:** see `seat-data-pipeline.mdc`.
 
 ## Runtime data flow
 

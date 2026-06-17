@@ -9,6 +9,8 @@ Goteverse is a USD-based digital twin of a stadium and surrounding city, streame
 
 **Rule hierarchy**: This file (always-applied) → `topic-index.mdc` (domain-grouped reference) → `.cursor/rules/topics/*.mdc` (deep-dive per feature). Before starting work on a new feature area, read `topic-index.mdc` to identify which topic files are relevant, then read those topic files — that split exists so agents do **not** need every topic file for every task.
 
+For **navigation**, **interactions**, or **geo** work, read the **hub page** listed in `topic-index.mdc` (`navigation-hub.mdc`, `interactions-hub.mdc`, or `geo-coordinates-hub.mdc`) before leaf topics.
+
 ---
 
 ## Project Layout
@@ -39,7 +41,7 @@ goteverse_omniverse_study/
 │       ├── config/          # stream.config.json, etc.
 │       └── app/             # App shell, routing
 ├── scripts/                 # Build/utility scripts
-├── .cursor/rules/topics/    # Deep-dive topic documentation (46 files)
+├── .cursor/rules/topics/    # Deep-dive topic documentation (87 files incl. 3 hubs)
 ├── startstream.bat          # Launch dev streaming (default)
 ├── startstream_prod.bat     # Launch production streaming
 ├── startcomposer.bat        # Launch Composer (world building)

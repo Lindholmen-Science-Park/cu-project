@@ -1,12 +1,13 @@
 ---
 description: End-of-route flag marker — green emissive USD asset placed 50 cm before the polyline endpoint on every drawn route (FP sphere trail only, never on the bird-eye SVG overlay). Cached at startup, single-frame session-layer authoring, asset-agnostic.
+status: stable
 ---
 
 # End-of-route flag (FP sphere trail marker)
 
 A flag-shaped marker that sits a short distance **before the true destination** of every drawn navigation polyline (seat / restroom / quiet-zone / exit / map-marker directions). Pure cosmetic: it does **not** affect routing, the auto-mover, segment speeds, or arrival detection — it only reads the polyline that has already been computed.
 
-**Code**: `route_end_flag.py` in `scripts/navmesh_shortest_path/` (see `navmesh-shortest-path-package.mdc`). Visualization calls `update_route_end_flag` from `path_visualization.draw_path_curve`.
+**Code**: `route_end_flag.py` in `scripts/navmesh_shortest_path/` (see `navmesh-path-refinement.mdc`). Visualization calls `update_route_end_flag` from `path_visualization.draw_path_curve`.
 **Asset**: `kit-app-template-main/source/data/Assets/Flag/flag.usd`
 
 ## Scope (FP-only, sphere-trail only)

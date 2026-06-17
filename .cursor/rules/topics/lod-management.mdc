@@ -1,5 +1,6 @@
 ---
 description: Stadium LOD management — variant-set switching between full/light, async Unload/frame-gap/Load cycle to clear Hydra cache, extension architecture, known PointInstancer ghost issue. Read when working on LOD, stadium detail levels, or variant switching.
+status: stable
 ---
 
 # Stadium LOD Management
@@ -107,3 +108,6 @@ To change what is hidden in the light variant, edit `scandinavium_lod_light_over
 | `scenes/main_scene.usda` | Loads `scandinavium_asset.usda` via payload |
 | `extensions/younite.lod_management_extension/` | Runtime variant switching extension |
 | `view_transition_readiness.py` | Polls `/younite/stadium/currentLod` for transition orchestration |
+## Related
+
+- See also: `topic-index.mdc`

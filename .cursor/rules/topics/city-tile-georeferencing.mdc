@@ -6,6 +6,7 @@ globs:
   - "**/crs_coordinate_service*"
   - "**/main_scene.usda"
 alwaysApply: false
+status: stable
 ---
 
 # City tile georeferencing & stage-unit migration
@@ -167,7 +168,7 @@ Paths A and B should agree within ~**1 m** horizontally near Gothenburg when Ces
 
 Use explicit CRS and axis order — never bare `x/y/z` without context.
 
-**CMS manifest row** (`content-media-system.mdc`) — flat fields on `placement` (no wrapper):
+**CMS manifest row** (`cms-content-pipeline.mdc`) — flat fields on `placement` (no wrapper):
 
 ```jsonc
 "placement": {
@@ -374,7 +375,7 @@ Use pyproj for authoritative SWEREF numbers during migration QA.
 | `cesium-geolocation.mdc` | WGS84 ↔ USD, Cesium alignment, `latlonToUsd` events |
 | `nucleus-integration.mdc` | Pull city tiles + Skandinavium |
 | `tile-management.mdc` | City tile culling under `CU_8km2_with_hole_v3` |
-| `content-media-system.mdc` | CMS `placement`: flat `crs` + `coordinates` + `axisOrder` (EPSG:5845 for city-tile content) |
+| `cms-content-pipeline.mdc` | CMS `placement`: flat `crs` + `coordinates` + `axisOrder` (EPSG:5845 for city-tile content) |
 | `seat-navigation.mdc` | Seat mm layer — separate unit system |
 | `avatar-blender-wrapper.mdc` | Wrapper scale when stage becomes metres |
 | `osm-navigation.mdc` | Rebake OSM graph after unit change |

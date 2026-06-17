@@ -1,5 +1,6 @@
 ---
 description: Localization (i18n) — i18next setup, translation files, language selector wiring, AI API language fallback, Kit-side localized strings, adding new languages
+status: stable
 ---
 
 # Localization (i18n)
@@ -76,3 +77,6 @@ The `videobook` section in locale files holds UI labels for the videobook player
 3. Add entry to `SETTINGS_LANGUAGES` in `constants.ts` with matching `i18nCode`
 4. Add `title_{code}` fields to area/object interaction entries in `interactions/engine.json` that still use the `resolveLocalized()` pattern
 5. If the AI API supports the language, extend `AI_SUPPORTED_LANGS` / `aiLanguageFor()` in `services/aiLanguage.ts` (single source of truth)
+## Related
+
+- See also: `topic-index.mdc`

@@ -1,5 +1,6 @@
 ---
 description: Nucleus integration — pull-to-local sync, local wrappers, defaultPrim fix, folder structure, adding new Nucleus sources
+status: stable
 ---
 
 # Nucleus Integration (Pull-to-Local)
@@ -152,3 +153,7 @@ Pulled Nucleus trees (`source/data/nucleus/skandinavium/`, `.../city_tiles/Tiles
 **If Explorer search or drag-and-drop still skips Nucleus files:** use **File → Open File** with a pasted path, or report to Cursor support (product behaviour can change between versions).
 
 **Quick Open (Ctrl+P) still missing `nucleus/**/*.usda`:** those trees are **`.gitignored`**. VS Code / Cursor **omit gitignored paths from Quick Open** by default (independent of `.cursorignore`). This repo sets **`.vscode/settings.json`** → `"search.useIgnoreFiles": false` plus an explicit **`search.exclude`** list so `node_modules`, `dist`, `extscache`, `.env`, etc. stay excluded while **pulled Nucleus files remain pickable**. Reload the window after changing settings.
+## Related
+
+- Hub: `geo-coordinates-hub.mdc`
+- See also: `topic-index.mdc`

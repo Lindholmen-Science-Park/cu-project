@@ -1,5 +1,6 @@
 ---
 description: Viewport capture — two-mode screenshot (web snapshot vs Kit-rendered), HTTP server image transfer, camera bar popup, Tools menu integration
+status: stable
 ---
 
 # Viewport Capture (Snapshot + Rendered)
@@ -140,4 +141,4 @@ The popup uses a click-outside-to-close pattern:
 
 - Streaming resolution & video element: `.cursor/rules/topics/resolution-streaming.mdc`
 - Events 2.0 / messaging patterns: `.cursor/rules/topics/events-api.mdc`
-- Camera depth capture (different — PhysX raycasting): `.cursor/rules/topics/camera_depth_capture.mdc`
+- Camera depth capture (different — PhysX raycasting): `.cursor/rules/topics/camera-depth-capture.mdc`

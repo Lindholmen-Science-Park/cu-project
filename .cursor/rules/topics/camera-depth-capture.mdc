@@ -1,5 +1,6 @@
 ---
 description: Camera depth capture — point cloud from virtual camera, ghost point detection via overlap, convex-hull NavMesh obstacle areas, bake orchestrator integration
+status: stable
 ---
 
 # Camera Depth Capture (Dynamic Obstacle Detection)
@@ -90,9 +91,9 @@ Pre-registered in `main_scene.usda` under `customLayerData.navmeshSettings.areas
 
 ## Related
 
-- Camera frustum areas (same NavMesh pattern): `.cursor/rules/topics/camera_navmesh_areas.mdc`
+- Camera frustum areas (same NavMesh pattern): `.cursor/rules/topics/camera-navmesh-areas.mdc`
 - Incidents (obstacle shapes for testing): `.cursor/rules/topics/incidents.mdc`
 - NavMesh area mechanics: `.cursor/rules/topics/navmesh-areas.mdc`
 - Bake orchestrator + provider protocol: `.cursor/rules/topics/bake-orchestrator.mdc`
-- Camera data visualization (heatmap / sphere tracker): `.cursor/rules/topics/camera_data_visualization.mdc`
+- Camera data visualization (heatmap / sphere tracker): `.cursor/rules/topics/camera-data-visualization.mdc`
 - Sensor camera definition: `kit-app-template-main/source/data/scenes/sublayers/sensor_layer.usda`

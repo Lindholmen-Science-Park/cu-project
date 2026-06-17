@@ -4,6 +4,7 @@ globs:
   - "**/osm_route_overlay/**/*.py"
   - "**/dev/osmRouteOverlay/**"
 alwaysApply: false
+status: stable
 ---
 
 # OSM route overlay (dev) — direct route traversal

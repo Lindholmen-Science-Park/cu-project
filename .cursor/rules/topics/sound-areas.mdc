@@ -1,5 +1,6 @@
 ---
 description: Sound NavMesh areas — fixed-size radial zones, raycasting, cost sliders, bake orchestrator integration
+status: stable
 ---
 
 # Sound NavMesh Areas
@@ -53,4 +54,4 @@ Sound controls live in a dedicated **Sound** submenu in the hamburger menu.
 
 - NavMesh area mechanics: `.cursor/rules/topics/navmesh-areas.mdc`
 - Bake orchestrator + provider protocol: `.cursor/rules/topics/bake-orchestrator.mdc`
-- Camera areas (same pattern): `.cursor/rules/topics/camera_navmesh_areas.mdc`
+- Camera areas (same pattern): `.cursor/rules/topics/camera-navmesh-areas.mdc`

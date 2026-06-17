@@ -1,5 +1,6 @@
 ---
 description: Camera data visualization — heatmap and sphere tracker overlays on camera ground footprint, web UI toggles
+status: stable
 ---
 
 # Camera Data Visualization
@@ -123,5 +124,5 @@ The visualization overlay occupies the same ground area as the camera's frustum 
 
 ## Related
 
-- Camera NavMesh areas (frustum scanning for pathfinding): `.cursor/rules/topics/camera_navmesh_areas.mdc`
+- Camera NavMesh areas (frustum scanning for pathfinding): `.cursor/rules/topics/camera-navmesh-areas.mdc`
 - NavMesh area mechanics: `.cursor/rules/topics/navmesh-areas.mdc`

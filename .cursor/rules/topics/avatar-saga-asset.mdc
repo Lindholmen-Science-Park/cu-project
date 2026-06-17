@@ -1,5 +1,6 @@
 ---
 description: Saga player avatar USD asset — Blender export, Y-up wrapper, SkelAnimation clips, scene length alignment, runtime NavMesh Exclude volume (POI-style rectangular cutout)
+status: stable
 ---
 
 # Saga player avatar (`Saga.usda`)
@@ -70,3 +71,7 @@ The approach ring (`approach.distanceMeters` = 3 m in `avatar_saga`) and default
 **Saga** is registered as an NPC (`avatar_saga` in `engine.json`) — speech bubble, chat, approach, and `map_marker_saga` are in **`interactions-avatars.mdc`**. This file focuses on **Saga.usda** structure, wrapper orientation, animation clips, and NavMesh cutout mechanics.
 
 The second guide NPC **Oliv** (Blender Z-up wrapper, `avatarPayloadMount`, greeting-only `chatEnabled`) is documented in **`avatar-oliv-asset.mdc`**.
+## Related
+
+- Hub: `interactions-hub.mdc`
+- See also: `topic-index.mdc`

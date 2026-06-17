@@ -1,6 +1,7 @@
 ---
 description: React Context architecture — centralized state management, provider hierarchy, adding new state
 globs: web-viewer-sample-main/src/features/**/*.tsx,web-viewer-sample-main/src/features/**/*.ts
+status: stable
 ---
 
 # React Context Architecture
@@ -282,3 +283,6 @@ to state updates. When adding a new Kit event:
 1. Add a setter to the appropriate hook (e.g. `useControlHandlers`)
 2. Add the mapping in `useCustomEventHandler`'s `EventStateSetters` type
 3. Handle the event in the relevant handler file under `hooks/eventHandlers/`
+## Related
+
+- See also: `topic-index.mdc`

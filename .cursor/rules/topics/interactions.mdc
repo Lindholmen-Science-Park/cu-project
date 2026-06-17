@@ -1,5 +1,8 @@
 ---
 description: Interactions extension — spatial triggers, click detection, Collider convention, projectable overlays, web action registry, approach-before-action, engine.json schema; `services/kit_services/` + `config_loader` + `extension_handlers`
+status: stable
+globs:
+  - "**/younite.interactions_extension/**"
 ---
 
 # Interactions Extension
@@ -7,7 +10,7 @@ description: Interactions extension — spatial triggers, click detection, Colli
 Unified spatial interaction system: proximity triggers, projectable overlays, click detection with parent-path traversal, and web-side action dispatch. Data-driven via `interactions/engine.json` (+ CMS manifests) — new interaction points require no code changes.
 
 **Extension**: `younite.interactions_extension`
-**Config**: `source/data/interactions/engine.json` (+ CMS `source/data/content/manifests/<pack>.json`, merged at load). Hot-reloaded every ~1s when engine or manifest mtime changes. See `content-media-system.mdc`.
+**Config**: `source/data/interactions/engine.json` (+ CMS `source/data/content/manifests/<pack>.json`, merged at load). Hot-reloaded every ~1s when engine or manifest mtime changes. See `cms-content-pipeline.mdc`.
 **Depends on**: `younite.picking_extension`, `younite.messaging_core_extension`, `younite.usd_viewer_player_core_extension`
 **Frontend**: `InteractionBoxesOverlay.tsx` (projectable overlays), `useInteractionActions.ts` (action registry)
 

@@ -3,6 +3,7 @@ description: World state sync — Kit-side central registry, reconnect snapshot,
 globs:
   - kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/younite/usd_viewer_stage_core_extension/services/core_services/world_state_sync_service.py
   - web-viewer-sample-main/src/features/streaming/hooks/eventHandlers/worldStateHandlers.ts
+status: stable
 ---
 
 # World State Sync Service
@@ -110,3 +111,6 @@ The connect-time `skyControlRequest` in `useStreamConnection.ts` was **removed**
 ## No localStorage / sessionStorage
 
 World state is **never** persisted in browser storage. Kit is the single source of truth. CU **browser UI** preferences (theme, language, text size, narration/audio UI) use `goteverse.cu.userPrefs.v1` via `CuUiPrefsContext` — see `cu-ui-prefs.mdc`. Those are not world state.
+## Related
+
+- See also: `topic-index.mdc`

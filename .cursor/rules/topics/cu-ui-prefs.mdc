@@ -1,5 +1,6 @@
 ---
 description: CU browser UI preferences — single localStorage blob, CuUiPrefsContext, theme/language/text/audio, two-phase onboarding vs settings persistence
+status: stable
 ---
 
 # CU UI preferences (browser)

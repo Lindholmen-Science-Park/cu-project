@@ -1,6 +1,7 @@
 ---
 description: 360° video — browser-side equirectangular sphere via Three.js, iconGroup template, per-session onboarding, mount-ordering rule, optional WebVTT captions. Read when working on the Video360Overlay, adding new 360° videos, or any feature touching `video_360_*` Xforms.
 alwaysApply: false
+status: stable
 ---
 
 # 360° Video

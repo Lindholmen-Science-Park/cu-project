@@ -3,6 +3,7 @@ description: Tile management extension — distance-based culling in first-perso
 globs:
   - "**/distance_culling_extension/**"
 alwaysApply: false
+status: stable
 ---
 
 # Tile management
@@ -93,3 +94,7 @@ At the top of `tile_manager.py`:
 - **Payload Orchestrator** — all mutations routed through it
 - **Light Culling** — independent; manages lights on session layer directly
 - **Old distance culling / LOD management** — fully replaced by this extension
+## Related
+
+- Hub: `geo-coordinates-hub.mdc`
+- See also: `topic-index.mdc`

@@ -6,6 +6,7 @@ globs:
   - kit-app-template-main/start_streaming*.bat
   - kit-app-template-main/premake5.lua
   - kit-app-template-main/repo.toml
+status: stable
 ---
 
 # Streaming Kit Profiles (Dev vs Prod)
@@ -105,3 +106,6 @@ This guarantees they are part of the prod resolution closure and get fetched/cac
 2. Compare `_build/.../release/extscache/` between a working machine and the broken one. Anything related to the failing subsystem (`omni.mdl.*`, `omni.rtx.*`, `omni.kit.material.*`, etc.) that's present on the working box but missing on the broken one is your missing dep.
 3. Add the missing extension(s) to `younite.usd_viewer_streaming_base.kit` `[dependencies]`. Re-run `repo.bat build` to refresh `extscache/` and the version lock.
 4. Verify with `git clean -xdf _build/ && startstream_prod.bat` on the previously-broken machine.
+## Related
+
+- See also: `topic-index.mdc`

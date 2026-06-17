@@ -1,5 +1,6 @@
 ---
 description: AI Agent extension — external API chat for avatar NPCs, per-avatar sessions, search view AI bubble, event contract, credentials via .env, error handling, future commands/suggestions
+status: stable
 ---
 
 # AI Agent Extension

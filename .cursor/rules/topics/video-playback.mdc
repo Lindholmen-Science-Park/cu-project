@@ -1,5 +1,6 @@
 ---
 description: Video playback — pre-rendered video overlay, Kit video catalog, videoTrigger interaction bubble, mobile-first player. Read when working on video, media playback, or video trigger features.
+status: stable
 ---
 
 # Video Playback
