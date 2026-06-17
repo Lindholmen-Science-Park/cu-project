@@ -1,0 +1,72 @@
+{
+  "_comment": "City Building Office (CBO) georeferencing for CU 8km² tiles. Authoring CRS + false origin. See .cursor/rules/topics/city-tile-georeferencing.mdc.",
+  "authoringCrs": {
+    "name": "SWEREF 99 12 00",
+    "epsgHorizontal": "EPSG:3006",
+    "epsgCompound": "EPSG:5845",
+    "axisOrder": "eastNorthUp",
+    "heightDatum": "RH2000"
+  },
+  "falseOriginOffsetM": {
+    "easting": -145000,
+    "northing": -6400000,
+    "height": 0
+  },
+  "cityTileMetersPerUnit": 1,
+  "sceneComposition": {
+    "cityTilesPrimPath": "/World/CU_DT_8km2_Project_Scene",
+    "cityTilesPayload": "nucleus/city_tiles/Tiles/CU-DT-8km2.Project.Scene.usd",
+    "stadiumPrimPath": "/World/Skandinavium"
+  },
+  "runtimeAnchor": {
+    "crs": "EPSG:4326",
+    "latitude": 57.69924423840406,
+    "longitude": 11.987666514336354,
+    "heightEllipsoidalM": 35,
+    "label": "Skandinavium (CesiumGeoreference origin in main_scene.usda)"
+  },
+  "calibrationCheckpoint": {
+    "_comment": "Regression test: WGS84 anchor → SWEREF via pyproj; compare tile-local after offset.",
+    "wgs84": [11.987666514336354, 57.69924423840406],
+    "sweref99_12_00Approx": {
+      "eastingM": 320488.377,
+      "northingM": 6399217.027
+    }
+  },
+  "cboWorkedExample": {
+    "_comment": "CBO walkthrough (mellifica.se latlong → SWEREF 991200, then offset). Northing listed before easting in tool output.",
+    "referenceUrl": "https://latlong.mellifica.se/",
+    "wgs84": {
+      "lat": 57.699230432136844,
+      "lon": 11.987654067238672,
+      "label": "Near Scandinavium / Svenska mässan (mellifica pin)"
+    },
+    "mellificaSweref991200": {
+      "northingM": 6397784.53,
+      "eastingM": 149263.838,
+      "axisOrder": "northEastUp"
+    },
+    "afterOffsetM": {
+      "east": 4263.838,
+      "north": -2215.47
+    },
+    "omniverseTileLocalM": {
+      "x": 4263.838,
+      "y": 9.32236,
+      "z": 2215.47,
+      "_note": "usd_x=east_m, usd_y=height_m, usd_z=-north_m"
+    },
+    "pyprojNote": "Do not WGS84→EPSG:3006 via pyproj for city-tile placement — use mellifica/CBO SWEREF numbers. pyproj gives E~320488 for similar lat/lon."
+  },
+  "cboOmniverseValidation": {
+    "_comment": "CBO Composer screenshot — cone translate in city tile space",
+    "translateInCityTileSpace": { "x": 4263.0, "y": 9.32236, "z": 2216.0 },
+    "matchesOffsetMath": true
+  },
+  "stageUnitsMigration": {
+    "status": "planned",
+    "currentMainSceneMetersPerUnit": 0.01,
+    "targetMetersPerUnit": 1,
+    "note": "City tiles already metres (mpu=1). Main scene still cm until migration; remove CU_DT unitsResolve 100× bridge when unified."
+  }
+}

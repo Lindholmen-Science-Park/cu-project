@@ -93,7 +93,7 @@ Optional `contentPackId` in a JSON file is legacy validation only; omit it when 
 | **`content/manifests/manifest-row.examples.json`** | Human copy-paste templates aligned with `horseshow.json` |
 | **`interactions/kind_defaults.json`** | Engine-owned icons, `mediaType`, default trigger (not per CMS row) |
 
-**Add a new item:** copy an example → set `id`, `placement`, `presentation.strings`, `media` → append to pack `data[]`. Transform placement: paste `placement` from USD Edit **Copy transform JSON** (default copy, not full diagnostic).
+**Add a new item:** copy an example → set `id`, `placement`, `presentation.strings`, `media` → append to pack `data[]`. **Copy transform JSON** → paste as row `placement` (`crs`, `coordinates`, `axisOrder`, `rotationEulerDeg`).
 
 ---
 
@@ -166,7 +166,8 @@ The CMS service returns a **`data` array** for the requested theme (one array pe
 |------------------|-------------|--------------------------------|
 | **`anchor`** | Pre-placed Xform in USD (`interactions_layer.usda`, `spatial_sound_locations_layer.usda`, `coins_layer.usda`, …) | `{ "type": "xform", "primName": "<anchorId>", "positionOffset": [...] }` |
 | **`transform`** | OV scene XYZ + rotation (from USD Edit copy JSON or CMS numeric entry) | Session Xform `/World/CmsPlacements/<id>` (translate + `rotationEulerDeg`); same attach/pill/click path as anchor |
-| **`geo`** | WGS84 lat/lon (optional height, `snapToGround`) | `latlon_to_scene_xyz_for_teleport` → session Xform (same as transform) |
+| **`crs` placement** | Flat `crs` + `coordinates` + `axisOrder` on `placement` (no `mode`) — city tiles: EPSG:5845 | `goteverse_geo` → `GeoCoordinateService` → session Xform |
+| **`geo` (legacy)** | `mode: geo` or flat `latitude`/`longitude` | Same convert path; deprecated |
 
 **Rules:**
 
@@ -179,7 +180,26 @@ The CMS service returns a **`data` array** for the requested theme (one array pe
 - **Videobook transform:** `kind_defaults` has no `iconAsset`; loader attaches `interaction_icons/ipad.usd` on `/World/CmsPlacements/*` only (scene `ipad` anchor keeps its own payload).
 - Do not send conflicting anchor + full transform without team precedence rule (**anchor wins** or reject).
 
-**Example — CMS placement without a scene anchor:**
+**Example — CRS placement (city-tile authoring, paste from USD Edit Copy transform JSON):**
+
+```json
+{
+  "id": "icon_spatial_sound_api_01",
+  "kind": "spatialSound",
+  "enabled": true,
+  "placement": {
+    "crs": "EPSG:5845",
+    "coordinates": [320488.123, 6399216.456, 12.3],
+    "axisOrder": "eastNorthUp",
+    "rotationEulerDeg": [0, 225, 0]
+  },
+  "trigger": { "radiusMeters": 3 },
+  "media": { "soundUrl": "02_scandinavium_entrance.wav" },
+  "presentation": { "strings": { "title": { "en": "…" } } }
+}
+```
+
+**Example — CMS placement without a scene anchor (legacy OV transform):**
 
 ```json
 {
@@ -264,7 +284,7 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 
 | Step | Owner | Tool / artifact |
 |------|-------|-----------------|
-| 1. Pick location | Dev / world building | **USD Edit → Markers** (dev stream): place Xform, rotate, **Copy transform JSON** → paste `placement` (`position`, `rotationEulerDeg`). See `usd-editing.mdc`. |
+| 1. Pick location | Dev / world building | **USD Edit → Markers**: **Copy transform JSON** → paste as `placement` (`crs`, `coordinates`, `axisOrder`, rotation). See `usd-editing.mdc`. |
 | 1b. Optional static anchor | Dev | Empty Xform in `interactions_layer.usda` or kind-specific sublayer |
 | 2. Content | Third party (CMS) | `kind`, titles, chapters, media URLs, `enabled`, placement mode anchor vs transform |
 | 3. Runtime | Kit | Merge + type defaults + placement → existing interactions extension |
@@ -282,7 +302,12 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 ## Geolocation (optional placement)
 
 - **Already available:** `GeoCoordinateService` (`cesium-geolocation.mdc`), `PlayerLocationService.get_player_geo_position()`, `latlon_to_scene_xyz_for_teleport` (with ground snap).
-- **CMS:** `placement.mode: geo` with full-precision lat/lon (6–8 decimals); height + `snapToGround` for walkable Y.
+- **CBO / city tiles / SWEREF:** `city-tile-georeferencing.mdc` + `source/data/geo/city_tile_georef.json` — EPSG:5845 → false origin → tile-local; planned metres stage migration.
+- **CMS placement (geo):** flat `crs`, `coordinates`, `axisOrder`, optional `rotationEulerDeg` on the row's `placement` object — no `mode: geo` wrapper. USD Edit copy uses **EPSG:5845** with **3 coordinates** (east, north, RH2000 height). GATE and other APIs use the same shape with their CRS.
+
+**Height policy:**
+- **3 coordinates** — height is used as supplied (RH2000 for EPSG:5845, ellipsoidal for WGS84). GATE feeds should include height this way.
+- **2 coordinates** — height omitted; Kit defaults `snapToGround: true` and places on walkable ground. Override with `"snapToGround": false` to use ellipsoid/datum zero height instead.
 - **Not required for v1** if team standardizes on anchor + transform from OV.
 
 ---
@@ -318,7 +343,7 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 | **2** | `kind_defaults.json` + `cms_normalize.py` (add mock placement to verify) | Done (mock optional) |
 | **3** | `enabled: false` + coin skip/hide policy in merge or `coins_loader` | Medium |
 | **4** | Migrate `icon_ipad` / one iconGroup kind off USD scan | Medium |
-| **5** | `placement.mode: geo` in normalizer | Medium |
+| **5** | CRS `placement` in `cms_normalize.py` + USD Edit marker clipboard + schema | Done |
 | **6** | HTTP manifest provider + hot-reload | Later |
 
 **Do not change in early phases:** `expansion.py` contracts, `nearest_entity_tracker` loop structure, overlay mount order.

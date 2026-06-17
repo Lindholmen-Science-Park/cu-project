@@ -42,6 +42,8 @@ Pulled content (gitignored)
 
 `main_scene.usda` payloads `nucleus/city_tiles/Tiles/CU-DT-8km2.Project.Scene.usd` at `/World/CU_DT_8km2_Project_Scene`.
 
+**Georeferencing:** city tiles use **SWEREF 99 12 00** with CBO false-origin offsets (`metersPerUnit = 1` inside the payload). Composed-world unit migration and alignment with the new Skandinavium model → **`city-tile-georeferencing.mdc`** + `source/data/geo/city_tile_georef.json`.
+
 - Pulled via `pullnucleus.bat` from `/Projects/CU/SBF/USD/Tiles/`
 - `defaultPrim = "CU_8km2_with_hole_v3"`; per-tile payload arcs (`_00001_CU_8km2_with_hole_v3` … `_00128_CU_8km2_with_hole_v3`, plus stadium cutout tiles `_00129_*_cutout`, `_00130_*_cutout` as siblings under the scene prim)
 - Tile folders on disk: `00001_CU_8km2_with_hole_v3/`, … — **not** the legacy `000XX_CU-DT-8km2/` set (obsolete; safe to delete locally if still present)

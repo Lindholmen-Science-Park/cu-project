@@ -149,6 +149,40 @@ def _read_cms_placement_from_prim(prim) -> dict:
     }
 
 
+def _build_cms_geo_placement(geo_block: dict, rotation_euler_deg) -> dict:
+    """Flat CMS placement: crs + coordinates + axisOrder (+ rotationEulerDeg)."""
+    if not isinstance(geo_block, dict):
+        return {}
+
+    crs = str(geo_block.get("crs") or "")
+    coords = list(geo_block.get("coordinates") or [])
+    if len(coords) < 2:
+        return {}
+
+    crs_upper = crs.upper()
+    is_wgs = "4326" in crs_upper or crs_upper in ("WGS84", "GOOGLE")
+    if is_wgs:
+        rounded = [_jf(round(float(coords[0]), 8)), _jf(round(float(coords[1]), 8))]
+        if len(coords) >= 3:
+            rounded.append(_jf(round(float(coords[2]), 3)))
+    else:
+        rounded = [_jf(round(float(c), 3)) for c in coords[:3]]
+
+    placement: dict = {
+        "crs": crs or ("EPSG:4326" if is_wgs else "EPSG:5845"),
+        "coordinates": rounded,
+        "axisOrder": str(
+            geo_block.get("axisOrder") or ("lonLatHeight" if is_wgs else "eastNorthUp")
+        ),
+    }
+
+    if rotation_euler_deg:
+        rot = [_jf(float(v)) for v in rotation_euler_deg]
+        if any(abs(v) > 1e-9 for v in rot):
+            placement["rotationEulerDeg"] = rot
+    return placement
+
+
 def _make_dot_material(stage, mat_path, color):
     from pxr import UsdShade, Sdf, Gf
 
@@ -918,13 +952,10 @@ class MarkerService:
         """Return ``clipboardJson`` (pretty-printed), ``clipKind``, or ``error``.
 
         When *include_full_diagnostic* is false (default from web), the copied
-        JSON is a **flat CMS-ready** object: ``primPath``, ``primName``,
-        ``placement`` (``position`` = ``xformOp:translate``,
-        ``rotationEulerDeg`` = ``xformOp:rotateXYZ``, optional ``offset``), and
-        ``units``.
+        JSON is a flat CMS **placement**: ``crs``, ``coordinates``, ``axisOrder``,
+        optional ``rotationEulerDeg`` (EPSG:5845 + height from scene pick).
 
-        When true, the payload adds nested ``essential`` / ``full`` blocks with
-        composed-world diagnostics (matrix, quaternion, ``rotationDegWorld``).
+        When true, adds OV transform diagnostics and USD matrix bundle.
         """
         import json
         from pxr import Usd, UsdGeom, Gf
@@ -1039,11 +1070,37 @@ class MarkerService:
                 )
 
             cms_placement = _read_cms_placement_from_prim(prim)
+            rotation_euler = cms_placement.get("rotationEulerDeg")
+
+            geo_payload: dict = {}
+            geo_notes: list = []
+            geo_payload_full: dict = {}
+            if include_full_diagnostic:
+                try:
+                    from younite.usd_viewer_stage_core_extension.services.core_services.crs_coordinate_service import (
+                        world_xyz_to_geo_clipboard,
+                    )
+
+                    geo_resolved = world_xyz_to_geo_clipboard(tx, ty, tz)
+                    geo_notes = list(geo_resolved.get("notes") or [])
+                    geo_payload = {
+                        k: geo_resolved.get(k)
+                        for k in ("wgs84", "sweref5845", "cityTileLocalM")
+                        if geo_resolved.get(k)
+                    }
+                    if geo_notes:
+                        geo_payload["_notes"] = geo_notes
+                    geo_payload_full = {
+                        **geo_payload,
+                        "usdWorld": geo_resolved.get("usdWorld"),
+                    }
+                except Exception as exc:
+                    geo_notes = [f"geo resolution failed: {exc}"]
+                    geo_payload_full = dict(geo_payload)
 
             essential_note = (
-                "Paste ``placement`` into horseshow.json (mode transform). "
-                "position = xformOp:translate; rotationEulerDeg = xformOp:rotateXYZ "
-                "(Markers panel). rotationDegWorld in full is composed-matrix debug only."
+                "CMS placement: crs + coordinates + axisOrder (+ rotationEulerDeg). "
+                "Paste as manifest row ``placement``. OV coords only in full diagnostic."
             )
             if max_abs_delta > 0.5:
                 essential_note += (
@@ -1056,15 +1113,17 @@ class MarkerService:
             nested = {
                 "primPath": prim_path_s,
                 "primName": prim_name_s,
+                "geo": geo_payload_full,
                 "placement": cms_placement,
                 "essential": {
+                    "geo": geo_payload_full,
                     "placement": cms_placement,
                     "location": {"x": tx, "y": ty, "z": tz},
                     "rotationDegWorld": {"x": rot_wx, "y": rot_wy, "z": rot_wz},
                     "rotationDegPanel": rot_panel_block,
                     "units": (
-                        "Lengths: scene units (Kit is usually cm). "
-                        "Angles: degrees (RotateXYZ convention for world decomposition)."
+                        "geo: WGS84 + SWEREF EPSG:5845 + city tile-local metres. "
+                        "location: composed USD world. Angles: degrees."
                     ),
                     "note": essential_note,
                 },
@@ -1098,17 +1157,28 @@ class MarkerService:
                 body = nested
                 clip_kind = "full"
             else:
-                body = {
-                    "primPath": prim_path_s,
-                    "primName": prim_name_s,
-                    "placement": cms_placement,
-                    "units": (
-                        "CMS manifest: paste placement into horseshow.json. "
-                        "position = xformOp:translate; rotationEulerDeg = xformOp:rotateXYZ. "
-                        "Lengths: scene units (Kit is usually cm). Angles: degrees."
-                    ),
-                }
-                clip_kind = "cms"
+                try:
+                    from younite.usd_viewer_stage_core_extension.services.core_services.crs_coordinate_service import (
+                        world_xyz_to_geo_clipboard,
+                    )
+
+                    geo_resolved = world_xyz_to_geo_clipboard(tx, ty, tz)
+                except Exception as exc:
+                    return {"error": f"Geo resolution failed: {exc}"}
+                if not geo_resolved.get("wgs84"):
+                    notes = "; ".join(geo_resolved.get("notes") or [])
+                    return {
+                        "error": (
+                            "Could not resolve WGS84 — load scene with CesiumGeoreference."
+                            + (f" ({notes})" if notes else "")
+                        ),
+                    }
+                # City-tile authoring CRS (EPSG:5845); fallback to WGS84 if SWEREF unavailable.
+                geo_block = geo_resolved.get("sweref5845") or geo_resolved.get("wgs84")
+                body = _build_cms_geo_placement(geo_block, rotation_euler)
+                if not body.get("crs"):
+                    return {"error": "Could not build CRS placement from marker position."}
+                clip_kind = "geo"
 
             return {
                 "clipboardJson": json.dumps(body, indent=2),

@@ -139,10 +139,10 @@ It also scans **leaf Xforms under `/World/NavShortcuts`** (elevator floor points
 #### Copy transform JSON (clipboard)
 When a marker is selected and **Show Markers** is on, **Copy transform JSON** asks Kit for a JSON string the browser copies to the system clipboard.
 
-1. **Default (checkbox off)** — flat **CMS-ready** JSON: `primPath`, `primName`, `placement` (`mode: "transform"`, `position` from `xformOp:translate`, `rotationEulerDeg` from `xformOp:rotateXYZ` skipping `*:spin`, `offset` from `translate:offset` or `[0,0,0]`), and `units`. Paste `placement` into `content/manifests/*.json` — **not** `rotationDegWorld` (composed matrix Euler can differ, e.g. gimbal).
-2. **Include full diagnostic (checkbox on)** — same `placement` at top level, plus nested `essential` / `full` (`rotationDegWorld`, `matrix4RowMajor`, `rotationQuaternion`, `localXformPanel`, notes). Use only when debugging panel vs composed world.
+1. **Default (checkbox off)** — flat CMS **`placement`**: `crs`, `coordinates`, `axisOrder`, optional `rotationEulerDeg`. Marker copy: EPSG:5845 with 3 values (east, north, RH2000 height). No `mode`, no nested `geo`, no OV coords.
+2. **Include full diagnostic (checkbox on)** — OV transform + USD matrix bundle. Debug only.
 3. **Web state** — `markerCopyIncludeFullDiagnostic` in `useControlHandlers` (default `false`); reset to `false` when exiting USD edit mode.
-4. **Kit details** — `MarkerService.get_selected_marker_world_transform_json(include_full_diagnostic)`. World Euler uses `ExtractRotationMatrix` → quaternion (Shepperd/trace; `Gf.Rotation(Matrix3d)` is not bound in some Kit builds) → `Gf.Rotation(Quatd).Decompose` for X,Y,Z. Near-zero floats normalized via `_jf()` for clean JSON.
+4. **Kit details** — `MarkerService.get_selected_marker_world_transform_json(include_full_diagnostic)`; geo resolution via `crs_coordinate_service.world_xyz_to_geo_clipboard()`. World Euler uses `ExtractRotationMatrix` → quaternion (Shepperd/trace; `Gf.Rotation(Matrix3d)` is not bound in some Kit builds) → `Gf.Rotation(Quatd).Decompose` for X,Y,Z. Near-zero floats normalized via `_jf()` for clean JSON. `clipKind`: `geo` (default) or `full`.
 
 #### Tab-switch cleanup
 Switching away from Markers sends `usdEdit.exitMarkerMode` → `MarkerService.exit_mode()` removes dots, clears selection and armed state.
@@ -173,7 +173,7 @@ Switching away from Markers sends `usdEdit.exitMarkerMode` → `MarkerService.ex
 | `usdEditMarkerList` | `{ markers: [...], visible }` | After show/hide markers |
 | `usdEditMarkerSelected` | `{ primPath, primName, x, y, z, rotX, rotY, rotZ, layerIdentifier, layerDisplayName }` | Marker selected or nudged |
 | `usdEditMarkerRemoved` | `{ primPath, primName, layerDisplayName }` | Marker deleted from its layer |
-| `usdEditMarkerWorldTransform` | `{ clipboardJson, clipKind }` or `{ error }` | After `usdEdit.copyMarkerWorldTransform`; web copies `clipboardJson` to clipboard. `clipKind` is `essential` or `full` (toast only). |
+| `usdEditMarkerWorldTransform` | `{ clipboardJson, clipKind }` or `{ error }` | After `usdEdit.copyMarkerWorldTransform`; web copies `clipboardJson` to clipboard. `clipKind` is `geo` or `full` (toast only). |
 
 ## Messages (web → Kit)
 
@@ -189,7 +189,7 @@ Switching away from Markers sends `usdEdit.exitMarkerMode` → `MarkerService.ex
 | `usdEdit.showMarkers` | `{ visible }` | Toggle marker dot visualization |
 | `usdEdit.nudgeMarkerTranslate` | `{ dx, dy, dz, editOriginal }` | Nudge marker position; `editOriginal` controls target layer |
 | `usdEdit.nudgeMarkerRotate` | `{ dx, dy, dz, editOriginal }` | Nudge marker rotation (degrees) |
-| `usdEdit.copyMarkerWorldTransform` | `{ includeFullDiagnostic: bool }` | Build JSON for clipboard; default `false` = minimal flat pose |
+| `usdEdit.copyMarkerWorldTransform` | `{ includeFullDiagnostic: bool }` | Build JSON for clipboard; default `false` = flat CRS placement |
 | `usdEdit.removeMarker` | `{}` | Delete selected marker from its defining layer |
 | `usdEdit.exitMarkerMode` | `{}` | Clean up marker dots (tab switch) |
 | `usdEdit.save` | `{}` | Persist session edits to sublayer |
