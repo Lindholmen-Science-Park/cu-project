@@ -19,7 +19,9 @@ const CamerasSubmenu: React.FC<Props> = ({ onCameraChange: onCameraChangeProp, c
     const cameraPlacementEnabled = ctrl.cameraPlacementEnabled;
     const onCameraPlacementToggle = ctrl.handleCameraPlacementToggle;
     const cameraDataHeatmapActive = env.cameraDataHeatmapActive;
+    const heatmapPlayback = env.heatmapPlayback;
     const onCameraDataHeatmapToggle = env.handleCameraDataHeatmapToggle;
+    const onHeatmapPlaybackChange = env.handleHeatmapPlaybackChange;
     const cameraDataTrackerActive = env.cameraDataTrackerActive;
     const onCameraDataTrackerToggle = env.handleCameraDataTrackerToggle;
     const cameraAreaCubesVisible = env.cameraAreaCubesVisible;
@@ -110,6 +112,25 @@ const CamerasSubmenu: React.FC<Props> = ({ onCameraChange: onCameraChangeProp, c
                 <button className={`control-mode-btn ${cameraDataHeatmapActive ? 'active' : ''}`} onClick={() => onCameraDataHeatmapToggle()}>Heatmap</button>
                 <button className={`control-mode-btn ${cameraDataTrackerActive ? 'active' : ''}`} onClick={() => onCameraDataTrackerToggle()}>Sphere Tracker</button>
             </div>
+            {cameraDataHeatmapActive && (
+                <>
+                    <p className="controls-menu-hint" style={{ marginTop: 6 }}>Heatmap playback</p>
+                    <div className="control-mode-toggle">
+                        <button
+                            className={`control-mode-btn ${heatmapPlayback === 'loop' ? 'active' : ''}`}
+                            onClick={() => onHeatmapPlaybackChange('loop')}
+                        >
+                            Live loop
+                        </button>
+                        <button
+                            className={`control-mode-btn ${heatmapPlayback === 'timeline' ? 'active' : ''}`}
+                            onClick={() => onHeatmapPlaybackChange('timeline')}
+                        >
+                            Timeline
+                        </button>
+                    </div>
+                </>
+            )}
 
             {onCameraAreaCubesToggle && (<>
                 <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Coverage</h4>

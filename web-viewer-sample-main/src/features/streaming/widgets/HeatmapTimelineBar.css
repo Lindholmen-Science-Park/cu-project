@@ -1,0 +1,104 @@
+.heatmap-timeline-bar {
+    position: absolute;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 1050;
+    width: min(92vw, 520px);
+    pointer-events: auto;
+}
+
+.heatmap-timeline-bar__inner {
+    background: rgba(245, 247, 250, 0.94);
+    border-radius: 12px;
+    padding: 12px 16px 10px;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    color: #1a2b4a;
+}
+
+.heatmap-timeline-bar__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.heatmap-timeline-bar__title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #1a2b4a;
+}
+
+.heatmap-timeline-bar__all-btn {
+    font-size: 0.72rem;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(26, 43, 74, 0.25);
+    background: rgba(255, 255, 255, 0.7);
+    color: #1a2b4a;
+    cursor: pointer;
+}
+
+.heatmap-timeline-bar__all-btn.active {
+    background: rgba(0, 128, 128, 0.15);
+    border-color: rgba(0, 128, 128, 0.5);
+}
+
+.heatmap-timeline-bar__chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 56px;
+    margin-bottom: 4px;
+    padding: 0 2px;
+}
+
+.heatmap-timeline-bar__bar {
+    flex: 1;
+    min-width: 2px;
+    background: rgba(0, 140, 140, 0.45);
+    border-radius: 3px 3px 0 0;
+    transition: background 0.15s ease;
+}
+
+.heatmap-timeline-bar__bar.selected {
+    background: rgba(0, 110, 110, 0.85);
+}
+
+.heatmap-timeline-bar__slider {
+    width: 100%;
+    margin: 0;
+    background: rgba(26, 43, 74, 0.35);
+    height: 6px;
+}
+
+.heatmap-timeline-bar__slider::-webkit-slider-thumb {
+    background: #9acd32;
+    border-color: #fff;
+    width: 16px;
+    height: 16px;
+}
+
+.heatmap-timeline-bar__slider::-moz-range-thumb {
+    background: #9acd32;
+    border-color: #fff;
+    width: 16px;
+    height: 16px;
+}
+
+.heatmap-timeline-bar__ticks {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-size: 0.68rem;
+    color: #1a2b4a;
+    opacity: 0.85;
+}
+
+.heatmap-timeline-bar__current {
+    margin-top: 4px;
+    font-size: 0.72rem;
+    text-align: center;
+    color: rgba(26, 43, 74, 0.75);
+}

@@ -21,6 +21,7 @@ const QuickStatus: React.FC = () => {
     const navigationSpots = nav.navigationSpots;
     const controlMode = ctrl.controlMode;
     const cameraDataHeatmapActive = env.cameraDataHeatmapActive;
+    const heatmapPlayback = env.heatmapPlayback;
     const cameraDataTrackerActive = env.cameraDataTrackerActive;
     const cameraDataStats = env.cameraDataStats;
 
@@ -107,7 +108,9 @@ const QuickStatus: React.FC = () => {
             {cameraDataHeatmapActive && (
                 <div className="status-item">
                     <span className="status-icon">🗺️</span>
-                    <span className="status-text">Heatmap ON</span>
+                    <span className="status-text">
+                        Heatmap ON ({heatmapPlayback === 'timeline' ? 'Timeline' : 'Loop'})
+                    </span>
                 </div>
             )}
             {cameraDataTrackerActive && (

@@ -262,6 +262,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setSeatedCrowdLayout: nav.setSeatedCrowdLayout,
         setAvailableSeatedCrowdLayouts: nav.setAvailableSeatedCrowdLayouts,
         setCameraDataHeatmapActive: env.setCameraDataHeatmapActive,
+        setHeatmapPlayback: env.setHeatmapPlayback,
+        setHeatmapTimelineMeta: env.setHeatmapTimelineMeta,
         setCameraDataTrackerActive: env.setCameraDataTrackerActive,
         setCameraDataStats: env.setCameraDataStats,
         setPeopleVisible: ctrl.setPeopleVisible,

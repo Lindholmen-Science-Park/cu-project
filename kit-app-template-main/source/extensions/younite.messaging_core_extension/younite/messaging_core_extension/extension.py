@@ -66,6 +66,7 @@ class MessagingCoreExtension(omni.ext.IExt):
             "cameraDataVisualizationStatus",
             "cameraDataVisualizationStats",
             "cameraDataVisualizationHeatmapStatus",
+            "cameraDataVisualizationHeatmapTimeline",
             "cameraDataVisualizationTrackerStatus",
             # Camera data calc (navmesh integration)
             "cameraDataCalcStatus",

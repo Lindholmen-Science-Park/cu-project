@@ -1,4 +1,4 @@
-import type { RouteMeasure, ExitResult, PoiResult, CameraDataStats, CameraDepthStatus, OsmRouteInfo, TransitLiveOverlayStatusState } from '../../types';
+import type { RouteMeasure, ExitResult, PoiResult, CameraDataStats, CameraDepthStatus, HeatmapTimelineMeta, HeatmapPlaybackMode, OsmRouteInfo, TransitLiveOverlayStatusState } from '../../types';
 import type { InteractionPointDef, NavigationSpot, CameraType } from '../../types';
 import type { UiInteractionBoxesUpdate } from '../../overlays/interactionBoxes/InteractionBoxesOverlay';
 import type { VideoConfig } from '../../overlays/videoPlayer/VideoPlayerOverlay';
@@ -37,6 +37,8 @@ export interface EventStateSetters {
     setSeatedCrowdLayout: React.Dispatch<React.SetStateAction<string | null>>;
     setAvailableSeatedCrowdLayouts: React.Dispatch<React.SetStateAction<string[]>>;
     setCameraDataHeatmapActive: React.Dispatch<React.SetStateAction<boolean>>;
+    setHeatmapPlayback: React.Dispatch<React.SetStateAction<HeatmapPlaybackMode>>;
+    setHeatmapTimelineMeta: React.Dispatch<React.SetStateAction<HeatmapTimelineMeta | null>>;
     setCameraDataTrackerActive: React.Dispatch<React.SetStateAction<boolean>>;
     setCameraDataStats: React.Dispatch<React.SetStateAction<CameraDataStats | null>>;
     setPeopleVisible: React.Dispatch<React.SetStateAction<boolean>>;
