@@ -145,7 +145,7 @@ def Xform "MyNpc" (
 
 Blender **Y-up** export puts **`−90° X`** on inner `world`/`root`. We payload onto `AvatarModel`; that inner rotate is **dropped**, so we re-apply **`−90° X`** on our wrapper. Export is usually **meters** (`mpu 1.0`); stage is **cm** (`mpu 0.01`) → **`scale 100`**.
 
-**Facing (per-export):** the wrapper carries **no** `Y` rotate. If the mounted mesh faces the wrong way, set **`avatarMountRotateYDeg`** (e.g. `180`) in `engine.json` — Kit authors a `xformOp:rotateY:mountFacing` on the **session** `AvatarModel` mount (`attach_npc_payload_on_mount` in `session_authoring.py`) so the mesh front = anchor **+Z** (the marker arrow). Because only the **mesh** is rotated, the spawn point and face-player math keep using the anchor +Z unchanged — no `npcSpawnForwardLocalZ` needed.
+**Facing (per-export):** the wrapper carries **no** `Y` rotate. If the mounted mesh faces the wrong way, set **`avatarMountRotateYDeg`** (e.g. `180`) in `engine.json` — Kit authors a `xformOp:rotateY:mountFacing` on the **session** `AvatarModel` mount (`attach_npc_payload_on_mount` in `session_npc_authoring.py`) so the mesh front = anchor **+Z** (the marker arrow). Because only the **mesh** is rotated, the spawn point and face-player math keep using the anchor +Z unchanged — no `npcSpawnForwardLocalZ` needed.
 
 - **Saga** (`Saga.usda`): its export already faces +Z → **no** facing correction at all (no asset `180°`, no `avatarMountRotateYDeg`, no `npcSpawnForwardLocalZ`).
 - **A new Mixamo rig** that faces the camera → `avatarMountRotateYDeg: 180`.

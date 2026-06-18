@@ -32,7 +32,11 @@ def merge_interaction_config(
         _add(pt)
 
     merged_points = [by_id[pid] for pid in order]
-    return {"version": version, "interactionPoints": merged_points}
+    merged: dict = {"version": version, "interactionPoints": merged_points}
+    nav_tour = engine_raw.get("navTour")
+    if isinstance(nav_tour, dict):
+        merged["navTour"] = nav_tour
+    return merged
 
 
 def load_json_file(path: str) -> dict:

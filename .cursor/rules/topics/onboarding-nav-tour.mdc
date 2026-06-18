@@ -1,5 +1,5 @@
 ---
-description: CU onboarding & interactive nav tour — two-phase entry (language card → Saga welcome), 3-step in-world tutorial (look/move/interact), module-singleton bridges that gate picks/navigation/Saga-click during the tour, tutorial_spawnpoint teleport, GIF step hints, persistence hand-off to cu-ui-prefs. Read when working on first-run onboarding, the "How do I navigate?" tour, or the NavTour* code.
+description: CU onboarding & interactive nav tour — two-phase entry (language card → Saga welcome), 3-step in-world tutorial (look/move/interact), module-singleton bridges, `engine.json` navTour flags + Kit `tutorial_spawn_config.py` spawn pose, GIF step hints, persistence hand-off to cu-ui-prefs. Read when working on first-run onboarding, the "How do I navigate?" tour, or the NavTour* code.
 ---
 
 # CU onboarding & interactive nav tour
@@ -99,7 +99,7 @@ Handlers are registered **only for the active step** and torn down on step chang
 
 ## Kit messages used (web → Kit)
 
-The tour reuses existing services — no Kit-side nav-tour code:
+The tour reuses existing services on the wire — no dedicated `younite.nav_tour_*` extension. **Kit-side spawn authoring** for `tutorial_spawnpoint` lives in `younite.interactions_extension` (`tutorial_spawn_config.py` + `session_spawn_authoring.py`); see § Kit-side tour spawn below.
 
 | Message | Purpose in tour |
 |---------|-----------------|
@@ -112,9 +112,40 @@ The tour reuses existing services — no Kit-side nav-tour code:
 
 ---
 
+## Kit-side tour spawn (data vs code)
+
+Tour **start pose** is split so CMS/external data can move avatar greetings and scene placement without carrying look-step coordinates.
+
+| Layer | What it owns |
+|-------|----------------|
+| **`engine.json` root `navTour`** (product flags — CMS-mergeable later) | `enabled`, `guideInteractionId` (interaction point id, e.g. `avatar_saga`) |
+| **`tutorial_spawn_config.py`** (Kit / engine-side) | `TUTORIAL_SPAWN_PRIM_NAME`, per-guide `localOffsetMeters` + `localRotateYDeg` in `_GUIDE_SPAWN_PROFILES` |
+| **`session_spawn_authoring.py`** | `create_or_update_tutorial_spawn_point` — session-layer child under `/World/<Avatar>/tutorial_spawnpoint` |
+| **`loader.py`** | `parse_nav_tour_cfg(raw)` once per reload; passes `nav_tour_cfg` + `interaction_id` into `attach_npc_payload` |
+| **`merge.py`** | Preserves root `navTour` when CMS placements merge into `interactionPoints` |
+
+**Authoring flow:** when `navTour.enabled` and the NPC row's `id === guideInteractionId`, `attach_npc_payload` calls `create_or_update_tutorial_spawn_point`. Pose comes from `_GUIDE_SPAWN_PROFILES[interaction_id]`, not `npcConfig`. Any legacy flat `/World/tutorial_spawnpoint` is removed from the session layer.
+
+**Follows avatar anchor:** spawn is parented under the guide Xform (e.g. `/World/Saga`), so moving Saga in `avatars_layer.usda` moves the tour start. Teleport uses `find_spawn_point_prim` + nested `_read_spawn_point_transform_world` (see `interactions-avatars.mdc`).
+
+**Example `engine.json`:**
+
+```json
+"navTour": {
+  "enabled": true,
+  "guideInteractionId": "avatar_saga"
+}
+```
+
+**Tuning pose:** edit `_GUIDE_SPAWN_PROFILES` in `tutorial_spawn_config.py`. **New guide:** add a profile keyed by that interaction id and set `guideInteractionId`; align web `NAV_TOUR_SAGA_NPC_ID` / pick/chat bridges if the guide is not Saga.
+
+**Removed:** static `tutorial_spawnpoint` in `player_spawnpoints_layer.usda`; old `npcConfig.tutorialSpawn` block (coordinates must not live in CMS-bound NPC rows).
+
+---
+
 ## Spawn points & assets
 
-- **`tutorial_spawnpoint`** — tour start pose, authored in `player_spawnpoints_layer.usda` (`def Xform "tutorial_spawnpoint"`). Faces toward Saga so the look step is a short sweep.
+- **`tutorial_spawnpoint`** — tour start pose, **authored at runtime** on the session layer as `/World/Saga/tutorial_spawnpoint` when the root `navTour` block is enabled and `guideInteractionId` matches the guide NPC (today `avatar_saga`). **Pose offsets live in Kit** (`tutorial_spawn_config.py`), not in CMS/`npcConfig`. Follows Saga when the `avatars_layer.usda` Xform moves in Composer. Teleport resolves by prim name via `find_spawn_point_prim`.
 - **`PlayerSpawnPoint_01`** — the "meet Saga" walk target and cancel fallback.
 - **Saga anchor XZ fallback** (`NAV_TOUR_SAGA_ANCHOR_XZ` in `navTourConstants.ts`) — used by `resolveSagaFaceXZ` when live projection isn't synced yet; keep in sync with `avatars_layer.usda`'s Saga translate.
 - **Step GIFs** — `src/icons/onboarding/nav-tour/` (`hold-and-drag.gif`, `press-to-move.gif`, `interact.gif`), mapped per step in `navTourAnimations.ts` (`NAV_TOUR_ANIMATIONS`). The GIFs are **decorative** (`aria-hidden`); the localized instruction text is primary.
@@ -146,14 +177,19 @@ All copy is `onboarding.*` / `onboarding.navTour.*` i18n keys (EN/SV/FR/ES). Ste
 | `streaming/hooks/useStreamConnection.ts` | `npcProximityRefreshRequest` on `scene.loaded` / `loading.phase: ready` |
 | `streaming/StreamOnlyWindow.tsx` | Mounts `NavTourProvider` |
 | `icons/onboarding/nav-tour/` | Step GIFs + `navTourAnimations.ts` |
+| `config_loader/tutorial_spawn_config.py` | Engine-side guide spawn poses + `parse_nav_tour_cfg` |
+| `config_loader/session_spawn_authoring.py` | Runtime `tutorial_spawnpoint` session-layer Xform |
+| `config_loader/session_npc_authoring.py` | `attach_npc_payload` → calls spawn authoring when guide matches |
+| `data/interactions/engine.json` | Root `navTour` block (`enabled`, `guideInteractionId`) |
 
 ---
 
 ## Adding / adapting
 
 - **New step**: extend `NavTourStep`, add a `stepMessageKey` case + GIF in `NAV_TOUR_ANIMATIONS`, wire the advance trigger (new bridge or reuse pick/nav), and insert the `setStep(...)` transition in `NavTourContext`.
-- **Different guide NPC / spawn**: update the `NAV_TOUR_*` constants (spawn names, NPC id/path, anchor XZ) — the flow is otherwise NPC-agnostic, but the look/interact steps assume the guide is Saga (`tryConsumeNavTourSagaClick` is hardcoded to `'saga'`).
-- **Tuning feel**: settle/probe/grace/return timings all live in `navTourConstants.ts`; center tolerance is `NAV_TOUR_LOOK_CENTER_TOLERANCE`.
+- **Different guide NPC / spawn**: set `engine.json` `navTour.guideInteractionId` to that interaction point id; add pose to `tutorial_spawn_config.py` `_GUIDE_SPAWN_PROFILES`. Update web `NAV_TOUR_*` constants and Saga-specific bridges (`tryConsumeNavTourSagaClick`, `isSagaPickHit`) if the guide is not Saga.
+- **Disable tour spawn authoring:** `navTour.enabled: false` (web tour UI may still exist — coordinate with product).
+- **Tuning feel**: settle/probe/grace/return timings in `navTourConstants.ts`; look-step **position/yaw** in `tutorial_spawn_config.py`; center tolerance is `NAV_TOUR_LOOK_CENTER_TOLERANCE`.
 
 ## Related
 
@@ -161,4 +197,5 @@ All copy is `onboarding.*` / `onboarding.navTour.*` i18n keys (EN/SV/FR/ES). Ste
 - Saga greeting bubble / chat / `avatarChat.open` consume: `interactions-avatars.mdc`
 - Auto-move `preserveOverlays` path: `interactions.mdc`
 - Teleport / face-player / spawn points: `camera-teleport.mdc`, `poi-teleport.mdc`
+- `engine.json` `navTour` + session-layer authoring: `interactions.mdc`, `interactions-avatars.mdc`
 - Localization keys: `localization.mdc`

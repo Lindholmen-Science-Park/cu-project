@@ -357,7 +357,8 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 | Merge / normalize | `config_loader/loader.py`, new `cms_normalize.py`, `merge.py` |
 | Kind defaults | `source/data/interactions/kind_defaults.json` |
 | Coins + enabled | `config_loader/coins_loader.py` |
-| Session anchors for CMS transform | `config_loader/session_authoring.py` |
+| Session anchors for CMS transform | `config_loader/session_icon_authoring.py` (via `session_authoring` facade) |
+| Nav-tour guide spawn pose | `config_loader/tutorial_spawn_config.py` + `session_spawn_authoring.py` |
 | Geo placement | `geo_coordinate_service.py`, `geo_teleport_transform.py` |
 | Web strings | `IconBubbleOverlay.tsx`, `VideoBookOverlay.tsx`, `PoiInfoCard.tsx` |
 | Settings | extension `config/extension.toml` or `.kit` defaults |
@@ -370,11 +371,12 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 |-------|-------------------|-----|
 | `icon_spatial_sound`, `icon_video_360` | Template or `kind_defaults` only | Per-prim placements |
 | `coin_pois` | Template + registry | Per-coin + metadata |
-| `avatar_saga` | Avatar asset, voice | Greeting, quick actions |
+| `avatar_saga` | Avatar asset, voice, root `navTour` guide id | Greeting, quick actions |
 | `avatar_oliv` | Avatar asset, `avatarPayloadMount`, `chatEnabled` | Greeting only (no chat until enabled) |
 | `icon_ipad` | Defaults | Chapters, video URL, titles |
 | Map markers | spawnPoint, variant, icon | title strings |
 | `iBox_*`, `trigger_volume`, … | engine only | — |
+| `navTour` (CU tour flags) | `enabled`, `guideInteractionId` in engine | Not spawn coordinates — pose in `tutorial_spawn_config.py` |
 
 ---
 

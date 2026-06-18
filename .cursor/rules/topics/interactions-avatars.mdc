@@ -21,7 +21,7 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 | Mesh faces wrong way vs anchor +Z | Kit rotates **only the mounted mesh** at the session `AvatarModel` mount | `avatarMountRotateYDeg` (e.g. `180`) |
 | Spawn-in-front + face-player | Always use the anchor **+Z** (no per-rig math) | — |
 
-**Preferred facing fix is `avatarMountRotateYDeg`** (added in the Saga refactor): a single declarative knob authored as `xformOp:rotateY:mountFacing` on the session mount by `attach_npc_payload_on_mount` (`session_authoring.py`). Because only the mesh is rotated, spawn placement and face-player keep using the anchor +Z unchanged.
+**Preferred facing fix is `avatarMountRotateYDeg`** (added in the Saga refactor): a single declarative knob authored as `xformOp:rotateY:mountFacing` on the session mount by `attach_npc_payload_on_mount` (`session_npc_authoring.py`). Because only the mesh is rotated, spawn placement and face-player keep using the anchor +Z unchanged.
 
 - **Saga**: export already faces +Z → no facing config at all.
 - **A new Mixamo rig** facing the camera → `avatarMountRotateYDeg: 180`.
@@ -32,7 +32,7 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 
 ### Idempotent pick collider
 
-The invisible `Cube "Collider"` (pick + nav-tour frustum) is authored by **`_ensure_invisible_pick_collider`** (`session_authoring.py`), shared by `attach_payload_and_collider` and `attach_npc_payload_on_mount`. It **always re-applies** translate/scale + `UsdPhysics.CollisionAPI` + `PhysxSchema.PhysxCollisionAPI`, even when the collider prim already exists — a prior partial attach must never leave the NPC clickable-without-PhysX after a scene reload or anchor move.
+The invisible `Cube "Collider"` (pick + nav-tour frustum) is authored by **`_ensure_invisible_pick_collider`** (`session_collider.py`), shared by `attach_payload_and_collider` and `attach_npc_payload_on_mount`. It **always re-applies** translate/scale + `UsdPhysics.CollisionAPI` + `PhysxSchema.PhysxCollisionAPI`, even when the collider prim already exists — a prior partial attach must never leave the NPC clickable-without-PhysX after a scene reload or anchor move.
 
 ## Single-entry NPC config
 
@@ -115,10 +115,21 @@ When `npcConfig.avatarAsset` is set, Kit authors a `PlayerSpawnPoint_<Name>` Xfo
 - **No local rotate.** The player rig's default forward is **−Z**, so inheriting the avatar's orientation makes the player at the spawn face `-spawn_fwd = -avatar_fwd` — i.e. *back at the avatar*. Authoring a 180° here would double-flip and make the player face away.
 - **`npcSpawnForwardLocalZ`** (default `1`) — **body-forward convention** on the scene anchor (±1). Controls **both** where `PlayerSpawnPoint_*` is placed (local Z translate) **and** face-player yaw offset (+180° when `-1`). Implemented in `config_loader/npc_body_forward.py`; optional **`facePlayerYawOffsetDeg`** overrides only the rotation part for edge cases.
 
-**Authoring details** (`create_or_update_npc_spawn_point` in `services/kit_services/config_loader/session_authoring.py`, invoked from `attach_npc_payload` while parsing NPCs with `avatarAsset`):
+**Authoring details** (`create_or_update_npc_spawn_point` in `session_spawn_authoring.py`, invoked from `attach_npc_payload` in `session_npc_authoring.py` while parsing NPCs with `avatarAsset`):
 - Created as `Sdf.SpecifierDef` with `typeName = "Xform"` — an *over* with no underlying def would not materialize on the composed stage and `find_spawn_point_prim` would fail to resolve it.
 - Any legacy flat `/World/PlayerSpawnPoint_<Name>` from earlier code paths is removed from the session layer to avoid stale siblings.
 - `skipNpcSpawn: true` opts an NPC out entirely; `spawnPointPrimName` overrides the leaf name.
+
+**Nav-tour start spawn** — separate from meet-spawn above; see `onboarding-nav-tour.mdc` for the full CU flow.
+
+| Concern | Location |
+|---------|----------|
+| Enable + which guide | `engine.json` root `navTour`: `enabled`, `guideInteractionId` (interaction point id) |
+| Look-step pose (meters + yaw) | `tutorial_spawn_config.py` → `_GUIDE_SPAWN_PROFILES` |
+| Session-layer Xform | `session_spawn_authoring.create_or_update_tutorial_spawn_point` |
+| When it runs | `loader._parse` → `attach_npc_payload(..., interaction_id, nav_tour_cfg)` in `session_npc_authoring.py` when guide id matches |
+
+Authors `/World/<Avatar>/tutorial_spawnpoint` (default leaf `tutorial_spawnpoint`). Removes legacy flat `/World/tutorial_spawnpoint`. Parented under the guide anchor so Composer moves to `avatars_layer.usda` keep the tour start in sync.
 
 **Teleport read path** (`teleport_service._read_spawn_point_transform`) splits by parent:
 - **Spawns directly under `/World`** (e.g. `PlayerSpawnPoint_02` for bird-eye, `PlayerSpawnPoint_Foyer`): use the existing **local-op read** that preserves authored `rotateXYZ` / `rotateYXZ` triples exactly. This avoids Euler-decomposition ambiguity for hand-tuned overview cameras.

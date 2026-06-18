@@ -1,5 +1,9 @@
 {
   "version": 2,
+  "navTour": {
+    "enabled": true,
+    "guideInteractionId": "avatar_saga"
+  },
   "interactionPoints": [
     {
       "_comment": "Mock examples below -- update primPath when prims exist in the scene",

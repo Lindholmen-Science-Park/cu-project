@@ -94,7 +94,7 @@ Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interac
 
 | File | Change |
 |------|--------|
-| `config_loader/session_authoring.py` | **`attach_npc_payload_on_mount()`** — child Xform + payload + Collider (already existed; required for wrapper rigs) |
+| `config_loader/session_npc_authoring.py` | **`attach_npc_payload_on_mount()`** — child Xform + payload + Collider (required for wrapper rigs) |
 | `config_loader/expansion.py` | Always emit click point; `__chat` vs `__click`; attach `_face_yaw_offset_deg` from body-forward helper |
 | `config_loader/npc_body_forward.py` | **New** — `npcSpawnForwardLocalZ` ±1 → spawn sign + face-player yaw offset (+180° when −1) |
 | `config_loader/constants.py` | Kit-only keys: `avatarPayloadMount`, `facePlayerYawOffsetDeg`, `npcSpawnForwardLocalZ`, … |
@@ -131,7 +131,7 @@ No Oliv portrait in `@kit-avatars` until chat is enabled (`avatarImage`).
 
 `Oliv.usda` **`defaultPrim = "World"`** with correction xforms on that root. Payload **on the scene anchor** (`/World/Oliv`) merges children into the anchor and **drops** wrapper rotate/scale → wrong scale, lying on side, wrong facing.
 
-**Fix:** `session_authoring.attach_npc_payload_on_mount()` creates **`/World/Oliv/AvatarModel`** on the session layer and prepends `Oliv.usda` there. **Saga** uses the same mount pattern (`avatarPayloadMount: "AvatarModel"`).
+**Fix:** `session_npc_authoring.attach_npc_payload_on_mount()` creates **`/World/Oliv/AvatarModel`** on the session layer and prepends `Oliv.usda` there. **Saga** uses the same mount pattern (`avatarPayloadMount: "AvatarModel"`).
 
 ---
 
@@ -146,7 +146,7 @@ The wrapper’s **`rotateXYZ:facing (0, 180, 0)`** is an **asset** correction (B
 
 **One flag per NPC** — not separate “Oliv rotation hacks.” Optional **`facePlayerYawOffsetDeg`** overrides only the rotation part.
 
-**Code:** `config_loader/npc_body_forward.py` → used from `expansion.py` (`_face_yaw_offset_deg` on click point) and `session_authoring.create_or_update_npc_spawn_point` (translate sign).
+**Code:** `config_loader/npc_body_forward.py` → used from `expansion.py` (`_face_yaw_offset_deg` on click point) and `session_spawn_authoring.create_or_update_npc_spawn_point` (translate sign).
 
 ---
 

@@ -1,4 +1,4 @@
-/** USD spawn prim name under `/World` (see `player_spawnpoints_layer.usda`). */
+/** USD spawn prim leaf name — runtime child of guide avatar (see `tutorial_spawn_config.py`). */
 export const NAV_TOUR_START_SPAWN = 'tutorial_spawnpoint';
 
 /** Walk target — resolved at runtime via Kit ``endpointPath`` (not baked XYZ). */

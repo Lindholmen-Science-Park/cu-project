@@ -15,6 +15,21 @@ Unified spatial interaction system: proximity triggers, projectable overlays, cl
 
 ```json
 {
+  "version": 2,
+  "navTour": {
+    "enabled": true,
+    "guideInteractionId": "avatar_saga"
+  },
+  "interactionPoints": [ ... ]
+}
+```
+
+Root-level **`navTour`** (optional): product flags for the CU nav-tour start spawn. **Not** per-NPC coordinates — pose offsets live in `tutorial_spawn_config.py` (Kit). `merge.py` preserves `navTour` when CMS placements merge. See `onboarding-nav-tour.mdc` § Kit-side tour spawn.
+
+Per interaction point:
+
+```json
+{
   "id": "unique_id",
   "label": "Display Name",
   "interactionType": "npc | area | object",
@@ -229,7 +244,7 @@ Styles that use `onAction` read `ui.action` and `ui.actionPayload` from the inte
 
 ## Key files
 
-The extension uses a **thin** `extension.py` (`IExt` entrypoint only: `on_startup` / `on_shutdown`, event-name constants, service wiring). Behaviour lives under **`services/kit_services/`** (mirrors the pattern in `younite.navmesh_route_extension`). All `interactions/engine.json` loading and types live in the **`config_loader/`** subpackage only (`import` from `younite.interactions_extension.services.kit_services.config_loader`, e.g. `from .services.kit_services.config_loader import ConfigLoader, LoadedConfig`). Events 2.0 wiring and frame updates use **handler base classes** in **`extension_handlers/`** (`_ConfigHandler`, `_InteractionEventHandler`, `_UpdateHandler` — merged into `InteractionsExtension` via multiple inheritance). There is no `config_loader` at the package root.
+The extension uses a **thin** `extension.py` (`IExt` entrypoint only: `on_startup` / `on_shutdown`, event-name constants, service wiring). Behaviour lives under **`services/kit_services/`** (mirrors the pattern in `younite.navmesh_route_extension`). All `interactions/engine.json` loading and types live in the **`config_loader/`** subpackage only. Session-layer USD authoring is split into `session_*_authoring.py` modules behind the **`session_authoring.py` facade** (import `session_authoring as sess` from `loader.py` / `coins_loader.py` — do not import submodules from call sites unless adding new authoring). Events 2.0 wiring and frame updates use **handler base classes** in **`extension_handlers/`**.
 
 ### Package layout (`younite.interactions_extension/`)
 
@@ -258,7 +273,14 @@ younite/interactions_extension/
             ├── types.py                # LoadedConfig, SpatialTriggerSpec, BoundsType
             ├── constants.py            # NPC kit-only keys, media/caption extensions, env fallbacks
             ├── expansion.py            # expand_npc_entry, expand_icon_entry, npc_config_for_web
-            ├── session_authoring.py    # payload + Collider attach, NPC PlayerSpawnPoint child
+            ├── session_authoring.py        # facade — re-exports public attach/spawn API
+            ├── session_collider.py         # invisible pick collider + generic payload attach
+            ├── session_icon_authoring.py   # CMS placement + icon-group payloads
+            ├── session_coin_authoring.py   # POI coin CoinModel + NavMesh exclude
+            ├── session_npc_authoring.py    # NPC payload mount + attach_npc_payload
+            ├── session_spawn_authoring.py  # PlayerSpawnPoint_* + tutorial_spawnpoint
+            ├── tutorial_spawn_config.py  # nav-tour guide spawn poses (engine-side)
+            ├── session_navmesh_exclude.py  # shared NavMeshExcludeAPI helpers
             └── loader.py               # ConfigLoader, maybe_reload, _parse, iconGroup fan-out
 ```
 
@@ -268,7 +290,7 @@ younite/interactions_extension/
 |------|------|
 | `extension.py` | Constructs services, registers outbound events, calls `_subscribe_events`, `_subscribe_stage_events`, `_start_update_loop` |
 | `extension_handlers/*.py` | Config apply + web sync, Carb/stage event handlers, per-frame update (base classes for `InteractionsExtension`) |
-| `config_loader/*` | Single source for `interactions/engine.json`: discovery, expansion, session-layer USD side-effects |
+| `config_loader/*` | Single source for `interactions/engine.json`: discovery, expansion, session-layer USD side-effects (`session_authoring.py` facade + `session_*_authoring.py` modules, `tutorial_spawn_config.py` for nav-tour poses) |
 | `usd_helpers.py` | Stateless USD helpers — `resolve_prim_position`, `resolve_prim_bounds`, `resolve_prim_top`, `resolve_prim_path_from_config`, `get_stage_meters_per_unit`, `stage_has_world_children`, `find_xforms_by_glob` |
 | `services/kit_services/*.py` | Same classes as pre-refactor (`RotationService`, `ClickRouter`, `SpatialTriggerService`, `ApproachService`, `ProjectionService`, `ActionHandlerService`, `InteractionMarkerService`, `NearestEntityTracker`, `ProjectablesLoop`); paths now live under `services/kit_services/` |
 
@@ -286,7 +308,7 @@ Details: `interactions-avatars.mdc` § Nearest-NPC proximity lifecycle; onboardi
 
 | File | Purpose |
 |------|---------|
-| `source/data/interactions/engine.json` | Interaction point definitions (hot-reloaded) |
+| `source/data/interactions/engine.json` | Interaction point definitions + optional root `navTour` (hot-reloaded) |
 | `InteractionBoxesOverlay.tsx` + `.css` | Projectable overlay rendering |
 | `useInteractionActions.ts` | Web-side pluggable action registry |
 | `useCustomEventHandler.ts` | Routes `interactionTriggered` events to action registry |
