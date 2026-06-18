@@ -1,5 +1,6 @@
 ---
 description: CU settings export/import share links — settingsBundle service, URL ?gv=1&cfg=, ExportSettingsModal, ImportSettingsDialog, bookmark merge on accept
+status: stable
 ---
 
 # CU settings share (export / import)

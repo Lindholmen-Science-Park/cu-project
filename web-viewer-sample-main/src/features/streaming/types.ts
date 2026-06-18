@@ -136,6 +136,23 @@ export interface CameraDataStats {
     traffic_level?: string;
 }
 
+export type HeatmapPlaybackMode = 'loop' | 'timeline';
+
+export interface HeatmapTimelineBin {
+    index: number;
+    activity: number;
+    label: string;
+}
+
+export interface HeatmapTimelineMeta {
+    playback: 'timeline';
+    binCount: number;
+    bins: HeatmapTimelineBin[];
+    fullClipActivity: number;
+    selectedStartBin: number;
+    selectedEndBin: number;
+}
+
 export type CameraDepthStatus = 'idle' | 'capturing' | 'done' | 'detecting' | 'obstacles_done' | 'error';
 
 /** One vehicle row from Kit `transitLiveOverlayStatus.vehicles` (Västtrafik or GTFS-RT dev snapshot). */

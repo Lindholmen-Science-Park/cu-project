@@ -1,11 +1,12 @@
 ---
 description: NavMesh path refinement — native straighten, validated XZ straightening, Laplacian smoothing; threaded player pipeline; auto-mover ground snap
+status: stable
 ---
 
 # NavMesh path refinement (shortest-path post-processing)
 
 All runtime NavMesh polylines used for **walking** (point-and-click, seat/exit/NPC routes with `navmeshRouteWaypoints`, multi-segment via corridor waypoints) are produced from **`omni.anim.navigation.core`** and then refined in **`younite.navmesh_route_extension`**.  
-**Python package**: `scripts/navmesh_shortest_path/` (`calculate_path_points`, `smooth_path_xz`, etc. — see `navmesh-shortest-path-package.mdc`).  
+**Python package**: `scripts/navmesh_shortest_path/` (`calculate_path_points`, `smooth_path_xz`, etc. — see § Package layout below).  
 **Route assembly & dispatch**: `services/kit_services/route_engine/` (`compute.py`: `RouteInstance._compute_path` for non-player routes; `player_route.py`: `_player_compute_in_thread` for the threaded point-and-click path). All non-player legs run through `RouteComposer.compose(...)` — see `route-composer.mdc`.
 
 ## Player point-and-click pipeline (`routeId` `player`)
@@ -132,8 +133,24 @@ During auto-move, `PointClickAutoMover.update(dt)` controls camera yaw via look-
 
 See `.cursor/rules/topics/waypoint-routing.mdc`. Each leg is still `calculate_path_points(start, end, …)`; legs are concatenated, then **one** `smooth_path_xz` pass runs over the full polyline. **Stage 1** (native `straighten=True`) applies per leg inside `calculate_path_points`. **Stage 2** (validated XZ straightening) is currently OFF for every calculated route — see § "Master switch" — so multi-segment routes get only the native string-pull per leg, the per-leg polylines are concatenated raw, and the global `smooth_path_xz` pass at the end provides the only Laplacian softening.
 
+## Package layout
+
+**Location**: `younite/navmesh_route_extension/scripts/navmesh_shortest_path/` (import `from ...scripts.navmesh_shortest_path import …` as before).
+
+| Module | Responsibility |
+|--------|----------------|
+| `constants.py` | Tunables (sphere spacing, straighten budgets, flag names, offsets). |
+| `types.py` | `Vec3Ref` (prim path, triple, or USD vec). |
+| `position_resolve.py` | `resolve_position`, `get_world_translation`, `get_ground_position`. |
+| `path_metrics.py` | `path_length_cm`, `estimate_walk_time_seconds`, `smooth_path_xz`. |
+| `navmesh_pathfind.py` | `calculate_path_points`, `navmesh_path_length_cm`, area costs, validated straightening. |
+| `route_end_flag.py` | Flag asset cache, `set_route_flag_data_root`, `update_route_end_flag`. |
+| `path_visualization.py` | `draw_path_curve`, `remove_path_curve`, standalone `calculate_path` / `main`. |
+| `__init__.py` | Re-exports the public API. |
+
 ## Related
 
+- Hub: `navigation-hub.mdc`
 - **Corridor `nav_waypoint_*` graph & `plan_route()`**: `.cursor/rules/topics/waypoint-routing.mdc`
 - **Route distance/time & exits widget**: `.cursor/rules/topics/route-measurement.mdc`
 - **Seat flows**: `.cursor/rules/topics/seat-navigation.mdc`

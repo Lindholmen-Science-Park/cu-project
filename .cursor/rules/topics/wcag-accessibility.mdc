@@ -1,5 +1,6 @@
 ---
 description: WCAG accessibility — required patterns for CU UI (semantic HTML, ARIA, keyboard, focus, touch targets, motion, localization, TTS), checklist for new features, how to escalate design conflicts
+status: stable
 ---
 
 # WCAG Accessibility
@@ -179,3 +180,6 @@ If your element has `transition: background-color 0.25s ease` and you write a `:
 
 - **Spreadsheet:** `kit-app-template-main/source/data/WCAG/Checklist.WCAG2.2(WCAG 2.csv`
 - **Further rounds (open work):** `kit-app-template-main/source/data/WCAG/WCAG_FURTHER_ROUNDS.md`
+## Related
+
+- See also: `topic-index.mdc`

@@ -1,5 +1,6 @@
 ---
 description: Route measurement — distance and estimated time for navmesh paths, "move to x" and routes to exits
+status: stable
 ---
 
 # Route measurement service

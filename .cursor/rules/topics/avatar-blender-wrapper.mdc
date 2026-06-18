@@ -1,5 +1,6 @@
 ---
 description: How to add a new Blender NPC avatar — copy-paste checklist, wrapper template, engine.json, verify upright/+Z facing; Oliv exception; troubleshooting
+status: stable
 ---
 
 # Adding a new NPC avatar (Blender / Saga v2 pattern)

@@ -4,7 +4,32 @@ import { notifyXformViewCameraReady } from '../../overlays/xformViewCameraChanne
 export function handleCameraEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'cameraDataVisualizationHeatmapStatus') {
         s.setCameraDataHeatmapActive(event.payload.active === true);
-        console.log(`Camera data heatmap ${event.payload.active ? 'activated' : 'deactivated'}`);
+        if (event.payload.playback === 'timeline' || event.payload.playback === 'loop') {
+            s.setHeatmapPlayback(event.payload.playback);
+        }
+        if (!event.payload.active) {
+            s.setHeatmapTimelineMeta(null);
+        }
+        return;
+    }
+
+    if (event.event_type === 'cameraDataVisualizationHeatmapTimeline') {
+        const p = event.payload || {};
+        const bins = Array.isArray(p.bins)
+            ? p.bins.map((b: any, i: number) => ({
+                index: Number(b.index ?? i),
+                activity: Number(b.activity ?? 0),
+                label: String(b.label ?? ''),
+            }))
+            : [];
+        s.setHeatmapTimelineMeta({
+            playback: 'timeline',
+            binCount: Number(p.binCount ?? bins.length),
+            bins,
+            fullClipActivity: Number(p.fullClipActivity ?? 0),
+            selectedStartBin: Number(p.selectedStartBin ?? 0),
+            selectedEndBin: Number(p.selectedEndBin ?? Math.max(0, bins.length - 1)),
+        });
         return;
     }
 

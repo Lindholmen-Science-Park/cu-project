@@ -1,5 +1,6 @@
 ---
 description: NPC skeletal clip playback (Phase 1 dev spike) — AvatarAnimationService, devAvatarAnimationPlay events, idle freeze, Saga clips, Phase 2 config/triggers/multi-avatar roadmap
+status: roadmap
 ---
 
 # Avatar skeletal animation (Phase 1 dev)
@@ -163,3 +164,7 @@ Same event shape: `{ avatarId, clipId, loop }` — triggers call `AvatarAnimatio
 ## Logging
 
 `AvatarAnimationService` does **not** print to the Kit console. Failures are returned via `devAvatarAnimationPlayResult` (`ok`, `message`) for dev Tools; autoplay/combo errors are silent unless you add temporary breakpoints.
+## Related
+
+- Hub: `interactions-hub.mdc`
+- See also: `topic-index.mdc`

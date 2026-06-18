@@ -1,6 +1,7 @@
 ---
 description: Spatial audio — ambisonic overlay via Omnitone FOA, optional WebVTT captions, browser-side ambient emitter engine, JSON-driven sound_emitters.json + matching empty Xforms, playerPose dispatch. Read when working on the Spatial Sound Overlay, ambient sound, adding new sound assets, captions, or wiring new emitters.
 alwaysApply: false
+status: stable
 ---
 
 # Spatial Audio

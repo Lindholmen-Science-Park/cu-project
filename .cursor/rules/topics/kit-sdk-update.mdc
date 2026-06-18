@@ -1,6 +1,7 @@
 ---
 description: Kit SDK update procedure — version pins, repo tool deps, generated block lifecycle, clean build, upstream diff checklist. Read when upgrading the Kit SDK version.
 alwaysApply: false
+status: stable
 ---
 
 # Kit SDK Update Procedure
@@ -126,3 +127,6 @@ Kit 110.1 requires:
 | 110.1.1 | 2026-05-15 | Blackwell GPU stability fixes (RTX PRO 6000 NVENC/CUDA), multi-GPU rendering flicker fixes, Events 2.0 `:immediate` delivery fix in livestream, FSD camera transform / deformable mesh fixes, MDL "Collect As" path fix, kit-kernel package tag changed from `+feature` → `+production` |
 | 110.1.0 | 2026-04-16 | PointInstancer primvar fix, CUDA 12.8, Python runtime updates, carb.settings list override fix |
 | 110.0.0 | 2026-03-05 | Initial Kit 110 adoption, Events 2.0 requirement |
+## Related
+
+- See also: `topic-index.mdc`

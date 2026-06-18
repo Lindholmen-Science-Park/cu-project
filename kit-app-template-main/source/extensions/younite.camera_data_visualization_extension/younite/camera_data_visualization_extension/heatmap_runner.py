@@ -326,6 +326,54 @@ def _create_heatmap_grid_mesh(
     return mesh
 
 
+def _render_grid_to_mesh(grid: np.ndarray) -> None:
+    """Write density grid colors to the active heatmap mesh prim."""
+    stage = omni.usd.get_context().get_stage()
+    if not stage or grid is None:
+        return
+    rgb = _grid_to_display_colors(grid, hull_mask=_heatmap_state.get("hull_mask"))
+    hp = _heatmap_state.get("heatmap_prim_path")
+    if not hp:
+        return
+    mesh = UsdGeom.Mesh(stage.GetPrimAtPath(hp))
+    if not mesh:
+        return
+    display_color = mesh.GetDisplayColorPrimvar()
+    if display_color:
+        colors = [Gf.Vec3f(*c) for c in rgb.tolist()]
+        display_color.Set(colors)
+
+
+def _setup_heatmap_mesh(
+    camera_id: str,
+    footprint: Dict,
+) -> str:
+    """Create mesh + hull mask; return prim path."""
+    stage = omni.usd.get_context().get_stage()
+    if not stage:
+        raise RuntimeError("No USD stage.")
+    if not footprint:
+        raise RuntimeError("Footprint data required for heatmap visualization.")
+
+    bbox = footprint["bbox"]
+    ground_y = footprint["ground_y"]
+    hull_xz = footprint["hull_xz"]
+    hp = f"/World/{camera_id}_heatmap"
+
+    prim = stage.GetPrimAtPath(hp)
+    if prim and prim.IsValid():
+        stage.RemovePrim(hp)
+
+    _create_heatmap_grid_mesh(stage, hp, bbox, ground_y)
+    hull_mask = _build_hull_mask(hull_xz, bbox, HEATMAP_GRID_W, HEATMAP_GRID_H)
+
+    _heatmap_state["bbox"] = bbox
+    _heatmap_state["camera_id"] = camera_id
+    _heatmap_state["heatmap_prim_path"] = hp
+    _heatmap_state["hull_mask"] = hull_mask
+    return hp
+
+
 # ── State and playback ──
 _heatmap_subscription = None
 _heatmap_state = {
@@ -338,10 +386,32 @@ _heatmap_state = {
     "bbox": None,
     "detection_map": None,
     "playing": False,
+    "playback_mode": "loop",
+    "timeline_bins": [],
+    "selected_start_bin": 0,
+    "selected_end_bin": 0,
     "camera_id": None,
     "heatmap_prim_path": None,
     "hull_mask": None,
 }
+
+
+def _stop_heatmap_subscription() -> None:
+    global _heatmap_subscription
+    if _heatmap_subscription:
+        _heatmap_subscription = None
+
+
+def _start_heatmap_subscription() -> None:
+    global _heatmap_subscription
+    import carb.eventdispatcher
+    ed = carb.eventdispatcher.get_eventdispatcher()
+    _heatmap_subscription = ed.observe_event(
+        observer_name="younite.camera_data_visualization_extension/heatmap/update",
+        event_name=omni.kit.app.GLOBAL_EVENT_UPDATE,
+        on_event=_heatmap_on_update,
+        order=0,
+    )
 
 
 def start_heatmap(
@@ -351,58 +421,78 @@ def start_heatmap(
     footprint: Optional[Dict] = None,
     texture_dir: Optional[Path] = None,
     detection_map: Optional[Dict] = None,
-) -> None:
+    playback: str = "loop",
+    timeline_start_bin: Optional[int] = None,
+    timeline_end_bin: Optional[int] = None,
+) -> Optional[Dict]:
+    """Start heatmap in loop or timeline playback mode. Returns timeline metadata when timeline."""
     global _heatmap_subscription
-    stage = omni.usd.get_context().get_stage()
-    if not stage:
-        raise RuntimeError("No USD stage.")
-
-    if not footprint:
-        raise RuntimeError("Footprint data required for heatmap visualization.")
-
-    bbox = footprint["bbox"]
-    ground_y = footprint["ground_y"]
-    hull_xz = footprint["hull_xz"]
-
-    hp = f"/World/{camera_id}_heatmap"
-
-    prim = stage.GetPrimAtPath(hp)
-    if prim and prim.IsValid():
-        stage.RemovePrim(hp)
-
-    _create_heatmap_grid_mesh(stage, hp, bbox, ground_y)
-
-    hull_mask = _build_hull_mask(hull_xz, bbox, HEATMAP_GRID_W, HEATMAP_GRID_H)
-
+    _heatmap_state["detection_map"] = detection_map
     _heatmap_state["timestamps"] = timestamps
     _heatmap_state["frames"] = frames
+    _heatmap_state["playing"] = True
+    _heatmap_state["playback_mode"] = playback if playback in ("loop", "timeline") else "loop"
+    _heatmap_state["timeline_bins"] = []
+
+    _setup_heatmap_mesh(camera_id, footprint)
+    hp = _heatmap_state["heatmap_prim_path"]
+
+    if _heatmap_state["playback_mode"] == "timeline":
+        from .heatmap_aggregation import (
+            aggregate_range,
+            build_timeline_bins,
+            build_timeline_metadata,
+        )
+        bins = build_timeline_bins(
+            timestamps, frames, _heatmap_state["bbox"], detection_map,
+        )
+        if not bins:
+            print("[Heatmap] No timeline bins built.")
+            return None
+        _heatmap_state["timeline_bins"] = bins
+        start_bin = timeline_start_bin if timeline_start_bin is not None else 0
+        end_bin = timeline_end_bin if timeline_end_bin is not None else start_bin
+        start_bin = max(0, min(start_bin, len(bins) - 1))
+        end_bin = max(start_bin, min(end_bin, len(bins) - 1))
+        _heatmap_state["selected_start_bin"] = start_bin
+        _heatmap_state["selected_end_bin"] = end_bin
+        grid = aggregate_range(bins, start_bin, end_bin)
+        _heatmap_state["grid"] = grid
+        _render_grid_to_mesh(grid)
+        print(f"[Heatmap] Timeline started: {len(bins)} bins, range=[{start_bin},{end_bin}], prim={hp}")
+        return build_timeline_metadata(bins, start_bin, end_bin)
+
     _heatmap_state["idx"] = 0
     _heatmap_state["accum"] = 0.0
     _heatmap_state["grid"] = np.zeros((HEATMAP_GRID_H, HEATMAP_GRID_W), dtype=np.float64)
-    _heatmap_state["bbox"] = bbox
-    _heatmap_state["detection_map"] = detection_map
-    _heatmap_state["playing"] = True
-    _heatmap_state["camera_id"] = camera_id
-    _heatmap_state["heatmap_prim_path"] = hp
-    _heatmap_state["hull_mask"] = hull_mask
-
-    import carb.eventdispatcher
-    ed = carb.eventdispatcher.get_eventdispatcher()
-    _heatmap_subscription = ed.observe_event(
-        observer_name="younite.camera_data_visualization_extension/heatmap/update",
-        event_name=omni.kit.app.GLOBAL_EVENT_UPDATE,
-        on_event=_heatmap_on_update,
-        order=0,
-    )
-    print(f"[Heatmap] Started: {len(timestamps)} frames, prim={hp}, "
+    _start_heatmap_subscription()
+    print(f"[Heatmap] Loop started: {len(timestamps)} frames, prim={hp}, "
           f"detection_map={'yes' if detection_map else 'NO'}")
+    return None
+
+
+def scrub_heatmap_timeline(start_bin: int, end_bin: int) -> Optional[Dict]:
+    """Update timeline heatmap for bin range; returns updated metadata."""
+    if _heatmap_state.get("playback_mode") != "timeline":
+        return None
+    bins = _heatmap_state.get("timeline_bins") or []
+    if not bins:
+        return None
+    from .heatmap_aggregation import aggregate_range, build_timeline_metadata
+
+    lo = max(0, min(start_bin, len(bins) - 1))
+    hi = max(lo, min(end_bin, len(bins) - 1))
+    _heatmap_state["selected_start_bin"] = lo
+    _heatmap_state["selected_end_bin"] = hi
+    grid = aggregate_range(bins, lo, hi)
+    _heatmap_state["grid"] = grid
+    _render_grid_to_mesh(grid)
+    return build_timeline_metadata(bins, lo, hi)
 
 
 def stop_heatmap() -> None:
-    global _heatmap_subscription
     _heatmap_state["playing"] = False
-    if _heatmap_subscription:
-        _heatmap_subscription = None
+    _stop_heatmap_subscription()
 
     hp = _heatmap_state.get("heatmap_prim_path")
     if hp:
@@ -419,6 +509,10 @@ def stop_heatmap() -> None:
     _heatmap_state["grid"] = None
     _heatmap_state["bbox"] = None
     _heatmap_state["detection_map"] = None
+    _heatmap_state["playback_mode"] = "loop"
+    _heatmap_state["timeline_bins"] = []
+    _heatmap_state["selected_start_bin"] = 0
+    _heatmap_state["selected_end_bin"] = 0
     _heatmap_state["camera_id"] = None
     _heatmap_state["heatmap_prim_path"] = None
     _heatmap_state["hull_mask"] = None
@@ -429,7 +523,15 @@ def _heatmap_on_update(e) -> None:
     stage = omni.usd.get_context().get_stage()
     if not stage or not _heatmap_state["playing"]:
         return
-    dt = float(getattr(e, "dt", 0.0)) if e else 0.0
+    if _heatmap_state.get("playback_mode") == "timeline":
+        return
+    dt = 0.0
+    try:
+        payload = getattr(e, "payload", None) or {}
+        if isinstance(payload, dict):
+            dt = float(payload.get("dt", 0.0))
+    except Exception:
+        dt = 0.0
     if dt <= 0:
         dt = 1.0 / 60.0
     _heatmap_state["accum"] += dt
@@ -453,15 +555,21 @@ def _heatmap_on_update(e) -> None:
         _add_detections_to_grid(grid, points, bbox, detection_map,
                                 HEATMAP_ADD_SCALE, HEATMAP_GAUSSIAN_SIGMA)
 
-    rgb = _grid_to_display_colors(grid, hull_mask=_heatmap_state.get("hull_mask"))
-    hp = _heatmap_state["heatmap_prim_path"]
-    if hp:
-        mesh = UsdGeom.Mesh(stage.GetPrimAtPath(hp))
-        if mesh:
-            display_color = mesh.GetDisplayColorPrimvar()
-            if display_color:
-                colors = [Gf.Vec3f(*c) for c in rgb.tolist()]
-                display_color.Set(colors)
+    _render_grid_to_mesh(grid)
+
+
+def _load_detection_data(
+    data_source: Optional[List[Any]],
+    default_data_path: Optional[Path],
+) -> Tuple[List[int], Dict[int, List[Tuple[float, float]]]]:
+    if data_source is not None:
+        return load_detection_frames_from_data(data_source)
+    json_path = default_data_path or Path(__file__).resolve().parent.parent.parent / "data" / "mqtt_messages.json"
+    json_path = Path(json_path)
+    if not json_path.exists():
+        print(f"[Heatmap] ERROR: JSON not found {json_path}")
+        return [], {}
+    return load_detection_frames(str(json_path))
 
 
 def main(
@@ -472,25 +580,23 @@ def main(
     texture_dir: Optional[Path] = None,
     footprint: Optional[Dict] = None,
     detection_map: Optional[Dict] = None,
-) -> None:
+    playback: str = "loop",
+    timeline_start_bin: Optional[int] = None,
+    timeline_end_bin: Optional[int] = None,
+) -> Optional[Dict]:
     """Entry point: load detections and start heatmap playback."""
-    if data_source is not None:
-        timestamps, frames = load_detection_frames_from_data(data_source)
-    else:
-        json_path = default_data_path or Path(__file__).resolve().parent.parent.parent / "data" / "mqtt_messages.json"
-        json_path = Path(json_path)
-        if not json_path.exists():
-            print(f"[Heatmap] ERROR: JSON not found {json_path}")
-            return
-        timestamps, frames = load_detection_frames(str(json_path))
+    timestamps, frames = _load_detection_data(data_source, default_data_path)
     if not timestamps:
         print("[Heatmap] No detection frames found.")
-        return
-    start_heatmap(
+        return None
+    return start_heatmap(
         timestamps,
         frames,
         camera_id=camera_id,
         footprint=footprint,
         texture_dir=texture_dir,
         detection_map=detection_map,
+        playback=playback,
+        timeline_start_bin=timeline_start_bin,
+        timeline_end_bin=timeline_end_bin,
     )

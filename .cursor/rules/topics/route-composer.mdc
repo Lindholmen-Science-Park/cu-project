@@ -8,6 +8,7 @@ globs:
   - "**/feature_commands_service/**"
   - "**/navmesh_route_extension/extension*"
 alwaysApply: false
+status: stable
 ---
 
 # RouteComposer

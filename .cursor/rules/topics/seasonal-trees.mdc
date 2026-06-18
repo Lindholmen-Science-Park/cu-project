@@ -1,5 +1,6 @@
 ---
 description: Seasonal tree textures — spring/fall/winter texture swap via session-layer overrides, block-grid texture generation, fallen leaves animation, ground leaf litter, maple leaf 3D model, nearby trees service, view-transition loading screen, localized label, adapting to different tree prototypes. Read when working on seasons, tree appearance, seasonal effects, fallen leaves, ground litter, or changing the tree model.
+status: stable
 ---
 
 # Seasonal Tree Textures

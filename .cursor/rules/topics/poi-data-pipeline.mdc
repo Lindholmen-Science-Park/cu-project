@@ -10,6 +10,7 @@ globs:
   - "**/navmesh_route_extension/events/poi_state.py"
   - "**/navmesh_route_extension/events/poi_routes.py"
 alwaysApply: false
+status: stable
 ---
 
 # Data-Driven POI Pipeline

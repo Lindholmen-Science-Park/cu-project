@@ -1,5 +1,6 @@
 ---
 description: NavMesh Bake Orchestrator — centralised rebake lifecycle, provider protocol, registered providers
+status: stable
 ---
 
 # NavMesh Bake Orchestrator
@@ -92,6 +93,6 @@ Status event dispatched back to web: e.g. `soundDataCalcStatus { active, status:
 
 - Dual-mode NavMesh cache (walking + wheelchair, instant switch): `.cursor/rules/topics/navmesh-dual-mode.mdc`
 - NavMesh area mechanics: `.cursor/rules/topics/navmesh-areas.mdc`
-- Camera areas: `.cursor/rules/topics/camera_navmesh_areas.mdc`
+- Camera areas: `.cursor/rules/topics/camera-navmesh-areas.mdc`
 - Sound areas: `.cursor/rules/topics/sound-areas.mdc`
 - Incidents: `.cursor/rules/topics/incidents.mdc`

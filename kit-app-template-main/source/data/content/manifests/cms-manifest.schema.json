@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "goteverse/cms-manifest.schema.json",
   "title": "Goteverse CMS content manifest",
-  "description": "API/file payload for rich media interaction rows (spatial sound, 360°, videobook). Merged by interactions_extension cms_normalize.py into interactionPoints. See content-media-system.mdc.",
+  "description": "API/file payload for rich media interaction rows (spatial sound, 360°, videobook). Merged by interactions_extension cms_normalize.py into interactionPoints. See cms-content-pipeline.mdc.",
   "type": "object",
   "required": ["data"],
   "properties": {

@@ -5,6 +5,7 @@ globs:
   - "**/osm/**"
   - "**/OsmNavigateWidget*"
 alwaysApply: false
+status: stable
 ---
 
 # OSM city-scale navigation

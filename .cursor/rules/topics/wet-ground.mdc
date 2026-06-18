@@ -1,5 +1,6 @@
 ---
 description: Wet ground & terrain winter textures — wet salted pavement on rain/snow/winter, snow-cover natural terrain on winter only, multi-source reason tracking, generate_frost_textures.py offline tool. Read when working on ground appearance, rain/snow side-effects, terrain materials, or winter visuals.
+status: stable
 ---
 
 # Wet Ground & Terrain Winter Textures

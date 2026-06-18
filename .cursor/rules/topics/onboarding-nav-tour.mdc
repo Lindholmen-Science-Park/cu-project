@@ -1,5 +1,6 @@
 ---
 description: CU onboarding & interactive nav tour — two-phase entry (language card → Saga welcome), 3-step in-world tutorial (look/move/interact), module-singleton bridges, `engine.json` navTour flags + Kit `tutorial_spawn_config.py` spawn pose, GIF step hints, persistence hand-off to cu-ui-prefs. Read when working on first-run onboarding, the "How do I navigate?" tour, or the NavTour* code.
+status: stable
 ---
 
 # CU onboarding & interactive nav tour

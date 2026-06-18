@@ -13,6 +13,7 @@ globs:
   - "**/touch_look_handler*"
   - "**/StreamOnlyWindow*"
 alwaysApply: false
+status: stable
 ---
 
 # PhysX CCT Movement (WASD / Joystick)

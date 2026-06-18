@@ -11,6 +11,7 @@ globs:
   - "**/iotOsmPois/**"
   - "**/iotTransitLive/**"
   - "**/iotShared/**"
+status: stable
 ---
 
 # Open data live — WAQI air quality, GBFS bike share & baked OSM POIs

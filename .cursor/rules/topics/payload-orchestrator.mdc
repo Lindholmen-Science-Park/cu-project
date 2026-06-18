@@ -4,6 +4,7 @@ globs:
   - "**/payload_orchestrator_core_extension/**"
   - "**/payload_orchestrator*"
 alwaysApply: false
+status: stable
 ---
 
 # Payload Orchestrator
@@ -129,3 +130,6 @@ culling. See `.cursor/rules/topics/tile-management.mdc`.
 ## Deprecated extensions
 
 `lod_management_extension` is deprecated and not integrated with the orchestrator.
+## Related
+
+- See also: `topic-index.mdc`

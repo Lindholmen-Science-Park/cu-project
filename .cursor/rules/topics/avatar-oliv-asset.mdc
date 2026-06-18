@@ -1,8 +1,11 @@
 ---
 description: Oliv NPC avatar — full implementation record vs Saga, Blender Z-up pipeline, engine.json, Kit code (payload mount, body forward, chatEnabled), web, verification
+status: stable
 ---
 
 # Oliv NPC avatar — implementation record
+
+> **Reference only** — start at `avatar-blender-wrapper.mdc` for adding or changing NPC avatars. This file documents Oliv-specific exceptions vs Saga.
 
 Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interactions pipeline (`interactionType: "npc"`), with extra steps for a **Blender Z-up** export and **greeting-only** mode (no AI chat yet).
 
@@ -218,3 +221,7 @@ web-viewer-sample-main/src/features/streaming/contexts/ChatContext.tsx
 .cursor/rules/topics/avatar-oliv-asset.mdc
 .cursor/rules/topics/interactions-avatars.mdc
 ```
+## Related
+
+- Hub: `interactions-hub.mdc`
+- `avatar-blender-wrapper.mdc`, `interactions-avatars.mdc`, `avatar-saga-asset.mdc`

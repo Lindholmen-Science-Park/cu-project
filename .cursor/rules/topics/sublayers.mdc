@@ -1,5 +1,6 @@
 ---
 description: USD sublayers — scene composition, file conventions, adding new sublayers, existing sublayers reference
+status: stable
 ---
 
 # USD Sublayers
@@ -75,3 +76,6 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 ## Caveats
 
 - Sublayer order in the `subLayers` list determines opinion strength (first = strongest). For non-overlapping prims this doesn't matter; for overrides, put the stronger opinion first.
+## Related
+
+- See also: `topic-index.mdc`

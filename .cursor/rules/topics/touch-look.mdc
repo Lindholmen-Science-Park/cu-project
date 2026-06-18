@@ -5,6 +5,7 @@ globs:
   - "**/useRemoteVideoPointerGestures*"
   - "**/player_input_controller*"
   - "**/StreamOnlyWindow*"
+status: stable
 ---
 
 # Touch look (drag-to-rotate camera)

@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sendMessage, TRAFFIC_SLIDER_DEBOUNCE_MS } from '../messaging';
-import type { CameraDataStats, CameraDepthStatus } from '../types';
+import type { CameraDataStats, CameraDepthStatus, HeatmapTimelineMeta, HeatmapPlaybackMode } from '../types';
 import { CameraType, PhysicsState, ControlMode } from '../types';
 import { WeatherData } from '../../dev/environment/WeatherService';
 import type { WeatherOption, SeasonOption } from '../../cu/types';
@@ -25,6 +25,8 @@ export function useEnvironmentHandlers(streamReady: boolean) {
 
     // Camera data visualization
     const [cameraDataHeatmapActive, setCameraDataHeatmapActive] = useState(false);
+    const [heatmapPlayback, setHeatmapPlayback] = useState<HeatmapPlaybackMode>('loop');
+    const [heatmapTimelineMeta, setHeatmapTimelineMeta] = useState<HeatmapTimelineMeta | null>(null);
     const [cameraDataTrackerActive, setCameraDataTrackerActive] = useState(false);
     const [cameraDataStats, setCameraDataStats] = useState<CameraDataStats | null>(null);
     const [cameraAreaCubesVisible, setCameraAreaCubesVisible] = useState(false);
@@ -62,6 +64,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
 
     // Debounce refs
     const trafficDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const heatmapScrubDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const cameraCostDebounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
     const soundCostDebounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
@@ -232,9 +235,48 @@ export function useEnvironmentHandlers(streamReady: boolean) {
     const handleCameraDataHeatmapToggle = useCallback(() => {
         const newState = !cameraDataHeatmapActive;
         setCameraDataHeatmapActive(newState);
-        sendMessage('cameraDataVisualizationRequest', { action: newState ? 'start' : 'stop', mode: 'heatmap' });
-        console.log('Heatmap toggle:', newState);
+        if (!newState) {
+            setHeatmapTimelineMeta(null);
+            sendMessage('cameraDataVisualizationRequest', { action: 'stop', mode: 'heatmap' });
+        } else {
+            sendMessage('cameraDataVisualizationRequest', {
+                action: 'start',
+                mode: 'heatmap',
+                playback: heatmapPlayback,
+            });
+        }
+    }, [cameraDataHeatmapActive, heatmapPlayback]);
+
+    const handleHeatmapPlaybackChange = useCallback((mode: HeatmapPlaybackMode) => {
+        setHeatmapPlayback(mode);
+        if (!cameraDataHeatmapActive) return;
+        if (mode === 'loop') {
+            setHeatmapTimelineMeta(null);
+        }
+        sendMessage('cameraDataVisualizationRequest', {
+            action: 'start',
+            mode: 'heatmap',
+            playback: mode,
+        });
     }, [cameraDataHeatmapActive]);
+
+    const handleHeatmapTimelineScrub = useCallback((startBin: number, endBin: number) => {
+        setHeatmapTimelineMeta((prev) => (
+            prev ? { ...prev, selectedStartBin: startBin, selectedEndBin: endBin } : prev
+        ));
+        if (heatmapScrubDebounceRef.current) clearTimeout(heatmapScrubDebounceRef.current);
+        heatmapScrubDebounceRef.current = window.setTimeout(() => {
+            heatmapScrubDebounceRef.current = null;
+            sendMessage('cameraDataVisualizationHeatmapScrub', { startBin, endBin });
+        }, 80);
+    }, []);
+
+    const handleHeatmapTimelineShowAll = useCallback(() => {
+        if (!heatmapTimelineMeta) return;
+        const endBin = Math.max(0, heatmapTimelineMeta.binCount - 1);
+        setHeatmapTimelineMeta((prev) => (prev ? { ...prev, selectedStartBin: 0, selectedEndBin: endBin } : prev));
+        sendMessage('cameraDataVisualizationHeatmapScrub', { startBin: 0, endBin });
+    }, [heatmapTimelineMeta]);
 
     const handleCameraDataTrackerToggle = useCallback(() => {
         const newState = !cameraDataTrackerActive;
@@ -317,6 +359,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
     /** Cleanup debounce timers — call on unmount */
     const cleanupDebounces = useCallback(() => {
         if (trafficDebounceRef.current) { clearTimeout(trafficDebounceRef.current); trafficDebounceRef.current = null; }
+        if (heatmapScrubDebounceRef.current) { clearTimeout(heatmapScrubDebounceRef.current); heatmapScrubDebounceRef.current = null; }
         Object.values(cameraCostDebounceRef.current).forEach(clearTimeout);
         cameraCostDebounceRef.current = {};
         Object.values(soundCostDebounceRef.current).forEach(clearTimeout);
@@ -337,6 +380,8 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         placedCameras, setPlacedCameras,
         setCameraHeight,
         cameraDataHeatmapActive, setCameraDataHeatmapActive,
+        heatmapPlayback, setHeatmapPlayback,
+        heatmapTimelineMeta, setHeatmapTimelineMeta,
         cameraDataTrackerActive, setCameraDataTrackerActive,
         cameraDataStats, setCameraDataStats,
         cameraAreaCubesVisible,
@@ -365,7 +410,9 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         cameraHeight, handleCameraHeightChange,
         handleTimeOfDayChange, handleDayOfYearChange, handleCloudCoverageChange, handleCumulusToggle, handleWeatherPresetChange,
         handleCctv1TrafficChange, handleCameraCostChange,
-        handleCameraDataHeatmapToggle, handleCameraDataTrackerToggle,
+        handleCameraDataHeatmapToggle, handleHeatmapPlaybackChange,
+        handleHeatmapTimelineScrub, handleHeatmapTimelineShowAll,
+        handleCameraDataTrackerToggle,
         handleRemovePlacedCamera,
         handleCameraAreaCubesToggle, handleCameraDataCalcToggle,
         handleSoundAreasToggle, handleSoundDataCalcToggle, handleSoundCostChange,

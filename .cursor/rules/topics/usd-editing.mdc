@@ -13,6 +13,7 @@ globs:
   - web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx
   - web-viewer-sample-main/src/features/streaming/DevViewLayer.tsx
   - web-viewer-sample-main/src/features/dev/controls/UIControls.tsx
+status: stable
 ---
 
 # USD Editing Extension
@@ -305,3 +306,7 @@ To add a new editing capability (e.g. material editing, scale, etc.):
 4. In `extension.py`: instantiate the new service, register its inbound message observers, and wire its `save_edits` / `reset_session` into the combined `_on_save` / `_on_reset_session` / `_on_hard_reset` handlers.
 5. Add a new sub-mode tab in `UsdEditPanel.tsx` and corresponding intent string in `AppStream.tsx`.
 6. Register any new outbound events in the `register_outbound_events` list (`extension.py`; e.g. `usdEditMarkerWorldTransform` for clipboard).
+## Related
+
+- Hub: `interactions-hub.mdc`
+- See also: `topic-index.mdc`

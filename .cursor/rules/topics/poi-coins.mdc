@@ -7,6 +7,7 @@ globs:
   - "**/PoiInfoCard.*"
   - "**/CoinPoiOverlay.*"
 alwaysApply: false
+status: stable
 ---
 
 # POI Coins (round signs)

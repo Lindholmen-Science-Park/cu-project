@@ -1,5 +1,6 @@
 ---
 description: CU venue map — static schematic overlay, restroom pins from Kit xforms, live player arrow, world XZ→SVG calibration in venueMapConfig.ts
+status: stable
 ---
 
 # CU Venue Map

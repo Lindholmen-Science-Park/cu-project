@@ -1,5 +1,6 @@
 ---
 description: Camera data visualization — heatmap and sphere tracker overlays on camera ground footprint, web UI toggles
+status: stable
 ---
 
 # Camera Data Visualization
@@ -13,26 +14,36 @@ Visual overlays (heatmap density map, sphere tracker) projected onto a camera's 
 
 ```
 Web UI  ──cameraDataVisualizationRequest──▶  extension.py
+         ──cameraDataVisualizationHeatmapScrub──▶       │
                                                │
                                      compute_camera_footprint()
                                         (camera_footprint.py)
                                                │
                                ┌───────────────┴───────────────┐
-                          heatmap_runner.py              playback_runner.py
+                    heatmap_runner.py (+ heatmap_aggregation)   playback_runner.py
                                │                               │
                      /World/…_heatmap mesh          /World/Humans/… spheres
 ```
 
 ## Modes
 
-Two independent modes toggled from the web UI via `cameraDataVisualizationRequest`:
+Two independent visualization modes toggled from the web UI via `cameraDataVisualizationRequest`:
 
 | Mode | Payload | Runner | USD prim(s) | Status event |
 |------|---------|--------|-------------|--------------|
-| Heatmap | `{ action, mode: "heatmap" }` | `heatmap_runner.py` | `/World/camera_main_entrance_exit_heatmap` | `cameraDataVisualizationHeatmapStatus` |
+| Heatmap | `{ action, mode: "heatmap", playback?: "loop"\|"timeline" }` | `heatmap_runner.py` | `/World/camera_main_entrance_exit_heatmap` | `cameraDataVisualizationHeatmapStatus` |
 | Sphere Tracker | `{ action, mode: "tracker" }` | `playback_runner.py` | `/World/Humans/camera_main_entrance_exit/*` | `cameraDataVisualizationTrackerStatus` |
 
 Both modes can be active at the same time. Each is a toggle (start/stop).
+
+### Heatmap playback sub-modes
+
+| Sub-mode | Behaviour | Kit module |
+|----------|-----------|------------|
+| **Live loop** (default) | Animated decay playback (~5 FPS); trailing density trail | `heatmap_runner.py` update loop |
+| **Timeline** | Pre-aggregated weighted density per time bin; static mesh updates on scrub | `heatmap_aggregation.py` + `scrub_heatmap_timeline()` |
+
+**Timeline short-clip strategy**: Real `mqtt_messages.json` timestamps are split into ~20 equal-width bins (reduced to `max(4, unique_timestamp_count)` on very short clips). **Faux day labels** (08:00 → 00:00) are display-only on the web slider. **Show all** merges every bin into one cumulative hotspot map.
 
 ## Camera footprint computation
 
@@ -75,7 +86,8 @@ Both heatmap and sphere tracker use this mapping for accurate world placement.
 - 64×64 subdivided grid mesh dynamically created at the footprint's bounding box, `ground_y + 1.0` above ground.
 - Data source: `mqtt_messages.json` (detection messages with `x`, `y` coordinates per timestamp).
 - Each detection (x, y) is mapped to world (x, z) via `map_detection_to_world()` (ray-plane intersection at head height), then placed in the correct heatmap grid cell based on the footprint bounding box.
-- Density grid with exponential decay (`HEATMAP_DECAY = 0.92`), Gaussian smoothing, gamma correction.
+- **Live loop**: density grid with exponential decay (`HEATMAP_DECAY = 0.92`), Gaussian smoothing, gamma correction.
+- **Timeline**: per-bin sum of detections (no decay), optional `scipy.ndimage.gaussian_filter` smoothing; merged on scrub.
 - `displayColor` primvar (vertex interpolation) — color ramp from blue (cold) → green → yellow → red (hot).
 - **Hull masking**: vertices outside the camera's convex hull get near-black color so the heatmap visually conforms to the camera's coverage shape.
 - Mesh prim removed on stop.
@@ -96,20 +108,35 @@ Both heatmap and sphere tracker use this mapping for accurate world placement.
 
 ## Frontend (web UI)
 
-Two independent toggle buttons under "Camera Data Visualization" heading in `UIControls.tsx`:
+Dev **Cameras** submenu (`CamerasSubmenu.tsx`):
 
-- **Heatmap** button → sends `{ action: "start"/"stop", mode: "heatmap" }`
-- **Sphere Tracker** button → sends `{ action: "start"/"stop", mode: "tracker" }`
+- **Heatmap** toggle → `{ action, mode: "heatmap", playback: "loop"|"timeline" }`
+- When heatmap active: **Live loop** / **Timeline** sub-mode buttons
+- **Sphere Tracker** toggle → `{ action, mode: "tracker" }`
 
-Status bar shows "Heatmap ON" / "Tracker ON" indicators. Stats (occupancy, traffic level) shown when tracker is active.
+**Timeline bar** (`HeatmapTimelineBar.tsx` in `SharedWidgetLayer`): shown when heatmap is active in timeline mode and Kit has sent bin metadata. Activity histogram, faux-day slider (08:00–00:00), **Show all** button. Scrub sends `cameraDataVisualizationHeatmapScrub` `{ startBin, endBin }`.
 
-State managed in `StreamOnlyWindow.tsx` via `cameraDataHeatmapActive` and `cameraDataTrackerActive`.
+Status bar (`QuickStatus.tsx`): `Heatmap ON (Loop)` or `Heatmap ON (Timeline)`.
 
-## Outbound events (messaging_core)
+State in `useEnvironmentHandlers.ts`: `heatmapPlayback`, `heatmapTimelineMeta`. Timeline bar visibility is derived from active heatmap + timeline mode + metadata.
 
-- `cameraDataVisualizationHeatmapStatus` — `{ active: bool }`
-- `cameraDataVisualizationTrackerStatus` — `{ active: bool }`
-- `cameraDataVisualizationStats` — `{ current, unique_last_1m, avg_concurrent_1m, traffic_level }`
+## Events (messaging_core)
+
+### Inbound (web → Kit)
+
+| Event | Payload |
+|-------|---------|
+| `cameraDataVisualizationRequest` | `{ action: "start"\|"stop", mode: "heatmap"\|"tracker", playback?: "loop"\|"timeline", timelineStartBin?, timelineEndBin? }` |
+| `cameraDataVisualizationHeatmapScrub` | `{ startBin, endBin }` |
+
+### Outbound (Kit → web)
+
+| Event | Payload |
+|-------|---------|
+| `cameraDataVisualizationHeatmapStatus` | `{ active, playback? }` |
+| `cameraDataVisualizationHeatmapTimeline` | `{ playback: "timeline", binCount, bins: [{ index, activity, label }], fullClipActivity, selectedStartBin, selectedEndBin }` |
+| `cameraDataVisualizationTrackerStatus` | `{ active }` |
+| `cameraDataVisualizationStats` | `{ current, unique_last_1m, avg_concurrent_1m, traffic_level }` |
 
 ## Interaction with other camera features
 
@@ -123,5 +150,5 @@ The visualization overlay occupies the same ground area as the camera's frustum 
 
 ## Related
 
-- Camera NavMesh areas (frustum scanning for pathfinding): `.cursor/rules/topics/camera_navmesh_areas.mdc`
+- Camera NavMesh areas (frustum scanning for pathfinding): `.cursor/rules/topics/camera-navmesh-areas.mdc`
 - NavMesh area mechanics: `.cursor/rules/topics/navmesh-areas.mdc`
