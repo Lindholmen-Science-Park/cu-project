@@ -1019,6 +1019,28 @@
     color: var(--Dark-Purple, #351a84);
 }
 
+.cu-settings-about-version-btn {
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: inherit;
+    cursor: default;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cu-settings-about-version-btn:focus {
+    outline: none;
+}
+
+.cu-settings-about-version-btn:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+    border-radius: 2px;
+}
+
 /* Labeled OFF | ON row + compact switch — OFF: white row, ON: light purple (:has switch state) */
 .cu-settings-toggle-row {
     display: flex;

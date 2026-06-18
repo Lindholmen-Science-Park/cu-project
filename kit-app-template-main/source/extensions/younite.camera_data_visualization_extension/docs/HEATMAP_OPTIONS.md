@@ -18,6 +18,16 @@ This document summarizes approaches for implementing heatmap-style occupancy vis
 
 ---
 
+## Implemented: 3D Density Cloud (UsdGeom.Points)
+
+**How it works:** Same density grid as heatmap; sample up to 6000 geopoints from active cells (XZ jitter, vertical spread, heatmap color ramp). One `UsdGeom.Points` prim with per-point `displayColor` and `widths`. See `density_cloud_runner.py` (mirrors `camera_depth_extension/depth_capture.py`).
+
+**Pros:** Clearly volumetric from first person; reuses timeline/scrub; single prim, good WebRTC perf.
+
+**Cons:** Not true ray-marched volume; point size depends on RTX point rendering.
+
+---
+
 ## Option 2: Dynamic Texture on Plane
 
 **How it works:** Write heatmap image to PNG, bind via UsdUVTexture to a material on the plane.

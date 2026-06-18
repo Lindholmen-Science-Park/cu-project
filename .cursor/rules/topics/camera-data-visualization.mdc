@@ -1,11 +1,11 @@
 ---
-description: Camera data visualization — heatmap and sphere tracker overlays on camera ground footprint, web UI toggles
+description: Camera data visualization — heatmap, point cloud, and sphere tracker overlays on camera ground footprint, web UI toggles
 status: stable
 ---
 
 # Camera Data Visualization
 
-Visual overlays (heatmap density map, sphere tracker) projected onto a camera's ground footprint area. Independent of the NavMesh camera area system — both can be active simultaneously.
+Visual overlays (heatmap density map, point cloud, sphere tracker) projected onto a camera's ground footprint area. Independent of the NavMesh camera area system — visualization modes can run alongside pathfinding camera areas.
 
 **Extension**: `younite.camera_data_visualization_extension`
 **Target camera**: `camera_main_entrance_exit` (hardcoded; prim path `/World/camera_main_entrance_exit`)
@@ -19,29 +19,30 @@ Web UI  ──cameraDataVisualizationRequest──▶  extension.py
                                      compute_camera_footprint()
                                         (camera_footprint.py)
                                                │
-                               ┌───────────────┴───────────────┐
-                    heatmap_runner.py (+ heatmap_aggregation)   playback_runner.py
-                               │                               │
-                     /World/…_heatmap mesh          /World/Humans/… spheres
+              ┌────────────────┬───────────────┴───────────────┐
+   density_cloud_runner.py     heatmap_runner.py (+ agg)       playback_runner.py
+              │                               │                               │
+   /World/…_density_cloud/points     /World/…_heatmap mesh          /World/Humans/… spheres
 ```
 
 ## Modes
 
-Two independent visualization modes toggled from the web UI via `cameraDataVisualizationRequest`:
+Three visualization modes toggled from the web UI via `cameraDataVisualizationRequest`:
 
 | Mode | Payload | Runner | USD prim(s) | Status event |
 |------|---------|--------|-------------|--------------|
 | Heatmap | `{ action, mode: "heatmap", playback?: "loop"\|"timeline" }` | `heatmap_runner.py` | `/World/camera_main_entrance_exit_heatmap` | `cameraDataVisualizationHeatmapStatus` |
+| Density Cloud | `{ action, mode: "density_cloud", playback?: "loop"\|"timeline" }` | `density_cloud_runner.py` | `/World/camera_main_entrance_exit_density_cloud/points` | `cameraDataVisualizationDensityCloudStatus` |
 | Sphere Tracker | `{ action, mode: "tracker" }` | `playback_runner.py` | `/World/Humans/camera_main_entrance_exit/*` | `cameraDataVisualizationTrackerStatus` |
 
-Both modes can be active at the same time. Each is a toggle (start/stop).
+**Heatmap** and **Density Cloud** are mutually exclusive (same footprint overlay). **Sphere Tracker** can run alongside either.
 
-### Heatmap playback sub-modes
+### Playback sub-modes (heatmap + density cloud)
 
 | Sub-mode | Behaviour | Kit module |
 |----------|-----------|------------|
-| **Live loop** (default) | Animated decay playback (~5 FPS); trailing density trail | `heatmap_runner.py` update loop |
-| **Timeline** | Pre-aggregated weighted density per time bin; static mesh updates on scrub | `heatmap_aggregation.py` + `scrub_heatmap_timeline()` |
+| **Live loop** (default) | Animated decay playback (~5 FPS); trailing density trail | Runner update loop |
+| **Timeline** | Pre-aggregated weighted density per time bin; static update on scrub | `heatmap_aggregation.py` + scrub function |
 
 **Timeline short-clip strategy**: Real `mqtt_messages.json` timestamps are split into ~20 equal-width bins (reduced to `max(4, unique_timestamp_count)` on very short clips). **Faux day labels** (08:00 → 00:00) are display-only on the web slider. **Show all** merges every bin into one cumulative hotspot map.
 
@@ -58,7 +59,7 @@ Both modes can be active at the same time. Each is a toggle (start/stop).
 }
 ```
 
-Self-contained frustum ray-grid scanning (11×11 rays, PhysX raycasts, outlier filter, convex hull). Same algorithm as `camera_navmesh_areas.py` but no USD prim creation — pure geometry. The footprint is computed once per activation and cached until both modes are stopped.
+Self-contained frustum ray-grid scanning (11×11 rays, PhysX raycasts, outlier filter, convex hull). Same algorithm as `camera_navmesh_areas.py` but no USD prim creation — pure geometry. The footprint is computed once per activation and cached until extension shutdown.
 
 ## Detection-to-world mapping (ray-plane intersection)
 
@@ -79,7 +80,7 @@ Coordinate mapping: detection (x, y) → frustum (u, v):
 `map_detection_to_world(det_x, det_y, detection_map)` → `(world_x, ground_y, world_z)`:
 Normalizes using stored det_bounds, then bilinear interpolation on the pre-computed grid. NaN cells (ray misses) are filled by nearest-neighbor dilation so interpolation always works.
 
-Both heatmap and sphere tracker use this mapping for accurate world placement.
+All visualization modes use this mapping for accurate world placement.
 
 ## Heatmap
 
@@ -91,6 +92,13 @@ Both heatmap and sphere tracker use this mapping for accurate world placement.
 - `displayColor` primvar (vertex interpolation) — color ramp from blue (cold) → green → yellow → red (hot).
 - **Hull masking**: vertices outside the camera's convex hull get near-black color so the heatmap visually conforms to the camera's coverage shape.
 - Mesh prim removed on stop.
+
+## Density Cloud (point cloud)
+
+- Same 64×64 density grid and **convex hull mask** as the floor heatmap — points are spawned only inside active hull cells, never from raw detection world coords outside the footprint.
+- **12 vertical layers** (18–200 cm above `ground_y`); point budget split proportionally across hull cells (denser cells → more points).
+- Per-point **`displayColor`** from local cell density (darker where movement was heavier); soft edge feathering within each cell.
+- Prim: `/World/camera_main_entrance_exit_density_cloud/points` (`UsdGeom.Points`).
 
 ## Sphere Tracker
 
@@ -110,15 +118,15 @@ Both heatmap and sphere tracker use this mapping for accurate world placement.
 
 Dev **Cameras** submenu (`CamerasSubmenu.tsx`):
 
-- **Heatmap** toggle → `{ action, mode: "heatmap", playback: "loop"|"timeline" }`
-- When heatmap active: **Live loop** / **Timeline** sub-mode buttons
+- **Heatmap** toggle — enables crowd density overlay (in-world; **not** tied to Scene Camera → Main Exit view)
+- When active: **Live loop** / **Timeline** playback + **Display style**: **Floor** (2D) | **Point cloud**
 - **Sphere Tracker** toggle → `{ action, mode: "tracker" }`
 
-**Timeline bar** (`HeatmapTimelineBar.tsx` in `SharedWidgetLayer`): shown when heatmap is active in timeline mode and Kit has sent bin metadata. Activity histogram, faux-day slider (08:00–00:00), **Show all** button. Scrub sends `cameraDataVisualizationHeatmapScrub` `{ startBin, endBin }`.
+**Timeline bar** (`HeatmapTimelineBar.tsx` in `SharedWidgetLayer`): when Timeline mode is active, shows **Floor** / **Point cloud** toggle in the bar header plus scrub controls. **Draggable** via the top handle (position persisted in `sessionStorage` for the session; default bottom-right to clear the dev menu). Scrub sends `cameraDataVisualizationHeatmapScrub` `{ startBin, endBin }`.
 
-Status bar (`QuickStatus.tsx`): `Heatmap ON (Loop)` or `Heatmap ON (Timeline)`.
+Status bar (`QuickStatus.tsx`): `Crowd viz ON (Timeline, Point cloud)` etc.
 
-State in `useEnvironmentHandlers.ts`: `heatmapPlayback`, `heatmapTimelineMeta`. Timeline bar visibility is derived from active heatmap + timeline mode + metadata.
+State in `useEnvironmentHandlers.ts`: `cameraDataVizActive`, `cameraDataVizStyle` (`floor` | `cloud`), `heatmapPlayback`, `heatmapTimelineMeta`.
 
 ## Events (messaging_core)
 
@@ -126,14 +134,15 @@ State in `useEnvironmentHandlers.ts`: `heatmapPlayback`, `heatmapTimelineMeta`. 
 
 | Event | Payload |
 |-------|---------|
-| `cameraDataVisualizationRequest` | `{ action: "start"\|"stop", mode: "heatmap"\|"tracker", playback?: "loop"\|"timeline", timelineStartBin?, timelineEndBin? }` |
-| `cameraDataVisualizationHeatmapScrub` | `{ startBin, endBin }` |
+| `cameraDataVisualizationRequest` | `{ action: "start"\|"stop", mode: "heatmap"\|"density_cloud"\|"tracker", playback?: "loop"\|"timeline", timelineStartBin?, timelineEndBin? }` |
+| `cameraDataVisualizationHeatmapScrub` | `{ startBin, endBin }` (heatmap or density cloud timeline) |
 
 ### Outbound (Kit → web)
 
 | Event | Payload |
 |-------|---------|
 | `cameraDataVisualizationHeatmapStatus` | `{ active, playback? }` |
+| `cameraDataVisualizationDensityCloudStatus` | `{ active, playback? }` |
 | `cameraDataVisualizationHeatmapTimeline` | `{ playback: "timeline", binCount, bins: [{ index, activity, label }], fullClipActivity, selectedStartBin, selectedEndBin }` |
 | `cameraDataVisualizationTrackerStatus` | `{ active }` |
 | `cameraDataVisualizationStats` | `{ current, unique_last_1m, avg_concurrent_1m, traffic_level }` |
@@ -147,6 +156,10 @@ These features in `younite.navmesh_route_extension` are completely independent:
 - **Per-camera cost sliders** (`navmeshCameraAreaCostUpdate`) — query-time cost changes
 
 The visualization overlay occupies the same ground area as the camera's frustum footprint but is a separate visual layer with no NavMesh impact.
+
+## Future: true volumetrics (OpenVDB / IndeX)
+
+Not implemented. See `docs/HEATMAP_OPTIONS.md` Option 4. Would require streaming-kit deps (`omni.kvdb`, RTX Scientific) and R&D on vGPU WebRTC perf.
 
 ## Related
 

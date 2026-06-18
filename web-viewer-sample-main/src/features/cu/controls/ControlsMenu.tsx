@@ -31,7 +31,6 @@ interface ControlsMenuProps {
     onOpenBookmarks: () => void;
     onOpenVenueMap: () => void;
     onOpenSettings: () => void;
-    onSwitchToDevMode: () => void;
 }
 
 const ControlsMenu: React.FC<ControlsMenuProps> = ({
@@ -39,7 +38,6 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     onOpenBookmarks,
     onOpenVenueMap,
     onOpenSettings,
-    onSwitchToDevMode,
 }) => {
     const chat = useChat();
     const appUI = useAppUI();
@@ -403,18 +401,6 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                     </span>
                                 </span>
                             </div>
-                        </button>
-                        <button
-                            type="button"
-                            className="cu-figma-action-btn cu-figma-action-btn--dev-chip"
-                            title={t('controls.devMode')}
-                            aria-label={t('controls.devModeDescription')}
-                            onClick={onSwitchToDevMode}
-                        >
-                            <span className="cu-figma-action-btn-text-stack cu-figma-action-btn-text-stack--dev-chip">
-                                <span className="cu-figma-action-btn-title">{t('controls.devMode')}</span>
-                                <span className="cu-figma-action-btn-sub">{t('controls.toolsDebug')}</span>
-                            </span>
                         </button>
                     </div>
                 </div>

@@ -3,12 +3,31 @@ import { notifyXformViewCameraReady } from '../../overlays/xformViewCameraChanne
 
 export function handleCameraEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'cameraDataVisualizationHeatmapStatus') {
-        s.setCameraDataHeatmapActive(event.payload.active === true);
+        if (event.payload.active === true) {
+            s.vizModeSwitchInFlightRef.current = false;
+            s.setCameraDataVizActive(true);
+            s.setCameraDataVizStyle('floor');
+        } else if (event.payload.active === false && !s.vizModeSwitchInFlightRef.current) {
+            s.setCameraDataVizActive(false);
+            s.setHeatmapTimelineMeta(null);
+        }
         if (event.payload.playback === 'timeline' || event.payload.playback === 'loop') {
             s.setHeatmapPlayback(event.payload.playback);
         }
-        if (!event.payload.active) {
+        return;
+    }
+
+    if (event.event_type === 'cameraDataVisualizationDensityCloudStatus') {
+        if (event.payload.active === true) {
+            s.vizModeSwitchInFlightRef.current = false;
+            s.setCameraDataVizActive(true);
+            s.setCameraDataVizStyle('cloud');
+        } else if (event.payload.active === false && !s.vizModeSwitchInFlightRef.current) {
+            s.setCameraDataVizActive(false);
             s.setHeatmapTimelineMeta(null);
+        }
+        if (event.payload.playback === 'timeline' || event.payload.playback === 'loop') {
+            s.setHeatmapPlayback(event.payload.playback);
         }
         return;
     }

@@ -18,9 +18,11 @@ const CamerasSubmenu: React.FC<Props> = ({ onCameraChange: onCameraChangeProp, c
     const onRemovePlacedCamera = env.handleRemovePlacedCamera;
     const cameraPlacementEnabled = ctrl.cameraPlacementEnabled;
     const onCameraPlacementToggle = ctrl.handleCameraPlacementToggle;
-    const cameraDataHeatmapActive = env.cameraDataHeatmapActive;
+    const cameraDataVizActive = env.cameraDataVizActive;
+    const cameraDataVizStyle = env.cameraDataVizStyle;
     const heatmapPlayback = env.heatmapPlayback;
     const onCameraDataHeatmapToggle = env.handleCameraDataHeatmapToggle;
+    const onCameraDataVizStyleChange = env.handleCameraDataVizStyleChange;
     const onHeatmapPlaybackChange = env.handleHeatmapPlaybackChange;
     const cameraDataTrackerActive = env.cameraDataTrackerActive;
     const onCameraDataTrackerToggle = env.handleCameraDataTrackerToggle;
@@ -109,12 +111,13 @@ const CamerasSubmenu: React.FC<Props> = ({ onCameraChange: onCameraChangeProp, c
 
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Data Visualization</h4>
             <div className="control-mode-toggle">
-                <button className={`control-mode-btn ${cameraDataHeatmapActive ? 'active' : ''}`} onClick={() => onCameraDataHeatmapToggle()}>Heatmap</button>
+                <button className={`control-mode-btn ${cameraDataVizActive ? 'active' : ''}`} onClick={() => onCameraDataHeatmapToggle()}>Heatmap</button>
                 <button className={`control-mode-btn ${cameraDataTrackerActive ? 'active' : ''}`} onClick={() => onCameraDataTrackerToggle()}>Sphere Tracker</button>
             </div>
-            {cameraDataHeatmapActive && (
+            <p className="controls-menu-hint">In-world overlay from Main Exit sensor data. Works in first-person or bird&apos;s-eye — Scene Camera can stay Off.</p>
+            {cameraDataVizActive && (
                 <>
-                    <p className="controls-menu-hint" style={{ marginTop: 6 }}>Heatmap playback</p>
+                    <p className="controls-menu-hint" style={{ marginTop: 6 }}>Playback</p>
                     <div className="control-mode-toggle">
                         <button
                             className={`control-mode-btn ${heatmapPlayback === 'loop' ? 'active' : ''}`}
@@ -127,6 +130,21 @@ const CamerasSubmenu: React.FC<Props> = ({ onCameraChange: onCameraChangeProp, c
                             onClick={() => onHeatmapPlaybackChange('timeline')}
                         >
                             Timeline
+                        </button>
+                    </div>
+                    <p className="controls-menu-hint" style={{ marginTop: 6 }}>Display style</p>
+                    <div className="control-mode-toggle">
+                        <button
+                            className={`control-mode-btn ${cameraDataVizStyle === 'floor' ? 'active' : ''}`}
+                            onClick={() => onCameraDataVizStyleChange('floor')}
+                        >
+                            Floor
+                        </button>
+                        <button
+                            className={`control-mode-btn ${cameraDataVizStyle === 'cloud' ? 'active' : ''}`}
+                            onClick={() => onCameraDataVizStyleChange('cloud')}
+                        >
+                            Point cloud
                         </button>
                     </div>
                 </>

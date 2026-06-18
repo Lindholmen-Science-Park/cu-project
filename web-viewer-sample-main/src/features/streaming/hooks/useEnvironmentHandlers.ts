@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sendMessage, TRAFFIC_SLIDER_DEBOUNCE_MS } from '../messaging';
-import type { CameraDataStats, CameraDepthStatus, HeatmapTimelineMeta, HeatmapPlaybackMode } from '../types';
+import type { CameraDataStats, CameraDepthStatus, HeatmapTimelineMeta, HeatmapPlaybackMode, CameraDataVizStyle } from '../types';
 import { CameraType, PhysicsState, ControlMode } from '../types';
 import { WeatherData } from '../../dev/environment/WeatherService';
 import type { WeatherOption, SeasonOption } from '../../cu/types';
@@ -23,8 +23,9 @@ export function useEnvironmentHandlers(streamReady: boolean) {
     const [activeFixedCamera, setActiveFixedCamera] = useState<string | null>(null);
     const [placedCameras, setPlacedCameras] = useState<{ id: string; label: string; primPath?: string }[]>([]);
 
-    // Camera data visualization
-    const [cameraDataHeatmapActive, setCameraDataHeatmapActive] = useState(false);
+    // Camera data visualization (crowd density overlay — independent of Scene Camera view)
+    const [cameraDataVizActive, setCameraDataVizActive] = useState(false);
+    const [cameraDataVizStyle, setCameraDataVizStyle] = useState<CameraDataVizStyle>('floor');
     const [heatmapPlayback, setHeatmapPlayback] = useState<HeatmapPlaybackMode>('loop');
     const [heatmapTimelineMeta, setHeatmapTimelineMeta] = useState<HeatmapTimelineMeta | null>(null);
     const [cameraDataTrackerActive, setCameraDataTrackerActive] = useState(false);
@@ -65,6 +66,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
     // Debounce refs
     const trafficDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const heatmapScrubDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const vizModeSwitchInFlightRef = useRef(false);
     const cameraCostDebounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
     const soundCostDebounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
@@ -232,33 +234,91 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         }, TRAFFIC_SLIDER_DEBOUNCE_MS);
     }, []);
 
+    const kitModeForVizStyle = useCallback((style: CameraDataVizStyle) => (
+        style === 'cloud' ? 'density_cloud' : 'heatmap'
+    ), []);
+
+    const cameraDataVizStartPayload = useCallback((
+        mode: 'heatmap' | 'density_cloud',
+        playback: HeatmapPlaybackMode,
+        timelineMeta: HeatmapTimelineMeta | null,
+    ) => {
+        const payload: Record<string, unknown> = { action: 'start', mode, playback };
+        if (playback === 'timeline' && timelineMeta) {
+            payload.timelineStartBin = timelineMeta.selectedStartBin;
+            payload.timelineEndBin = timelineMeta.selectedEndBin;
+        }
+        return payload;
+    }, []);
+
     const handleCameraDataHeatmapToggle = useCallback(() => {
-        const newState = !cameraDataHeatmapActive;
-        setCameraDataHeatmapActive(newState);
+        const newState = !cameraDataVizActive;
+        setCameraDataVizActive(newState);
         if (!newState) {
             setHeatmapTimelineMeta(null);
             sendMessage('cameraDataVisualizationRequest', { action: 'stop', mode: 'heatmap' });
+            sendMessage('cameraDataVisualizationRequest', { action: 'stop', mode: 'density_cloud' });
         } else {
-            sendMessage('cameraDataVisualizationRequest', {
-                action: 'start',
-                mode: 'heatmap',
-                playback: heatmapPlayback,
-            });
+            sendMessage(
+                'cameraDataVisualizationRequest',
+                cameraDataVizStartPayload(
+                    kitModeForVizStyle(cameraDataVizStyle),
+                    heatmapPlayback,
+                    heatmapTimelineMeta,
+                ),
+            );
         }
-    }, [cameraDataHeatmapActive, heatmapPlayback]);
+    }, [
+        cameraDataVizActive,
+        cameraDataVizStyle,
+        heatmapPlayback,
+        heatmapTimelineMeta,
+        kitModeForVizStyle,
+        cameraDataVizStartPayload,
+    ]);
+
+    const handleCameraDataVizStyleChange = useCallback((style: CameraDataVizStyle) => {
+        if (style === cameraDataVizStyle) return;
+        setCameraDataVizStyle(style);
+        if (!cameraDataVizActive) return;
+        vizModeSwitchInFlightRef.current = true;
+        const prevMode = kitModeForVizStyle(cameraDataVizStyle);
+        const nextMode = kitModeForVizStyle(style);
+        sendMessage('cameraDataVisualizationRequest', { action: 'stop', mode: prevMode });
+        sendMessage(
+            'cameraDataVisualizationRequest',
+            cameraDataVizStartPayload(nextMode, heatmapPlayback, heatmapTimelineMeta),
+        );
+    }, [
+        cameraDataVizActive,
+        cameraDataVizStyle,
+        heatmapPlayback,
+        heatmapTimelineMeta,
+        kitModeForVizStyle,
+        cameraDataVizStartPayload,
+    ]);
 
     const handleHeatmapPlaybackChange = useCallback((mode: HeatmapPlaybackMode) => {
         setHeatmapPlayback(mode);
-        if (!cameraDataHeatmapActive) return;
+        if (!cameraDataVizActive) return;
         if (mode === 'loop') {
             setHeatmapTimelineMeta(null);
         }
-        sendMessage('cameraDataVisualizationRequest', {
-            action: 'start',
-            mode: 'heatmap',
-            playback: mode,
-        });
-    }, [cameraDataHeatmapActive]);
+        sendMessage(
+            'cameraDataVisualizationRequest',
+            cameraDataVizStartPayload(
+                kitModeForVizStyle(cameraDataVizStyle),
+                mode,
+                mode === 'timeline' ? heatmapTimelineMeta : null,
+            ),
+        );
+    }, [
+        cameraDataVizActive,
+        cameraDataVizStyle,
+        heatmapTimelineMeta,
+        kitModeForVizStyle,
+        cameraDataVizStartPayload,
+    ]);
 
     const handleHeatmapTimelineScrub = useCallback((startBin: number, endBin: number) => {
         setHeatmapTimelineMeta((prev) => (
@@ -379,7 +439,8 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         activeFixedCamera, setActiveFixedCamera,
         placedCameras, setPlacedCameras,
         setCameraHeight,
-        cameraDataHeatmapActive, setCameraDataHeatmapActive,
+        cameraDataVizActive, setCameraDataVizActive,
+        cameraDataVizStyle, setCameraDataVizStyle,
         heatmapPlayback, setHeatmapPlayback,
         heatmapTimelineMeta, setHeatmapTimelineMeta,
         cameraDataTrackerActive, setCameraDataTrackerActive,
@@ -401,6 +462,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         soundCostWidgetOpen, setSoundCostWidgetOpen,
         soundCosts,
         firstPersonLocation, setFirstPersonLocation,
+        vizModeSwitchInFlightRef,
         // Handlers
         handleCameraChange, handleFixedCameraChange,
         handlePhysicsChange,
@@ -410,7 +472,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         cameraHeight, handleCameraHeightChange,
         handleTimeOfDayChange, handleDayOfYearChange, handleCloudCoverageChange, handleCumulusToggle, handleWeatherPresetChange,
         handleCctv1TrafficChange, handleCameraCostChange,
-        handleCameraDataHeatmapToggle, handleHeatmapPlaybackChange,
+        handleCameraDataHeatmapToggle, handleCameraDataVizStyleChange, handleHeatmapPlaybackChange,
         handleHeatmapTimelineScrub, handleHeatmapTimelineShowAll,
         handleCameraDataTrackerToggle,
         handleRemovePlacedCamera,

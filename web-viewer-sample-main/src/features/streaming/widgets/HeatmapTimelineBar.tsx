@@ -1,18 +1,27 @@
 import React, { useCallback, useMemo } from 'react';
 import { useEnvironment } from '../contexts';
 import { stopRangeSliderKeyPropagation } from '../utils/immersiveMediaKeyboard';
+import { crowdDensityTimelineDefaultPosition, useDraggablePanel } from './useDraggablePanel';
 import './HeatmapTimelineBar.css';
 
 const FAUX_DAY_TICKS = ['08:00', '12:00', '16:00', '19:00', '00:00'] as const;
+const POSITION_STORAGE_KEY = 'goteverse.crowdDensityTimeline.pos.v1';
 
 const HeatmapTimelineBar: React.FC = () => {
     const {
-        cameraDataHeatmapActive,
+        cameraDataVizActive,
+        cameraDataVizStyle,
         heatmapPlayback,
         heatmapTimelineMeta: meta,
         handleHeatmapTimelineScrub,
         handleHeatmapTimelineShowAll,
+        handleCameraDataVizStyleChange,
     } = useEnvironment();
+
+    const { panelRef, pos, dragging, onDragHandlePointerDown } = useDraggablePanel({
+        storageKey: POSITION_STORAGE_KEY,
+        getDefaultPosition: crowdDensityTimelineDefaultPosition,
+    });
 
     const binCount = meta?.binCount ?? 0;
     const maxBin = Math.max(0, binCount - 1);
@@ -32,15 +41,48 @@ const HeatmapTimelineBar: React.FC = () => {
         handleHeatmapTimelineScrub(bin, bin);
     }, [handleHeatmapTimelineScrub]);
 
-    if (!cameraDataHeatmapActive || heatmapPlayback !== 'timeline' || !meta) {
+    if (!cameraDataVizActive || heatmapPlayback !== 'timeline' || !meta) {
         return null;
     }
 
     return (
-        <div className="heatmap-timeline-bar" role="region" aria-label="Heatmap timeline">
+        <div
+            ref={panelRef}
+            className={`heatmap-timeline-bar${dragging ? ' heatmap-timeline-bar--dragging' : ''}`}
+            style={{ left: pos.x, top: pos.y }}
+            role="region"
+            aria-label="Crowd density timeline"
+        >
             <div className="heatmap-timeline-bar__inner">
-                <div className="heatmap-timeline-bar__header">
+                <div
+                    className="heatmap-timeline-bar__drag-handle"
+                    onPointerDown={onDragHandlePointerDown}
+                    title="Drag to move"
+                >
+                    <span className="heatmap-timeline-bar__grip" aria-hidden="true" />
                     <span className="heatmap-timeline-bar__title">Crowd density</span>
+                    <span className="heatmap-timeline-bar__drag-hint">Drag</span>
+                </div>
+
+                <div className="heatmap-timeline-bar__header">
+                    <div className="heatmap-timeline-bar__style-toggle" role="group" aria-label="Display style">
+                        <button
+                            type="button"
+                            className={`heatmap-timeline-bar__style-btn${cameraDataVizStyle === 'floor' ? ' active' : ''}`}
+                            onClick={() => handleCameraDataVizStyleChange('floor')}
+                            aria-pressed={cameraDataVizStyle === 'floor'}
+                        >
+                            Floor
+                        </button>
+                        <button
+                            type="button"
+                            className={`heatmap-timeline-bar__style-btn${cameraDataVizStyle === 'cloud' ? ' active' : ''}`}
+                            onClick={() => handleCameraDataVizStyleChange('cloud')}
+                            aria-pressed={cameraDataVizStyle === 'cloud'}
+                        >
+                            Point cloud
+                        </button>
+                    </div>
                     <button
                         type="button"
                         className={`heatmap-timeline-bar__all-btn${isFullRange ? ' active' : ''}`}
@@ -77,7 +119,7 @@ const HeatmapTimelineBar: React.FC = () => {
                     aria-valuemax={maxBin}
                     aria-valuenow={selectedBin}
                     aria-valuetext={currentLabel}
-                    aria-label="Heatmap time"
+                    aria-label="Crowd density time"
                 />
 
                 <div className="heatmap-timeline-bar__ticks" aria-hidden="true">
@@ -89,6 +131,7 @@ const HeatmapTimelineBar: React.FC = () => {
                 <div className="heatmap-timeline-bar__current" aria-live="polite">
                     {currentLabel}
                     {isFullRange ? ' · full clip' : ''}
+                    {cameraDataVizStyle === 'cloud' ? ' · point cloud' : ' · floor'}
                 </div>
             </div>
         </div>

@@ -138,6 +138,9 @@ export interface CameraDataStats {
 
 export type HeatmapPlaybackMode = 'loop' | 'timeline';
 
+/** Floor = flat heatmap mesh; cloud = semi-dense UsdGeom.Points (same data / timeline). */
+export type CameraDataVizStyle = 'floor' | 'cloud';
+
 export interface HeatmapTimelineBin {
     index: number;
     activity: number;

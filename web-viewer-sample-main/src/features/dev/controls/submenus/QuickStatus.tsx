@@ -20,7 +20,8 @@ const QuickStatus: React.FC = () => {
     const movingToSpotId = nav.movingToSpotId;
     const navigationSpots = nav.navigationSpots;
     const controlMode = ctrl.controlMode;
-    const cameraDataHeatmapActive = env.cameraDataHeatmapActive;
+    const cameraDataVizActive = env.cameraDataVizActive;
+    const cameraDataVizStyle = env.cameraDataVizStyle;
     const heatmapPlayback = env.heatmapPlayback;
     const cameraDataTrackerActive = env.cameraDataTrackerActive;
     const cameraDataStats = env.cameraDataStats;
@@ -105,11 +106,12 @@ const QuickStatus: React.FC = () => {
                     {controlMode === 'pointClick' ? 'Point & Click' : controlMode === 'wasd' ? 'WASD' : 'Joystick'}
                 </span>
             </div>
-            {cameraDataHeatmapActive && (
+            {cameraDataVizActive && (
                 <div className="status-item">
-                    <span className="status-icon">🗺️</span>
+                    <span className="status-icon">{cameraDataVizStyle === 'cloud' ? '☁️' : '🗺️'}</span>
                     <span className="status-text">
-                        Heatmap ON ({heatmapPlayback === 'timeline' ? 'Timeline' : 'Loop'})
+                        Crowd viz ON ({heatmapPlayback === 'timeline' ? 'Timeline' : 'Loop'}
+                        {', '}{cameraDataVizStyle === 'cloud' ? 'Point cloud' : 'Floor'})
                     </span>
                 </div>
             )}

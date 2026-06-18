@@ -45,7 +45,7 @@
   "settings": {
     "title": "Paramètres",
     "backToQuickActions": "Retour aux actions rapides",
-    "backToControlsMenu": "Retour au menu de contrôle. Explorer, Paramètres et Mode développeur.",
+    "backToControlsMenu": "Retour au menu de contrôle. Explorer, Paramètres et plus.",
     "global": "Général",
     "themeAppearance": "Apparence du thème",
     "dark": "Sombre",

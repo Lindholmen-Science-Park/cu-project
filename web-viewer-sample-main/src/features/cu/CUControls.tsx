@@ -299,7 +299,6 @@ const CUControls: React.FC = () => {
                     onOpenBookmarks={openBookmarksPanel}
                     onOpenVenueMap={openVenueMapPanel}
                     onOpenSettings={openSettingsPanel}
-                    onSwitchToDevMode={switchToDevMode}
                 />
             )}
 
@@ -314,6 +313,7 @@ const CUControls: React.FC = () => {
                 <SettingsPanel
                     onClose={closeSettingsPanel}
                     onBackToMenu={closeSettingsAndOpenControlsMenu}
+                    onSwitchToDevMode={switchToDevMode}
                 />
             )}
 
