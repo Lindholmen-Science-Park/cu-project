@@ -316,6 +316,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         sceneLoadingRef: stream.sceneLoadingRef,
         navigationSpotsRef: nav.navigationSpotsRef,
         setOsmRouteInfo: nav.setOsmRouteInfo,
+        applyExternalWayfindResult: nav.applyExternalWayfindResult,
         setVideoList: ctrl.setVideoList,
         setVideoPlayerOpen: ctrl.setVideoPlayerOpen,
         setVideoPlayerConfig: ctrl.setVideoPlayerConfig,

@@ -17,6 +17,8 @@ alwaysApply: false
 | Dev **web** globe (CesiumJS / Resium, `space` camera)? | `globe-space-view.mdc` |
 | CMS manifest `placement.crs` + coordinates? | `cms-content-pipeline.mdc` § Geolocation |
 | OSM graph / transit vehicle positions? | `osm-navigation.mdc`, `transit-live-overlay.mdc` |
+| Gate AI external wayfinding (dev, SWEREF UI → API)? | `external-wayfinding.mdc` |
+| CBO tile-local → composed USD (pipeline A, CU_DT matrix)? | `cbo_composed_world.py` in `stage_core`; see `external-wayfinding.mdc` |
 | Nucleus city asset pull / wrappers? | `nucleus-integration.mdc` |
 
 ## Two Cesium stacks (do not conflate)

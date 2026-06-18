@@ -129,6 +129,14 @@ export interface OsmRouteInfo {
     poiId: string;
 }
 
+export interface ExternalWayfindResult {
+    distanceMeters: number;
+    estimatedDurationSeconds: number;
+    waypointCount: number;
+    drawnCount?: number;
+    error?: string;
+}
+
 export interface CameraDataStats {
     current: number;
     unique_last_1m: number;

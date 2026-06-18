@@ -1,0 +1,18 @@
+[package]
+title = "Younite External Wayfinding (Dev)"
+description = "Dev: Gate AI wayfinding API fetch + debug waypoint visualization (no NavMesh routing)."
+version = "0.1.0"
+authors = ["Younite"]
+category = "Feature"
+
+[dependencies]
+"younite.messaging_core_extension" = {}
+"younite.usd_viewer_stage_core_extension" = {}
+"younite.usd_viewer_player_core_extension" = {}
+"omni.usd" = {}
+
+[[python.module]]
+name = "younite.external_wayfinding_extension"
+
+[build]
+include = ["younite/**/*.py", "*.toml"]
