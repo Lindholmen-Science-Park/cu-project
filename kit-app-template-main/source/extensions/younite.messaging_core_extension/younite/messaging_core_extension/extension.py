@@ -128,6 +128,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             "devLocaleJsonWriteResult",
             # Live GTFS-RT transit overlay (dev kit)
             "transitLiveOverlayStatus",
+            # Gate AI external wayfinding debug (dev kit)
+            "externalWayfindResult",
             # CU static venue map (xform-resolved POI pins)
             "venueMapMarkersResult",
             # Pick probe responses (nav tour center raycast, dev tools)

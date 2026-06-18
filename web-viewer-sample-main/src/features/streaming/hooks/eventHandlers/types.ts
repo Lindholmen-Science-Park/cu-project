@@ -93,6 +93,7 @@ export interface EventStateSetters {
     sceneLoadingRef: React.MutableRefObject<boolean>;
     navigationSpotsRef: React.MutableRefObject<NavigationSpot[]>;
     setOsmRouteInfo: React.Dispatch<React.SetStateAction<OsmRouteInfo | null>>;
+    applyExternalWayfindResult: (payload: Record<string, unknown>) => void;
     setVideoList: React.Dispatch<React.SetStateAction<VideoConfig[]>>;
     setVideoPlayerOpen: React.Dispatch<React.SetStateAction<boolean>>;
     setVideoPlayerConfig: React.Dispatch<React.SetStateAction<VideoConfig | null>>;

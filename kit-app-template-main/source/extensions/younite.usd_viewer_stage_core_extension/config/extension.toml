@@ -9,6 +9,7 @@ category = "Core"
 [dependencies]
 "younite.messaging_core_extension" = {}  # outbound registration + incoming bridge must be up early
 "younite.weather_and_seasons_extension" = {}  # weather + seasons services (sky, rain, snow, fog, seasons)
+"omni.kit.pipapi" = {}  # pyproj for goteverse_geo CRS transforms (EPSG:5845 / WGS84)
 "omni.usd" = {}
 "omni.timeline" = {}
 "omni.anim.navigation.core" = {}  # REQUIRED: register NavSchema types before opening navmesh USDs
@@ -18,6 +19,12 @@ category = "Core"
 
 [[python.module]]
 name = "younite.usd_viewer_stage_core_extension"
+
+[python.pipapi]
+# Installed before stage_core enables (needs network on first run).
+requirements = ["pyproj"]
+modules = ["pyproj"]
+use_online_index = true
 
 [build]
 include = [

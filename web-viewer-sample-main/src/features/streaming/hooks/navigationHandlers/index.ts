@@ -6,6 +6,7 @@ import { useExitNavigation } from './useExitNavigation';
 import { usePoiNavigation } from './usePoiNavigation';
 import { useQuietZoneNavigation } from './useQuietZoneNavigation';
 import { useOsmNavigation } from './useOsmNavigation';
+import { useExternalWayfinding } from './useExternalWayfinding';
 import { useMapMarkerPoiNavigation } from './useMapMarkerPoiNavigation';
 
 export function useNavigationHandlers(
@@ -24,6 +25,7 @@ export function useNavigationHandlers(
     const pois = usePoiNavigation(core.markRouteCalculating);
     const quietZones = useQuietZoneNavigation(core.markRouteCalculating);
     const osm = useOsmNavigation();
+    const externalWayfind = useExternalWayfinding();
     const mapMarkerPoi = useMapMarkerPoiNavigation();
 
     return {
@@ -34,6 +36,7 @@ export function useNavigationHandlers(
         ...pois,
         ...quietZones,
         ...osm,
+        ...externalWayfind,
         ...mapMarkerPoi,
     };
 }

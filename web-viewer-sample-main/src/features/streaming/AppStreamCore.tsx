@@ -26,7 +26,10 @@ import {
     ORIENTATION_DEBOUNCE_MS,
     RESIZE_RECONNECT_COOLDOWN_MS,
     getEffectiveServer,
+    getQueryStreamServer,
     getAlignedResolution,
+    buildSignalingPath,
+    shouldProxySignaling,
 } from './appStreamResolution';
 import { useRemoteVideoPointerGestures } from './useRemoteVideoPointerGestures';
 
@@ -162,21 +165,24 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
             }
 
             else if (StreamConfig.source === 'local') {
-                const server = getEffectiveServer(StreamConfig.local.server);
+                const queryServer = getQueryStreamServer();
+                const server = queryServer || getEffectiveServer(StreamConfig.local.server);
                 const sigPort = isViewer
                     ? (StreamConfig.local as any).spectatorSignalingPort ?? 49200
                     : StreamConfig.local.signalingPort;
                 const medPort = isViewer
                     ? (StreamConfig.local as any).spectatorMediaPort ?? 48000
                     : StreamConfig.local.mediaPort;
+                const proxySignaling = queryServer && shouldProxySignaling();
                 streamSource = StreamType.DIRECT;
                 streamConfig = {
                     videoElementId: 'remote-video',
                     audioElementId: 'remote-audio',
                     authenticate: false,
                     maxReconnects: 0,
-                    signalingServer: server,
-                    signalingPort: sigPort,
+                    signalingServer: proxySignaling ? window.location.hostname : server,
+                    signalingPort: proxySignaling ? 443 : sigPort,
+                    ...(proxySignaling && { signalingPath: buildSignalingPath(server, sigPort) }),
                     mediaServer: server,
                     ...(medPort != null && { mediaPort: medPort }),
                     nativeTouchEvents: !isViewer,

@@ -27,6 +27,10 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const onOpenRestroomWidget = nav.handleOpenRestroomWidget;
     const onOpenQuietZoneWidget = nav.handleOpenQuietZoneWidget;
     const onOpenOsmNavigateWidget = useCallback(() => nav.setOsmNavigateOpen(true), [nav.setOsmNavigateOpen]);
+    const onOpenExternalWayfindWidget = useCallback(
+        () => nav.setExternalWayfindOpen(true),
+        [nav.setExternalWayfindOpen],
+    );
     const osmRouteOverlayVisible = nav.osmRouteOverlayVisible;
     const osmRouteOverlayRoadSnap = nav.osmRouteOverlayRoadSnap;
     const onOsmRouteOverlayToggle = nav.handleOsmRouteOverlayToggle;
@@ -98,6 +102,11 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 {onOpenOsmNavigateWidget != null && (
                     <button className="controls-menu-button" onClick={() => { onOpenOsmNavigateWidget(); closeMenu(); }}>
                         <div className="controls-button-icon">🗺️</div><span>City navigate</span>
+                    </button>
+                )}
+                {onOpenExternalWayfindWidget != null && (
+                    <button className="controls-menu-button" onClick={() => { onOpenExternalWayfindWidget(); closeMenu(); }}>
+                        <div className="controls-button-icon">🧭</div><span>Gate wayfinding (API debug)</span>
                     </button>
                 )}
                 {onOsmRouteOverlayToggle != null && (

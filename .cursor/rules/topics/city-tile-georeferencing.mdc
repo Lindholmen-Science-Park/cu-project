@@ -246,7 +246,7 @@ result = convert_geo_payload_to_results({
 
 CRS aliases: `google`, `wgs84`, `EPSG:4326`, `EPSG:5845`, `EPSG:3006`, `EPSG:3857`, `EPSG:25832`, `EPSG:2154`, … — `goteverse_geo/crs_aliases.py`.
 
-**pyproj** required for cross-CRS transforms; `pip install pyproj` for offline scripts. Kit runtime needs pyproj in the Kit Python env for non-WGS84 feeds unless coordinates are pre-normalized to WGS84 or EPSG:5845.
+**pyproj** required for cross-CRS transforms; `pip install pyproj` for offline scripts. Kit streaming installs it via `omni.kit.pipapi` on `younite.usd_viewer_stage_core_extension` (`extension.toml` → `[python.pipapi] requirements = ["pyproj"]`). Without it, SWEREF↔WGS84 in Kit falls back to linear anchor math where implemented.
 
 ---
 

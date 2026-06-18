@@ -66,6 +66,18 @@ resource "aws_security_group" "worker" {
     }
   }
 
+  dynamic "ingress" {
+    for_each = length(var.temporary_ssh_debug_cidrs) > 0 ? [1] : []
+
+    content {
+      description = "Temporary SSH debug"
+      from_port   = 22
+      to_port     = 22
+      protocol    = "tcp"
+      cidr_blocks = var.temporary_ssh_debug_cidrs
+    }
+  }
+
   ingress {
     description = "Omniverse WebRTC signaling"
     from_port   = 49100

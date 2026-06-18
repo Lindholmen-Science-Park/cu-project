@@ -98,6 +98,15 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
         return;
     }
 
+    if (event.event_type === 'externalWayfindResult') {
+        try {
+            s.applyExternalWayfindResult((event.payload || {}) as Record<string, unknown>);
+        } catch {
+            /* noop */
+        }
+        return;
+    }
+
     if (event.event_type === 'navmeshRouteMeasure') {
         const p = event.payload || {};
         const rid = String(p.routeId || 'default');

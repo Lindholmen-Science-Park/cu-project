@@ -15,6 +15,38 @@ export function getEffectiveServer(configServer: string): string {
     return h;
 }
 
+export function getQueryStreamServer(): string {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('server')?.trim() || '';
+}
+
+export function getQuerySessionLease(): { sessionId: string; generation: string; connectionToken: string } {
+    if (typeof window === 'undefined') {
+        return { sessionId: '', generation: '', connectionToken: '' };
+    }
+    const params = new URLSearchParams(window.location.search);
+    return {
+        sessionId: params.get('sessionId')?.trim() || '',
+        generation: params.get('generation')?.trim() || '',
+        connectionToken: params.get('connectionToken')?.trim() || '',
+    };
+}
+
+export function buildSignalingPath(server: string, signalingPort: number): string {
+    const lease = getQuerySessionLease();
+    const basePath = `/signaling/${encodeURIComponent(server)}/${signalingPort}`;
+    if (!lease.sessionId || !lease.generation || !lease.connectionToken) {
+        return basePath;
+    }
+    return `${basePath}/${encodeURIComponent(lease.sessionId)}/${encodeURIComponent(lease.generation)}/${encodeURIComponent(lease.connectionToken)}`;
+}
+
+export function shouldProxySignaling(): boolean {
+    if (typeof window === 'undefined') return false;
+    const h = window.location.hostname;
+    return window.location.protocol === 'https:' && h !== 'localhost' && h !== '127.0.0.1';
+}
+
 // Compute an encoder-safe resolution that preserves the viewport's aspect ratio.
 // Width is 32-aligned, height is 16-aligned — satisfies NVENC macroblock constraints.
 export function getAlignedResolution(vpWidth: number, vpHeight: number): { width: number; height: number } {

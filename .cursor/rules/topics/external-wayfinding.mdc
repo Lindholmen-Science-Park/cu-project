@@ -1,0 +1,262 @@
+---
+description: Gate AI external wayfinding (dev) — API fetch, SWEREF/RH2000 UI, player-start height bridge, pylon visualization; not NavMesh routing
+globs:
+  - "**/younite.external_wayfinding_extension/**"
+  - "**/useExternalWayfinding.ts"
+  - "**/ExternalWayfindWidget.tsx"
+  - "**/NavigationSubmenu.tsx"
+alwaysApply: false
+status: stable
+---
+
+# Gate external wayfinding (dev)
+
+**Dev-only** integration with the [Gate AI CU Wayfinding API](https://citylab.gate-ai.eu/wayfinding/). Fetches a pedestrian route and draws **debug pylons** on the Kit stage. Does **not** drive NavMesh navigation, player movement, turn-by-turn, or world state sync.
+
+| | |
+|---|---|
+| **Kit extension** | `younite.external_wayfinding_extension` |
+| **Kit profile** | `younite.usd_viewer_streaming_dev.kit` only (not production base) |
+| **Web UI** | Dev → Navigation → **Gate wayfinding (API debug)** |
+| **Related geo** | `cesium-geolocation.mdc`, `city-tile-georeferencing.mdc` |
+
+---
+
+## What it does / does not do
+
+| Does | Does not |
+|------|----------|
+| POST route to Gate; log request/response | NavMesh pathfinding or `viaPoints` |
+| Draw orange **300 m pylons** + ground polyline on session layer | Move the player along the route |
+| Accept SWEREF + RH2000 start/dest in dev UI | Publish to `WorldStateSyncService` |
+| Optional **use player start** (first-person) | Work in bird's-eye view |
+
+Visualization root: `/World/ExternalWayfind/Debug` (session layer — cleared on shutdown / **Clear**).
+
+---
+
+## End-to-end flow
+
+```text
+Dev widget (SWEREF E,N,H or usePlayerStart)
+  → externalWayfindFetch (WebRTC)
+  → Kit: SWEREF → WGS84 (start/dest) OR player world → WGS84 + RH2000 z
+  → POST Gate /wayfinding/api/route  (x=lon, y=lat, z=RH2000 m)
+  → waypoints (WGS84 + RH2000) → USD world positions (pipeline A via CU_DT matrix)
+  → draw pylons + polyline
+  → externalWayfindResult (distance, duration, counts)
+```
+
+---
+
+## Gate coordinate model (vendor)
+
+Gate authors their graph in **SWEREF 99 12 00** with the same false origin as city tiles (`city_tile_georef.json`):
+
+```text
+tile_east  = E − 145 000
+tile_north = N − 6 400 000
+tile_up    = RH2000 height (m)
+```
+
+They expose **recalculated lat/lon** on nodes. The HTTP API uses **WGS84** only:
+
+- **Request / response:** `{ x: longitude, y: latitude, z: height_m }`
+- **`z` is RH2000** on their graph (e.g. exterior ground ≈ **6.8 m**, foyer ≈ **7.9 m**, upper bowl ≈ **60–73 m**)
+- Start/end must snap to a node within **~50 m** horizontally or Gate returns **422**
+
+Our **SWEREF UI fields** are converted to WGS84 before the POST (`crs_to_wgs84.py`). Gate never sees raw EPSG:5845 in the API.
+
+---
+
+## Goteverse vertical alignment (why height is tricky)
+
+| Layer | Vertical datum | Notes |
+|-------|----------------|--------|
+| **Cesium / `GeoCoordinateService`** | WGS84 ellipsoid + tileset translate | Runtime lat/lon ↔ USD XZ |
+| **City tiles + stadium** | **RH2000** on authored meshes | Raised above glitchy Cesium terrain |
+| **Gate API `z`** | **RH2000** on their node graph | Must match floor, not ellipsoid height |
+
+**Horizontal:** Gate's lat/lon + our `GeoCoordinateService` ENU agree well near Gothenburg (pylon tests in foyer/exterior).
+
+**Vertical:** Do **not** send `usd_to_latlon` ellipsoid height as API `z`. Use the bridges below.
+
+---
+
+## Coordinate conversion (Kit)
+
+### UI → API (start / destination)
+
+| Input | Conversion |
+|-------|------------|
+| SWEREF `EPSG:5845` E, N, H | `geo_block_to_api_point()` → `{ x: lon, y: lat, z: H }` (pyproj or linear fallback) |
+| **Use player start** | `_player_start_api_point()` — see below |
+
+### API waypoints → USD (visualization)
+
+File: `wayfinding_service.py` → `_api_waypoints_to_usd()`
+
+**Hybrid (production path):** `gate_api_point_to_usd_hybrid()` — **Cesium XZ** + **CBO RH2000 Y**:
+
+| Axis | Source |
+|------|--------|
+| **X / Z** | `GeoCoordinateService.latlon_to_usd(lat, lon, 0)` |
+| **Y** | Inverse CU_DT at snapped ground XZ → tile-local east/north → forward with API `z` (RH2000 m) |
+
+Do **not** use full pyproj WGS84→SWEREF→tile-local for Gate API lat/lon — pyproj EPSG:5845 horizontal is ~175 km off CBO tile placement (see `city_tile_georef.json` ``pyprojNote``). Full pipeline A (`gate_api_point_to_composed_usd`) remains for CBO-native EPSG:5845 coordinates only.
+
+Logs `[cbo_composed]` **ΔY** vs Cesium ellipsoid height per waypoint.
+
+### Player start → API `z`
+
+File: `wayfinding_service.py` → `_player_start_api_point()`
+
+1. **Reject bird's-eye** (`/younite/camera/viewType` = `birdEye`) — camera/player geo is off the walkable graph.
+2. **Lat/lon** from player world XYZ via `usd_to_latlon` (XZ only matters for horizontal).
+3. **Walkable Y** via `_player_walkable_y_cm()`:
+   - NavMesh `find_nearest_point` in **±2.5 m** vertical window around player Y (stay on current floor).
+   - Else full ground snap; if snap drops **&gt;2 m** below raw Y, keep **raw Y** (avoid basement islands in stadium).
+4. **RH2000 for Gate:**
+   - **First:** `composed_world_usd_to_gate_rh2000()` (inverse pipeline A) when result is plausible (exterior 0–25 m, interior 35–95 m).
+   - **Fallback:** bridge heuristic — upper bowl `Y/100 + Cesium_origin_height_m`; exterior/foyer `(walkable_Y − city_tile_bridge_Y) / 100`.
+
+Expect foyer RH2000 **~6.7–8 m**, not ellipsoid **~58 m** or basement **~3 m**.
+
+### Pipeline A module
+
+`younite.usd_viewer_stage_core_extension/services/core_services/cbo_composed_world.py`
+
+| Function | Direction |
+|----------|-----------|
+| `cbo_point_to_composed_usd(e, n, rh2000)` | EPSG:5845 → composed USD |
+| `gate_api_point_to_usd_hybrid(lon, lat, rh2000, geo_svc)` | Gate API → Cesium XZ + CBO Y |
+| `gate_api_point_to_composed_usd(lon, lat, rh2000)` | Full pyproj pipeline (CBO-native only; not Gate API) |
+| `composed_world_usd_to_gate_rh2000(x, y, z)` | Composed USD → RH2000 |
+| `city_tile_local_to_composed_world_usd(east, north, up)` | Tile-local m → composed USD |
+
+Reads the **live** CU_DT prim matrix — not hardcoded `main_scene.usda` translate/`unitsResolve`.
+
+---
+
+## Default test coordinates
+
+| Point | E | N | H (RH2000 m) | Notes |
+|-------|---|---|--------------|--------|
+| **Start** | 320472.39 | 6399281.95 | 6.8 | Exterior ground (Gate example) |
+| **Destination** | 320443.95 | 6399185.41 | 72.66 | Seat **P-35-5** (from `seats_lookup.json`) |
+
+Defined in `useExternalWayfinding.ts` (`DEFAULT_START`, `DEFAULT_DEST`).
+
+---
+
+## Configuration (repo-root `.env`)
+
+| Env | Purpose |
+|-----|---------|
+| `GATE_WAYFINDING_API_KEY` | Required. Sent as `X-API-Key`. |
+| `GATE_WAYFINDING_API_URL` | Optional. Default `https://citylab.gate-ai.eu/wayfinding/api/route` |
+| `GATE_WAYFINDING_SSL_VERIFY` | Set `0` on Windows Kit if `CERTIFICATE_VERIFY_FAILED` |
+| `GATE_WAYFINDING_CA_BUNDLE` | Optional PEM path when verify is on |
+
+See `.env.example`.
+
+### pyproj (Kit runtime)
+
+Waypoint **pipeline A** needs **pyproj** for WGS84 → SWEREF. It is declared on
+`younite.usd_viewer_stage_core_extension` via `omni.kit.pipapi` (`requirements = ["pyproj"]`).
+First stream launch after a clean build downloads it from PyPI (network required). Restart
+the stream once if Kit logs a pip install during startup.
+
+---
+
+## Events (messaging)
+
+| Direction | Event | Payload |
+|-----------|-------|---------|
+| Web → Kit | `externalWayfindFetch` | `{ requestId?, start?: geo, destination: geo, usePlayerStart?, options: { accessibleRoute, preferElevator }, model }` |
+| Web → Kit | `externalWayfindClear` | `{}` |
+| Kit → Web | `externalWayfindResult` | `{ requestId?, success, distanceMeters?, estimatedDurationSeconds?, waypointCount?, drawnCount?, error?, cleared? }` |
+
+Outbound registered in `younite.messaging_core_extension`.
+
+**Geo block shape** (SWEREF):
+
+```jsonc
+{
+  "crs": "EPSG:5845",
+  "axisOrder": "eastNorthUp",
+  "coordinates": [easting, northing, rh2000_height_m]
+}
+```
+
+---
+
+## Extension layout
+
+```text
+younite.external_wayfinding_extension/
+├── extension.py          # event wiring
+├── api_client.py         # HTTP POST + SSL + logging
+├── crs_to_wgs84.py       # SWEREF → WGS84 for API
+├── wayfinding_service.py # fetch, player start, waypoint → USD
+└── visualizer.py         # pylons + BasisCurves line
+```
+
+**Web:**
+
+```text
+web-viewer-sample-main/src/features/
+├── dev/wayfinding/ExternalWayfindWidget.tsx
+├── dev/controls/submenus/NavigationSubmenu.tsx   # menu entry
+└── streaming/hooks/navigationHandlers/useExternalWayfinding.ts
+```
+
+---
+
+## Visualization tunables
+
+`visualizer.py`:
+
+| Constant | Default | Meaning |
+|----------|---------|---------|
+| `PYLON_HEIGHT_CM` | 30000 | 300 m tall cylinders |
+| `PYLON_RADIUS_CM` | 35 | ~0.35 m wide |
+| `DEBUG_ROOT` | `/World/ExternalWayfind/Debug` | Session-layer root |
+
+---
+
+## Troubleshooting
+
+| Symptom | Likely cause | What to do |
+|---------|--------------|------------|
+| `GATE_WAYFINDING_API_KEY is not set` | Missing `.env` | Add key; restart stream |
+| `CERTIFICATE_VERIFY_FAILED` | Kit Python CA bundle | `GATE_WAYFINDING_SSL_VERIFY=0` (dev) |
+| **422** outside mapped area | Start &gt;50 m from Gate node | Use fixed SWEREF start; stand on walkable mesh; exit bird's-eye |
+| **404** no path between nodes | Wrong **floor** `z` snapped to wrong subgraph | Check log `RH2000=` (~7 m foyer, not ~3 m basement); retest after player-start floor fix |
+| Pylons far horizontally | Rare if lat/lon wrong | Compare log USD to player XZ; see `cesium-geolocation.mdc` |
+| Pylons wrong height only | RH2000 vs ellipsoid / wrong snap | See § Goteverse vertical alignment |
+| `pyproj is required for CRS transforms` | pipapi install failed or first-run pending | Restart stream (network for first PyPI fetch); see § pyproj |
+| Player start blocked message | Bird's-eye active | Switch to **first-person** |
+
+**Log prefix:** `[external_wayfind]`
+
+---
+
+## Future work (not implemented)
+
+- Wire route into NavMesh / CU directions UI
+- Production kit profile + feature flag
+- Player start: snap horizontal to nearest Gate node
+- Stadium-interior RH2000 via `/World/Skandinavium` composed chain (sibling of CU_DT)
+- Topic-owned calibration table for foyer mezzanine RH2000 bands
+
+---
+
+## Related topics
+
+- `geo-coordinates-hub.mdc` — when to use Cesium vs city-tile CRS
+- `city-tile-georeferencing.mdc` — false origin, CU_DT bridge
+- `cesium-geolocation.mdc` — `GeoCoordinateService`
+- `seat-navigation.mdc` / `seats_lookup.json` — seat SWEREF targets
+- `streaming-profiles.mdc` — dev-only extension registration
+- `osm-route-overlay.mdc` — other dev-only route drawing (OSM, not Gate)
