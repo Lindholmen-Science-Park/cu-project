@@ -46,6 +46,12 @@ variable "allowed_ssh_cidrs" {
   default     = []
 }
 
+variable "temporary_ssh_debug_cidrs" {
+  description = "Additional live SSH debug CIDRs kept separate to avoid removing manually-added access during maintenance."
+  type        = list(string)
+  default     = []
+}
+
 variable "worker_ami_id" {
   description = "Custom GPU worker AMI ID. Leave empty until the AMI has been built."
   type        = string
@@ -62,6 +68,25 @@ variable "worker_key_name" {
   description = "Optional EC2 key pair name for SSH access to PoC GPU workers."
   type        = string
   default     = ""
+}
+
+variable "enable_multi_region_workers" {
+  description = "Enable ordered fallback worker launches across the primary region and worker_region_fallbacks."
+  type        = bool
+  default     = false
+}
+
+variable "worker_region_fallbacks" {
+  description = "Fallback worker regions in launch priority order. Each region needs a copied worker AMI, launch template, subnets, and worker security group in that region."
+  type = list(object({
+    region             = string
+    launch_template_id = string
+    ami_id             = string
+    instance_type      = optional(string)
+    subnet_ids         = list(string)
+    security_group_ids = list(string)
+  }))
+  default = []
 }
 
 variable "max_concurrent_sessions" {

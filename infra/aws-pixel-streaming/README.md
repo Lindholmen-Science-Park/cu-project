@@ -95,7 +95,7 @@ The safe cutover flow is:
 2. Keep `attach_landing_page_custom_domain = false`.
 3. Apply Terraform and send `landing_page_acm_validation_records` to the DNS administrator.
 4. After ACM is `ISSUED`, set `attach_landing_page_custom_domain = true` and apply again.
-5. Send `landing_page_dns_target` for the final `accesscity.io` DNS records.
+5. Send `landing_page_dns_target` for the final `accesscity.cu-project.eu` DNS record.
 
 See `docs/dns-cutover.md` for the current Peter email draft and DNS values.
 
@@ -156,7 +156,7 @@ curl -X DELETE "$API_ENDPOINT/sessions/<session-id>"
 
 `GET /sessions/<session-id>` returns the DynamoDB record. Once the worker has bootstrapped successfully, the record should include `publicIp`, `signalingPort`, and `mediaPort`.
 
-When `warm_pool_enabled = true`, cleanup reconciles the warm pool every 5 minutes. During the configured local-hours window it keeps `warm_pool_target_ready` spare workers warming or ready, capped by `max_concurrent_sessions - active user sessions`. `POST /sessions` first claims a ready warm worker atomically, falls back to a warming spare if one is already booting, and then triggers reconciliation so the next spare starts in the background when capacity allows. Claimed user workers are not recycled into the warm pool; cleanup terminates them after `worker_idle_timeout_minutes` unless the session is explicitly deleted earlier.
+When `warm_pool_enabled = true`, cleanup reconciles the warm pool every 5 minutes. During the configured weekday local-hours window it keeps `warm_pool_target_ready` spare workers warming or ready, capped by `max_concurrent_sessions - active user sessions`. `POST /sessions` first claims a ready warm worker atomically, falls back to a warming spare if one is already booting, and then triggers reconciliation so the next spare starts in the background when capacity allows. Claimed user workers are not recycled into the warm pool; cleanup terminates them after `worker_idle_timeout_minutes` unless the session is explicitly deleted earlier.
 
 ## First End-to-End Test
 
@@ -171,7 +171,7 @@ When `warm_pool_enabled = true`, cleanup reconciles the warm pool every 5 minute
 ## Cost Controls
 
 - GPU instances are only launched by the broker and are tagged with `Project`, `Environment`, `Workload`, and `SessionId`.
-- Cleanup runs every 5 minutes and terminates stale starting sessions, idle user workers, and warm workers outside the configured schedule.
+- Cleanup runs every 5 minutes and terminates stale starting sessions, idle user workers, and warm workers outside the configured weekday schedule.
 - Scheduled warm capacity is controlled by `warm_pool_enabled`, `warm_pool_target_ready`, `warm_pool_start_hour`, `warm_pool_end_hour`, and `warm_pool_timezone`.
 - AWS Budgets is created only when `budget_alert_emails` is non-empty.
 - EBS snapshots, CloudWatch logs, public IPv4 addresses, and data transfer can still create costs even when GPU capacity is zero.

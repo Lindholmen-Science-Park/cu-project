@@ -17,7 +17,7 @@ warm_pool_timezone     = "Europe/Stockholm"
 
 # First DNS step: request a us-east-1 ACM certificate and send the output
 # landing_page_acm_validation_records to the domain administrator.
-landing_page_domain_names           = ["accesscity.io", "www.accesscity.io"]
+landing_page_domain_names           = ["accesscity.cu-project.eu"]
 create_landing_page_acm_certificate = true
 
 # Enable only after the certificate is issued. If the certificate was created
