@@ -144,21 +144,21 @@ export interface CameraDataStats {
     traffic_level?: string;
 }
 
-export type HeatmapPlaybackMode = 'loop' | 'timeline';
+export type CameraDataPlaybackMode = 'loop' | 'timeline';
 
-/** Floor = flat heatmap mesh; cloud = semi-dense UsdGeom.Points (same data / timeline). */
-export type CameraDataVizStyle = 'floor' | 'cloud';
+/** Crowd sensor overlay mode (mutually exclusive). */
+export type CameraDataVizMode = 'off' | 'heatmap' | 'crowd_density';
 
-export interface HeatmapTimelineBin {
+export interface CameraDataTimelineBin {
     index: number;
     activity: number;
     label: string;
 }
 
-export interface HeatmapTimelineMeta {
+export interface CameraDataTimelineMeta {
     playback: 'timeline';
     binCount: number;
-    bins: HeatmapTimelineBin[];
+    bins: CameraDataTimelineBin[];
     fullClipActivity: number;
     selectedStartBin: number;
     selectedEndBin: number;

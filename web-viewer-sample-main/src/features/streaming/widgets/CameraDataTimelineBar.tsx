@@ -2,20 +2,19 @@ import React, { useCallback, useMemo } from 'react';
 import { useEnvironment } from '../contexts';
 import { stopRangeSliderKeyPropagation } from '../utils/immersiveMediaKeyboard';
 import { crowdDensityTimelineDefaultPosition, useDraggablePanel } from './useDraggablePanel';
-import './HeatmapTimelineBar.css';
+import './CameraDataTimelineBar.css';
 
 const FAUX_DAY_TICKS = ['08:00', '12:00', '16:00', '19:00', '00:00'] as const;
 const POSITION_STORAGE_KEY = 'goteverse.crowdDensityTimeline.pos.v1';
 
-const HeatmapTimelineBar: React.FC = () => {
+const CameraDataTimelineBar: React.FC = () => {
     const {
-        cameraDataVizActive,
-        cameraDataVizStyle,
-        heatmapPlayback,
-        heatmapTimelineMeta: meta,
-        handleHeatmapTimelineScrub,
-        handleHeatmapTimelineShowAll,
-        handleCameraDataVizStyleChange,
+        crowdDensityActive,
+        heatmapVizActive,
+        cameraDataPlayback,
+        cameraDataTimelineMeta: meta,
+        handleCameraDataTimelineScrub,
+        handleCameraDataTimelineShowAll,
     } = useEnvironment();
 
     const { panelRef, pos, dragging, onDragHandlePointerDown } = useDraggablePanel({
@@ -34,72 +33,56 @@ const HeatmapTimelineBar: React.FC = () => {
     }, [meta]);
 
     const currentLabel = meta?.bins[selectedBin]?.label ?? FAUX_DAY_TICKS[0];
+    const panelTitle = crowdDensityActive ? 'Crowd density' : 'Heatmap';
 
     const onSliderChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         const bin = parseInt(e.target.value, 10);
         if (!Number.isFinite(bin)) return;
-        handleHeatmapTimelineScrub(bin, bin);
-    }, [handleHeatmapTimelineScrub]);
+        handleCameraDataTimelineScrub(bin, bin);
+    }, [handleCameraDataTimelineScrub]);
 
-    if (!cameraDataVizActive || heatmapPlayback !== 'timeline' || !meta) {
+    const vizActive = crowdDensityActive || heatmapVizActive;
+    if (!vizActive || cameraDataPlayback !== 'timeline' || !meta) {
         return null;
     }
 
     return (
         <div
             ref={panelRef}
-            className={`heatmap-timeline-bar${dragging ? ' heatmap-timeline-bar--dragging' : ''}`}
+            className={`camera-data-timeline${dragging ? ' camera-data-timeline--dragging' : ''}`}
             style={{ left: pos.x, top: pos.y }}
             role="region"
-            aria-label="Crowd density timeline"
+            aria-label={`${panelTitle} timeline`}
         >
-            <div className="heatmap-timeline-bar__inner">
+            <div className="camera-data-timeline__inner">
                 <div
-                    className="heatmap-timeline-bar__drag-handle"
+                    className="camera-data-timeline__drag-handle"
                     onPointerDown={onDragHandlePointerDown}
                     title="Drag to move"
                 >
-                    <span className="heatmap-timeline-bar__grip" aria-hidden="true" />
-                    <span className="heatmap-timeline-bar__title">Crowd density</span>
-                    <span className="heatmap-timeline-bar__drag-hint">Drag</span>
+                    <span className="camera-data-timeline__grip" aria-hidden="true" />
+                    <span className="camera-data-timeline__title">{panelTitle}</span>
+                    <span className="camera-data-timeline__drag-hint">Drag</span>
                 </div>
 
-                <div className="heatmap-timeline-bar__header">
-                    <div className="heatmap-timeline-bar__style-toggle" role="group" aria-label="Display style">
-                        <button
-                            type="button"
-                            className={`heatmap-timeline-bar__style-btn${cameraDataVizStyle === 'floor' ? ' active' : ''}`}
-                            onClick={() => handleCameraDataVizStyleChange('floor')}
-                            aria-pressed={cameraDataVizStyle === 'floor'}
-                        >
-                            Floor
-                        </button>
-                        <button
-                            type="button"
-                            className={`heatmap-timeline-bar__style-btn${cameraDataVizStyle === 'cloud' ? ' active' : ''}`}
-                            onClick={() => handleCameraDataVizStyleChange('cloud')}
-                            aria-pressed={cameraDataVizStyle === 'cloud'}
-                        >
-                            Point cloud
-                        </button>
-                    </div>
+                <div className="camera-data-timeline__header">
                     <button
                         type="button"
-                        className={`heatmap-timeline-bar__all-btn${isFullRange ? ' active' : ''}`}
-                        onClick={handleHeatmapTimelineShowAll}
+                        className={`camera-data-timeline__all-btn${isFullRange ? ' active' : ''}`}
+                        onClick={handleCameraDataTimelineShowAll}
                         aria-pressed={isFullRange}
                     >
                         Show all
                     </button>
                 </div>
 
-                <div className="heatmap-timeline-bar__chart" aria-hidden="true">
+                <div className="camera-data-timeline__chart" aria-hidden="true">
                     {meta.bins.map((bin) => {
                         const h = Math.max(4, Math.round((bin.activity / maxActivity) * 100));
                         return (
                             <div
                                 key={bin.index}
-                                className={`heatmap-timeline-bar__bar${bin.index === selectedBin ? ' selected' : ''}`}
+                                className={`camera-data-timeline__bar${bin.index === selectedBin ? ' selected' : ''}`}
                                 style={{ height: `${h}%` }}
                             />
                         );
@@ -108,7 +91,7 @@ const HeatmapTimelineBar: React.FC = () => {
 
                 <input
                     type="range"
-                    className="heatmap-timeline-bar__slider"
+                    className="camera-data-timeline__slider"
                     min={0}
                     max={maxBin}
                     step={1}
@@ -119,23 +102,22 @@ const HeatmapTimelineBar: React.FC = () => {
                     aria-valuemax={maxBin}
                     aria-valuenow={selectedBin}
                     aria-valuetext={currentLabel}
-                    aria-label="Crowd density time"
+                    aria-label={`${panelTitle} time`}
                 />
 
-                <div className="heatmap-timeline-bar__ticks" aria-hidden="true">
+                <div className="camera-data-timeline__ticks" aria-hidden="true">
                     {FAUX_DAY_TICKS.map((tick) => (
-                        <span key={tick} className="heatmap-timeline-bar__tick">{tick}</span>
+                        <span key={tick} className="camera-data-timeline__tick">{tick}</span>
                     ))}
                 </div>
 
-                <div className="heatmap-timeline-bar__current" aria-live="polite">
+                <div className="camera-data-timeline__current" aria-live="polite">
                     {currentLabel}
                     {isFullRange ? ' · full clip' : ''}
-                    {cameraDataVizStyle === 'cloud' ? ' · point cloud' : ' · floor'}
                 </div>
             </div>
         </div>
     );
 };
 
-export default HeatmapTimelineBar;
+export default CameraDataTimelineBar;

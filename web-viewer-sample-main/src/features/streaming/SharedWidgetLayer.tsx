@@ -6,7 +6,7 @@ import MapMarkerDirectionsPanel from './widgets/MapMarkerDirectionsPanel';
 import QuietZoneWidget from './widgets/QuietZoneWidget';
 import SeatNavigateWidget from './widgets/SeatNavigateWidget';
 import CameraPathfindingWidget from './widgets/CameraPathfindingWidget';
-import HeatmapTimelineBar from './widgets/HeatmapTimelineBar';
+import CameraDataTimelineBar from './widgets/CameraDataTimelineBar';
 import SoundCostWidget from './widgets/SoundCostWidget';
 import OsmNavigateWidget from './widgets/OsmNavigateWidget';
 
@@ -20,7 +20,7 @@ const SharedWidgetLayer: React.FC = () => {
             <QuietZoneWidget />
             <SeatNavigateWidget />
             <CameraPathfindingWidget />
-            <HeatmapTimelineBar />
+            <CameraDataTimelineBar />
             <SoundCostWidget />
             <OsmNavigateWidget />
         </>
