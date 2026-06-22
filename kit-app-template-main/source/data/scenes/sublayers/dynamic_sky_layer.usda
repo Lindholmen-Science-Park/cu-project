@@ -44,7 +44,7 @@ over "World"
                             over "DistantLight"
                             {
                                 color3f inputs:color = (1, 0.98, 0.95)
-                                float inputs:intensity = 4000
+                                float inputs:intensity = 2400
                             }
                         }
                     }
