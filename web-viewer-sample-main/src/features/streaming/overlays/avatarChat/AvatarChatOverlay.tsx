@@ -834,7 +834,7 @@ const AvatarChatOverlayInner: React.FC = () => {
                             avatarMicActive ? ' avatar-chat-input-dock--voice-active' : ''
                         }`}
                     >
-                        {avatarMicStatusText ? (
+                        {avatarMicStatusText && (avatarMic.errorCode || !avatarMicActive) ? (
                             <div
                                 className={`avatar-chat-voice-status${
                                     avatarMic.errorCode ? ' avatar-chat-voice-status--error' : ''
@@ -876,6 +876,15 @@ const AvatarChatOverlayInner: React.FC = () => {
                                             e.stopPropagation();
                                         }}
                                     />
+                                    {avatarMicStatusText && !avatarMic.errorCode && avatarMicActive ? (
+                                        <div
+                                            className="avatar-chat-voice-status avatar-chat-voice-status--active avatar-chat-voice-status--inline"
+                                            role="status"
+                                            aria-live="polite"
+                                        >
+                                            {avatarMicStatusText}
+                                        </div>
+                                    ) : null}
                                 </div>
                                 {canSend && !isDarkMode ? (
                                     <button
@@ -938,7 +947,6 @@ const AvatarChatOverlayInner: React.FC = () => {
                                             : t('avatar.voiceInput')}
                                     pressed={avatarMicActive}
                                     activeIcon={avatarMicActive ? 'stop' : undefined}
-                                    activeLabel={avatarMicActive ? t('common.stop') : undefined}
                                     disabled={avatarMicDisabled}
                                     onClick={(e) => {
                                         e.preventDefault();

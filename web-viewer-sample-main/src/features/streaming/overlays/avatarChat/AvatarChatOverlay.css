@@ -744,6 +744,7 @@ body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn
 
 /* Ask question — tekstikentän pill (mic + input) */
 .avatar-chat-input-wrapper {
+  position: relative;
   display: flex;
   flex-direction: row;
   flex: 1 0 0;
@@ -873,6 +874,14 @@ body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn
   border-radius: 50%;
   background: #dc2626;
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
+}
+
+.avatar-chat-voice-status--inline {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  z-index: 1;
+  transform: translateY(-50%);
 }
 
 /* Send — kentän vieressä (ei wrapperin sisällä), näkyy kun kentässä on teksti */
