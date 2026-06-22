@@ -422,6 +422,7 @@
 }
 
 .cu-controls-menu-search-inner {
+    position: relative;
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -1087,11 +1088,13 @@
 }
 
 .cu-controls-menu-search-voice-status--inline {
-    position: static;
-    flex: 0 0 auto;
+    position: absolute;
+    top: 50%;
     left: auto;
-    right: auto;
+    right: 12px;
     bottom: auto;
+    z-index: 1;
+    transform: translateY(-50%);
 }
 
 .cu-controls-menu-search-voice-status--active::before {

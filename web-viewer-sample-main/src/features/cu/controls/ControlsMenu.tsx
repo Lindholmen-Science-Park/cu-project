@@ -711,7 +711,6 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                     : t('controls.voiceSearchHold')}
                             pressed={voiceSearchActive}
                             activeIcon={voiceSearchActive ? 'stop' : undefined}
-                            activeLabel={voiceSearchActive ? t('common.stop') : undefined}
                             disabled={voiceSearchDisabled}
                             onMouseDown={(e) => {
                                 e.preventDefault();
