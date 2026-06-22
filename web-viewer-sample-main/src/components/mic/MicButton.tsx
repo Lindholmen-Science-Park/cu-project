@@ -7,6 +7,8 @@ export type MicButtonProps = Omit<React.ComponentPropsWithoutRef<'button'>, 'typ
     pressed?: boolean;
     /** Optional active-state glyph for click-to-stop recording controls. */
     activeIcon?: 'stop';
+    /** Optional short label shown next to the active-state glyph. */
+    activeLabel?: string;
 };
 
 /**
@@ -14,22 +16,30 @@ export type MicButtonProps = Omit<React.ComponentPropsWithoutRef<'button'>, 'typ
  * Dark-theme overrides live in {@link ../../features/streaming/DarkMode.css}.
  */
 export const MicButton = React.forwardRef<HTMLButtonElement, MicButtonProps>(function MicButton(
-    { pressed, activeIcon, className, disabled, ...rest },
+    { pressed, activeIcon, activeLabel, className, disabled, ...rest },
     ref,
 ) {
     const showStopIcon = pressed && activeIcon === 'stop';
+    const showActiveLabel = showStopIcon && Boolean(activeLabel);
 
     return (
         <button
             ref={ref}
             type="button"
-            className={['mic-button', className].filter(Boolean).join(' ')}
+            className={['mic-button', showActiveLabel ? 'mic-button--with-label' : '', className]
+                .filter(Boolean)
+                .join(' ')}
             disabled={disabled}
             aria-pressed={pressed === undefined ? undefined : pressed}
             {...rest}
         >
             {showStopIcon ? (
-                <span className="mic-button__stop-icon" aria-hidden="true" />
+                <>
+                    <span className="mic-button__stop-icon" aria-hidden="true" />
+                    {showActiveLabel ? (
+                        <span className="mic-button__active-label">{activeLabel}</span>
+                    ) : null}
+                </>
             ) : (
                 <img
                     className="mic-button__icon"

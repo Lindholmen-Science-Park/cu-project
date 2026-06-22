@@ -426,6 +426,12 @@ body[data-theme='dark'] .avatar-chat-bubble.user {
     color: #ffb4b4 !important;
   }
 
+  :root:not([data-theme='light']) .avatar-chat-voice-status--active {
+    background: var(--Lemon, #dcff7d) !important;
+    color: var(--Dark-Purple, #351a84) !important;
+    box-shadow: 0 0 0 1px rgba(220, 255, 125, 0.55) !important;
+  }
+
   :root:not([data-theme='light']) .avatar-chat-input-wrapper {
     display: flex !important;
     flex-direction: row !important;
@@ -628,6 +634,13 @@ body[data-theme='dark'] .avatar-chat-voice-status {
 :root[data-theme='dark'] .avatar-chat-voice-status--error,
 body[data-theme='dark'] .avatar-chat-voice-status--error {
   color: #ffb4b4 !important;
+}
+
+:root[data-theme='dark'] .avatar-chat-voice-status--active,
+body[data-theme='dark'] .avatar-chat-voice-status--active {
+  background: var(--Lemon, #dcff7d) !important;
+  color: var(--Dark-Purple, #351a84) !important;
+  box-shadow: 0 0 0 1px rgba(220, 255, 125, 0.55) !important;
 }
 
 :root[data-theme='dark'] .avatar-chat-input-wrapper,
@@ -1780,6 +1793,12 @@ body[data-theme='dark'] .cu-controls-menu-search-mic.mic-button[aria-pressed='tr
   :root:not([data-theme='light']) .cu-controls-menu-search-voice-status--error {
     color: #ffb4b4 !important;
   }
+
+  :root:not([data-theme='light']) .cu-controls-menu-search-voice-status--active {
+    background: var(--Lemon, #dcff7d) !important;
+    color: var(--Dark-Purple, #351a84) !important;
+    box-shadow: 0 0 0 1px rgba(220, 255, 125, 0.55) !important;
+  }
 }
 
 :root[data-theme='dark'] .cu-controls-menu-search-voice-status,
@@ -1790,6 +1809,13 @@ body[data-theme='dark'] .cu-controls-menu-search-voice-status {
 :root[data-theme='dark'] .cu-controls-menu-search-voice-status--error,
 body[data-theme='dark'] .cu-controls-menu-search-voice-status--error {
   color: #ffb4b4 !important;
+}
+
+:root[data-theme='dark'] .cu-controls-menu-search-voice-status--active,
+body[data-theme='dark'] .cu-controls-menu-search-voice-status--active {
+  background: var(--Lemon, #dcff7d) !important;
+  color: var(--Dark-Purple, #351a84) !important;
+  box-shadow: 0 0 0 1px rgba(220, 255, 125, 0.55) !important;
 }
 
 /*

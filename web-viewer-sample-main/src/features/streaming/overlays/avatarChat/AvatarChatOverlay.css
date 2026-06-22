@@ -712,6 +712,13 @@ body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn
   transform: translateY(6px);
 }
 
+.avatar-chat-input-dock--voice-active {
+  box-shadow:
+    0 -2px 8px rgba(33, 23, 64, 0.1),
+    0 -1px 3px rgba(0, 0, 0, 0.07),
+    inset 0 0 0 2px rgba(220, 255, 125, 0.75);
+}
+
 .avatar-chat-input-row {
   display: flex;
   flex-direction: row;
@@ -837,6 +844,32 @@ body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn
 
 .avatar-chat-voice-status--error {
   color: #991b1b;
+}
+
+.avatar-chat-voice-status--active {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(220, 255, 125, 0.82);
+  color: var(--Dark-Purple, #351a84);
+  font-weight: 700;
+  box-shadow: 0 0 0 1px rgba(53, 26, 132, 0.12);
+}
+
+.avatar-chat-voice-status--active::before {
+  content: "";
+  display: block;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #dc2626;
+  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.16);
 }
 
 /* Send — kentän vieressä (ei wrapperin sisällä), näkyy kun kentässä on teksti */

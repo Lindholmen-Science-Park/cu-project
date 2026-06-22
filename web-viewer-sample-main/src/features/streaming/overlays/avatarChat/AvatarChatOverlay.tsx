@@ -205,6 +205,7 @@ const AvatarChatOverlayInner: React.FC = () => {
     const previouslyFocusedRef = useRef<HTMLElement | null>(null);
     const speechControllerRef = useRef<SpeechController | null>(null);
     const [ttsPlayingMessageIndex, setTtsPlayingMessageIndex] = useState<number | null>(null);
+    const [avatarMicVisualActive, setAvatarMicVisualActive] = useState(false);
     const isDarkMode = useDocumentDarkMode();
     const visualViewport = useVisualViewportInsets();
     const fixedViewportStyle = useMemo(
@@ -239,15 +240,32 @@ const AvatarChatOverlayInner: React.FC = () => {
     const avatarMicRecording = avatarMic.isRecording;
     const avatarMicTranscribing = avatarMic.isTranscribing;
     const avatarMicDisabled = avatarMicTranscribing;
+    const avatarMicActive = avatarMic.isStarting || avatarMicRecording || avatarMicVisualActive;
     const avatarMicStatusText = avatarMic.errorCode
         ? t(avatarMicErrorKeyForCode(avatarMic.errorCode))
-        : avatarMic.isStarting
+        : avatarMic.isStarting || (avatarMicVisualActive && !avatarMicRecording)
             ? t('avatar.voiceInputStarting')
-            : avatarMicRecording
+            : avatarMicRecording || avatarMicVisualActive
                 ? t('avatar.voiceInputRecording')
                 : avatarMicTranscribing
                     ? t('avatar.voiceInputTranscribing')
                     : '';
+
+    useEffect(() => {
+        if (avatarMic.isStarting || avatarMicRecording) {
+            setAvatarMicVisualActive(true);
+            return;
+        }
+        if (avatarMicTranscribing || avatarMic.errorCode || avatarMic.status === 'idle') {
+            setAvatarMicVisualActive(false);
+        }
+    }, [
+        avatarMic.errorCode,
+        avatarMic.isStarting,
+        avatarMic.status,
+        avatarMicRecording,
+        avatarMicTranscribing,
+    ]);
 
     // Seed the greeting into the store if this avatar has no messages yet.
     useEffect(() => {
@@ -813,7 +831,26 @@ const AvatarChatOverlayInner: React.FC = () => {
                     </div>
 
                     {/* Täysleveä pohja: reunat kiinni näyttöön, yläkulmat pyöristetyt */}
-                    <div className="avatar-chat-input-dock">
+                    <div
+                        className={`avatar-chat-input-dock${
+                            avatarMicActive ? ' avatar-chat-input-dock--voice-active' : ''
+                        }`}
+                    >
+                        {avatarMicStatusText ? (
+                            <div
+                                className={`avatar-chat-voice-status${
+                                    avatarMic.errorCode ? ' avatar-chat-voice-status--error' : ''
+                                }${
+                                    !avatarMic.errorCode && avatarMicActive
+                                        ? ' avatar-chat-voice-status--active'
+                                        : ''
+                                }`}
+                                role={avatarMic.errorCode ? 'alert' : 'status'}
+                                aria-live="polite"
+                            >
+                                {avatarMicStatusText}
+                            </div>
+                        ) : null}
                         <div className="avatar-chat-input-row">
                             <form
                                 className="avatar-chat-input-bar"
@@ -867,7 +904,7 @@ const AvatarChatOverlayInner: React.FC = () => {
                                     </button>
                                 ) : null}
                             </form>
-                            {isDarkMode && canSend && !avatarMicRecording && !avatarMicTranscribing && !avatarMic.isStarting ? (
+                            {isDarkMode && canSend && !avatarMicActive && !avatarMicTranscribing ? (
                                 <button
                                     type="button"
                                     className="avatar-chat-dock-send-fab"
@@ -891,43 +928,30 @@ const AvatarChatOverlayInner: React.FC = () => {
                             ) : (
                                 <MicButton
                                     className="avatar-chat-mic-outside"
-                                    title={avatarMicRecording
+                                    title={avatarMicActive
                                         ? t('avatar.voiceInputListening')
-                                        : avatarMic.isStarting
-                                            ? t('avatar.voiceInputStarting')
-                                            : avatarMicTranscribing
+                                        : avatarMicTranscribing
                                             ? t('avatar.voiceInputTranscribing')
                                             : t('avatar.voiceInput')}
-                                    aria-label={avatarMicRecording
+                                    aria-label={avatarMicActive
                                         ? t('avatar.voiceInputListening')
-                                        : avatarMic.isStarting
-                                            ? t('avatar.voiceInputStarting')
-                                            : avatarMicTranscribing
+                                        : avatarMicTranscribing
                                             ? t('avatar.voiceInputTranscribing')
                                             : t('avatar.voiceInput')}
-                                    pressed={avatarMic.isStarting || avatarMicRecording}
-                                    activeIcon={avatarMic.isStarting || avatarMicRecording ? 'stop' : undefined}
+                                    pressed={avatarMicActive}
+                                    activeIcon={avatarMicActive ? 'stop' : undefined}
+                                    activeLabel={avatarMicActive ? t('common.stop') : undefined}
                                     disabled={avatarMicDisabled}
                                     onClick={(e) => {
                                         e.preventDefault();
                                         e.stopPropagation();
                                         if (avatarMicDisabled) return;
+                                        setAvatarMicVisualActive(avatarMicActive ? !avatarMic.canStop : true);
                                         avatarMic.toggle();
                                     }}
                                 />
                             )}
                         </div>
-                        {avatarMicStatusText ? (
-                            <div
-                                className={`avatar-chat-voice-status${
-                                    avatarMic.errorCode ? ' avatar-chat-voice-status--error' : ''
-                                }`}
-                                role={avatarMic.errorCode ? 'alert' : 'status'}
-                                aria-live="polite"
-                            >
-                                {avatarMicStatusText}
-                            </div>
-                        ) : null}
                     </div>
                 </div>
             </div>

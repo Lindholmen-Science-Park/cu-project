@@ -83,6 +83,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const { t, i18n } = useTranslation();
     const [searchText, setSearchText] = useState('');
     const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false);
+    const [voiceSearchVisualActive, setVoiceSearchVisualActive] = useState(false);
     /** Stays set after chip click until menu closes, another chip is chosen, or seat sheet closes (seat intent). */
     const [activeSearchChipIntent, setActiveSearchChipIntent] = useState<CUControlsSearchChipIntent | null>(null);
     const prevSeatWidgetOpenRef = useRef(false);
@@ -136,7 +137,10 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
 
     // Stop voice recording when search overlay closes
     useEffect(() => {
-        if (!isSearchOverlayOpen) cleanupVoiceSearch();
+        if (!isSearchOverlayOpen) {
+            cleanupVoiceSearch();
+            setVoiceSearchVisualActive(false);
+        }
     }, [cleanupVoiceSearch, isSearchOverlayOpen]);
 
     useEffect(() => {
@@ -256,15 +260,32 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const voiceSearchRecording = voiceSearch.isListening;
     const voiceSearchTranscribing = voiceSearch.isTranscribing;
     const voiceSearchDisabled = voiceSearchTranscribing;
+    const voiceSearchActive = voiceSearch.isStarting || voiceSearchRecording || voiceSearchVisualActive;
     const voiceSearchStatusText = voiceSearch.errorCode
         ? t(controlsVoiceSearchErrorKeyForCode(voiceSearch.errorCode))
-        : voiceSearch.isStarting
+        : voiceSearch.isStarting || (voiceSearchVisualActive && !voiceSearchRecording)
             ? t('controls.voiceSearchStarting')
-            : voiceSearchRecording
+            : voiceSearchRecording || voiceSearchVisualActive
                 ? t('controls.voiceSearchRecording')
                 : voiceSearchTranscribing
                     ? t('controls.voiceSearchTranscribing')
                     : '';
+
+    useEffect(() => {
+        if (voiceSearch.isStarting || voiceSearchRecording) {
+            setVoiceSearchVisualActive(true);
+            return;
+        }
+        if (voiceSearchTranscribing || voiceSearch.errorCode || voiceSearch.status === 'idle') {
+            setVoiceSearchVisualActive(false);
+        }
+    }, [
+        voiceSearch.errorCode,
+        voiceSearch.isStarting,
+        voiceSearch.status,
+        voiceSearchRecording,
+        voiceSearchTranscribing,
+    ]);
 
     return (
         <div
@@ -644,7 +665,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                             />
                         </form>
                     </div>
-                    {dockSearchHasText && !voiceSearch.isActive ? (
+                    {dockSearchHasText && !voiceSearch.isActive && !voiceSearchVisualActive ? (
                         <button
                             type="button"
                             className="cu-controls-menu-search-edge-btn cu-controls-menu-search-send-btn"
@@ -671,22 +692,19 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                     ) : (
                         <MicButton
                             className="cu-controls-menu-search-mic"
-                            title={voiceSearchRecording
+                            title={voiceSearchActive
                                 ? t('controls.voiceSearchListening')
-                                : voiceSearch.isStarting
-                                    ? t('controls.voiceSearchStarting')
-                                    : voiceSearchTranscribing
+                                : voiceSearchTranscribing
                                     ? t('controls.voiceSearchTranscribing')
                                     : t('controls.voiceSearchHold')}
-                            aria-label={voiceSearchRecording
+                            aria-label={voiceSearchActive
                                 ? t('controls.voiceSearchListening')
-                                : voiceSearch.isStarting
-                                    ? t('controls.voiceSearchStarting')
-                                    : voiceSearchTranscribing
+                                : voiceSearchTranscribing
                                     ? t('controls.voiceSearchTranscribing')
                                     : t('controls.voiceSearchHold')}
-                            pressed={voiceSearch.isStarting || voiceSearchRecording}
-                            activeIcon={voiceSearch.isStarting || voiceSearchRecording ? 'stop' : undefined}
+                            pressed={voiceSearchActive}
+                            activeIcon={voiceSearchActive ? 'stop' : undefined}
+                            activeLabel={voiceSearchActive ? t('common.stop') : undefined}
                             disabled={voiceSearchDisabled}
                             onMouseDown={(e) => {
                                 e.preventDefault();
@@ -698,6 +716,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                 if (!isSearchOverlayOpen) {
                                     flushSync(() => setIsSearchOverlayOpen(true));
                                 }
+                                setVoiceSearchVisualActive(voiceSearchActive ? !voiceSearch.canStop : true);
                                 voiceSearch.toggle();
                             }}
                         />
@@ -706,6 +725,10 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                         <div
                             className={`cu-controls-menu-search-voice-status${
                                 voiceSearch.errorCode ? ' cu-controls-menu-search-voice-status--error' : ''
+                            }${
+                                !voiceSearch.errorCode && voiceSearchActive
+                                    ? ' cu-controls-menu-search-voice-status--active'
+                                    : ''
                             }`}
                             role={voiceSearch.errorCode ? 'alert' : 'status'}
                             aria-live="polite"
