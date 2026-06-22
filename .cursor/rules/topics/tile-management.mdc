@@ -49,7 +49,7 @@ Both modes use 15% hysteresis on zone boundaries to prevent flickering.
 
 Discovered at runtime after `scene.loaded`:
 
-- **City tiles** — children of `/World/CU_DT_8km2_Project_Scene/CU_8km2_with_hole_v3/` (Nucleus `CU-DT-8km2.Project.Scene.usd`, e.g. `_00001_CU_8km2_with_hole_v3` … `_00128_CU_8km2_with_hole_v3`). Each tile has its own **payload arc** — **full load/unload supported**, freeing GPU memory. Stadium cutout tiles (`_00129_*_cutout`, `_00130_*_cutout`) are direct children of `CU_DT_8km2_Project_Scene`, not under `CU_8km2_with_hole_v3`, and are **not** managed by tile culling today.
+- **City tiles** — direct children of `/World/CU_DT_8km2_Project_Scene/` (Nucleus `CU-DT-8km2.Project.Scene.usd`, e.g. `_00001_CU_8km2_with_hole_v3` … `_00128_CU_8km2_with_hole_v3`). Each tile has its own **payload arc** — **full load/unload supported**, freeing GPU memory. The pulled scene file’s `defaultPrim` is `CU_8km2_with_hole_v3`, but composed into `main_scene` the per-tile prims appear as siblings under `CU_DT_8km2_Project_Scene` (not under a populated `CU_8km2_with_hole_v3` xform). Stadium cutout tiles (`_00129_*_cutout`, `_00130_*_cutout`, …) are also direct children of `CU_DT_8km2_Project_Scene` and are **not** managed by tile culling today.
 - **Legacy tiles** — children of `/World/legacy_buildings/`. No payload arcs — **visibility only**.
 - **Never managed** — Skandinavium, Skandinavium_lights.
 
@@ -86,7 +86,7 @@ At the top of `tile_manager.py`:
 | `FRUSTUM_WARMUP_MARGIN` | 7.0 | NDC warmup boundary (frustum mode) |
 | `FRUSTUM_HYSTERESIS` | 1.15 | Frustum mode hysteresis |
 | `UNLOAD_COOLDOWN` | 10.0 | Seconds tile must stay in OUTER before payload unload |
-| `TILE_PARENTS` | — | Parent prim paths to scan |
+| `TILE_PARENTS` | — | Parent prim paths to scan in `tile_manager.py` (see **Managed tiles** for composed stage layout) |
 | `NEVER_MANAGE` | — | Prim paths always kept active |
 
 ## Relationship to other extensions
@@ -94,6 +94,7 @@ At the top of `tile_manager.py`:
 - **Payload Orchestrator** — all mutations routed through it
 - **Light Culling** — independent; manages lights on session layer directly
 - **Old distance culling / LOD management** — fully replaced by this extension
+- **City-tile RTX overrides** — `city_tile_edits_layer.usda` disables shadow casting and secondary-ray interaction on thin `Roadmarkings` decals (see `sublayers.mdc`); modest RTX savings when many tiles are loaded
 ## Related
 
 - Hub: `geo-coordinates-hub.mdc`

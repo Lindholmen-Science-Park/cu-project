@@ -49,7 +49,7 @@ Pulled content (gitignored)
 - `defaultPrim = "CU_8km2_with_hole_v3"`; per-tile payload arcs (`_00001_CU_8km2_with_hole_v3` … `_00128_CU_8km2_with_hole_v3`, plus stadium cutout tiles `_00129_*_cutout`, `_00130_*_cutout` as siblings under the scene prim)
 - Tile folders on disk: `00001_CU_8km2_with_hole_v3/`, … — **not** the legacy `000XX_CU-DT-8km2/` set (obsolete; safe to delete locally if still present)
 - Materials via `../References/Materials/Materials.usd` (relative to `Tiles/`)
-- Building/tile overrides in scene sublayers (e.g. `deactivation_layer.usda`), never in pulled Nucleus files
+- Building/tile overrides in scene sublayers (e.g. `deactivation_layer.usda`, `city_tile_edits_layer.usda` for RTX fixes on `Roadmarkings`), **never** in pulled Nucleus files
 
 **Deprecated local content (do not use):**
 

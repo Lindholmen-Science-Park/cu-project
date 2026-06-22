@@ -159,6 +159,7 @@
         @./sublayers/iot_osm_pois_layer.usda@,
         @./sublayers/nav_shortcuts_layer.usda@,
         @./sublayers/coins_layer.usda@,
+        @./sublayers/city_tile_edits_layer.usda@,
         @./sublayers/user_edits_layer.usda@
     ]
     timeCodesPerSecond = 60
