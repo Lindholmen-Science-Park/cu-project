@@ -243,13 +243,11 @@ const AvatarChatOverlayInner: React.FC = () => {
     const avatarMicActive = avatarMic.isStarting || avatarMicRecording || avatarMicVisualActive;
     const avatarMicStatusText = avatarMic.errorCode
         ? t(avatarMicErrorKeyForCode(avatarMic.errorCode))
-        : avatarMic.isStarting || (avatarMicVisualActive && !avatarMicRecording)
-            ? t('avatar.voiceInputStarting')
-            : avatarMicRecording || avatarMicVisualActive
-                ? t('avatar.voiceInputRecording')
-                : avatarMicTranscribing
-                    ? t('avatar.voiceInputTranscribing')
-                    : '';
+        : avatarMicTranscribing
+            ? t('avatar.voiceInputTranscribing')
+            : avatarMicActive
+                ? t('common.recording')
+                : '';
 
     useEffect(() => {
         if (avatarMic.isStarting || avatarMicRecording) {

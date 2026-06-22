@@ -849,6 +849,7 @@ body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn
 .avatar-chat-voice-status--active {
   display: flex;
   align-items: center;
+  align-self: flex-end;
   gap: 8px;
   width: fit-content;
   max-width: 100%;

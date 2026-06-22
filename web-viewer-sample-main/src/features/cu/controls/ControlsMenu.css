@@ -1074,7 +1074,9 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    right: auto;
+    left: auto;
+    right: 108px;
+    bottom: 27px;
     max-width: calc(100% - 56px);
     min-height: 28px;
     padding: 6px 10px;

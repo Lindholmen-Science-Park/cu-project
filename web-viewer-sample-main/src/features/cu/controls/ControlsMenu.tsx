@@ -263,13 +263,11 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const voiceSearchActive = voiceSearch.isStarting || voiceSearchRecording || voiceSearchVisualActive;
     const voiceSearchStatusText = voiceSearch.errorCode
         ? t(controlsVoiceSearchErrorKeyForCode(voiceSearch.errorCode))
-        : voiceSearch.isStarting || (voiceSearchVisualActive && !voiceSearchRecording)
-            ? t('controls.voiceSearchStarting')
-            : voiceSearchRecording || voiceSearchVisualActive
-                ? t('controls.voiceSearchRecording')
-                : voiceSearchTranscribing
-                    ? t('controls.voiceSearchTranscribing')
-                    : '';
+        : voiceSearchTranscribing
+            ? t('controls.voiceSearchTranscribing')
+            : voiceSearchActive
+                ? t('common.recording')
+                : '';
 
     useEffect(() => {
         if (voiceSearch.isStarting || voiceSearchRecording) {
