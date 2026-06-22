@@ -5,14 +5,13 @@ export function handleCameraEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'cameraDataVisualizationHeatmapStatus') {
         if (event.payload.active === true) {
             s.vizModeSwitchInFlightRef.current = false;
-            s.setCameraDataVizActive(true);
-            s.setCameraDataVizStyle('floor');
+            s.setCameraDataVizMode('heatmap');
         } else if (event.payload.active === false && !s.vizModeSwitchInFlightRef.current) {
-            s.setCameraDataVizActive(false);
-            s.setHeatmapTimelineMeta(null);
+            s.setCameraDataVizMode('off');
+            s.setCameraDataTimelineMeta(null);
         }
         if (event.payload.playback === 'timeline' || event.payload.playback === 'loop') {
-            s.setHeatmapPlayback(event.payload.playback);
+            s.setCameraDataPlayback(event.payload.playback);
         }
         return;
     }
@@ -20,14 +19,13 @@ export function handleCameraEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'cameraDataVisualizationDensityCloudStatus') {
         if (event.payload.active === true) {
             s.vizModeSwitchInFlightRef.current = false;
-            s.setCameraDataVizActive(true);
-            s.setCameraDataVizStyle('cloud');
+            s.setCameraDataVizMode('crowd_density');
         } else if (event.payload.active === false && !s.vizModeSwitchInFlightRef.current) {
-            s.setCameraDataVizActive(false);
-            s.setHeatmapTimelineMeta(null);
+            s.setCameraDataVizMode('off');
+            s.setCameraDataTimelineMeta(null);
         }
         if (event.payload.playback === 'timeline' || event.payload.playback === 'loop') {
-            s.setHeatmapPlayback(event.payload.playback);
+            s.setCameraDataPlayback(event.payload.playback);
         }
         return;
     }
@@ -41,7 +39,7 @@ export function handleCameraEvents(event: any, s: EventStateSetters): void {
                 label: String(b.label ?? ''),
             }))
             : [];
-        s.setHeatmapTimelineMeta({
+        s.setCameraDataTimelineMeta({
             playback: 'timeline',
             binCount: Number(p.binCount ?? bins.length),
             bins,

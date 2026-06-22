@@ -22,7 +22,7 @@ Web UI  ──cameraDataVisualizationRequest──▶  extension.py
               ┌────────────────┬───────────────┴───────────────┐
    density_cloud_runner.py     heatmap_runner.py (+ agg)       playback_runner.py
               │                               │                               │
-   /World/…_density_cloud/points     /World/…_heatmap mesh          /World/Humans/… spheres
+   /World/…_density_cloud/instancer     /World/…_heatmap mesh          /World/Humans/… spheres
 ```
 
 ## Modes
@@ -32,7 +32,7 @@ Three visualization modes toggled from the web UI via `cameraDataVisualizationRe
 | Mode | Payload | Runner | USD prim(s) | Status event |
 |------|---------|--------|-------------|--------------|
 | Heatmap | `{ action, mode: "heatmap", playback?: "loop"\|"timeline" }` | `heatmap_runner.py` | `/World/camera_main_entrance_exit_heatmap` | `cameraDataVisualizationHeatmapStatus` |
-| Density Cloud | `{ action, mode: "density_cloud", playback?: "loop"\|"timeline" }` | `density_cloud_runner.py` | `/World/camera_main_entrance_exit_density_cloud/points` | `cameraDataVisualizationDensityCloudStatus` |
+| Density Cloud | `{ action, mode: "density_cloud", playback?: "loop"\|"timeline" }` | `density_cloud_runner.py` | `/World/camera_main_entrance_exit_density_cloud/instancer` | `cameraDataVisualizationDensityCloudStatus` |
 | Sphere Tracker | `{ action, mode: "tracker" }` | `playback_runner.py` | `/World/Humans/camera_main_entrance_exit/*` | `cameraDataVisualizationTrackerStatus` |
 
 **Heatmap** and **Density Cloud** are mutually exclusive (same footprint overlay). **Sphere Tracker** can run alongside either.
@@ -95,10 +95,13 @@ All visualization modes use this mapping for accurate world placement.
 
 ## Density Cloud (point cloud)
 
-- Same 64×64 density grid and **convex hull mask** as the floor heatmap — points are spawned only inside active hull cells, never from raw detection world coords outside the footprint.
-- **12 vertical layers** (18–200 cm above `ground_y`); point budget split proportionally across hull cells (denser cells → more points).
-- Per-point **`displayColor`** from local cell density (darker where movement was heavier); soft edge feathering within each cell.
-- Prim: `/World/camera_main_entrance_exit_density_cloud/points` (`UsdGeom.Points`).
+- Dedicated **Crowd density** dev button (separate from floor heatmap). Opens timeline widget with point cloud active.
+- Same 64×64 density grid — instances at **grid cell centres** inside the footprint **convex hull**.
+- **UsdGeom.PointInstancer** + **3 sphere prototypes** (low/mid/high teal); GPU-instanced, no per-point `displayColor`.
+- Up to **40k** instances, **1.6 cm** radius (~3.2 cm diameter); density = count, color = prototype band.
+- **Color** = darker 3-band teal (mint → teal → deep forest) from activity vs timeline mean/p90.
+- **Vertical**: random bottom-heavy height per instance (beta distribution).
+- Prim: `/World/camera_main_entrance_exit_density_cloud/instancer`.
 
 ## Sphere Tracker
 
@@ -118,15 +121,16 @@ All visualization modes use this mapping for accurate world placement.
 
 Dev **Cameras** submenu (`CamerasSubmenu.tsx`):
 
-- **Heatmap** toggle — enables crowd density overlay (in-world; **not** tied to Scene Camera → Main Exit view)
-- When active: **Live loop** / **Timeline** playback + **Display style**: **Floor** (2D) | **Point cloud**
+- **Heatmap** toggle — floor density mesh (2D)
+- **Crowd density** toggle — 3D point cloud + timeline widget (default timeline on enable)
+- When either is active: **Live loop** / **Timeline** playback in Cameras submenu
 - **Sphere Tracker** toggle → `{ action, mode: "tracker" }`
 
-**Timeline bar** (`HeatmapTimelineBar.tsx` in `SharedWidgetLayer`): when Timeline mode is active, shows **Floor** / **Point cloud** toggle in the bar header plus scrub controls. **Draggable** via the top handle (position persisted in `sessionStorage` for the session; default bottom-right to clear the dev menu). Scrub sends `cameraDataVisualizationHeatmapScrub` `{ startBin, endBin }`.
+**Timeline bar** (`CameraDataTimelineBar.tsx` in `SharedWidgetLayer`): when Timeline mode is active for heatmap or crowd density, shows scrub + **Show all**. Crowd density enables timeline by default.
 
-Status bar (`QuickStatus.tsx`): `Crowd viz ON (Timeline, Point cloud)` etc.
+Status bar (`QuickStatus.tsx`): separate lines for Crowd density vs Heatmap.
 
-State in `useEnvironmentHandlers.ts`: `cameraDataVizActive`, `cameraDataVizStyle` (`floor` | `cloud`), `heatmapPlayback`, `heatmapTimelineMeta`.
+State in `useEnvironmentHandlers.ts`: `cameraDataVizMode` (`off` | `heatmap` | `crowd_density`), `cameraDataPlayback`, `cameraDataTimelineMeta`.
 
 ## Events (messaging_core)
 
