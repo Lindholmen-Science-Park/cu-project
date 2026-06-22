@@ -137,7 +137,7 @@ const CUControls: React.FC = () => {
         });
     }, [env, nav, ctrl, t, appUI]);
 
-    if (!stream.streamReady || appUI.isViewer) return null;
+    if (!stream.streamReady || stream.sceneLoading || appUI.isViewer) return null;
 
     const toggleMenu = () => {
         setIsMenuOpen((prev) => !prev);

@@ -837,10 +837,10 @@ const AvatarChatOverlayInner: React.FC = () => {
                                         <div className="avatar-chat-portrait-spacer" />
                                     )}
                                     <div className="avatar-chat-msg-body">
-                                        <div className="avatar-chat-bubble avatar-chat-bubble--typing">
-                                            <span className="avatar-chat-typing-dot" />
-                                            <span className="avatar-chat-typing-dot" />
-                                            <span className="avatar-chat-typing-dot" />
+                                        <div className="avatar-chat-bubble avatar-chat-bubble--typing essential-motion">
+                                            <span className="avatar-chat-typing-dot essential-motion" />
+                                            <span className="avatar-chat-typing-dot essential-motion" />
+                                            <span className="avatar-chat-typing-dot essential-motion" />
                                         </div>
                                     </div>
                                 </div>

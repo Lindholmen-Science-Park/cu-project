@@ -903,6 +903,9 @@ body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn
   width: auto;
   max-width: none;
   flex: 0 0 auto;
+  border: 1px solid rgba(33, 23, 64, 0.3);
+  background: var(--Off-white, #f6f6f6);
+  box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.2);
 }
 
 .avatar-chat-typing-dot {
