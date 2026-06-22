@@ -68,9 +68,10 @@ class ResponseMeta:
     def from_dict(cls, data: Dict[str, Any]) -> Optional["ResponseMeta"]:
         if not data:
             return None
+        conf = data.get("confidence")
         return cls(
-            confidence=float(data.get("confidence", 0.0)),
-            retrieval_source=str(data.get("retrieval_source", "")),
+            confidence=float(conf) if conf is not None else 0.0,
+            retrieval_source=str(data.get("retrieval_source") or ""),
             tokens_used=data.get("tokens_used"),
             latency_ms=data.get("latency_ms"),
         )

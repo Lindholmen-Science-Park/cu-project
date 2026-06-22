@@ -143,7 +143,7 @@ Credentials are **never** committed to version control.
 
 | Env var | Default | Purpose |
 |---------|---------|---------|
-| `AI_AGENT_API_URL` | `https://accesscity-agent-002t-serverapp-praktikant-ai.apps.k8st.gbgpaas.se/chat` | Chat endpoint (`POST /chat`) |
+| `AI_AGENT_API_URL` | `https://accesscity-agent-002t-da-cu-test.apps.k8st.gbgpaas.se/chat` | Chat endpoint (`POST /chat`) |
 | `AI_AGENT_USERNAME` | *(none)* | Optional HTTP Basic Auth username |
 | `AI_AGENT_PASSWORD` | *(none)* | Optional HTTP Basic Auth password |
 
@@ -151,8 +151,8 @@ Credentials are **never** committed to version control.
 
 | Space | Base URL | Notes |
 |-------|----------|-------|
-| Dev (use now) | `https://accesscity-agent-002t-serverapp-praktikant-ai.apps.k8st.gbgpaas.se` | Full agent + tools |
-| Prod (future) | `https://accesscity-agent-002t-da-cu-test.apps.k8st.gbgpaas.se` | Stable CU test space; set `AI_AGENT_API_URL` to `{base}/chat` when migrating |
+| CU test (use now) | `https://accesscity-agent-002t-da-cu-test.apps.k8st.gbgpaas.se` | Stable build; set `AI_AGENT_API_URL` to `{base}/chat` |
+| Legacy dev | `https://accesscity-agent-002t-serverapp-praktikant-ai.apps.k8st.gbgpaas.se` | Previous praktikant cluster |
 
 Health: `{base}/health`. OpenAPI: `{base}/openapi.json`. No credentials required.
 | `AI_AGENT_TIMEOUT` | `30` | Request timeout in seconds |

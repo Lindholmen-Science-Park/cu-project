@@ -17,6 +17,9 @@ IF NOT "%~1"=="" (
 echo.
 
 REM Load credentials from .env (kept out of version control)
+REM Clear AI auth first so removing lines from .env does not inherit stale shell/Windows values.
+set "AI_AGENT_USERNAME="
+set "AI_AGENT_PASSWORD="
 if exist "%~dp0.env" (
     for /f "usebackq tokens=1,* delims==" %%A in ("%~dp0.env") do (
         set "%%A=%%B"
