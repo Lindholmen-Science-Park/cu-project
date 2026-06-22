@@ -238,14 +238,16 @@ const AvatarChatOverlayInner: React.FC = () => {
     });
     const avatarMicRecording = avatarMic.isRecording;
     const avatarMicTranscribing = avatarMic.isTranscribing;
-    const avatarMicDisabled = avatarMic.isStarting || avatarMicTranscribing || (avatarMicRecording && !avatarMic.canStop);
+    const avatarMicDisabled = avatarMicTranscribing;
     const avatarMicStatusText = avatarMic.errorCode
         ? t(avatarMicErrorKeyForCode(avatarMic.errorCode))
-        : avatarMicRecording
-            ? t('avatar.voiceInputRecording')
-            : avatarMicTranscribing
-                ? t('avatar.voiceInputTranscribing')
-                : '';
+        : avatarMic.isStarting
+            ? t('avatar.voiceInputStarting')
+            : avatarMicRecording
+                ? t('avatar.voiceInputRecording')
+                : avatarMicTranscribing
+                    ? t('avatar.voiceInputTranscribing')
+                    : '';
 
     // Seed the greeting into the store if this avatar has no messages yet.
     useEffect(() => {
@@ -891,22 +893,26 @@ const AvatarChatOverlayInner: React.FC = () => {
                                     className="avatar-chat-mic-outside"
                                     title={avatarMicRecording
                                         ? t('avatar.voiceInputListening')
-                                        : avatarMicTranscribing
+                                        : avatarMic.isStarting
+                                            ? t('avatar.voiceInputStarting')
+                                            : avatarMicTranscribing
                                             ? t('avatar.voiceInputTranscribing')
                                             : t('avatar.voiceInput')}
                                     aria-label={avatarMicRecording
                                         ? t('avatar.voiceInputListening')
-                                        : avatarMicTranscribing
+                                        : avatarMic.isStarting
+                                            ? t('avatar.voiceInputStarting')
+                                            : avatarMicTranscribing
                                             ? t('avatar.voiceInputTranscribing')
                                             : t('avatar.voiceInput')}
-                                    pressed={avatarMicRecording}
+                                    pressed={avatarMic.isStarting || avatarMicRecording}
                                     disabled={avatarMicDisabled}
                                     onClick={(e) => {
                                         e.preventDefault();
                                         e.stopPropagation();
                                         if (avatarMicDisabled) return;
                                         if (avatarMicRecording) avatarMic.stop();
-                                        else void avatarMic.start();
+                                        else if (!avatarMic.isStarting) void avatarMic.start();
                                     }}
                                 />
                             )}

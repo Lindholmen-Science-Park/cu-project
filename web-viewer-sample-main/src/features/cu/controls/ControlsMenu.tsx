@@ -255,17 +255,16 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const dockSearchHasText = searchText.trim().length > 0;
     const voiceSearchRecording = voiceSearch.isListening;
     const voiceSearchTranscribing = voiceSearch.isTranscribing;
-    const voiceSearchDisabled =
-        voiceSearch.isStarting ||
-        voiceSearchTranscribing ||
-        (voiceSearchRecording && !voiceSearch.canStop);
+    const voiceSearchDisabled = voiceSearchTranscribing;
     const voiceSearchStatusText = voiceSearch.errorCode
         ? t(controlsVoiceSearchErrorKeyForCode(voiceSearch.errorCode))
-        : voiceSearchRecording
-            ? t('controls.voiceSearchRecording')
-            : voiceSearchTranscribing
-                ? t('controls.voiceSearchTranscribing')
-                : '';
+        : voiceSearch.isStarting
+            ? t('controls.voiceSearchStarting')
+            : voiceSearchRecording
+                ? t('controls.voiceSearchRecording')
+                : voiceSearchTranscribing
+                    ? t('controls.voiceSearchTranscribing')
+                    : '';
 
     return (
         <div
@@ -674,15 +673,19 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                             className="cu-controls-menu-search-mic"
                             title={voiceSearchRecording
                                 ? t('controls.voiceSearchListening')
-                                : voiceSearchTranscribing
+                                : voiceSearch.isStarting
+                                    ? t('controls.voiceSearchStarting')
+                                    : voiceSearchTranscribing
                                     ? t('controls.voiceSearchTranscribing')
                                     : t('controls.voiceSearchHold')}
                             aria-label={voiceSearchRecording
                                 ? t('controls.voiceSearchListening')
-                                : voiceSearchTranscribing
+                                : voiceSearch.isStarting
+                                    ? t('controls.voiceSearchStarting')
+                                    : voiceSearchTranscribing
                                     ? t('controls.voiceSearchTranscribing')
                                     : t('controls.voiceSearchHold')}
-                            pressed={voiceSearchRecording}
+                            pressed={voiceSearch.isStarting || voiceSearchRecording}
                             disabled={voiceSearchDisabled}
                             onMouseDown={(e) => {
                                 e.preventDefault();
@@ -694,6 +697,8 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                 if (!isSearchOverlayOpen) {
                                     flushSync(() => setIsSearchOverlayOpen(true));
                                     queueMicrotask(() => voiceSearch.toggle());
+                                } else if (voiceSearch.isStarting) {
+                                    return;
                                 } else {
                                     voiceSearch.toggle();
                                 }

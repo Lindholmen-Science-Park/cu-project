@@ -332,7 +332,16 @@ export function useGatewaySttRecorder({
             recorder.ondataavailable = (event) => {
                 if (event.data.size > 0) chunksRef.current.push(event.data);
             };
-            recorder.onstart = () => {
+            let recordingStarted = false;
+            const beginRecording = () => {
+                if (
+                    recordingStarted ||
+                    recorderRef.current !== recorder ||
+                    recorder.state !== 'recording'
+                ) {
+                    return;
+                }
+                recordingStarted = true;
                 setStatus('recording');
                 setCanStop(false);
                 minTimerRef.current = setTimeout(() => {
@@ -345,6 +354,7 @@ export function useGatewaySttRecorder({
                     stop();
                 }, maxDurationMs);
             };
+            recorder.onstart = beginRecording;
             recorder.onstop = handleRecorderStop;
             recorder.onerror = () => {
                 discardStopRef.current = true;
@@ -356,6 +366,8 @@ export function useGatewaySttRecorder({
                 stop(true);
             };
             recorder.start();
+            beginRecording();
+            setTimeout(beginRecording, 0);
         } catch (err) {
             if (!isAbortError(err)) {
                 const nextErrorCode = gatewaySttErrorCodeFor(err);
