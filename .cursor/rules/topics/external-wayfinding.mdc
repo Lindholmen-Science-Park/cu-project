@@ -1,5 +1,5 @@
 ---
-description: Gate AI external wayfinding (dev) — API fetch, SWEREF/RH2000 UI, player-start height bridge, pylon visualization; not NavMesh routing
+description: Gate AI external wayfinding (dev) — API fetch, SWEREF/RH2000 UI, player-start height bridge, sphere visualization; not NavMesh routing
 globs:
   - "**/younite.external_wayfinding_extension/**"
   - "**/useExternalWayfinding.ts"
@@ -11,7 +11,7 @@ status: stable
 
 # Gate external wayfinding (dev)
 
-**Dev-only** integration with the [Gate AI CU Wayfinding API](https://citylab.gate-ai.eu/wayfinding/). Fetches a pedestrian route and draws **debug pylons** on the Kit stage. Does **not** drive NavMesh navigation, player movement, turn-by-turn, or world state sync.
+**Dev-only** integration with the [Gate AI CU Wayfinding API](https://citylab.gate-ai.eu/wayfinding/). Fetches a pedestrian route and draws **debug spheres** (+ route polyline) on the Kit stage. Does **not** drive NavMesh navigation, player movement, turn-by-turn, or world state sync.
 
 | | |
 |---|---|
@@ -27,7 +27,7 @@ status: stable
 | Does | Does not |
 |------|----------|
 | POST route to Gate; log request/response | NavMesh pathfinding or `viaPoints` |
-| Draw orange **300 m pylons** + ground polyline on session layer | Move the player along the route |
+| Draw orange **spheres** + ground polyline on session layer | Move the player along the route |
 | Accept SWEREF + RH2000 start/dest in dev UI | Publish to `WorldStateSyncService` |
 | Optional **use player start** (first-person) | Work in bird's-eye view |
 
@@ -42,8 +42,8 @@ Dev widget (SWEREF E,N,H or usePlayerStart)
   → externalWayfindFetch (WebRTC)
   → Kit: SWEREF → WGS84 (start/dest) OR player world → WGS84 + RH2000 z
   → POST Gate /wayfinding/api/route  (x=lon, y=lat, z=RH2000 m)
-  → waypoints (WGS84 + RH2000) → USD world positions (pipeline A via CU_DT matrix)
-  → draw pylons + polyline
+  → waypoints (WGS84 + RH2000) → USD (Cesium XZ + CBO RH2000 Y per waypoint)
+  → draw spheres + polyline
   → externalWayfindResult (distance, duration, counts)
 ```
 
@@ -77,9 +77,9 @@ Our **SWEREF UI fields** are converted to WGS84 before the POST (`crs_to_wgs84.p
 | **City tiles + stadium** | **RH2000** on authored meshes | Raised above glitchy Cesium terrain |
 | **Gate API `z`** | **RH2000** on their node graph | Must match floor, not ellipsoid height |
 
-**Horizontal:** Gate's lat/lon + our `GeoCoordinateService` ENU agree well near Gothenburg (pylon tests in foyer/exterior).
+**Horizontal:** Gate's lat/lon + our `GeoCoordinateService` ENU are close near Gothenburg for many nodes, but our **manual `/World/Skandinavium` translate/yaw** does not match Gate's city-aligned stadium graph — expect aisle offset until the CBO-aligned model ships or a calibration layer is added.
 
-**Vertical:** Do **not** send `usd_to_latlon` ellipsoid height as API `z`. Use the bridges below.
+**Vertical:** Do **not** send `usd_to_latlon` ellipsoid height as API `z`. Use the bridges below. Marker Y comes from RH2000 via the CU_DT bridge, not from Cesium ellipsoid height.
 
 ---
 
@@ -96,16 +96,21 @@ Our **SWEREF UI fields** are converted to WGS84 before the POST (`crs_to_wgs84.p
 
 File: `wayfinding_service.py` → `_api_waypoints_to_usd()`
 
-**Hybrid (production path):** `gate_api_point_to_usd_hybrid()` — **Cesium XZ** + **CBO RH2000 Y**:
+**Hybrid path:** `gate_api_point_to_usd_hybrid()` — **Cesium XZ** + **CBO RH2000 Y**:
 
-| Axis | Source |
+| Step | Source |
 |------|--------|
-| **X / Z** | `GeoCoordinateService.latlon_to_usd(lat, lon, 0)` |
-| **Y** | Inverse CU_DT at snapped ground XZ → tile-local east/north → forward with API `z` (RH2000 m) |
+| 1 | `latlon_to_usd(lat, lon, 0)` → X / Z (ENU horizontal seed) |
+| 2 | Optional ground snap at that XZ to refine the Y probe used for tile-local inverse |
+| 3 | `composed_world_usd_to_city_tile_local_m` at (X, Y_probe, Z) → east / north |
+| 4 | `rh2000_to_composed_world_y_cm(east, north, API z)` → world **Y** |
+| 5 | Return `(X, Y_cbo, Z)` |
+
+`_api_waypoints_to_usd()` may call `snap_geo_scene_position_to_ground` when hybrid **Y &lt; 600 cm** (reject basement islands).
 
 Do **not** use full pyproj WGS84→SWEREF→tile-local for Gate API lat/lon — pyproj EPSG:5845 horizontal is ~175 km off CBO tile placement (see `city_tile_georef.json` ``pyprojNote``). Full pipeline A (`gate_api_point_to_composed_usd`) remains for CBO-native EPSG:5845 coordinates only.
 
-Logs `[cbo_composed]` **ΔY** vs Cesium ellipsoid height per waypoint.
+Logs `[cbo_composed]` **ΔY** (hybrid vs Cesium ellipsoid Y at the same lat/lon) per waypoint.
 
 ### Player start → API `z`
 
@@ -143,7 +148,7 @@ Reads the **live** CU_DT prim matrix — not hardcoded `main_scene.usda` transla
 | Point | E | N | H (RH2000 m) | Notes |
 |-------|---|---|--------------|--------|
 | **Start** | 320472.39 | 6399281.95 | 6.8 | Exterior ground (Gate example) |
-| **Destination** | 320443.95 | 6399185.41 | 72.66 | Seat **P-35-5** (from `seats_lookup.json`) |
+| **Destination** | 320443.95 | 6399185.41 | **20.66** | Seat **P-35-5** — E/N from `seats_lookup` → Cesium → pyproj; **H** = `(world_y − CU_DT_bridge_y) / 100` RH2000 m (not ellipsoid **72.66**) |
 
 Defined in `useExternalWayfinding.ts` (`DEFAULT_START`, `DEFAULT_DEST`).
 
@@ -199,7 +204,7 @@ younite.external_wayfinding_extension/
 ├── api_client.py         # HTTP POST + SSL + logging
 ├── crs_to_wgs84.py       # SWEREF → WGS84 for API
 ├── wayfinding_service.py # fetch, player start, waypoint → USD
-└── visualizer.py         # pylons + BasisCurves line
+└── visualizer.py         # spheres + BasisCurves line
 ```
 
 **Web:**
@@ -219,9 +224,10 @@ web-viewer-sample-main/src/features/
 
 | Constant | Default | Meaning |
 |----------|---------|---------|
-| `PYLON_HEIGHT_CM` | 30000 | 300 m tall cylinders |
-| `PYLON_RADIUS_CM` | 35 | ~0.35 m wide |
-| `DEBUG_ROOT` | `/World/ExternalWayfind/Debug` | Session-layer root |
+| `SPHERE_RADIUS_CM` | 45 | ~0.45 m emissive node markers (centred on waypoint) |
+| `MARKER_EMISSIVE` | 6 | UsdPreviewSurface emissive intensity |
+| `LINE_WIDTH` | 22 | `BasisCurves` route polyline width (cm) |
+| `DEBUG_ROOT` | `/World/ExternalWayfind/Debug` | Session-layer root (`Waypoints/`, `RouteLine`) |
 
 ---
 
@@ -233,8 +239,9 @@ web-viewer-sample-main/src/features/
 | `CERTIFICATE_VERIFY_FAILED` | Kit Python CA bundle | `GATE_WAYFINDING_SSL_VERIFY=0` (dev) |
 | **422** outside mapped area | Start &gt;50 m from Gate node | Use fixed SWEREF start; stand on walkable mesh; exit bird's-eye |
 | **404** no path between nodes | Wrong **floor** `z` snapped to wrong subgraph | Check log `RH2000=` (~7 m foyer, not ~3 m basement); retest after player-start floor fix |
-| Pylons far horizontally | Rare if lat/lon wrong | Compare log USD to player XZ; see `cesium-geolocation.mdc` |
-| Pylons wrong height only | RH2000 vs ellipsoid / wrong snap | See § Goteverse vertical alignment |
+| Spheres far horizontally | Gate graph on city-aligned stadium; our manual Skandinavium xform differs | Compare log XZ to player / `seats_lookup`; see `city-tile-georeferencing.mdc` § stage migration |
+| Spheres too high / floating | RH2000→Y via CU_DT bridge above walkable mesh | Check `[cbo_composed] ΔY`; foyer expect walkable Y ~2260 cm not ~2380 cm |
+| Spheres underground | Hybrid Y &lt; 600 cm | Should trigger ground snap in `_api_waypoints_to_usd` |
 | `pyproj is required for CRS transforms` | pipapi install failed or first-run pending | Restart stream (network for first PyPI fetch); see § pyproj |
 | Player start blocked message | Bird's-eye active | Switch to **first-person** |
 
@@ -247,7 +254,9 @@ web-viewer-sample-main/src/features/
 - Wire route into NavMesh / CU directions UI
 - Production kit profile + feature flag
 - Player start: snap horizontal to nearest Gate node
-- Stadium-interior RH2000 via `/World/Skandinavium` composed chain (sibling of CU_DT)
+- **Aligned Skandinavium** from CBO (replace manual rotate/translate) — primary fix for horizontal fit
+- NavMesh snap on waypoints (aisle XZ + floor Y) after placement
+- Dev anchor calibration (`gateWayfindCalibration` in georef JSON) until aligned model ships
 - Topic-owned calibration table for foyer mezzanine RH2000 bands
 
 ---

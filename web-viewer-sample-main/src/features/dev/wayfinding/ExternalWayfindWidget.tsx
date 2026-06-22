@@ -128,7 +128,7 @@ const ExternalWayfindWidget: React.FC = () => {
 
             <p className="external-wayfind-hint">
                 SWEREF 99 12 00 (EPSG:5845). Fetches external route and draws orange debug
-                pylons only — no NavMesh navigation.
+                spheres only — no NavMesh navigation.
             </p>
 
             <label className="external-wayfind-checkbox">
