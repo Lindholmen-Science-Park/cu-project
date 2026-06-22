@@ -20,7 +20,7 @@ class APIError(Exception):
 
 
 _DEFAULT_API_URL = (
-    "https://accesscity-agent-002t-serverapp-praktikant-ai.apps.k8st.gbgpaas.se/chat"
+    "https://accesscity-agent-002t-da-cu-test.apps.k8st.gbgpaas.se/chat"
 )
 
 
@@ -190,6 +190,7 @@ class APIClient:
         try:
             return AgentResponse.from_dict(data)
         except Exception as exc:
+            print(f"[ai_agent] Response parse failed: {exc}")
             raise APIError(
                 "I received an unexpected response. Please try again.",
                 error_type="parse_error",
