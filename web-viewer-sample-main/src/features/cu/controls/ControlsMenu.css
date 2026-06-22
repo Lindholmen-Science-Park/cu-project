@@ -1073,29 +1073,36 @@
 .cu-controls-menu-search-voice-status--active {
     display: flex;
     align-items: center;
-    gap: 8px;
-    left: auto;
-    right: 108px;
-    bottom: 27px;
-    max-width: calc(100% - 56px);
-    min-height: 28px;
-    padding: 6px 10px;
+    gap: 6px;
+    max-width: 120px;
+    min-height: 22px;
+    padding: 4px 8px;
     border-radius: 999px;
     background: rgba(220, 255, 125, 0.86);
     color: var(--Dark-Purple, #351a84);
+    font-size: 11px;
     font-weight: 700;
+    line-height: 1;
     box-shadow: 0 0 0 1px rgba(53, 26, 132, 0.12);
+}
+
+.cu-controls-menu-search-voice-status--inline {
+    position: static;
+    flex: 0 0 auto;
+    left: auto;
+    right: auto;
+    bottom: auto;
 }
 
 .cu-controls-menu-search-voice-status--active::before {
     content: "";
     display: block;
     flex: 0 0 auto;
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
     background: #dc2626;
-    box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.16);
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
 }
 
 @keyframes cu-controls-menu-search-send-in {

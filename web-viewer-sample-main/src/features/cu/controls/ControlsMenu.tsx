@@ -662,6 +662,15 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                 }}
                             />
                         </form>
+                        {voiceSearchStatusText && !voiceSearch.errorCode && voiceSearchActive ? (
+                            <div
+                                className="cu-controls-menu-search-voice-status cu-controls-menu-search-voice-status--active cu-controls-menu-search-voice-status--inline"
+                                role="status"
+                                aria-live="polite"
+                            >
+                                {voiceSearchStatusText}
+                            </div>
+                        ) : null}
                     </div>
                     {dockSearchHasText && !voiceSearch.isActive && !voiceSearchVisualActive ? (
                         <button
@@ -719,7 +728,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                             }}
                         />
                     )}
-                    {voiceSearchStatusText ? (
+                    {voiceSearchStatusText && (voiceSearch.errorCode || !voiceSearchActive) ? (
                         <div
                             className={`cu-controls-menu-search-voice-status${
                                 voiceSearch.errorCode ? ' cu-controls-menu-search-voice-status--error' : ''
