@@ -182,6 +182,12 @@ body[data-theme='light'] .ibox-speech-bubble {
   border-color: var(--Dark-Purple, #351a84) !important;
 }
 
+.cu-controls-menu-search-mic.mic-button[aria-pressed='true'] {
+  background: var(--Lemon, #dcff7d) !important;
+  border-color: rgba(53, 26, 132, 0.45) !important;
+  color: var(--Dark-Purple, #351a84) !important;
+}
+
 .cu-seat-panel__field-label,
 .avatar-chat-header-title,
 .avatar-chat-header-subtitle {

@@ -61,6 +61,17 @@
     user-select: none;
 }
 
+.mic-button__stop-icon {
+    display: block;
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    background: currentColor;
+    pointer-events: none;
+    user-select: none;
+}
+
 .mic-button[aria-pressed='true'] {
     background: var(--Lemon, #dcff7d);
     border-color: rgba(53, 26, 132, 0.45);

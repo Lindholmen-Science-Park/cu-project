@@ -906,13 +906,13 @@ const AvatarChatOverlayInner: React.FC = () => {
                                             ? t('avatar.voiceInputTranscribing')
                                             : t('avatar.voiceInput')}
                                     pressed={avatarMic.isStarting || avatarMicRecording}
+                                    activeIcon={avatarMic.isStarting || avatarMicRecording ? 'stop' : undefined}
                                     disabled={avatarMicDisabled}
                                     onClick={(e) => {
                                         e.preventDefault();
                                         e.stopPropagation();
                                         if (avatarMicDisabled) return;
-                                        if (avatarMicRecording) avatarMic.stop();
-                                        else if (!avatarMic.isStarting) void avatarMic.start();
+                                        avatarMic.toggle();
                                     }}
                                 />
                             )}

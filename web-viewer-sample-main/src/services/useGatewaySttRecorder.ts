@@ -111,6 +111,7 @@ export function useGatewaySttRecorder({
     const abortRef = useRef<AbortController | null>(null);
     const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const minTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const startFallbackTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
     const minStopReadyRef = useRef(true);
 
     const [status, setStatusState] = useState<GatewaySttRecorderStatus>('idle');
@@ -144,6 +145,8 @@ export function useGatewaySttRecorder({
             clearTimeout(minTimerRef.current);
             minTimerRef.current = null;
         }
+        startFallbackTimersRef.current.forEach((timer) => clearTimeout(timer));
+        startFallbackTimersRef.current = [];
     }, []);
 
     const releaseStream = useCallback(() => {
@@ -342,6 +345,8 @@ export function useGatewaySttRecorder({
                     return;
                 }
                 recordingStarted = true;
+                startFallbackTimersRef.current.forEach((timer) => clearTimeout(timer));
+                startFallbackTimersRef.current = [];
                 setStatus('recording');
                 setCanStop(false);
                 minTimerRef.current = setTimeout(() => {
@@ -353,6 +358,15 @@ export function useGatewaySttRecorder({
                     setCanStop(true);
                     stop();
                 }, maxDurationMs);
+            };
+            const scheduleBeginRecordingFallback = (delayMs: number) => {
+                const timer = setTimeout(() => {
+                    startFallbackTimersRef.current = startFallbackTimersRef.current.filter(
+                        (candidate) => candidate !== timer,
+                    );
+                    beginRecording();
+                }, delayMs);
+                startFallbackTimersRef.current.push(timer);
             };
             recorder.onstart = beginRecording;
             recorder.onstop = handleRecorderStop;
@@ -366,8 +380,10 @@ export function useGatewaySttRecorder({
                 stop(true);
             };
             recorder.start();
+            scheduleBeginRecordingFallback(0);
+            scheduleBeginRecordingFallback(50);
+            scheduleBeginRecordingFallback(250);
             beginRecording();
-            setTimeout(beginRecording, 0);
         } catch (err) {
             if (!isAbortError(err)) {
                 const nextErrorCode = gatewaySttErrorCodeFor(err);
@@ -392,14 +408,31 @@ export function useGatewaySttRecorder({
     }, [handleRecorderStop, logFailure, minRecordingMs, releaseStream, setCanStop, setErrorCode, setStatus, stop]);
 
     const toggle = useCallback(() => {
-        if (statusRef.current === 'recording') {
+        const currentStatus = statusRef.current;
+        if (currentStatus === 'recording') {
             stop();
             return;
         }
-        if (statusRef.current === 'idle') {
+        if (currentStatus === 'starting') {
+            const recorder = recorderRef.current;
+            if (recorder && recorder.state !== 'inactive') {
+                stop();
+                return;
+            }
+            abortRef.current?.abort();
+            abortRef.current = null;
+            clearTimers();
+            releaseStream();
+            chunksRef.current = [];
+            recorderRef.current = null;
+            setCanStop(true);
+            setStatus('idle');
+            return;
+        }
+        if (currentStatus === 'idle') {
             void start();
         }
-    }, [start, stop]);
+    }, [clearTimers, releaseStream, setCanStop, setStatus, start, stop]);
 
     const cleanup = useCallback(() => {
         abortRef.current?.abort();

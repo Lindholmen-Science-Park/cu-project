@@ -686,6 +686,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                     ? t('controls.voiceSearchTranscribing')
                                     : t('controls.voiceSearchHold')}
                             pressed={voiceSearch.isStarting || voiceSearchRecording}
+                            activeIcon={voiceSearch.isStarting || voiceSearchRecording ? 'stop' : undefined}
                             disabled={voiceSearchDisabled}
                             onMouseDown={(e) => {
                                 e.preventDefault();
@@ -696,12 +697,8 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                 if (voiceSearchDisabled) return;
                                 if (!isSearchOverlayOpen) {
                                     flushSync(() => setIsSearchOverlayOpen(true));
-                                    queueMicrotask(() => voiceSearch.toggle());
-                                } else if (voiceSearch.isStarting) {
-                                    return;
-                                } else {
-                                    voiceSearch.toggle();
                                 }
+                                voiceSearch.toggle();
                             }}
                         />
                     )}

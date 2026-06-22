@@ -5,6 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 KIT_DIR="$ROOT_DIR/kit-app-template-main"
 WEB_DIR="$ROOT_DIR/web-viewer-sample-main"
 SCENE_NAME="${1:-}"
+WEB_PORT="${GOTEVERSE_WEB_PORT:-5173}"
 KIT_PID=""
 WEB_PID=""
 
@@ -98,6 +99,43 @@ ensure_web_dependencies() {
     fi
 }
 
+ensure_web_port_free() {
+    local port="$1"
+
+    if ! command -v python3 >/dev/null 2>&1; then
+        printf 'WARNING: python3 not found; cannot preflight web port %s.\n' "$port"
+        return
+    fi
+
+    if ! python3 - "$port" <<'PY'
+import socket
+import sys
+
+port = int(sys.argv[1])
+sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+try:
+    sock.bind(("0.0.0.0", port))
+except OSError:
+    sys.exit(1)
+finally:
+    sock.close()
+PY
+    then
+        cat >&2 <<EOF
+ERROR: Web viewer port ${port} is already in use.
+
+Another Vite/web viewer process is probably still running. Stop the old
+startstream.sh session or kill the process that owns ${port}, then run this
+script again. Otherwise your browser may keep loading the old frontend.
+
+Useful checks on Ubuntu:
+  ss -ltnp | grep ':${port}'
+  pkill -f 'vite.*${port}'
+EOF
+        exit 1
+    fi
+}
+
 printf '========================================\n'
 printf 'Starting Younite Streaming Services (Viewer Only)\n'
 printf '========================================\n\n'
@@ -112,6 +150,7 @@ fi
 check_ollama
 load_env
 check_kit_gpu_runtime
+ensure_web_port_free "$WEB_PORT"
 
 printf 'Step 1: Starting USD Viewer Streaming with Geometry Streaming...\n'
 cd "$KIT_DIR"
@@ -132,12 +171,12 @@ npm run build
 printf 'SUCCESS: Web app build completed successfully.\n\n'
 
 printf 'Step 4: Starting Web App...\n'
-npm run dev -- --host 0.0.0.0 &
+npm run dev -- --host 0.0.0.0 --port "$WEB_PORT" --strictPort &
 WEB_PID=$!
 
 printf '\n========================================\n'
 printf 'Streaming services are starting.\n'
-printf 'Web Viewer: http://localhost:5173\n'
+printf 'Web Viewer: http://localhost:%s\n' "$WEB_PORT"
 printf 'Kit WebRTC signaling: 127.0.0.1:49100\n'
 printf 'Press Ctrl+C to stop both processes.\n'
 printf '========================================\n\n'
