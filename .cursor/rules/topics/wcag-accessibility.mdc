@@ -42,7 +42,11 @@ Run through this **before** writing the code, not after:
 | Combobox / listbox dropdown (keyboard nav, roving tabindex, click-away) | `features/cu/controls/LanguageDropdown.tsx`, `EventDropdown.tsx`, `seat-navigate/components/SeatChoiceDropdown.tsx` |
 | Seat route errors + suggestions (3.3.1 / 3.3.3 / 4.1.3) | `SeatFormBody.tsx` — visible `#cu-seat-form-error` (engineering i18n; may not match current nav — product left as-is). Dropdowns only list valid seats. `.sr-only` `seat.formInstructions` only. |
 | POI / restroom / quiet-zone / directions route failures (4.1.3 / 3.3.x) | **Evaluated Partial** — interim only: `RouteErrorAlert.tsx` (`.sr-only`), `navRouteErrorMessages.ts`, `routeErrorByRouteId`; list rows `.sr-only` + `aria-describedby`. **Do not add visible error UI** until design supplies per-case copy; then replace sr-only with approved strings. |
-| Language card + combobox (phase 1 onboarding) | `features/cu/overlays/onboarding/OnboardingOverlay.tsx` + `LanguageDropdown.tsx` |
+| Language card + combobox (phase 1 onboarding) | `OnboardingOverlay.tsx` — `role="dialog"`, `useModalAccessibility`, `useCuModalBackgroundInert` + `LanguageDropdown.tsx` |
+| Nav tour bottom sheet | `NavTourOverlay.tsx` — `useModalAccessibility` only (**never** `useCuModalBackgroundInert` on tour — breaks `#remote-video` drag); overlay `pointer-events: none`; move hotspot 44px; step `aria-live` |
+| Saga welcome disabled CTA | `SagaWelcomeOnboarding.tsx` — visible `takeWelcomeTour`; `aria-label` = `takeWelcomeTourComingSoon` |
+| Bookmarks panel Escape stack | `BookmarksPanel.tsx` — export → edit → sheet → reorder → **`onClose()`** on main view |
+| Venue map + bookmark POI sheets | `VenueMapPoiSheet.tsx`, `BookmarkDetailSheet.tsx` — backdrop dismiss `<button>`, `useModalAccessibility` |
 | Tabbed settings panel (all tabs in Tab order; Arrow Left/Right optional) | `features/cu/controls/SettingsPanel.tsx` |
 | Stacked modal: foreground sheet + `inert` background | `useSeatSheetForeground` + `inert` on Controls menu / Settings / People when Find my seat sheet is open (`SeatNavigateWidget`, `ControlsMenu.tsx`, etc.) |
 | Modal: focus restore + Tab trap | `useModalAccessibility` in `features/streaming/hooks/useModalAccessibility.ts` (wraps `useFocusRestore` + `useFocusTrap`) — Settings/People/Controls menu, PoiInfoCard, videobook overlays, restroom/quiet-zone/map-marker sheets, directions panel, seat dock |
@@ -164,6 +168,10 @@ If your element has `transition: background-color 0.25s ease` and you write a `:
 - Dev WASD may set `tabIndex={0}` and refocus the video in `StreamOnlyWindow` only when `controlMode === 'wasd'`; refocus must **not** run when Tab moves to another control (`relatedTarget` must be empty).
 - When a **foreground bottom sheet** stacks over an still-visible modal (Find my seat over Search), mark the background dialog **`inert`** and disable its focus trap — see `useSeatSheetForeground`.
 
+### 6. `useCuModalBackgroundInert` on stream-interactive overlays breaks pointer input
+
+`useCuModalBackgroundInert` sets `inert` on `#main-div`, which **contains `#remote-video`**. Any overlay that must receive **drag-to-look** or stream clicks (nav tour look/move/interact steps) must **not** call this hook on the tour — use `useModalAccessibility` for Tab/focus only. The nav tour overlay already uses `pointer-events: none` on the full-screen wrapper so drags pass through; `inert` on `#main-div` still blocks them. Reference: `NavTourOverlay.tsx`, pitfall discovered 2026-06-22 (`WCAG_POST_AUDIT_REGRESSION.md`).
+
 ## Localization & TTS cross-references
 
 - **Localization**: `localization.mdc` — i18next setup, EN/SV/FR/ES, AI API en/sv constraint, `aiLanguageFor()` for outgoing AI requests.
@@ -180,6 +188,7 @@ If your element has `transition: background-color 0.25s ease` and you write a `:
 
 - **Spreadsheet:** `kit-app-template-main/source/data/WCAG/Checklist.WCAG2.2(WCAG 2.csv`
 - **Further rounds (open work):** `kit-app-template-main/source/data/WCAG/WCAG_FURTHER_ROUNDS.md`
+- **Post–May 2026 regression (code):** `kit-app-template-main/source/data/WCAG/WCAG_POST_AUDIT_REGRESSION.md`
 ## Related
 
 - See also: `topic-index.mdc`

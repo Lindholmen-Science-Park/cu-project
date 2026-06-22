@@ -81,11 +81,14 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
             if (isReorderMode) {
                 exitReorderMode();
                 e.stopPropagation();
+                return;
             }
+            onClose();
+            e.stopPropagation();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [editingBookmark, selectedBookmark, isReorderMode, exitReorderMode, exportOpen]);
+    }, [editingBookmark, selectedBookmark, isReorderMode, exitReorderMode, exportOpen, onClose]);
 
     const hasBookmarks = bookmarks.length > 0;
     const bookmarksBackgroundInert = seatSheetForeground || exportOpen;

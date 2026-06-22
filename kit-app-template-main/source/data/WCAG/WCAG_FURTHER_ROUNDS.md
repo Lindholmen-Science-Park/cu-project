@@ -53,6 +53,8 @@ Same **design-before-visible** rule applies to **3.3.1 / 3.3.3** on non-seat flo
 
 **Systematic CU pass (2026-05-26):** full gap inventory in [`WCAG_4_1_2_CU_AUDIT.md`](./WCAG_4_1_2_CU_AUDIT.md) — CU vs dev-only vs acceptable exceptions; small fixes (chat send/close, seat teleport label, route-bar mute `aria-pressed`, videobook splash chapter button name, NPC bubble open-chat label). Tap-to-show-chrome **documented accepted**; globe pins **excluded** (dev-only).
 
+**Post-audit code regression (2026-06-22):** features landed after May audit — see [`WCAG_POST_AUDIT_REGRESSION.md`](./WCAG_POST_AUDIT_REGRESSION.md). Onboarding dialog trap, nav-tour trap + live step status (no background `inert` on tour — stream must stay interactive), saga placeholder label, venue-map footer/player arrow, bookmark detail backdrop.
+
 | Area | Fixes |
 |------|--------|
 | Search chips | `role="group"` + `aria-label`; chips keep `aria-pressed` + visible label; Explore quick action no longer misuses `aria-pressed` |
