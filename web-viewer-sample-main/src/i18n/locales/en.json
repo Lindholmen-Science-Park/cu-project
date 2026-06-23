@@ -83,10 +83,10 @@
       "shareText": "Open this link to apply my Goteverse settings:"
     },
     "import": {
-      "title": "Change settings",
-      "description": "Would you like to overwrite your current settings with the ones shared with you?",
-      "accept": "Use new settings",
-      "decline": "Keep my settings",
+      "title": "Your link includes data",
+      "description": "Do you want to override your current data with the shared data?",
+      "accept": "Yes, override",
+      "decline": "No, keep current data",
       "bookmarksImportNote": "This link may include saved places without preview photos. Accepting adds or updates those places and keeps your own bookmarks. Keeping your settings removes only places from this link that you had not saved before opening the link."
     },
     "visualSettings": "Visual settings",

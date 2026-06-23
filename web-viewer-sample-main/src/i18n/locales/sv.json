@@ -83,10 +83,10 @@
       "shareText": "Öppna den här länken för att använda mina Goteverse-inställningar:"
     },
     "import": {
-      "title": "Ändra inställningar",
-      "description": "Vill du skriva över dina nuvarande inställningar med de som delats med dig?",
-      "accept": "Använd nya inställningar",
-      "decline": "Behåll mina inställningar",
+      "title": "Din länk innehåller data",
+      "description": "Vill du skriva över dina nuvarande data med den delade datan?",
+      "accept": "Ja, skriv över",
+      "decline": "Nej, behåll nuvarande data",
       "bookmarksImportNote": "Länken kan innehålla sparade platser utan förhandsbilder. Om du accepterar läggs de till eller uppdateras och dina egna bokmärken behålls. Om du behåller dina inställningar tas endast platser från länken bort som du inte hade sparat innan du öppnade den."
     },
     "visualSettings": "Visuella inställningar",

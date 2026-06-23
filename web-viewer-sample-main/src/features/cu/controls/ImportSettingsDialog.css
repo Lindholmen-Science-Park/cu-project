@@ -1,121 +1,178 @@
+/*
+ * Import-settings landing — same brand frame as LoadingScreen / OnboardingOverlay
+ * (Dark Purple + lemon “A” arcs + EU footer). Card matches Figma 390×844 frame.
+ */
 .cu-import-settings-backdrop {
     position: fixed;
     inset: 0;
     z-index: 10070;
     display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px var(--page-edge-right) 24px var(--page-edge-left);
+    flex-direction: column;
     box-sizing: border-box;
-    background: var(--Dark-Purple, #351a84);
+    background-color: #351a84;
+    overflow: hidden;
+    color: #fff;
 }
 
-.cu-import-settings-dialog {
+/* Same row-1 fill as LoadingScreen — keeps the footer full viewport width. */
+.cu-import-settings-backdrop__spacer {
+    flex: 1 1 auto;
+    min-height: 0;
     width: 100%;
-    max-width: min(390px, var(--page-max-width-gutter));
-    padding: 24px 20px 28px;
+    pointer-events: none;
+}
+
+.cu-import-settings-backdrop__arcs {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    pointer-events: none;
+    user-select: none;
+}
+
+/* Full-width bottom lockup — match LoadingScreen / QuickLoadingOverlay. */
+.cu-import-settings-backdrop > .loading-footer {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 auto;
+    width: 100%;
+    align-self: stretch;
+}
+
+.cu-import-settings-backdrop .loading-footer__logos {
+    flex-wrap: nowrap;
+    justify-content: center;
+    width: 100%;
+    max-width: 390px;
+}
+
+/* Figma mobile — card 325×257 (hug), top 293px on 844; centered horizontally at all widths. */
+.cu-import-settings-dialog {
+    --import-design-h: 844;
+    position: absolute;
+    z-index: 1;
+    top: max(calc(293 / var(--import-design-h) * 100%), env(safe-area-inset-top, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: min(325px, calc(100vw - 64px));
+    padding: 24px;
     border-radius: 24px;
-    background: #fff;
+    background: #211740cc;
+    border: 1px solid #d8cfff4d;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: 0 4px 10px 0 #00000033;
     font-family: Lexend, system-ui, sans-serif;
-    color: var(--Dark-Purple, #351a84);
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
 }
 
-.cu-import-settings-header {
+.cu-import-settings-labels {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 16px;
-}
-
-.cu-import-settings-title-row {
-    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 10px;
-    min-width: 0;
-}
-
-.cu-import-settings-gear {
-    flex-shrink: 0;
-    color: var(--Dark-Purple, #351a84);
+    gap: 12px;
+    width: 100%;
+    max-width: 277px;
+    margin: 0 auto;
+    min-height: 81px;
 }
 
 .cu-import-settings-title {
     margin: 0;
-    font-size: 20px;
-    font-weight: 600;
-    letter-spacing: -0.03em;
+    width: 100%;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 24px;
+    font-weight: 500;
+    font-style: normal;
     line-height: 1.2;
-}
-
-.cu-import-settings-close {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    margin: -8px -8px 0 0;
-    padding: 0;
-    border: 2px solid var(--Dark-Purple, #351a84);
-    border-radius: 50%;
-    background: #fff;
-    color: var(--Dark-Purple, #351a84);
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.cu-import-settings-close:focus-visible {
-    outline: 2px solid var(--Dark-Purple, #351a84);
-    outline-offset: 2px;
+    letter-spacing: 0;
+    text-align: center;
+    color: var(--Lemon, #dcff7d);
 }
 
 .cu-import-settings-desc {
-    margin: 0 0 24px;
-    font-size: 16px;
-    font-weight: 500;
-    line-height: 1.45;
-    color: var(--Dark-Purple, #351a84);
-}
-
-.cu-import-settings-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+    margin: 0;
+    width: 100%;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+    font-style: normal;
+    line-height: 1.4;
+    letter-spacing: 0;
+    text-align: center;
+    color: var(--Off-white, #f6f6f6);
 }
 
 .cu-import-settings-btn {
-    display: flex;
+    display: inline-flex;
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    gap: 10px;
+    gap: 6px;
+    box-sizing: border-box;
     width: 100%;
-    min-height: 52px;
-    padding: 14px 20px;
-    border-radius: 16px;
-    font-family: inherit;
-    font-size: 16px;
-    font-weight: 600;
+    max-width: 277px;
+    height: 48px;
+    margin: 0 auto;
+    padding: 14px 16px;
+    border-radius: 32px;
+    font-family: Lexend, system-ui, sans-serif;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+}
+
+.cu-import-settings-btn__label {
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    font-style: normal;
+    line-height: 1.1;
+    letter-spacing: 0;
 }
 
 .cu-import-settings-btn-icon {
     flex-shrink: 0;
+    display: block;
 }
 
 .cu-import-settings-btn--primary {
     border: none;
-    background: var(--Dark-Purple, #351a84);
-    color: #fff;
+    background: var(--Off-white, #f6f6f6);
+    box-shadow: 0 2px 3px 0 #00000040;
+}
+
+.cu-import-settings-btn--primary .cu-import-settings-btn-icon {
+    width: 20px;
+    height: 20px;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-import-settings-btn--primary .cu-import-settings-btn__label {
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-import-settings-btn--secondary {
-    border: 2px solid var(--Dark-Purple, #351a84);
-    background: #fff;
-    color: var(--Dark-Purple, #351a84);
+    border: 1px solid #d8cfff4d;
+    background: #211740cc;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: 0 4px 10px 0 #00000033;
+}
+
+.cu-import-settings-btn--secondary .cu-import-settings-btn-icon {
+    width: 20px;
+    height: 20px;
+    color: var(--Lemon, #dcff7d);
+}
+
+.cu-import-settings-btn--secondary .cu-import-settings-btn__label {
+    color: var(--Off-white, #f6f6f6);
 }
 
 .cu-import-settings-btn:focus {
@@ -127,8 +184,22 @@
     outline-offset: 2px;
 }
 
+.cu-import-settings-btn--primary:hover {
+    background: #fafafa;
+}
+
+.cu-import-settings-btn--secondary:hover {
+    background: rgba(33, 23, 64, 0.92);
+}
+
 @media (prefers-reduced-motion: reduce) {
     .cu-import-settings-btn {
         transition: none;
+    }
+}
+
+@media (max-height: 520px) {
+    .cu-import-settings-dialog {
+        top: max(16px, env(safe-area-inset-top, 0px));
     }
 }

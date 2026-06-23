@@ -1,35 +1,20 @@
 import React, { useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { SettingsBundleV1 } from '../../../services/settingsBundle';
+import decorativeArcsUrl from '@icons/loading/decorativeArcs.svg';
+import LoadingFooter from '../../streaming/components/loading/LoadingFooter';
+import { useCuModalBackgroundInert } from '../hooks/useCuModalBackgroundInert';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import './ImportSettingsDialog.css';
 
-function SettingsGearIcon(props: React.SVGProps<SVGSVGElement>) {
-    return (
-        <svg width={22} height={22} viewBox="0 0 24 24" fill="none" aria-hidden {...props}>
-            <path
-                d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"
-                stroke="currentColor"
-                strokeWidth="1.75"
-            />
-            <path
-                d="M19.4 13.5a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.36 1H21a2 2 0 1 1 0 4h-.09c-.59 0-1.1.4-1.36 1Z"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-            />
-        </svg>
-    );
-}
-
 function CheckIcon(props: React.SVGProps<SVGSVGElement>) {
     return (
-        <svg width={20} height={20} viewBox="0 0 24 24" fill="none" aria-hidden {...props}>
+        <svg width={20} height={20} viewBox="0 0 20 20" fill="none" aria-hidden {...props}>
             <path
-                d="M20 6 9 17l-5-5"
+                d="M16.67 5.83 8.13 14.38l-3.8-3.8"
                 stroke="currentColor"
-                strokeWidth="2.25"
+                strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
             />
@@ -39,11 +24,11 @@ function CheckIcon(props: React.SVGProps<SVGSVGElement>) {
 
 function CloseXIcon(props: React.SVGProps<SVGSVGElement>) {
     return (
-        <svg width={20} height={20} viewBox="0 0 24 24" fill="none" aria-hidden {...props}>
+        <svg width={20} height={20} viewBox="0 0 20 20" fill="none" aria-hidden {...props}>
             <path
-                d="M18 6 6 18M6 6l12 12"
+                d="M14 6 6 14M6 6l8 8"
                 stroke="currentColor"
-                strokeWidth="2.25"
+                strokeWidth="1.75"
                 strokeLinecap="round"
             />
         </svg>
@@ -65,6 +50,7 @@ const ImportSettingsDialog: React.FC<ImportSettingsDialogProps> = ({
     const { t } = useTranslation();
     const bookmarksNoteId = useId();
     const dialogRef = useRef<HTMLDivElement>(null);
+    useCuModalBackgroundInert(true);
     useModalAccessibility(dialogRef, { enabled: true });
 
     useEffect(() => {
@@ -75,8 +61,16 @@ const ImportSettingsDialog: React.FC<ImportSettingsDialogProps> = ({
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [onDecline]);
 
-    return (
+    return createPortal(
         <div className="cu-import-settings-backdrop" role="presentation">
+            <img
+                className="cu-import-settings-backdrop__arcs"
+                src={decorativeArcsUrl}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+            />
+            <div className="cu-import-settings-backdrop__spacer" aria-hidden="true" />
             <div
                 ref={dialogRef}
                 className="cu-import-settings-dialog"
@@ -89,50 +83,39 @@ const ImportSettingsDialog: React.FC<ImportSettingsDialogProps> = ({
                         : 'cu-import-settings-desc'
                 }
             >
-                <header className="cu-import-settings-header">
-                    <div className="cu-import-settings-title-row">
-                        <SettingsGearIcon className="cu-import-settings-gear" />
-                        <h2 id="cu-import-settings-title" className="cu-import-settings-title">
-                            {t('settings.import.title')}
-                        </h2>
-                    </div>
-                    <button
-                        type="button"
-                        className="cu-import-settings-close"
-                        onClick={onDecline}
-                        aria-label={t('common.close')}
-                    >
-                        <CloseXIcon />
-                    </button>
-                </header>
-                <p id="cu-import-settings-desc" className="cu-import-settings-desc">
-                    {t('settings.import.description')}
-                </p>
+                <div className="cu-import-settings-labels">
+                    <h2 id="cu-import-settings-title" className="cu-import-settings-title">
+                        {t('settings.import.title')}
+                    </h2>
+                    <p id="cu-import-settings-desc" className="cu-import-settings-desc">
+                        {t('settings.import.description')}
+                    </p>
+                </div>
                 {shareIncludesBookmarks ? (
                     <p id={bookmarksNoteId} className="sr-only">
                         {t('settings.import.bookmarksImportNote')}
                     </p>
                 ) : null}
-                <div className="cu-import-settings-actions">
-                    <button
-                        type="button"
-                        className="cu-import-settings-btn cu-import-settings-btn--primary"
-                        onClick={onAccept}
-                    >
-                        <CheckIcon className="cu-import-settings-btn-icon" />
-                        <span>{t('settings.import.accept')}</span>
-                    </button>
-                    <button
-                        type="button"
-                        className="cu-import-settings-btn cu-import-settings-btn--secondary"
-                        onClick={onDecline}
-                    >
-                        <CloseXIcon className="cu-import-settings-btn-icon" />
-                        <span>{t('settings.import.decline')}</span>
-                    </button>
-                </div>
+                <button
+                    type="button"
+                    className="cu-import-settings-btn cu-import-settings-btn--primary"
+                    onClick={onAccept}
+                >
+                    <CheckIcon className="cu-import-settings-btn-icon" />
+                    <span className="cu-import-settings-btn__label">{t('settings.import.accept')}</span>
+                </button>
+                <button
+                    type="button"
+                    className="cu-import-settings-btn cu-import-settings-btn--secondary"
+                    onClick={onDecline}
+                >
+                    <CloseXIcon className="cu-import-settings-btn-icon" />
+                    <span className="cu-import-settings-btn__label">{t('settings.import.decline')}</span>
+                </button>
             </div>
-        </div>
+            <LoadingFooter />
+        </div>,
+        document.body,
     );
 };
 

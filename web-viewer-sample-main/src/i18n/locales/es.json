@@ -83,10 +83,10 @@
       "shareText": "Abre este enlace para aplicar mis ajustes de Goteverse:"
     },
     "import": {
-      "title": "Cambiar ajustes",
-      "description": "¿Quieres sobrescribir tu configuración actual con la que se compartió contigo?",
-      "accept": "Usar nuevos ajustes",
-      "decline": "Mantener mis ajustes",
+      "title": "Tu enlace incluye datos",
+      "description": "¿Quieres sobrescribir tus datos actuales con los datos compartidos?",
+      "accept": "Sí, sobrescribir",
+      "decline": "No, mantener datos actuales",
       "bookmarksImportNote": "Este enlace puede incluir lugares guardados sin miniatura. Al aceptar, se añaden o actualizan y se conservan tus marcadores. Si mantienes tus ajustes, solo se quitan los lugares de este enlace que no habías guardado antes de abrirlo."
     },
     "visualSettings": "Ajustes visuales",

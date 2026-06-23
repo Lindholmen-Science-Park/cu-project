@@ -58,13 +58,15 @@ Bookmarks panel footer opens the same `ExportShareModal` with `variant="bookmark
 ## Import dialog
 
 - Shown when `peekSettingsBundleFromUrl` succeeds (`CuViewLayer` → `ImportSettingsDialog`).
+- **Landing UI** — full-viewport brand frame (same as `LoadingScreen` / phase-1 onboarding): Dark Purple + `decorativeArcs.svg` + `LoadingFooter`; portaled to `document.body`. Glass card (`#211740CC`, blur, lemon title, off-white body) centered horizontally; Figma copy via `settings.import.*` (`"Your link includes data"`, `"Yes, override"` / `"No, keep current data"`). No corner close — dismiss via **Escape** or decline button. Blocks onboarding / saga welcome / nav tour while open (`settingsImportBundle != null` in `CuViewLayer`).
+- **Styles** — `ImportSettingsDialog.css` (card 325px max, label block 277px, 48px pill buttons).
 - **Accept**: `CuUiPrefsContext.applyFromBundle` + `AppUIContext.syncOnboardingFromStoredPrefs` (reconcile phase 1/2 visibility from imported prefs); world via `pendingWorldAfterImport`.
 - **Decline**: `CuUiPrefsContext.rehydrateFromStorage()` (keep saved `goteverse.cu.userPrefs.v1` — no factory reset) + `removeLinkOnlyBookmarks`; Kit world left unchanged (world state sync / current session). Onboarding follows stored prefs (`onboardingCompleted` / `languageEverConfirmed`).
 - `aria-describedby` includes `settings.import.bookmarksImportNote` when bundle has `bookmarks`.
 
 ## WCAG
 
-Follow `wcag-accessibility.mdc`: `useModalAccessibility`, stacked export modal (`inert` + disabled settings trap), listbox expiry dropdown, `role="status"` on copy, 44px checkbox row, tablist arrow keys on settings pills, `.sr-only` hints (bookmarks/thumbnails).
+Follow `wcag-accessibility.mdc`: import landing uses `useModalAccessibility` + `useCuModalBackgroundInert(true)`; stacked export modal (`inert` + disabled settings trap), listbox expiry dropdown, `role="status"` on copy, 44px checkbox row, tablist arrow keys on settings pills, `.sr-only` hints (bookmarks/thumbnails).
 
 ## Deferred
 
