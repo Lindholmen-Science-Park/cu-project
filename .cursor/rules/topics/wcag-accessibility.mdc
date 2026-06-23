@@ -53,7 +53,9 @@ Run through this **before** writing the code, not after:
 | Modal: focus restore + Tab trap | `useModalAccessibility` in `features/streaming/hooks/useModalAccessibility.ts` (wraps `useFocusRestore` + `useFocusTrap`) — Settings/People/Controls menu, PoiInfoCard, videobook overlays, restroom/quiet-zone/map-marker sheets, directions panel, seat dock |
 | Focus trap only (no restore) | `useFocusTrap` in `features/streaming/hooks/useFocusTrap.ts` — **only wraps Tab when focus is already inside the container** (never pull focus in from behind) |
 | Immersive chrome while keyboard-focused | `useControlsAutoHide` in `features/streaming/hooks/useControlsAutoHide.ts` |
-| Focus-not-obscured scroll margin | `:focus-visible { scroll-margin: 8px; }` in `src/app/index.css` (WCAG 2.4.11) |
+| Focus-not-obscured scroll margin | `:focus-visible { scroll-margin: … }` in `src/app/index.css` (WCAG 2.4.11) |
+| Focus vs selection (fill vs ring) | See **§9** — dropdowns `--selected` (fill) vs `--active`/`:focus-visible` (ring); tabs/chips/toggles use fill or underline for value state, outline for focus only |
+| Label in Name (2.5.3) | `common.labelInName` — visible word(s) first, then action/context; see **§10** |
 | Async status / toast announcements | `role="status"` + `aria-live="polite"` — `TriggerZoneToast`, `ControlsMenu` AI bubble, `AvatarChatOverlay` typing, loading overlays |
 | Slider with `aria-valuetext` | `features/cu/controls/SettingsPanel.tsx` (text size, environment volume) |
 | Push-to-talk + click-to-toggle voice button | `features/cu/hooks/useVoiceSearch.ts` |
@@ -231,12 +233,78 @@ If your element has `transition: background-color 0.25s ease` and you write a `:
 - Find my seat CU sheet: `Escape` closes sheet (see patterns table); open section/row/seat listboxes consume `Escape` first.
 - Full CU keyboard pass across all screens still open — see `WCAG_FURTHER_ROUNDS.md`.
 
-**Code / i18n touched (Jun 2026 reflow + landmarks)**
+**Code / i18n touched (Jun 2026 reflow + landmarks + 2.5.3)**
 - CSS: `PeoplePanel.css`, `SettingsPanel.css`, `CUControls.css`
-- Components: `CuTimeOfDaySlider.tsx`, `CuCameraHeightSlider.tsx`, `RangeTrackWithIcons` consumers, `SeatNavigateWidget.tsx`, `CUControls.tsx`, `PoiInfoCard.tsx`
-- i18n: `controls.appChromeNav` (EN/SV/FR/ES)
+- Components: `CuTimeOfDaySlider.tsx`, `CuCameraHeightSlider.tsx`, `RangeTrackWithIcons` consumers, `SeatNavigateWidget.tsx`, `CUControls.tsx`, `PoiInfoCard.tsx`, `SettingsSwitch.tsx`, `EventDropdown.tsx`, `ControlsMenu.tsx`, `VideoBookPlayer.tsx`, `VideoBookOverlay.tsx`
+- i18n: `controls.appChromeNav`, `common.labelInName` (EN/SV/FR/ES)
 
-**Tracking docs:** `WCAG_FURTHER_ROUNDS.md` (Round D completed), `WCAG_POST_AUDIT_REGRESSION.md` (Jun 2026 entry), checklist CSV rows 1.3.1, 1.3.2, 1.4.10, 2.1.1.
+**Tracking docs:** `WCAG_FURTHER_ROUNDS.md` (Round D completed), `WCAG_POST_AUDIT_REGRESSION.md` (Jun 2026 entry), checklist CSV rows 1.3.1, 1.3.2, 1.4.10, 2.1.1, 2.4.7, 2.4.11, 2.4.12, 2.5.3.
+
+### 9. Focus vs selection + focus not obscured (2.4.7, 2.4.11, 2.4.12, 1.4.1)
+
+**Checklist status:** **2.4.7 Yes**, **2.4.11 Yes** (AA), **2.4.12 Yes** (AAA — enhanced; Jun 2026 team confirmation).
+
+**AA vs AAA ([2.4.11 Minimum](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html) vs [2.4.12 Enhanced](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-enhanced.html))**
+- **2.4.11 (AA):** at least **some** of the focused control must remain visible (not fully hidden by sticky UI).
+- **2.4.12 (AAA):** **no part** of the focused control may be hidden by author-created content.
+- **Project intent:** focused item stays visible — **scroll to focus**, do **not** auto-hide chrome while a control inside it has focus, keep foreground modals/sheets above obscuring layers.
+
+Two layers — do not conflate **focus** vs **selection**:
+
+| Layer | Meaning | Typical CU visual |
+|-------|---------|-------------------|
+| **Focus** | Keyboard position (Tab / arrows) | **Outline / ring only** — global `:focus-visible` in `index.css` + local 2px purple rings on Settings, dropdowns, chips, seat sheet, etc. |
+| **Selection / pressed** | Current value or mode | **Fill, underline, or sliding pill** — not the focus ring |
+
+**Where we use fill for selection**
+- Dropdown list `--selected` (language, seat section/row/seat, event, export expiry)
+- Settings anchor pills `--active` (General / 3D world)
+- Season / weather `.active` + `aria-pressed`; World 3D icon `--active`
+- Search chips `--pressed`; Controls menu action `--pressed` (lemon)
+- Media mute/CC when on; settings switch sliding segment
+
+**Where selection is not full control fill**
+- Find my seat mode tabs — purple **underline** + text weight
+- Sliders — **thumb position**; toggles — **pill slides** inside track
+- Closed dropdown trigger — shows value as **text in field** (selection visible in list)
+
+**Dropdown keyboard pattern (reference)**
+- Focused, not selected → light tint + **inset ring** (`--active` / `:focus-visible:not(--selected)`)
+- Selected → **dark purple fill** (`--selected`)
+- Selected + focused → fill + **white inset ring** (`--selected:focus-visible`)
+
+**2.4.11 / 2.4.12 — keep focused control visible (scroll, don’t hide)**
+
+| Mechanism | Where | What it does |
+|-----------|--------|----------------|
+| **`scroll-margin` on `:focus-visible`** | `index.css` | Browser scrolls focused control into view with safe-area inset padding |
+| **`scrollIntoView`** | `SettingsPanel.tsx` (anchor sections), `SeatChoiceDropdown.tsx` (active list option `block: 'nearest'`) | Explicit scroll when navigating long panels / open lists |
+| **`scroll-margin-top` on anchor sections** | `SettingsPanel.css` | Section headings not flush under sticky Settings header when jumped-to |
+| **Foreground modals / sheets** | `useModalAccessibility`, bottom sheets | Focus trap in topmost layer — focus not behind another panel |
+| **No hide-while-focused** | `useControlsAutoHide` (360° / spatial / videobook) | Media transport chrome stays visible while focus is inside it |
+| **No author focus suppression** | CU panels generally | Do not `visibility:hidden` / `opacity:0` focused controls; auto-hide CU hamburger row is not tied to focus loss |
+
+**Re-check** when adding sticky footers (e.g. Settings export frost), new bottom sheets, or fixed headers — Tab through and confirm the **entire** focused control remains visible (AAA).
+
+**1.4.1:** selection states pair color with icon, border, underline, label, or `aria-pressed` — not hue alone.
+
+### 10. Label in Name (2.5.3)
+
+**Checklist status: Yes** (Jun 2026). [WCAG 2.5.3](https://www.w3.org/WAI/WCAG21/Understanding/label-in-name.html): when a control has **visible text**, the **accessible name** must **contain** that text (normalized). Prefer the visible word(s) **at the start** of the name for speech/voice control.
+
+**Shared i18n pattern:** `common.labelInName` → `"{{visible}}, {{name}}"` — use whenever `aria-label` extends (not replaces) visible button/chip text.
+
+| Control | Visible | Accessible name |
+|---------|---------|-----------------|
+| Controls menu search | Placeholder `searchPlaceholder` | Same string as `aria-label` |
+| View toggle (chrome) | Explore / Overview | `labelInName(visible, enterExploreView \| enterOverview)` |
+| Theme switch | Dark / Light segment | `labelInName(selected segment, themeAppearance)` |
+| Event dropdown trigger | Label + selected value | `aria-labelledby` on label id **and** value span id |
+| Menu action tiles | Title + subtitle | Existing `*Description` keys (title at start) |
+| Video Book floating chips | Chapters / Player | `labelInName(chaptersLabel, openChapters)` etc. |
+| Icon-only (hamburger, close, mic) | — | Criterion N/A (no visible text label) |
+
+**Do not:** set `aria-label` to a **different** phrase than visible text without including the visible words; hide the only visible label with `aria-hidden` while overriding the name.
 
 ## Localization & TTS cross-references
 

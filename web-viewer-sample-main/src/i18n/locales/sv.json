@@ -18,7 +18,8 @@
     "on": "PÅ",
     "listen": "Lyssna",
     "stopListening": "Sluta lyssna",
-    "mediaSeekPosition": "{{current}} av {{total}}"
+    "mediaSeekPosition": "{{current}} av {{total}}",
+    "labelInName": "{{visible}}, {{name}}"
   },
   "onboarding": {
     "ariaLabel": "Välkomstintroduktion",

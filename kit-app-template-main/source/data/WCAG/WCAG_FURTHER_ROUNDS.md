@@ -24,14 +24,16 @@ Companion to `Checklist.WCAG2.2(WCAG 2.csv`. Tracks what is **done in code** vs 
 - Pin-only map markers: min 44×44 px hit area
 - Checklist CSV + `wcag-accessibility.mdc` comments updated
 
-### Checklist: **Yes** (12)
+### Checklist: **Yes** (13)
 
-2.1.2, 2.4.1, 2.4.2, 2.4.7, 3.1.1 — plus team-confirmed Mar 2026:
+2.1.2, 2.4.1, 2.4.2, 2.4.7, 3.1.1 — plus team-confirmed Mar–Jun 2026:
 
 - **1.4.1** Use of color — May 2026 Younite + Kokokaka audit: interactive state/function not conveyed by color alone (labels, icons, `aria-pressed`, switch glyphs, borders)
 - **1.4.2** Audio control — CU media mute/volume (QA pass)
 - **1.4.10** Reflow — Jun 2026: CU panels at 320×568; fluid sliders + season row stack; tick crowding accepted pending design (see Round D)
 - **2.1.4** Character key shortcuts — no single-key shortcuts without modifier in CU (QA pass)
+- **2.4.11** Focus not obscured (minimum) — Jun 2026: scroll-margin + scrollIntoView + modal layering; CU Tab QA
+- **2.4.12** Focus not obscured (enhanced, AAA) — Jun 2026: scroll-to-focus; no hide-while-focused on media chrome; team QA on CU panels
 - **2.2.2** Pause, stop, hide — players + dismissible toasts (QA pass)
 - **2.3.1** Three flashes — no flashing in current build; **re-verify** when adding lights/VFX/effects
 - **2.5.2** Pointer cancellation — buttons: drag off control does not fire; sliders: native `type="range"` live adjust (QA pass)
@@ -73,11 +75,12 @@ Same **design-before-visible** rule applies to **3.3.1 / 3.3.3** on non-seat flo
 
 ### Round D — Reflow + CU landmarks (Jun 2026)
 
-**Criteria:** 1.4.10 **Yes**; 1.3.1 / 1.3.2 / 2.1.1 **Partial** (comments updated).
+**Criteria:** 1.4.10 **Yes**; 2.4.7 / **2.4.11 / 2.4.12 Yes**; 1.3.1 / 1.3.2 / 2.1.1 **Partial** (comments updated).
 
 | Area | Change |
 |------|--------|
 | **Reflow (1.4.10)** | Fluid slider rails (`SettingsPanel.css`, `PeoplePanel.css`); season/weather row stacks at ≤360px; Quick settings ticks in `.cu-time-slider-track-column` (`CuTimeOfDaySlider`, `CuCameraHeightSlider`). Checklist **Yes**; detail in `wcag-accessibility.mdc` §7. |
+| **Focus vs selection (2.4.7 / 2.4.11 / 2.4.12)** | Ring = keyboard focus; fill/underline/pill = selected value. **Obscured focus:** `scroll-margin`, `scrollIntoView`, modal frontmost layer, `useControlsAutoHide` (media). Documented in `wcag-accessibility.mdc` §9. Team sign-off Jun 2026. |
 | **Accepted pending design** | Crowded time-of-day ticks (`08h00`); overlapping camera-height ticks in Quick settings at 320px. Compact `08h` labels **reverted** — do not re-ship without design. |
 | **Landmarks (1.3.1)** | `CUControls.tsx` — `<nav class="cu-controls-chrome-nav">` + `controls.appChromeNav` i18n; `PoiInfoCard.tsx` — `aria-labelledby` on region sheet. |
 | **Find my seat keyboard (2.1.1)** | `SeatNavigateWidget.tsx` — capture-phase `Escape` → `requestClose()`; defers to open seat listboxes; `stopImmediatePropagation()`. |

@@ -20,13 +20,28 @@ const SettingsSwitch: React.FC<SettingsSwitchProps> = ({
         : rich
           ? 'cu-settings-switch-seg cu-settings-switch-seg--rich'
           : 'cu-settings-switch-seg';
+    const offLabel = t('common.off');
+    const onLabel = t('common.on');
+    const darkLabel = t('settings.dark');
+    const lightLabel = t('settings.light');
+    const visibleSegmentLabel =
+        variant === 'theme'
+            ? checked
+                ? lightLabel
+                : darkLabel
+            : checked
+              ? onLabel
+              : offLabel;
+    const accessibleName = hideSegmentLabels
+        ? label
+        : t('common.labelInName', { visible: visibleSegmentLabel, name: label });
     return (
         <button
             type="button"
             id={id}
             role="switch"
             aria-checked={checked}
-            aria-label={label}
+            aria-label={accessibleName}
             className={[
                 'cu-settings-switch',
                 variant === 'theme' && 'cu-settings-switch--theme',
@@ -39,10 +54,10 @@ const SettingsSwitch: React.FC<SettingsSwitchProps> = ({
         >
             <span className="cu-settings-switch-highlight" aria-hidden="true" />
             <span className={segClass} aria-hidden="true">
-                {hideSegmentLabels ? '\u00A0' : leftContent ?? t('common.off')}
+                {hideSegmentLabels ? '\u00A0' : leftContent ?? offLabel}
             </span>
             <span className={segClass} aria-hidden="true">
-                {hideSegmentLabels ? '\u00A0' : rightContent ?? t('common.on')}
+                {hideSegmentLabels ? '\u00A0' : rightContent ?? onLabel}
             </span>
         </button>
     );

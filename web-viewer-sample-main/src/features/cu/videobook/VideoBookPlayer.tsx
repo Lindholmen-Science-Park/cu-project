@@ -690,8 +690,14 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                         type="button"
                         className="vbook-floating-btn vbook-floating-btn--videobook vbook-floating-btn--videobook-inline"
                         onClick={(e) => { e.stopPropagation(); onBack(); }}
-                        aria-label={t('videobook.openChapters')}
-                        title={t('videobook.openChapters')}
+                        aria-label={t('common.labelInName', {
+                            visible: t('videobook.chaptersLabel', 'Chapters'),
+                            name: t('videobook.openChapters'),
+                        })}
+                        title={t('common.labelInName', {
+                            visible: t('videobook.chaptersLabel', 'Chapters'),
+                            name: t('videobook.openChapters'),
+                        })}
                     >
                         <VideoBookFloatingChipIcon />
                         <span className="vbook-floating-btn-label" aria-hidden="true">

@@ -221,8 +221,14 @@ const VideoBookOverlayInner: React.FC = () => {
                             e.stopPropagation();
                             goSplashToMenu();
                         }}
-                        aria-label={t('videobook.openChapters')}
-                        title={t('videobook.openChapters')}
+                        aria-label={t('common.labelInName', {
+                            visible: t('videobook.chaptersLabel', 'Chapters'),
+                            name: t('videobook.openChapters'),
+                        })}
+                        title={t('common.labelInName', {
+                            visible: t('videobook.chaptersLabel', 'Chapters'),
+                            name: t('videobook.openChapters'),
+                        })}
                     >
                         <VideoBookFloatingChipIcon />
                         <span className="vbook-floating-btn-label" aria-hidden="true">
@@ -292,8 +298,14 @@ const VideoBookOverlayInner: React.FC = () => {
                         e.stopPropagation();
                         handleMenuBackToVideo();
                     }}
-                    aria-label={t('videobook.backToVideo', 'Back to video')}
-                    title={t('videobook.backToVideo', 'Back to video')}
+                    aria-label={t('common.labelInName', {
+                        visible: t('videobook.backToVideoLabel', 'Player'),
+                        name: t('videobook.backToVideo', 'Back to video'),
+                    })}
+                    title={t('common.labelInName', {
+                        visible: t('videobook.backToVideoLabel', 'Player'),
+                        name: t('videobook.backToVideo', 'Back to video'),
+                    })}
                 >
                     <VideoBookFloatingBackToVideoIcon />
                     <span className="vbook-floating-btn-label" aria-hidden="true">

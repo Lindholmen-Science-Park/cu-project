@@ -43,6 +43,7 @@ const EventDropdown: React.FC<EventDropdownProps> = ({ labelId }) => {
     const reactId = useId();
     const listId = `cu-quick-event-listbox-${reactId}`;
     const triggerId = `cu-quick-event-trigger-${reactId}`;
+    const triggerValueId = `cu-quick-event-value-${reactId}`;
     const optionId = (id: string) => `cu-quick-event-opt-${reactId}-${id}`;
 
     const selectedIdx = Math.max(0, QUICK_SETTINGS_EVENT_IDS.indexOf(value));
@@ -188,7 +189,7 @@ const EventDropdown: React.FC<EventDropdownProps> = ({ labelId }) => {
                     className="cu-lang-dropdown-trigger"
                     tabIndex={0}
                     aria-label={labelId ? undefined : triggerAriaLabel}
-                    aria-labelledby={labelId}
+                    aria-labelledby={labelId ? `${labelId} ${triggerValueId}` : undefined}
                     aria-haspopup="listbox"
                     aria-expanded={open}
                     aria-controls={open ? listId : undefined}
@@ -198,7 +199,9 @@ const EventDropdown: React.FC<EventDropdownProps> = ({ labelId }) => {
                     <span className="cu-lang-dropdown-trigger-main">
                         <SettingsEventCalendarIcon />
                         <span className="cu-lang-dropdown-value-row cu-event-dropdown-value-row">
-                            <span className="cu-lang-dropdown-value">{triggerDisplayLabel}</span>
+                            <span className="cu-lang-dropdown-value" id={triggerValueId}>
+                                {triggerDisplayLabel}
+                            </span>
                         </span>
                     </span>
                     <SettingsLangCaretIcon open={open} />

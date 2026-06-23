@@ -17,6 +17,7 @@
 | **CU chrome landmark** | `CUControls.tsx`, `CUControls.css`, i18n | `<nav aria-label={controls.appChromeNav}>` around hamburger / people / view toggle. |
 | **POI sheet region label** | `PoiInfoCard.tsx` | `aria-labelledby="cu-poi-info-card-title"`. |
 | **Find my seat Escape** | `SeatNavigateWidget.tsx` | Capture-phase `Escape` → `requestClose()`; skips open listbox; `stopImmediatePropagation()`. |
+| **Focus vs selection / not obscured (2.4.7 / 2.4.11 / 2.4.12)** | `index.css`, dropdown/chip CSS, `SettingsPanel.tsx`, `SeatChoiceDropdown.tsx`, `useControlsAutoHide.ts` | Scroll-to-focus; no hide while focused (media); checklist **Yes** Jun 2026 — see `wcag-accessibility.mdc` §9. |
 
 **QA (320×568):** Quick settings, Settings, Find my seat — no horizontal clip. Tick label crowding/overlap accepted pending design.
 

@@ -220,6 +220,17 @@ const CUControls: React.FC = () => {
         setMode('dev');
     };
 
+    const viewToggleAccessibleName =
+        env.currentCamera === 'bird_eye'
+            ? t('common.labelInName', {
+                  visible: t('controls.explore'),
+                  name: t('controls.enterExploreView'),
+              })
+            : t('common.labelInName', {
+                  visible: t('controls.viewToggleOverview'),
+                  name: t('controls.enterOverview'),
+              });
+
     return (
         <div className={`cu-controls${appUI.streamNavOverlayActive ? ' cu-controls--seat-route-embed' : ''}`}>
             {/* Persistent chrome only — modals/panels stay outside this landmark nav */}
@@ -255,12 +266,8 @@ const CUControls: React.FC = () => {
                                 : 'cu-view-toggle-btn'
                         }
                         onClick={handleViewToggle}
-                        title={env.currentCamera === 'bird_eye'
-                            ? t('controls.enterExploreView')
-                            : t('controls.enterOverview')}
-                        aria-label={env.currentCamera === 'bird_eye'
-                            ? t('controls.enterExploreView')
-                            : t('controls.enterOverview')}
+                        title={viewToggleAccessibleName}
+                        aria-label={viewToggleAccessibleName}
                         aria-pressed={env.currentCamera !== 'bird_eye'}
                     >
                         {env.currentCamera === 'bird_eye' ? (

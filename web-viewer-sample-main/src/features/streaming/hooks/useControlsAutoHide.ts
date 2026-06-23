@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FocusEvent, type RefObje
 
 /**
  * Auto-hide media chrome (360° / spatial / videobook) after idle, but keep it visible
- * while any control inside `chromeRootRef` has keyboard focus (WCAG 2.4.7).
+ * while any control inside `chromeRootRef` has keyboard focus (WCAG 2.4.7 / 2.4.12 — do not hide focused controls).
  */
 export function useControlsAutoHide(hideAfterMs: number): {
     showControls: boolean;
