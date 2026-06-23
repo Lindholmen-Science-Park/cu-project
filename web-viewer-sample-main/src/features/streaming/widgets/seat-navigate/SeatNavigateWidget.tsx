@@ -135,6 +135,20 @@ const SeatNavigateWidget: React.FC = () => {
     const cuSeatPanelVisible = isCu && seatSheetForeground;
     useModalAccessibility(seatDockRef, { enabled: cuSeatPanelVisible });
 
+    // WCAG 2.1.1 — Escape closes the dialog; defer to open seat dropdowns first.
+    useEffect(() => {
+        if (!cuSeatPanelVisible) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape') return;
+            const dock = seatDockRef.current;
+            if (dock?.querySelector('[aria-haspopup="listbox"][aria-expanded="true"]')) return;
+            e.stopImmediatePropagation();
+            requestClose();
+        };
+        window.addEventListener('keydown', onKeyDown, true);
+        return () => window.removeEventListener('keydown', onKeyDown, true);
+    }, [cuSeatPanelVisible, requestClose]);
+
     // When opened over Search/Controls menu, move focus into the sheet (menu is `inert` behind it).
     useEffect(() => {
         if (!cuSeatPanelVisible) return;

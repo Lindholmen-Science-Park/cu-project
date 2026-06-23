@@ -138,6 +138,7 @@
   },
   "controls": {
     "openControls": "Open controls",
+    "appChromeNav": "Viewer toolbar",
     "peopleGroups": "People / Groups",
     "controls": "Controls",
     "quickActions": "Quick actions",

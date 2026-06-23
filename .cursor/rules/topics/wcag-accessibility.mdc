@@ -49,6 +49,7 @@ Run through this **before** writing the code, not after:
 | Venue map + bookmark POI sheets | `VenueMapPoiSheet.tsx`, `BookmarkDetailSheet.tsx` — backdrop dismiss `<button>`, `useModalAccessibility` |
 | Tabbed settings panel (all tabs in Tab order; Arrow Left/Right optional) | `features/cu/controls/SettingsPanel.tsx` |
 | Stacked modal: foreground sheet + `inert` background | `useSeatSheetForeground` + `inert` on Controls menu / Settings / People when Find my seat sheet is open (`SeatNavigateWidget`, `ControlsMenu.tsx`, etc.) |
+| Find my seat sheet Escape | `SeatNavigateWidget.tsx` — capture-phase `keydown` on `Escape` → `requestClose()`; skips when a seat dropdown listbox is open (`aria-expanded="true"`); `stopImmediatePropagation()` so background panels do not also close |
 | Modal: focus restore + Tab trap | `useModalAccessibility` in `features/streaming/hooks/useModalAccessibility.ts` (wraps `useFocusRestore` + `useFocusTrap`) — Settings/People/Controls menu, PoiInfoCard, videobook overlays, restroom/quiet-zone/map-marker sheets, directions panel, seat dock |
 | Focus trap only (no restore) | `useFocusTrap` in `features/streaming/hooks/useFocusTrap.ts` — **only wraps Tab when focus is already inside the container** (never pull focus in from behind) |
 | Immersive chrome while keyboard-focused | `useControlsAutoHide` in `features/streaming/hooks/useControlsAutoHide.ts` |
@@ -68,6 +69,26 @@ Run through this **before** writing the code, not after:
 | Avatar chat status announcements (`aria-live="polite"`) | `AvatarChatOverlay.tsx` — `.sr-only` `role="status"`; announces new assistant messages + typing (WCAG 4.1.3) |
 | Loading status with `aria-live="polite"` + `sr-only` text | `app/App.tsx` |
 | Document `<html lang>` and `<title>` synced to i18n | `i18n/index.ts` |
+| CU persistent chrome landmark | `CUControls.tsx` — `<nav class="cu-controls-chrome-nav" aria-label={t('controls.appChromeNav')}>` wraps hamburger / people / view toggle only; modals stay **outside** the nav |
+| Named `role="region"` blocks | See **Region registry** below — each region must have a unique `aria-labelledby` (or `aria-label`) |
+
+### Region registry (CU + shared sheets)
+
+Use this when adding a new `role="region"`. Prefer `aria-labelledby` pointing at a visible heading; keep ids unique per mount.
+
+| Location | Element / id | Label source |
+|----------|----------------|--------------|
+| `StreamOnlyWindow.tsx` | `<main id="main-content">` | `aria-label={t('app.mainLandmark')}` |
+| `ControlsMenu.tsx` | `.cu-controls-search-panel` | `#cu-controls-search-panel-heading` |
+| `SettingsPanel.tsx` | `#cu-settings-about-content` | `#cu-settings-grp-about` |
+| `PoiInfoCard.tsx` | `.cu-poi-info-card__sheet` | `#cu-poi-info-card-title` (dialog root uses same id) |
+| `RestroomWidget.tsx` | route detail sheet | `#cu-restroom-sheet-title` |
+| `QuietZoneWidget.tsx` | route detail sheet | `#cu-quiet-sheet-title` |
+| `MapMarkerPoiSheet.tsx` | bird-eye POI sheet | `#cu-map-marker-sheet-title` |
+| `CameraDataTimelineBar.tsx` | dev timeline panel | dynamic `aria-label` (not CU) |
+| `CuBottomSheet.tsx` | Find my seat sheet root | `aria-labelledby` on title (dialog, not region) |
+
+POI/bookmark detail sheets use `role="dialog"` on the sheet root (`BookmarkDetailSheet`, `VenueMapPoiSheet`) — not `region`.
 
 ## Foundation in `src/app/index.css`
 
@@ -171,6 +192,51 @@ If your element has `transition: background-color 0.25s ease` and you write a `:
 ### 6. `useCuModalBackgroundInert` on stream-interactive overlays breaks pointer input
 
 `useCuModalBackgroundInert` sets `inert` on `#main-div`, which **contains `#remote-video`**. Any overlay that must receive **drag-to-look** or stream clicks (nav tour look/move/interact steps) must **not** call this hook on the tour — use `useModalAccessibility` for Tab/focus only. The nav tour overlay already uses `pointer-events: none` on the full-screen wrapper so drags pass through; `inert` on `#main-div` still blocks them. Reference: `NavTourOverlay.tsx`, pitfall discovered 2026-06-22 (`WCAG_POST_AUDIT_REGRESSION.md`).
+
+### 7. Reflow at 320px (1.4.10)
+
+**Checklist status: Yes** (Jun 2026). Verify at **320×568** and **1280px @ 400% zoom**.
+
+**Implemented**
+- Panels use `max-width: var(--page-max-width-gutter)` (`index.css` — `100vw − 32px`).
+- **Settings → General text size slider:** grid middle column `minmax(0, 1fr)`; range `width: 100%; max-width: 238px; min-width: 0` — `SettingsPanel.css`.
+- **Quick settings / Settings → 3D world sliders:** track columns shrink (`min-width: 0`, `max-width: 230px`) — `PeoplePanel.css`, `SettingsPanel.css`; `@media (max-width: 360px)` tightens icon gaps on World 3D slider rows.
+- **Season / weather rows:** label stacks above icon row at `≤360px`; buttons shrink slightly (`min-width: 44px`) — `PeoplePanel.css`.
+- **Quick settings tick alignment:** ticks live in `.cu-time-slider-track-column` (same width as range, excludes end icons) — `CuTimeOfDaySlider.tsx`, `CuCameraHeightSlider.tsx`, `PeoplePanel.css`.
+
+**Accepted (design TBD)**
+- Time-of-day tick strings (`08h00` …) may crowd/overlap on very narrow widths — **do not** reintroduce compact labels (`08h`) without design sign-off (experiment reverted Jun 2026).
+- Camera-height tick labels may overlap in Quick settings at 320px — left as-is.
+
+**Verified no horizontal clip (Jun 2026 QA)**
+- Quick settings, Settings (General + 3D world), Find my seat bottom sheet at 320×568.
+
+**Valid exceptions (not failures)**
+- WebRTC 3D viewport, bird's-eye map, video / 360° / spatial / videobook canvases — two-dimensional scrolling for those surfaces is allowed under 1.4.10.
+
+### 8. Jun 2026 CU pass (landmarks, sequence, keyboard)
+
+**1.3.1 Info and Relationships (Partial — improved)**
+- `CUControls.tsx`: persistent CU chrome wrapped in `<nav class="cu-controls-chrome-nav" aria-label={t('controls.appChromeNav')}>` (hamburger, people, view toggle only; modals stay outside).
+- `PoiInfoCard.tsx`: sheet `role="region"` uses `aria-labelledby="cu-poi-info-card-title"` (matches visible heading).
+
+**1.3.2 Meaningful Sequence (Partial — largely met in audited CU)**
+- Column DOM order matches visual reading order on major panels; notable exception: search suggestion chips use CSS `order` on decorative icon (`aria-hidden`) — acceptable.
+- 3D stream layer remains separate from HTML panel sequence (expected).
+
+**1.3.6 Identify Purpose (AAA — out of AA scope)**
+- No WAI-Adapt purpose tokens; AA roles/labels/landmarks are in place on audited surfaces.
+
+**2.1.1 Keyboard (Partial — improved)**
+- Find my seat CU sheet: `Escape` closes sheet (see patterns table); open section/row/seat listboxes consume `Escape` first.
+- Full CU keyboard pass across all screens still open — see `WCAG_FURTHER_ROUNDS.md`.
+
+**Code / i18n touched (Jun 2026 reflow + landmarks)**
+- CSS: `PeoplePanel.css`, `SettingsPanel.css`, `CUControls.css`
+- Components: `CuTimeOfDaySlider.tsx`, `CuCameraHeightSlider.tsx`, `RangeTrackWithIcons` consumers, `SeatNavigateWidget.tsx`, `CUControls.tsx`, `PoiInfoCard.tsx`
+- i18n: `controls.appChromeNav` (EN/SV/FR/ES)
+
+**Tracking docs:** `WCAG_FURTHER_ROUNDS.md` (Round D completed), `WCAG_POST_AUDIT_REGRESSION.md` (Jun 2026 entry), checklist CSV rows 1.3.1, 1.3.2, 1.4.10, 2.1.1.
 
 ## Localization & TTS cross-references
 

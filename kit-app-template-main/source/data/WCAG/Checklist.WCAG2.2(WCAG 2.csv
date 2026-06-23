@@ -13,8 +13,8 @@ Status ;WCAG Sucess criterias;Level;Responsible ;Evaluted ;Needs to be done ;Com
 1;1.2.7 Extended Audio Description;AAA;NA ;No;;;
 1;1.2.8 Media Alternative (Prerecorded);AAA;Our Normal, Kokokaka;No;;;
 1;1.2.9 Audio-only (Live);AAA;NA;No;;;
-1;1.3.1 Info and Relationships;A;Younite;Partial;;Semantic landmarks + ARIA on major CU panels; ongoing audit per feature.;
-1;1.3.2 Meaningful Sequence;A;Younite;Partial;;DOM order matches visual layout in CU; 3D stream layer separate.;
+1;1.3.1 Info and Relationships;A;Younite;Partial;;Jun 2026: CU chrome <nav> (controls.appChromeNav); PoiInfoCard region aria-labelledby; region registry in wcag-accessibility.mdc; ongoing per new panels.;
+1;1.3.2 Meaningful Sequence;A;Younite;Partial;;Jun 2026 CU audit: column DOM order matches visual layout on major panels; search chip icon order CSS-only (aria-hidden); 3D stream separate.;
 1;1.3.3 Sensory Characteristics;A;Younite;Partial;;Instructions use text/icons; not solely sensory.;
 1;1.3.4 Orientation;AA;Younite, Kokokaka;Partial;;Responsive layout; no orientation lock in web app.;
 1;1.3.5 Identify Input Purpose;AA;Younite;Partial;;Search autocomplete=search; seat fields use name=stadium-section/row/seat (no HTML autocomplete token for venue seats).;
@@ -28,12 +28,12 @@ Status ;WCAG Sucess criterias;Level;Responsible ;Evaluted ;Needs to be done ;Com
 1;1.4.7 Low or No Background Audio;AAA;Younite, kokokaka;No;;;
 1;1.4.8 Visual Presentation;AAA;Kokokaka ;No;;;
 1;1.4.9 Images of Text (No Exception);AAA;NA;No;;;
-1;1.4.10 Reflow;AA;Younite ?;Partial;;Mobile-first CU; full reflow audit pending.;
+1;1.4.10 Reflow;AA;Younite;Yes;;Jun 2026 CU pass at 320×568: fluid slider rails (Settings + Quick settings), season/weather row stacks ≤360px, page gutter on panels. Accepted pending design: crowded time-of-day tick labels + overlapping camera-height ticks in Quick settings. Valid exceptions: WebRTC 3D stream, bird's-eye map, video/360°/spatial surfaces (2D scroll per SC).;
 1;1.4.11 Non-text Contrast;AA;Kokokaka;No;;Design audit: non-text control contrast.;
 1;1.4.12 Text Spacing;AA;Kokokaka;No;;Design/CSS: text spacing overrides.;
 1;1.4.13 Content on Hover or Focus;AA;Younite;Partial;;Tooltips/hover panels; dismiss via Escape on modals.;
 ;Operable (Hanterbar);;;;;;
-1;2.1.1 Keyboard;A;Younite;Partial;;CU controls keyboard-reachable; 3D viewport uses stream input.;
+1;2.1.1 Keyboard;A;Younite;Partial;;CU controls keyboard-reachable; Find my seat sheet Escape closes dialog (Jun 2026); 3D viewport uses stream input; full per-screen pass still open.;
 1;2.1.2 No Keyboard Trap;A;Younite;Yes;;useModalAccessibility (focus trap + restore) on CU modals/sheets.;
 1;2.1.3 Keyboard (No Exception);AAA;Younite;No;;;
 1;2.1.4 Character Key Shortcuts;A;Younite;Yes;;No single-char shortcuts without modifier in CU; team QA pass Mar 2026.;

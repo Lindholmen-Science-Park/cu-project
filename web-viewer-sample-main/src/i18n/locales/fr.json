@@ -138,6 +138,7 @@
   },
   "controls": {
     "openControls": "Ouvrir les contrôles",
+    "appChromeNav": "Barre d'outils du viewer",
     "peopleGroups": "Personnes / Groupes",
     "controls": "Contrôles",
     "quickActions": "Actions rapides",
