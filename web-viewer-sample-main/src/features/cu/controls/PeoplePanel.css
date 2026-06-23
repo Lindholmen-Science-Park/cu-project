@@ -103,7 +103,7 @@
 }
 
 /* Bird's-eye `overviewTimeOnly`: same card shell as full Quick settings;
-   only header + time-of-day are rendered — see PeoplePanel.tsx */
+   header + time-of-day + seasons — see PeoplePanel.tsx */
 
 .cu-world-settings-header {
     display: flex;
