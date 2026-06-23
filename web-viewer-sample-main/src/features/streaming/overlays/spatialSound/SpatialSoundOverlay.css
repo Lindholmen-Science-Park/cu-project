@@ -404,7 +404,7 @@
 
 /* Focus rings live in `MediaPlayerControls.css` (.mpc-btn:focus-visible). */
 
-/* Intro only: swipe icon + copy — lower area, centered on screen. */
+/* Swipe icon + copy — bottom area on the intro guidance screen. */
 .ssp-onboarding-hint {
     position: fixed;
     inset-inline: 0;

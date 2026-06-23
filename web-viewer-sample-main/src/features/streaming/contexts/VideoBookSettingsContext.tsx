@@ -11,19 +11,22 @@ type PersistedMediaPrefsPatch = {
     playbackSpeedIndex?: PlaybackSpeedIndex;
     mediaMuted?: boolean;
     mediaCaptionsOn?: boolean;
+    videobookAutoplayEnabled?: boolean;
 };
 
 /**
  * Video Book / 360° / spatial-sound media preferences.
  *
- * Caption size, playback speed, mute, and captions-on persist in
- * `goteverse.cu.userPrefs.v1`. Videobook autoplay stays session-only.
+ * Caption size, playback speed, mute, captions-on, and videobook chapter autoplay
+ * persist in `goteverse.cu.userPrefs.v1`. 360° / spatial sound ignore autoplay and
+ * always start after intro swipe.
  */
 export interface VideoBookSettingsContextType {
     captionSizeIndex: CaptionSizeIndex;
     setCaptionSizeIndex: (next: CaptionSizeIndex) => void;
     autoplayEnabled: boolean;
-    setAutoplayEnabled: (next: boolean) => void;
+    /** Session override; pass `persist: true` from the settings panel to save the preference. */
+    setAutoplayEnabled: (next: boolean, persist?: boolean) => void;
     muted: boolean;
     setMuted: (next: boolean) => void;
     captionsOn: boolean;
@@ -38,7 +41,9 @@ export function VideoBookSettingsProvider({ children }: { children: React.ReactN
     const [captionSizeIndex, setCaptionSizeIndexState] = useState<CaptionSizeIndex>(
         () => readUserPrefs().captionSizeIndex,
     );
-    const [autoplayEnabled, setAutoplayEnabledState] = useState<boolean>(true);
+    const [autoplayEnabled, setAutoplayEnabledState] = useState<boolean>(
+        () => readUserPrefs().videobookAutoplayEnabled,
+    );
     const [muted, setMutedState] = useState<boolean>(() => readUserPrefs().mediaMuted);
     const [captionsOn, setCaptionsOnState] = useState<boolean>(() => readUserPrefs().mediaCaptionsOn);
     const [playbackSpeedIndex, setPlaybackSpeedIndexState] = useState<PlaybackSpeedIndex>(
@@ -65,6 +70,7 @@ export function VideoBookSettingsProvider({ children }: { children: React.ReactN
             setPlaybackSpeedIndexState(stored.playbackSpeedIndex);
             setMutedState(stored.mediaMuted);
             setCaptionsOnState(stored.mediaCaptionsOn);
+            setAutoplayEnabledState(stored.videobookAutoplayEnabled);
         };
         window.addEventListener(USER_PREFS_CHANGED_EVENT, onExternalChange);
         return () => window.removeEventListener(USER_PREFS_CHANGED_EVENT, onExternalChange);
@@ -78,9 +84,15 @@ export function VideoBookSettingsProvider({ children }: { children: React.ReactN
         [persistMediaPrefs],
     );
 
-    const setAutoplayEnabled = useCallback((next: boolean) => {
-        setAutoplayEnabledState(next);
-    }, []);
+    const setAutoplayEnabled = useCallback(
+        (next: boolean, persist = false) => {
+            setAutoplayEnabledState(next);
+            if (persist) {
+                persistMediaPrefs({ videobookAutoplayEnabled: next });
+            }
+        },
+        [persistMediaPrefs],
+    );
 
     const setMuted = useCallback(
         (next: boolean) => {

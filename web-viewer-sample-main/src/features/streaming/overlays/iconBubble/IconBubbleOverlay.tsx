@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppUI, useControl, useStream, useSpatialSound, useVideo360 } from '../../contexts';
+import { unlockSharedAudioContext } from '../../audio/sharedAudioContext';
 import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 import { resolvePoiLocalizedTitle } from '../../utils/poiLocalizedTitle';
 import './IconBubbleOverlay.css';
@@ -74,6 +75,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
             return;
         }
         if (cfg.mediaType === 'spatialSound') {
+            void unlockSharedAudioContext();
             spatialSound.open({
                 id: String(cfg.iconId || ''),
                 iconId: String(cfg.iconId || ''),
@@ -86,6 +88,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
             return;
         }
         if (cfg.mediaType === 'video360') {
+            void unlockSharedAudioContext();
             video360.open({
                 id: String(cfg.iconId || ''),
                 iconId: String(cfg.iconId || ''),

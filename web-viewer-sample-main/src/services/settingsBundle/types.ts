@@ -22,6 +22,8 @@ export type SettingsBundleV1 = {
     playbackSpeedIndex?: 0 | 1 | 2;
     mediaMuted?: boolean;
     mediaCaptionsOn?: boolean;
+    /** Videobook chapter-to-chapter continuous playback. */
+    videobookAutoplayEnabled?: boolean;
     /** True after saga welcome onboarding (phase 2) is dismissed. */
     onboardingCompleted?: boolean;
     world?: SettingsBundleWorldV1;

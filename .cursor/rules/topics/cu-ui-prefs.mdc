@@ -35,7 +35,8 @@ Cross-visit **Control Unit chrome** preferences: theme, language, text size, nar
 - `textSizePct`: 85–115
 - `environmentSoundEnabled`, `soundEffectsEnabled`, `envVolume`
 - `fullScreenNarration`, `narrateTextByDefault` (UI + export only until wired to TTS/ambient engine)
-- `captionSizeIndex`, `playbackSpeedIndex`, `mediaMuted`, `mediaCaptionsOn` — shared videobook / 360° / spatial-sound (`VideoBookSettingsContext`; videobook autoplay **not** persisted)
+- `captionSizeIndex`, `playbackSpeedIndex`, `mediaMuted`, `mediaCaptionsOn` — shared videobook / 360° / spatial-sound (`VideoBookSettingsContext`)
+- `videobookAutoplayEnabled` — videobook chapter-to-chapter continuous playback only (`VideoBookSettingsContext`; 360° / spatial ignore it)
 
 Factory defaults: `DEFAULT_CU_USER_PREFS` in `userPrefsStorage.ts`.
 

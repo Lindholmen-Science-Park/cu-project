@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useControl, useVideoBookSettings } from '../../streaming/contexts';
+import { readUserPrefs } from '../../../services/userPrefs/userPrefsStorage';
 import { resolveInteractionConfigString } from '../../streaming/utils/cmsLocalizedString';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import PanelCloseButton from '../controls/PanelCloseButton';
@@ -83,6 +84,12 @@ const VideoBookOverlayInner: React.FC = () => {
      * the panel's PillSwitch writes to the same setter to flip the mode mid-playback.
      */
     const { autoplayEnabled, setAutoplayEnabled } = useVideoBookSettings();
+
+    /** Restore saved chapter-autoplay preference on each open (chapter picks use a session-only override). */
+    useEffect(() => {
+        if (!entry) return;
+        setAutoplayEnabled(readUserPrefs().videobookAutoplayEnabled);
+    }, [entry?.id, setAutoplayEnabled]);
     /** Dot-to-dot range for the chapter row that opened the player (sorted by time = left-to-right on the bar). */
     const [pickedChapterSegment, setPickedChapterSegment] = useState<PickedChapterSegment | null>(null);
     /**
@@ -126,10 +133,9 @@ const VideoBookOverlayInner: React.FC = () => {
     const goSplashToVideoAutoplay = useCallback(() => {
         ctrl.setVideobookShowEntrySplash(false);
         setPickedChapterSegment(null);
-        setAutoplayEnabled(true);
         setStartAtSeconds(0);
         setActiveView('playing');
-    }, [ctrl, setAutoplayEnabled]);
+    }, [ctrl]);
 
     useEffect(() => {
         if (activeView !== 'splash') return;

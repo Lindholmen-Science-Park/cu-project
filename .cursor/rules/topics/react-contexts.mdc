@@ -68,8 +68,8 @@ StreamProvider              → stream connection, loading phases
                               hasOnboarded (per session)
           Video360Provider  → 360° video overlay entry, isOpen,
                               hasOnboarded (per session)
-          VideoBookSettingsProvider → session media prefs: caption size index,
-                              mute, CC, autoplay, playback speed (see below)
+          VideoBookSettingsProvider → media prefs: caption size index,
+                              mute, CC, videobook chapter autoplay, playback speed (see below)
             ChatProvider    → conversation store, AI chat, interaction actions
               CuUiPrefsProvider → CU browser UI prefs (theme, language,
                               text size, audio/narration UI); write-through
@@ -204,14 +204,17 @@ See `spatial-audio.mdc` for the full pipeline.
 
 See `360-video.mdc` for the full pipeline.
 
-### `VideoBookSettingsContext` — session media preferences (web streaming tree)
+### `VideoBookSettingsContext` — media preferences (web streaming tree)
 - `captionSizeIndex` (0/1/2) — small / default / large caption typography; used by
   `VideoBookSettingsPanel` and by `data-caption-size` on caption strips in
   `VideoBookPlayer`, `Video360Overlay`, and `SpatialSoundOverlay`. **Persisted** in
   `goteverse.cu.userPrefs.v1` across refresh.
 - `playbackSpeedIndex` (0/1/2) — videobook + 360° only; **persisted** in user prefs blob.
 - `muted`, `captionsOn` — **persisted** as `mediaMuted` / `mediaCaptionsOn` in user prefs blob.
-- `autoplayEnabled` — session-only (not in localStorage).
+- `autoplayEnabled` — videobook **chapter-to-chapter** continuous playback only; **persisted** as
+  `videobookAutoplayEnabled` when toggled in `VideoBookSettingsPanel` (`setAutoplayEnabled(next, true)`).
+  Restored from prefs on each videobook open; chapter-menu picks use a session-only `false` override.
+  360° / spatial sound do not read this — they always start after intro interaction.
 - File: `contexts/VideoBookSettingsContext.tsx` — `useVideoBookSettings()`. Provider
   is mounted in `StreamOnlyWindow.tsx` between `Video360Provider` and
   `ChatProvider` so `ChatContext` and all underlays can consume it.

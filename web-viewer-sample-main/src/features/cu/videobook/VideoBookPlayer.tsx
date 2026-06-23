@@ -241,7 +241,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
     const [isSeeking, setIsSeeking] = useState(false);
     /**
      * Mute, captions, speed, and caption size come from `VideoBookSettingsContext`
-     * (persisted in `goteverse.cu.userPrefs.v1` except videobook autoplay).
+     * (persisted in `goteverse.cu.userPrefs.v1`; videobook chapter autoplay is restored on each open).
      */
     const {
         muted,

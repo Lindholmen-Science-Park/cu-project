@@ -29,7 +29,7 @@ Share CU **UI prefs**, optional **3D world** snapshot, and optional **bookmarks*
 ## Bundle contents (`SettingsBundleV1`)
 
 - `v: 1`
-- UI: `language`, `theme`, `textSizePct`, narration toggles, env/sfx volume toggles, plus media prefs `captionSizeIndex`, `playbackSpeedIndex`, `mediaMuted`, `mediaCaptionsOn`, and `onboardingCompleted` (from `goteverse.cu.userPrefs.v1`; videobook autoplay **not** exported)
+- UI: `language`, `theme`, `textSizePct`, narration toggles, env/sfx volume toggles, plus media prefs `captionSizeIndex`, `playbackSpeedIndex`, `mediaMuted`, `mediaCaptionsOn`, `videobookAutoplayEnabled`, and `onboardingCompleted` (from `goteverse.cu.userPrefs.v1`)
 - `world`: time of day, camera height, navmesh mode, people visibility (applied after Kit ready via `pendingWorldAfterImport`; **not** stored in `localStorage`)
 - `bookmarks` (optional): full `goteverse.cu.bookmarks.v1` document when export checkbox checked
 - `expiresAt` (optional): Unix ms; after this instant `peekSettingsBundleFromUrl` returns null (no import dialog — page loads normally; `?gv=&cfg=` stripped from the address bar when opened on current page)
