@@ -19,6 +19,14 @@
     "on": "PÅ",
     "listen": "Lyssna",
     "stopListening": "Sluta lyssna",
+    "ttsPreparing": "Förbereder ljud...",
+    "ttsPlaying": "Spelar upp ljud",
+    "ttsServiceUnavailable": "Text-till-tal är inte tillgängligt.",
+    "ttsBusy": "Text-till-tal är upptaget. Försök igen snart.",
+    "ttsTooLong": "Texten är för lång för att läsas upp.",
+    "ttsUnsupportedVoice": "Den valda rösten är inte tillgänglig.",
+    "ttsUnsupportedLanguage": "Text-till-tal stöder inte det här språket.",
+    "ttsFailed": "Text-till-tal misslyckades. Försök igen.",
     "mediaSeekPosition": "{{current}} av {{total}}"
   },
   "onboarding": {

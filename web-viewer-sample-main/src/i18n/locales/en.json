@@ -19,6 +19,14 @@
     "on": "ON",
     "listen": "Listen",
     "stopListening": "Stop listening",
+    "ttsPreparing": "Preparing audio...",
+    "ttsPlaying": "Playing audio",
+    "ttsServiceUnavailable": "Text to speech is unavailable.",
+    "ttsBusy": "Text to speech is busy. Try again shortly.",
+    "ttsTooLong": "That text is too long to read aloud.",
+    "ttsUnsupportedVoice": "The selected voice is unavailable.",
+    "ttsUnsupportedLanguage": "Text to speech does not support this language.",
+    "ttsFailed": "Text to speech failed. Try again.",
     "mediaSeekPosition": "{{current}} of {{total}}"
   },
   "onboarding": {

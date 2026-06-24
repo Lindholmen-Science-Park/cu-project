@@ -19,6 +19,14 @@
     "on": "ON",
     "listen": "Écouter",
     "stopListening": "Arrêter l'écoute",
+    "ttsPreparing": "Préparation de l'audio...",
+    "ttsPlaying": "Lecture audio",
+    "ttsServiceUnavailable": "La synthèse vocale n'est pas disponible.",
+    "ttsBusy": "La synthèse vocale est occupée. Réessayez bientôt.",
+    "ttsTooLong": "Ce texte est trop long pour être lu à voix haute.",
+    "ttsUnsupportedVoice": "La voix sélectionnée n'est pas disponible.",
+    "ttsUnsupportedLanguage": "La synthèse vocale ne prend pas en charge cette langue.",
+    "ttsFailed": "La synthèse vocale a échoué. Réessayez.",
     "mediaSeekPosition": "{{current}} sur {{total}}"
   },
   "onboarding": {

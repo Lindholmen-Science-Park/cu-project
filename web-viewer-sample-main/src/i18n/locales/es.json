@@ -19,6 +19,14 @@
     "on": "ON",
     "listen": "Escuchar",
     "stopListening": "Detener la escucha",
+    "ttsPreparing": "Preparando audio...",
+    "ttsPlaying": "Reproduciendo audio",
+    "ttsServiceUnavailable": "La síntesis de voz no está disponible.",
+    "ttsBusy": "La síntesis de voz está ocupada. Inténtalo de nuevo en breve.",
+    "ttsTooLong": "Ese texto es demasiado largo para leerlo en voz alta.",
+    "ttsUnsupportedVoice": "La voz seleccionada no está disponible.",
+    "ttsUnsupportedLanguage": "La síntesis de voz no admite este idioma.",
+    "ttsFailed": "La síntesis de voz falló. Inténtalo de nuevo.",
     "mediaSeekPosition": "{{current}} de {{total}}"
   },
   "onboarding": {

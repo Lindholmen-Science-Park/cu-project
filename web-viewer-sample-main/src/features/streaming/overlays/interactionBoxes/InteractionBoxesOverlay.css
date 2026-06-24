@@ -182,6 +182,23 @@ img.ibox-speech-bottom-avatar {
   padding-right: 40px;
 }
 
+.ibox-speech-bottom-tts-status {
+  width: 100%;
+  min-width: 0;
+  margin: 6px 0 0 0;
+  padding-right: 40px;
+  color: rgba(53, 26, 132, 0.78);
+  font-family: Lexend, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+
+.ibox-speech-bottom-tts-status--error {
+  color: #991b1b;
+}
+
 .ibox-speech-bubble--bottom .ibox-speech-bottom-speaker {
   position: absolute;
   top: 10px;
@@ -613,4 +630,3 @@ img.ibox-speech-bottom-avatar {
   transform-origin: 50% 50%;
   will-change: transform;
 }
-

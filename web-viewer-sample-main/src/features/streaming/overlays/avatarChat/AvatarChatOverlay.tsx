@@ -17,8 +17,11 @@ import {
 } from '../../../../services/applyCuLanguageChange';
 import {
     speakText,
+    ttsErrorKeyForCode,
     type AvatarVoiceProfile,
     type SpeechController,
+    type TtsErrorI18nKey,
+    type TtsPlaybackStatus,
 } from '../../../../services/speechSynthesis';
 import {
     useGatewaySttRecorder,
@@ -205,6 +208,8 @@ const AvatarChatOverlayInner: React.FC = () => {
     const previouslyFocusedRef = useRef<HTMLElement | null>(null);
     const speechControllerRef = useRef<SpeechController | null>(null);
     const [ttsPlayingMessageIndex, setTtsPlayingMessageIndex] = useState<number | null>(null);
+    const [ttsPlaybackStatus, setTtsPlaybackStatus] = useState<TtsPlaybackStatus | null>(null);
+    const [ttsErrorKey, setTtsErrorKey] = useState<TtsErrorI18nKey | null>(null);
     const [avatarMicVisualActive, setAvatarMicVisualActive] = useState(false);
     const isDarkMode = useDocumentDarkMode();
     const visualViewport = useVisualViewportInsets();
@@ -247,6 +252,13 @@ const AvatarChatOverlayInner: React.FC = () => {
             ? t('avatar.voiceInputTranscribing')
             : avatarMicActive
                 ? t('common.recording')
+                : '';
+    const ttsStatusText = ttsErrorKey
+        ? t(ttsErrorKey)
+        : ttsPlaybackStatus === 'preparing'
+            ? t('common.ttsPreparing')
+            : ttsPlaybackStatus === 'playing'
+                ? t('common.ttsPlaying')
                 : '';
 
     useEffect(() => {
@@ -437,9 +449,9 @@ const AvatarChatOverlayInner: React.FC = () => {
     }, [handleDismiss]);
 
     useEffect(() => {
-        // Cancel any in-flight utterance when the overlay unmounts.
+        // Cancel any in-flight TTS request/playback when the overlay unmounts.
         return () => {
-            speechControllerRef.current?.cancel();
+            speechControllerRef.current?.cancel({ notify: false });
             speechControllerRef.current = null;
         };
     }, []);
@@ -537,22 +549,36 @@ const AvatarChatOverlayInner: React.FC = () => {
             speechControllerRef.current?.cancel();
             speechControllerRef.current = null;
             setTtsPlayingMessageIndex(null);
+            setTtsPlaybackStatus(null);
+            setTtsErrorKey(null);
             return;
         }
         speechControllerRef.current?.cancel();
+        setTtsErrorKey(null);
+        setTtsPlaybackStatus(null);
         const plain = text.replace(/\s*\n+\s*/g, ' ').trim();
         if (!plain) return;
-        // Voice language must match the language of the *text*, not the UI:
-        // AI replies in fr/es UIs come back in English (backend doesn't yet
-        // support those locales), so pronouncing them with a French voice
-        // would mangle the words. Fall back to UI language for everything
-        // else (i18n greetings, user input, quick-action labels).
+        // Gateway TTS language must match the text, not just the UI. AI replies
+        // in fr/es UIs may be English because the AI backend maps unsupported
+        // chat languages to en/sv, while localized greetings use the UI locale.
         speechControllerRef.current = speakText(plain, {
             uiLang: msgLang ?? i18n.language,
             voiceProfile: config.voiceProfile,
-            onStart: () => setTtsPlayingMessageIndex(messageIndex),
-            onEnd: () => setTtsPlayingMessageIndex(null),
-            onError: () => setTtsPlayingMessageIndex(null),
+            onStart: () => {
+                setTtsPlayingMessageIndex(messageIndex);
+                setTtsPlaybackStatus('preparing');
+            },
+            onStatus: (status) => {
+                setTtsPlayingMessageIndex(messageIndex);
+                setTtsPlaybackStatus(status);
+            },
+            onEnd: () => {
+                setTtsPlayingMessageIndex((prev) => (prev === messageIndex ? null : prev));
+                setTtsPlaybackStatus(null);
+            },
+            onError: (error) => {
+                setTtsErrorKey(ttsErrorKeyForCode(error.code));
+            },
         });
     };
 
@@ -834,6 +860,17 @@ const AvatarChatOverlayInner: React.FC = () => {
                             avatarMicActive ? ' avatar-chat-input-dock--voice-active' : ''
                         }`}
                     >
+                        {ttsStatusText ? (
+                            <div
+                                className={`avatar-chat-tts-status${
+                                    ttsErrorKey ? ' avatar-chat-tts-status--error' : ''
+                                }`}
+                                role={ttsErrorKey ? 'alert' : 'status'}
+                                aria-live="polite"
+                            >
+                                {ttsStatusText}
+                            </div>
+                        ) : null}
                         {avatarMicStatusText && (avatarMic.errorCode || !avatarMicActive) ? (
                             <div
                                 className={`avatar-chat-voice-status${

@@ -25,6 +25,21 @@ export interface SpeechCapabilitiesResponse {
         max_upload_mb: number;
         status: string;
     };
+    tts: {
+        languages: string[];
+        default_engine: string;
+        engines: string[];
+        fallback_engine: string | null;
+        voices: SpeechVoiceCapability[];
+        max_text_chars: number;
+        max_active_requests: number;
+        max_queue_size: number;
+        cache_dir: string;
+        primary_revision: string;
+        primary_package_sha256: string | null;
+        fallback_revision: string;
+        status: string;
+    };
 }
 
 export interface SpeechTranscriptionResponse {
@@ -37,6 +52,25 @@ export interface SpeechTranscriptionResponse {
     latency_ms: number;
     model: string;
     segments: unknown[];
+}
+
+export interface SpeechVoiceCapability {
+    id: string;
+    language: string;
+    engine: string;
+    package_sha256?: string | null;
+}
+
+export type SpeechSynthesisAudioFormat = 'ogg_opus' | 'wav';
+
+export interface SpeechSynthesisResponse {
+    audio_url: string;
+    language: string;
+    voice_id: string;
+    engine: string;
+    cached: boolean;
+    duration_ms: number | null;
+    format: SpeechSynthesisAudioFormat;
 }
 
 interface SpeechGatewayErrorPayload {
@@ -88,6 +122,13 @@ export function getSpeechServiceBaseUrl(): string {
 
 function speechUrl(path: string): string {
     return `${getSpeechServiceBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
+export function resolveSpeechServiceUrl(pathOrUrl: string): string {
+    const value = String(pathOrUrl || '').trim();
+    if (!value) return getSpeechServiceBaseUrl();
+    if (/^https?:\/\//i.test(value)) return value;
+    return speechUrl(value);
 }
 
 async function readError(response: Response, fallbackMessage: string): Promise<SpeechServiceClientError> {
@@ -168,6 +209,43 @@ export async function transcribeSpeechAudio(options: {
     } catch (err) {
         if (err instanceof SpeechServiceClientError || isAbortError(err)) throw err;
         throw new SpeechServiceClientError('Speech recognition is unavailable.', {
+            code: 'network_error',
+            status: 0,
+        });
+    }
+}
+
+export async function synthesizeSpeechText(options: {
+    text: string;
+    language: string;
+    voiceId?: string;
+    engine?: string;
+    format: SpeechSynthesisAudioFormat;
+    requestId: string;
+    signal?: AbortSignal;
+}): Promise<SpeechSynthesisResponse> {
+    const payload: Record<string, string> = {
+        text: options.text,
+        language: options.language,
+        format: options.format,
+        request_id: options.requestId,
+    };
+    if (options.voiceId) payload.voice_id = options.voiceId;
+    if (options.engine) payload.engine = options.engine;
+
+    try {
+        const response = await fetch(speechUrl('/speech/v1/tts'), {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload),
+            signal: options.signal,
+        });
+        return checkedJson<SpeechSynthesisResponse>(response, 'Speech synthesis failed.');
+    } catch (err) {
+        if (err instanceof SpeechServiceClientError || isAbortError(err)) throw err;
+        throw new SpeechServiceClientError('Speech synthesis is unavailable.', {
             code: 'network_error',
             status: 0,
         });

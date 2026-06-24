@@ -17,8 +17,11 @@ import { sendMessage } from '../../messaging';
 import {
   speakText,
   parseVoiceProfile,
+  ttsErrorKeyForCode,
   type AvatarVoiceProfile,
   type SpeechController,
+  type TtsErrorI18nKey,
+  type TtsPlaybackStatus,
 } from '../../../../services/speechSynthesis';
 import TtsSpeakerIcon from '../TtsSpeakerIcon';
 import { computeVideoContentRect, type ContentRect } from '../overlayUtils';
@@ -40,8 +43,10 @@ function normalizeSeverity(raw: string | undefined): SeverityKey {
 
 type ScreenPt = { x: number; y: number };
 type ViewportSize = { width: number; height: number };
+type InteractionPayload = Record<string, unknown>;
 
 export type InteractionUi = {
+  [key: string]: unknown;
   title?: string;
   subtitle?: string;
   body?: string;
@@ -76,18 +81,24 @@ type CardData = {
   body: string;
   severity: string;
   style: string;
-  ui?: Record<string, any>;
+  ui?: InteractionPayload;
   world?: { x: number; y: number; z: number };
   onTeleport?: () => void;
-  onAction?: (action: string, payload: Record<string, any>) => void;
+  onAction?: (action: string, payload: InteractionPayload) => void;
   onSpeak?: () => void;
   ttsPlaying?: boolean;
+  ttsStatusText?: string;
+  ttsStatusError?: boolean;
   mapMarkerPayload?: MapMarkerSheetData;
 };
 
 /** Bird's-eye avatar NPC pins (`markerVariant: pinOnly`). */
-function isAvatarMapPin(ui: Record<string, any> | undefined): boolean {
+function isAvatarMapPin(ui: InteractionPayload | undefined): boolean {
   return ui?.markerVariant === 'pinOnly';
+}
+
+function interactionPayload(value: unknown): InteractionPayload {
+  return value && typeof value === 'object' ? value as InteractionPayload : {};
 }
 
 type RendererStrings = {
@@ -164,14 +175,14 @@ function buildStyleRenderers(
             ? (e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  c.onAction?.(String(c.ui!.action), (c.ui!.actionPayload || {}) as Record<string, any>);
+                  c.onAction?.(String(c.ui!.action), interactionPayload(c.ui!.actionPayload));
                 }
               }
             : undefined
         }
         onClick={() => {
           if (c.ui?.action) {
-            c.onAction?.(String(c.ui.action), (c.ui.actionPayload || {}) as Record<string, any>);
+            c.onAction?.(String(c.ui.action), interactionPayload(c.ui.actionPayload));
           }
         }}
       >
@@ -192,14 +203,14 @@ function buildStyleRenderers(
               ? (e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    c.onAction?.(String(c.ui!.action), (c.ui!.actionPayload || {}) as Record<string, any>);
+                    c.onAction?.(String(c.ui!.action), interactionPayload(c.ui!.actionPayload));
                   }
                 }
               : undefined
           }
           onClick={() => {
             if (c.ui?.action) {
-              c.onAction?.(String(c.ui.action), (c.ui.actionPayload || {}) as Record<string, any>);
+              c.onAction?.(String(c.ui.action), interactionPayload(c.ui.actionPayload));
             }
           }}
         >
@@ -221,6 +232,15 @@ function buildStyleRenderers(
             >
               <TtsSpeakerIcon className="ibox-speech-bottom-speaker-icon" />
             </button>
+            {c.ttsStatusText ? (
+              <p
+                className={`ibox-speech-bottom-tts-status${c.ttsStatusError ? ' ibox-speech-bottom-tts-status--error' : ''}`}
+                role={c.ttsStatusError ? 'alert' : 'status'}
+                aria-live="polite"
+              >
+                {c.ttsStatusText}
+              </p>
+            ) : null}
           </div>
         </div>
       );
@@ -231,8 +251,8 @@ function buildStyleRenderers(
       </SmoothedOverlayAnchor>
     ),
     videoTrigger: (c) => {
-      const action = c.ui?.action || 'video.open';
-      const payload = c.ui?.actionPayload || {};
+      const action = String(c.ui?.action || 'video.open');
+      const payload = interactionPayload(c.ui?.actionPayload);
       return (
         <SmoothedOverlayAnchor key={c.key} className="ibox-video-trigger" targetX={c.x} targetY={c.y}>
           <p className="ibox-video-trigger-title">{c.title}</p>
@@ -250,7 +270,7 @@ function buildStyleRenderers(
       );
     },
     userLocation: (c) => {
-      const rawHeading = Number((c.ui as Record<string, any> | undefined)?.headingDeg);
+      const rawHeading = Number(c.ui?.headingDeg);
       const headingDeg = Number.isFinite(rawHeading) ? rawHeading : 0;
       const rotation = headingDeg + USER_LOCATION_ARROW_SVG_OFFSET_DEG;
       return (
@@ -275,7 +295,7 @@ const AUTOMOVE_BOTTOM_EXCLUSION_PX = 220;
  * Match Kit icon and/or localized title so asset renames do not break.
  */
 function isFindMySeatMapPin(
-  ui: Record<string, any> | undefined,
+  ui: InteractionPayload | undefined,
   markerTitle: string,
   findSeatLabelLower: string,
   interactionId: string | undefined,
@@ -310,9 +330,10 @@ function MapMarkerPin({
   selectedMapMarkerId: string | null;
   keyboardTabStop: boolean;
 }) {
-  const iconSrc = markerImages[c.ui?.icon] || '';
+  const iconKey = typeof c.ui?.icon === 'string' ? c.ui.icon : '';
+  const iconSrc = markerImages[iconKey] || '';
   const payload = c.mapMarkerPayload;
-  const ui = c.ui as Record<string, any> | undefined;
+  const ui = c.ui;
   const pinOnly = ui?.markerVariant === 'pinOnly';
   const findSeat = ui?.markerVariant === 'findSeat';
   /** Shares find-seat cluster chrome, peer fade, and sheet-selected lime with foyer / arena pins. */
@@ -428,7 +449,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   const handleMapMarkerActivate = useCallback(
     (card: CardData) => {
       const payload = card.mapMarkerPayload;
-      const ui = card.ui as Record<string, any> | undefined;
+      const ui = card.ui;
       if (payload?.id && isFindMySeatMapPin(ui, card.title, findSeatTitleLower, card.id)) {
         nav.openFindMySeatFromBirdEyeMap(payload.id);
         appUI.handleSearchChipNavigate('seat');
@@ -466,7 +487,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   );
   const autoMoveActive = appUI.streamNavOverlayActive;
   const onAction = useCallback(
-    (action: string, payload: Record<string, any>) => {
+    (action: string, payload: InteractionPayload) => {
       chat.interactionActions.dispatch('overlay', action, payload);
     },
     [chat.interactionActions],
@@ -476,6 +497,9 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   const [contentRect, setContentRect] = useState<ContentRect | null>(null);
   const ttsControllerRef = useRef<SpeechController | null>(null);
   const [ttsPlayingCardKey, setTtsPlayingCardKey] = useState<string | null>(null);
+  const [ttsStatusCardKey, setTtsStatusCardKey] = useState<string | null>(null);
+  const [ttsPlaybackStatus, setTtsPlaybackStatus] = useState<TtsPlaybackStatus | null>(null);
+  const [ttsErrorKey, setTtsErrorKey] = useState<TtsErrorI18nKey | null>(null);
 
   /**
    * Resolve a localized field from the interaction UI object.
@@ -485,7 +509,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
    *    English fallback is the bare `title` / `subtitle` / `body` from Kit JSON.
    * 2. Kit per-language overrides: `title_sv`, `subtitle_fr`, etc. (legacy).
    */
-  const resolveLocalized = useCallback((ui: Record<string, any>, field: string): string | undefined => {
+  const resolveLocalized = useCallback((ui: InteractionPayload, field: string): string | undefined => {
     const i18nKeyField = `${field}I18nKey`;
     const i18nKey = ui[i18nKeyField];
     if (typeof i18nKey === 'string' && i18nKey.trim()) {
@@ -504,19 +528,48 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     (cardKey: string, text: string, voiceProfile?: AvatarVoiceProfile) => {
       if (ttsPlayingCardKey === cardKey) {
         ttsControllerRef.current?.cancel();
+        ttsControllerRef.current = null;
         setTtsPlayingCardKey(null);
+        setTtsStatusCardKey(null);
+        setTtsPlaybackStatus(null);
+        setTtsErrorKey(null);
         return;
       }
+      setTtsErrorKey(null);
+      setTtsPlaybackStatus(null);
       ttsControllerRef.current = speakText(text, {
         uiLang: i18n.language,
         voiceProfile,
-        onStart: () => setTtsPlayingCardKey(cardKey),
-        onEnd: () => setTtsPlayingCardKey((prev) => (prev === cardKey ? null : prev)),
-        onError: () => setTtsPlayingCardKey((prev) => (prev === cardKey ? null : prev)),
+        onStart: () => {
+          setTtsPlayingCardKey(cardKey);
+          setTtsStatusCardKey(cardKey);
+          setTtsPlaybackStatus('preparing');
+        },
+        onStatus: (status) => {
+          setTtsPlayingCardKey(cardKey);
+          setTtsStatusCardKey(cardKey);
+          setTtsPlaybackStatus(status);
+        },
+        onEnd: () => {
+          setTtsPlayingCardKey((prev) => (prev === cardKey ? null : prev));
+          setTtsPlaybackStatus(null);
+        },
+        onError: (error) => {
+          setTtsStatusCardKey(cardKey);
+          setTtsErrorKey(ttsErrorKeyForCode(error.code));
+        },
       });
     },
     [ttsPlayingCardKey, i18n.language],
   );
+
+  const ttsStatusText = ttsErrorKey
+    ? t(ttsErrorKey)
+    : ttsPlaybackStatus === 'preparing'
+      ? t('common.ttsPreparing')
+      : ttsPlaybackStatus === 'playing'
+        ? t('common.ttsPlaying')
+        : '';
 
   // Build localized renderers once per language change.
   const styleRenderers = useMemo(() => {
@@ -535,10 +588,10 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     );
   }, [t, autoMoveActive]);
 
-  // Cancel any in-flight utterance on unmount.
+  // Cancel any in-flight TTS request/playback on unmount.
   useEffect(() => {
     return () => {
-      ttsControllerRef.current?.cancel();
+      ttsControllerRef.current?.cancel({ notify: false });
     };
   }, []);
 
@@ -564,13 +617,13 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     refresh();
     window.addEventListener('resize', onResize);
     video.addEventListener('loadedmetadata', onResize);
-    video.addEventListener('resize', onResize as any);
+    video.addEventListener('resize', onResize as EventListener);
 
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', onResize);
       video.removeEventListener('loadedmetadata', onResize);
-      video.removeEventListener('resize', onResize as any);
+      video.removeEventListener('resize', onResize as EventListener);
     };
   }, [videoElementId]);
 
@@ -584,7 +637,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     } catch {
       // ignore
     }
-  }, [update?.timestampMs, videoElementId]);
+  }, [update, videoElementId]);
 
   const cards = useMemo(() => {
     const viewport = update?.viewport;
@@ -597,7 +650,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
       .filter((it) => {
         if (!it.inView || !it.screen || viewport.width <= 0 || viewport.height <= 0) return false;
         if (hidden && hidden.length > 0) {
-          const s = (it.ui as any)?.style || 'infoCard';
+          const s = String(it.ui?.style || 'infoCard');
           if (hidden.includes(s)) return false;
         }
         return true;
@@ -610,7 +663,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
         const x = xClient - rootRect.left;
         const y = yClient - rootRect.top;
 
-        const ui = (it.ui || {}) as Record<string, any>;
+        const ui = (it.ui || {}) as InteractionPayload;
         // Severity is also localized (Kit may emit `severity_sv` etc.) so the
         // displayed badge label matches the rest of the card. Falls back to
         // the raw English value when no localized form exists.
@@ -647,6 +700,14 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
             ? () => handleSpeakToggle(it.id, localTitle, parseVoiceProfile(ui?.voice ?? ui?.voiceProfile))
             : undefined,
           ttsPlaying: style === 'speechBubbleBottom' ? ttsPlayingCardKey === it.id : false,
+          ttsStatusText:
+            style === 'speechBubbleBottom' && ttsStatusCardKey === it.id
+              ? ttsStatusText
+              : undefined,
+          ttsStatusError:
+            style === 'speechBubbleBottom' &&
+            ttsStatusCardKey === it.id &&
+            Boolean(ttsErrorKey),
         };
       })
       .filter((card) => {
@@ -654,7 +715,19 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
         if (card.style === 'speechBubbleBottom') return true;
         return card.y < window.innerHeight - AUTOMOVE_BOTTOM_EXCLUSION_PX;
       });
-  }, [update, contentRect, hiddenStyles, autoMoveActive, onAction, handleSpeakToggle, ttsPlayingCardKey, resolveLocalized]);
+  }, [
+    update,
+    contentRect,
+    hiddenStyles,
+    autoMoveActive,
+    onAction,
+    handleSpeakToggle,
+    ttsPlayingCardKey,
+    ttsStatusCardKey,
+    ttsStatusText,
+    ttsErrorKey,
+    resolveLocalized,
+  ]);
 
   const { nonMapMarkerCards, avatarPinClusters, otherMapMarkerCards } = useMemo(() => {
     const nonMapMarkerCards: CardData[] = [];
@@ -723,4 +796,3 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     </div>
   );
 };
-

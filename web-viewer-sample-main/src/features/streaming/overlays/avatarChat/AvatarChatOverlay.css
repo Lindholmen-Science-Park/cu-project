@@ -831,6 +831,22 @@ body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn
   color: rgba(53, 26, 132, 0.6);
 }
 
+.avatar-chat-tts-status {
+  width: 100%;
+  min-height: 16px;
+  padding: 0 2px;
+  box-sizing: border-box;
+  font-family: Lexend, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: rgba(53, 26, 132, 0.78);
+}
+
+.avatar-chat-tts-status--error {
+  color: #991b1b;
+}
+
 .avatar-chat-voice-status {
   width: 100%;
   min-height: 16px;
