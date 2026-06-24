@@ -161,6 +161,7 @@ class Settings:
     tts_piper_bin: str = field(default_factory=lambda: os.getenv("SPEECH_PIPER_BIN", "piper"))
     tts_piper_revision: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_PIPER_REVISION", "voice-manifest"))
     tts_chatterbox_device: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_CHATTERBOX_DEVICE", "cuda"))
+    tts_chatterbox_t3_model: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_CHATTERBOX_T3_MODEL", "v3"))
     tts_chatterbox_revision: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_CHATTERBOX_REVISION", "0.1.7"))
     tts_chatterbox_package_sha256: str = field(
         default_factory=lambda: os.getenv(

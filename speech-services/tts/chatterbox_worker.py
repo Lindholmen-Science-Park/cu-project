@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+import inspect
 import uuid
 from typing import Any
 
@@ -63,6 +64,7 @@ class ChatterboxTTSWorker:
                 "engine": CHATTERBOX_TTS_ENGINE,
                 "active_requests": active_requests,
                 "device": self._settings.tts_chatterbox_device,
+                "t3_model": self._settings.tts_chatterbox_t3_model,
                 "dependency_available": dependency_available,
                 "voice_manifest": str(self._catalog.manifest_path or self._settings.tts_voice_manifest),
                 "voice_count": len(voices),
@@ -83,7 +85,13 @@ class ChatterboxTTSWorker:
             from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 
             device = torch.device(self._settings.tts_chatterbox_device)
-            model = ChatterboxMultilingualTTS.from_pretrained(device=device)
+            model_kwargs = {"device": device}
+            if (
+                self._settings.tts_chatterbox_t3_model
+                and "t3_model" in inspect.signature(ChatterboxMultilingualTTS.from_pretrained).parameters
+            ):
+                model_kwargs["t3_model"] = self._settings.tts_chatterbox_t3_model
+            model = ChatterboxMultilingualTTS.from_pretrained(**model_kwargs)
         except Exception as exc:
             self._load_error = f"{type(exc).__name__}: {exc}"
             self._model = None
@@ -172,6 +180,7 @@ class ChatterboxTTSWorker:
     def _cache_key_parts(self, voice: VoiceSpec) -> tuple[str | None, ...]:
         return (
             self._settings.tts_chatterbox_revision,
+            self._settings.tts_chatterbox_t3_model,
             self._settings.tts_chatterbox_package_sha256,
             voice.package_sha256,
             str(voice.reference_audio_path or ""),

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import sys
+import types
 
 from shared.config import Settings
 from tts import chatterbox_worker
@@ -118,3 +120,33 @@ def test_chatterbox_builtin_voice_omits_audio_prompt(monkeypatch, tmp_path) -> N
 
     assert result.voice_id == "en-US-guide-chatterbox"
     assert fake_model.calls == [{"text": "Hello from Goteverse", "language_id": "en"}]
+
+
+def test_chatterbox_load_uses_configured_t3_model_when_supported(monkeypatch, tmp_path) -> None:
+    calls = []
+
+    torch_module = types.ModuleType("torch")
+    torch_module.device = lambda value: f"device:{value}"
+    mtl_module = types.ModuleType("chatterbox.mtl_tts")
+
+    class FakeChatterboxMultilingualTTS:
+        @classmethod
+        def from_pretrained(cls, device, t3_model=None):
+            calls.append({"device": device, "t3_model": t3_model})
+            return types.SimpleNamespace(sr=24000)
+
+    mtl_module.ChatterboxMultilingualTTS = FakeChatterboxMultilingualTTS
+    monkeypatch.setitem(sys.modules, "torch", torch_module)
+    monkeypatch.setitem(sys.modules, "chatterbox.mtl_tts", mtl_module)
+    worker = ChatterboxTTSWorker(
+        Settings(
+            tts_chatterbox_device="cuda",
+            tts_chatterbox_t3_model="v3",
+            tts_voice_manifest=str(tmp_path / "missing.json"),
+        )
+    )
+
+    worker._load_sync()
+
+    assert calls == [{"device": "device:cuda", "t3_model": "v3"}]
+    assert worker._sample_rate == 24000
