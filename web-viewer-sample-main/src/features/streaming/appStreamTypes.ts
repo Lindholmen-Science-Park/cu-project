@@ -87,6 +87,8 @@ export interface AppStreamCoreProps {
     copyLocationCoordinatesIntent?: string | null;
     /** When true, drag moves the selected vertex instead of rotating the camera. */
     vertexDragActive?: boolean;
+    /** When true, detach stream drag-look so immersive overlays own pointer gestures. */
+    immersiveMediaOverlayOpen?: boolean;
     /** Active guided nav tour step (CU onboarding). */
     navTourStep?: import('../cu/overlays/onboarding/navTour/navTourConstants').NavTourStep | null;
     onNavTourLookDrag?: () => void;

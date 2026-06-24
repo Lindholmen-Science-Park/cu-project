@@ -27,6 +27,8 @@ export interface RemoteVideoPointerGesturesParams {
     usdEditIntent: string | null;
     copyLocationCoordinatesIntent?: string | null;
     vertexDragActive: boolean;
+    /** When true, detach stream drag-look so immersive overlays own pointer gestures. */
+    immersiveMediaOverlayOpen?: boolean;
     /** Guided nav tour — gates pick vs look per step. */
     navTourStep?: NavTourStep | null;
     onNavTourLookDrag?: () => void;
@@ -60,13 +62,14 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         usdEditIntent,
         copyLocationCoordinatesIntent = null,
         vertexDragActive,
+        immersiveMediaOverlayOpen = false,
         navTourStep,
         onNavTourLookDrag,
         onNavTourLookEnd,
     } = p;
 
     useEffect(() => {
-        if (!streamReady || isViewer) return;
+        if (!streamReady || isViewer || immersiveMediaOverlayOpen) return;
 
         const video = document.getElementById('remote-video') as HTMLVideoElement | null;
         if (!video) return;
@@ -450,5 +453,6 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         navTourStep,
         onNavTourLookDrag,
         onNavTourLookEnd,
+        immersiveMediaOverlayOpen,
     ]);
 }

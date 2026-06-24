@@ -91,6 +91,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
     const spatialSound = useSpatialSound();
     const entry = spatialSound.entry!;
     const seekBarRef = useRef<HTMLDivElement>(null);
+    const visualizationRef = useRef<HTMLDivElement>(null);
 
     const resolvedSource = resolveSoundSource(entry.soundUrl);
     const resolvedCaptions = entry.captionsUrl ? resolveSoundSource(entry.captionsUrl) : undefined;
@@ -104,6 +105,8 @@ const SpatialSoundOverlayInner: React.FC = () => {
     const [phase, setPhase] = useState<Phase>('intro');
     const phaseRef = useRef<Phase>('intro');
     phaseRef.current = phase;
+    /** Headphone art mounts after pointer-up when player was entered mid-drag (avoids native img drag). */
+    const [playerChromeRevealed, setPlayerChromeRevealed] = useState(false);
 
     const [settingsOpen, setSettingsOpen] = useState(false);
     const {
@@ -129,14 +132,19 @@ const SpatialSoundOverlayInner: React.FC = () => {
 
     useEffect(() => {
         setPhase('intro');
+        setPlayerChromeRevealed(false);
         pause();
         listenerYawRef.current = 0;
         listenerPitchRef.current = 0;
     }, [mediaSessionKey, pause]);
 
-    const advanceToPlayer = useCallback(() => {
+    const advanceToPlayer = useCallback((options?: { revealChrome?: boolean }) => {
         if (phaseRef.current === 'player') return;
+        phaseRef.current = 'player';
         setPhase('player');
+        if (options?.revealChrome !== false) {
+            setPlayerChromeRevealed(true);
+        }
     }, []);
 
     useEffect(() => {
@@ -185,32 +193,79 @@ const SpatialSoundOverlayInner: React.FC = () => {
     const dragActive = useRef(false);
     const dragMoved = useRef(false);
     const lastPointer = useRef({ x: 0, y: 0 });
+    const dragSessionCleanupRef = useRef<(() => void) | null>(null);
+
+    const applyLookDragDelta = useCallback((dx: number, dy: number) => {
+        if (Math.abs(dx) <= 0.5 && Math.abs(dy) <= 0.5) return;
+        dragMoved.current = true;
+        if (phaseRef.current === 'intro') {
+            advanceToPlayer({ revealChrome: false });
+        }
+        sendMessage('touchLookDelta', { dx, dy });
+        updateListenerOrientation(-dx * KIT_SENSITIVITY, -(dy * KIT_SENSITIVITY));
+    }, [advanceToPlayer, updateListenerOrientation]);
+
+    const finishDragSession = useCallback((pointerId: number) => {
+        dragSessionCleanupRef.current?.();
+        dragSessionCleanupRef.current = null;
+        dragActive.current = false;
+        setPlayerChromeRevealed(true);
+        try {
+            visualizationRef.current?.releasePointerCapture(pointerId);
+        } catch {
+            /* ignore */
+        }
+        if (phaseRef.current === 'player' && dragMoved.current) {
+            sendMessage('touchLookEnd', {});
+        }
+    }, []);
 
     const handleVisDragDown = useCallback((e: React.PointerEvent) => {
         if (e.button !== 0) return;
+        e.preventDefault();
+
+        dragSessionCleanupRef.current?.();
+        dragSessionCleanupRef.current = null;
+
         dragActive.current = true;
         dragMoved.current = false;
         lastPointer.current = { x: e.clientX, y: e.clientY };
-        (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    }, []);
+        const pointerId = e.pointerId;
 
-    const handleVisDragMove = useCallback((e: React.PointerEvent) => {
-        if (!dragActive.current) return;
-        const dx = e.clientX - lastPointer.current.x;
-        const dy = e.clientY - lastPointer.current.y;
-        lastPointer.current = { x: e.clientX, y: e.clientY };
-        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-            dragMoved.current = true;
-            if (phaseRef.current === 'intro') {
-                advanceToPlayer();
-                return;
-            }
-            sendMessage('touchLookDelta', { dx, dy });
-            updateListenerOrientation(-dx * KIT_SENSITIVITY, -(dy * KIT_SENSITIVITY));
+        try {
+            visualizationRef.current?.setPointerCapture(pointerId);
+        } catch {
+            /* ignore */
         }
-    }, [advanceToPlayer, updateListenerOrientation]);
 
-    const handleVisDragUp = useCallback(() => {
+        const onMove = (ev: PointerEvent) => {
+            if (!dragActive.current || ev.pointerId !== pointerId) return;
+            ev.preventDefault();
+            const dx = ev.clientX - lastPointer.current.x;
+            const dy = ev.clientY - lastPointer.current.y;
+            lastPointer.current = { x: ev.clientX, y: ev.clientY };
+            applyLookDragDelta(dx, dy);
+        };
+        const onFinish = (ev: PointerEvent) => {
+            if (ev.pointerId !== pointerId) return;
+            finishDragSession(pointerId);
+        };
+
+        const cleanup = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onFinish);
+            window.removeEventListener('pointercancel', onFinish);
+        };
+        dragSessionCleanupRef.current = cleanup;
+
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onFinish);
+        window.addEventListener('pointercancel', onFinish);
+    }, [applyLookDragDelta, finishDragSession]);
+
+    useEffect(() => () => {
+        dragSessionCleanupRef.current?.();
+        dragSessionCleanupRef.current = null;
         dragActive.current = false;
     }, []);
 
@@ -329,18 +384,17 @@ const SpatialSoundOverlayInner: React.FC = () => {
             )}
 
             <div
+                ref={visualizationRef}
                 className={`ssp-visualization${
                     phase === 'player' ? ' ssp-visualization--draggable' : ''
                 }${phase === 'intro' ? ' ssp-visualization--intro' : ''}`}
                 onClick={handleVisualizationTap}
                 onPointerDown={handleVisDragDown}
-                onPointerMove={handleVisDragMove}
-                onPointerUp={handleVisDragUp}
-                onPointerCancel={handleVisDragUp}
+                onDragStart={(e) => e.preventDefault()}
             >
-                {phase === 'player' && <SspHeadphoneRings playing={isPlaying} />}
+                {phase === 'player' && playerChromeRevealed && <SspHeadphoneRings playing={isPlaying} />}
 
-                {phase === 'player' && hasCaptions && captionsOn && activeCueText && (
+                {phase === 'player' && playerChromeRevealed && hasCaptions && captionsOn && activeCueText && (
                     <div
                         className={`ssp-captions${playerChromeVisible ? ' ssp-captions--with-controls' : ''}`}
                         role="status"
