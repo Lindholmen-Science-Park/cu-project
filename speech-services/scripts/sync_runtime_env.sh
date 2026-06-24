@@ -24,6 +24,11 @@ case "$profile" in
     ;;
 esac
 
+lock_requirements="requirements/${profile}.lock.txt"
+if [[ -f "$lock_requirements" ]]; then
+  requirements="$lock_requirements"
+fi
+
 uv venv "$venv" --python "$python_version" --allow-existing --no-project
 uv pip install --python "${venv}/bin/python" --torch-backend cu128 -r "$requirements"
 uv pip check --python "${venv}/bin/python"
