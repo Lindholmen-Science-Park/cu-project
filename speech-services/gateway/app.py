@@ -101,7 +101,11 @@ def _tts_voice_capabilities(settings: Settings) -> list[dict[str, str]]:
     except Exception:
         return settings.tts_voice_capabilities
     capabilities = catalog.capabilities()
-    return capabilities or settings.tts_voice_capabilities
+    existing_ids = {voice["id"] for voice in capabilities}
+    return [
+        *capabilities,
+        *(voice for voice in settings.tts_voice_capabilities if voice["id"] not in existing_ids),
+    ]
 
 
 def create_app(

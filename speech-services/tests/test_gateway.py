@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 from fastapi.testclient import TestClient
 
 from gateway.app import create_app
@@ -159,6 +161,36 @@ def test_capabilities_include_initial_language_and_model_contract() -> None:
     assert data["tts"]["max_active_requests"] == 1
     assert data["tts"]["max_queue_size"] == 4
     assert data["tts"]["cache_dir"] == ".cache/speech/tts"
+
+
+def test_capabilities_merge_manifest_voices_with_default_voice_capabilities(tmp_path) -> None:
+    manifest = tmp_path / "voices.local.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "voices": [
+                    {
+                        "id": "custom-en",
+                        "language": "en-US",
+                        "engine": "chatterbox",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    client = TestClient(
+        create_app(Settings(asr_worker_mode="stub", tts_worker_mode="stub", tts_voice_manifest=str(manifest)))
+    )
+
+    response = client.get("/speech/v1/capabilities")
+
+    assert response.status_code == 200
+    voice_ids = [voice["id"] for voice in response.json()["tts"]["voices"]]
+    assert voice_ids[0] == "custom-en"
+    assert "sv-SE-guide-chatterbox" in voice_ids
+    assert "fr-FR-guide-chatterbox" in voice_ids
+    assert "es-ES-guide-chatterbox" in voice_ids
 
 
 def test_metrics_returns_prometheus_text() -> None:

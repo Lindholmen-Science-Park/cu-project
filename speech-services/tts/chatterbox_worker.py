@@ -31,6 +31,7 @@ class ChatterboxTTSWorker:
             except Exception as exc:
                 self._catalog = VoiceCatalog([])
                 self._catalog_error = f"{type(exc).__name__}: {exc}"
+        self._catalog = self._catalog.with_voices(_default_chatterbox_voices(settings))
         self._model: Any | None = None
         self._sample_rate: int | None = None
         self._load_error: str | None = None
@@ -47,7 +48,7 @@ class ChatterboxTTSWorker:
         missing_references = [
             voice.id
             for voice in voices
-            if voice.reference_audio_path is None or not voice.reference_audio_path.exists()
+            if voice.reference_audio_path is not None and not voice.reference_audio_path.exists()
         ]
         dependency_available = importlib.util.find_spec("chatterbox") is not None
         artifacts_ready = dependency_available and bool(voices) and not missing_references
@@ -132,11 +133,10 @@ class ChatterboxTTSWorker:
         tmp_wav = output_path.with_name(f".{output_path.stem}.{token}.wav")
         tmp_output = output_path.with_name(f".{output_path.stem}.{token}{output_path.suffix}")
         try:
-            waveform = model.generate(
-                text,
-                language_id=model_language,
-                audio_prompt_path=str(voice.reference_audio_path),
-            )
+            generate_kwargs = {"language_id": model_language}
+            if voice.reference_audio_path is not None:
+                generate_kwargs["audio_prompt_path"] = str(voice.reference_audio_path)
+            waveform = model.generate(text, **generate_kwargs)
             write_wav(tmp_wav, waveform, self._sample_rate or 24000)
             convert_wav(tmp_wav, tmp_output, audio_format)
             tmp_output.replace(output_path)
@@ -166,7 +166,7 @@ class ChatterboxTTSWorker:
 
     @staticmethod
     def _require_voice_artifacts(voice: VoiceSpec) -> None:
-        if voice.reference_audio_path is None or not voice.reference_audio_path.exists():
+        if voice.reference_audio_path is not None and not voice.reference_audio_path.exists():
             raise SpeechServiceError(503, "model_unavailable", "Chatterbox reference voice audio is not available.")
 
     def _cache_key_parts(self, voice: VoiceSpec) -> tuple[str | None, ...]:
@@ -177,3 +177,15 @@ class ChatterboxTTSWorker:
             str(voice.reference_audio_path or ""),
             "chatterbox-generate-defaults-v1",
         )
+
+
+def _default_chatterbox_voices(settings: Settings) -> list[VoiceSpec]:
+    return [
+        VoiceSpec(
+            id=f"{language}-guide-chatterbox",
+            language=language,
+            engine=CHATTERBOX_TTS_ENGINE,
+            package_sha256=settings.tts_chatterbox_package_sha256 or None,
+        )
+        for language in settings.tts_languages
+    ]

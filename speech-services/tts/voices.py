@@ -54,6 +54,11 @@ class VoiceCatalog:
         normalized_engine = normalize_tts_engine(engine)
         return [voice for voice in self.voices if voice.engine == normalized_engine]
 
+    def with_voices(self, voices: list[VoiceSpec]) -> VoiceCatalog:
+        existing_ids = {voice.id for voice in self.voices}
+        merged = [*self.voices, *(voice for voice in voices if voice.id not in existing_ids)]
+        return VoiceCatalog(merged, self.manifest_path)
+
     def capabilities(self) -> list[dict[str, str]]:
         return [voice.capability() for voice in self.voices]
 
