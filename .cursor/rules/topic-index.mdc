@@ -97,7 +97,8 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 - POI teleportation → `poi-teleport.mdc`
 - Add new NPC avatar → `avatar-blender-wrapper.mdc`
 - Saga avatar asset → `avatar-saga-asset.mdc`
-- Oliv NPC avatar *(reference)* → `avatar-oliv-asset.mdc`
+- Oliv NPC avatar *(reference — counter spawn, greeting-only)* → `avatar-oliv-asset.mdc`
+- Vera / greeting-only NPCs → `interactions-avatars.mdc` (no separate asset topic yet)
 - Avatar skeletal animation → `avatar-animation.mdc` *(roadmap)*
 
 ## Interactions & Content

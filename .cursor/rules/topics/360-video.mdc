@@ -233,7 +233,7 @@ Anything reacting to the overlay being open reads `useVideo360().isOpen` directl
 
 ## Hide-the-icon side effect
 
-When the overlay opens, `ChatContext` sends `avatarPrim.hide` for the bound icon prim and `npcMarkers.hide` for the marker overlay:
+When the overlay opens, `ChatContext` sends `avatarPrim.hide` for the bound icon prim and **global** `npcMarkers.hide` (no `primPath` — hides all Kit NPC pyramids):
 
 ```ts
 useEffect(() => {

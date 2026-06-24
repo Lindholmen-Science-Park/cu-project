@@ -266,9 +266,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
     useEffect(() => {
         if (!stream.streamReady || !ctrl.avatarChatOpen) return;
-        sendMessage('npcMarkers.hide', {});
-        return () => { sendMessage('npcMarkers.show', {}); };
-    }, [ctrl.avatarChatOpen, stream.streamReady]);
+        const primPath = ctrl.avatarChatConfig?.primPath;
+        if (!primPath) return;
+        sendMessage('npcMarkers.hide', { primPath });
+        return () => { sendMessage('npcMarkers.show', { primPath }); };
+    }, [ctrl.avatarChatOpen, ctrl.avatarChatConfig?.primPath, stream.streamReady]);
 
     // Hide/show icon prim and markers when spatial sound player opens/closes
     useEffect(() => {

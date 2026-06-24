@@ -76,7 +76,26 @@
         "avatarAsset": "Assets/Avatars/Oliv.usda",
         "avatarPayloadMount": "AvatarModel",
         "chatEnabled": false,
+        "npcSpawnMeters": 2.5,
+        "npcSpawnFixedWorldFacing": true,
         "greeting": "interactions.avatar_oliv.greeting",
+        "quickActions": []
+      }
+    },
+    {
+      "id": "avatar_vera",
+      "interactionType": "npc",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primName": "Vera", "positionOffset": [0, 170, 0] },
+      "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
+      "npcConfig": {
+        "avatarId": "vera",
+        "avatarName": "Vera",
+        "avatarAsset": "Assets/Avatars/Vera.usda",
+        "avatarPayloadMount": "AvatarModel",
+        "chatEnabled": false,
+        "npcSpawnMeters": 2.0,
+        "greeting": "interactions.avatar_vera.greeting",
         "quickActions": []
       }
     },
@@ -201,7 +220,30 @@
             "markerVariant": "pinOnly",
             "icon": "Pin_scandinavium.svg",
             "spawnPoint": "PlayerSpawnPoint_Oliv",
-            "routingPrimPath": "/World/Oliv/PlayerSpawnPoint_Oliv",
+            "routingPrimPath": "/World/PlayerSpawnPoint_Oliv",
+            "is_accessible": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "map_marker_vera",
+      "label": "Vera",
+      "interactionType": "area",
+      "category": "mapMarker",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primPath": "/World/Vera", "positionOffset": [0, 170, 0] },
+      "trigger": { "type": "proximity", "activation": "always" },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": {
+            "title": "Vera",
+            "style": "mapMarker",
+            "markerVariant": "pinOnly",
+            "icon": "Pin_scandinavium.svg",
+            "spawnPoint": "PlayerSpawnPoint_Vera",
+            "routingPrimPath": "/World/Vera/PlayerSpawnPoint_Vera",
             "is_accessible": true
           }
         }

@@ -460,6 +460,9 @@
     "avatar_oliv": {
       "greeting": "Hello! Nice to see you here."
     },
+    "avatar_vera": {
+      "greeting": "Hello! Nice to see you here."
+    },
     "icon_ipad": {
       "title": "Arrival & Security",
       "chapter_queues": "Queues",

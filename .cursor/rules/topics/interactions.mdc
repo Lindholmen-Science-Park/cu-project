@@ -197,6 +197,29 @@ For `ui.style == "speechBubble"`, the overlay anchors at the **top of the Collid
 
 **Range gating vs display anchor**: proximity triggers use the prim's **root transform** for distance checking. The Collider-top position is only used for screen projection after range gating passes. This ensures triggers fire at the correct distance while overlays render at the correct height.
 
+## Kit 3D click markers (`InteractionMarkerService`)
+
+In addition to web projectables (`interactivePointer`, etc.), Kit authors **3D emissive pyramids** on the session layer for clickable NPCs and icons:
+
+- **Module**: `interaction_marker_service.py` — creates `/World/InteractionMarkers/<safe_prim_path>` above each NPC Collider top; bobs on the update loop.
+- **NPC mode**: one downward pyramid per registered NPC prim (keyed by anchor path, e.g. `/World/Saga`).
+- **Icon mode**: paired top/bottom pyramids for non-coin icons; coin POIs use mode `"coin"` (spin only, no pyramid — see `poi-coins.mdc`).
+
+**Visibility events** (web → Kit via `event_handler.py`):
+
+| Event | Payload | Effect |
+|-------|---------|--------|
+| `npcMarkers.hide` | optional `primPath` | Per-prim hide when set; otherwise hide **all** markers |
+| `npcMarkers.show` | optional `primPath` | Per-prim show when set; otherwise show **all** |
+
+**Typical callers**:
+- `ChatContext.tsx` — `{ primPath }` when `avatarChatOpen` (Saga chat only today)
+- `ChatContext.tsx` — global `{}` when spatial sound opens (hide all NPC pyramids)
+- `360-video.mdc` — global hide while 360° overlay open
+- `NavTourContext.tsx` — global `npcMarkers.show` after tour teleports
+
+NPC-specific behavior (greeting-only vs chat, click router): **`interactions-avatars.mdc`** § Click indicators.
+
 ## Web-side action registry
 
 `useInteractionActions.ts` provides a pluggable action dispatch registry:
