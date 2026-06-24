@@ -1,0 +1,74 @@
+.accessible-stream-pointer {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    outline: none;
+    cursor: none;
+    touch-action: none;
+}
+
+.accessible-stream-pointer:focus-visible {
+    box-shadow: inset 0 0 0 3px #4ea8ff;
+}
+
+.accessible-stream-pointer__cursor {
+    position: fixed;
+    width: 28px;
+    height: 28px;
+    margin-left: -14px;
+    margin-top: -14px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+    z-index: 3;
+}
+
+.accessible-stream-pointer__cursor::before,
+.accessible-stream-pointer__cursor::after {
+    content: '';
+    position: absolute;
+    background: #fff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+
+.accessible-stream-pointer__cursor::before {
+    left: 50%;
+    top: 4px;
+    width: 2px;
+    height: 20px;
+    margin-left: -1px;
+}
+
+.accessible-stream-pointer__cursor::after {
+    top: 50%;
+    left: 4px;
+    width: 20px;
+    height: 2px;
+    margin-top: -1px;
+}
+
+.accessible-stream-pointer--look-mode .accessible-stream-pointer__cursor {
+    border-color: #ffd54f;
+}
+
+.accessible-stream-pointer__hint {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    max-width: min(420px, calc(100% - 16px));
+    margin: 0;
+    padding: 6px 10px;
+    font-size: 12px;
+    line-height: 1.35;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.72);
+    border-radius: 6px;
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .accessible-stream-pointer__cursor {
+        transition: none;
+    }
+}

@@ -740,5 +740,14 @@
     "elevatorSectionR": "Hiss sektion R",
     "sectionR.floor1": "Sektion R — Våning 1",
     "sectionR.floor2": "Sektion R — Våning 2"
+  },
+  "accessibleStreamPointer": {
+    "ariaLabel": "Tangentbordspekare på strömmen",
+    "instructions": "Piltangenter flyttar markören. Enter eller mellanslag aktiverar ett klick. Håll Ctrl eller tryck L för tittläge, använd sedan piltangenterna för att vrida kameran.",
+    "hintCursorMode": "Pilar: flytta markör · Enter/mellanslag: klicka · Ctrl eller L: tittläge",
+    "hintLookMode": "Tittläge — pilar vrider kameran · L för att avsluta tittläge",
+    "enabled": "Tangentbordspekare aktiv",
+    "lookModeOn": "Tittläge på",
+    "pickSent": "Klick skickat"
   }
 }

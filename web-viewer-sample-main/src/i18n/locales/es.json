@@ -740,5 +740,14 @@
     "elevatorSectionR": "Ascensor sección R",
     "sectionR.floor1": "Sección R — Planta 1",
     "sectionR.floor2": "Sección R — Planta 2"
+  },
+  "accessibleStreamPointer": {
+    "ariaLabel": "Puntero de teclado en la transmisión",
+    "instructions": "Las flechas mueven el cursor. Intro o Espacio activan un clic. Mantén Ctrl o pulsa L para el modo mirar; luego usa las flechas para girar la cámara.",
+    "hintCursorMode": "Flechas: mover cursor · Intro/Espacio: clic · Ctrl o L: modo mirar",
+    "hintLookMode": "Modo mirar — las flechas giran la cámara · L para salir del modo mirar",
+    "enabled": "Puntero de teclado activo",
+    "lookModeOn": "Modo mirar activado",
+    "pickSent": "Clic enviado"
   }
 }

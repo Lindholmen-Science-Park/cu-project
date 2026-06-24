@@ -740,5 +740,14 @@
     "elevatorSectionR": "Ascenseur section R",
     "sectionR.floor1": "Section R — Étage 1",
     "sectionR.floor2": "Section R — Étage 2"
+  },
+  "accessibleStreamPointer": {
+    "ariaLabel": "Pointeur clavier sur le flux",
+    "instructions": "Les flèches déplacent le curseur. Entrée ou Espace active un clic. Maintenez Ctrl ou appuyez sur L pour le mode regard, puis utilisez les flèches pour tourner la caméra.",
+    "hintCursorMode": "Flèches : déplacer le curseur · Entrée/Espace : cliquer · Ctrl ou L : mode regard",
+    "hintLookMode": "Mode regard — les flèches tournent la caméra · L pour quitter le mode regard",
+    "enabled": "Pointeur clavier actif",
+    "lookModeOn": "Mode regard activé",
+    "pickSent": "Clic envoyé"
   }
 }

@@ -32,6 +32,7 @@ import {
     shouldProxySignaling,
 } from './appStreamResolution';
 import { useRemoteVideoPointerGestures } from './useRemoteVideoPointerGestures';
+import AccessibleStreamPointerOverlay from './overlays/accessibleStreamPointer/AccessibleStreamPointerOverlay';
 
 
 const AppStreamCore: React.FC<AppStreamCoreProps> = ({
@@ -75,6 +76,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     copyLocationCoordinatesIntent = null,
     vertexDragActive = false,
     immersiveMediaOverlayOpen = false,
+    accessibleStreamPointerEnabled = false,
     navTourStep = null,
     onNavTourLookDrag,
     onNavTourLookEnd,
@@ -449,6 +451,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         copyLocationCoordinatesIntent,
         vertexDragActive,
         immersiveMediaOverlayOpen,
+        pointerGesturesDisabled: accessibleStreamPointerEnabled,
         navTourStep,
         onNavTourLookDrag,
         onNavTourLookEnd,
@@ -611,6 +614,36 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                     draggable={false}
                 />
                 {!isViewer && <BirdEyeRouteOverlay />}
+                {!isViewer && accessibleStreamPointerEnabled && !immersiveMediaOverlayOpen && (
+                    <AccessibleStreamPointerOverlay
+                        enabled={accessibleStreamPointerEnabled}
+                        sendCustomMessage={sendCustomMessage}
+                        invertTouchLook={invertTouchLook}
+                        activeFixedCamera={activeFixedCamera}
+                        isBirdEye={isBirdEye}
+                        navTourStep={navTourStep}
+                        onNavTourLookDrag={onNavTourLookDrag}
+                        onNavTourLookEnd={onNavTourLookEnd}
+                        pickContext={{
+                            nextClickPlacesMarker,
+                            nextClickPlacesIncident,
+                            nextClickPlacesCamera,
+                            incidentSizePreset,
+                            incidentShape,
+                            onMarkerClickConsumed,
+                            onIncidentClickConsumed,
+                            onCameraClickConsumed,
+                            pointClickEnabled,
+                            osmNavigateActive,
+                            osmRouteOverlayActive,
+                            isBirdEye,
+                            birdEyeRouteActive,
+                            activeFixedCamera,
+                            usdEditIntent,
+                            copyLocationCoordinatesIntent,
+                        }}
+                    />
+                )}
                 <audio id="remote-audio" muted></audio>
                 <h3 style={{ visibility: 'hidden' }} id="message-display">...</h3>
 

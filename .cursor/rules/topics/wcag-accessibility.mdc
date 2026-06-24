@@ -231,6 +231,7 @@ If your element has `transition: background-color 0.25s ease` and you write a `:
 
 **2.1.1 Keyboard (Partial — improved)**
 - Find my seat CU sheet: `Escape` closes sheet (see patterns table); open section/row/seat listboxes consume `Escape` first.
+- **Dev spike (Jun 2026):** keyboard pointer on stream — see **`accessible-stream-pointer.mdc`** (virtual cursor, Enter/Space pick, Ctrl/L look; dev Navigation toggle; CU rollout TBD).
 - Full CU keyboard pass across all screens still open — see `WCAG_FURTHER_ROUNDS.md`.
 
 **Code / i18n touched (Jun 2026 reflow + landmarks + 2.5.3)**

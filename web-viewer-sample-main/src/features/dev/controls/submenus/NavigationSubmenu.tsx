@@ -136,6 +136,29 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 )}
             </div>
 
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Keyboard Pointer (dev)</h4>
+            <p className="controls-menu-hint">
+                WCAG alternative to tap + swipe on the stream. Arrows move the cursor; Enter or Space activates;
+                hold Ctrl or press L for look mode, then use arrows to turn the camera.
+            </p>
+            <div className="controls-menu-buttons">
+                <button
+                    type="button"
+                    className={`controls-menu-button ${ctrl.accessibleStreamPointerEnabled ? 'active' : ''}`}
+                    onClick={() => {
+                        ctrl.handleAccessibleStreamPointerToggle();
+                        closeMenu();
+                    }}
+                >
+                    <div className="controls-button-icon">{ctrl.accessibleStreamPointerEnabled ? '🎯' : '⌨️'}</div>
+                    <span>
+                        {ctrl.accessibleStreamPointerEnabled
+                            ? 'Keyboard pointer ON'
+                            : 'Keyboard pointer OFF'}
+                    </span>
+                </button>
+            </div>
+
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Control Mode</h4>
             <div className="control-mode-toggle">
                 <button className={`control-mode-btn ${controlMode === 'pointClick' ? 'active' : ''}`} onClick={() => { onControlModeChange('pointClick'); closeMenu(); }}>🖱️ Point & Click</button>

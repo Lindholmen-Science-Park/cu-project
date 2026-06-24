@@ -740,5 +740,14 @@
     "elevatorSectionR": "Section R elevator",
     "sectionR.floor1": "Section R — Floor 1",
     "sectionR.floor2": "Section R — Floor 2"
+  },
+  "accessibleStreamPointer": {
+    "ariaLabel": "Keyboard pointer on stream",
+    "instructions": "Arrow keys move the cursor. Enter or Space activates a click. Hold Control or press L for look mode, then use arrow keys to turn the camera.",
+    "hintCursorMode": "Arrows: move cursor · Enter/Space: click · Ctrl or L: look mode",
+    "hintLookMode": "Look mode — arrows turn camera · L to exit look mode",
+    "enabled": "Keyboard pointer active",
+    "lookModeOn": "Look mode on",
+    "pickSent": "Click sent"
   }
 }

@@ -205,6 +205,7 @@ export const AppStreamConnected: React.FC<{
             immersiveMediaOverlayOpen={
                 spatialSound.isOpen || video360.isOpen || ctrl.videobookOpen || ctrl.videoPlayerOpen
             }
+            accessibleStreamPointerEnabled={ctrl.accessibleStreamPointerEnabled}
             navTourStep={navTour.step}
             onNavTourLookDrag={navTour.notifyLookDrag}
             onNavTourLookEnd={navTour.notifyLookEnd}

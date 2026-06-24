@@ -135,6 +135,7 @@ When `viewType === "birdEye"`, `PlayerInputController.update()` uses **`tick_bir
 | File | Role |
 |------|------|
 | `web-viewer-sample-main/src/features/streaming/useRemoteVideoPointerGestures.ts` | Pointer drag → `touchLookDelta`, pointer-up → `touchLookEnd`, invert, pick vs drag |
+| `accessible-stream-pointer.mdc` | Keyboard pointer overlay — same `touchLookDelta` / `touchLookEnd` + `dispatchStreamPickAtNdc` |
 | `web-viewer-sample-main/src/features/streaming/AppStream.tsx` | Wires `useRemoteVideoPointerGestures` |
 | `.../inputs/point_click/touch_look_handler.py` | Deltas + coast; class constants for tuning |
 | `.../inputs/player_input_controller.py` | `tick(dt)` (FP) vs `tick_bird_eye_pan(dt)` (bird-eye); writes `RotateXYZ` |
@@ -147,5 +148,6 @@ When `viewType === "birdEye"`, `PlayerInputController.update()` uses **`tick_bir
 ## Related topics
 
 - Auto-move walk ease + frame `dt`: `cct-movement.mdc`
+- Keyboard pointer (WCAG dev spike): `accessible-stream-pointer.mdc`
 - Bird-eye pan + map rotation coast: `bird-eye-map-controls.mdc`
 - Events 2.0 `payload["dt"]`: `events-api.mdc`
