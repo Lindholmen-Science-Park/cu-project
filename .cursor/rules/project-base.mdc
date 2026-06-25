@@ -108,6 +108,13 @@ When unsure, run `verify_mdl_refs.py` (or the same `os.path.isabs()` + `os.path.
 
 ## Agent communication (token-conscious)
 
+### Scope and unrequested work
+
+- **Implement what was asked**: Deliver the stated goal with the smallest correct change. Do not add UI, features, refactors, docs, or other "nice to haves" the user did not request.
+- **Confirm before expanding scope**: If an extra would help (new control, layout change, broader refactor, topic doc, dev-only toggle, etc.), **propose it briefly and wait for yes** — do not implement it unilaterally. **Exceptions** (no separate approval): mechanical requirements implied by the task; mandatory project constraints (WCAG, world state sync, payload orchestrator, Events 2.0, relative paths, etc.); fixing obvious breakage your change introduced in the same files.
+- **Design-sensitive work**: For CU UI or anything with a visual/design spec, treat any element, placement, copy, or interaction not in the request or referenced design as out of scope until confirmed — same pattern as WCAG escalation (state what you would add, why, alternatives; wait for agreement).
+- **When requirements are ambiguous**: Ask a short clarifying question instead of guessing and shipping a broader solution.
+
 - **Avoid play-by-play**: Do not narrate every tool call or intermediate step ("First I will…", "Now reading…") unless the user asked for running commentary, the task is long or high-risk, or a short checkpoint is needed to coordinate (e.g. ambiguous requirements).
 - **Batch work silently**: Prefer parallel tool use and uninterrupted execution; summarize once when there is a meaningful result.
 - **Final message**: When work completes, give a **brief** outcome: what changed (files or areas), how to verify, and any follow-ups — not a single word like "done" unless the user explicitly asked for minimal replies for that thread.
