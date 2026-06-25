@@ -1,5 +1,6 @@
 ---
-description: NPC avatar interactions — single-entry config, auto-expansion, nearest-NPC bubble, collider-box visibility, face-player rotation, chat overlay, chatEnabled, avatarPayloadMount, Saga and Oliv, adding new NPCs
+description: NPC avatar interactions — single-entry config, auto-expansion, nearest-NPC bubble, collider-box visibility, face-player rotation, chat overlay, chatEnabled, avatarPayloadMount, Saga, Oliv, Vera, adding new NPCs
+status: stable
 ---
 
 # NPC Avatar Interactions
@@ -7,7 +8,7 @@ description: NPC avatar interactions — single-entry config, auto-expansion, ne
 NPC-specific features built on the interactions extension. Covers the single-entry NPC config pattern, auto-expansion into pointer + click + proximity tracking, nearest-NPC bubble overlay, collider-box visibility, avatar chat, face-player rotation, skeletal mesh gotchas, and the data-driven workflow for adding new NPCs.
 
 **Builds on**: `.cursor/rules/topics/interactions.mdc` (general interaction framework)  
-**Shipped NPCs**: **Saga** (`avatar_saga`) — full chat + approach; **Oliv** (`avatar_oliv`) — proximity greeting + TTS only (`chatEnabled: false`).
+**Shipped NPCs**: **Saga** (`avatar_saga`) — full chat + approach; **Oliv** (`avatar_oliv`) — greeting-only behind counter (`chatEnabled: false`, `npcSpawnFixedWorldFacing`); **Vera** (`avatar_vera`) — greeting-only (`chatEnabled: false`).
 **Oliv full implementation record** (assets, `engine.json`, Kit/web file list, Saga vs Oliv table, verification): `.cursor/rules/topics/avatar-oliv-asset.mdc`
 **Frontend components**: `AvatarChatOverlay.tsx` + `.css` (chat panel), `NpcBubbleOverlay.tsx` + `.css` (proximity bubble)  
 **Avatar assets**: `source/data/Assets/Avatars/` (portrait images, `.usda` payloads)  
@@ -15,21 +16,31 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 
 ## Rig conventions (dynamic, not Oliv hacks)
 
-| Concern | Saga (wrapper rig) | Wrapper rig (Oliv) | Config |
-|--------|---------------------|----------------------|--------|
-| Payload on anchor flattens wrapper xforms | Yes (needs mount) | Yes (needs mount) | `avatarPayloadMount` (structural) |
-| Visible body forward vs anchor +Z | Same (+Z) | Opposite (−Z) | `npcSpawnForwardLocalZ`: `1` vs `-1` |
-| Face-player + spawn in front | Defaults | Same one flag | derived in `npc_body_forward.py` |
+| Concern | Mechanism | Config |
+|--------|-----------|--------|
+| Payload on anchor flattens wrapper xforms | Mount payload on a child Xform | `avatarPayloadMount: "AvatarModel"` (structural) |
+| Mesh faces wrong way vs anchor +Z | Kit rotates **only the mounted mesh** at the session `AvatarModel` mount | `avatarMountRotateYDeg` (e.g. `180`) |
+| Spawn-in-front + face-player | Always use the anchor **+Z** (no per-rig math) | — |
 
-**Not** per-character rotation overrides in code paths — one **body-forward** sign per NPC. The 180° in `Oliv.usda` stays in the **asset** (correct mesh orientation); `npcSpawnForwardLocalZ: -1` tells Kit how that rig relates to the scene anchor.
+**Preferred facing fix is `avatarMountRotateYDeg`** (added in the Saga refactor): a single declarative knob authored as `xformOp:rotateY:mountFacing` on the session mount by `attach_npc_payload_on_mount` (`session_npc_authoring.py`). Because only the mesh is rotated, spawn placement and face-player keep using the anchor +Z unchanged.
 
-**Blender wrapper template** (`−90° X`, scale 100, why payload drops export `world` rotate, +Z = anchor forward): **`avatar-blender-wrapper.mdc`**.
+- **Saga**: export already faces +Z → no facing config at all.
+- **A new Mixamo rig** facing the camera → `avatarMountRotateYDeg: 180`.
+- **Oliv**: alternative — `180° Y` baked into `Oliv.usda` (asset), not the mount. Never both.
+- **`npcSpawnForwardLocalZ` / `facePlayerYawOffsetDeg`**: legacy facing flags, superseded by `avatarMountRotateYDeg`; unused by shipped NPCs.
+
+**Blender wrapper template** (`−90° X`, scale 100, why payload drops export `world` rotate, +Z = anchor forward, `avatarMountRotateYDeg`): **`avatar-blender-wrapper.mdc`**.
+
+### Idempotent pick collider
+
+The invisible `Cube "Collider"` (pick + nav-tour frustum) is authored by **`_ensure_invisible_pick_collider`** (`session_collider.py`), shared by `attach_payload_and_collider` and `attach_npc_payload_on_mount`. It **always re-applies** translate/scale + `UsdPhysics.CollisionAPI` + `PhysxSchema.PhysxCollisionAPI`, even when the collider prim already exists — a prior partial attach must never leave the NPC clickable-without-PhysX after a scene reload or anchor move.
 
 ## Single-entry NPC config
 
 Each NPC avatar requires only **one entry** in `engine.json` / `interactions/engine.json` with `"interactionType": "npc"` and a `"npcConfig"` block. The interactions extension auto-expands this into:
 
-- **Pointer overlay** (`interactivePointer` style) — 3D-projected green triangle above the avatar, uses collider-box visibility
+- **Pointer overlay** (`interactivePointer` style) — web-side 2D green triangle projected above the avatar, uses collider-box visibility
+- **Kit 3D marker** — emissive green pyramid authored by `InteractionMarkerService` above the Collider top (session layer); toggled via `npcMarkers.hide` / `npcMarkers.show` (see § Click indicators)
 - **Click handler** (`{id}__chat`) — unless `npcConfig.chatEnabled` is `false`, dispatches `avatarChat.open` with the web-facing `npcConfig` payload, with optional `approach` before action
 - **NPC registry entry** — tracked for nearest-NPC proximity system
 
@@ -42,17 +53,34 @@ Setting `"interactionType": "npc"` in `interactions/engine.json` enables NPC-spe
 - **Approach before action**: when `"approach"` is set, the player walks to the NPC first; the NPC re-rotates on arrival, then actions fire (see general topic § Approach before action)
 - **Collider-box visibility**: the pointer overlay uses `is_collider_visible()` — projects 8 corners of the `Collider` child to NDC, shows the overlay if **any** corner is in the camera frustum (short-circuits on first visible corner)
 - **Nearest-NPC proximity**: Kit computes distance from player to all registered NPCs each frame, dispatches `npcNearestUpdate` event with the closest NPC's config (only on change)
-- **Skeletal animation (Phase 1)**: Saga **idle → wave ×5** combo by default; **idle loop** in greeting range (`npcNearestUpdate` / same radius as bubble); dev `devAvatarAnimationPlay` — see **`avatar-animation.mdc`**
+- **Skeletal animation (Phase 1)**: Saga **idle loop** by default (wave/looking when SubUSDs exported); **idle loop** in greeting range (`npcNearestUpdate` / same radius as bubble); dev `devAvatarAnimationPlay` — see **`avatar-animation.mdc`**
 
 ## Nearest-NPC bubble overlay
 
 The bottom-sheet speech bubble (greeting + TTS) is driven by the **nearest-NPC proximity system**, not by 3D projection:
 
-- **Kit-side**: `_update_nearest_npc()` iterates `_npc_registry`, computes player distance to each NPC, picks the nearest one within its `radiusMeters`, dispatches `npcNearestUpdate` only when the nearest NPC changes (different id or in/out of range)
-- **Web-side**: `NpcBubbleOverlay` component renders a fixed bottom bubble with the nearest NPC's greeting, TTS speaker button, and (when `chatEnabled !== false`) a click-to-open-chat control
+- **Kit-side**: `NearestEntityTracker` (`nearest_entity_tracker.py`) — each frame (including **during point-click auto-move**) iterates `_npc_registry`, computes player distance to each NPC prim, picks the nearest within `radiusMeters`, dispatches `npcNearestUpdate` only when the nearest id **changes**. `refresh_dispatch()` resets state and re-evaluates; if no NPC is in range it **always** dispatches `nearest: null` (so the web cannot keep a stale Saga entry after resync).
+- **Web-side**: `NpcBubbleOverlay` renders a fixed bottom bubble with the nearest NPC's greeting, TTS speaker button, and (when `chatEnabled !== false`) click-to-open-chat.
 - **Greeting localization**: the `greeting` field in `npcConfig` is an i18n key reference (e.g. `"interactions.avatar_saga.greeting"`). `NpcBubbleOverlay` resolves it via `t(cfg.greeting)` — i18next handles language selection automatically. No per-language `greeting_<lang>` fields are needed.
 - **Only one bubble at a time**: when multiple NPCs are in range, only the closest one's bubble is shown
-- **Hidden when**: avatar chat is open, scene is loading, seat arrival celebration is active
+- **Hidden when**: avatar chat is open, scene is loading, phase 1 onboarding visible, seat/POI arrival celebration (`SharedOverlayLayer` unmounts overlays)
+- **Phase 2 onboarding**: `NpcBubbleOverlay` uses `onboarding.sagaGreeting` when `sagaWelcomeOnboardingVisible && npc.id === 'avatar_saga'`; positions via `.npc-bubble-wrap--saga-welcome` (z-index above `SagaWelcomeOnboarding` panel). Bubble-slot spacer in `SagaWelcomeOnboarding` must stay `pointer-events: none` so greeting clicks open chat.
+- **Dual greeting**: normal play + chat → `interactions.avatar_saga.greeting` (`"Welcome to Scandinavium\nHow can I help?"`); onboarding phase 2 → `onboarding.sagaGreeting`. See `localization.mdc`.
+- **Chat open/close**: web sends `avatarPrim.hide` / `avatarPrim.show` for NPC chat (`ChatContext`, `chatOpenSource === 'npc'`). Explicit restore on `handleChatClose` + effect cleanup. **Greeting-only NPCs** (Oliv, Vera) never open chat — no hide path.
+- **Phase 2 proximity resync**: web → Kit `npcProximityRefreshRequest` when phase 2 starts (`AppUIContext`, immediate + 500 ms retry) and when the scene becomes ready (`useStreamConnection.ts` on `scene.loaded` / `loading.phase: ready`). Kit handlers: `ui.ready`, `younite.player.ready`, `scene.loaded`, config apply — all call `_sync_proximity_after_world_ready()` (`event_handler.py` / `config_handler.py`).
+
+### Nearest-NPC proximity lifecycle (Kit)
+
+| Trigger | What runs |
+|---------|-----------|
+| Every `GLOBAL_EVENT_UPDATE` | `NearestEntityTracker.update()` for NPC + icon registries — **before** the auto-move early return so leave-zone clears while walking |
+| Auto-move start (no `preserveOverlays`) | `_clear_interaction_state()` → `clear_and_dispatch()` sends `nearest: null` once |
+| `refresh_dispatch()` / `_sync_proximity_after_world_ready()` | Force re-evaluate; push current nearest or explicit `null` |
+| Player pose | `_get_player_world_pos()` lazy-binds `PlayerLocationService` if interactions started before `player_core` |
+
+**Spawn already inside radius:** first `update()` may run before config/player pose/client are ready; resync on `scene.loaded` + `npcProximityRefreshRequest` recovers. **Do not** gate `nearest_npc.update` behind the auto-move return — that was the root cause of onboarding welcome UI sticking after click-to-move away from Saga.
+
+See `onboarding-nav-tour.mdc` § Phase 2 proximity & leave-zone.
 
 ### `chatEnabled` (greeting-only NPCs)
 
@@ -64,32 +92,65 @@ Set `"chatEnabled": false` in `npcConfig` when the NPC should show proximity gre
 | `NpcBubbleOverlay.tsx` | Greeting is non-clickable copy; Listen button unchanged |
 | `ChatContext.tsx` | Ignores `avatarChat.open` when `payload.chatEnabled === false` |
 
-Default when omitted: chat enabled ( **Saga** ). Oliv also omits `approach`, `avatarImage`, and `quickActions` until chat is product-ready.
+Default when omitted: chat enabled ( **Saga** ). Greeting-only NPCs also omit `approach`, `avatarImage`, and `quickActions` until chat is product-ready.
+
+## Click indicators (web pointer + Kit pyramid)
+
+NPC clicks surface **two** indicators — do not conflate them:
+
+| Layer | What | Hide on chat open |
+|-------|------|-------------------|
+| **Web** | `interactivePointer` projectable (`InteractionBoxesOverlay`) | **All** NPC pointers hidden while `avatarChatOpen` (except during nav tour) |
+| **Kit** | Green emissive pyramid (`InteractionMarkerService`, `/World/InteractionMarkers/…`) | **Only the chatted NPC** — `ChatContext` sends `npcMarkers.hide` / `show` with `{ primPath }` (e.g. `/World/Saga`) |
+
+**Greeting-only clicks** (Oliv, Vera): face-player rotation runs; **neither** indicator is hidden — no `avatarChat.open`, no `npcMarkers` toggle.
+
+**Kit implementation** (`interaction_marker_service.py`):
+- `hide_for_prim(prim_path)` / `show_for_prim(prim_path)` — session-layer visibility on that NPC's pyramid only
+- `hide()` / `show()` — all registered NPC/icon pyramids (legacy flows with no `primPath`: spatial sound, 360° video, nav-tour resync)
+
+**Events** (`event_handler.py`): `npcMarkers.hide` / `npcMarkers.show` — optional payload `primPath`; omitted `primPath` → global hide/show.
+
+**Click router** (`click_router.py`): does **not** hide markers on NPC click — chat overlay owns per-prim Kit marker visibility. Ground / non-NPC clicks call `show()` to restore any global hide.
 
 ## Face-player rotation
 
-When a clickable with `interactionType: "npc"` is clicked, the prim smoothly rotates around the Y axis to face the player:
+When a clickable with `interactionType: "npc"` is clicked, the prim smoothly rotates around the Y axis to face the player. `RotationService` (`services/kit_services/rotation_service.py`):
 
-- `_start_rotation_toward(prim_path, target_pos, duration=0.6)` — computes shortest-arc Y rotation from current `xformOp:orient`, stores start angle + delta + timestamp in `_active_rotations` dict
-- `_tick_rotations()` — runs every frame in `_on_update`, interpolates each active rotation with smoothstep easing: `t * t * (3.0 - 2.0 * t)`
-- Sets `xformOp:orient` as `Quatf(cos(half), 0, sin(half), 0)` — Y-axis only
-- Completed rotations (t >= 1.0) are removed from the dict
+- `start_rotation_toward(prim_path, target_pos, duration=0.6, yaw_offset_deg=0.0)` — computes shortest-arc Y rotation from the anchor's current yaw, stores start angle + delta + timestamp in `_active`
+- `tick()` — runs every frame in `_on_update`, interpolates each active rotation with smoothstep easing: `t * t * (3.0 - 2.0 * t)`; completed rotations (t >= 1.0) are dropped
 
-The prim **must** have an `xformOp:orient` attribute for rotation to work.
+**Op-agnostic (standardized on `rotateXYZ`).** The service operates on whichever pure-Y yaw op the anchor carries, via `_find_yaw_op()`:
+
+- **`xformOp:rotateXYZ` (preferred)** — the standard scene-anchor form, shared with `PlayerSpawnPoint_*` and CMS placements. Yaw is read/written as the **Y Euler component** (X/Z and authored precision preserved); `:spin` ops are ignored.
+- **`xformOp:orient` (legacy fallback)** — pure-Y quaternion `Quatf(cos(half), 0, sin(half), 0)`, kept working for any anchor still authored as a quaternion.
+
+Either path is the same physical yaw, so the queued angle math is identical — only the read/write differs. The avatar anchors in `avatars_layer.usda` were migrated from `orient` to `double3 xformOp:rotateXYZ` (op order `translate, rotateXYZ, scale`) so Saga/Oliv now match the spawn-point form; the converted Euler-Y preserves the exact original facing. A prim with **no** yaw op (translate-only) simply isn't rotated.
 
 ## Avatar-attached NPC spawn point
 
-When `npcConfig.avatarAsset` is set, Kit authors a `PlayerSpawnPoint_<Name>` Xform on the **session layer** as a **child of the avatar prim** (e.g. `/World/Saga/PlayerSpawnPoint_Saga`). This makes the spawn part of the avatar's transform subtree, so when `RotationService` rewrites the avatar's `xformOp:orient` (face-player on click), USD composition automatically updates the spawn's world pose — no per-frame bookkeeping needed.
+When `npcConfig.avatarAsset` is set, Kit authors a `PlayerSpawnPoint_<Name>` Xform on the **session layer** as a **child of the avatar prim** (e.g. `/World/Saga/PlayerSpawnPoint_Saga`). This makes the spawn part of the avatar's transform subtree, so when `RotationService` rewrites the avatar's yaw (`xformOp:rotateXYZ` Y component, or legacy `xformOp:orient`) on face-player click, USD composition automatically updates the spawn's world pose — no per-frame bookkeeping needed.
 
 **Local transform (child of avatar)**:
 - Translate: `(0, 0, z_sign * step)` where `step = npcSpawnMeters / metersPerUnit`. Default `npcSpawnMeters = 1.0`; override per-NPC via `npcConfig.npcSpawnMeters`.
 - **No local rotate.** The player rig's default forward is **−Z**, so inheriting the avatar's orientation makes the player at the spawn face `-spawn_fwd = -avatar_fwd` — i.e. *back at the avatar*. Authoring a 180° here would double-flip and make the player face away.
 - **`npcSpawnForwardLocalZ`** (default `1`) — **body-forward convention** on the scene anchor (±1). Controls **both** where `PlayerSpawnPoint_*` is placed (local Z translate) **and** face-player yaw offset (+180° when `-1`). Implemented in `config_loader/npc_body_forward.py`; optional **`facePlayerYawOffsetDeg`** overrides only the rotation part for edge cases.
 
-**Authoring details** (`create_or_update_npc_spawn_point` in `services/kit_services/config_loader/session_authoring.py`, invoked from `attach_npc_payload` while parsing NPCs with `avatarAsset`):
+**Authoring details** (`create_or_update_npc_spawn_point` in `session_spawn_authoring.py`, invoked from `attach_npc_payload` in `session_npc_authoring.py` while parsing NPCs with `avatarAsset`):
 - Created as `Sdf.SpecifierDef` with `typeName = "Xform"` — an *over* with no underlying def would not materialize on the composed stage and `find_spawn_point_prim` would fail to resolve it.
 - Any legacy flat `/World/PlayerSpawnPoint_<Name>` from earlier code paths is removed from the session layer to avoid stale siblings.
 - `skipNpcSpawn: true` opts an NPC out entirely; `spawnPointPrimName` overrides the leaf name.
+
+**Nav-tour start spawn** — separate from meet-spawn above; see `onboarding-nav-tour.mdc` for the full CU flow.
+
+| Concern | Location |
+|---------|----------|
+| Enable + which guide | `engine.json` root `navTour`: `enabled`, `guideInteractionId` (interaction point id) |
+| Look-step pose (meters + yaw) | `tutorial_spawn_config.py` → `_GUIDE_SPAWN_PROFILES` |
+| Session-layer Xform | `session_spawn_authoring.create_or_update_tutorial_spawn_point` |
+| When it runs | `loader._parse` → `attach_npc_payload(..., interaction_id, nav_tour_cfg)` in `session_npc_authoring.py` when guide id matches |
+
+Authors `/World/<Avatar>/tutorial_spawnpoint` (default leaf `tutorial_spawnpoint`). Removes legacy flat `/World/tutorial_spawnpoint`. Parented under the guide anchor so Composer moves to `avatars_layer.usda` keep the tour start in sync.
 
 **Teleport read path** (`teleport_service._read_spawn_point_transform`) splits by parent:
 - **Spawns directly under `/World`** (e.g. `PlayerSpawnPoint_02` for bird-eye, `PlayerSpawnPoint_Foyer`): use the existing **local-op read** that preserves authored `rotateXYZ` / `rotateYXZ` triples exactly. This avoids Euler-decomposition ambiguity for hand-tuned overview cameras.
@@ -181,9 +242,9 @@ Vite serves them to the web frontend via alias:
 
 **Code needed** for: custom skeletal clips / autoplay (until Phase 2 config) — `avatar-animation.mdc`.
 
-**Avatar layer rule:** `avatars_layer.usda` — placement Xform only; **no** payload or collider (session layer at runtime).
+**Avatar layer rule:** `avatars_layer.usda` — placement Xform only; **no** payload or collider (session layer at runtime). Author the anchor as `translate` + `double3 xformOp:rotateXYZ` + `scale` (same form as `PlayerSpawnPoint_*`); the face-player `RotationService` writes the Y component. A legacy `xformOp:orient` quaternion still works (fallback) but new anchors should use `rotateXYZ` for consistency.
 
-**Optional `npcConfig`:** `collider`, `chatEnabled: false`, `npcSpawnMeters`, `npcSpawnForwardLocalZ` (Oliv), `facePlayerYawOffsetDeg`. Kit-only keys are not sent to the web except `chatEnabled`.
+**Optional `npcConfig`:** `collider`, `chatEnabled: false`, `npcSpawnMeters`, `npcSpawnFixedWorldFacing` (counter NPCs — world-root spawn that does not rotate with face-player yaw; see Oliv), `avatarMountRotateYDeg` (facing fix), `npcSpawnForwardLocalZ` + `facePlayerYawOffsetDeg` (legacy facing flags). Kit-only keys (see `NPC_KIT_ONLY_KEYS` in `config_loader/constants.py`) are not sent to the web except `chatEnabled`.
 
 ### Example interactions/engine.json entry for an NPC
 
@@ -216,7 +277,7 @@ The extension auto-expands this into:
 - `avatar_blue__chat` — click handler with `avatarChat.open` action + approach (skipped when `chatEnabled: false`)
 - NPC registry entry for nearest-NPC proximity tracking
 
-### Shipped example — Oliv (greeting only, Z-up wrapper)
+### Shipped example — Oliv (greeting only, counter spawn)
 
 ```json
 {
@@ -230,15 +291,22 @@ The extension auto-expands this into:
     "avatarName": "Oliv",
     "avatarAsset": "Assets/Avatars/Oliv.usda",
     "avatarPayloadMount": "AvatarModel",
-    "npcSpawnForwardLocalZ": -1,
     "chatEnabled": false,
+    "npcSpawnMeters": 2.5,
+    "npcSpawnFixedWorldFacing": true,
     "greeting": "interactions.avatar_oliv.greeting",
     "quickActions": []
   }
 }
 ```
 
-Overview bird's-eye pin: `map_marker_oliv` (`markerVariant: "pinOnly"`, `routingPrimPath` → `/World/Oliv/PlayerSpawnPoint_Oliv`). Nearby avatar pins cluster in overview — see **`map-markers.mdc`** § Avatar pin clustering. Full model checklist: **`avatar-oliv-asset.mdc`**.
+`npcSpawnFixedWorldFacing` authors `/World/PlayerSpawnPoint_Oliv` at the avatar's **initial** world pose (not a child of the rotating anchor) so bird-eye directions stay in front of the counter after face-player clicks. Player yaw at spawn uses `atan2(-dx, -dz)` (player **−Z** forward).
+
+Overview bird's-eye pin: `map_marker_oliv` (`markerVariant: "pinOnly"`, `routingPrimPath` → `/World/PlayerSpawnPoint_Oliv`). Nearby avatar pins cluster in overview — see **`map-markers.mdc`** § Avatar pin clustering. Full model checklist: **`avatar-oliv-asset.mdc`**.
+
+### Shipped example — Vera (greeting only)
+
+Same pattern as Oliv without `npcSpawnFixedWorldFacing` — nested `/World/Vera/PlayerSpawnPoint_Vera`, `npcSpawnMeters: 2.0`, `map_marker_vera` in `engine.json`.
 
 ### NPC approach behavior in detail
 
@@ -262,7 +330,12 @@ This is handled by `ApproachService` in the interactions extension — see `.cur
 | `avatars_layer.usda` | Avatar Xform placements (payload + Collider from `npcConfig.avatarAsset` at runtime) |
 | `source/data/Assets/Avatars/` | Avatar models (`.usda`) and portrait images |
 | `vite.config.ts` | `@kit-avatars` alias for image serving |
-| `projection_service.py` | `is_collider_visible()` — 8-corner NDC frustum check for pointer visibility |
+| `nearest_entity_tracker.py` | `NearestEntityTracker` — per-frame + `refresh_dispatch()` for `npcNearestUpdate` / `iconNearestUpdate` |
+| `interaction_marker_service.py` | Kit 3D pyramids; `hide_for_prim` / `show_for_prim` + global `hide` / `show` |
+| `click_router.py` | Pick routing; no per-click marker hide (chat owns per-prim pyramid toggle) |
+| `extension_handlers/update_handler.py` | Per-frame loop; NPC/icon proximity **before** auto-move early return |
+| `extension_handlers/event_handler.py` | `npcMarkers.hide` / `show`; `_sync_proximity_after_world_ready` on `scene.loaded`, `younite.player.ready`, `ui.ready`, `npcProximityRefreshRequest` |
+| `contexts/ChatContext.tsx` | `avatarPrim.hide` / `show` + `npcMarkers.hide` / `show` with `{ primPath }` when chat opens |
 
 ## Related
 

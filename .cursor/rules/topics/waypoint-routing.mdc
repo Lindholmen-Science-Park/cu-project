@@ -1,5 +1,6 @@
 ---
 description: Corridor waypoint routing — nav_waypoint_* graph (entrance + ring + branches), plan_route(), multi-segment NavMesh legs, via-point pruning, useWaypoints toggle; distinct from path XZ straightening/smoothing
+status: stable
 ---
 
 # Corridor Waypoint Routing

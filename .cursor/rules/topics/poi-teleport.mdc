@@ -10,6 +10,7 @@ globs:
   - "**/QuietZoneWidget*"
   - "**/useNavigationHandlers*"
 alwaysApply: false
+status: stable
 ---
 
 # POI Teleportation (Take Me There)

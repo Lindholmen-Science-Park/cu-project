@@ -1,5 +1,6 @@
 ---
 description: Dev-only NavMesh Kit viewport overlays — full active mesh triangulation + walking/wheelchair stair diff; Tools menu, events, world state, payload orchestrator. Read when working on NavMesh debug visuals, accessibility diff, or streaming dev tooling.
+status: stable
 ---
 
 # NavMesh dev overlays (streaming Kit)

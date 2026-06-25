@@ -11,6 +11,7 @@ globs:
   - "**/view_transition*"
   - "**/CUControls*"
 alwaysApply: false
+status: stable
 ---
 
 # Camera view switching & spawnpoint teleport

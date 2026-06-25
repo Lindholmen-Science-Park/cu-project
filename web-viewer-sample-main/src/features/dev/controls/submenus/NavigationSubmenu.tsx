@@ -27,6 +27,10 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const onOpenRestroomWidget = nav.handleOpenRestroomWidget;
     const onOpenQuietZoneWidget = nav.handleOpenQuietZoneWidget;
     const onOpenOsmNavigateWidget = useCallback(() => nav.setOsmNavigateOpen(true), [nav.setOsmNavigateOpen]);
+    const onOpenExternalWayfindWidget = useCallback(
+        () => nav.setExternalWayfindOpen(true),
+        [nav.setExternalWayfindOpen],
+    );
     const osmRouteOverlayVisible = nav.osmRouteOverlayVisible;
     const osmRouteOverlayRoadSnap = nav.osmRouteOverlayRoadSnap;
     const onOsmRouteOverlayToggle = nav.handleOsmRouteOverlayToggle;
@@ -100,6 +104,11 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                         <div className="controls-button-icon">🗺️</div><span>City navigate</span>
                     </button>
                 )}
+                {onOpenExternalWayfindWidget != null && (
+                    <button className="controls-menu-button" onClick={() => { onOpenExternalWayfindWidget(); closeMenu(); }}>
+                        <div className="controls-button-icon">🧭</div><span>Gate wayfinding (API debug)</span>
+                    </button>
+                )}
                 {onOsmRouteOverlayToggle != null && (
                     <button
                         type="button"
@@ -125,6 +134,29 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                         Translucent walk-graph routes (filtered to your current mode) drape over the world. Tap on or near a route to bridge onto OSM and walk to the clicked spot — keep tapping further along to keep going. Tap plain ground (NavMesh) to use the regular NavMesh route — that's the &ldquo;jump off&rdquo; gesture.
                     </p>
                 )}
+            </div>
+
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Keyboard Pointer (dev)</h4>
+            <p className="controls-menu-hint">
+                WCAG alternative to tap + swipe on the stream. Arrows move the cursor; Enter or Space activates;
+                hold Ctrl or press L for look mode, then use arrows to turn the camera.
+            </p>
+            <div className="controls-menu-buttons">
+                <button
+                    type="button"
+                    className={`controls-menu-button ${ctrl.accessibleStreamPointerEnabled ? 'active' : ''}`}
+                    onClick={() => {
+                        ctrl.handleAccessibleStreamPointerToggle();
+                        closeMenu();
+                    }}
+                >
+                    <div className="controls-button-icon">{ctrl.accessibleStreamPointerEnabled ? '🎯' : '⌨️'}</div>
+                    <span>
+                        {ctrl.accessibleStreamPointerEnabled
+                            ? 'Keyboard pointer ON'
+                            : 'Keyboard pointer OFF'}
+                    </span>
+                </button>
             </div>
 
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Control Mode</h4>

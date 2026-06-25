@@ -1,12 +1,13 @@
 ---
 description: NPC skeletal clip playback (Phase 1 dev spike) — AvatarAnimationService, devAvatarAnimationPlay events, idle freeze, Saga clips, Phase 2 config/triggers/multi-avatar roadmap
+status: roadmap
 ---
 
 # Avatar skeletal animation (Phase 1 dev)
 
 Manual NPC clip switching for proof-of-concept. Binds `skel:animationSource` on the avatar skeleton and drives playback via **`omni.timeline`** (not `Usd.Stage.GetTimeCode` — that API does not exist on `Usd.Stage`).
 
-**Status**: Phase 1 — Saga **idle→wave combo** autoplay + **greeting idle loop** when player is nearest NPC in range; dev Tools for manual clips. Phase 2 will move sequences into `engine.json` and add chat triggers.
+**Status**: Phase 1 — Saga **idle loop** autoplay (combo idle-only until wave SubUSD exported) + **greeting idle loop** when player is nearest NPC in range; dev Tools for manual clips. Phase 2 will move sequences into `engine.json` and add chat triggers.
 
 **Kit module**: `younite.interactions_extension` → `services/kit_services/avatar_animation_service.py`  
 **Wiring**: `extension.py` (`AvatarAnimationService` instance), `extension_handlers/event_handler.py` (`devAvatarAnimationPlay`), `extension_handlers/update_handler.py` (`tick()` each frame)  
@@ -20,7 +21,7 @@ After `engine.json` is applied, Saga is queued for autoplay (`schedule_idle_loop
 
 | Mode | When | Clips |
 |------|------|-------|
-| **combo** (default) | Player **outside** greeting range | `idle` once → `waving` ×5 → repeat |
+| **combo** (default) | Player **outside** greeting range | `idle` loop only until wave/looking SubUSDs are exported |
 | **greeting** | Player is **nearest NPC** within `trigger.radiusMeters` (4 m for Saga) | `idle` loop |
 
 `on_nearest_npc()` runs after `NearestEntityTracker.update()` each frame; switches modes only on in/out of range (same radius as the speech-bubble / `npcNearestUpdate` system).
@@ -39,7 +40,7 @@ Dev **manual** clips (`mode=manual`) return to greeting or combo when the one-sh
 
 ### Idle semantics (important)
 
-- **Animated idle** — `saga_idle_frame_349_total` (alias `idle`), ~349 frames @ 30 fps (~12 s loop). Use **Idle (loop)** in dev Tools.
+- **Animated idle** — `saga_idle_frame349` (alias `idle`), v3 collect clip @ 30 fps. Use **Idle (loop)** in dev Tools.
 - **Static idle** — same clip, **freeze** timeline at frame 1 (`clipId` `static` / `tpose`, or `stop_to_idle()` after one-shot clips). Do not clear `skel:animationSource` — that reverts to bind T-pose.
 - `tick()` holds freeze time each frame so the global timeline cannot drift the pose.
 
@@ -79,7 +80,7 @@ Dev **manual** clips (`mode=manual`) return to greeting or combo when the one-sh
 Under `avatar_anchor_path` (e.g. `/World/Saga`):
 
 1. Find first `SkelRoot` → skeleton = child/descendant `Skeleton` (e.g. `saga_tpose_armature`). **Do not** pick the first `Skeleton` in traversal — clip armatures must be ignored.
-2. Collect all `SkelAnimation` prims by prim name → clip map (`saga_idle_frame_349_total`, `saga_waving_frame_30_total`, …). Skip inline bind-pose anim `saga_tpose` on the main armature.
+2. Collect all `SkelAnimation` prims by prim name → clip map (`saga_idle_frame349`, `Action`, …). Skip inline bind-pose anim on the main armature.
 
 Payload mount: clips live under `/World/<Name>/AvatarModel/...` when `avatarPayloadMount: "AvatarModel"` is set in `npcConfig` (see `interactions-avatars.mdc`).
 
@@ -92,15 +93,15 @@ Payload mount: clips live under `/World/<Name>/AvatarModel/...` when `avatarPayl
 
 ### Time range (`_anim_time_range`)
 
-Clip metadata from prim/layer `startTimeCode` / `endTimeCode` / `timeCodesPerSecond`, with Saga v2 fallbacks (idle 1–349, wave 1–30, looking 1–144 @ 30 fps). **Never** call `prim.GetStartTimeCode()` — not valid on `Usd.Prim`.
+Clip metadata from prim/layer `startTimeCode` / `endTimeCode` / `timeCodesPerSecond`, with v3 fallbacks in `_CLIP_NAME_ALIASES`. **Never** call `prim.GetStartTimeCode()` — not valid on `Usd.Prim`.
 
-### Saga clip assets (v2 — `saga_20260611.usd`)
+### Saga clip assets (v3 — `saga_avatar/saga_avatar.usd`)
 
-| Alias / clip id | SkelAnimation prim | USD payload | Frames @ 30 fps |
-|-----------------|-------------------|-------------|-----------------|
-| `idle` | `saga_idle_frame_349_total` | `Saga/SubUSDs/saga_idle_frame_349_total.usd` | 1–349 |
-| `waving` / `wave` | `saga_waving_frame_30_total` | `Saga/SubUSDs/saga_waving_frame_30_total.usd` | 1–30 |
-| `looking` / `look` | `saga_looking_frame_144_total` | `Saga/SubUSDs/saga_looking_frame_144_total.usd` | 1–144 |
+| Alias / clip id | SkelAnimation prim (v3) | USD payload | Notes |
+|-----------------|-------------------------|-------------|-------|
+| `idle` | `Action` / `saga_idle_frame349` | `saga_avatar/SubUSDs/saga_idle_frame349.usd` | Autoplay combo + greeting |
+| `waving` / `wave` | *(pending export)* | — | Combo resumes idle-only until added |
+| `looking` / `look` | *(pending export)* | — | Chat trigger clip (Phase 2) |
 
 ## Phase 1 limitations
 
@@ -108,7 +109,7 @@ Clip metadata from prim/layer `startTimeCode` / `endTimeCode` / `timeCodesPerSec
 |-------|--------|
 | **Global timeline** | Stage time drives all time-sampled content — not isolated per avatar. |
 | **Single `_state`** | Only one avatar playback/freeze at a time; starting Oliv while Saga plays overrides Saga. |
-| **Hardcoded idle clip** | `_IDLE_CLIP_ID = "idle"` → `saga_idle_frame_349_total` — Saga-specific until config exists. |
+| **Hardcoded idle clip** | `_IDLE_CLIP_ID = "idle"` → `saga_idle_frame349` / `Action` — Saga-specific until config exists. |
 | **Dev UI** | Tools menu targets `avatarId: 'saga'` only. |
 | **No crossfade** | Instant `skel:animationSource` switch. |
 
@@ -163,3 +164,7 @@ Same event shape: `{ avatarId, clipId, loop }` — triggers call `AvatarAnimatio
 ## Logging
 
 `AvatarAnimationService` does **not** print to the Kit console. Failures are returned via `devAvatarAnimationPlayResult` (`ok`, `message`) for dev Tools; autoplay/combo errors are silent unless you add temporary breakpoints.
+## Related
+
+- Hub: `interactions-hub.mdc`
+- See also: `topic-index.mdc`

@@ -68,13 +68,147 @@ def _parse_euler_deg(placement: dict) -> Optional[Tuple[float, float, float]]:
     return (float(rot[0]), float(rot[1]), float(rot[2]))
 
 
+def _latlon_height_from_geo_placement(placement: dict) -> Optional[Tuple[float, float, float]]:
+    """Legacy flat WGS84 latitude/longitude on a geo placement."""
+    lat = placement.get("latitude")
+    lon = placement.get("longitude")
+    if lat is None or lon is None:
+        return None
+    try:
+        h = float(placement.get("height") if placement.get("height") is not None else 0.0)
+    except (TypeError, ValueError):
+        h = 0.0
+    return float(lat), float(lon), h
+
+
+def _is_wgs_crs(crs: str) -> bool:
+    c = str(crs or "").upper()
+    return "4326" in c or c in ("WGS84", "GOOGLE")
+
+
+def _latlon_height_from_geo_block(geo: dict) -> Optional[Tuple[float, float, float]]:
+    """WGS84 lat/lon/height from a CRS ``geo`` block."""
+    if not isinstance(geo, dict):
+        return None
+    coords = geo.get("coordinates")
+    if not isinstance(coords, (list, tuple)) or len(coords) < 2:
+        return None
+    axis = str(geo.get("axisOrder") or "lonLatHeight").lower().replace("_", "")
+    if axis in ("latlonheight", "latlon"):
+        lat, lon = float(coords[0]), float(coords[1])
+    else:
+        lon, lat = float(coords[0]), float(coords[1])
+    height = float(coords[2]) if len(coords) >= 3 else 0.0
+    return lat, lon, height
+
+
+def _geo_dict_from_placement(placement: dict) -> Optional[dict]:
+    """CRS block from flat placement or legacy nested ``geo`` / ``mode: geo``."""
+    if not isinstance(placement, dict):
+        return None
+    if placement.get("crs") and placement.get("coordinates"):
+        return {
+            "crs": placement["crs"],
+            "coordinates": placement["coordinates"],
+            "axisOrder": placement.get("axisOrder"),
+        }
+    nested = placement.get("geo")
+    if isinstance(nested, dict) and nested.get("crs") and nested.get("coordinates"):
+        return nested
+    return None
+
+
+def _snap_to_ground_default(placement: dict, coord_count: int) -> bool:
+    """2 coords (no height) → snap by default; 3 coords → use height as-is."""
+    if "snapToGround" in placement:
+        return bool(placement.get("snapToGround"))
+    return coord_count < 3
+
+
+def _world_xyz_from_crs_placement(placement: dict, geo: dict) -> Optional[Tuple[float, float, float]]:
+    """Composed-world XYZ from a CRS placement (any CRS via goteverse_geo)."""
+    coords = geo.get("coordinates")
+    if not isinstance(coords, (list, tuple)) or len(coords) < 2:
+        return None
+
+    coord_count = len(coords)
+    snap = _snap_to_ground_default(placement, coord_count)
+
+    if _is_wgs_crs(str(geo.get("crs"))) and snap and coord_count < 3:
+        parsed = _latlon_height_from_geo_block(geo)
+        if parsed is not None:
+            try:
+                from younite.usd_viewer_stage_core_extension import latlon_to_scene_xyz_for_teleport
+
+                lat, lon, _h = parsed
+                return latlon_to_scene_xyz_for_teleport(lat, lon, 0.0, snap_to_ground=True)
+            except Exception:
+                pass
+
+    try:
+        from younite.usd_viewer_stage_core_extension import convert_geo_payload_to_results
+
+        result = convert_geo_payload_to_results(geo, include_runtime_usd=True)
+        world = result.get("usdWorld") if isinstance(result, dict) else None
+        if not isinstance(world, dict):
+            return None
+        x, y, z = float(world["x"]), float(world["y"]), float(world["z"])
+        if snap and coord_count < 3:
+            from younite.usd_viewer_stage_core_extension.services.core_services.geo_teleport_transform import (
+                snap_geo_scene_position_to_ground,
+            )
+
+            return snap_geo_scene_position_to_ground(x, y, z, quiet=True)
+        return x, y, z
+    except Exception as exc:
+        print(f"[interactions] cms CRS placement convert failed: {exc}")
+    return None
+
+
 def _resolve_position(placement: dict, *, placement_id: str = "") -> Optional[dict]:
     if not isinstance(placement, dict):
         return None
-    mode = str(placement.get("mode") or "anchor").strip().lower()
     offset = placement.get("offset")
     if not isinstance(offset, (list, tuple)) or len(offset) < 3:
         offset = None
+
+    geo = _geo_dict_from_placement(placement)
+    if geo is not None:
+        world = _world_xyz_from_crs_placement(placement, geo)
+        if world is None:
+            parsed = _latlon_height_from_geo_placement(placement)
+            if parsed is not None:
+                lat, lon, height = parsed
+                snap = _snap_to_ground_default(placement, 2)
+                try:
+                    from younite.usd_viewer_stage_core_extension import latlon_to_scene_xyz_for_teleport
+
+                    world = latlon_to_scene_xyz_for_teleport(
+                        float(lat), float(lon), height, snap_to_ground=snap,
+                    )
+                except Exception as exc:
+                    print(f"[interactions] cms legacy geo placement failed: {exc}")
+                    return None
+            else:
+                return None
+        x, y, z = world
+        pid = str(placement_id or "").strip()
+        if not pid:
+            return None
+        pos = {
+            "type": "xform",
+            "primPath": cms_dynamic_prim_path(pid),
+            "_cmsDynamicPlacement": True,
+            "coordinates": [float(x), float(y), float(z)],
+        }
+        rot = _parse_euler_deg(placement)
+        if rot is not None:
+            pos["rotationEulerDeg"] = [rot[0], rot[1], rot[2]]
+        if offset is not None:
+            pos["positionOffset"] = [float(offset[0]), float(offset[1]), float(offset[2])]
+        return pos
+
+    mode = str(placement.get("mode") or "anchor").strip().lower()
 
     if mode == "anchor":
         anchor_id = str(placement.get("anchorId") or placement.get("primName") or "").strip()
@@ -104,41 +238,6 @@ def _resolve_position(placement: dict, *, placement_id: str = "") -> Optional[di
         if offset is not None:
             pos["positionOffset"] = [float(offset[0]), float(offset[1]), float(offset[2])]
         return pos
-
-    if mode == "geo":
-        lat = placement.get("latitude")
-        lon = placement.get("longitude")
-        if lat is None or lon is None:
-            return None
-        try:
-            height = float(placement.get("height") or 0.0)
-        except (TypeError, ValueError):
-            height = 0.0
-        snap = bool(placement.get("snapToGround", True))
-        try:
-            from younite.usd_viewer_stage_core_extension import latlon_to_scene_xyz_for_teleport
-
-            x, y, z = latlon_to_scene_xyz_for_teleport(
-                float(lat), float(lon), height, snap_to_ground=snap,
-            )
-            pid = str(placement_id or "").strip()
-            if not pid:
-                return None
-            pos = {
-                "type": "xform",
-                "primPath": cms_dynamic_prim_path(pid),
-                "_cmsDynamicPlacement": True,
-                "coordinates": [float(x), float(y), float(z)],
-            }
-            rot = _parse_euler_deg(placement)
-            if rot is not None:
-                pos["rotationEulerDeg"] = [rot[0], rot[1], rot[2]]
-            if offset is not None:
-                pos["positionOffset"] = [float(offset[0]), float(offset[1]), float(offset[2])]
-            return pos
-        except Exception as exc:
-            print(f"[interactions] cms geo placement failed: {exc}")
-            return None
 
     return None
 

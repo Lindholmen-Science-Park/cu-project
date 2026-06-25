@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: LicenseRef-NvidiaProprietary
  */
 import { useEffect } from 'react';
+import type { NavTourStep } from '../cu/overlays/onboarding/navTour/navTourConstants';
+import { clientPointToNdc, computeVideoContentRect } from './overlays/overlayUtils';
+import { dispatchStreamPickAtNdc } from './streamPickAtNdc';
 
 export interface RemoteVideoPointerGesturesParams {
     streamReady: boolean;
@@ -24,7 +27,16 @@ export interface RemoteVideoPointerGesturesParams {
     activeFixedCamera: string | null;
     invertTouchLook: boolean;
     usdEditIntent: string | null;
+    copyLocationCoordinatesIntent?: string | null;
     vertexDragActive: boolean;
+    /** When true, detach stream drag-look so immersive overlays own pointer gestures. */
+    immersiveMediaOverlayOpen?: boolean;
+    /** Dev accessible pointer — keyboard cursor replaces touch/mouse on the stream. */
+    pointerGesturesDisabled?: boolean;
+    /** Guided nav tour — gates pick vs look per step. */
+    navTourStep?: NavTourStep | null;
+    onNavTourLookDrag?: () => void;
+    onNavTourLookEnd?: () => void;
 }
 
 /**
@@ -52,11 +64,17 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         activeFixedCamera,
         invertTouchLook,
         usdEditIntent,
+        copyLocationCoordinatesIntent = null,
         vertexDragActive,
+        immersiveMediaOverlayOpen = false,
+        pointerGesturesDisabled = false,
+        navTourStep,
+        onNavTourLookDrag,
+        onNavTourLookEnd,
     } = p;
 
     useEffect(() => {
-        if (!streamReady || isViewer) return;
+        if (!streamReady || isViewer || immersiveMediaOverlayOpen || pointerGesturesDisabled) return;
 
         const video = document.getElementById('remote-video') as HTMLVideoElement | null;
         if (!video) return;
@@ -214,6 +232,14 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
 
             if (activeFixedCamera) return;
 
+            if (navTourStep === 'move' || navTourStep === 'interact') {
+                return;
+            }
+
+            if (navTourStep === 'look') {
+                onNavTourLookDrag?.();
+            }
+
             sendCustomMessage('touchLookDelta', { dx: sx, dy: sy });
         };
 
@@ -253,101 +279,45 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 ) {
                     sendCustomMessage('touchLookEnd', {});
                 }
+                if (navTourStep === 'look') {
+                    onNavTourLookEnd?.();
+                }
                 return;
             }
 
-            const rect = video.getBoundingClientRect();
-            const videoW = video.videoWidth || 1920;
-            const videoH = video.videoHeight || 1080;
-            const elementAspect = rect.width / rect.height;
-            const videoAspect = videoW / videoH;
-
-            let videoDisplayW: number, videoDisplayH: number;
-            if (elementAspect > videoAspect) {
-                videoDisplayW = rect.width;
-                videoDisplayH = rect.width / videoAspect;
-            } else {
-                videoDisplayH = rect.height;
-                videoDisplayW = rect.height * videoAspect;
+            if (navTourStep === 'look' || navTourStep === 'move') {
+                return;
             }
 
-            const videoLeft = rect.left - (videoDisplayW - rect.width) / 2;
-            const videoTop = rect.top - (videoDisplayH - rect.height) / 2;
-
-            const xInVideo = Math.min(Math.max(startX - videoLeft, 0), videoDisplayW);
-            const yInVideo = Math.min(Math.max(startY - videoTop, 0), videoDisplayH);
-            const ndcX = (xInVideo / videoDisplayW) * 2 - 1;
-            const ndcY = 1 - (yInVideo / videoDisplayH) * 2;
-
-            const isViewingPlacedCam = activeFixedCamera && activeFixedCamera.startsWith('placed_cam_');
+            const contentRect = computeVideoContentRect(video);
+            if (!contentRect) return;
+            const { ndcX, ndcY } = clientPointToNdc(contentRect, startX, startY);
 
             try {
-                const base = `${Date.now()}_${Math.random().toString(16).slice(2)}`;
-                if (usdEditIntent) {
-                    sendCustomMessage("younite.pick.request", {
-                        requestId: `usdEdit_${base}`, intent: usdEditIntent, ndcX, ndcY,
-                    });
-                } else if (nextClickPlacesCamera) {
-                    sendCustomMessage("younite.pick.request", {
-                        requestId: `cam_${base}`, intent: "cameraPlacement", ndcX, ndcY,
-                        cameraYaw: 0, cameraPitch: -15,
-                    });
-                    onCameraClickConsumed?.();
-                } else if (isViewingPlacedCam) {
-                    /* no pick */
-                } else if (nextClickPlacesMarker || nextClickPlacesIncident) {
-                    if (nextClickPlacesMarker) {
-                        sendCustomMessage("younite.pick.request", { requestId: `marker_${base}`, intent: "marker", ndcX, ndcY });
-                        onMarkerClickConsumed?.();
-                    }
-                    if (nextClickPlacesIncident) {
-                        const sizeLookup: Record<string, { width: number; depth: number }> = {
-                            '1x1': { width: 100, depth: 100 },
-                            '2x2': { width: 200, depth: 200 },
-                            '2x1': { width: 200, depth: 100 },
-                        };
-                        const dims = sizeLookup[incidentSizePreset] || sizeLookup['1x1'];
-                        sendCustomMessage("younite.pick.request", {
-                            requestId: `incident_${base}`, intent: "incident", ndcX, ndcY,
-                            incidentWidth: dims.width, incidentDepth: dims.depth,
-                            incidentShape: incidentShape,
-                        });
-                        onIncidentClickConsumed?.();
-                    }
-                } else if (osmNavigateActive) {
-                    sendCustomMessage("younite.pick.request", {
-                        requestId: `osmnav_${base}`,
-                        intent: "osmNavigate",
-                        ndcX,
-                        ndcY,
-                    });
-                } else if (osmRouteOverlayActive && pointClickEnabled && !isBirdEye) {
-                    sendCustomMessage("younite.pick.request", {
-                        requestId: `osmrouteoverlay_${base}`,
-                        intent: "osmRouteOverlayMarker",
-                        ndcX,
-                        ndcY,
-                        allowNavigation: true,
-                    });
-                } else if (isBirdEye) {
-                    if (birdEyeRouteActive) {
-                        return;
-                    }
-                    sendCustomMessage("younite.pick.request", {
-                        requestId: `bep_${base}`,
-                        intent: "birdEyePin",
-                        ndcX,
-                        ndcY,
-                    });
-                } else {
-                    sendCustomMessage("younite.pick.request", {
-                        requestId: `pc_${base}`,
-                        intent: "pointClick",
-                        ndcX,
-                        ndcY,
-                        allowNavigation: pointClickEnabled,
-                    });
-                }
+                dispatchStreamPickAtNdc(
+                    {
+                        sendCustomMessage,
+                        nextClickPlacesMarker,
+                        nextClickPlacesIncident,
+                        nextClickPlacesCamera,
+                        incidentSizePreset,
+                        incidentShape,
+                        onMarkerClickConsumed,
+                        onIncidentClickConsumed,
+                        onCameraClickConsumed,
+                        pointClickEnabled,
+                        osmNavigateActive,
+                        osmRouteOverlayActive,
+                        isBirdEye,
+                        birdEyeRouteActive,
+                        activeFixedCamera,
+                        usdEditIntent,
+                        copyLocationCoordinatesIntent,
+                        navTourStep: navTourStep ?? null,
+                    },
+                    ndcX,
+                    ndcY,
+                );
             } catch (error) {
                 console.warn('Failed to send pick request:', error);
             }
@@ -407,6 +377,12 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         activeFixedCamera,
         invertTouchLook,
         usdEditIntent,
+        copyLocationCoordinatesIntent,
         vertexDragActive,
+        navTourStep,
+        onNavTourLookDrag,
+        onNavTourLookEnd,
+        immersiveMediaOverlayOpen,
+        pointerGesturesDisabled,
     ]);
 }

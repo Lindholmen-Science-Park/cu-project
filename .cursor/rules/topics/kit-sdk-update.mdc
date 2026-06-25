@@ -1,6 +1,7 @@
 ---
 description: Kit SDK update procedure — version pins, repo tool deps, generated block lifecycle, clean build, upstream diff checklist. Read when upgrading the Kit SDK version.
 alwaysApply: false
+status: stable
 ---
 
 # Kit SDK Update Procedure
@@ -24,14 +25,14 @@ Official release notes: `https://docs.omniverse.nvidia.com/dev-guide/latest/rele
 The `kit-kernel` package version string. Only the semver prefix changes; the `+feature.${platform_target_abi}.${config}` suffix is a packman variable.
 
 ```xml
-<package name="kit-kernel" version="110.1.1+production.${platform_target_abi}.${config}"/>
+<package name="kit-kernel" version="110.1.2+production.${platform_target_abi}.${config}"/>
 ```
 
 Note: between 110.1.0 and 110.1.1 the suffix changed from `+feature` to `+production` — the upstream now ships production-tagged packages.
 
 ### 2. VERSION.md — `kit-app-template-main/tools/VERSION.md`
 
-Single line with the semver (e.g. `110.1.1`). Used for packaging metadata.
+Single line with the semver (e.g. `110.1.2`). Used for packaging metadata.
 
 ### 3. Repo Tool Dependencies — `kit-app-template-main/tools/deps/repo-deps.packman.xml`
 
@@ -122,6 +123,10 @@ Kit 110.1 requires:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 110.1.2 | 2026-06-17 | FSD stage-reload / camera-transform / primvar fixes, PointInstancer visibility flicker fix, NavMesh bake fix for animated meshes, WebRTC OpenSSL update, Fabric log noise reduction, Packman 7.35 |
 | 110.1.1 | 2026-05-15 | Blackwell GPU stability fixes (RTX PRO 6000 NVENC/CUDA), multi-GPU rendering flicker fixes, Events 2.0 `:immediate` delivery fix in livestream, FSD camera transform / deformable mesh fixes, MDL "Collect As" path fix, kit-kernel package tag changed from `+feature` → `+production` |
 | 110.1.0 | 2026-04-16 | PointInstancer primvar fix, CUDA 12.8, Python runtime updates, carb.settings list override fix |
 | 110.0.0 | 2026-03-05 | Initial Kit 110 adoption, Events 2.0 requirement |
+## Related
+
+- See also: `topic-index.mdc`

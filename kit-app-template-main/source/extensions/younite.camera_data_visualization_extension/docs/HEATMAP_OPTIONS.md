@@ -18,6 +18,16 @@ This document summarizes approaches for implementing heatmap-style occupancy vis
 
 ---
 
+## Implemented: 3D Crowd Density Cloud (UsdGeom.PointInstancer)
+
+**How it works:** Same 64×64 density grid and timeline pipeline as the floor heatmap. Up to 40k sphere instances inside the camera footprint convex hull, with three teal prototypes (low/mid/high density), bottom-heavy vertical spread (6–210 cm), and mean/p90-normalized activity colouring. See `density_cloud_runner.py`.
+
+**Pros:** Clearly volumetric from first person; GPU-instanced; reuses timeline/scrub; good WebRTC perf.
+
+**Cons:** Not true ray-marched volume; fixed sphere size (density = count + colour band).
+
+---
+
 ## Option 2: Dynamic Texture on Plane
 
 **How it works:** Write heatmap image to PNG, bind via UsdUVTexture to a material on the plane.

@@ -56,6 +56,9 @@ class _InteractionEventHandler:
             _observe("devLocaleJsonWrite", self._on_dev_locale_json_write)
             _observe("devAvatarAnimationPlay", self._on_dev_avatar_animation_play)
             _observe("scene.loaded", self._on_scene_loaded_retry_config)
+            _observe("younite.player.ready", self._on_proximity_resync)
+            _observe("ui.ready", self._on_proximity_resync)
+            _observe("npcProximityRefreshRequest", self._on_proximity_resync)
         except Exception as e:
             print(f"[interactions] subscribe failed: {e}")
 
@@ -80,8 +83,21 @@ class _InteractionEventHandler:
     def _on_scene_loaded_retry_config(self, _evt=None) -> None:
         # Late-connect / scene-ready retry only — skip if config already applied
         # (stage_core and ui.ready both dispatch scene.loaded more than once).
+        # scene.loaded is the milestone Hydra has populated the scene, so it
+        # also releases the coin distance cull (armed after a short settle).
+        self._coin_cull_scene_ready = True
         try:
             self._try_reload_config(force=False)
+        except Exception:
+            pass
+        try:
+            self._sync_proximity_after_world_ready()
+        except Exception:
+            pass
+
+    def _on_proximity_resync(self, _evt=None) -> None:
+        try:
+            self._sync_proximity_after_world_ready()
         except Exception:
             pass
 
@@ -91,15 +107,25 @@ class _InteractionEventHandler:
     def _on_interaction_boxes_toggle(self, evt) -> None:
         self._enabled_range = bool(self._payload(evt).get("enabled", False))
 
-    def _on_markers_hide(self, _evt) -> None:
+    def _on_markers_hide(self, evt) -> None:
+        payload = self._payload(evt)
+        prim_path = str(payload.get("primPath") or "").strip()
         try:
-            self._marker_service.hide()
+            if prim_path:
+                self._marker_service.hide_for_prim(prim_path)
+            else:
+                self._marker_service.hide()
         except Exception:
             pass
 
-    def _on_markers_show(self, _evt) -> None:
+    def _on_markers_show(self, evt) -> None:
+        payload = self._payload(evt)
+        prim_path = str(payload.get("primPath") or "").strip()
         try:
-            self._marker_service.show()
+            if prim_path:
+                self._marker_service.show_for_prim(prim_path)
+            else:
+                self._marker_service.show()
         except Exception:
             pass
 
@@ -123,18 +149,33 @@ class _InteractionEventHandler:
 
     def _on_navigation_state(self, evt) -> None:
         payload = self._payload(evt)
+        if "preserveOverlays" in payload:
+            self._auto_move_preserve_overlays = bool(payload.get("preserveOverlays"))
         if "autoMove" not in payload:
             return
         entering = bool(payload.get("autoMove"))
         if entering and not self._auto_move_active:
             self._auto_move_active = True
-            self._clear_interaction_state()
+            if not self._auto_move_preserve_overlays:
+                self._clear_interaction_state()
         elif not entering and self._auto_move_active:
             self._auto_move_active = False
+            self._auto_move_preserve_overlays = False
+            self._on_auto_move_ended()
 
     def _on_auto_move_status(self, evt) -> None:
         if not bool(self._payload(evt).get("active", False)) and self._auto_move_active:
             self._auto_move_active = False
+            self._auto_move_preserve_overlays = False
+            self._on_auto_move_ended()
+
+    def _on_auto_move_ended(self) -> None:
+        """Restore NPC pointers and proximity after navigation auto-move stops."""
+        try:
+            self._refresh_nearest_proximity()
+            self._flush_projectables_now()
+        except Exception:
+            pass
 
     def _on_waypoints(self, evt) -> None:
         payload = self._payload(evt)
@@ -174,6 +215,12 @@ class _InteractionEventHandler:
         self._icon_registry = {}
         self._nearest_npc.reset()
         self._nearest_icon.reset()
+        # New stage → wait for its scene.loaded before culling coins again.
+        self._coin_cull_scene_ready = False
+        try:
+            self._disarm_coin_cull()
+        except Exception:
+            pass
         self._projectables_loop.reset()
         self._config_loader.reset()
         print("[interactions] Stage opened - all state cleared, config will reload")

@@ -10,6 +10,8 @@ export type CuUserPrefsV1 = {
     language: string;
     /** True after user confirms onboarding or changes language in Settings. */
     languageEverConfirmed: boolean;
+    /** True after saga welcome onboarding is dismissed (phase 2 complete). */
+    onboardingCompleted: boolean;
     textSizePct: number;
     environmentSoundEnabled: boolean;
     soundEffectsEnabled: boolean;
@@ -24,6 +26,8 @@ export type CuUserPrefsV1 = {
     mediaMuted: boolean;
     /** Shared videobook / 360° / spatial-sound captions enabled. */
     mediaCaptionsOn: boolean;
+    /** Videobook chapter-to-chapter continuous playback (settings panel; not 360°/spatial). */
+    videobookAutoplayEnabled: boolean;
 };
 
 export const DEFAULT_CU_USER_PREFS: CuUserPrefsV1 = {
@@ -31,6 +35,7 @@ export const DEFAULT_CU_USER_PREFS: CuUserPrefsV1 = {
     theme: 'light',
     language: 'en',
     languageEverConfirmed: false,
+    onboardingCompleted: false,
     textSizePct: 100,
     environmentSoundEnabled: true,
     soundEffectsEnabled: true,
@@ -41,6 +46,7 @@ export const DEFAULT_CU_USER_PREFS: CuUserPrefsV1 = {
     playbackSpeedIndex: 1,
     mediaMuted: false,
     mediaCaptionsOn: false,
+    videobookAutoplayEnabled: true,
 };
 
 function readStorageString(key: string): string | null {
@@ -85,6 +91,7 @@ function parseUserPrefs(raw: string): CuUserPrefsV1 | null {
             theme: normalizeTheme(parsed.theme),
             language: normalizeLanguage(parsed.language),
             languageEverConfirmed: !!parsed.languageEverConfirmed,
+            onboardingCompleted: !!parsed.onboardingCompleted,
             textSizePct: clampTextSizePct(
                 typeof parsed.textSizePct === 'number' ? parsed.textSizePct : DEFAULT_CU_USER_PREFS.textSizePct,
             ),
@@ -127,6 +134,10 @@ function parseUserPrefs(raw: string): CuUserPrefsV1 | null {
                 typeof parsed.mediaCaptionsOn === 'boolean'
                     ? parsed.mediaCaptionsOn
                     : DEFAULT_CU_USER_PREFS.mediaCaptionsOn,
+            videobookAutoplayEnabled:
+                typeof parsed.videobookAutoplayEnabled === 'boolean'
+                    ? parsed.videobookAutoplayEnabled
+                    : DEFAULT_CU_USER_PREFS.videobookAutoplayEnabled,
         };
     } catch {
         return null;

@@ -1,5 +1,6 @@
 ---
 description: Map marker overlays — bird's eye view markers, spawn point teleport, avatar pin clustering, mapMarker projectable style, adding new markers
+status: stable
 ---
 
 # Map Marker Overlays

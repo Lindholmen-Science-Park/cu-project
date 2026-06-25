@@ -237,6 +237,12 @@ function buildViewerUrl(session) {
   if (session.sessionId) {
     url.searchParams.set("sessionId", session.sessionId);
   }
+  if (session.connectionToken) {
+    url.searchParams.set("connectionToken", session.connectionToken);
+  }
+  if (session.sessionGeneration) {
+    url.searchParams.set("generation", session.sessionGeneration);
+  }
   return url.toString();
 }
 

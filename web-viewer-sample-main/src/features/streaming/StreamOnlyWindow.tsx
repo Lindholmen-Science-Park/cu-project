@@ -38,6 +38,7 @@ import SharedWidgetLayer from './SharedWidgetLayer';
 import SharedOverlayLayer from './SharedOverlayLayer';
 import DevViewLayer from './DevViewLayer';
 import CuViewLayer from './CuViewLayer';
+import { NavTourProvider } from '../cu/overlays/onboarding/navTour/NavTourContext';
 import { BookmarkSaveProvider } from '../cu/bookmarks/BookmarkSaveContext';
 import GlobeViewOverlay from './overlays/globeView/GlobeViewOverlay';
 import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
@@ -75,9 +76,11 @@ const StreamOnlyWindowBody: React.FC<{ appProps: AppProps }> = ({ appProps }) =>
         <ChatProvider>
         <CuUiPrefsProvider>
         <AppUIProvider isViewer={isViewer}>
+        <NavTourProvider>
         <BookmarkSaveProvider>
             <StreamOnlyWindowInner appProps={appProps} />
         </BookmarkSaveProvider>
+        </NavTourProvider>
         </AppUIProvider>
         </CuUiPrefsProvider>
         </ChatProvider>
@@ -258,7 +261,10 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setAvailableSeatingLayouts: nav.setAvailableSeatingLayouts,
         setSeatedCrowdLayout: nav.setSeatedCrowdLayout,
         setAvailableSeatedCrowdLayouts: nav.setAvailableSeatedCrowdLayouts,
-        setCameraDataHeatmapActive: env.setCameraDataHeatmapActive,
+        setCameraDataVizMode: env.setCameraDataVizMode,
+        vizModeSwitchInFlightRef: env.vizModeSwitchInFlightRef,
+        setCameraDataPlayback: env.setCameraDataPlayback,
+        setCameraDataTimelineMeta: env.setCameraDataTimelineMeta,
         setCameraDataTrackerActive: env.setCameraDataTrackerActive,
         setCameraDataStats: env.setCameraDataStats,
         setPeopleVisible: ctrl.setPeopleVisible,
@@ -311,6 +317,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         sceneLoadingRef: stream.sceneLoadingRef,
         navigationSpotsRef: nav.navigationSpotsRef,
         setOsmRouteInfo: nav.setOsmRouteInfo,
+        applyExternalWayfindResult: nav.applyExternalWayfindResult,
         setVideoList: ctrl.setVideoList,
         setVideoPlayerOpen: ctrl.setVideoPlayerOpen,
         setVideoPlayerConfig: ctrl.setVideoPlayerConfig,
@@ -337,6 +344,9 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setSublayerList: ctrl.setSublayerList,
         setMarkerPlacementArmed: ctrl.setMarkerPlacementArmed,
         setSelectedMarkerInfo: ctrl.setSelectedMarkerInfo,
+        setCopyLocationCoordinatesPlacementArmed: ctrl.setCopyLocationCoordinatesPlacementArmed,
+        setCopyLocationCoordinatesProbe: ctrl.setCopyLocationCoordinatesProbe,
+        setCopyLocationCoordinatesStatus: ctrl.setCopyLocationCoordinatesStatus,
         measureModeRef: ctrl.measureModeRef,
         measurePoint1Ref: ctrl.measurePoint1Ref,
         setMeasureMode: ctrl.setMeasureMode,

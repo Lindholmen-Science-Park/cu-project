@@ -27,24 +27,36 @@
     "ttsUnsupportedVoice": "The selected voice is unavailable.",
     "ttsUnsupportedLanguage": "Text to speech does not support this language.",
     "ttsFailed": "Text to speech failed. Try again.",
-    "mediaSeekPosition": "{{current}} of {{total}}"
+    "mediaSeekPosition": "{{current}} of {{total}}",
+    "labelInName": "{{visible}}, {{name}}"
   },
   "onboarding": {
     "ariaLabel": "Welcome onboarding",
-    "slidesAriaLabel": "Onboarding slides",
-    "slide": "Slide {{number}}",
     "welcomeHeading": "Welcome to AccessCity\nGothenburg!",
-    "welcomeBody": "Explore the city digitally. Walk around, speak with virtual citizens, and get the guidance you need for a smooth real-world visit.",
     "selectLanguage": "Select your language",
-    "allSet": "You're all set!",
-    "startExploring": "Start exploring",
     "letsStartExploring": "Let's start exploring",
-    "languagePrompt": "What language do you prefer?"
+    "languagePrompt": "What language do you prefer?",
+    "howDoINavigate": "How do I navigate?",
+    "takeWelcomeTour": "Take welcome tour",
+    "takeWelcomeTourComingSoon": "Take welcome tour, coming soon",
+    "sagaWelcomeAriaLabel": "Saga welcome options",
+    "sagaWelcomeCtaGroup": "Quick onboarding actions",
+    "sagaGreeting": "Welcome to Scandinavium. Just click on me if you need any help!",
+    "navTour": {
+      "ariaLabel": "Navigation tutorial",
+      "close": "Close tutorial",
+      "loading": "Loading…",
+      "restoringView": "Returning…",
+      "stepLook": "Hold and drag to look around.",
+      "stepMove": "Press anywhere on the floor to move there.",
+      "stepInteract": "You can interact with all objects with a yellow arrow. Just click on it.",
+      "moveHotspotLabel": "Tap to move here"
+    }
   },
   "settings": {
     "title": "Settings",
     "backToQuickActions": "Back to quick actions",
-    "backToControlsMenu": "Back to controls menu. Explore, Settings, and Dev Mode.",
+    "backToControlsMenu": "Back to controls menu. Explore, Settings, and more.",
     "global": "Global",
     "themeAppearance": "Theme appearance",
     "dark": "Dark",
@@ -62,13 +74,12 @@
       "title": "Export settings",
       "description": "Export your settings & bookmarks to another device.",
       "includeBookmarks": "Include bookmarks",
-      "includeBookmarksHint": "{{count}} saved places will be included. Preview images are omitted so the share link stays short.",
+      "includeBookmarksHint": "{{count}} saved places will be included, with preview images when available.",
       "includeBookmarksEmpty": "No bookmarks saved yet. Save places from the map to include them in a share link.",
       "linkExpireLabel": "Link will expire after",
       "expiry24h": "24 hours",
       "expiry7d": "7 days",
       "expiry30d": "30 days",
-      "expiryComingSoon": "Expiring share links will be available in a future update.",
       "shareVia": "Share via…",
       "shareSms": "Text message",
       "shareEmail": "Email",
@@ -77,15 +88,17 @@
       "copyLink": "Copy link",
       "copied": "Link copied",
       "copyFailed": "Could not copy link",
+      "shareCreating": "Creating share link…",
+      "shareFailed": "Could not create share link. Try again.",
       "shareTitle": "Goteverse settings",
       "shareText": "Open this link to apply my Goteverse settings:"
     },
     "import": {
-      "title": "Change settings",
-      "description": "Would you like to overwrite your current settings with the ones shared with you?",
-      "accept": "Use new settings",
-      "decline": "Keep my settings",
-      "bookmarksImportNote": "This link may include saved places without preview photos. Accepting adds or updates those places and keeps your own bookmarks. Keeping your settings removes only places from this link that you had not saved before opening the link."
+      "title": "Your link includes data",
+      "description": "Do you want to override your current data with the shared data?",
+      "accept": "Yes, override",
+      "decline": "No, keep current data",
+      "bookmarksImportNote": "This link may include saved places. Accepting adds or updates those places and keeps your own bookmarks. Keeping your settings removes only places from this link that you had not saved before opening the link."
     },
     "visualSettings": "Visual settings",
     "audioSettings": "Audio settings",
@@ -136,6 +149,7 @@
   },
   "controls": {
     "openControls": "Open controls",
+    "appChromeNav": "Viewer toolbar",
     "peopleGroups": "People / Groups",
     "controls": "Controls",
     "quickActions": "Quick actions",
@@ -465,6 +479,9 @@
     "avatar_oliv": {
       "greeting": "Hello! Nice to see you here."
     },
+    "avatar_vera": {
+      "greeting": "Hello! Nice to see you here."
+    },
     "icon_ipad": {
       "title": "Arrival & Security",
       "chapter_queues": "Queues",
@@ -751,5 +768,14 @@
     "elevatorSectionR": "Section R elevator",
     "sectionR.floor1": "Section R — Floor 1",
     "sectionR.floor2": "Section R — Floor 2"
+  },
+  "accessibleStreamPointer": {
+    "ariaLabel": "Keyboard pointer on stream",
+    "instructions": "Arrow keys move the cursor. Enter or Space activates a click. Hold Control or press L for look mode, then use arrow keys to turn the camera.",
+    "hintCursorMode": "Arrows: move cursor · Enter/Space: click · Ctrl or L: look mode",
+    "hintLookMode": "Look mode — arrows turn camera · L to exit look mode",
+    "enabled": "Keyboard pointer active",
+    "lookModeOn": "Look mode on",
+    "pickSent": "Click sent"
   }
 }

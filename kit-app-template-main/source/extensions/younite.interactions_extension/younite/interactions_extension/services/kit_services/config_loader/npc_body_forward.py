@@ -1,8 +1,10 @@
 """NPC body-forward convention — one knob for spawn + face-player on the scene anchor.
 
-Scene anchors use ``xformOp:orient`` with RotationService assuming **+Z** is the
-logical forward for yaw math. The **visible** character may face **−Z** when the
-payload applies a 180° correction (e.g. Blender Z-up wrappers). ``npcConfig``
+Scene anchors carry a pure Y-yaw op — ``xformOp:rotateXYZ`` (standard, shared with
+spawn points / CMS placements; ``xformOp:orient`` is still accepted as a legacy
+fallback) — with RotationService assuming **+Z** is the logical forward for yaw
+math. The **visible** character may face **−Z** when the payload applies a 180°
+correction (e.g. Blender Z-up wrappers). ``npcConfig``
 uses ``npcSpawnForwardLocalZ`` (±1) to mean "which local axis the **body** faces":
 
   ``+1`` — Saga / RPM style (body forward = anchor +Z); default spawn and face-player.

@@ -10,7 +10,7 @@ import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibili
 import { useSeatSheetForeground } from '../../streaming/hooks/useSeatSheetForeground';
 import './PeoplePanel.css';
 
-/** Quick settings: optional Weather row (seasons row is always shown when not overview-only). */
+/** Quick settings: optional Weather row (seasons row is always shown). */
 const SHOW_WEATHER_IN_QUICK_SETTINGS = false;
 
 /** Quick settings: “Show crowd” row — set `true` to show again. */
@@ -18,7 +18,7 @@ const SHOW_DISPLAY_CROWD_IN_QUICK_SETTINGS = false;
 
 interface PeoplePanelProps {
     onClose: () => void;
-    /** In bird's-eye (overview), show only time-of-day slider and close — no weather/seasons/crowd. */
+    /** In bird's-eye (overview), show time-of-day + seasons only — no camera height, event, or crowd. */
     overviewTimeOnly?: boolean;
 }
 
@@ -86,9 +86,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
                         </div>
                     </div>
 
-                    {!overviewTimeOnly && (
-                        <WeatherSeasonPicker showWeather={SHOW_WEATHER_IN_QUICK_SETTINGS} />
-                    )}
+                    <WeatherSeasonPicker showWeather={SHOW_WEATHER_IN_QUICK_SETTINGS} />
 
                     {!overviewTimeOnly && (
                         <div className="cu-weather-time-block">

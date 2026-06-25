@@ -59,6 +59,12 @@ export function mergeUiPrefsFromBundle(current: CuUserPrefsV1, bundle: SettingsB
     if (bundle.mediaCaptionsOn != null) {
         next = mergePrefs(next, { mediaCaptionsOn: bundle.mediaCaptionsOn });
     }
+    if (bundle.videobookAutoplayEnabled != null) {
+        next = mergePrefs(next, { videobookAutoplayEnabled: bundle.videobookAutoplayEnabled });
+    }
+    if (bundle.onboardingCompleted != null) {
+        next = mergePrefs(next, { onboardingCompleted: !!bundle.onboardingCompleted });
+    }
 
     return next;
 }

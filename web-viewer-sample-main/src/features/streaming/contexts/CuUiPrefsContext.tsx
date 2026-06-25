@@ -11,7 +11,7 @@ import { SETTINGS_LANGUAGES } from '../../cu/constants';
 import type { SettingsLanguageId } from '../../cu/types';
 import { aiLanguageFor } from '../../../services/aiLanguage';
 import { sendMessage } from '../messaging';
-import { peekSettingsBundleFromUrl } from '../../../services/settingsBundle';
+import { shouldDeferCuPrefsHydration } from '../../../services/settingsBundle';
 import type { SettingsBundleV1 } from '../../../services/settingsBundle';
 import { BOOKMARKS_CHANGED_EVENT, type BookmarkStorageFile } from '../../cu/bookmarks/bookmarkTypes';
 import { mergeImportedBookmarks } from '../../../services/settingsBundle/bookmarksImport';
@@ -54,6 +54,8 @@ export interface CuUiPrefsContextType {
     setSoundEffectsEnabled: (value: boolean) => void;
     setEnvVolume: (value: number) => void;
     confirmOnboardingLanguage: (id: SettingsLanguageId) => void;
+    /** Persist saga welcome completion so onboarding is skipped on refresh. */
+    markOnboardingCompleted: () => void;
     /** Apply saved `goteverse.cu.userPrefs.v1` to React state, DOM, and i18n (e.g. after declining a share link). */
     rehydrateFromStorage: () => void;
     applyFromBundle: (bundle: SettingsBundleV1) => void;
@@ -114,7 +116,7 @@ export function CuUiPrefsProvider({ children }: { children: React.ReactNode }) {
 
     useLayoutEffect(() => {
         if (typeof window === 'undefined') return;
-        if (peekSettingsBundleFromUrl(window.location.href) != null) return;
+        if (shouldDeferCuPrefsHydration(window.location.href)) return;
         applyStoredPrefsToRuntime(readUserPrefs());
         // eslint-disable-next-line react-hooks/exhaustive-deps -- one-time hydration on mount unless import link defers
     }, []);
@@ -191,6 +193,11 @@ export function CuUiPrefsProvider({ children }: { children: React.ReactNode }) {
         [setLanguage],
     );
 
+    const markOnboardingCompleted = useCallback(
+        () => updatePrefs((current) => mergePrefs(current, { onboardingCompleted: true })),
+        [updatePrefs],
+    );
+
     const applyFromBundle = useCallback(
         (bundle: SettingsBundleV1) => {
             updatePrefs((current) => {
@@ -236,6 +243,7 @@ export function CuUiPrefsProvider({ children }: { children: React.ReactNode }) {
             setSoundEffectsEnabled,
             setEnvVolume,
             confirmOnboardingLanguage,
+            markOnboardingCompleted,
             rehydrateFromStorage,
             applyFromBundle,
         }),
@@ -250,6 +258,7 @@ export function CuUiPrefsProvider({ children }: { children: React.ReactNode }) {
             setSoundEffectsEnabled,
             setEnvVolume,
             confirmOnboardingLanguage,
+            markOnboardingCompleted,
             rehydrateFromStorage,
             applyFromBundle,
         ],

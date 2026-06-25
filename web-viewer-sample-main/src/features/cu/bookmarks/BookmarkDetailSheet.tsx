@@ -64,6 +64,12 @@ const BookmarkDetailSheet: React.FC<BookmarkDetailSheetProps> = ({
             className="cu-restroom-widget cu-restroom-widget--sheet-open cu-poi-sheet-host bkm-detail-host"
             role="presentation"
         >
+            <button
+                type="button"
+                className="cu-restroom-widget__sheet-backdrop"
+                aria-label={t('bookmarks.detailCloseAria')}
+                onClick={onClose}
+            />
             <div
                 ref={sheetRef}
                 className="cu-restroom-widget__sheet bkm-detail-sheet"

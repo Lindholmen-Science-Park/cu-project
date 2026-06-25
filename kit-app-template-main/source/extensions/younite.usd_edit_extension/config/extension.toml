@@ -7,6 +7,7 @@ description = "Dev-mode lightweight USD editing: vertex nudging, prim transforms
 "younite.picking_extension" = {}
 "younite.messaging_core_extension" = {}
 "younite.payload_orchestrator_core_extension" = {}
+"younite.usd_viewer_stage_core_extension" = {}
 "omni.usd" = {}
 
 [[python.module]]

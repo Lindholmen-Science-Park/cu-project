@@ -1,5 +1,6 @@
 ---
 description: Localization (i18n) — i18next setup, translation files, language selector wiring, AI API language fallback, Kit-side localized strings, adding new languages
+status: stable
 ---
 
 # Localization (i18n)
@@ -19,7 +20,8 @@ CU frontend localization via **i18next** + **react-i18next**. All CU UI strings 
 | `web-viewer-sample-main/src/features/streaming/contexts/CuUiPrefsContext.tsx` | Runtime UI prefs; language persist + `ai.agent.setLanguage` on confirmed change |
 | `web-viewer-sample-main/src/services/applyCuLanguageChange.ts` | Shared i18n + Kit AI language switch (avatar chat confirm path) |
 | `web-viewer-sample-main/src/features/cu/controls/SettingsPanel.tsx` | Language dropdown via `useCuUiPrefs().setLanguage(..., { confirm: true })` |
-| `web-viewer-sample-main/src/features/cu/overlays/onboarding/OnboardingOverlay.tsx` | Language preview + CTA `confirmOnboardingLanguage` — see `cu-ui-prefs.mdc` |
+| `web-viewer-sample-main/src/features/cu/overlays/onboarding/OnboardingOverlay.tsx` | Phase 1 language preview + CTA `confirmOnboardingLanguage` — see `cu-ui-prefs.mdc` |
+| `web-viewer-sample-main/src/features/cu/overlays/onboarding/SagaWelcomeOnboarding.tsx` | Phase 2 navy CTAs (placeholder until wired); bubble via `NpcBubbleOverlay` |
 | `kit-app-template-main/source/data/interactions/engine.json` | Engine interaction templates — localizable fields contain i18n key references (e.g. `"interactions.avatar_saga.greeting"`) |
 | `web-viewer-sample-main/src/features/streaming/overlays/interactionBoxes/InteractionBoxesOverlay.tsx` | `resolveLocalized()` — picks `title_{lang}` from Kit payloads (area/object interactions) |
 | `web-viewer-sample-main/src/features/streaming/contexts/ChatContext.tsx` | `welcomeAvatarChatConfig` — translated greeting + quick actions via `t('interactions.avatar_saga.*')` |
@@ -28,8 +30,8 @@ CU frontend localization via **i18next** + **react-i18next**. All CU UI strings 
 ## How it works
 
 1. **Startup** — `i18n/index.ts` initializes with `fallbackLng: 'en'`. i18next **language detection is disabled** (empty `order`/`caches`); CU language is owned by `CuUiPrefsContext` / `goteverse.cu.userPrefs.v1`, not i18next's `localStorage` cache.
-2. **First visit** — UI stays English until the user changes language in onboarding (live preview) or confirms on CTA (`languageEverConfirmed`).
-3. **Return visit** — if `languageEverConfirmed`, `CuUiPrefsProvider` applies saved language to i18n on load.
+2. **First visit** — UI stays English until the user changes language in phase 1 onboarding (live preview) or confirms on CTA (`languageEverConfirmed`). Phase 2 Saga welcome may follow — see `cu-ui-prefs.mdc`.
+3. **Return visit** — if `languageEverConfirmed`, `CuUiPrefsProvider` applies saved language on load; onboarding phase depends on `onboardingCompleted`.
 4. **Language change** — Settings / onboarding / avatar switch call `i18n.changeLanguage(code)` and `ai.agent.setLanguage` via `useCuUiPrefs()` or `applyCuLanguageChange`. Components using `useTranslation()` / `t()` re-render.
 5. **AI API fallback** — `services/aiLanguage.ts` exports `aiLanguageFor(uiLang)` (single source of truth, knows only `en`/`sv`). All outgoing AI request payloads include `language: aiLanguageFor(i18n.language)` (`ai.agent.setLanguage`, `ai.agent.request`). Incoming `ai.agent.response` messages are tagged with the same lang so the TTS "Listen" button uses the correct voice — see `text-to-speech.mdc`. The UI itself stays in the selected language.
 6. **Interaction strings (i18n key pattern)** — NPC and icon interaction entries in `interactions/engine.json` (and CMS manifests) store **i18n key references** (e.g. `"greeting": "interactions.avatar_saga.greeting"`) instead of literal text. Frontend components resolve these via `t(cfg.greeting)`. Translations live in the `"interactions"` section of each locale file.
@@ -47,7 +49,8 @@ Do **not** re-enable i18next `localStorage` detection in `i18n/index.ts` without
 NPC (`npcConfig`) and icon (`iconConfig`) entries in `interactions/engine.json` use i18n key references for all user-facing text. The keys follow the pattern `interactions.<entry_id>.<field>`.
 
 Example keys for the NPC `avatar_saga`:
-- `interactions.avatar_saga.greeting` — bubble greeting
+- `interactions.avatar_saga.greeting` — normal proximity bubble + chat greeting
+- `onboarding.sagaGreeting` — phase 2 onboarding bubble only (longer “click on me” copy)
 - `interactions.avatar_saga.quickAction_navigate_help` — quick action label
 
 Example keys for the NPC `avatar_oliv` (greeting-only; no quick actions until chat is enabled):
@@ -74,3 +77,6 @@ The `videobook` section in locale files holds UI labels for the videobook player
 3. Add entry to `SETTINGS_LANGUAGES` in `constants.ts` with matching `i18nCode`
 4. Add `title_{code}` fields to area/object interaction entries in `interactions/engine.json` that still use the `resolveLocalized()` pattern
 5. If the AI API supports the language, extend `AI_SUPPORTED_LANGS` / `aiLanguageFor()` in `services/aiLanguage.ts` (single source of truth)
+## Related
+
+- See also: `topic-index.mdc`

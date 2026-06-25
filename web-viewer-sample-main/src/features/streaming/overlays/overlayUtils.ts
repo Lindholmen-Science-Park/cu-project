@@ -29,3 +29,36 @@ export function computeVideoContentRect(video: HTMLVideoElement): ContentRect | 
 
     return { left: contentLeft, top: contentTop, width: contentWidth, height: contentHeight };
 }
+
+/** Clamp a viewport client point to the video content rect (object-fit: cover). */
+export function clampClientPointToContentRect(
+    rect: ContentRect,
+    clientX: number,
+    clientY: number,
+): { x: number; y: number } {
+    const x = Math.min(Math.max(clientX, rect.left), rect.left + rect.width);
+    const y = Math.min(Math.max(clientY, rect.top), rect.top + rect.height);
+    return { x, y };
+}
+
+/** Map a viewport client point inside the content rect to NDC (−1…1). */
+export function clientPointToNdc(
+    rect: ContentRect,
+    clientX: number,
+    clientY: number,
+): { ndcX: number; ndcY: number } {
+    const { x, y } = clampClientPointToContentRect(rect, clientX, clientY);
+    const xInVideo = x - rect.left;
+    const yInVideo = y - rect.top;
+    return {
+        ndcX: (xInVideo / rect.width) * 2 - 1,
+        ndcY: 1 - (yInVideo / rect.height) * 2,
+    };
+}
+
+export function contentRectCenter(rect: ContentRect): { x: number; y: number } {
+    return {
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+    };
+}

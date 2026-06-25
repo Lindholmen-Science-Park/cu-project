@@ -3,8 +3,50 @@ import { notifyXformViewCameraReady } from '../../overlays/xformViewCameraChanne
 
 export function handleCameraEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'cameraDataVisualizationHeatmapStatus') {
-        s.setCameraDataHeatmapActive(event.payload.active === true);
-        console.log(`Camera data heatmap ${event.payload.active ? 'activated' : 'deactivated'}`);
+        if (event.payload.active === true) {
+            s.vizModeSwitchInFlightRef.current = false;
+            s.setCameraDataVizMode('heatmap');
+        } else if (event.payload.active === false && !s.vizModeSwitchInFlightRef.current) {
+            s.setCameraDataVizMode('off');
+            s.setCameraDataTimelineMeta(null);
+        }
+        if (event.payload.playback === 'timeline' || event.payload.playback === 'loop') {
+            s.setCameraDataPlayback(event.payload.playback);
+        }
+        return;
+    }
+
+    if (event.event_type === 'cameraDataVisualizationDensityCloudStatus') {
+        if (event.payload.active === true) {
+            s.vizModeSwitchInFlightRef.current = false;
+            s.setCameraDataVizMode('crowd_density');
+        } else if (event.payload.active === false && !s.vizModeSwitchInFlightRef.current) {
+            s.setCameraDataVizMode('off');
+            s.setCameraDataTimelineMeta(null);
+        }
+        if (event.payload.playback === 'timeline' || event.payload.playback === 'loop') {
+            s.setCameraDataPlayback(event.payload.playback);
+        }
+        return;
+    }
+
+    if (event.event_type === 'cameraDataVisualizationHeatmapTimeline') {
+        const p = event.payload || {};
+        const bins = Array.isArray(p.bins)
+            ? p.bins.map((b: any, i: number) => ({
+                index: Number(b.index ?? i),
+                activity: Number(b.activity ?? 0),
+                label: String(b.label ?? ''),
+            }))
+            : [];
+        s.setCameraDataTimelineMeta({
+            playback: 'timeline',
+            binCount: Number(p.binCount ?? bins.length),
+            bins,
+            fullClipActivity: Number(p.fullClipActivity ?? 0),
+            selectedStartBin: Number(p.selectedStartBin ?? 0),
+            selectedEndBin: Number(p.selectedEndBin ?? Math.max(0, bins.length - 1)),
+        });
         return;
     }
 

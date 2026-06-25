@@ -8,6 +8,7 @@ globs:
   - "**/BirdEyeRouteOverlay*"
   - "**/bird_eye_route_projector*"
 alwaysApply: false
+status: stable
 ---
 
 # Bird-Eye Pin Anywhere

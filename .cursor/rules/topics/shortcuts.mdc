@@ -1,6 +1,11 @@
 ---
 description: Navigation shortcuts (elevators) — dev-gated cross-floor hops with fade/teleport/resume, USD Xforms + JSON config, ShortcutRouter hop planner, ShortcutTraversalService. Two dev toggles: "Use shortcuts" (gates everything) + "Prefer elevators" (always-lift-if-valid policy). Read when working on elevators, multi-floor routing, the prefer-elevators toggle, wheelchair routing via lifts, adding new shortcut types (bus stops, tunnels), or editing shortcuts.json / nav_shortcuts_layer.usda.
 alwaysApply: false
+status: stable
+globs:
+  - "**/shortcut_router/**"
+  - "**/nav_shortcuts*"
+  - "**/shortcuts.json"
 ---
 
 # Navigation Shortcuts
@@ -368,3 +373,7 @@ When iterating past v1, read this section and confirm with the user which limita
   - `features/dev/controls/submenus/NavigationSubmenu.tsx` — both dev toggle buttons
   - `features/streaming/hooks/navigationHandlers/useNavmeshCore.ts` — `shortcutsActive` + `preferShortcutsActive` state and dispatchers
   - `features/streaming/hooks/eventHandlers/sceneHandlers.ts` — fade handshake
+## Related
+
+- Hub: `navigation-hub.mdc`
+- See also: `topic-index.mdc`

@@ -196,6 +196,8 @@ class GeoCoordinateService:
             _observe("primWorldPosition", self._on_prim_world_position)
             _observe("poiSpawnPosition", self._on_poi_spawn_position)
             _observe("sceneGroundSnap", self._on_scene_ground_snap)
+            _observe("younite.geo.crsToUsd", self._on_crs_to_usd)
+            _observe("crsToUsd", self._on_crs_to_usd)
         except Exception as e:
             print(f"[geo] event registration failed: {e}")
 
@@ -449,5 +451,41 @@ class GeoCoordinateService:
             print(f"[geo][usdToLatlon] error requestId={request_id!r}: {e}")
             self._dispatch_geo_results(
                 ("younite.geo.usdToLatlonResult", "usdToLatlonResult"),
+                {"requestId": request_id, "success": False, "error": str(e)},
+            )
+
+    def _on_crs_to_usd(self, event):
+        """Convert ``geo`` block (any supported CRS) → tile-local + WGS84 + USD world."""
+        request_id = ""
+        try:
+            from younite.messaging_core_extension.message_utils import normalize_event_payload
+            from .crs_coordinate_service import convert_geo_payload_to_results, read_stage_meters_per_unit
+
+            payload = normalize_event_payload(getattr(event, "payload", None) or {})
+            request_id = str(payload.get("requestId") or "")
+            geo = payload.get("geo")
+            if not isinstance(geo, dict):
+                for key in ("crs", "coordinates", "x", "y"):
+                    if key in payload:
+                        geo = payload
+                        break
+            if not isinstance(geo, dict):
+                self._dispatch_geo_results(
+                    ("younite.geo.crsToUsdResult", "crsToUsdResult"),
+                    {"requestId": request_id, "success": False, "error": "geo block required"},
+                )
+                return
+            mpu = read_stage_meters_per_unit()
+            result = convert_geo_payload_to_results(
+                geo, include_runtime_usd=True, meters_per_unit=mpu
+            )
+            result["requestId"] = request_id
+            self._dispatch_geo_results(
+                ("younite.geo.crsToUsdResult", "crsToUsdResult"), result
+            )
+        except Exception as e:
+            print(f"[geo][crsToUsd] error requestId={request_id!r}: {e}")
+            self._dispatch_geo_results(
+                ("younite.geo.crsToUsdResult", "crsToUsdResult"),
                 {"requestId": request_id, "success": False, "error": str(e)},
             )

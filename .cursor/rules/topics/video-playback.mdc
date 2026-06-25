@@ -1,5 +1,6 @@
 ---
 description: Video playback — pre-rendered video overlay, Kit video catalog, videoTrigger interaction bubble, mobile-first player. Read when working on video, media playback, or video trigger features.
+status: stable
 ---
 
 # Video Playback
@@ -211,6 +212,10 @@ Per-entry videobook copy in `interactions/engine.json` uses i18n key references;
 Shared videobook UI copy (not in `interactions/engine.json`): `videobook.bubbleLine1` (proximity pill), `videobook.chapterMenuHint` (hint under the title on the chapter menu).
 
 `VideoBookOverlay.tsx` creates a `localizedEntry` via `useMemo` that resolves title and chapter labels through `t()`. The "Autoplay" and "Settings" UI labels use the `videobook` section of each locale file.
+
+### Chapter autoplay (settings)
+
+**Playback autoplay** in `VideoBookSettingsPanel` controls whether the player continues through all chapters or pauses at each chapter boundary. The preference is stored as `videobookAutoplayEnabled` in `goteverse.cu.userPrefs.v1` (default `true`). On each videobook open, `VideoBookOverlay` restores it from prefs; the entry splash auto-advances to the player without forcing autoplay on. Picking a single chapter from the menu sets segment mode for that session only (`setAutoplayEnabled(false)` without persist). 360° and spatial-sound overlays ignore this flag — see `360-video.mdc` / `spatial-audio.mdc`.
 
 See `.cursor/rules/topics/localization.mdc` § Interaction locale keys for the full key structure.
 

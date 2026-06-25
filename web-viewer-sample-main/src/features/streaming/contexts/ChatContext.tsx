@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../messaging';
 import { aiLanguageFor } from '../../../services/aiLanguage';
@@ -11,6 +11,7 @@ import { useStream } from './StreamContext';
 import { useSpatialSound } from './SpatialSoundContext';
 import { useVideo360 } from './Video360Context';
 import { resolveInteractionConfigString } from '../utils/cmsLocalizedString';
+import { tryConsumeNavTourSagaClick } from '../../cu/overlays/onboarding/navTour/navTourInteractionBridge';
 
 // NOTE: avatar identity (id, name, image, primPath, chatBackgroundImage,
 // voiceProfile) lives in Kit's `engine.json` (`avatar_saga.npcConfig`).
@@ -83,6 +84,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     const [avatarAgentTyping, setAvatarAgentTyping] = useState(false);
     const [chatOpenSource, setChatOpenSource] = useState<'npc' | 'search' | null>(null);
     const [sentFromSearchView, setSentFromSearchView] = useState(false);
+    /** Prim hidden for NPC chat — ref survives effect re-runs (e.g. onboarding dismiss). */
+    const hiddenNpcPrimRef = useRef<string | null>(null);
 
     // Register avatarChat.open interaction
     useEffect(() => {
@@ -91,6 +94,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                 return;
             }
             const avatarId = String(payload.avatarId || '');
+
+            if (tryConsumeNavTourSagaClick(avatarId)) {
+                return;
+            }
 
             // Voice character lives in `engine.json` (avatar's
             // `npcConfig.voice`). `undefined` means "no preference" → the
@@ -229,22 +236,41 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         return () => { interactionActions.unregister('video.open'); };
     }, [interactionActions, ctrl.handlePlayVideo, t]);
 
-    // Hide/show avatar prim when chat opens/closes
+    // Declarative avatar-prim visibility (NPC path only).
+    //
+    // The avatar model must be hidden EXACTLY while its chat panel is open.
+    // Earlier this was a fire-and-forget toggle (send `hide` on open, `show`
+    // on close): a single `show` lost to a stream reconnect, a `!streamReady`
+    // gate, or a busy/dropped data channel left the avatar permanently
+    // invisible. Instead we send the *desired* state and re-send it whenever
+    // the stream (re)connects — so any missed message self-heals on the next
+    // `streamReady` transition. `hiddenNpcPrimRef` remembers what we hid so we
+    // can always restore it even if the config primPath has since cleared.
     useEffect(() => {
-        if (!stream.streamReady || chatOpenSource !== 'npc') return;
-        const primPath = ctrl.avatarChatConfig?.primPath;
-        if (!primPath || !ctrl.avatarChatOpen) return;
-        sendMessage('avatarPrim.hide', { primPath });
-        return () => {
-            sendMessage('avatarPrim.show', { primPath });
-        };
+        if (!stream.streamReady) return;
+        const primPath = ctrl.avatarChatConfig?.primPath || null;
+        const wantHidden = chatOpenSource === 'npc' && ctrl.avatarChatOpen && !!primPath;
+        const prevHidden = hiddenNpcPrimRef.current;
+
+        if (wantHidden) {
+            if (prevHidden && prevHidden !== primPath) {
+                sendMessage('avatarPrim.show', { primPath: prevHidden });
+            }
+            hiddenNpcPrimRef.current = primPath;
+            sendMessage('avatarPrim.hide', { primPath });
+        } else if (prevHidden) {
+            sendMessage('avatarPrim.show', { primPath: prevHidden });
+            hiddenNpcPrimRef.current = null;
+        }
     }, [ctrl.avatarChatOpen, chatOpenSource, ctrl.avatarChatConfig?.primPath, stream.streamReady]);
 
     useEffect(() => {
         if (!stream.streamReady || !ctrl.avatarChatOpen) return;
-        sendMessage('npcMarkers.hide', {});
-        return () => { sendMessage('npcMarkers.show', {}); };
-    }, [ctrl.avatarChatOpen, stream.streamReady]);
+        const primPath = ctrl.avatarChatConfig?.primPath;
+        if (!primPath) return;
+        sendMessage('npcMarkers.hide', { primPath });
+        return () => { sendMessage('npcMarkers.show', { primPath }); };
+    }, [ctrl.avatarChatOpen, ctrl.avatarChatConfig?.primPath, stream.streamReady]);
 
     // Hide/show icon prim and markers when spatial sound player opens/closes
     useEffect(() => {
@@ -271,6 +297,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
     // Chat handlers
     const handleChatClose = useCallback(() => {
+        // Just flip the chat state — the declarative visibility effect above
+        // observes this and restores the avatar prim (and re-restores on the
+        // next reconnect if the message is dropped now). Avoids a second,
+        // streamReady-gated `show` that could be skipped mid-reconnect.
         ctrl.setAvatarChatOpen(false);
         setChatOpenSource(null);
     }, [ctrl.setAvatarChatOpen]);

@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppUI, useChat, useControl, useStream } from '../../contexts';
+import { useNavTour } from '../../../cu/overlays/onboarding/navTour/NavTourContext';
 import './NpcBubbleOverlay.css';
 import { npcPortraitIconUrl } from '@icons/npcPortraitIcons';
 import type { NearestNpcInfo } from '../../hooks/useControlHandlers';
@@ -25,8 +26,11 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
     const cfg = npc.npcConfig;
     const chatEnabled = cfg.chatEnabled !== false;
     const avatarIconSrc = npcPortraitIconUrl(cfg.avatarId);
+    const greeting =
+        appUI.sagaWelcomeOnboardingVisible && npc.id === 'avatar_saga'
+            ? t('onboarding.sagaGreeting')
+            : t(cfg.greeting || '');
 
-    const greeting = t(cfg.greeting || '');
     const ttsStatusText = ttsErrorKey
         ? t(ttsErrorKey)
         : ttsPlaybackStatus === 'preparing'
@@ -81,7 +85,9 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
     }, [chat.interactionActions, cfg, chatEnabled]);
 
     return (
-        <div className={`npc-bubble-wrap${appUI.streamNavOverlayActive ? ' npc-bubble-wrap--automove' : ''}`}>
+        <div className={`npc-bubble-wrap${
+            appUI.streamNavOverlayActive ? ' npc-bubble-wrap--automove' : ''
+        }${appUI.sagaWelcomeOnboardingVisible ? ' npc-bubble-wrap--saga-welcome' : ''}`}>
             <span className="npc-bubble-avatar-wrap" aria-hidden>
                 <img src={avatarIconSrc} alt="" draggable={false} />
             </span>
@@ -129,7 +135,9 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
 const NpcBubbleOverlay: React.FC = () => {
     const ctrl = useControl();
     const stream = useStream();
-    if (ctrl.avatarChatOpen || stream.sceneLoading || !ctrl.nearestNpc) return null;
+    const appUI = useAppUI();
+    const navTour = useNavTour();
+    if (appUI.onboardingVisible || navTour.inTour || ctrl.avatarChatOpen || stream.sceneLoading || !ctrl.nearestNpc) return null;
     return <NpcBubbleOverlayInner npc={ctrl.nearestNpc} />;
 };
 

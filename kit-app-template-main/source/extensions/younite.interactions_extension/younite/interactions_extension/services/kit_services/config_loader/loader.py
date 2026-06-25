@@ -13,6 +13,7 @@ from .... import usd_helpers
 from . import coins_loader
 from . import expansion as exp
 from . import session_authoring as sess
+from .tutorial_spawn_config import parse_nav_tour_cfg
 from . import cms_normalize
 from . import legacy_media
 from . import merge as config_merge
@@ -80,6 +81,8 @@ class ConfigLoader:
                         return None
                 except Exception:
                     pass
+            if stage is not None and not self._stage_ready_for_interactions(stage):
+                return None
         try:
             self._cfg_last_check_ms = int(now_ms)
         except Exception:
@@ -177,6 +180,25 @@ class ConfigLoader:
         return out
 
     @staticmethod
+    def _stage_ready_for_interactions(stage) -> bool:
+        """Skip premature reload while sublayers are still composing on the stage."""
+        if not stage:
+            return False
+        try:
+            world = stage.GetPrimAtPath("/World")
+            if not world or not world.IsValid():
+                return False
+            for child in world.GetChildren():
+                name = child.GetName()
+                if name in ("Saga", "Oliv") or name.startswith(
+                    ("coin_", "sound_location_", "npc_")
+                ):
+                    return True
+            return False
+        except Exception:
+            return False
+
+    @staticmethod
     def _scene_match(entry: dict, scene_candidates: set) -> bool:
         s = entry.get("scene", None)
         if s is None or (isinstance(s, str) and s.strip() == ""):
@@ -203,6 +225,7 @@ class ConfigLoader:
     ) -> LoadedConfig:
         meters_per_unit = usd_helpers.get_stage_meters_per_unit(stage) if stage else 0.01
         result = LoadedConfig(meters_per_unit=meters_per_unit)
+        nav_tour_cfg = parse_nav_tour_cfg(raw)
 
         raw_points = list(raw.get("interactionPoints") or [])
         expanded_points: List[Any] = []
@@ -296,7 +319,13 @@ class ConfigLoader:
                 if asset_rel:
                     prim_attach = usd_helpers.resolve_prim_path_from_config(pos_cfg)
                     if prim_attach:
-                        sess.attach_npc_payload(prim_attach, npc_cfg_attach, data_root=self._data_root())
+                        sess.attach_npc_payload(
+                            prim_attach,
+                            npc_cfg_attach,
+                            data_root=self._data_root(),
+                            interaction_id=_id,
+                            nav_tour_cfg=nav_tour_cfg,
+                        )
 
             result.all_points.append(pt)
 

@@ -14,7 +14,8 @@ import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import StreamConfig from '../../config/stream.config.json';
 import type { AppProps } from './connection/types';
-import { useStream, useEnvironment, useNavigation, useControl, useAppUI } from './contexts';
+import { useStream, useEnvironment, useNavigation, useControl, useAppUI, useSpatialSound, useVideo360 } from './contexts';
+import { useNavTour } from '../cu/overlays/onboarding/navTour/NavTourContext';
 import { resolvePoiLocalizedTitle } from './utils/poiLocalizedTitle';
 import AppStreamCore from './AppStreamCore';
 
@@ -33,6 +34,9 @@ export const AppStreamConnected: React.FC<{
     const nav = useNavigation();
     const ctrl = useControl();
     const appUI = useAppUI();
+    const navTour = useNavTour();
+    const spatialSound = useSpatialSound();
+    const video360 = useVideo360();
 
     const seatNavigationOverlay = useMemo(() => {
         if (appUI.seatStreamOverlayActive) {
@@ -135,13 +139,18 @@ export const AppStreamConnected: React.FC<{
     ]);
 
     const usdEditIntent =
-        ctrl.usdEditMode
-            ? ctrl.usdEditSubMode === 'vertices'
-                ? (ctrl.usdEditPhase === 'selectMesh' || ctrl.nextClickSelectsVertex) ? 'vertexEdit' : null
-                : ctrl.usdEditSubMode === 'markers'
-                    ? 'usdEditMarker'
-                    : (ctrl.usdEditPhase === 'selectPrim' || ctrl.nextClickSelectsPrim) ? 'usdEditTransform' : null
-            : null;
+        ctrl.copyLocationCoordinatesMode
+            ? null
+            : ctrl.usdEditMode
+                ? ctrl.usdEditSubMode === 'vertices'
+                    ? (ctrl.usdEditPhase === 'selectMesh' || ctrl.nextClickSelectsVertex) ? 'vertexEdit' : null
+                    : ctrl.usdEditSubMode === 'markers'
+                        ? 'usdEditMarker'
+                        : (ctrl.usdEditPhase === 'selectPrim' || ctrl.nextClickSelectsPrim) ? 'usdEditTransform' : null
+                : null;
+
+    const copyLocationCoordinatesIntent =
+        ctrl.copyLocationCoordinatesMode && ctrl.copyLocationCoordinatesPlacementArmed ? 'copyLocationCoordinates' : null;
 
     return (
         <AppStreamCore
@@ -191,7 +200,15 @@ export const AppStreamConnected: React.FC<{
             onPoiArrivalDismiss={appUI.dismissPoiArrival}
             invertTouchLook={appUI.invertTouchLook}
             usdEditIntent={usdEditIntent}
+            copyLocationCoordinatesIntent={copyLocationCoordinatesIntent}
             vertexDragActive={ctrl.vertexDragEnabled && ctrl.selectedVertexInfo !== null}
+            immersiveMediaOverlayOpen={
+                spatialSound.isOpen || video360.isOpen || ctrl.videobookOpen || ctrl.videoPlayerOpen
+            }
+            accessibleStreamPointerEnabled={ctrl.accessibleStreamPointerEnabled}
+            navTourStep={navTour.step}
+            onNavTourLookDrag={navTour.notifyLookDrag}
+            onNavTourLookEnd={navTour.notifyLookEnd}
         />
     );
 };

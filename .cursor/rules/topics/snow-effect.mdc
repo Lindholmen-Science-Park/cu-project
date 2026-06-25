@@ -1,5 +1,6 @@
 ---
 description: Snow effect — PointInstancer flakes, snowflake USD prototype, simple white material, exclusivity with rain, ground linger, circular volume, staged ramp-up, wet ground side-effect, weather presets. Service lives in younite.weather_and_seasons_extension. Read when working on snow, winter weather, or sky presets.
+status: stable
 ---
 
 # Snow effect

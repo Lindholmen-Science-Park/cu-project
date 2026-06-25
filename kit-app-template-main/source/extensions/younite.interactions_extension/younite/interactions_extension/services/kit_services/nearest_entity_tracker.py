@@ -43,6 +43,13 @@ class NearestEntityTracker:
         self._last_nearest_id: str = ""
         self._coin_poi_max_visible_m = coin_poi_max_visible_m
         self._coin_visibility_last: dict = {}
+        # The distance cull stays disarmed until every coin payload has loaded
+        # and settled (see ``_UpdateHandler._maybe_arm_coin_cull``). Coins are
+        # authored visible, so while disarmed they all render; the first hide is
+        # deferred until Hydra has populated each coin at least once. This
+        # removes the cold-start race where a ``MakeInvisible`` issued before
+        # population left a coin that a later show could never bring back.
+        self._coin_cull_armed: bool = False
 
     # ------------------------------------------------------------------
     # Public API
@@ -62,6 +69,21 @@ class NearestEntityTracker:
         self._last_nearest_id = ""
         self._coin_visibility_last.clear()
 
+    def set_coin_cull_armed(self, armed: bool) -> None:
+        """Enable/disable the coin distance cull.
+
+        While disarmed the per-frame coin visibility block is skipped entirely
+        so coins keep their authored-visible state. The owning update handler
+        arms this once every coin payload has loaded + settled, and disarms it
+        on stage open / config reload so the settle window re-runs. Clearing the
+        cache on change forces a full re-evaluation on the next armed pass.
+        """
+        armed = bool(armed)
+        if armed == self._coin_cull_armed:
+            return
+        self._coin_cull_armed = armed
+        self._coin_visibility_last.clear()
+
     def clear_and_dispatch(self) -> None:
         """If a nearest is currently set, clear it and dispatch ``nearest: null``.
 
@@ -72,6 +94,22 @@ class NearestEntityTracker:
             self._last_nearest_id = ""
             self._dispatch(None)
         self._coin_visibility_last.clear()
+
+    def refresh_dispatch(self, registry: dict) -> None:
+        """Re-run proximity and dispatch current nearest (even if unchanged).
+
+        Used when the web client connects or finishes onboarding while the
+        player is already inside a trigger — :meth:`update` alone would skip
+        dispatch because ``nearest_id == _last_nearest_id``.
+
+        After reset, if the player is out of range :meth:`update` may leave
+        ``_last_nearest_id`` empty without dispatching; push ``nearest: null``
+        explicitly so the web clears stale state.
+        """
+        self._last_nearest_id = ""
+        self.update(registry)
+        if not self._last_nearest_id:
+            self._dispatch(None)
 
     def update(self, registry: dict) -> None:
         coin_vis_pending: list = []
@@ -128,7 +166,8 @@ class NearestEntityTracker:
             r_cfg = entry.get(self._registry_cfg_field)
             cfg_dict = r_cfg if isinstance(r_cfg, dict) else {}
             if (
-                self._coin_poi_max_visible_m is not None
+                self._coin_cull_armed
+                and self._coin_poi_max_visible_m is not None
                 and self._registry_cfg_field == "icon_config"
                 and cfg_dict.get("mediaType") == "coinPoi"
             ):

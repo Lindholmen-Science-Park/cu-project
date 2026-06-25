@@ -93,7 +93,7 @@ const UIControls: React.FC = () => {
 
     if (!stream.streamReady || appUI.isViewer) return null;
 
-    const hasActiveIndicator = nav.navmeshActive || env.cameraDataHeatmapActive || env.cameraDataTrackerActive
+    const hasActiveIndicator = nav.navmeshActive || env.cameraDataVizActive || env.cameraDataTrackerActive
         || (env.activeFixedCamera != null && env.activeFixedCamera !== '')
         || ((ctrl.iotAirStations?.length ?? 0) > 0);
 

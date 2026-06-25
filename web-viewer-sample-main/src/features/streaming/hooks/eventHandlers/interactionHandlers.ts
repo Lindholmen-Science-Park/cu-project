@@ -3,8 +3,20 @@ import type { InteractionPointDef, InteractionBehavior } from '../../types';
 import type { EventStateSetters } from './types';
 import { showTriggerNotification } from './helpers';
 import { dispatchVenueMapMarkers } from '../../../cu/venueMap/venueMapEventBus';
+import {
+    dispatchNavTourLookAdvance,
+    dispatchNavTourPickProbe,
+} from '../../../cu/overlays/onboarding/navTour/navTourPickBridge';
 
 export function handleInteractionEvents(event: any, s: EventStateSetters): void {
+    if (event.event_type === 'navTourLookAdvance') {
+        if (dispatchNavTourLookAdvance()) return;
+    }
+
+    if (event.event_type === 'younite.pick.response') {
+        if (dispatchNavTourPickProbe(event.payload ?? event)) return;
+    }
+
     if (event.event_type === 'uiInteractionBoxesUpdate') {
         if (s.sceneLoadingRef.current) return;
         try {

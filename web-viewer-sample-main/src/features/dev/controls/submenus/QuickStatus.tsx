@@ -20,7 +20,9 @@ const QuickStatus: React.FC = () => {
     const movingToSpotId = nav.movingToSpotId;
     const navigationSpots = nav.navigationSpots;
     const controlMode = ctrl.controlMode;
-    const cameraDataHeatmapActive = env.cameraDataHeatmapActive;
+    const crowdDensityActive = env.crowdDensityActive;
+    const heatmapVizActive = env.heatmapVizActive;
+    const cameraDataPlayback = env.cameraDataPlayback;
     const cameraDataTrackerActive = env.cameraDataTrackerActive;
     const cameraDataStats = env.cameraDataStats;
 
@@ -96,6 +98,12 @@ const QuickStatus: React.FC = () => {
                     </span>
                 </div>
             )}
+            {ctrl.accessibleStreamPointerEnabled && (
+                <div className="status-item">
+                    <span className="status-icon">🎯</span>
+                    <span className="status-text">Keyboard pointer ON</span>
+                </div>
+            )}
             <div className="status-item">
                 <span className="status-icon">
                     {controlMode === 'pointClick' ? '🖱️' : controlMode === 'wasd' ? '⌨️' : '🕹️'}
@@ -104,10 +112,20 @@ const QuickStatus: React.FC = () => {
                     {controlMode === 'pointClick' ? 'Point & Click' : controlMode === 'wasd' ? 'WASD' : 'Joystick'}
                 </span>
             </div>
-            {cameraDataHeatmapActive && (
+            {crowdDensityActive && (
+                <div className="status-item">
+                    <span className="status-icon">☁️</span>
+                    <span className="status-text">
+                        Crowd density ON ({cameraDataPlayback === 'timeline' ? 'Timeline' : 'Loop'})
+                    </span>
+                </div>
+            )}
+            {heatmapVizActive && (
                 <div className="status-item">
                     <span className="status-icon">🗺️</span>
-                    <span className="status-text">Heatmap ON</span>
+                    <span className="status-text">
+                        Heatmap ON ({cameraDataPlayback === 'timeline' ? 'Timeline' : 'Loop'})
+                    </span>
                 </div>
             )}
             {cameraDataTrackerActive && (

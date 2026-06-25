@@ -26,13 +26,18 @@ import './SettingsPanel.css';
 interface SettingsPanelProps {
     onClose: () => void;
     onBackToMenu: () => void;
+    onSwitchToDevMode: () => void;
 }
 
 type SettingsAnchor = 'general' | 'world3d';
 
+const DEV_MODE_VERSION_TAP_COUNT = 5;
+const APP_VERSION = '0.1.1';
+
 const SettingsPanel: React.FC<SettingsPanelProps> = ({
     onClose,
     onBackToMenu,
+    onSwitchToDevMode,
 }) => {
     const { t, i18n } = useTranslation();
     const chat = useChat();
@@ -40,6 +45,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
     const [activeAnchor, setActiveAnchor] = useState<SettingsAnchor>('general');
     const [exportOpen, setExportOpen] = useState(false);
     const [isAboutExpanded, setIsAboutExpanded] = useState(false);
+    const versionTapCountRef = useRef(0);
 
     const {
         settingsLightMode,
@@ -83,6 +89,14 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
         },
         [setLanguage],
     );
+
+    const handleVersionTap = useCallback(() => {
+        versionTapCountRef.current += 1;
+        if (versionTapCountRef.current >= DEV_MODE_VERSION_TAP_COUNT) {
+            versionTapCountRef.current = 0;
+            onSwitchToDevMode();
+        }
+    }, [onSwitchToDevMode]);
 
     useLayoutEffect(() => {
         if (typeof document === 'undefined') return;
@@ -466,7 +480,16 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         <dl className="cu-settings-about-list">
                                             <div className="cu-settings-about-row">
                                                 <dt className="cu-settings-about-dt">{t('settings.version')}</dt>
-                                                <dd className="cu-settings-about-dd">0.1</dd>
+                                                <dd className="cu-settings-about-dd">
+                                                    <button
+                                                        type="button"
+                                                        className="cu-settings-about-version-btn"
+                                                        onClick={handleVersionTap}
+                                                        aria-label={t('settings.version')}
+                                                    >
+                                                        {APP_VERSION}
+                                                    </button>
+                                                </dd>
                                             </div>
                                         </dl>
                                     </div>

@@ -5,8 +5,10 @@ import WeatherWidget from '../dev/environment/WeatherWidget';
 import EnvironmentalLightWidget from '../dev/environment/EnvironmentalLightWidget';
 import DevWeatherSeasonPicker from '../dev/environment/DevWeatherSeasonPicker';
 import UsdEditPanel from '../dev/controls/UsdEditPanel';
+import CopyLocationCoordinatesPanel from '../dev/controls/CopyLocationCoordinatesPanel';
 import MediaAdminPanel from '../dev/mediaAdmin/MediaAdminPanel';
 import OsmRouteOverlayAutoMoveFab from '../dev/osmRouteOverlay/OsmRouteOverlayAutoMoveFab';
+import ExternalWayfindWidget from '../dev/wayfinding/ExternalWayfindWidget';
 import { useControl, useStream } from './contexts';
 import { useJoystickHandlers } from './hooks/useJoystickHandlers';
 
@@ -28,9 +30,13 @@ const DevViewLayer: React.FC = () => {
 
             {ctrl.usdEditMode && <UsdEditPanel />}
 
+            {ctrl.copyLocationCoordinatesMode && <CopyLocationCoordinatesPanel />}
+
             {ctrl.mediaAdminOpen && <MediaAdminPanel />}
 
             <OsmRouteOverlayAutoMoveFab />
+
+            <ExternalWayfindWidget />
         </>
     );
 };

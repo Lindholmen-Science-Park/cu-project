@@ -66,6 +66,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             "cameraDataVisualizationStatus",
             "cameraDataVisualizationStats",
             "cameraDataVisualizationHeatmapStatus",
+            "cameraDataVisualizationHeatmapTimeline",
+            "cameraDataVisualizationDensityCloudStatus",
             "cameraDataVisualizationTrackerStatus",
             # Camera data calc (navmesh integration)
             "cameraDataCalcStatus",
@@ -120,13 +122,20 @@ class MessagingCoreExtension(omni.ext.IExt):
             "primWorldPositionResult",
             "poiSpawnPositionResult",
             "sceneGroundSnapResult",
+            "crsToUsdResult",
             # Dev-only media CMS (web admin panel)
             "devMediaRegistryResponse",
             "devLocaleJsonWriteResult",
             # Live GTFS-RT transit overlay (dev kit)
             "transitLiveOverlayStatus",
+            # Gate AI external wayfinding debug (dev kit)
+            "externalWayfindResult",
             # CU static venue map (xform-resolved POI pins)
             "venueMapMarkersResult",
+            # Pick probe responses (nav tour center raycast, dev tools)
+            "younite.pick.response",
+            # Nav tour look step — Kit detected Saga in center ray
+            "navTourLookAdvance",
         ]
         try:
             register_outbound_events(outbound_events)

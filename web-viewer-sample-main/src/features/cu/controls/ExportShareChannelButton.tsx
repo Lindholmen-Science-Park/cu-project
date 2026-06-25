@@ -8,6 +8,10 @@ export interface ExportShareChannelButtonProps {
     label: string;
     /** Live region or hint id (e.g. copy-link status). */
     ariaDescribedBy?: string;
+    /** `md` — export modal (48px); `lg` — onboarding CTA (56px). */
+    size?: 'md' | 'lg';
+    className?: string;
+    disabled?: boolean;
     onClick: () => void;
 }
 
@@ -20,12 +24,22 @@ const ExportShareChannelButton: React.FC<ExportShareChannelButtonProps> = ({
     iconHeight,
     label,
     ariaDescribedBy,
+    size = 'md',
+    className,
+    disabled = false,
     onClick,
 }) => (
     <button
         type="button"
-        className="cu-export-share-channel-btn"
+        className={[
+            'cu-export-share-channel-btn',
+            size === 'lg' ? 'cu-export-share-channel-btn--lg' : '',
+            className,
+        ]
+            .filter(Boolean)
+            .join(' ')}
         aria-describedby={ariaDescribedBy}
+        disabled={disabled}
         onClick={onClick}
     >
         <img

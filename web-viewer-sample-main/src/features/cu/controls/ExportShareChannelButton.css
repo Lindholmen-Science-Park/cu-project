@@ -31,7 +31,42 @@
     color: var(--Dark-Purple, #351a84);
 }
 
+.cu-export-share-channel-btn:focus {
+    outline: none;
+}
+
 .cu-export-share-channel-btn:focus-visible {
     outline: 2px solid var(--Dark-Purple, #351a84);
     outline-offset: 2px;
+}
+
+.cu-export-share-channel-btn:hover {
+    background: #fafafa;
+}
+
+.cu-export-share-channel-btn:active {
+    background: #f0f0f0;
+}
+
+/* Figma onboarding — 340×56, 16px padding, 8px gap, 17px label */
+.cu-export-share-channel-btn--lg {
+    gap: 8px;
+    width: 100%;
+    max-width: none;
+    height: 56px;
+    min-height: 56px;
+    padding: 16px;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.25);
+}
+
+.cu-export-share-channel-btn--lg .cu-export-share-channel-btn__label {
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cu-export-share-channel-btn {
+        transition: none;
+    }
 }

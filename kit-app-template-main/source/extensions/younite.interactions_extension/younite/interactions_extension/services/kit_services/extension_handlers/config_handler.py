@@ -36,6 +36,12 @@ class _ConfigHandler:
 
         self._nearest_npc.reset()
         self._nearest_icon.reset()
+        # Coins are (re)attached by this load — re-defer the distance cull so it
+        # waits for the fresh payloads to populate before hiding far coins.
+        try:
+            self._disarm_coin_cull()
+        except Exception:
+            pass
 
         if self._spatial_service:
             self._spatial_service.clear_all()
@@ -84,6 +90,10 @@ class _ConfigHandler:
             print(f"[interactions] avatar idle loop schedule failed: {e}")
 
         self._sync_to_web()
+        try:
+            self._sync_proximity_after_world_ready()
+        except Exception:
+            pass
 
     def _sync_to_web(self) -> None:
         try:

@@ -64,6 +64,10 @@ const CuTimeOfDaySlider: React.FC<CuTimeOfDaySliderProps> = ({ variant }) => {
                     trackSrc={SettingsIconAssets.track254}
                     startIcon={SettingsSliderEndIcons.worldTimeStart}
                     endIcon={SettingsSliderEndIcons.worldTimeEnd}
+                    trackColumnClassName="cu-time-slider-track-column"
+                    belowTrack={
+                        <CuDiscreteSliderTicks labels={tickLabels} className="cu-discrete-slider-ticks--quick" />
+                    }
                 >
                     <input
                         {...rangeInputProps}
@@ -72,7 +76,6 @@ const CuTimeOfDaySlider: React.FC<CuTimeOfDaySliderProps> = ({ variant }) => {
                         aria-label={t('people.timeOfDayAria')}
                     />
                 </RangeTrackWithIcons>
-                <CuDiscreteSliderTicks labels={tickLabels} className="cu-discrete-slider-ticks--quick" />
             </div>
         );
     }

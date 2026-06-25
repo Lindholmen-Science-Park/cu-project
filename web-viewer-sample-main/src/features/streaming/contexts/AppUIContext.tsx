@@ -5,13 +5,22 @@ import { useEnvironment } from './EnvironmentContext';
 import { sendMessage } from '../messaging';
 import type { SettingsBundleV1, SettingsBundleWorldV1 } from '../../../services/settingsBundle';
 import {
-    peekSettingsBundleFromUrl,
+    getShareIdFromUrl,
+    fetchAnonymousShare,
+    stripShareParamFromWindowUrl,
     removeLinkOnlyBookmarks,
     snapshotBookmarkIds,
-    stripSettingsBundleParamsFromWindowUrl,
 } from '../../../services/settingsBundle';
-import { readUserPrefs } from '../../../services/userPrefs/userPrefsStorage';
 import { useCuUiPrefs } from './CuUiPrefsContext';
+import { readUserPrefs } from '../../../services/userPrefs/userPrefsStorage';
+
+function resolveInitialOnboarding(isViewer: boolean): { showPhase1: boolean; showPhase2: boolean } {
+    if (isViewer) return { showPhase1: false, showPhase2: false };
+    const prefs = readUserPrefs();
+    if (prefs.onboardingCompleted) return { showPhase1: false, showPhase2: false };
+    if (prefs.languageEverConfirmed) return { showPhase1: false, showPhase2: true };
+    return { showPhase1: true, showPhase2: false };
+}
 
 /** Slider baseline (1.0× = tuned default bird-eye pan/rotate feel). */
 export const BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT = 1.0;
@@ -24,15 +33,18 @@ export function birdEyeMapSpeedDisplayToApplied(displayMultiplier: number): numb
 /** Stable interaction id of the bird-eye arena map marker (see `engine.json`). */
 const ARENA_MAP_MARKER_ID = 'map_marker_arena';
 
-export type OnboardingVariant = 'full' | 'minimal';
-
 export interface AppUIContextType {
     isViewer: boolean;
+    /** Phase 1: language card over purple backdrop. */
     onboardingVisible: boolean;
-    onboardingVariant: OnboardingVariant;
-    handleOnboardingDone: () => void;
+    /** Phase 2: navy CTAs + Saga bubble while user stands at spawn. */
+    sagaWelcomeOnboardingVisible: boolean;
+    handleOnboardingLanguageDone: () => void;
+    dismissSagaWelcomeOnboarding: () => void;
     /** Non-null while the import-settings prompt is shown. */
     settingsImportBundle: SettingsBundleV1 | null;
+    /** True while fetching an anonymous `?share=` snapshot from the API. */
+    settingsImportResolving: boolean;
     acceptSettingsImport: () => void;
     declineSettingsImport: () => void;
     /** World slice to apply once the stream is ready (after user accepted import). */
@@ -91,9 +103,13 @@ export function AppUIProvider({ isViewer, children }: {
     const env = useEnvironment();
     const cuUiPrefs = useCuUiPrefs();
 
-    const [onboardingVisible, setOnboardingVisible] = useState(true);
-    const [onboardingVariant, setOnboardingVariant] = useState<OnboardingVariant>('full');
+    const initialOnboarding = resolveInitialOnboarding(isViewer);
+    const [onboardingVisible, setOnboardingVisible] = useState(initialOnboarding.showPhase1);
+    const [sagaWelcomeOnboardingVisible, setSagaWelcomeOnboardingVisible] = useState(
+        initialOnboarding.showPhase2,
+    );
     const [settingsImportBundle, setSettingsImportBundle] = useState<SettingsBundleV1 | null>(null);
+    const [settingsImportResolving, setSettingsImportResolving] = useState(false);
     const [pendingWorldAfterImport, setPendingWorldAfterImport] = useState<SettingsBundleWorldV1 | null>(null);
     const settingsImportConsumedRef = useRef(false);
     /** Bookmark ids saved before a share link import dialog (decline removes link-only ids). */
@@ -101,21 +117,55 @@ export function AppUIProvider({ isViewer, children }: {
     useEffect(() => {
         if (isViewer || settingsImportConsumedRef.current) return;
         if (typeof window === 'undefined') return;
-        const bundle = peekSettingsBundleFromUrl(window.location.href);
-        if (!bundle) return;
+
+        const href = window.location.href;
+        const shareId = getShareIdFromUrl(href);
+        if (!shareId) return;
+
         settingsImportConsumedRef.current = true;
         bookmarkIdsBeforeImportRef.current = snapshotBookmarkIds();
-        setSettingsImportBundle(bundle);
-    }, [isViewer]);
+        setSettingsImportResolving(true);
+
+        void fetchAnonymousShare(shareId)
+            .then((bundle) => {
+                setSettingsImportResolving(false);
+                if (bundle) {
+                    setSettingsImportBundle(bundle);
+                    return;
+                }
+                stripShareParamFromWindowUrl();
+                cuUiPrefs.rehydrateFromStorage();
+            })
+            .catch(() => {
+                setSettingsImportResolving(false);
+                stripShareParamFromWindowUrl();
+                cuUiPrefs.rehydrateFromStorage();
+            });
+    }, [isViewer, cuUiPrefs]);
 
     const clearPendingWorldAfterImport = useCallback(() => {
         setPendingWorldAfterImport(null);
+    }, []);
+
+    const syncOnboardingFromStoredPrefs = useCallback(() => {
+        const prefs = readUserPrefs();
+        if (prefs.onboardingCompleted) {
+            setOnboardingVisible(false);
+            setSagaWelcomeOnboardingVisible(false);
+        } else if (prefs.languageEverConfirmed) {
+            setOnboardingVisible(false);
+            setSagaWelcomeOnboardingVisible(true);
+        } else {
+            setOnboardingVisible(true);
+            setSagaWelcomeOnboardingVisible(false);
+        }
     }, []);
 
     const acceptSettingsImport = useCallback(() => {
         setSettingsImportBundle((bundle) => {
             if (bundle) {
                 cuUiPrefs.applyFromBundle(bundle);
+                syncOnboardingFromStoredPrefs();
                 if (bundle.world) {
                     setPendingWorldAfterImport(bundle.world);
                 } else {
@@ -125,9 +175,8 @@ export function AppUIProvider({ isViewer, children }: {
             return null;
         });
         bookmarkIdsBeforeImportRef.current = null;
-        setOnboardingVariant('minimal');
-        stripSettingsBundleParamsFromWindowUrl();
-    }, [cuUiPrefs]);
+        stripShareParamFromWindowUrl();
+    }, [cuUiPrefs, syncOnboardingFromStoredPrefs]);
 
     const declineSettingsImport = useCallback(() => {
         const idsBefore = bookmarkIdsBeforeImportRef.current ?? snapshotBookmarkIds();
@@ -140,13 +189,12 @@ export function AppUIProvider({ isViewer, children }: {
         bookmarkIdsBeforeImportRef.current = null;
         cuUiPrefs.rehydrateFromStorage();
         setPendingWorldAfterImport(null);
-        setOnboardingVariant(readUserPrefs().languageEverConfirmed ? 'minimal' : 'full');
-        stripSettingsBundleParamsFromWindowUrl();
+        stripShareParamFromWindowUrl();
     }, [cuUiPrefs]);
 
-    const handleOnboardingDone = useCallback(() => {
+    const handleOnboardingLanguageDone = useCallback(() => {
         setOnboardingVisible(false);
-        setOnboardingVariant('full');
+        setSagaWelcomeOnboardingVisible(true);
         requestAnimationFrame(() => {
             const active = document.activeElement;
             if (active instanceof HTMLElement && active !== document.body) {
@@ -154,6 +202,20 @@ export function AppUIProvider({ isViewer, children }: {
             }
         });
     }, []);
+
+    const dismissSagaWelcomeOnboarding = useCallback(() => {
+        setSagaWelcomeOnboardingVisible(false);
+        cuUiPrefs.markOnboardingCompleted();
+    }, [cuUiPrefs]);
+
+    useEffect(() => {
+        if (!sagaWelcomeOnboardingVisible) return;
+        try { sendMessage('npcProximityRefreshRequest', {}); } catch {}
+        const retry = window.setTimeout(() => {
+            try { sendMessage('npcProximityRefreshRequest', {}); } catch {}
+        }, 500);
+        return () => window.clearTimeout(retry);
+    }, [sagaWelcomeOnboardingVisible]);
 
     const [invertTouchLook, setInvertTouchLook] = useState(true);
     const handleInvertTouchLookToggle = useCallback(() => setInvertTouchLook(prev => !prev), []);
@@ -359,9 +421,11 @@ export function AppUIProvider({ isViewer, children }: {
     const value = useMemo<AppUIContextType>(() => ({
         isViewer,
         onboardingVisible,
-        onboardingVariant,
-        handleOnboardingDone,
+        sagaWelcomeOnboardingVisible,
+        handleOnboardingLanguageDone,
+        dismissSagaWelcomeOnboarding,
         settingsImportBundle,
+        settingsImportResolving,
         acceptSettingsImport,
         declineSettingsImport,
         pendingWorldAfterImport,
@@ -386,9 +450,11 @@ export function AppUIProvider({ isViewer, children }: {
     }), [
         isViewer,
         onboardingVisible,
-        onboardingVariant,
-        handleOnboardingDone,
+        sagaWelcomeOnboardingVisible,
+        handleOnboardingLanguageDone,
+        dismissSagaWelcomeOnboarding,
         settingsImportBundle,
+        settingsImportResolving,
         acceptSettingsImport,
         declineSettingsImport,
         pendingWorldAfterImport,

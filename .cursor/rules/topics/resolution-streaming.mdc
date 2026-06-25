@@ -1,5 +1,6 @@
 ---
 description: Streaming resolution sync — resizeAppWindow-driven, small Kit default, reconnect on resize, safeTerminateStream, object-fit cover NDC mapping. Read when working on streaming, resolution, resize, reconnection, or loading overlays.
+status: stable
 ---
 
 # Streaming resolution sync
@@ -184,3 +185,6 @@ Both the NDC click handler (`AppStream.tsx`) and the overlay positioning (`Inter
 - Never set `livestream.allowResize = 0` — it prevents `resizeAppWindow` from matching the renderer to the client, leaving the renderer stuck at the Kit default
 - Never set the Kit default resolution higher than the minimum aligned resolution (640×360) — larger defaults would exceed the encoder max during startup transition
 - High-frequency outbound events (e.g. `uiInteractionBoxesUpdate`) must check `/younite/client/connected` before dispatching — see `stage-init.mdc` → "Client connectivity gate"
+## Related
+
+- See also: `topic-index.mdc`

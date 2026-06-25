@@ -11,21 +11,30 @@ over "World"
         displayName = "Saga"
     )
     {
-        quatf xformOp:orient = (0.69889325, -1.9970475e-16, -0.715226, -6.743139e-17)
+        double3 xformOp:rotateXYZ = (0, -162.3234487487459, 0)
         float3 xformOp:scale = (0.8250234, 0.8250234, 1)
-        double3 xformOp:translate = (-4203.029447903849, 2255.534545377493, -6104.411544911045)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        double3 xformOp:translate = (-5873.029447903849, 2231.534545377493, -5504.411544911045)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
     def Xform "Oliv" (
         displayName = "Oliv"
     )
     {
-        # Y=29° as quat — face-player rotation requires xformOp:orient (see RotationService).
-        quatf xformOp:orient = (0.96814764, 0, 0.25038011, 0)
+        double3 xformOp:rotateXYZ = (0, -150.99998474121094, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-1333.558837890625, 2262.0, -3788.55517578125)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        double3 xformOp:translate = (-926.558837890625, 2262, -3718.55517578125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "Vera" (
+        displayName = "Vera"
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, -77, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-2956.48681640625, 2263.300048828125, -6306.376953125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }
 

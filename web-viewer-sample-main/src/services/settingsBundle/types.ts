@@ -22,11 +22,13 @@ export type SettingsBundleV1 = {
     playbackSpeedIndex?: 0 | 1 | 2;
     mediaMuted?: boolean;
     mediaCaptionsOn?: boolean;
+    /** Videobook chapter-to-chapter continuous playback. */
+    videobookAutoplayEnabled?: boolean;
+    /** True after saga welcome onboarding (phase 2) is dismissed. */
+    onboardingCompleted?: boolean;
     world?: SettingsBundleWorldV1;
     /** `goteverse.cu.bookmarks.v1` document (`version` + `bookmarks[]`) when included */
     bookmarks?: BookmarkStorageFile;
-    /** Unix ms — link ignored after this instant (set at export; optional for legacy links). */
-    expiresAt?: number;
 };
 
 export type SettingsBundleWorldV1 = {

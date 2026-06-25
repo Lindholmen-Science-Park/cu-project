@@ -1,5 +1,6 @@
 ---
 description: Static seated crowd in the stadium — UsdGeomPointInstancer of ~11.5k frozen-pose characters bound to the seat instancer, crowd density VariantSet (none/sparse/medium/dense/full), runtime extension wiring, NavMesh exclusion, the three "red characters" pitfalls (GeomSubset/instanceable wrapper under PointInstancer; absolute MDL/texture paths baked into `.usdc`; MDL plugin chain missing from prod kit deps), the per-seat character hide that pairs with seat-navigation highlighting, and the **crowd-driven seat fold-state** that swaps occupied seats from Up to Down via `seat_fold_state` + `seat_proto_override`. Read when changing seated-people placement, density variants, prototypes, the crowd toggle UI/event flow, the seat-navigation crowd-character hide, the occupied-seat fold-state, or triaging "Unable to find SdrShaderNode" / red-material errors on the crowd.
+status: stable
 ---
 
 # Seated Crowd
@@ -243,3 +244,7 @@ Run `python generate_seated_pointinstancer.py` from the `Assets/People/PeopleSit
 - Editing `seat_pivot_offset.py` (regen seats first, then this).
 - Manual composer-time edits to seat positions in `seats_instanced.usda`.
 - Adding/removing prototype characters (update `PROTOTYPES` list — IDs in `invisibleIds` stay stable across regens because `next_id` is just the running count, but density assignments will re-shuffle if the character count changes; the seed keeps it deterministic per character count).
+## Related
+
+- Hub: `navigation-hub.mdc`
+- See also: `topic-index.mdc`

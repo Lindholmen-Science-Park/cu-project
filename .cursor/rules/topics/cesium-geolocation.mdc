@@ -6,6 +6,7 @@ globs:
   - "**/geo_poi_extension/**"
   - "**/geo_layer/**"
 alwaysApply: false
+status: stable
 ---
 
 # Cesium geolocation & coordinate conversion
@@ -66,6 +67,9 @@ Other extensions and web UI can request conversions via events:
 |---|---|---|
 | `younite.geo.latlonToUsd` | `{ lat, lon, height, requestId }` | `younite.geo.latlonToUsdResult` |
 | `younite.geo.usdToLatlon` | `{ x, y, z, requestId }` | `younite.geo.usdToLatlonResult` |
+| `younite.geo.crsToUsd` | `{ geo: { crs, coordinates, axisOrder }, requestId }` | `younite.geo.crsToUsdResult` (tile-local + WGS84 + USD world) |
+
+Short web event names: `crsToUsd` / `crsToUsdResult`. CRS conversion implementation: `city-tile-georeferencing.mdc` § `goteverse_geo`.
 
 ## POI markers
 
@@ -122,6 +126,7 @@ If only coordinate conversion is needed (no visual background), `cesium.omnivers
 
 ## Related
 
+- **City tile authoring CRS** (SWEREF 99 12 00, CBO offsets, cm→metres migration): `city-tile-georeferencing.mdc` — runtime uses this doc; tile/CBO deliverables use that doc
 - OSM navigation: `.cursor/rules/topics/osm-navigation.mdc`
 - NavMesh areas: `.cursor/rules/topics/navmesh-areas.mdc`
 - Stage init / loading phases: `.cursor/rules/topics/stage-init.mdc`

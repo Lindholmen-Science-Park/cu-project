@@ -190,6 +190,7 @@ class PickingExtension(omni.ext.IExt):
                 pass
 
             hit = None
+            saga_hit = False
             if world_pos:
                 hit = {
                     "world": {
@@ -256,6 +257,9 @@ class PickingExtension(omni.ext.IExt):
                     except Exception:
                         pass
 
+                if intent == "navTourProbe" and hit:
+                    saga_hit = self._enrich_nav_tour_saga_hit(hit, world_pos)
+
             # Dispatch results (same contract as before)
             try:
                 import carb.eventdispatcher as _ed
@@ -266,18 +270,32 @@ class PickingExtension(omni.ext.IExt):
                     "hit": hit,
                     "allowNavigation": allow_navigation,
                 }
+                if saga_hit:
+                    payload["navTourSagaHit"] = True
                 if extra:
                     payload.update(extra)
                 _ed.get_eventdispatcher().dispatch_event("younite.pick.response", payload)
                 _ed.get_eventdispatcher().dispatch_event("younite.pick.result", payload)
+                if saga_hit:
+                    _ed.get_eventdispatcher().dispatch_event(
+                        "navTourLookAdvance",
+                        {"requestId": request_id, "intent": intent},
+                    )
 
                 if hit and world_pos:
                     name = hit.get("primName") or hit.get("primPath") or "world"
                     try:
-                        print(
-                            f"[picking] hit: {name} at "
-                            f"({world_pos[0]:.1f}, {world_pos[1]:.1f}, {world_pos[2]:.1f})"
-                        )
+                        if intent == "navTourProbe":
+                            print(
+                                f"[picking] navTourProbe: sagaHit={saga_hit} "
+                                f"prim={name} at "
+                                f"({world_pos[0]:.1f}, {world_pos[1]:.1f}, {world_pos[2]:.1f})"
+                            )
+                        else:
+                            print(
+                                f"[picking] hit: {name} at "
+                                f"({world_pos[0]:.1f}, {world_pos[1]:.1f}, {world_pos[2]:.1f})"
+                            )
                     except Exception:
                         pass
             except Exception as ex:
@@ -285,6 +303,48 @@ class PickingExtension(omni.ext.IExt):
 
         except Exception as e:
             print(f"[picking] pick handle error: {e}")
+
+    @staticmethod
+    def _enrich_nav_tour_saga_hit(hit: dict, world_pos) -> bool:
+        """Tag center picks whose world point lies inside Saga's session-layer Collider bbox."""
+        if not hit or not world_pos or len(world_pos) < 3:
+            return False
+        if str(hit.get("primPath") or "").find("/Saga") >= 0:
+            hit["navTourSagaHit"] = True
+            return True
+
+        hx, hy, hz = float(world_pos[0]), float(world_pos[1]), float(world_pos[2])
+
+        try:
+            import omni.usd
+            from pxr import Usd, UsdGeom
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return False
+
+            prim = stage.GetPrimAtPath("/World/Saga/Collider")
+            if not prim or not prim.IsValid():
+                return False
+
+            cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), ["default", "render"])
+            bbox = cache.ComputeWorldBound(prim)
+            box = bbox.ComputeAlignedBox()
+            mn, mx = box.GetMin(), box.GetMax()
+            pad = 5.0
+            if (
+                mn[0] - pad <= hx <= mx[0] + pad
+                and mn[1] - pad <= hy <= mx[1] + pad
+                and mn[2] - pad <= hz <= mx[2] + pad
+            ):
+                hit["primPath"] = "/World/Saga"
+                hit["primName"] = "Saga"
+                hit["navTourSagaHit"] = True
+                return True
+        except Exception:
+            pass
+
+        return False
 
     def on_shutdown(self):
         if getattr(self, "_subs", None) is not None:

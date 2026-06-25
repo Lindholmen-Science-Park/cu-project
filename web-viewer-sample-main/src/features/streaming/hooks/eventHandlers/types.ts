@@ -1,4 +1,4 @@
-import type { RouteMeasure, ExitResult, PoiResult, CameraDataStats, CameraDepthStatus, OsmRouteInfo, TransitLiveOverlayStatusState } from '../../types';
+import type { RouteMeasure, ExitResult, PoiResult, CameraDataStats, CameraDepthStatus, CameraDataTimelineMeta, CameraDataPlaybackMode, CameraDataVizMode, OsmRouteInfo, TransitLiveOverlayStatusState } from '../../types';
 import type { InteractionPointDef, NavigationSpot, CameraType } from '../../types';
 import type { UiInteractionBoxesUpdate } from '../../overlays/interactionBoxes/InteractionBoxesOverlay';
 import type { VideoConfig } from '../../overlays/videoPlayer/VideoPlayerOverlay';
@@ -36,7 +36,10 @@ export interface EventStateSetters {
     setAvailableSeatingLayouts: React.Dispatch<React.SetStateAction<string[]>>;
     setSeatedCrowdLayout: React.Dispatch<React.SetStateAction<string | null>>;
     setAvailableSeatedCrowdLayouts: React.Dispatch<React.SetStateAction<string[]>>;
-    setCameraDataHeatmapActive: React.Dispatch<React.SetStateAction<boolean>>;
+    setCameraDataVizMode: React.Dispatch<React.SetStateAction<CameraDataVizMode>>;
+    vizModeSwitchInFlightRef: React.MutableRefObject<boolean>;
+    setCameraDataPlayback: React.Dispatch<React.SetStateAction<CameraDataPlaybackMode>>;
+    setCameraDataTimelineMeta: React.Dispatch<React.SetStateAction<CameraDataTimelineMeta | null>>;
     setCameraDataTrackerActive: React.Dispatch<React.SetStateAction<boolean>>;
     setCameraDataStats: React.Dispatch<React.SetStateAction<CameraDataStats | null>>;
     setPeopleVisible: React.Dispatch<React.SetStateAction<boolean>>;
@@ -89,6 +92,7 @@ export interface EventStateSetters {
     sceneLoadingRef: React.MutableRefObject<boolean>;
     navigationSpotsRef: React.MutableRefObject<NavigationSpot[]>;
     setOsmRouteInfo: React.Dispatch<React.SetStateAction<OsmRouteInfo | null>>;
+    applyExternalWayfindResult: (payload: Record<string, unknown>) => void;
     setVideoList: React.Dispatch<React.SetStateAction<VideoConfig[]>>;
     setVideoPlayerOpen: React.Dispatch<React.SetStateAction<boolean>>;
     setVideoPlayerConfig: React.Dispatch<React.SetStateAction<VideoConfig | null>>;
@@ -113,6 +117,9 @@ export interface EventStateSetters {
     setSublayerList?: React.Dispatch<React.SetStateAction<{ identifier: string; displayName: string }[]>>;
     setMarkerPlacementArmed?: React.Dispatch<React.SetStateAction<boolean>>;
     setSelectedMarkerInfo?: React.Dispatch<React.SetStateAction<{ primPath: string; primName: string; x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number; layerDisplayName?: string } | null>>;
+    setCopyLocationCoordinatesPlacementArmed?: React.Dispatch<React.SetStateAction<boolean>>;
+    setCopyLocationCoordinatesProbe?: React.Dispatch<React.SetStateAction<{ x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number } | null>>;
+    setCopyLocationCoordinatesStatus?: React.Dispatch<React.SetStateAction<{ status: string; message?: string } | null>>;
     setNextClickSelectsVertex?: React.Dispatch<React.SetStateAction<boolean>>;
     setNextClickSelectsPrim?: React.Dispatch<React.SetStateAction<boolean>>;
     measureModeRef?: React.MutableRefObject<'off' | 'pickFirst' | 'pickSecond'>;

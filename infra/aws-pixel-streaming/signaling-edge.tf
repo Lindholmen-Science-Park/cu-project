@@ -1,6 +1,11 @@
 data "archive_file" "signaling_edge_lambda" {
-  type        = "zip"
-  source_dir  = "${path.module}/lambda/signaling-edge"
+  type = "zip"
+  source {
+    content = templatefile("${path.module}/lambda/signaling-edge/app.js.tftpl", {
+      broker_api_endpoint = aws_apigatewayv2_api.broker.api_endpoint
+    })
+    filename = "app.js"
+  }
   output_path = "${path.module}/signaling-edge.zip"
 }
 

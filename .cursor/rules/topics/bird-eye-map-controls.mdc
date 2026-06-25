@@ -9,6 +9,7 @@ globs:
   - "**/MapMarkerPoiSheet*"
   - "**/BirdEyeRouteOverlay*"
 alwaysApply: false
+status: stable
 ---
 
 # Bird-eye map controls

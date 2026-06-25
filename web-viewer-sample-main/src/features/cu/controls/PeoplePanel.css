@@ -103,7 +103,7 @@
 }
 
 /* Bird's-eye `overviewTimeOnly`: same card shell as full Quick settings;
-   only header + time-of-day are rendered — see PeoplePanel.tsx */
+   header + time-of-day + seasons — see PeoplePanel.tsx */
 
 .cu-world-settings-header {
     display: flex;
@@ -206,7 +206,7 @@
     flex-wrap: nowrap;
     justify-content: space-between;
     align-items: center;
-    gap: 0;
+    gap: 8px;
     border-radius: 12px;
     border: 1px solid var(--cu-qs-card-stroke, #2117404d);
     background: var(--cu-qs-card-fill, #ffffff80);
@@ -285,25 +285,38 @@
     width: 100%;
 }
 
-/* Rail row only (icons + track); tick labels sit in .cu-time-slider-stack below — keeps icons centered on the bar. */
+/* Rail row only (icons + track column); tick labels live in .cu-time-slider-track-column — same as Settings → 3D world. */
 .cu-time-slider-stack {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 8px;
+    align-items: stretch;
+    gap: 0;
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
 }
 
-/*
- * Tick row must match track width (230px). Inner card width ≈ 358 − panel padding − block padding ≈ 302px;
- * icons (24+24) + track (230) + two gaps must fit: gaps ≤ 12px each — avoids right-icon overflow.
- */
-.cu-time-slider-stack .cu-discrete-slider-ticks--quick {
-    width: 230px;
-    max-width: min(230px, 100%);
+/* Middle column: track + tick labels share width (excludes end icons). */
+.cu-time-slider-track-column {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 230px;
+}
+
+.cu-time-slider-track-column .cu-discrete-slider-ticks--quick {
+    width: 100%;
+    margin-top: 8px;
     box-sizing: border-box;
+}
+
+.cu-time-slider-track-column > .cu-time-slider-track-wrap {
+    flex: none;
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
 }
 
 /* Sun | track | Moon — default; Quick settings uses --quick */
@@ -323,12 +336,19 @@
  */
 .cu-time-slider-rail--quick {
     justify-content: center;
+    align-items: flex-start;
     gap: 12px;
 }
 
-/* Camera icons are slightly narrower than 24px — same gap keeps layout within card */
-.cu-time-slider-rail--quick.cu-time-slider-rail--camera-height {
-    gap: 12px;
+/* End icons align to the 40px track row (column below adds tick labels). */
+.cu-time-slider-rail--quick > .cu-time-slider-end-icon {
+    margin-top: calc((40px - 24px) / 2);
+}
+
+/* Camera height row: same person silhouette, low vs slightly larger (Figma) */
+.cu-time-slider-rail--quick.cu-time-slider-rail--camera-height > .cu-time-slider-end-icon--camera-low,
+.cu-time-slider-rail--quick.cu-time-slider-rail--camera-height > .cu-time-slider-end-icon--camera-high {
+    margin-top: calc((40px - 22.08px) / 2);
 }
 
 .cu-time-slider-end-icon {
@@ -371,10 +391,12 @@
 
 .cu-time-slider-track-img {
     position: absolute;
-    left: 50%;
+    left: 0;
+    right: 0;
     top: 50%;
-    transform: translate(-50%, -50%);
-    width: 230px;
+    transform: translateY(-50%);
+    width: 100%;
+    max-width: 230px;
     height: 6px;
     border-radius: 3px;
     border: 1px solid rgba(33, 23, 64, 0.3);
@@ -386,17 +408,17 @@
     filter: brightness(0) invert(1);
 }
 
-/* Same width as Track.svg — thumb travels full 230px graphic (time + camera quick rails) */
+/* Same width as Track.svg — thumb travels full track graphic (time + camera quick rails) */
 .cu-time-slider-track-wrap--230 {
-    flex: 0 0 230px;
-    width: 230px;
-    min-width: 230px;
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
     max-width: 230px;
 }
 
 .cu-time-slider-track-wrap--230 .cu-time-slider-track-img {
     left: 0;
-    right: auto;
+    right: 0;
     transform: translateY(-50%);
 }
 
@@ -613,7 +635,7 @@
 /* Seasons: four 48px buttons; icons centered in circle */
 .cu-seasons-icons {
     display: flex;
-    flex: 0 0 auto;
+    flex: 1 1 auto;
     min-width: 0;
     justify-content: flex-end;
     align-items: center;
@@ -621,13 +643,12 @@
 }
 
 .cu-seasons-icons .cu-weather-btn {
-    flex: 0 0 48px;
-    flex-shrink: 0;
-    width: 48px;
-    height: 48px;
-    min-width: 48px;
+    flex: 0 1 48px;
+    width: auto;
+    height: auto;
+    min-width: 44px;
+    min-height: 44px;
     max-width: 48px;
-    min-height: 48px;
     max-height: 48px;
     aspect-ratio: 1 / 1;
     padding: 0;
@@ -820,4 +841,45 @@
 .cu-people-role {
     font-size: 12px;
     color: var(--figma-text-muted, #666);
+}
+
+/* WCAG 1.4.10 reflow: tighter icon gaps when the quick-settings track column shrinks */
+@media (max-width: 360px) {
+    .cu-time-slider-rail--quick {
+        gap: 8px;
+    }
+
+    /* Seasons / weather: label on its own row so four 48px buttons fit without clipping */
+    .cu-seasons-box,
+    .cu-weather-box {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .cu-seasons-box .cu-weather-label,
+    .cu-weather-box .cu-weather-label {
+        flex: 1 0 100%;
+        margin-right: 0;
+    }
+
+    .cu-seasons-icons {
+        flex: 1 0 100%;
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .cu-seasons-icons .cu-weather-btn,
+    .cu-weather-box .cu-weather-btn {
+        flex: 1 1 0;
+        width: auto;
+        height: auto;
+        min-width: 44px;
+        min-height: 44px;
+        max-width: 48px;
+        max-height: 48px;
+    }
+
+    .cu-weather-box {
+        min-height: 0;
+    }
 }

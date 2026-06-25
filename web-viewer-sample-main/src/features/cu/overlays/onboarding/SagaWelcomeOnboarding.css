@@ -1,0 +1,146 @@
+/*
+ * Figma frame 390×844 — welcome panel 390×165 at top 679px.
+ * Bubble (NpcBubbleOverlay) aligns to panel top; CTAs sit at panel bottom.
+ */
+.saga-welcome-onboarding {
+    --saga-welcome-design-w: 390;
+    --saga-welcome-design-h: 844;
+    --saga-welcome-panel-top: calc(679 / var(--saga-welcome-design-h) * 100%);
+    --saga-welcome-panel-width: min(390px, 100vw);
+    --saga-welcome-panel-height: calc(
+        (var(--saga-welcome-design-h) - 679) / var(--saga-welcome-design-h) * 100%
+    );
+    --saga-welcome-bubble-slot-h: calc(60 / var(--saga-welcome-design-h) * 100%);
+    --saga-welcome-cta-row-width: min(358px, calc(358 / var(--saga-welcome-design-w) * 100vw));
+    --saga-welcome-cta-width: min(175px, calc(175 / var(--saga-welcome-design-w) * 100vw));
+    position: fixed;
+    inset: 0;
+    z-index: 905;
+    pointer-events: none;
+}
+
+.saga-welcome-onboarding__panel {
+    position: absolute;
+    top: var(--saga-welcome-panel-top);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 24px;
+    box-sizing: border-box;
+    width: var(--saga-welcome-panel-width);
+    height: var(--saga-welcome-panel-height);
+    min-height: calc(165 / var(--saga-welcome-design-h) * 100%);
+    padding:
+        0
+        16px
+        max(40px, env(safe-area-inset-bottom, 0px) + 40px)
+        16px;
+    pointer-events: none;
+}
+
+.saga-welcome-onboarding__bubble-slot {
+    flex: 0 0 auto;
+    width: 100%;
+    height: max(60px, var(--saga-welcome-bubble-slot-h));
+    pointer-events: none;
+}
+
+.saga-welcome-onboarding__panel > * {
+    pointer-events: auto;
+}
+
+/* Spacer only — NpcBubbleOverlay sits above; must not steal greeting clicks */
+.saga-welcome-onboarding__panel > .saga-welcome-onboarding__bubble-slot {
+    pointer-events: none;
+}
+
+/* Figma — row 358×41, 8px gap; each button 175×41 */
+.saga-welcome-onboarding__cta-row {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    max-width: var(--saga-welcome-cta-row-width);
+    margin: 0;
+}
+
+.saga-welcome-onboarding__cta {
+    flex: 0 0 var(--saga-welcome-cta-width);
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+    width: var(--saga-welcome-cta-width);
+    min-height: 41px;
+    height: auto;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 32px;
+    background: var(--Dark-Purple, #351a84);
+    color: var(--Off-white, #f6f6f6);
+    cursor: pointer;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.25);
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.saga-welcome-onboarding__cta:hover {
+    background: #4220a0;
+}
+
+.saga-welcome-onboarding__cta:active {
+    background: #2d1570;
+}
+
+.saga-welcome-onboarding__cta:focus {
+    outline: none;
+}
+
+.saga-welcome-onboarding__cta:focus-visible {
+    outline: 2px solid var(--Lemon, #dcff7d);
+    outline-offset: 2px;
+}
+
+.saga-welcome-onboarding__cta-icon {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    pointer-events: none;
+}
+
+.saga-welcome-onboarding__cta--placeholder:disabled {
+    opacity: 1;
+    cursor: default;
+}
+
+.saga-welcome-onboarding__cta--placeholder:disabled:hover,
+.saga-welcome-onboarding__cta--placeholder:disabled:active {
+    background: var(--Dark-Purple, #351a84);
+}
+
+.saga-welcome-onboarding__cta-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    text-align: center;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    color: var(--Off-white, #f6f6f6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .saga-welcome-onboarding__cta {
+        transition: none;
+    }
+}

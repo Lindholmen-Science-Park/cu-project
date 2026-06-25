@@ -1,6 +1,7 @@
 ---
 description: Elevator / transfer-edge routing roadmap — time-based hop costs, ring integration, planning vs traversal, multi-hop, POI list perf. Read when extending shortcuts beyond v1 or changing how lifts compete with stairs.
 alwaysApply: false
+status: roadmap
 ---
 
 # Elevator & transfer routing — roadmap

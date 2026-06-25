@@ -1,0 +1,244 @@
+/*
+ * Nav-tour bottom sheet — Figma 390×844 reference.
+ * Panel: 390×400, pad 16/16/80/16. Hint block: 358×304, gap 9px. GIF: 280×251, pad 32.
+ */
+.nav-tour-overlay {
+    --nav-tour-panel-h: min(400px, 47.4dvh);
+    --nav-tour-panel-radius: 16px;
+    --nav-tour-pad-top: 16px;
+    --nav-tour-pad-x: 16px;
+    --nav-tour-pad-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    --nav-tour-hint-max-w: min(358px, 100%);
+    --nav-tour-hint-max-h: 304px;
+    --nav-tour-hint-gap: 9px;
+    --nav-tour-anim-w: 280px;
+    --nav-tour-anim-h: 251px;
+    --nav-tour-anim-pad: 32px;
+    position: fixed;
+    inset: 0;
+    z-index: 910;
+    pointer-events: none;
+}
+
+/* Top-right — shared PanelCloseButton; inset matches spatial / 360 overlays */
+.nav-tour-overlay__close-btn.cu-panel-close-btn {
+    position: absolute;
+    top: max(40px, env(safe-area-inset-top, 0px));
+    right: max(var(--page-edge-right, 16px), env(safe-area-inset-right, 0px));
+    z-index: 2;
+    width: 48px;
+    height: 48px;
+    pointer-events: auto;
+}
+
+/* Full-width blur/tint bar; content is centered separately below */
+.nav-tour-overlay__panel {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    width: 100%;
+    height: var(--nav-tour-panel-h);
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 48px);
+    overflow: hidden;
+    border-radius: var(--nav-tour-panel-radius) var(--nav-tour-panel-radius) 0 0;
+    isolation: isolate;
+    pointer-events: none;
+}
+
+.nav-tour-overlay__panel-fx,
+.nav-tour-overlay__panel-tint {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.nav-tour-overlay__panel-fx {
+    z-index: 0;
+}
+
+.nav-tour-overlay__panel-tint {
+    z-index: 1;
+    background: linear-gradient(
+        180deg,
+        rgb(33 23 64 / 0) 4.44%,
+        rgb(0 0 0 / 36%) 100%
+    );
+}
+
+.nav-tour-overlay__blur-step {
+    position: absolute;
+    inset: 0;
+    -webkit-backdrop-filter: blur(var(--nav-tour-blur, 20px));
+    backdrop-filter: blur(var(--nav-tour-blur, 20px));
+}
+
+.nav-tour-overlay__blur-step--1 {
+    --nav-tour-blur: 4px;
+    mask-image: linear-gradient(180deg, transparent 0%, black 38%);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 38%);
+}
+
+.nav-tour-overlay__blur-step--2 {
+    --nav-tour-blur: 8px;
+    mask-image: linear-gradient(180deg, transparent 18%, black 52%);
+    -webkit-mask-image: linear-gradient(180deg, transparent 18%, black 52%);
+}
+
+.nav-tour-overlay__blur-step--3 {
+    --nav-tour-blur: 12px;
+    mask-image: linear-gradient(180deg, transparent 36%, black 66%);
+    -webkit-mask-image: linear-gradient(180deg, transparent 36%, black 66%);
+}
+
+.nav-tour-overlay__blur-step--4 {
+    --nav-tour-blur: 16px;
+    mask-image: linear-gradient(180deg, transparent 52%, black 82%);
+    -webkit-mask-image: linear-gradient(180deg, transparent 52%, black 82%);
+}
+
+.nav-tour-overlay__blur-step--5 {
+    --nav-tour-blur: 20px;
+    mask-image: linear-gradient(180deg, transparent 68%, black 100%);
+    -webkit-mask-image: linear-gradient(180deg, transparent 68%, black 100%);
+}
+
+.nav-tour-overlay__content {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    padding:
+        var(--nav-tour-pad-top)
+        var(--nav-tour-pad-x)
+        var(--nav-tour-pad-bottom);
+    pointer-events: none;
+    isolation: isolate;
+}
+
+/* Figma inner block: 358×304, GIF + label, gap 9px */
+.nav-tour-overlay__hint {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--nav-tour-hint-gap);
+    width: 100%;
+    max-width: var(--nav-tour-hint-max-w);
+    max-height: var(--nav-tour-hint-max-h);
+    flex: 0 0 auto;
+}
+
+.nav-tour-overlay__anim-wrap,
+.nav-tour-overlay__move-hotspot {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+}
+
+.nav-tour-overlay__move-hotspot {
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    cursor: pointer;
+    pointer-events: auto;
+    min-width: 44px;
+    min-height: 44px;
+}
+
+.nav-tour-overlay__move-hotspot:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+    border-radius: 8px;
+}
+
+/* Figma frame: 280×251, padding 32px, gap 10px to text */
+.nav-tour-overlay__anim-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: min(var(--nav-tour-anim-w), 100%);
+    height: var(--nav-tour-anim-h);
+    max-width: 100%;
+    padding: var(--nav-tour-anim-pad);
+    opacity: 1;
+    isolation: isolate;
+}
+
+.nav-tour-overlay__anim {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: calc(var(--nav-tour-anim-w) - 2 * var(--nav-tour-anim-pad));
+    max-height: calc(var(--nav-tour-anim-h) - 2 * var(--nav-tour-anim-pad));
+    object-fit: contain;
+    opacity: 1;
+    mix-blend-mode: screen;
+    pointer-events: none;
+    user-select: none;
+}
+
+.nav-tour-overlay__text {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: min(340px, 100%);
+    margin: 0;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 17px;
+    font-weight: 500;
+    font-style: normal;
+    line-height: 130%;
+    letter-spacing: 0;
+    text-align: center;
+    color: var(--Off-white, #f6f6f6);
+    pointer-events: none;
+}
+
+/* Short viewports (landscape phone, small laptop) */
+@media (max-height: 520px) {
+    .nav-tour-overlay {
+        --nav-tour-panel-h: min(320px, 52dvh);
+        --nav-tour-pad-bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+        --nav-tour-hint-max-h: min(304px, calc(var(--nav-tour-panel-h) - var(--nav-tour-pad-top) - 48px));
+        --nav-tour-anim-w: min(280px, 56vw);
+        --nav-tour-anim-h: min(251px, calc(min(280px, 56vw) * 251 / 280));
+        --nav-tour-anim-pad: clamp(16px, 4vw, 32px);
+    }
+}
+
+@media (min-width: 768px) {
+    .nav-tour-overlay {
+        --nav-tour-pad-x: 16px;
+        --nav-tour-hint-max-w: min(358px, calc(100% - 32px));
+    }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .nav-tour-overlay__panel-fx {
+        display: none;
+    }
+
+    .nav-tour-overlay__panel-tint {
+        background: linear-gradient(
+            180deg,
+            rgb(33 23 64 / 8%) 4.44%,
+            rgb(0 0 0 / 52%) 100%
+        );
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nav-tour-overlay__anim {
+        animation: none;
+    }
+}

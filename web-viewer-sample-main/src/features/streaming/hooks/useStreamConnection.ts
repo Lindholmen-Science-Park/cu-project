@@ -22,6 +22,13 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
     const sceneLoadingRef = useRef(false);
     sceneLoadingRef.current = sceneLoading;
 
+    const stopUiReadyRetry = useCallback(() => {
+        if (uiReadyRetryRef.current) {
+            window.clearInterval(uiReadyRetryRef.current);
+            uiReadyRetryRef.current = null;
+        }
+    }, []);
+
     const handleStreamStarted = useCallback(() => {
         console.log('The streaming session has started!');
 
@@ -42,7 +49,7 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
 
         if (!sceneLoadedOnceRef.current) {
             setSceneLoading(true);
-            setLoadingPhase({ phase: 'connecting', message: 'Stream connected, waiting for scene...' });
+            setLoadingPhase({ phase: 'connecting', message: 'Stream connected, syncing with Kit...' });
         }
 
         try { sendMessage('ui.ready', {}); } catch {}
@@ -52,7 +59,7 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
         console.log('Stream connection failed');
 
         if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
-        if (uiReadyRetryRef.current) { window.clearInterval(uiReadyRetryRef.current); uiReadyRetryRef.current = null; }
+        stopUiReadyRetry();
 
         setStreamReady(false);
         setSceneLoading(false);
@@ -65,12 +72,12 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
         setTimeout(() => {
             setLoadingText(`User ${userId} connection failed. Click retry to try again.`);
         }, 1000);
-    }, [userId, onStreamFailedProp]);
+    }, [userId, onStreamFailedProp, stopUiReadyRetry]);
 
     const retryConnection = useCallback(() => {
         console.log('Manual retry connection');
         if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
-        if (uiReadyRetryRef.current) { window.clearInterval(uiReadyRetryRef.current); uiReadyRetryRef.current = null; }
+        stopUiReadyRetry();
 
         setStreamReady(false);
         setLoadingText(StreamConfig.source === 'local' ? 'Retrying connection to local stream...' : `User ${userId} retrying connection to stream...`);
@@ -79,7 +86,7 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
         timeoutRef.current = window.setTimeout(() => {
             setLoadingText(`User ${userId} connection timeout. Please check if the stream server is running.`);
         }, 10000);
-    }, [userId]);
+    }, [userId, stopUiReadyRetry]);
 
     const handleRerequestSceneStatus = useCallback(() => {
         setLoadingPhase({ phase: 'waiting', message: 'Re-requesting scene status...' });
@@ -109,6 +116,8 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
                 console.log('Default navigation state sent: point-and-click mode');
                 try { sendMessage('seatLayoutChange', { variant: '' }); } catch {}
                 try { sendMessage('seatedCrowdLayoutChange', { variant: '' }); } catch {}
+                // Player may have spawned inside an NPC zone before Kit/web synced.
+                try { sendMessage('npcProximityRefreshRequest', {}); } catch {}
                 return true;
             }
             if (event.event_type === 'loading.phase') {
@@ -116,15 +125,18 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
                 const phase = String(payload.phase || 'idle');
                 const message = String(payload.message || phase);
                 setLoadingPhase({ phase, message });
+                // Kit responded — data channel is bidirectional; stop periodic ui.ready retries.
+                stopUiReadyRetry();
                 if (phase === 'ready') {
                     sceneLoadedOnceRef.current = true;
                     setSceneLoading(false);
+                    try { sendMessage('npcProximityRefreshRequest', {}); } catch {}
                 }
                 return true;
             }
         } catch {}
         return false;
-    }, []);
+    }, [stopUiReadyRetry]);
 
     // Periodic ui.ready retry — handles late-connect scenarios where the
     // WebRTC data channel isn't ready for custom messages when the initial
@@ -141,18 +153,23 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
         uiReadyRetryRef.current = window.setInterval(() => {
             uiReadyRetryCountRef.current += 1;
             if (uiReadyRetryCountRef.current > UI_READY_MAX_RETRIES) {
-                if (uiReadyRetryRef.current) { window.clearInterval(uiReadyRetryRef.current); uiReadyRetryRef.current = null; }
+                stopUiReadyRetry();
                 setLoadingPhase((p) => ({ ...p, message: 'Loading is taking longer than expected. Try "Re-request scene status" or refresh the page.' }));
                 return;
             }
             console.log(`[useStreamConnection] ui.ready retry ${uiReadyRetryCountRef.current}/${UI_READY_MAX_RETRIES}`);
+            setLoadingPhase((p) => ({
+                ...p,
+                phase: 'connecting',
+                message: `Syncing with Kit (${uiReadyRetryCountRef.current}/${UI_READY_MAX_RETRIES})…`,
+            }));
             try { sendMessage('ui.ready', {}); } catch {}
         }, UI_READY_RETRY_MS);
 
         return () => {
-            if (uiReadyRetryRef.current) { window.clearInterval(uiReadyRetryRef.current); uiReadyRetryRef.current = null; }
+            stopUiReadyRetry();
         };
-    }, [streamReady, sceneLoading, isViewer]);
+    }, [streamReady, sceneLoading, isViewer, stopUiReadyRetry]);
 
     // Timeout on mount + cleanup
     useEffect(() => {
@@ -164,9 +181,9 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
 
         return () => {
             if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
-            if (uiReadyRetryRef.current) { window.clearInterval(uiReadyRetryRef.current); uiReadyRetryRef.current = null; }
+            stopUiReadyRetry();
         };
-    }, [streamReady, userId]);
+    }, [streamReady, userId, stopUiReadyRetry]);
 
     return {
         streamReady,

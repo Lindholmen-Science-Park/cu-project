@@ -129,11 +129,39 @@ export interface OsmRouteInfo {
     poiId: string;
 }
 
+export interface ExternalWayfindResult {
+    distanceMeters: number;
+    estimatedDurationSeconds: number;
+    waypointCount: number;
+    drawnCount?: number;
+    error?: string;
+}
+
 export interface CameraDataStats {
     current: number;
     unique_last_1m: number;
     avg_concurrent_1m: number;
     traffic_level?: string;
+}
+
+export type CameraDataPlaybackMode = 'loop' | 'timeline';
+
+/** Crowd sensor overlay mode (mutually exclusive). */
+export type CameraDataVizMode = 'off' | 'heatmap' | 'crowd_density';
+
+export interface CameraDataTimelineBin {
+    index: number;
+    activity: number;
+    label: string;
+}
+
+export interface CameraDataTimelineMeta {
+    playback: 'timeline';
+    binCount: number;
+    bins: CameraDataTimelineBin[];
+    fullClipActivity: number;
+    selectedStartBin: number;
+    selectedEndBin: number;
 }
 
 export type CameraDepthStatus = 'idle' | 'capturing' | 'done' | 'detecting' | 'obstacles_done' | 'error';

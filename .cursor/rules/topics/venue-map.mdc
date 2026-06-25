@@ -1,5 +1,6 @@
 ---
 description: CU venue map — static schematic overlay, restroom pins from Kit xforms, live player arrow, world XZ→SVG calibration in venueMapConfig.ts
+status: stable
 ---
 
 # CU Venue Map
@@ -125,7 +126,7 @@ Player arrow is **centre**-anchored.
 
 ## WCAG
 
-Dialog: `role="dialog"`, `aria-modal`, layered `Escape` (sheet then panel), `useModalAccessibility` (disabled while sheet open), pin `aria-label` + `aria-pressed` when selected, `focus-visible` on pins, `aria-live` for marker load status. Footer placeholders `aria-disabled` with `title` explaining coming soon.
+Dialog: `role="dialog"`, `aria-modal`, layered **Escape** (sheet then panel), `useModalAccessibility` (disabled while sheet open), pin `aria-label` + `aria-pressed` when selected, `focus-visible` on pins, `aria-live` for marker load status. Player arrow: wrapper `role="img"` + `aria-label` (decorative child `alt=""`). Footer placeholders `aria-disabled` with **`aria-label`** (filter/floor + coming-soon copy in i18n — not `title`-only). POI sheet: backdrop dismiss button — see `VenueMapPoiSheet.tsx`.
 
 ## i18n
 

@@ -15,11 +15,13 @@ class UsdEditExtension(omni.ext.IExt):
         from .vertex_edit_service import VertexEditService
         from .prim_transform_service import PrimTransformService
         from .marker_service import MarkerService
+        from .copy_location_coordinates_service import CopyLocationCoordinatesService
 
         self._layer_mgr = EditLayerManager()
         self._vertex_svc = VertexEditService(self._layer_mgr)
         self._transform_svc = PrimTransformService(self._layer_mgr)
         self._marker_svc = MarkerService(self._layer_mgr)
+        self._copy_location_coordinates_svc = CopyLocationCoordinatesService()
 
         try:
             import carb.eventdispatcher
@@ -42,6 +44,9 @@ class UsdEditExtension(omni.ext.IExt):
                 "usdEditMarkerSelected",
                 "usdEditMarkerRemoved",
                 "usdEditMarkerWorldTransform",
+                "copyLocationCoordinatesUpdate",
+                "copyLocationCoordinatesPlaced",
+                "copyLocationCoordinatesWorldTransform",
             ])
 
             ed = carb.eventdispatcher.get_eventdispatcher()
@@ -81,6 +86,8 @@ class UsdEditExtension(omni.ext.IExt):
                     self._handle_transform_pick(hit, dispatch_to_events2)
                 elif intent == "usdEditMarker":
                     self._handle_marker_pick(wx, wy, wz, dispatch_to_events2)
+                elif intent == "copyLocationCoordinates":
+                    self._handle_copy_location_pick(wx, wy, wz, dispatch_to_events2)
 
             # ── Vertex edit messages ─────────────────────────────
 
@@ -222,17 +229,58 @@ class UsdEditExtension(omni.ext.IExt):
                 """Clean up marker dots only (tab switch), no phase dispatch."""
                 self._marker_svc.exit_mode()
 
+            # ── Copy location (session-only probe) ───────────────
+
+            def _on_copy_location_arm(evt):
+                self._copy_location_coordinates_svc.arm_placement()
+
+            def _on_copy_location_nudge_translate(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                result = self._copy_location_coordinates_svc.nudge_translate(
+                    float(payload.get("dx", 0)),
+                    float(payload.get("dy", 0)),
+                    float(payload.get("dz", 0)),
+                )
+                if "error" not in result:
+                    dispatch_to_events2("copyLocationCoordinatesUpdate", result)
+
+            def _on_copy_location_nudge_rotate(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                result = self._copy_location_coordinates_svc.nudge_rotate(
+                    float(payload.get("dx", 0)),
+                    float(payload.get("dy", 0)),
+                    float(payload.get("dz", 0)),
+                )
+                if "error" not in result:
+                    dispatch_to_events2("copyLocationCoordinatesUpdate", result)
+
+            def _on_copy_location_copy_transform(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                include_full = bool(payload.get("includeFullDiagnostic", False))
+                result = self._copy_location_coordinates_svc.get_world_transform_json(
+                    include_full_diagnostic=include_full,
+                )
+                dispatch_to_events2("copyLocationCoordinatesWorldTransform", result)
+
+            def _on_copy_location_exit(evt):
+                self._copy_location_coordinates_svc.exit_mode()
+
             # ── Mode exit ────────────────────────────────────────
 
             def _on_exit_edit_mode(evt):
                 self._vertex_svc.exit_edit_mode()
                 self._transform_svc.exit_transform_mode()
                 self._marker_svc.exit_mode()
+                self._copy_location_coordinates_svc.exit_mode()
                 dispatch_to_events2("usdEditStateUpdate", {"phase": "idle"})
 
             def _on_exit_vertex_dots(evt):
                 """Clean up vertex dots only (tab switch), no phase dispatch."""
                 self._vertex_svc.exit_edit_mode()
+
+            def _on_exit_transform_dots(evt):
+                """Clean up transform pivot dot only (tab switch), no phase dispatch."""
+                self._transform_svc.exit_transform_dots()
 
             # ── Save / Reset (combined across all services) ──────
 
@@ -273,6 +321,7 @@ class UsdEditExtension(omni.ext.IExt):
             _observe("usdEdit.nudgeRotate", _on_nudge_rotate)
             _observe("usdEdit.exitEditMode", _on_exit_edit_mode)
             _observe("usdEdit.exitVertexDots", _on_exit_vertex_dots)
+            _observe("usdEdit.exitTransformDots", _on_exit_transform_dots)
             _observe("usdEdit.requestSublayers", _on_request_sublayers)
             _observe("usdEdit.armMarkerPlacement", _on_arm_marker_placement)
             _observe("usdEdit.showMarkers", _on_show_markers)
@@ -284,6 +333,11 @@ class UsdEditExtension(omni.ext.IExt):
             _observe("usdEdit.save", _on_save)
             _observe("usdEdit.resetSession", _on_reset_session)
             _observe("usdEdit.hardReset", _on_hard_reset)
+            _observe("copyLocationCoordinates.armPlacement", _on_copy_location_arm)
+            _observe("copyLocationCoordinates.nudgeTranslate", _on_copy_location_nudge_translate)
+            _observe("copyLocationCoordinates.nudgeRotate", _on_copy_location_nudge_rotate)
+            _observe("copyLocationCoordinates.copyWorldTransform", _on_copy_location_copy_transform)
+            _observe("copyLocationCoordinates.exitMode", _on_copy_location_exit)
 
             # Deferred auto-load of existing edit layer
             def _deferred_init(evt):
@@ -360,10 +414,27 @@ class UsdEditExtension(omni.ext.IExt):
             dispatch("usdEditMarkerCreated", result)
             dispatch("usdEditStateUpdate", {"phase": "markerCreated"})
         elif self._marker_svc._show_active:
-            result = self._marker_svc.select_nearest_marker(wx, wy, wz)
+            try:
+                result = self._marker_svc.select_nearest_marker(wx, wy, wz)
+            except Exception as exc:
+                print(f"[usd_edit:marker] select_nearest_marker failed: {exc}")
+                import traceback
+                traceback.print_exc()
+                dispatch("usdEditStateUpdate", {"phase": "error", "error": str(exc)})
+                return
             if "error" not in result:
                 dispatch("usdEditMarkerSelected", result)
                 dispatch("usdEditStateUpdate", {"phase": "markerSelected"})
+
+    def _handle_copy_location_pick(self, wx, wy, wz, dispatch):
+        if not self._copy_location_coordinates_svc.is_armed:
+            return
+        result = self._copy_location_coordinates_svc.place_at(wx, wy, wz)
+        if "error" in result:
+            dispatch("copyLocationCoordinatesUpdate", {"error": result["error"]})
+            return
+        dispatch("copyLocationCoordinatesPlaced", result)
+        dispatch("copyLocationCoordinatesUpdate", result)
 
     # ── Prim ancestry helpers ────────────────────────────────────────
 
@@ -412,9 +483,12 @@ class UsdEditExtension(omni.ext.IExt):
             self._transform_svc.exit_transform_mode()
         if getattr(self, "_marker_svc", None):
             self._marker_svc.exit_mode()
+        if getattr(self, "_copy_location_coordinates_svc", None):
+            self._copy_location_coordinates_svc.exit_mode()
         if getattr(self, "_subs", None) is not None:
             self._subs.clear()
         self._vertex_svc = None
         self._transform_svc = None
         self._marker_svc = None
+        self._copy_location_coordinates_svc = None
         self._layer_mgr = None

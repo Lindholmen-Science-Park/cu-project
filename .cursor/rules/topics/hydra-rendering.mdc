@@ -1,5 +1,6 @@
 ---
 description: Hydra rendering architecture — how Hydra translates USD scene data into GPU draw calls, change processing model, caching behaviour, known issues with PointInstancers. Read when working on rendering, LOD, visibility, scene changes, or investigating ghost geometry.
+status: stable
 ---
 
 # Hydra Rendering Architecture
@@ -93,3 +94,6 @@ Omniverse's architecture trades single-frame atomicity for the benefits of USD's
 - **Change notice** — USD's mechanism for notifying observers (including Hydra) about stage modifications.
 - **Incremental update** — Hydra's default mode: only re-process prims that changed, reuse cached data for everything else.
 - **PointInstancer** — USD prim type that renders many identical objects as a single batched draw call with per-instance transforms.
+## Related
+
+- See also: `topic-index.mdc`
