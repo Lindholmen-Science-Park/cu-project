@@ -155,7 +155,7 @@ def test_capabilities_include_initial_language_and_model_contract() -> None:
     assert data["tts"]["default_engine"] == "chatterbox"
     assert data["tts"]["engines"] == ["chatterbox", "piper"]
     assert data["tts"]["fallback_engine"] is None
-    assert data["tts"]["primary_revision"] == "0.1.7"
+    assert data["tts"]["primary_revision"] == "github-65b18437192794391a0308a8f705b1e33e633948"
     assert data["tts"]["primary_package_sha256"] == "83782500e3ad4e7c919132e9d7eb8755f29f57c5bde5ec48c655ca23a4eb113c"
     assert data["tts"]["fallback_revision"] == "not-deployed"
     assert data["tts"]["max_active_requests"] == 1

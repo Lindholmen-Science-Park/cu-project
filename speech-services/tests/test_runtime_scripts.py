@@ -1,8 +1,20 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from scripts import run_local_stack, speech_roundtrip_smoke
+
+
+def test_chatterbox_runtime_uses_pinned_github_v3_source() -> None:
+    requirements = Path("requirements/tts-chatterbox.lock.txt")
+    text = requirements.read_text(encoding="utf-8")
+
+    assert (
+        "chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git"
+        "@65b18437192794391a0308a8f705b1e33e633948"
+    ) in text
+    assert "chatterbox-tts==0.1.7" not in text
 
 
 def test_default_local_stack_uses_whisper_chatterbox_and_gateway() -> None:

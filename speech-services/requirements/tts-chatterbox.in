@@ -1,6 +1,11 @@
 # Chatterbox/Piper TTS runtime environment seed.
 # Voice references and Piper voice files are added later, not during environment setup.
-# Use Python 3.14 for the local RTX 50-series setup because chatterbox-tts
-# 0.1.7 pins torch==2.6.0 on Python <3.14, while Python >=3.14 allows the
-# torch>=2.9 line that can resolve to CUDA 12.8 wheels.
-chatterbox-tts
+# Use Python 3.14 for the local RTX 50-series setup because Chatterbox pins
+# torch==2.6.0 on Python <3.14, while Python >=3.14 allows the torch>=2.9
+# line that can resolve to CUDA 12.8 wheels.
+#
+# Pin the GitHub source because the PyPI 0.1.7 artifact does not expose the
+# multilingual V3 `t3_model` selector used by the TTS sidecar.
+chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git@65b18437192794391a0308a8f705b1e33e633948
+numba==0.65.1
+llvmlite==0.47.0
