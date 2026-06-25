@@ -142,6 +142,11 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         self._auto_move_active: bool = False
         self._auto_move_preserve_overlays: bool = False
 
+        # Coin distance-cull gate (see _UpdateHandler._maybe_arm_coin_cull).
+        self._coin_cull_armed: bool = False
+        self._coin_cull_loaded_since_ms: int = 0
+        self._coin_cull_scene_ready: bool = False
+
         try:
             register_outbound_events([
                 self.UPDATE_EVENT,

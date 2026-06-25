@@ -36,6 +36,12 @@ class _ConfigHandler:
 
         self._nearest_npc.reset()
         self._nearest_icon.reset()
+        # Coins are (re)attached by this load — re-defer the distance cull so it
+        # waits for the fresh payloads to populate before hiding far coins.
+        try:
+            self._disarm_coin_cull()
+        except Exception:
+            pass
 
         if self._spatial_service:
             self._spatial_service.clear_all()

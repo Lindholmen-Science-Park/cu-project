@@ -83,6 +83,9 @@ class _InteractionEventHandler:
     def _on_scene_loaded_retry_config(self, _evt=None) -> None:
         # Late-connect / scene-ready retry only — skip if config already applied
         # (stage_core and ui.ready both dispatch scene.loaded more than once).
+        # scene.loaded is the milestone Hydra has populated the scene, so it
+        # also releases the coin distance cull (armed after a short settle).
+        self._coin_cull_scene_ready = True
         try:
             self._try_reload_config(force=False)
         except Exception:
@@ -212,6 +215,12 @@ class _InteractionEventHandler:
         self._icon_registry = {}
         self._nearest_npc.reset()
         self._nearest_icon.reset()
+        # New stage → wait for its scene.loaded before culling coins again.
+        self._coin_cull_scene_ready = False
+        try:
+            self._disarm_coin_cull()
+        except Exception:
+            pass
         self._projectables_loop.reset()
         self._config_loader.reset()
         print("[interactions] Stage opened - all state cleared, config will reload")
