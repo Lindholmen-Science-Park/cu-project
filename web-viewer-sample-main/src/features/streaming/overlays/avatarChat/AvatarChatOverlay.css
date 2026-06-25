@@ -197,7 +197,10 @@
   flex: 1 1 0;
   overflow-y: auto;
   overflow-x: hidden;
-  scrollbar-width: none;
+  /* Reserve a constant gutter so the scrollbar never reflows the content
+     (toggling its WIDTH made the bubbles re-wrap when the bar appeared/idled). */
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   /* Soften top cut-off: messages fade out instead of hard clipping */
@@ -205,26 +208,27 @@
   mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 100%);
 }
 
+/* Track width stays fixed; only the thumb fades in while scrolling. */
 .avatar-chat-messages::-webkit-scrollbar {
-  width: 0;
-  transition: width 0.2s ease;
+  width: 5px;
+}
+
+.avatar-chat-messages::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.avatar-chat-messages::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 3px;
+  transition: background 0.2s ease;
 }
 
 .avatar-chat-messages.is-scrolling {
-  scrollbar-width: thin;
-}
-
-.avatar-chat-messages.is-scrolling::-webkit-scrollbar {
-  width: 5px;
+  scrollbar-color: rgba(53, 26, 132, 0.3) transparent;
 }
 
 .avatar-chat-messages.is-scrolling::-webkit-scrollbar-thumb {
   background: rgba(53, 26, 132, 0.3);
-  border-radius: 3px;
-}
-
-.avatar-chat-messages.is-scrolling::-webkit-scrollbar-track {
-  background: transparent;
 }
 
 /* Pushes messages to the bottom when few; may shrink when the thread overflows */
