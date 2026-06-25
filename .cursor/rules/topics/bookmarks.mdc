@@ -82,8 +82,6 @@ Follow `wcag-accessibility.mdc`. Panel/sheet/modal use `useModalAccessibility`, 
 
 ## Deferred / out of scope
 
-- Server-side link revocation (settings export uses client `expiresAt` in bundle)
-- Thumbnail transfer in URL share (stripped on export — see `cu-settings-share.mdc`)
 - Bird's-eye bookmark save (save expects FP + live `playerPose`)
 - Kit `viewportCaptureRequest` for HQ thumbnails (optional upgrade; same `thumbnailJpeg` field)
 

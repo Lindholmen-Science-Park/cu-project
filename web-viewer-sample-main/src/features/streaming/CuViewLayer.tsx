@@ -88,6 +88,7 @@ const CuViewLayer: React.FC = () => {
 
             {appUI.onboardingVisible &&
                 appUI.settingsImportBundle == null &&
+                !appUI.settingsImportResolving &&
                 stream.streamReady &&
                 !stream.sceneLoading && (
                 <OnboardingOverlay />
@@ -97,6 +98,7 @@ const CuViewLayer: React.FC = () => {
                 !navTour.inTour &&
                 !appUI.onboardingVisible &&
                 appUI.settingsImportBundle == null &&
+                !appUI.settingsImportResolving &&
                 stream.streamReady &&
                 !stream.sceneLoading && (
                 <SagaWelcomeOnboarding />
@@ -104,6 +106,7 @@ const CuViewLayer: React.FC = () => {
 
             {navTour.inTour &&
                 appUI.settingsImportBundle == null &&
+                !appUI.settingsImportResolving &&
                 stream.streamReady &&
                 !stream.sceneLoading && (
                 <NavTourOverlay />

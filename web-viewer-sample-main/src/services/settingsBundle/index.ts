@@ -8,19 +8,18 @@ export { collectSettingsBundle } from './collect';
 export { applyWorldFromBundle, type ApplyWorldHandlers } from './apply';
 export { mergeUiPrefsFromBundle } from './mergeUiPrefsFromBundle';
 export {
-    encodeSettingsBundleToPayload,
-    decodeSettingsBundleFromPayload,
-    buildSettingsShareUrl,
-    peekSettingsBundleFromUrl,
-    stripSettingsBundleParamsFromWindowUrl,
-} from './encode';
+    buildAnonymousShareUrl,
+    createAnonymousShare,
+    fetchAnonymousShare,
+    getShareIdFromUrl,
+    hasShareIdInUrl,
+    type CreateAnonymousShareResult,
+} from './shareApi';
+export { getShareApiEndpoint, getSharePublicBaseUrl } from './shareConfig';
+export { shouldDeferCuPrefsHydration, stripShareParamFromWindowUrl } from './shareUrl';
 export {
     mergeImportedBookmarks,
     removeLinkOnlyBookmarks,
     snapshotBookmarkIds,
 } from './bookmarksImport';
-export {
-    expiresAtForShareOption,
-    isSettingsBundleExpired,
-    type SettingsShareExpiryId,
-} from './expiry';
+export { type SettingsShareExpiryId } from './expiry';

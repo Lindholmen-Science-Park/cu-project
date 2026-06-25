@@ -11,6 +11,7 @@ export interface ExportShareChannelButtonProps {
     /** `md` — export modal (48px); `lg` — onboarding CTA (56px). */
     size?: 'md' | 'lg';
     className?: string;
+    disabled?: boolean;
     onClick: () => void;
 }
 
@@ -25,6 +26,7 @@ const ExportShareChannelButton: React.FC<ExportShareChannelButtonProps> = ({
     ariaDescribedBy,
     size = 'md',
     className,
+    disabled = false,
     onClick,
 }) => (
     <button
@@ -37,6 +39,7 @@ const ExportShareChannelButton: React.FC<ExportShareChannelButtonProps> = ({
             .filter(Boolean)
             .join(' ')}
         aria-describedby={ariaDescribedBy}
+        disabled={disabled}
         onClick={onClick}
     >
         <img

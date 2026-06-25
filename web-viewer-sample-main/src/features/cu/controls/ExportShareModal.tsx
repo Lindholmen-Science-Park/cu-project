@@ -1,9 +1,6 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-    buildSettingsShareUrl,
-    collectSettingsBundle,
-} from '../../../services/settingsBundle';
+import { collectSettingsBundle, createAnonymousShare } from '../../../services/settingsBundle';
 import { useControl, useCuUiPrefs, useEnvironment, useNavigation } from '../../streaming/contexts';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import PanelCloseButton from './PanelCloseButton';
@@ -43,6 +40,8 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
     const [includeOptional, setIncludeOptional] = useState(false);
     const [expiryOption, setExpiryOption] = useState<ExportExpiryOptionId>('24h');
     const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
+    const [shareBusy, setShareBusy] = useState(false);
+    const [shareError, setShareError] = useState<string | null>(null);
 
     const i18nPrefix = isSettingsPrimary ? 'settings.export' : 'bookmarks.export';
 
@@ -51,13 +50,13 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
         : 'bookmarks.export.includeSettings';
     const optionalCheckboxDisabled = isSettingsPrimary && !hasBookmarks;
 
-    const shareUrl = useCallback(() => {
+    const buildExportBundle = useCallback(() => {
         const includeBookmarks = isSettingsPrimary
             ? includeOptional && hasBookmarks
             : true;
         const includeSettings = isSettingsPrimary ? true : includeOptional;
 
-        const bundle = collectSettingsBundle({
+        return collectSettingsBundle({
             includeBookmarks,
             includeSettings,
             shareExpiry: expiryOption,
@@ -70,7 +69,6 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
                 peopleVisible: ctrl.peopleVisible,
             },
         });
-        return buildSettingsShareUrl(bundle);
     }, [
         isSettingsPrimary,
         includeOptional,
@@ -84,6 +82,12 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
         ctrl.peopleVisible,
     ]);
 
+    const resolveShareUrl = useCallback(async (): Promise<string> => {
+        const bundle = buildExportBundle();
+        const created = await createAnonymousShare(bundle, expiryOption);
+        return created.url;
+    }, [buildExportBundle, expiryOption]);
+
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') onClose();
@@ -92,26 +96,39 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [onClose]);
 
+    const runShareAction = useCallback(
+        async (action: (url: string) => void | Promise<void>) => {
+            if (shareBusy) return;
+            setShareError(null);
+            setShareBusy(true);
+            try {
+                const url = await resolveShareUrl();
+                await action(url);
+            } catch {
+                setShareError(t('settings.export.shareFailed'));
+            } finally {
+                setShareBusy(false);
+            }
+        },
+        [resolveShareUrl, shareBusy, t],
+    );
+
     const handleCopyLink = useCallback(async () => {
-        const url = shareUrl();
-        try {
-            await navigator.clipboard.writeText(url);
-            setCopyStatus('copied');
-            window.setTimeout(() => setCopyStatus('idle'), 2500);
-        } catch {
-            setCopyStatus('error');
-        }
-    }, [shareUrl]);
+        await runShareAction(async (url) => {
+            try {
+                await navigator.clipboard.writeText(url);
+                setCopyStatus('copied');
+                window.setTimeout(() => setCopyStatus('idle'), 2500);
+            } catch {
+                setCopyStatus('error');
+            }
+        });
+    }, [runShareAction]);
 
-    const shareBodyEncoded = useCallback(() => {
-        const url = shareUrl();
-        return encodeURIComponent(`${t(`${i18nPrefix}.shareText`)}\n${url}`);
-    }, [shareUrl, t, i18nPrefix]);
-
-    /** https — new tab; mailto/sms — OS handler (never window.open, or Chrome opens a blank tab). */
     const openShareHref = useCallback(
-        (hrefPrefix: string) => {
-            const fullHref = `${hrefPrefix}${shareBodyEncoded()}`;
+        (hrefPrefix: string, url: string, bodyText: string) => {
+            const body = encodeURIComponent(`${bodyText}\n${url}`);
+            const fullHref = `${hrefPrefix}${body}`;
             if (/^https?:/i.test(hrefPrefix)) {
                 window.open(fullHref, '_blank', 'noopener,noreferrer');
                 return;
@@ -123,7 +140,7 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
             link.click();
             link.remove();
         },
-        [shareBodyEncoded],
+        [],
     );
 
     const shareChannelLabel = useCallback(
@@ -138,34 +155,39 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
 
     const onShareChannel = useCallback(
         (id: ExportShareChannelId) => {
-            const url = shareUrl();
-            switch (id) {
-                case 'sms':
-                    openShareHref('sms:?body=');
-                    return;
-                case 'whatsapp':
-                    openShareHref('https://wa.me/?text=');
-                    return;
-                case 'email':
-                    openShareHref(
-                        `mailto:?subject=${encodeURIComponent(t(`${i18nPrefix}.shareTitle`))}&body=`,
-                    );
-                    return;
-                case 'messenger':
-                    window.open(
-                        `https://www.facebook.com/dialog/send?link=${encodeURIComponent(url)}`,
-                        '_blank',
-                        'noopener,noreferrer',
-                    );
-                    return;
-                case 'copy':
-                    void handleCopyLink();
-                    return;
-                default:
-                    return;
+            if (id === 'copy') {
+                void handleCopyLink();
+                return;
             }
+            void runShareAction((url) => {
+                const shareText = t(`${i18nPrefix}.shareText`);
+                switch (id) {
+                    case 'sms':
+                        openShareHref('sms:?body=', url, shareText);
+                        return;
+                    case 'whatsapp':
+                        openShareHref('https://wa.me/?text=', url, shareText);
+                        return;
+                    case 'email':
+                        openShareHref(
+                            `mailto:?subject=${encodeURIComponent(t(`${i18nPrefix}.shareTitle`))}&body=`,
+                            url,
+                            shareText,
+                        );
+                        return;
+                    case 'messenger':
+                        window.open(
+                            `https://www.facebook.com/dialog/send?link=${encodeURIComponent(url)}`,
+                            '_blank',
+                            'noopener,noreferrer',
+                        );
+                        return;
+                    default:
+                        return;
+                }
+            });
         },
-        [handleCopyLink, i18nPrefix, openShareHref, shareUrl, t],
+        [handleCopyLink, i18nPrefix, openShareHref, runShareAction, t],
     );
 
     const optionalChecked = isSettingsPrimary
@@ -214,14 +236,22 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
                         aria-live="polite"
                         aria-atomic="true"
                     >
-                        {copyStatus === 'copied'
-                            ? t('settings.export.copied')
-                            : copyStatus === 'error'
-                              ? t('settings.export.copyFailed')
-                              : ''}
+                        {shareBusy
+                            ? t('settings.export.shareCreating')
+                            : copyStatus === 'copied'
+                              ? t('settings.export.copied')
+                              : copyStatus === 'error'
+                                ? t('settings.export.copyFailed')
+                                : ''}
                     </p>
 
                     <p className="cu-export-share-desc">{t(`${i18nPrefix}.description`)}</p>
+
+                    {shareError ? (
+                        <p className="cu-export-share-desc" role="alert">
+                            {shareError}
+                        </p>
+                    ) : null}
 
                     <label className="cu-export-share-check">
                         <input
@@ -269,6 +299,7 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
                                         ariaDescribedBy={
                                             channel.id === 'copy' ? copyStatusId : undefined
                                         }
+                                        disabled={shareBusy}
                                         onClick={() => onShareChannel(channel.id)}
                                     />
                                 </li>

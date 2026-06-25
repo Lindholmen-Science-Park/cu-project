@@ -65,13 +65,12 @@
       "title": "Export settings",
       "description": "Export your settings & bookmarks to another device.",
       "includeBookmarks": "Include bookmarks",
-      "includeBookmarksHint": "{{count}} saved places will be included. Preview images are omitted so the share link stays short.",
+      "includeBookmarksHint": "{{count}} saved places will be included, with preview images when available.",
       "includeBookmarksEmpty": "No bookmarks saved yet. Save places from the map to include them in a share link.",
       "linkExpireLabel": "Link will expire after",
       "expiry24h": "24 hours",
       "expiry7d": "7 days",
       "expiry30d": "30 days",
-      "expiryComingSoon": "Expiring share links will be available in a future update.",
       "shareVia": "Share via…",
       "shareSms": "Text message",
       "shareEmail": "Email",
@@ -80,6 +79,8 @@
       "copyLink": "Copy link",
       "copied": "Link copied",
       "copyFailed": "Could not copy link",
+      "shareCreating": "Creating share link…",
+      "shareFailed": "Could not create share link. Try again.",
       "shareTitle": "Goteverse settings",
       "shareText": "Open this link to apply my Goteverse settings:"
     },
@@ -88,7 +89,7 @@
       "description": "Do you want to override your current data with the shared data?",
       "accept": "Yes, override",
       "decline": "No, keep current data",
-      "bookmarksImportNote": "This link may include saved places without preview photos. Accepting adds or updates those places and keeps your own bookmarks. Keeping your settings removes only places from this link that you had not saved before opening the link."
+      "bookmarksImportNote": "This link may include saved places. Accepting adds or updates those places and keeps your own bookmarks. Keeping your settings removes only places from this link that you had not saved before opening the link."
     },
     "visualSettings": "Visual settings",
     "audioSettings": "Audio settings",

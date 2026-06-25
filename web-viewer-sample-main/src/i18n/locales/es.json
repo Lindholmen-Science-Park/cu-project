@@ -65,13 +65,12 @@
       "title": "Exportar ajustes",
       "description": "Exporta tus ajustes y marcadores a otro dispositivo.",
       "includeBookmarks": "Incluir marcadores",
-      "includeBookmarksHint": "Se incluirán {{count}} lugares guardados. Las miniaturas se omiten para mantener el enlace corto.",
+      "includeBookmarksHint": "Se incluirán {{count}} lugares guardados, con miniatura cuando esté disponible.",
       "includeBookmarksEmpty": "Aún no hay marcadores. Guarda lugares en el mapa para poder compartirlos.",
       "linkExpireLabel": "El enlace caducará después de",
       "expiry24h": "24 horas",
       "expiry7d": "7 días",
       "expiry30d": "30 días",
-      "expiryComingSoon": "Los enlaces con caducidad estarán disponibles en una próxima actualización.",
       "shareVia": "Compartir vía…",
       "shareSms": "Mensaje de texto",
       "shareEmail": "Correo",
@@ -80,6 +79,8 @@
       "copyLink": "Copiar enlace",
       "copied": "Enlace copiado",
       "copyFailed": "No se pudo copiar el enlace",
+      "shareCreating": "Creando enlace para compartir…",
+      "shareFailed": "No se pudo crear el enlace para compartir. Inténtalo de nuevo.",
       "shareTitle": "Ajustes de Goteverse",
       "shareText": "Abre este enlace para aplicar mis ajustes de Goteverse:"
     },
@@ -88,7 +89,7 @@
       "description": "¿Quieres sobrescribir tus datos actuales con los datos compartidos?",
       "accept": "Sí, sobrescribir",
       "decline": "No, mantener datos actuales",
-      "bookmarksImportNote": "Este enlace puede incluir lugares guardados sin miniatura. Al aceptar, se añaden o actualizan y se conservan tus marcadores. Si mantienes tus ajustes, solo se quitan los lugares de este enlace que no habías guardado antes de abrirlo."
+      "bookmarksImportNote": "Este enlace puede incluir lugares guardados. Al aceptar, se añaden o actualizan y se conservan tus marcadores. Si mantienes tus ajustes, solo se quitan los lugares de este enlace que no habías guardado antes de abrirlo."
     },
     "visualSettings": "Ajustes visuales",
     "audioSettings": "Ajustes de audio",

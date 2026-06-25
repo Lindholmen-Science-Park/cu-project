@@ -65,13 +65,12 @@
       "title": "Exportera inställningar",
       "description": "Exportera dina inställningar och bokmärken till en annan enhet.",
       "includeBookmarks": "Inkludera bokmärken",
-      "includeBookmarksHint": "{{count}} sparade platser ingår. Förhandsbilder utelämnas så att delningslänken blir kort.",
+      "includeBookmarksHint": "{{count}} sparade platser ingår, med förhandsbilder när de finns.",
       "includeBookmarksEmpty": "Inga bokmärken sparade ännu. Spara platser från kartan för att kunna dela dem.",
       "linkExpireLabel": "Länken går ut efter",
       "expiry24h": "24 timmar",
       "expiry7d": "7 dagar",
       "expiry30d": "30 dagar",
-      "expiryComingSoon": "Länkar med utgångsdatum kommer i en framtida uppdatering.",
       "shareVia": "Dela via…",
       "shareSms": "SMS",
       "shareEmail": "E-post",
@@ -80,6 +79,8 @@
       "copyLink": "Kopiera länk",
       "copied": "Länk kopierad",
       "copyFailed": "Kunde inte kopiera länken",
+      "shareCreating": "Skapar delningslänk…",
+      "shareFailed": "Kunde inte skapa delningslänk. Försök igen.",
       "shareTitle": "Goteverse-inställningar",
       "shareText": "Öppna den här länken för att använda mina Goteverse-inställningar:"
     },
@@ -88,7 +89,7 @@
       "description": "Vill du skriva över dina nuvarande data med den delade datan?",
       "accept": "Ja, skriv över",
       "decline": "Nej, behåll nuvarande data",
-      "bookmarksImportNote": "Länken kan innehålla sparade platser utan förhandsbilder. Om du accepterar läggs de till eller uppdateras och dina egna bokmärken behålls. Om du behåller dina inställningar tas endast platser från länken bort som du inte hade sparat innan du öppnade den."
+      "bookmarksImportNote": "Länken kan innehålla sparade platser. Om du accepterar läggs de till eller uppdateras och dina egna bokmärken behålls. Om du behåller dina inställningar tas endast platser från länken bort som du inte hade sparat innan du öppnade den."
     },
     "visualSettings": "Visuella inställningar",
     "audioSettings": "Ljudinställningar",

@@ -32,7 +32,6 @@ interface ExportExpiryDropdownProps {
 
 /**
  * Export modal expiry select — same listbox pattern as LanguageDropdown / EventDropdown.
- * No backend wiring yet; local state only.
  */
 const ExportExpiryDropdown: React.FC<ExportExpiryDropdownProps> = ({ value, onChange, labelId }) => {
     const [open, setOpen] = useState(false);
