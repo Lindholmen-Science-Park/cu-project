@@ -218,7 +218,6 @@ def build_zone_catalog(stage) -> Optional[Dict[str, Any]]:
                 "anchors": anchor_list,
             }
         )
-        print(f"[ambient_zone] group '{group_id}': {len(anchor_list)} anchor(s)")
 
     if not zones:
         print("[ambient_zone] no valid zone groups after anchor discovery — disabled")

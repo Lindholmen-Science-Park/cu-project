@@ -35,6 +35,7 @@ class AmbientZoneExtension(omni.ext.IExt):
         self._check_interval_s = 5.0
         self._audibility_check_count = 0
         self._last_audibility_pos: Optional[tuple] = None
+        self._player_ready = False
 
         try:
             import carb.eventdispatcher
@@ -65,6 +66,7 @@ class AmbientZoneExtension(omni.ext.IExt):
 
             _observe("omni.usd@stage_event", self._on_stage_event)
             _observe("younite.player.ready", self._on_player_ready)
+            _observe("younite.player.teleported", self._on_player_teleported)
             _observe(self.EVENT_REQUEST, self._on_request)
             _observe(kit_app.GLOBAL_EVENT_UPDATE, self._on_update)
 
@@ -102,21 +104,18 @@ class AmbientZoneExtension(omni.ext.IExt):
 
             enabled = bool(config and config.get("enabled"))
             signature = self._catalog_signature(config)
-            if signature != self._last_publish_signature or reason in (
-                "player.ready",
-                "request",
-                "stage.opened",
-                "startup",
-            ):
+            if signature != self._last_publish_signature:
                 self._last_publish_signature = signature
                 self._last_enabled = enabled
-                log_published_catalog(config, reason)
+                if reason == "player.ready":
+                    log_published_catalog(config, reason)
             elif enabled != self._last_enabled:
                 self._last_enabled = enabled
-                log_published_catalog(config, reason)
+                if reason == "player.ready":
+                    log_published_catalog(config, reason)
 
-            if enabled:
-                self._run_audibility_check(log=True)
+            if enabled and self._player_ready:
+                self._run_audibility_check(log=(reason == "player.ready"))
         except Exception as e:
             print(f"[ambient_zone] publish failed ({reason}): {e}")
 
@@ -150,7 +149,7 @@ class AmbientZoneExtension(omni.ext.IExt):
             print(f"[ambient_zone] player position lookup failed: {e}")
         return None
 
-    def _run_audibility_check(self, *, log: bool = False) -> None:
+    def _run_audibility_check(self, *, log: bool = False, instant_cutoff: bool = False) -> None:
         config = self._last_config
         if not config or not config.get("enabled"):
             return
@@ -168,11 +167,15 @@ class AmbientZoneExtension(omni.ext.IExt):
 
             groups = evaluate_zone_audibility(config, pos)
             changed = groups != self._last_audibility
-            if changed:
+            if changed or instant_cutoff:
                 self._last_audibility = groups
                 dispatch_to_events2(
                     self.EVENT_AUDIBILITY,
-                    {"groups": groups, "playerPos": [float(pos[0]), float(pos[1]), float(pos[2])]},
+                    {
+                        "groups": groups,
+                        "playerPos": [float(pos[0]), float(pos[1]), float(pos[2])],
+                        "instantCutoff": bool(instant_cutoff),
+                    },
                 )
 
             self._last_audibility_pos = pos
@@ -185,14 +188,14 @@ class AmbientZoneExtension(omni.ext.IExt):
     def _on_update(self, event) -> None:
         dt = self._read_dt(event)
 
-        if not self._last_config or not self._last_config.get("enabled"):
+        if not self._last_config or not self._last_config.get("enabled") or not self._player_ready:
             self._catalog_retry_accum_s += dt
             if self._catalog_retry_accum_s >= self._CATALOG_RETRY_SEC:
                 self._catalog_retry_accum_s = 0.0
                 try:
                     from .anchor_catalog import get_current_stage
 
-                    if get_current_stage():
+                    if get_current_stage() and self._player_ready:
                         self._publish("catalog.retry")
                 except Exception:
                     pass
@@ -248,6 +251,7 @@ class AmbientZoneExtension(omni.ext.IExt):
 
             et = int(getattr(event, "type", 0))
             if et == int(StageEventType.OPENED):
+                self._player_ready = False
                 self._last_audibility = None
                 self._last_audibility_pos = None
                 self._last_publish_signature = None
@@ -261,9 +265,17 @@ class AmbientZoneExtension(omni.ext.IExt):
 
             payload = normalize_event_payload(getattr(event, "payload", None) or {})
             if bool(payload.get("success", True)):
+                self._player_ready = True
                 self._publish("player.ready")
         except Exception as e:
             print(f"[ambient_zone] player.ready handler failed: {e}")
 
+    def _on_player_teleported(self, _event) -> None:
+        if not self._player_ready:
+            return
+        self._run_audibility_check(instant_cutoff=True)
+
     def _on_request(self, _event) -> None:
+        if not self._player_ready:
+            return
         self._publish("request")

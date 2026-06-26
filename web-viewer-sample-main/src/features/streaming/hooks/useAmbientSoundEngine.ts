@@ -1,10 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { useCuUiPrefs, useSpatialSound, useStream } from '../contexts';
+import { useControl, useCuUiPrefs, useSpatialSound, useStream, useVideo360 } from '../contexts';
 import { getAmbientZoneEngine } from '../audio/ambientZoneEngine';
 import { onSharedAudioUnlocked, unlockSharedAudioContext } from '../audio/sharedAudioContext';
-import { sendMessage } from '../messaging';
-
-const AMBIENT_DUCK_LEVEL = 0.15;
 
 /**
  * Wires the browser-side ambient zone engine to the streaming lifecycle.
@@ -12,7 +9,7 @@ const AMBIENT_DUCK_LEVEL = 0.15;
  * - Starts the engine once the stream is ready.
  * - Unlocks the shared AudioContext on first user gesture.
  * - CU environment-sound toggle + volume slider drive master gain.
- * - Ducks ambient beds while the Spatial Sound Overlay is open.
+ * - Mutes ambient beds while videobook, 360° video, or spatial-sound overlays are open.
  *
  * Zone config is driven by ``worldStateHandlers`` (``ambientZones``).
  * v3 LOS audibility gains arrive via ``ambientZoneAudibility``.
@@ -20,6 +17,8 @@ const AMBIENT_DUCK_LEVEL = 0.15;
 export function useAmbientSoundEngine(): void {
     const stream = useStream();
     const spatialSound = useSpatialSound();
+    const video360 = useVideo360();
+    const ctrl = useControl();
     const { prefs } = useCuUiPrefs();
     const startedRef = useRef(false);
     const unlockedRef = useRef(false);
@@ -28,11 +27,6 @@ export function useAmbientSoundEngine(): void {
         if (!stream.streamReady || startedRef.current) return;
         getAmbientZoneEngine().start();
         startedRef.current = true;
-        try {
-            sendMessage('ambientZones.request', {});
-        } catch {
-            /* stream channel not ready yet */
-        }
     }, [stream.streamReady]);
 
     useEffect(() => {
@@ -66,7 +60,14 @@ export function useAmbientSoundEngine(): void {
     useEffect(() => {
         const engine = getAmbientZoneEngine();
         const envLevel = prefs.environmentSoundEnabled ? prefs.envVolume / 100 : 0;
-        const duck = spatialSound.isOpen ? AMBIENT_DUCK_LEVEL : 1.0;
-        engine.setMasterGain(envLevel * duck);
-    }, [spatialSound.isOpen, prefs.environmentSoundEnabled, prefs.envVolume]);
+        const immersiveMediaOpen =
+            spatialSound.isOpen || video360.isOpen || ctrl.videobookOpen;
+        engine.setMasterGain(immersiveMediaOpen ? 0 : envLevel);
+    }, [
+        spatialSound.isOpen,
+        video360.isOpen,
+        ctrl.videobookOpen,
+        prefs.environmentSoundEnabled,
+        prefs.envVolume,
+    ]);
 }

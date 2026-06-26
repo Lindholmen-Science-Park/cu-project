@@ -101,6 +101,7 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
         // to-bird_eye flow already calls setCurrentCamera('bird_eye') from
         // handleCameraChange when the user clicks a pin.
         s.setCurrentCamera((cur) => (cur === 'space' ? cur : (mapped as any)));
+        getAmbientZoneEngine().snapSilentZoneGains();
     }
 
     if (p.movementSpeed != null && s.setMovementSpeed) s.setMovementSpeed(Number(p.movementSpeed));

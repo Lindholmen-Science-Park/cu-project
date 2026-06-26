@@ -118,8 +118,21 @@ class AmbientZoneEngine {
     }
 
     /** Ramp from whatever is audibly playing now (including mid-fade), not a stale target. */
-    private _scheduleZoneGain(gainNode: GainNode, voiceId: string, target: number, now: number): void {
+    private _scheduleZoneGain(
+        gainNode: GainNode,
+        voiceId: string,
+        target: number,
+        now: number,
+        instantCutoff = false,
+    ): void {
         const targetClamped = Math.max(0, target);
+        if (instantCutoff && targetClamped <= GAIN_SILENCE_EPS) {
+            this._clearReleaseSyncTimer(voiceId);
+            gainNode.gain.cancelScheduledValues(now);
+            gainNode.gain.setValueAtTime(0, now);
+            return;
+        }
+
         gainNode.gain.cancelScheduledValues(now);
         const current = gainNode.gain.value;
         gainNode.gain.setValueAtTime(current, now);
@@ -151,7 +164,7 @@ class AmbientZoneEngine {
         gainNode.gain.setTargetAtTime(targetClamped, now, GAIN_ATTACK_S);
     }
 
-    private _applyKitGainsToVoices(): void {
+    private _applyKitGainsToVoices(instantCutoff = false): void {
         if (!this._config || !isLosZonesConfig(this._config) || !this._masterGain) return;
         const ctx = getSharedAudioContext();
         const now = ctx.currentTime;
@@ -160,15 +173,34 @@ class AmbientZoneEngine {
             const zone = this._config.zones.find((z) => z.id === id);
             const base = zone?.volume ?? 1;
             const g = (this._kitGains.get(id) ?? 0) * base;
-            this._scheduleZoneGain(voice.gain, id, g, now);
+            this._scheduleZoneGain(voice.gain, id, g, now, instantCutoff);
             effective.set(id, g);
         }
         this._syncAudibleStates(effective);
     }
 
-    setAudibility(payload: { groups?: Record<string, { gain?: number }> } | null): void {
+    /** Cut any zone already at Kit gain 0 (e.g. mid-release fade after relocation). */
+    snapSilentZoneGains(): void {
+        if (!this._config || !isLosZonesConfig(this._config) || !this._masterGain) return;
+        const ctx = getSharedAudioContext();
+        const now = ctx.currentTime;
+        for (const [id, voice] of this._voices) {
+            const zone = this._config.zones.find((z) => z.id === id);
+            const base = zone?.volume ?? 1;
+            const g = (this._kitGains.get(id) ?? 0) * base;
+            if (g <= GAIN_SILENCE_EPS) {
+                this._scheduleZoneGain(voice.gain, id, 0, now, true);
+            }
+        }
+        this._syncAudibleStates();
+    }
+
+    setAudibility(
+        payload: { groups?: Record<string, { gain?: number }>; instantCutoff?: boolean } | null,
+    ): void {
         const groups = payload?.groups;
         if (!groups || typeof groups !== 'object') return;
+        const instantCutoff = Boolean(payload?.instantCutoff);
 
         const next = new Map<string, number>();
         for (const [groupId, entry] of Object.entries(groups)) {
@@ -187,10 +219,10 @@ class AmbientZoneEngine {
                 break;
             }
         }
-        if (!changed) return;
+        if (!changed && !instantCutoff) return;
 
         this._kitGains = next;
-        this._applyKitGainsToVoices();
+        this._applyKitGainsToVoices(instantCutoff);
     }
 
     private _reportPlayback(
