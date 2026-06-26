@@ -1,0 +1,180 @@
+---
+description: LOS ambient zone beds — foyer/arena non-spatial loops gated by PhysX raycasts from sound_area_* anchors; Kit audibility + browser gain smoothing. Read when tuning zone audio, placing anchors, or debugging bleed/silence.
+status: stable
+---
+
+# Ambient zone beds (LOS v3)
+
+Non-spatial stereo loop beds (foyer, arena, …) whose **volume** is driven by Kit **line-of-sight** from authored USD anchors to the player. Distinct from:
+
+- **Spatial Sound Overlay** — one-shot ambisonic experiences (`spatial_sound_*`). See `spatial-audio.mdc`.
+- **Sound emitters** — per-prim `PannerNode` point sources (`sound_emitters.json`). See `spatial-audio.mdc` §2.
+- **Sound NavMesh areas** — pathfinding cost modifiers (`sound_location_*`). See `sound-areas.mdc`.
+
+---
+
+## Architecture
+
+```
+sound_zones_layer.usda          ambient_zone_sounds.json
+  sound_area_<group>_<suffix>       sounds.foyer / sounds.arena
+           │                              │
+           └──────────┬───────────────────┘
+                      ▼
+         younite.ambient_zone_extension (Kit, streaming base)
+           • discover anchors, publish catalog (v3)
+           • periodic LOS + distance gain → ambientZoneAudibility
+                      │
+                      ▼
+         web ambientZoneEngine.ts
+           • stereo loop per group
+           • attack / follow / release gain smoothing
+```
+
+Kit does **not** stream audio. Browser decodes wavs from `@nucleus-sounds/**` (same bundle as other ambient audio).
+
+---
+
+## Data files
+
+| File | Role |
+|------|------|
+| `kit-app-template-main/source/data/scenes/sublayers/sound_zones_layer.usda` | Empty `Xform` anchors under `/World` — **author in Composer** |
+| `kit-app-template-main/source/data/ambient_zone_sounds.json` | Group → wav path, volume, LOS tuning (`los` block) |
+| `main_scene.usda` | Sublayer reference: `@./sublayers/sound_zones_layer.usda@` |
+
+### Anchor naming
+
+Prim pattern: `sound_area_<groupId>_<suffix>`
+
+- `groupId` must match a key under `sounds` in JSON (`foyer`, `arena`, …).
+- `suffix` is a label only (e.g. `R`, `U_lower`, `stair_RS`) — appears in Kit logs as `via anchor 'R_lower'`.
+
+**Y position:** author at **ear height** (nav floor + **155 cm**). Runtime does not add another +155 to anchors.
+
+### Composer workflow
+
+1. `startcomposer.bat` → `main_scene`.
+2. Layer panel → set **edit target** to `sound_zones_layer.usda`.
+3. Search Stage for `sound_area_`.
+4. Move empty Xforms; save sublayer (not root `main_scene` unless you intend an override).
+
+Anchors are invisible (no mesh). Use `nav_waypoints_layer.usda` as a visual reference for ring sections if helpful.
+
+**Do not** run bulk regen scripts on this layer if you hand-place anchors — see § Maintenance.
+
+---
+
+## Kit extension
+
+**Package:** `younite.ambient_zone_extension`  
+**Profile:** `younite.usd_viewer_streaming_base.kit` (production)
+
+| Module | Role |
+|--------|------|
+| `anchor_catalog.py` | Discover anchors, load JSON, build v3 catalog |
+| `zone_audibility.py` | Floor filter → rank by XZ distance → LOS → linear distance falloff |
+| `physx_query.py` | PhysX `raycast_closest`, bidirectional segment + optional lateral rays |
+| `extension.py` | Publish catalog; audibility every `checkIntervalSec` + on 200 cm move |
+| `zone_presence.py` | `[ambient_zone] now playing` console logs |
+
+### Audibility algorithm (per group)
+
+1. **Floor tier** — skip anchor if \|anchor floor Y − player feet Y\| > `ySlabPaddingCm`.
+2. **Range** — skip if XZ distance > `losMaxRadiusCm`.
+3. **Nearest first** — sort candidates by XZ distance to listener ear.
+4. **Gain** — linear falloff: full ≤ `falloffStartCm`, zero ≥ `falloffEndCm` (3D distance to winning anchor).
+5. **LOS required** — anchor ear ↔ player ear:
+   - Forward + return ray.
+   - Lateral rays (±30 cm XZ) only when segment length > `losLateralSkipDistCm`.
+   - Ray **miss** counts as clear only if path ≤ `losMissClearMaxCm`.
+   - Ray **hit** before target → blocked (25 cm end margin).
+
+**No proximity bypass** — every audible state requires passing rays.
+
+### Events
+
+| Event | Direction | Payload |
+|-------|-----------|---------|
+| `ambientZonesStatus` | Kit → web | `{ config: v3 catalog }` |
+| `ambientZones.request` | web → Kit | Force catalog refresh |
+| `ambientZoneAudibility` | Kit → web | `{ groups: { foyer: { gain, anchorId, distanceCm, … } } }` |
+
+World state sync stores catalog under `ambientZones` (not live gains). Gains are event-driven.
+
+### Console log example
+
+```
+[ambient_zone] now playing @ (-1941, 2262, -3753): foyer (0.827 via anchor 'UA', 13.6m)
+```
+
+Gain is Kit target; browser may ramp (see web below).
+
+---
+
+## Config (`ambient_zone_sounds.json`)
+
+Current Scandinavium defaults (tune in `los` block):
+
+| Key | Typical | Meaning |
+|-----|---------|---------|
+| `checkIntervalSec` | 2 | Audibility poll interval |
+| `losMaxRadiusCm` | 5500 | Max XZ search radius |
+| `falloffStartCm` | 600 | Full gain within this 3D distance |
+| `falloffEndCm` | 5000 | Silent beyond this 3D distance |
+| `ySlabPaddingCm` | 175 | Vertical band for anchor candidacy |
+| `losMissClearMaxCm` | 2000 | Max ray length treated as “open air” when ray misses |
+| `losLateralSkipDistCm` | 2000 | Skip side rays for shorter segments (doorways) |
+
+**Ray reach ≠ volume falloff:** `losMissClearMaxCm` controls LOS through open gaps; `falloffStartCm` / `falloffEndCm` control loudness vs distance.
+
+---
+
+## Web
+
+| File | Role |
+|------|------|
+| `features/streaming/audio/ambientZoneEngine.ts` | Loop playback + gain smoothing |
+| `features/streaming/audio/ambientZoneGain.ts` | v3 types only |
+| `features/streaming/hooks/useAmbientSoundEngine.ts` | Lifecycle, env volume, spatial-overlay duck |
+| `features/streaming/hooks/eventHandlers/worldStateHandlers.ts` | `ambientZonesStatus`, `ambientZoneAudibility` |
+
+Gain smoothing (`ambientZoneEngine.ts`):
+
+- **Attack** ~0.15 s when increasing.
+- **Follow** ~0.4 s linear when Kit gain decreases (still in zone).
+- **Release** ~2.5 s linear from **current audible level** to silence when Kit sends 0.
+
+Master gain follows CU env sound toggle × duck when Spatial Sound Overlay is open.
+
+---
+
+## Tuning pitfalls
+
+| Symptom | Likely cause |
+|---------|----------------|
+| Bleed through walls | Missing/incorrect PhysX colliders on walls; ray hits nothing on long open path (increase colliders, not bypasses) |
+| Silent at doorway | Rays hit door frame; lateral rays too strict; path > `losMissClearMaxCm` with ray miss |
+| Arena audible in foyer corridor | Arena anchor Y near foyer floor (floor tier passes); LOS should block if walls have colliders |
+| Silent in bowl center | All anchors fail LOS (seats); ray miss > 20 m; try anchor at vomitory mouth |
+| Gain always 1.000 in logs | Within `falloffStartCm` of winning anchor |
+| Log says off, still hear | Web release fade (up to 2.5 s) |
+
+---
+
+## Maintenance
+
+- **Hand-authored anchors:** edit `sound_zones_layer.usda` in Composer only. There is **no** required regen script.
+- **New group:** add `sounds.<id>` in JSON + prims `sound_area_<id>_*` in sublayer.
+- **New wav:** place under `kit-app-template-main/source/data/nucleus/sounds/`, reference relative path in JSON.
+- **Hot-reload:** Python + Vite reload on save; reopen stage if USD sublayer changed on disk while Kit was running.
+
+---
+
+## Related
+
+- `spatial-audio.mdc` — ambisonic overlay + point emitters (different systems)
+- `sound-areas.mdc` — NavMesh sound **areas** (pathfinding, not beds)
+- `sublayers.mdc` — `sound_zones_layer.usda` in sublayer table
+- `world-state-sync.mdc` — `ambientZones` catalog snapshot
+- `streaming-profiles.mdc` — extension in base kit

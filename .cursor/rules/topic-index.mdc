@@ -39,7 +39,8 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 | Keyboard pointer on stream (dev) | `accessible-stream-pointer.mdc` |
 | Nucleus pull / missing assets | `nucleus-integration.mdc` |
 | City tile / EPSG:5845 | `geo-coordinates-hub.mdc` → `city-tile-georeferencing.mdc` |
-| Gate external wayfinding (dev API debug) | `external-wayfinding.mdc` |
+| Foyer/arena ambient bleed / silence | `ambient-zone-beds.mdc` |
+| Spatial sound / emitters | `spatial-audio.mdc` |
 | React shared state | `react-contexts.mdc` |
 
 ---
@@ -121,6 +122,7 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 - Seated crowd → `seated-crowd.mdc`
 - Video playback → `video-playback.mdc`
 - Spatial audio → `spatial-audio.mdc`
+- Ambient zone beds (LOS foyer/arena) → `ambient-zone-beds.mdc`
 - 360° video → `360-video.mdc`
 - AI Agent → `ai-agent.mdc`
 - Text-to-Speech → `text-to-speech.mdc`
