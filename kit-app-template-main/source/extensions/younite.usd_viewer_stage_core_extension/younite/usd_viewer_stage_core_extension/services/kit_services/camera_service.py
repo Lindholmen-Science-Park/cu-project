@@ -6,6 +6,7 @@ from ..core_services.world_conventions import (
     PLAYER_FIRST_PERSON_CAMERA_NAME,
     player_camera_path,
 )
+from ..core_services.geo_teleport_transform import snap_xform_view_position_to_walkable
 from ..core_services.usd_xform_helpers import (
     read_authored_world_transform,
     read_placement_world_transform,
@@ -327,6 +328,11 @@ class CameraService:
                 self._dispatch_xform_view_ready(xform_prim_path, ok=False)
                 return False
             (tx, ty, tz), yaw_deg = pose
+            # Markers are often authored above walkable height; lower only to the
+            # floor nearest the marker (not outdoor geo / street-grade snap).
+            tx, ty, tz = snap_xform_view_position_to_walkable(
+                float(tx), float(ty), float(tz), quiet=True
+            )
 
             # Capture before teleporting. Don't overwrite — a second
             # enter while active must still restore to the *original*

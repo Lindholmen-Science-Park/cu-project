@@ -126,7 +126,6 @@ const SpatialSoundOverlayInner: React.FC = () => {
     } = player;
 
     const listenerYawRef = useRef(0);
-    const listenerPitchRef = useRef(0);
 
     const mediaSessionKey = `${entry.primPath ?? ''}|${resolvedSource}`;
 
@@ -135,7 +134,6 @@ const SpatialSoundOverlayInner: React.FC = () => {
         setPlayerChromeRevealed(false);
         pause();
         listenerYawRef.current = 0;
-        listenerPitchRef.current = 0;
     }, [mediaSessionKey, pause]);
 
     const advanceToPlayer = useCallback((options?: { revealChrome?: boolean }) => {
@@ -181,28 +179,30 @@ const SpatialSoundOverlayInner: React.FC = () => {
         resetControlsTimer();
     }, [resetControlsTimer]);
 
-    const updateListenerOrientation = useCallback((dYaw: number, dPitch: number) => {
+    const updateListenerOrientation = useCallback((dYaw: number) => {
         listenerYawRef.current += dYaw;
-        listenerPitchRef.current = Math.max(-89, Math.min(89, listenerPitchRef.current + dPitch));
-        setRotation(listenerYawRef.current, listenerPitchRef.current);
+        setRotation(listenerYawRef.current, 0);
     }, [setRotation]);
 
     const orientationSupported = isDeviceOrientationSupported();
-    useDeviceOrientation(phase === 'player' && isPlaying, updateListenerOrientation);
+    useDeviceOrientation(
+        phase === 'player' && isPlaying,
+        (dYaw) => updateListenerOrientation(dYaw),
+    );
 
     const dragActive = useRef(false);
     const dragMoved = useRef(false);
     const lastPointer = useRef({ x: 0, y: 0 });
     const dragSessionCleanupRef = useRef<(() => void) | null>(null);
 
-    const applyLookDragDelta = useCallback((dx: number, dy: number) => {
-        if (Math.abs(dx) <= 0.5 && Math.abs(dy) <= 0.5) return;
+    const applyLookDragDelta = useCallback((dx: number, _dy: number) => {
+        if (Math.abs(dx) <= 0.5 && Math.abs(_dy) <= 0.5) return;
         dragMoved.current = true;
         if (phaseRef.current === 'intro') {
             advanceToPlayer({ revealChrome: false });
         }
-        sendMessage('touchLookDelta', { dx, dy });
-        updateListenerOrientation(-dx * KIT_SENSITIVITY, -(dy * KIT_SENSITIVITY));
+        sendMessage('touchLookDelta', { dx, dy: 0 });
+        updateListenerOrientation(-dx * KIT_SENSITIVITY);
     }, [advanceToPlayer, updateListenerOrientation]);
 
     const finishDragSession = useCallback((pointerId: number) => {

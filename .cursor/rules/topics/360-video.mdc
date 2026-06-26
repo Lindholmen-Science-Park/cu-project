@@ -189,8 +189,8 @@ Video360Overlay or Video360Context (skip-onboarding fast path)
   → sendMessage('playerEnterXformView', { primPath })
     → Kit IncomingMessageBridge → Events 2.0 'playerEnterXformView'
       → CameraService.enter_xform_view(primPath)
-          (saves player pose, teleports to xform pose,
-           dispatches xformViewCameraReady ack)
+          (saves player pose, snap_xform_view_position_to_walkable,
+           teleports to xform pose, dispatches xformViewCameraReady ack)
 
 Video360Overlay unmount cleanup
   → sendMessage('playerExitXformView', {})
