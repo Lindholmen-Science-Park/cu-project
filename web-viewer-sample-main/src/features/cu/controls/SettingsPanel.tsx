@@ -32,7 +32,7 @@ interface SettingsPanelProps {
 type SettingsAnchor = 'general' | 'world3d';
 
 const DEV_MODE_VERSION_TAP_COUNT = 5;
-const APP_VERSION = '0.1.1';
+const APP_VERSION = '0.1.2';
 
 const SettingsPanel: React.FC<SettingsPanelProps> = ({
     onClose,
