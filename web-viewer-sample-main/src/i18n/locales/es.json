@@ -18,7 +18,8 @@
     "on": "ON",
     "listen": "Escuchar",
     "stopListening": "Detener la escucha",
-    "mediaSeekPosition": "{{current}} de {{total}}"
+    "mediaSeekPosition": "{{current}} de {{total}}",
+    "labelInName": "{{visible}}, {{name}}"
   },
   "onboarding": {
     "ariaLabel": "Introducción de bienvenida",
@@ -28,6 +29,7 @@
     "languagePrompt": "¿Qué idioma prefieres?",
     "howDoINavigate": "¿Cómo navego?",
     "takeWelcomeTour": "Hacer tour de bienvenida",
+    "takeWelcomeTourComingSoon": "Tour de bienvenida, próximamente",
     "sagaWelcomeAriaLabel": "Opciones de bienvenida con Saga",
     "sagaWelcomeCtaGroup": "Acciones rápidas de bienvenida",
     "sagaGreeting": "Bienvenido a Scandinavium. ¡Haz clic en mí si necesitas ayuda!",
@@ -63,13 +65,12 @@
       "title": "Exportar ajustes",
       "description": "Exporta tus ajustes y marcadores a otro dispositivo.",
       "includeBookmarks": "Incluir marcadores",
-      "includeBookmarksHint": "Se incluirán {{count}} lugares guardados. Las miniaturas se omiten para mantener el enlace corto.",
+      "includeBookmarksHint": "Se incluirán {{count}} lugares guardados, con miniatura cuando esté disponible.",
       "includeBookmarksEmpty": "Aún no hay marcadores. Guarda lugares en el mapa para poder compartirlos.",
       "linkExpireLabel": "El enlace caducará después de",
       "expiry24h": "24 horas",
       "expiry7d": "7 días",
       "expiry30d": "30 días",
-      "expiryComingSoon": "Los enlaces con caducidad estarán disponibles en una próxima actualización.",
       "shareVia": "Compartir vía…",
       "shareSms": "Mensaje de texto",
       "shareEmail": "Correo",
@@ -78,15 +79,17 @@
       "copyLink": "Copiar enlace",
       "copied": "Enlace copiado",
       "copyFailed": "No se pudo copiar el enlace",
+      "shareCreating": "Creando enlace para compartir…",
+      "shareFailed": "No se pudo crear el enlace para compartir. Inténtalo de nuevo.",
       "shareTitle": "Ajustes de Goteverse",
       "shareText": "Abre este enlace para aplicar mis ajustes de Goteverse:"
     },
     "import": {
-      "title": "Cambiar ajustes",
-      "description": "¿Quieres sobrescribir tu configuración actual con la que se compartió contigo?",
-      "accept": "Usar nuevos ajustes",
-      "decline": "Mantener mis ajustes",
-      "bookmarksImportNote": "Este enlace puede incluir lugares guardados sin miniatura. Al aceptar, se añaden o actualizan y se conservan tus marcadores. Si mantienes tus ajustes, solo se quitan los lugares de este enlace que no habías guardado antes de abrirlo."
+      "title": "Tu enlace incluye datos",
+      "description": "¿Quieres sobrescribir tus datos actuales con los datos compartidos?",
+      "accept": "Sí, sobrescribir",
+      "decline": "No, mantener datos actuales",
+      "bookmarksImportNote": "Este enlace puede incluir lugares guardados. Al aceptar, se añaden o actualizan y se conservan tus marcadores. Si mantienes tus ajustes, solo se quitan los lugares de este enlace que no habías guardado antes de abrirlo."
     },
     "visualSettings": "Ajustes visuales",
     "audioSettings": "Ajustes de audio",
@@ -137,6 +140,7 @@
   },
   "controls": {
     "openControls": "Abrir controles",
+    "appChromeNav": "Barra de herramientas del visor",
     "peopleGroups": "Personas / Grupos",
     "controls": "Controles",
     "quickActions": "Acciones rápidas",
@@ -457,6 +461,9 @@
     "avatar_oliv": {
       "greeting": "¡Hola! Qué alegría verte por aquí."
     },
+    "avatar_vera": {
+      "greeting": "¡Hola! Qué alegría verte por aquí."
+    },
     "icon_ipad": {
       "title": "Llegada y Seguridad",
       "chapter_queues": "Colas",
@@ -734,5 +741,14 @@
     "elevatorSectionR": "Ascensor sección R",
     "sectionR.floor1": "Sección R — Planta 1",
     "sectionR.floor2": "Sección R — Planta 2"
+  },
+  "accessibleStreamPointer": {
+    "ariaLabel": "Puntero de teclado en la transmisión",
+    "instructions": "Las flechas mueven el cursor. Intro o Espacio activan un clic. Mantén Ctrl o pulsa L para el modo mirar; luego usa las flechas para girar la cámara.",
+    "hintCursorMode": "Flechas: mover cursor · Intro/Espacio: clic · Ctrl o L: modo mirar",
+    "hintLookMode": "Modo mirar — las flechas giran la cámara · L para salir del modo mirar",
+    "enabled": "Puntero de teclado activo",
+    "lookModeOn": "Modo mirar activado",
+    "pickSent": "Clic enviado"
   }
 }

@@ -24,8 +24,8 @@ Both phases are gated in `CuViewLayer.tsx` and only render once `stream.streamRe
 | 1 — Language | `OnboardingOverlay.tsx` | `appUI.onboardingVisible` | "Let's start exploring" → `confirmOnboardingLanguage(lang)` + `handleOnboardingLanguageDone()` |
 | 2 — Saga welcome | `SagaWelcomeOnboarding.tsx` | `appUI.sagaWelcomeOnboardingVisible && !navTour.inTour && !onboardingVisible` | CTA **"How do I navigate?"** → `navTour.startNavTour()`; or auto-dismiss (below) |
 
-- **Phase 1** (`OnboardingOverlay`) sets language via `useCuUiPrefs` with `{ persist: false }` until confirmed; `useCuModalBackgroundInert(true)` traps the background.
-- **Phase 2** (`SagaWelcomeOnboarding`) renders a bubble-slot spacer (kept `pointer-events: none` so the Saga greeting bubble behind it stays clickable — see `interactions-avatars.mdc`) plus two CTAs; only "How do I navigate?" is wired, the second is a disabled placeholder.
+- **Phase 1** (`OnboardingOverlay`) sets language via `useCuUiPrefs` with `{ persist: false }` until confirmed; `useCuModalBackgroundInert(true)` + `useModalAccessibility` on the language dialog (`role="dialog"`, `aria-modal`).
+- **Phase 2** (`SagaWelcomeOnboarding`) renders a bubble-slot spacer (kept `pointer-events: none` so the Saga greeting bubble behind it stays clickable — see `interactions-avatars.mdc`) plus two CTAs; only "How do I navigate?" is wired. The second CTA ("Take welcome tour") is **disabled** — visible label only; screen readers get `onboarding.takeWelcomeTourComingSoon` via `aria-label` (no extra visible copy).
 - **Phase 2 auto-dismiss** (`dismissSagaWelcomeOnboarding`) fires when: the Saga chat opens (`avatarChatOpen` and not `suppressWelcomeDismiss`), the camera switches to `bird_eye`, or the player **leaves Saga proximity after having been in range** (greeting bubble + CTA row hide together). The tour itself suppresses dismiss via `navTour.inTour` / `suppressWelcomeDismiss`.
 
 ### Phase 2 proximity & leave-zone (web + Kit)
@@ -49,7 +49,9 @@ Phase 2 shares the **nearest-NPC** pipeline with the normal greeting bubble (`np
 ## NavTour provider & overlay
 
 - **Provider**: `NavTourProvider` (`navTour/NavTourContext.tsx`) is mounted in `StreamOnlyWindow.tsx` (composition root). Exposes `useNavTour()`: `inTour`, `step`, `suppressWelcomeDismiss`, `hasDraggedLook`, and actions `startNavTour` / `cancelNavTour` / `completeNavTour` / `notifyLookDrag` / `notifyLookEnd` / `handleMoveStepTap`.
-- **Overlay**: `NavTourOverlay.tsx` rendered from `CuViewLayer.tsx` (`{step}`-driven; returns `null` when `step === null`). Shows the instruction text + a looping GIF badge per step, an `Escape`-dismissable close button (`cancelNavTour`), and — only on the **move** step — a tappable hotspot wrapping the GIF.
+- **Overlay**: `NavTourOverlay.tsx` rendered from `CuViewLayer.tsx` (`{step}`-driven; returns `null` when `step === null`). Shows the instruction text + a looping GIF badge per step, an `Escape`-dismissable close button (`cancelNavTour`), and — only on the **move** step — a tappable hotspot wrapping the GIF (44×44 px min). Overlay root uses `pointer-events: none` so **look/move stream drags** reach `#remote-video`; only close + move hotspot receive clicks.
+
+**WCAG / focus:** `useModalAccessibility` on the tour dialog (Tab trap on close + move hotspot). **Do not** call `useCuModalBackgroundInert` on the tour — it marks `#main-div` `inert`, which contains `#remote-video` and breaks drag-to-look. Step text uses `aria-labelledby` + sr-only `aria-live="polite"` for step changes. Audit notes: `kit-app-template-main/source/data/WCAG/WCAG_POST_AUDIT_REGRESSION.md`.
 
 `step: NavTourStep = 'look' | 'move' | 'interact'`. `inTour = step !== null`.
 
@@ -155,7 +157,7 @@ Tour **start pose** is split so CMS/external data can move avatar greetings and 
 
 ## Localization
 
-All copy is `onboarding.*` / `onboarding.navTour.*` i18n keys (EN/SV/FR/ES). Step text: `onboarding.navTour.stepLook` / `stepMove` / `stepInteract`; plus `ariaLabel`, `close`, `moveHotspotLabel`. Phase copy: `onboarding.welcomeHeading`, `languagePrompt`, `letsStartExploring`, `howDoINavigate`, `sagaGreeting`, etc. See `localization.mdc`.
+All copy is `onboarding.*` / `onboarding.navTour.*` i18n keys (EN/SV/FR/ES). Step text: `onboarding.navTour.stepLook` / `stepMove` / `stepInteract`; plus `ariaLabel`, `close`, `moveHotspotLabel`. Phase copy: `onboarding.welcomeHeading`, `languagePrompt`, `letsStartExploring`, `howDoINavigate`, `takeWelcomeTour`, `takeWelcomeTourComingSoon` (sr-only via `aria-label` on disabled CTA), `sagaGreeting`, etc. See `localization.mdc`.
 
 ---
 

@@ -14,7 +14,7 @@ interface CuCameraHeightSliderProps {
 
 /**
  * Shared camera-height discrete slider for Quick settings and Settings → 3D world.
- * Quick: ticks stack below the icon rail (same width as track). World3d: ticks under track column.
+ * Quick: ticks under track column (same width as range). World3d: ticks under track column.
  */
 const CuCameraHeightSlider: React.FC<CuCameraHeightSliderProps> = ({ variant }) => {
     const { cameraHeight, handleCameraHeightChange } = useEnvironment();
@@ -41,6 +41,10 @@ const CuCameraHeightSlider: React.FC<CuCameraHeightSliderProps> = ({ variant }) 
                     trackSrc={SettingsIconAssets.track254}
                     startIcon={SettingsSliderEndIcons.cameraHeightStart}
                     endIcon={SettingsSliderEndIcons.cameraHeightEnd}
+                    trackColumnClassName="cu-time-slider-track-column"
+                    belowTrack={
+                        <CuDiscreteSliderTicks labels={labels} className="cu-discrete-slider-ticks--quick" />
+                    }
                 >
                     <input
                         id="cu-quick-camera-height-slider"
@@ -58,7 +62,6 @@ const CuCameraHeightSlider: React.FC<CuCameraHeightSliderProps> = ({ variant }) 
                         aria-valuetext={t(CU_CAMERA_HEIGHT_STEPS[idx].labelKey)}
                     />
                 </RangeTrackWithIcons>
-                <CuDiscreteSliderTicks labels={labels} className="cu-discrete-slider-ticks--quick" />
             </div>
         );
     }

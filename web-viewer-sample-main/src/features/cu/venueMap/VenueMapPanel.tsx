@@ -198,6 +198,8 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                     {playerPlacement && (
                         <div
                             className="vm-panel-player-location"
+                            role="img"
+                            aria-label={t('venueMap.playerLocationAria')}
                             style={{
                                 left: `${playerPlacement.xFrac * 100}%`,
                                 top: `${playerPlacement.yFrac * 100}%`,
@@ -207,7 +209,7 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                                 className="vm-panel-player-location-icon"
                                 src={locationArrowUrl}
                                 alt=""
-                                aria-label={t('venueMap.playerLocationAria')}
+                                aria-hidden
                                 style={
                                     playerPlacement.rotationDeg != null
                                         ? { transform: `rotate(${playerPlacement.rotationDeg}deg)` }
@@ -229,17 +231,17 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                 <div
                     className="vm-panel-footer-pill"
                     aria-disabled="true"
-                    title={t('venueMap.filterComingSoon')}
+                    aria-label={`${t('venueMap.filterBy')}. ${t('venueMap.filterComingSoon')}`}
                 >
                     <VenueMapFilterIcon />
-                    <span>{t('venueMap.filterBy')}</span>
+                    <span aria-hidden>{t('venueMap.filterBy')}</span>
                 </div>
                 <div
                     className="vm-panel-footer-pill vm-panel-footer-pill--floor"
                     aria-disabled="true"
-                    title={t('venueMap.floorsComingSoon')}
+                    aria-label={`${t('venueMap.floors')}. ${t('venueMap.floorsComingSoon')}`}
                 >
-                    <span>{t('venueMap.floors')}</span>
+                    <span aria-hidden>{t('venueMap.floors')}</span>
                     <span className="vm-panel-floor-badge" aria-hidden>
                         {t('venueMap.groundFloor')}
                     </span>

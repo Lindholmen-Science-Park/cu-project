@@ -151,6 +151,8 @@
     background: transparent;
     cursor: pointer;
     pointer-events: auto;
+    min-width: 44px;
+    min-height: 44px;
 }
 
 .nav-tour-overlay__move-hotspot:focus-visible {

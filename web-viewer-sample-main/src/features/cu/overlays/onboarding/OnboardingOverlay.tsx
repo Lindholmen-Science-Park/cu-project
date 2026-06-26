@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useCuModalBackgroundInert } from '../../hooks/useCuModalBackgroundInert';
+import { useModalAccessibility } from '../../../streaming/hooks/useModalAccessibility';
 import { SettingsLanguageId } from '../../types';
 import LanguageDropdown from '../../controls/LanguageDropdown';
 import ExportShareChannelButton from '../../controls/ExportShareChannelButton';
@@ -17,6 +18,7 @@ const OnboardingOverlay: React.FC = () => {
     const { settingsLanguageId, setLanguage, confirmOnboardingLanguage } = useCuUiPrefs();
     useCuModalBackgroundInert(true);
     const overlayRef = useRef<HTMLDivElement>(null);
+    useModalAccessibility(overlayRef, { enabled: true });
     const [language, setLanguageSelection] = useState<SettingsLanguageId>(settingsLanguageId);
 
     useEffect(() => {
@@ -47,7 +49,9 @@ const OnboardingOverlay: React.FC = () => {
         <div
             ref={overlayRef}
             className="onboarding-overlay onboarding-overlay--language"
-            aria-label={t('onboarding.ariaLabel')}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="onboarding-minimal-heading"
         >
             <img
                 className="onboarding-overlay__arcs"
@@ -65,7 +69,9 @@ const OnboardingOverlay: React.FC = () => {
             />
             <div className="onboarding-minimal-card onboarding-minimal-card--enter">
                 <div className="onboarding-minimal-card__content">
-                    <h2 className="onboarding-minimal-heading">{t('onboarding.welcomeHeading')}</h2>
+                    <h2 id="onboarding-minimal-heading" className="onboarding-minimal-heading">
+                        {t('onboarding.welcomeHeading')}
+                    </h2>
                     <p className="onboarding-minimal-subheading" id="onboarding-minimal-lang-prompt">
                         {t('onboarding.languagePrompt')}
                     </p>

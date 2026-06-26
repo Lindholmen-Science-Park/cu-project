@@ -35,7 +35,8 @@ Cross-visit **Control Unit chrome** preferences: theme, language, text size, nar
 - `textSizePct`: 85–115
 - `environmentSoundEnabled`, `soundEffectsEnabled`, `envVolume`
 - `fullScreenNarration`, `narrateTextByDefault` (UI + export only until wired to TTS/ambient engine)
-- `captionSizeIndex`, `playbackSpeedIndex`, `mediaMuted`, `mediaCaptionsOn` — shared videobook / 360° / spatial-sound (`VideoBookSettingsContext`; videobook autoplay **not** persisted)
+- `captionSizeIndex`, `playbackSpeedIndex`, `mediaMuted`, `mediaCaptionsOn` — shared videobook / 360° / spatial-sound (`VideoBookSettingsContext`)
+- `videobookAutoplayEnabled` — videobook chapter-to-chapter continuous playback only (`VideoBookSettingsContext`; 360° / spatial ignore it)
 
 Factory defaults: `DEFAULT_CU_USER_PREFS` in `userPrefsStorage.ts`.
 
@@ -74,7 +75,7 @@ Factory defaults: `DEFAULT_CU_USER_PREFS` in `userPrefsStorage.ts`.
 1. **First visit** — i18n starts `en`; onboarding dropdown previews language live (`setLanguage(id, { persist: false })`); CTA calls `confirmOnboardingLanguage` → sets `languageEverConfirmed` and persists.
 2. **Return visit** — on mount, if `languageEverConfirmed`, apply blob language to i18n + `ai.agent.setLanguage` before/during onboarding; dropdown pre-selected.
 3. **Settings** — `setLanguage(id, { confirm: true })` persists immediately.
-4. **Share URL open** — hydration deferred until import dialog accept/decline (`peekSettingsBundleFromUrl`).
+4. **Share URL open** — hydration deferred while `?share=` is present until import dialog accept/decline (`shouldDeferCuPrefsHydration`).
 
 i18next **detection** stays disabled in `i18n/index.ts`; language is driven by `CuUiPrefsContext`, not i18next `localStorage` cache.
 

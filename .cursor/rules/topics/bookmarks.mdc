@@ -74,13 +74,14 @@ Namespace `bookmarks.*` and `controls.bookmarksTitle` / `bookmarksSubtitle` / `b
 
 ## WCAG
 
-Follow `wcag-accessibility.mdc`. Panel/sheet/modal use `useModalAccessibility`, `useSeatSheetForeground` (`inert`), focus restore, 44×44 targets, `aria-live` on reorder, disabled export with screen-reader hint.
+Follow `wcag-accessibility.mdc`. Panel/sheet/modal use `useModalAccessibility`, `useSeatSheetForeground` (`inert`), focus restore, 44×44 targets, `aria-live` on reorder.
+
+- **Escape (layered):** export modal → close export; edit modal → edit handles Escape; detail sheet → dismiss sheet; reorder mode → exit reorder; **main list / empty state → `onClose()`** (back to controls menu). Same pattern as venue map.
+- **Detail sheet:** backdrop dismiss `<button>` (`cu-restroom-widget__sheet-backdrop`) + header close via `PoiSheetHeaderActions`.
+- **Export:** footer opens `ExportShareModal` when bookmarks exist; optional “Include settings” (see `cu-settings-share.mdc`).
 
 ## Deferred / out of scope
 
-- Bookmarks panel footer export (still disabled; use settings share link instead)
-- Server-side link revocation (settings export uses client `expiresAt` in bundle)
-- Thumbnail transfer in URL share (stripped on export — see `cu-settings-share.mdc`)
 - Bird's-eye bookmark save (save expects FP + live `playerPose`)
 - Kit `viewportCaptureRequest` for HQ thumbnails (optional upgrade; same `thumbnailJpeg` field)
 

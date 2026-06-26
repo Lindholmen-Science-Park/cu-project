@@ -21,9 +21,19 @@ over "World"
         displayName = "Oliv"
     )
     {
-        double3 xformOp:rotateXYZ = (0, 29.000010655196945, 0)
+        double3 xformOp:rotateXYZ = (0, -150.99998474121094, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-1333.558837890625, 2262, -3788.55517578125)
+        double3 xformOp:translate = (-926.558837890625, 2262, -3718.55517578125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "Vera" (
+        displayName = "Vera"
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, -77, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-2956.48681640625, 2263.300048828125, -6306.376953125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }

@@ -15,6 +15,11 @@ import PlacementButtons from './components/PlacementButtons';
 import SkipToMainLink from './components/SkipToMainLink';
 
 import { aiLanguageFor } from '../../services/aiLanguage';
+import {
+    i18nCodeForAiLang,
+    parseLanguageSwitchPayload,
+    settingsLanguageIdForAiLang,
+} from '../../services/applyCuLanguageChange';
 import { useCustomEventHandler } from './hooks/useCustomEventHandler';
 import { useAmbientSoundEngine } from './hooks/useAmbientSoundEngine';
 import { useReleaseFocusOnStreamSurface } from './hooks/useReleaseFocusOnStreamSurface';
@@ -411,12 +416,31 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                     const lang = String(
                         p.language ?? p.responseLanguage ?? p.response_language ?? aiLanguageFor(i18n.language),
                     );
-                    chat.conversation.addMessage(avatarId, {
-                        role: 'assistant',
-                        text,
-                        lang,
-                        showLanguagePicker: true,
-                    });
+                    const actionPayload = p.actionPayload ?? p.action_payload;
+                    const switchPayload = parseLanguageSwitchPayload(actionPayload);
+                    const toId = switchPayload
+                        ? settingsLanguageIdForAiLang(switchPayload.to)
+                        : undefined;
+                    if (switchPayload && toId) {
+                        const fromI18n = i18nCodeForAiLang(switchPayload.from, i18n.language);
+                        chat.conversation.addMessage(avatarId, {
+                            role: 'assistant',
+                            text,
+                            lang: fromI18n,
+                            showLanguagePicker: true,
+                            languageSwitchMode: 'confirm',
+                            languageSwitchConfirmLang: fromI18n,
+                            languageSwitchPendingId: toId,
+                        });
+                    } else {
+                        chat.conversation.addMessage(avatarId, {
+                            role: 'assistant',
+                            text,
+                            lang,
+                            showLanguagePicker: true,
+                            languageSwitchMode: 'picker',
+                        });
+                    }
                     return;
                 }
                 const text = p.text ?? '';

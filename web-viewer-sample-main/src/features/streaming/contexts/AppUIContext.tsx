@@ -5,10 +5,11 @@ import { useEnvironment } from './EnvironmentContext';
 import { sendMessage } from '../messaging';
 import type { SettingsBundleV1, SettingsBundleWorldV1 } from '../../../services/settingsBundle';
 import {
-    peekSettingsBundleFromUrl,
+    getShareIdFromUrl,
+    fetchAnonymousShare,
+    stripShareParamFromWindowUrl,
     removeLinkOnlyBookmarks,
     snapshotBookmarkIds,
-    stripSettingsBundleParamsFromWindowUrl,
 } from '../../../services/settingsBundle';
 import { useCuUiPrefs } from './CuUiPrefsContext';
 import { readUserPrefs } from '../../../services/userPrefs/userPrefsStorage';
@@ -42,6 +43,8 @@ export interface AppUIContextType {
     dismissSagaWelcomeOnboarding: () => void;
     /** Non-null while the import-settings prompt is shown. */
     settingsImportBundle: SettingsBundleV1 | null;
+    /** True while fetching an anonymous `?share=` snapshot from the API. */
+    settingsImportResolving: boolean;
     acceptSettingsImport: () => void;
     declineSettingsImport: () => void;
     /** World slice to apply once the stream is ready (after user accepted import). */
@@ -106,6 +109,7 @@ export function AppUIProvider({ isViewer, children }: {
         initialOnboarding.showPhase2,
     );
     const [settingsImportBundle, setSettingsImportBundle] = useState<SettingsBundleV1 | null>(null);
+    const [settingsImportResolving, setSettingsImportResolving] = useState(false);
     const [pendingWorldAfterImport, setPendingWorldAfterImport] = useState<SettingsBundleWorldV1 | null>(null);
     const settingsImportConsumedRef = useRef(false);
     /** Bookmark ids saved before a share link import dialog (decline removes link-only ids). */
@@ -113,12 +117,31 @@ export function AppUIProvider({ isViewer, children }: {
     useEffect(() => {
         if (isViewer || settingsImportConsumedRef.current) return;
         if (typeof window === 'undefined') return;
-        const bundle = peekSettingsBundleFromUrl(window.location.href);
-        if (!bundle) return;
+
+        const href = window.location.href;
+        const shareId = getShareIdFromUrl(href);
+        if (!shareId) return;
+
         settingsImportConsumedRef.current = true;
         bookmarkIdsBeforeImportRef.current = snapshotBookmarkIds();
-        setSettingsImportBundle(bundle);
-    }, [isViewer]);
+        setSettingsImportResolving(true);
+
+        void fetchAnonymousShare(shareId)
+            .then((bundle) => {
+                setSettingsImportResolving(false);
+                if (bundle) {
+                    setSettingsImportBundle(bundle);
+                    return;
+                }
+                stripShareParamFromWindowUrl();
+                cuUiPrefs.rehydrateFromStorage();
+            })
+            .catch(() => {
+                setSettingsImportResolving(false);
+                stripShareParamFromWindowUrl();
+                cuUiPrefs.rehydrateFromStorage();
+            });
+    }, [isViewer, cuUiPrefs]);
 
     const clearPendingWorldAfterImport = useCallback(() => {
         setPendingWorldAfterImport(null);
@@ -152,7 +175,7 @@ export function AppUIProvider({ isViewer, children }: {
             return null;
         });
         bookmarkIdsBeforeImportRef.current = null;
-        stripSettingsBundleParamsFromWindowUrl();
+        stripShareParamFromWindowUrl();
     }, [cuUiPrefs, syncOnboardingFromStoredPrefs]);
 
     const declineSettingsImport = useCallback(() => {
@@ -166,7 +189,7 @@ export function AppUIProvider({ isViewer, children }: {
         bookmarkIdsBeforeImportRef.current = null;
         cuUiPrefs.rehydrateFromStorage();
         setPendingWorldAfterImport(null);
-        stripSettingsBundleParamsFromWindowUrl();
+        stripShareParamFromWindowUrl();
     }, [cuUiPrefs]);
 
     const handleOnboardingLanguageDone = useCallback(() => {
@@ -402,6 +425,7 @@ export function AppUIProvider({ isViewer, children }: {
         handleOnboardingLanguageDone,
         dismissSagaWelcomeOnboarding,
         settingsImportBundle,
+        settingsImportResolving,
         acceptSettingsImport,
         declineSettingsImport,
         pendingWorldAfterImport,
@@ -430,6 +454,7 @@ export function AppUIProvider({ isViewer, children }: {
         handleOnboardingLanguageDone,
         dismissSagaWelcomeOnboarding,
         settingsImportBundle,
+        settingsImportResolving,
         acceptSettingsImport,
         declineSettingsImport,
         pendingWorldAfterImport,

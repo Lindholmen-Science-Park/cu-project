@@ -137,7 +137,7 @@ const CUControls: React.FC = () => {
         });
     }, [env, nav, ctrl, t, appUI]);
 
-    if (!stream.streamReady || appUI.isViewer) return null;
+    if (!stream.streamReady || stream.sceneLoading || appUI.isViewer) return null;
 
     const toggleMenu = () => {
         setIsMenuOpen((prev) => !prev);
@@ -220,70 +220,73 @@ const CUControls: React.FC = () => {
         setMode('dev');
     };
 
+    const viewToggleAccessibleName =
+        env.currentCamera === 'bird_eye'
+            ? t('common.labelInName', {
+                  visible: t('controls.explore'),
+                  name: t('controls.enterExploreView'),
+              })
+            : t('common.labelInName', {
+                  visible: t('controls.viewToggleOverview'),
+                  name: t('controls.enterOverview'),
+              });
+
     return (
         <div className={`cu-controls${appUI.streamNavOverlayActive ? ' cu-controls--seat-route-embed' : ''}`}>
-            {/* Hamburger, people, and view toggle hidden while Quick settings is open */}
+            {/* Persistent chrome only — modals/panels stay outside this landmark nav */}
             {!hideCuChrome && !isPeopleOpen && (
-                <button
-                    className={`cu-hamburger ${isMenuOpen ? 'open' : ''}`}
-                    onClick={toggleMenu}
-                    title={t('controls.openControls')}
-                    aria-label={t('controls.openControls')}
-                    type="button"
-                    aria-expanded={isMenuOpen}
-                    aria-controls="cu-controls-menu-dialog"
-                >
-                    <SettingsMenuListIcon />
-                </button>
-            )}
-
-            {!hideCuChrome && !isPeopleOpen && (
-                <button
-                    type="button"
-                    className={`cu-icon-btn ${isPeopleOpen ? 'active' : ''}`}
-                    onClick={togglePeople}
-                    title={t('controls.peopleGroups')}
-                    aria-label={t('controls.peopleGroups')}
-                    aria-expanded={isPeopleOpen}
-                    aria-pressed={isPeopleOpen}
-                >
-                    <PeopleIcon />
-                </button>
-            )}
-
-            {!hideCuChrome && !isPeopleOpen && (
-                <button
-                    type="button"
-                    className={
-                        env.currentCamera === 'bird_eye'
-                            ? 'cu-view-toggle-btn cu-view-toggle-btn--explore'
-                            : 'cu-view-toggle-btn'
-                    }
-                    onClick={handleViewToggle}
-                    title={env.currentCamera === 'bird_eye'
-                        ? t('controls.enterExploreView')
-                        : t('controls.enterOverview')}
-                    aria-label={env.currentCamera === 'bird_eye'
-                        ? t('controls.enterExploreView')
-                        : t('controls.enterOverview')}
-                    aria-pressed={env.currentCamera !== 'bird_eye'}
-                >
-                    {env.currentCamera === 'bird_eye' ? (
-                        <ViewToggleExploreIcon />
-                    ) : (
-                        <img
-                            className="cu-view-toggle-icon cu-view-toggle-icon--overview"
-                            src={toggleOverviewSvg}
-                            alt=""
-                            draggable={false}
-                        />
-                    )}
-                    <span className="cu-view-toggle-label" aria-hidden="true">
-                        {env.currentCamera === 'bird_eye'
-                            ? t('controls.explore')
-                            : t('controls.viewToggleOverview')}
-                    </span>
-                </button>
+                <nav className="cu-controls-chrome-nav" aria-label={t('controls.appChromeNav')}>
+                    <button
+                        className={`cu-hamburger ${isMenuOpen ? 'open' : ''}`}
+                        onClick={toggleMenu}
+                        title={t('controls.openControls')}
+                        aria-label={t('controls.openControls')}
+                        type="button"
+                        aria-expanded={isMenuOpen}
+                        aria-controls="cu-controls-menu-dialog"
+                    >
+                        <SettingsMenuListIcon />
+                    </button>
+                    <button
+                        type="button"
+                        className={`cu-icon-btn ${isPeopleOpen ? 'active' : ''}`}
+                        onClick={togglePeople}
+                        title={t('controls.peopleGroups')}
+                        aria-label={t('controls.peopleGroups')}
+                        aria-expanded={isPeopleOpen}
+                        aria-pressed={isPeopleOpen}
+                    >
+                        <PeopleIcon />
+                    </button>
+                    <button
+                        type="button"
+                        className={
+                            env.currentCamera === 'bird_eye'
+                                ? 'cu-view-toggle-btn cu-view-toggle-btn--explore'
+                                : 'cu-view-toggle-btn'
+                        }
+                        onClick={handleViewToggle}
+                        title={viewToggleAccessibleName}
+                        aria-label={viewToggleAccessibleName}
+                        aria-pressed={env.currentCamera !== 'bird_eye'}
+                    >
+                        {env.currentCamera === 'bird_eye' ? (
+                            <ViewToggleExploreIcon />
+                        ) : (
+                            <img
+                                className="cu-view-toggle-icon cu-view-toggle-icon--overview"
+                                src={toggleOverviewSvg}
+                                alt=""
+                                draggable={false}
+                            />
+                        )}
+                        <span className="cu-view-toggle-label" aria-hidden="true">
+                            {env.currentCamera === 'bird_eye'
+                                ? t('controls.explore')
+                                : t('controls.viewToggleOverview')}
+                        </span>
+                    </button>
+                </nav>
             )}
 
             {!hideCuChrome && isPeopleOpen && (

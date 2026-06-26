@@ -24,13 +24,16 @@ Companion to `Checklist.WCAG2.2(WCAG 2.csv`. Tracks what is **done in code** vs 
 - Pin-only map markers: min 44×44 px hit area
 - Checklist CSV + `wcag-accessibility.mdc` comments updated
 
-### Checklist: **Yes** (11)
+### Checklist: **Yes** (13)
 
-2.1.2, 2.4.1, 2.4.2, 2.4.7, 3.1.1 — plus team-confirmed Mar 2026:
+2.1.2, 2.4.1, 2.4.2, 2.4.7, 3.1.1 — plus team-confirmed Mar–Jun 2026:
 
 - **1.4.1** Use of color — May 2026 Younite + Kokokaka audit: interactive state/function not conveyed by color alone (labels, icons, `aria-pressed`, switch glyphs, borders)
 - **1.4.2** Audio control — CU media mute/volume (QA pass)
+- **1.4.10** Reflow — Jun 2026: CU panels at 320×568; fluid sliders + season row stack; tick crowding accepted pending design (see Round D)
 - **2.1.4** Character key shortcuts — no single-key shortcuts without modifier in CU (QA pass)
+- **2.4.11** Focus not obscured (minimum) — Jun 2026: scroll-margin + scrollIntoView + modal layering; CU Tab QA
+- **2.4.12** Focus not obscured (enhanced, AAA) — Jun 2026: scroll-to-focus; no hide-while-focused on media chrome; team QA on CU panels
 - **2.2.2** Pause, stop, hide — players + dismissible toasts (QA pass)
 - **2.3.1** Three flashes — no flashing in current build; **re-verify** when adding lights/VFX/effects
 - **2.5.2** Pointer cancellation — buttons: drag off control does not fire; sliders: native `type="range"` live adjust (QA pass)
@@ -53,6 +56,8 @@ Same **design-before-visible** rule applies to **3.3.1 / 3.3.3** on non-seat flo
 
 **Systematic CU pass (2026-05-26):** full gap inventory in [`WCAG_4_1_2_CU_AUDIT.md`](./WCAG_4_1_2_CU_AUDIT.md) — CU vs dev-only vs acceptable exceptions; small fixes (chat send/close, seat teleport label, route-bar mute `aria-pressed`, videobook splash chapter button name, NPC bubble open-chat label). Tap-to-show-chrome **documented accepted**; globe pins **excluded** (dev-only).
 
+**Post-audit code regression (2026-06-22):** features landed after May audit — see [`WCAG_POST_AUDIT_REGRESSION.md`](./WCAG_POST_AUDIT_REGRESSION.md). Onboarding dialog trap, nav-tour trap + live step status (no background `inert` on tour — stream must stay interactive), saga placeholder label, venue-map footer/player arrow, bookmark detail backdrop.
+
 | Area | Fixes |
 |------|--------|
 | Search chips | `role="group"` + `aria-label`; chips keep `aria-pressed` + visible label; Explore quick action no longer misuses `aria-pressed` |
@@ -68,6 +73,21 @@ Same **design-before-visible** rule applies to **3.3.1 / 3.3.3** on non-seat flo
 
 **Still Partial:** dev-only widgets (`PoiRoutesWidget`, `OsmNavigateWidget`, camera/sound dev panels); any new custom controls — spot-check on add.
 
+### Round D — Reflow + CU landmarks (Jun 2026)
+
+**Criteria:** 1.4.10 **Yes**; 2.4.7 / **2.4.11 / 2.4.12 Yes**; 1.3.1 / 1.3.2 / 2.1.1 **Partial** (comments updated).
+
+| Area | Change |
+|------|--------|
+| **Reflow (1.4.10)** | Fluid slider rails (`SettingsPanel.css`, `PeoplePanel.css`); season/weather row stacks at ≤360px; Quick settings ticks in `.cu-time-slider-track-column` (`CuTimeOfDaySlider`, `CuCameraHeightSlider`). Checklist **Yes**; detail in `wcag-accessibility.mdc` §7. |
+| **Focus vs selection (2.4.7 / 2.4.11 / 2.4.12)** | Ring = keyboard focus; fill/underline/pill = selected value. **Obscured focus:** `scroll-margin`, `scrollIntoView`, modal frontmost layer, `useControlsAutoHide` (media). Documented in `wcag-accessibility.mdc` §9. Team sign-off Jun 2026. |
+| **Accepted pending design** | Crowded time-of-day ticks (`08h00`); overlapping camera-height ticks in Quick settings at 320px. Compact `08h` labels **reverted** — do not re-ship without design. |
+| **Landmarks (1.3.1)** | `CUControls.tsx` — `<nav class="cu-controls-chrome-nav">` + `controls.appChromeNav` i18n; `PoiInfoCard.tsx` — `aria-labelledby` on region sheet. |
+| **Find my seat keyboard (2.1.1)** | `SeatNavigateWidget.tsx` — capture-phase `Escape` → `requestClose()`; defers to open seat listboxes; `stopImmediatePropagation()`. |
+| **QA verified** | No horizontal clip at 320×568: Quick settings, Settings, Find my seat. |
+
+**Files:** `PeoplePanel.css`, `SettingsPanel.css`, `CUControls.css`, `CuTimeOfDaySlider.tsx`, `CuCameraHeightSlider.tsx`, `SeatNavigateWidget.tsx`, `CUControls.tsx`, `PoiInfoCard.tsx`, `en/sv/fr/es.json`.
+
 ---
 
 ## Round C — Engineering (Younite) — suggested next
@@ -77,7 +97,7 @@ Same **design-before-visible** rule applies to **3.3.1 / 3.3.3** on non-seat flo
 | 1 | 4.1.3 | **POI / restroom / directions** — evaluated; interim sr-only in repo. **No further code** for visible status until design. |
 | 2 | 4.1.2 | **Partial** — see [`WCAG_4_1_2_CU_AUDIT.md`](./WCAG_4_1_2_CU_AUDIT.md). CU production paths largely OK; open items are optional polish + **dev-only** widgets (exclude from CU Yes). Path to Yes: product sign-off + short SR QA. |
 | 3 | 2.4.3 | Stream surface focus contract (what is tabbable in WebRTC vs chrome) — document + any sentinel fixes |
-| 4 | 2.1.1 | Full CU keyboard pass checklist per screen (controls menu, settings, POI sheets, globe return) |
+| 4 | 2.1.1 | Full CU keyboard pass checklist per screen (controls menu, settings, POI sheets, globe return) — Find my seat Escape done Jun 2026 |
 | 5 | 1.1.1 | Systematic pass: every `<img>` / icon-only control in `features/cu/**` — `alt=""` + parent name vs meaningful alt |
 | 6 | 1.4.13 | Remove/replace `title`-only tooltips where hover is the only hint |
 | 7 | 2.5.8 | Audit small controls (search chips, map controls, stream overlay buttons) for 44×44 minimum |

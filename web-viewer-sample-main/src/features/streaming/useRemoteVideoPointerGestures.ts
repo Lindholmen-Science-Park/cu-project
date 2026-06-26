@@ -4,6 +4,8 @@
  */
 import { useEffect } from 'react';
 import type { NavTourStep } from '../cu/overlays/onboarding/navTour/navTourConstants';
+import { clientPointToNdc, computeVideoContentRect } from './overlays/overlayUtils';
+import { dispatchStreamPickAtNdc } from './streamPickAtNdc';
 
 export interface RemoteVideoPointerGesturesParams {
     streamReady: boolean;
@@ -27,6 +29,10 @@ export interface RemoteVideoPointerGesturesParams {
     usdEditIntent: string | null;
     copyLocationCoordinatesIntent?: string | null;
     vertexDragActive: boolean;
+    /** When true, detach stream drag-look so immersive overlays own pointer gestures. */
+    immersiveMediaOverlayOpen?: boolean;
+    /** Dev accessible pointer — keyboard cursor replaces touch/mouse on the stream. */
+    pointerGesturesDisabled?: boolean;
     /** Guided nav tour — gates pick vs look per step. */
     navTourStep?: NavTourStep | null;
     onNavTourLookDrag?: () => void;
@@ -60,13 +66,15 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         usdEditIntent,
         copyLocationCoordinatesIntent = null,
         vertexDragActive,
+        immersiveMediaOverlayOpen = false,
+        pointerGesturesDisabled = false,
         navTourStep,
         onNavTourLookDrag,
         onNavTourLookEnd,
     } = p;
 
     useEffect(() => {
-        if (!streamReady || isViewer) return;
+        if (!streamReady || isViewer || immersiveMediaOverlayOpen || pointerGesturesDisabled) return;
 
         const video = document.getElementById('remote-video') as HTMLVideoElement | null;
         if (!video) return;
@@ -85,13 +93,60 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         let isDragging = false;
         let isRotateDrag = false;
 
-        const pinchPointers = new Map<number, { x: number; y: number }>();
+        const pinchPointers = new Map<number, { x: number; y: number; startX: number; startY: number }>();
         let pinchActive = false;
         let pinchStartDist = 0;
         let pinchStartLevel = 1.0;
         let zoomLevel = 1.0;
         let twistLastAngleRad: number | null = null;
         let twistActiveInPinch = false;
+
+        const beginPinchGesture = () => {
+            if (activePointerId !== null) {
+                try { video.releasePointerCapture(activePointerId); } catch {}
+                if (isDragging) {
+                    try { sendCustomMessage('touchLookEnd', {}); } catch {}
+                }
+                activePointerId = null;
+                isDragging = false;
+                isRotateDrag = false;
+            }
+            pinchActive = true;
+            const pts = Array.from(pinchPointers.values()).slice(0, 2);
+            const dx = pts[0].x - pts[1].x;
+            const dy = pts[0].y - pts[1].y;
+            pinchStartDist = Math.max(1, Math.hypot(dx, dy));
+            pinchStartLevel = zoomLevel;
+            twistLastAngleRad = angleBetweenRad(pts[0], pts[1]);
+            twistActiveInPinch = false;
+        };
+
+        const sendPanDelta = (dx: number, dy: number) => {
+            if (vertexDragActive) {
+                sendCustomMessage('usdEdit.dragVertex', { dx, dy });
+                return;
+            }
+
+            const sx = invertTouchLook ? -dx : dx;
+            const sy = invertTouchLook ? -dy : dy;
+
+            if (activeFixedCamera && activeFixedCamera.startsWith('placed_cam_')) {
+                sendCustomMessage('placedCameraRotate', { cameraId: activeFixedCamera, deltaYaw: -sx * 0.15, deltaPitch: -sy * 0.15 });
+                return;
+            }
+
+            if (activeFixedCamera) return;
+
+            if (navTourStep === 'move' || navTourStep === 'interact') {
+                return;
+            }
+
+            if (navTourStep === 'look') {
+                onNavTourLookDrag?.();
+            }
+
+            sendCustomMessage('touchLookDelta', { dx: sx, dy: sy });
+        };
 
         const sendZoomLevel = (level: number) => {
             const clamped = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, level));
@@ -141,21 +196,26 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
 
             if (evt.button !== 0) return;
             if (isBirdEye && (evt.pointerType === 'touch' || evt.pointerType === 'pen')) {
-                pinchPointers.set(evt.pointerId, { x: evt.clientX, y: evt.clientY });
-                if (pinchPointers.size === 2) {
-                    pinchActive = true;
-                    isDragging = false;
-                    activePointerId = null;
-                    const pts = Array.from(pinchPointers.values());
-                    const dx = pts[0].x - pts[1].x;
-                    const dy = pts[0].y - pts[1].y;
-                    pinchStartDist = Math.max(1, Math.hypot(dx, dy));
-                    pinchStartLevel = zoomLevel;
-                    twistLastAngleRad = angleBetweenRad(pts[0], pts[1]);
-                    twistActiveInPinch = false;
-                    evt.preventDefault();
-                    return;
+                evt.preventDefault();
+                // Ongoing single-finger pan → re-track so a second finger can enter pinch+twist.
+                if (activePointerId !== null && !pinchPointers.has(activePointerId)) {
+                    pinchPointers.set(activePointerId, {
+                        x: lastX,
+                        y: lastY,
+                        startX,
+                        startY,
+                    });
                 }
+                pinchPointers.set(evt.pointerId, {
+                    x: evt.clientX,
+                    y: evt.clientY,
+                    startX: evt.clientX,
+                    startY: evt.clientY,
+                });
+                if (pinchPointers.size >= 2) {
+                    beginPinchGesture();
+                }
+                return;
             }
             if (activePointerId !== null) return;
             evt.preventDefault();
@@ -169,7 +229,11 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
 
         const handlePointerMove = (evt: PointerEvent) => {
             if (pinchActive && pinchPointers.has(evt.pointerId)) {
-                pinchPointers.set(evt.pointerId, { x: evt.clientX, y: evt.clientY });
+                pinchPointers.set(evt.pointerId, {
+                    ...pinchPointers.get(evt.pointerId)!,
+                    x: evt.clientX,
+                    y: evt.clientY,
+                });
                 if (pinchPointers.size >= 2) {
                     const pts = Array.from(pinchPointers.values()).slice(0, 2);
                     const dx = pts[0].x - pts[1].x;
@@ -186,6 +250,38 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 }
                 return;
             }
+
+            // Bird-eye touch: wait for drag threshold before single-finger pan so
+            // placing a second finger for twist does not jerk the map first.
+            if (
+                isBirdEye
+                && !pinchActive
+                && pinchPointers.size === 1
+                && pinchPointers.has(evt.pointerId)
+                && activePointerId === null
+            ) {
+                const pt = pinchPointers.get(evt.pointerId)!;
+                pinchPointers.set(evt.pointerId, { ...pt, x: evt.clientX, y: evt.clientY });
+                const totalDx = evt.clientX - pt.startX;
+                const totalDy = evt.clientY - pt.startY;
+                if (Math.sqrt(totalDx * totalDx + totalDy * totalDy) <= DRAG_THRESHOLD_PX) {
+                    return;
+                }
+                activePointerId = evt.pointerId;
+                pinchPointers.delete(evt.pointerId);
+                startX = pt.startX;
+                startY = pt.startY;
+                lastX = pt.startX;
+                lastY = pt.startY;
+                isDragging = true;
+                try { video.setPointerCapture(evt.pointerId); } catch {}
+                evt.preventDefault();
+                sendPanDelta(evt.clientX - lastX, evt.clientY - lastY);
+                lastX = evt.clientX;
+                lastY = evt.clientY;
+                return;
+            }
+
             if (evt.pointerId !== activePointerId) return;
             evt.preventDefault();
 
@@ -209,33 +305,11 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 }
             }
 
-            if (vertexDragActive) {
-                sendCustomMessage('usdEdit.dragVertex', { dx, dy });
-                return;
-            }
-
-            const sx = invertTouchLook ? -dx : dx;
-            const sy = invertTouchLook ? -dy : dy;
-
-            if (activeFixedCamera && activeFixedCamera.startsWith('placed_cam_')) {
-                sendCustomMessage('placedCameraRotate', { cameraId: activeFixedCamera, deltaYaw: -sx * 0.15, deltaPitch: -sy * 0.15 });
-                return;
-            }
-
-            if (activeFixedCamera) return;
-
-            if (navTourStep === 'move' || navTourStep === 'interact') {
-                return;
-            }
-
-            if (navTourStep === 'look') {
-                onNavTourLookDrag?.();
-            }
-
-            sendCustomMessage('touchLookDelta', { dx: sx, dy: sy });
+            sendPanDelta(dx, dy);
         };
 
         const handlePointerUp = (evt: PointerEvent) => {
+            const pendingPt = pinchPointers.get(evt.pointerId);
             const wasTrackedForPinch = pinchPointers.delete(evt.pointerId);
             const endedPinch = wasTrackedForPinch && pinchActive;
             if (pinchPointers.size < 2) {
@@ -247,6 +321,50 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                     sendCustomMessage('birdEyeYawEnd', {});
                 }
                 twistActiveInPinch = false;
+                return;
+            }
+            // Touch lifted before single-finger pan started — treat as tap if still.
+            if (
+                wasTrackedForPinch
+                && !pinchActive
+                && activePointerId === null
+                && pendingPt
+            ) {
+                const moved = Math.hypot(evt.clientX - pendingPt.startX, evt.clientY - pendingPt.startY);
+                if (moved <= DRAG_THRESHOLD_PX) {
+                    const contentRect = computeVideoContentRect(video);
+                    if (contentRect) {
+                        const { ndcX, ndcY } = clientPointToNdc(contentRect, pendingPt.startX, pendingPt.startY);
+                        try {
+                            dispatchStreamPickAtNdc(
+                                {
+                                    sendCustomMessage,
+                                    nextClickPlacesMarker,
+                                    nextClickPlacesIncident,
+                                    nextClickPlacesCamera,
+                                    incidentSizePreset,
+                                    incidentShape,
+                                    onMarkerClickConsumed,
+                                    onIncidentClickConsumed,
+                                    onCameraClickConsumed,
+                                    pointClickEnabled,
+                                    osmNavigateActive,
+                                    osmRouteOverlayActive,
+                                    isBirdEye,
+                                    birdEyeRouteActive,
+                                    activeFixedCamera,
+                                    usdEditIntent,
+                                    copyLocationCoordinatesIntent,
+                                    navTourStep: navTourStep ?? null,
+                                },
+                                ndcX,
+                                ndcY,
+                            );
+                        } catch (error) {
+                            console.warn('Failed to send pick request:', error);
+                        }
+                    }
+                }
                 return;
             }
             if (evt.pointerId !== activePointerId) return;
@@ -281,111 +399,35 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 return;
             }
 
-            const rect = video.getBoundingClientRect();
-            const videoW = video.videoWidth || 1920;
-            const videoH = video.videoHeight || 1080;
-            const elementAspect = rect.width / rect.height;
-            const videoAspect = videoW / videoH;
-
-            let videoDisplayW: number, videoDisplayH: number;
-            if (elementAspect > videoAspect) {
-                videoDisplayW = rect.width;
-                videoDisplayH = rect.width / videoAspect;
-            } else {
-                videoDisplayH = rect.height;
-                videoDisplayW = rect.height * videoAspect;
-            }
-
-            const videoLeft = rect.left - (videoDisplayW - rect.width) / 2;
-            const videoTop = rect.top - (videoDisplayH - rect.height) / 2;
-
-            const xInVideo = Math.min(Math.max(startX - videoLeft, 0), videoDisplayW);
-            const yInVideo = Math.min(Math.max(startY - videoTop, 0), videoDisplayH);
-            const ndcX = (xInVideo / videoDisplayW) * 2 - 1;
-            const ndcY = 1 - (yInVideo / videoDisplayH) * 2;
-
-            const isViewingPlacedCam = activeFixedCamera && activeFixedCamera.startsWith('placed_cam_');
+            const contentRect = computeVideoContentRect(video);
+            if (!contentRect) return;
+            const { ndcX, ndcY } = clientPointToNdc(contentRect, startX, startY);
 
             try {
-                const base = `${Date.now()}_${Math.random().toString(16).slice(2)}`;
-                if (copyLocationCoordinatesIntent) {
-                    sendCustomMessage("younite.pick.request", {
-                        requestId: `copyLocCoords_${base}`, intent: copyLocationCoordinatesIntent, ndcX, ndcY,
-                    });
-                } else if (usdEditIntent) {
-                    sendCustomMessage("younite.pick.request", {
-                        requestId: `usdEdit_${base}`, intent: usdEditIntent, ndcX, ndcY,
-                    });
-                } else if (nextClickPlacesCamera) {
-                    sendCustomMessage("younite.pick.request", {
-                        requestId: `cam_${base}`, intent: "cameraPlacement", ndcX, ndcY,
-                        cameraYaw: 0, cameraPitch: -15,
-                    });
-                    onCameraClickConsumed?.();
-                } else if (isViewingPlacedCam) {
-                    /* no pick */
-                } else if (nextClickPlacesMarker || nextClickPlacesIncident) {
-                    if (nextClickPlacesMarker) {
-                        sendCustomMessage("younite.pick.request", { requestId: `marker_${base}`, intent: "marker", ndcX, ndcY });
-                        onMarkerClickConsumed?.();
-                    }
-                    if (nextClickPlacesIncident) {
-                        const sizeLookup: Record<string, { width: number; depth: number }> = {
-                            '1x1': { width: 100, depth: 100 },
-                            '2x2': { width: 200, depth: 200 },
-                            '2x1': { width: 200, depth: 100 },
-                        };
-                        const dims = sizeLookup[incidentSizePreset] || sizeLookup['1x1'];
-                        sendCustomMessage("younite.pick.request", {
-                            requestId: `incident_${base}`, intent: "incident", ndcX, ndcY,
-                            incidentWidth: dims.width, incidentDepth: dims.depth,
-                            incidentShape: incidentShape,
-                        });
-                        onIncidentClickConsumed?.();
-                    }
-                } else if (osmNavigateActive) {
-                    sendCustomMessage("younite.pick.request", {
-                        requestId: `osmnav_${base}`,
-                        intent: "osmNavigate",
-                        ndcX,
-                        ndcY,
-                    });
-                } else if (osmRouteOverlayActive && pointClickEnabled && !isBirdEye) {
-                    sendCustomMessage("younite.pick.request", {
-                        requestId: `osmrouteoverlay_${base}`,
-                        intent: "osmRouteOverlayMarker",
-                        ndcX,
-                        ndcY,
-                        allowNavigation: true,
-                    });
-                } else if (navTourStep === 'interact') {
-                    // Saga clickable only — block ground navigation on misclick.
-                    sendCustomMessage("younite.pick.request", {
-                        requestId: `pc_${base}`,
-                        intent: "pointClick",
-                        ndcX,
-                        ndcY,
-                        allowNavigation: false,
-                    });
-                } else if (isBirdEye) {
-                    if (birdEyeRouteActive) {
-                        return;
-                    }
-                    sendCustomMessage("younite.pick.request", {
-                        requestId: `bep_${base}`,
-                        intent: "birdEyePin",
-                        ndcX,
-                        ndcY,
-                    });
-                } else {
-                    sendCustomMessage("younite.pick.request", {
-                        requestId: `pc_${base}`,
-                        intent: "pointClick",
-                        ndcX,
-                        ndcY,
-                        allowNavigation: pointClickEnabled,
-                    });
-                }
+                dispatchStreamPickAtNdc(
+                    {
+                        sendCustomMessage,
+                        nextClickPlacesMarker,
+                        nextClickPlacesIncident,
+                        nextClickPlacesCamera,
+                        incidentSizePreset,
+                        incidentShape,
+                        onMarkerClickConsumed,
+                        onIncidentClickConsumed,
+                        onCameraClickConsumed,
+                        pointClickEnabled,
+                        osmNavigateActive,
+                        osmRouteOverlayActive,
+                        isBirdEye,
+                        birdEyeRouteActive,
+                        activeFixedCamera,
+                        usdEditIntent,
+                        copyLocationCoordinatesIntent,
+                        navTourStep: navTourStep ?? null,
+                    },
+                    ndcX,
+                    ndcY,
+                );
             } catch (error) {
                 console.warn('Failed to send pick request:', error);
             }
@@ -450,5 +492,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         navTourStep,
         onNavTourLookDrag,
         onNavTourLookEnd,
+        immersiveMediaOverlayOpen,
+        pointerGesturesDisabled,
     ]);
 }

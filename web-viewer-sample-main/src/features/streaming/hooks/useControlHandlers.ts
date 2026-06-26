@@ -79,6 +79,7 @@ export interface NearestIconInfo {
 
 export function useControlHandlers() {
     const [controlMode, setControlMode] = useState<ControlMode>('pointClick');
+    const [accessibleStreamPointerEnabled, setAccessibleStreamPointerEnabled] = useState(false);
     const [markerPlacementEnabled, setMarkerPlacementEnabled] = useState(false);
     const [nextClickPlacesMarker, setNextClickPlacesMarker] = useState(false);
     const [incidentPlacementEnabled, setIncidentPlacementEnabled] = useState(false);
@@ -207,7 +208,29 @@ export function useControlHandlers() {
         } else if (mode === 'joystick') {
             try { sendMessage('navigationStateSet', { movementMode: 'mobileJoystick', navigationEnabled: true, drawPath: false, autoMove: false, routeId: 'player' }); } catch {}
         }
+        if (mode !== 'pointClick') {
+            setAccessibleStreamPointerEnabled(false);
+        }
         console.log(`Control mode: ${prevMode} -> ${mode}`);
+    }, [controlMode]);
+
+    const handleAccessibleStreamPointerToggle = useCallback(() => {
+        setAccessibleStreamPointerEnabled((prev) => {
+            const next = !prev;
+            if (next && controlMode !== 'pointClick') {
+                setControlMode('pointClick');
+                try {
+                    sendMessage('navigationStateSet', {
+                        movementMode: 'pointClick',
+                        navigationEnabled: true,
+                        drawPath: false,
+                        autoMove: true,
+                        routeId: 'player',
+                    });
+                } catch {}
+            }
+            return next;
+        });
     }, [controlMode]);
 
     const handleMarkerPlacementToggle = useCallback(() => {
@@ -584,6 +607,9 @@ export function useControlHandlers() {
     return {
         // State
         controlMode,
+        accessibleStreamPointerEnabled,
+        setAccessibleStreamPointerEnabled,
+        handleAccessibleStreamPointerToggle,
         markerPlacementEnabled, nextClickPlacesMarker,
         incidentPlacementEnabled, nextClickPlacesIncident,
         incidentSizePreset, setIncidentSizePreset,

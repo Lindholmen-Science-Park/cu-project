@@ -7,9 +7,8 @@ import searchChipQuietPng from './search-suggestion-icons/search-chip-quiet.png'
 /** POI bookmarks — written by CU bookmarks feature (`{ version, bookmarks }`). */
 export const CU_BOOKMARKS_STORAGE_KEY = 'goteverse.cu.bookmarks.v1';
 
-/** URL query keys for shared settings deep links. */
-export const SETTINGS_BUNDLE_QUERY_VERSION = 'gv';
-export const SETTINGS_BUNDLE_QUERY_PAYLOAD = 'cfg';
+/** URL query key for anonymous AWS share links. */
+export const SETTINGS_SHARE_QUERY_PARAM = 'share';
 export const MINUTES_PER_DAY = 24 * 60;
 export const DEFAULT_TIME_OF_DAY_MINUTES = 12 * 60;
 export const CU_SLIDER_MIN_MINUTES = 8 * 60;   // 08:00

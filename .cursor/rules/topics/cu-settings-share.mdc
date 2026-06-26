@@ -1,80 +1,76 @@
 ---
-description: CU settings export/import share links — settingsBundle service, URL ?gv=1&cfg=, ExportSettingsModal, ImportSettingsDialog, bookmark merge on accept
+description: CU settings export/import share links — AWS anonymous share API, ?share= id, ExportShareModal, ImportSettingsDialog, bookmark merge on accept
 status: stable
 ---
 
 # CU settings share (export / import)
 
-Share CU **UI prefs**, optional **3D world** snapshot, and optional **bookmarks** via a URL query payload (no backend). Link **expiry** is `expiresAt` (Unix ms) inside the bundle, set from the export dropdown (24h / 7d / 30d).
+Share CU **UI prefs**, optional **3D world** snapshot, and optional **bookmarks** (including preview thumbnails) via **anonymous AWS share links**. Each export creates a new immutable snapshot in DynamoDB; the link contains only `?share=<id>`. Expiry is enforced by the API and DynamoDB TTL (24h / 7d / 30d from the export dropdown).
 
 ## Module layout
 
 | Area | Path |
 |------|------|
-| **Bundle service** | `web-viewer-sample-main/src/services/settingsBundle/` (`types`, `collect`, `apply`, `mergeUiPrefsFromBundle`, `encode`, `bookmarksImport`) |
-| **UI prefs blob** | `web-viewer-sample-main/src/services/userPrefs/` (`userPrefsStorage.ts`, `userPrefsDom.ts`) — see `cu-ui-prefs.mdc` |
-| **UI prefs context** | `features/streaming/contexts/CuUiPrefsContext.tsx` (`useCuUiPrefs`) |
-| **Constants** | `SETTINGS_BUNDLE_QUERY_VERSION`, `SETTINGS_BUNDLE_QUERY_PAYLOAD` in `features/cu/constants.ts` |
-| **Export UI** | `features/cu/controls/ExportShareModal.tsx` (shared), `ExportSettingsModal.tsx` (settings wrapper), `ExportShareChannelButton.tsx`, `exportShareChannels.ts`, `ExportExpiryDropdown.tsx` |
+| **Bundle service** | `web-viewer-sample-main/src/services/settingsBundle/` (`types`, `collect`, `apply`, `mergeUiPrefsFromBundle`, `bookmarksImport`, `expiry`) |
+| **Share API** | `shareApi.ts`, `shareConfig.ts`, `shareUrl.ts` |
+| **UI prefs blob** | `web-viewer-sample-main/src/services/userPrefs/` — see `cu-ui-prefs.mdc` |
+| **UI prefs context** | `features/streaming/contexts/CuUiPrefsContext.tsx` |
+| **Constants** | `SETTINGS_SHARE_QUERY_PARAM` (`share`) in `features/cu/constants.ts` |
+| **Export UI** | `features/cu/controls/ExportShareModal.tsx`, `ExportShareChannelButton.tsx`, `exportShareChannels.ts`, `ExportExpiryDropdown.tsx` |
 | **Import UI** | `features/cu/controls/ImportSettingsDialog.tsx` |
-| **Settings shell** | `features/cu/controls/SettingsPanel.tsx` (tabs General / 3D world, export footer CTA, opens export modal as sibling — `inert` on settings while export open) |
-| **Orchestration** | `features/streaming/contexts/AppUIContext.tsx` (peek URL, accept/decline, bookmark snapshot ref) |
+| **Orchestration** | `features/streaming/contexts/AppUIContext.tsx` (async fetch, accept/decline, bookmark snapshot ref) |
+
+## Environment (Vite, repo-root `.env`)
+
+| Variable | Purpose |
+|----------|---------|
+| `VITE_SHARE_API_ENDPOINT` | `POST /shares`, `GET /shares/{shareId}` |
+| `VITE_SHARE_PUBLIC_BASE_URL` | Root URL embedded in copied links (prod: landing page; dev: `http://localhost:5173`) |
+
+See `.env.example`. Values are baked in at `npm run build`.
 
 ## URL format
 
-- `?gv=1&cfg=<base64url(JSON SettingsBundleV1)>`
-- Encode/decode: `encodeSettingsBundleToPayload` / `decodeSettingsBundleFromPayload`
-- On accept or decline: `stripSettingsBundleParamsFromWindowUrl()`
+- **Export link:** `{VITE_SHARE_PUBLIC_BASE_URL}/?share=<shareId>`
+- **Import:** viewer reads `share` from its own URL → `GET /shares/{shareId}` → import dialog
+- **Production:** landing page must preserve `share=` when redirecting to the viewer
+- On accept or decline: `stripShareParamFromWindowUrl()` removes `?share=`
+
+## Export flow
+
+1. User opens `ExportShareModal` (Settings or Bookmarks panel).
+2. `collectSettingsBundle()` snapshots local prefs, optional world, optional bookmarks (full entries incl. `thumbnailJpeg`).
+3. `createAnonymousShare(bundle, expiry)` → `POST /shares` → new id every time (never updates an existing share).
+4. Copied link uses `buildAnonymousShareUrl(shareId)`.
 
 ## Bundle contents (`SettingsBundleV1`)
 
 - `v: 1`
-- UI: `language`, `theme`, `textSizePct`, narration toggles, env/sfx volume toggles, plus media prefs `captionSizeIndex`, `playbackSpeedIndex`, `mediaMuted`, `mediaCaptionsOn`, and `onboardingCompleted` (from `goteverse.cu.userPrefs.v1`; videobook autoplay **not** exported)
-- `world`: time of day, camera height, navmesh mode, people visibility (applied after Kit ready via `pendingWorldAfterImport`; **not** stored in `localStorage`)
-- `bookmarks` (optional): full `goteverse.cu.bookmarks.v1` document when export checkbox checked
-- `expiresAt` (optional): Unix ms; after this instant `peekSettingsBundleFromUrl` returns null (no import dialog — page loads normally; `?gv=&cfg=` stripped from the address bar when opened on current page)
+- UI: language, theme, text size, narration/media prefs, `onboardingCompleted` (from `goteverse.cu.userPrefs.v1`)
+- `world`: time of day, camera height, navmesh mode, people visibility (applied after Kit ready via `pendingWorldAfterImport`; not in `localStorage`)
+- `bookmarks` (optional): full `goteverse.cu.bookmarks.v1` document including `thumbnailJpeg` when present
 
 ## Bookmarks in share links
 
-- **Export** (`collect.ts`): `loadBookmarks()` → strip `thumbnailJpeg` (keeps URL short) → embed in bundle when `includeBookmarks`.
-- **Settings export checkbox**: `Include bookmarks` — default **unchecked**; disabled when list empty (`useBookmarks()`).
-- **Bookmarks export** (`ExportShareModal variant="bookmarks"`): bookmarks always included; optional **Include settings** via `includeSettings` in `collect.ts`.
-- **Accept** (`mergeImportedBookmarks`): upsert by `id`; imported row wins on id collision; other local ids kept.
-- **Decline** (`removeLinkOnlyBookmarks`): remove ids present in link but **not** in snapshot taken when import dialog opens (`snapshotBookmarkIds()` in `AppUIContext`). Does not wipe unrelated local bookmarks.
-- New saves always get `crypto.randomUUID()` — id collision across users is negligible.
-
-Bookmarks panel footer opens the same `ExportShareModal` with `variant="bookmarks"`.
-
-## Share channels (export modal)
-
-| Channel | Mechanism |
-|---------|-----------|
-| Text message | `sms:?body=` via hidden `<a>` click (not `window.open`) |
-| WhatsApp | `https://wa.me/?text=` new tab |
-| Email | `mailto:?subject=&body=` via `<a>` click |
-| Messenger | `facebook.com/dialog/send?link=` (link only) |
-| Copy link | `navigator.clipboard` + `aria-live` status |
+- **Export:** all saved bookmarks when included; thumbnails stored in AWS bundle as base64 data URLs.
+- **Settings export:** optional “Include bookmarks” (default off).
+- **Bookmarks export:** bookmarks always included; optional “Include settings”.
+- **Accept:** `mergeImportedBookmarks` — upsert by `id`; imported row wins on collision.
+- **Decline:** `removeLinkOnlyBookmarks` — drops ids from this link that were not local before open.
 
 ## Import dialog
 
-- Shown when `peekSettingsBundleFromUrl` succeeds (`CuViewLayer` → `ImportSettingsDialog`).
-- **Accept**: `CuUiPrefsContext.applyFromBundle` + `AppUIContext.syncOnboardingFromStoredPrefs` (reconcile phase 1/2 visibility from imported prefs); world via `pendingWorldAfterImport`.
-- **Decline**: `CuUiPrefsContext.rehydrateFromStorage()` (keep saved `goteverse.cu.userPrefs.v1` — no factory reset) + `removeLinkOnlyBookmarks`; Kit world left unchanged (world state sync / current session). Onboarding follows stored prefs (`onboardingCompleted` / `languageEverConfirmed`).
-- `aria-describedby` includes `settings.import.bookmarksImportNote` when bundle has `bookmarks`.
-
-## WCAG
-
-Follow `wcag-accessibility.mdc`: `useModalAccessibility`, stacked export modal (`inert` + disabled settings trap), listbox expiry dropdown, `role="status"` on copy, 44px checkbox row, tablist arrow keys on settings pills, `.sr-only` hints (bookmarks/thumbnails).
+- Shown when `fetchAnonymousShare` returns a valid bundle (`CuViewLayer` → `ImportSettingsDialog`).
+- **Expired / unknown id:** no dialog; local prefs unchanged; `share` stripped from URL (dedicated expired UI deferred — design TBD).
+- **Accept:** `CuUiPrefsContext.applyFromBundle` + world via `pendingWorldAfterImport`.
+- **Decline:** `rehydrateFromStorage()` + `removeLinkOnlyBookmarks`.
+- Blocks onboarding / nav tour while `settingsImportBundle != null` or `settingsImportResolving`.
 
 ## Deferred
 
-- Server-side revocation / signed payloads (client `expiresAt` is not tamper-proof)
-- Thumbnail transfer (needs upload API or accept very long URLs)
-- `navigator.share` native row (not in UI)
+- Expired-link UI (design pending)
+- `navigator.share` native row
 
 ## Related topics
 
-- `cu-ui-prefs.mdc` — `goteverse.cu.userPrefs.v1`, context API, language/onboarding rules
-- `bookmarks.mdc` — save/browse/reorder; share via settings bundle
-- `wcag-accessibility.mdc`, `localization.mdc`
-- `world-state-sync.mdc` — world fields after import
+- `cu-ui-prefs.mdc`, `bookmarks.mdc`, `wcag-accessibility.mdc`, `world-state-sync.mdc`

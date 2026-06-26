@@ -35,6 +35,7 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 | Events 1.0 / stage subscription | `events-api.mdc` |
 | Add Kit extension (dev vs prod) | `streaming-profiles.mdc` |
 | WCAG / CU accessibility | `wcag-accessibility.mdc` |
+| Keyboard pointer on stream (dev) | `accessible-stream-pointer.mdc` |
 | Nucleus pull / missing assets | `nucleus-integration.mdc` |
 | City tile / EPSG:5845 | `geo-coordinates-hub.mdc` → `city-tile-georeferencing.mdc` |
 | Foyer/arena ambient bleed / silence | `ambient-zone-beds.mdc` |
@@ -95,10 +96,12 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 
 - PhysX CCT movement → `cct-movement.mdc`
 - Touch/drag look → `touch-look.mdc`
+- Accessible keyboard pointer on stream (dev) → `accessible-stream-pointer.mdc`
 - POI teleportation → `poi-teleport.mdc`
 - Add new NPC avatar → `avatar-blender-wrapper.mdc`
 - Saga avatar asset → `avatar-saga-asset.mdc`
-- Oliv NPC avatar *(reference)* → `avatar-oliv-asset.mdc`
+- Oliv NPC avatar *(reference — counter spawn, greeting-only)* → `avatar-oliv-asset.mdc`
+- Vera / greeting-only NPCs → `interactions-avatars.mdc` (no separate asset topic yet)
 - Avatar skeletal animation → `avatar-animation.mdc` *(roadmap)*
 
 ## Interactions & Content
@@ -143,6 +146,7 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 - React contexts → `react-contexts.mdc`
 - Localization → `localization.mdc`
 - WCAG accessibility → `wcag-accessibility.mdc`
+- Accessible keyboard pointer (dev) → `accessible-stream-pointer.mdc`
 - Kit SDK update → `kit-sdk-update.mdc`
 - Platform restrictions → `platform-restrictions.mdc`
 - Nucleus integration → `nucleus-integration.mdc`

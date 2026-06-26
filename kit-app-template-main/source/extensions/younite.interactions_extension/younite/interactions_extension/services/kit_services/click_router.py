@@ -149,6 +149,15 @@ class ClickRouter:
             pass
         return None
 
+    @staticmethod
+    def _actions_include_chat_open(actions: List[Dict[str, Any]]) -> bool:
+        for action in actions or []:
+            if not isinstance(action, dict):
+                continue
+            if str(action.get("action") or "") == "avatarChat.open":
+                return True
+        return False
+
     # ------------------------------------------------------------------
     # Clickable execution
     # ------------------------------------------------------------------
@@ -166,11 +175,10 @@ class ClickRouter:
 
         is_npc = str(clickable.get("interactionType") or "") == "npc"
 
-        # NPCs: keep the marker hidden; icons / others: keep it shown.
+        # NPC tetrahedra: hidden per-prim when chat opens (web → npcMarkers.hide).
+        # Non-NPC clicks restore all markers after a prior global hide (icons / overlays).
         try:
-            if is_npc:
-                self._marker.hide()
-            else:
+            if not is_npc:
                 self._marker.show()
         except Exception:
             pass
@@ -208,6 +216,14 @@ class ClickRouter:
                                 yaw_offset_deg=face_yaw_offset_deg,
                             )
                     self._actions.execute_onclick(interactable_id=iid, actions=acts)
+                    if not ClickRouter._actions_include_chat_open(acts):
+                        try:
+                            if npc_prim_for_arrival:
+                                self._marker.show_for_prim(npc_prim_for_arrival)
+                            else:
+                                self._marker.show()
+                        except Exception:
+                            pass
 
                 if self._approach.request(
                     target_pos=target_world,

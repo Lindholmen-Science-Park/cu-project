@@ -18,7 +18,8 @@
     "on": "ON",
     "listen": "Écouter",
     "stopListening": "Arrêter l'écoute",
-    "mediaSeekPosition": "{{current}} sur {{total}}"
+    "mediaSeekPosition": "{{current}} sur {{total}}",
+    "labelInName": "{{visible}}, {{name}}"
   },
   "onboarding": {
     "ariaLabel": "Introduction de bienvenue",
@@ -28,6 +29,7 @@
     "languagePrompt": "Quelle langue préférez-vous ?",
     "howDoINavigate": "Comment naviguer ?",
     "takeWelcomeTour": "Faire la visite de bienvenue",
+    "takeWelcomeTourComingSoon": "Visite de bienvenue, bientôt disponible",
     "sagaWelcomeAriaLabel": "Options de bienvenue avec Saga",
     "sagaWelcomeCtaGroup": "Actions d'accueil rapides",
     "sagaGreeting": "Bienvenue à Scandinavium. Cliquez sur moi si vous avez besoin d'aide !",
@@ -63,13 +65,12 @@
       "title": "Exporter les paramètres",
       "description": "Exportez vos paramètres et favoris vers un autre appareil.",
       "includeBookmarks": "Inclure les favoris",
-      "includeBookmarksHint": "{{count}} lieux enregistrés seront inclus. Les aperçus sont omis pour garder le lien court.",
+      "includeBookmarksHint": "{{count}} lieux enregistrés seront inclus, avec aperçu lorsqu'il est disponible.",
       "includeBookmarksEmpty": "Aucun favori enregistré. Enregistrez des lieux sur la carte pour les inclure dans un lien.",
       "linkExpireLabel": "Le lien expirera après",
       "expiry24h": "24 heures",
       "expiry7d": "7 jours",
       "expiry30d": "30 jours",
-      "expiryComingSoon": "Les liens avec expiration seront disponibles dans une prochaine mise à jour.",
       "shareVia": "Partager via…",
       "shareSms": "SMS",
       "shareEmail": "E-mail",
@@ -78,15 +79,17 @@
       "copyLink": "Copier le lien",
       "copied": "Lien copié",
       "copyFailed": "Impossible de copier le lien",
+      "shareCreating": "Création du lien de partage…",
+      "shareFailed": "Impossible de créer le lien de partage. Réessayez.",
       "shareTitle": "Paramètres Goteverse",
       "shareText": "Ouvrez ce lien pour appliquer mes paramètres Goteverse :"
     },
     "import": {
-      "title": "Modifier les paramètres",
-      "description": "Souhaitez-vous remplacer vos paramètres actuels par ceux partagés avec vous ?",
-      "accept": "Utiliser les nouveaux paramètres",
-      "decline": "Garder mes paramètres",
-      "bookmarksImportNote": "Ce lien peut inclure des lieux enregistrés sans aperçu. En acceptant, ils sont ajoutés ou mis à jour et vos favoris sont conservés. Si vous gardez vos paramètres, seuls les lieux de ce lien que vous n'aviez pas enregistrés avant de l'ouvrir sont retirés."
+      "title": "Votre lien contient des données",
+      "description": "Voulez-vous remplacer vos données actuelles par les données partagées ?",
+      "accept": "Oui, remplacer",
+      "decline": "Non, garder les données actuelles",
+      "bookmarksImportNote": "Ce lien peut inclure des lieux enregistrés. En acceptant, ils sont ajoutés ou mis à jour et vos favoris sont conservés. Si vous gardez vos paramètres, seuls les lieux de ce lien que vous n'aviez pas enregistrés avant de l'ouvrir sont retirés."
     },
     "visualSettings": "Paramètres visuels",
     "audioSettings": "Paramètres audio",
@@ -137,6 +140,7 @@
   },
   "controls": {
     "openControls": "Ouvrir les contrôles",
+    "appChromeNav": "Barre d'outils du viewer",
     "peopleGroups": "Personnes / Groupes",
     "controls": "Contrôles",
     "quickActions": "Actions rapides",
@@ -457,6 +461,9 @@
     "avatar_oliv": {
       "greeting": "Bonjour ! Ravi de vous voir ici."
     },
+    "avatar_vera": {
+      "greeting": "Bonjour ! Ravi de vous voir ici."
+    },
     "icon_ipad": {
       "title": "Arrivée & Sécurité",
       "chapter_queues": "Files d'attente",
@@ -734,5 +741,14 @@
     "elevatorSectionR": "Ascenseur section R",
     "sectionR.floor1": "Section R — Étage 1",
     "sectionR.floor2": "Section R — Étage 2"
+  },
+  "accessibleStreamPointer": {
+    "ariaLabel": "Pointeur clavier sur le flux",
+    "instructions": "Les flèches déplacent le curseur. Entrée ou Espace active un clic. Maintenez Ctrl ou appuyez sur L pour le mode regard, puis utilisez les flèches pour tourner la caméra.",
+    "hintCursorMode": "Flèches : déplacer le curseur · Entrée/Espace : cliquer · Ctrl ou L : mode regard",
+    "hintLookMode": "Mode regard — les flèches tournent la caméra · L pour quitter le mode regard",
+    "enabled": "Pointeur clavier actif",
+    "lookModeOn": "Mode regard activé",
+    "pickSent": "Clic envoyé"
   }
 }

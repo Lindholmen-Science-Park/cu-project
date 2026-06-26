@@ -11,7 +11,7 @@ import { SETTINGS_LANGUAGES } from '../../cu/constants';
 import type { SettingsLanguageId } from '../../cu/types';
 import { aiLanguageFor } from '../../../services/aiLanguage';
 import { sendMessage } from '../messaging';
-import { peekSettingsBundleFromUrl } from '../../../services/settingsBundle';
+import { shouldDeferCuPrefsHydration } from '../../../services/settingsBundle';
 import type { SettingsBundleV1 } from '../../../services/settingsBundle';
 import { BOOKMARKS_CHANGED_EVENT, type BookmarkStorageFile } from '../../cu/bookmarks/bookmarkTypes';
 import { mergeImportedBookmarks } from '../../../services/settingsBundle/bookmarksImport';
@@ -116,7 +116,7 @@ export function CuUiPrefsProvider({ children }: { children: React.ReactNode }) {
 
     useLayoutEffect(() => {
         if (typeof window === 'undefined') return;
-        if (peekSettingsBundleFromUrl(window.location.href) != null) return;
+        if (shouldDeferCuPrefsHydration(window.location.href)) return;
         applyStoredPrefsToRuntime(readUserPrefs());
         // eslint-disable-next-line react-hooks/exhaustive-deps -- one-time hydration on mount unless import link defers
     }, []);

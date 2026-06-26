@@ -9,6 +9,7 @@ NPC_KIT_ONLY_KEYS = frozenset({
     "spawnPointPrimName",
     "skipNpcSpawn",
     "npcSpawnForwardLocalZ",
+    "npcSpawnFixedWorldFacing",
     "facePlayerYawOffsetDeg",
     "avatarMountRotateYDeg",
 })

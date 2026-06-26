@@ -40,6 +40,7 @@ const SagaWelcomeOnboarding: React.FC = () => {
                     className="saga-welcome-onboarding__cta saga-welcome-onboarding__cta--placeholder"
                     disabled
                     aria-disabled="true"
+                    aria-label={t('onboarding.takeWelcomeTourComingSoon')}
                 >
                     <img
                         className="saga-welcome-onboarding__cta-icon"

@@ -83,6 +83,9 @@ class _InteractionEventHandler:
     def _on_scene_loaded_retry_config(self, _evt=None) -> None:
         # Late-connect / scene-ready retry only — skip if config already applied
         # (stage_core and ui.ready both dispatch scene.loaded more than once).
+        # scene.loaded is the milestone Hydra has populated the scene, so it
+        # also releases the coin distance cull (armed after a short settle).
+        self._coin_cull_scene_ready = True
         try:
             self._try_reload_config(force=False)
         except Exception:
@@ -104,15 +107,25 @@ class _InteractionEventHandler:
     def _on_interaction_boxes_toggle(self, evt) -> None:
         self._enabled_range = bool(self._payload(evt).get("enabled", False))
 
-    def _on_markers_hide(self, _evt) -> None:
+    def _on_markers_hide(self, evt) -> None:
+        payload = self._payload(evt)
+        prim_path = str(payload.get("primPath") or "").strip()
         try:
-            self._marker_service.hide()
+            if prim_path:
+                self._marker_service.hide_for_prim(prim_path)
+            else:
+                self._marker_service.hide()
         except Exception:
             pass
 
-    def _on_markers_show(self, _evt) -> None:
+    def _on_markers_show(self, evt) -> None:
+        payload = self._payload(evt)
+        prim_path = str(payload.get("primPath") or "").strip()
         try:
-            self._marker_service.show()
+            if prim_path:
+                self._marker_service.show_for_prim(prim_path)
+            else:
+                self._marker_service.show()
         except Exception:
             pass
 
@@ -202,6 +215,12 @@ class _InteractionEventHandler:
         self._icon_registry = {}
         self._nearest_npc.reset()
         self._nearest_icon.reset()
+        # New stage → wait for its scene.loaded before culling coins again.
+        self._coin_cull_scene_ready = False
+        try:
+            self._disarm_coin_cull()
+        except Exception:
+            pass
         self._projectables_loop.reset()
         self._config_loader.reset()
         print("[interactions] Stage opened - all state cleared, config will reload")

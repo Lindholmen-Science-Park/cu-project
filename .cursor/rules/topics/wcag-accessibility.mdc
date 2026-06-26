@@ -42,13 +42,20 @@ Run through this **before** writing the code, not after:
 | Combobox / listbox dropdown (keyboard nav, roving tabindex, click-away) | `features/cu/controls/LanguageDropdown.tsx`, `EventDropdown.tsx`, `seat-navigate/components/SeatChoiceDropdown.tsx` |
 | Seat route errors + suggestions (3.3.1 / 3.3.3 / 4.1.3) | `SeatFormBody.tsx` — visible `#cu-seat-form-error` (engineering i18n; may not match current nav — product left as-is). Dropdowns only list valid seats. `.sr-only` `seat.formInstructions` only. |
 | POI / restroom / quiet-zone / directions route failures (4.1.3 / 3.3.x) | **Evaluated Partial** — interim only: `RouteErrorAlert.tsx` (`.sr-only`), `navRouteErrorMessages.ts`, `routeErrorByRouteId`; list rows `.sr-only` + `aria-describedby`. **Do not add visible error UI** until design supplies per-case copy; then replace sr-only with approved strings. |
-| Language card + combobox (phase 1 onboarding) | `features/cu/overlays/onboarding/OnboardingOverlay.tsx` + `LanguageDropdown.tsx` |
+| Language card + combobox (phase 1 onboarding) | `OnboardingOverlay.tsx` — `role="dialog"`, `useModalAccessibility`, `useCuModalBackgroundInert` + `LanguageDropdown.tsx` |
+| Nav tour bottom sheet | `NavTourOverlay.tsx` — `useModalAccessibility` only (**never** `useCuModalBackgroundInert` on tour — breaks `#remote-video` drag); overlay `pointer-events: none`; move hotspot 44px; step `aria-live` |
+| Saga welcome disabled CTA | `SagaWelcomeOnboarding.tsx` — visible `takeWelcomeTour`; `aria-label` = `takeWelcomeTourComingSoon` |
+| Bookmarks panel Escape stack | `BookmarksPanel.tsx` — export → edit → sheet → reorder → **`onClose()`** on main view |
+| Venue map + bookmark POI sheets | `VenueMapPoiSheet.tsx`, `BookmarkDetailSheet.tsx` — backdrop dismiss `<button>`, `useModalAccessibility` |
 | Tabbed settings panel (all tabs in Tab order; Arrow Left/Right optional) | `features/cu/controls/SettingsPanel.tsx` |
 | Stacked modal: foreground sheet + `inert` background | `useSeatSheetForeground` + `inert` on Controls menu / Settings / People when Find my seat sheet is open (`SeatNavigateWidget`, `ControlsMenu.tsx`, etc.) |
+| Find my seat sheet Escape | `SeatNavigateWidget.tsx` — capture-phase `keydown` on `Escape` → `requestClose()`; skips when a seat dropdown listbox is open (`aria-expanded="true"`); `stopImmediatePropagation()` so background panels do not also close |
 | Modal: focus restore + Tab trap | `useModalAccessibility` in `features/streaming/hooks/useModalAccessibility.ts` (wraps `useFocusRestore` + `useFocusTrap`) — Settings/People/Controls menu, PoiInfoCard, videobook overlays, restroom/quiet-zone/map-marker sheets, directions panel, seat dock |
 | Focus trap only (no restore) | `useFocusTrap` in `features/streaming/hooks/useFocusTrap.ts` — **only wraps Tab when focus is already inside the container** (never pull focus in from behind) |
 | Immersive chrome while keyboard-focused | `useControlsAutoHide` in `features/streaming/hooks/useControlsAutoHide.ts` |
-| Focus-not-obscured scroll margin | `:focus-visible { scroll-margin: 8px; }` in `src/app/index.css` (WCAG 2.4.11) |
+| Focus-not-obscured scroll margin | `:focus-visible { scroll-margin: … }` in `src/app/index.css` (WCAG 2.4.11) |
+| Focus vs selection (fill vs ring) | See **§9** — dropdowns `--selected` (fill) vs `--active`/`:focus-visible` (ring); tabs/chips/toggles use fill or underline for value state, outline for focus only |
+| Label in Name (2.5.3) | `common.labelInName` — visible word(s) first, then action/context; see **§10** |
 | Async status / toast announcements | `role="status"` + `aria-live="polite"` — `TriggerZoneToast`, `ControlsMenu` AI bubble, `AvatarChatOverlay` typing, loading overlays |
 | Slider with `aria-valuetext` | `features/cu/controls/SettingsPanel.tsx` (text size, environment volume) |
 | Push-to-talk + click-to-toggle voice button | `features/cu/hooks/useVoiceSearch.ts` |
@@ -60,10 +67,30 @@ Run through this **before** writing the code, not after:
 | Interaction overlay cards | `InteractionBoxesOverlay.tsx` — map pins `aria-label`; clickable speech bubbles `aria-label`; video trigger labeled; TTS speaker `aria-pressed` |
 | Flat video modal player | `VideoPlayerOverlay.tsx` — `role="dialog"`; play/pause via `aria-label` only (not `aria-pressed`); seek `aria-valuetext` |
 | TTS "Listen" button with `aria-pressed` | `streaming/overlays/avatarChat/AvatarChatOverlay.tsx`, `npcBubble/NpcBubbleOverlay.tsx` |
-| In-chat language switch (listbox + Yes/No confirm, `aria-pressed` on selected Yes) | `AvatarChatOverlay.tsx` + `LanguageDropdown.tsx` (`variant="chat"`) — confirm labels pinned via `getFixedT(languageSwitchConfirmLang)` |
+| In-chat language switch — picker (`LanguageDropdown`) or Yes/No confirm (`aria-pressed` on selected Yes) | `AvatarChatOverlay.tsx` + `LanguageDropdown.tsx` (`variant="chat"`) — picker: immediate switch on selection; confirm: Yes/No labels pinned via `getFixedT(languageSwitchConfirmLang)` from API `action_payload.from` |
 | Avatar chat status announcements (`aria-live="polite"`) | `AvatarChatOverlay.tsx` — `.sr-only` `role="status"`; announces new assistant messages + typing (WCAG 4.1.3) |
 | Loading status with `aria-live="polite"` + `sr-only` text | `app/App.tsx` |
 | Document `<html lang>` and `<title>` synced to i18n | `i18n/index.ts` |
+| CU persistent chrome landmark | `CUControls.tsx` — `<nav class="cu-controls-chrome-nav" aria-label={t('controls.appChromeNav')}>` wraps hamburger / people / view toggle only; modals stay **outside** the nav |
+| Named `role="region"` blocks | See **Region registry** below — each region must have a unique `aria-labelledby` (or `aria-label`) |
+
+### Region registry (CU + shared sheets)
+
+Use this when adding a new `role="region"`. Prefer `aria-labelledby` pointing at a visible heading; keep ids unique per mount.
+
+| Location | Element / id | Label source |
+|----------|----------------|--------------|
+| `StreamOnlyWindow.tsx` | `<main id="main-content">` | `aria-label={t('app.mainLandmark')}` |
+| `ControlsMenu.tsx` | `.cu-controls-search-panel` | `#cu-controls-search-panel-heading` |
+| `SettingsPanel.tsx` | `#cu-settings-about-content` | `#cu-settings-grp-about` |
+| `PoiInfoCard.tsx` | `.cu-poi-info-card__sheet` | `#cu-poi-info-card-title` (dialog root uses same id) |
+| `RestroomWidget.tsx` | route detail sheet | `#cu-restroom-sheet-title` |
+| `QuietZoneWidget.tsx` | route detail sheet | `#cu-quiet-sheet-title` |
+| `MapMarkerPoiSheet.tsx` | bird-eye POI sheet | `#cu-map-marker-sheet-title` |
+| `CameraDataTimelineBar.tsx` | dev timeline panel | dynamic `aria-label` (not CU) |
+| `CuBottomSheet.tsx` | Find my seat sheet root | `aria-labelledby` on title (dialog, not region) |
+
+POI/bookmark detail sheets use `role="dialog"` on the sheet root (`BookmarkDetailSheet`, `VenueMapPoiSheet`) — not `region`.
 
 ## Foundation in `src/app/index.css`
 
@@ -164,6 +191,122 @@ If your element has `transition: background-color 0.25s ease` and you write a `:
 - Dev WASD may set `tabIndex={0}` and refocus the video in `StreamOnlyWindow` only when `controlMode === 'wasd'`; refocus must **not** run when Tab moves to another control (`relatedTarget` must be empty).
 - When a **foreground bottom sheet** stacks over an still-visible modal (Find my seat over Search), mark the background dialog **`inert`** and disable its focus trap — see `useSeatSheetForeground`.
 
+### 6. `useCuModalBackgroundInert` on stream-interactive overlays breaks pointer input
+
+`useCuModalBackgroundInert` sets `inert` on `#main-div`, which **contains `#remote-video`**. Any overlay that must receive **drag-to-look** or stream clicks (nav tour look/move/interact steps) must **not** call this hook on the tour — use `useModalAccessibility` for Tab/focus only. The nav tour overlay already uses `pointer-events: none` on the full-screen wrapper so drags pass through; `inert` on `#main-div` still blocks them. Reference: `NavTourOverlay.tsx`, pitfall discovered 2026-06-22 (`WCAG_POST_AUDIT_REGRESSION.md`).
+
+### 7. Reflow at 320px (1.4.10)
+
+**Checklist status: Yes** (Jun 2026). Verify at **320×568** and **1280px @ 400% zoom**.
+
+**Implemented**
+- Panels use `max-width: var(--page-max-width-gutter)` (`index.css` — `100vw − 32px`).
+- **Settings → General text size slider:** grid middle column `minmax(0, 1fr)`; range `width: 100%; max-width: 238px; min-width: 0` — `SettingsPanel.css`.
+- **Quick settings / Settings → 3D world sliders:** track columns shrink (`min-width: 0`, `max-width: 230px`) — `PeoplePanel.css`, `SettingsPanel.css`; `@media (max-width: 360px)` tightens icon gaps on World 3D slider rows.
+- **Season / weather rows:** label stacks above icon row at `≤360px`; buttons shrink slightly (`min-width: 44px`) — `PeoplePanel.css`.
+- **Quick settings tick alignment:** ticks live in `.cu-time-slider-track-column` (same width as range, excludes end icons) — `CuTimeOfDaySlider.tsx`, `CuCameraHeightSlider.tsx`, `PeoplePanel.css`.
+
+**Accepted (design TBD)**
+- Time-of-day tick strings (`08h00` …) may crowd/overlap on very narrow widths — **do not** reintroduce compact labels (`08h`) without design sign-off (experiment reverted Jun 2026).
+- Camera-height tick labels may overlap in Quick settings at 320px — left as-is.
+
+**Verified no horizontal clip (Jun 2026 QA)**
+- Quick settings, Settings (General + 3D world), Find my seat bottom sheet at 320×568.
+
+**Valid exceptions (not failures)**
+- WebRTC 3D viewport, bird's-eye map, video / 360° / spatial / videobook canvases — two-dimensional scrolling for those surfaces is allowed under 1.4.10.
+
+### 8. Jun 2026 CU pass (landmarks, sequence, keyboard)
+
+**1.3.1 Info and Relationships (Partial — improved)**
+- `CUControls.tsx`: persistent CU chrome wrapped in `<nav class="cu-controls-chrome-nav" aria-label={t('controls.appChromeNav')}>` (hamburger, people, view toggle only; modals stay outside).
+- `PoiInfoCard.tsx`: sheet `role="region"` uses `aria-labelledby="cu-poi-info-card-title"` (matches visible heading).
+
+**1.3.2 Meaningful Sequence (Partial — largely met in audited CU)**
+- Column DOM order matches visual reading order on major panels; notable exception: search suggestion chips use CSS `order` on decorative icon (`aria-hidden`) — acceptable.
+- 3D stream layer remains separate from HTML panel sequence (expected).
+
+**1.3.6 Identify Purpose (AAA — out of AA scope)**
+- No WAI-Adapt purpose tokens; AA roles/labels/landmarks are in place on audited surfaces.
+
+**2.1.1 Keyboard (Partial — improved)**
+- Find my seat CU sheet: `Escape` closes sheet (see patterns table); open section/row/seat listboxes consume `Escape` first.
+- **Dev spike (Jun 2026):** keyboard pointer on stream — see **`accessible-stream-pointer.mdc`** (virtual cursor, Enter/Space pick, Ctrl/L look; dev Navigation toggle; CU rollout TBD).
+- Full CU keyboard pass across all screens still open — see `WCAG_FURTHER_ROUNDS.md`.
+
+**Code / i18n touched (Jun 2026 reflow + landmarks + 2.5.3)**
+- CSS: `PeoplePanel.css`, `SettingsPanel.css`, `CUControls.css`
+- Components: `CuTimeOfDaySlider.tsx`, `CuCameraHeightSlider.tsx`, `RangeTrackWithIcons` consumers, `SeatNavigateWidget.tsx`, `CUControls.tsx`, `PoiInfoCard.tsx`, `SettingsSwitch.tsx`, `EventDropdown.tsx`, `ControlsMenu.tsx`, `VideoBookPlayer.tsx`, `VideoBookOverlay.tsx`
+- i18n: `controls.appChromeNav`, `common.labelInName` (EN/SV/FR/ES)
+
+**Tracking docs:** `WCAG_FURTHER_ROUNDS.md` (Round D completed), `WCAG_POST_AUDIT_REGRESSION.md` (Jun 2026 entry), checklist CSV rows 1.3.1, 1.3.2, 1.4.10, 2.1.1, 2.4.7, 2.4.11, 2.4.12, 2.5.3.
+
+### 9. Focus vs selection + focus not obscured (2.4.7, 2.4.11, 2.4.12, 1.4.1)
+
+**Checklist status:** **2.4.7 Yes**, **2.4.11 Yes** (AA), **2.4.12 Yes** (AAA — enhanced; Jun 2026 team confirmation).
+
+**AA vs AAA ([2.4.11 Minimum](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html) vs [2.4.12 Enhanced](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-enhanced.html))**
+- **2.4.11 (AA):** at least **some** of the focused control must remain visible (not fully hidden by sticky UI).
+- **2.4.12 (AAA):** **no part** of the focused control may be hidden by author-created content.
+- **Project intent:** focused item stays visible — **scroll to focus**, do **not** auto-hide chrome while a control inside it has focus, keep foreground modals/sheets above obscuring layers.
+
+Two layers — do not conflate **focus** vs **selection**:
+
+| Layer | Meaning | Typical CU visual |
+|-------|---------|-------------------|
+| **Focus** | Keyboard position (Tab / arrows) | **Outline / ring only** — global `:focus-visible` in `index.css` + local 2px purple rings on Settings, dropdowns, chips, seat sheet, etc. |
+| **Selection / pressed** | Current value or mode | **Fill, underline, or sliding pill** — not the focus ring |
+
+**Where we use fill for selection**
+- Dropdown list `--selected` (language, seat section/row/seat, event, export expiry)
+- Settings anchor pills `--active` (General / 3D world)
+- Season / weather `.active` + `aria-pressed`; World 3D icon `--active`
+- Search chips `--pressed`; Controls menu action `--pressed` (lemon)
+- Media mute/CC when on; settings switch sliding segment
+
+**Where selection is not full control fill**
+- Find my seat mode tabs — purple **underline** + text weight
+- Sliders — **thumb position**; toggles — **pill slides** inside track
+- Closed dropdown trigger — shows value as **text in field** (selection visible in list)
+
+**Dropdown keyboard pattern (reference)**
+- Focused, not selected → light tint + **inset ring** (`--active` / `:focus-visible:not(--selected)`)
+- Selected → **dark purple fill** (`--selected`)
+- Selected + focused → fill + **white inset ring** (`--selected:focus-visible`)
+
+**2.4.11 / 2.4.12 — keep focused control visible (scroll, don’t hide)**
+
+| Mechanism | Where | What it does |
+|-----------|--------|----------------|
+| **`scroll-margin` on `:focus-visible`** | `index.css` | Browser scrolls focused control into view with safe-area inset padding |
+| **`scrollIntoView`** | `SettingsPanel.tsx` (anchor sections), `SeatChoiceDropdown.tsx` (active list option `block: 'nearest'`) | Explicit scroll when navigating long panels / open lists |
+| **`scroll-margin-top` on anchor sections** | `SettingsPanel.css` | Section headings not flush under sticky Settings header when jumped-to |
+| **Foreground modals / sheets** | `useModalAccessibility`, bottom sheets | Focus trap in topmost layer — focus not behind another panel |
+| **No hide-while-focused** | `useControlsAutoHide` (360° / spatial / videobook) | Media transport chrome stays visible while focus is inside it |
+| **No author focus suppression** | CU panels generally | Do not `visibility:hidden` / `opacity:0` focused controls; auto-hide CU hamburger row is not tied to focus loss |
+
+**Re-check** when adding sticky footers (e.g. Settings export frost), new bottom sheets, or fixed headers — Tab through and confirm the **entire** focused control remains visible (AAA).
+
+**1.4.1:** selection states pair color with icon, border, underline, label, or `aria-pressed` — not hue alone.
+
+### 10. Label in Name (2.5.3)
+
+**Checklist status: Yes** (Jun 2026). [WCAG 2.5.3](https://www.w3.org/WAI/WCAG21/Understanding/label-in-name.html): when a control has **visible text**, the **accessible name** must **contain** that text (normalized). Prefer the visible word(s) **at the start** of the name for speech/voice control.
+
+**Shared i18n pattern:** `common.labelInName` → `"{{visible}}, {{name}}"` — use whenever `aria-label` extends (not replaces) visible button/chip text.
+
+| Control | Visible | Accessible name |
+|---------|---------|-----------------|
+| Controls menu search | Placeholder `searchPlaceholder` | Same string as `aria-label` |
+| View toggle (chrome) | Explore / Overview | `labelInName(visible, enterExploreView \| enterOverview)` |
+| Theme switch | Dark / Light segment | `labelInName(selected segment, themeAppearance)` |
+| Event dropdown trigger | Label + selected value | `aria-labelledby` on label id **and** value span id |
+| Menu action tiles | Title + subtitle | Existing `*Description` keys (title at start) |
+| Video Book floating chips | Chapters / Player | `labelInName(chaptersLabel, openChapters)` etc. |
+| Icon-only (hamburger, close, mic) | — | Criterion N/A (no visible text label) |
+
+**Do not:** set `aria-label` to a **different** phrase than visible text without including the visible words; hide the only visible label with `aria-hidden` while overriding the name.
+
 ## Localization & TTS cross-references
 
 - **Localization**: `localization.mdc` — i18next setup, EN/SV/FR/ES, AI API en/sv constraint, `aiLanguageFor()` for outgoing AI requests.
@@ -180,6 +323,7 @@ If your element has `transition: background-color 0.25s ease` and you write a `:
 
 - **Spreadsheet:** `kit-app-template-main/source/data/WCAG/Checklist.WCAG2.2(WCAG 2.csv`
 - **Further rounds (open work):** `kit-app-template-main/source/data/WCAG/WCAG_FURTHER_ROUNDS.md`
+- **Post–May 2026 regression (code):** `kit-app-template-main/source/data/WCAG/WCAG_POST_AUDIT_REGRESSION.md`
 ## Related
 
 - See also: `topic-index.mdc`

@@ -1200,11 +1200,13 @@
 
 .cu-settings-slider-rail--text-size {
     display: grid;
-    grid-template-columns: auto 238px auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-rows: auto auto;
     align-items: center;
     column-gap: 10px;
     row-gap: 9px;
+    width: 100%;
+    min-width: 0;
 }
 
 .cu-settings-slider-rail--text-size .cu-settings-slider-icon-a--track-start {
@@ -1224,11 +1226,12 @@
 .cu-settings-slider-rail--text-size .cu-settings-range--text-size {
     grid-column: 2;
     grid-row: 1;
-    width: 238px;
-    min-width: 238px;
+    width: 100%;
+    min-width: 0;
     max-width: 238px;
     height: 6px;
     flex: none;
+    justify-self: stretch;
     border-radius: 3px;
     background: transparent;
 }
@@ -1431,6 +1434,7 @@
     justify-content: center;
     gap: 16px;
     width: 100%;
+    min-width: 0;
     max-width: 326px;
     margin-inline: auto;
     border-radius: 0 0 1px 0;
@@ -1467,9 +1471,9 @@
 .cu-settings-world3d-camera-track-wrap {
     position: relative;
     flex: 1 1 auto;
-    min-width: 230px;
-    width: auto;
-    max-width: none;
+    min-width: 0;
+    width: 100%;
+    max-width: 230px;
     margin: 0;
     padding: 0;
     height: 35px;
@@ -1500,7 +1504,7 @@
 .cu-settings-world3d-camera-track-column > .cu-settings-world3d-camera-track-wrap {
     width: 100%;
     min-width: 0;
-    max-width: none;
+    max-width: 230px;
 }
 
 /* Display: 24px title → toggles; toggle stack uses same 24px between rows */
@@ -1635,6 +1639,7 @@ h3.cu-settings-world3d-card-title,
     justify-content: center;
     gap: 16px;
     width: 100%;
+    min-width: 0;
     max-width: 326px;
     margin-inline: auto;
     border-radius: 0 0 1px 0;
@@ -1681,6 +1686,7 @@ h3.cu-settings-world3d-card-title,
 .cu-settings-world3d-time-track-column.cu-settings-world3d-slider-rail--time-of-day {
     height: auto;
     min-height: 0;
+    min-width: 0;
 }
 
 .cu-settings-world3d-slider-rail--time-of-day .cu-settings-world3d-track-bg,
@@ -1689,9 +1695,9 @@ h3.cu-settings-world3d-card-title,
 }
 
 .cu-settings-world3d-slider-rail--time-of-day {
-    flex: 0 0 230px;
-    width: 230px;
-    min-width: 230px;
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
     max-width: 230px;
     margin: 0;
     padding: 0;
@@ -1700,8 +1706,8 @@ h3.cu-settings-world3d-card-title,
 .cu-settings-world3d-slider-block--time-of-day .cu-settings-world3d-slider-rail--time-of-day {
     flex: 1 1 auto;
     width: auto;
-    min-width: 230px;
-    max-width: none;
+    min-width: 0;
+    max-width: 230px;
 }
 
 .cu-settings-world3d-slider-block--time-of-day .cu-settings-world3d-track-bg,
@@ -2184,3 +2190,14 @@ body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d .cu
     color: #ffffff !important;
 }
 
+/* WCAG 1.4.10 reflow: shrink slider rails on very narrow viewports (~320px) instead of clipping */
+@media (max-width: 360px) {
+    .cu-settings-slider-rail--text-size {
+        column-gap: 6px;
+    }
+
+    .cu-settings-world3d-slider-block--time-of-day,
+    .cu-settings-world3d-camera-slider-rail {
+        gap: 8px;
+    }
+}

@@ -23,6 +23,22 @@ export function settingsLanguageIdForAiLang(
     return undefined;
 }
 
+/** Parsed `action_payload` for `proposed_action: switch_language` with explicit from/to. */
+export interface LanguageSwitchPayload {
+    from: string;
+    to: string;
+}
+
+/** Returns from/to when both are non-empty; otherwise null (open picker flow). */
+export function parseLanguageSwitchPayload(payload: unknown): LanguageSwitchPayload | null {
+    if (!payload || typeof payload !== 'object') return null;
+    const p = payload as Record<string, unknown>;
+    const from = String(p.from ?? '').trim();
+    const to = String(p.to ?? '').trim();
+    if (!from || !to) return null;
+    return { from, to };
+}
+
 /** i18next locale for an AI language code (e.g. action_payload.to), with UI fallback. */
 export function i18nCodeForAiLang(
     aiLang: string | undefined | null,

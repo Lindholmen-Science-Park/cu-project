@@ -18,16 +18,16 @@ import './VideoBookSettingsPanel.css';
  * (`SpatialSoundOverlay`). Every control is bound to `VideoBookSettingsContext` so
  * the choices survive view transitions, panel re-mounts, player close/reopen, and page
  * refresh (`captionSizeIndex`, `playbackSpeedIndex`, `mediaMuted`, `mediaCaptionsOn` in
- * `goteverse.cu.userPrefs.v1`; videobook autoplay stays session-only).
+ * `goteverse.cu.userPrefs.v1`; videobook chapter autoplay is session-only).
  *
  * Cards per Figma:
  *   1. Captions font size — Aa↔Aa range slider, bound to `captionSizeIndex`. Each player
  *      reflects the value via a `data-caption-size` attribute on its caption strip.
  *      **Always rendered** — captions exist on every surface that uses this panel.
- *   2. Playback autoplay  — ON/OFF PillSwitch bound to `autoplayEnabled`; flips the
- *      videobook's "play continuously through every chapter" mode mid-playback.
- *      **Hidden when `showAutoplay={false}`** — 360° videos and spatial sound have no
- *      chapters so the concept doesn't apply.
+     *   2. Playback autoplay  — ON/OFF PillSwitch bound to `autoplayEnabled`; flips the
+     *      videobook's "play continuously through every chapter" mode mid-playback.
+     *      **Hidden when `showAutoplay={false}`** — 360° video and spatial sound always
+     *      start after the intro swipe; that toggle is videobook-only.
  *   3. Playback speed     — slow↔fast range slider bound to `playbackSpeedIndex`; each
  *      player applies it to `HTMLMediaElement.playbackRate`.
  *      **Hidden when `showPlaybackSpeed={false}`** — spatial sound is non-time-scrubbed
@@ -40,8 +40,8 @@ export interface VideoBookSettingsPanelProps {
     onClose: () => void;
     /**
      * Whether to render the "Playback autoplay" card. Defaults to `true` (videobook
-     * usage). Set `false` for surfaces that don't have chapter boundaries to play
-     * continuously through (360° video, spatial sound).
+     * usage). Set `false` for 360° video and spatial sound — they always start after
+     * the intro swipe and do not use chapter-boundary autoplay.
      */
     showAutoplay?: boolean;
     /**
@@ -265,7 +265,7 @@ const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({
                             </h3>
                             <PillSwitch
                                 checked={autoplayEnabled}
-                                onChange={setAutoplayEnabled}
+                                onChange={(next) => setAutoplayEnabled(next, true)}
                                 label={t('videobook.videoSettings.playbackAutoplay')}
                             />
                         </header>

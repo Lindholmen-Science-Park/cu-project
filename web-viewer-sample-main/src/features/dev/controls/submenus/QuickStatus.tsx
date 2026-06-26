@@ -98,6 +98,12 @@ const QuickStatus: React.FC = () => {
                     </span>
                 </div>
             )}
+            {ctrl.accessibleStreamPointerEnabled && (
+                <div className="status-item">
+                    <span className="status-icon">🎯</span>
+                    <span className="status-text">Keyboard pointer ON</span>
+                </div>
+            )}
             <div className="status-item">
                 <span className="status-icon">
                     {controlMode === 'pointClick' ? '🖱️' : controlMode === 'wasd' ? '⌨️' : '🕹️'}

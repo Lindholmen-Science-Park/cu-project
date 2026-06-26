@@ -9,8 +9,12 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    background: rgba(0, 0, 0, 0.6);
+    background: #000;
     animation: v360-fade-in 0.22s ease;
+}
+
+.v360-overlay--intro {
+    background: rgba(0, 0, 0, 0.6);
 }
 
 .v360-overlay--player {
@@ -124,7 +128,7 @@
     max-width: 640px;
 }
 
-/* Bottom helper block — phone gesture + two-line swipe / gyro tip. */
+/* Bottom helper block — phone gesture + two-line swipe / gyro tip (intro phase). */
 .v360-intro-helper {
     position: absolute;
     left: 50%;

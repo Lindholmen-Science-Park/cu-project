@@ -7,7 +7,7 @@ status: stable
 
 **Goal:** drop in a new character with **minimal tweaks** — standard wrapper (`−90° X` + `scale 100`), anchor placement, one `engine.json` entry.
 
-**Reference implementation:** Saga (`Saga.usda` + `Saga/saga_20260611.usd` + `avatar_saga` in `engine.json`).
+**Reference implementation:** Saga (`Saga.usda` + `saga_avatar/saga_avatar.usd` + `avatar_saga` in `engine.json`). Oliv/Vera use the same wrapper pattern with `oliv_avatar/` / `vera_avatar/` collect folders.
 
 **Oliv** (faces −Z, `180° Y` wrapper): `avatar-oliv-asset.mdc` — only if the mesh faces the wrong way after the standard wrapper.
 

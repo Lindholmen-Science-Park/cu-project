@@ -9,18 +9,17 @@ status: stable
 
 ## Where it lives
 
-- **Wrapper**: `kit-app-template-main/source/data/Assets/Avatars/Saga.usda` → payloads `Saga/saga_20260611.usd` (Blender 5.1.2 export, Mixamo rig).
-- **Scene anchor**: `source/data/scenes/sublayers/avatars_layer.usda` → `def Xform "Saga"` (placement only), authored as `translate` + `double3 xformOp:rotateXYZ` + `scale` (same form as `PlayerSpawnPoint_*`; the face-player `RotationService` writes the Y component). **`Saga.usda`** is session-payload’d at runtime when `avatar_saga` loads (`npcConfig.avatarAsset` + `avatarPayloadMount: "AvatarModel"` in `engine.json`), same pattern as Oliv — see `interactions-avatars.mdc`.
+- **Wrapper**: `kit-app-template-main/source/data/Assets/Avatars/Saga.usda` → payloads `./saga_avatar/saga_avatar.usd` (Blender v3 collect export, Mixamo rig).
+- **Scene anchor**: `source/data/scenes/sublayers/avatars_layer.usda` → `def Xform "Saga"` (placement only), authored as `translate` + `double3 xformOp:rotateXYZ` + `scale` (same form as `PlayerSpawnPoint_*`; the face-player `RotationService` writes the Y component). **`Saga.usda`** is session-payload’d at runtime when `avatar_saga` loads (`npcConfig.avatarAsset` + `avatarPayloadMount: "AvatarModel"` in `engine.json`), same pattern as Oliv/Vera — see `interactions-avatars.mdc`.
 - **Legacy**: `Red.usda` (RPM / inline SkelAnimation time samples) remains in-repo as an unused fallback; not referenced by `engine.json`.
 
 ## Structure (runtime)
 
 - **Wrapper** — standard Blender import pattern (**−90° X** + **scale 100** only, `metersPerUnit = 0.01`). Full rationale (payload compose, Blender `world` −90°, +Z facing) → **`avatar-blender-wrapper.mdc`**.
 - **Facing**: body forward = scene anchor **+Z** (yaw with `avatars_layer` Xform). Saga's export already faces +Z, so it needs **no** facing correction — no `180°` in the wrapper, **no** `avatarMountRotateYDeg`, no `npcSpawnForwardLocalZ`. A new Saga-structured rig that comes in facing **backward** sets **`avatarMountRotateYDeg: 180`** in `engine.json`; Kit then rotates only the mounted mesh (session `AvatarModel` mount), leaving spawn/face-player on the anchor +Z. See `avatar-blender-wrapper.mdc` § Why the wrapper.
-- **Rig**: `SkelRoot` `/world/saga_tpose` with default `skel:animationSource` → idle clip. Playable clips are payload’d under `/world` from `Saga/SubUSDs/`:
-  - `saga_idle_frame_349_total` (1–349 @ 30 fps)
-  - `saga_waving_frame_30_total` (1–30 @ 30 fps)
-  - `saga_looking_frame_144_total` (1–144 @ 30 fps)
+- **Rig**: `SkelRoot` under `/world` with default idle clip. Playable clips from `saga_avatar/SubUSDs/` (v3 collect):
+  - `saga_idle_frame349` (idle loop @ 30 fps)
+  - Wave / looking SubUSDs — add when exported; `AvatarAnimationService` combo is idle-only until then
 - Invalid or truncated USD in the payload causes the **payload to fail loading** — the avatar **disappears** entirely (not a visibility toggle issue).
 
 ## Time samples vs scene `endTimeCode`
@@ -70,7 +69,7 @@ The approach ring (`approach.distanceMeters` = 3 m in `avatar_saga`) and default
 
 **Saga** is registered as an NPC (`avatar_saga` in `engine.json`) — speech bubble, chat, approach, and `map_marker_saga` are in **`interactions-avatars.mdc`**. This file focuses on **Saga.usda** structure, wrapper orientation, animation clips, and NavMesh cutout mechanics.
 
-The second guide NPC **Oliv** (Blender Z-up wrapper, `avatarPayloadMount`, greeting-only `chatEnabled`) is documented in **`avatar-oliv-asset.mdc`**.
+The second guide NPC **Oliv** (greeting-only `chatEnabled`, counter `npcSpawnFixedWorldFacing`) and **Vera** (greeting-only) are documented in **`interactions-avatars.mdc`** / **`avatar-oliv-asset.mdc`**.
 ## Related
 
 - Hub: `interactions-hub.mdc`

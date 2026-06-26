@@ -1,5 +1,5 @@
 ---
-description: Oliv NPC avatar — full implementation record vs Saga, Blender Z-up pipeline, engine.json, Kit code (payload mount, body forward, chatEnabled), web, verification
+description: Oliv NPC avatar — implementation record vs Saga, v3 collect export, engine.json, Kit code (payload mount, npcSpawnFixedWorldFacing, chatEnabled), web, verification
 status: stable
 ---
 
@@ -7,9 +7,11 @@ status: stable
 
 > **Reference only** — start at `avatar-blender-wrapper.mdc` for adding or changing NPC avatars. This file documents Oliv-specific exceptions vs Saga.
 
-Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interactions pipeline (`interactionType: "npc"`), with extra steps for a **Blender Z-up** export and **greeting-only** mode (no AI chat yet).
+Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interactions pipeline (`interactionType: "npc"`), in **greeting-only** mode (`chatEnabled: false`) behind the counter.
 
-**Standard Blender wrapper** (Saga-like `−90° X` + scale 100): **`avatar-blender-wrapper.mdc`**. Oliv adds **`180° Y`** on top — see § Body forward below.
+**Standard Blender wrapper** (same as Saga: `−90° X` + scale 100, v3 collect under `oliv_avatar/`): **`avatar-blender-wrapper.mdc`**.
+
+**Vera** (`avatar_vera`) follows the same greeting-only pattern without `npcSpawnFixedWorldFacing` — see **`interactions-avatars.mdc`**.
 
 **Saga (reference)**: `.cursor/rules/topics/avatar-saga-asset.mdc` (SkelAnimation clips, NavMesh cutout) + `avatar_saga` in `engine.json`  
 **NPC framework**: `.cursor/rules/topics/interactions-avatars.mdc`  
@@ -21,18 +23,17 @@ Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interac
 
 | Area | Saga (`avatar_saga`) | Oliv (`avatar_oliv`) |
 |------|---------------------|----------------------|
-| Asset style | Blender export + Y-up **wrapper** (`Saga.usda` → `Saga/saga_20260611.usd`) | Blender export + Y-up **wrapper** (`Oliv.usda` → `Oliv_Standing_Idle.usd`) |
-| Scene anchor | `avatars_layer.usda` → `/World/Saga`, `xformOp:orient` | `/World/Oliv`, `xformOp:orient` (yaw as quaternion, not `rotateXYZ`) |
-| Runtime payload | Direct on anchor (`attach_npc_payload`) | Child mount **`avatarPayloadMount: "AvatarModel"`** |
-| Body forward vs anchor +Z | Same (+Z) — **defaults** | Opposite (−Z) — **`npcSpawnForwardLocalZ: -1`** |
-| Face-player on click | Yes, 0° extra offset | Yes, +180° derived from body-forward |
-| Spawn / route / teleport target | In front (default +Z) | In front (local −Z on anchor) |
+| Asset style | Blender v3 collect + Y-up wrapper (`Saga.usda` → `saga_avatar/saga_avatar.usd`) | Same (`Oliv.usda` → `oliv_avatar/oliv_avatar.usd`) |
+| Scene anchor | `avatars_layer.usda` → `/World/Saga`, `xformOp:rotateXYZ` | `/World/Oliv`, `xformOp:rotateXYZ` |
+| Runtime payload | `avatarPayloadMount: "AvatarModel"` | Same |
+| Body forward vs anchor +Z | Export faces +Z — no facing config | Same (standard v3 wrapper; no `180° Y` in asset) |
+| Spawn / route / teleport | Nested `/World/Saga/PlayerSpawnPoint_Saga` | **World-fixed** `/World/PlayerSpawnPoint_Oliv` (`npcSpawnFixedWorldFacing`) — does not rotate with face-player yaw |
 | Proximity greeting + TTS | Yes | Yes |
-| Click → chat | Yes (`__chat` + `approach` 3 m) | **No** — `chatEnabled: false` → `__click` only |
+| Click → chat | Yes (`__chat` + `approach` 3 m) | **No** — `chatEnabled: false` → `__click` only; Kit pyramid stays visible |
 | Chat images / quick actions | Yes | Omitted until chat enabled |
-| Bird's-eye map pin | `map_marker_saga` | `map_marker_oliv` |
+| Bird's-eye map pin | `map_marker_saga` | `map_marker_oliv` (`routingPrimPath` → `/World/PlayerSpawnPoint_Oliv`) |
 
-**Saga** keeps full chat defaults; Oliv-only behavior uses explicit `npcConfig` overrides (`chatEnabled: false`, `npcSpawnForwardLocalZ: -1`).
+**Saga** keeps full chat defaults; Oliv uses `chatEnabled: false`, `npcSpawnMeters: 2.5`, and `npcSpawnFixedWorldFacing: true` for counter placement.
 
 ---
 
@@ -40,20 +41,18 @@ Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interac
 
 ### A. USD assets (`source/data/Assets/Avatars/`)
 
-1. **`Oliv/Oliv_Standing_Idle.usd`** — rig/meshes exported from Blender (**Z-up**).
+1. **`oliv_avatar/oliv_avatar.usd`** — rig/meshes from Blender v3 collect export.
 2. **`Oliv.usda`** — Y-up wrapper (`upAxis = "Y"`, `metersPerUnit = 0.01`):
-   - `prepend payload` → `./Oliv/Oliv_Standing_Idle.usd@`
+   - `prepend payload` → `./oliv_avatar/oliv_avatar.usd@`
    - `rotateXYZ (-90, 0, 0)` — Z-up → Y-up
-   - `rotateXYZ:facing (0, 180, 0)` — mesh faces correctly in world (body forward ends up **anchor −Z** after mount)
    - `scale (100, 100, 100)` — cm → stage units
-3. **`Oliv/textures/`** — texture files; material paths **relative** to the rig folder (no absolute disk paths).
+   - **No** extra `180° Y` in wrapper (same pattern as Saga)
+3. **`oliv_avatar/SubUSDs/textures/`** — texture files; material paths **relative** to the rig folder.
 
 ### B. Scene sublayer (`source/data/scenes/sublayers/avatars_layer.usda`)
 
-1. **`def Xform "Oliv"`** — placement only (`xformOp:translate`, authored yaw as **`quatf xformOp:orient`**, scale).
+1. **`def Xform "Oliv"`** — placement only (`xformOp:translate`, `xformOp:rotateXYZ`, scale).
 2. **Do not** add `prepend payload` or `Collider` on the anchor — Kit session-authors those at runtime (same as Saga).
-
-**Why `orient` on the anchor:** `RotationService` only animates `xformOp:orient` for face-player-on-click. `rotateXYZ` on the anchor is ignored.
 
 ### C. Interactions config (`source/data/interactions/engine.json`)
 
@@ -71,8 +70,9 @@ Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interac
     "avatarName": "Oliv",
     "avatarAsset": "Assets/Avatars/Oliv.usda",
     "avatarPayloadMount": "AvatarModel",
-    "npcSpawnForwardLocalZ": -1,
     "chatEnabled": false,
+    "npcSpawnMeters": 2.5,
+    "npcSpawnFixedWorldFacing": true,
     "greeting": "interactions.avatar_oliv.greeting",
     "quickActions": []
   }
@@ -81,16 +81,16 @@ Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interac
 
 | Field | Purpose |
 |-------|---------|
-| `avatarAsset` | Runtime payload + Collider + NavMesh exclude + `PlayerSpawnPoint_Oliv` |
 | `avatarPayloadMount` | Payload on `/World/Oliv/AvatarModel` so wrapper xforms are not flattened |
-| `npcSpawnForwardLocalZ: -1` | Body faces anchor −Z → spawn in front + face-player offset (see § Body forward) |
-| `chatEnabled: false` | Greeting/TTS only; no `avatarChat.open` |
+| `npcSpawnMeters` | Distance in front of Oliv for meet-spawn (2.5 m) |
+| `npcSpawnFixedWorldFacing` | World-root `/World/PlayerSpawnPoint_Oliv` baked from initial pose; player yaw faces Oliv via `atan2(-dx, -dz)` |
+| `chatEnabled: false` | Greeting/TTS only; no `avatarChat.open`; Kit pyramid stays visible on click |
 
 **`map_marker_oliv`** — bird's-eye Overview pin:
 
 - `position` on `/World/Oliv`, `markerVariant: "pinOnly"`
 - `spawnPoint`: `PlayerSpawnPoint_Oliv`
-- `routingPrimPath`: `/World/Oliv/PlayerSpawnPoint_Oliv` (directions end at spawn in front of body)
+- `routingPrimPath`: `/World/PlayerSpawnPoint_Oliv` (world-fixed spawn — not nested under rotating anchor)
 - Clusters with other nearby `pinOnly` avatar pins in overview — `map-markers.mdc` § Avatar pin clustering
 
 ### D. Kit extension (shared code — not Oliv-hardcoded)
@@ -98,11 +98,11 @@ Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interac
 | File | Change |
 |------|--------|
 | `config_loader/session_npc_authoring.py` | **`attach_npc_payload_on_mount()`** — child Xform + payload + Collider (required for wrapper rigs) |
-| `config_loader/expansion.py` | Always emit click point; `__chat` vs `__click`; attach `_face_yaw_offset_deg` from body-forward helper |
-| `config_loader/npc_body_forward.py` | **New** — `npcSpawnForwardLocalZ` ±1 → spawn sign + face-player yaw offset (+180° when −1) |
-| `config_loader/constants.py` | Kit-only keys: `avatarPayloadMount`, `facePlayerYawOffsetDeg`, `npcSpawnForwardLocalZ`, … |
-| `rotation_service.py` | Optional `yaw_offset_deg` on `start_rotation_toward()` |
-| `click_router.py` | Pass `_face_yaw_offset_deg` from clickable into rotation |
+| `config_loader/expansion.py` | Always emit click point; `__chat` vs `__click` |
+| `config_loader/session_spawn_authoring.py` | **`npcSpawnFixedWorldFacing`** — `_create_world_fixed_npc_spawn()` for counter NPCs |
+| `config_loader/constants.py` | Kit-only keys: `avatarPayloadMount`, `npcSpawnFixedWorldFacing`, … |
+| `rotation_service.py` | Yaw on `xformOp:rotateXYZ` (preferred) or legacy `orient` |
+| `click_router.py` | Face-player on click; no marker hide for greeting-only NPCs |
 | `navmesh_route_extension/.../bird_eye_pin_service/constants.py` | `"PlayerSpawnPoint_Oliv": "Oliv"` label |
 
 **Runtime authoring flow** (same pipeline as Saga, different `npcConfig`):
@@ -117,7 +117,7 @@ Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interac
 |------|--------|
 | `src/i18n/locales/en.json` (and sv, fr, es) | `interactions.avatar_oliv.greeting` |
 | `overlays/npcBubble/NpcBubbleOverlay.tsx` | Respect `chatEnabled: false` — non-clickable greeting |
-| `contexts/ChatContext.tsx` | Ignore `avatarChat.open` when `payload.chatEnabled === false` |
+| `contexts/ChatContext.tsx` | Drops `avatarChat.open` if `chatEnabled === false`; no `npcMarkers` hide (no chat) |
 | `widgets/MapMarkerPoiSheet.tsx` | `showBookmark={false}` on map-marker sheet (merge with bookmarks work; not Oliv-specific) |
 
 No Oliv portrait in `@kit-avatars` until chat is enabled (`avatarImage`).
@@ -134,22 +134,22 @@ No Oliv portrait in `@kit-avatars` until chat is enabled (`avatarImage`).
 
 `Oliv.usda` **`defaultPrim = "World"`** with correction xforms on that root. Payload **on the scene anchor** (`/World/Oliv`) merges children into the anchor and **drops** wrapper rotate/scale → wrong scale, lying on side, wrong facing.
 
-**Fix:** `session_npc_authoring.attach_npc_payload_on_mount()` creates **`/World/Oliv/AvatarModel`** on the session layer and prepends `Oliv.usda` there. **Saga** uses the same mount pattern (`avatarPayloadMount: "AvatarModel"`).
+**Fix:** `session_npc_authoring.attach_npc_payload_on_mount()` creates **`/World/Oliv/AvatarModel`** on the session layer and prepends `Oliv.usda` there. **Saga** and **Vera** use the same mount pattern (`avatarPayloadMount: "AvatarModel"`).
 
 ---
 
-## Body forward (`npcSpawnForwardLocalZ`)
+## Counter spawn (`npcSpawnFixedWorldFacing`)
 
-The wrapper’s **`rotateXYZ:facing (0, 180, 0)`** is an **asset** correction (Blender orientation). The **scene anchor** still uses USD’s usual yaw math (**+Z** = logical forward for `RotationService`).
+Oliv stands behind a counter and **rotates toward the player** on click. A spawn point **nested under the anchor** would spin with that yaw and break bird-eye directions.
 
-| Visible body faces | Config | Spawn (`PlayerSpawnPoint_*`) | Face-player |
-|--------------------|--------|------------------------------|-------------|
-| Anchor **+Z** (Saga) | default `1` or omit | Local `(0, 0, +step)` | No extra offset |
-| Anchor **−Z** (Oliv) | **`-1`** | Local `(0, 0, −step)` | **+180°** (via `npc_body_forward.py`) |
+**`npcSpawnFixedWorldFacing: true`** (`session_spawn_authoring._create_world_fixed_npc_spawn`):
 
-**One flag per NPC** — not separate “Oliv rotation hacks.” Optional **`facePlayerYawOffsetDeg`** overrides only the rotation part.
+1. Authors `/World/PlayerSpawnPoint_Oliv` on the session layer (not under `/World/Oliv`).
+2. Bakes world position from the avatar's **initial** pose + `npcSpawnMeters` along anchor +Z.
+3. Sets player yaw so the body faces Oliv (`atan2(-dx, -dz)` — player **−Z** forward).
+4. Position is baked once; yaw can refresh on config reload if conventions change.
 
-**Code:** `config_loader/npc_body_forward.py` → used from `expansion.py` (`_face_yaw_offset_deg` on click point) and `session_spawn_authoring.create_or_update_npc_spawn_point` (translate sign).
+**Full Kit restart** required if an old nested spawn still exists in the session layer from prior code.
 
 ---
 
@@ -159,7 +159,7 @@ The wrapper’s **`rotateXYZ:facing (0, 180, 0)`** is an **asset** correction (B
 |-------|----------|
 | `expansion.py` | `{id}__click` with **no** `avatarChat.open`; pick still hits NPC click router |
 | `NpcBubbleOverlay.tsx` | Greeting + TTS; text not a chat button |
-| `ChatContext.tsx` | Drops `avatarChat.open` if `chatEnabled === false` |
+| `ChatContext.tsx` | Drops `avatarChat.open` if `chatEnabled === false`; no `npcMarkers` hide (no chat) |
 
 **Enable chat later:** remove `chatEnabled: false` (or set `true`), add `avatarImage`, `chatBackgroundImage`, `quickActions`, optional `approach` like Saga, restart Kit.
 
@@ -181,23 +181,22 @@ Optional: tune `npcConfig.collider` if default humanoid box does not fit Oliv.
 1. **Full Kit restart** — session payload, spawn point, click map rebuild.
 2. **Oliv visible** at `avatars_layer` position, correct scale/upright, textures load.
 3. **Walk within 4 m** — proximity greeting bubble + Listen (no chat on bubble click).
-4. **Click Oliv** — turns **toward** player; chat does **not** open.
-5. **Bird's-eye** — Oliv pin; directions/teleport target **in front** of character (not behind heels).
-6. **Saga regression** — bubble, click → approach + chat, spawn in front, unchanged.
+4. **Click Oliv** — turns **toward** player; chat does **not** open; green Kit pyramid **stays visible**.
+5. **Bird's-eye** — Oliv pin; directions/teleport to `/World/PlayerSpawnPoint_Oliv` in front of counter.
+6. **Saga regression** — bubble, click → approach + chat, Saga pyramid hides per-prim on chat open only.
 
 ---
 
-## Adding another Blender Z-up NPC (copy Oliv pattern)
+## Adding another greeting-only NPC (copy Oliv / Vera pattern)
 
-1. Export rig + author Y-up wrapper (`World` defaultPrim, axis + facing + scale in **asset**).
-2. Anchor in `avatars_layer.usda` — placement + **`xformOp:orient`** only.
-3. `engine.json`: `avatarAsset`, **`avatarPayloadMount": "AvatarModel"`**, **`npcSpawnForwardLocalZ": -1`** if body faces anchor −Z (else omit for Saga-style).
+1. Export rig + author standard Y-up wrapper (`−90° X`, scale 100) → `Assets/Avatars/<Name>.usda` + `<name>_avatar/` collect folder.
+2. Anchor in `avatars_layer.usda` — placement + `xformOp:rotateXYZ`.
+3. `engine.json`: `avatarAsset`, `avatarPayloadMount: "AvatarModel"`, `chatEnabled: false`, optional `npcSpawnMeters`, optional `npcSpawnFixedWorldFacing` for counter-style NPCs.
 4. i18n `interactions.avatar_<id>.*`.
 5. Optional `map_marker_*` + `bird_eye_pin_service/constants.py` spawn label.
-6. Set **`chatEnabled`** explicitly (`false` for greeting-only).
-7. Kit restart.
+6. Kit restart.
 
-**Optional asset-only fix:** re-export so body forward = anchor +Z → then omit `npcSpawnForwardLocalZ: -1` and wrapper 180° facing if DCC allows.
+If mesh faces backward vs anchor +Z, set **`avatarMountRotateYDeg: 180`** in `engine.json` (session mount rotation) — see `avatar-blender-wrapper.mdc`.
 
 ---
 
@@ -205,14 +204,13 @@ Optional: tune `npcConfig.collider` if default humanoid box does not fit Oliv.
 
 ```
 kit-app-template-main/source/data/Assets/Avatars/Oliv.usda
-kit-app-template-main/source/data/Assets/Avatars/Oliv/Oliv_Standing_Idle.usd
-kit-app-template-main/source/data/Assets/Avatars/Oliv/textures/*
+kit-app-template-main/source/data/Assets/Avatars/oliv_avatar/oliv_avatar.usd
+kit-app-template-main/source/data/Assets/Avatars/oliv_avatar/SubUSDs/textures/*
 kit-app-template-main/source/data/scenes/sublayers/avatars_layer.usda
 kit-app-template-main/source/data/interactions/engine.json          # avatar_oliv, map_marker_oliv
+kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/session_spawn_authoring.py
 kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/expansion.py
-kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/npc_body_forward.py
-kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/session_authoring.py
-kit-app-template-main/source/extensions/younite.interactions_extension/.../rotation_service.py
+kit-app-template-main/source/extensions/younite.interactions_extension/.../interaction_marker_service.py
 kit-app-template-main/source/extensions/younite.interactions_extension/.../click_router.py
 kit-app-template-main/source/extensions/younite.navmesh_route_extension/.../bird_eye_pin_service/constants.py
 web-viewer-sample-main/src/i18n/locales/{en,sv,fr,es}.json

@@ -110,7 +110,11 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({
                 aria-label={t('common.close')}
                 onClick={onClose}
             />
-            <div className="cu-poi-info-card__sheet" role="region">
+            <div
+                className="cu-poi-info-card__sheet"
+                role="region"
+                aria-labelledby="cu-poi-info-card-title"
+            >
                 <div className="cu-poi-info-card__handle" aria-hidden />
                 <div className="cu-poi-info-card__head">
                     <h2 id="cu-poi-info-card-title" className="cu-poi-info-card__title">

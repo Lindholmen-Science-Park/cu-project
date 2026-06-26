@@ -18,7 +18,8 @@
     "on": "PÅ",
     "listen": "Lyssna",
     "stopListening": "Sluta lyssna",
-    "mediaSeekPosition": "{{current}} av {{total}}"
+    "mediaSeekPosition": "{{current}} av {{total}}",
+    "labelInName": "{{visible}}, {{name}}"
   },
   "onboarding": {
     "ariaLabel": "Välkomstintroduktion",
@@ -28,6 +29,7 @@
     "languagePrompt": "Vilket språk föredrar du?",
     "howDoINavigate": "Hur navigerar jag?",
     "takeWelcomeTour": "Ta en välkomsttur",
+    "takeWelcomeTourComingSoon": "Ta en välkomsttur, kommer snart",
     "sagaWelcomeAriaLabel": "Välkomstval med Saga",
     "sagaWelcomeCtaGroup": "Snabb onboarding",
     "sagaGreeting": "Välkommen till Scandinavium. Klicka på mig om du behöver hjälp!",
@@ -63,13 +65,12 @@
       "title": "Exportera inställningar",
       "description": "Exportera dina inställningar och bokmärken till en annan enhet.",
       "includeBookmarks": "Inkludera bokmärken",
-      "includeBookmarksHint": "{{count}} sparade platser ingår. Förhandsbilder utelämnas så att delningslänken blir kort.",
+      "includeBookmarksHint": "{{count}} sparade platser ingår, med förhandsbilder när de finns.",
       "includeBookmarksEmpty": "Inga bokmärken sparade ännu. Spara platser från kartan för att kunna dela dem.",
       "linkExpireLabel": "Länken går ut efter",
       "expiry24h": "24 timmar",
       "expiry7d": "7 dagar",
       "expiry30d": "30 dagar",
-      "expiryComingSoon": "Länkar med utgångsdatum kommer i en framtida uppdatering.",
       "shareVia": "Dela via…",
       "shareSms": "SMS",
       "shareEmail": "E-post",
@@ -78,15 +79,17 @@
       "copyLink": "Kopiera länk",
       "copied": "Länk kopierad",
       "copyFailed": "Kunde inte kopiera länken",
+      "shareCreating": "Skapar delningslänk…",
+      "shareFailed": "Kunde inte skapa delningslänk. Försök igen.",
       "shareTitle": "Goteverse-inställningar",
       "shareText": "Öppna den här länken för att använda mina Goteverse-inställningar:"
     },
     "import": {
-      "title": "Ändra inställningar",
-      "description": "Vill du skriva över dina nuvarande inställningar med de som delats med dig?",
-      "accept": "Använd nya inställningar",
-      "decline": "Behåll mina inställningar",
-      "bookmarksImportNote": "Länken kan innehålla sparade platser utan förhandsbilder. Om du accepterar läggs de till eller uppdateras och dina egna bokmärken behålls. Om du behåller dina inställningar tas endast platser från länken bort som du inte hade sparat innan du öppnade den."
+      "title": "Din länk innehåller data",
+      "description": "Vill du skriva över dina nuvarande data med den delade datan?",
+      "accept": "Ja, skriv över",
+      "decline": "Nej, behåll nuvarande data",
+      "bookmarksImportNote": "Länken kan innehålla sparade platser. Om du accepterar läggs de till eller uppdateras och dina egna bokmärken behålls. Om du behåller dina inställningar tas endast platser från länken bort som du inte hade sparat innan du öppnade den."
     },
     "visualSettings": "Visuella inställningar",
     "audioSettings": "Ljudinställningar",
@@ -137,6 +140,7 @@
   },
   "controls": {
     "openControls": "Öppna kontroller",
+    "appChromeNav": "Verktygsfält för visning",
     "peopleGroups": "Personer / Grupper",
     "controls": "Kontroller",
     "quickActions": "Snabbåtgärder",
@@ -457,6 +461,9 @@
     "avatar_oliv": {
       "greeting": "Hej! Kul att se dig här."
     },
+    "avatar_vera": {
+      "greeting": "Hej! Kul att se dig här."
+    },
     "icon_ipad": {
       "title": "Ankomst & Säkerhet",
       "chapter_queues": "Köer",
@@ -734,5 +741,14 @@
     "elevatorSectionR": "Hiss sektion R",
     "sectionR.floor1": "Sektion R — Våning 1",
     "sectionR.floor2": "Sektion R — Våning 2"
+  },
+  "accessibleStreamPointer": {
+    "ariaLabel": "Tangentbordspekare på strömmen",
+    "instructions": "Piltangenter flyttar markören. Enter eller mellanslag aktiverar ett klick. Håll Ctrl eller tryck L för tittläge, använd sedan piltangenterna för att vrida kameran.",
+    "hintCursorMode": "Pilar: flytta markör · Enter/mellanslag: klicka · Ctrl eller L: tittläge",
+    "hintLookMode": "Tittläge — pilar vrider kameran · L för att avsluta tittläge",
+    "enabled": "Tangentbordspekare aktiv",
+    "lookModeOn": "Tittläge på",
+    "pickSent": "Klick skickat"
   }
 }

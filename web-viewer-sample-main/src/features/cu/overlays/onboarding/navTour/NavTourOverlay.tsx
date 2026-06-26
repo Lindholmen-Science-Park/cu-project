@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import PanelCloseButton from '../../../controls/PanelCloseButton';
+import { useModalAccessibility } from '../../../../streaming/hooks/useModalAccessibility';
 import { useNavTour } from './NavTourContext';
 import type { NavTourStep } from './navTourConstants';
 import NavTourStepAnimation from './NavTourStepAnimation';
@@ -31,6 +32,10 @@ const NavTourOverlay: React.FC = () => {
     const overlayRef = useRef<HTMLDivElement>(null);
     const { step, cancelNavTour, handleMoveStepTap } = navTour;
 
+    // Do not use useCuModalBackgroundInert here — it marks #main-div inert, which
+    // contains #remote-video and blocks drag-to-look / stream clicks for all tour steps.
+    useModalAccessibility(overlayRef, { enabled: step !== null });
+
     useEffect(() => {
         if (!step) return;
         overlayRef.current?.querySelector<HTMLButtonElement>('.cu-panel-close-btn')?.focus();
@@ -54,13 +59,15 @@ const NavTourOverlay: React.FC = () => {
 
     if (!step) return null;
 
+    const stepText = t(stepMessageKey(step));
+
     return (
         <div
             ref={overlayRef}
             className="nav-tour-overlay"
             role="dialog"
             aria-modal="true"
-            aria-label={t('onboarding.navTour.ariaLabel')}
+            aria-labelledby="nav-tour-step-text"
         >
             <PanelCloseButton
                 className="nav-tour-overlay__close-btn"
@@ -95,7 +102,12 @@ const NavTourOverlay: React.FC = () => {
                             </div>
                         )}
 
-                        <p className="nav-tour-overlay__text">{t(stepMessageKey(step))}</p>
+                        <p id="nav-tour-step-text" className="nav-tour-overlay__text">
+                            {stepText}
+                        </p>
+                        <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+                            {stepText}
+                        </p>
                     </div>
                 </div>
             </div>

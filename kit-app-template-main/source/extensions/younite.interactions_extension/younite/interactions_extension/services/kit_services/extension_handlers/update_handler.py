@@ -5,6 +5,12 @@ from __future__ import annotations
 class _UpdateHandler:
     """Base supplying tick/update subscription and frame helpers."""
 
+    # Settle margin (ms) after every coin payload reports loaded, before the
+    # distance cull is allowed to hide far coins. Lets Hydra populate each coin
+    # at least once so a later show/hide toggles a prim it already knows about —
+    # this is what removes the cold-start "coin never appears" race.
+    _COIN_CULL_SETTLE_MS = 750
+
     def _start_update_loop(self) -> None:
         try:
             import carb.eventdispatcher
@@ -54,6 +60,13 @@ class _UpdateHandler:
                     self._nearest_npc.nearest_id,
                     self._npc_registry,
                 )
+        except Exception:
+            pass
+        try:
+            import omni.usd
+
+            _ctx = omni.usd.get_context()
+            self._maybe_arm_coin_cull(self._now_ms(), _ctx.get_stage() if _ctx else None)
         except Exception:
             pass
         try:
@@ -114,6 +127,75 @@ class _UpdateHandler:
             )
         except Exception:
             pass
+
+    def _maybe_arm_coin_cull(self, now_ms: int, stage) -> None:
+        """Arm the coin distance cull once every coin payload has loaded + settled.
+
+        Until armed, :class:`NearestEntityTracker` skips its coin visibility
+        block so all coins stay authored-visible (and therefore get populated by
+        Hydra). The settle clock only starts once *every* ``coinPoi`` payload
+        reports loaded, so a slow cold-start load simply defers the first hide
+        instead of racing it.
+        """
+        tracker = getattr(self, "_nearest_icon", None)
+        if tracker is None or getattr(self, "_coin_cull_armed", False):
+            return
+        if stage is None:
+            return
+        # Gate on the scene-ready milestone, not USD IsLoaded(): a payload reports
+        # loaded as soon as it is *composed* (during loading_assets), which is long
+        # before Hydra *populates* it on the GPU. scene.loaded only fires after the
+        # stage_core Hydra/instancer + instanced-geometry frame-waits, so by then
+        # every coin has been drawn at least once and a later hide/show is safe.
+        if not getattr(self, "_coin_cull_scene_ready", False):
+            self._coin_cull_loaded_since_ms = 0
+            return
+        total, loaded = self._coin_payload_load_status(stage)
+        if total == 0 or loaded < total:
+            self._coin_cull_loaded_since_ms = 0
+            return
+        if not getattr(self, "_coin_cull_loaded_since_ms", 0):
+            self._coin_cull_loaded_since_ms = now_ms
+            return
+        if now_ms - self._coin_cull_loaded_since_ms >= self._COIN_CULL_SETTLE_MS:
+            self._coin_cull_armed = True
+            try:
+                tracker.set_coin_cull_armed(True)
+            except Exception:
+                pass
+            print(f"[interactions] coin cull armed ({total} coins loaded)")
+
+    def _coin_payload_load_status(self, stage):
+        """``(total, loaded)`` count of ``coinPoi`` ``CoinModel`` payloads."""
+        total = 0
+        loaded = 0
+        registry = getattr(self, "_icon_registry", None) or {}
+        for entry in registry.values():
+            cfg = entry.get("icon_config") if isinstance(entry, dict) else None
+            if not isinstance(cfg, dict) or cfg.get("mediaType") != "coinPoi":
+                continue
+            prim_path = entry.get("prim_path")
+            if not prim_path:
+                continue
+            total += 1
+            try:
+                model_prim = stage.GetPrimAtPath(f"{prim_path}/CoinModel")
+                if model_prim and model_prim.IsValid() and model_prim.IsLoaded():
+                    loaded += 1
+            except Exception:
+                pass
+        return total, loaded
+
+    def _disarm_coin_cull(self) -> None:
+        """Re-defer the cull so the settle window re-runs (stage open / reload)."""
+        self._coin_cull_armed = False
+        self._coin_cull_loaded_since_ms = 0
+        tracker = getattr(self, "_nearest_icon", None)
+        if tracker is not None:
+            try:
+                tracker.set_coin_cull_armed(False)
+            except Exception:
+                pass
 
     def _clear_interaction_state(self) -> None:
         try:

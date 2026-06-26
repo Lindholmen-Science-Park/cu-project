@@ -13,8 +13,12 @@ from pxr import Sdf, Usd, UsdSkel
 
 # Clip id -> SkelAnimation prim name(s) under the avatar anchor.
 _CLIP_NAME_ALIASES: Dict[str, Tuple[str, ...]] = {
-    "idle": ("saga_idle_frame_349_total",),
-    "saga_idle_frame_349_total": ("saga_idle_frame_349_total",),
+    # v3 saga_avatar export (Blender collect): SkelAnimation prim is "Action"
+    "idle": ("Action", "saga_idle_frame349", "saga_idle_frame_349"),
+    "saga_idle_frame349": ("Action", "saga_idle_frame349", "saga_idle_frame_349"),
+    "saga_idle_frame_349": ("Action", "saga_idle_frame349", "saga_idle_frame_349"),
+    # v2 Saga/SubUSDs clip names (legacy)
+    "saga_idle_frame_349_total": ("saga_idle_frame_349_total", "Action"),
     "waving": ("saga_waving_frame_30_total",),
     "wave": ("saga_waving_frame_30_total",),
     "saga_waving_frame_30_total": ("saga_waving_frame_30_total",),
@@ -34,8 +38,8 @@ _IGNORE_ANIM_PRIM_NAMES = frozenset({"saga_tpose"})
 
 # NPCs with scripted autoplay after payload mount (Phase 1: Saga only).
 _AUTO_PLAY_AVATAR_IDS = frozenset({"saga"})
-_SAGA_WAVE_REPEAT_COUNT = 5
-_SAGA_COMBO_SEQUENCE: Tuple[str, ...] = ("idle",) + ("waving",) * _SAGA_WAVE_REPEAT_COUNT
+# v3 saga_avatar ships idle only until wave/looking SubUSDs arrive from the provider.
+_SAGA_COMBO_SEQUENCE: Tuple[str, ...] = ("idle",)
 _BOOTSTRAP_MAX_ATTEMPTS = 180
 
 

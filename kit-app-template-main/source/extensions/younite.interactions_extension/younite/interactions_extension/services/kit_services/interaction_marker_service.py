@@ -311,10 +311,54 @@ class InteractionMarkerService:
     # ------------------------------------------------------------------
 
     def hide(self) -> None:
+        """Hide every registered marker (legacy / overlay flows without ``primPath``)."""
         self._set_visibility(invisible=True)
 
     def show(self) -> None:
+        """Show every registered marker."""
         self._set_visibility(invisible=False)
+
+    def hide_for_prim(self, prim_path: str) -> None:
+        """Hide the tetrahedron above a single interactive prim (e.g. one NPC)."""
+        path = str(prim_path or "").strip()
+        if not path:
+            return
+        self._set_visibility_for_prim(path, invisible=True)
+
+    def show_for_prim(self, prim_path: str) -> None:
+        """Restore the tetrahedron above a single interactive prim."""
+        path = str(prim_path or "").strip()
+        if not path:
+            return
+        self._set_visibility_for_prim(path, invisible=False)
+
+    def _set_visibility_for_prim(self, prim_path: str, invisible: bool) -> None:
+        info = self._markers.get(prim_path)
+        if not info:
+            return
+        try:
+            import omni.usd
+            from pxr import UsdGeom, Usd
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return
+            session = stage.GetSessionLayer()
+            with Usd.EditContext(stage, session):
+                for key in ("top_path", "bot_path"):
+                    path = info.get(key)
+                    if not path:
+                        continue
+                    prim = stage.GetPrimAtPath(path)
+                    if not prim or not prim.IsValid():
+                        continue
+                    img = UsdGeom.Imageable(prim)
+                    if invisible:
+                        img.MakeInvisible()
+                    else:
+                        img.MakeVisible()
+        except Exception:
+            pass
 
     def _set_visibility(self, invisible: bool) -> None:
         try:
