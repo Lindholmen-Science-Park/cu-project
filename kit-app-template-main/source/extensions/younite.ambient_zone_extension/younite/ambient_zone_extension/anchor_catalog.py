@@ -4,12 +4,29 @@ from __future__ import annotations
 
 import json
 import os
-import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 SOUNDS_CONFIG_RELATIVE = ("source", "data", "ambient_zone_sounds.json")
-ANCHOR_NAME_RE = re.compile(r"^sound_area_(?P<groupId>[^_]+)_(?P<suffix>.+)$")
+ANCHOR_PREFIX = "sound_area_"
+
+
+def _group_id_prim_token(group_id: str) -> str:
+    """Map JSON group id to the USD prim segment (hyphens → underscores)."""
+    return str(group_id).replace("-", "_")
+
+
+def _parse_anchor_name(name: str, known_group_ids: List[str]) -> Optional[Tuple[str, str]]:
+    """Return (canonical group id, suffix) for a sound_area_* prim name."""
+    if not name.startswith(ANCHOR_PREFIX):
+        return None
+    rest = name[len(ANCHOR_PREFIX) :]
+    for group_id in sorted(known_group_ids, key=lambda g: len(_group_id_prim_token(g)), reverse=True):
+        token = _group_id_prim_token(group_id)
+        prefix = f"{token}_"
+        if rest.startswith(prefix) and len(rest) > len(prefix):
+            return group_id, rest[len(prefix) :]
+    return None
 
 DEFAULT_LISTENER_HEIGHT_CM = 155.0
 DEFAULT_LOS_MAX_RADIUS_CM = 5500.0
@@ -87,7 +104,7 @@ def _read_json(path: str) -> Optional[Dict[str, Any]]:
         return None
 
 
-def _discover_anchors(stage) -> List[Tuple[str, str, str]]:
+def _discover_anchors(stage, known_group_ids: List[str]) -> List[Tuple[str, str, str]]:
     """Return (prim_path, anchor_name, group_id)."""
     from pxr import Usd
 
@@ -100,18 +117,19 @@ def _discover_anchors(stage) -> List[Tuple[str, str, str]]:
         if not prim.IsValid() or prim.GetTypeName() != "Xform":
             continue
         name = prim.GetName()
-        m = ANCHOR_NAME_RE.match(name)
-        if not m:
+        parsed = _parse_anchor_name(name, known_group_ids)
+        if not parsed:
             continue
-        results.append((str(prim.GetPath()), name, m.group("groupId")))
+        group_id, _suffix = parsed
+        results.append((str(prim.GetPath()), name, group_id))
 
     results.sort(key=lambda t: t[1])
     return results
 
 
-def _anchor_suffix(anchor_name: str) -> str:
-    m = ANCHOR_NAME_RE.match(anchor_name)
-    return m.group("suffix") if m else anchor_name
+def _anchor_suffix(anchor_name: str, known_group_ids: List[str]) -> str:
+    parsed = _parse_anchor_name(anchor_name, known_group_ids)
+    return parsed[1] if parsed else anchor_name
 
 
 def _world_position(stage, prim_path: str) -> Optional[Tuple[float, float, float]]:
@@ -159,7 +177,8 @@ def build_zone_catalog(stage) -> Optional[Dict[str, Any]]:
         return None
 
     sounds: Dict[str, Any] = raw.get("sounds") or {}
-    anchors = _discover_anchors(stage) if stage else []
+    known_group_ids = list(sounds.keys())
+    anchors = _discover_anchors(stage, known_group_ids) if stage else []
     if not anchors:
         print("[ambient_zone] no sound_area_* anchors under /World — disabled")
         return None
@@ -176,7 +195,7 @@ def build_zone_catalog(stage) -> Optional[Dict[str, Any]]:
             continue
         pending.setdefault(group_id, []).append(
             {
-                "id": _anchor_suffix(anchor_name),
+                "id": _anchor_suffix(anchor_name, known_group_ids),
                 "primPath": prim_path,
                 "position": [world_pos[0], world_pos[1], world_pos[2]],
             }
