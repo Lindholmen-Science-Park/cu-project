@@ -10,6 +10,7 @@ Two sibling systems, both running in the browser against a single shared `AudioC
 
 1. **Spatial Sound Overlay** — renders "recorded on spot" **ambisonic** (AmbiX FOA, 4-channel) experiences. Triggered from interactions (`spatialSound.open`), fills the screen, plays one ambisonic file at a time, and rotates the sound field with the camera.
 2. **Ambient Sound Engine** — a global pool of `PannerNode` voices driven by world-placed `sound_emitter_*` USD prims. Plays point-source ambient loops attenuated by distance with HRTF binaural panning.
+3. **Ambient zone beds** — non-spatial stereo loops per zone (foyer, arena) gated by Kit PhysX LOS from `sound_area_*` anchors. See **`ambient-zone-beds.mdc`** (not point emitters, not ambisonic overlay).
 
 Everything is free and runs locally in Web Audio. Kit does **not** stream audio over WebRTC — keeping audio browser-side gives us <10 ms latency, full HRTF, and no GPU cost.
 

@@ -203,6 +203,8 @@ async def _run_sync():
           f"{total_stats['unchanged']} unchanged, "
           f"{total_stats['skipped']} skipped, "
           f"{total_stats['errors']} errors")
+    print("[pullnucleus] Sounds layout: nucleus/sounds/spatial/, "
+          "nucleus/sounds/environmental/no event/, …")
     print(f"{'='*60}\n")
 
     app.post_quit()

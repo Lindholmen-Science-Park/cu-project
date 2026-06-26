@@ -131,6 +131,7 @@
     startTimeCode = 0
     subLayers = [
         @./sublayers/nav_waypoints_layer.usda@,
+        @./sublayers/sound_zones_layer.usda@,
         @./sublayers/restroom_layer.usda@,
         @./sublayers/sensor_layer.usda@,
         @./sublayers/material_edit_layer.usda@,

@@ -1,0 +1,242 @@
+"""Discover sound_area_* anchors and build v3 zone catalog."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+SOUNDS_CONFIG_RELATIVE = ("source", "data", "ambient_zone_sounds.json")
+ANCHOR_NAME_RE = re.compile(r"^sound_area_(?P<groupId>[^_]+)_(?P<suffix>.+)$")
+
+DEFAULT_LISTENER_HEIGHT_CM = 155.0
+DEFAULT_LOS_MAX_RADIUS_CM = 5500.0
+DEFAULT_FALLOFF_START_CM = 600.0
+DEFAULT_FALLOFF_END_CM = 5000.0
+DEFAULT_Y_SLAB_PADDING_CM = 175.0
+DEFAULT_LOS_MISS_CLEAR_MAX_CM = 2000.0
+DEFAULT_LATERAL_SKIP_DIST_CM = 2000.0
+DEFAULT_CHECK_INTERVAL_SEC = 2.0
+
+
+def get_sounds_config_path() -> str:
+    try:
+        here = Path(__file__).resolve()
+        probe = here
+        for _ in range(12):
+            if probe.name.lower() == "kit-app-template-main":
+                candidate = probe.joinpath(*SOUNDS_CONFIG_RELATIVE)
+                if candidate.exists():
+                    return str(candidate)
+            if probe.name.lower() == "source":
+                candidate = probe.joinpath(*SOUNDS_CONFIG_RELATIVE[1:])
+                if candidate.exists():
+                    return str(candidate)
+            if probe.parent == probe:
+                break
+            probe = probe.parent
+    except Exception:
+        pass
+    return ""
+
+
+def get_current_stage() -> Optional[object]:
+    try:
+        import omni.usd
+
+        return omni.usd.get_context().get_stage()
+    except Exception:
+        return None
+
+
+def _scene_candidates_from_stage(stage) -> Set[str]:
+    out: Set[str] = set()
+    if stage is None:
+        return out
+    try:
+        root_id = str(stage.GetRootLayer().identifier or "")
+        if root_id:
+            stem = os.path.splitext(os.path.basename(root_id))[0]
+            if stem:
+                out.add(stem)
+    except Exception:
+        pass
+    return out
+
+
+def _matches_scene(scene_filter: Any, candidates: Set[str]) -> bool:
+    if scene_filter is None:
+        return True
+    if not isinstance(scene_filter, list) or not scene_filter:
+        return True
+    if not candidates:
+        return True
+    allowed = {str(s) for s in scene_filter}
+    return bool(candidates & allowed)
+
+
+def _read_json(path: str) -> Optional[Dict[str, Any]]:
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else None
+    except Exception as e:
+        print(f"[ambient_zone] failed to read {path}: {e}")
+        return None
+
+
+def _discover_anchors(stage) -> List[Tuple[str, str, str]]:
+    """Return (prim_path, anchor_name, group_id)."""
+    from pxr import Usd
+
+    world = stage.GetPrimAtPath("/World")
+    if not world or not world.IsValid():
+        return []
+
+    results: List[Tuple[str, str, str]] = []
+    for prim in Usd.PrimRange(world):
+        if not prim.IsValid() or prim.GetTypeName() != "Xform":
+            continue
+        name = prim.GetName()
+        m = ANCHOR_NAME_RE.match(name)
+        if not m:
+            continue
+        results.append((str(prim.GetPath()), name, m.group("groupId")))
+
+    results.sort(key=lambda t: t[1])
+    return results
+
+
+def _anchor_suffix(anchor_name: str) -> str:
+    m = ANCHOR_NAME_RE.match(anchor_name)
+    return m.group("suffix") if m else anchor_name
+
+
+def _world_position(stage, prim_path: str) -> Optional[Tuple[float, float, float]]:
+    from pxr import Gf, Usd, UsdGeom
+
+    prim = stage.GetPrimAtPath(prim_path)
+    if not prim or not prim.IsValid():
+        return None
+    xformable = UsdGeom.Xformable(prim)
+    world_mtx = xformable.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+    pos = Gf.Vec3d(world_mtx.ExtractTranslation())
+    return float(pos[0]), float(pos[1]), float(pos[2])
+
+
+def _load_sounds_config(stage) -> Optional[Dict[str, Any]]:
+    path = get_sounds_config_path()
+    if not path:
+        print("[ambient_zone] ambient_zone_sounds.json not found — disabled")
+        return None
+    raw = _read_json(path)
+    if not raw:
+        return None
+    candidates = _scene_candidates_from_stage(stage)
+    if not _matches_scene(raw.get("scene"), candidates):
+        print(f"[ambient_zone] sound config scene filter mismatch (candidates={candidates!r})")
+        return None
+    sounds = raw.get("sounds")
+    if not isinstance(sounds, dict) or not sounds:
+        print("[ambient_zone] ambient_zone_sounds.json has no sounds — disabled")
+        return None
+    return raw
+
+
+def _float_setting(raw: Dict[str, Any], key: str, default: float) -> float:
+    try:
+        return float(raw.get(key, default))
+    except (TypeError, ValueError):
+        return default
+
+
+def build_zone_catalog(stage) -> Optional[Dict[str, Any]]:
+    """Build enabled v3 catalog from stage anchors + ambient_zone_sounds.json."""
+    raw = _load_sounds_config(stage)
+    if not raw:
+        return None
+
+    sounds: Dict[str, Any] = raw.get("sounds") or {}
+    anchors = _discover_anchors(stage) if stage else []
+    if not anchors:
+        print("[ambient_zone] no sound_area_* anchors under /World — disabled")
+        return None
+
+    pending: Dict[str, List[Dict[str, Any]]] = {}
+    for prim_path, anchor_name, group_id in anchors:
+        sound_entry = sounds.get(group_id)
+        if not isinstance(sound_entry, dict):
+            continue
+        if not str(sound_entry.get("file", "")).strip():
+            continue
+        world_pos = _world_position(stage, prim_path)
+        if world_pos is None:
+            continue
+        pending.setdefault(group_id, []).append(
+            {
+                "id": _anchor_suffix(anchor_name),
+                "primPath": prim_path,
+                "position": [world_pos[0], world_pos[1], world_pos[2]],
+            }
+        )
+
+    zones: List[Dict[str, Any]] = []
+    for group_id in sorted(pending.keys()):
+        anchor_list = pending.get(group_id) or []
+        if not anchor_list:
+            continue
+        sound_entry = sounds.get(group_id) or {}
+        file_val = str(sound_entry.get("file", "")).strip()
+        if not file_val:
+            continue
+        zones.append(
+            {
+                "id": group_id,
+                "file": file_val,
+                "volume": float(sound_entry.get("volume", 1.0)),
+                "anchors": anchor_list,
+            }
+        )
+        print(f"[ambient_zone] group '{group_id}': {len(anchor_list)} anchor(s)")
+
+    if not zones:
+        print("[ambient_zone] no valid zone groups after anchor discovery — disabled")
+        return None
+
+    los = raw.get("los") if isinstance(raw.get("los"), dict) else {}
+    return {
+        "enabled": True,
+        "schemaVersion": 3,
+        "listenerHeightCm": _float_setting(raw, "listenerHeightCm", DEFAULT_LISTENER_HEIGHT_CM),
+        "checkIntervalSec": _float_setting(los, "checkIntervalSec", DEFAULT_CHECK_INTERVAL_SEC),
+        "losMaxRadiusCm": _float_setting(los, "losMaxRadiusCm", DEFAULT_LOS_MAX_RADIUS_CM),
+        "falloffStartCm": _float_setting(los, "falloffStartCm", DEFAULT_FALLOFF_START_CM),
+        "falloffEndCm": _float_setting(los, "falloffEndCm", DEFAULT_FALLOFF_END_CM),
+        "ySlabPaddingCm": _float_setting(los, "ySlabPaddingCm", DEFAULT_Y_SLAB_PADDING_CM),
+        "losMissClearMaxCm": _float_setting(los, "losMissClearMaxCm", DEFAULT_LOS_MISS_CLEAR_MAX_CM),
+        "losLateralSkipDistCm": _float_setting(
+            los, "losLateralSkipDistCm", DEFAULT_LATERAL_SKIP_DIST_CM
+        ),
+        "zones": zones,
+    }
+
+
+def log_published_catalog(config: Optional[Dict[str, Any]], reason: str) -> None:
+    if not config or not config.get("enabled"):
+        print(f"[ambient_zone] disabled (reason={reason})")
+        return
+    zone_list = config.get("zones") or []
+    anchor_count = sum(len(z.get("anchors") or []) for z in zone_list if isinstance(z, dict))
+    print(
+        f"[ambient_zone] catalog published — {len(zone_list)} group(s), "
+        f"{anchor_count} anchor(s) (reason={reason})"
+    )
+    for zone in zone_list:
+        if not isinstance(zone, dict):
+            continue
+        zid = zone.get("id", "?")
+        zfile = zone.get("file", "?")
+        n = len(zone.get("anchors") or [])
+        print(f"[ambient_zone]   {zid} -> {zfile} ({n} anchor(s))")

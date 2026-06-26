@@ -32,11 +32,10 @@ _DEFAULTS = {
     "navmeshMode": "walking",
     "navmeshBaking": False,
     "season": "summer",
-    # Ambient sound emitters — populated by younite.sound_emitter_extension,
-    # which loads source/data/sound_emitters.json and resolves each
-    # entry's world position from a matching empty Xform under /World.
-    # Empty by default so the browser-side ambient engine stays dormant
-    # until JSON entries (and their matching Xforms) are authored.
+    # Ambient zone beds — populated by younite.ambient_zone_extension from
+    # sound_area_* anchors + ambient_zone_sounds.json.  Null when disabled.
+    "ambientZones": None,
+    # Legacy point emitters (sound_emitter_extension) — unused; kept for compat.
     "soundEmitters": [],
     # Media packs: ``iconGroup`` templates may set ``contentThemes`` so only
     # the active pack's 360° / spatial-sound icons expand (see interactions).
@@ -108,6 +107,7 @@ class WorldStateSyncService:
             _observe("navmeshModeStatus", self._on_navmesh_mode_status)
             _observe("seasonStatus", self._on_season_status)
             _observe("soundEmittersStatus", self._on_sound_emitters_status)
+            _observe("ambientZonesStatus", self._on_ambient_zones_status)
 
         except Exception:
             pass
@@ -157,6 +157,21 @@ class WorldStateSyncService:
             if season:
                 self._state["season"] = str(season)
                 self._dispatch()
+        except Exception:
+            pass
+
+    def _on_ambient_zones_status(self, event) -> None:
+        try:
+            from younite.messaging_core_extension.message_utils import (
+                normalize_event_payload,
+            )
+
+            payload = normalize_event_payload(
+                getattr(event, "payload", None) or {}
+            )
+            config = payload.get("config")
+            self._state["ambientZones"] = config
+            self._dispatch()
         except Exception:
             pass
 
