@@ -19,7 +19,15 @@
     },
     "arena": {
       "file": "environmental/no event/260430_006_arena.wav",
-      "volume": 0.5
+      "volume": 0.4
+    },
+    "entre": {
+      "file": "environmental/no event/260430_002_entre.wav",
+      "volume": 0.4
+    },
+    "outside-scandinavium": {
+      "file": "environmental/no event/260430_009_outside_scandinavium.wav",
+      "volume": 0.4
     }
   }
 }
