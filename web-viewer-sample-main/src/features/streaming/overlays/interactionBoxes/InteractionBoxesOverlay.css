@@ -294,6 +294,23 @@ img.ibox-speech-bottom-avatar {
 
 /* ── mapMarker style ── */
 
+/* Bird-eye: hide pins while projected screen coords are changing (smoothed overlay lag). */
+.ibox-overlay-root--bird-eye-pins-faded .ibox-map-marker,
+.ibox-overlay-root--bird-eye-pins-faded .ibox-avatar-pin-cluster,
+.ibox-overlay-root--bird-eye-pins-faded .ibox-user-location {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: opacity 0.08s ease-out, visibility 0s linear 0.08s;
+}
+
+.ibox-overlay-root:not(.ibox-overlay-root--bird-eye-pins-faded) .ibox-map-marker,
+.ibox-overlay-root:not(.ibox-overlay-root--bird-eye-pins-faded) .ibox-avatar-pin-cluster,
+.ibox-overlay-root:not(.ibox-overlay-root--bird-eye-pins-faded) .ibox-user-location {
+  visibility: visible;
+  transition: opacity 0.14s ease-in;
+}
+
 .ibox-map-marker {
   position: absolute;
   transform: translate(-50%, calc(-100% - 10px));

@@ -27,6 +27,8 @@ Browser viewport (e.g. 375×812)
 | `web-viewer-sample-main/src/features/streaming/hooks/useStreamConnection.ts` | Loading text, stream lifecycle, scene events |
 | `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx` | Wires `onLoadingStatus` to `setLoadingText` |
 | `web-viewer-sample-main/src/features/streaming/overlays/interactionBoxes/InteractionBoxesOverlay.tsx` | `computeVideoContentRect()` — overlay positioning (cover semantics) |
+| `web-viewer-sample-main/src/features/streaming/overlays/overlayUtils.ts` | `kitViewportMatchesStreamPixels()` — stale Kit viewport gate for bird-eye pins |
+| `web-viewer-sample-main/src/features/streaming/AppStreamCore.tsx` | Resize reconnect; `onResolutionReconnect` callback |
 | `kit-app-template-main/.../resolution_service.py` | Kit-side: updates `/app/renderer/resolution/*` (belt-and-suspenders) |
 | `kit-app-template-main/source/apps/younite.usd_viewer_streaming_base.kit` | Livestream settings, small default resolution |
 
@@ -152,6 +154,24 @@ The ref is cleared in three places: `applyResize` (no-change fallback), the reso
 The `<video>` element uses `object-fit: cover` so the stream fills the viewport completely (no black bars). Since aligned resolution may differ slightly from viewport, `cover` crops the tiny overflow (~30px max).
 
 Both the NDC click handler (`AppStream.tsx`) and the overlay positioning (`InteractionBoxesOverlay.tsx`) use **cover semantics**: they compute the full scaled video rect (which extends slightly beyond the element) and map coordinates through it. These two must always agree — if you change one, change the other.
+
+`computeVideoContentRect()` returns **`null`** when `video.videoWidth` or `video.videoHeight` is 0 (during reconnect before the first decoded frame). Do not fall back to a hard-coded 1920×1080 — that mis-maps Kit pixel coords and can place bird-eye pins off-screen.
+
+### Bird-eye overlay sync on reconnect
+
+Resolution reconnects leave **stale** `uiInteractionBoxes` in React state until Kit sends a new `uiInteractionBoxesUpdate`. The stored `viewport` and pin `screen` coords refer to the **previous** encoder size while the browser layout and `#remote-video` already reflect the new size.
+
+| Step | What happens |
+|---|---|
+| `applyResize` detects new aligned resolution | `onResolutionReconnect()` fires **before** reconnect |
+| `AppStreamConnected` | `ctrl.setUiInteractionBoxes(null)` — overlay waits for fresh Kit data |
+| Stream reconnect completes | `videoWidth` / `videoHeight` match new connect dims |
+| Kit projectables loop resumes | `uiInteractionBoxesUpdate` with matching `viewport` |
+| `InteractionBoxesOverlay` | `kitViewportMatchesStreamPixels(viewport, { videoWidth, videoHeight })` must be true before `mapMarker` / `userLocation` render |
+
+While viewport and stream pixels disagree, bird-eye pins are withheld and `resetBirdEyeOverviewMotion()` runs so the motion-fade layer cannot keep pins hidden with stale data. See `map-markers.mdc` § "Pin hide during map motion" for the full fade + resize interaction.
+
+**Symptom**: pins vanish after closing dev tools or a large resize — usually stale viewport or missing post-reconnect `uiInteractionBoxesUpdate`. Check Kit projectables / `_auto_move_active` gating (`map-markers.mdc` § "Visibility gotcha") if updates never resume.
 
 ## Loading status flow
 

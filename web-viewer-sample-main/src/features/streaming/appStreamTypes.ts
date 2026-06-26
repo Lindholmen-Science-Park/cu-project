@@ -95,4 +95,6 @@ export interface AppStreamCoreProps {
     navTourStep?: import('../cu/overlays/onboarding/navTour/navTourConstants').NavTourStep | null;
     onNavTourLookDrag?: () => void;
     onNavTourLookEnd?: () => void;
+    /** Fired when viewport resolution changes and the stream will reconnect. */
+    onResolutionReconnect?: () => void;
 }

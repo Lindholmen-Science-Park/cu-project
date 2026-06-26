@@ -80,6 +80,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     navTourStep = null,
     onNavTourLookDrag,
     onNavTourLookEnd,
+    onResolutionReconnect,
 }) => {
     const { t } = useTranslation();
     const [streamReady, setStreamReady] = useState(false);
@@ -525,6 +526,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                 lastResizeReconnectRef.current = Date.now();
                 console.log(`[resolution] viewport changed: ${prev.width}x${prev.height} -> ${next.width}x${next.height}`);
                 onLoadingStatus?.(`Resolution changed to ${next.width}×${next.height}, reconnecting…`);
+                onResolutionReconnect?.();
                 return next;
             });
         };
