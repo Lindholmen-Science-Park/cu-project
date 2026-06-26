@@ -5,7 +5,8 @@
     "mainLandmark": "Vue principale"
   },
   "mapMarkers": {
-    "avatarCluster": "{{count}} avatars"
+    "avatarCluster": "{{count}} avatars",
+    "placingPin": "Placement de l\u2019\u00e9pingle\u2026"
   },
   "common": {
     "back": "Retour",

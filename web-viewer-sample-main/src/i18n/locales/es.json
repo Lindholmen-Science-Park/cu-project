@@ -5,7 +5,8 @@
     "mainLandmark": "Vista principal"
   },
   "mapMarkers": {
-    "avatarCluster": "{{count}} avatares"
+    "avatarCluster": "{{count}} avatares",
+    "placingPin": "Colocando pin\u2026"
   },
   "common": {
     "back": "Atrás",

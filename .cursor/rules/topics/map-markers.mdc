@@ -1,5 +1,5 @@
 ---
-description: Map marker overlays — bird's eye view markers, spawn point teleport, avatar pin clustering, pin hide during map motion, mapMarker projectable style, adding new markers
+description: Map marker overlays — bird's eye view markers, spawn point teleport, avatar pin clustering, pin hide during map motion, ad-hoc pin placement loader, mapMarker projectable style, adding new markers
 status: stable
 ---
 
@@ -159,6 +159,10 @@ While motion is active, `SmoothedOverlayAnchor` sets `display: none` on pin wrap
 
 Fade is suppressed when `directionsPreviewActive` (directions panel open — pins already hidden via `hiddenStyles`) or when Kit viewport and stream pixel size are out of sync (see `resolution-streaming.mdc` § "Bird-eye overlay sync on reconnect").
 
+## Ad-hoc pin placement loading (web)
+
+Click-anywhere pins (not taps on existing `mapMarker` projectables) show a fullscreen **`QuickLoadingOverlay`** between the `birdEyePin` pick and `birdEyePinSheet` / `birdEyePinError`. See `bird-eye-pin-anywhere.mdc` § "Placement loading overlay" for the full lifecycle (`birdEyePinPlacingStore.ts`, `BirdEyePinPlacingOverlay.tsx`, `mapMarkers.placingPin`).
+
 ### Resize / reconnect gotcha
 
 After a **stream resolution reconnect** (browser resize, dev-tools panel close, orientation flip), Kit screen coords are remapped to a new viewport. Comparing old coords to new ones looks like huge camera motion and can leave pins hidden indefinitely.
@@ -187,10 +191,11 @@ Map marker icons are **SVG files** next to other CU Figma exports. `InteractionB
 | `source/data/scenes/sublayers/player_spawnpoints_layer.usda` | Spawn point Xform prims |
 | `InteractionBoxesOverlay.tsx` + `.css` | mapMarker renderer; avatar pin clustering; pin motion fade; `resolveLocalized` + `titleI18nKey` / `subtitleI18nKey` / `bodyI18nKey` |
 | `birdEyeOverviewMotionStore.ts` | Bird-eye pin hide while map is moving (`IDLE_MS`, pulse / reset) |
+| `birdEyePinPlacingStore.ts` | Click-anywhere pin placement loader (see `bird-eye-pin-anywhere.mdc`) |
 | `overlays/overlayUtils.ts` | `computeVideoContentRect`, `kitViewportMatchesStreamPixels` |
 | `overlays/useSmoothedOverlayPosition.ts` | Eased overlay coords; `snapTargets` bypasses smoothing while pins are hidden |
 | `mapMarkers/clusterAvatarMapPins.ts` | Screen-space union-find clustering + tuning constants |
-| `web-viewer-sample-main/src/i18n/locales/*.json` | Map marker titles via `interactions.map_marker_*`; cluster badge via `mapMarkers.avatarCluster` |
+| `web-viewer-sample-main/src/i18n/locales/*.json` | Map marker titles via `interactions.map_marker_*`; cluster badge via `mapMarkers.avatarCluster`; placement loader via `mapMarkers.placingPin` |
 | `messaging.ts` | `sendMessage` helper (teleport, `birdEyePanFocusWorld`, `birdEyeZoomLevel`) |
 
 ## Related
