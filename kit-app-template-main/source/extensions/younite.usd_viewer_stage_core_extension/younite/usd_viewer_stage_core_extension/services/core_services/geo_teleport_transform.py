@@ -11,6 +11,9 @@ Ellipsoid / georeference height rarely matches authored mesh ground. After lat/l
 we gather PhysX (multi-pass, skipping interaction pick colliders) + NavMesh Y candidates,
 drop implausible lows (tunnels), pick walkable height (elevated references snap to floor under XZ),
 then a small lift. Used by pin teleport, POI teleport, and geo teleports.
+
+Indoor **spatial-sound / 360°** overlay enter uses the separate
+``snap_xform_view_position_to_walkable()`` (marker-centered, no geo lift) — see ``spatial-audio.mdc``.
 """
 
 from __future__ import annotations
@@ -33,6 +36,12 @@ _RAY_MAX_DIST_CM: Final[float] = 150_000.0
 _GEO_SNAP_Y_LIFT_CM: Final[float] = 85.0
 # Reject snap hits far below normal exterior walkable height (avoids tunnel / basement navmesh islands).
 _REASONABLE_Y_MIN_CM: Final[float] = 600.0
+
+# Spatial-sound / 360° xform-view snap — marker-centered, not geo/outdoor teleports.
+_XFORM_VIEW_SNAP_MIN_DROP_CM: Final[float] = 40.0
+_XFORM_VIEW_SNAP_MAX_DROP_CM: Final[float] = 150.0
+_XFORM_VIEW_NAVMESH_HALF_Y_CM: Final[float] = 450.0
+_XFORM_VIEW_PHYSX_MAX_DOWN_CM: Final[float] = 4000.0
 
 
 def _navmesh_ground_y_near_height(x: float, y_center: float, z: float, half_height_cm: float) -> Optional[float]:
@@ -148,6 +157,115 @@ def _physx_ground_y_from_above(x: float, z: float, player_path: str) -> Optional
         return min(ground_ys)
     except Exception:
         return None
+
+
+def _physx_ground_y_near_marker(
+    x: float,
+    y: float,
+    z: float,
+    player_path: str,
+    *,
+    max_drop_cm: float,
+) -> Optional[float]:
+    """Raycast down from the marker height; keep hits on the same deck as *y*."""
+    try:
+        import omni.physx
+        import carb._carb as _carb_c
+
+        sqi = omni.physx.get_physx_scene_query_interface()
+        if not sqi:
+            return None
+
+        direction = _carb_c.Float3(0.0, -1.0, 0.0)
+        player_l = player_path.lower()
+        y_raw = float(y)
+        y_min = y_raw - float(max_drop_cm)
+        ground_ys: list[float] = []
+        ray_y = y_raw + 80.0
+        max_passes = 8
+
+        for _ in range(max_passes):
+            origin = _carb_c.Float3(float(x), ray_y, float(z))
+            hit = sqi.raycast_closest(
+                origin, direction, float(_XFORM_VIEW_PHYSX_MAX_DOWN_CM), True
+            )
+            if not hit or not hit.get("hit", False):
+                break
+
+            path_l = _hit_prim_path_lower(hit)
+            hit_pos = hit.get("position")
+            if hit_pos is None or not hasattr(hit_pos, "__getitem__") or len(hit_pos) < 2:
+                break
+            hit_y = float(hit_pos[1])
+
+            skip = (
+                player_l in path_l
+                or "cesium" in path_l
+                or _is_ephemeral_pick_collider_hit(path_l)
+            )
+            if (
+                not skip
+                and hit_y >= float(_REASONABLE_Y_MIN_CM)
+                and hit_y <= y_raw + 30.0
+                and hit_y >= y_min
+            ):
+                ground_ys.append(hit_y)
+
+            ray_y = hit_y - 80.0
+            if ray_y < y_min - 500.0:
+                break
+
+        if not ground_ys:
+            return None
+        return min(ground_ys, key=lambda hy: abs(hy - y_raw))
+    except Exception:
+        return None
+
+
+def snap_xform_view_position_to_walkable(
+    x: float, y: float, z: float, *, quiet: bool = False
+) -> Tuple[float, float, float]:
+    """Lower authored marker Y only when a nearby walkable floor sits below it.
+
+    Unlike ``snap_geo_scene_position_to_ground`` (outdoor geo / bird-eye pins),
+    this probes around the **marker's** height and picks the candidate closest to
+    that Y so indoor spots (e.g. entrance foyer) do not fall to street grade.
+    """
+    from .world_conventions import PLAYER_CHARACTER_PATH
+
+    player_path = str(PLAYER_CHARACTER_PATH)
+    y_raw = float(y)
+    candidates: list[float] = []
+
+    y_nm = _navmesh_ground_y_near_height(
+        x, y_raw, z, half_height_cm=float(_XFORM_VIEW_NAVMESH_HALF_Y_CM)
+    )
+    if y_nm is not None and y_nm >= float(_REASONABLE_Y_MIN_CM):
+        candidates.append(float(y_nm))
+
+    y_px = _physx_ground_y_near_marker(
+        x, y_raw, z, player_path, max_drop_cm=float(_XFORM_VIEW_SNAP_MAX_DROP_CM)
+    )
+    if y_px is not None:
+        candidates.append(float(y_px))
+
+    if not candidates:
+        return (float(x), y_raw, float(z))
+
+    y_best = min(candidates, key=lambda cy: abs(cy - y_raw))
+    drop = y_raw - y_best
+
+    if drop < float(_XFORM_VIEW_SNAP_MIN_DROP_CM):
+        return (float(x), y_raw, float(z))
+    if drop > float(_XFORM_VIEW_SNAP_MAX_DROP_CM):
+        return (float(x), y_raw, float(z))
+
+    if not quiet:
+        print(
+            f"[geo_teleport_transform] xform-view walkable snap: Y {y_raw:.1f} → {y_best:.1f} "
+            f"at XZ ({x:.1f}, {z:.1f})"
+        )
+    return (float(x), y_best, float(z))
 
 
 def _select_ground_candidate(

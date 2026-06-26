@@ -88,7 +88,11 @@ const [phase, setPhase] = useState<'onboarding' | 'player'>(() =>
 
 ### Rotation
 
-Drag-to-look deltas and `useDeviceOrientation` call `player.setRotation(yawDeg, pitchDeg)`, which builds a 3×3 rotation matrix (`buildRotationMatrix3`) and forwards it to `FOARenderer.setRotationMatrix3`. The *same* deltas also go to Kit via `touchLookDelta`, so the in-viewport camera and the audio listener stay in lockstep without any extra Kit-side work.
+Drag-to-look and `useDeviceOrientation` update **yaw only** (horizontal look). Vertical drag is ignored for both the Kit camera (`touchLookDelta` sends `dy: 0`) and Omnitone (`setRotation(yaw, 0)`). Ambisonic recordings are authored as horizontal soundfields — pitch look is intentionally locked.
+
+`player.setRotation(yawDeg, pitchDeg)` builds a 3×3 rotation matrix (`buildRotationMatrix3`) and forwards it to `FOARenderer.setRotationMatrix3`. The yaw deltas also go to Kit via `touchLookDelta`, so the in-viewport camera and the audio listener stay in lockstep without any extra Kit-side work.
+
+**Headphones required for QA.** Omnitone FOA decodes to binaural (HRTF). Rotation is obvious on headphones; laptop/phone speakers often sound almost unchanged even when the matrix is correct. Verify assets are **4-channel** AmbiX — stereo/mono files skip FOA and do not rotate.
 
 **Intro guidance + drag (desktop pitfall).** The overlay uses `intro` → `player` phases (centered title + bottom swipe hint until interaction; then autoplay). Dismiss via tap/click or drag on `.ssp-visualization`.
 
@@ -96,7 +100,7 @@ Drag-to-look deltas and `useDeviceOrientation` call `player.setRotation(yawDeg, 
 - **Deferred headphone art** — `SspHeadphoneRings` (headphones SVG + pulse rings) mounts only when `playerChromeRevealed` is true. If the user enters `player` **mid-drag** (`advanceToPlayer({ revealChrome: false })`), chrome stays hidden until **pointer-up**; tap/click dismiss sets `revealChrome` immediately. **Why:** mounting an `<img>` under a held mouse button makes the browser treat the *next* press+drag as a native image drag — the icon slides on screen and look deltas never run. CSS/helpers: `pointer-events: none` on `.ssp-rings`, `-webkit-user-drag: none`, `preventDefault` on pointer down, `onDragStart` blocked on the visualization surface.
 - **Regression repro** — press → drag without releasing (guidance dismisses, look works) → release → press+drag again. Before the defer fix, desktop showed “icon drag” only; click-release-then-drag worked.
 
-If an axis feels inverted after swapping in a different AmbiX file, flip the corresponding sign in `applyLookDragDelta` (`SpatialSoundOverlay.tsx`) — keep `buildRotationMatrix3` as the canonical world-to-listener rotation.
+If an axis feels inverted after swapping in a different AmbiX file, flip the `dx` sign in `applyLookDragDelta` (`SpatialSoundOverlay.tsx`) — keep `buildRotationMatrix3` as the canonical world-to-listener rotation. Pitch is fixed at 0; do not re-enable vertical look without revisiting ambisonic authoring expectations.
 
 ### Player teleport to the trigger Xform pose
 
@@ -118,6 +122,9 @@ SpatialSoundOverlay or SpatialSoundContext (skip-onboarding fast path)
           read_authored_world_transform(stage, prim)
               walks PropertyStack, skips session-layer opinions,
               returns (translate_world, world_yaw_deg)
+          snap_xform_view_position_to_walkable(tx, ty, tz)
+              marker-centered navmesh / PhysX — lowers only when a
+              same-deck walkable floor sits 40–150 cm below the anchor
           self._xform_view_saved_pose = _capture_player_pose()
               snapshots translate + body yaw + camera local yaw/pitch
           teleport_service.teleport_to_coordinates(tx, ty, tz, world_body_yaw_deg=yaw)
@@ -148,6 +155,17 @@ SpatialSoundOverlay unmount cleanup
 **Forward = local −Z** is the same convention `marker_service._show_direction_line` uses to draw the dev arrow over a marker — whatever direction an author sees the arrow point in the USD-edit visualizer is exactly where the player will face after the teleport.
 
 If the spatial sound's "front" feels rotated 180° (or another fixed offset) relative to the world after authoring, fix the **Xform** rotation in `spatial_sound_locations_layer.usda` rather than adding offsets in code — the convention is intentionally that what you see in the USD-edit direction arrow is what the player will face. (For batch-fixing many existing markers, the USD-edit Markers tab nudges 90° at a time.)
+
+### Walkable height snap (enter pose)
+
+Marker Xforms are often authored at icon / mic height above the floor the user walks on in explore mode. `enter_xform_view` calls **`snap_xform_view_position_to_walkable()`** in `geo_teleport_transform.py` after reading the authored translate:
+
+- Probes **around the marker Y** (navmesh ±4.5 m vertical window; PhysX ray down from marker height).
+- Picks the candidate **closest to the marker Y** (same deck), not the lowest mesh below (street grade).
+- Lowers the player only when walkable floor is **40–150 cm** below the anchor; otherwise keeps authored Y.
+- **No** 85 cm geo lift (`snap_geo_scene_position_to_ground` is for outdoor geo / bird-eye pins only — do not use it here; it raycasts from the sky, biases toward spawn height, and can drop indoor markers to the wrong floor).
+
+Tuning constants live at the top of `geo_teleport_transform.py` (`_XFORM_VIEW_SNAP_*`). The same snap runs for **360° video** (`enter_xform_view` is shared). If a marker is still wrong after snap, fix the anchor in `spatial_sound_locations_layer.usda` or widen/narrow the snap band — do not switch back to geo snap.
 
 ### Gating the overlay on `xformViewCameraReady`
 
@@ -414,7 +432,7 @@ To re-trigger a publish without reopening the scene, dispatch the `soundEmitters
 
 ### Adjust ambisonic rotation axes
 
-Flip the relevant `dx` / `dy` sign in `SpatialSoundOverlay.applyLookDragDelta` (and the matching device-orientation deltas in `useDeviceOrientation`). Treat `buildRotationMatrix3` as fixed — it's the canonical Three.js world-to-listener matrix and changing it almost always means re-deriving the column-major flatten too.
+Flip the `dx` sign in `SpatialSoundOverlay.applyLookDragDelta` (and the matching device-orientation yaw path in `useDeviceOrientation`). Treat `buildRotationMatrix3` as fixed — it's the canonical Three.js world-to-listener matrix and changing it almost always means re-deriving the column-major flatten too. Pitch stays locked at 0.
 
 ### Different attenuation model
 
@@ -444,7 +462,8 @@ Flip the relevant `dx` / `dy` sign in `SpatialSoundOverlay.applyLookDragDelta` (
 | `kit-app-template-main/source/extensions/younite.sound_emitter_extension/**` | Loads JSON, resolves world position from matching Xforms, dispatches `soundEmittersStatus` |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../world_state_sync_service.py` | Folds `soundEmitters` into the `worldStateSync` snapshot |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_player_core_extension/.../player_location_service.py` | Throttled `playerPose` dispatch, gated on emitter count |
-| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/kit_services/camera_service.py` | `enter_xform_view()` / `exit_xform_view()` + `_capture_player_pose()` / `_restore_player_pose()` — teleports player to the marker pose for the overlay session and restores their original pose on close. Dispatches `xformViewCameraReady` ack on enter so the web side can gate overlay mount on the teleport completing. |
+| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/kit_services/camera_service.py` | `enter_xform_view()` / `exit_xform_view()` + pose capture/restore; calls `snap_xform_view_position_to_walkable` before teleport; dispatches `xformViewCameraReady` ack (shared with 360° video). |
+| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/geo_teleport_transform.py` | `snap_xform_view_position_to_walkable()` — marker-centered walkable Y for xform-view teleports; `snap_geo_scene_position_to_ground()` is the separate outdoor-geo path — do not confuse them. |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/usd_xform_helpers.py` | `read_authored_world_transform()` — returns `(translate_world, yaw_deg)` from the strongest **non-session** opinions in the property stack, so the iconGroup spin loop's session-layer rotation overrides don't corrupt the teleport target yaw. |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/feature_commands_service/service.py` | `_on_player_enter_xform_view` / `_on_player_exit_xform_view` — IncomingMessageBridge → CameraService wiring. |
 | `web-viewer-sample-main/src/features/streaming/overlays/xformViewCameraChannel.ts` | Pub/sub channel for the Kit→web `xformViewCameraReady` ack; subscribed by both contexts and by `SpatialSoundOverlay.handleStartExperience` to gate the overlay mount on the teleport landing. |
