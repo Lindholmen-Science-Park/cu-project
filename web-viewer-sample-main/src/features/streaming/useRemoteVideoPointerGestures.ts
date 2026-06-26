@@ -4,6 +4,7 @@
  */
 import { useEffect } from 'react';
 import type { NavTourStep } from '../cu/overlays/onboarding/navTour/navTourConstants';
+import { pulseBirdEyeOverviewMotion } from './birdEyeOverviewMotionStore';
 import { clientPointToNdc, computeVideoContentRect } from './overlays/overlayUtils';
 import { dispatchStreamPickAtNdc } from './streamPickAtNdc';
 
@@ -73,6 +74,10 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         onNavTourLookEnd,
     } = p;
 
+    const pulseBirdEyeMotion = () => {
+        if (isBirdEye) pulseBirdEyeOverviewMotion();
+    };
+
     useEffect(() => {
         if (!streamReady || isViewer || immersiveMediaOverlayOpen || pointerGesturesDisabled) return;
 
@@ -119,6 +124,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             pinchStartLevel = zoomLevel;
             twistLastAngleRad = angleBetweenRad(pts[0], pts[1]);
             twistActiveInPinch = false;
+            pulseBirdEyeMotion();
         };
 
         const sendPanDelta = (dx: number, dy: number) => {
@@ -146,6 +152,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             }
 
             sendCustomMessage('touchLookDelta', { dx: sx, dy: sy });
+            pulseBirdEyeMotion();
         };
 
         const sendZoomLevel = (level: number) => {
@@ -154,6 +161,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             zoomLevel = clamped;
             try {
                 sendCustomMessage('birdEyeZoomLevel', { level: clamped });
+                pulseBirdEyeMotion();
             } catch {}
         };
 
@@ -163,6 +171,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             try {
                 sendCustomMessage('birdEyeYawDelta', { deltaDeg });
                 twistActiveInPinch = true;
+                pulseBirdEyeMotion();
             } catch {}
         };
 
@@ -190,6 +199,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 startY = lastY = evt.clientY;
                 isDragging = true;
                 isRotateDrag = true;
+                pulseBirdEyeMotion();
                 try { video.setPointerCapture(evt.pointerId); } catch {}
                 return;
             }
@@ -388,6 +398,9 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                     && !vertexDragActive
                 ) {
                     sendCustomMessage('touchLookEnd', {});
+                }
+                if (isBirdEye) {
+                    pulseBirdEyeOverviewMotion();
                 }
                 if (navTourStep === 'look') {
                     onNavTourLookEnd?.();

@@ -4,6 +4,9 @@ globs:
   - "**/bird_eye_framer*"
   - "**/bird_eye_yaw_service*"
   - "**/bird_eye_usd_translate_mover*"
+  - "**/birdEyeOverviewMotionStore*"
+  - "**/InteractionBoxesOverlay*"
+  - "**/useRemoteVideoPointerGestures*"
   - "**/usd_viewer_player_core_extension/extension.py"
   - "**/MapMarkerDirectionsPanel*"
   - "**/MapMarkerPoiSheet*"
@@ -21,7 +24,8 @@ This file documents three tightly-coupled behaviors that all share the same cons
 | Behavior | Lives in | Trigger |
 |---|---|---|
 | Camera-relative drag-pan ("grab the world") | `bird_eye_usd_translate_mover.py` + `player_input_controller.py` | Pointer drag on the stream when `viewType === "birdEye"` |
-| Map rotation (two-finger twist / middle-mouse / Shift+LMB) | `bird_eye_yaw_service.py` + `AppStream.tsx` | `birdEyeYawDelta` events from web |
+| Map rotation (two-finger twist / middle-mouse / Shift+LMB) | `bird_eye_yaw_service.py` + `useRemoteVideoPointerGestures.ts` | `birdEyeYawDelta` events from web |
+| Pin hide during map motion (web) | `birdEyeOverviewMotionStore.ts` + `InteractionBoxesOverlay.tsx` | Gestures + Kit pin coord deltas while viewport matches stream |
 | Cinematic tilt while panel is open | `bird_eye_framer.py` + `player_core_extension/extension.py` | `birdEyeFrameTarget` / `birdEyeFrameRestore` events from web |
 | Map-marker icon swap mirroring the panel swap arrow | `BirdEyeRouteOverlay.tsx` reads `nav.mapMarkerDirectionsSwapped` | User clicks the swap button in the directions panel |
 
@@ -70,7 +74,7 @@ This is the standard mobile-map convention: the world feels anchored to the fing
 
 ### Throughput tuning
 
-`BIRD_EYE_GESTURE_PAN_SPEED_MULT` (4.0, half of legacy 8.0) applies to touch/mouse drag-pan; `BIRD_EYE_SPEED_MULT_LEGACY` (8.0) applies to WASD in bird-eye. Change the module-level constants in `bird_eye_usd_translate_mover.py` to retune the product default; use dev `birdEyePanSpeedTune` for runtime scaling on top.
+`BIRD_EYE_GESTURE_PAN_SPEED_MULT` (`BIRD_EYE_SPEED_MULT_LEGACY * 0.25` → **2.0** at current legacy 8.0) applies to touch/mouse drag-pan; `BIRD_EYE_SPEED_MULT_LEGACY` (8.0) applies to WASD in bird-eye. Change the module-level constants in `bird_eye_usd_translate_mover.py` to retune the product default; use dev `birdEyePanSpeedTune` for runtime scaling on top.
 
 ### Post-release pan coast
 
@@ -215,7 +219,7 @@ Per spec the user sees an axis-aligned map every time bird-eye is re-entered. `S
 
 ### Dev runtime speed tuning (2025)
 
-**Dev menu only** (Navigation → *Bird's Eye Map Speed*): sliders show **0.1–3.0×** relative to the tuned default (**1.0×** at connect). Product default is **baked in constants** (not a hidden 0.5 layer): pan `BIRD_EYE_GESTURE_PAN_SPEED_MULT = 4.0` (`bird_eye_usd_translate_mover.py`, half of legacy `8.0`); rotation web `ROTATE_DEG_PER_PX = 0.2` (half of legacy `0.4`). Runtime tune (`birdEyePanSpeedTune` / `birdEyeYawSpeedTune`) defaults to **1.0** — slider **2.0×** ≈ legacy full gesture speed.
+**Dev menu only** (Navigation → *Bird's Eye Map Speed*): sliders show **0.1–3.0×** relative to the tuned default (**1.0×** at connect). Product default is **baked in constants** (not a hidden 0.5 layer): pan `BIRD_EYE_GESTURE_PAN_SPEED_MULT = 2.0` (`bird_eye_usd_translate_mover.py`, quarter of legacy gesture `8.0`); rotation web `ROTATE_DEG_PER_PX = 0.2` (half of legacy `0.4`). Runtime tune (`birdEyePanSpeedTune` / `birdEyeYawSpeedTune`) defaults to **1.0** — slider **2.0×** ≈ legacy full gesture speed.
 
 | Event | Kit handler | Effect |
 |---|---|---|
@@ -313,6 +317,30 @@ The route polyline geometry is always Kit's `first → last` path; only the icon
 
 ---
 
+## 6. Pin hide during map motion (web)
+
+Smoothed overlay positioning (`useSmoothedOverlayPosition`, smoothing ~14) makes bird-eye pins **lag** behind the map during pan / rotate / zoom. The web hides pins for the duration of motion so users do not see a trailing ghost.
+
+### Pipeline
+
+```
+useRemoteVideoPointerGestures (bird-eye only)
+  → pulseBirdEyeOverviewMotion() on pan / zoom / twist / rotate-drag / post-pan release
+birdEyeOverviewMotionStore (module singleton, useSyncExternalStore)
+  → motionActive true; idle timer IDLE_MS (default 200 ms)
+InteractionBoxesOverlay
+  → mapMarker + userLocation + avatar clusters: motionHidden (display:none) + snapTargets
+  → Kit pin coord delta ≥1 px also pulses (WASD / programmatic pan) when viewport matches stream
+```
+
+`resetBirdEyeOverviewMotion()` forces pins visible — called on Kit viewport size change, window resize, stream disconnect, and whenever `kitViewportMatchesStreamPixels` is false. Full resize / reconnect rules: `resolution-streaming.mdc` § "Bird-eye overlay sync on reconnect"; pin list and tuning: `map-markers.mdc` § "Pin hide during map motion".
+
+### Touch pan threshold (single finger)
+
+Bird-eye touch uses an **8 px drag threshold** before the first `touchLookDelta` so a second finger can land for pinch+twist without jerking the map. Tap-to-pick still works for touches that never cross the threshold.
+
+---
+
 ## Events summary
 
 | Event | Direction | Purpose |
@@ -344,8 +372,8 @@ No outbound events from the framer — the tilt is fire-and-forget from the pane
 | `player_input_controller.py` | Branches touch-look deltas into pan vs. look based on view type; applies "grab the world" sign inversion in the bird-eye branch |
 | `runtime/update_loop.py` | Per-frame hub: `payload["dt"]` → input controller + `framer.update(dt)` + auto-mover (see `events-api.mdc` § Delta time) |
 | `wiring/settings_watchers.py` | Calls `framer.snap_restore()` + `zoom.snap_restore()` + `yaw.snap_restore()` on view-type change |
-| `useRemoteVideoPointerGestures.ts` | Stream pointer: `touchLookDelta` / `touchLookEnd`, pinch, twist, pick |
-| `streaming/AppStream.tsx` | Wires pointer hook; middle-mouse / Shift+LMB → `birdEyeYawDelta` |
+| `useRemoteVideoPointerGestures.ts` | Stream pointer: `touchLookDelta` / `touchLookEnd`, pinch, twist, pick; `pulseBirdEyeOverviewMotion` |
+| `birdEyeOverviewMotionStore.ts` | Pin hide idle timer (`IDLE_MS`) while map moves |
 | `MapMarkerDirectionsPanel.tsx` + `.css` | Fires `birdEyeFrameTarget` / `birdEyeFrameRestore`; root is `pointer-events: none` |
 | `MapMarkerPoiSheet.tsx` | Same tilt contract as the directions panel; no backdrop button |
 | `BirdEyeRouteOverlay.tsx` | Reads `nav.mapMarkerDirectionsSwapped` to mirror the panel swap on the map markers |

@@ -1,5 +1,20 @@
 export type ContentRect = { left: number; top: number; width: number; height: number };
 
+/** True when Kit projector viewport matches the decoded WebRTC frame size (±tolerance). */
+export function kitViewportMatchesStreamPixels(
+  kitViewport: { width: number; height: number } | null | undefined,
+  streamPixels: { width: number; height: number } | null | undefined,
+  tolerancePx = 2,
+): boolean {
+  if (!kitViewport?.width || !kitViewport?.height || !streamPixels?.width || !streamPixels?.height) {
+    return false;
+  }
+  return (
+    Math.abs(kitViewport.width - streamPixels.width) <= tolerancePx
+    && Math.abs(kitViewport.height - streamPixels.height) <= tolerancePx
+  );
+}
+
 /**
  * Compute the actual content rectangle of a video element using object-fit: cover math.
  * The video fills the element and overflows on one axis; the returned rect extends
@@ -9,8 +24,9 @@ export function computeVideoContentRect(video: HTMLVideoElement): ContentRect | 
     const rect = video.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) return null;
 
-    const videoW = video.videoWidth || 1920;
-    const videoH = video.videoHeight || 1080;
+    const videoW = video.videoWidth;
+    const videoH = video.videoHeight;
+    if (!videoW || !videoH) return null;
     const elementAspect = rect.width / rect.height;
     const videoAspect = videoW / videoH;
 
