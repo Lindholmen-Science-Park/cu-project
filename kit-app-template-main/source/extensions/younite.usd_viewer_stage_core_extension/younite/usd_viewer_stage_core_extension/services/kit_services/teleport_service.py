@@ -13,6 +13,16 @@ from ..core_services.world_conventions import (
 _CCT_UNAVAILABLE = object()
 
 
+def _dispatch_player_teleported() -> None:
+    """Notify Kit listeners that the player pose jumped (teleport / view switch)."""
+    try:
+        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+        dispatch_to_events2("younite.player.teleported", {})
+    except Exception:
+        pass
+
+
 class TeleportService:
     """Service for teleporting the player character to spawn points or coordinates."""
 
@@ -224,6 +234,8 @@ class TeleportService:
             except Exception:
                 pass
 
+        _dispatch_player_teleported()
+
     def teleport_to_spawn_point(self, spawn_point_name: str) -> bool:
         try:
             import omni.usd as _omni_usd
@@ -416,6 +428,7 @@ class TeleportService:
                 except Exception:
                     pass
 
+            _dispatch_player_teleported()
             return True
         except Exception as e:
             print(f"[TELEPORT] Teleport failure: {e}")

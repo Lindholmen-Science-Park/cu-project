@@ -7,6 +7,7 @@ import {
     dispatchNavTourLookAdvance,
     dispatchNavTourPickProbe,
 } from '../../../cu/overlays/onboarding/navTour/navTourPickBridge';
+import { endBirdEyePinPlacing } from '../../birdEyePinPlacingStore';
 
 export function handleInteractionEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'navTourLookAdvance') {
@@ -125,6 +126,7 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
         try {
             const p = event.payload || {};
             const wp = p.worldPos || {};
+            endBirdEyePinPlacing();
             if (s.openMapMarkerSheet && typeof wp.x === 'number' && typeof wp.z === 'number') {
                 s.openMapMarkerSheet({
                     id: String(p.id || `pin_${Date.now()}`),
@@ -142,6 +144,7 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
     }
 
     if (event.event_type === 'birdEyePinError') {
+        endBirdEyePinPlacing();
         try {
             const msg = String(event.payload?.error || 'Could not place a pin there.');
             console.warn('[bird-eye pin]', msg);

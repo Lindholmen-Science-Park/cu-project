@@ -5,7 +5,8 @@
     "mainLandmark": "Huvudvy"
   },
   "mapMarkers": {
-    "avatarCluster": "{{count}} avatarer"
+    "avatarCluster": "{{count}} avatarer",
+    "placingPin": "Placerar n\u00e5l\u2026"
   },
   "common": {
     "back": "Tillbaka",

@@ -1,5 +1,5 @@
 ---
-description: Bird-eye "Pin Anywhere" — zoom via focalLength, click-anywhere pinning with magnet snap when nearest waypoint/spawn is within MAX_MAGNET_SNAP_XZ_CM else nearest OSM node, solo pin-marker channel on the projector, directions panel hand-off to the RouteComposer for unified multi-leg route planning, cached composed polyline replayed for Play/Pause
+description: Bird-eye "Pin Anywhere" — zoom via focalLength, click-anywhere pinning with magnet snap when nearest waypoint/spawn is within MAX_MAGNET_SNAP_XZ_CM else nearest OSM node, placement loading overlay, solo pin-marker channel on the projector, directions panel hand-off to the RouteComposer for unified multi-leg route planning, cached composed polyline replayed for Play/Pause
 globs:
   - "**/bird_eye_zoom_service*"
   - "**/bird_eye_pin_service*"
@@ -7,6 +7,9 @@ globs:
   - "**/MapMarkerDirectionsPanel*"
   - "**/BirdEyeRouteOverlay*"
   - "**/bird_eye_route_projector*"
+  - "**/birdEyePinPlacingStore*"
+  - "**/BirdEyePinPlacingOverlay*"
+  - "**/streamPickAtNdc*"
 alwaysApply: false
 status: stable
 ---
@@ -27,7 +30,8 @@ All three phases reuse existing infrastructure: the POI sheet, the bird-eye dire
 
 ```
 USER TAPS BIRD-EYE STREAM
-       │  sendMessage('younite.pick.request', { intent: 'birdEyePin', ndcX, ndcY })
+       │  dispatchStreamPickAtNdc → younite.pick.request { intent: 'birdEyePin', ndcX, ndcY }
+       │  beginBirdEyePinPlacing() → QuickLoadingOverlay (fullscreen, blocking)
        ▼
 younite.picking_extension — raycasts, emits younite.pick.result
        ▼
@@ -43,6 +47,9 @@ BirdEyePinService._on_pick_result              (navmesh_route_extension)
                   → projector.set_pin_marker(snapped)
                   → dispatch 'birdEyePinSheet' (snapped pos + label + isInsideNavmesh:false)
        │
+       ▼
+interactionHandlers — endBirdEyePinPlacing(); open MapMarkerPoiSheet on birdEyePinSheet
+       │  (birdEyePinError also ends placing; error is console-only today)
        ▼
 MapMarkerPoiSheet — "Teleport" (inside pins only) / "Get directions"
        │
@@ -91,7 +98,7 @@ The web side never knows whether a route is NavMesh-only, OSM-bridged, or cross-
 
 ## Phase 1 — Zoom (`BirdEyeZoomService`)
 
-**Files**: `bird_eye_zoom_service.py`, `player_core_extension/extension.py`, `AppStream.tsx`
+**Files**: `bird_eye_zoom_service.py`, `player_core_extension/extension.py`, `useRemoteVideoPointerGestures.ts`
 
 - Wheel events on `#remote-video` (accumulated + throttled) and two-finger pinch both dispatch `sendMessage('birdEyeZoomLevel', { delta })` while `env.currentCamera === 'bird_eye'`.
 - `BirdEyeZoomService.on_zoom_delta()` mutates the active bird-eye camera's `focalLength` on the session layer (wipes on scene reload).
@@ -105,9 +112,25 @@ The web side never knows whether a route is NavMesh-only, OSM-bridged, or cross-
 
 ### Pick intent
 
-`AppStream.tsx` adds a `birdEyePin` branch to its pick-request pipeline **before** the default `!isBirdEye` guard so bird-eye pick results route to the pin service rather than to teleport / interaction.
+`streamPickAtNdc.ts` (`dispatchStreamPickAtNdc`) sends the `birdEyePin` pick when `isBirdEye` is true. Call sites include `useRemoteVideoPointerGestures.ts` (tap on `#remote-video`) and `AccessibleStreamPointerOverlay.tsx` (keyboard / assistive pointer). The branch runs **before** the default non–bird-eye `pointClick` path so bird-eye pick results route to the pin service rather than to teleport / interaction.
 
 The branch is **suppressed once a route polyline is already drawn** on the bird-eye overlay (`birdEyeRouteActive`) — the directions panel is already locked to its target, and re-pinning would silently mutate the destination with no way for the user to confirm it.
+
+### Placement loading overlay (web)
+
+Between sending the pick and receiving `birdEyePinSheet` / `birdEyePinError`, the web shows **`QuickLoadingOverlay`** (`layout="fullscreen"`, blocking — not `nonBlocking`) so users get feedback while Kit raycasts + magnet / OSM snap runs, and double-taps are suppressed.
+
+| Trigger | Action |
+|---|---|
+| `dispatchStreamPickAtNdc` sends `intent: 'birdEyePin'` | `beginBirdEyePinPlacing()` (`birdEyePinPlacingStore.ts`) |
+| `birdEyePinSheet` or `birdEyePinError` (`interactionHandlers.ts`) | `endBirdEyePinPlacing()` — sheet open runs **after** the overlay clears |
+| Camera leaves `bird_eye` | `endBirdEyePinPlacing()` (`BirdEyePinPlacingOverlay.tsx`) |
+| Stream disconnect (`!streamReady`) | same |
+| 15 s safety timeout (`SAFETY_TIMEOUT_MS`) | auto-clear if Kit never responds |
+
+Localized label: `mapMarkers.placingPin` (EN / SV / FR / ES). Mounted in `SharedOverlayLayer` via `BirdEyePinPlacingOverlay.tsx` (module singleton + `useSyncExternalStore`, same pattern as `birdEyeOverviewMotionStore.ts`).
+
+**Not shown** for: tapping an existing `mapMarker` projectable (opens `MapMarkerPoiSheet` directly, no pick); `birdEyeRouteActive` (pick suppressed); restroom / quiet-zone / search POI sheets that use `birdEyePinShowAtPrim` on open.
 
 ### Magnet targets (in-arena snap)
 
@@ -244,12 +267,16 @@ All three channels have independent lifetimes (the pin sheet may still be open a
 | `kit/.../usd_viewer_player_core_extension/.../navigation_orchestrator_service.py` | `NavigationState.use_composer` propagated through `_apply_state` → `navmeshRouteCalculate` |
 | `kit/.../navmesh_route_extension/extension_lifecycle.py` | Constructs `BirdEyePinService` on startup |
 | `kit/.../navmesh_route_extension/events/bird_eye_routes.py` | `_on_bird_eye_route_request` composer invocation + overlay hooks |
-| `web/.../AppStream.tsx` | Wheel / pinch zoom, `birdEyePin` pick branch |
+| `web/.../useRemoteVideoPointerGestures.ts` | Bird-eye tap → `dispatchStreamPickAtNdc` |
+| `web/.../streamPickAtNdc.ts` | `birdEyePin` pick branch + `beginBirdEyePinPlacing()` |
+| `web/.../birdEyePinPlacingStore.ts` | Placement loading state (`begin` / `end`, 15 s safety timeout) |
+| `web/.../BirdEyePinPlacingOverlay.tsx` | Fullscreen `QuickLoadingOverlay` while placing |
+| `web/.../SharedOverlayLayer.tsx` | Mounts `BirdEyePinPlacingOverlay` |
 | `web/.../MapMarkerPoiSheet.tsx` | Teleport (inside only) / Get directions |
 | `web/.../MapMarkerDirectionsPanel.tsx` | `pin` variant preview + Start Navigation dispatch |
 | `web/.../usePoiNavigation.ts` | `forceActivatePinRoute`, `mapMarker`-source-gated Play / Pause via `navigationStateSet` |
 | `web/.../useMapMarkerPoiNavigation.ts` | `MapMarkerSheetData` with `isAdHocPin`, `worldPos`, `isInsideNavmesh` |
-| `web/.../interactionHandlers.ts` | `birdEyePinSheet` / `birdEyePinError` handlers |
+| `web/.../interactionHandlers.ts` | `birdEyePinSheet` / `birdEyePinError` handlers + `endBirdEyePinPlacing()` |
 | `web/.../BirdEyeRouteOverlay.tsx` | Two polylines + solo pin marker rendering |
 
 ---
@@ -258,7 +285,7 @@ All three channels have independent lifetimes (the pin sheet may still be open a
 
 | Event | Direction | Purpose |
 |---|---|---|
-| `birdEyeZoomLevel` | Web → Kit | Wheel / pinch delta |
+| `birdEyeZoomLevel` | Web → Kit | Wheel / pinch delta (`useRemoteVideoPointerGestures.ts`) |
 | `younite.pick.request` (intent `birdEyePin`) | Web → Kit | 3D pick from screen NDC |
 | `younite.pick.result` (intent `birdEyePin`) | Kit → internal | Consumed by `BirdEyePinService` |
 | `birdEyePinSheet` | Kit → Web | Sheet payload (pos, isInsideNavmesh, label) |
@@ -280,6 +307,7 @@ All three channels have independent lifetimes (the pin sheet may still be open a
 | File | Constant | Value | Purpose |
 |---|---|---|---|
 | `bird_eye_pin_service/constants.py` | `MAX_MAGNET_SNAP_XZ_CM` | 2500.0 | Max horizontal distance from click to nearest waypoint/spawn for in-arena pin (25 m) |
+| `birdEyePinPlacingStore.ts` | `SAFETY_TIMEOUT_MS` | 15000 | Auto-dismiss placement loader if Kit never responds |
 | `route_composer/composer.py` | `NAVMESH_TOLERANCE_CM` | 50.0 | Mirror for the composer's "is this position on a NavMesh?" check |
 | `route_composer/composer.py` | `OSM_SEGMENT_SPEED` | 5.0 | Per-segment speed boost for OSM crossings |
 | `route_composer/composer.py` | `NAVMESH_SEGMENT_SPEED` | 1.0 | Base speed multiplier for NavMesh segments |

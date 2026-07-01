@@ -67,7 +67,7 @@ Run through this **before** writing the code, not after:
 | Interaction overlay cards | `InteractionBoxesOverlay.tsx` — map pins `aria-label`; clickable speech bubbles `aria-label`; video trigger labeled; TTS speaker `aria-pressed` |
 | Flat video modal player | `VideoPlayerOverlay.tsx` — `role="dialog"`; play/pause via `aria-label` only (not `aria-pressed`); seek `aria-valuetext` |
 | TTS "Listen" button with `aria-pressed` | `streaming/overlays/avatarChat/AvatarChatOverlay.tsx`, `npcBubble/NpcBubbleOverlay.tsx` |
-| In-chat language switch (listbox + Yes/No confirm, `aria-pressed` on selected Yes) | `AvatarChatOverlay.tsx` + `LanguageDropdown.tsx` (`variant="chat"`) — confirm labels pinned via `getFixedT(languageSwitchConfirmLang)` |
+| In-chat language switch — picker (`LanguageDropdown`) or Yes/No confirm (`aria-pressed` on selected Yes) | `AvatarChatOverlay.tsx` + `LanguageDropdown.tsx` (`variant="chat"`) — picker: immediate switch on selection; confirm: Yes/No labels pinned via `getFixedT(languageSwitchConfirmLang)` from API `action_payload.from` |
 | Avatar chat status announcements (`aria-live="polite"`) | `AvatarChatOverlay.tsx` — `.sr-only` `role="status"`; announces new assistant messages + typing (WCAG 4.1.3) |
 | Loading status with `aria-live="polite"` + `sr-only` text | `app/App.tsx` |
 | Document `<html lang>` and `<title>` synced to i18n | `i18n/index.ts` |

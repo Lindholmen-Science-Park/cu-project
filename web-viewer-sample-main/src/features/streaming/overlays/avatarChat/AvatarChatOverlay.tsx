@@ -28,7 +28,6 @@ import {
     type GatewaySttRecorderErrorCode,
 } from '../../../../services/useGatewaySttRecorder';
 import LanguageDropdown from '../../../cu/controls/LanguageDropdown';
-import { SETTINGS_LANGUAGES, settingsLanguageLabel } from '../../../cu/constants';
 import type { SettingsLanguageId } from '../../../cu/types';
 import { npcPortraitIconUrl } from '@icons/npcPortraitIcons';
 import TtsSpeakerIcon from '../TtsSpeakerIcon';
@@ -62,7 +61,7 @@ function avatarMicErrorKeyForCode(code: GatewaySttRecorderErrorCode): AvatarMicE
 
 /** Visible assistant copy for screen-reader status announcements (WCAG 4.1.3). */
 function assistantAnnounceText(m: AvatarChatMessage): string {
-    return (m.languageSwitchConfirmText ?? m.text).trim();
+    return m.text.trim();
 }
 
 /** Figma language-confirm row: 16×16 left arrow, inherits `currentColor`. */
@@ -151,12 +150,13 @@ export interface AvatarChatMessage {
      * the current UI language.
      */
     lang?: string;
-    /** When true, render the in-bubble language picker (switch_language flow). */
+    /** When true, render in-bubble language switch UI (picker or Yes/No confirm). */
     showLanguagePicker?: boolean;
-    /** Localized "are you sure…" question while confirming a language switch. */
-    languageSwitchConfirmText?: string;
-    /** UI locale used for `languageSwitchConfirmText` (TTS). */
+    /** `picker` — dropdown, immediate switch; `confirm` — API from/to Yes/No. */
+    languageSwitchMode?: 'picker' | 'confirm';
+    /** UI locale for Yes/No labels and TTS in the confirm flow (`action_payload.from`). */
     languageSwitchConfirmLang?: string;
+    /** Target language (`action_payload.to`) while awaiting Yes. */
     languageSwitchPendingId?: SettingsLanguageId;
     /** Set after the user taps Yes — keeps confirm row visible with Yes highlighted. */
     languageSwitchConfirmed?: 'yes';
@@ -476,22 +476,14 @@ const AvatarChatOverlayInner: React.FC = () => {
 
     const handleLanguagePickerChange = useCallback(
         (messageIndex: number, id: SettingsLanguageId) => {
-            if (id === currentLanguageId) {
-                chat.conversation.updateMessage(config.avatarId, messageIndex, {
-                    languageSwitchConfirmText: undefined,
-                    languageSwitchConfirmLang: undefined,
-                    languageSwitchPendingId: undefined,
-                });
-                return;
-            }
-            const languageName = settingsLanguageLabel(id);
+            if (id === currentLanguageId) return;
+            applyCuLanguageChange(id, i18n, { confirm: true });
             chat.conversation.updateMessage(config.avatarId, messageIndex, {
-                languageSwitchConfirmText: t('avatar.languageSwitchConfirm', { language: languageName }),
-                languageSwitchConfirmLang: i18n.language,
-                languageSwitchPendingId: id,
+                showLanguagePicker: false,
+                languageSwitchMode: undefined,
             });
         },
-        [chat.conversation, config.avatarId, currentLanguageId, i18n.language, t],
+        [chat.conversation, config.avatarId, currentLanguageId, i18n],
     );
 
     const handleLanguageSwitchYes = useCallback(
@@ -501,20 +493,9 @@ const AvatarChatOverlayInner: React.FC = () => {
             if (!msg || msg.languageSwitchConfirmed === 'yes') return;
             const pendingId = msg.languageSwitchPendingId;
             if (!pendingId) return;
-            const langEntry = SETTINGS_LANGUAGES.find((o) => o.id === pendingId);
             applyCuLanguageChange(pendingId, i18n, { confirm: true });
-            const newI18nCode = langEntry?.i18nCode ?? i18n.language.split('-')[0];
-            const confirmText = msg.languageSwitchConfirmText ?? msg.text;
             chat.conversation.updateMessage(config.avatarId, messageIndex, {
-                text: confirmText,
-                lang: msg.languageSwitchConfirmLang ?? msg.lang,
                 languageSwitchConfirmed: 'yes',
-            });
-            const successText = i18n.getFixedT(newI18nCode)('avatar.languageSwitchDone');
-            chat.conversation.addMessage(config.avatarId, {
-                role: 'assistant',
-                text: successText,
-                lang: newI18nCode,
             });
         },
         [chat.conversation, config.avatarId, i18n],
@@ -523,7 +504,8 @@ const AvatarChatOverlayInner: React.FC = () => {
     const handleLanguageSwitchNo = useCallback(
         (messageIndex: number) => {
             chat.conversation.updateMessage(config.avatarId, messageIndex, {
-                languageSwitchConfirmText: undefined,
+                showLanguagePicker: false,
+                languageSwitchMode: undefined,
                 languageSwitchConfirmLang: undefined,
                 languageSwitchPendingId: undefined,
             });
@@ -667,19 +649,18 @@ const AvatarChatOverlayInner: React.FC = () => {
                             </div>
                             <div className="avatar-chat-messages-spacer" />
                             {messages.map((m, i) => {
-                                const confirmText = m.languageSwitchConfirmText;
                                 const showLanguageSwitchUi = Boolean(m.showLanguagePicker);
                                 const showConfirmButtons =
-                                    showLanguageSwitchUi && Boolean(confirmText);
+                                    showLanguageSwitchUi && m.languageSwitchMode === 'confirm';
                                 const showPicker =
-                                    showLanguageSwitchUi && !confirmText;
+                                    showLanguageSwitchUi && m.languageSwitchMode === 'picker';
                                 const yesSelected = m.languageSwitchConfirmed === 'yes';
-                                const displayText = confirmText ?? m.text;
-                                const displayLang = confirmText
+                                const displayText = m.text;
+                                const displayLang = showConfirmButtons
                                     ? (m.languageSwitchConfirmLang ?? m.lang)
                                     : m.lang;
                                 const confirmTextId = `avatar-chat-lang-confirm-${i}`;
-                                const confirmLabels = confirmText
+                                const confirmLabels = showConfirmButtons
                                     ? i18n.getFixedT(
                                           m.languageSwitchConfirmLang ?? i18n.language,
                                       )

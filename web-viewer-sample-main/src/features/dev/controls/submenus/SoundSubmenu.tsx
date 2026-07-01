@@ -21,10 +21,10 @@ const SoundSubmenu: React.FC<Props> = ({ closeMenu }) => {
             <h3 className="controls-menu-title">Sound</h3>
 
             {onSoundAreasToggle && (<>
-                <h4 className="controls-subtitle">Sound Coverage</h4>
+                <h4 className="controls-subtitle">Sound coverage (NavMesh)</h4>
                 <div className="control-mode-toggle">
                     <button className={`control-mode-btn ${!soundAreasVisible ? 'active' : ''}`} onClick={() => { if (soundAreasVisible) onSoundAreasToggle(); closeMenu(); }}>Off</button>
-                    <button className={`control-mode-btn ${soundAreasVisible ? 'active' : ''}`} onClick={() => { if (!soundAreasVisible) onSoundAreasToggle(); closeMenu(); }}>Show Areas</button>
+                    <button className={`control-mode-btn ${soundAreasVisible ? 'active' : ''}`} onClick={() => { if (!soundAreasVisible) onSoundAreasToggle(); closeMenu(); }}>Show areas</button>
                 </div>
             </>)}
 

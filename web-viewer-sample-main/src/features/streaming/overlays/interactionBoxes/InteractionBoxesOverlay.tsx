@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { kitMarkerIconUrlByBasename } from '@icons/kitMarkersRegistry';
 import './InteractionBoxesOverlay.css';
@@ -25,8 +25,14 @@ import {
   type TtsPlaybackStatus,
 } from '../../../../services/speechSynthesis';
 import TtsSpeakerIcon from '../TtsSpeakerIcon';
-import { computeVideoContentRect, type ContentRect } from '../overlayUtils';
+import { computeVideoContentRect, kitViewportMatchesStreamPixels, type ContentRect } from '../overlayUtils';
 import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
+import {
+  getBirdEyeOverviewMotionSnapshot,
+  pulseBirdEyeOverviewMotion,
+  resetBirdEyeOverviewMotion,
+  subscribeBirdEyeOverviewMotion,
+} from '../../birdEyeOverviewMotionStore';
 
 /**
  * Map raw severity strings (from Kit/interactions/engine.json) to a display label and
@@ -114,6 +120,10 @@ type RendererStrings = {
 type SmoothedOverlayAnchorProps = React.PropsWithChildren<{
   targetX: number;
   targetY: number;
+  /** When true, snap to Kit targets (no lag trail) — used while overview pins are faded. */
+  snapTargets?: boolean;
+  /** Hide pin entirely while the bird-eye camera is moving. */
+  motionHidden?: boolean;
   className?: string;
   style?: React.CSSProperties;
 }> &
@@ -123,14 +133,29 @@ type SmoothedOverlayAnchorProps = React.PropsWithChildren<{
 function SmoothedOverlayAnchor({
   targetX,
   targetY,
+  snapTargets = false,
+  motionHidden = false,
   className,
   style,
   children,
+  'aria-hidden': ariaHiddenProp,
   ...divProps
 }: SmoothedOverlayAnchorProps) {
-  const { x, y } = useSmoothedOverlayPosition(targetX, targetY);
+  const { x, y } = useSmoothedOverlayPosition(targetX, targetY, { enabled: !snapTargets });
   return (
-    <div className={className} style={{ ...style, left: x, top: y }} {...divProps}>
+    <div
+      className={className}
+      style={{
+        ...style,
+        left: x,
+        top: y,
+        ...(motionHidden
+          ? { display: 'none', visibility: 'hidden', pointerEvents: 'none' }
+          : undefined),
+      }}
+      aria-hidden={motionHidden ? true : ariaHiddenProp}
+      {...divProps}
+    >
       {children}
     </div>
   );
@@ -139,6 +164,8 @@ function SmoothedOverlayAnchor({
 function buildStyleRenderers(
   strings: RendererStrings,
   keyboardTabStop: boolean,
+  birdEyePinSnapTargets: boolean,
+  birdEyePinMotionHidden: boolean,
 ): Record<string, (c: CardData) => JSX.Element> {
   const actionTabIndex = (hasAction: boolean) =>
     !hasAction ? undefined : keyboardTabStop ? 0 : -1;
@@ -275,7 +302,14 @@ function buildStyleRenderers(
       const headingDeg = Number.isFinite(rawHeading) ? rawHeading : 0;
       const rotation = headingDeg + USER_LOCATION_ARROW_SVG_OFFSET_DEG;
       return (
-        <SmoothedOverlayAnchor key={c.key} className="ibox-user-location" targetX={c.x} targetY={c.y}>
+        <SmoothedOverlayAnchor
+          key={c.key}
+          className="ibox-user-location"
+          targetX={c.x}
+          targetY={c.y}
+          snapTargets={birdEyePinSnapTargets}
+          motionHidden={birdEyePinMotionHidden}
+        >
           <img
             className="ibox-user-location-icon"
             src={userLocationSvg}
@@ -325,11 +359,15 @@ function MapMarkerPin({
   onActivate,
   selectedMapMarkerId,
   keyboardTabStop,
+  snapTargets,
+  motionHidden,
 }: {
   c: CardData;
   onActivate: (card: CardData) => void;
   selectedMapMarkerId: string | null;
   keyboardTabStop: boolean;
+  snapTargets: boolean;
+  motionHidden: boolean;
 }) {
   const iconKey = typeof c.ui?.icon === 'string' ? c.ui.icon : '';
   const iconSrc = markerImages[iconKey] || '';
@@ -359,6 +397,8 @@ function MapMarkerPin({
       }`}
       targetX={c.x}
       targetY={c.y}
+      snapTargets={snapTargets}
+      motionHidden={motionHidden}
       role="button"
       tabIndex={keyboardTabStop ? 0 : -1}
       aria-pressed={findSeatCluster ? sheetSelected : undefined}
@@ -399,6 +439,8 @@ function AvatarPinCluster({
   ariaLabel,
   onActivate,
   keyboardTabStop,
+  snapTargets,
+  motionHidden,
 }: {
   x: number;
   y: number;
@@ -406,12 +448,16 @@ function AvatarPinCluster({
   ariaLabel: string;
   onActivate: () => void;
   keyboardTabStop: boolean;
+  snapTargets: boolean;
+  motionHidden: boolean;
 }) {
   return (
     <SmoothedOverlayAnchor
       className="ibox-avatar-pin-cluster"
       targetX={x}
       targetY={y}
+      snapTargets={snapTargets}
+      motionHidden={motionHidden}
       role="button"
       tabIndex={keyboardTabStop ? 0 : -1}
       aria-label={ariaLabel}
@@ -480,6 +526,125 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   const directionsPreviewActive =
     nav.mapMarkerDirectionsPreview != null && !nav.movingToPoiId;
 
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const prevKitPinScreensRef = useRef<Map<string, { x: number; y: number }>>(new Map());
+  const prevKitViewportRef = useRef<{ width: number; height: number } | null>(null);
+  const prevContentRectRef = useRef<{ width: number; height: number } | null>(null);
+  const isBirdEyeRef = useRef(env.currentCamera === 'bird_eye');
+  isBirdEyeRef.current = env.currentCamera === 'bird_eye';
+  const [contentRect, setContentRect] = useState<ContentRect | null>(null);
+  const [streamPixelSize, setStreamPixelSize] = useState<{ width: number; height: number } | null>(null);
+  const ttsControllerRef = useRef<SpeechController | null>(null);
+  const [ttsPlayingCardKey, setTtsPlayingCardKey] = useState<string | null>(null);
+  const [ttsStatusCardKey, setTtsStatusCardKey] = useState<string | null>(null);
+  const [ttsPlaybackStatus, setTtsPlaybackStatus] = useState<TtsPlaybackStatus | null>(null);
+  const [ttsErrorKey, setTtsErrorKey] = useState<TtsErrorI18nKey | null>(null);
+
+  const birdEyeOverviewMotionActive = useSyncExternalStore(
+    subscribeBirdEyeOverviewMotion,
+    getBirdEyeOverviewMotionSnapshot,
+  );
+
+  const kitViewportMatchesStream = useMemo(
+    () => kitViewportMatchesStreamPixels(update?.viewport, streamPixelSize),
+    [update?.viewport, streamPixelSize],
+  );
+
+  const birdEyeOverviewPinsFaded =
+    env.currentCamera === 'bird_eye'
+    && !directionsPreviewActive
+    && birdEyeOverviewMotionActive
+    && kitViewportMatchesStream;
+
+  // WASD / programmatic pan: Kit screen coords still move even when web gestures are idle.
+  useEffect(() => {
+    if (env.currentCamera !== 'bird_eye' || directionsPreviewActive || !update?.items?.length) {
+      prevKitPinScreensRef.current.clear();
+      prevKitViewportRef.current = null;
+      if (env.currentCamera !== 'bird_eye') {
+        resetBirdEyeOverviewMotion();
+      }
+      return;
+    }
+
+    if (!kitViewportMatchesStream) {
+      prevKitPinScreensRef.current.clear();
+      prevKitViewportRef.current = null;
+      resetBirdEyeOverviewMotion();
+      return;
+    }
+
+    const viewport = update.viewport;
+    if (!viewport?.width || !viewport?.height) return;
+
+    const prevVp = prevKitViewportRef.current;
+    if (
+      prevVp &&
+      (prevVp.width !== viewport.width || prevVp.height !== viewport.height)
+    ) {
+      // Stream resolution / viewport remap — not camera motion; do not keep pins hidden.
+      prevKitPinScreensRef.current.clear();
+      prevKitViewportRef.current = { width: viewport.width, height: viewport.height };
+      resetBirdEyeOverviewMotion();
+      return;
+    }
+    prevKitViewportRef.current = { width: viewport.width, height: viewport.height };
+
+    let maxDelta = 0;
+    for (const it of update.items) {
+      const style = String((it.ui as Record<string, unknown> | undefined)?.style || '');
+      if (style !== 'mapMarker' && style !== 'userLocation') continue;
+      if (!it.screen) continue;
+      const sx = Number(it.screen.x);
+      const sy = Number(it.screen.y);
+      if (!Number.isFinite(sx) || !Number.isFinite(sy)) continue;
+      const prev = prevKitPinScreensRef.current.get(it.id);
+      if (prev) {
+        maxDelta = Math.max(maxDelta, Math.hypot(sx - prev.x, sy - prev.y));
+      }
+      prevKitPinScreensRef.current.set(it.id, { x: sx, y: sy });
+    }
+    if (maxDelta >= 1) {
+      pulseBirdEyeOverviewMotion();
+    }
+  }, [
+    update?.timestampMs,
+    env.currentCamera,
+    directionsPreviewActive,
+    update?.items,
+    update?.viewport,
+    update?.viewport?.width,
+    update?.viewport?.height,
+    kitViewportMatchesStream,
+  ]);
+
+  // Orientation / layout resize remaps browser-side projection — not bird-eye pan.
+  useEffect(() => {
+    if (env.currentCamera !== 'bird_eye') return;
+
+    const onLayoutChange = () => {
+      prevKitPinScreensRef.current.clear();
+      prevKitViewportRef.current = null;
+      resetBirdEyeOverviewMotion();
+    };
+
+    window.addEventListener('resize', onLayoutChange);
+    window.addEventListener('orientationchange', onLayoutChange);
+    return () => {
+      window.removeEventListener('resize', onLayoutChange);
+      window.removeEventListener('orientationchange', onLayoutChange);
+    };
+  }, [env.currentCamera]);
+
+  // Reconnect can leave motion "active" while Kit coords are re-baselined.
+  useEffect(() => {
+    if (!stream.streamReady) {
+      prevKitPinScreensRef.current.clear();
+      prevKitViewportRef.current = null;
+      resetBirdEyeOverviewMotion();
+    }
+  }, [stream.streamReady]);
+
   const hiddenStyles = useMemo(
     () => [
       ...(env.currentCamera !== 'bird_eye' || directionsPreviewActive ? ['mapMarker', 'userLocation'] : []),
@@ -494,14 +659,6 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     },
     [chat.interactionActions],
   );
-
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const [contentRect, setContentRect] = useState<ContentRect | null>(null);
-  const ttsControllerRef = useRef<SpeechController | null>(null);
-  const [ttsPlayingCardKey, setTtsPlayingCardKey] = useState<string | null>(null);
-  const [ttsStatusCardKey, setTtsStatusCardKey] = useState<string | null>(null);
-  const [ttsPlaybackStatus, setTtsPlaybackStatus] = useState<TtsPlaybackStatus | null>(null);
-  const [ttsErrorKey, setTtsErrorKey] = useState<TtsErrorI18nKey | null>(null);
 
   /**
    * Resolve a localized field from the interaction UI object.
@@ -587,8 +744,10 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
         severityBadge: sevBadge,
       },
       !autoMoveActive,
+      birdEyeOverviewPinsFaded,
+      birdEyeOverviewPinsFaded,
     );
-  }, [t, autoMoveActive]);
+  }, [t, autoMoveActive, birdEyeOverviewPinsFaded]);
 
   // Cancel any in-flight TTS request/playback on unmount.
   useEffect(() => {
@@ -604,9 +763,26 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     let raf = 0;
     const refresh = () => {
       try {
-        setContentRect(computeVideoContentRect(video));
+        const next = computeVideoContentRect(video);
+        setContentRect(next);
+        const w = video.videoWidth;
+        const h = video.videoHeight;
+        if (w > 0 && h > 0) {
+          setStreamPixelSize((prev) => {
+            if (prev?.width === w && prev?.height === h) return prev;
+            if (isBirdEyeRef.current) {
+              prevKitPinScreensRef.current.clear();
+              prevKitViewportRef.current = null;
+              resetBirdEyeOverviewMotion();
+            }
+            return { width: w, height: h };
+          });
+        } else {
+          setStreamPixelSize(null);
+        }
       } catch {
         setContentRect(null);
+        setStreamPixelSize(null);
       }
     };
 
@@ -620,26 +796,48 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     window.addEventListener('resize', onResize);
     video.addEventListener('loadedmetadata', onResize);
     video.addEventListener('resize', onResize as EventListener);
+    const resizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => onResize())
+      : null;
+    resizeObserver?.observe(video);
 
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', onResize);
       video.removeEventListener('loadedmetadata', onResize);
       video.removeEventListener('resize', onResize as EventListener);
+      resizeObserver?.disconnect();
     };
   }, [videoElementId]);
 
   // Also refresh when new data arrives (covers layout shifts without resize events)
   useEffect(() => {
-    if (!update) return;
     const video = document.getElementById(videoElementId) as HTMLVideoElement | null;
     if (!video) return;
     try {
-      setContentRect(computeVideoContentRect(video));
+      const next = computeVideoContentRect(video);
+      setContentRect(next);
+      const w = video.videoWidth;
+      const h = video.videoHeight;
+      if (w > 0 && h > 0) {
+        setStreamPixelSize({ width: w, height: h });
+      }
+      if (next && env.currentCamera === 'bird_eye') {
+        const prev = prevContentRectRef.current;
+        if (
+          prev &&
+          (Math.abs(prev.width - next.width) > 2 || Math.abs(prev.height - next.height) > 2)
+        ) {
+          prevKitPinScreensRef.current.clear();
+          prevKitViewportRef.current = null;
+          resetBirdEyeOverviewMotion();
+        }
+        prevContentRectRef.current = { width: next.width, height: next.height };
+      }
     } catch {
       // ignore
     }
-  }, [update, videoElementId]);
+  }, [update?.timestampMs, videoElementId, env.currentCamera, update]);
 
   const cards = useMemo(() => {
     const viewport = update?.viewport;
@@ -648,11 +846,14 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     const rootRect = rootRef.current?.getBoundingClientRect() ?? { left: 0, top: 0 };
 
     const hidden = hiddenStyles;
+    const birdEyePinsStale =
+      env.currentCamera === 'bird_eye' && !kitViewportMatchesStream;
     return update.items
       .filter((it) => {
         if (!it.inView || !it.screen || viewport.width <= 0 || viewport.height <= 0) return false;
+        const s = String(it.ui?.style || 'infoCard');
+        if (birdEyePinsStale && (s === 'mapMarker' || s === 'userLocation')) return false;
         if (hidden && hidden.length > 0) {
-          const s = String(it.ui?.style || 'infoCard');
           if (hidden.includes(s)) return false;
         }
         return true;
@@ -729,6 +930,8 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     ttsStatusText,
     ttsErrorKey,
     resolveLocalized,
+    env.currentCamera,
+    kitViewportMatchesStream,
   ]);
 
   const { nonMapMarkerCards, avatarPinClusters, otherMapMarkerCards } = useMemo(() => {
@@ -755,7 +958,12 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   if (!update || !update.viewport) return null;
 
   return (
-    <div ref={rootRef} className={`ibox-overlay-root${autoMoveActive ? ' ibox-overlay-root--automove' : ''}`}>
+    <div
+      ref={rootRef}
+      className={`ibox-overlay-root${autoMoveActive ? ' ibox-overlay-root--automove' : ''}${
+        birdEyeOverviewPinsFaded ? ' ibox-overlay-root--bird-eye-pins-faded' : ''
+      }`}
+    >
       {nonMapMarkerCards.map((c) => {
         const renderer = styleRenderers[c.style] || styleRenderers.infoCard;
         return renderer(c);
@@ -767,6 +975,8 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
           onActivate={handleMapMarkerActivate}
           selectedMapMarkerId={nav.mapMarkerSheet?.id ?? nav.birdEyeMapMarkerFocusId ?? null}
           keyboardTabStop={!autoMoveActive}
+          snapTargets={birdEyeOverviewPinsFaded}
+          motionHidden={birdEyeOverviewPinsFaded}
         />
       ))}
       {avatarPinClusters.map((cluster) => {
@@ -779,6 +989,8 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
               onActivate={handleMapMarkerActivate}
               selectedMapMarkerId={nav.mapMarkerSheet?.id ?? nav.birdEyeMapMarkerFocusId ?? null}
               keyboardTabStop={!autoMoveActive}
+              snapTargets={birdEyeOverviewPinsFaded}
+              motionHidden={birdEyeOverviewPinsFaded}
             />
           );
         }
@@ -792,6 +1004,8 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
             ariaLabel={clusterLabel}
             onActivate={() => handleAvatarClusterActivate(cluster.members)}
             keyboardTabStop={!autoMoveActive}
+            snapTargets={birdEyeOverviewPinsFaded}
+            motionHidden={birdEyeOverviewPinsFaded}
           />
         );
       })}

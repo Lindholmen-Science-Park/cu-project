@@ -1,4 +1,5 @@
 import type { NavTourStep } from '../cu/overlays/onboarding/navTour/navTourConstants';
+import { beginBirdEyePinPlacing } from './birdEyePinPlacingStore';
 
 export type StreamPickContext = {
     sendCustomMessage: (eventType: string, payload: Record<string, unknown>) => void;
@@ -135,6 +136,7 @@ export function dispatchStreamPickAtNdc(
             ndcX,
             ndcY,
         });
+        beginBirdEyePinPlacing();
         return;
     }
     sendCustomMessage('younite.pick.request', {

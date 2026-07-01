@@ -78,6 +78,28 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         ],
     }), [t]);
 
+    // Keep Saga welcome greeting + preset quick actions in sync when UI language
+    // changes while chat stays open (e.g. in-chat switch_language confirm).
+    useEffect(() => {
+        if (!ctrl.avatarChatOpen || !ctrl.avatarChatConfig) return;
+        if (ctrl.avatarChatConfig.avatarId !== WELCOME_AVATAR_CHAT_BASE.avatarId) return;
+        ctrl.setAvatarChatConfig((prev) => {
+            if (!prev || prev.avatarId !== WELCOME_AVATAR_CHAT_BASE.avatarId) return prev;
+            return {
+                ...prev,
+                greeting: welcomeAvatarChatConfig.greeting,
+                quickActions: welcomeAvatarChatConfig.quickActions,
+            };
+        });
+    }, [
+        i18n.language,
+        welcomeAvatarChatConfig.greeting,
+        welcomeAvatarChatConfig.quickActions,
+        ctrl.avatarChatOpen,
+        ctrl.avatarChatConfig?.avatarId,
+        ctrl.setAvatarChatConfig,
+    ]);
+
     const interactionActions = useInteractionActions();
     const conversation = useConversationStore();
 
