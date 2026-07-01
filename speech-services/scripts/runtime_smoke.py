@@ -71,7 +71,7 @@ def _ctranslate2_cuda() -> dict[str, Any]:
 def main() -> int:
     if len(sys.argv) != 2:
         print(
-            "usage: runtime_smoke.py <cuda-smoke|asr-qwen|asr-qwen-vllm|asr-whisper|tts-chatterbox>",
+            "usage: runtime_smoke.py <cuda-smoke|asr-whisper|tts-chatterbox>",
             file=sys.stderr,
         )
         return 2
@@ -80,21 +80,6 @@ def main() -> int:
     checks: list[dict[str, Any]]
     if profile == "cuda-smoke":
         checks = [_torch_cuda()]
-    elif profile == "asr-qwen":
-        checks = [
-            _torch_cuda(),
-            _import_module("qwen_asr"),
-            _import_module("qwen_omni_utils"),
-            _import_module("transformers"),
-            _import_module("silero_vad"),
-            _import_module("onnxruntime"),
-            _import_module("datasets"),
-        ]
-    elif profile == "asr-qwen-vllm":
-        checks = [
-            _torch_cuda(),
-            _import_module("vllm"),
-        ]
     elif profile == "asr-whisper":
         checks = [
             _ctranslate2_cuda(),

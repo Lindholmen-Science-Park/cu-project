@@ -17,17 +17,6 @@ class TranscriptionInput:
     engine: str = "whisper"
 
 
-@dataclass(frozen=True)
-class TranscriptionResult:
-    id: str
-    status: str
-    text: str
-    language: str
-    duration_ms: int | None
-    model: str
-    segments: list[dict]
-
-
 class ASRWorker(Protocol):
     def status(self) -> ComponentStatus:
         """Return current ASR worker readiness state."""
@@ -41,9 +30,8 @@ class ASRWorker(Protocol):
 class StubASRWorker:
     """Placeholder ASR worker.
 
-    The skeleton must expose operational health without claiming model
-    inference is available. Real Qwen3-ASR / Whisper workers will implement
-    the same interface later.
+    The gateway can expose operational health without claiming model inference
+    is available when the real Whisper sidecar is not running.
     """
 
     def __init__(self, settings: Settings):
@@ -59,10 +47,8 @@ class StubASRWorker:
             details={
                 "default_engine": self._settings.asr_default_engine,
                 "default_models": self._settings.asr_models_by_language,
-                "primary_model": self._settings.asr_primary_model,
-                "primary_revision": self._settings.asr_primary_revision,
-                "benchmark_sv": self._settings.asr_benchmark_models["sv"],
-                "benchmark_multilingual": self._settings.asr_benchmark_models["en"],
+                "model": self._settings.asr_whisper_model,
+                "revision": self._settings.asr_whisper_revision,
                 "max_active_requests": self._settings.asr_max_active_requests,
                 "max_queue_size": self._settings.asr_max_queue_size,
                 "supported_languages": list(self._settings.stt_languages),

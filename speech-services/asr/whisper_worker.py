@@ -25,9 +25,6 @@ class FasterWhisperASRWorker:
         self._load_lock = asyncio.Lock()
 
     def _target_language(self, language: str | None) -> str:
-        normalized = normalize_api_language(language)
-        if self._settings.asr_whisper_use_language_models and normalized in self._settings.asr_benchmark_models:
-            return normalized
         default_language = normalize_api_language(self._settings.asr_whisper_default_language)
         return default_language or "en"
 
@@ -35,8 +32,8 @@ class FasterWhisperASRWorker:
         target_language = self._target_language(language)
         return (
             target_language,
-            self._settings.asr_benchmark_models[target_language],
-            self._settings.asr_benchmark_revisions[target_language],
+            self._settings.asr_whisper_model,
+            self._settings.asr_whisper_revision,
         )
 
     def metric_model_id(self, language: str | None) -> str:
@@ -91,8 +88,8 @@ class FasterWhisperASRWorker:
         try:
             from faster_whisper import WhisperModel
 
-            model_id = self._settings.asr_benchmark_models[target_language]
-            revision = self._settings.asr_benchmark_revisions[target_language]
+            model_id = self._settings.asr_whisper_model
+            revision = self._settings.asr_whisper_revision
             self._model_path = self._resolve_model_path(model_id, revision)
             self._model = WhisperModel(
                 self._model_path,

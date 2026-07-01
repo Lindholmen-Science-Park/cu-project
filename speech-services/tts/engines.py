@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-PIPER_TTS_ENGINE = "piper"
 CHATTERBOX_TTS_ENGINE = "chatterbox"
 AUTO_TTS_ENGINE = "auto"
 DEFAULT_TTS_ENGINE = CHATTERBOX_TTS_ENGINE
-SUPPORTED_TTS_ENGINES = (CHATTERBOX_TTS_ENGINE, PIPER_TTS_ENGINE)
+SUPPORTED_TTS_ENGINES = (CHATTERBOX_TTS_ENGINE,)
 
 
 def normalize_tts_engine(engine: str | None, default: str = DEFAULT_TTS_ENGINE) -> str:

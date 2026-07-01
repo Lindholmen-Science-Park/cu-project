@@ -37,8 +37,6 @@ class STTCapabilities(BaseModel):
     max_upload_mb: int
     models: dict[str, str]
     model_revisions: dict[str, str]
-    benchmark_models: dict[str, str]
-    benchmark_model_revisions: dict[str, str]
     max_active_requests: int
     max_queue_size: int
     status: str
@@ -55,15 +53,11 @@ class TTSCapabilities(BaseModel):
     languages: list[str]
     default_engine: str
     engines: list[str]
-    fallback_engine: str | None
     voices: list[VoiceCapability]
     max_text_chars: int
     max_active_requests: int
     max_queue_size: int
     cache_dir: str
-    primary_revision: str
-    primary_package_sha256: str | None
-    fallback_revision: str
     status: str
 
 

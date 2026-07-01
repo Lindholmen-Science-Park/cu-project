@@ -11,7 +11,7 @@ def _settings() -> Settings:
     return Settings(asr_load_model_on_startup=False)
 
 
-class FakeQwenWorker:
+class FakeASRWorker:
     def __init__(self):
         self.items = []
 
@@ -38,13 +38,13 @@ class FakeQwenWorker:
             language=item.language or "sv",
             duration_ms=1000,
             latency_ms=42,
-            model="Qwen/Qwen3-ASR-0.6B",
+            model="mobiuslabsgmbh/faster-whisper-large-v3-turbo",
             segments=[],
         )
 
 
 def test_internal_asr_status_reports_worker_state() -> None:
-    client = TestClient(create_asr_app(_settings(), worker=FakeQwenWorker()))
+    client = TestClient(create_asr_app(_settings(), worker=FakeASRWorker()))
 
     response = client.get("/internal/asr/status")
 
@@ -56,7 +56,7 @@ def test_internal_asr_status_reports_worker_state() -> None:
 
 
 def test_internal_asr_transcription_defaults_to_auto_language_and_records_detected_metrics() -> None:
-    worker = FakeQwenWorker()
+    worker = FakeASRWorker()
     client = TestClient(create_asr_app(_settings(), worker=worker))
 
     response = client.post(
@@ -74,12 +74,13 @@ def test_internal_asr_transcription_defaults_to_auto_language_and_records_detect
     metrics = client.get("/internal/asr/metrics")
     assert metrics.status_code == 200
     assert (
-        'speech_asr_transcriptions_total{model="Qwen/Qwen3-ASR-0.6B",language="sv",status="completed"} 1'
+        'speech_asr_transcriptions_total{model="mobiuslabsgmbh/faster-whisper-large-v3-turbo",'
+        'language="sv",status="completed"} 1'
     ) in metrics.text
 
 
 def test_internal_asr_transcription_allows_explicit_language_override() -> None:
-    worker = FakeQwenWorker()
+    worker = FakeASRWorker()
     client = TestClient(create_asr_app(_settings(), worker=worker))
 
     response = client.post(

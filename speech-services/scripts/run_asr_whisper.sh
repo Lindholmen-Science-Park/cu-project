@@ -5,6 +5,11 @@ export SPEECH_ASR_LOAD_MODEL_ON_STARTUP="${SPEECH_ASR_LOAD_MODEL_ON_STARTUP:-tru
 export SPEECH_ASR_ENGINE="whisper"
 
 python_bin=".venv-asr-whisper/bin/python"
+if [[ ! -x "${python_bin}" ]]; then
+  echo "missing ${python_bin}; run scripts/sync_runtime_env.sh asr-whisper first" >&2
+  exit 127
+fi
+
 cuda_lib_path="$("${python_bin}" - <<'PY'
 from pathlib import Path
 import site

@@ -42,7 +42,7 @@ class StubTTSWorker:
     """Placeholder TTS worker.
 
     Used when the gateway should expose the TTS contract without starting a
-    real Piper or Chatterbox sidecar.
+    real Chatterbox sidecar.
     """
 
     def __init__(self, settings: Settings):

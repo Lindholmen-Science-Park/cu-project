@@ -1,5 +1,5 @@
-# Whisper benchmark runtime environment seed.
-# Model weights are downloaded later by Phase 4, not during environment setup.
+# Whisper STT runtime environment seed.
+# Model weights are downloaded separately, not during environment setup.
 # Install with a CUDA PyTorch backend, for example:
 #   uv venv .venv-asr-whisper --python 3.12
 #   uv pip install --python .venv-asr-whisper/bin/python --torch-backend cu128 -r requirements/asr-whisper.in

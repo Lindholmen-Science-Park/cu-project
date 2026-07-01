@@ -15,7 +15,6 @@ from shared.metrics import MetricsRegistry
 from shared.models import ComponentStatus, STTTranscriptionResponse
 from shared.queue import AsyncRequestLimiter, QueueFullError
 
-from .engines import WHISPER_ASR_ENGINE
 from .languages import normalize_api_language
 from .worker import TranscriptionInput
 
@@ -48,15 +47,9 @@ def _gpu_memory_mib() -> tuple[int | None, int | None]:
 
 
 def _default_worker(settings: Settings):
-    if settings.asr_engine.strip().lower() == WHISPER_ASR_ENGINE:
-        from .whisper_worker import FasterWhisperASRWorker
+    from .whisper_worker import FasterWhisperASRWorker
 
-        return FasterWhisperASRWorker(settings)
-
-    from .qwen_worker import QwenASRWorker
-    from .vad import SileroVAD
-
-    return QwenASRWorker(settings, SileroVAD(settings))
+    return FasterWhisperASRWorker(settings)
 
 
 def _worker(app: FastAPI):

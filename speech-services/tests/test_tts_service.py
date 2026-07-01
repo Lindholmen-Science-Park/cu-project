@@ -56,30 +56,30 @@ def test_internal_tts_status_reports_worker_state() -> None:
 
 def test_internal_tts_synthesis_normalizes_language_and_records_metrics() -> None:
     worker = FakeTTSWorker()
-    client = TestClient(create_tts_app(_settings(tts_engine="piper"), worker=worker))
+    client = TestClient(create_tts_app(_settings(), worker=worker))
 
     response = client.post(
         "/internal/tts/synthesize",
-        json={"text": "Hello world", "language": "en", "engine": "piper", "request_id": "req_client"},
+        json={"text": "Hello world", "language": "en", "request_id": "req_client"},
     )
 
     assert response.status_code == 200
     assert response.json()["language"] == "en-US"
-    assert response.json()["engine"] == "piper"
+    assert response.json()["engine"] == "chatterbox"
     assert worker.items[0].language == "en-US"
     assert worker.items[0].request_id == "req_client"
 
     metrics = client.get("/internal/tts/metrics")
     assert metrics.status_code == 200
-    assert 'speech_tts_syntheses_total{engine="piper",language="en-US",status="completed"} 1' in metrics.text
+    assert 'speech_tts_syntheses_total{engine="chatterbox",language="en-US",status="completed"} 1' in metrics.text
 
 
 def test_internal_tts_rejects_wrong_engine_for_sidecar() -> None:
-    client = TestClient(create_tts_app(_settings(tts_engine="piper"), worker=FakeTTSWorker()))
+    client = TestClient(create_tts_app(_settings(), worker=FakeTTSWorker()))
 
     response = client.post(
         "/internal/tts/synthesize",
-        json={"text": "Hello world", "language": "en-US", "engine": "chatterbox"},
+        json={"text": "Hello world", "language": "en-US", "engine": "made-up-engine"},
     )
 
     assert response.status_code == 400

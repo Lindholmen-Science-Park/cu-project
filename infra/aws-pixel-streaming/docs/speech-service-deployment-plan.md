@@ -12,7 +12,7 @@ important ways:
 - The frontend now calls the gateway-only `/speech/v1` API for both STT and TTS.
 - STT defaults to Whisper large-v3-turbo through the Whisper sidecar.
 - TTS currently defaults to Chatterbox Multilingual v3 through the Chatterbox
-  sidecar, with Piper kept as an explicit lower-resource route.
+  sidecar.
 - Chatterbox can use built-in default voices when no local reference-voice
   manifest is present, though voice quality still needs production validation.
 
@@ -230,15 +230,9 @@ SPEECH_TTS_CACHE_DIR=/var/cache/goteverse/speech/tts
 SPEECH_UPLOAD_TMP_DIR=/var/tmp/goteverse/speech/uploads
 ```
 
-If Chatterbox co-location causes render instability, switch the worker config
-deliberately to Piper:
-
-```bash
-SPEECH_TTS_DEFAULT_ENGINE=piper
-SPEECH_TTS_PIPER_SERVICE_URL=http://127.0.0.1:8093
-```
-
-That would also require baking Piper and selected Piper voices into the AMI.
+If Chatterbox co-location causes render instability, keep the same `/speech/v1`
+API and move the speech service to a separate GPU speech pool. Do not add a
+second TTS engine route unless the product deliberately reopens that scope.
 
 ## Worker Readiness
 
@@ -332,7 +326,7 @@ Service/runtime changes to implement:
    the AMI and record checksums.
 6. Confirm cache and upload directories are created with correct ownership.
 7. Confirm no request logs include raw audio or synthesized text.
-8. Add capacity defaults for the L40S worker after testing.
+8. Add operational concurrency defaults for the L40S worker after testing.
 
 ## AMI Build Work Left
 
@@ -413,8 +407,7 @@ On the L40S worker:
 5. Test direct worker and CloudFront speech paths.
 6. Run the L40S co-location stability gate.
 7. If stable, enable speech readiness as required for warm workers.
-8. If unstable, switch TTS to Piper or plan a separate speech pool before public
-   demo use.
+8. If unstable, plan a separate speech pool before public demo use.
 9. Update the AWS runbook with AMI id, versions, rollback steps, and known
    capacity limits.
 
@@ -423,7 +416,7 @@ On the L40S worker:
 - Should production Chatterbox use built-in voices or fixed project-owned
   reference clips?
 - Is Chatterbox acceptable co-located with Kit on the current L40S worker, or
-  should TTS default to Piper until a separate speech pool exists?
+  should speech move to a separate GPU pool?
 - Should speech readiness block session readiness from day one, or be a staged
   rollout flag?
 - Should AMI builds remain manual for the next demo, or should Packer/Image

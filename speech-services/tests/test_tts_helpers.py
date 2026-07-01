@@ -7,7 +7,7 @@ from tts.engines import normalize_tts_engine
 from tts.languages import normalize_tts_language, to_model_language
 
 
-def test_tts_language_normalization_accepts_supported_primary_or_region_tags() -> None:
+def test_tts_language_normalization_accepts_supported_base_or_region_tags() -> None:
     assert normalize_tts_language("en") == "en-US"
     assert normalize_tts_language("sv_se") == "sv-SE"
     assert normalize_tts_language("fr-FR") == "fr-FR"
@@ -23,14 +23,15 @@ def test_tts_language_normalization_rejects_unsupported_language() -> None:
 def test_tts_engine_auto_defaults_to_chatterbox() -> None:
     assert normalize_tts_engine(None) == "chatterbox"
     assert normalize_tts_engine("auto") == "chatterbox"
-    assert normalize_tts_engine("auto", default="piper") == "piper"
+    with pytest.raises(ValueError, match="made-up-engine"):
+        normalize_tts_engine("auto", default="made-up-engine")
 
 
 def test_tts_cache_filename_is_stable_and_path_safe(tmp_path) -> None:
-    first = cache_filename("piper", "voice", "en-US", "ogg_opus", " Hello   world ")
-    second = cache_filename("piper", "voice", "en-US", "ogg-opus", "Hello world")
+    first = cache_filename("chatterbox", "voice", "en-US", "ogg_opus", " Hello   world ")
+    second = cache_filename("chatterbox", "voice", "en-US", "ogg-opus", "Hello world")
     changed_runtime = cache_filename(
-        "piper",
+        "chatterbox",
         "voice",
         "en-US",
         "ogg_opus",

@@ -49,9 +49,6 @@ speech-services/tmp/
 speech-services/uploads/
 speech-services/downloads/
 speech-services/reports/local/
-speech-services/benchmarks/recordings/
-speech-services/benchmarks/raw/
-speech-services/benchmarks/generated/
 
 # Local project documentation (not committed) — ignore new loose files here by default
 Goteverse Documentation/*

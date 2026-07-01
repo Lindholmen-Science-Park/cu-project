@@ -140,24 +140,41 @@ def test_capabilities_include_initial_language_and_model_contract() -> None:
     assert data["stt"]["auto_detect"] is True
     assert data["stt"]["streaming"] is False
     assert data["stt"]["default_engine"] == "whisper"
-    assert data["stt"]["engines"] == ["whisper", "primary"]
+    assert data["stt"]["engines"] == ["whisper"]
     assert data["stt"]["max_duration_s"] == 60
     assert data["stt"]["max_upload_mb"] == 12
     assert data["stt"]["models"]["sv"] == "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
     assert data["stt"]["model_revisions"]["sv"] == "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf"
-    assert data["stt"]["benchmark_models"]["sv"] == "KBLab/kb-whisper-medium"
-    assert data["stt"]["benchmark_model_revisions"]["sv"] == "0abe10b9d7f75d0902656e5c06c5c4d549604dc5"
-    assert data["stt"]["benchmark_models"]["en"] == "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
-    assert data["stt"]["benchmark_model_revisions"]["en"] == "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf"
+    assert set(data["stt"]) == {
+        "languages",
+        "auto_detect",
+        "streaming",
+        "default_engine",
+        "engines",
+        "max_duration_s",
+        "max_upload_mb",
+        "models",
+        "model_revisions",
+        "max_active_requests",
+        "max_queue_size",
+        "status",
+    }
     assert data["stt"]["max_active_requests"] == 1
     assert data["stt"]["max_queue_size"] == 2
     assert data["tts"]["languages"] == ["en-US", "sv-SE", "fr-FR", "es-ES"]
     assert data["tts"]["default_engine"] == "chatterbox"
-    assert data["tts"]["engines"] == ["chatterbox", "piper"]
-    assert data["tts"]["fallback_engine"] is None
-    assert data["tts"]["primary_revision"] == "github-65b18437192794391a0308a8f705b1e33e633948"
-    assert data["tts"]["primary_package_sha256"] == "83782500e3ad4e7c919132e9d7eb8755f29f57c5bde5ec48c655ca23a4eb113c"
-    assert data["tts"]["fallback_revision"] == "not-deployed"
+    assert data["tts"]["engines"] == ["chatterbox"]
+    assert set(data["tts"]) == {
+        "languages",
+        "default_engine",
+        "engines",
+        "voices",
+        "max_text_chars",
+        "max_active_requests",
+        "max_queue_size",
+        "cache_dir",
+        "status",
+    }
     assert data["tts"]["max_active_requests"] == 1
     assert data["tts"]["max_queue_size"] == 4
     assert data["tts"]["cache_dir"] == ".cache/speech/tts"
@@ -270,7 +287,6 @@ def test_stt_transcription_allows_explicit_language_override() -> None:
 
 
 def test_stt_transcription_routes_explicit_whisper_engine() -> None:
-    primary = FakeASRWorker()
     whisper = FakeASRWorker(
         result=STTTranscriptionResponse(
             id="stt_test",
@@ -280,11 +296,11 @@ def test_stt_transcription_routes_explicit_whisper_engine() -> None:
             language="sv",
             duration_ms=1000,
             latency_ms=77,
-            model="KBLab/kb-whisper-medium",
+            model="mobiuslabsgmbh/faster-whisper-large-v3-turbo",
             segments=[],
         )
     )
-    client = TestClient(create_app(_stub_settings(), asr_workers={"primary": primary, "whisper": whisper}))
+    client = TestClient(create_app(_stub_settings(), asr_workers={"whisper": whisper}))
 
     response = client.post(
         "/speech/v1/stt/transcriptions",
@@ -293,38 +309,8 @@ def test_stt_transcription_routes_explicit_whisper_engine() -> None:
     )
 
     assert response.status_code == 200
-    assert response.json()["model"] == "KBLab/kb-whisper-medium"
-    assert len(primary.items) == 0
+    assert response.json()["model"] == "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
     assert whisper.items[0].engine == "whisper"
-
-
-def test_stt_transcription_routes_explicit_primary_engine() -> None:
-    primary = FakeASRWorker(
-        result=STTTranscriptionResponse(
-            id="stt_test",
-            request_id="req_test",
-            status="completed",
-            text="hello world",
-            language="en",
-            duration_ms=1000,
-            latency_ms=77,
-            model="Qwen/Qwen3-ASR-1.7B",
-            segments=[],
-        )
-    )
-    whisper = FakeASRWorker()
-    client = TestClient(create_app(_stub_settings(), asr_workers={"primary": primary, "whisper": whisper}))
-
-    response = client.post(
-        "/speech/v1/stt/transcriptions",
-        data={"engine": "primary", "mode": "final"},
-        files={"audio": ("sample.wav", b"fake-audio", "audio/wav")},
-    )
-
-    assert response.status_code == 200
-    assert response.json()["model"] == "Qwen/Qwen3-ASR-1.7B"
-    assert primary.items[0].engine == "primary"
-    assert len(whisper.items) == 0
 
 
 def test_stt_transcription_rejects_unsupported_engine() -> None:
@@ -332,7 +318,7 @@ def test_stt_transcription_rejects_unsupported_engine() -> None:
 
     response = client.post(
         "/speech/v1/stt/transcriptions",
-        data={"engine": "fallback", "mode": "final"},
+        data={"engine": "made-up-engine", "mode": "final"},
         files={"audio": ("sample.wav", b"fake-audio", "audio/wav")},
     )
 
@@ -340,8 +326,7 @@ def test_stt_transcription_rejects_unsupported_engine() -> None:
     assert response.json()["error"]["code"] == "unsupported_engine"
 
 
-def test_stt_transcription_does_not_automatically_fallback_when_default_whisper_fails() -> None:
-    primary = FakeASRWorker()
+def test_stt_transcription_returns_default_whisper_error_without_alternate_engine() -> None:
     whisper = FakeASRWorker(
         error=SpeechServiceError(
             status_code=503,
@@ -349,7 +334,7 @@ def test_stt_transcription_does_not_automatically_fallback_when_default_whisper_
             message="Speech recognition model is not loaded.",
         )
     )
-    client = TestClient(create_app(_stub_settings(), asr_workers={"primary": primary, "whisper": whisper}))
+    client = TestClient(create_app(_stub_settings(), asr_workers={"whisper": whisper}))
 
     response = client.post(
         "/speech/v1/stt/transcriptions",
@@ -359,7 +344,6 @@ def test_stt_transcription_does_not_automatically_fallback_when_default_whisper_
 
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "model_unavailable"
-    assert len(primary.items) == 0
     assert len(whisper.items) == 1
 
 
@@ -432,7 +416,6 @@ def test_tts_synthesis_defaults_to_chatterbox() -> None:
 
 
 def test_tts_synthesis_routes_explicit_chatterbox_engine() -> None:
-    piper = FakeTTSWorker()
     chatterbox = FakeTTSWorker(
         result=SynthesisResult(
             audio_url="/speech/v1/tts/cache/test.wav",
@@ -444,7 +427,7 @@ def test_tts_synthesis_routes_explicit_chatterbox_engine() -> None:
             format="wav",
         )
     )
-    client = TestClient(create_app(_stub_settings(), tts_workers={"piper": piper, "chatterbox": chatterbox}))
+    client = TestClient(create_app(_stub_settings(), tts_workers={"chatterbox": chatterbox}))
 
     response = client.post(
         "/speech/v1/tts",
@@ -454,35 +437,7 @@ def test_tts_synthesis_routes_explicit_chatterbox_engine() -> None:
     assert response.status_code == 200
     assert response.json()["engine"] == "chatterbox"
     assert response.json()["language"] == "sv-SE"
-    assert len(piper.items) == 0
     assert chatterbox.items[0].language == "sv-SE"
-
-
-def test_tts_synthesis_routes_explicit_piper_engine() -> None:
-    piper = FakeTTSWorker(
-        result=SynthesisResult(
-            audio_url="/speech/v1/tts/cache/test.wav",
-            language="en-US",
-            voice_id="en-US-guide-piper",
-            engine="piper",
-            cached=False,
-            duration_ms=700,
-            format="wav",
-        )
-    )
-    chatterbox = FakeTTSWorker()
-    client = TestClient(create_app(_stub_settings(), tts_workers={"piper": piper, "chatterbox": chatterbox}))
-
-    response = client.post(
-        "/speech/v1/tts",
-        json={"text": "Hello", "language": "en-US", "engine": "piper", "format": "wav"},
-    )
-
-    assert response.status_code == 200
-    assert response.json()["engine"] == "piper"
-    assert response.json()["voice_id"] == "en-US-guide-piper"
-    assert len(chatterbox.items) == 0
-    assert piper.items[0].engine == "piper"
 
 
 def test_tts_synthesis_rejects_unsupported_language() -> None:
@@ -543,9 +498,7 @@ def test_tts_cache_serves_generated_audio(tmp_path) -> None:
 
 def test_settings_read_environment_at_instantiation(monkeypatch) -> None:
     monkeypatch.setenv("SPEECH_PORT", "8099")
-    monkeypatch.setenv("SPEECH_TTS_PRIMARY_ENGINE", "test-engine")
 
     settings = Settings()
 
     assert settings.port == 8099
-    assert settings.tts_primary_engine == "test-engine"

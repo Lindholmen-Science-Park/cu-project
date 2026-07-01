@@ -16,15 +16,6 @@ def test_whisper_worker_uses_turbo_as_production_default_for_all_languages() -> 
         assert revision == "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf"
 
 
-def test_whisper_worker_can_enable_language_specific_benchmark_models() -> None:
-    settings = Settings(asr_whisper_use_language_models=True)
-    worker = FasterWhisperASRWorker(settings)
-
-    assert worker.target_model("sv")[1] == "KBLab/kb-whisper-medium"
-    assert worker.target_model("en")[1] == "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
-    assert worker.target_model(None)[1] == "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
-
-
 def test_whisper_worker_metric_model_id_matches_requested_language() -> None:
     settings = Settings()
     worker = FasterWhisperASRWorker(settings)

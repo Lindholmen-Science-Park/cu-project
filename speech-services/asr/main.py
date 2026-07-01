@@ -10,7 +10,7 @@ def main() -> None:
     uvicorn.run(
         "asr.app:app",
         host=settings.asr_host,
-        port=settings.asr_port,
+        port=settings.asr_whisper_port,
         reload=False,
     )
 

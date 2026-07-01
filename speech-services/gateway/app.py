@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 
 from asr import RemoteASRWorker, StubASRWorker, TranscriptionInput
-from asr.engines import DEFAULT_ASR_ENGINE, PRIMARY_ASR_ENGINE, WHISPER_ASR_ENGINE, normalize_asr_engine
+from asr.engines import DEFAULT_ASR_ENGINE, WHISPER_ASR_ENGINE, normalize_asr_engine
 from asr.languages import normalize_api_language
 from shared.config import Settings, load_settings
 from shared.errors import SpeechServiceError, speech_error_response
@@ -27,7 +27,7 @@ from shared.models import (
 )
 from tts import RemoteTTSWorker, StubTTSWorker, SynthesisInput
 from tts.cache import cache_media_type, normalize_tts_format, normalize_tts_text, safe_cache_path
-from tts.engines import CHATTERBOX_TTS_ENGINE, PIPER_TTS_ENGINE, normalize_tts_engine
+from tts.engines import CHATTERBOX_TTS_ENGINE, normalize_tts_engine
 from tts.languages import normalize_tts_language
 from tts.voices import VoiceCatalog
 
@@ -47,51 +47,43 @@ SUPPORTED_AUDIO_CONTENT_TYPES = {
 }
 
 
-def _remote_asr_worker(settings: Settings, engine: str):
-    if engine == WHISPER_ASR_ENGINE:
-        return RemoteASRWorker(settings, settings.asr_whisper_service_url)
-    return RemoteASRWorker(settings, settings.asr_primary_service_url)
+def _remote_asr_worker(settings: Settings):
+    return RemoteASRWorker(settings, settings.asr_whisper_service_url)
 
 
 def _asr_worker(settings: Settings):
     if settings.asr_worker_mode == "stub":
         return StubASRWorker(settings)
-    return _remote_asr_worker(settings, normalize_asr_engine(settings.asr_default_engine))
+    return _remote_asr_worker(settings)
 
 
 def _asr_workers(settings: Settings):
     if settings.asr_worker_mode == "stub":
         return {
             WHISPER_ASR_ENGINE: StubASRWorker(settings),
-            PRIMARY_ASR_ENGINE: StubASRWorker(settings),
         }
     return {
-        WHISPER_ASR_ENGINE: _remote_asr_worker(settings, WHISPER_ASR_ENGINE),
-        PRIMARY_ASR_ENGINE: _remote_asr_worker(settings, PRIMARY_ASR_ENGINE),
+        WHISPER_ASR_ENGINE: _remote_asr_worker(settings),
     }
 
 
-def _remote_tts_worker(settings: Settings, engine: str):
-    if engine == CHATTERBOX_TTS_ENGINE:
-        return RemoteTTSWorker(settings, settings.tts_chatterbox_service_url)
-    return RemoteTTSWorker(settings, settings.tts_piper_service_url)
+def _remote_tts_worker(settings: Settings):
+    return RemoteTTSWorker(settings, settings.tts_chatterbox_service_url)
 
 
 def _tts_worker(settings: Settings):
     if settings.tts_worker_mode == "stub":
         return StubTTSWorker(settings)
-    return _remote_tts_worker(settings, normalize_tts_engine(settings.tts_default_engine))
+    return _remote_tts_worker(settings)
 
 
 def _tts_workers(settings: Settings):
     if settings.tts_worker_mode == "stub":
         return {
-            PIPER_TTS_ENGINE: StubTTSWorker(settings),
             CHATTERBOX_TTS_ENGINE: StubTTSWorker(settings),
         }
     return {
-        PIPER_TTS_ENGINE: _remote_tts_worker(settings, PIPER_TTS_ENGINE),
-        CHATTERBOX_TTS_ENGINE: _remote_tts_worker(settings, CHATTERBOX_TTS_ENGINE),
+        CHATTERBOX_TTS_ENGINE: _remote_tts_worker(settings),
     }
 
 
@@ -138,7 +130,6 @@ def create_app(
     elif asr_worker is not None:
         app.state.asr_workers = {
             default_asr_engine: asr_worker,
-            PRIMARY_ASR_ENGINE: asr_worker,
         }
     else:
         app.state.asr_workers = _asr_workers(settings)
@@ -148,7 +139,6 @@ def create_app(
     elif tts_worker is not None:
         app.state.tts_workers = {
             default_tts_engine: tts_worker,
-            PIPER_TTS_ENGINE: tts_worker,
         }
     else:
         app.state.tts_workers = _tts_workers(settings)
@@ -235,8 +225,6 @@ def create_app(
                 max_upload_mb=settings.stt_max_upload_mb,
                 models=settings.asr_models_by_language,
                 model_revisions=settings.asr_model_revisions_by_language,
-                benchmark_models=settings.asr_benchmark_models,
-                benchmark_model_revisions=settings.asr_benchmark_revisions,
                 max_active_requests=settings.asr_max_active_requests,
                 max_queue_size=settings.asr_max_queue_size,
                 status=asr_status.status,
@@ -245,15 +233,11 @@ def create_app(
                 languages=list(settings.tts_languages),
                 default_engine=default_tts_engine,
                 engines=settings.tts_available_engines,
-                fallback_engine=settings.tts_fallback_engine or None,
                 voices=_tts_voice_capabilities(settings),
                 max_text_chars=settings.tts_max_text_chars,
                 max_active_requests=settings.tts_max_active_requests,
                 max_queue_size=settings.tts_max_queue_size,
                 cache_dir=settings.tts_cache_dir,
-                primary_revision=settings.tts_primary_revision,
-                primary_package_sha256=settings.tts_primary_package_sha256 or None,
-                fallback_revision=settings.tts_fallback_revision,
                 status=tts_status.status,
             ),
         )

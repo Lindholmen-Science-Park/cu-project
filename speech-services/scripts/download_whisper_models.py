@@ -13,21 +13,18 @@ from shared.config import Settings
 
 def _models(settings: Settings, selection: str) -> list[tuple[str, str, str]]:
     candidates = {
-        "sv": ("sv", settings.asr_benchmark_models["sv"], settings.asr_benchmark_revisions["sv"]),
-        "turbo": ("turbo", settings.asr_benchmark_models["en"], settings.asr_benchmark_revisions["en"]),
+        "turbo": ("turbo", settings.asr_whisper_model, settings.asr_whisper_revision),
     }
-    if selection == "all":
-        return list(candidates.values())
     return [candidates[selection]]
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Download pinned faster-whisper benchmark model snapshots.")
+    parser = argparse.ArgumentParser(description="Download the pinned faster-whisper production model snapshot.")
     parser.add_argument(
         "--model",
-        choices=["sv", "turbo", "all"],
-        default="all",
-        help="Which pinned benchmark model snapshot to download.",
+        choices=["turbo"],
+        default="turbo",
+        help="Which pinned production model snapshot to download.",
     )
     args = parser.parse_args()
 

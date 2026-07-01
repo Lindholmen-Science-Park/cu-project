@@ -29,15 +29,11 @@ export interface SpeechCapabilitiesResponse {
         languages: string[];
         default_engine: string;
         engines: string[];
-        fallback_engine: string | null;
         voices: SpeechVoiceCapability[];
         max_text_chars: number;
         max_active_requests: number;
         max_queue_size: number;
         cache_dir: string;
-        primary_revision: string;
-        primary_package_sha256: string | null;
-        fallback_revision: string;
         status: string;
     };
 }

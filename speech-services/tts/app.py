@@ -15,7 +15,7 @@ from shared.models import ComponentStatus, TTSSynthesisRequest, TTSSynthesisResp
 from shared.queue import AsyncRequestLimiter, QueueFullError
 
 from .cache import normalize_tts_format, normalize_tts_text
-from .engines import CHATTERBOX_TTS_ENGINE, normalize_tts_engine
+from .engines import normalize_tts_engine
 from .languages import normalize_tts_language
 from .worker import SynthesisInput
 
@@ -33,15 +33,9 @@ def _gpu_memory_mib() -> tuple[int | None, int | None]:
 
 
 def _default_worker(settings: Settings):
-    engine = normalize_tts_engine(settings.tts_engine, default=settings.tts_default_engine)
-    if engine == CHATTERBOX_TTS_ENGINE:
-        from .chatterbox_worker import ChatterboxTTSWorker
+    from .chatterbox_worker import ChatterboxTTSWorker
 
-        return ChatterboxTTSWorker(settings)
-
-    from .piper_worker import PiperTTSWorker
-
-    return PiperTTSWorker(settings)
+    return ChatterboxTTSWorker(settings)
 
 
 def _worker(app: FastAPI):

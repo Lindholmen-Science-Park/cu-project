@@ -25,7 +25,6 @@ def test_default_local_stack_uses_whisper_chatterbox_and_gateway() -> None:
     assert "scripts/run_asr_whisper.sh" in commands[0]
     assert "scripts/run_tts_chatterbox.sh" in commands[1]
     assert "scripts/run_gateway.sh" in commands[2]
-    assert all("piper" not in command for command in commands)
 
 
 def test_local_stack_readiness_url_normalization() -> None:

@@ -5,6 +5,11 @@ export SPEECH_TTS_LOAD_MODEL_ON_STARTUP="${SPEECH_TTS_LOAD_MODEL_ON_STARTUP:-tru
 export SPEECH_TTS_ENGINE="chatterbox"
 
 python_bin=".venv-tts-chatterbox-py314/bin/python"
+if [[ ! -x "${python_bin}" ]]; then
+  echo "missing ${python_bin}; run scripts/sync_runtime_env.sh tts-chatterbox first" >&2
+  exit 127
+fi
+
 cuda_lib_path="$("${python_bin}" - <<'PY'
 from pathlib import Path
 import site

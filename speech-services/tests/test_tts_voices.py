@@ -7,7 +7,6 @@ import types
 from shared.config import Settings
 from tts import chatterbox_worker
 from tts.chatterbox_worker import ChatterboxTTSWorker
-from tts.piper_worker import PiperTTSWorker
 from tts.voices import VoiceCatalog, VoiceSpec
 from tts.worker import SynthesisInput
 
@@ -19,11 +18,10 @@ def test_voice_catalog_loads_manifest_and_resolves_relative_paths(tmp_path) -> N
             {
                 "voices": [
                     {
-                        "id": "sv-piper",
+                        "id": "sv-custom",
                         "language": "sv",
-                        "engine": "piper",
-                        "model_path": "piper/sv.onnx",
-                        "config_path": "piper/sv.onnx.json",
+                        "engine": "chatterbox",
+                        "reference_audio_path": "chatterbox/sv.wav",
                     }
                 ]
             }
@@ -32,13 +30,12 @@ def test_voice_catalog_loads_manifest_and_resolves_relative_paths(tmp_path) -> N
     )
 
     catalog = VoiceCatalog.load(manifest)
-    voice = catalog.resolve("piper", "sv-SE")
+    voice = catalog.resolve("chatterbox", "sv-SE")
 
-    assert voice.id == "sv-piper"
+    assert voice.id == "sv-custom"
     assert voice.language == "sv-SE"
-    assert voice.model_path == tmp_path / "piper/sv.onnx"
-    assert voice.config_path == tmp_path / "piper/sv.onnx.json"
-    assert catalog.capabilities() == [{"id": "sv-piper", "language": "sv-SE", "engine": "piper"}]
+    assert voice.reference_audio_path == tmp_path / "chatterbox/sv.wav"
+    assert catalog.capabilities() == [{"id": "sv-custom", "language": "sv-SE", "engine": "chatterbox"}]
 
 
 def test_voice_catalog_merges_default_voices_without_overwriting_manifest_entries(tmp_path) -> None:
@@ -60,18 +57,6 @@ def test_voice_catalog_merges_default_voices_without_overwriting_manifest_entrie
     assert merged.manifest_path == catalog.manifest_path
     assert merged.resolve("chatterbox", "en-US").reference_audio_path == tmp_path / "custom.wav"
     assert merged.resolve("chatterbox", "sv-SE").reference_audio_path is None
-
-
-def test_piper_worker_reports_malformed_manifest_as_unavailable(tmp_path) -> None:
-    manifest = tmp_path / "voices.local.json"
-    manifest.write_text("{not json", encoding="utf-8")
-    worker = PiperTTSWorker(Settings(tts_voice_manifest=str(manifest)))
-
-    status = worker.status()
-
-    assert status.status == "unavailable"
-    assert status.accepting_requests is False
-    assert status.details["voice_manifest_error"].startswith("JSONDecodeError")
 
 
 def test_chatterbox_worker_reports_built_in_voices_ready_without_manifest(monkeypatch, tmp_path) -> None:
