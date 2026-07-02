@@ -100,6 +100,10 @@ function logGatewaySttFailure(details: GatewaySttRecorderFailureLog): void {
     console.warn('[Gateway STT] transcription failed', details);
 }
 
+function currentGatewaySttRecorderStatus(ref: { current: GatewaySttRecorderStatus }): GatewaySttRecorderStatus {
+    return ref.current;
+}
+
 export function useGatewaySttRecorder({
     context,
     uiLanguage,
@@ -419,7 +423,7 @@ export function useGatewaySttRecorder({
             }
         } finally {
             if (abortRef.current === controller) abortRef.current = null;
-            if (statusRef.current === 'starting' && controller.signal.aborted) {
+            if (currentGatewaySttRecorderStatus(statusRef) === 'starting' && controller.signal.aborted) {
                 setStatus('idle');
                 setCanStop(true);
             }

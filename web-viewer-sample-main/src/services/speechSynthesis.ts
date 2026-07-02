@@ -245,13 +245,14 @@ export function speakText(text: string, options: SpeakTextOptions = {}): SpeechC
             const capabilities = await fetchSpeechCapabilities({ signal: abortController.signal });
             if (cancelled) return;
 
-            selection = selectVoice(capabilities, options.uiLang, options.voiceProfile);
+            const selectedVoice = selectVoice(capabilities, options.uiLang, options.voiceProfile);
+            selection = selectedVoice;
             const format = preferredTtsAudioFormat();
             const synthesized = await synthesizeSpeechText({
                 text: plain,
-                language: selection.language,
-                voiceId: selection.voiceId,
-                engine: selection.engine,
+                language: selectedVoice.language,
+                voiceId: selectedVoice.voiceId,
+                engine: selectedVoice.engine,
                 format,
                 requestId,
                 signal: abortController.signal,
