@@ -4,7 +4,7 @@ import json
 
 from fastapi.testclient import TestClient
 
-from gateway.app import create_app
+from gateway.app import STT_MULTIPART_OVERHEAD_BYTES, create_app
 from shared.config import Settings
 from shared.errors import SpeechServiceError
 from shared.models import ComponentStatus, STTTranscriptionResponse
@@ -394,6 +394,36 @@ def test_stt_transcription_maps_asr_worker_error() -> None:
     assert response.status_code == 429
     assert response.json()["error"]["code"] == "queue_full"
     assert response.json()["error"]["retry_after_ms"] == 2000
+
+
+def test_stt_transcription_rejects_oversized_upload_without_worker_call() -> None:
+    worker = FakeASRWorker()
+    settings = Settings(asr_worker_mode="stub", tts_worker_mode="stub", stt_max_upload_mb=1)
+    client = TestClient(create_app(settings, asr_worker=worker))
+
+    response = client.post(
+        "/speech/v1/stt/transcriptions",
+        data={"mode": "final"},
+        files={"audio": ("sample.wav", b"a" * (1024 * 1024 + 1), "audio/wav")},
+    )
+
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "payload_too_large"
+    assert worker.items == []
+
+
+def test_stt_transcription_rejects_oversized_request_before_multipart_validation() -> None:
+    settings = Settings(asr_worker_mode="stub", tts_worker_mode="stub", stt_max_upload_mb=1)
+    client = TestClient(create_app(settings, asr_worker=FakeASRWorker()))
+
+    response = client.post(
+        "/speech/v1/stt/transcriptions",
+        content=b"a" * (1024 * 1024 + STT_MULTIPART_OVERHEAD_BYTES + 1),
+        headers={"content-type": "application/octet-stream"},
+    )
+
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "payload_too_large"
 
 
 def test_tts_synthesis_defaults_to_chatterbox() -> None:

@@ -108,7 +108,11 @@ export function getSpeechServiceBaseUrl(): string {
 
     if (typeof window !== 'undefined') {
         const hostname = window.location.hostname;
-        if (hostname && hostname !== 'localhost' && hostname !== '127.0.0.1' && hostname !== '::1') {
+        const isLoopback = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+        if (window.location.protocol === 'https:') {
+            return trimTrailingSlash(window.location.origin);
+        }
+        if (hostname && !isLoopback) {
             return `http://${hostname}:8088`;
         }
     }

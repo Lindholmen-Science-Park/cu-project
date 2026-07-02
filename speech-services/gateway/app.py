@@ -46,6 +46,49 @@ SUPPORTED_AUDIO_CONTENT_TYPES = {
     "application/octet-stream",
 }
 
+STT_UPLOAD_READ_CHUNK_BYTES = 1024 * 1024
+STT_MULTIPART_OVERHEAD_BYTES = 64 * 1024
+
+
+def _max_stt_upload_bytes(settings: Settings) -> int:
+    return settings.stt_max_upload_mb * 1024 * 1024
+
+
+def _stt_payload_too_large_response():
+    return speech_error_response(
+        status_code=413,
+        code="payload_too_large",
+        message="Audio upload is too large.",
+    )
+
+
+def _stt_request_content_length_exceeds_limit(request: Request, settings: Settings) -> bool:
+    if request.method.upper() != "POST":
+        return False
+    if request.url.path != f"{settings.route_prefix}/stt/transcriptions":
+        return False
+
+    content_length = request.headers.get("content-length")
+    if content_length is None:
+        return False
+    try:
+        request_size = int(content_length)
+    except ValueError:
+        return False
+    return request_size > _max_stt_upload_bytes(settings) + STT_MULTIPART_OVERHEAD_BYTES
+
+
+async def _read_upload_file_limited(audio: UploadFile, max_bytes: int) -> bytes | None:
+    audio_bytes = bytearray()
+    while True:
+        read_size = min(STT_UPLOAD_READ_CHUNK_BYTES, max_bytes - len(audio_bytes) + 1)
+        chunk = await audio.read(read_size)
+        if not chunk:
+            return bytes(audio_bytes)
+        if len(audio_bytes) + len(chunk) > max_bytes:
+            return None
+        audio_bytes.extend(chunk)
+
 
 def _remote_asr_worker(settings: Settings):
     return RemoteASRWorker(settings, settings.asr_whisper_service_url)
@@ -163,6 +206,11 @@ def create_app(
         metrics.start_request()
 
         try:
+            if _stt_request_content_length_exceeds_limit(request, settings):
+                response = _stt_payload_too_large_response()
+                status_code = response.status_code
+                response.headers[settings.request_id_header] = request_id
+                return response
             response = await call_next(request)
             status_code = response.status_code
             response.headers[settings.request_id_header] = request_id
@@ -284,14 +332,9 @@ def create_app(
                 message="Unsupported audio format.",
             )
 
-        audio_bytes = await audio.read()
-        max_upload_bytes = settings.stt_max_upload_mb * 1024 * 1024
-        if len(audio_bytes) > max_upload_bytes:
-            return speech_error_response(
-                status_code=413,
-                code="payload_too_large",
-                message="Audio upload is too large.",
-            )
+        audio_bytes = await _read_upload_file_limited(audio, _max_stt_upload_bytes(settings))
+        if audio_bytes is None:
+            return _stt_payload_too_large_response()
 
         worker = request.app.state.asr_workers.get(engine)
         if worker is None:
