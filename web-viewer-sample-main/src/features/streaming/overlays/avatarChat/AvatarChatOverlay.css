@@ -896,6 +896,11 @@ body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
 }
 
+.avatar-chat-voice-status--processing::before {
+  background: var(--Dark-Purple, #351a84);
+  box-shadow: 0 0 0 3px rgba(53, 26, 132, 0.14);
+}
+
 .avatar-chat-voice-status--inline {
   position: absolute;
   top: 50%;

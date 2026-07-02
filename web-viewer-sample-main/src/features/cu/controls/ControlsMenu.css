@@ -1049,6 +1049,11 @@
     box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
 }
 
+.cu-controls-menu-search-voice-status--processing::before {
+    background: var(--Dark-Purple, #351a84);
+    box-shadow: 0 0 0 3px rgba(53, 26, 132, 0.14);
+}
+
 @keyframes cu-controls-menu-search-send-in {
     from {
         opacity: 0;

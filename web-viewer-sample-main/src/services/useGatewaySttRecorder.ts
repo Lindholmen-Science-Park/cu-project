@@ -49,6 +49,14 @@ function getPreferredGatewaySttMimeType(): string | undefined {
     return GATEWAY_STT_MIME_TYPES.find((mimeType) => MediaRecorder.isTypeSupported(mimeType));
 }
 
+function hasSecureRecordingContext(): boolean {
+    if (typeof window === 'undefined') return false;
+    if (window.isSecureContext) return true;
+
+    const hostname = window.location.hostname;
+    return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]';
+}
+
 function isDomErrorNamed(err: unknown, names: string[]): boolean {
     return Boolean(
         err &&
@@ -253,6 +261,9 @@ export function useGatewaySttRecorder({
             if (!discard && !minStopReadyRef.current) return false;
             discardStopRef.current = discard;
             clearTimers();
+            if (!discard) {
+                setStatus('transcribing');
+            }
             try {
                 recorder.stop();
             } catch {
@@ -287,6 +298,14 @@ export function useGatewaySttRecorder({
             return;
         }
         if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+            setErrorCode('recording_unsupported');
+            logFailure({
+                requestId: null,
+                errorCode: 'recording_unsupported',
+            });
+            return;
+        }
+        if (!hasSecureRecordingContext()) {
             setErrorCode('recording_unsupported');
             logFailure({
                 requestId: null,
