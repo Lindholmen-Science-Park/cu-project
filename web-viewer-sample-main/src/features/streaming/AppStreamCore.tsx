@@ -25,6 +25,7 @@ import {
     MAX_CONNECT_RETRIES,
     ORIENTATION_DEBOUNCE_MS,
     RESIZE_RECONNECT_COOLDOWN_MS,
+    STREAM_CONNECTIVITY_TIMEOUT_MS,
     getEffectiveServer,
     getQueryStreamServer,
     getAlignedResolution,
@@ -180,9 +181,11 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                 const proxySignaling = queryServer && shouldProxySignaling();
                 streamSource = StreamType.DIRECT;
                 streamConfig = {
+                    server,
                     videoElementId: 'remote-video',
                     audioElementId: 'remote-audio',
                     authenticate: false,
+                    connectivityTimeout: STREAM_CONNECTIVITY_TIMEOUT_MS,
                     maxReconnects: 0,
                     signalingServer: proxySignaling ? window.location.hostname : server,
                     signalingPort: proxySignaling ? 443 : sigPort,
@@ -205,6 +208,19 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                         handleUnexpectedStop();
                     }
                 };
+
+                console.info('[stream] connecting local stream', {
+                    server,
+                    signalingServer: (streamConfig as DirectConfig).signalingServer,
+                    signalingPort: (streamConfig as DirectConfig).signalingPort,
+                    signalingPath: (streamConfig as DirectConfig).signalingPath,
+                    mediaServer: (streamConfig as DirectConfig).mediaServer,
+                    mediaPort: (streamConfig as DirectConfig).mediaPort,
+                    connectivityTimeout: (streamConfig as DirectConfig).connectivityTimeout,
+                    width: desiredResolution.width,
+                    height: desiredResolution.height,
+                    fps: 60,
+                });
             }
                 
             else if (StreamConfig.source === 'stream') {
@@ -222,6 +238,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                     videoElementId: 'remote-video',
                     audioElementId: 'remote-audio',
                     authenticate: false,
+                    connectivityTimeout: STREAM_CONNECTIVITY_TIMEOUT_MS,
                     maxReconnects: 0,
                     nativeTouchEvents: true,
                     width: desiredResolution.width,

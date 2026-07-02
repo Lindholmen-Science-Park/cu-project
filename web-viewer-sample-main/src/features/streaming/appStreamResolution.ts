@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: LicenseRef-NvidiaProprietary
  */
 
-export const CONNECT_TIMEOUT_MS = 15000;
+export const STREAM_CONNECTIVITY_TIMEOUT_MS = 65000;
+export const CONNECT_TIMEOUT_MS = 75000;
 export const MAX_CONNECT_RETRIES = 3;
 export const ORIENTATION_DEBOUNCE_MS = 500;
 export const RESIZE_RECONNECT_COOLDOWN_MS = 8000;
@@ -56,7 +57,7 @@ export function getAlignedResolution(vpWidth: number, vpHeight: number): { width
     const ar = vpHeight / vpWidth;
 
     const scale = Math.min(MAX_W / vpWidth, MAX_H / vpHeight, 1.0);
-    let w = Math.max(Math.floor((vpWidth * scale) / 32) * 32, MIN_W);
-    let h = Math.round((w * ar) / 16) * 16;
+    const w = Math.max(Math.floor((vpWidth * scale) / 32) * 32, MIN_W);
+    const h = Math.round((w * ar) / 16) * 16;
     return { width: w, height: h };
 }

@@ -17,9 +17,8 @@
         "$comment": "Required props if source is set to 'local'.",
         "server": "127.0.0.1",
         "signalingPort": 49100,
-        "mediaPort": null,
+        "mediaPort": 49101,
         "spectatorSignalingPort": 49200,
         "spectatorMediaPort": 48000
     }
 }
-
