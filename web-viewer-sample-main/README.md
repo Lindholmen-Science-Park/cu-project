@@ -60,7 +60,7 @@ Settings file: [`src/config/stream.config.json`](src/config/stream.config.json)
 | `"stream"` | Omniverse Kit Application Streaming (OKAS) — session created via API in `App.tsx` |
 | `"gfn"` | Graphics Delivery Network — requires GFN client credentials in config |
 
-**Local** — set `local.server`, `local.signalingPort`, and `local.mediaPort` (defaults target `127.0.0.1:49100/49101`).
+**Local** — set `local.server`, `local.signalingPort`, and `local.mediaPort` (defaults target `127.0.0.1:49100`).
 
 **OKAS / GDN** — see NVIDIA’s [Embedded Web Viewer](https://docs.omniverse.nvidia.com/web-viewer.html) docs for credential and server fields. The `gfn-client-sdk.js` script in `index.html` is only needed for GFN.
 
