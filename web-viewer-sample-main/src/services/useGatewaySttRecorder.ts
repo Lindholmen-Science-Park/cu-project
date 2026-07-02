@@ -463,13 +463,16 @@ export function useGatewaySttRecorder({
         setStatus('idle');
     }, [clearTimers, releaseStream, setCanStop, setStatus, stop]);
 
-    useEffect(() => () => {
-        mountedRef.current = false;
-        abortRef.current?.abort();
-        abortRef.current = null;
-        stop(true);
-        clearTimers();
-        releaseStream();
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+            abortRef.current?.abort();
+            abortRef.current = null;
+            stop(true);
+            clearTimers();
+            releaseStream();
+        };
     }, [clearTimers, releaseStream, stop]);
 
     return useMemo(() => ({
