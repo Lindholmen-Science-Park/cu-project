@@ -20,67 +20,53 @@ import './app/index.css';
 const ENABLE_CONSOLE_FILTERING = true; // Set to false to see all messages
 
 if (ENABLE_CONSOLE_FILTERING) {
-    const originalConsoleLog = console.log;
-    const originalConsoleInfo = console.info;
+  const originalConsoleLog = console.log;
+  const originalConsoleInfo = console.info;
 
-    const shouldFilterMessage = (args: unknown[]): boolean => {
-        return args.some((arg) => {
-            if (typeof arg === 'string') {
-                return (
-                    arg.includes(
-                        '"type":"info","title":"unknown","status":100'
-                    ) ||
-                    (arg.includes('"detail":"{') && arg.includes('}##[')) ||
-                    (arg.includes('"detail":"{') &&
-                        arg.includes('}","request":"message"')) ||
-                    // Filter movement message logs specifically
-                    (arg.includes(
-                        '"type":"info","title":"inProgress","status":100'
-                    ) &&
-                        arg.includes(
-                            '"detail":"Custom message being sent to the stream"'
-                        ) &&
-                        arg.includes('"event_type":"movement"'))
-                );
-            }
-            if (typeof arg === 'object' && arg !== null) {
-                const str = JSON.stringify(arg);
-                return (
-                    str.includes(
-                        '"type":"info","title":"unknown","status":100'
-                    ) ||
-                    (str.includes('"detail":"{') && str.includes('}##[')) ||
-                    (str.includes('"detail":"{') &&
-                        str.includes('}","request":"message"')) ||
-                    // Filter movement message logs specifically
-                    (str.includes(
-                        '"type":"info","title":"inProgress","status":100'
-                    ) &&
-                        str.includes(
-                            '"detail":"Custom message being sent to the stream"'
-                        ) &&
-                        str.includes('"event_type":"movement"'))
-                );
-            }
-            return false;
-        });
-    };
+  const shouldFilterMessage = (args: unknown[]): boolean => {
+    return args.some((arg) => {
+      if (typeof arg === 'string') {
+        return (
+          arg.includes('"type":"info","title":"unknown","status":100') ||
+          (arg.includes('"detail":"{') && arg.includes('}##[')) ||
+          (arg.includes('"detail":"{') && arg.includes('}","request":"message"')) ||
+          // Filter movement message logs specifically
+          (arg.includes('"type":"info","title":"inProgress","status":100') &&
+            arg.includes('"detail":"Custom message being sent to the stream"') &&
+            arg.includes('"event_type":"movement"'))
+        );
+      }
+      if (typeof arg === 'object' && arg !== null) {
+        const str = JSON.stringify(arg);
+        return (
+          str.includes('"type":"info","title":"unknown","status":100') ||
+          (str.includes('"detail":"{') && str.includes('}##[')) ||
+          (str.includes('"detail":"{') && str.includes('}","request":"message"')) ||
+          // Filter movement message logs specifically
+          (str.includes('"type":"info","title":"inProgress","status":100') &&
+            str.includes('"detail":"Custom message being sent to the stream"') &&
+            str.includes('"event_type":"movement"'))
+        );
+      }
+      return false;
+    });
+  };
 
-    console.log = (...args: unknown[]) => {
-        if (!shouldFilterMessage(args)) {
-            originalConsoleLog(...args);
-        }
-    };
+  console.log = (...args: unknown[]) => {
+    if (!shouldFilterMessage(args)) {
+      originalConsoleLog(...args);
+    }
+  };
 
-    console.info = (...args: unknown[]) => {
-        if (!shouldFilterMessage(args)) {
-            originalConsoleInfo(...args);
-        }
-    };
+  console.info = (...args: unknown[]) => {
+    if (!shouldFilterMessage(args)) {
+      originalConsoleInfo(...args);
+    }
+  };
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
-    <React.StrictMode>
-        <App />
-    </React.StrictMode>
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
 );
