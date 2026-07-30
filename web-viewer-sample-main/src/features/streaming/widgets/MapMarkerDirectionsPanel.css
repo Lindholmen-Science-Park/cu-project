@@ -230,6 +230,10 @@
   background: var(--Dark-Purple, #351a84);
 }
 
+.map-marker-directions__route-error {
+  margin: 0 0 4px;
+}
+
 .map-marker-directions__route-inputs-inner {
   display: flex;
   flex-direction: column;

@@ -1,28 +1,13 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { resolvePoiLocalizedTitle } from '../../streaming/utils/poiLocalizedTitle';
-import closeXUrl from '@icons/restrooms/close-x.svg';
-import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
-import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
-import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
+import PoiSheetHeaderActions from '../bookmarks/PoiSheetHeaderActions';
+import type { BookmarkSaveInput } from '../bookmarks/bookmarkTypes';
+import { useBookmarkSave } from '../bookmarks/BookmarkSaveContext';
 import { parseElevatorRide, type ElevatorRideDestination } from './elevatorRideTypes';
+import PoiMetadataRows from './PoiMetadataRows';
+import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import './PoiInfoCard.css';
-
-const CLEANING_SCHEDULE_I18N: Record<string, string> = {
-    once_daily: 'search.poiCleaningOnceDaily',
-    twice_daily: 'search.poiCleaningTwiceDaily',
-};
-
-function formatFee(fee: unknown, t: (k: string, o?: Record<string, unknown>) => string): string {
-    if (typeof fee !== 'number') return '\u2014';
-    return fee === 0 ? t('search.poiFeeFree') : t('search.poiFeeAmount', { amount: fee });
-}
-
-function formatCleaning(code: unknown, t: (k: string) => string): string {
-    if (typeof code !== 'string') return '\u2014';
-    const key = CLEANING_SCHEDULE_I18N[code];
-    return key ? t(key) : String(code);
-}
 
 export interface PoiInfoCardProps {
     /** POI category — 'restroom' | 'quiet_zone' | 'exit' | future types. Drives which info rows render. */
@@ -35,6 +20,9 @@ export interface PoiInfoCardProps {
     onClose: () => void;
     /** Teleport to another floor (NavShortcuts spawn); used for elevator coins only. */
     onElevatorRide?: (primPath: string) => void;
+    /** Save-time Kit hints (coin POI world position). */
+    xformId?: string;
+    primPath?: string;
 }
 
 /**
@@ -64,16 +52,22 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({
     displayName,
     onClose,
     onElevatorRide,
+    xformId,
+    primPath,
 }) => {
     const { t } = useTranslation();
+    const { saveModalOpen } = useBookmarkSave();
+
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useModalAccessibility(dialogRef);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
+            if (e.key === 'Escape' && !saveModalOpen) onClose();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
+    }, [onClose, saveModalOpen]);
 
     const md = metadata || {};
     const title = useMemo(() => {
@@ -87,79 +81,51 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({
         return t('search.findToilet');
     }, [poiType, metadata, t, displayName]);
 
-    const isAccessible = md.is_accessible === true;
-    const fee = md.fee;
-    const cleaning = md.cleaning_schedule;
-    const seats = typeof md.toilet_seats === 'number' ? md.toilet_seats : null;
-
-    const showAccessibility = poiType === 'restroom' || poiType === 'quiet_zone';
-    const showFee = poiType === 'restroom' || poiType === 'quiet_zone';
-    const showCleaning = poiType === 'restroom' || poiType === 'quiet_zone';
-    const showSeats = poiType === 'restroom' && seats !== null;
-
     const elevatorRide = useMemo(
         () => (poiType === 'elevator' ? parseElevatorRide(md) : null),
         [poiType, md],
     );
     const showElevatorRide = Boolean(elevatorRide?.destinations.length && onElevatorRide);
 
+    const bookmarkInput = useMemo((): BookmarkSaveInput => ({
+        defaultName: title,
+        poiType,
+        primPath,
+        xformId,
+        displayName,
+        metadata: metadata ?? undefined,
+    }), [title, poiType, primPath, xformId, displayName, metadata]);
+
     return (
-        <div className="cu-poi-info-card-root" role="dialog" aria-modal="true" aria-labelledby="cu-poi-info-card-title">
+        <div
+            ref={dialogRef}
+            className="cu-poi-info-card-root"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cu-poi-info-card-title"
+        >
             <button
                 type="button"
                 className="cu-poi-info-card__backdrop"
                 aria-label={t('common.close')}
                 onClick={onClose}
             />
-            <div className="cu-poi-info-card__sheet" role="region">
+            <div
+                className="cu-poi-info-card__sheet"
+                role="region"
+                aria-labelledby="cu-poi-info-card-title"
+            >
                 <div className="cu-poi-info-card__handle" aria-hidden />
                 <div className="cu-poi-info-card__head">
                     <h2 id="cu-poi-info-card-title" className="cu-poi-info-card__title">
                         {title}
                     </h2>
-                    <button
-                        type="button"
-                        className="cu-poi-info-card__close"
-                        onClick={onClose}
-                        aria-label={t('common.close')}
-                    >
-                        <img src={closeXUrl} alt="" className="cu-poi-info-card__close-img" width={23} height={23} />
-                    </button>
+                    <PoiSheetHeaderActions
+                        bookmarkInput={bookmarkInput}
+                        onClose={onClose}
+                    />
                 </div>
-                {(showFee || showAccessibility || showCleaning || showSeats) && (
-                    <div className="cu-poi-info-card__info">
-                        {showFee && (
-                            <div className="cu-poi-info-card__row">
-                                <img src={sheetFeeUrl} alt="" className="cu-poi-info-card__row-icon" width={16} height={16} />
-                                <span className="cu-poi-info-card__row-label">{t('search.toiletInfoFee')}</span>
-                                <span className="cu-poi-info-card__row-value">{formatFee(fee, t)}</span>
-                            </div>
-                        )}
-                        {showAccessibility && (
-                            <div className="cu-poi-info-card__row">
-                                <img src={sheetWheelchairDetailUrl} alt="" className="cu-poi-info-card__row-icon" width={16} height={16} />
-                                <span className="cu-poi-info-card__row-label">{t('search.toiletInfoAccessible')}</span>
-                                <span className="cu-poi-info-card__row-value">
-                                    {isAccessible ? t('search.toiletInfoAccessibleYes') : t('search.toiletInfoAccessibleNo')}
-                                </span>
-                            </div>
-                        )}
-                        {showCleaning && (
-                            <div className="cu-poi-info-card__row">
-                                <img src={sheetSprayUrl} alt="" className="cu-poi-info-card__row-icon" width={16} height={16} />
-                                <span className="cu-poi-info-card__row-label">{t('search.toiletInfoCleaning')}</span>
-                                <span className="cu-poi-info-card__row-value">{formatCleaning(cleaning, t)}</span>
-                            </div>
-                        )}
-                        {showSeats && (
-                            <div className="cu-poi-info-card__row">
-                                <img src={sheetSprayUrl} alt="" className="cu-poi-info-card__row-icon" width={16} height={16} />
-                                <span className="cu-poi-info-card__row-label">{t('search.toiletInfoSeats')}</span>
-                                <span className="cu-poi-info-card__row-value">{seats}</span>
-                            </div>
-                        )}
-                    </div>
-                )}
+                <PoiMetadataRows poiType={poiType} metadata={metadata} variant="card" />
                 {showElevatorRide && elevatorRide && (
                     <div className="cu-poi-info-card__elevator">
                         <h3 className="cu-poi-info-card__elevator-heading">{t('coin.elevatorUse')}</h3>

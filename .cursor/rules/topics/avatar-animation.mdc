@@ -1,0 +1,170 @@
+---
+description: NPC skeletal clip playback (Phase 1 dev spike) — AvatarAnimationService, devAvatarAnimationPlay events, idle freeze, Saga clips, Phase 2 config/triggers/multi-avatar roadmap
+status: roadmap
+---
+
+# Avatar skeletal animation (Phase 1 dev)
+
+Manual NPC clip switching for proof-of-concept. Binds `skel:animationSource` on the avatar skeleton and drives playback via **`omni.timeline`** (not `Usd.Stage.GetTimeCode` — that API does not exist on `Usd.Stage`).
+
+**Status**: Phase 1 — Saga **idle loop** autoplay (combo idle-only until wave SubUSD exported) + **greeting idle loop** when player is nearest NPC in range; dev Tools for manual clips. Phase 2 will move sequences into `engine.json` and add chat triggers.
+
+**Kit module**: `younite.interactions_extension` → `services/kit_services/avatar_animation_service.py`  
+**Wiring**: `extension.py` (`AvatarAnimationService` instance), `extension_handlers/event_handler.py` (`devAvatarAnimationPlay`), `extension_handlers/update_handler.py` (`tick()` each frame)  
+**Depends on**: `omni.timeline`, `omni.usd`, `younite.payload_orchestrator_core_extension` (load/show clip prims)  
+**Web dev UI**: `web-viewer-sample-main/src/features/dev/controls/submenus/ToolsSubmenu.tsx` — section **“Saga animations (dev)”**  
+**Related**: `avatar-saga-asset.mdc` (Saga USD clips), `interactions-avatars.mdc` (NPC config, proximity/chat hooks for Phase 2)
+
+## Saga autoplay (combo + greeting)
+
+After `engine.json` is applied, Saga is queued for autoplay (`schedule_idle_loops` / `bootstrap_idle_loops`). Playback uses **clip-local 30 fps**, not the global 60 tc/s timeline.
+
+| Mode | When | Clips |
+|------|------|-------|
+| **combo** (default) | Player **outside** greeting range | `idle` loop only until wave/looking SubUSDs are exported |
+| **greeting** | Player is **nearest NPC** within `trigger.radiusMeters` (4 m for Saga) | `idle` loop |
+
+`on_nearest_npc()` runs after `NearestEntityTracker.update()` each frame; switches modes only on in/out of range (same radius as the speech-bubble / `npcNearestUpdate` system).
+
+Dev **manual** clips (`mode=manual`) return to greeting or combo when the one-shot finishes.
+
+## Phase 1 behaviour
+
+| Action | `clipId` | `loop` | Result |
+|--------|----------|--------|--------|
+| Idle (loop) | `idle` | `true` | Idle clip repeats (~11.6 s) |
+| Wave (loop) | `waving` / `wave` | `true` | Wave clip repeats |
+| Looking (loop) | `looking` / `look` | `true` | Looking clip repeats |
+| Wave once → idle | `waving` | `false` | One wave, then idle |
+| Static idle | `static` or `tpose` | — | Freeze on frame 1 of idle clip |
+
+### Idle semantics (important)
+
+- **Animated idle** — `saga_idle_frame349` (alias `idle`), v3 collect clip @ 30 fps. Use **Idle (loop)** in dev Tools.
+- **Static idle** — same clip, **freeze** timeline at frame 1 (`clipId` `static` / `tpose`, or `stop_to_idle()` after one-shot clips). Do not clear `skel:animationSource` — that reverts to bind T-pose.
+- `tick()` holds freeze time each frame so the global timeline cannot drift the pose.
+
+## Event contract
+
+### Web → Kit: `devAvatarAnimationPlay`
+
+```json
+{
+  "avatarId": "saga",
+  "clipId": "idle",
+  "loop": true
+}
+```
+
+- `avatarId` — resolved to scene anchor via `resolve_avatar_anchor_path()` (`npc_registry` + fallbacks `/World/Saga`, `/World/Oliv`).
+- `clipId` — SkelAnimation prim **name** or alias under the avatar payload (discovered by traversing the anchor). Aliases in `_CLIP_NAME_ALIASES` (`idle`, `waving`/`wave`, `looking`/`look`, …).
+- `loop` — when `false`, playback stops at clip end and calls `stop_to_idle()`.
+
+### Kit → Web: `devAvatarAnimationPlayResult`
+
+```json
+{
+  "ok": true,
+  "message": "ok",
+  "avatarId": "saga",
+  "clipId": "idle",
+  "loop": true,
+  "anchorPath": "/World/Saga"
+}
+```
+
+## Kit implementation notes
+
+### Rig discovery (`_discover_rig`)
+
+Under `avatar_anchor_path` (e.g. `/World/Saga`):
+
+1. Find first `SkelRoot` → skeleton = child/descendant `Skeleton` (e.g. `saga_tpose_armature`). **Do not** pick the first `Skeleton` in traversal — clip armatures must be ignored.
+2. Collect all `SkelAnimation` prims by prim name → clip map (`saga_idle_frame349`, `Action`, …). Skip inline bind-pose anim on the main armature.
+
+Payload mount: clips live under `/World/<Name>/AvatarModel/...` when `avatarPayloadMount: "AvatarModel"` is set in `npcConfig` (see `interactions-avatars.mdc`).
+
+### Playback
+
+1. `load_prim` / `show` on animation prim path (payload orchestrator).
+2. Session-layer `skel:animationSource` on the main skeleton → target `SkelAnimation` path.
+3. Timeline `set_current_time()` — convert USD time codes via `time_code_to_seconds` / `seconds_to_time_code`.
+4. `tick()` advances `current_tc` by `dt * clip_tps` while playing; freeze mode holds `freeze_tc`.
+
+### Time range (`_anim_time_range`)
+
+Clip metadata from prim/layer `startTimeCode` / `endTimeCode` / `timeCodesPerSecond`, with v3 fallbacks in `_CLIP_NAME_ALIASES`. **Never** call `prim.GetStartTimeCode()` — not valid on `Usd.Prim`.
+
+### Saga clip assets (v3 — `saga_avatar/saga_avatar.usd`)
+
+| Alias / clip id | SkelAnimation prim (v3) | USD payload | Notes |
+|-----------------|-------------------------|-------------|-------|
+| `idle` | `Action` / `saga_idle_frame349` | `saga_avatar/SubUSDs/saga_idle_frame349.usd` | Autoplay combo + greeting |
+| `waving` / `wave` | *(pending export)* | — | Combo resumes idle-only until added |
+| `looking` / `look` | *(pending export)* | — | Chat trigger clip (Phase 2) |
+
+## Phase 1 limitations
+
+| Limit | Impact |
+|-------|--------|
+| **Global timeline** | Stage time drives all time-sampled content — not isolated per avatar. |
+| **Single `_state`** | Only one avatar playback/freeze at a time; starting Oliv while Saga plays overrides Saga. |
+| **Hardcoded idle clip** | `_IDLE_CLIP_ID = "idle"` → `saga_idle_frame349` / `Action` — Saga-specific until config exists. |
+| **Dev UI** | Tools menu targets `avatarId: 'saga'` only. |
+| **No crossfade** | Instant `skel:animationSource` switch. |
+
+## Phase 2 roadmap
+
+### Config per avatar (`engine.json` / `npcConfig`)
+
+```json
+"animations": {
+  "idle":   { "clipId": "idle", "freezeFrame": 1 },
+  "wave":   { "clipId": "waving", "loop": false, "then": "idle" },
+  "looking": { "clipId": "looking", "loop": true }
+}
+```
+
+Replace hardcoded `_IDLE_CLIP_ID` and `_CLIP_NAME_ALIASES` with per-avatar catalogs.
+
+### Trigger router (examples)
+
+| Trigger | Clip | Notes |
+|---------|------|-------|
+| Player approaches NPC | `wave` once → `idle` | Wire from proximity / `npcNearestUpdate` |
+| Chat opens | `looking` loop (or future talking clip) | `avatarChat.open` |
+| Chat / TTS ends | `idle` | Chat close + TTS end |
+| Greeting bubble | optional `wave` | Nearest-NPC bubble |
+
+Same event shape: `{ avatarId, clipId, loop }` — triggers call `AvatarAnimationService` instead of dev buttons.
+
+### Multi-avatar
+
+**Already works at the core**: `avatarId` → anchor → discover that avatar’s skeleton + clips → bind on that skeleton only.
+
+**Phase 2 additions**:
+
+- `dict[avatar_id] → state` instead of single `_state`
+- Per-avatar idle clip from config
+- Per-avatar playback time (move off global timeline when two NPCs must animate simultaneously)
+
+### Production playback
+
+- Static idle via `freezeFrame` config (idle clip already exists)
+- Optional **crossfade** (`skel:animBlend` / blend weights)
+- **Value clips** or Omniverse animation graph for per-character time without affecting stadium timeline
+
+## Adding clips (dev workflow)
+
+1. Export SkelAnimation USD under avatar payload (same joint naming as main rig).
+2. Ensure `SkelAnimation` prim name is stable (used as `clipId`).
+3. Add dev button or send `devAvatarAnimationPlay` with `{ avatarId, clipId, loop }`.
+4. If new alias needed, add to `_CLIP_NAME_ALIASES` until Phase 2 config exists.
+
+## Logging
+
+`AvatarAnimationService` does **not** print to the Kit console. Failures are returned via `devAvatarAnimationPlayResult` (`ok`, `message`) for dev Tools; autoplay/combo errors are silent unless you add temporary breakpoints.
+## Related
+
+- Hub: `interactions-hub.mdc`
+- See also: `topic-index.mdc`

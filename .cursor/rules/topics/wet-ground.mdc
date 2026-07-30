@@ -1,5 +1,6 @@
 ---
 description: Wet ground & terrain winter textures — wet salted pavement on rain/snow/winter, snow-cover natural terrain on winter only, multi-source reason tracking, generate_frost_textures.py offline tool. Read when working on ground appearance, rain/snow side-effects, terrain materials, or winter visuals.
+status: stable
 ---
 
 # Wet Ground & Terrain Winter Textures
@@ -68,9 +69,9 @@ During discovery, both services also cache each prim's **original `inputs:file` 
 
 Discovery results are cached on first use. Caches (including original texture paths) are cleared on extension shutdown (`invalidate_cache()`).
 
-### Edited tiles (`edited_tile_*.usdc`)
+### Legacy edited tiles
 
-The four edited tiles surrounding Skandinavium use local materials with numeric suffixes and `Image_Texture` shader names. Both services handle them automatically via the regex matching. When these tiles are eventually replaced by standard Nucleus tiles, the discovery simply finds fewer prims — no code changes needed.
+Former `edited_tile_*.usdc` prims around Skandinavium (local materials with numeric suffixes and `Image_Texture` shader names) were removed when the city switched to Nucleus `CU_8km2_with_hole_v3` tiles. Wet-ground discovery still supports `Image_Texture` shaders anywhere on the stage via regex matching — no code changes needed for the new tile set.
 
 ## Texture generation
 

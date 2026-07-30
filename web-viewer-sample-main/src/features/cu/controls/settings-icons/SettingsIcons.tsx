@@ -204,6 +204,41 @@ export function SettingsEnvTrackDotIcon(props: React.SVGProps<SVGSVGElement>) {
     );
 }
 
+/** Settings scroll section — General (gear) */
+export function SettingsSectionGearIcon(props: React.SVGProps<SVGSVGElement>) {
+    return (
+        <svg width={24} height={24} viewBox="0 0 24 24" fill="none" aria-hidden {...props}>
+            <path
+                d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"
+                stroke="currentColor"
+                strokeWidth="1.75"
+            />
+            <path
+                d="M19.4 13.5a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.36 1H21a2 2 0 1 1 0 4h-.09c-.59 0-1.1.4-1.36 1Z"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+            />
+        </svg>
+    );
+}
+
+/** Settings scroll section — 3D world (cube) */
+export function SettingsSectionCubeIcon(props: React.SVGProps<SVGSVGElement>) {
+    return (
+        <svg width={24} height={24} viewBox="0 0 24 24" fill="none" aria-hidden {...props}>
+            <path
+                d="M12 3 19 7.5V16.5L12 21 5 16.5V7.5L12 3Z"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinejoin="round"
+            />
+            <path d="M12 3v9M12 12 19 7.5M12 12 5 7.5M12 12v9" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+        </svg>
+    );
+}
+
 /** Figma menu / list (hamburger menu) */
 export function SettingsMenuListIcon(props: React.SVGProps<SVGSVGElement>) {
     return (
@@ -243,6 +278,28 @@ export function SettingsAboutChevronIcon({ expanded, ...rest }: { expanded: bool
                 strokeWidth="1.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
+            />
+        </svg>
+    );
+}
+
+/** Export share modal title — purple glyph, no background (footer CTA uses lemon `export_icon.svg`). */
+export function ExportShareTitleIcon(props: React.SVGProps<SVGSVGElement>) {
+    const { className, ...rest } = props;
+    return (
+        <svg
+            className={className ? `cu-export-share-title-icon ${className}` : 'cu-export-share-title-icon'}
+            width={20}
+            height={20}
+            viewBox="0 0 20 20"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden
+            {...rest}
+        >
+            <path
+                d="M12 0C11.3363 0 10.8 0.53625 10.8 1.2C10.8 1.86375 11.3363 2.4 12 2.4H15.1013L7.54875 9.9525C7.08 10.4213 7.08 11.1825 7.54875 11.6513C8.0175 12.12 8.77875 12.12 9.2475 11.6513L16.8 4.09875V7.2C16.8 7.86375 17.3363 8.4 18 8.4C18.6638 8.4 19.2 7.86375 19.2 7.2V1.2C19.2 0.53625 18.6638 0 18 0H12ZM3 3.6C1.3425 3.6 0 4.9425 0 6.6V16.2C0 17.8575 1.3425 19.2 3 19.2H12.6C14.2575 19.2 15.6 17.8575 15.6 16.2V13.2C15.6 12.5363 15.0638 12 14.4 12C13.7363 12 13.2 12.5363 13.2 13.2V16.2C13.2 16.53 12.93 16.8 12.6 16.8H3C2.67 16.8 2.4 16.53 2.4 16.2V6.6C2.4 6.27 2.67 6 3 6H6C6.66375 6 7.2 5.46375 7.2 4.8C7.2 4.13625 6.66375 3.6 6 3.6H3Z"
+                fill="currentColor"
             />
         </svg>
     );

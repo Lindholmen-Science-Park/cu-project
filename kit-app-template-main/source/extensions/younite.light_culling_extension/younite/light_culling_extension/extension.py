@@ -99,8 +99,14 @@ class LightCullingExtension(omni.ext.IExt):
         count = self._manager.discover()
         if count > 0 and self._enabled:
             self._manager.start()
+            print(f"[light_culling] culling active — {count} light(s) tracked")
+        elif count > 0:
+            print(
+                f"[light_culling] discovered {count} cullable light(s) — "
+                f"culling inactive (toggle off; enable via lightCullingToggle)"
+            )
         else:
-            print("[light_culling] no lights found or disabled — culling inactive")
+            print("[light_culling] no cullable lights found — culling inactive")
 
         self._dispatch_status()
 

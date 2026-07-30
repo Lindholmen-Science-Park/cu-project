@@ -66,7 +66,7 @@ ROAD_HOVER_CM = 50.0        # small hover above terrain to prevent z-fighting
 RAYCAST_START_Y = 100000.0  # start ray from 1 km up (world-space, large scene)
 RAYCAST_MAX_DIST = 200000.0
 TERRAIN_PRIM_SUFFIX = "_Terrain"
-GEOMETRY_CONTAINER = "/World/CU_DT_8km2_Project_Scene/Geometry"
+GEOMETRY_CONTAINER = "/World/CU_DT_8km2_Project_Scene/CU_8km2_with_hole_v3"
 
 
 # ---------------------------------------------------------------------------

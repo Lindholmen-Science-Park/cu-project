@@ -1,0 +1,382 @@
+---
+description: City tile georeferencing (SWEREF 99 12 00 / EPSG:5845), CBO false-origin offsets, stage-unit migration cm→meters, Scandinavium alignment — read before importing CBO models or placing geo-referenced content
+globs:
+  - "**/city_tile_georef.json"
+  - "**/goteverse_geo/**"
+  - "**/crs_coordinate_service*"
+  - "**/main_scene.usda"
+alwaysApply: false
+status: stable
+---
+
+# City tile georeferencing & stage-unit migration
+
+**Status:** planned rollout — new **Skandinavium** model from City Building Office (CBO) arrives soon with **`metersPerUnit = 1`** (meters), matching city tiles. Goteverse will migrate the **whole composed world** from the current **centimetre** stage (`metersPerUnit = 0.01`) to **meters**, then apply the standardized geospatial pipeline below so city tiles, stadium, Cesium, and runtime APIs align.
+
+**Config (machine-readable):** `kit-app-template-main/source/data/geo/city_tile_georef.json`
+
+**Runtime geo (WGS84):** `cesium-geolocation.mdc` — `GeoCoordinateService`
+
+**Nucleus city tiles:** `nucleus-integration.mdc`, `tile-management.mdc`
+
+---
+
+## Why CBO applied a SWEREF offset
+
+City tiles are authored in **SWEREF 99 12 00** (Swedish national grid, central meridian 12°E — Gothenburg). Raw SWEREF coordinates for central Gothenburg are roughly **E ≈ 319 000 m, N ≈ 6 400 000 m**. Many DCC tools (Maya, Max, Blender, Composer) lose precision when transforms are far from origin; large numbers also break workflows.
+
+CBO therefore applies a **false origin offset** so scene `(0, 0, 0)` sits near central Gothenburg and geometry stays in a small numeric range.
+
+**Base theory (CBO):** any source CRS → **SWEREF 99 12 00** → **apply offset** → correct position in the city tile model.
+
+---
+
+## CRS reference
+
+| Name | EPSG | Axes | Use |
+|------|------|------|-----|
+| SWEREF 99 12 00 | `EPSG:3006` | E, N (m) | Horizontal only |
+| SWEREF 99 12 00 + RH2000 | `EPSG:5845` | E, N, H (m) | Municipal deliverables with Swedish orthometric height |
+| WGS 84 | `EPSG:4326` | lon, lat, h | Runtime APIs, Cesium, OSM, transit, IoT |
+
+`EPSG:5845` **is** SWEREF 99 12 00 with RH2000 height — not a separate horizontal grid. Data already in `EPSG:5845` can apply the offset directly.
+
+---
+
+## False-origin offset (CBO constants)
+
+Stored in `city_tile_georef.json` → `falseOriginOffsetM`:
+
+| Component | Offset (m) |
+|-----------|------------|
+| Easting | **−145 000** |
+| Northing | **−6 400 000** |
+| Height (RH2000) | **0** |
+
+After you have SWEREF coordinates `(E, N, H)`:
+
+```
+tile_east_m  = E + offset_easting      // E − 145000
+tile_north_m = N + offset_northing     // N − 6400000
+tile_up_m    = H + offset_height       // H
+```
+
+Example: `EPSG:5845` point `(319000, 6401000, 12.345)` → tile-local **(174000, 1000, 12.345) m** from the tile false origin.
+
+Scene `(0,0,0)` in **tile authoring space** corresponds to SWEREF **(145000 E, 6400000 N)** on the national grid.
+
+---
+
+## CBO worked example (mellifica.se → Omniverse)
+
+Reference: [latlong.mellifica.se](https://latlong.mellifica.se/) — enter lat/lon at top, select **SWEREF 991200** at bottom (ignore RT 90 middle section).
+
+**Skandinavium** WGS84: `57.699230432136844, 11.987654067238672`
+
+mellifica SWEREF 99 12 00 output (**northing first**, then easting — use `axisOrder: northEastUp` in JSON):
+
+| | Value (m) |
+|---|-----------|
+| Northing | 6 397 784.53 |
+| Easting | 149 263.838 |
+
+**Apply offset:**
+
+```
+tile_east  = 149263.838 − 145000 = 4263.838
+tile_north = 6397784.53 − 6400000 = −2215.47
+```
+
+**Omniverse north inversion** (GIS northing vs Y-up right-handed stage): negate northing for **−Z**:
+
+```
+usd_x = tile_east  = 4263.838 m
+usd_z = −tile_north = 2215.47 m   // CBO: (−2216) × −1 ≈ 2216
+```
+
+`goteverse_geo` implements this as `usd_z = -north_m` in `tile_local_m_to_usd_tile_units()` — no extra manual step.
+
+**JSON for `goteverse_geo`:**
+
+```jsonc
+{
+  "crs": "EPSG:5845",
+  "coordinates": [6397784.53, 149263.838, 0],
+  "axisOrder": "northEastUp"
+}
+```
+
+Stored in `city_tile_georef.json` → `cboWorkedExample` (see also `cboOmniverseValidation`).
+
+**Omniverse validation (CBO screenshot):** a test cone placed via this math in city tile space shows **Translate X ≈ 4263, Z ≈ 2216, Y ≈ 9.3** (RH2000 height in tile space). Pin on [mellifica.se](https://latlong.mellifica.se/) is at **Svenska mässan** (just south of Scandinavium) — use stadium centroid lat/lon for exact arena alignment.
+
+### pyproj vs mellifica (important)
+
+Standard **EPSG:3006** via pyproj for the same WGS84 gives **E ≈ 320 488, N ≈ 6 399 216** — not CBO’s mellifica pair. Tile-local via pyproj is **~175 488 m east**, not **~4 264 m**. Reconcile with CBO when the new stadium lands: either mellifica uses a variant grid label, or city mesh alignment should use **CBO-supplied SWEREF numbers** for tile placement and **WGS84 + Cesium** for runtime APIs until both are calibrated to agree.
+
+---
+
+## USD axis convention (Goteverse)
+
+Y-up stage:
+
+| World axis | Direction |
+|------------|-----------|
+| **+X** | East |
+| **+Y** | Up |
+| **−Z** | North |
+
+Tile-local metres → USD (before parent xforms):
+
+```
+usd_x = tile_east_m
+usd_y = tile_up_m
+usd_z = -tile_north_m          // Omniverse: invert north (CBO / GIS vs Y-up right-handed)
+```
+
+CBO manual step `north × −1` after offset is exactly this `usd_z = -north_m` line.
+
+Then compose parent world matrices (city root, `/World`, etc.).
+
+---
+
+## Two placement pipelines (use the right one)
+
+### A — Tile / CBO / mesh authoring (align to city geometry)
+
+```
+source CRS  →  EPSG:5845 (E, N, RH2000)  →  + false origin  →  tile-local m  →  + scene xforms  →  USD world
+```
+
+- **pyproj** (or PROJ): `Transformer.from_crs(source_epsg, "EPSG:5845", always_xy=True)`
+- Use for validating CBO deliverables, offline tools, debugging building positions against tiles.
+
+### B — Runtime / live data (canonical for Kit features)
+
+```
+source CRS  →  EPSG:4326 (lon, lat, WGS84 height)  →  GeoCoordinateService.latlon_to_usd()  →  USD world
+```
+
+- Used by: transit overlay, WAQI/GBFS, OSM POIs, geo POI markers, `latlonToUsd` events, AI agent player position, bird-eye geo pins.
+- **Do not** duplicate ENU math — call `get_geo_coordinate_service()`.
+
+Paths A and B should agree within ~**1 m** horizontally near Gothenburg when Cesium is calibrated. **Height:** RH2000 (`EPSG:5845`) vs WGS84 ellipsoidal (Cesium) can differ by dm–m — document per feature if vertical precision matters.
+
+---
+
+## External coordinate JSON schema
+
+Use explicit CRS and axis order — never bare `x/y/z` without context.
+
+**CMS manifest row** (`cms-content-pipeline.mdc`) — flat fields on `placement` (no wrapper):
+
+```jsonc
+"placement": {
+  "crs": "EPSG:5845",
+  "coordinates": [319000.123, 6401000.456, 12.345],
+  "axisOrder": "eastNorthUp",
+  "rotationEulerDeg": [0, 225, 0]
+}
+```
+
+**Generic geo payload** (APIs, `crsToUsd`, offline tools) — same fields, often nested under `geo`:
+
+```jsonc
+{
+  "id": "example-poi",
+  "geo": {
+    "crs": "EPSG:5845",
+    "type": "Point",
+    "coordinates": [319000.123, 6401000.456, 12.345],
+    "axisOrder": "eastNorthUp"
+  }
+}
+```
+
+WGS84 runtime input:
+
+```jsonc
+{
+  "geo": {
+    "crs": "EPSG:4326",
+    "coordinates": [11.987667, 57.699244, 12.0],
+    "axisOrder": "lonLatHeight"
+  }
+}
+```
+
+Conversion — **implemented** in `source/data/geo/goteverse_geo/` (see § Code module).
+
+---
+
+## Code module — `goteverse_geo`
+
+| Path | Role |
+|------|------|
+| `source/data/geo/goteverse_geo/` | CRS parse, SWEREF offset, tile-local, WGS84, USD tile units |
+| `source/data/geo/city_tile_georef.json` | Offset, CBO worked example, calibration |
+| `source/data/geo/verify_crs_convert.py` | Offline test (`pip install pyproj`) |
+| `stage_core/.../crs_coordinate_service.py` | Kit bootstrap + `convert_geo_payload_to_results()` |
+
+**Offline:**
+
+```python
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path("kit-app-template-main/source/data/geo")))
+from goteverse_geo import parse_geo_block, convert_geo_block
+
+geo = {"crs": "EPSG:5845", "coordinates": [319000, 6401000, 12.3], "axisOrder": "eastNorthUp"}
+print(convert_geo_block(parse_geo_block(geo), target="tile_local"))
+```
+
+**Kit:**
+
+```python
+from younite.usd_viewer_stage_core_extension import convert_geo_payload_to_results
+
+result = convert_geo_payload_to_results({
+    "crs": "google",
+    "coordinates": [57.699244, 11.987667, 35],
+    "axisOrder": "latLonHeight",
+})
+```
+
+**Web ↔ Kit event:** `crsToUsd` → `crsToUsdResult` (payload: `{ geo: { crs, coordinates, axisOrder }, requestId }`).
+
+CRS aliases: `google`, `wgs84`, `EPSG:4326`, `EPSG:5845`, `EPSG:3006`, `EPSG:3857`, `EPSG:25832`, `EPSG:2154`, … — `goteverse_geo/crs_aliases.py`.
+
+**pyproj** required for cross-CRS transforms; `pip install pyproj` for offline scripts. Kit streaming installs it via `omni.kit.pipapi` on `younite.usd_viewer_stage_core_extension` (`extension.toml` → `[python.pipapi] requirements = ["pyproj"]`). Without it, SWEREF↔WGS84 in Kit falls back to linear anchor math where implemented.
+
+---
+
+## Current vs target stage units
+
+### Today (hybrid — technical debt)
+
+| Layer | `metersPerUnit` | Notes |
+|-------|-----------------|-------|
+| `main_scene.usda` and most Goteverse USD | **0.01** | 1 USD unit = 1 **cm**; code comments say "stage units = cm" |
+| City tile payload (`CU-DT-8km2.Project.Scene.usd`) | **1** | Authored in **metres** |
+| Bridge | `xformOp:scale:unitsResolve = (100,100,100)` on `/World/CU_DT_8km2_Project_Scene` + large translate | See `nearby_trees_service.py`: `WORLD_UNITS_PER_METRE = 100` |
+
+Most **authored mesh** (avatars, bus, tram, interactions) was built in **metres** then scaled ×100 for the cm stage — another source of confusion.
+
+### Target (unified metres)
+
+| Layer | `metersPerUnit` |
+|-------|-----------------|
+| Entire composed world (`main_scene` + payloads + new Skandinavium) | **1** |
+
+**Benefits:** matches CBO city tiles and new stadium export; removes `unitsResolve` 100× bridge; avatar wrappers can drop cm scale hacks; distances in code can be expressed in metres.
+
+**Anchor:** Skandinavium WGS84 `57.699244°, 11.987667°` (`city_tile_georef.json` → `runtimeAnchor`) — re-verify Cesium alignment after migration.
+
+---
+
+## Planned migration checklist (cm → metres)
+
+Work in roughly this order; re-run calibration after each major step.
+
+### 1. Scene & composition
+
+- [ ] Set `metersPerUnit = 1` on `main_scene.usda` and **all** sublayers / referenced roots that currently declare `0.01`.
+- [ ] **New Skandinavium:** pull from Nucleus; confirm `metersPerUnit = 1`; update `scandinavium_asset.usda` wrapper (remove cm scale-100 pattern if stadium is already metre-native).
+- [ ] **City tiles:** remove or identity `xformOp:scale:unitsResolve (100,100,100)` on `CU_DT_8km2_Project_Scene`; **recompute** translate so city + stadium still align (do not assume old cm translate values).
+- [ ] Re-seat `/World/Skandinavium` xform — prefer **geo/SWEREF alignment** over copying old cm numbers.
+- [ ] Audit sibling prims under `/World` (spawn points, interactions, lights, OSM root) — divide positions by **100** where they were authored for cm stage, or re-place from geo.
+
+### 2. Geospatial alignment
+
+- [ ] Re-run Cesium visual alignment (`cesium-geolocation.mdc` § Alignment workflow) — origin stays Skandinavium; adjust `/Cesium_World_Terrain` translate only.
+- [ ] Confirm `GeoCoordinateService.load_from_stage()` — `_scale` becomes **1** when `metersPerUnit = 1` (no code change if it reads metadata).
+- [ ] Regression: WGS84 anchor ↔ SWEREF checkpoint in `city_tile_georef.json` ↔ visible stadium centroid on tiles.
+- [ ] Optional: one CBO-supplied `EPSG:5845` test point → tile-local → USD → `usd_to_latlon` round-trip.
+
+### 3. Rebake / regenerate data keyed to stage units
+
+- [ ] **NavMesh** — rebake all modes (agent radii/heights in stage units).
+- [ ] **OSM** — `generate_roads.py` + `bake_roads.bat` (graph coords must match new world metres).
+- [ ] **Seats** — seat pipeline uses **mm** (`metersPerUnit = 0.001`) on seat layers; plan separate pass (`seat-navigation.mdc`) — do not assume ÷100 on seat JSON.
+- [ ] **Interactions / engine.json** — `positionOffset` values were in cm; rescale or re-mark from USD.
+- [ ] **venueMapConfig** — `svgUnitsPerWorldUnit` and origins (`venue-map.mdc`).
+- [ ] **shortcuts.json / nav_waypoints** — world Y hints and positions.
+
+### 4. Code constants (search `stage units`, `cm`, `metersPerUnit`, `* 100`, `/ 100`)
+
+Scale **÷100** when values were "cm per second" or "cm distance", **or** rewrite constants as metres with clear names. High-impact files:
+
+| Area | Examples |
+|------|----------|
+| Movement | `auto_mover.py` `LOOK_AHEAD_DIST = 800`, `BOT_SPEED = 200`, navmesh agent sizes in `main_scene` navmeshSettings |
+| Route / flags | `route-end-flag.mdc`, `waypoint_router/config.py` |
+| IoT markers | pole heights in `air_quality_stations.py`, transit vehicle scales |
+| Avatar wrappers | `scale (100,100,100)` in `Saga.usda` / `Oliv.usda` — remove if payload is metre-native |
+| OSM / bake scripts | `metersPerUnit = 0.01` in `generate_roads.py`, `bake_terrain_roads.py` |
+| `nearby_trees_service.py` | Remove `WORLD_UNITS_PER_METRE = 100` bridge logic |
+
+Prefer reading `stage.GetMetadata("metersPerUnit")` (see `interactions_extension/usd_helpers.py`) over hardcoding.
+
+### 5. Verification
+
+- [ ] Player spawn, POI teleports, seat navigation, bird-eye pan, transit vehicles on roads.
+- [ ] Picking + NavMesh route end-to-end.
+- [ ] CU venue map arrow vs player position.
+- [ ] No floating/sinking stadium or city seam at cutout tiles.
+
+---
+
+## Scene composition reference (current)
+
+```
+/World
+├── Skandinavium                    ← stadium (payload; cm today, metres target)
+├── CU_DT_8km2_Project_Scene        ← city 8 km² tiles (metres inside; 100× bridge today)
+├── OSM_Roads, interactions, …
+/CesiumGeoreference                 ← WGS84 runtime origin (Skandinavium)
+/Cesium_World_Terrain               ← visual alignment offset (tileset translate)
+```
+
+**Rule:** do not move entire `/World` city geometry via sublayer transforms (breaks overrides) — calibrate Cesium to the city; place stadium and content via geo or measured xforms.
+
+---
+
+## Scandinavium model update (incoming)
+
+When the new CBO stadium lands:
+
+1. Pull via `pullnucleus.bat` (`nucleus_sync.json` → `skandinavium`).
+2. Confirm **`metersPerUnit = 1`** on delivered `Skandinavium.usda`.
+3. Update `scandinavium_asset.usda` wrapper — drop legacy cm scaling if the asset is metre-native.
+4. Align to city using **SWEREF pipeline** (CBO coordinates) **and** WGS84 anchor — not only legacy cm xform copy-paste.
+5. Rebake NavMesh cutouts, seated crowd instancer, collider layers, restroom markers as needed.
+6. Update `runtimeAnchor` in `city_tile_georef.json` only if CBO publishes a revised survey point.
+
+---
+
+## Calibration checkpoint
+
+From `city_tile_georef.json` → `calibrationCheckpoint`:
+
+| | Value |
+|---|--------|
+| WGS84 (lon, lat) | 11.987667°, 57.699244° |
+| SWEREF 99 12 00 (approx.) | E 320488.377 m, N 6399217.027 m |
+| After offset | E 175488 m, N 782 m tile-local |
+
+Use pyproj for authoritative SWEREF numbers during migration QA.
+
+---
+
+## Related topics
+
+| Topic | When |
+|-------|------|
+| `cesium-geolocation.mdc` | WGS84 ↔ USD, Cesium alignment, `latlonToUsd` events |
+| `nucleus-integration.mdc` | Pull city tiles + Skandinavium |
+| `tile-management.mdc` | City tile culling under `CU_8km2_with_hole_v3` |
+| `cms-content-pipeline.mdc` | CMS `placement`: flat `crs` + `coordinates` + `axisOrder` (EPSG:5845 for city-tile content) |
+| `seat-navigation.mdc` | Seat mm layer — separate unit system |
+| `avatar-blender-wrapper.mdc` | Wrapper scale when stage becomes metres |
+| `osm-navigation.mdc` | Rebake OSM graph after unit change |
+| `venue-map.mdc` | Recalibrate schematic map scale |

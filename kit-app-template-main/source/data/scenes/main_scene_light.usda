@@ -414,22 +414,4 @@ over "World"
     )
     {
     }
-
-    over "edited_tile_3" (
-        active = false
-    )
-    {
-    }
-
-    over "edited_tile_4"
-    {
-        over "Geometry"
-        {
-            over "_00070_CU_DT_8km2" (
-                active = false
-            )
-            {
-            }
-        }
-    }
 }

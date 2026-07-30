@@ -22,10 +22,9 @@ When intercepted:
 4. After a short settle, ``viewTransitionReady`` is dispatched
    (frontend fades back in) followed by ``shortcutTraversalComplete``
    so any UI hooks observing the traversal lifecycle can react.
-5. The route is recomposed from the new player position so auto-move
-   continues to the original destination — the freshly-computed leg
-   does not include the same shortcut (composer prefers direct walking
-   when the player is already on the destination floor).
+5. If the precomputed polyline still contains another ``shortcut`` segment,
+   continue walking the cached tail (second lift). Otherwise recompose from
+   the new player position toward the original destination.
 
 Notes:
 
@@ -262,7 +261,7 @@ class ShortcutTraversalService:
         # Dijkstra returns a plain navmesh route this time.
         if original_destination is not None:
             try:
-                self._resume_route(route_id, route, original_destination)
+                self._resume_route(route_id, route, original_destination, seg_idx)
             except Exception as exc:
                 print(f"[shortcut_traversal] resume failed: {exc}")
         return True
@@ -357,11 +356,68 @@ class ShortcutTraversalService:
         except Exception:
             pass
 
-    def _resume_route(self, route_id: str, route, destination) -> None:
-        """Reissue the route from the player's new position (post-teleport)."""
+    def _resume_route(
+        self,
+        route_id: str,
+        route,
+        destination,
+        completed_seg_idx: int,
+    ) -> None:
+        """Continue a multi-hop route or recompose when no shortcut remains."""
         svc = self._get_route_service() if callable(self._get_route_service) else None
         if svc is None:
             return
+
+        polyline = route.get_last_path_points()
+        classes = list(getattr(route, "_last_segment_classes", []) or [])
+        speeds = list(getattr(route, "_last_segment_speeds", []) or [])
+        remaining = (
+            classes[completed_seg_idx + 1:]
+            if completed_seg_idx + 1 < len(classes)
+            else []
+        )
+        if any(c == "shortcut" for c in remaining):
+            tail_poly = polyline[completed_seg_idx + 1:]
+            if len(tail_poly) >= 2:
+                tail_seg_count = len(tail_poly) - 1
+                tail_speeds = speeds[
+                    completed_seg_idx + 1 : completed_seg_idx + 1 + tail_seg_count
+                ]
+                tail_classes = classes[
+                    completed_seg_idx + 1 : completed_seg_idx + 1 + tail_seg_count
+                ]
+                ok, pts, err, _ = route.apply_precomputed_path(
+                    list(tail_poly),
+                    segment_speeds=tail_speeds if len(tail_speeds) == tail_seg_count else None,
+                    segment_classes=tail_classes if len(tail_classes) == tail_seg_count else None,
+                )
+                if ok:
+                    was_auto = bool(getattr(route, "_auto_move_active", False))
+                    svc._dispatch_waypoints(route_id, ok, pts, err, None)
+                    if was_auto:
+                        try:
+                            from younite.messaging_core_extension.message_utils import (
+                                dispatch_to_events2,
+                            )
+
+                            dispatch_to_events2(
+                                "navigationStateSet",
+                                {
+                                    "movementMode": "pointClick",
+                                    "autoMove": True,
+                                    "routeId": route_id,
+                                },
+                            )
+                        except Exception:
+                            pass
+                        svc.set_auto_move(route_id, True)
+                        svc.resume_route_from_player(route_id)
+                    print(
+                        "[shortcut_traversal] continuing precomputed tail "
+                        f"(remaining_shortcuts={sum(1 for c in remaining if c == 'shortcut')})"
+                    )
+                    return
+
         cfg = route._cfg
         was_auto = bool(getattr(route, "_auto_move_active", False))
         end_ref = (

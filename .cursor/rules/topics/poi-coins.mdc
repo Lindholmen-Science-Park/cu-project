@@ -1,5 +1,5 @@
 ---
-description: POI coins (round-sign 3D markers) — data-driven floating coin tokens placed near restrooms / kiosks / exits / etc., proximity speech-bubble label, click-to-open info card, dynamic coin-asset registry. Read when adding new coin types, new coin xForms, or changing the click info card.
+description: POI coins (round-sign 3D markers) — data-driven floating coin tokens placed near restrooms / kiosks / exits / etc., proximity speech-bubble label, click-to-open info card, dynamic coin-asset registry, NavMeshExcludeAPI mesh exclude (walkable floor under coins). Read when adding new coin types, new coin xForms, changing the click info card, or coin NavMesh bake behaviour.
 globs:
   - "**/coins_layer.usda"
   - "**/coins_registry.json"
@@ -7,6 +7,7 @@ globs:
   - "**/PoiInfoCard.*"
   - "**/CoinPoiOverlay.*"
 alwaysApply: false
+status: stable
 ---
 
 # POI Coins (round signs)
@@ -122,11 +123,25 @@ flowchart TD
 Each frame, **one** iteration over `icon_registry` runs in `nearest_entity_tracker.py` (`NearestEntityTracker.update()`): for each entry it resolves the prim once and computes **one** `dist_m`. That number drives:
 
 1. **Coin draw distance** — the icon tracker is constructed with `coin_poi_max_visible_m` (50 m in `extension.py`). For `icon_config.mediaType == "coinPoi"`, the same `dist_m` toggles the coin anchor via `younite.payload_orchestrator_core_extension.batch_show_hide` (no second loop over coins).
-2. **Bottom pill** — entries outside their interaction `radius_meters` (horizontal XZ distance for `coinPoi`) or above `maxVerticalMeters` (default 1.5 m, from `trigger.maxVerticalMeters` in `interactions.json`) are skipped for “nearest”; the closest remaining candidate triggers `iconNearestUpdate` when its identity changes (unchanged contract for the web). This prevents the pill on an upper floor when standing above a coin on a lower level (3D sphere alone would still fit inside the horizontal radius).
+2. **Bottom pill** — entries outside their interaction `radius_meters` (horizontal XZ distance for `coinPoi`) or above `maxVerticalMeters` (default 1.5 m, from `trigger.maxVerticalMeters` in `interactions/engine.json`) are skipped for “nearest”; the closest remaining candidate triggers `iconNearestUpdate` when its identity changes (unchanged contract for the web). This prevents the pill on an upper floor when standing above a coin on a lower level (3D sphere alone would still fit inside the horizontal radius).
 
 **Rule for future work:** do **not** add another Kit-side pass that recomputes player ↔ the same icon/coin prims for range. If you need more behaviour (extra Kit effects, richer web state), extend this single pass—e.g. more keyed side effects inside `NearestEntityTracker.update()` from the same `dist_m`, or one outbound event with a larger payload and fan-out on the web.
 
-### `interactions.json` template (single entry covers all coins)
+### Scene-ready arming gate (cold-start race fix)
+
+The 50 m cull's **first hide** is deferred until the scene is fully populated. Coins are attached as **session-layer payloads** that are authored **visible**, then the cull hides far ones. If that first `MakeInvisible` fires *before* Hydra has populated the just-attached payload, the coin can be left in a state a later `MakeVisible` never recovers — the cold-start symptom "coin missing even when standing next to it" (and intermittent because it depends on launch timing, not code/data).
+
+To remove the race, `NearestEntityTracker` carries a `_coin_cull_armed` flag (`set_coin_cull_armed()`); while disarmed, the coin-visibility block in `update()` is skipped entirely, so every coin stays authored-visible and gets drawn by Hydra at least once. Arming is driven from `_UpdateHandler._maybe_arm_coin_cull()`:
+
+1. **Wait for `scene.loaded`** — set via `_coin_cull_scene_ready` in `event_handler._on_scene_loaded_retry_config`. This is the only reliable "Hydra populated everything" milestone. **Do not** use USD `prim.IsLoaded()` as the gate — a payload reports loaded as soon as it is *composed* (during `loading_assets`), which is long before the `stage_core` `Preparing scene` (Hydra/instancers) + `instanced geometry` frame-waits actually draw it. The earlier implementation gated on `IsLoaded()` and armed mid-`loading_assets`, so the race still bit.
+2. **All coin payloads loaded** — `_coin_payload_load_status()` counts `coinPoi` `CoinModel` prims that are `IsValid()` + `IsLoaded()` (defensive; trivially true once `scene.loaded` fired).
+3. **Settle** — `_COIN_CULL_SETTLE_MS` (750 ms) margin after the above, then arm. A single `[interactions] coin cull armed (N coins loaded)` log line marks the transition — on a healthy launch it prints **after** `[stage_core] scene.loaded dispatched`.
+
+**Disarm / re-settle:** `_disarm_coin_cull()` is called on config (re)load (`config_handler._apply_loaded_config`, since coins are re-attached) and on stage open (`event_handler._on_stage_opened`, which also clears `_coin_cull_scene_ready` so a new stage waits for its own `scene.loaded`). State lives on the extension instance (`extension.py on_startup`): `_coin_cull_armed`, `_coin_cull_loaded_since_ms`, `_coin_cull_scene_ready`.
+
+**No payload load/unload** is used for the cull — only visibility toggling — to avoid the Hydra scene-rebuild stutter that load/unload would cause. **Validate only on a fresh launch**, not hot-reload: if the extension reloads after `scene.loaded` already fired, the flag starts `False` and won't re-arm until the next `scene.loaded`.
+
+### `interactions/engine.json` template (single entry covers all coins)
 
 ```json
 {
@@ -148,9 +163,10 @@ The `kind: "coin"` flag in `iconConfig` is the dispatch key in `ConfigLoader._ex
 For each xForm matched by `primNamePattern: "coin_*"`:
 
 1. **Resolve name** → `(poi_id_hint, coin_type)` via `_resolve_coin_name(leaf_name, registry)` — variant form (longest-suffix registry key) first, then simple form (`_CATEGORY_TO_COIN_TYPE` + trailing digits). Failure logs and skips. POI JSON is **not** required for the coin to exist.
-2. **Attach asset + Collider + scale + optional spin** via `session_authoring.attach_coin_payload()` — session-layer `CoinModel`, `modelRotation`, suffixed `xformOp:scale:registry` for `modelScale`, optional `xformOp:rotate*:spin` when spin is enabled (`spinAxis` not `none`/`off`). Invisible `Cube "Collider"` on the **parent** anchor for picking.
+2. **Attach asset + Collider + scale + optional spin + NavMesh mesh exclude** via `session_authoring.attach_coin_payload()` (implementation: `session_coin_authoring.py`) — session-layer `CoinModel`, `modelRotation`, suffixed `xformOp:scale:registry` for `modelScale`, optional `xformOp:rotate*:spin` when spin is enabled (`spinAxis` not `none`/`off`). Invisible `Cube "Collider"` on the **parent** anchor for picking. See § NavMesh exclusion.
 3. **Optional metadata** — `poi_entries.get(poi_id_hint) or {}` → `iconConfig.metadata` for the info card (empty dict if no row).
 4. **Synthesise icon entry** (`interactionType: "icon"`, `iconConfig.mediaType: "coinPoi"`) and run `expansion.expand_icon_entry()` — registers in `icon_registry`, adds `coinPoi.open` click handling, skips green pyramid markers. **`loader.py`** adds `(coin_xform_path, spin_axis)` to `coin_marker_paths` only when `spinEnabled` is true so `InteractionMarkerService` can drive mode `"coin"` (6 s); otherwise no spin registration.
+5. **Idle NavMesh rebake** — when any coins expanded, `schedule_navmesh_rebake_if_idle()` so the baker picks up new `NavMeshExcludeAPI` opinions (see § NavMesh exclusion).
 
 The full POI metadata is **embedded in the iconConfig payload** so both the bottom-pill click handler and the `coinPoi.open` action handler render the info card without an extra Kit round-trip.
 
@@ -159,17 +175,42 @@ The full POI metadata is **embedded in the iconConfig payload** so both the bott
 | File | Role |
 |---|---|
 | `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/config_loader/coins_loader.py` | Coin name parsing, registry + POI data loading, per-coin synthesis + payload attach (`spinEnabled` / `spinAxis` resolution) |
-| `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/config_loader/session_authoring.py` | `attach_coin_payload` — session `CoinModel` + payload + optional spin op + Collider |
+| `.../config_loader/session_coin_authoring.py` | `attach_coin_payload` — session `CoinModel` + payload + optional spin op + Collider + `NavMeshExcludeAPI` (shared `session_navmesh_exclude.py` with NPC avatars). Import via `session_authoring` facade. |
 | `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/config_loader/loader.py` | Dispatch for `iconConfig.kind == "coin"`; builds `coin_marker_paths` gated on `spinEnabled` |
 | `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/interaction_marker_service.py` | `register_coin_spinners` / per-frame `"coin"` mode spin driver |
 | `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/extension_handlers/config_handler.py` | Always reapplies `register_coin_spinners` on config load so empty `coin_marker_paths` clears spinners |
-| `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/nearest_entity_tracker.py` | Per-frame `icon_registry` walk: one `dist_m` per entry → `coin_poi_max_visible_m` payload visibility + nearest `iconNearestUpdate` |
+| `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/nearest_entity_tracker.py` | Per-frame `icon_registry` walk: one `dist_m` per entry → `coin_poi_max_visible_m` payload visibility + nearest `iconNearestUpdate`. `_coin_cull_armed` / `set_coin_cull_armed()` gate the cull (see § Scene-ready arming gate) |
+| `.../extension_handlers/update_handler.py` | `_maybe_arm_coin_cull` / `_coin_payload_load_status` / `_disarm_coin_cull` + `_COIN_CULL_SETTLE_MS` — arms the cull after `scene.loaded` + settle |
+| `.../extension_handlers/event_handler.py` | Sets `_coin_cull_scene_ready` on `scene.loaded`; clears it + disarms on stage open |
 | `source/data/coins_registry.json` | Coin type -> asset map |
 | `source/data/scenes/sublayers/coins_layer.usda` | Bare anchor xForms |
 | `source/data/elevator_data.json` | Per-coin metadata + `shortcut_group_id` / `shortcut_node_id` for elevator ride |
 | `source/data/shortcuts.json` | NavShortcuts nodes (prim paths, `labelEn`, `i18nKey`) — shared with nav shortcut router |
 | `source/data/Assets/Coins/coin_toilet_unisex.usd` | First coin model (more arrive over time) |
 | `navmesh_route_extension/.../events/poi_routes.py` | `poiTeleport` + `poiTeleportResult` arrival labels from shortcuts / POI JSON |
+| `navmesh_route_extension/.../navmesh_route_bridge.py` | `schedule_navmesh_rebake_if_idle()` after coin group expand |
+
+## NavMesh exclusion
+
+Coins are **decorative for pathfinding** — players must be able to walk **under and through** floating coin markers. Without mesh exclude, the baker treats coin USD geometry (and the invisible pick cube) as solid obstacle geometry and carves **floor holes** under each coin (visible in dev **Show NavMesh**).
+
+### What coins use (mesh exclude only)
+
+| Mechanism | Coins | Avatars | Media POIs (360° / spatial sound) |
+|---|---|---|---|
+| `NavMeshExcludeAPI` on payload mesh | **Yes** — `CoinModel` / `CoinModel/World` + `Collider` | Yes — avatar payload root | No (headphones etc. use direct anchor payload) |
+| `NavMeshVolume` `Exclude` floor carve-out | **No** | Yes — `/World/AvatarNavExclusions/<name>` | Yes — authored `NavMeshVolume_01`–`_07` on `navigation_layer.usda` |
+
+**Do not** add avatar-style `NavMeshVolume` excludes for coins — that would block navigation on the floor on purpose.
+
+### Lifecycle
+
+1. `attach_coin_payload` → `_apply_navmesh_exclude_on_coin_payload(primPath)` prepends `NavMeshExcludeAPI` on the session layer for the first valid path among `{prim}/CoinModel`, `{prim}/CoinModel/World`, `{prim}/CoinModel/root`, and `{prim}/Collider`.
+2. Runs on **every** attach (including config hot-reload when the collider already exists).
+3. `expand_coin_group_entry` → `schedule_navmesh_rebake_if_idle()` when any coins were expanded so an already-running session rebakes with the exclude opinions.
+4. Verify with dev **Tools → Show NavMesh** — floor under coins should stay cyan/walkable.
+
+The invisible **PhysX pick collider** is excluded from the bake for the same reason as the mesh; it still handles click/pick at runtime and is unrelated to pathfinding (`INavMesh` queries).
 
 ## Web pipeline
 
@@ -288,6 +329,8 @@ Set `"in_use": false` on the JSON row. The coin **keeps rendering** — `in_use`
 
 ## Related topics
 
+- **NavMesh areas** (session layer vs nav sublayer, baker constraints): `navmesh-areas.mdc`
+- **Avatar NavMesh exclusion** (floor `NavMeshVolume` carve-out + mesh exclude — **different** from coins): `avatar-saga-asset.mdc` § NavMesh exclusion
 - **Navigation shortcuts** (NavShortcuts USD + `shortcuts.json`; dev route-hop path via `ShortcutTraversalService` — **not** the coin elevator ride): `shortcuts.mdc`
 - **POI teleport** (`poiTeleport`, spawn rotation, `arrivalLabel` / `arrivalLabelI18nKey`): `poi-teleport.mdc`
 - **Interactions framework** (proximity, click, projectables, action registry, iconGroup template): `interactions.mdc`

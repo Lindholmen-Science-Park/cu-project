@@ -1,29 +1,28 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppUI, useControl, useStream, useSpatialSound, useVideo360 } from '../../contexts';
+import { unlockSharedAudioContext } from '../../audio/sharedAudioContext';
+import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 import { resolvePoiLocalizedTitle } from '../../utils/poiLocalizedTitle';
 import './IconBubbleOverlay.css';
 import type { NearestIconInfo } from '../../hooks/useControlHandlers';
 import { resolveIconBubbleAvatarUrl } from '@icons/iconBubbleAvatars';
 
 const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const appUI = useAppUI();
     const ctrl = useControl();
     const spatialSound = useSpatialSound();
     const video360 = useVideo360();
     const cfg = icon.iconConfig;
 
-    const bubbleText = t(cfg.greeting || '');
+    const bubbleText = resolveInteractionConfigString(cfg.greeting, i18n.language, t);
 
-    const resolveConfigLine = (value: unknown) => {
-        const s = String(value ?? '');
-        if (!s) return '';
-        return s.startsWith('interactions.') ? t(s) : s;
-    };
+    const resolveConfigLine = (value: unknown) =>
+        resolveInteractionConfigString(value, i18n.language, t);
 
-    /** Video book proximity bubble: two-line CTA + Group 163 icon (see `interactions.icon_ipad`). */
-    const isIpadVideoBookBubble = String(cfg.iconId || '') === 'ipad' && cfg.mediaType !== 'spatialSound';
+    /** Videobook proximity bubble: shared CTA line + per-entry title from Kit/i18n. */
+    const isVideobookBubble = cfg.mediaType === 'videobook';
     const isSpatialSoundBubble = cfg.mediaType === 'spatialSound';
     const isVr360Bubble = cfg.mediaType === 'video360';
     const isCoinPoiBubble = cfg.mediaType === 'coinPoi';
@@ -38,10 +37,10 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     const vrBubbleAriaLabel =
         isVr360Bubble && vrLine2 ? `${vrBubbleLine1} ${vrLine2}` : undefined;
 
-    const ipadBubbleLine1 = t('interactions.icon_ipad.bubbleLine1', 'Watch Video Book:');
-    const ipadTitle = t(cfg.title || '');
-    const ipadBubbleAriaLabel =
-        isIpadVideoBookBubble && cfg.title ? `${ipadBubbleLine1} ${ipadTitle}` : undefined;
+    const videobookBubbleLine1 = t('videobook.bubbleLine1', 'Watch Video Book:');
+    const videobookTitle = resolveConfigLine(cfg.title);
+    const videobookBubbleAriaLabel =
+        isVideobookBubble && cfg.title ? `${videobookBubbleLine1} ${videobookTitle}` : undefined;
 
     /** POI coin proximity pill: localized title from metadata, else Kit label. */
     const coinTitle = useMemo(() => {
@@ -52,7 +51,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     }, [isCoinPoiBubble, cfg.metadata, cfg.poiType, cfg.title, cfg.displayName, cfg.mediaType, t]);
     const coinBubbleAriaLabel = isCoinPoiBubble && coinTitle ? coinTitle : undefined;
 
-    const pillCtaLayout = isIpadVideoBookBubble || isSpatialSoundBubble || isVr360Bubble || isCoinPoiBubble;
+    const pillCtaLayout = isVideobookBubble || isSpatialSoundBubble || isVr360Bubble || isCoinPoiBubble;
 
     const iconSrc = useMemo(
         () => resolveIconBubbleAvatarUrl(cfg.iconImage || ''),
@@ -76,24 +75,26 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
             return;
         }
         if (cfg.mediaType === 'spatialSound') {
+            void unlockSharedAudioContext();
             spatialSound.open({
                 id: String(cfg.iconId || ''),
                 iconId: String(cfg.iconId || ''),
-                title: String(cfg.title || ''),
+                title: resolveConfigLine(cfg.title),
                 soundUrl: String(cfg.soundUrl || ''),
-                soundTitle: String(cfg.soundTitle || ''),
+                soundTitle: resolveConfigLine(cfg.soundTitle),
                 captionsUrl: cfg.captionsUrl ? String(cfg.captionsUrl) : undefined,
                 primPath: cfg.primPath || undefined,
             });
             return;
         }
         if (cfg.mediaType === 'video360') {
+            void unlockSharedAudioContext();
             video360.open({
                 id: String(cfg.iconId || ''),
                 iconId: String(cfg.iconId || ''),
-                title: String(cfg.title || ''),
+                title: resolveConfigLine(cfg.title),
                 videoUrl: String(cfg.videoUrl || ''),
-                videoTitle: String(cfg.videoTitle || ''),
+                videoTitle: resolveConfigLine(cfg.videoTitle),
                 captionsUrl: cfg.captionsUrl ? String(cfg.captionsUrl) : undefined,
                 primPath: cfg.primPath || undefined,
             });
@@ -101,14 +102,18 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
         }
         /* Same flow as 3D ipad click (`videobook.open`): hero splash → auto-open player with full autoplay. */
         ctrl.setVideobookShowEntrySplash(true);
+        const chapters = Array.isArray(cfg.chapters) ? cfg.chapters : [];
         ctrl.setVideobookEntry({
             id: String(cfg.iconId || ''),
             iconId: String(cfg.iconId || ''),
-            title: String(cfg.title || ''),
-            subtitle: String(cfg.subtitle || ''),
+            title: resolveConfigLine(cfg.title),
             videoUrl: String(cfg.videoUrl || ''),
             captionsUrl: cfg.captionsUrl ? String(cfg.captionsUrl) : undefined,
-            chapters: Array.isArray(cfg.chapters) ? cfg.chapters : [],
+            chapters: chapters.map((ch: { id?: string; label?: unknown; timestampSeconds?: number }) => ({
+                id: String(ch.id || ''),
+                label: resolveConfigLine(ch.label),
+                timestampSeconds: Number(ch.timestampSeconds || 0),
+            })),
         });
         ctrl.setVideobookOpen(true);
     };
@@ -117,21 +122,22 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
         <div className={`icon-bubble-wrap${appUI.streamNavOverlayActive ? ' icon-bubble-wrap--automove' : ''}`}>
             <button
                 type="button"
+                tabIndex={appUI.streamNavOverlayActive ? -1 : 0}
                 className={`icon-bubble-btn${pillCtaLayout ? ' icon-bubble-btn--videobook-cta' : ''}`}
-                aria-label={ipadBubbleAriaLabel ?? spatialBubbleAriaLabel ?? vrBubbleAriaLabel ?? coinBubbleAriaLabel}
+                aria-label={videobookBubbleAriaLabel ?? spatialBubbleAriaLabel ?? vrBubbleAriaLabel ?? coinBubbleAriaLabel}
                 onClick={handleClick}
             >
-                <span className={`icon-bubble-avatar-wrap${isIpadVideoBookBubble ? ' icon-bubble-avatar-wrap--videobook' : ''}`} aria-hidden>
+                <span className={`icon-bubble-avatar-wrap${isVideobookBubble ? ' icon-bubble-avatar-wrap--videobook' : ''}`} aria-hidden>
                     {iconSrc ? (
                         <img src={iconSrc} alt="" draggable={false} />
                     ) : (
                         <span className="icon-bubble-avatar-placeholder" />
                     )}
                 </span>
-                {isIpadVideoBookBubble ? (
+                {isVideobookBubble ? (
                     <span className="icon-bubble-text icon-bubble-text--stack">
-                        <span className="icon-bubble-text-line">{ipadBubbleLine1}</span>
-                        <span className="icon-bubble-text-line">{ipadTitle}</span>
+                        <span className="icon-bubble-text-line">{videobookBubbleLine1}</span>
+                        <span className="icon-bubble-text-line">{videobookTitle}</span>
                     </span>
                 ) : isSpatialSoundBubble ? (
                     <span className="icon-bubble-text icon-bubble-text--stack">

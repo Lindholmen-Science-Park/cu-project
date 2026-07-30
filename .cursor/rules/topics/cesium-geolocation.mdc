@@ -6,6 +6,7 @@ globs:
   - "**/geo_poi_extension/**"
   - "**/geo_layer/**"
 alwaysApply: false
+status: stable
 ---
 
 # Cesium geolocation & coordinate conversion
@@ -66,6 +67,9 @@ Other extensions and web UI can request conversions via events:
 |---|---|---|
 | `younite.geo.latlonToUsd` | `{ lat, lon, height, requestId }` | `younite.geo.latlonToUsdResult` |
 | `younite.geo.usdToLatlon` | `{ x, y, z, requestId }` | `younite.geo.usdToLatlonResult` |
+| `younite.geo.crsToUsd` | `{ geo: { crs, coordinates, axisOrder }, requestId }` | `younite.geo.crsToUsdResult` (tile-local + WGS84 + USD world) |
+
+Short web event names: `crsToUsd` / `crsToUsdResult`. CRS conversion implementation: `city-tile-georeferencing.mdc` § `goteverse_geo`.
 
 ## POI markers
 
@@ -106,7 +110,7 @@ If only coordinate conversion is needed (no visual background), `cesium.omnivers
 
 - **NavMesh**: `NavMeshExcludeAPI` applied to `/Cesium_World_Terrain` in `navigation_layer.usda`
 - **Picking**: `_is_cesium_prim()` filter in `picking_extension` rejects hits on paths starting with `/Cesium` or containing `cesium_world_terrain`
-- **Delta-time clamp**: `dt = min(dt, 0.1)` in player `update_loop.py` prevents laggy movement when Cesium causes frame spikes
+- **Frame delta time**: player `runtime/update_loop.py` reads `event.payload["dt"]` for auto-move / bird-eye (see `events-api.mdc` § Delta time). If Cesium causes large frame spikes, consider clamping `dt` after the payload read (e.g. `min(dt, 0.1)`) in that loop only — not implemented today.
 
 ## Key files
 
@@ -122,6 +126,7 @@ If only coordinate conversion is needed (no visual background), `cesium.omnivers
 
 ## Related
 
+- **City tile authoring CRS** (SWEREF 99 12 00, CBO offsets, cm→metres migration): `city-tile-georeferencing.mdc` — runtime uses this doc; tile/CBO deliverables use that doc
 - OSM navigation: `.cursor/rules/topics/osm-navigation.mdc`
 - NavMesh areas: `.cursor/rules/topics/navmesh-areas.mdc`
 - Stage init / loading phases: `.cursor/rules/topics/stage-init.mdc`

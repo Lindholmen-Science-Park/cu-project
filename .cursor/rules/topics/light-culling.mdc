@@ -1,5 +1,6 @@
 ---
 description: Light culling extension — distance-based light visibility, per-group cull distances, session-layer toggling, hysteresis, web UI toggle. Read when working on light performance, light visibility, culling extensions, or the light culling extension.
+status: stable
 ---
 
 # Light culling
@@ -98,3 +99,6 @@ The following patterns from this extension are reusable:
 4. **Hysteresis** — separate show/hide thresholds to prevent flickering at boundaries
 5. **Web event toggle** — `sendMessage` from React → Kit event → start/stop loop → status echo back
 6. **Graceful restore** — restore all hidden prims on stop/shutdown
+## Related
+
+- See also: `topic-index.mdc`

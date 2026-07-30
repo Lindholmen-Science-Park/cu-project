@@ -12,6 +12,21 @@
  */
 
 let ctx: AudioContext | null = null;
+const unlockListeners = new Set<() => void>();
+
+function notifyUnlockListeners(): void {
+    if (getSharedAudioContext().state !== 'running') return;
+    for (const fn of unlockListeners) {
+        try { fn(); } catch { /* listener fault must not block others */ }
+    }
+}
+
+/** Fires immediately if the context is already running (e.g. spatial sound unlocked first). */
+export function onSharedAudioUnlocked(listener: () => void): () => void {
+    unlockListeners.add(listener);
+    notifyUnlockListeners();
+    return () => unlockListeners.delete(listener);
+}
 
 export function getSharedAudioContext(): AudioContext {
     if (!ctx) {
@@ -26,6 +41,7 @@ export async function unlockSharedAudioContext(): Promise<void> {
     if (c.state === 'suspended') {
         try { await c.resume(); } catch { /* some browsers throw on repeated resume */ }
     }
+    notifyUnlockListeners();
 }
 
 export function hasSharedAudioContext(): boolean {

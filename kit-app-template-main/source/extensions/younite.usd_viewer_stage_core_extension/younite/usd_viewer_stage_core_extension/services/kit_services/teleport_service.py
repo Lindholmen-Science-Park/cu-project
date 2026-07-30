@@ -13,6 +13,16 @@ from ..core_services.world_conventions import (
 _CCT_UNAVAILABLE = object()
 
 
+def _dispatch_player_teleported() -> None:
+    """Notify Kit listeners that the player pose jumped (teleport / view switch)."""
+    try:
+        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+        dispatch_to_events2("younite.player.teleported", {})
+    except Exception:
+        pass
+
+
 class TeleportService:
     """Service for teleporting the player character to spawn points or coordinates."""
 
@@ -73,7 +83,7 @@ class TeleportService:
           (matrix→Euler decomposition does not round-trip these reliably,
           which previously broke ``PlayerSpawnPoint_02``).
         * **Nested under another Xform** (e.g. NPC meet point parented under
-          ``/World/Red``): read the **composed world** transform via
+          ``/World/Saga``): read the **composed world** transform via
           ``UsdGeom.XformCache`` so the spawn follows the avatar's
           rotation/translation through USD compose, with no per-frame work.
         """
@@ -122,7 +132,7 @@ class TeleportService:
         """Composed world translate + **body yaw only** for nested spawn prims.
 
         Used only when the spawn is parented somewhere other than ``/World`` (e.g.
-        an NPC meet point under ``/World/Red``). The player rig is upright and
+        an NPC meet point under ``/World/Saga``). The player rig is upright and
         only needs Y-axis body rotation — pitch/roll come from the camera + input
         controller. We compute yaw directly from the spawn's **world forward
         vector** (transform of local ``+Z``), which is robust to the avatar's
@@ -223,6 +233,8 @@ class TeleportService:
                 self._movement_controller_reset_callback()
             except Exception:
                 pass
+
+        _dispatch_player_teleported()
 
     def teleport_to_spawn_point(self, spawn_point_name: str) -> bool:
         try:
@@ -416,8 +428,58 @@ class TeleportService:
                 except Exception:
                     pass
 
+            _dispatch_player_teleported()
             return True
         except Exception as e:
             print(f"[TELEPORT] Teleport failure: {e}")
             return False
+
+    def restore_first_person_view_rotation(
+        self,
+        *,
+        body_rot_x: float = 0.0,
+        body_rot_y: float = 0.0,
+        body_rot_z: float = 0.0,
+        cam_rot_x: float = 0.0,
+        cam_rot_y: float = 0.0,
+    ) -> None:
+        """Restore body + camera local rotation and sync the movement controller."""
+        try:
+            import omni.usd as _omni_usd
+
+            stage = _omni_usd.get_context().get_stage()
+            if not stage:
+                return
+
+            player_path, player_prim = self._resolve_player_path()
+            if player_prim:
+                px = UsdGeom.Xformable(player_prim)
+                rot_op = px.GetRotateYXZOp() or px.GetRotateXYZOp()
+                if rot_op:
+                    rot_op.Set(
+                        Gf.Vec3d(
+                            float(body_rot_x),
+                            float(body_rot_y),
+                            float(body_rot_z),
+                        )
+                    )
+
+            cam_path = f"{player_path}/first_person_camera"
+            cam_prim = stage.GetPrimAtPath(cam_path)
+            if cam_prim and cam_prim.IsValid():
+                cx = UsdGeom.Xformable(cam_prim)
+                cam_rot = cx.GetRotateXYZOp() or cx.AddRotateXYZOp()
+                cam_rot.Set(Gf.Vec3d(float(cam_rot_x), float(cam_rot_y), 0.0))
+
+            try:
+                from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+                dispatch_to_events2(
+                    "younite.player.immediateViewAngles",
+                    {"yaw": float(cam_rot_y), "pitch": float(cam_rot_x)},
+                )
+            except Exception:
+                pass
+        except Exception as e:
+            print(f"[TELEPORT] restore_first_person_view_rotation failed: {e}")
 

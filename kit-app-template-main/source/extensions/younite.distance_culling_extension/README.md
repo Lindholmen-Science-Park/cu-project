@@ -249,14 +249,9 @@ def "main_scene" (
     app:cull:enabled = true
 )
 {
-    # City tiles with automatic object discovery
-    def "City_tile_01" (
-        app:object_type = "city_tile_container"
-    )
-    {
-        # All objects within city tiles are automatically discovered
-        # and managed with staggered activation
-    }
+    # City tiles — discovered at runtime under CU_8km2_with_hole_v3
+    # /World/CU_DT_8km2_Project_Scene/CU_8km2_with_hole_v3/_00001_CU_8km2_with_hole_v3
+    # (see tile_manager.py TILE_PARENTS; per-tile payload load/unload via Payload Orchestrator)
     
     # Buildings with custom cull distances
     def "Restaurant" (

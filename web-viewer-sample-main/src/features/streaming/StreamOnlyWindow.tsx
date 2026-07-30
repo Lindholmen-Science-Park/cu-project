@@ -8,14 +8,21 @@ import { useTranslation } from 'react-i18next';
 
 import { AppStreamConnected } from './AppStream';
 import './DarkMode.css';
-import { AppProps } from './connection/Window';
+import type { AppProps } from './connection/types';
 import { registerViewTransitionBegin, useViewTransitionController } from './viewTransition';
 import LoadingOverlay from './components/LoadingOverlay';
 import PlacementButtons from './components/PlacementButtons';
+import SkipToMainLink from './components/SkipToMainLink';
 
 import { aiLanguageFor } from '../../services/aiLanguage';
+import {
+    i18nCodeForAiLang,
+    parseLanguageSwitchPayload,
+    settingsLanguageIdForAiLang,
+} from '../../services/applyCuLanguageChange';
 import { useCustomEventHandler } from './hooks/useCustomEventHandler';
 import { useAmbientSoundEngine } from './hooks/useAmbientSoundEngine';
+import { useReleaseFocusOnStreamSurface } from './hooks/useReleaseFocusOnStreamSurface';
 import {
     StreamProvider, useStream,
     EnvironmentProvider, useEnvironment,
@@ -23,6 +30,7 @@ import {
     ControlProvider, useControl,
     ChatProvider, useChat,
     AppUIProvider, useAppUI,
+    CuUiPrefsProvider,
     SpatialSoundProvider,
     Video360Provider,
     VideoBookSettingsProvider,
@@ -35,11 +43,13 @@ import SharedWidgetLayer from './SharedWidgetLayer';
 import SharedOverlayLayer from './SharedOverlayLayer';
 import DevViewLayer from './DevViewLayer';
 import CuViewLayer from './CuViewLayer';
+import { NavTourProvider } from '../cu/overlays/onboarding/navTour/NavTourContext';
+import { BookmarkSaveProvider } from '../cu/bookmarks/BookmarkSaveContext';
 import GlobeViewOverlay from './overlays/globeView/GlobeViewOverlay';
 import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
+import { applyWorldFromBundle } from '../../services/settingsBundle';
 import SpectatorJoinGate from './components/SpectatorJoinGate';
 import './StreamOnlyWindow.css';
-
 /**
  * Outer shell: spectator join gate + provider stack entry.
  */
@@ -69,9 +79,15 @@ const StreamOnlyWindowBody: React.FC<{ appProps: AppProps }> = ({ appProps }) =>
         <Video360Provider>
         <VideoBookSettingsProvider>
         <ChatProvider>
+        <CuUiPrefsProvider>
         <AppUIProvider isViewer={isViewer}>
+        <NavTourProvider>
+        <BookmarkSaveProvider>
             <StreamOnlyWindowInner appProps={appProps} />
+        </BookmarkSaveProvider>
+        </NavTourProvider>
         </AppUIProvider>
+        </CuUiPrefsProvider>
         </ChatProvider>
         </VideoBookSettingsProvider>
         </Video360Provider>
@@ -103,6 +119,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
     const viewTransitionCtrl = useViewTransitionController();
 
     useAmbientSoundEngine();
+    useReleaseFocusOnStreamSurface(stream.streamReady);
 
     useEffect(() => {
         registerViewTransitionBegin(viewTransitionCtrl.begin);
@@ -145,6 +162,39 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         nav.handleGeoTeleport(coords.lat, coords.lon, coords.height);
     }, [stream.streamReady, stream.sceneLoading, appProps.isViewer, nav.handleGeoTeleport]);
 
+    const worldApplyHandlers = useMemo(
+        () => ({
+            applyTimeOfDay: env.applyTimeOfDay,
+            handleCameraHeightChange: env.handleCameraHeightChange,
+            handleNavmeshModeChange: nav.handleNavmeshModeChange,
+            handlePeopleToggle: ctrl.handlePeopleToggle,
+            peopleVisible: ctrl.peopleVisible,
+        }),
+        [
+            env.applyTimeOfDay,
+            env.handleCameraHeightChange,
+            nav.handleNavmeshModeChange,
+            ctrl.handlePeopleToggle,
+            ctrl.peopleVisible,
+        ],
+    );
+
+    // Apply imported world settings once Kit stream is ready (accept path only).
+    useEffect(() => {
+        if (!stream.streamReady || stream.sceneLoading || appProps.isViewer) return;
+        const world = appUI.pendingWorldAfterImport;
+        if (!world) return;
+        applyWorldFromBundle(world, worldApplyHandlers);
+        appUI.clearPendingWorldAfterImport();
+    }, [
+        stream.streamReady,
+        stream.sceneLoading,
+        appProps.isViewer,
+        appUI.pendingWorldAfterImport,
+        appUI.clearPendingWorldAfterImport,
+        worldApplyHandlers,
+    ]);
+
     // Chrome extension (web-plugin): content script → window.postMessage → same path as manual geo teleport.
     const streamReadyGeoBridgeRef = useRef(stream.streamReady);
     const sceneLoadingGeoBridgeRef = useRef(stream.sceneLoading);
@@ -183,12 +233,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         video.tabIndex = 0;
         video.focus();
         const refocus = (e: FocusEvent) => {
-            const target = e.relatedTarget as HTMLElement | null;
-            if (target?.tagName === 'TEXTAREA') return;
-            if (target?.tagName === 'INPUT') {
-                const inputType = (target as HTMLInputElement).type?.toLowerCase();
-                if (inputType === 'text' || inputType === 'search' || inputType === 'email' || inputType === 'password') return;
-            }
+            // Tab/Shift+Tab sets relatedTarget to the next focusable — never steal focus back to the stream.
+            if (e.relatedTarget) return;
             requestAnimationFrame(() => video.focus());
         };
         video.addEventListener('blur', refocus);
@@ -208,6 +254,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setRouteReadyByRouteId: nav.setRouteReadyByRouteId,
         markRouteCalculating: nav.markRouteCalculating,
         markRouteReady: nav.markRouteReady,
+        setRouteError: nav.setRouteError,
+        clearRouteError: nav.clearRouteError,
         setExitsResults: nav.setExitsResults,
         setActiveSeatRouteId: nav.setActiveSeatRouteId,
         setMovingToSeatId: nav.setMovingToSeatId,
@@ -218,7 +266,10 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setAvailableSeatingLayouts: nav.setAvailableSeatingLayouts,
         setSeatedCrowdLayout: nav.setSeatedCrowdLayout,
         setAvailableSeatedCrowdLayouts: nav.setAvailableSeatedCrowdLayouts,
-        setCameraDataHeatmapActive: env.setCameraDataHeatmapActive,
+        setCameraDataVizMode: env.setCameraDataVizMode,
+        vizModeSwitchInFlightRef: env.vizModeSwitchInFlightRef,
+        setCameraDataPlayback: env.setCameraDataPlayback,
+        setCameraDataTimelineMeta: env.setCameraDataTimelineMeta,
         setCameraDataTrackerActive: env.setCameraDataTrackerActive,
         setCameraDataStats: env.setCameraDataStats,
         setPeopleVisible: ctrl.setPeopleVisible,
@@ -245,15 +296,21 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setMovingToExitId: nav.setMovingToExitId,
         lastExitPrimPathRef: nav.lastExitPrimPathRef,
         setRestroomResults: nav.setRestroomResults,
+        restroomResultsRef: nav.restroomResultsRef,
         setRestroomPoiListLoading: nav.setRestroomPoiListLoading,
         setActivePoiRouteId: nav.setActivePoiRouteId,
+        activePoiRouteIdRef: nav.activePoiRouteIdRef,
         setMovingToPoiId: nav.setMovingToPoiId,
         lastPoiPrimPathRef: nav.lastPoiPrimPathRef,
         lastPoiDisplayNameRef: nav.lastPoiDisplayNameRef,
+        mapMarkerDirectionsPreviewRef: nav.mapMarkerDirectionsPreviewRef,
         lastPoiEndPosRef: nav.lastPoiEndPosRef,
         setRestroomWidgetOpen: nav.setRestroomWidgetOpen,
         setQuietZoneResults: nav.setQuietZoneResults,
+        setQuietZonePoiListLoading: nav.setQuietZonePoiListLoading,
+        quietZoneResultsRef: nav.quietZoneResultsRef,
         setActiveQuietZoneRouteId: nav.setActiveQuietZoneRouteId,
+        activeQuietZoneRouteIdRef: nav.activeQuietZoneRouteIdRef,
         setMovingToQuietZoneId: nav.setMovingToQuietZoneId,
         lastQuietZonePrimPathRef: nav.lastQuietZonePrimPathRef,
         lastQuietZoneDisplayNameRef: nav.lastQuietZoneDisplayNameRef,
@@ -265,6 +322,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         sceneLoadingRef: stream.sceneLoadingRef,
         navigationSpotsRef: nav.navigationSpotsRef,
         setOsmRouteInfo: nav.setOsmRouteInfo,
+        applyExternalWayfindResult: nav.applyExternalWayfindResult,
         setVideoList: ctrl.setVideoList,
         setVideoPlayerOpen: ctrl.setVideoPlayerOpen,
         setVideoPlayerConfig: ctrl.setVideoPlayerConfig,
@@ -277,6 +335,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         seatArrivalCelebrationTimerRef: appUI.seatArrivalCelebrationTimerRef,
         setSeatArrivalLabel: appUI.setSeatArrivalLabel,
         setPoiArrivalVisible: appUI.setPoiArrivalVisible,
+        poiArrivalVisibleRef: appUI.poiArrivalVisibleRef,
         poiArrivalTimerRef: appUI.poiArrivalTimerRef,
         setPoiArrivalLabel: appUI.setPoiArrivalLabel,
         setUsdEditPhase: ctrl.setUsdEditPhase,
@@ -290,6 +349,9 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setSublayerList: ctrl.setSublayerList,
         setMarkerPlacementArmed: ctrl.setMarkerPlacementArmed,
         setSelectedMarkerInfo: ctrl.setSelectedMarkerInfo,
+        setCopyLocationCoordinatesPlacementArmed: ctrl.setCopyLocationCoordinatesPlacementArmed,
+        setCopyLocationCoordinatesProbe: ctrl.setCopyLocationCoordinatesProbe,
+        setCopyLocationCoordinatesStatus: ctrl.setCopyLocationCoordinatesStatus,
         measureModeRef: ctrl.measureModeRef,
         measurePoint1Ref: ctrl.measurePoint1Ref,
         setMeasureMode: ctrl.setMeasureMode,
@@ -348,15 +410,45 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                 chat.setAvatarAgentTyping(false);
             } else if (evt.event_type === 'ai.agent.response') {
                 chat.setAvatarAgentTyping(false);
+                const proposedAction = p.proposedAction ?? p.proposed_action;
+                if (proposedAction === 'switch_language') {
+                    const text = String(p.text ?? '');
+                    const lang = String(
+                        p.language ?? p.responseLanguage ?? p.response_language ?? aiLanguageFor(i18n.language),
+                    );
+                    const actionPayload = p.actionPayload ?? p.action_payload;
+                    const switchPayload = parseLanguageSwitchPayload(actionPayload);
+                    const toId = switchPayload
+                        ? settingsLanguageIdForAiLang(switchPayload.to)
+                        : undefined;
+                    if (switchPayload && toId) {
+                        const fromI18n = i18nCodeForAiLang(switchPayload.from, i18n.language);
+                        chat.conversation.addMessage(avatarId, {
+                            role: 'assistant',
+                            text,
+                            lang: fromI18n,
+                            showLanguagePicker: true,
+                            languageSwitchMode: 'confirm',
+                            languageSwitchConfirmLang: fromI18n,
+                            languageSwitchPendingId: toId,
+                        });
+                    } else {
+                        chat.conversation.addMessage(avatarId, {
+                            role: 'assistant',
+                            text,
+                            lang,
+                            showLanguagePicker: true,
+                            languageSwitchMode: 'picker',
+                        });
+                    }
+                    return;
+                }
                 const text = p.text ?? '';
                 if (text) {
-                    // AI replies in the language we asked for in the request.
-                    // Prefer the backend-echoed `language` when present; fall
-                    // back to whatever `aiLanguageFor` mapped the UI to (en/sv
-                    // for now). This drives the "Listen" voice so French/
-                    // Spanish UIs don't try to pronounce English text with a
-                    // French/Spanish voice.
-                    const lang = String(p.language ?? aiLanguageFor(i18n.language));
+                    // Prefer API reply language for TTS; fall back to request/UI mapping.
+                    const lang = String(
+                        p.language ?? p.responseLanguage ?? p.response_language ?? aiLanguageFor(i18n.language),
+                    );
                     chat.conversation.addMessage(avatarId, { role: 'assistant', text, lang });
                 }
             } else if (evt.event_type === 'ai.agent.error') {
@@ -372,7 +464,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
             }
         };
         combinedHandleCustomEvent(handler);
-    }, [combinedHandleCustomEvent, chat, t, i18n.language]);
+    }, [combinedHandleCustomEvent, chat, t, i18n]);
 
     useEffect(() => {
         if (stream.loadingPhase.phase === 'ready') env.setActiveFixedCamera(null);
@@ -386,10 +478,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
 
     return (
         <div className="stream-only-window">
-            {/* WCAG 2.4.1 — skip past the chrome straight to the main viewer */}
-            <a href="#main-content" className="skip-to-content">
-                {t('app.skipToContent')}
-            </a>
+            <SkipToMainLink />
 
             <LoadingOverlay />
 
@@ -404,6 +493,14 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                 id="streamonly-wrapper"
                 className={`stream-only-wrapper ${stream.streamReady ? 'stream-only-wrapper--visible' : 'stream-only-wrapper--hidden'}`}
             >
+                <span
+                    id="main-viewer-focus-start"
+                    tabIndex={-1}
+                    className="sr-only"
+                >
+                    {t('app.mainLandmark')}
+                </span>
+
                 <SharedWidgetLayer />
 
                 <SharedOverlayLayer

@@ -1,49 +1,115 @@
-import React, { useLayoutEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { CU_SETTINGS_TEXT_SIZE_KEY, THEME_STORAGE_KEY } from '../cu/constants';
 import CUControls from '../cu/CUControls';
 import OnboardingOverlay from '../cu/overlays/onboarding/OnboardingOverlay';
+import SagaWelcomeOnboarding from '../cu/overlays/onboarding/SagaWelcomeOnboarding';
+import NavTourOverlay from '../cu/overlays/onboarding/navTour/NavTourOverlay';
+import { useNavTour } from '../cu/overlays/onboarding/navTour/NavTourContext';
 import CoinPoiOverlay from '../cu/overlays/CoinPoiOverlay';
-import { useControl, useStream, useChat, useAppUI, useSpatialSound } from './contexts';
+import ImportSettingsDialog from '../cu/controls/ImportSettingsDialog';
+import { useControl, useStream, useChat, useAppUI, useSpatialSound, useEnvironment } from './contexts';
 
 const CuViewLayer: React.FC = () => {
     const ctrl = useControl();
     const stream = useStream();
     const chat = useChat();
     const appUI = useAppUI();
+    const navTour = useNavTour();
     const spatialSound = useSpatialSound();
+    const env = useEnvironment();
+    /** True once Saga proximity fired during phase 2 — avoids dismiss before first sync. */
+    const hadSagaProximityRef = useRef(false);
 
-    useLayoutEffect(() => {
-        if (typeof document === 'undefined') return;
-        try {
-            const raw = window.localStorage.getItem(CU_SETTINGS_TEXT_SIZE_KEY);
-            const n = raw != null ? Number(raw) : 100;
-            const pct = Number.isFinite(n) ? Math.min(115, Math.max(85, n)) : 100;
-            document.documentElement.style.setProperty('--cu-app-font-scale', String(pct / 100));
-        } catch {
-            document.documentElement.style.setProperty('--cu-app-font-scale', '1');
+    useEffect(() => {
+        if (
+            ctrl.avatarChatOpen
+            && appUI.sagaWelcomeOnboardingVisible
+            && !navTour.suppressWelcomeDismiss
+        ) {
+            appUI.dismissSagaWelcomeOnboarding();
         }
-        try {
-            const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-            if (saved === 'light' || saved === 'dark') {
-                document.documentElement.setAttribute('data-theme', saved);
-            }
-        } catch {
-            /* ignore */
+    }, [
+        ctrl.avatarChatOpen,
+        appUI.sagaWelcomeOnboardingVisible,
+        appUI.dismissSagaWelcomeOnboarding,
+        navTour.suppressWelcomeDismiss,
+    ]);
+
+    useEffect(() => {
+        if (env.currentCamera === 'bird_eye' && appUI.sagaWelcomeOnboardingVisible) {
+            appUI.dismissSagaWelcomeOnboarding();
         }
-    }, []);
+    }, [env.currentCamera, appUI.sagaWelcomeOnboardingVisible, appUI.dismissSagaWelcomeOnboarding]);
+
+    useEffect(() => {
+        if (
+            !appUI.sagaWelcomeOnboardingVisible
+            || navTour.inTour
+            || navTour.suppressWelcomeDismiss
+        ) {
+            hadSagaProximityRef.current = false;
+            return;
+        }
+        const nearSaga = ctrl.nearestNpc?.id === 'avatar_saga';
+        if (nearSaga) {
+            hadSagaProximityRef.current = true;
+            return;
+        }
+        if (hadSagaProximityRef.current) {
+            appUI.dismissSagaWelcomeOnboarding();
+            hadSagaProximityRef.current = false;
+        }
+    }, [
+        ctrl.nearestNpc,
+        appUI.sagaWelcomeOnboardingVisible,
+        appUI.dismissSagaWelcomeOnboarding,
+        navTour.inTour,
+        navTour.suppressWelcomeDismiss,
+    ]);
+
+    const hideCuChromeForTour = navTour.inTour;
 
     return (
         <>
-            {!appUI.seatArrivalCelebrationVisible && !appUI.poiArrivalVisible && !appUI.onboardingVisible && !ctrl.videobookOpen && !spatialSound.isOpen && (!ctrl.avatarChatOpen || chat.chatOpenSource === 'search') && (
+            {appUI.settingsImportBundle != null && (
+                <ImportSettingsDialog
+                    onAccept={appUI.acceptSettingsImport}
+                    onDecline={appUI.declineSettingsImport}
+                    shareIncludesBookmarks={appUI.settingsImportBundle?.bookmarks != null}
+                />
+            )}
+
+            {!appUI.seatArrivalCelebrationVisible && !appUI.poiArrivalVisible && !appUI.onboardingVisible && !hideCuChromeForTour && !ctrl.videobookOpen && !spatialSound.isOpen && (!ctrl.avatarChatOpen || chat.chatOpenSource === 'search') && (
                 appUI.streamNavOverlayActive && appUI.seatRouteCuPortalEl
                     ? createPortal(<CUControls />, appUI.seatRouteCuPortalEl)
                     : /* Fallback: keep CU chrome when overlay is active but portal node is missing (e.g. timing) */
                       <CUControls />
             )}
 
-            {appUI.onboardingVisible && stream.streamReady && !stream.sceneLoading && (
+            {appUI.onboardingVisible &&
+                appUI.settingsImportBundle == null &&
+                !appUI.settingsImportResolving &&
+                stream.streamReady &&
+                !stream.sceneLoading && (
                 <OnboardingOverlay />
+            )}
+
+            {appUI.sagaWelcomeOnboardingVisible &&
+                !navTour.inTour &&
+                !appUI.onboardingVisible &&
+                appUI.settingsImportBundle == null &&
+                !appUI.settingsImportResolving &&
+                stream.streamReady &&
+                !stream.sceneLoading && (
+                <SagaWelcomeOnboarding />
+            )}
+
+            {navTour.inTour &&
+                appUI.settingsImportBundle == null &&
+                !appUI.settingsImportResolving &&
+                stream.streamReady &&
+                !stream.sceneLoading && (
+                <NavTourOverlay />
             )}
 
             <CoinPoiOverlay />

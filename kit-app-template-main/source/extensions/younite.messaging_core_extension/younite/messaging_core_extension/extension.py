@@ -28,8 +28,6 @@ class MessagingCoreExtension(omni.ext.IExt):
             "updateProgressActivity",
             "loadingStateResponse",
             # Misc responses used by legacy UI/features (safe to register even if unused)
-            "getChildrenResponse",
-            "makePrimsPickableResponse",
             "resetStageResponse",
             "cameraViewSwitchResponse",
             "viewTransitionReady",
@@ -43,10 +41,6 @@ class MessagingCoreExtension(omni.ext.IExt):
             "movementSpeedChangeResponse",
             "cameraHeightChangeResponse",
             "changeResolutionConfirmation",
-            # AI chat (Ollama / dev)
-            "ai.chat.response",
-            "ai.chat.typing",
-            "ai.chat.done",
             # AI agent (avatar chat -> external API)
             "ai.agent.response",
             "ai.agent.typing",
@@ -72,6 +66,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             "cameraDataVisualizationStatus",
             "cameraDataVisualizationStats",
             "cameraDataVisualizationHeatmapStatus",
+            "cameraDataVisualizationHeatmapTimeline",
+            "cameraDataVisualizationDensityCloudStatus",
             "cameraDataVisualizationTrackerStatus",
             # Camera data calc (navmesh integration)
             "cameraDataCalcStatus",
@@ -106,11 +102,12 @@ class MessagingCoreExtension(omni.ext.IExt):
             "stadiumLodResponse",
             # World state sync (full snapshot on connect + incremental on change)
             "worldStateSync",
-            # Ambient sound emitters (published by sound_emitter_extension,
-            # folded into worldStateSync via WorldStateSyncService).
+            # Ambient zone beds + LOS audibility (ambient_zone_extension).
+            "ambientZonesStatus",
+            "ambientZoneAudibility",
+            # Legacy point emitters (sound_emitter_extension).
             "soundEmittersStatus",
-            # Player pose for 3D ambient audio (position + forward/up),
-            # throttled and gated on the emitter list being non-empty.
+            # Player pose for ambient audio + CU bookmarks (position, basis, view angles, ~20 Hz).
             "playerPose",
             # Walking vs wheelchair NavMesh diff visibility ack (dev Scene menu)
             "accessibilityDiffStatus",
@@ -120,11 +117,27 @@ class MessagingCoreExtension(omni.ext.IExt):
             "seatDirectionsResolved",
             # Seat teleport preflight from bird-eye (validate before fade)
             "seatTeleportFromBirdEyeCheckResult",
+            # GeoCoordinateService RPC (WGS84 ↔ USD, prim spawn lookup, ground snap).
+            # Not used by CU bookmarks — those store OV worldPos + view angles only.
+            "usdToLatlonResult",
+            "latlonToUsdResult",
+            "primWorldPositionResult",
+            "poiSpawnPositionResult",
+            "sceneGroundSnapResult",
+            "crsToUsdResult",
             # Dev-only media CMS (web admin panel)
             "devMediaRegistryResponse",
             "devLocaleJsonWriteResult",
             # Live GTFS-RT transit overlay (dev kit)
             "transitLiveOverlayStatus",
+            # Gate AI external wayfinding debug (dev kit)
+            "externalWayfindResult",
+            # CU static venue map (xform-resolved POI pins)
+            "venueMapMarkersResult",
+            # Pick probe responses (nav tour center raycast, dev tools)
+            "younite.pick.response",
+            # Nav tour look step — Kit detected Saga in center ray
+            "navTourLookAdvance",
         ]
         try:
             register_outbound_events(outbound_events)

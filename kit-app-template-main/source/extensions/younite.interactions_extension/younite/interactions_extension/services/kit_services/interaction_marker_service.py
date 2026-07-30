@@ -12,6 +12,8 @@ from __future__ import annotations
 import math
 import time
 
+from .config_loader.cms_normalize import CMS_PLACEMENTS_ROOT
+
 _MARKER_ROOT = "/World/_InteractionMarkers"
 _MARKER_MATERIAL = f"{_MARKER_ROOT}/_MarkerMaterial"
 
@@ -23,6 +25,8 @@ _BOB_PERIOD = 2.5
 _ROTATION_PERIOD = 4.0
 _ICON_SELF_ROTATION_PERIOD = 12.0
 _COIN_SPIN_PERIOD = 6.0  # seconds per full spin around the arrow axis
+_ICON_MARKER_ABOVE = 50.0
+_ICON_MARKER_BELOW = 20.0
 
 _GLOW_COLOR = (0.3, 1.0, 0.0)
 _EMISSIVE_MULTIPLIER = 2.0
@@ -225,10 +229,8 @@ class InteractionMarkerService:
 
     def _create_icon_markers(self, stage, prim_path: str, material) -> None:
         """Two pyramids (top down-pointing, bottom up-pointing) + icon self-rotation."""
-        from pxr import UsdGeom, Gf
-
-        center = self._get_prim_world_pos(stage, prim_path)
-        if center is None:
+        frame = self._resolve_icon_marker_frame(stage, prim_path)
+        if frame is None:
             print(f"[interactions] cannot resolve position for {prim_path}, skipping markers")
             return
 
@@ -241,18 +243,18 @@ class InteractionMarkerService:
         if not self._prim_exists(stage, bot_path):
             _build_pyramid_up(stage, bot_path, material)
 
-        icon_height_offset = 50.0
-        bot_offset = 20.0
+        cx, y_top, y_bot, cz, visual_path = frame
 
         self._markers[prim_path] = {
             "mode": "icon",
             "top_path": top_path,
             "bot_path": bot_path,
             "icon_prim_path": prim_path,
-            "base_x": center[0],
-            "base_y_top": center[1] + icon_height_offset,
-            "base_y_bot": center[1] - bot_offset,
-            "base_z": center[2],
+            "icon_visual_path": visual_path,
+            "base_x": cx,
+            "base_y_top": y_top,
+            "base_y_bot": y_bot,
+            "base_z": cz,
         }
 
     # ------------------------------------------------------------------
@@ -284,6 +286,22 @@ class InteractionMarkerService:
         return (float(pos[0]), float(pos[1]), float(pos[2]))
 
     @staticmethod
+    def _resolve_icon_marker_frame(stage, prim_path: str):
+        """World XZ center + Y top/bottom for pyramids around the icon anchor.
+
+        ``_get_prim_world_pos`` already includes session ``xformOp:translate:offset``
+        on the anchor (CMS ``placement.offset``). Do not add that offset again.
+        """
+        world = InteractionMarkerService._get_prim_world_pos(stage, prim_path)
+        if world is None:
+            return None
+
+        cx, cy, cz = world[0], world[1], world[2]
+        y_top = cy + _ICON_MARKER_ABOVE
+        y_bot = cy - _ICON_MARKER_BELOW
+        return cx, y_top, y_bot, cz, prim_path
+
+    @staticmethod
     def _prim_exists(stage, path: str) -> bool:
         p = stage.GetPrimAtPath(path)
         return p is not None and p.IsValid()
@@ -293,10 +311,54 @@ class InteractionMarkerService:
     # ------------------------------------------------------------------
 
     def hide(self) -> None:
+        """Hide every registered marker (legacy / overlay flows without ``primPath``)."""
         self._set_visibility(invisible=True)
 
     def show(self) -> None:
+        """Show every registered marker."""
         self._set_visibility(invisible=False)
+
+    def hide_for_prim(self, prim_path: str) -> None:
+        """Hide the tetrahedron above a single interactive prim (e.g. one NPC)."""
+        path = str(prim_path or "").strip()
+        if not path:
+            return
+        self._set_visibility_for_prim(path, invisible=True)
+
+    def show_for_prim(self, prim_path: str) -> None:
+        """Restore the tetrahedron above a single interactive prim."""
+        path = str(prim_path or "").strip()
+        if not path:
+            return
+        self._set_visibility_for_prim(path, invisible=False)
+
+    def _set_visibility_for_prim(self, prim_path: str, invisible: bool) -> None:
+        info = self._markers.get(prim_path)
+        if not info:
+            return
+        try:
+            import omni.usd
+            from pxr import UsdGeom, Usd
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return
+            session = stage.GetSessionLayer()
+            with Usd.EditContext(stage, session):
+                for key in ("top_path", "bot_path"):
+                    path = info.get(key)
+                    if not path:
+                        continue
+                    prim = stage.GetPrimAtPath(path)
+                    if not prim or not prim.IsValid():
+                        continue
+                    img = UsdGeom.Imageable(prim)
+                    if invisible:
+                        img.MakeInvisible()
+                    else:
+                        img.MakeVisible()
+        except Exception:
+            pass
 
     def _set_visibility(self, invisible: bool) -> None:
         try:
@@ -396,6 +458,17 @@ class InteractionMarkerService:
     def _update_icon(stage, info, bob_y, rot_deg, icon_rot_deg):
         from pxr import Gf, UsdGeom
 
+        frame = InteractionMarkerService._resolve_icon_marker_frame(
+            stage, info.get("icon_prim_path", "")
+        )
+        if frame is not None:
+            cx, y_top, y_bot, cz, visual_path = frame
+            info["base_x"] = cx
+            info["base_y_top"] = y_top
+            info["base_y_bot"] = y_bot
+            info["base_z"] = cz
+            info["icon_visual_path"] = visual_path
+
         top = stage.GetPrimAtPath(info["top_path"])
         if top and top.IsValid():
             ops = UsdGeom.Xformable(top).GetOrderedXformOps()
@@ -412,19 +485,26 @@ class InteractionMarkerService:
 
         icon_prim = stage.GetPrimAtPath(info.get("icon_prim_path", ""))
         if icon_prim and icon_prim.IsValid():
-            # Skip the per-frame spin if the icon is currently invisible.
-            # This lets external tools (e.g. younite.usd_edit_extension's
-            # marker editor) hide the icon and edit its xformOp:rotateXYZ
-            # without us immediately overwriting their value next frame.
+            skip_spin = False
             try:
                 if UsdGeom.Imageable(icon_prim).ComputeVisibility() == UsdGeom.Tokens.invisible:
-                    return
+                    skip_spin = True
             except Exception:
                 pass
-            rot_attr = icon_prim.GetAttribute("xformOp:rotateXYZ")
-            if rot_attr and rot_attr.IsValid():
+            if not skip_spin:
                 from pxr import Gf as _Gf
-                rot_attr.Set(_Gf.Vec3f(0, icon_rot_deg % 360.0, 0))
+
+                icon_path = str(info.get("icon_prim_path") or "")
+                # CMS runtime anchors keep placement on rotateXYZ; spin is a
+                # separate op so listen-mode camera yaw stays stable.
+                if icon_path.startswith(f"{CMS_PLACEMENTS_ROOT}/"):
+                    spin_attr = icon_prim.GetAttribute("xformOp:rotateY:spin")
+                    if spin_attr and spin_attr.IsValid():
+                        spin_attr.Set(float(icon_rot_deg % 360.0))
+                else:
+                    rot_attr = icon_prim.GetAttribute("xformOp:rotateXYZ")
+                    if rot_attr and rot_attr.IsValid():
+                        rot_attr.Set(_Gf.Vec3f(0, icon_rot_deg % 360.0, 0))
 
     # ------------------------------------------------------------------
     # Cleanup

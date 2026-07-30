@@ -10,6 +10,7 @@ globs:
   - "**/QuietZoneWidget*"
   - "**/useNavigationHandlers*"
 alwaysApply: false
+status: stable
 ---
 
 # POI Teleportation (Take Me There)
@@ -112,6 +113,8 @@ Flow:
 1. Reads prim at `primPath` from the USD stage
 2. Resolves world position + body yaw via `TeleportService._read_spawn_point_transform(prim)` (same rules as named spawn points: nested prims such as `/World/NavShortcuts/.../floor_*` use world forward from local `+Z`; direct `/World` children use authored `rotateXYZ` / `rotateYXZ`)
 3. Calls `TeleportService.teleport_to_coordinates(x, y, z, world_body_yaw_deg=yaw)` so the player body and camera align with the target Xform (zeros camera local yaw and syncs `immediateViewAngles`)
+
+**Do not** run ground snap on this path. Snap is opt-in on `pinTeleport` (`snapToGround: true`, bird-eye ad-hoc pins only via `buildPinTeleportPayload`) and on lat/lon flows — not on authored POI prims. Indoor xforms are already at walkable height; loose navmesh snap often picks a basement island (regression from Jun 2026 bookmark work — fixed by authored transform only). Kit: `GeoCoordinateService.resolve_pin_teleport_xyz`.
 4. Dispatches `poiTeleportResult` with `arrivalLabel` / `arrivalLabelI18nKey` (from `shortcuts.json` node labels for NavShortcuts teleports, else POI `display_name` by prim leaf) + `viewTransitionReady`
 
 This handler is type-agnostic — works for any Xform prim (exits, restrooms, kiosks, etc.).
@@ -166,7 +169,7 @@ A **flag pin** is also injected at the POI's prim location while the sheet is op
 
 Both wrap the Kit command in **`beginViewTransition({ onFadeOutComplete })`** — the message is sent once the overlay is fully black. Fade-in is driven by **`viewTransitionReady`**.
 
-The overlay label for every teleport flow (seat, POI, MapMarkerPoiSheet, ChatWidget move-accept, geo) is **`i18n.t('streaming.switchingFirstPerson')`** — the convention is to name the overlay by the destination view, never by the action. See `camera-teleport.mdc` → "Overlay message convention" for the rationale and the historic bugs this avoids (e.g. the Foyer map-marker briefly showing the *button label* "Teleport me there" as the overlay text).
+The overlay label for every teleport flow (seat, POI, MapMarkerPoiSheet, geo) is **`i18n.t('streaming.switchingFirstPerson')`** — the convention is to name the overlay by the destination view, never by the action. See `camera-teleport.mdc` → "Overlay message convention" for the rationale and the historic bugs this avoids (e.g. the Foyer map-marker briefly showing the *button label* "Teleport me there" as the overlay text).
 
 **Seat arrival celebration** (`helpers.ts`): **`scheduleSeatArrivalCelebration(ctx, { skipFaceTowardCenter: true })`** on **`seatTeleportResult`** so Kit-applied spawn yaw is not followed by a second smooth turn from **`playerFaceStadiumCenter`**. Walk arrivals omit the flag → **`playerFaceStadiumCenter`** → navmesh bridge → **`playerFaceWorldXZ`**. Details: `.cursor/rules/topics/seat-navigation.mdc`.
 

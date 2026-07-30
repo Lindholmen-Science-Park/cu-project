@@ -157,9 +157,14 @@ export function handleUsdEditEvents(event: any, s: EventStateSetters): void {
             try {
                 await navigator.clipboard.writeText(json);
                 const kind = String(p.clipKind || '');
-                const msg = kind === 'full'
-                    ? 'Copied marker JSON (full diagnostic)'
-                    : 'Copied marker JSON (essential only)';
+                const msg =
+                    kind === 'full'
+                        ? 'Copied marker JSON (full diagnostic)'
+                        : kind === 'geo'
+                          ? 'Copied CRS placement (paste into manifest placement)'
+                          : kind === 'cms'
+                            ? 'Copied CMS placement JSON'
+                            : 'Copied marker transform JSON';
                 s.setUsdEditSaveStatus?.({
                     status: 'nothing',
                     message: msg,

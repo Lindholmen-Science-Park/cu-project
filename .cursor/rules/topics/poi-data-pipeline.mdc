@@ -10,6 +10,7 @@ globs:
   - "**/navmesh_route_extension/events/poi_state.py"
   - "**/navmesh_route_extension/events/poi_routes.py"
 alwaysApply: false
+status: stable
 ---
 
 # Data-Driven POI Pipeline
@@ -98,7 +99,7 @@ The registry dict is defined inside **`load_poi_state()`** in `poi_state.py` (th
 ```python
 poi_configs = {
     "exit":       { "prefix": "exit_point_",  "route_id": "exit_nav",       "max_results": 10, "data_file": "exit_data.json" },
-    "restroom":   { "prefix": "restroom_",    "route_id": "poi_nav",        "max_results": 10, "use_waypoints": True, "data_file": "restroom_data.json" },
+    "restroom":   { "prefix": "restroom_",    "route_id": "poi_nav",        "max_results": null, "use_waypoints": True, "data_file": "restroom_data.json" },
     "quiet_zone": { "prefix": "quiet_zone_",  "route_id": "quiet_zone_nav", "max_results": 10, "use_waypoints": True, "data_file": "quiet_zone_data.json" },
 }
 ```
@@ -135,6 +136,7 @@ For each config, `data_file` is read via **`_load_poi_data_file(data_dir, filena
 
 ### RestroomWidget
 
+- **List cap vs filters**: Kit returns **all** in-use restrooms with route measures (`max_results: null`). The default list shows only the **10 nearest** by walk distance/time. **Filters** run on the **full** result set so a type that ranks 11th+ is still discoverable (e.g. accessible toilets beyond the default top 10).
 - **Filters**: exclusive client-side logic using `metadata` booleans (`for_men`, `for_women`, `is_unisex`, `is_accessible`, `has_changing_table`). Selecting "Women" shows only restrooms where `for_women && !for_men && !is_unisex`.
 - **Detail sheet (FP)**: fee, accessibility, cleaning schedule, toilet seats — all from `metadata`. Action buttons are FP "Take Me There" / "Move to" via `PoiRoutesWidget`.
 - **Route-ready + tracking screen (FP):** the sheet **“Get directions”** enters **restroom tracking** (hides the widget) while the stream overlay waits on **`navmeshRouteReady`**. The **Get directions** control is **`disabled`** until **`nav.routeReadyByRouteId['poi_nav'] === true`**, with **`title`** from **`t('search.poiWaitForRoute')`**, so the user cannot open tracking with no FAB. See **`bird-eye-route.mdc` § "FP search widgets"** and **`waypoint-routing.mdc`** (`_WALL_CHECK_RATIO`) for Kit-side degenerate-via failure modes.

@@ -1,17 +1,13 @@
-"""Smooth eased elevator motion on a translate axis (Composer authoring)."""
+"""Cab travel on a translate axis — planned move + leveling crawl (Aalto / KDL16)."""
 
 from typing import Optional, Tuple
 
+from .elevator_mode import ElevatorMode
+from .motion_profile import MotionProfileParams
+from .trip_plan import TripPlan, build_trip_plan, sample_trip_plan
+
 _AXIS_INDEX = {"x": 0, "y": 1, "z": 2}
 _POS_EPS = 1e-4
-
-
-def _ease_in_out_cubic(t: float) -> float:
-    """Slow start and slow stop (realistic elevator S-curve)."""
-    t = max(0.0, min(1.0, float(t)))
-    if t < 0.5:
-        return 4.0 * t * t * t
-    return 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0
 
 
 class ElevatorService:
@@ -21,8 +17,7 @@ class ElevatorService:
         travel_axis: str = "z",
         floor_low: float = -1.26736,
         floor_high: float = 1.74,
-        travel_duration_sec: float = 2.5,
-        min_travel_duration_sec: float = 0.35,
+        motion: Optional[MotionProfileParams] = None,
     ):
         self._prim_path = prim_path
         axis = str(travel_axis or "z").lower()
@@ -35,9 +30,25 @@ class ElevatorService:
         if self._floor_high < self._floor_low:
             self._floor_low, self._floor_high = self._floor_high, self._floor_low
         self._step = self._floor_high - self._floor_low
-        self._travel_duration_sec = max(0.1, float(travel_duration_sec))
-        self._min_travel_duration_sec = max(0.05, float(min_travel_duration_sec))
+        self._motion = motion if motion is not None else MotionProfileParams()
+        self._mode = ElevatorMode.NORMAL
         self._anim = None
+
+    @property
+    def mode(self) -> ElevatorMode:
+        return self._mode
+
+    def set_mode(self, mode: ElevatorMode) -> None:
+        if isinstance(mode, str):
+            mode = ElevatorMode(mode)
+        elif not isinstance(mode, ElevatorMode):
+            mode = ElevatorMode(str(mode))
+        self._mode = mode
+
+    def _travel_speed_cap(self) -> float:
+        if self._mode == ElevatorMode.INSPECTION:
+            return self._motion.v_inspection
+        return self._motion.v_nom
 
     @property
     def prim_path(self) -> str:
@@ -61,8 +72,17 @@ class ElevatorService:
         self._step = max(0.01, float(value))
 
     @property
+    def motion_params(self) -> MotionProfileParams:
+        return self._motion
+
+    @property
     def is_moving(self) -> bool:
         return self._anim is not None
+
+    def get_motion_phase(self) -> Optional[str]:
+        if not self._anim:
+            return None
+        return str(self._anim.get("phase"))
 
     def reset_animation(self) -> None:
         self._anim = None
@@ -109,15 +129,6 @@ class ElevatorService:
     def _axis_value(self, translate) -> float:
         return float(translate[self._axis_index])
 
-    def _duration_for_distance(self, distance: float) -> float:
-        if self._step <= 0:
-            return self._travel_duration_sec
-        scale = abs(distance) / self._step
-        return max(
-            self._min_travel_duration_sec,
-            self._travel_duration_sec * scale,
-        )
-
     def _apply_translate(self, translate) -> Optional[str]:
         from pxr import Usd, UsdGeom
 
@@ -149,9 +160,27 @@ class ElevatorService:
             return self._axis_value(translate)
 
         anim = self._anim
-        t = anim["elapsed"] / anim["duration"] if anim["duration"] > 0 else 1.0
-        u = _ease_in_out_cubic(t)
-        return anim["start"] + (anim["end"] - anim["start"]) * u
+        if anim["phase"] == "start_delay":
+            return float(anim["start"])
+        if anim["phase"] == "stop_delay":
+            return float(anim["final_end"])
+        return float(anim.get("pos", anim["start"]))
+
+    def _approach_and_final(self, start: float, final_end: float) -> Tuple[float, float]:
+        """
+        Main profile stops ``leveling_distance`` before the floor stop; leveling
+        crawls the remainder at ``leveling_speed`` (KDL16-style).
+        """
+        dist = abs(final_end - start)
+        crawl = min(
+            max(0.0, self._motion.leveling_distance),
+            max(0.0, dist - self._motion.stop_eps),
+        )
+        if crawl <= 1e-6 or self._motion.leveling_speed <= 1e-6:
+            return final_end, final_end
+        if final_end > start:
+            return final_end - crawl, final_end
+        return final_end + crawl, final_end
 
     def get_state(self) -> dict:
         translate, err = self._read_translate()
@@ -174,10 +203,27 @@ class ElevatorService:
             "floorLow": self._floor_low,
             "floorHigh": self._floor_high,
             "moving": self.is_moving,
+            "mode": self._mode.value,
+            "ratedSpeed": self._motion.v_nom,
+            "travelSpeedCap": self._travel_speed_cap(),
+            "accel": self._motion.accel,
+            "levelingSpeed": self._motion.leveling_speed,
         }
         if self._anim:
-            state["targetPosition"] = float(self._anim["end"])
-            state["targetY"] = float(self._anim["end"])
+            state["targetPosition"] = float(self._anim["final_end"])
+            state["targetY"] = float(self._anim["final_end"])
+            state["motionPhase"] = self._anim.get("phase")
+            if self._anim["phase"] == "moving":
+                state["velocity"] = float(self._anim.get("vel", 0.0))
+                plan = self._anim.get("plan")
+                if plan is not None:
+                    state["moveDuration"] = float(plan.duration)
+                    state["peakSpeed"] = float(plan.peak_speed)
+                    state["decelStartPos"] = float(plan.decel_start_pos)
+                    state["levelingStartPos"] = float(self._anim.get("end"))
+            elif self._anim["phase"] == "leveling":
+                state["velocity"] = float(self._anim.get("vel", 0.0))
+                state["levelingStartPos"] = float(self._anim.get("end"))
         floor = self.get_current_floor()
         if floor is not None:
             state["currentFloor"] = floor
@@ -194,13 +240,11 @@ class ElevatorService:
         pos = float(pos)
         d_low = abs(pos - self._floor_low)
         d_high = abs(pos - self._floor_high)
-        # Between floors (cab moving): still pick nearest for door sync.
         if d_low <= d_high:
             return 0
         return 1
 
     def _target_floor(self, direction: int) -> float:
-        """Snap to the configured lower or upper floor Z."""
         return self._floor_high if direction > 0 else self._floor_low
 
     def _at_floor_limit(self, start: float, direction: int) -> bool:
@@ -209,7 +253,7 @@ class ElevatorService:
         return start <= self._floor_low + _POS_EPS
 
     def request_move(self, direction: int) -> dict:
-        """Move between the two configured floor heights (eased)."""
+        """Move between floor stops: fast profile to approach point, then leveling crawl."""
         if direction not in (-1, 1):
             return {"error": "direction must be -1 or 1"}
 
@@ -227,20 +271,26 @@ class ElevatorService:
         if self._at_floor_limit(start, direction):
             return {"error": "at travel limit"}
 
-        new_end = self._target_floor(direction)
-        if abs(new_end - start) < _POS_EPS:
+        final_end = self._target_floor(direction)
+        if abs(final_end - start) < _POS_EPS:
             return {"error": "at travel limit"}
 
-        self._begin_animation(start, new_end)
+        self._begin_animation(float(start), float(final_end))
         return self.get_state()
 
-    def _begin_animation(self, start: float, end: float) -> None:
-        distance = abs(end - start)
+    def _begin_animation(self, start: float, final_end: float) -> None:
+        approach_end, final_end = self._approach_and_final(start, final_end)
         self._anim = {
-            "start": float(start),
-            "end": float(end),
-            "elapsed": 0.0,
-            "duration": self._duration_for_distance(distance),
+            "start": start,
+            "end": approach_end,
+            "final_end": final_end,
+            "pos": start,
+            "vel": 0.0,
+            "phase": "start_delay",
+            "delay_remaining": max(0.0, self._motion.start_delay_sec),
+            "plan": None,
+            "move_elapsed": 0.0,
+            "use_leveling": abs(approach_end - final_end) > self._motion.stop_eps,
         }
         self._write_axis_pos(start)
 
@@ -254,28 +304,105 @@ class ElevatorService:
         components[self._axis_index] = float(pos)
         return self._apply_translate(Gf.Vec3d(*components))
 
+    def _start_move_phase(self) -> None:
+        anim = self._anim
+        if not anim:
+            return
+        start = float(anim["start"])
+        approach_end = float(anim["end"])
+        plan = build_trip_plan(
+            start, approach_end, self._motion, v_cap_override=self._travel_speed_cap()
+        )
+        anim["plan"] = plan
+        anim["move_elapsed"] = 0.0
+        anim["pos"] = start
+        anim["vel"] = 0.0
+        anim["phase"] = "moving"
+
+    def _enter_stop_delay(self) -> None:
+        anim = self._anim
+        if not anim:
+            return
+        anim["phase"] = "stop_delay"
+        anim["delay_remaining"] = max(0.0, self._motion.stop_delay_sec)
+        anim["pos"] = float(anim["final_end"])
+        anim["vel"] = 0.0
+        self._write_axis_pos(float(anim["final_end"]))
+        if anim["delay_remaining"] <= 0.0:
+            self._anim = None
+
     def update(self, dt: float) -> bool:
         """Advance animation; returns True when the displayed position changed."""
         if not self._anim:
             return False
 
+        dt = max(0.0, float(dt))
         anim = self._anim
-        anim["elapsed"] += max(0.0, float(dt))
-        duration = anim["duration"]
-        if duration <= 0:
-            err = self._write_axis_pos(anim["end"])
-            self._anim = None
-            return err is None
+        phase = anim["phase"]
 
-        t = anim["elapsed"] / duration
-        if t >= 1.0:
-            err = self._write_axis_pos(anim["end"])
-            self._anim = None
-            return err is None
+        if phase == "start_delay":
+            anim["delay_remaining"] -= dt
+            if anim["delay_remaining"] > 0.0:
+                return False
+            self._start_move_phase()
+            return False
 
-        pos = anim["start"] + (anim["end"] - anim["start"]) * _ease_in_out_cubic(t)
-        err = self._write_axis_pos(pos)
-        return err is None
+        if phase == "moving":
+            plan: TripPlan = anim["plan"]
+            anim["move_elapsed"] = float(anim.get("move_elapsed", 0.0)) + dt
+            pos, vel, finished = sample_trip_plan(plan, anim["move_elapsed"])
+            anim["pos"] = pos
+            anim["vel"] = vel
+            err = self._write_axis_pos(pos)
+            if err:
+                self._anim = None
+                return False
+            if not finished:
+                return True
+            if anim.get("use_leveling"):
+                anim["phase"] = "leveling"
+                anim["vel"] = 0.0
+                return True
+            self._enter_stop_delay()
+            return True
+
+        if phase == "leveling":
+            final_end = float(anim["final_end"])
+            pos = float(anim["pos"])
+            dist = final_end - pos
+            dist_abs = abs(dist)
+            eps = self._motion.stop_eps
+            if dist_abs <= eps:
+                anim["pos"] = final_end
+                anim["vel"] = 0.0
+                self._write_axis_pos(final_end)
+                self._enter_stop_delay()
+                return True
+
+            dir_sign = 1.0 if dist > 0.0 else -1.0
+            speed = max(1e-6, self._motion.leveling_speed)
+            step = min(dist_abs, speed * dt)
+            if final_end > anim["start"]:
+                pos = min(pos + step, final_end)
+            else:
+                pos = max(pos - step, final_end)
+            anim["pos"] = pos
+            anim["vel"] = dir_sign * speed
+            err = self._write_axis_pos(pos)
+            if err:
+                self._anim = None
+                return False
+            return True
+
+        if phase == "stop_delay":
+            anim["delay_remaining"] -= dt
+            if anim["delay_remaining"] > 0.0:
+                return False
+            self._anim = None
+            return False
+
+        self._anim = None
+        return False
 
     def move(self, direction: int) -> dict:
         """Backward-compatible alias for ``request_move``."""

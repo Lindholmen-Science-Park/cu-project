@@ -18,7 +18,7 @@
  *
  * 2. **Voice character** (gender, rate, pitch, optional name hint) — driven by
  *    the speaker's `AvatarVoiceProfile`. This keeps a given character (e.g.
- *    Red) consistent across languages: female in English, female in Swedish,
+ *    Saga) consistent across languages: female in English, female in Swedish,
  *    rather than collapsing to whatever the OS happened to ship as the default
  *    voice for that locale.
  *
@@ -66,7 +66,7 @@ export interface AvatarVoiceProfile {
 }
 
 /**
- * Default profile for female-presenting characters (e.g. Red). Mildly slower
+ * Default profile for female-presenting characters (e.g. Saga). Mildly slower
  * + slightly higher pitch matches what NpcBubble / AvatarChat used previously.
  */
 export const FEMALE_VOICE_PROFILE: AvatarVoiceProfile = {
@@ -161,13 +161,13 @@ export function pickVoice(
 // ---------------------------------------------------------------------------
 // parseVoiceProfile — single source of truth for turning Kit-side voice
 // descriptors into an AvatarVoiceProfile. Used by every overlay that needs to
-// honour `voice` (or `voiceProfile`) data shipped from `interactions.json`.
+// honour `voice` (or `voiceProfile`) data shipped from `engine.json`.
 // ---------------------------------------------------------------------------
 
 /**
  * Coerce a Kit-side voice descriptor into an {@link AvatarVoiceProfile}.
  *
- * Accepted shapes (all data lives in `interactions.json` on the Kit side; the
+ * Accepted shapes (all data lives in `engine.json` on the Kit side; the
  * frontend never picks a default character — it only knows how to render the
  * data Kit gives it):
  *

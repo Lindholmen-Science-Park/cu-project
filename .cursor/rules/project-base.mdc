@@ -9,6 +9,8 @@ Goteverse is a USD-based digital twin of a stadium and surrounding city, streame
 
 **Rule hierarchy**: This file (always-applied) → `topic-index.mdc` (domain-grouped reference) → `.cursor/rules/topics/*.mdc` (deep-dive per feature). Before starting work on a new feature area, read `topic-index.mdc` to identify which topic files are relevant, then read those topic files — that split exists so agents do **not** need every topic file for every task.
 
+For **navigation**, **interactions**, or **geo** work, read the **hub page** listed in `topic-index.mdc` (`navigation-hub.mdc`, `interactions-hub.mdc`, or `geo-coordinates-hub.mdc`) before leaf topics.
+
 ---
 
 ## Project Layout
@@ -19,7 +21,7 @@ goteverse_omniverse_study/
 │   └── source/
 │       ├── apps/            # .kit profile files (base, dev, composer)
 │       ├── extensions/      # Kit Python extensions (younite.*)
-│       ├── data/            # USD assets, scenes, config, POI data (interactions.json, poi_index.json, *_data.json)
+│       ├── data/            # USD assets, scenes, config, POI data (interactions/engine.json, poi_index.json, *_data.json)
 │       │   ├── scenes/      # USD scene files
 │       │   ├── Assets/      # Shared USD assets (snowflake, etc.)
 │       │   ├── nucleus/     # Pulled Nucleus assets (gitignored binaries)
@@ -39,7 +41,7 @@ goteverse_omniverse_study/
 │       ├── config/          # stream.config.json, etc.
 │       └── app/             # App shell, routing
 ├── scripts/                 # Build/utility scripts
-├── .cursor/rules/topics/    # Deep-dive topic documentation (46 files)
+├── .cursor/rules/topics/    # Deep-dive topic documentation (87 files incl. 3 hubs)
 ├── startstream.bat          # Launch dev streaming (default)
 ├── startstream_prod.bat     # Launch production streaming
 ├── startcomposer.bat        # Launch Composer (world building)
@@ -65,7 +67,8 @@ Wire new features to these; never reimplement them.
 | **Web ↔ Kit messaging** | `younite.messaging_core_extension` | `IncomingMessageBridge`, `events_contracts.py` |
 | **Payload/visibility orchestrator** | `younite.payload_orchestrator_core_extension` | Use helpers: `show`, `hide`, `show_hide`, `batch_show_hide`, `load_prim`, `unload_prim`. **Never** call `MakeVisible()`/`MakeInvisible()`/`prim.Load()`/`prim.Unload()` directly. |
 | **OSM city navigation** | `younite.osm_navigation_extension` | `OsmGraphService` (Dijkstra), `osm_route_drawer` (BasisCurves). Reusable for city-scale pathfinding. |
-| **Interactions** (triggers, NPC chat, clicks) | `younite.interactions_extension` | Data-driven via `interactions.json`. Add new NPCs/objects via config only. |
+| **Interactions** (triggers, NPC chat, clicks) | `younite.interactions_extension` | Data-driven via `interactions/engine.json` (+ CMS manifests). Add new NPCs/objects via config only. |
+| **AI Agent** (avatar NPC chat) | `younite.ai_agent_extension` | Production CU chat via external API (`ai.agent.*`). Loaded in streaming base kit. |
 | **World state sync** | `world_state_sync_service.py` in `younite.usd_viewer_stage_core_extension` | Centralised registry; pushes snapshot on `ui.ready`. **All new world-affecting features must publish state here.** |
 | **Open data live (dev)** | `younite.open_data_live_extension` | WAQI air + GBFS bike-share docks + baked OSM POIs → USD markers (`iotAirQuality*` / `iotBikeShare*` / `iotOsmPois*` events) + Västtrafik live transit (`transitLiveOverlay*`). **Dev streaming kit only.** See `open-data-live-waqi-gbfs.mdc`, `osm-poi-overlay.mdc`, and `transit-live-overlay.mdc`. |
 
@@ -86,7 +89,7 @@ All prim visibility and payload load/unload operations **must** go through the P
 All new world-affecting features must publish their state to `WorldStateSyncService`. Never rely solely on browser-side `useState` for world state persistence. See `world-state-sync.mdc`.
 
 ### Accessibility (WCAG)
-The CU mode is mobile-first and public-facing — all new CU UI **and any text Kit projects to the frontend** (via `interactions.json` etc.) must follow WCAG 2.1/2.2 AA. Before implementing UI work, consider semantic HTML, ARIA, keyboard reachability + `Escape` dismissal, `:focus-visible`, color-contrast, 44×44 px touch targets, `prefers-reduced-motion`, full localization (every string via `t()`), and TTS voice-language matching the text language.
+The CU mode is mobile-first and public-facing — all new CU UI **and any text Kit projects to the frontend** (via `interactions/engine.json` etc.) must follow WCAG 2.1/2.2 AA. Before implementing UI work, consider semantic HTML, ARIA, keyboard reachability + `Escape` dismissal, `:focus-visible`, color-contrast, 44×44 px touch targets, `prefers-reduced-motion`, full localization (every string via `t()`), and TTS voice-language matching the text language.
 
 **Escalation rule**: if a proposed design conflicts with a WCAG criterion, do **not** silently ship a workaround. Stop, name the criterion + the conflict, suggest WCAG-compliant alternatives, and ask the user to discuss with the designer before implementing. Reusable patterns and the full checklist live in `wcag-accessibility.mdc`; TTS specifics in `text-to-speech.mdc`.
 
@@ -104,6 +107,13 @@ When unsure, run `verify_mdl_refs.py` (or the same `os.path.isabs()` + `os.path.
 ---
 
 ## Agent communication (token-conscious)
+
+### Scope and unrequested work
+
+- **Implement what was asked**: Deliver the stated goal with the smallest correct change. Do not add UI, features, refactors, docs, or other "nice to haves" the user did not request.
+- **Confirm before expanding scope**: If an extra would help (new control, layout change, broader refactor, topic doc, dev-only toggle, etc.), **propose it briefly and wait for yes** — do not implement it unilaterally. **Exceptions** (no separate approval): mechanical requirements implied by the task; mandatory project constraints (WCAG, world state sync, payload orchestrator, Events 2.0, relative paths, etc.); fixing obvious breakage your change introduced in the same files.
+- **Design-sensitive work**: For CU UI or anything with a visual/design spec, treat any element, placement, copy, or interaction not in the request or referenced design as out of scope until confirmed — same pattern as WCAG escalation (state what you would add, why, alternatives; wait for agreement).
+- **When requirements are ambiguous**: Ask a short clarifying question instead of guessing and shipping a broader solution.
 
 - **Avoid play-by-play**: Do not narrate every tool call or intermediate step ("First I will…", "Now reading…") unless the user asked for running commentary, the task is long or high-risk, or a short checkpoint is needed to coordinate (e.g. ambiguous requirements).
 - **Batch work silently**: Prefer parallel tool use and uninterrupted execution; summarize once when there is a meaningful result.
@@ -145,19 +155,23 @@ Frontend connects via `AppStream.tsx`; config in `web-viewer-sample-main/src/con
 
 ## Git Safety
 
-**Never** perform destructive or state-changing git operations automatically. The following require **explicit user request** before executing:
+Agents must **never** change remote or local git history unless the user has **clearly and explicitly** asked for that specific action in the **current** message.
 
-- `git commit` / `git commit --amend`
-- `git push` / `git push --force`
-- `git reset` (any mode)
-- `git rebase`
-- `git merge`
-- `git checkout` / `git switch` (changing branches)
-- `git stash drop` / `git stash pop`
-- `git tag` (creating/deleting)
-- `git config` (never modify)
+### Commits and pushes (strict)
 
-**Allowed without asking**: read-only commands used as investigation tools -- `git status`, `git diff`, `git log`, `git show`, `git branch` (list only), `git stash list`. Use these freely to understand the current state, track changes, and inform decisions.
+- **Do not** run `git commit`, `git commit --amend`, `git push`, or `git push --force` unless the user explicitly requests that exact operation (e.g. “commit these changes”, “push to origin/main”).
+- **Not permission**: vague or hypothetical phrasing (“I could push”, “ready to commit?”, “should we push?”, “make a push of these fixes”) — treat those as discussion only; **propose** a commit message and ask what they want; **do not** run commit/push.
+- **Even when the user explicitly asks to commit or push**: first show a short summary (files/areas, proposed commit message, target branch/remote), then ask **“Confirm commit?”** / **“Confirm push?”** and wait for a clear yes before running the command.
+- Before a confirmed push, run read-only checks (`git status`, `git log` vs remote) and mention if `git fetch` / pull might be needed; do not push on a stale assumption of “up to date” without saying so.
+- **Never** `git config` (any subcommand). **Never** force-push to `main`/`master` unless the user explicitly requests it and understands the risk.
+
+### Other state-changing git (also require explicit request)
+
+- `git reset` (any mode), `git rebase`, `git merge`, `git checkout` / `git switch`, `git stash drop` / `git stash pop`, `git tag` (create/delete)
+
+### Allowed without asking
+
+Read-only investigation only: `git status`, `git diff`, `git log`, `git show`, `git branch` (list), `git stash list`, `git fetch` (when checking whether push is safe — still **no** push until confirmed).
 
 ---
 
@@ -214,7 +228,7 @@ Keep **layout and visual styling out of component logic** for readability: use d
 
 **Do not** scatter new `.svg` files under random feature folders. Add them under **`web-viewer-sample-main/src/icons/`** in an existing semantic subfolder (`map-markers/`, `chat/`, `navigation/`, `restrooms/`, `seat-route/`, `weather-season/`, etc.) or create a small new subfolder if none fits. Import with the Vite/TS alias **`@icons/...`** (see `vite.config.ts`) so paths stay short and agents can grep one tree.
 
-- **Kit-driven filenames** (`interactions.json` `ui.icon` basenames, bird-eye markers) live only in **`icons/map-markers/`** — never rename without updating Kit config. Bulk loading: **`icons/kitMarkersRegistry.ts`** (and **`icons/iconBubbleAvatars.ts`** for `*_avatar` globs).
+- **Kit-driven filenames** (`engine.json` `ui.icon` basenames, bird-eye markers) live only in **`icons/map-markers/`** — never rename without updating Kit config. Bulk loading: **`icons/kitMarkersRegistry.ts`** (and **`icons/iconBubbleAvatars.ts`** for `*_avatar` globs).
 - **Reuse before inventing**: shared glyphs (e.g. media mute/volume) already live as React SVG components in **`features/cu/controls/MediaPlayerControls.tsx`** (`MediaVolumeOnIcon`, `MediaMuteIcon`, etc.).
 - **Token efficiency**: one canonical asset root + `@icons` reduces blind repo-wide `.svg` hunts; prefer extending `src/icons/` over co-locating duplicates next to a single consumer.
 

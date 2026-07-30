@@ -1,6 +1,7 @@
 ---
 description: Spatial audio — ambisonic overlay via Omnitone FOA, optional WebVTT captions, browser-side ambient emitter engine, JSON-driven sound_emitters.json + matching empty Xforms, playerPose dispatch. Read when working on the Spatial Sound Overlay, ambient sound, adding new sound assets, captions, or wiring new emitters.
 alwaysApply: false
+status: stable
 ---
 
 # Spatial Audio
@@ -9,6 +10,7 @@ Two sibling systems, both running in the browser against a single shared `AudioC
 
 1. **Spatial Sound Overlay** — renders "recorded on spot" **ambisonic** (AmbiX FOA, 4-channel) experiences. Triggered from interactions (`spatialSound.open`), fills the screen, plays one ambisonic file at a time, and rotates the sound field with the camera.
 2. **Ambient Sound Engine** — a global pool of `PannerNode` voices driven by world-placed `sound_emitter_*` USD prims. Plays point-source ambient loops attenuated by distance with HRTF binaural panning.
+3. **Ambient zone beds** — non-spatial stereo loops per zone (foyer, arena) gated by Kit PhysX LOS from `sound_area_*` anchors. See **`ambient-zone-beds.mdc`** (not point emitters, not ambisonic overlay).
 
 Everything is free and runs locally in Web Audio. Kit does **not** stream audio over WebRTC — keeping audio browser-side gives us <10 ms latency, full HRTF, and no GPU cost.
 
@@ -86,7 +88,19 @@ const [phase, setPhase] = useState<'onboarding' | 'player'>(() =>
 
 ### Rotation
 
-Drag-to-look deltas and `useDeviceOrientation` call `player.setRotation(yawDeg, pitchDeg)`, which builds a 3×3 rotation matrix (`buildRotationMatrix3`) and forwards it to `FOARenderer.setRotationMatrix3`. The *same* deltas also go to Kit via `touchLookDelta`, so the in-viewport camera and the audio listener stay in lockstep without any extra Kit-side work.
+Drag-to-look and `useDeviceOrientation` update **yaw only** (horizontal look). Vertical drag is ignored for both the Kit camera (`touchLookDelta` sends `dy: 0`) and Omnitone (`setRotation(yaw, 0)`). Ambisonic recordings are authored as horizontal soundfields — pitch look is intentionally locked.
+
+`player.setRotation(yawDeg, pitchDeg)` builds a 3×3 rotation matrix (`buildRotationMatrix3`) and forwards it to `FOARenderer.setRotationMatrix3`. The yaw deltas also go to Kit via `touchLookDelta`, so the in-viewport camera and the audio listener stay in lockstep without any extra Kit-side work.
+
+**Headphones required for QA.** Omnitone FOA decodes to binaural (HRTF). Rotation is obvious on headphones; laptop/phone speakers often sound almost unchanged even when the matrix is correct. Verify assets are **4-channel** AmbiX — stereo/mono files skip FOA and do not rotate.
+
+**Intro guidance + drag (desktop pitfall).** The overlay uses `intro` → `player` phases (centered title + bottom swipe hint until interaction; then autoplay). Dismiss via tap/click or drag on `.ssp-visualization`.
+
+- **Gesture wiring** — `handleVisDragDown` attaches window-level `pointermove` / `pointerup` listeners (not only React `onPointerMove`) and posts `touchLookEnd` on release. While any immersive media overlay is open, `useRemoteVideoPointerGestures` detaches `#remote-video` drag-look (`immersiveMediaOverlayOpen` in `AppStreamConnected.tsx`) so the stream cannot steal the second drag.
+- **Deferred headphone art** — `SspHeadphoneRings` (headphones SVG + pulse rings) mounts only when `playerChromeRevealed` is true. If the user enters `player` **mid-drag** (`advanceToPlayer({ revealChrome: false })`), chrome stays hidden until **pointer-up**; tap/click dismiss sets `revealChrome` immediately. **Why:** mounting an `<img>` under a held mouse button makes the browser treat the *next* press+drag as a native image drag — the icon slides on screen and look deltas never run. CSS/helpers: `pointer-events: none` on `.ssp-rings`, `-webkit-user-drag: none`, `preventDefault` on pointer down, `onDragStart` blocked on the visualization surface.
+- **Regression repro** — press → drag without releasing (guidance dismisses, look works) → release → press+drag again. Before the defer fix, desktop showed “icon drag” only; click-release-then-drag worked.
+
+If an axis feels inverted after swapping in a different AmbiX file, flip the `dx` sign in `applyLookDragDelta` (`SpatialSoundOverlay.tsx`) — keep `buildRotationMatrix3` as the canonical world-to-listener rotation. Pitch is fixed at 0; do not re-enable vertical look without revisiting ambisonic authoring expectations.
 
 ### Player teleport to the trigger Xform pose
 
@@ -95,7 +109,7 @@ The moment the overlay enters its `player` phase (either after onboarding "Start
 This means:
 
 - The ambisonic recording's "front" lines up with the world direction the marker points in (authoring convention: rotate `spatial_sound_NN` so its local **−Z** points where the recording's front-of-mic was). The listener's reference yaw 0 corresponds to that same direction.
-- The user can drag-to-look inside the overlay; that rotation is browser-side only (rotates the Omnitone listener, not the Kit camera) so closing the overlay snaps back to the *exact* original head orientation rather than wherever their drag had ended up.
+- Drag-to-look inside the overlay updates both Omnitone (`setRotation`) and Kit (`touchLookDelta`). On close, `playerExitXformView` restores the saved pose — drag during the session does not persist after exit.
 - On close, the round-trip is invisible — the player avatar lands back at the original location with the original camera direction.
 
 **Pipeline (overlay open)**:
@@ -108,6 +122,9 @@ SpatialSoundOverlay or SpatialSoundContext (skip-onboarding fast path)
           read_authored_world_transform(stage, prim)
               walks PropertyStack, skips session-layer opinions,
               returns (translate_world, world_yaw_deg)
+          snap_xform_view_position_to_walkable(tx, ty, tz)
+              marker-centered navmesh / PhysX — lowers only when a
+              same-deck walkable floor sits 40–150 cm below the anchor
           self._xform_view_saved_pose = _capture_player_pose()
               snapshots translate + body yaw + camera local yaw/pitch
           teleport_service.teleport_to_coordinates(tx, ty, tz, world_body_yaw_deg=yaw)
@@ -139,6 +156,17 @@ SpatialSoundOverlay unmount cleanup
 
 If the spatial sound's "front" feels rotated 180° (or another fixed offset) relative to the world after authoring, fix the **Xform** rotation in `spatial_sound_locations_layer.usda` rather than adding offsets in code — the convention is intentionally that what you see in the USD-edit direction arrow is what the player will face. (For batch-fixing many existing markers, the USD-edit Markers tab nudges 90° at a time.)
 
+### Walkable height snap (enter pose)
+
+Marker Xforms are often authored at icon / mic height above the floor the user walks on in explore mode. `enter_xform_view` calls **`snap_xform_view_position_to_walkable()`** in `geo_teleport_transform.py` after reading the authored translate:
+
+- Probes **around the marker Y** (navmesh ±4.5 m vertical window; PhysX ray down from marker height).
+- Picks the candidate **closest to the marker Y** (same deck), not the lowest mesh below (street grade).
+- Lowers the player only when walkable floor is **40–150 cm** below the anchor; otherwise keeps authored Y.
+- **No** 85 cm geo lift (`snap_geo_scene_position_to_ground` is for outdoor geo / bird-eye pins only — do not use it here; it raycasts from the sky, biases toward spawn height, and can drop indoor markers to the wrong floor).
+
+Tuning constants live at the top of `geo_teleport_transform.py` (`_XFORM_VIEW_SNAP_*`). The same snap runs for **360° video** (`enter_xform_view` is shared). If a marker is still wrong after snap, fix the anchor in `spatial_sound_locations_layer.usda` or widen/narrow the snap band — do not switch back to geo snap.
+
 ### Gating the overlay on `xformViewCameraReady`
 
 The overlay only paints **after** Kit confirms the player is at the new pose. Without gating, the overlay can mount on top of the previous view because the WebRTC video stream lags the data-channel "open" message. The context's `open()` (skip-onboarding fast path) and the overlay's `handleStartExperience` (first-open Start tap) both:
@@ -150,19 +178,17 @@ The overlay only paints **after** Kit confirms the player is at the new pose. Wi
 
 Hot-swap (clicking another marker while an overlay is already open) is handled entirely by the context: a fresh `open()` cancels the previous prepare and dispatches a new enter for the next marker. CameraService keeps the *first* saved pose intact across re-enters, so the eventual exit always restores the truly-original location — never the previous marker.
 
-**Matrix convention — important.** `buildRotationMatrix3` produces the **world-to-listener** rotation in Three.js Y-up convention (`Ry(yaw) * Rx(pitch)`), and the 9 elements are flattened **column-major**. Omnitone reads `setRotationMatrix3` column-major (you can verify by reading `FOARenderer.setRotationMatrixFromCamera` in `node_modules/omnitone/build/omnitone.esm.js` — it inverts a Three.js camera matrix and feeds `.elements` straight in). If this gets switched to row-major flattening the matrix is silently transposed, which is the *inverse* rotation, and the soundfield rotation feels almost imperceptible (it cancels out the head deltas instead of compensating for them).
-
-If an axis feels inverted after swapping in a different AmbiX file, flip the corresponding sign in the drag handler (`SpatialSoundOverlay.handleVisDragMove`) — keep `buildRotationMatrix3` as the canonical world-to-listener rotation.
+**Matrix convention — important.** `buildRotationMatrix3` produces the **world-to-listener** rotation in Three.js Y-up convention (`Ry(yaw) * Rx(pitch)`), and the 9 elements are flattened **column-major**. Omnitone reads `setRotationMatrix3` column-major (you can verify by reading `FOARenderer.setRotationMatrixFromCamera` in `node_modules/omnitone/build/omnitone.esm.js` — it inverts a Three.js camera matrix and feeds `.elements` straight in). If this gets switched to row-major flattening the matrix is silently transposed, which is the *inverse* rotation, and the soundfield rotation feels almost imperceptible (it cancels out the head deltas instead of compensating for them). Axis sign tweaks: see § Rotation above (`applyLookDragDelta`).
 
 ### Authoring checklist for a new ambisonic experience
 
-Spatial sound triggers use the **iconGroup template pattern** — one entry in `interactions.json` fans out across every matching Xform, with the wav file resolved by leading number prefix in the prim name. To add a new spot:
+Spatial sound triggers use the **iconGroup template pattern** — one entry in `interactions/engine.json` fans out across every matching Xform, with the wav file resolved by leading number prefix in the prim name. To add a new spot:
 
 1. Drop the `.wav` (4 channels, 48 kHz recommended) into `kit-app-template-main/source/data/nucleus/sounds/spatial/`. The filename **must** start with `NN_` where `NN` is a unique numeric prefix (e.g. `04_press_room.wav`). The folder is pulled from Nucleus by the existing `Sounds (CU)` sync rule (recursive, `/Projects/CU/Sounds/` → `nucleus/sounds/`); new files appear locally on the next `pullnucleus.bat` run.
 2. Add an empty `Xform` named `spatial_sound_NN` to `kit-app-template-main/source/data/scenes/sublayers/spatial_sound_locations_layer.usda` at the world position where the experience should trigger. The trailing number must match the wav prefix exactly (leading zeros preserved). This sublayer is the canonical home for spatial-sound trigger Xforms — do **not** leave them in `usd_edits.usda` (that's the dev edit-extension scratch layer).
 3. Add a per-location i18n block to all four locale files (`en.json`, `sv.json`, `fr.json`, `es.json`) under `interactions.icon_spatial_sound_NN` with `greeting`, `title`, `subtitle`, `soundTitle` strings. **`soundTitle` is the one displayed in the overlay header and inside the bubble's "Listen to spatial sound: …" label** (`title` is used as fallback). `greeting` and `subtitle` are kept on the synthesised entry for future variants but are not currently rendered for spatial-sound bubbles.
 4. **Optional** — drop a `NN_<name>.vtt` next to the wav (same `NN` prefix) to enable closed captions. See "Captions" below.
-5. Done — no `interactions.json` edit needed. The single `icon_spatial_sound` template entry there auto-discovers the new Xform, attaches the headphones model + Collider via session-layer override, and synthesises the pointer/click pair on next stage load.
+5. Done — no `interactions/engine.json` edit needed. The single `icon_spatial_sound` template entry there auto-discovers the new Xform, attaches the headphones model + Collider via session-layer override, and synthesises the pointer/click pair on next stage load.
 
 The wav (and the optional `.vtt`) are resolved via the Vite `@nucleus-sounds` glob on the frontend — no extra config there either.
 
@@ -211,7 +237,7 @@ Caption strip styling lives in `SpatialSoundOverlay.css` (`.ssp-captions` / `.ss
 
 ### iconGroup template anatomy
 
-The single template entry in `interactions.json`:
+The single template entry in `interactions/engine.json`:
 
 ```json
 {
@@ -235,11 +261,11 @@ The single template entry in `interactions.json`:
 
 **Where the audio path is configured:**
 
-- **Single source of truth — `.env`** — `NUCLEUS_SPATIAL_SOUNDS_FOLDER` (default `nucleus/sounds/spatial/`) is the one variable to edit when files move. `interactions.json` references it via `${NUCLEUS_SPATIAL_SOUNDS_FOLDER}` inside `iconConfig.soundsDir`; `ConfigLoader._expand_env()` in `services/kit_services/config_loader/loader.py` substitutes `os.environ` at scan time. If the var is unset (e.g. fresh clone with no `.env`), the loader falls back to a hardcoded default registered in `constants.py` (`ENV_FALLBACKS`) and prints a warning. Both `startstream.bat` and `startstream_prod.bat` forward the variable to the Kit child process via their `set X=%X%` chain — adding new env-var-driven `iconConfig` paths means appending one more `set` to both launchers and registering a fallback in `ENV_FALLBACKS`.
+- **Single source of truth — `.env`** — `NUCLEUS_SPATIAL_SOUNDS_FOLDER` (default `nucleus/sounds/spatial/`) is the one variable to edit when files move. `interactions/engine.json` references it via `${NUCLEUS_SPATIAL_SOUNDS_FOLDER}` inside `iconConfig.soundsDir`; `ConfigLoader._expand_env()` in `services/kit_services/config_loader/loader.py` substitutes `os.environ` at scan time. If the var is unset (e.g. fresh clone with no `.env`), the loader falls back to a hardcoded default registered in `constants.py` (`ENV_FALLBACKS`) and prints a warning. Both `startstream.bat` and `startstream_prod.bat` forward the variable to the Kit child process via their `set X=%X%` chain — adding new env-var-driven `iconConfig` paths means appending one more `set` to both launchers and registering a fallback in `ENV_FALLBACKS`.
 - **Web side — no matching var needed** — the Vite alias `@nucleus-sounds` in `web-viewer-sample-main/vite.config.ts` points at the audio root (`nucleus/sounds/`). The three globs that consume it (`SpatialSoundOverlay.tsx`, `ambientSoundEngine.ts`, `mediaRegistryUtils.ts`) all use the **recursive** pattern `@nucleus-sounds/**/*.{ext,…}` and look files up by basename. So any subfolder layout works (`spatial/`, `ambient/`, `ui/`, …) as long as filenames stay unique across subfolders. Moving the spatial folder doesn't require a Vite restart or alias change.
 - **Nucleus pull** — the `Sounds (CU)` rule in `kit-app-template-main/nucleus_sync.json` (recursive) syncs `/Projects/CU/Sounds/` → `nucleus/sounds/`. Adding a new subfolder on the Nucleus server is picked up automatically on the next `pullnucleus.bat` run.
 
-So the **only edit needed when files move under `nucleus/sounds/`** is the `.env` variable. The web side discovers everything under the alias root automatically; the cross-reference comments in `.env`, `interactions.json` and the launcher scripts make the contract visible to future maintainers.
+So the **only edit needed when files move under `nucleus/sounds/`** is the `.env` variable. The web side discovers everything under the alias root automatically; the cross-reference comments in `.env`, `interactions/engine.json` and the launcher scripts make the contract visible to future maintainers.
 
 Expansion is handled by `_expand_icon_group_entry()` in `younite.interactions_extension`:
 - `primNamePattern` — fnmatch glob applied to leaf prim names under `/World` (recursive). Warns if no matches are found, but only after the stage has children — silent during the early pre-open load pass.
@@ -304,7 +330,7 @@ JSON schema:
 |------------------|----------|---------|---------|
 | `id`             | yes      | —       | Unique id; **also the Xform name** the loader searches for under `/World`. Any name works — pick something descriptive (`fountain_main`, `npc_radio_guard_walking`, etc.). Xforms with no matching JSON entry are simply ignored, the same as every other JSON-referenced Xform feature in the project. |
 | `file`           | yes      | —       | Filename inside `source/data/nucleus/sounds/` (resolved via Vite's `@nucleus-sounds` glob). |
-| `scene`          | no       | all     | Array of scene stems where this emitter is active (matches the same shape as `interactions.json`). Omit or set `null` for "all scenes". |
+| `scene`          | no       | all     | Array of scene stems where this emitter is active (matches the same shape as `interactions/engine.json`). Omit or set `null` for "all scenes". |
 | `radius`         | no       | 2000    | Max audible distance (scene units = cm). |
 | `refDistance`    | no       | 200     | Distance where attenuation starts. |
 | `volume`         | no       | 1.0     | Per-emitter gain (clamped 0..1 web-side). |
@@ -406,7 +432,7 @@ To re-trigger a publish without reopening the scene, dispatch the `soundEmitters
 
 ### Adjust ambisonic rotation axes
 
-Flip the relevant `dx` / `dy` sign in `SpatialSoundOverlay.handleVisDragMove` (and the matching device-orientation deltas in `useDeviceOrientation`). Treat `buildRotationMatrix3` as fixed — it's the canonical Three.js world-to-listener matrix and changing it almost always means re-deriving the column-major flatten too.
+Flip the `dx` sign in `SpatialSoundOverlay.applyLookDragDelta` (and the matching device-orientation yaw path in `useDeviceOrientation`). Treat `buildRotationMatrix3` as fixed — it's the canonical Three.js world-to-listener matrix and changing it almost always means re-deriving the column-major flatten too. Pitch stays locked at 0.
 
 ### Different attenuation model
 
@@ -436,7 +462,8 @@ Flip the relevant `dx` / `dy` sign in `SpatialSoundOverlay.handleVisDragMove` (a
 | `kit-app-template-main/source/extensions/younite.sound_emitter_extension/**` | Loads JSON, resolves world position from matching Xforms, dispatches `soundEmittersStatus` |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../world_state_sync_service.py` | Folds `soundEmitters` into the `worldStateSync` snapshot |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_player_core_extension/.../player_location_service.py` | Throttled `playerPose` dispatch, gated on emitter count |
-| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/kit_services/camera_service.py` | `enter_xform_view()` / `exit_xform_view()` + `_capture_player_pose()` / `_restore_player_pose()` — teleports player to the marker pose for the overlay session and restores their original pose on close. Dispatches `xformViewCameraReady` ack on enter so the web side can gate overlay mount on the teleport completing. |
+| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/kit_services/camera_service.py` | `enter_xform_view()` / `exit_xform_view()` + pose capture/restore; calls `snap_xform_view_position_to_walkable` before teleport; dispatches `xformViewCameraReady` ack (shared with 360° video). |
+| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/geo_teleport_transform.py` | `snap_xform_view_position_to_walkable()` — marker-centered walkable Y for xform-view teleports; `snap_geo_scene_position_to_ground()` is the separate outdoor-geo path — do not confuse them. |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/usd_xform_helpers.py` | `read_authored_world_transform()` — returns `(translate_world, yaw_deg)` from the strongest **non-session** opinions in the property stack, so the iconGroup spin loop's session-layer rotation overrides don't corrupt the teleport target yaw. |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/feature_commands_service/service.py` | `_on_player_enter_xform_view` / `_on_player_exit_xform_view` — IncomingMessageBridge → CameraService wiring. |
 | `web-viewer-sample-main/src/features/streaming/overlays/xformViewCameraChannel.ts` | Pub/sub channel for the Kit→web `xformViewCameraReady` ack; subscribed by both contexts and by `SpatialSoundOverlay.handleStartExperience` to gate the overlay mount on the teleport landing. |
@@ -445,7 +472,7 @@ Flip the relevant `dx` / `dy` sign in `SpatialSoundOverlay.handleVisDragMove` (a
 
 Both spatial-audio systems are live in production:
 
-- **Spatial Sound Overlay** — `interactions_extension` reads the shared `interactions.json` (which contains the `icon_spatial_sound` iconGroup template), attaches headphones + Colliders to every `spatial_sound_*` Xform from `spatial_sound_locations_layer.usda` (a sublayer of `main_scene.usda`), and dispatches `spatial_sound.open` on click. Launching `startstream_prod.bat` gives a fully working ambisonic overlay with captions.
+- **Spatial Sound Overlay** — `interactions_extension` reads the shared `interactions/engine.json` (which contains the `icon_spatial_sound` iconGroup template), attaches headphones + Colliders to every `spatial_sound_*` Xform from `spatial_sound_locations_layer.usda` (a sublayer of `main_scene.usda`), and dispatches `spatial_sound.open` on click. Launching `startstream_prod.bat` gives a fully working ambisonic overlay with captions.
 - **Ambient Sound Engine** — `sound_emitter_extension` is active but dormant: `sound_emitters.json` starts empty, so no `PannerNode` voices spin up and no `playerPose` dispatch fires. Adding the first JSON entry plus its matching Xform activates the pipeline automatically on the next scene load.
 
 ---

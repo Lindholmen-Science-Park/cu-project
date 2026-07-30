@@ -11,6 +11,8 @@ import userLocationUrl from '@icons/map-markers/MapPinSimpleArea.svg';
 import flagPennantUrl from '@icons/navigation/flag-pennant.svg';
 import swapVertUrl from '@icons/navigation/swap-vert.svg';
 import navigationUrl from '@icons/navigation/navigation.svg';
+import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import RouteErrorAlert from './RouteErrorAlert';
 import './MapMarkerDirectionsPanel.css';
 
 /**
@@ -22,9 +24,15 @@ const MapMarkerDirectionsPanel: React.FC = () => {
     const env = useEnvironment();
     const nav = useNavigation();
     const pendingStartRef = useRef(false);
+    const sheetRef = useRef<HTMLDivElement>(null);
 
     const preview = nav.mapMarkerDirectionsPreview;
     const visible = !!preview && !nav.movingToPoiId;
+    const previewRouteId =
+        preview?.kind === 'seat' ? 'seat_nav' : preview ? 'poi_nav' : null;
+    const directionsRouteError =
+        nav.routeErrorByRouteId['bird_eye']
+        ?? (previewRouteId ? nav.routeErrorByRouteId[previewRouteId] : undefined);
 
     // Bird-eye cinematic tilt while the panel is shown — Kit tilts the camera
     // further down so the player marker pulls above the bottom sheet, then
@@ -63,6 +71,31 @@ const MapMarkerDirectionsPanel: React.FC = () => {
         setSwapped(false);
     }, [previewRouteKey, setSwapped]);
 
+    // Pin-anywhere: redraw the bird-eye preview when the user swaps start/end
+    // so the dashed polyline matches the direction Start navigation will use.
+    useEffect(() => {
+        if (!preview || preview.kind !== 'pin') return;
+        if (env.currentCamera !== 'bird_eye') return;
+        const wp = preview.worldPos;
+        if (!wp) return;
+        const pinPos = [wp.x, wp.y, wp.z];
+        try {
+            if (swapped) {
+                const fp = env.firstPersonLocation;
+                if (!fp) return;
+                sendMessage('birdEyeRouteRequest', {
+                    startPos: pinPos,
+                    endPos: [fp.x, fp.y, fp.z],
+                });
+            } else {
+                sendMessage('birdEyeRouteRequest', {
+                    startPos: null,
+                    endPos: pinPos,
+                });
+            }
+        } catch { /* ignore */ }
+    }, [preview, swapped, env.currentCamera, env.firstPersonLocation]);
+
     const dismiss = useCallback(() => {
         // Stop both routes — the directions panel is shared between POI and
         // seat sessions, and we may have only the bird-eye SVG up at this
@@ -70,11 +103,25 @@ const MapMarkerDirectionsPanel: React.FC = () => {
         // cheaper than tracking which one is live.
         nav.clearPoiRouteState();
         nav.clearSeatRouteSwapState();
+        nav.clearRouteError('bird_eye');
+        nav.clearRouteError('poi_nav');
+        nav.clearRouteError('seat_nav');
         ctrl.setBirdEyeRoutePoints(null);
         try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch {}
         try { sendMessage('navmeshRouteStop', { routeId: 'seat_nav' }); } catch {}
         try { sendMessage('birdEyeRouteClear', {}); } catch {}
     }, [nav, ctrl]);
+
+    useModalAccessibility(sheetRef, { enabled: visible });
+
+    useEffect(() => {
+        if (!visible) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') dismiss();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [visible, dismiss]);
 
     const onStartNavigation = useCallback(() => {
         if (!preview) return;
@@ -344,7 +391,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
             aria-modal="true"
             aria-labelledby="map-marker-directions-title"
         >
-            <div className="map-marker-directions__sheet">
+            <div ref={sheetRef} className="map-marker-directions__sheet">
                 <div className="map-marker-directions__handle" aria-hidden />
                 <div className="map-marker-directions__toolbar">
                     <button
@@ -440,6 +487,10 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                             />
                         </button>
                     </div>
+
+                    {directionsRouteError ? (
+                        <RouteErrorAlert id="map-marker-directions-route-error" error={directionsRouteError} />
+                    ) : null}
 
                     <button type="button" className="map-marker-directions__start-btn" onClick={onStartNavigation}>
                         <img src={navigationUrl} alt="" width={22} height={22} draggable={false} />

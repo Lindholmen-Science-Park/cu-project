@@ -1,0 +1,253 @@
+{
+  "version": 2,
+  "navTour": {
+    "enabled": true,
+    "guideInteractionId": "avatar_saga"
+  },
+  "interactionPoints": [
+    {
+      "_comment": "Mock examples below -- update primPath when prims exist in the scene",
+      "id": "info_main_entrance",
+      "label": "Main Entrance",
+      "interactionType": "area",
+      "category": "poi",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primPath": "/World/info_main_entrance" },
+      "trigger": { "type": "proximity", "radius": 300, "activation": "always" },
+      "behaviors": [
+        { "type": "notification", "sound": "info", "message": "Welcome to the Main Entrance" }
+      ]
+    },
+    {
+      "id": "info_stage_area",
+      "label": "Stage Area",
+      "interactionType": "area",
+      "category": "poi",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primPath": "/World/info_stage_area" },
+      "trigger": { "type": "proximity", "radius": 400, "activation": "always" },
+      "behaviors": [
+        { "type": "notification", "sound": "info", "message": "You are near the Stage Area" }
+      ]
+    },
+    {
+      "id": "trigger_volume_example",
+      "label": "Restricted Area",
+      "interactionType": "area",
+      "category": "safety",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "volume", "primPath": "/World/TriggerVolume_RestrictedArea" },
+      "trigger": { "type": "volume", "oneShot": false, "activation": "always" },
+      "behaviors": [
+        { "type": "notification", "sound": "alert", "message": "You have entered a restricted area" }
+      ]
+    },
+    {
+      "id": "avatar_saga",
+      "interactionType": "npc",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primName": "Saga", "positionOffset": [0, 170, 0] },
+      "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
+      "approach": { "distanceMeters": 3.0 },
+      "npcConfig": {
+        "avatarId": "saga",
+        "avatarName": "Saga",
+        "avatarAsset": "Assets/Avatars/Saga.usda",
+        "avatarPayloadMount": "AvatarModel",
+        "avatarImage": "image_avatar_saga.svg",
+        "chatBackgroundImage": "saga_static.svg",
+        "greeting": "interactions.avatar_saga.greeting",
+        "voice": "female",
+        "quickActions": [
+          { "id": "navigate_help", "label": "interactions.avatar_saga.quickAction_navigate_help" },
+          { "id": "horseshow_info", "label": "interactions.avatar_saga.quickAction_horseshow_info" }
+        ]
+      }
+    },
+    {
+      "id": "avatar_oliv",
+      "interactionType": "npc",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primName": "Oliv", "positionOffset": [0, 170, 0] },
+      "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
+      "npcConfig": {
+        "avatarId": "oliv",
+        "avatarName": "Oliv",
+        "avatarAsset": "Assets/Avatars/Oliv.usda",
+        "avatarPayloadMount": "AvatarModel",
+        "chatEnabled": false,
+        "npcSpawnMeters": 2.5,
+        "npcSpawnFixedWorldFacing": true,
+        "greeting": "interactions.avatar_oliv.greeting",
+        "quickActions": []
+      }
+    },
+    {
+      "id": "avatar_vera",
+      "interactionType": "npc",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primName": "Vera", "positionOffset": [0, 170, 0] },
+      "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
+      "npcConfig": {
+        "avatarId": "vera",
+        "avatarName": "Vera",
+        "avatarAsset": "Assets/Avatars/Vera.usda",
+        "avatarPayloadMount": "AvatarModel",
+        "chatEnabled": false,
+        "npcSpawnMeters": 2.0,
+        "greeting": "interactions.avatar_vera.greeting",
+        "quickActions": []
+      }
+    },
+    {
+      "_comment": "POI coins — engine/POI pipeline only (not CMS rich media). See coins_loader.py + coins_registry.json.",
+      "id": "coin_pois",
+      "interactionType": "iconGroup",
+      "scene": ["main_scene", "main_scene_light"],
+      "primNamePattern": "coin_*",
+      "trigger": { "type": "proximity", "radiusMeters": 3, "maxVerticalMeters": 1.5, "activation": "always" },
+      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "approach": { "distanceMeters": 2.0 },
+      "iconConfig": {
+        "kind": "coin"
+      }
+    },
+    {
+      "id": "map_marker_stadium_entrance",
+      "label": "Entrance",
+      "interactionType": "area",
+      "category": "mapMarker",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primName": "PlayerSpawnPoint_Entrance", "positionOffset": [0, 300, 0] },
+      "trigger": { "type": "proximity", "activation": "always" },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": {
+            "title": "Entrance",
+            "titleI18nKey": "interactions.map_marker_stadium_entrance.title",
+            "style": "mapMarker",
+            "icon": "Entrance.svg",
+            "spawnPoint": "PlayerSpawnPoint_Entrance",
+            "is_accessible": true,
+            "markerVariant": "entrance"
+          }
+        }
+      ]
+    },
+    {
+      "id": "map_marker_foyer",
+      "label": "Foyer",
+      "interactionType": "area",
+      "category": "mapMarker",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primName": "PlayerSpawnPoint_Foyer", "positionOffset": [0, 300, 0] },
+      "trigger": { "type": "proximity", "activation": "always" },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": {
+            "title": "Foyer",
+            "titleI18nKey": "interactions.map_marker_foyer.title",
+            "style": "mapMarker",
+            "icon": "arena.svg",
+            "spawnPoint": "PlayerSpawnPoint_Foyer",
+            "is_accessible": true,
+            "markerVariant": "findSeat"
+          }
+        }
+      ]
+    },
+    {
+      "id": "map_marker_arena",
+      "label": "Find my seat",
+      "interactionType": "area",
+      "category": "mapMarker",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primName": "PlayerSpawnPoint_Arena", "positionOffset": [0, 300, 0] },
+      "trigger": { "type": "proximity", "activation": "always" },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": {
+            "title": "Find my seat",
+            "titleI18nKey": "search.findSeat",
+            "style": "mapMarker",
+            "icon": "Find seat.svg",
+            "spawnPoint": "PlayerSpawnPoint_Arena",
+            "markerVariant": "findSeat"
+          }
+        }
+      ]
+    },
+    {
+      "id": "map_marker_saga",
+      "label": "Saga",
+      "interactionType": "area",
+      "category": "mapMarker",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primPath": "/World/Saga", "positionOffset": [0, 170, 0] },
+      "trigger": { "type": "proximity", "activation": "always" },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": {
+            "title": "Saga",
+            "style": "mapMarker",
+            "markerVariant": "pinOnly",
+            "icon": "Pin_scandinavium.svg",
+            "spawnPoint": "PlayerSpawnPoint_Saga",
+            "routingPrimPath": "/World/Saga/PlayerSpawnPoint_Saga",
+            "is_accessible": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "map_marker_oliv",
+      "label": "Oliv",
+      "interactionType": "area",
+      "category": "mapMarker",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primPath": "/World/Oliv", "positionOffset": [0, 170, 0] },
+      "trigger": { "type": "proximity", "activation": "always" },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": {
+            "title": "Oliv",
+            "style": "mapMarker",
+            "markerVariant": "pinOnly",
+            "icon": "Pin_scandinavium.svg",
+            "spawnPoint": "PlayerSpawnPoint_Oliv",
+            "routingPrimPath": "/World/PlayerSpawnPoint_Oliv",
+            "is_accessible": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "map_marker_vera",
+      "label": "Vera",
+      "interactionType": "area",
+      "category": "mapMarker",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primPath": "/World/Vera", "positionOffset": [0, 170, 0] },
+      "trigger": { "type": "proximity", "activation": "always" },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": {
+            "title": "Vera",
+            "style": "mapMarker",
+            "markerVariant": "pinOnly",
+            "icon": "Pin_scandinavium.svg",
+            "spawnPoint": "PlayerSpawnPoint_Vera",
+            "routingPrimPath": "/World/Vera/PlayerSpawnPoint_Vera",
+            "is_accessible": true
+          }
+        }
+      ]
+    }
+  ]
+}

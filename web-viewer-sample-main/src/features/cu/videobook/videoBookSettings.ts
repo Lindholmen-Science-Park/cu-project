@@ -10,9 +10,9 @@
  * concrete `pct` / `rate` values live alongside the labels here so wiring code can derive
  * the actual CSS / mediaElement values without hard-coding magic numbers elsewhere.
  *
- * The live values live in `VideoBookSettingsContext` (mounted in `StreamOnlyWindow`) so
- * they persist for the whole browser session — closing and reopening the videobook keeps
- * the user's choices. Refreshing the page resets to the defaults; no localStorage involved.
+ * Caption size, playback speed, mute, and captions-on live in `VideoBookSettingsContext`
+ * (mounted in `StreamOnlyWindow`) and persist in `goteverse.cu.userPrefs.v1` across refresh.
+ * Videobook autoplay remains session-only.
  */
 
 export type CaptionSizeIndex = 0 | 1 | 2;

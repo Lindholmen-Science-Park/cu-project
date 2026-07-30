@@ -8,8 +8,7 @@ kit-app-template-main/source/data/nucleus/symbolic_buildings/
 kit-app-template-main/source/data/nucleus/videos/
 kit-app-template-main/source/data/nucleus/sounds/
 kit-app-template-main/source/data/nucleus/city_tiles/
-# Tracked wrappers / captions (match root .gitignore un-ignores)
-!kit-app-template-main/source/data/nucleus/city_tiles/CU-DT-8km2.Project.Scene.usda
+# Tracked captions / gitkeep (match root .gitignore un-ignores)
 !kit-app-template-main/source/data/nucleus/.gitkeep
 !kit-app-template-main/source/data/nucleus/videos/captions/
 !kit-app-template-main/source/data/nucleus/videos/captions/**

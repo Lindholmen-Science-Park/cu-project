@@ -1,17 +1,35 @@
 ---
-description: Interactions extension — spatial triggers, click detection, Collider convention, projectable overlays, web action registry, approach-before-action, interactions.json schema; `services/kit_services/` + `config_loader` + `extension_handlers`
+description: Interactions extension — spatial triggers, click detection, Collider convention, projectable overlays, web action registry, approach-before-action, engine.json schema; `services/kit_services/` + `config_loader` + `extension_handlers`
+status: stable
+globs:
+  - "**/younite.interactions_extension/**"
 ---
 
 # Interactions Extension
 
-Unified spatial interaction system: proximity triggers, projectable overlays, click detection with parent-path traversal, and web-side action dispatch. Data-driven via `interactions.json` — new interaction points require no code changes.
+Unified spatial interaction system: proximity triggers, projectable overlays, click detection with parent-path traversal, and web-side action dispatch. Data-driven via `interactions/engine.json` (+ CMS manifests) — new interaction points require no code changes.
 
 **Extension**: `younite.interactions_extension`
-**Config**: `source/data/interactions.json` (hot-reloaded every ~1s when file hash changes)
+**Config**: `source/data/interactions/engine.json` (+ CMS `source/data/content/manifests/<pack>.json`, merged at load). Hot-reloaded every ~1s when engine or manifest mtime changes. See `cms-content-pipeline.mdc`.
 **Depends on**: `younite.picking_extension`, `younite.messaging_core_extension`, `younite.usd_viewer_player_core_extension`
 **Frontend**: `InteractionBoxesOverlay.tsx` (projectable overlays), `useInteractionActions.ts` (action registry)
 
-## interactions.json schema
+## engine.json schema
+
+```json
+{
+  "version": 2,
+  "navTour": {
+    "enabled": true,
+    "guideInteractionId": "avatar_saga"
+  },
+  "interactionPoints": [ ... ]
+}
+```
+
+Root-level **`navTour`** (optional): product flags for the CU nav-tour start spawn. **Not** per-NPC coordinates — pose offsets live in `tutorial_spawn_config.py` (Kit). `merge.py` preserves `navTour` when CMS placements merge. See `onboarding-nav-tour.mdc` § Kit-side tour spawn.
+
+Per interaction point:
 
 ```json
 {
@@ -55,7 +73,7 @@ Key fields:
 User-facing text in `npcConfig` and `iconConfig` entries (greetings, titles, subtitles, quick action labels, chapter labels) are stored as **i18n key references**, not literal text:
 
 ```json
-"greeting": "interactions.avatar_red.greeting",
+"greeting": "interactions.avatar_saga.greeting",
 "title": "interactions.icon_ipad.title",
 "chapters": [{ "id": "queues", "label": "interactions.icon_ipad.chapter_queues", ... }]
 ```
@@ -92,11 +110,11 @@ def Cube "Collider" (
 
 1. User clicks in viewport → web sends `younite.pick.request` with `intent: "pointClick"`
 2. `younite.picking_extension` → PhysX `raycast_closest` → `younite.pick.response` with `hit.primPath`
-3. `InteractionsExtension._on_pick_response` (from `_InteractionEventHandler`) receives the hit path (e.g. `/World/Red/Collider`)
+3. `InteractionsExtension._on_pick_response` (from `_InteractionEventHandler`) receives the hit path (e.g. `/World/Saga/Collider`)
 4. Any pending approach is **cancelled** (new click supersedes)
 5. **Parent-path traversal** walks up the path hierarchy checking `_click_points_by_path`:
-   - `/World/Red/Collider` → not registered
-   - `/World/Red` → matched to `avatar_red_chat` entry
+   - `/World/Saga/Collider` → not registered
+   - `/World/Saga` → matched to `avatar_saga__chat` entry (`avatar_oliv` → `avatar_oliv__click` when `chatEnabled: false` — face-player only, no chat)
 6. If the entry has `"approach"` config and the player is far: walk the player first, defer actions (see § Approach before action)
 7. Otherwise `ActionHandlerService.execute_onclick()` dispatches the configured actions immediately
 
@@ -167,7 +185,7 @@ When `interactionType == "npc"` and `approach` is set:
 
 ### Adding approach to an interaction
 
-Data-driven — add `"approach": { "distanceMeters": X }` to any click-triggered entry in `interactions.json`. No code changes needed.
+Data-driven — add `"approach": { "distanceMeters": X }` to any click-triggered entry in `interactions/engine.json`. No code changes needed.
 
 ## Projectable overlay anchoring
 
@@ -178,6 +196,29 @@ For `ui.style == "speechBubble"`, the overlay anchors at the **top of the Collid
 3. Transforms `(0, 1, 0)` to world space → screen projection anchor
 
 **Range gating vs display anchor**: proximity triggers use the prim's **root transform** for distance checking. The Collider-top position is only used for screen projection after range gating passes. This ensures triggers fire at the correct distance while overlays render at the correct height.
+
+## Kit 3D click markers (`InteractionMarkerService`)
+
+In addition to web projectables (`interactivePointer`, etc.), Kit authors **3D emissive pyramids** on the session layer for clickable NPCs and icons:
+
+- **Module**: `interaction_marker_service.py` — creates `/World/InteractionMarkers/<safe_prim_path>` above each NPC Collider top; bobs on the update loop.
+- **NPC mode**: one downward pyramid per registered NPC prim (keyed by anchor path, e.g. `/World/Saga`).
+- **Icon mode**: paired top/bottom pyramids for non-coin icons; coin POIs use mode `"coin"` (spin only, no pyramid — see `poi-coins.mdc`).
+
+**Visibility events** (web → Kit via `event_handler.py`):
+
+| Event | Payload | Effect |
+|-------|---------|--------|
+| `npcMarkers.hide` | optional `primPath` | Per-prim hide when set; otherwise hide **all** markers |
+| `npcMarkers.show` | optional `primPath` | Per-prim show when set; otherwise show **all** |
+
+**Typical callers**:
+- `ChatContext.tsx` — `{ primPath }` when `avatarChatOpen` (Saga chat only today)
+- `ChatContext.tsx` — global `{}` when spatial sound opens (hide all NPC pyramids)
+- `360-video.mdc` — global hide while 360° overlay open
+- `NavTourContext.tsx` — global `npcMarkers.show` after tour teleports
+
+NPC-specific behavior (greeting-only vs chat, click router): **`interactions-avatars.mdc`** § Click indicators.
 
 ## Web-side action registry
 
@@ -193,7 +234,7 @@ interactionActions.register('door.toggle', (interactableId, payload) => { ... })
 - `useCustomEventHandler` delegates `interactionTriggered` events to this registry
 - New interaction types register handlers in `StreamOnlyWindow.tsx` via `useEffect`
 
-To add a new web-side interaction: register a handler for a new action string, then reference that action in `interactions.json` behaviors.
+To add a new web-side interaction: register a handler for a new action string, then reference that action in `interactions/engine.json` behaviors.
 
 ## UI styles (InteractionBoxesOverlay)
 
@@ -225,11 +266,11 @@ Both behaviors are driven by the `autoMoveActive` prop on `InteractionBoxesOverl
 onAction={(action, payload) => interactionActions.dispatch('overlay', action, payload)}
 ```
 
-Styles that use `onAction` read `ui.action` and `ui.actionPayload` from the interaction config and pass them to `onAction` when the user clicks. This allows data-driven action dispatch from projectable overlays without separate click entries in `interactions.json`.
+Styles that use `onAction` read `ui.action` and `ui.actionPayload` from the interaction config and pass them to `onAction` when the user clicks. This allows data-driven action dispatch from projectable overlays without separate click entries in `interactions/engine.json`.
 
 ## Key files
 
-The extension uses a **thin** `extension.py` (`IExt` entrypoint only: `on_startup` / `on_shutdown`, event-name constants, service wiring). Behaviour lives under **`services/kit_services/`** (mirrors the pattern in `younite.navmesh_route_extension`). All `interactions.json` loading and types live in the **`config_loader/`** subpackage only (`import` from `younite.interactions_extension.services.kit_services.config_loader`, e.g. `from .services.kit_services.config_loader import ConfigLoader, LoadedConfig`). Events 2.0 wiring and frame updates use **handler base classes** in **`extension_handlers/`** (`_ConfigHandler`, `_InteractionEventHandler`, `_UpdateHandler` — merged into `InteractionsExtension` via multiple inheritance). There is no `config_loader` at the package root.
+The extension uses a **thin** `extension.py` (`IExt` entrypoint only: `on_startup` / `on_shutdown`, event-name constants, service wiring). Behaviour lives under **`services/kit_services/`** (mirrors the pattern in `younite.navmesh_route_extension`). All `interactions/engine.json` loading and types live in the **`config_loader/`** subpackage only. Session-layer USD authoring is split into `session_*_authoring.py` modules behind the **`session_authoring.py` facade** (import `session_authoring as sess` from `loader.py` / `coins_loader.py` — do not import submodules from call sites unless adding new authoring). Events 2.0 wiring and frame updates use **handler base classes** in **`extension_handlers/`**.
 
 ### Package layout (`younite.interactions_extension/`)
 
@@ -258,7 +299,14 @@ younite/interactions_extension/
             ├── types.py                # LoadedConfig, SpatialTriggerSpec, BoundsType
             ├── constants.py            # NPC kit-only keys, media/caption extensions, env fallbacks
             ├── expansion.py            # expand_npc_entry, expand_icon_entry, npc_config_for_web
-            ├── session_authoring.py    # payload + Collider attach, NPC PlayerSpawnPoint child
+            ├── session_authoring.py        # facade — re-exports public attach/spawn API
+            ├── session_collider.py         # invisible pick collider + generic payload attach
+            ├── session_icon_authoring.py   # CMS placement + icon-group payloads
+            ├── session_coin_authoring.py   # POI coin CoinModel + NavMesh exclude
+            ├── session_npc_authoring.py    # NPC payload mount + attach_npc_payload
+            ├── session_spawn_authoring.py  # PlayerSpawnPoint_* + tutorial_spawnpoint
+            ├── tutorial_spawn_config.py  # nav-tour guide spawn poses (engine-side)
+            ├── session_navmesh_exclude.py  # shared NavMeshExcludeAPI helpers
             └── loader.py               # ConfigLoader, maybe_reload, _parse, iconGroup fan-out
 ```
 
@@ -268,15 +316,25 @@ younite/interactions_extension/
 |------|------|
 | `extension.py` | Constructs services, registers outbound events, calls `_subscribe_events`, `_subscribe_stage_events`, `_start_update_loop` |
 | `extension_handlers/*.py` | Config apply + web sync, Carb/stage event handlers, per-frame update (base classes for `InteractionsExtension`) |
-| `config_loader/*` | Single source for `interactions.json`: discovery, expansion, session-layer USD side-effects |
+| `config_loader/*` | Single source for `interactions/engine.json`: discovery, expansion, session-layer USD side-effects (`session_authoring.py` facade + `session_*_authoring.py` modules, `tutorial_spawn_config.py` for nav-tour poses) |
 | `usd_helpers.py` | Stateless USD helpers — `resolve_prim_position`, `resolve_prim_bounds`, `resolve_prim_top`, `resolve_prim_path_from_config`, `get_stage_meters_per_unit`, `stage_has_world_children`, `find_xforms_by_glob` |
 | `services/kit_services/*.py` | Same classes as pre-refactor (`RotationService`, `ClickRouter`, `SpatialTriggerService`, `ApproachService`, `ProjectionService`, `ActionHandlerService`, `InteractionMarkerService`, `NearestEntityTracker`, `ProjectablesLoop`); paths now live under `services/kit_services/` |
+
+### Nearest-entity proximity (`NearestEntityTracker`)
+
+Shared by NPC greeting bubble (`npcNearestUpdate`) and icon bubble (`iconNearestUpdate`). Dispatches only on **nearest-id change** during normal `update()`; `refresh_dispatch()` forces a push (used when the web connects or the player was already inside a zone at startup).
+
+**Update loop gate (`update_handler._on_update`):** rotation, markers, approach, then **NPC + icon proximity**, then early return when `auto_move_active && !preserveOverlays` (skips spatial triggers + projectables only). Proximity must stay live during auto-move so leave-zone clears mid-walk.
+
+**Resync:** `_sync_proximity_after_world_ready()` after config apply; subscribed on `scene.loaded`, `younite.player.ready`, `ui.ready`, `npcProximityRefreshRequest`. Player location via lazy-bound `PlayerLocationService`.
+
+Details: `interactions-avatars.mdc` § Nearest-NPC proximity lifecycle; onboarding phase 2: `onboarding-nav-tour.mdc`.
 
 ### Config + web
 
 | File | Purpose |
 |------|---------|
-| `source/data/interactions.json` | Interaction point definitions (hot-reloaded) |
+| `source/data/interactions/engine.json` | Interaction point definitions + optional root `navTour` (hot-reloaded) |
 | `InteractionBoxesOverlay.tsx` + `.css` | Projectable overlay rendering |
 | `useInteractionActions.ts` | Web-side pluggable action registry |
 | `useCustomEventHandler.ts` | Routes `interactionTriggered` events to action registry |

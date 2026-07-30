@@ -24,7 +24,9 @@ SPAWN_POINT_LABELS: Dict[str, str] = {
     "PlayerSpawnPoint_Foyer": "Foyer",
     "PlayerSpawnPoint_Arena": "Arena",
     "PlayerSpawnPoint_Start": "Start",
-    "PlayerSpawnPoint_Red": "Red",
+    "PlayerSpawnPoint_Saga": "Saga",
+    "PlayerSpawnPoint_Oliv": "Oliv",
+    "PlayerSpawnPoint_Vera": "Vera",
 }
 
 SPAWN_PREFIX = "PlayerSpawnPoint_"

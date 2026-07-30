@@ -1,0 +1,147 @@
+---
+description: Accessible keyboard pointer on the stream — virtual cursor, arrow-key move, Enter/Space pick, Ctrl/L look mode; WCAG alternative to tap + swipe. Dev-only today; CU rollout via cu-ui-prefs TBD. Read when working on keyboard stream interaction, 2.1.1/2.5.1, or dispatchStreamPickAtNdc.
+globs:
+  - "**/AccessibleStreamPointerOverlay*"
+  - "**/streamPickAtNdc*"
+  - "**/useRemoteVideoPointerGestures*"
+  - "**/overlayUtils*"
+status: dev-spike
+---
+
+# Accessible stream pointer (keyboard pointer mode)
+
+## Overview
+
+WCAG-oriented **keyboard alternative** to the default stream interaction model:
+
+| Default (pointer) | Keyboard pointer mode |
+|-------------------|------------------------|
+| Tap / click on `#remote-video` | **Enter** or **Space** at virtual cursor |
+| Swipe / drag to look | **Ctrl + arrows** or **L** look mode + arrows |
+| NavMesh walk via `pointClick` pick | Same — no PhysX / WASD |
+
+Reuses the **existing Kit messages** (`younite.pick.request`, `touchLookDelta`, `touchLookEnd`). No new backend extension required for v1.
+
+**Status:** dev-only toggle (Navigation submenu). CU settings integration planned (`cu-ui-prefs.mdc`).
+
+**WCAG criteria addressed:** 2.1.1 Keyboard, 2.5.1 Pointer gestures, 2.5.7 Dragging movements (look-drag replaced by stepped deltas).
+
+See also `wcag-accessibility.mdc` §2.1.1 and `touch-look.mdc` for drag-look pipeline details.
+
+## Pipeline
+
+```
+Dev toggle ON (forces movementMode: pointClick)
+  → AccessibleStreamPointerOverlay mounts over #remote-video
+  → useRemoteVideoPointerGestures detached (pointerGesturesDisabled)
+  → User focuses overlay (role="application", tabIndex={0})
+    → Arrow keys: move virtual cursor (clamp to object-fit: cover content rect)
+    → Enter / Space: clientPointToNdc → dispatchStreamPickAtNdc → younite.pick.request
+    → Ctrl + arrows OR L-latched look mode: touchLookDelta per key repeat
+    → Ctrl release or L off: touchLookEnd (when appropriate)
+```
+
+### Pick path (shared with mouse/tap)
+
+`dispatchStreamPickAtNdc()` in `streamPickAtNdc.ts` centralizes intent routing — marker, incident, camera placement, OSM navigate, bird-eye pin, USD edit, copy-location probe, nav-tour interact gate, and default `pointClick`. **Any change to tap behavior must update this helper** (and `useRemoteVideoPointerGestures.ts` already delegates to it).
+
+NDC math lives in `overlays/overlayUtils.ts`:
+
+- `computeVideoContentRect` — object-fit: cover overflow rect
+- `clampClientPointToContentRect` — keep cursor on visible video
+- `clientPointToNdc` — map client coords to −1…1 NDC
+
+### Look path (shared with drag)
+
+Same messages as `useRemoteVideoPointerGestures.ts` → `touch_look_handler.py`. Respects:
+
+- `invertTouchLook` (dev Navigation → Touch Look Direction)
+- `activeFixedCamera` — placed cams use `placedCameraRotate` instead of `touchLookDelta`
+- Nav tour gates (`navTourStep === 'move' | 'interact'` blocks look; `'look'` notifies tour callbacks)
+
+**Bird-eye:** look arrows send `touchLookDelta` (pan via `tick_bird_eye_pan`). Map **yaw twist** (right-drag in pointer gestures) uses `birdEyeYawDelta` — **not** wired in keyboard mode v1. See `bird-eye-map-controls.mdc`.
+
+## Controls
+
+| Input | Action |
+|-------|--------|
+| **Arrow keys** | Move virtual cursor (12 px/step; 8 px with `prefers-reduced-motion`) |
+| **Enter** / **Space** | Activate pick at cursor |
+| **Hold Ctrl** + arrows | Look (10 px delta/step; 6 px reduced motion); **Ctrl release** → `touchLookEnd` |
+| **L** | Toggle latched look mode (arrows look until **L** again); toggling off → `touchLookEnd` |
+| **Tab** | Focus enters/exits the overlay like any focusable control |
+
+On-screen hint bar (bottom-left) + `aria-live="polite"` status for mode changes. Full instructions in `accessibleStreamPointer.instructions` (i18n).
+
+## State & wiring
+
+| Piece | Location |
+|-------|----------|
+| Feature flag | `useControlHandlers.ts` → `accessibleStreamPointerEnabled`, `handleAccessibleStreamPointerToggle` |
+| Dev toggle UI | `features/dev/controls/submenus/NavigationSubmenu.tsx` |
+| Quick status pill | `features/dev/controls/submenus/QuickStatus.tsx` |
+| Context surface | `ControlContext` (`useControlHandlers` return value) |
+| Stream mount | `AppStreamConnected.tsx` → `accessibleStreamPointerEnabled` prop |
+| Overlay render | `AppStreamCore.tsx` — only when `!isViewer && !immersiveMediaOverlayOpen` |
+| Gesture suppression | `useRemoteVideoPointerGestures` → `pointerGesturesDisabled: accessibleStreamPointerEnabled` |
+
+### Enabling / disabling rules
+
+- Toggle **ON** forces `controlMode: 'pointClick'` and sends `navigationStateSet { movementMode: 'pointClick', … }`.
+- Switching control mode to **WASD** or **joystick** auto-disables keyboard pointer.
+- Immersive overlays (`spatialSound`, `video360`, videobook, video player) suppress overlay render; pointer gestures on video follow `immersiveMediaOverlayOpen` as before.
+
+## Key files
+
+| File | Role |
+|------|------|
+| `streaming/overlays/accessibleStreamPointer/AccessibleStreamPointerOverlay.tsx` | Focusable overlay, cursor, keyboard handler |
+| `streaming/overlays/accessibleStreamPointer/AccessibleStreamPointerOverlay.css` | Cursor glyph, focus ring, hint bar |
+| `streaming/streamPickAtNdc.ts` | Shared pick-intent dispatch |
+| `streaming/overlays/overlayUtils.ts` | Content rect + NDC helpers |
+| `streaming/useRemoteVideoPointerGestures.ts` | Tap/drag gestures; delegates pick to `dispatchStreamPickAtNdc` |
+| `streaming/AppStreamCore.tsx` | Mounts overlay; passes pick context |
+| `streaming/AppStreamConnected.tsx` | Wires `ctrl.accessibleStreamPointerEnabled` |
+| `streaming/hooks/useControlHandlers.ts` | State + toggle + pointClick enforcement |
+| `i18n/locales/*.json` → `accessibleStreamPointer.*` | Aria label, hints, status strings (EN/SV/FR/ES) |
+
+## i18n keys
+
+Namespace `accessibleStreamPointer`:
+
+- `ariaLabel` — `role="application"` label on overlay
+- `instructions` — `.sr-only` long description (`aria-describedby`)
+- `hintCursorMode` / `hintLookMode` — visible bottom hint
+- `enabled`, `lookModeOn`, `pickSent` — live region status fragments
+
+## CU rollout (not implemented)
+
+Planned integration points:
+
+1. **Settings toggle** in CU (not dev Navigation) — persist via `cu-ui-prefs.mdc` blob.
+2. **Tab order** — document how users reach the stream control vs panels (`wcag-accessibility.mdc` §2.4.3).
+3. **Help copy** — link from onboarding or settings; do not rely on dev-menu hint text.
+4. **Label in Name** — visible toggle label must match spoken name (2.5.3).
+
+Do **not** expose WASD/joystick as the WCAG alternative — PhysX movement bypasses NavMesh point-click (`cct-movement.mdc`).
+
+## Assistive technology notes
+
+| AT | Fit |
+|----|-----|
+| Keyboard-only users | Primary audience — mode is the product |
+| Switch access | Good if cursor step + activate are separate (Enter) |
+| OS Mouse Keys | Controls system cursor; may click stream without this mode |
+| Screen readers | Do not drive 3D viewports; rely on this keyboard mode + HTML panels (seat list, venue map, etc.) |
+| Voice control | Targets OS mouse; in-app virtual cursor does not move unless OS pointer moves |
+
+Complementary bypasses: bird-eye pins, venue map, POI/seat lists (`wcag-accessibility.mdc`).
+
+## Related topics
+
+- Pick routing → `interactions.mdc`, `younite.picking_extension`
+- Touch look / coast → `touch-look.mdc`
+- Point-click NavMesh auto-move → `interactions.mdc`, `cct-movement.mdc`
+- Resolution / NDC mapping → `resolution-streaming.mdc`
+- CU prefs (future) → `cu-ui-prefs.mdc`
+- WCAG checklist → `wcag-accessibility.mdc`

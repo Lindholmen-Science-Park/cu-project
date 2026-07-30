@@ -17,10 +17,10 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const onMarkerPlacementToggle = ctrl.handleMarkerPlacementToggle;
     const incidentPlacementEnabled = ctrl.incidentPlacementEnabled;
     const onIncidentPlacementToggle = ctrl.handleIncidentPlacementToggle;
-    const poiMarkersVisible = ctrl.poiMarkersVisible;
-    const onPoiMarkersToggle = ctrl.handlePoiMarkersToggle;
     const usdEditMode = ctrl.usdEditMode;
     const onUsdEditToggle = ctrl.handleUsdEditToggle;
+    const copyLocationCoordinatesMode = ctrl.copyLocationCoordinatesMode;
+    const onCopyLocationCoordinatesToggle = ctrl.handleCopyLocationCoordinatesToggle;
     const mediaAdminOpen = ctrl.mediaAdminOpen;
     const setMediaAdminOpen = ctrl.setMediaAdminOpen;
     const cameraDepthStatus = env.cameraDepthStatus;
@@ -69,15 +69,17 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                         <div className="controls-button-icon">{incidentPlacementEnabled ? '⚠️' : '🚧'}</div><span>{incidentPlacementEnabled ? 'Disable incidents' : 'Create incident'}</span>
                     </button>
                 )}
-                <button className={`controls-menu-button ${poiMarkersVisible ? 'active' : ''}`} onClick={() => { onPoiMarkersToggle(); closeMenu(); }}>
-                    <div className="controls-button-icon">{poiMarkersVisible ? '🗺️' : '🚫'}</div><span>{poiMarkersVisible ? 'Hide POI Markers' : 'Show POI Markers'}</span>
-                </button>
                 <button className={`controls-menu-button ${isChatOpen ? 'active' : ''}`} onClick={() => { try { window.dispatchEvent(new CustomEvent('toggleChat')); } catch {} setIsChatOpen(prev => !prev); closeMenu(); }}>
                     <div className="controls-button-icon">💬</div><span>{isChatOpen ? 'Close AI Chat' : 'Open AI Chat'}</span>
                 </button>
                 {onUsdEditToggle && (
                     <button className={`controls-menu-button ${usdEditMode ? 'active' : ''}`} onClick={() => { onUsdEditToggle(); closeMenu(); }}>
                         <div className="controls-button-icon">{usdEditMode ? '🔴' : '🔵'}</div><span>{usdEditMode ? 'Exit USD Edit' : 'USD Editing'}</span>
+                    </button>
+                )}
+                {onCopyLocationCoordinatesToggle && (
+                    <button className={`controls-menu-button ${copyLocationCoordinatesMode ? 'active' : ''}`} onClick={() => { onCopyLocationCoordinatesToggle(); closeMenu(); }}>
+                        <div className="controls-button-icon">{copyLocationCoordinatesMode ? '📌' : '📋'}</div><span>{copyLocationCoordinatesMode ? 'Exit' : 'Copy location coordinates'}</span>
                     </button>
                 )}
                 {setMediaAdminOpen && (
@@ -133,6 +135,81 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 </button>
             </div>
             <p className="controls-menu-hint">Snapshot: instant stream frame. Rendered: full GPU quality from Kit.</p>
+
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Saga animations (dev)</h4>
+            <div className="controls-menu-buttons">
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devAvatarAnimationPlay', {
+                            avatarId: 'saga',
+                            clipId: 'idle',
+                            loop: true,
+                        });
+                    }}
+                >
+                    <div className="controls-button-icon">🧍</div>
+                    <span>Idle (loop)</span>
+                </button>
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devAvatarAnimationPlay', {
+                            avatarId: 'saga',
+                            clipId: 'waving',
+                            loop: true,
+                        });
+                    }}
+                >
+                    <div className="controls-button-icon">👋</div>
+                    <span>Wave (loop)</span>
+                </button>
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devAvatarAnimationPlay', {
+                            avatarId: 'saga',
+                            clipId: 'looking',
+                            loop: true,
+                        });
+                    }}
+                >
+                    <div className="controls-button-icon">👀</div>
+                    <span>Looking (loop)</span>
+                </button>
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devAvatarAnimationPlay', {
+                            avatarId: 'saga',
+                            clipId: 'waving',
+                            loop: false,
+                        });
+                    }}
+                >
+                    <div className="controls-button-icon">🤚</div>
+                    <span>Wave once → idle</span>
+                </button>
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devAvatarAnimationPlay', {
+                            avatarId: 'saga',
+                            clipId: 'static',
+                            loop: false,
+                        });
+                    }}
+                >
+                    <div className="controls-button-icon">🛑</div>
+                    <span>Static idle</span>
+                </button>
+            </div>
+            <p className="controls-menu-hint">Production: idle then wave ×5 when far; idle loop in greeting range (4 m). Dev buttons override until clip ends.</p>
 
             {onCameraDepthCapture && (<>
                 <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Depth Capture</h4>

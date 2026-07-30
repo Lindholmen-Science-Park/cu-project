@@ -1,5 +1,6 @@
 ---
 description: Dual-mode NavMesh cache — walking + wheelchair meshes baked side-by-side, instant mode switch via cached INavMesh handles, navmesh_override threading, orchestrator fan-out. Read when working on mode switching, multi-mesh caching, or any feature that queries a NavMesh.
+status: stable
 ---
 
 # Dual-mode NavMesh (walking + wheelchair)

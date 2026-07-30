@@ -190,8 +190,216 @@ class GeoCoordinateService:
 
             _observe("younite.geo.latlonToUsd", self._on_latlon_to_usd)
             _observe("younite.geo.usdToLatlon", self._on_usd_to_latlon)
+            # Web client uses short event names (livestream messaging).
+            _observe("latlonToUsd", self._on_latlon_to_usd)
+            _observe("usdToLatlon", self._on_usd_to_latlon)
+            _observe("primWorldPosition", self._on_prim_world_position)
+            _observe("poiSpawnPosition", self._on_poi_spawn_position)
+            _observe("sceneGroundSnap", self._on_scene_ground_snap)
+            _observe("younite.geo.crsToUsd", self._on_crs_to_usd)
+            _observe("crsToUsd", self._on_crs_to_usd)
         except Exception as e:
             print(f"[geo] event registration failed: {e}")
+
+    @staticmethod
+    def _snap_scene_xyz(x: float, y: float, z: float) -> Tuple[float, float, float]:
+        """Navmesh ground snap for geo / bird-eye ad-hoc pin coords — not indoor POI prims."""
+        from .geo_teleport_transform import snap_geo_scene_position_to_ground
+
+        return snap_geo_scene_position_to_ground(float(x), float(y), float(z), quiet=True)
+
+    @staticmethod
+    def resolve_pin_teleport_xyz(
+        x: float, y: float, z: float, *, snap_to_ground: bool
+    ) -> Tuple[float, float, float]:
+        """World coords for ``pinTeleport`` — snap only when the web client opts in."""
+        if not snap_to_ground:
+            return float(x), float(y), float(z)
+        return GeoCoordinateService._snap_scene_xyz(x, y, z)
+
+    @staticmethod
+    def _dispatch_geo_results(event_names: tuple, response: dict) -> None:
+        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+        for name in event_names:
+            dispatch_to_events2(name, response)
+
+    def _resolve_prim_path(self, stage, payload: dict) -> str:
+        prim_path = str(payload.get("primPath") or payload.get("prim_path") or "").strip()
+        if prim_path:
+            return prim_path
+        leaf = str(payload.get("xformId") or payload.get("xform_id") or "").strip()
+        if not leaf:
+            return ""
+        direct = f"/World/{leaf}"
+        prim = stage.GetPrimAtPath(direct)
+        if prim and prim.IsValid():
+            return direct
+        from pxr import Usd, UsdGeom
+
+        world = stage.GetPrimAtPath("/World")
+        if not (world and world.IsValid()):
+            return ""
+        for p in Usd.PrimRange(world):
+            if not p.IsValid() or p.GetName() != leaf:
+                continue
+            if p.IsA(UsdGeom.Xform):
+                return str(p.GetPath())
+        return ""
+
+    def _on_prim_world_position(self, event):
+        request_id = ""
+        try:
+            from younite.messaging_core_extension.message_utils import normalize_event_payload
+            import omni.usd
+            from pxr import Usd, UsdGeom
+
+            payload = normalize_event_payload(getattr(event, "payload", None) or {})
+            request_id = str(payload.get("requestId") or "")
+            print(
+                f"[geo][primWorldPosition] start requestId={request_id!r} "
+                f"primPath={payload.get('primPath')!r} xformId={payload.get('xformId')!r}"
+            )
+            stage = omni.usd.get_context().get_stage()
+            response: dict = {"requestId": request_id}
+            if not stage:
+                response.update({"success": False, "error": "no stage"})
+                self._dispatch_geo_results(("primWorldPositionResult",), response)
+                return
+            prim_path = self._resolve_prim_path(stage, payload)
+            if not prim_path:
+                response.update({"success": False, "error": "prim not specified"})
+                self._dispatch_geo_results(("primWorldPositionResult",), response)
+                return
+            prim = stage.GetPrimAtPath(prim_path)
+            if not prim or not prim.IsValid():
+                response.update(
+                    {"success": False, "error": "prim not found", "primPath": prim_path}
+                )
+                self._dispatch_geo_results(("primWorldPositionResult",), response)
+                return
+            xformable = UsdGeom.Xformable(prim)
+            if not xformable:
+                response.update(
+                    {"success": False, "error": "not xformable", "primPath": prim_path}
+                )
+                self._dispatch_geo_results(("primWorldPositionResult",), response)
+                return
+            mat = xformable.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+            t = mat.ExtractTranslation()
+            response.update(
+                {
+                    "success": True,
+                    "primPath": prim_path,
+                    "x": float(t[0]),
+                    "y": float(t[1]),
+                    "z": float(t[2]),
+                }
+            )
+            self._dispatch_geo_results(("primWorldPositionResult",), response)
+            print(
+                f"[geo][primWorldPosition] done requestId={request_id!r} success={response.get('success')} "
+                f"primPath={response.get('primPath')!r}"
+            )
+        except Exception as e:
+            print(f"[geo][primWorldPosition] error requestId={request_id!r}: {e}")
+            self._dispatch_geo_results(
+                ("primWorldPositionResult",),
+                {"requestId": request_id, "success": False, "error": str(e)},
+            )
+
+    def _on_poi_spawn_position(self, event):
+        """Walkable spawn pose for a POI prim — same as ``poiTeleport`` (not coin Xform height)."""
+        request_id = ""
+        try:
+            from younite.messaging_core_extension.message_utils import normalize_event_payload
+            import omni.usd
+
+            payload = normalize_event_payload(getattr(event, "payload", None) or {})
+            request_id = str(payload.get("requestId") or "")
+            stage = omni.usd.get_context().get_stage()
+            response: dict = {"requestId": request_id}
+            if not stage:
+                response.update({"success": False, "error": "no stage"})
+                self._dispatch_geo_results(("poiSpawnPositionResult",), response)
+                return
+            prim_path = self._resolve_prim_path(stage, payload)
+            if not prim_path:
+                response.update({"success": False, "error": "prim not specified"})
+                self._dispatch_geo_results(("poiSpawnPositionResult",), response)
+                return
+            prim = stage.GetPrimAtPath(prim_path)
+            if not prim or not prim.IsValid():
+                response.update(
+                    {"success": False, "error": "prim not found", "primPath": prim_path}
+                )
+                self._dispatch_geo_results(("poiSpawnPositionResult",), response)
+                return
+            from younite.usd_viewer_stage_core_extension.teleport_registry import get_teleport_service
+
+            tp = get_teleport_service()
+            if not tp:
+                response.update({"success": False, "error": "TeleportService not available"})
+                self._dispatch_geo_results(("poiSpawnPositionResult",), response)
+                return
+            spawn_translate, _, _ = tp._read_spawn_point_transform(prim)
+            # Match poiTeleport — authored POI height, not geo ground snap (see poi_routes.py).
+            response.update(
+                {
+                    "success": True,
+                    "primPath": prim_path,
+                    "x": float(spawn_translate[0]),
+                    "y": float(spawn_translate[1]),
+                    "z": float(spawn_translate[2]),
+                }
+            )
+            self._dispatch_geo_results(("poiSpawnPositionResult",), response)
+        except Exception as e:
+            print(f"[geo][poiSpawnPosition] error requestId={request_id!r}: {e}")
+            self._dispatch_geo_results(
+                ("poiSpawnPositionResult",),
+                {"requestId": request_id, "success": False, "error": str(e)},
+            )
+
+    def _on_scene_ground_snap(self, event):
+        """Explicit RPC: snap arbitrary scene XYZ to walkable navmesh (geo tooling — not CU bookmarks)."""
+        request_id = ""
+        try:
+            from younite.messaging_core_extension.message_utils import normalize_event_payload
+
+            payload = normalize_event_payload(getattr(event, "payload", None) or {})
+            request_id = str(payload.get("requestId") or "")
+            print(f"[geo][sceneGroundSnap] start requestId={request_id!r}")
+            try:
+                x = float(payload.get("x"))
+                y = float(payload.get("y"))
+                z = float(payload.get("z"))
+            except (TypeError, ValueError):
+                self._dispatch_geo_results(
+                    (
+                        "sceneGroundSnapResult",
+                    ),
+                    {"requestId": request_id, "success": False, "error": "invalid coordinates"},
+                )
+                return
+            sx, sy, sz = self._snap_scene_xyz(x, y, z)
+            self._dispatch_geo_results(
+                ("sceneGroundSnapResult",),
+                {
+                    "requestId": request_id,
+                    "success": True,
+                    "x": sx,
+                    "y": sy,
+                    "z": sz,
+                },
+            )
+            print(f"[geo][sceneGroundSnap] done requestId={request_id!r} success=True")
+        except Exception as e:
+            print(f"[geo][sceneGroundSnap] error requestId={request_id!r}: {e}")
+            self._dispatch_geo_results(
+                ("sceneGroundSnapResult",),
+                {"requestId": request_id, "success": False, "error": str(e)},
+            )
 
     def _on_latlon_to_usd(self, event):
         try:
@@ -209,11 +417,14 @@ class GeoCoordinateService:
                 response.update({"usd": {"x": result[0], "y": result[1], "z": result[2]}, "success": True})
             else:
                 response.update({"success": False, "error": "georeference not ready"})
-            dispatch_to_events2("younite.geo.latlonToUsdResult", response)
+            self._dispatch_geo_results(
+                ("younite.geo.latlonToUsdResult", "latlonToUsdResult"), response
+            )
         except Exception as e:
             print(f"[geo] latlonToUsd error: {e}")
 
     def _on_usd_to_latlon(self, event):
+        request_id = ""
         try:
             from younite.messaging_core_extension.message_utils import (
                 normalize_event_payload, dispatch_to_events2,
@@ -223,12 +434,58 @@ class GeoCoordinateService:
             y = float(payload.get("y") or 0.0)
             z = float(payload.get("z") or 0.0)
             request_id = str(payload.get("requestId") or "")
+            print(f"[geo][usdToLatlon] start requestId={request_id!r} ready={self._ready}")
             result = self.usd_to_latlon(x, y, z)
             response = {"requestId": request_id, "usd": {"x": x, "y": y, "z": z}}
             if result:
                 response.update({"lat": result[0], "lon": result[1], "height": result[2], "success": True})
             else:
                 response.update({"success": False, "error": "georeference not ready"})
-            dispatch_to_events2("younite.geo.usdToLatlonResult", response)
+            self._dispatch_geo_results(
+                ("younite.geo.usdToLatlonResult", "usdToLatlonResult"), response
+            )
+            print(
+                f"[geo][usdToLatlon] done requestId={request_id!r} success={response.get('success')}"
+            )
         except Exception as e:
-            print(f"[geo] usdToLatlon error: {e}")
+            print(f"[geo][usdToLatlon] error requestId={request_id!r}: {e}")
+            self._dispatch_geo_results(
+                ("younite.geo.usdToLatlonResult", "usdToLatlonResult"),
+                {"requestId": request_id, "success": False, "error": str(e)},
+            )
+
+    def _on_crs_to_usd(self, event):
+        """Convert ``geo`` block (any supported CRS) → tile-local + WGS84 + USD world."""
+        request_id = ""
+        try:
+            from younite.messaging_core_extension.message_utils import normalize_event_payload
+            from .crs_coordinate_service import convert_geo_payload_to_results, read_stage_meters_per_unit
+
+            payload = normalize_event_payload(getattr(event, "payload", None) or {})
+            request_id = str(payload.get("requestId") or "")
+            geo = payload.get("geo")
+            if not isinstance(geo, dict):
+                for key in ("crs", "coordinates", "x", "y"):
+                    if key in payload:
+                        geo = payload
+                        break
+            if not isinstance(geo, dict):
+                self._dispatch_geo_results(
+                    ("younite.geo.crsToUsdResult", "crsToUsdResult"),
+                    {"requestId": request_id, "success": False, "error": "geo block required"},
+                )
+                return
+            mpu = read_stage_meters_per_unit()
+            result = convert_geo_payload_to_results(
+                geo, include_runtime_usd=True, meters_per_unit=mpu
+            )
+            result["requestId"] = request_id
+            self._dispatch_geo_results(
+                ("younite.geo.crsToUsdResult", "crsToUsdResult"), result
+            )
+        except Exception as e:
+            print(f"[geo][crsToUsd] error requestId={request_id!r}: {e}")
+            self._dispatch_geo_results(
+                ("younite.geo.crsToUsdResult", "crsToUsdResult"),
+                {"requestId": request_id, "success": False, "error": str(e)},
+            )

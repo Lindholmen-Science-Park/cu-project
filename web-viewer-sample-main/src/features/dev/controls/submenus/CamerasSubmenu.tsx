@@ -18,8 +18,12 @@ const CamerasSubmenu: React.FC<Props> = ({ onCameraChange: onCameraChangeProp, c
     const onRemovePlacedCamera = env.handleRemovePlacedCamera;
     const cameraPlacementEnabled = ctrl.cameraPlacementEnabled;
     const onCameraPlacementToggle = ctrl.handleCameraPlacementToggle;
-    const cameraDataHeatmapActive = env.cameraDataHeatmapActive;
+    const crowdDensityActive = env.crowdDensityActive;
+    const heatmapVizActive = env.heatmapVizActive;
+    const cameraDataPlayback = env.cameraDataPlayback;
+    const onCrowdDensityToggle = env.handleCrowdDensityToggle;
     const onCameraDataHeatmapToggle = env.handleCameraDataHeatmapToggle;
+    const onCameraDataPlaybackChange = env.handleCameraDataPlaybackChange;
     const cameraDataTrackerActive = env.cameraDataTrackerActive;
     const onCameraDataTrackerToggle = env.handleCameraDataTrackerToggle;
     const cameraAreaCubesVisible = env.cameraAreaCubesVisible;
@@ -107,9 +111,55 @@ const CamerasSubmenu: React.FC<Props> = ({ onCameraChange: onCameraChangeProp, c
 
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Data Visualization</h4>
             <div className="control-mode-toggle">
-                <button className={`control-mode-btn ${cameraDataHeatmapActive ? 'active' : ''}`} onClick={() => onCameraDataHeatmapToggle()}>Heatmap</button>
+                <button
+                    className={`control-mode-btn ${crowdDensityActive ? 'active' : ''}`}
+                    onClick={() => onCrowdDensityToggle()}
+                >
+                    Crowd density
+                </button>
+                <button className={`control-mode-btn ${heatmapVizActive ? 'active' : ''}`} onClick={() => onCameraDataHeatmapToggle()}>Heatmap</button>
                 <button className={`control-mode-btn ${cameraDataTrackerActive ? 'active' : ''}`} onClick={() => onCameraDataTrackerToggle()}>Sphere Tracker</button>
             </div>
+            <p className="controls-menu-hint">In-world overlay from Main Exit sensor data. Works in first-person or bird&apos;s-eye — Scene Camera can stay Off.</p>
+            {crowdDensityActive && (
+                <>
+                    <p className="controls-menu-hint" style={{ marginTop: 6 }}>Timeline scrubber — use Show all for the full clip.</p>
+                    <p className="controls-menu-hint" style={{ marginTop: 6 }}>Playback</p>
+                    <div className="control-mode-toggle">
+                        <button
+                            className={`control-mode-btn ${cameraDataPlayback === 'loop' ? 'active' : ''}`}
+                            onClick={() => onCameraDataPlaybackChange('loop')}
+                        >
+                            Live loop
+                        </button>
+                        <button
+                            className={`control-mode-btn ${cameraDataPlayback === 'timeline' ? 'active' : ''}`}
+                            onClick={() => onCameraDataPlaybackChange('timeline')}
+                        >
+                            Timeline
+                        </button>
+                    </div>
+                </>
+            )}
+            {heatmapVizActive && (
+                <>
+                    <p className="controls-menu-hint" style={{ marginTop: 6 }}>Playback</p>
+                    <div className="control-mode-toggle">
+                        <button
+                            className={`control-mode-btn ${cameraDataPlayback === 'loop' ? 'active' : ''}`}
+                            onClick={() => onCameraDataPlaybackChange('loop')}
+                        >
+                            Live loop
+                        </button>
+                        <button
+                            className={`control-mode-btn ${cameraDataPlayback === 'timeline' ? 'active' : ''}`}
+                            onClick={() => onCameraDataPlaybackChange('timeline')}
+                        >
+                            Timeline
+                        </button>
+                    </div>
+                </>
+            )}
 
             {onCameraAreaCubesToggle && (<>
                 <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Coverage</h4>

@@ -69,4 +69,12 @@ class ShortcutPlan:
     total_cost_cm: float
 
 
+@dataclass
+class ShortcutChainPlan:
+    """Up to two shortcut hops (ring join + optional branch lift)."""
+
+    hops: List[ShortcutPlan]
+    total_cost_cm: float
+
+
 WalkLenFn = Callable[[Vec3, Vec3], Optional[float]]

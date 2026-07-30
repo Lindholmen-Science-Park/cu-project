@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PoiResult } from '../types';
 import { useNavigation, useAppUI, useEnvironment } from '../contexts';
@@ -11,7 +11,19 @@ import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
 import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
 import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
 import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
+import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
+import {
+    comparePoiListResults,
+    poiListDistanceMeters,
+    poiListEstimateIsApproximate,
+    poiListRowSelectable,
+    poiListTimeSeconds,
+} from '../utils/poiListEstimate';
+import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import RouteErrorAlert from './RouteErrorAlert';
+import PoiSheetHeaderActions from '../../cu/bookmarks/PoiSheetHeaderActions';
+import type { BookmarkSaveInput } from '../../cu/bookmarks/bookmarkTypes';
 import './QuietZoneWidget.css';
 
 function formatDistanceMeters(d: number): string {
@@ -42,37 +54,43 @@ const QuietZoneWidget: React.FC = () => {
     const env = useEnvironment();
     const { t } = useTranslation();
     const isBirdEye = env.currentCamera === 'bird_eye';
+    const dialogRef = useRef<HTMLDivElement>(null);
 
     const {
         quietZoneResults: results,
+        quietZonePoiListLoading,
         activeQuietZoneRouteId: activeRouteId,
         movingToQuietZoneId: movingToId,
+        quietZoneWidgetOpen,
         quietZoneTrackingScreen,
         enterQuietZoneTrackingScreen,
         handleQuietZoneWidgetClose: onClose,
         handleQuietZoneClick: onItemClick,
+        handleQuietZoneGetDirections: onGetDirections,
         handleQuietZoneMoveStop: onMoveStop,
         handlePoiTeleport: onTeleport,
         lastQuietZoneDisplayNameRef,
     } = nav;
 
-    const [emptyResolved, setEmptyResolved] = useState(false);
+    const widgetOpen =
+        quietZoneWidgetOpen &&
+        !quietZoneTrackingScreen &&
+        !appUI.seatArrivalCelebrationVisible &&
+        !appUI.poiArrivalVisible;
+    useModalAccessibility(dialogRef, { enabled: widgetOpen });
+
     useEffect(() => {
-        if (results.length > 0) {
-            setEmptyResolved(false);
-            return;
-        }
-        const id = window.setTimeout(() => setEmptyResolved(true), 5000);
-        return () => window.clearTimeout(id);
-    }, [results.length]);
+        if (!widgetOpen) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [widgetOpen, onClose]);
 
     const sortedResults = useMemo(() => {
         const copy = [...results];
-        copy.sort((a, b) => {
-            const da = a.success ? (a.distanceMetersActual ?? a.distanceMetersBase) : Number.POSITIVE_INFINITY;
-            const db = b.success ? (b.distanceMetersActual ?? b.distanceMetersBase) : Number.POSITIVE_INFINITY;
-            return da - db;
-        });
+        copy.sort(comparePoiListResults);
         return copy;
     }, [results]);
 
@@ -82,8 +100,8 @@ const QuietZoneWidget: React.FC = () => {
     };
 
     const isMoving = !!movingToId;
-
     const quietRouteReady = nav.routeReadyByRouteId['quiet_zone_nav'] === true;
+    const quietRouteError = nav.routeErrorByRouteId['quiet_zone_nav'];
 
     const activePrimPath = useMemo(() => {
         if (!activeRouteId) return '';
@@ -112,18 +130,34 @@ const QuietZoneWidget: React.FC = () => {
             || t('search.findQuietArea')
         : t('search.findQuietArea');
 
+    const sheetBookmarkInput = useMemo((): BookmarkSaveInput | null => {
+        if (!activeResult) return null;
+        const primPath = typeof activeResult.poiRef === 'string' ? activeResult.poiRef : '';
+        const md = activeResult.metadata as Record<string, unknown> | undefined;
+        const xformId =
+            typeof md?.xform_id === 'string' ? md.xform_id : activeResult.poiId || undefined;
+        return {
+            defaultName: sheetTitle,
+            poiType: 'quiet_zone',
+            primPath: primPath || undefined,
+            xformId,
+            metadata: md,
+            displayName: typeof md?.display_name === 'string' ? md.display_name : undefined,
+        };
+    }, [activeResult, sheetTitle]);
+
     const dismissSheet = useCallback(() => {
         if (activePrimPath && activeRouteId) onItemClick(activePrimPath, activeRouteId);
     }, [activePrimPath, activeRouteId, onItemClick]);
 
-    const showSkeleton = sortedResults.length === 0 && !emptyResolved;
+    const showListLoadingOverlay = quietZonePoiListLoading;
+    const showQuietEmpty = !quietZonePoiListLoading && sortedResults.length === 0;
 
-    if (appUI.seatArrivalCelebrationVisible || appUI.poiArrivalVisible) return null;
-    if (!nav.quietZoneWidgetOpen) return null;
-    if (quietZoneTrackingScreen) return null;
+    if (!widgetOpen) return null;
 
     return (
         <div
+            ref={dialogRef}
             className={`cu-quiet-widget${activeRouteId ? ' cu-quiet-widget--sheet-open' : ''}`}
             role="dialog"
             aria-modal="true"
@@ -138,36 +172,45 @@ const QuietZoneWidget: React.FC = () => {
                 </button>
             </header>
 
-            <div className="cu-quiet-widget__scroll">
-                {showSkeleton && (
-                    <p className="cu-quiet-widget__status" aria-live="polite">
-                        {t('search.quietFinding')}
-                    </p>
-                )}
+            {quietRouteError ? (
+                <RouteErrorAlert id="cu-quiet-route-error" error={quietRouteError} />
+            ) : null}
 
-                {sortedResults.length === 0 && emptyResolved ? (
+            <div className="cu-quiet-widget__scroll">
+                {showListLoadingOverlay ? (
+                    <QuickLoadingOverlay
+                        layout="embedded"
+                        spinnerSize={140}
+                        message={t('search.quietFinding')}
+                    />
+                ) : null}
+
+                {showQuietEmpty ? (
                     <p className="cu-quiet-widget__empty">{t('search.quietEmpty')}</p>
-                ) : showSkeleton ? null : (
+                ) : (
                     <ul className="cu-quiet-widget__list">
                         {sortedResults.map((r, i) => {
                             const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
                             const key = itemKey(r, i);
                             const isActive = activeRouteId === key;
-                            const dist = r.distanceMetersActual ?? r.distanceMetersBase;
-                            const sec = r.estimatedTimeSecondsActual ?? r.estimatedTimeSecondsBase;
+                            const dist = poiListDistanceMeters(r);
+                            const sec = poiListTimeSeconds(r);
+                            const approx = poiListEstimateIsApproximate(r);
+                            const rowSelectable = poiListRowSelectable(r, primPath);
+                            const hideUnreachable = nav.navmeshMode === 'wheelchair';
+                            if (hideUnreachable && !r.success && !r.hasGraphEstimate) return null;
                             const title =
                                 resolvePoiLocalizedTitle('quiet_zone', (r.metadata || {}) as Record<string, unknown>, t)
                                 || t('search.quietAreaPlaceholder', { n: i + 1 });
-                            const hideUnreachable = nav.navmeshMode === 'wheelchair';
-                            if (hideUnreachable && !r.success) return null;
                             return (
                                 <li key={key}>
                                     <button
                                         type="button"
                                         className={`cu-quiet-card${isActive ? ' cu-quiet-card--active' : ''}`}
-                                        disabled={!r.success || !primPath}
+                                        disabled={!rowSelectable}
+                                        aria-describedby={!rowSelectable ? `cu-quiet-card-error-${key}` : undefined}
                                         onClick={() => {
-                                            if (!r.success || !primPath) return;
+                                            if (!rowSelectable) return;
                                             const displayName =
                                                 resolvePoiLocalizedTitle('quiet_zone', (r.metadata || {}) as Record<string, unknown>, t)
                                                 || t('search.quietAreaPlaceholder', { n: i + 1 });
@@ -206,21 +249,32 @@ const QuietZoneWidget: React.FC = () => {
                                         </div>
                                         <div className="cu-quiet-card__body">
                                             <div className="cu-quiet-card__title">{title}</div>
-                                            {r.success ? (
+                                            {rowSelectable ? (
                                                 <div className="cu-quiet-card__meta">
                                                     <span className="cu-quiet-card__meta-item">
                                                         <img src={demoMapPinUrl} alt="" className="cu-quiet-card__meta-icon" width={16} height={16} />
-                                                        {formatDistanceMeters(dist)}
+                                                        {approx ? `~${formatDistanceMeters(dist)}` : formatDistanceMeters(dist)}
                                                     </span>
                                                     <span className="cu-quiet-card__meta-item">
                                                         <img src={demoClockUrl} alt="" className="cu-quiet-card__meta-icon" width={16} height={16} />
                                                         {sec < 60
-                                                            ? t('search.toiletSecAway', { count: Math.max(1, Math.round(sec)) })
-                                                            : t('search.toiletMinAway', { count: Math.round(sec / 60) })}
+                                                            ? (approx
+                                                                ? `~${t('search.toiletSecAway', { count: Math.max(1, Math.round(sec)) })}`
+                                                                : t('search.toiletSecAway', { count: Math.max(1, Math.round(sec)) }))
+                                                            : (approx
+                                                                ? `~${t('search.toiletMinAway', { count: Math.max(1, Math.round(sec / 60)) })}`
+                                                                : t('search.toiletMinAway', { count: Math.round(sec / 60) }))}
                                                     </span>
                                                 </div>
                                             ) : (
-                                                <div className="cu-quiet-card__error">{r.error || t('search.toiletUnreachable')}</div>
+                                                <span
+                                                    id={`cu-quiet-card-error-${key}`}
+                                                    className="sr-only"
+                                                    role="alert"
+                                                    aria-live="assertive"
+                                                >
+                                                    {r.error || t('search.toiletUnreachable')}
+                                                </span>
                                             )}
                                         </div>
                                     </button>
@@ -245,24 +299,41 @@ const QuietZoneWidget: React.FC = () => {
                             <h2 id="cu-quiet-sheet-title" className="cu-quiet-widget__sheet-title">
                                 {sheetTitle}
                             </h2>
-                            <button
-                                type="button"
-                                className="cu-quiet-widget__sheet-close"
-                                onClick={dismissSheet}
-                                aria-label={t('people.closePanel')}
-                            >
-                                <img src={demoCloseXUrl} alt="" className="cu-quiet-widget__sheet-close-img" width={23} height={23} />
-                            </button>
+                            {sheetBookmarkInput ? (
+                                <PoiSheetHeaderActions
+                                    bookmarkInput={sheetBookmarkInput}
+                                    onClose={dismissSheet}
+                                    closeAriaLabel={t('people.closePanel')}
+                                />
+                            ) : (
+                                <button
+                                    type="button"
+                                    className="cu-quiet-widget__sheet-close"
+                                    onClick={dismissSheet}
+                                    aria-label={t('people.closePanel')}
+                                >
+                                    <img src={demoCloseXUrl} alt="" className="cu-quiet-widget__sheet-close-img" width={23} height={23} />
+                                </button>
+                            )}
                         </div>
                         <div className="cu-quiet-widget__sheet-actions">
                             <button
                                 type="button"
                                 className={`cu-quiet-widget__btn ${isMoving ? 'cu-quiet-widget__btn--stop' : 'cu-quiet-widget__btn--go'}`}
-                                disabled={!isMoving && !quietRouteReady}
-                                title={!isMoving && !quietRouteReady ? t('search.poiWaitForRoute') : undefined}
+                                disabled={!isMoving && quietZoneTrackingScreen && !quietRouteReady}
+                                title={
+                                    !isMoving && quietZoneTrackingScreen && !quietRouteReady
+                                        ? t('search.poiWaitForRoute')
+                                        : undefined
+                                }
                                 onClick={() => {
                                     if (isMoving) onMoveStop();
-                                    else enterQuietZoneTrackingScreen();
+                                    else {
+                                        if (activePrimPath && activeRouteId) {
+                                            onGetDirections(activePrimPath, activeRouteId, sheetTitle);
+                                        }
+                                        enterQuietZoneTrackingScreen();
+                                    }
                                 }}
                             >
                                 {!isMoving && (
@@ -281,7 +352,7 @@ const QuietZoneWidget: React.FC = () => {
                                     type="button"
                                     className="cu-quiet-widget__btn cu-quiet-widget__btn--tele"
                                     onClick={() => {
-                                        enterQuietZoneTrackingScreen();
+                                        try { sendMessage('navmeshRouteStop', { routeId: 'quiet_zone_nav' }); } catch { /* ignore */ }
                                         onTeleport(activePrimPath);
                                     }}
                                 >

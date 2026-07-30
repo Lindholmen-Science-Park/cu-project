@@ -1,0 +1,100 @@
+---
+description: CU bookmarks — save from POI sheets, localStorage persistence, browse panel, reorder, edit, directions/teleport; icons under src/icons/bookmarks/
+status: stable
+---
+
+# CU Bookmarks
+
+User-saved places in the Control Unit (CU). **Web-only** — no Kit extension. Data lives in `localStorage`; navigation reuses `pinTeleport` and pin/POI routes.
+
+## Module layout
+
+`web-viewer-sample-main/src/features/cu/bookmarks/`
+
+| Area | Files |
+|------|--------|
+| **Types & storage** | `bookmarkTypes.ts`, `bookmarkStorage.ts`, `useBookmarks.ts`, `useBookmarkReorder.ts` |
+| **Save flow** | `BookmarkSaveContext.tsx`, `SaveBookmarkModal.tsx`, `bookmarkSavePose.ts`, `lastPlayerPose.ts`, `captureStreamThumbnail.ts` |
+| **Navigation** | `bookmarkNavigation.ts` (uses shared `pinTeleport.ts`, `poiRouteOverlayReset.ts`) |
+| **Browse / edit** | `BookmarksPanel.tsx`, `BookmarkDetailSheet.tsx`, `EditBookmarkModal.tsx`, … |
+
+## What is stored
+
+OV scene-world only (no WGS84, no prim-path position):
+
+- `worldPos` — from Kit `playerPose` (same stream as ambient audio)
+- `bodyRot*` / `camRot*` — view angles on the same `playerPose` payload
+- `primPath` / POI ids — labels and card metadata only
+
+Save calls `getBookmarkSaveCoords()` → `getLastPlayerPoseSnapshot()` when the user confirms — no bookmark-specific Kit RPC. Player is expected to be stationary in first person.
+
+On load, legacy entries with `bodyYawDeg` migrate to `camRotY` in `bookmarkStorage.ts`.
+
+## Save flow
+
+1. POI sheets pass `BookmarkSaveInput` to `PoiSheetHeaderActions` → `openSave()`.
+2. `confirmSave()` reads `getBookmarkSaveCoords()` (pose cached from `playerPose` in `worldStateHandlers.ts`).
+3. `captureStreamThumbnail()` — one frame from `#remote-video` (no CU chrome); omitted if storage quota fails.
+4. `addBookmark()` prepends entry; toast positioned above active POI sheet (`poiSheetAnchor.ts`).
+
+**Integrations**: `PoiInfoCard`, `RestroomWidget`, `QuietZoneWidget`, `MapMarkerPoiSheet` (ad-hoc pins → `kind: 'location'`).
+
+## Kit
+
+| Event | Role |
+|-------|------|
+| `playerPose` | ~20 Hz when pose changes: pos, forward, up, body/camera rotation |
+| `pinTeleport` | Restore bookmark at saved `worldPos` + optional `restoreFpView` |
+
+`PlayerLocationService.update()` is the single USD read per frame (interactions range, `playerPose`, internal `_last_fp_snapshot` for bird-eye `FpStateStore`).
+
+**Directions (already in FP):** `mapMarkerDirectionsStart` uses `async_ensure_fp_for_directions(preserve_player_pose=True)` so the camera is not restored from consumed FP state or snapped to preview polyline yaw.
+
+## Browse panel
+
+- **Open**: Controls menu → Bookmarks (`onOpenBookmarks` in `CUControls.tsx`).
+- **Empty state**: large menu bookmark icon, copy, **Start exploring** (closes panel; walk icon from `@icons/seat-navigation/PersonSimpleWalk.svg`).
+- **List**: 2-column grid; card ribbon = `bookmark_flag.svg`; location row uses `Pin_scandinavium.svg` + `locationName`.
+- **Reorder mode**: `useBookmarkReorder` — pill → banner; pointer drag + ghost + before/after drop lines; 6-dot handle + L/R arrows + keyboard (WCAG); persists via `reorderBookmarks`.
+- **Export**: footer opens shared `ExportShareModal` (`variant="bookmarks"`); optional “Include settings”. Settings panel uses the same modal with `variant="settings"` and optional “Include bookmarks” (see `cu-settings-share.mdc`).
+
+## Card tap → detail sheet
+
+`BookmarkDetailSheet` reuses `RestroomWidget.css` sheet styles.
+
+- **Get directions**: `worldPos` → `forceActivatePinRoute` (pin route / `poi_nav`).
+- **Teleport**: `pinTeleport` via `bookmarkNavigation.ts` (exact saved coords; `restoreFpView` when rotation saved). No ground snap — unlike bird-eye ad-hoc pins (`snapToGround: true` on `pinTeleport`).
+- **Edit** → `EditBookmarkModal` (rename; delete via dedicated button).
+
+Closes panel on navigation actions so bird-eye / directions UI is visible.
+
+## i18n
+
+Namespace `bookmarks.*` and `controls.bookmarksTitle` / `bookmarksSubtitle` / `bookmarksDescription` in `en/sv/fr/es.json`.
+
+## WCAG
+
+Follow `wcag-accessibility.mdc`. Panel/sheet/modal use `useModalAccessibility`, `useSeatSheetForeground` (`inert`), focus restore, 44×44 targets, `aria-live` on reorder.
+
+- **Escape (layered):** export modal → close export; edit modal → edit handles Escape; detail sheet → dismiss sheet; reorder mode → exit reorder; **main list / empty state → `onClose()`** (back to controls menu). Same pattern as venue map.
+- **Detail sheet:** backdrop dismiss `<button>` (`cu-restroom-widget__sheet-backdrop`) + header close via `PoiSheetHeaderActions`.
+- **Export:** footer opens `ExportShareModal` when bookmarks exist; optional “Include settings” (see `cu-settings-share.mdc`).
+
+## Deferred / out of scope
+
+- Bird's-eye bookmark save (save expects FP + live `playerPose`)
+- Kit `viewportCaptureRequest` for HQ thumbnails (optional upgrade; same `thumbnailJpeg` field)
+
+## Adding a new save entry point
+
+1. Build `BookmarkSaveInput` (`defaultName`, optional `primPath` / POI ids for metadata).
+2. Mount `PoiSheetHeaderActions` with `bookmarkInput` or call `useBookmarkSave().openSave(input)`.
+3. Only show save when the user is in first person and `playerPose` has populated the cache (save error otherwise).
+
+## Related topics
+
+- `map-markers.mdc`, `camera-teleport.mdc`, `route-composer.mdc` — navigation from bookmarks
+- `cu-settings-share.mdc` — export/import bundle + bookmark merge
+- `spatial-audio.mdc` — shared `playerPose` consumer
+- `wcag-accessibility.mdc`, `localization.mdc`
+- `viewport-capture.mdc` — Kit render capture (not used for bookmark thumbs today)

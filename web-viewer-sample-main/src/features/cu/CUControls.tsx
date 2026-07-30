@@ -4,13 +4,17 @@ import { useAppMode } from '../../context/AppModeContext';
 import SettingsPanel from './controls/SettingsPanel';
 import PeoplePanel from './controls/PeoplePanel';
 import ControlsMenu from './controls/ControlsMenu';
+import BookmarksPanel from './bookmarks/BookmarksPanel';
+import VenueMapPanel from './venueMap/VenueMapPanel';
 import { SettingsMenuListIcon } from './controls/settings-icons/SettingsIcons';
 import './CUControls.css';
 import '../streaming/DarkMode.css';
+import { useCuModalBackgroundInert } from './hooks/useCuModalBackgroundInert';
 
 import { useStream, useNavigation, useControl, useAppUI, useEnvironment } from '../streaming/contexts';
+import { useNavTour } from './overlays/onboarding/navTour/NavTourContext';
 import { beginViewTransition } from '../streaming/viewTransition';
-import { sendMessage } from '../streaming/messaging';
+import { resetPoiRouteOverlay } from '../streaming/poiRouteOverlayReset';
 import toggleOverviewSvg from '@icons/map-markers/toggleOverview.svg';
 
 const ViewToggleExploreIcon: React.FC = () => (
@@ -46,14 +50,22 @@ const CUControls: React.FC = () => {
     const nav = useNavigation();
     const ctrl = useControl();
     const appUI = useAppUI();
+    const navTour = useNavTour();
     const env = useEnvironment();
 
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
     const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
+    const [isBookmarksPanelOpen, setIsBookmarksPanelOpen] = useState(false);
+    const [isVenueMapPanelOpen, setIsVenueMapPanelOpen] = useState(false);
 
     const hideCuChrome =
+        navTour.inTour ||
         appUI.streamNavOverlayActive || nav.restroomWidgetOpen || nav.quietZoneWidgetOpen;
+
+    const cuModalOpen =
+        isPeopleOpen || isMenuOpen || isSettingsPanelOpen || isBookmarksPanelOpen || isVenueMapPanelOpen;
+    useCuModalBackgroundInert(cuModalOpen);
 
     useEffect(() => {
         if (typeof window === 'undefined') return;
@@ -61,17 +73,23 @@ const CUControls: React.FC = () => {
             setIsMenuOpen((prev) => !prev);
             setIsPeopleOpen(false);
             setIsSettingsPanelOpen(false);
+            setIsBookmarksPanelOpen(false);
+            setIsVenueMapPanelOpen(false);
         };
         const onReopen = () => {
             setIsMenuOpen(false);
             setIsPeopleOpen(false);
             setIsSettingsPanelOpen(false);
+            setIsBookmarksPanelOpen(false);
+            setIsVenueMapPanelOpen(false);
             requestAnimationFrame(() => setIsMenuOpen(true));
         };
         window.addEventListener('cu-controls-toggle-menu', onToggle);
         window.addEventListener('cu-controls-reopen-menu', onReopen);
         const onOpenWorldSettings = () => {
             setIsSettingsPanelOpen(false);
+            setIsBookmarksPanelOpen(false);
+            setIsVenueMapPanelOpen(false);
             setIsMenuOpen(false);
             setIsPeopleOpen(true);
         };
@@ -87,56 +105,25 @@ const CUControls: React.FC = () => {
         if (hideCuChrome) {
             setIsMenuOpen(false);
             setIsSettingsPanelOpen(false);
+            setIsBookmarksPanelOpen(false);
+            setIsVenueMapPanelOpen(false);
             setIsPeopleOpen(false);
         }
     }, [hideCuChrome]);
-
-    if (!stream.streamReady || appUI.isViewer) return null;
-
-    const toggleMenu = () => {
-        setIsMenuOpen((prev) => !prev);
-        if (isPeopleOpen) setIsPeopleOpen(false);
-        setIsSettingsPanelOpen(false);
-    };
-
-    const togglePeople = () => {
-        setIsPeopleOpen((prev) => !prev);
-        if (isMenuOpen) setIsMenuOpen(false);
-        setIsSettingsPanelOpen(false);
-    };
-
-    const closeMenu = () => setIsMenuOpen(false);
-
-    const openSettingsPanel = () => {
-        setIsPeopleOpen(false);
-        setIsSettingsPanelOpen(true);
-        setIsMenuOpen(false);
-    };
-
-    const closeSettingsPanel = () => setIsSettingsPanelOpen(false);
-
-    const closeSettingsAndOpenControlsMenu = () => {
-        setIsSettingsPanelOpen(false);
-        setIsPeopleOpen(false);
-        setIsMenuOpen(true);
-    };
-
-    const switchToDevMode = () => {
-        setIsMenuOpen(false);
-        setIsPeopleOpen(false);
-        setIsSettingsPanelOpen(false);
-        setMode('dev');
-    };
 
     const handleViewToggle = useCallback(() => {
         const isBirdEye = env.currentCamera === 'bird_eye';
         const target = isBirdEye ? 'first_person' : 'bird_eye';
 
+        if (!isBirdEye && appUI.sagaWelcomeOnboardingVisible) {
+            appUI.dismissSagaWelcomeOnboarding();
+        }
+
         if (isBirdEye) {
-            nav.clearPoiRouteState();
-            ctrl.setBirdEyeRoutePoints(null);
-            try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch {}
-            try { sendMessage('birdEyeRouteClear', {}); } catch {}
+            resetPoiRouteOverlay({
+                clearPoiRouteState: nav.clearPoiRouteState,
+                setBirdEyeRoutePoints: ctrl.setBirdEyeRoutePoints,
+            });
         }
 
         beginViewTransition({
@@ -148,72 +135,158 @@ const CUControls: React.FC = () => {
                 env.handleCameraChange(target);
             },
         });
-    }, [env, nav, ctrl, t]);
+    }, [env, nav, ctrl, t, appUI]);
+
+    if (!stream.streamReady || stream.sceneLoading || appUI.isViewer) return null;
+
+    const toggleMenu = () => {
+        setIsMenuOpen((prev) => !prev);
+        if (isPeopleOpen) setIsPeopleOpen(false);
+        setIsSettingsPanelOpen(false);
+        setIsBookmarksPanelOpen(false);
+        setIsVenueMapPanelOpen(false);
+    };
+
+    const togglePeople = () => {
+        setIsPeopleOpen((prev) => !prev);
+        if (isMenuOpen) setIsMenuOpen(false);
+        setIsSettingsPanelOpen(false);
+        setIsBookmarksPanelOpen(false);
+        setIsVenueMapPanelOpen(false);
+    };
+
+    const closeMenu = () => setIsMenuOpen(false);
+
+    const openSettingsPanel = () => {
+        setIsPeopleOpen(false);
+        setIsSettingsPanelOpen(true);
+        setIsBookmarksPanelOpen(false);
+        setIsVenueMapPanelOpen(false);
+        setIsMenuOpen(false);
+    };
+
+    const openBookmarksPanel = () => {
+        setIsPeopleOpen(false);
+        setIsBookmarksPanelOpen(true);
+        setIsSettingsPanelOpen(false);
+        setIsVenueMapPanelOpen(false);
+        setIsMenuOpen(false);
+    };
+
+    const openVenueMapPanel = () => {
+        setIsPeopleOpen(false);
+        setIsVenueMapPanelOpen(true);
+        setIsSettingsPanelOpen(false);
+        setIsBookmarksPanelOpen(false);
+        setIsMenuOpen(false);
+    };
+
+    const closeSettingsPanel = () => setIsSettingsPanelOpen(false);
+
+    const closeBookmarksPanel = () => setIsBookmarksPanelOpen(false);
+
+    const closeVenueMapPanel = () => setIsVenueMapPanelOpen(false);
+
+    const closeSettingsAndOpenControlsMenu = () => {
+        setIsSettingsPanelOpen(false);
+        setIsBookmarksPanelOpen(false);
+        setIsVenueMapPanelOpen(false);
+        setIsPeopleOpen(false);
+        setIsMenuOpen(true);
+    };
+
+    const closeBookmarksAndOpenControlsMenu = () => {
+        setIsBookmarksPanelOpen(false);
+        setIsSettingsPanelOpen(false);
+        setIsVenueMapPanelOpen(false);
+        setIsPeopleOpen(false);
+        setIsMenuOpen(true);
+    };
+
+    const closeVenueMapAndOpenControlsMenu = () => {
+        setIsVenueMapPanelOpen(false);
+        setIsSettingsPanelOpen(false);
+        setIsBookmarksPanelOpen(false);
+        setIsPeopleOpen(false);
+        setIsMenuOpen(true);
+    };
+
+    const switchToDevMode = () => {
+        setIsMenuOpen(false);
+        setIsPeopleOpen(false);
+        setIsSettingsPanelOpen(false);
+        setIsBookmarksPanelOpen(false);
+        setIsVenueMapPanelOpen(false);
+        setMode('dev');
+    };
+
+    const viewToggleAccessibleName =
+        env.currentCamera === 'bird_eye'
+            ? t('common.labelInName', {
+                  visible: t('controls.explore'),
+                  name: t('controls.enterExploreView'),
+              })
+            : t('common.labelInName', {
+                  visible: t('controls.viewToggleOverview'),
+                  name: t('controls.enterOverview'),
+              });
 
     return (
         <div className={`cu-controls${appUI.streamNavOverlayActive ? ' cu-controls--seat-route-embed' : ''}`}>
-            {/* Hamburger, people, and view toggle hidden while Quick settings is open */}
+            {/* Persistent chrome only — modals/panels stay outside this landmark nav */}
             {!hideCuChrome && !isPeopleOpen && (
-                <button
-                    className={`cu-hamburger ${isMenuOpen ? 'open' : ''}`}
-                    onClick={toggleMenu}
-                    title={t('controls.openControls')}
-                    aria-label={t('controls.openControls')}
-                    type="button"
-                    aria-expanded={isMenuOpen}
-                    aria-controls="cu-controls-menu-dialog"
-                >
-                    <SettingsMenuListIcon />
-                </button>
-            )}
-
-            {!hideCuChrome && !isPeopleOpen && (
-                <button
-                    type="button"
-                    className={`cu-icon-btn ${isPeopleOpen ? 'active' : ''}`}
-                    onClick={togglePeople}
-                    title={t('controls.peopleGroups')}
-                    aria-label={t('controls.peopleGroups')}
-                    aria-expanded={isPeopleOpen}
-                    aria-pressed={isPeopleOpen}
-                >
-                    <PeopleIcon />
-                </button>
-            )}
-
-            {!hideCuChrome && !isPeopleOpen && (
-                <button
-                    type="button"
-                    className={
-                        env.currentCamera === 'bird_eye'
-                            ? 'cu-view-toggle-btn cu-view-toggle-btn--explore'
-                            : 'cu-view-toggle-btn'
-                    }
-                    onClick={handleViewToggle}
-                    title={env.currentCamera === 'bird_eye'
-                        ? t('controls.enterExploreView')
-                        : t('controls.enterOverview')}
-                    aria-label={env.currentCamera === 'bird_eye'
-                        ? t('controls.enterExploreView')
-                        : t('controls.enterOverview')}
-                    aria-pressed={env.currentCamera !== 'bird_eye'}
-                >
-                    {env.currentCamera === 'bird_eye' ? (
-                        <ViewToggleExploreIcon />
-                    ) : (
-                        <img
-                            className="cu-view-toggle-icon cu-view-toggle-icon--overview"
-                            src={toggleOverviewSvg}
-                            alt=""
-                            draggable={false}
-                        />
-                    )}
-                    <span className="cu-view-toggle-label" aria-hidden="true">
-                        {env.currentCamera === 'bird_eye'
-                            ? t('controls.explore')
-                            : t('controls.viewToggleOverview')}
-                    </span>
-                </button>
+                <nav className="cu-controls-chrome-nav" aria-label={t('controls.appChromeNav')}>
+                    <button
+                        className={`cu-hamburger ${isMenuOpen ? 'open' : ''}`}
+                        onClick={toggleMenu}
+                        title={t('controls.openControls')}
+                        aria-label={t('controls.openControls')}
+                        type="button"
+                        aria-expanded={isMenuOpen}
+                        aria-controls="cu-controls-menu-dialog"
+                    >
+                        <SettingsMenuListIcon />
+                    </button>
+                    <button
+                        type="button"
+                        className={`cu-icon-btn ${isPeopleOpen ? 'active' : ''}`}
+                        onClick={togglePeople}
+                        title={t('controls.peopleGroups')}
+                        aria-label={t('controls.peopleGroups')}
+                        aria-expanded={isPeopleOpen}
+                        aria-pressed={isPeopleOpen}
+                    >
+                        <PeopleIcon />
+                    </button>
+                    <button
+                        type="button"
+                        className={
+                            env.currentCamera === 'bird_eye'
+                                ? 'cu-view-toggle-btn cu-view-toggle-btn--explore'
+                                : 'cu-view-toggle-btn'
+                        }
+                        onClick={handleViewToggle}
+                        title={viewToggleAccessibleName}
+                        aria-label={viewToggleAccessibleName}
+                        aria-pressed={env.currentCamera !== 'bird_eye'}
+                    >
+                        {env.currentCamera === 'bird_eye' ? (
+                            <ViewToggleExploreIcon />
+                        ) : (
+                            <img
+                                className="cu-view-toggle-icon cu-view-toggle-icon--overview"
+                                src={toggleOverviewSvg}
+                                alt=""
+                                draggable={false}
+                            />
+                        )}
+                        <span className="cu-view-toggle-label" aria-hidden="true">
+                            {env.currentCamera === 'bird_eye'
+                                ? t('controls.explore')
+                                : t('controls.viewToggleOverview')}
+                        </span>
+                    </button>
+                </nav>
             )}
 
             {!hideCuChrome && isPeopleOpen && (
@@ -226,8 +299,16 @@ const CUControls: React.FC = () => {
             {isMenuOpen && !hideCuChrome && (
                 <ControlsMenu
                     onClose={closeMenu}
+                    onOpenBookmarks={openBookmarksPanel}
+                    onOpenVenueMap={openVenueMapPanel}
                     onOpenSettings={openSettingsPanel}
-                    onSwitchToDevMode={switchToDevMode}
+                />
+            )}
+
+            {isBookmarksPanelOpen && !hideCuChrome && (
+                <BookmarksPanel
+                    onClose={closeBookmarksPanel}
+                    onBackToMenu={closeBookmarksAndOpenControlsMenu}
                 />
             )}
 
@@ -235,6 +316,14 @@ const CUControls: React.FC = () => {
                 <SettingsPanel
                     onClose={closeSettingsPanel}
                     onBackToMenu={closeSettingsAndOpenControlsMenu}
+                    onSwitchToDevMode={switchToDevMode}
+                />
+            )}
+
+            {isVenueMapPanelOpen && !hideCuChrome && (
+                <VenueMapPanel
+                    onClose={closeVenueMapPanel}
+                    onBackToMenu={closeVenueMapAndOpenControlsMenu}
                 />
             )}
         </div>

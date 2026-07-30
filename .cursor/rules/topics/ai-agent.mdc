@@ -1,13 +1,13 @@
 ---
 description: AI Agent extension — external API chat for avatar NPCs, per-avatar sessions, search view AI bubble, event contract, credentials via .env, error handling, future commands/suggestions
+status: stable
 ---
 
 # AI Agent Extension
 
 External API-backed AI chat for NPC avatars. Kit handles the API connection; the web frontend sends/receives messages via the livestream messaging bridge. Each avatar gets its own session so the API can maintain separate conversation histories per personality.
 
-**Extension**: `younite.ai_agent_extension`
-**Separate from**: `younite.ai_chat_extension` (local Ollama, dev/testing only, wired to `ChatWidget`)
+**Extension**: `younite.ai_agent_extension` — loaded in **`younite.usd_viewer_streaming_base.kit`** (production + dev)
 **Frontend components**: `AvatarChatOverlay.tsx` (avatar NPC chat panel), `CUControls.tsx` (search view AI bubble)
 **Depends on**: `younite.messaging_core_extension` (outbound event bridge), `younite.payload_orchestrator_core_extension` (avatar visibility)
 
@@ -35,12 +35,33 @@ All events use Events 2.0 (`carb.eventdispatcher`). Outbound events are register
 |-------|-----------|---------|-------------|
 | `ai.agent.request` | Web → Kit | `{ text, avatarId, [quickActionId] }` | User sends a message |
 | `ai.agent.typing` | Kit → Web | `{ avatarId, sessionId }` | API call started, show typing indicator |
-| `ai.agent.response` | Kit → Web | `{ avatarId, sessionId, text, language, results[], [meta] }` | Successful API response — `language` is the code (`"en"`/`"sv"`) we asked the API to reply in; the frontend uses it to pick the matching TTS voice on the per-message "Listen" button so e.g. a Swedish reply is read with the Swedish voice |
+| `ai.agent.response` | Kit → Web | `{ avatarId, sessionId, text, language, results[], [proposedAction, actionPayload, meta] }` | Successful API response — `language` is the reply language for TTS (API `response_language` when present, else request language). When `proposedAction` is `"switch_language"`, see § `switch_language` below (picker vs confirm depends on `action_payload`) |
 | `ai.agent.error` | Kit → Web | `{ avatarId, sessionId, text, errorType }` | API call failed |
 | `ai.agent.done` | Kit → Web | `{ avatarId, sessionId }` | Request complete (always sent, after response or error) |
 
 | `avatarPrim.hide` | Web → Kit | `{ primPath }` | Hide the NPC prim in the scene (chat opened via avatar click) |
 | `avatarPrim.show` | Web → Kit | `{ primPath }` | Show the NPC prim again (chat closed) |
+| `npcMarkers.hide` | Web → Kit | `{ primPath? }` | Hide Kit 3D pyramid — per-prim when `primPath` set; all NPC markers when omitted |
+| `npcMarkers.show` | Web → Kit | `{ primPath? }` | Restore Kit 3D pyramid(s) — same semantics as hide |
+
+### `switch_language` proposed action
+
+When the API returns `proposed_action: "switch_language"`, Kit forwards `proposedAction` + `actionPayload` on `ai.agent.response`. The web frontend always shows the API `response_text` verbatim in the assistant bubble (with Listen). The interactive follow-up depends on `action_payload` (parsed by `parseLanguageSwitchPayload()` in `applyCuLanguageChange.ts`):
+
+#### Picker mode — no `action_payload`, or missing/empty `from` / `to`
+
+1. Bubble shows API `text` plus the shared **`LanguageDropdown`** (`variant="chat"`), initially reflecting the **current UI language**.
+2. When the user picks a **different** language: **`applyCuLanguageChange`** runs immediately (no Yes/No). Dropdown is dismissed.
+3. Saga **greeting + preset quick actions** refresh in place via `ChatContext` (same `welcomeAvatarChatConfig` sync as Settings language change).
+
+#### Confirm mode — `action_payload: { "from": "en", "to": "sv" }` (both non-empty)
+
+1. Bubble shows API `text` plus **Yes / No** buttons immediately (no dropdown). Yes/No labels use **`from`** locale via `i18n.getFixedT(fromI18n)` (`languageSwitchConfirmLang` on the stored message). TTS for the bubble uses the same `from` locale.
+2. **Yes** → `applyCuLanguageChange` to the settings id mapped from **`to`** (`settingsLanguageIdForAiLang`); confirm row stays visible with **Yes highlighted** (`languageSwitchConfirmed: 'yes'`, `aria-pressed`). No extra success assistant message.
+3. **No** → dismiss buttons (`showLanguagePicker: false`); app language unchanged.
+4. If `to` is not a known AI/settings language (`en`/`sv` today), falls back to **picker mode**.
+
+**WCAG**: picker reuses `LanguageDropdown` listbox pattern; confirm row is `role="group"` + `aria-labelledby`; Yes uses `aria-pressed` when selected (not color-only). See `wcag-accessibility.mdc`.
 
 **Reserved for future use** (not yet implemented):
 - `ai.agent.command` — AI instructs Kit to perform an action (e.g. teleport)
@@ -48,13 +69,15 @@ All events use Events 2.0 (`carb.eventdispatcher`). Outbound events are register
 
 ## NPC avatar visibility
 
-When the chat is opened by clicking an NPC avatar or its speech bubble (`chatOpenSource === 'npc'`), the 3D avatar prim and its projectable indicators are hidden from the scene so the frontend can display a static avatar image in the chat overlay instead. Everything is shown again when the chat closes. This does **not** apply when the chat is opened from the search view.
+When the chat is opened by clicking an NPC avatar or its speech bubble (`chatOpenSource === 'npc'`), the 3D avatar prim and its click indicators are hidden so the frontend can display a static avatar image in the chat overlay instead. **Oliv** and **Vera** (`chatEnabled: false`) do not open chat from click/bubble — only **Saga** (and future chat-enabled NPCs) hit this path today; see `interactions-avatars.mdc` / `avatar-oliv-asset.mdc`. Everything is shown again when the chat closes. This does **not** apply when the chat is opened from the search view.
 
-- **Web side**: a `useEffect` in `StreamOnlyWindow.tsx` sends `avatarPrim.hide` / `avatarPrim.show` with `{ primPath }` — only when `chatOpenSource === 'npc'`
-- **Projectable hiding**: `InteractionBoxesOverlay` `hiddenStyles` includes both `'speechBubbleBottom'` and `'interactivePointer'` when `avatarChatOpen` is true — hides the speech bubble and the yellow triangle indicator
-- **Kit side**: `extension.py` handles these events via the payload orchestrator (`show_hide` with `Priority.HIGH`); stores `_hidden_avatar_path` for restore-on-reconnect
-- **Config**: `AvatarChatConfig.primPath` carries the USD prim path (e.g. `"/World/Red"`); derived automatically from `avatarName` in the `avatarChat.open` handler (`/World/{Name}`)
-- **Multi-avatar**: each avatar has its own `primPath`, so only the interacted avatar is hidden; others remain visible
+- **Web side** (`ChatContext.tsx`):
+  - `avatarPrim.hide` / `avatarPrim.show` with `{ primPath }` — only when `chatOpenSource === 'npc'`; re-sent on `streamReady` so missed messages self-heal
+  - `npcMarkers.hide` / `npcMarkers.show` with `{ primPath }` — hides **only that NPC's** Kit 3D pyramid (not other NPCs)
+- **Projectable hiding**: `InteractionBoxesOverlay` `hiddenStyles` includes `'interactivePointer'` when `avatarChatOpen` is true (nav tour exempt) — hides **all** web pointers globally, not per-NPC
+- **Kit side**: `younite.ai_agent_extension` handles `avatarPrim.*` via the payload orchestrator; `younite.interactions_extension` handles `npcMarkers.*` via `InteractionMarkerService.hide_for_prim` / `show_for_prim`
+- **Config**: `AvatarChatConfig.primPath` carries the USD prim path (e.g. `"/World/Saga"`); derived automatically from `avatarName` in the `avatarChat.open` handler (`/World/{Name}`)
+- **Multi-avatar**: each avatar has its own `primPath`, so only the interacted avatar model and Kit pyramid are hidden; other NPCs remain visible
 
 ### Restore on browser refresh
 
@@ -103,13 +126,13 @@ On each `ai.agent.request`, `_on_request()` resolves the player's current WGS84 
 ### `api_client.py` — HTTP client
 
 - Endpoint, credentials, timeout configured via environment variables
-- HTTP Basic Auth (`Authorization: Basic base64(user:pass)`)
+- Optional HTTP Basic Auth when `AI_AGENT_USERNAME` and `AI_AGENT_PASSWORD` are both set
 - Sends `{"prompt": "...", "session_id": "...", "language": "en"|"sv"}` (all three fields required by the API)
 - Optionally includes `latitude` and `longitude` (WGS84, 6 decimal places) when the player's geo position is available — resolved in `extension.py` via `PlayerLocationService.get_player_geo_position()`
 - `close_session(session_id)` sends `{"action": "close_session", "session_id": "..."}` (best-effort, errors swallowed)
 - Raises `APIError(message, error_type, cause)` for all failure modes
 - `error_type` values: `offline`, `http_error`, `connection_error`, `timeout`, `parse_error`
-- If credentials are missing at init time, client reports itself as offline; `send_message()` immediately raises `APIError` with `error_type="offline"`
+- If `AI_AGENT_API_URL` is missing at init time, client reports itself as offline; `send_message()` immediately raises `APIError` with `error_type="offline"`
 
 ### `session_manager.py` — Per-avatar sessions
 
@@ -131,9 +154,18 @@ Credentials are **never** committed to version control.
 
 | Env var | Default | Purpose |
 |---------|---------|---------|
-| `AI_AGENT_API_URL` | `https://esbst.goteborg.se/citiverse/chat` | Chat endpoint |
-| `AI_AGENT_USERNAME` | *(none)* | HTTP Basic Auth username |
-| `AI_AGENT_PASSWORD` | *(none)* | HTTP Basic Auth password |
+| `AI_AGENT_API_URL` | `https://accesscity-agent-002t-da-cu-test.apps.k8st.gbgpaas.se/chat` | Chat endpoint (`POST /chat`) |
+| `AI_AGENT_USERNAME` | *(none)* | Optional HTTP Basic Auth username |
+| `AI_AGENT_PASSWORD` | *(none)* | Optional HTTP Basic Auth password |
+
+**Hosted agent URLs** (same API paths on each base):
+
+| Space | Base URL | Notes |
+|-------|----------|-------|
+| CU test (use now) | `https://accesscity-agent-002t-da-cu-test.apps.k8st.gbgpaas.se` | Stable build; set `AI_AGENT_API_URL` to `{base}/chat` |
+| Legacy dev | `https://accesscity-agent-002t-serverapp-praktikant-ai.apps.k8st.gbgpaas.se` | Previous praktikant cluster |
+
+Health: `{base}/health`. OpenAPI: `{base}/openapi.json`. No credentials required.
 | `AI_AGENT_TIMEOUT` | `30` | Request timeout in seconds |
 | `AI_AGENT_LANGUAGE` | `en` | Language for API responses (`"en"` or `"sv"`) |
 | `AI_AGENT_DISCONNECT_GRACE` | `300` | Seconds to wait after WebRTC disconnect before closing sessions |
@@ -142,15 +174,18 @@ Credentials are **never** committed to version control.
 
 ## Frontend wiring
 
-### `StreamOnlyWindow.tsx`
+### `ChatContext.tsx` (avatar visibility + markers)
 
-- Uses `useConversationStore` for persistent, per-avatar message history (survives chat open/close within a session)
+- `avatarPrim.hide` / `avatarPrim.show` when chat opens/closes from NPC interaction (`chatOpenSource === 'npc'`)
+- `npcMarkers.hide` / `npcMarkers.show` with `{ primPath }` for the chatted NPC's Kit pyramid
+- `useConversationStore` for persistent, per-avatar message history (survives chat open/close within a session)
+
+### `StreamOnlyWindow.tsx`
 - `chatOpenSource` state tracks whether chat was opened from NPC interaction (`'npc'`) or search view (`'search'`)
 - Registers a child handler on `combinedHandleCustomEvent` to listen for `ai.agent.*` events
 - Passes `messages` and `typing` props to `AvatarChatOverlay`
 - `onSend` / `onQuickAction` call `sendCustomMessage('ai.agent.request', { text, avatarId })`
-- Sends `avatarPrim.hide` / `avatarPrim.show` when chat opens/closes from NPC interaction (`chatOpenSource === 'npc'`)
-- Hides `interactivePointer` and `speechBubbleBottom` projectable styles via `InteractionBoxesOverlay.hiddenStyles` when `avatarChatOpen` is true
+- `InteractionBoxesOverlay` hides `interactivePointer` when `avatarChatOpen` (see `ChatContext` for Kit pyramid per-prim hide)
 - Passes `showCharacterBackground={chatOpenSource === 'npc'}` to `AvatarChatOverlay` to show the full-body character image behind the chat
 - When chat opens from search view, `CUControls` stays mounted underneath with `AvatarChatOverlay` layered on top (no unmount/remount blink)
 
@@ -190,18 +225,6 @@ The search view doubles as a lightweight AI chat entry point. Behaviour depends 
 - **"Open chat" button** inside the bubble opens the full `AvatarChatOverlay` on top (z-index layering) — search view stays mounted underneath (no unmount/remount blink)
 - **Back arrow** in chat returns to search view; X close button is hidden when chat is opened from search
 - **Props flow**: `StreamOnlyWindow` passes `onSendToAI`, `lastAIResponseText`, `lastAIResponseIsError`, and `aiTyping` to `CUControls`
-
-## Relationship to Ollama chat
-
-| | AI Agent (`ai.agent.*`) | Ollama chat (`ai.chat.*`) |
-|---|---|---|
-| **Purpose** | Avatar NPC conversations (production) | Dev/testing with local models |
-| **API** | External HTTP API with Basic Auth | Local Ollama (`localhost:11434`) |
-| **Frontend** | `AvatarChatOverlay` | `ChatWidget` |
-| **Extension** | `younite.ai_agent_extension` | `younite.ai_chat_extension` |
-| **Kit profile** | dev (future: also prod) | dev only |
-
-The two systems are completely independent; they share no code paths, events, or state.
 
 ## Future extensibility
 

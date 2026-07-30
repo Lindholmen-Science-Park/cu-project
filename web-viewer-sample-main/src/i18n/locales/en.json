@@ -4,6 +4,10 @@
     "skipToContent": "Skip to main content",
     "mainLandmark": "Main viewer"
   },
+  "mapMarkers": {
+    "avatarCluster": "{{count}} avatars",
+    "placingPin": "Placing pin\u2026"
+  },
   "common": {
     "back": "Back",
     "close": "Close",
@@ -14,22 +18,37 @@
     "off": "OFF",
     "on": "ON",
     "listen": "Listen",
-    "stopListening": "Stop listening"
+    "stopListening": "Stop listening",
+    "mediaSeekPosition": "{{current}} of {{total}}",
+    "labelInName": "{{visible}}, {{name}}"
   },
   "onboarding": {
     "ariaLabel": "Welcome onboarding",
-    "slidesAriaLabel": "Onboarding slides",
-    "slide": "Slide {{number}}",
     "welcomeHeading": "Welcome to AccessCity\nGothenburg!",
-    "welcomeBody": "Explore the city digitally. Walk around, speak with virtual citizens, and get the guidance you need for a smooth real-world visit.",
     "selectLanguage": "Select your language",
-    "allSet": "You're all set!",
-    "startExploring": "Start exploring"
+    "letsStartExploring": "Let's start exploring",
+    "languagePrompt": "What language do you prefer?",
+    "howDoINavigate": "How do I navigate?",
+    "takeWelcomeTour": "Take welcome tour",
+    "takeWelcomeTourComingSoon": "Take welcome tour, coming soon",
+    "sagaWelcomeAriaLabel": "Saga welcome options",
+    "sagaWelcomeCtaGroup": "Quick onboarding actions",
+    "sagaGreeting": "Welcome to Scandinavium. Just click on me if you need any help!",
+    "navTour": {
+      "ariaLabel": "Navigation tutorial",
+      "close": "Close tutorial",
+      "loading": "Loading…",
+      "restoringView": "Returning…",
+      "stepLook": "Hold and drag to look around.",
+      "stepMove": "Press anywhere on the floor to move there.",
+      "stepInteract": "You can interact with all objects with a yellow arrow. Just click on it.",
+      "moveHotspotLabel": "Tap to move here"
+    }
   },
   "settings": {
     "title": "Settings",
     "backToQuickActions": "Back to quick actions",
-    "backToControlsMenu": "Back to controls menu. Explore, Settings, and Dev Mode.",
+    "backToControlsMenu": "Back to controls menu. Explore, Settings, and more.",
     "global": "Global",
     "themeAppearance": "Theme appearance",
     "dark": "Dark",
@@ -39,6 +58,40 @@
     "tabGeneral": "General",
     "tabPreferences": "Preferences",
     "tabWorld3d": "3D world",
+    "sectionNav": "Settings sections",
+    "aiChat": "AI chat",
+    "deleteChatHistory": "Delete chat history",
+    "export": {
+      "open": "Export settings",
+      "title": "Export settings",
+      "description": "Export your settings & bookmarks to another device.",
+      "includeBookmarks": "Include bookmarks",
+      "includeBookmarksHint": "{{count}} saved places will be included, with preview images when available.",
+      "includeBookmarksEmpty": "No bookmarks saved yet. Save places from the map to include them in a share link.",
+      "linkExpireLabel": "Link will expire after",
+      "expiry24h": "24 hours",
+      "expiry7d": "7 days",
+      "expiry30d": "30 days",
+      "shareVia": "Share via…",
+      "shareSms": "Text message",
+      "shareEmail": "Email",
+      "shareWhatsapp": "WhatsApp",
+      "shareMessenger": "Messenger",
+      "copyLink": "Copy link",
+      "copied": "Link copied",
+      "copyFailed": "Could not copy link",
+      "shareCreating": "Creating share link…",
+      "shareFailed": "Could not create share link. Try again.",
+      "shareTitle": "Goteverse settings",
+      "shareText": "Open this link to apply my Goteverse settings:"
+    },
+    "import": {
+      "title": "Your link includes data",
+      "description": "Do you want to override your current data with the shared data?",
+      "accept": "Yes, override",
+      "decline": "No, keep current data",
+      "bookmarksImportNote": "This link may include saved places. Accepting adds or updates those places and keeps your own bookmarks. Keeping your settings removes only places from this link that you had not saved before opening the link."
+    },
     "visualSettings": "Visual settings",
     "audioSettings": "Audio settings",
     "textSize": "Font size",
@@ -82,13 +135,13 @@
     "timeOfDay1900": "19h00",
     "timeOfDay0000": "00h00",
     "display": "Display",
-    "showSigns": "Show signs",
     "exploringMode": "Exploring mode",
     "walking": "Walking",
     "wheelchair": "Wheelchair"
   },
   "controls": {
     "openControls": "Open controls",
+    "appChromeNav": "Viewer toolbar",
     "peopleGroups": "People / Groups",
     "controls": "Controls",
     "quickActions": "Quick actions",
@@ -98,6 +151,15 @@
     "settingsTitle": "Settings",
     "settingsDescription": "Settings. Find the setup that works best for you.",
     "settingsSubtitle": "Find the setup that works best for you.",
+    "bookmarksTitle": "Bookmarks",
+    "bookmarksDescription": "Bookmarks. Save your favorite locations.",
+    "bookmarksSubtitle": "Save your favorite locations",
+    "overviewMenuTitle": "Overview",
+    "overviewMenuDescription": "Overview. Pick a place and visit virtually.",
+    "overviewMenuSubtitle": "Pick a place and visit virtually",
+    "venueMapTitle": "Venue map",
+    "venueMapDescription": "Venue map. Find amenities.",
+    "venueMapSubtitle": "Find amenities",
     "devMode": "Dev Mode",
     "devModeDescription": "Dev Mode. Tools and debug.",
     "toolsDebug": "Tools & debug",
@@ -144,6 +206,11 @@
     "toiletFilterNoMatch": "No toilets match these filters.",
     "toiletEmpty": "No toilets found. Calculating\u2026",
     "toiletUnreachable": "No route to this toilet.",
+    "poiRouteUnreachable": "No walking route could be found to this location.",
+    "poiRouteErrorSuggestion": "Try another location, switch between walking and wheelchair mode, or choose one closer to an entrance.",
+    "quietRouteUnreachable": "No walking route could be found to this quiet area.",
+    "directionsRouteFailed": "Could not calculate a route for these directions.",
+    "directionsRouteErrorSuggestion": "Try swapping start and destination, switching navigation mode, or choosing a closer destination.",
     "toiletSection": "Toilet Section {{n}}",
     "toiletMinAway": "{{count}} min away",
     "toiletSecAway": "{{count}} sec away",
@@ -239,6 +306,12 @@
     "switchingOverview": "Switching to overview\u2026",
     "goingToEntrance": "Going to stadium entrance\u2026",
     "closeChat": "Close chat",
+    "chatTourGuideTitle": "Virtual tour guide",
+    "chatConfirm": "Confirm",
+    "chatCancel": "Cancel",
+    "chatInputLabel": "Message to tour guide",
+    "chatInputPlaceholder": "Ask me to guide you\u2026 (Press Enter to send)",
+    "chatTyping": "Tour guide is typing",
     "viewOnly": "View Only",
     "resolutionAdjusting": "Readjusting screen resolution\u2026",
     "resolutionSyncing": "Syncing resolution to {{width}}\u00d7{{height}}\u2026",
@@ -294,10 +367,15 @@
     "byFoot": "By foot",
     "standard": "Standard",
     "wheelchair": "Wheelchair",
+    "formInstructions": "Pick section, row, and seat from the lists, then tap Get directions.",
     "doesNotExist": "Seat {{id}} does not exist",
     "notAvailable": "Seat {{id}} is not available",
     "unreachable": "Seat {{id}} is unreachable \u2014 no walkable path found",
     "genericNotAvailable": "Seat is not available",
+    "errorSuggestionNotFound": "This seat could not be loaded in the stadium. Try another seat from the lists.",
+    "errorSuggestionNotAvailable": "Navigation to this seat is not available right now. Try another seat or switch between walking and wheelchair mode.",
+    "errorSuggestionUnreachable": "No walking route was found to this seat. Try another seat, switch navigation mode, or choose one closer to an entrance.",
+    "errorSuggestionGeneric": "Try another seat or change navigation mode, then tap Get directions again.",
     "routeTo": "Route to seat {{id}}",
     "label": "Seat {{id}}",
     "sectionRowSeatLabel": "Section {{section}}, Row {{row}}, Seat {{seat}}",
@@ -307,6 +385,7 @@
     "muteAudio": "Mute directions audio",
     "dismissArrival": "Close arrival notice",
     "closeSeatRoute": "Close seat directions",
+    "navigationRoute": "Walking route navigation",
     "minutesLeft": "{{count}} min remaining",
     "secondsLeft": "{{count}} s remaining",
     "metersLeft": "{{count}} m remaining",
@@ -338,7 +417,13 @@
     "navApproachGeneric": "{{meters}} m to destination"
   },
   "videobook": {
+    "bubbleLine1": "Watch Video Book:",
+    "chapterMenuHint": "Choose a chapter from the list. Or select autoplay to watch the whole video.",
     "chaptersLabel": "Chapters",
+    "openChapters": "Open chapters",
+    "seek": "Seek",
+    "previousChapter": "Previous chapter",
+    "nextChapter": "Next chapter",
     "backToVideo": "Back to video",
     "backToVideoLabel": "Player",
     "autoplay": "Autoplay",
@@ -369,16 +454,19 @@
     }
   },
   "interactions": {
-    "avatar_red": {
+    "avatar_saga": {
       "greeting": "Welcome to Scandinavium\nHow can I help?",
       "quickAction_navigate_help": "How do I navigate",
       "quickAction_horseshow_info": "Tell me about Gothenburg Horseshow"
     },
+    "avatar_oliv": {
+      "greeting": "Hello! Nice to see you here."
+    },
+    "avatar_vera": {
+      "greeting": "Hello! Nice to see you here."
+    },
     "icon_ipad": {
-      "greeting": "Take a look at the Video book",
-      "bubbleLine1": "Watch Video Book:",
       "title": "Arrival & Security",
-      "subtitle": "Choose a chapter from the list. Or select autoplay to watch the whole video.",
       "chapter_queues": "Queues",
       "chapter_what_can_i_bring": "What can I bring?",
       "chapter_tickets": "Tickets",
@@ -500,6 +588,7 @@
     }
   },
   "spatialSound": {
+    "seek": "Seek",
     "label": "Spatial sound",
     "settingsTitle": "Spatial sound settings",
     "listenButton": "Listen to spatial sound: {{title}}",
@@ -521,6 +610,7 @@
     }
   },
   "video360": {
+    "seek": "Seek",
     "label": "360° VIDEO",
     "settingsTitle": "360° Video settings",
     "watchButton": "Watch 360° video: {{title}}",
@@ -552,7 +642,13 @@
     "voiceInputToggle": "Toggle voice input",
     "openChat": "Open chat",
     "openChatWithGuide": "Open chat with guide",
-    "welcomeAvatar": "Welcome avatar"
+    "welcomeAvatar": "Welcome avatar",
+    "languageSwitchConfirm": "Of course, are you sure you want to switch to {{language}}?",
+    "languageSwitchDone": "Now we can speak English.",
+    "languageSwitchYes": "Yes",
+    "languageSwitchNo": "No",
+    "typing": "{{name}} is typing",
+    "messageFrom": "{{name}} said: {{text}}"
   },
   "video": {
     "play": "Play",
@@ -576,6 +672,63 @@
     "next": "Next slide",
     "goToSlide": "Go to slide {{number}}"
   },
+  "venueMap": {
+    "filterBy": "Filter by",
+    "floors": "Floors",
+    "groundFloor": "GF",
+    "filterComingSoon": "Filters coming soon",
+    "floorsComingSoon": "Floor selection coming soon",
+    "loadingMarkers": "Loading map markers…",
+    "markersEmpty": "No toilets on map yet — check that the stream is connected.",
+    "markersError": "Could not load map markers. Restart the stream and try again.",
+    "markersLoaded": "{{count}} amenities on map",
+    "pinAccessibleAria": "Accessible toilet, {{name}}",
+    "pinAccessibleGeneric": "Accessible toilet",
+    "pinUnisexAria": "Unisex toilet, {{name}}",
+    "pinUnisexGeneric": "Unisex toilet",
+    "playerLocationAria": "Your location on the map"
+  },
+  "bookmarks": {
+    "bookmarkAria": "Save in bookmarks",
+    "saveTitle": "Save in bookmarks",
+    "nameLabel": "Name your bookmark",
+    "saveAction": "Save your bookmark",
+    "savedTitle": "Bookmark saved",
+    "saveError": "Could not save bookmark. Check storage settings and try again.",
+    "saveErrorNoLocation": "Could not resolve this place. Wait for the stream to finish loading and try again.",
+    "saveErrorStream": "Stream is not connected. Wait until the world has loaded, then try again.",
+    "saveSaving": "Saving…",
+    "unnamed": "Saved place",
+    "panelTitle": "Bookmarks",
+    "emptyTitle": "You don't have any bookmarks yet",
+    "emptyBody": "Start exploring and save your favorite locations for your future visit!",
+    "startExploring": "Start exploring",
+    "cardAria": "{{name}}, {{location}}",
+    "getDirections": "Get directions",
+    "teleportThere": "Teleport me there",
+    "detailEditAria": "Edit bookmark",
+    "detailCloseAria": "Close bookmark details",
+    "editTitle": "Edit bookmark",
+    "renameLabel": "Rename your bookmark",
+    "renameRequired": "Enter a name for your bookmark.",
+    "saveChanges": "Save changes",
+    "deleteBookmark": "Delete bookmark",
+    "exportLabel": "Export bookmarks",
+    "export": {
+      "title": "Export bookmarks",
+      "description": "Export your bookmarks & settings to another device.",
+      "includeSettings": "Include settings",
+      "includeSettingsHint": "Includes language, appearance, sound, and 3D world preferences.",
+      "shareTitle": "Goteverse bookmarks",
+      "shareText": "Open this link to import my Goteverse bookmarks:"
+    },
+    "reorderAction": "Reorder bookmarks",
+    "reorderExitAria": "Exit reorder mode",
+    "reorderDragHandleAria": "Drag to reorder {{name}}",
+    "reorderMoveEarlier": "Move bookmark earlier in list",
+    "reorderMoveLater": "Move bookmark later in list",
+    "reorderMoved": "{{name}}, position {{position}} of {{total}}"
+  },
   "coin": {
     "elevatorUse": "Use elevator",
     "elevatorRiding": "Taking the elevator…"
@@ -589,5 +742,14 @@
     "elevatorSectionR": "Section R elevator",
     "sectionR.floor1": "Section R — Floor 1",
     "sectionR.floor2": "Section R — Floor 2"
+  },
+  "accessibleStreamPointer": {
+    "ariaLabel": "Keyboard pointer on stream",
+    "instructions": "Arrow keys move the cursor. Enter or Space activates a click. Hold Control or press L for look mode, then use arrow keys to turn the camera.",
+    "hintCursorMode": "Arrows: move cursor · Enter/Space: click · Ctrl or L: look mode",
+    "hintLookMode": "Look mode — arrows turn camera · L to exit look mode",
+    "enabled": "Keyboard pointer active",
+    "lookModeOn": "Look mode on",
+    "pickSent": "Click sent"
   }
 }

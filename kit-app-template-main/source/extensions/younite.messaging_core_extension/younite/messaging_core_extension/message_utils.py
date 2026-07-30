@@ -87,6 +87,11 @@ def dispatch_to_events2(event_type: str, payload: Dict[str, Any]) -> bool:
         return False
 
 
+def payload_truthy(payload: Dict[str, Any], key: str) -> bool:
+    """True when a web/Kit payload field is a conventional boolean true."""
+    return payload.get(key) in (True, "true", 1, "1")
+
+
 def register_outbound_events(event_names: list[str]) -> None:
     """
     Register outbound events with omni.kit.livestream.messaging using the singleton instance.

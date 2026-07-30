@@ -1,31 +1,33 @@
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import PanelCloseButton from '../controls/PanelCloseButton';
 import { useVideoBookSettings } from '../../streaming/contexts';
+import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import {
     CAPTION_SIZE_STEPS,
     PLAYBACK_SPEED_STEPS,
     type CaptionSizeIndex,
     type PlaybackSpeedIndex,
 } from './videoBookSettings';
+import { stopRangeSliderKeyPropagation } from '../../streaming/utils/immersiveMediaKeyboard';
 import './VideoBookSettingsPanel.css';
 
 /**
  * Shared media player settings panel — used by the videobook (`VideoBookOverlay`),
  * the 360° video overlay (`Video360Overlay`), and the spatial sound overlay
  * (`SpatialSoundOverlay`). Every control is bound to `VideoBookSettingsContext` so
- * the choices survive view transitions, panel re-mounts, and even player close/reopen
- * within the same browser session (refreshing the page resets to the defaults — no
- * localStorage involved).
+ * the choices survive view transitions, panel re-mounts, player close/reopen, and page
+ * refresh (`captionSizeIndex`, `playbackSpeedIndex`, `mediaMuted`, `mediaCaptionsOn` in
+ * `goteverse.cu.userPrefs.v1`; videobook chapter autoplay is session-only).
  *
  * Cards per Figma:
  *   1. Captions font size — Aa↔Aa range slider, bound to `captionSizeIndex`. Each player
  *      reflects the value via a `data-caption-size` attribute on its caption strip.
  *      **Always rendered** — captions exist on every surface that uses this panel.
- *   2. Playback autoplay  — ON/OFF PillSwitch bound to `autoplayEnabled`; flips the
- *      videobook's "play continuously through every chapter" mode mid-playback.
- *      **Hidden when `showAutoplay={false}`** — 360° videos and spatial sound have no
- *      chapters so the concept doesn't apply.
+     *   2. Playback autoplay  — ON/OFF PillSwitch bound to `autoplayEnabled`; flips the
+     *      videobook's "play continuously through every chapter" mode mid-playback.
+     *      **Hidden when `showAutoplay={false}`** — 360° video and spatial sound always
+     *      start after the intro swipe; that toggle is videobook-only.
  *   3. Playback speed     — slow↔fast range slider bound to `playbackSpeedIndex`; each
  *      player applies it to `HTMLMediaElement.playbackRate`.
  *      **Hidden when `showPlaybackSpeed={false}`** — spatial sound is non-time-scrubbed
@@ -38,8 +40,8 @@ export interface VideoBookSettingsPanelProps {
     onClose: () => void;
     /**
      * Whether to render the "Playback autoplay" card. Defaults to `true` (videobook
-     * usage). Set `false` for surfaces that don't have chapter boundaries to play
-     * continuously through (360° video, spatial sound).
+     * usage). Set `false` for 360° video and spatial sound — they always start after
+     * the intro swipe and do not use chapter-boundary autoplay.
      */
     showAutoplay?: boolean;
     /**
@@ -66,7 +68,7 @@ export interface VideoBookSettingsPanelProps {
 function RangeWithDots(
     props: React.InputHTMLAttributes<HTMLInputElement> & { ariaLabel: string; tickCount?: 2 | 3 },
 ) {
-    const { ariaLabel, className, tickCount = 2, ...rest } = props;
+    const { ariaLabel, className, tickCount = 2, onKeyDown, ...rest } = props;
     return (
         <span className="vbsp-range-wrap">
             <span className="vbsp-range-dot vbsp-range-dot--start" aria-hidden />
@@ -76,8 +78,13 @@ function RangeWithDots(
             <input
                 {...rest}
                 type="range"
+                tabIndex={0}
                 className={`vbsp-range${className ? ` ${className}` : ''}`}
                 aria-label={ariaLabel}
+                onKeyDown={(e) => {
+                    stopRangeSliderKeyPropagation(e);
+                    onKeyDown?.(e);
+                }}
             />
             <span className="vbsp-range-dot vbsp-range-dot--end" aria-hidden />
         </span>
@@ -86,8 +93,7 @@ function RangeWithDots(
 
 /**
  * Slow / "min" glyph for the playback-speed slider's left edge. Uses `currentColor` so
- * the path inherits the slider row's text colour (Dark Purple). Original SVG asset lives
- * at `@icons/media/videobook/videobook-speed-min.svg` for reference / future re-use.
+ * the path inherits the slider row's text colour (Dark Purple).
  */
 function SpeedMinIcon() {
     return (
@@ -180,6 +186,9 @@ const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({
     const captionStep = CAPTION_SIZE_STEPS[captionSizeIndex] ?? CAPTION_SIZE_STEPS[1];
     const speedStep = PLAYBACK_SPEED_STEPS[playbackSpeedIndex] ?? PLAYBACK_SPEED_STEPS[1];
 
+    const panelRef = useRef<HTMLDivElement>(null);
+    useModalAccessibility(panelRef);
+
     const handleBackdropClick = useCallback(() => {
         onClose();
     }, [onClose]);
@@ -198,6 +207,7 @@ const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({
     return (
         <div className="vbsp-overlay" onClick={handleBackdropClick}>
             <div
+                ref={panelRef}
                 className="vbsp-panel"
                 role="dialog"
                 aria-modal="true"
@@ -237,6 +247,10 @@ const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({
                                 step: t(captionStep.labelKey),
                                 pct: captionStep.pct,
                             })}
+                            aria-valuemin={0}
+                            aria-valuemax={CAPTION_SIZE_STEPS.length - 1}
+                            aria-valuenow={captionSizeIndex}
+                            aria-valuetext={t(captionStep.labelKey)}
                         />
                         <span className="vbsp-aa vbsp-aa--lg" aria-hidden>Aa</span>
                     </div>
@@ -251,7 +265,7 @@ const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({
                             </h3>
                             <PillSwitch
                                 checked={autoplayEnabled}
-                                onChange={setAutoplayEnabled}
+                                onChange={(next) => setAutoplayEnabled(next, true)}
                                 label={t('videobook.videoSettings.playbackAutoplay')}
                             />
                         </header>
@@ -278,6 +292,10 @@ const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({
                                     step: t(speedStep.labelKey),
                                     speed: speedStep.rate.toFixed(2),
                                 })}
+                                aria-valuemin={0}
+                                aria-valuemax={PLAYBACK_SPEED_STEPS.length - 1}
+                                aria-valuenow={playbackSpeedIndex}
+                                aria-valuetext={t(speedStep.labelKey)}
                             />
                             <SpeedMaxIcon />
                         </div>

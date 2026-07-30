@@ -26,7 +26,7 @@ export interface SeatNavigationOverlayProps {
     approachUsesGenericLabel?: boolean;
 }
 
-/** Full prop surface for the WebRTC canvas (used by `Window.tsx` and `AppStreamConnected`). */
+/** Full prop surface for the WebRTC canvas (`AppStreamConnected`). */
 export interface AppStreamCoreProps {
     sessionId: string;
     backendUrl: string;
@@ -83,6 +83,18 @@ export interface AppStreamCoreProps {
     invertTouchLook?: boolean;
     /** When set, clicks send a pick request with this intent instead of normal navigation. */
     usdEditIntent?: string | null;
+    /** Session-only copy-location probe placement. */
+    copyLocationCoordinatesIntent?: string | null;
     /** When true, drag moves the selected vertex instead of rotating the camera. */
     vertexDragActive?: boolean;
+    /** Dev accessible keyboard pointer on the stream. */
+    accessibleStreamPointerEnabled?: boolean;
+    /** When true, detach stream drag-look so immersive overlays own pointer gestures. */
+    immersiveMediaOverlayOpen?: boolean;
+    /** Active guided nav tour step (CU onboarding). */
+    navTourStep?: import('../cu/overlays/onboarding/navTour/navTourConstants').NavTourStep | null;
+    onNavTourLookDrag?: () => void;
+    onNavTourLookEnd?: () => void;
+    /** Fired when viewport resolution changes and the stream will reconnect. */
+    onResolutionReconnect?: () => void;
 }

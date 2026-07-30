@@ -1,0 +1,63 @@
+---
+description: Navigation hub — read first for routing, NavMesh, bird-eye paths, elevators, seats. Routes to leaf topics.
+status: stable
+alwaysApply: false
+---
+
+# Navigation hub
+
+**Read this first** for pathfinding, route drawing, elevators, corridor waypoints, seat/exit/POI navigation, and bird-eye overlays.
+
+## Read order
+
+```text
+Corridor graph (waypoint-routing)
+    → Multi-leg planner (route-composer) + elevators (shortcuts)
+    → Distance/time (route-measurement) + polyline polish (navmesh-path-refinement)
+    → UI: bird-eye overlay / directions panel / turn-by-turn / seat widget
+```
+
+NavMesh infrastructure: `bake-orchestrator` → `navmesh-dual-mode` → area costs (`navmesh-areas`, `sound-areas`, `camera-navmesh-areas`).
+
+## Task router
+
+| Task | Leaf topic |
+|------|------------|
+| Exit list ETA / routes-to-exits widget | `route-measurement.mdc` |
+| Multi-leg stadium ↔ city route | `route-composer.mdc` |
+| Corridor ring / seat section routing | `waypoint-routing.mdc` |
+| Elevator hops / dev shortcut toggles | `shortcuts.mdc` (future: `shortcuts-routing-roadmap.mdc`) |
+| Bird-eye SVG polyline (Kit projector) | `bird-eye-route.mdc` |
+| Directions panel / swap / POI+seat preview | `bird-eye-directions-panel.mdc` |
+| Bird-eye pan / rotate / gesture tuning | `bird-eye-map-controls.mdc` |
+| Click-anywhere pin + RouteComposer | `bird-eye-pin-anywhere.mdc` |
+| Wheelchair vs walking mesh switch | `navmesh-dual-mode.mdc` |
+| Debug mesh overlay (dev) | `navmesh-dev-overlays.mdc` |
+| Seat auto-move / highlight (runtime) | `seat-navigation.mdc` |
+| Seat DXF / JSON rebuild (offline) | `seat-data-pipeline.mdc` |
+| OSM graph / city-scale legs | `osm-navigation.mdc` |
+| Dev OSM walk overlay | `osm-route-overlay.mdc` |
+| FP sphere trail end marker | `route-end-flag.mdc` |
+| Turn-by-turn UI pill | `navigation-turn-by-turn.mdc` |
+
+## Do not duplicate
+
+- **`RouteComposer`** owns multi-leg planning (NavMesh + OSM + shortcuts). Drawn routes and most measure flows go through `compose()` / `compose_with_measure()`.
+- **`compute_route_measure`** survives only for the **bulk exits widget** one-shot (`compute_routes_to_exits`); shortcut fallback when dev toggles are on — see `shortcuts.mdc`.
+- **Corridor routing** (`plan_route`, `plan_route_to_position`) is **not** the same as **XZ straightening / Laplacian smoothing** — see `navmesh-path-refinement.mdc`.
+- **POI teleport** (`poi-teleport.mdc`) handles "Take Me There"; routing docs cover path **calculation** and **auto-move**.
+
+## Bird's eye (sub-cluster)
+
+| File | Scope |
+|------|--------|
+| `bird-eye-route.mdc` | Kit overlay projector, RDP, events |
+| `bird-eye-directions-panel.mdc` | Web directions sheet, POI/seat preview |
+| `bird-eye-map-controls.mdc` | Pan, rotate, speed constants |
+| `bird-eye-pin-anywhere.mdc` | Ad-hoc pin + composer hand-off |
+
+## Related
+
+- Hub: `interactions-hub.mdc` — POI coins, data pipeline
+- `poi-teleport.mdc`, `map-markers.mdc`, `poi-data-pipeline.mdc`
+- `geo-coordinates-hub.mdc` — when routes touch city tiles / WGS84

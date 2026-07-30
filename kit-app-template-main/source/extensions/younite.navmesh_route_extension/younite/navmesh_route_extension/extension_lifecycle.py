@@ -140,6 +140,13 @@ def startup_navmesh_route_services(ext) -> None:
     except Exception as e:
         print(f"[navmesh_route] first-person navmesh bridge registration failed: {e}")
 
+    try:
+        from .events.geo_and_shortcuts import apply_shortcuts_state
+
+        apply_shortcuts_state(ext, True, broadcast=False)
+    except Exception as exc:
+        print(f"[navmesh_route] default shortcuts enable failed: {exc}")
+
 
 def shutdown_navmesh_route_services(ext) -> None:
     try:

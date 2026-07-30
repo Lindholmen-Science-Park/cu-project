@@ -33,13 +33,11 @@ class LodManagementExtension(omni.ext.IExt):
         self._ext_id = ext_id
         self._subs = []
         self._current_lod = None
-        self._stage_sub = None
         self._start_observers()
         self._start_stage_sync()
 
     def on_shutdown(self):
         self._subs.clear()
-        self._stage_sub = None
 
     # ------------------------------------------------------------------
     # Event wiring
@@ -80,6 +78,7 @@ class LodManagementExtension(omni.ext.IExt):
         """Match stadium LOD to the current camera view when the stage opens."""
         try:
             import asyncio
+            import carb.eventdispatcher
             import omni.usd
 
             def _sync_from_settings():
@@ -113,16 +112,25 @@ class LodManagementExtension(omni.ext.IExt):
 
             def _on_stage_event(event):
                 try:
-                    event_type = event.type if hasattr(event, "type") else None
-                    if event_type == int(omni.usd.StageEventType.OPENED):
+                    from omni.usd import StageEventType
+
+                    event_type = int(getattr(event, "type", 0) or 0)
+                    if event_type == int(StageEventType.OPENED):
                         asyncio.ensure_future(_sync_when_prim_ready())
                 except Exception:
                     pass
 
-            usd_context = omni.usd.get_context()
-            self._stage_sub = usd_context.get_stage_event_stream().create_subscription_to_pop(
-                _on_stage_event, name="LOD Management Stage Sync"
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.lod_management_extension/stage_sync",
+                    event_name="omni.usd@stage_event",
+                    on_event=_on_stage_event,
+                    order=0,
+                )
             )
+
+            usd_context = omni.usd.get_context()
             if usd_context.get_stage():
                 asyncio.ensure_future(_sync_when_prim_ready())
         except Exception as e:

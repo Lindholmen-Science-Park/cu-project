@@ -6,6 +6,7 @@ globs:
   - kit-app-template-main/start_streaming*.bat
   - kit-app-template-main/premake5.lua
   - kit-app-template-main/repo.toml
+status: stable
 ---
 
 # Streaming Kit Profiles (Dev vs Prod)
@@ -15,7 +16,7 @@ globs:
 Two `.kit` files in `kit-app-template-main/source/apps/`:
 
 - **`younite.usd_viewer_streaming_base.kit`** — single source of truth for all shared `[settings]` and the **production** `[dependencies]` (core stack, navigation, interactions, sky, video, livestream, etc.). This is also the production entry point — launch it directly for production. Edit shared settings and production extensions **only here**.
-- **`younite.usd_viewer_streaming_dev.kit`** (dev) — thin layer: depends on `younite.usd_viewer_streaming_base` and adds **dev/CU-only** extensions (ai_chat, camera_data_visualization, camera_depth, camera_placement, geo_poi, incident, maintenance_bot, open_data_live, osm_navigation, sound_area, viewport_capture, Cesium when ready).
+- **`younite.usd_viewer_streaming_dev.kit`** (dev) — thin layer: depends on `younite.usd_viewer_streaming_base` and adds **dev-only** extensions (camera_data_visualization, camera_depth, camera_placement, geo_poi, incident, maintenance_bot, open_data_live, osm_navigation, sound_area, viewport_capture, usd_edit, Cesium when ready). Production CU features in base include `younite.ai_agent_extension` (avatar chat).
 
 The dev kit carries a `[settings.app.exts] folders.'++' = [...]` block with extension search paths so Kit can discover the base `.kit` in `${app}/../apps` before resolving dependencies. This block is required — without it Kit cannot find the base.
 
@@ -105,3 +106,6 @@ This guarantees they are part of the prod resolution closure and get fetched/cac
 2. Compare `_build/.../release/extscache/` between a working machine and the broken one. Anything related to the failing subsystem (`omni.mdl.*`, `omni.rtx.*`, `omni.kit.material.*`, etc.) that's present on the working box but missing on the broken one is your missing dep.
 3. Add the missing extension(s) to `younite.usd_viewer_streaming_base.kit` `[dependencies]`. Re-run `repo.bat build` to refresh `extscache/` and the version lock.
 4. Verify with `git clean -xdf _build/ && startstream_prod.bat` on the previously-broken machine.
+## Related
+
+- See also: `topic-index.mdc`

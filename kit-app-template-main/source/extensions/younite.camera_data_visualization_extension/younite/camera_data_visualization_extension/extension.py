@@ -2,10 +2,10 @@
 Camera Data Visualization Extension.
 
 Listens to cameraDataVisualizationRequest (bridged by younite.messaging_core_extension).
-Payload: { action: "start" | "stop", mode: "heatmap" | "tracker" }
+Payload: { action: "start" | "stop", mode: "heatmap" | "tracker" | "density_cloud", playback?: "loop"|"timeline", ... }
 
-Heatmap and sphere tracker can be toggled independently.
-Both visualize data from the "Main Exit" camera's ground footprint.
+Heatmap, density cloud, and sphere tracker can be toggled independently except heatmap
+and density cloud are mutually exclusive (same footprint overlay).
 """
 
 from pathlib import Path
@@ -25,6 +25,7 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
         self._ext_id = ext_id
         self._subs = []
         self._heatmap_active = False
+        self._density_cloud_active = False
         self._tracker_active = False
         self._footprint = None
         self._detection_map = None
@@ -37,25 +38,41 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
             from younite.messaging_core_extension.message_utils import normalize_event_payload
 
             ed = carb.eventdispatcher.get_eventdispatcher()
-            try:
-                kit_app.register_event_alias(
-                    carb.events.type_from_string("cameraDataVisualizationRequest"),
-                    "cameraDataVisualizationRequest",
-                )
-            except Exception:
-                pass
+            for event_name in ("cameraDataVisualizationRequest", "cameraDataVisualizationHeatmapScrub"):
+                try:
+                    kit_app.register_event_alias(
+                        carb.events.type_from_string(event_name),
+                        event_name,
+                    )
+                except Exception:
+                    pass
 
             def _on_request(evt):
-                print("[camera_data_viz] request received")
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 action = (payload.get("action") or "").strip().lower()
                 mode = (payload.get("mode") or "").strip().lower()
-                if not mode or mode not in ("heatmap", "tracker"):
+                if not mode or mode not in ("heatmap", "tracker", "density_cloud"):
                     return
                 if action == "start":
-                    self._start_mode(mode)
+                    playback = (payload.get("playback") or "loop").strip().lower()
+                    timeline_start = payload.get("timelineStartBin")
+                    timeline_end = payload.get("timelineEndBin")
+                    self._start_mode(
+                        mode,
+                        playback=playback,
+                        timeline_start_bin=timeline_start,
+                        timeline_end_bin=timeline_end,
+                    )
                 elif action == "stop":
                     self._stop_mode(mode)
+
+            def _on_scrub(evt):
+                if not self._heatmap_active and not self._density_cloud_active:
+                    return
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                start_bin = int(payload.get("startBin", 0))
+                end_bin = int(payload.get("endBin", start_bin))
+                self._scrub_visualization(start_bin, end_bin)
 
             self._subs.append(
                 ed.observe_event(
@@ -65,7 +82,15 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
                     order=0,
                 )
             )
-            print("[camera_data_viz] subscribed to cameraDataVisualizationRequest")
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.camera_data_visualization_extension/cameraDataVisualizationHeatmapScrub",
+                    event_name="cameraDataVisualizationHeatmapScrub",
+                    on_event=_on_scrub,
+                    order=0,
+                )
+            )
+            print("[camera_data_viz] subscribed to camera data visualization events")
         except Exception as e:
             print(f"[camera_data_viz] subscribe failed: {e}")
 
@@ -73,6 +98,8 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
         try:
             if self._heatmap_active:
                 self._stop_mode("heatmap")
+            if self._density_cloud_active:
+                self._stop_mode("density_cloud")
             if self._tracker_active:
                 self._stop_mode("tracker")
         except Exception:
@@ -80,6 +107,7 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
         if getattr(self, "_subs", None) is not None:
             self._subs.clear()
         self._heatmap_active = False
+        self._density_cloud_active = False
         self._tracker_active = False
         self._footprint = None
         self._detection_map = None
@@ -191,7 +219,41 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
             self._detection_map = None
         return self._detection_map
 
-    def _start_mode(self, mode: str):
+    def _dispatch_timeline_meta(self, meta: Optional[dict]) -> None:
+        if not meta:
+            return
+        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+        dispatch_to_events2("cameraDataVisualizationHeatmapTimeline", meta)
+
+    def _scrub_visualization(self, start_bin: int, end_bin: int) -> None:
+        try:
+            if self._heatmap_active:
+                from .heatmap_runner import scrub_heatmap_timeline
+                meta = scrub_heatmap_timeline(start_bin, end_bin)
+            elif self._density_cloud_active:
+                from .density_cloud_runner import scrub_density_cloud_timeline
+                meta = scrub_density_cloud_timeline(start_bin, end_bin)
+            else:
+                return
+            self._dispatch_timeline_meta(meta)
+        except Exception as e:
+            print(f"[camera_data_viz] Visualization scrub failed: {e}")
+
+    def _stop_heatmap_if_active(self) -> None:
+        if self._heatmap_active:
+            self._stop_mode("heatmap")
+
+    def _stop_density_cloud_if_active(self) -> None:
+        if self._density_cloud_active:
+            self._stop_mode("density_cloud")
+
+    def _start_mode(
+        self,
+        mode: str,
+        playback: str = "loop",
+        timeline_start_bin: Optional[int] = None,
+        timeline_end_bin: Optional[int] = None,
+    ):
         from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
         footprint = self._ensure_footprint()
@@ -208,20 +270,78 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
 
         try:
             if mode == "heatmap":
+                self._stop_density_cloud_if_active()
                 if self._heatmap_active:
-                    return
+                    from .heatmap_runner import stop_heatmap
+                    stop_heatmap()
+                    self._heatmap_active = False
+
                 from .heatmap_runner import main as heatmap_main
-                heatmap_main(
+                start_bin = int(timeline_start_bin) if timeline_start_bin is not None else None
+                end_bin = int(timeline_end_bin) if timeline_end_bin is not None else None
+                playback_mode = playback if playback in ("loop", "timeline") else "loop"
+
+                meta = heatmap_main(
                     camera_id=TARGET_CAMERA_ID,
                     data_source=None,
                     default_data_path=default_json,
                     texture_dir=data_dir,
                     footprint=footprint,
                     detection_map=detection_map,
+                    playback=playback_mode,
+                    timeline_start_bin=start_bin,
+                    timeline_end_bin=end_bin,
                 )
                 self._heatmap_active = True
-                print(f"[camera_data_viz] Heatmap started for {TARGET_CAMERA_ID}")
-                dispatch_to_events2("cameraDataVisualizationHeatmapStatus", {"active": True})
+                print(f"[camera_data_viz] Heatmap started ({playback_mode}) for {TARGET_CAMERA_ID}")
+                dispatch_to_events2("cameraDataVisualizationHeatmapStatus", {
+                    "active": True,
+                    "playback": playback_mode,
+                })
+                if playback_mode == "timeline":
+                    self._dispatch_timeline_meta(meta)
+
+            elif mode == "density_cloud":
+                self._stop_heatmap_if_active()
+                # Belt-and-suspenders: heatmap mesh must not remain when cloud is active.
+                try:
+                    import omni.usd
+                    stage = omni.usd.get_context().get_stage()
+                    if stage:
+                        hp = stage.GetPrimAtPath(f"/World/{TARGET_CAMERA_ID}_heatmap")
+                        if hp and hp.IsValid():
+                            stage.RemovePrim(hp.GetPath())
+                            print(f"[camera_data_viz] Removed leftover heatmap prim")
+                except Exception:
+                    pass
+                if self._density_cloud_active:
+                    from .density_cloud_runner import stop_density_cloud
+                    stop_density_cloud()
+                    self._density_cloud_active = False
+
+                from .density_cloud_runner import main as density_cloud_main
+                start_bin = int(timeline_start_bin) if timeline_start_bin is not None else None
+                end_bin = int(timeline_end_bin) if timeline_end_bin is not None else None
+                playback_mode = playback if playback in ("loop", "timeline") else "loop"
+
+                meta = density_cloud_main(
+                    camera_id=TARGET_CAMERA_ID,
+                    data_source=None,
+                    default_data_path=default_json,
+                    footprint=footprint,
+                    detection_map=detection_map,
+                    playback=playback_mode,
+                    timeline_start_bin=start_bin,
+                    timeline_end_bin=end_bin,
+                )
+                self._density_cloud_active = True
+                print(f"[camera_data_viz] Density cloud started ({playback_mode}) for {TARGET_CAMERA_ID}")
+                dispatch_to_events2("cameraDataVisualizationDensityCloudStatus", {
+                    "active": True,
+                    "playback": playback_mode,
+                })
+                if playback_mode == "timeline":
+                    self._dispatch_timeline_meta(meta)
 
             elif mode == "tracker":
                 if self._tracker_active:
@@ -255,6 +375,15 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
                 self._heatmap_active = False
                 print("[camera_data_viz] Heatmap stopped")
                 dispatch_to_events2("cameraDataVisualizationHeatmapStatus", {"active": False})
+
+            elif mode == "density_cloud":
+                if not self._density_cloud_active:
+                    return
+                from .density_cloud_runner import stop_density_cloud
+                stop_density_cloud()
+                self._density_cloud_active = False
+                print("[camera_data_viz] Density cloud stopped")
+                dispatch_to_events2("cameraDataVisualizationDensityCloudStatus", {"active": False})
 
             elif mode == "tracker":
                 if not self._tracker_active:

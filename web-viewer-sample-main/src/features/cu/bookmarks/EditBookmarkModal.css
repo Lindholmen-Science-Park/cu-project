@@ -1,0 +1,53 @@
+.bkm-edit-overlay {
+    z-index: 10060;
+}
+
+.bkm-edit-panel {
+    max-height: min(90vh, 640px);
+    overflow-y: auto;
+}
+
+.bkm-edit-preview {
+    width: 100%;
+    height: 140px;
+    border-radius: 16px;
+    overflow: hidden;
+    background: rgba(53, 26, 132, 0.08);
+}
+
+.bkm-edit-preview__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.bkm-edit-preview__placeholder {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(145deg, rgba(183, 168, 255, 0.35), rgba(53, 26, 132, 0.12));
+}
+
+.bkm-edit-delete {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 20px;
+    border-radius: 999px;
+    border: 1px solid rgba(33, 23, 64, 0.25);
+    background: #fff;
+    color: var(--Dark-Purple, #351a84);
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+
+.bkm-edit-delete:focus-visible {
+    outline: 4px auto -webkit-focus-ring-color;
+    outline-offset: 2px;
+}

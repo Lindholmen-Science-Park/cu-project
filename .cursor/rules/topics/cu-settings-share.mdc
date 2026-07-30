@@ -1,0 +1,76 @@
+---
+description: CU settings export/import share links — AWS anonymous share API, ?share= id, ExportShareModal, ImportSettingsDialog, bookmark merge on accept
+status: stable
+---
+
+# CU settings share (export / import)
+
+Share CU **UI prefs**, optional **3D world** snapshot, and optional **bookmarks** (including preview thumbnails) via **anonymous AWS share links**. Each export creates a new immutable snapshot in DynamoDB; the link contains only `?share=<id>`. Expiry is enforced by the API and DynamoDB TTL (24h / 7d / 30d from the export dropdown).
+
+## Module layout
+
+| Area | Path |
+|------|------|
+| **Bundle service** | `web-viewer-sample-main/src/services/settingsBundle/` (`types`, `collect`, `apply`, `mergeUiPrefsFromBundle`, `bookmarksImport`, `expiry`) |
+| **Share API** | `shareApi.ts`, `shareConfig.ts`, `shareUrl.ts` |
+| **UI prefs blob** | `web-viewer-sample-main/src/services/userPrefs/` — see `cu-ui-prefs.mdc` |
+| **UI prefs context** | `features/streaming/contexts/CuUiPrefsContext.tsx` |
+| **Constants** | `SETTINGS_SHARE_QUERY_PARAM` (`share`) in `features/cu/constants.ts` |
+| **Export UI** | `features/cu/controls/ExportShareModal.tsx`, `ExportShareChannelButton.tsx`, `exportShareChannels.ts`, `ExportExpiryDropdown.tsx` |
+| **Import UI** | `features/cu/controls/ImportSettingsDialog.tsx` |
+| **Orchestration** | `features/streaming/contexts/AppUIContext.tsx` (async fetch, accept/decline, bookmark snapshot ref) |
+
+## Environment (Vite, repo-root `.env`)
+
+| Variable | Purpose |
+|----------|---------|
+| `VITE_SHARE_API_ENDPOINT` | `POST /shares`, `GET /shares/{shareId}` |
+| `VITE_SHARE_PUBLIC_BASE_URL` | Root URL embedded in copied links (prod: landing page; dev: `http://localhost:5173`) |
+
+See `.env.example`. Values are baked in at `npm run build`.
+
+## URL format
+
+- **Export link:** `{VITE_SHARE_PUBLIC_BASE_URL}/?share=<shareId>`
+- **Import:** viewer reads `share` from its own URL → `GET /shares/{shareId}` → import dialog
+- **Production:** landing page must preserve `share=` when redirecting to the viewer
+- On accept or decline: `stripShareParamFromWindowUrl()` removes `?share=`
+
+## Export flow
+
+1. User opens `ExportShareModal` (Settings or Bookmarks panel).
+2. `collectSettingsBundle()` snapshots local prefs, optional world, optional bookmarks (full entries incl. `thumbnailJpeg`).
+3. `createAnonymousShare(bundle, expiry)` → `POST /shares` → new id every time (never updates an existing share).
+4. Copied link uses `buildAnonymousShareUrl(shareId)`.
+
+## Bundle contents (`SettingsBundleV1`)
+
+- `v: 1`
+- UI: language, theme, text size, narration/media prefs, `onboardingCompleted` (from `goteverse.cu.userPrefs.v1`)
+- `world`: time of day, camera height, navmesh mode, people visibility (applied after Kit ready via `pendingWorldAfterImport`; not in `localStorage`)
+- `bookmarks` (optional): full `goteverse.cu.bookmarks.v1` document including `thumbnailJpeg` when present
+
+## Bookmarks in share links
+
+- **Export:** all saved bookmarks when included; thumbnails stored in AWS bundle as base64 data URLs.
+- **Settings export:** optional “Include bookmarks” (default off).
+- **Bookmarks export:** bookmarks always included; optional “Include settings”.
+- **Accept:** `mergeImportedBookmarks` — upsert by `id`; imported row wins on collision.
+- **Decline:** `removeLinkOnlyBookmarks` — drops ids from this link that were not local before open.
+
+## Import dialog
+
+- Shown when `fetchAnonymousShare` returns a valid bundle (`CuViewLayer` → `ImportSettingsDialog`).
+- **Expired / unknown id:** no dialog; local prefs unchanged; `share` stripped from URL (dedicated expired UI deferred — design TBD).
+- **Accept:** `CuUiPrefsContext.applyFromBundle` + world via `pendingWorldAfterImport`.
+- **Decline:** `rehydrateFromStorage()` + `removeLinkOnlyBookmarks`.
+- Blocks onboarding / nav tour while `settingsImportBundle != null` or `settingsImportResolving`.
+
+## Deferred
+
+- Expired-link UI (design pending)
+- `navigator.share` native row
+
+## Related topics
+
+- `cu-ui-prefs.mdc`, `bookmarks.mdc`, `wcag-accessibility.mdc`, `world-state-sync.mdc`

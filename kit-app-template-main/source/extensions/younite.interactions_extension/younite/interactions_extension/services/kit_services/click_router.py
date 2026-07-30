@@ -1,7 +1,7 @@
 """Routes viewport pick responses to registered clickables.
 
 Receives ``younite.pick.response`` payloads, walks the hit prim path up the
-hierarchy (``/World/Red/Collider`` → ``/World/Red``) to find a registered
+hierarchy (``/World/Saga/Collider`` → ``/World/Saga``) to find a registered
 click entry, and then dispatches either a deferred approach (walk first,
 act on arrival) or the configured onClick actions immediately.
 
@@ -149,6 +149,15 @@ class ClickRouter:
             pass
         return None
 
+    @staticmethod
+    def _actions_include_chat_open(actions: List[Dict[str, Any]]) -> bool:
+        for action in actions or []:
+            if not isinstance(action, dict):
+                continue
+            if str(action.get("action") or "") == "avatarChat.open":
+                return True
+        return False
+
     # ------------------------------------------------------------------
     # Clickable execution
     # ------------------------------------------------------------------
@@ -166,21 +175,27 @@ class ClickRouter:
 
         is_npc = str(clickable.get("interactionType") or "") == "npc"
 
-        # NPCs: keep the marker hidden; icons / others: keep it shown.
+        # NPC tetrahedra: hidden per-prim when chat opens (web → npcMarkers.hide).
+        # Non-NPC clicks restore all markers after a prior global hide (icons / overlays).
         try:
-            if is_npc:
-                self._marker.hide()
-            else:
+            if not is_npc:
                 self._marker.show()
         except Exception:
             pass
 
         click_prim = usd_helpers.resolve_prim_path_from_config(clickable.get("position") or {})
         player_pos = self._get_player_pos()
+        face_yaw_offset_deg = 0.0
+        try:
+            face_yaw_offset_deg = float(clickable.get("_face_yaw_offset_deg") or 0.0)
+        except (TypeError, ValueError):
+            face_yaw_offset_deg = 0.0
 
         # NPCs: rotate to face the player on initial click.
         if is_npc and click_prim and player_pos:
-            self._rotation.start_rotation_toward(click_prim, player_pos)
+            self._rotation.start_rotation_toward(
+                click_prim, player_pos, yaw_offset_deg=face_yaw_offset_deg,
+            )
 
         approach_cfg = clickable.get("approach")
         if isinstance(approach_cfg, dict) and click_prim:
@@ -195,8 +210,20 @@ class ClickRouter:
                     if npc_prim_for_arrival:
                         pp = self._get_player_pos()
                         if pp:
-                            self._rotation.start_rotation_toward(npc_prim_for_arrival, pp)
+                            self._rotation.start_rotation_toward(
+                                npc_prim_for_arrival,
+                                pp,
+                                yaw_offset_deg=face_yaw_offset_deg,
+                            )
                     self._actions.execute_onclick(interactable_id=iid, actions=acts)
+                    if not ClickRouter._actions_include_chat_open(acts):
+                        try:
+                            if npc_prim_for_arrival:
+                                self._marker.show_for_prim(npc_prim_for_arrival)
+                            else:
+                                self._marker.show()
+                        except Exception:
+                            pass
 
                 if self._approach.request(
                     target_pos=target_world,

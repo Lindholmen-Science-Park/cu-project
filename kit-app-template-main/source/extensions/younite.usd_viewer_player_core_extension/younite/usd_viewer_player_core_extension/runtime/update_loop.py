@@ -42,9 +42,13 @@ class PlayerUpdateLoop:
 
         try:
             dt = 0.0
-            if hasattr(event, "dt"):
-                dt = float(getattr(event, "dt", 0.0))
-            if dt == 0.0:
+            try:
+                payload = getattr(event, "payload", None) or {}
+                if isinstance(payload, dict):
+                    dt = float(payload.get("dt", 0.0))
+            except Exception:
+                dt = 0.0
+            if dt <= 0.0:
                 dt = 1.0 / 60.0
 
             pcm = getattr(h, "_point_click_mover", None)
@@ -75,6 +79,13 @@ class PlayerUpdateLoop:
                 framer = getattr(h, "_bird_eye_framer", None)
                 if framer:
                     framer.update(dt)
+            except Exception:
+                pass
+
+            try:
+                yaw_svc = getattr(h, "_bird_eye_yaw", None)
+                if yaw_svc and hasattr(yaw_svc, "tick"):
+                    yaw_svc.tick(dt)
             except Exception:
                 pass
 

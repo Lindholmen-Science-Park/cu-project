@@ -1,0 +1,171 @@
+---
+description: Camera data visualization — heatmap, point cloud, and sphere tracker overlays on camera ground footprint, web UI toggles
+status: stable
+---
+
+# Camera Data Visualization
+
+Visual overlays (heatmap density map, point cloud, sphere tracker) projected onto a camera's ground footprint area. Independent of the NavMesh camera area system — visualization modes can run alongside pathfinding camera areas.
+
+**Extension**: `younite.camera_data_visualization_extension`
+**Target camera**: `camera_main_entrance_exit` (hardcoded; prim path `/World/camera_main_entrance_exit`)
+
+## Architecture
+
+```
+Web UI  ──cameraDataVisualizationRequest──▶  extension.py
+         ──cameraDataVisualizationHeatmapScrub──▶       │
+                                               │
+                                     compute_camera_footprint()
+                                        (camera_footprint.py)
+                                               │
+              ┌────────────────┬───────────────┴───────────────┐
+   density_cloud_runner.py     heatmap_runner.py (+ agg)       playback_runner.py
+              │                               │                               │
+   /World/…_density_cloud/instancer     /World/…_heatmap mesh          /World/Humans/… spheres
+```
+
+## Modes
+
+Three visualization modes toggled from the web UI via `cameraDataVisualizationRequest`:
+
+| Mode | Payload | Runner | USD prim(s) | Status event |
+|------|---------|--------|-------------|--------------|
+| Heatmap | `{ action, mode: "heatmap", playback?: "loop"\|"timeline" }` | `heatmap_runner.py` | `/World/camera_main_entrance_exit_heatmap` | `cameraDataVisualizationHeatmapStatus` |
+| Density Cloud | `{ action, mode: "density_cloud", playback?: "loop"\|"timeline" }` | `density_cloud_runner.py` | `/World/camera_main_entrance_exit_density_cloud/instancer` | `cameraDataVisualizationDensityCloudStatus` |
+| Sphere Tracker | `{ action, mode: "tracker" }` | `playback_runner.py` | `/World/Humans/camera_main_entrance_exit/*` | `cameraDataVisualizationTrackerStatus` |
+
+**Heatmap** and **Density Cloud** are mutually exclusive (same footprint overlay). **Sphere Tracker** can run alongside either.
+
+### Playback sub-modes (heatmap + density cloud)
+
+| Sub-mode | Behaviour | Kit module |
+|----------|-----------|------------|
+| **Live loop** (default) | Animated decay playback (~5 FPS); trailing density trail | Runner update loop |
+| **Timeline** | Pre-aggregated weighted density per time bin; static update on scrub | `heatmap_aggregation.py` + scrub function |
+
+**Timeline short-clip strategy**: Real `mqtt_messages.json` timestamps are split into ~20 equal-width bins (reduced to `max(4, unique_timestamp_count)` on very short clips). **Faux day labels** (08:00 → 00:00) are display-only on the web slider. **Show all** merges every bin into one cumulative hotspot map.
+
+## Camera footprint computation
+
+`camera_footprint.py` → `compute_camera_footprint(camera_prim_path)` returns:
+
+```python
+{
+    "hull_xz": [(x, z), ...],   # convex hull vertices (XZ plane)
+    "ground_y": float,           # median ground height from raycasts
+    "centroid": (cx, cz),        # centroid of hull
+    "bbox": (min_x, max_x, min_z, max_z),
+}
+```
+
+Self-contained frustum ray-grid scanning (11×11 rays, PhysX raycasts, outlier filter, convex hull). Same algorithm as `camera_navmesh_areas.py` but no USD prim creation — pure geometry. The footprint is computed once per activation and cached until extension shutdown.
+
+## Detection-to-world mapping (ray-plane intersection)
+
+`camera_footprint.py` → `build_detection_map(camera_prim_path, det_bounds, grid_res=64)`:
+
+Computes frustum ray directions on a 64×64 grid and intersects each with a **horizontal plane at `ground_y + 85cm`** (bbox center ≈ torso height, since trackers report bounding box center). This approach:
+
+1. **Eliminates wall hits** — rays that would hit walls at eye level instead land on the head-height plane, giving the correct foot (x, z) position.
+2. **Corrects parallax** — elevated cameras see a point on the person's body (bbox center ≈ torso), not their feet. By intersecting at torso height (85cm), the resulting (x, z) is where the person actually stands.
+
+Only `ground_y` requires PhysX (single downward raycast); the rest is pure geometry.
+
+Coordinate mapping: detection (x, y) → frustum (u, v):
+- Normalize to 0..1: `t_x = (det_x - min_x) / (max_x - min_x)`, same for y
+- Map to frustum: `u = (t_x - 0.5) * 2`, `v = -((t_y - 0.5) * 2)` (Y flipped for camera up)
+- This auto-adapts to any detection coordinate system (pixels, normalized, metric, etc.)
+
+`map_detection_to_world(det_x, det_y, detection_map)` → `(world_x, ground_y, world_z)`:
+Normalizes using stored det_bounds, then bilinear interpolation on the pre-computed grid. NaN cells (ray misses) are filled by nearest-neighbor dilation so interpolation always works.
+
+All visualization modes use this mapping for accurate world placement.
+
+## Heatmap
+
+- 64×64 subdivided grid mesh dynamically created at the footprint's bounding box, `ground_y + 1.0` above ground.
+- Data source: `mqtt_messages.json` (detection messages with `x`, `y` coordinates per timestamp).
+- Each detection (x, y) is mapped to world (x, z) via `map_detection_to_world()` (ray-plane intersection at head height), then placed in the correct heatmap grid cell based on the footprint bounding box.
+- **Live loop**: density grid with exponential decay (`HEATMAP_DECAY = 0.92`), Gaussian smoothing, gamma correction.
+- **Timeline**: per-bin sum of detections (no decay), optional `scipy.ndimage.gaussian_filter` smoothing; merged on scrub.
+- `displayColor` primvar (vertex interpolation) — color ramp from blue (cold) → green → yellow → red (hot).
+- **Hull masking**: vertices outside the camera's convex hull get near-black color so the heatmap visually conforms to the camera's coverage shape.
+- Mesh prim removed on stop.
+
+## Density Cloud (point cloud)
+
+- Dedicated **Crowd density** dev button (separate from floor heatmap). Opens timeline widget with point cloud active.
+- Same 64×64 density grid — instances at **grid cell centres** inside the footprint **convex hull**.
+- **UsdGeom.PointInstancer** + **3 sphere prototypes** (low/mid/high teal); GPU-instanced, no per-point `displayColor`.
+- Up to **40k** instances, **1.6 cm** radius (~3.2 cm diameter); density = count, color = prototype band.
+- **Color** = darker 3-band teal (mint → teal → deep forest) from activity vs timeline mean/p90.
+- **Vertical**: random bottom-heavy height per instance (beta distribution).
+- Prim: `/World/camera_main_entrance_exit_density_cloud/instancer`.
+
+## Sphere Tracker
+
+- Reads tracker rows from `mqtt_messages.json` (id, timestamp, x, y, active).
+- Creates one `UsdGeom.Sphere` per tracked human ID under `/World/Humans/camera_main_entrance_exit/`.
+- Each detection (x, y) is mapped to world position via `map_detection_to_world()` (ray-plane intersection at head height). Sphere is placed at `(world_x, ground_y + Y_HEIGHT, world_z)`.
+- Lerp-smoothed movement (`LERP_SPEED = 0.15`), looping playback.
+- Sends `cameraDataVisualizationStats` with occupancy metrics: current count, unique last 1 min, average concurrent, traffic level.
+- Sphere root prim removed on stop.
+
+## Scene layers
+
+- `heatmap_layer.usda` — empty placeholder; heatmap mesh created at runtime.
+- `camera_tracker_layer.usda` — empty placeholder; tracker spheres created at runtime under `/World/Humans`.
+
+## Frontend (web UI)
+
+Dev **Cameras** submenu (`CamerasSubmenu.tsx`):
+
+- **Heatmap** toggle — floor density mesh (2D)
+- **Crowd density** toggle — 3D point cloud + timeline widget (default timeline on enable)
+- When either is active: **Live loop** / **Timeline** playback in Cameras submenu
+- **Sphere Tracker** toggle → `{ action, mode: "tracker" }`
+
+**Timeline bar** (`CameraDataTimelineBar.tsx` in `SharedWidgetLayer`): when Timeline mode is active for heatmap or crowd density, shows scrub + **Show all**. Crowd density enables timeline by default.
+
+Status bar (`QuickStatus.tsx`): separate lines for Crowd density vs Heatmap.
+
+State in `useEnvironmentHandlers.ts`: `cameraDataVizMode` (`off` | `heatmap` | `crowd_density`), `cameraDataPlayback`, `cameraDataTimelineMeta`.
+
+## Events (messaging_core)
+
+### Inbound (web → Kit)
+
+| Event | Payload |
+|-------|---------|
+| `cameraDataVisualizationRequest` | `{ action: "start"\|"stop", mode: "heatmap"\|"density_cloud"\|"tracker", playback?: "loop"\|"timeline", timelineStartBin?, timelineEndBin? }` |
+| `cameraDataVisualizationHeatmapScrub` | `{ startBin, endBin }` (heatmap or density cloud timeline) |
+
+### Outbound (Kit → web)
+
+| Event | Payload |
+|-------|---------|
+| `cameraDataVisualizationHeatmapStatus` | `{ active, playback? }` |
+| `cameraDataVisualizationDensityCloudStatus` | `{ active, playback? }` |
+| `cameraDataVisualizationHeatmapTimeline` | `{ playback: "timeline", binCount, bins: [{ index, activity, label }], fullClipActivity, selectedStartBin, selectedEndBin }` |
+| `cameraDataVisualizationTrackerStatus` | `{ active }` |
+| `cameraDataVisualizationStats` | `{ current, unique_last_1m, avg_concurrent_1m, traffic_level }` |
+
+## Interaction with other camera features
+
+These features in `younite.navmesh_route_extension` are completely independent:
+
+- **Show Camera Areas** (`showNavmeshCameraAreasRequest`) — frustum polygons from `camera_navmesh_areas.py`
+- **Camera Data → Pathfinding** (`cameraDataCalcToggle`) — creates NavMesh area prims, rebakes
+- **Per-camera cost sliders** (`navmeshCameraAreaCostUpdate`) — query-time cost changes
+
+The visualization overlay occupies the same ground area as the camera's frustum footprint but is a separate visual layer with no NavMesh impact.
+
+## Future: true volumetrics (OpenVDB / IndeX)
+
+Not implemented. See `docs/HEATMAP_OPTIONS.md` Option 4. Would require streaming-kit deps (`omni.kvdb`, RTX Scientific) and R&D on vGPU WebRTC perf.
+
+## Related
+
+- Camera NavMesh areas (frustum scanning for pathfinding): `.cursor/rules/topics/camera-navmesh-areas.mdc`
+- NavMesh area mechanics: `.cursor/rules/topics/navmesh-areas.mdc`

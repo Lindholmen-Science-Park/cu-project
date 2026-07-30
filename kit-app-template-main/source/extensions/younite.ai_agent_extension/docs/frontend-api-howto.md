@@ -17,7 +17,7 @@ const payload = {
   language: "sv",
 };
 
-const res = await fetch("https://esbst.goteborg.se/citiverse/chat", {
+const res = await fetch("https://accesscity-agent-002t-da-cu-test.apps.k8st.gbgpaas.se/chat", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(payload),
@@ -35,7 +35,7 @@ const payload = {
   language: "en",
 };
 
-const res = await fetch("https://esbst.goteborg.se/citiverse/chat/stream", {
+const res = await fetch("https://accesscity-agent-002t-da-cu-test.apps.k8st.gbgpaas.se/chat/stream", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(payload),

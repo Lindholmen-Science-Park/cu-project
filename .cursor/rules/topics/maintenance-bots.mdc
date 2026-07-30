@@ -1,5 +1,6 @@
 ---
 description: Maintenance bots — incident orchestrator, bot spawning, NavMesh travel time dispatch, deferred rebake
+status: stable
 ---
 
 # Maintenance Bots (Incident Orchestrator)

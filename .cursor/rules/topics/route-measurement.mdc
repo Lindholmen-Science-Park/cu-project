@@ -1,5 +1,6 @@
 ---
 description: Route measurement — distance and estimated time for navmesh paths, "move to x" and routes to exits
+status: stable
 ---
 
 # Route measurement service
@@ -27,7 +28,7 @@ Uses `routeId = "exit_nav"` (same pattern as seat navigation with `"seat_nav"`).
 1. Web requests `navmeshRoutesToExitsRequest` (empty payload) → Kit discovers exits, returns top 5 sorted.
 2. User **hovers** exit in widget → visual highlight (CSS).
 3. User **clicks** exit → web sends `navmeshRouteCalculate` with `routeId: 'exit_nav'`, `endpointPath: '/World/exit_point_XX'`, `drawPath: true`. Since the route ID is not `player`/`default`, `face_direction=True` is set automatically.
-4. On the first successful waypoint dispatch, the player's camera instantly turns to face the route direction (`faceDirection` flag in `navmeshRouteWaypoints` payload, handled by `NavigationOrchestratorService._face_route_direction()`). Periodic recalculations do not trigger this. Path spheres appear.
+4. On the first successful waypoint dispatch, the player's camera smoothly turns to face the route direction (`faceDirection` in `navmeshRouteWaypoints` → `NavigationOrchestratorService._face_route_direction()`). Periodic recalculations do not trigger this. Path spheres appear.
 5. User clicks **"Move to ..."** button → web sends `navigationStateSet` with `autoMove: true`, `routeId: 'exit_nav'`. Auto-mover follows waypoints.
 6. Kit sends `autoMoveStatus { routeId: 'exit_nav', reason: 'arrived'|'cancelled' }` → web clears state.
 
@@ -111,6 +112,8 @@ When auto-move is active (`_auto_move_active` flag on `_RouteInstance`), the per
 
 When any route completes (arrival or manual stop), the web sends `navigationStateSet { routeId: 'player', autoMove: false, endPos: null, endpointPath: null }` to reset the navigation orchestrator. The `endPos: null, endpointPath: null` fields are **critical** — without them, the orchestrator's `_apply_state()` still holds the old destination in `end_pos` and would silently create a new `player` route pointing to the stale endpoint. Any subsequent rebake (e.g. from a mode switch) would then recalculate and redraw this ghost route via `recalc_all_routes()`.
 
+**POI / quiet-zone arrival copy (web):** Kit fires `navmeshRouteArrival` and/or `autoMoveStatus { reason: 'arrived' }` for `poi_nav` / `quiet_zone_nav`. The CU top-bar title comes from `resolveRestroomArrivalLabel` / `resolveQuietZoneArrivalLabel` (`helpers.ts`), not from the turn-by-turn measure fields. Keep `poiRouteDisplayLabel` and `lastPoiDisplayNameRef` in sync via `applyPoiRouteDisplayLabel` in `usePoiNavigation.ts` — see `.cursor/rules/topics/bird-eye-route.mdc` § "Two paired state items".
+
 Additionally, when a `seat_nav` route is stopped, Kit also calls `stop_route("player")` to remove any stale `player` route instance and its path curve from the stage.
 
 ## Who uses it
@@ -156,13 +159,18 @@ When a non-player route (e.g. `exit_nav`, `seat_nav`, `poi_nav`, `quiet_zone_nav
 2. Computes world-space yaw, converts to camera-local by subtracting the player capsule's parent yaw
 3. Starts a **per-frame smooth rotation** (`_start_face_turn`) toward the target yaw
 
-**Smooth face-turn** (`_start_face_turn` / `_on_face_turn_update` in `navigation_orchestrator_service.py`): Subscribes to `GLOBAL_EVENT_UPDATE` and each frame applies a rate-limited rotation step toward the target. Constants: `FACE_TURN_RATE` (200 deg/s) and `FACE_TURN_DONE_THRESHOLD` (0.5 deg). When the camera is within the threshold, it snaps to the exact target and unsubscribes. Falls back to instant snap (`_apply_yaw_instant`) if the per-frame subscription fails. The movement controller's internal yaw is synced every frame via `_sync_controller_yaw` to prevent snap-back. This mirrors the `PointClickAutoMover`'s rate-limited turning (in `auto_mover.py`, same `point_click` folder) but with a fixed target (no exponential smoothing needed since the target doesn't move).
+**Smooth face-turn** (`_start_face_turn` / `_on_face_turn_update` in `navigation_orchestrator_service.py`):
 
-**Key file**: `younite.usd_viewer_player_core_extension/.../inputs/point_click/navigation_orchestrator_service.py` — methods: `_face_route_direction`, `_start_face_turn`, `_on_face_turn_update`, `_stop_face_turn`, `_apply_yaw_instant`, `_sync_controller_yaw`. For comparison, the point-and-click walking turn is in `auto_mover.py` (`PointClickAutoMover.update`) — same folder — which uses look-ahead + exponential smoothing (`YAW_SMOOTH_FACTOR`) + rate limiting (`turn_rate_deg_per_s`).
+- **`profile="route"`** (this section — initial calculation only): rate-limited yaw with angular ease-in/out via **`ease_scale_remaining`** (`ease_helpers.py`). Constants: **`FACE_ROUTE_TURN_RATE`** 132°/s, **`FACE_ROUTE_EASE_ZONE_DEG`** 62, **`FACE_ROUTE_EASE_MIN_SCALE`** 0.18, **`FACE_ROUTE_ZONE_CAP_FRACTION`** 0.62, done threshold 0.4°.
+- **`profile="stadium"`** (seat arrival only — see `seat-navigation.mdc`): **not** rate×ease; **smootherstep01** on normalized turn progress over `duration = clamp(|Δyaw| / FACE_STADIUM_AVG_DEG_PER_S, 0.45, 1.65)` with **`FACE_STADIUM_AVG_DEG_PER_S`** = **74**°/s mean (~139°/s peak). Avoids the route-style cruise plateau.
 
-**Not triggered by**: periodic recalculations, cost/area updates, point-and-click player routes.
+Reads **`event.payload["dt"]`** on `GLOBAL_EVENT_UPDATE` (see `events-api.mdc`). While any orchestrator face-turn runs, **`PointClickAutoMover` defers yaw** (`is_face_turn_active`). Falls back to instant snap (`_apply_yaw_instant`) if subscription setup fails. **`_sync_controller_yaw`** every frame prevents movement-controller snap-back.
 
-**Seat-only post-arrival**: After **walking** to a seat (auto-move or manual arrival), the web celebration can send **`playerFaceStadiumCenter`** → Kit bridges to **`playerFaceWorldXZ`** → **`face_toward_world_xz`** (same smooth turn machinery). **Seat teleport** applies spawn yaw via **`teleport_to_coordinates(..., camera_local_yaw_deg=)`** and skips that web message. See `.cursor/rules/topics/seat-navigation.mdc`.
+**Key files**: `navigation_orchestrator_service.py` — `_face_route_direction`, `_start_face_turn`, `_capture_face_turn_span`, … For **walking** look-ahead while auto-moving, see `auto_mover.py` + `cct-movement.mdc` § Click-to-navigate face-turn.
+
+**Not triggered by**: periodic recalculations, cost/area updates, point-and-click **`player`** routes (no `faceDirection` on first leg except OSM overlay first-leg flag — see `osm-route-overlay.mdc`).
+
+**Seat-only post-arrival**: After **walking** to a seat, web **`playerFaceStadiumCenter`** → Kit **`playerFaceWorldXZ`** → **`face_toward_world_xz(profile="stadium")`**. **Seat teleport** sets yaw in **`teleport_to_coordinates(..., camera_local_yaw_deg=)`** and skips the web face message. See `seat-navigation.mdc` § Face toward bowl center.
 
 ## Related
 

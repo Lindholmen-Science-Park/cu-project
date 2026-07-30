@@ -4,15 +4,116 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional, Tuple
 
-from ....scripts.navmesh_shortest_path import draw_path_curve, smooth_path_xz
+from ....scripts.navmesh_shortest_path import smooth_path_xz
 from ..route_composer import compose_with_measure, get_route_composer
 from ..route_measure import DEFAULT_WALK_SPEED_M_PER_S, RouteMeasure
+from ..route_measure.guided_route_progress import (
+    GUIDED_REJOIN_MAX_LATERAL_CM,
+    GUIDED_REJOIN_ROUTE_IDS,
+    player_lateral_error_cm,
+    polyline_rejoin_from_player,
+    walk_only_plan_from_vias,
+)
 from .constants import ENABLE_VALIDATED_STRAIGHTEN_CALCULATED_ROUTES
 from .types import Vec3
 
 
 class RouteInstanceComputeMixin:
     """Composer-driven `_compute_path` and measure wrapping."""
+
+    def _draw_path_curve(self, points: List[Vec3]) -> None:
+        """Draw sphere trail for ``points``, trimming the portion already walked."""
+        if not self._cfg.draw_path or len(points) < 2:
+            return
+        from pxr import Gf
+
+        from ....scripts.navmesh_shortest_path import draw_path_curve
+
+        pts_gf = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
+        trim_from = self._resolve_player_world_pos()
+        ok, draw_err = draw_path_curve(
+            pts_gf,
+            path_prim=self._cfg.path_prim,
+            curve_width=self._cfg.curve_width,
+            trim_from_pos=trim_from,
+        )
+        if not ok:
+            print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Draw failed: {draw_err}")
+
+    def _fetch_cached_guided_plan(
+        self,
+        start_t: Vec3,
+        end_t: Vec3,
+    ):
+        if self._cfg.route_id not in GUIDED_REJOIN_ROUTE_IDS:
+            return None
+        try:
+            from ..route_measure import guided_route_cache
+
+            plan = guided_route_cache.get(
+                self._cfg.route_id, start_t, end_t,
+            )
+            if plan is None:
+                plan = guided_route_cache.get(
+                    self._cfg.route_id,
+                    self._cfg.start_ref,
+                    self._cfg.end_ref,
+                )
+            return plan
+        except Exception:
+            return None
+
+    def _guided_plan_for_stitch(
+        self,
+        start_t: Vec3,
+        end_t: Vec3,
+        via_points: Optional[List[Vec3]],
+    ):
+        """Graph-phase plan from cache, or a walk-only plan from corridor vias."""
+        plan = self._fetch_cached_guided_plan(start_t, end_t)
+        if plan is not None:
+            return plan
+        if via_points:
+            return walk_only_plan_from_vias(
+                via_points,
+                corridor_section=getattr(self._cfg, "corridor_section", None),
+            )
+        return None
+
+    def apply_precomputed_path(
+        self,
+        points: List[Vec3],
+        measure: Optional[RouteMeasure] = None,
+        *,
+        segment_speeds: Optional[List[float]] = None,
+        segment_classes: Optional[List[str]] = None,
+    ) -> Tuple[bool, List[Vec3], Optional[str], Optional[RouteMeasure]]:
+        """Adopt a polyline from the POI-list cache without re-running pathfinding."""
+        if len(points) < 2:
+            return False, [], "cached path too short", None
+
+        self._draw_path_curve(points)
+
+        self._last_path_points = list(points)
+        self._sync_arrival_aabb_from_path()
+        n_seg = max(0, len(points) - 1)
+        if (
+            segment_speeds
+            and len(segment_speeds) == n_seg
+        ):
+            self._last_segment_speeds = list(segment_speeds)
+        else:
+            self._last_segment_speeds = []
+        if (
+            segment_classes
+            and len(segment_classes) == n_seg
+        ):
+            self._last_segment_classes = list(segment_classes)
+        else:
+            self._last_segment_classes = []
+        self._cache_positions()
+        self._dirty = False
+        return True, list(points), None, measure
 
     def _compute_path(self) -> Tuple[bool, List[Vec3], Optional[str], Optional[RouteMeasure]]:
         """Single composer-driven path computation for every non-player route."""
@@ -24,7 +125,10 @@ class RouteInstanceComputeMixin:
             return False, [], err or "endpoint resolve failed", None
 
         via_points: Optional[List[Vec3]] = None
-        if self._cfg.via_points:
+        # Composer-owned routes (bird-eye pin / map-marker) must not reuse
+        # restroom corridor vias or the guided graph cache — those paths are
+        # NavMesh-only and cannot reach OSM-snapped outside destinations.
+        if self._cfg.via_points and not self._cfg.use_composer:
             via_points = self._prune_passed_via_points(
                 start_t,
                 list(self._cfg.via_points),
@@ -32,30 +136,50 @@ class RouteInstanceComputeMixin:
             )
 
         sec = getattr(self._cfg, "corridor_section", None)
+
         if (
             sec
             and str(self._cfg.route_id) == "seat_nav"
             and not via_points
             and end_t is not None
+            and self._fetch_cached_guided_plan(start_t, end_t) is None
         ):
             try:
-                from ..waypoint_router import plan_route
+                import omni.usd
 
-                pr = plan_route(
+                from ..route_measure.corridor_shortcut_plan import (
+                    corridor_graph_end_point,
+                    resolve_corridor_vias_for_graph,
+                )
+
+                ctx_usd = omni.usd.get_context()
+                st = ctx_usd.get_stage() if ctx_usd else None
+                end_pt = (
+                    float(end_t[0]),
+                    float(end_t[1]),
+                    float(end_t[2]),
+                )
+                graph_end = corridor_graph_end_point(
+                    end_pt,
+                    corridor_section=str(sec).strip(),
+                    stage=st,
+                )
+                pr = resolve_corridor_vias_for_graph(
                     (float(start_t[0]), float(start_t[1]), float(start_t[2])),
-                    (float(end_t[0]), float(end_t[1]), float(end_t[2])),
-                    str(sec).strip(),
-                    floor_hint_y=float(start_t[1]),
-                    branch_join_pos=(
-                        float(start_t[0]),
-                        float(start_t[1]),
-                        float(start_t[2]),
-                    ),
+                    graph_end,
+                    corridor_section=str(sec).strip(),
+                    stage=st,
                 )
                 if pr:
                     via_points = [(float(p[0]), float(p[1]), float(p[2])) for p in pr]
             except Exception:
                 pass
+
+        guided_plan = (
+            None
+            if self._cfg.use_composer
+            else self._guided_plan_for_stitch(start_t, end_t, via_points)
+        )
 
         cam_costs = self._get_camera_area_costs() or {}
         snd_costs = self._get_sound_area_costs() or {}
@@ -68,7 +192,29 @@ class RouteInstanceComputeMixin:
             and not bool(via_points)
         )
 
-        if do_measure:
+        if guided_plan is not None:
+            composed, measure = self._compose_guided_stitch(
+                composer,
+                start_t,
+                end_t,
+                guided_plan,
+                cam_costs,
+                snd_costs,
+                do_measure,
+            )
+            if composed is None:
+                composed, measure, guided_plan = self._retry_guided_wheelchair_stitch(
+                    composer,
+                    start_t,
+                    end_t,
+                    guided_plan,
+                    cam_costs,
+                    snd_costs,
+                    do_measure,
+                )
+                if composed is None:
+                    return False, [], "no walkable route", None
+        elif do_measure:
             composed, measure_dict = compose_with_measure(
                 composer,
                 start_t,
@@ -79,6 +225,9 @@ class RouteInstanceComputeMixin:
                 enable_corridor_routing=bool(self._cfg.use_composer),
                 enable_shortcuts=bool(self._cfg.use_shortcuts),
                 prefer_shortcuts=bool(self._cfg.prefer_shortcuts),
+                shortcut_eval_always=bool(
+                    getattr(self._cfg, "shortcut_eval_always", False)
+                ),
                 corridor_section=getattr(self._cfg, "corridor_section", None),
                 speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
                 apply_navmesh_validated_straighten=apply_validated,
@@ -96,6 +245,9 @@ class RouteInstanceComputeMixin:
                 enable_corridor_routing=bool(self._cfg.use_composer),
                 enable_shortcuts=bool(self._cfg.use_shortcuts),
                 prefer_shortcuts=bool(self._cfg.prefer_shortcuts),
+                shortcut_eval_always=bool(
+                    getattr(self._cfg, "shortcut_eval_always", False)
+                ),
                 corridor_section=getattr(self._cfg, "corridor_section", None),
                 apply_navmesh_validated_straighten=apply_validated,
             )
@@ -103,23 +255,145 @@ class RouteInstanceComputeMixin:
                 return False, [], "no walkable route", None
             measure = None
 
+        return self._finalize_composed_route(
+            composed,
+            start_t,
+            end_t,
+            measure,
+            via_points=via_points,
+            log_compare=True,
+        )
+
+    def _retry_guided_wheelchair_stitch(
+        self,
+        composer,
+        start_t: Vec3,
+        end_t: Vec3,
+        guided_plan,
+        cam_costs: Dict,
+        snd_costs: Dict,
+        do_measure: bool,
+    ):
+        """Re-run phase 1 with lift preference when walk-only stitch fails in wheelchair mode."""
+        try:
+            from ..route_measure.guided_route_planner import (
+                replan_guided_route_for_wheelchair,
+            )
+            from ..route_measure import guided_route_cache
+        except Exception:
+            return None, None, guided_plan
+
+        if guided_plan.has_shortcut:
+            return None, None, guided_plan
+
+        sec = getattr(self._cfg, "corridor_section", None)
+        try:
+            import omni.usd
+
+            stage = omni.usd.get_context().get_stage()
+        except Exception:
+            stage = None
+
+        alt = replan_guided_route_for_wheelchair(
+            start_t,
+            end_t,
+            corridor_section=sec,
+            enable_shortcuts=bool(self._cfg.use_shortcuts),
+            stage=stage,
+        )
+        if alt is None or not alt.has_shortcut:
+            return None, None, guided_plan
+
+        try:
+            guided_route_cache.store(
+                self._cfg.route_id,
+                self._cfg.start_ref,
+                self._cfg.end_ref,
+                alt,
+            )
+        except Exception:
+            pass
+
+        composed, measure = self._compose_guided_stitch(
+            composer,
+            start_t,
+            end_t,
+            alt,
+            cam_costs,
+            snd_costs,
+            do_measure,
+            rejoin=False,
+        )
+        return composed, measure, alt
+
+    def _compose_guided_stitch(
+        self,
+        composer,
+        start_t: Vec3,
+        end_t: Vec3,
+        guided_plan,
+        cam_costs: Dict,
+        snd_costs: Dict,
+        do_measure: bool,
+        *,
+        rejoin: bool = False,
+    ):
+        if not rejoin:
+            print(
+                f"[guided_route] NavMesh stitch only for {self._cfg.route_id} "
+                f"(graph_plan: {guided_plan.chain_hops} lift(s), "
+                f"has_shortcut={guided_plan.has_shortcut})"
+            )
+        else:
+            print(
+                f"[guided_route] Rejoin stitch for {self._cfg.route_id} "
+                f"(trimmed vias, lifts={guided_plan.chain_hops})"
+            )
+        from ..route_composer.measure import compose_guided_with_measure
+
+        if do_measure:
+            composed, measure_dict = compose_guided_with_measure(
+                composer,
+                start_t,
+                end_t,
+                guided_plan,
+                camera_area_costs=cam_costs if cam_costs else None,
+                sound_area_costs=snd_costs if snd_costs else None,
+            )
+            if composed is None or len(composed.polyline) < 2:
+                return None, None
+            return composed, self._build_measure(measure_dict)
+        composed = composer.compose_from_guided_plan(
+            start_t,
+            end_t,
+            guided_plan,
+            camera_area_costs=cam_costs if cam_costs else None,
+            sound_area_costs=snd_costs if snd_costs else None,
+            apply_navmesh_validated_straighten=False,
+            prune_progress=True,
+        )
+        if composed is None or len(composed.polyline) < 2:
+            return None, None
+        return composed, None
+
+    def _finalize_composed_route(
+        self,
+        composed,
+        start_t: Vec3,
+        end_t: Vec3,
+        measure: Optional[RouteMeasure],
+        *,
+        via_points: Optional[List[Vec3]] = None,
+        log_compare: bool = False,
+    ) -> Tuple[bool, List[Vec3], Optional[str], Optional[RouteMeasure]]:
         points: List[Vec3] = [
             (float(p[0]), float(p[1]), float(p[2])) for p in composed.polyline
         ]
         if points and not composed.has_osm and not composed.has_shortcut and not via_points:
             points = smooth_path_xz(points)
 
-        if self._cfg.draw_path and points:
-            from pxr import Gf
-
-            pts_gf = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
-            ok, draw_err = draw_path_curve(
-                pts_gf,
-                path_prim=self._cfg.path_prim,
-                curve_width=self._cfg.curve_width,
-            )
-            if not ok:
-                print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Draw failed: {draw_err}")
+        if points:
+            self._draw_path_curve(points)
 
         self._last_path_points = points
         self._sync_arrival_aabb_from_path()
@@ -131,7 +405,237 @@ class RouteInstanceComputeMixin:
         )
         self._cache_positions()
         self._dirty = False
+
+        if log_compare and measure is not None and self._cfg.route_id in (
+            "poi_nav",
+            "quiet_zone_nav",
+            "seat_nav",
+        ):
+            try:
+                import omni.usd
+
+                from ..route_measure.corridor_graph_estimate import (
+                    log_graph_vs_navmesh_comparison,
+                    log_seat_shortcut_comparison,
+                    prim_xform_id,
+                )
+
+                shortcuts_kw = dict(
+                    shortcuts_enabled=bool(self._cfg.use_shortcuts),
+                    prefer_shortcuts=bool(self._cfg.prefer_shortcuts),
+                    shortcut_eval_always=bool(
+                        getattr(self._cfg, "shortcut_eval_always", False)
+                    ),
+                )
+                player_pos = (
+                    float(start_t[0]),
+                    float(start_t[1]),
+                    float(start_t[2]),
+                )
+                dest_pos = (
+                    float(end_t[0]),
+                    float(end_t[1]),
+                    float(end_t[2]),
+                )
+                via_shortcut = bool(composed.has_shortcut)
+
+                if self._cfg.route_id == "seat_nav":
+                    seat_id = ""
+                    try:
+                        from ....seat_nav_target_bridge import (
+                            get_seat_nav_target_seat_id,
+                        )
+
+                        seat_id = str(get_seat_nav_target_seat_id() or "")
+                    except Exception:
+                        pass
+                    log_seat_shortcut_comparison(
+                        seat_id=seat_id,
+                        corridor_section=getattr(
+                            self._cfg, "corridor_section", None,
+                        ),
+                        via_waypoint_count=len(self._cfg.via_points or []),
+                        player_pos=player_pos,
+                        dest_pos=dest_pos,
+                        measure=measure,
+                        via_shortcut=via_shortcut,
+                        stage=omni.usd.get_context().get_stage(),
+                        **shortcuts_kw,
+                    )
+                else:
+                    stage = omni.usd.get_context().get_stage()
+                    xform_id = (
+                        prim_xform_id(self._cfg.end_ref)
+                        if isinstance(self._cfg.end_ref, str)
+                        else ""
+                    )
+                    poi_type = (
+                        "restroom"
+                        if self._cfg.route_id == "poi_nav"
+                        else "quiet_zone"
+                    )
+                    log_graph_vs_navmesh_comparison(
+                        poi_type=poi_type,
+                        route_id=self._cfg.route_id,
+                        xform_id=xform_id,
+                        player_pos=player_pos,
+                        dest_pos=dest_pos,
+                        graph_fields=None,
+                        measure=measure,
+                        via_shortcut=via_shortcut,
+                        stage=stage,
+                        **shortcuts_kw,
+                    )
+            except Exception as exc:
+                print(f"[POI_ESTIMATE_COMPARE] comparison log failed: {exc}")
+
         return True, points, None, measure
+
+    def _navmesh_bridge_points(
+        self,
+        start: Vec3,
+        end: Vec3,
+        cam_costs: Dict,
+        snd_costs: Dict,
+    ) -> Optional[List[Vec3]]:
+        """Single NavMesh leg for polyline rejoin (respects incidents / area costs)."""
+        try:
+            from ....scripts.navmesh_shortest_path import calculate_path_points
+        except Exception:
+            return None
+
+        merged = dict(cam_costs)
+        merged.update(snd_costs)
+
+        override = self._resolve_navmesh_override()
+        try:
+            success, pts, _err = calculate_path_points(
+                list(start),
+                list(end),
+                start_use_ground=False,
+                camera_area_costs=merged if merged else None,
+                apply_navmesh_validated_straighten=False,
+                navmesh_override=override,
+            )
+        except Exception:
+            return None
+        if not success or not pts or len(pts) < 2:
+            return None
+        return [(float(p[0]), float(p[1]), float(p[2])) for p in pts]
+
+    @staticmethod
+    def _measure_from_polyline(points: List[Vec3]) -> RouteMeasure:
+        total_cm = 0.0
+        for i in range(len(points) - 1):
+            a, b = points[i], points[i + 1]
+            dx = float(b[0]) - float(a[0])
+            dy = float(b[1]) - float(a[1])
+            dz = float(b[2]) - float(a[2])
+            total_cm += (dx * dx + dy * dy + dz * dz) ** 0.5
+        total_m = total_cm / 100.0
+        eta = total_m / DEFAULT_WALK_SPEED_M_PER_S if DEFAULT_WALK_SPEED_M_PER_S > 0 else 0.0
+        return RouteMeasure(
+            distance_meters_base=total_m,
+            estimated_time_seconds_base=eta,
+            distance_meters_actual=total_m,
+            estimated_time_seconds_actual=eta,
+        )
+
+    def _finalize_raw_path(
+        self,
+        points: List[Vec3],
+        start_t: Vec3,
+        end_t: Vec3,
+        measure: Optional[RouteMeasure],
+        *,
+        segment_speeds: Optional[List[float]] = None,
+        segment_classes: Optional[List[str]] = None,
+    ) -> Tuple[bool, List[Vec3], Optional[str], Optional[RouteMeasure]]:
+        if len(points) < 2:
+            return False, [], "rejoin path too short", None
+
+        self._draw_path_curve(points)
+
+        self._last_path_points = list(points)
+        self._sync_arrival_aabb_from_path()
+        n_seg = max(0, len(points) - 1)
+        if segment_speeds and len(segment_speeds) == n_seg:
+            self._last_segment_speeds = list(segment_speeds)
+        else:
+            self._last_segment_speeds = []
+        if segment_classes and len(segment_classes) == n_seg:
+            self._last_segment_classes = list(segment_classes)
+        else:
+            self._last_segment_classes = []
+        self._cache_positions()
+        self._dirty = False
+        return True, list(points), None, measure
+
+    def _can_guided_rejoin(self, start_t: Vec3, end_t: Vec3) -> bool:
+        if self._cfg.route_id not in GUIDED_REJOIN_ROUTE_IDS:
+            return False
+        if len(self._last_path_points) < 2:
+            return False
+        lateral = player_lateral_error_cm(start_t, self._last_path_points)
+        if lateral > GUIDED_REJOIN_MAX_LATERAL_CM:
+            print(
+                f"[guided_route] Rejoin skipped for {self._cfg.route_id}: "
+                f"player {lateral:.0f} cm off path (max {GUIDED_REJOIN_MAX_LATERAL_CM:.0f})"
+            )
+            return False
+        return True
+
+    def _try_guided_rejoin_recalc(
+        self,
+    ) -> Optional[Tuple[bool, List[Vec3], Optional[str], Optional[RouteMeasure]]]:
+        """Trim the committed polyline and bridge player → tail (no corridor replan)."""
+        start_t, end_t, err = self._resolve_endpoints()
+        if err or start_t is None or end_t is None:
+            return None
+        if not self._can_guided_rejoin(start_t, end_t):
+            return None
+
+        cam_costs = self._get_camera_area_costs() or {}
+        snd_costs = self._get_sound_area_costs() or {}
+
+        def _bridge(a: Vec3, b: Vec3) -> Optional[List[Vec3]]:
+            return self._navmesh_bridge_points(a, b, cam_costs, snd_costs)
+
+        before_pts = len(self._last_path_points)
+        stitched = polyline_rejoin_from_player(
+            start_t,
+            self._last_path_points,
+            bridge_fn=_bridge,
+            segment_speeds=self._last_segment_speeds or None,
+            segment_classes=self._last_segment_classes or None,
+        )
+        if stitched is None:
+            print(
+                f"[guided_route] Polyline rejoin failed for {self._cfg.route_id} "
+                f"(bridge or tail); falling back to full stitch"
+            )
+            return None
+
+        points, seg_speeds, seg_classes = stitched
+        print(
+            f"[guided_route] Polyline rejoin for {self._cfg.route_id}: "
+            f"{before_pts} → {len(points)} pts (trim + bridge, corridor preserved)"
+        )
+
+        measure = (
+            self._measure_from_polyline(points)
+            if self._get_route_measure_enabled()
+            else None
+        )
+
+        return self._finalize_raw_path(
+            points,
+            start_t,
+            end_t,
+            measure,
+            segment_speeds=seg_speeds,
+            segment_classes=seg_classes,
+        )
 
     @staticmethod
     def _build_measure(measure_dict: Optional[Dict[str, Optional[float]]]) -> Optional[RouteMeasure]:

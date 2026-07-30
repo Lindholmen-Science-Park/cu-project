@@ -27,6 +27,10 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const onOpenRestroomWidget = nav.handleOpenRestroomWidget;
     const onOpenQuietZoneWidget = nav.handleOpenQuietZoneWidget;
     const onOpenOsmNavigateWidget = useCallback(() => nav.setOsmNavigateOpen(true), [nav.setOsmNavigateOpen]);
+    const onOpenExternalWayfindWidget = useCallback(
+        () => nav.setExternalWayfindOpen(true),
+        [nav.setExternalWayfindOpen],
+    );
     const osmRouteOverlayVisible = nav.osmRouteOverlayVisible;
     const osmRouteOverlayRoadSnap = nav.osmRouteOverlayRoadSnap;
     const onOsmRouteOverlayToggle = nav.handleOsmRouteOverlayToggle;
@@ -62,7 +66,8 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 )}
                 {onShortcutsToggle != null && (
                     <button className={`controls-menu-button ${shortcutsActive ? 'active' : ''}`} onClick={() => onShortcutsToggle()}>
-                        <div className="controls-button-icon">{shortcutsActive ? '🛗' : '🚪'}</div><span>{shortcutsActive ? 'Use shortcuts ON' : 'Use shortcuts OFF'}</span>
+                        <div className="controls-button-icon">{shortcutsActive ? '🛗' : '🚪'}</div>
+                        <span>{shortcutsActive ? 'Route shortcuts ON (default)' : 'Route shortcuts OFF (testing)'}</span>
                     </button>
                 )}
                 {onPreferShortcutsToggle != null && (
@@ -70,10 +75,10 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                         className={`controls-menu-button ${preferShortcutsActive ? 'active' : ''}`}
                         onClick={() => onPreferShortcutsToggle()}
                         disabled={!shortcutsActive}
-                        title={shortcutsActive ? '' : 'Enable "Use shortcuts" first'}
+                        title={shortcutsActive ? '' : 'Turn route shortcuts back on first'}
                     >
                         <div className="controls-button-icon">{preferShortcutsActive ? '⬆️' : '⚖️'}</div>
-                        <span>{preferShortcutsActive ? 'Prefer elevators ON' : 'Prefer elevators OFF'}</span>
+                        <span>{preferShortcutsActive ? 'Prefer shortcuts ON' : 'Prefer shortcuts OFF'}</span>
                     </button>
                 )}
                 {onCalculateRoutesToExits != null && (
@@ -97,6 +102,11 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 {onOpenOsmNavigateWidget != null && (
                     <button className="controls-menu-button" onClick={() => { onOpenOsmNavigateWidget(); closeMenu(); }}>
                         <div className="controls-button-icon">🗺️</div><span>City navigate</span>
+                    </button>
+                )}
+                {onOpenExternalWayfindWidget != null && (
+                    <button className="controls-menu-button" onClick={() => { onOpenExternalWayfindWidget(); closeMenu(); }}>
+                        <div className="controls-button-icon">🧭</div><span>Gate wayfinding (API debug)</span>
                     </button>
                 )}
                 {onOsmRouteOverlayToggle != null && (
@@ -124,6 +134,29 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                         Translucent walk-graph routes (filtered to your current mode) drape over the world. Tap on or near a route to bridge onto OSM and walk to the clicked spot — keep tapping further along to keep going. Tap plain ground (NavMesh) to use the regular NavMesh route — that's the &ldquo;jump off&rdquo; gesture.
                     </p>
                 )}
+            </div>
+
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Keyboard Pointer (dev)</h4>
+            <p className="controls-menu-hint">
+                WCAG alternative to tap + swipe on the stream. Arrows move the cursor; Enter or Space activates;
+                hold Ctrl or press L for look mode, then use arrows to turn the camera.
+            </p>
+            <div className="controls-menu-buttons">
+                <button
+                    type="button"
+                    className={`controls-menu-button ${ctrl.accessibleStreamPointerEnabled ? 'active' : ''}`}
+                    onClick={() => {
+                        ctrl.handleAccessibleStreamPointerToggle();
+                        closeMenu();
+                    }}
+                >
+                    <div className="controls-button-icon">{ctrl.accessibleStreamPointerEnabled ? '🎯' : '⌨️'}</div>
+                    <span>
+                        {ctrl.accessibleStreamPointerEnabled
+                            ? 'Keyboard pointer ON'
+                            : 'Keyboard pointer OFF'}
+                    </span>
+                </button>
             </div>
 
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Control Mode</h4>
@@ -190,6 +223,47 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     </div>
                 </>
             )}
+
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Bird&apos;s Eye Map Speed (dev)</h4>
+            <p className="controls-menu-hint">
+                Drag-pan and map-rotation speed relative to the tuned default (1.0×). Resets on each stream connect.
+            </p>
+            <div className="speed-control">
+                <label className="controls-menu-hint" htmlFor="bird-eye-pan-speed">Drag-pan speed</label>
+                <div className="speed-slider-container">
+                    <input
+                        id="bird-eye-pan-speed"
+                        type="range"
+                        min="0.1"
+                        max="3.0"
+                        step="0.05"
+                        value={appUI.birdEyePanSpeedMultiplier}
+                        onChange={(e) => appUI.handleBirdEyePanSpeedChange(parseFloat(e.target.value))}
+                        className="speed-slider"
+                    />
+                    <div className="speed-display">
+                        <span className="speed-value">{appUI.birdEyePanSpeedMultiplier.toFixed(2)}×</span>
+                    </div>
+                </div>
+            </div>
+            <div className="speed-control">
+                <label className="controls-menu-hint" htmlFor="bird-eye-rotate-speed">Map rotation speed</label>
+                <div className="speed-slider-container">
+                    <input
+                        id="bird-eye-rotate-speed"
+                        type="range"
+                        min="0.1"
+                        max="3.0"
+                        step="0.05"
+                        value={appUI.birdEyeRotateSpeedMultiplier}
+                        onChange={(e) => appUI.handleBirdEyeRotateSpeedChange(parseFloat(e.target.value))}
+                        className="speed-slider"
+                    />
+                    <div className="speed-display">
+                        <span className="speed-value">{appUI.birdEyeRotateSpeedMultiplier.toFixed(2)}×</span>
+                    </div>
+                </div>
+            </div>
 
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Touch Look Direction</h4>
             <div className="control-mode-toggle">

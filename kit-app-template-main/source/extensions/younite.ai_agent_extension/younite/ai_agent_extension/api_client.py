@@ -19,40 +19,41 @@ class APIError(Exception):
         self.cause = cause
 
 
+_DEFAULT_API_URL = (
+    "https://accesscity-agent-002t-da-cu-test.apps.k8st.gbgpaas.se/chat"
+)
+
+
 class APIClient:
     """HTTP client for the external AI agent API.
 
     Configuration via environment variables:
 
-    * ``AI_AGENT_API_URL``  — chat endpoint (default: ``https://esbst.goteborg.se/citiverse/chat``)
-    * ``AI_AGENT_USERNAME`` — HTTP Basic Auth username
-    * ``AI_AGENT_PASSWORD`` — HTTP Basic Auth password
+    * ``AI_AGENT_API_URL``  — chat endpoint (``POST /chat`` on the agent base URL)
+    * ``AI_AGENT_USERNAME`` — optional HTTP Basic Auth username
+    * ``AI_AGENT_PASSWORD`` — optional HTTP Basic Auth password
     * ``AI_AGENT_TIMEOUT``  — request timeout in seconds (default 30)
 
     Language is passed per-request by :class:`AgentService` (not stored
     here) so it can be changed at runtime.
 
-    When credentials are missing the client reports itself as offline.
+    Only ``AI_AGENT_API_URL`` is required; the hosted agent does not use auth.
     """
 
     def __init__(self):
-        self._api_url: str = os.getenv("AI_AGENT_API_URL", "https://esbst.goteborg.se/citiverse/chat")
+        self._api_url: str = os.getenv("AI_AGENT_API_URL", _DEFAULT_API_URL).strip()
         self._username: str = os.getenv("AI_AGENT_USERNAME", "")
         self._password: str = os.getenv("AI_AGENT_PASSWORD", "")
         self._timeout: int = int(os.getenv("AI_AGENT_TIMEOUT", "30"))
-        self._configured = bool(self._api_url and self._username and self._password)
+        self._configured = bool(self._api_url)
+        self._use_basic_auth = bool(self._username and self._password)
 
         if not self._configured:
-            missing = []
-            if not self._api_url:
-                missing.append("AI_AGENT_API_URL")
-            if not self._username:
-                missing.append("AI_AGENT_USERNAME")
-            if not self._password:
-                missing.append("AI_AGENT_PASSWORD")
-            print(f"[ai_agent] Missing env vars {', '.join(missing)} — AI agent is OFFLINE")
+            print("[ai_agent] Missing AI_AGENT_API_URL — AI agent is OFFLINE")
+        elif self._use_basic_auth:
+            print(f"[ai_agent] API client targeting {self._api_url} (Basic Auth)")
         else:
-            print(f"[ai_agent] API client targeting {self._api_url} (user: {self._username})")
+            print(f"[ai_agent] API client targeting {self._api_url} (no credentials)")
 
     @property
     def is_configured(self) -> bool:
@@ -87,10 +88,7 @@ class APIClient:
             return
         payload = {"action": "close_session", "session_id": session_id}
         body = json.dumps(payload).encode("utf-8")
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": self._build_auth_header(),
-        }
+        headers = self._build_headers()
         req = urllib.request.Request(self._api_url, data=body, headers=headers, method="POST")
         try:
             with urllib.request.urlopen(req, timeout=self._timeout) as _:
@@ -102,10 +100,13 @@ class APIClient:
     # Internals
     # ------------------------------------------------------------------
 
-    def _build_auth_header(self) -> str:
-        credentials = f"{self._username}:{self._password}"
-        encoded = base64.b64encode(credentials.encode("utf-8")).decode("ascii")
-        return f"Basic {encoded}"
+    def _build_headers(self) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if self._use_basic_auth:
+            credentials = f"{self._username}:{self._password}"
+            encoded = base64.b64encode(credentials.encode("utf-8")).decode("ascii")
+            headers["Authorization"] = f"Basic {encoded}"
+        return headers
 
     def _call_api(
         self,
@@ -129,10 +130,7 @@ class APIClient:
         print(f"[ai_agent] POST {self._api_url}")
         print(f"[ai_agent] Sending: {json.dumps(payload)}")
 
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": self._build_auth_header(),
-        }
+        headers = self._build_headers()
 
         req = urllib.request.Request(
             self._api_url,
@@ -192,6 +190,7 @@ class APIClient:
         try:
             return AgentResponse.from_dict(data)
         except Exception as exc:
+            print(f"[ai_agent] Response parse failed: {exc}")
             raise APIError(
                 "I received an unexpected response. Please try again.",
                 error_type="parse_error",

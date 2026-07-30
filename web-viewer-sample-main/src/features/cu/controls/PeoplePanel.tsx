@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import WeatherSeasonPicker from './WeatherSeasonPicker';
 import PanelCloseButton from './PanelCloseButton';
@@ -6,9 +6,11 @@ import CuCameraHeightSlider from './CuCameraHeightSlider';
 import CuTimeOfDaySlider from './CuTimeOfDaySlider';
 import EventDropdown from './EventDropdown';
 import { useControl } from '../../streaming/contexts';
+import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
+import { useSeatSheetForeground } from '../../streaming/hooks/useSeatSheetForeground';
 import './PeoplePanel.css';
 
-/** Quick settings: optional Weather row (seasons row is always shown when not overview-only). */
+/** Quick settings: optional Weather row (seasons row is always shown). */
 const SHOW_WEATHER_IN_QUICK_SETTINGS = false;
 
 /** Quick settings: “Show crowd” row — set `true` to show again. */
@@ -16,13 +18,17 @@ const SHOW_DISPLAY_CROWD_IN_QUICK_SETTINGS = false;
 
 interface PeoplePanelProps {
     onClose: () => void;
-    /** In bird's-eye (overview), show only time-of-day slider and close — no weather/seasons/crowd. */
+    /** In bird's-eye (overview), show time-of-day + seasons only — no camera height, event, or crowd. */
     overviewTimeOnly?: boolean;
 }
 
 const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = false }) => {
     const { peopleVisible, handlePeopleToggle } = useControl();
     const { t } = useTranslation();
+
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const seatSheetForeground = useSeatSheetForeground();
+    useModalAccessibility(dialogRef, { enabled: !seatSheetForeground });
 
     // WCAG 2.1.1 — Escape closes the dialog from anywhere on the page.
     useEffect(() => {
@@ -35,11 +41,27 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
 
     return (
         <div
-            className={`cu-people-panel cu-people-card cu-world-settings-panel${overviewTimeOnly ? ' cu-people-card--overview-time-only' : ''}`}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="cu-world-settings-title"
+            className="cu-people-overlay"
+            aria-hidden={seatSheetForeground ? true : undefined}
+            inert={seatSheetForeground ? true : undefined}
         >
+            <button
+                type="button"
+                className="cu-people-overlay__backdrop"
+                tabIndex={-1}
+                aria-label={t('common.close')}
+                onClick={onClose}
+            />
+            <div
+                ref={dialogRef}
+                className={`cu-people-panel cu-people-card cu-world-settings-panel${overviewTimeOnly ? ' cu-people-card--overview-time-only' : ''}`}
+                aria-hidden={seatSheetForeground ? true : undefined}
+                inert={seatSheetForeground ? true : undefined}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="cu-world-settings-title"
+                onClick={(e) => e.stopPropagation()}
+            >
             <div className="cu-weather-inner">
                 <div className="cu-weather-container">
                     <div className="cu-world-settings-header">
@@ -64,9 +86,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
                         </div>
                     </div>
 
-                    {!overviewTimeOnly && (
-                        <WeatherSeasonPicker showWeather={SHOW_WEATHER_IN_QUICK_SETTINGS} />
-                    )}
+                    <WeatherSeasonPicker showWeather={SHOW_WEATHER_IN_QUICK_SETTINGS} />
 
                     {!overviewTimeOnly && (
                         <div className="cu-weather-time-block">
@@ -84,8 +104,15 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
                     )}
 
                     {!overviewTimeOnly && (
-                        <div className="cu-quick-settings-event">
-                            <EventDropdown />
+                        <div
+                            className="cu-quick-settings-event"
+                            role="group"
+                            aria-labelledby="cu-quick-settings-event-label"
+                        >
+                            <span className="cu-weather-sublabel" id="cu-quick-settings-event-label">
+                                {t('people.selectEvent')}
+                            </span>
+                            <EventDropdown labelId="cu-quick-settings-event-label" />
                         </div>
                     )}
 
@@ -116,6 +143,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
                     </div>
                     )}
                 </div>
+            </div>
             </div>
         </div>
     );

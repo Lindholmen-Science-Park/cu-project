@@ -6,6 +6,7 @@ import {
     handleCameraEvents,
     handleInteractionEvents,
     handleUsdEditEvents,
+    handleCopyLocationCoordinatesEvents,
     handleSceneEvents,
     handleVideoEvents,
     handleWorldStateEvents,
@@ -36,11 +37,12 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         handleCameraEvents(event, s);
         handleInteractionEvents(event, s);
         handleUsdEditEvents(event, s);
+        handleCopyLocationCoordinatesEvents(event, s);
         handleVideoEvents(event, s);
         handleWorldStateEvents(event, s);
     }, []);
 
-    /** Register a child event handler (e.g. ChatWidget). Deduped by identity. */
+    /** Register a child event handler. Deduped by identity. */
     const registerChildHandler = useCallback((handler: (event: any) => void) => {
         const arr = customEventHandlersRef.current;
         if (!arr.includes(handler)) arr.push(handler);

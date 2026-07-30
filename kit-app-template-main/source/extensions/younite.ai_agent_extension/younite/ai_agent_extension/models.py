@@ -68,9 +68,10 @@ class ResponseMeta:
     def from_dict(cls, data: Dict[str, Any]) -> Optional["ResponseMeta"]:
         if not data:
             return None
+        conf = data.get("confidence")
         return cls(
-            confidence=float(data.get("confidence", 0.0)),
-            retrieval_source=str(data.get("retrieval_source", "")),
+            confidence=float(conf) if conf is not None else 0.0,
+            retrieval_source=str(data.get("retrieval_source") or ""),
             tokens_used=data.get("tokens_used"),
             latency_ms=data.get("latency_ms"),
         )
@@ -92,11 +93,27 @@ class AgentResponse:
     meta: Optional[ResponseMeta] = None
     session_id: Optional[str] = None
     session_new: bool = False
+    proposed_action: Optional[str] = None
+    action_payload: Optional[Dict[str, Any]] = None
+    response_language: Optional[str] = None
+    language: Optional[str] = None
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "AgentResponse":
         results_raw = data.get("results") or []
         errors_raw = data.get("errors") or []
+        action_payload = data.get("action_payload")
+        if action_payload is not None and not isinstance(action_payload, dict):
+            action_payload = None
+        proposed_action = data.get("proposed_action")
+        if proposed_action is not None:
+            proposed_action = str(proposed_action).strip() or None
+        response_language = data.get("response_language")
+        if response_language is not None:
+            response_language = str(response_language).strip() or None
+        request_language = data.get("language")
+        if request_language is not None:
+            request_language = str(request_language).strip() or None
         return cls(
             response_text=str(data.get("response_text", "")),
             results=[ResultItem.from_dict(r) for r in results_raw if isinstance(r, dict)],
@@ -104,6 +121,10 @@ class AgentResponse:
             meta=ResponseMeta.from_dict(data.get("meta") or {}),
             session_id=data.get("session_id"),
             session_new=bool(data.get("session_new", False)),
+            proposed_action=proposed_action,
+            action_payload=action_payload,
+            response_language=response_language,
+            language=request_language,
         )
 
     @classmethod
@@ -118,10 +139,11 @@ class AgentResponse:
     ) -> Dict[str, Any]:
         """Build the payload dict for an ai.agent.response event.
 
-        ``language`` is the language code (``"en"`` / ``"sv"``) we asked the
-        API to reply in. The frontend uses it to drive the TTS voice on the
-        per-message "Listen" button (e.g. so a Swedish reply is spoken with
-        the Swedish voice rather than the UI's current locale's voice).
+        ``language`` on the outbound event is the spoken/reply language for
+        TTS: prefer the API's ``response_language``, else the request language
+        we passed in. ``proposedAction`` / ``actionPayload`` are forwarded
+        when the API asks the frontend to render an interactive follow-up
+        (e.g. in-chat language picker).
         """
         payload: Dict[str, Any] = {
             "avatarId": avatar_id,
@@ -129,8 +151,13 @@ class AgentResponse:
             "text": self.response_text,
             "results": [r.to_dict() for r in self.results],
         }
-        if language:
-            payload["language"] = language
+        reply_lang = self.response_language or language
+        if reply_lang:
+            payload["language"] = reply_lang
+        if self.proposed_action:
+            payload["proposedAction"] = self.proposed_action
+        if self.action_payload:
+            payload["actionPayload"] = self.action_payload
         if self.meta:
             payload["meta"] = self.meta.to_dict()
         return payload

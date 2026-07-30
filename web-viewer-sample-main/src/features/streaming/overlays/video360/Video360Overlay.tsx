@@ -16,6 +16,8 @@ import {
 } from '../../../cu/controls/MediaPlayerControls';
 import VideoBookSettingsPanel from '../../../cu/videobook/VideoBookSettingsPanel';
 import { PLAYBACK_SPEED_STEPS } from '../../../cu/videobook/videoBookSettings';
+import { useControlsAutoHide } from '../../hooks/useControlsAutoHide';
+import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 import { useVideoSphere } from './useVideoSphere';
 import './Video360Overlay.css';
 
@@ -47,9 +49,6 @@ const DRAG_SENSITIVITY = 0.15;
 
 /** Chrome auto-hide timeout — matches videobook + spatial sound. */
 const V360_CONTROLS_AUTO_HIDE_MS = 3000;
-
-/** Cinematic intro dwell before the sphere mounts. */
-const INTRO_DWELL_MS = 3500;
 
 type Phase = 'intro' | 'player';
 
@@ -89,7 +88,7 @@ function IntroGyroIcon() {
 }
 
 const Video360OverlayInner: React.FC = () => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const video360 = useVideo360();
     const entry = video360.entry!;
     const seekBarRef = useRef<HTMLDivElement>(null);
@@ -98,7 +97,6 @@ const Video360OverlayInner: React.FC = () => {
     const resolvedSource = resolveVideoSource(entry.videoUrl);
     const resolvedCaptions = entry.captionsUrl ? resolveVideoSource(entry.captionsUrl) : undefined;
 
-    // Session-scoped prefs shared with videobook. Ignores autoplay (no chapters).
     const {
         muted, setMuted,
         captionsOn, setCaptionsOn,
@@ -106,14 +104,19 @@ const Video360OverlayInner: React.FC = () => {
         playbackSpeedIndex,
     } = useVideoBookSettings();
 
-    // Every open lands on the cinematic intro splash; the sphere mounts after
-    // the dwell. (Onboarding card was removed in favour of the Gyro toggle in
-    // the top bar, which doubles as the iOS orientation-permission gesture.)
     const [phase, setPhase] = useState<Phase>('intro');
-    const [showControls, setShowControls] = useState(true);
+    const phaseRef = useRef<Phase>('intro');
+    phaseRef.current = phase;
+
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [gyroEnabled, setGyroEnabled] = useState(false);
-    const controlsTimerRef = useRef<number | null>(null);
+    const {
+        chromeVisible,
+        chromeRootRef,
+        resetControlsTimer,
+        onChromeFocusCapture,
+        onChromeBlurCapture,
+    } = useControlsAutoHide(V360_CONTROLS_AUTO_HIDE_MS);
 
     const sphere = useVideoSphere();
     const {
@@ -123,9 +126,19 @@ const Video360OverlayInner: React.FC = () => {
         hasCaptions, activeCueText,
     } = sphere;
 
-    // Preload so the sphere can mount the moment we hit player phase.
-    // `isReady` gates the sphere div so VideoTexture binds against a
-    // populated <video> (see useVideoSphere header).
+    const mediaSessionKey = `${entry.primPath ?? ''}|${resolvedSource}`;
+
+    useEffect(() => {
+        setPhase('intro');
+        setGyroEnabled(false);
+        pause();
+    }, [mediaSessionKey, pause]);
+
+    const advanceToPlayer = useCallback(() => {
+        if (phaseRef.current === 'player') return;
+        setPhase('player');
+    }, []);
+
     useEffect(() => {
         load(resolvedSource, resolvedCaptions).catch((err) => {
             console.warn('[Video360Overlay] load failed:', err);
@@ -146,23 +159,17 @@ const Video360OverlayInner: React.FC = () => {
         setPlaybackRate(rate);
     }, [playbackSpeedIndex, resolvedSource, setPlaybackRate]);
 
-    /** Wake chrome + arm auto-hide. Runs in both play and pause states. */
-    const resetControlsTimer = useCallback(() => {
-        setShowControls(true);
-        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
-        controlsTimerRef.current = window.setTimeout(() => {
-            setShowControls(false);
-        }, V360_CONTROLS_AUTO_HIDE_MS);
-    }, []);
+    useEffect(() => {
+        if (phase === 'intro') pause();
+    }, [phase, pause]);
 
-    useEffect(() => () => {
-        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
-    }, []);
-
-    /** Sphere tap wakes the chrome. Play/pause is the play button. */
     const handleSphereTap = useCallback(() => {
+        if (phaseRef.current === 'intro') {
+            advanceToPlayer();
+            return;
+        }
         resetControlsTimer();
-    }, [resetControlsTimer]);
+    }, [advanceToPlayer, resetControlsTimer]);
 
     const toggleMuted = useCallback(() => {
         const next = !muted;
@@ -184,9 +191,6 @@ const Video360OverlayInner: React.FC = () => {
         resetControlsTimer();
     }, [resetControlsTimer]);
 
-    // Device orientation drives the sphere only, never Kit. Gated on the user
-    // explicitly opting in via the Gyro toggle (iOS 13+ also needs the permission
-    // grant the same toggle requests).
     const orientationSupported = isDeviceOrientationSupported();
     useDeviceOrientation(
         gyroEnabled && phase === 'player',
@@ -204,18 +208,19 @@ const Video360OverlayInner: React.FC = () => {
             if (!granted) return;
         }
         setGyroEnabled(true);
+        advanceToPlayer();
         resetControlsTimer();
-    }, [gyroEnabled, orientationSupported, resetControlsTimer]);
+    }, [gyroEnabled, orientationSupported, advanceToPlayer, resetControlsTimer]);
 
     const dragActive = useRef(false);
     const lastPointer = useRef({ x: 0, y: 0 });
 
     const handleDragDown = useCallback((e: React.PointerEvent) => {
-        if (phase !== 'player' || e.button !== 0) return;
+        if (e.button !== 0) return;
         dragActive.current = true;
         lastPointer.current = { x: e.clientX, y: e.clientY };
         (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    }, [phase]);
+    }, []);
 
     const handleDragMove = useCallback((e: React.PointerEvent) => {
         if (!dragActive.current) return;
@@ -223,17 +228,18 @@ const Video360OverlayInner: React.FC = () => {
         const dy = e.clientY - lastPointer.current.y;
         lastPointer.current = { x: e.clientX, y: e.clientY };
         if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-            // Negate dx for "grab the world and pull it" feel.
+            if (phaseRef.current === 'intro') {
+                advanceToPlayer();
+                return;
+            }
             addRotation(-dx * DRAG_SENSITIVITY, dy * DRAG_SENSITIVITY);
         }
-    }, [addRotation]);
+    }, [addRotation, advanceToPlayer]);
 
     const handleDragUp = useCallback(() => {
         dragActive.current = false;
     }, []);
 
-    // Lock Kit movement so a stray WASD step doesn't corrupt the saved
-    // pose restored on close. The sphere owns all rotation client-side.
     useEffect(() => {
         sendMessage('movementInputControl', { enabled: false });
         return () => { sendMessage('movementInputControl', { enabled: true }); };
@@ -249,25 +255,12 @@ const Video360OverlayInner: React.FC = () => {
         else void play();
     }, [isPlaying, pause, play]);
 
-    // Cinematic intro dwell — auto-advance to player after a short hold.
-    useEffect(() => {
-        if (phase !== 'intro') return;
-        const id = window.setTimeout(() => setPhase('player'), INTRO_DWELL_MS);
-        return () => window.clearTimeout(id);
-    }, [phase]);
-
-    // Auto-play once player phase + video are both ready. Gating on isReady
-    // covers second-open (waits for VideoTexture to bind against a populated
-    // <video>). The cinematic title is shown earlier in the `intro` phase, so
-    // playback starts cleanly with no in-sphere title overlay.
+    // Always autoplay once guidance ends — unlike videobook chapter autoplay (settings).
     useEffect(() => {
         if (phase !== 'player' || !isReady) return;
         void play();
-    }, [phase, isReady, play]);
+    }, [phase, isReady, play, mediaSessionKey]);
 
-    // Teleport ownership: enter via context.open() (skip-onboarding) or
-    // handleStartExperience (first-open). Exit on unmount. Mirrors
-    // SpatialSoundOverlay.
     useEffect(() => {
         return () => {
             sendMessage('playerExitXformView', {});
@@ -306,16 +299,23 @@ const Video360OverlayInner: React.FC = () => {
     }, [handleSeekBarInteraction]);
 
     const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
-    const titleText = t(entry.videoTitle) || t(entry.title);
+    const titleText =
+        resolveInteractionConfigString(entry.videoTitle, i18n.language, t)
+        || resolveInteractionConfigString(entry.title, i18n.language, t);
 
-    // Hide chrome while settings is open so the panel reads as a true modal.
-    const chromeVisible = phase === 'player' && showControls && !settingsOpen;
+    const playerChromeVisible = phase === 'player' && chromeVisible && !settingsOpen;
+    const topBarVisible = (phase === 'intro' && !settingsOpen) || playerChromeVisible;
 
     return (
-        <div className={`v360-overlay v360-overlay--${phase}`}>
+        <div
+            ref={chromeRootRef}
+            className={`v360-overlay v360-overlay--${phase}`}
+            onMouseMove={phase === 'player' ? resetControlsTimer : undefined}
+            onFocusCapture={phase === 'player' ? onChromeFocusCapture : undefined}
+            onBlurCapture={phase === 'player' ? onChromeBlurCapture : undefined}
+        >
             <div
-                className={`v360-top-bar${phase !== 'player' || chromeVisible ? ' v360-top-bar--visible' : ''}`}
-                aria-hidden={phase === 'player' && !chromeVisible ? true : undefined}
+                className={`v360-top-bar${topBarVisible ? ' v360-top-bar--visible' : ''}`}
             >
                 <div className="v360-top-bar-right">
                     <PanelCloseButton
@@ -348,7 +348,14 @@ const Video360OverlayInner: React.FC = () => {
                 </div>
             </div>
 
-            <div className="v360-stage">
+            <div
+                className="v360-stage"
+                onPointerDown={phase === 'intro' ? handleDragDown : undefined}
+                onPointerMove={phase === 'intro' ? handleDragMove : undefined}
+                onPointerUp={phase === 'intro' ? handleDragUp : undefined}
+                onPointerCancel={phase === 'intro' ? handleDragUp : undefined}
+                onClick={phase === 'intro' ? handleSphereTap : undefined}
+            >
                 {phase === 'intro' && (
                     <>
                         <video
@@ -369,7 +376,7 @@ const Video360OverlayInner: React.FC = () => {
                             <p className="v360-intro-kicker">{t('video360.label')}</p>
                             <h1 className="v360-intro-title">{titleText}</h1>
                         </div>
-                        <div className="v360-intro-helper">
+                        <div className="v360-intro-helper" aria-hidden>
                             <IntroSwipePhoneIcon />
                             <div className="v360-intro-helper-text">
                                 <p className="v360-intro-helper-line">
@@ -386,7 +393,6 @@ const Video360OverlayInner: React.FC = () => {
 
                 {phase === 'player' && (
                     <>
-                        {/* Sphere gated on isReady (see useVideoSphere header). */}
                         {isReady ? (
                             <div
                                 ref={sphereHostRef}
@@ -399,12 +405,13 @@ const Video360OverlayInner: React.FC = () => {
                             />
                         ) : (
                             <div className="v360-loading" role="status" aria-live="polite">
-                                <span className="v360-loading-spinner" aria-hidden="true" />
+                                <span className="v360-loading-spinner essential-motion" aria-hidden="true" />
+                                <span className="sr-only">{t('loading.loadingScene')}</span>
                             </div>
                         )}
                         {hasCaptions && captionsOn && activeCueText && (
                             <div
-                                className={`v360-captions${chromeVisible ? ' v360-captions--with-controls' : ''}`}
+                                className={`v360-captions${playerChromeVisible ? ' v360-captions--with-controls' : ''}`}
                                 role="status"
                                 aria-live="polite"
                                 data-caption-size={captionSizeIndex}
@@ -420,9 +427,8 @@ const Video360OverlayInner: React.FC = () => {
 
             {phase === 'player' && (
                 <div
-                    className={`v360-controls${chromeVisible ? ' v360-controls--visible' : ''}`}
+                    className={`v360-controls${playerChromeVisible ? ' v360-controls--visible' : ''}`}
                     onClick={(e) => e.stopPropagation()}
-                    aria-hidden={!chromeVisible}
                 >
                     <div className="v360-seek-row">
                         <div className="v360-seek-dot-left" aria-hidden />
@@ -434,7 +440,11 @@ const Video360OverlayInner: React.FC = () => {
                             aria-valuemin={0}
                             aria-valuemax={duration}
                             aria-valuenow={currentTime}
-                            aria-label="Seek"
+                            aria-valuetext={t('common.mediaSeekPosition', {
+                                current: formatTime(currentTime),
+                                total: formatTime(duration),
+                            })}
+                            aria-label={t('video360.seek')}
                             tabIndex={0}
                         >
                             <div className="v360-seek-track" />
@@ -460,7 +470,7 @@ const Video360OverlayInner: React.FC = () => {
                             className="v360-transport-btn"
                             isPlaying={isPlaying}
                             onClick={togglePlayPause}
-                            ariaLabel={isPlaying ? 'Pause' : 'Play'}
+                            ariaLabel={isPlaying ? t('video.pause') : t('video.play')}
                         />
 
                         <MediaCaptionsButton
@@ -475,7 +485,6 @@ const Video360OverlayInner: React.FC = () => {
                 </div>
             )}
 
-            {/* Autoplay card hidden — no chapters in 360°. */}
             {settingsOpen && (
                 <VideoBookSettingsPanel
                     onClose={handleCloseSettings}

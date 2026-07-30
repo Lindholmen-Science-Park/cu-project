@@ -1,0 +1,204 @@
+---
+description: CU onboarding & interactive nav tour — two-phase entry (language card → Saga welcome), 3-step in-world tutorial (look/move/interact), module-singleton bridges, `engine.json` navTour flags + Kit `tutorial_spawn_config.py` spawn pose, GIF step hints, persistence hand-off to cu-ui-prefs. Read when working on first-run onboarding, the "How do I navigate?" tour, or the NavTour* code.
+status: stable
+---
+
+# CU onboarding & interactive nav tour
+
+First-run experience for the **CU** (public) mode. Two cooperating pieces:
+
+1. **Two-phase onboarding overlays** — a language card, then a Saga "welcome" panel with a CTA that launches the tour.
+2. **Interactive nav tour** (`navTour/`) — a 3-step in-world tutorial (look → move → interact) that drives the real camera/player/Saga via Kit messages and advances on the player actually doing each action.
+
+**Mode**: CU only (`features/cu/overlays/onboarding/`), rendered from `CuViewLayer.tsx`.
+**Persistence**: completion + language confirmation live in **`cu-ui-prefs.mdc`** (`onboardingCompleted`, `languageEverConfirmed`) — this file covers the **flow**, not the storage.
+
+---
+
+## Two-phase entry
+
+Both phases are gated in `CuViewLayer.tsx` and only render once `stream.streamReady && !stream.sceneLoading` and no settings-import bundle is pending.
+
+| Phase | Component | Visible when | Exit |
+|-------|-----------|--------------|------|
+| 1 — Language | `OnboardingOverlay.tsx` | `appUI.onboardingVisible` | "Let's start exploring" → `confirmOnboardingLanguage(lang)` + `handleOnboardingLanguageDone()` |
+| 2 — Saga welcome | `SagaWelcomeOnboarding.tsx` | `appUI.sagaWelcomeOnboardingVisible && !navTour.inTour && !onboardingVisible` | CTA **"How do I navigate?"** → `navTour.startNavTour()`; or auto-dismiss (below) |
+
+- **Phase 1** (`OnboardingOverlay`) sets language via `useCuUiPrefs` with `{ persist: false }` until confirmed; `useCuModalBackgroundInert(true)` + `useModalAccessibility` on the language dialog (`role="dialog"`, `aria-modal`).
+- **Phase 2** (`SagaWelcomeOnboarding`) renders a bubble-slot spacer (kept `pointer-events: none` so the Saga greeting bubble behind it stays clickable — see `interactions-avatars.mdc`) plus two CTAs; only "How do I navigate?" is wired. The second CTA ("Take welcome tour") is **disabled** — visible label only; screen readers get `onboarding.takeWelcomeTourComingSoon` via `aria-label` (no extra visible copy).
+- **Phase 2 auto-dismiss** (`dismissSagaWelcomeOnboarding`) fires when: the Saga chat opens (`avatarChatOpen` and not `suppressWelcomeDismiss`), the camera switches to `bird_eye`, or the player **leaves Saga proximity after having been in range** (greeting bubble + CTA row hide together). The tour itself suppresses dismiss via `navTour.inTour` / `suppressWelcomeDismiss`.
+
+### Phase 2 proximity & leave-zone (web + Kit)
+
+Phase 2 shares the **nearest-NPC** pipeline with the normal greeting bubble (`npcNearestUpdate` → `ctrl.nearestNpc` → `NpcBubbleOverlay` + `CuViewLayer`).
+
+| Piece | Role |
+|-------|------|
+| `NpcBubbleOverlay` | Onboarding copy when `sagaWelcomeOnboardingVisible && npc.id === 'avatar_saga'` (`onboarding.sagaGreeting`); hidden when `nearestNpc` clears |
+| `SagaWelcomeOnboarding` | CTA row only; bubble-slot spacer stays `pointer-events: none` so the bubble behind stays clickable |
+| `CuViewLayer` `hadSagaProximityRef` | Set `true` once `nearestNpc.id === 'avatar_saga'`; **auto-dismiss** when proximity later clears (avoids dismiss before first Kit sync at spawn) |
+
+**Startup at spawn (inside Saga radius):** Kit must push `npcNearestUpdate` even when the player never *enters* the zone mid-session. Resync hooks: `younite.player.ready`, `scene.loaded`, config apply (`_sync_proximity_after_world_ready`), `ui.ready`, `npcProximityRefreshRequest`. Web also sends `npcProximityRefreshRequest` on `scene.loaded` / `loading.phase: ready` (`useStreamConnection.ts`). See `interactions-avatars.mdc` § Nearest-NPC proximity lifecycle.
+
+**Leave zone while walking away:** `NearestEntityTracker.update()` runs **during** point-click auto-move (before the auto-move early return in `update_handler.py`). Otherwise `npcNearestUpdate` would never clear mid-walk and phase 2 UI would stick. `refresh_dispatch()` always pushes `nearest: null` when out of range after a resync.
+
+**Phase 2 Kit resync on panel open:** `AppUIContext` sends `npcProximityRefreshRequest` when `sagaWelcomeOnboardingVisible` becomes true (immediate + 500 ms retry). See also `cu-ui-prefs.mdc`.
+
+---
+
+## NavTour provider & overlay
+
+- **Provider**: `NavTourProvider` (`navTour/NavTourContext.tsx`) is mounted in `StreamOnlyWindow.tsx` (composition root). Exposes `useNavTour()`: `inTour`, `step`, `suppressWelcomeDismiss`, `hasDraggedLook`, and actions `startNavTour` / `cancelNavTour` / `completeNavTour` / `notifyLookDrag` / `notifyLookEnd` / `handleMoveStepTap`.
+- **Overlay**: `NavTourOverlay.tsx` rendered from `CuViewLayer.tsx` (`{step}`-driven; returns `null` when `step === null`). Shows the instruction text + a looping GIF badge per step, an `Escape`-dismissable close button (`cancelNavTour`), and — only on the **move** step — a tappable hotspot wrapping the GIF (44×44 px min). Overlay root uses `pointer-events: none` so **look/move stream drags** reach `#remote-video`; only close + move hotspot receive clicks.
+
+**WCAG / focus:** `useModalAccessibility` on the tour dialog (Tab trap on close + move hotspot). **Do not** call `useCuModalBackgroundInert` on the tour — it marks `#main-div` `inert`, which contains `#remote-video` and breaks drag-to-look. Step text uses `aria-labelledby` + sr-only `aria-live="polite"` for step changes. Audit notes: `kit-app-template-main/source/data/WCAG/WCAG_POST_AUDIT_REGRESSION.md`.
+
+`step: NavTourStep = 'look' | 'move' | 'interact'`. `inTour = step !== null`.
+
+---
+
+## The three steps
+
+### `look` — drag to look around until you find Saga
+- `startNavTour()` teleports the player to **`tutorial_spawnpoint`** (`NAV_TOUR_START_SPAWN`) in first-person (switching off `bird_eye` first), locks navigation (`applyTourNavLock(true)`), and enters `look` after an `NAV_TOUR_LOOK_SETTLE_MS` (800 ms) settle window.
+- The user must **drag-look**. `AppStreamConnected` forwards drag start/end to `notifyLookDrag` / `notifyLookEnd`; `notifyLookDrag` sets `hasDraggedLook` (gate so the step never auto-advances before the user has actually moved the camera).
+- **Advance = Saga centered.** Two detectors race, both gated on `hasDraggedLook && isLookStepReady()`:
+  1. **Projection** (no Kit round-trip): `isSagaNearScreenCenter()` checks Saga's projected `uiInteractionBoxes` screen position against the visible stream center (cover-rect mapping, `NAV_TOUR_LOOK_CENTER_TOLERANCE` = 0.18 of min viewport dim). Runs on every `uiInteractionBoxes` update and after look-end.
+  2. **Center pick probe**: sends `younite.pick.request { intent: 'navTourProbe', ndcX:0, ndcY:0 }` periodically (`NAV_TOUR_LOOK_PICK_INTERVAL_MS` = 1 s) and ~400 ms after a drag ends; the Kit response is matched via the **pick bridge** (`isSagaPickHit`).
+- On match → `advanceLookStep()` → `step = 'move'`.
+
+### `move` — press the hotspot to walk to Saga
+- The overlay shows a **move hotspot** (the GIF is a button). Tapping calls `handleMoveStepTap()` → sends `navigationStateSet { autoMove: true, navigationEnabled: true, endpointPath: NAV_TOUR_MEET_SPAWN_PATH, preserveOverlays: true, routeId: 'player' }`. The walk target is **`/World/PlayerSpawnPoint_01`** resolved by Kit at runtime (not baked XYZ), and `preserveOverlays: true` keeps NPC pointers/overlays alive during the auto-move (see the interactions `_on_navigation_state` overlay-preserve path).
+- **Advance = arrival.** The **navigation bridge** (`dispatchNavTourAutoMoveStatus` / `dispatchNavTourRouteArrival`) listens for the player-route `arrived` status → `advanceToInteractStep()` stops movement, re-locks nav, sets `step = 'interact'`, and schedules `playerFaceWorldXZ` toward Saga (`scheduleFaceTowardSaga`, retried at 100/350/750 ms to survive projection sync). A spurious `interrupted` only clears `moveStartedRef` so the user can re-tap; it must **not** block the arrival handler.
+
+### `interact` — click Saga to finish
+- The **interaction bridge** registers `completeNavTour` as the Saga-click handler. When the user clicks Saga, `tryConsumeNavTourSagaClick('saga')` (called from `ChatContext`'s `avatarChat.open` handler) **consumes** the click — so chat does **not** open — and ends the tour.
+- A **grace window** (`NAV_TOUR_SAGA_CLICK_GRACE_MS` = 800 ms) swallows the late Kit `avatarChat.open` that arrives just after the tour-complete click clears the handler.
+
+---
+
+## The four bridges (module-singleton handlers)
+
+The tour must react to events handled in `features/streaming/hooks/eventHandlers/*` and `ChatContext`, but those live **outside / before** `NavTourProvider` in the tree. Rather than reorder providers, each concern uses a **module-level singleton** that `NavTourProvider` registers a handler into (via `useEffect` per step) and the event handlers call:
+
+| Bridge file | Setter (NavTour registers) | Dispatcher (event handlers call) | Gates |
+|-------------|----------------------------|----------------------------------|-------|
+| `navTourPickBridge.ts` | `setNavTourPickProbeHandler`, `setNavTourLookAdvanceHandler` | `dispatchNavTourPickProbe` (filters `intent === 'navTourProbe'`, `isSagaPickHit`), `dispatchNavTourLookAdvance` | from `interactionHandlers.ts` |
+| `navTourNavigationBridge.ts` | `setNavTourMoveActive`, `setNavTourMoveArrivalHandler`, `setNavTourMoveInterruptedHandler` | `dispatchNavTourAutoMoveStatus`, `dispatchNavTourRouteArrival` (player/default route only) | from `navigationHandlers.ts` |
+| `navTourInteractionBridge.ts` | `setNavTourSagaClickHandler` | `tryConsumeNavTourSagaClick(avatarId)` | from `ChatContext.tsx` `avatarChat.open` |
+| (look-drag) | — | `notifyLookDrag` / `notifyLookEnd` props | from `AppStreamConnected.tsx` pointer gestures |
+
+Handlers are registered **only for the active step** and torn down on step change, so events outside the tour are ignored. Each dispatcher returns `true` when it consumed the event so the normal handler chain short-circuits (e.g. a navTour Saga click does not also open chat).
+
+---
+
+## Cancel / complete / teleport back
+
+- `cancelNavTour()` (close button / `Escape`) → `finishTour(NAV_TOUR_MEET_SPAWN)` — teleports back to `PlayerSpawnPoint_01`.
+- `completeNavTour()` (interact-step Saga click) → `finishTour(null)` — stays where the player ended (next to Saga).
+- `finishTour()` stops movement, unlocks nav, clears all timers, sets `step = null`, and sets `suppressWelcomeDismiss` for `NAV_TOUR_WELCOME_RETURN_SETTLE_MS` (2500 ms) so the welcome panel / proximity logic doesn't dismiss prematurely while the teleport settles. It then re-shows NPC markers and re-fires `npcProximityRefreshRequest` (several delayed retries) so Saga's greeting bubble reappears.
+
+---
+
+## Kit messages used (web → Kit)
+
+The tour reuses existing services on the wire — no dedicated `younite.nav_tour_*` extension. **Kit-side spawn authoring** for `tutorial_spawnpoint` lives in `younite.interactions_extension` (`tutorial_spawn_config.py` + `session_spawn_authoring.py`); see § Kit-side tour spawn below.
+
+| Message | Purpose in tour |
+|---------|-----------------|
+| `teleportToSpawnpoint` | Jump to `tutorial_spawnpoint` (start) / `PlayerSpawnPoint_01` (cancel) |
+| `navigationStateSet` | Lock/unlock nav; start auto-move to Saga (`endpointPath`, `preserveOverlays`) |
+| `navmeshRouteStop` | Stop the player route on arrival / finish |
+| `younite.pick.request` (`intent: navTourProbe`) | Center-ray probe to detect Saga during the look step |
+| `playerFaceWorldXZ` | Turn the player to face Saga on arrival |
+| `npcProximityRefreshRequest` / `npcMarkers.show` | Resync Saga bubble + pins after teleports; also on phase 2 open (`AppUIContext`) and after scene ready (`useStreamConnection.ts` → Kit `refresh_dispatch`) |
+
+---
+
+## Kit-side tour spawn (data vs code)
+
+Tour **start pose** is split so CMS/external data can move avatar greetings and scene placement without carrying look-step coordinates.
+
+| Layer | What it owns |
+|-------|----------------|
+| **`engine.json` root `navTour`** (product flags — CMS-mergeable later) | `enabled`, `guideInteractionId` (interaction point id, e.g. `avatar_saga`) |
+| **`tutorial_spawn_config.py`** (Kit / engine-side) | `TUTORIAL_SPAWN_PRIM_NAME`, per-guide `localOffsetMeters` + `localRotateYDeg` in `_GUIDE_SPAWN_PROFILES` |
+| **`session_spawn_authoring.py`** | `create_or_update_tutorial_spawn_point` — session-layer child under `/World/<Avatar>/tutorial_spawnpoint` |
+| **`loader.py`** | `parse_nav_tour_cfg(raw)` once per reload; passes `nav_tour_cfg` + `interaction_id` into `attach_npc_payload` |
+| **`merge.py`** | Preserves root `navTour` when CMS placements merge into `interactionPoints` |
+
+**Authoring flow:** when `navTour.enabled` and the NPC row's `id === guideInteractionId`, `attach_npc_payload` calls `create_or_update_tutorial_spawn_point`. Pose comes from `_GUIDE_SPAWN_PROFILES[interaction_id]`, not `npcConfig`. Any legacy flat `/World/tutorial_spawnpoint` is removed from the session layer.
+
+**Follows avatar anchor:** spawn is parented under the guide Xform (e.g. `/World/Saga`), so moving Saga in `avatars_layer.usda` moves the tour start. Teleport uses `find_spawn_point_prim` + nested `_read_spawn_point_transform_world` (see `interactions-avatars.mdc`).
+
+**Example `engine.json`:**
+
+```json
+"navTour": {
+  "enabled": true,
+  "guideInteractionId": "avatar_saga"
+}
+```
+
+**Tuning pose:** edit `_GUIDE_SPAWN_PROFILES` in `tutorial_spawn_config.py`. **New guide:** add a profile keyed by that interaction id and set `guideInteractionId`; align web `NAV_TOUR_SAGA_NPC_ID` / pick/chat bridges if the guide is not Saga.
+
+**Removed:** static `tutorial_spawnpoint` in `player_spawnpoints_layer.usda`; old `npcConfig.tutorialSpawn` block (coordinates must not live in CMS-bound NPC rows).
+
+---
+
+## Spawn points & assets
+
+- **`tutorial_spawnpoint`** — tour start pose, **authored at runtime** on the session layer as `/World/Saga/tutorial_spawnpoint` when the root `navTour` block is enabled and `guideInteractionId` matches the guide NPC (today `avatar_saga`). **Pose offsets live in Kit** (`tutorial_spawn_config.py`), not in CMS/`npcConfig`. Follows Saga when the `avatars_layer.usda` Xform moves in Composer. Teleport resolves by prim name via `find_spawn_point_prim`.
+- **`PlayerSpawnPoint_01`** — the "meet Saga" walk target and cancel fallback.
+- **Saga anchor XZ fallback** (`NAV_TOUR_SAGA_ANCHOR_XZ` in `navTourConstants.ts`) — used by `resolveSagaFaceXZ` when live projection isn't synced yet; keep in sync with `avatars_layer.usda`'s Saga translate.
+- **Step GIFs** — `src/icons/onboarding/nav-tour/` (`hold-and-drag.gif`, `press-to-move.gif`, `interact.gif`), mapped per step in `navTourAnimations.ts` (`NAV_TOUR_ANIMATIONS`). The GIFs are **decorative** (`aria-hidden`); the localized instruction text is primary.
+
+---
+
+## Localization
+
+All copy is `onboarding.*` / `onboarding.navTour.*` i18n keys (EN/SV/FR/ES). Step text: `onboarding.navTour.stepLook` / `stepMove` / `stepInteract`; plus `ariaLabel`, `close`, `moveHotspotLabel`. Phase copy: `onboarding.welcomeHeading`, `languagePrompt`, `letsStartExploring`, `howDoINavigate`, `takeWelcomeTour`, `takeWelcomeTourComingSoon` (sr-only via `aria-label` on disabled CTA), `sagaGreeting`, etc. See `localization.mdc`.
+
+---
+
+## Key files
+
+| File | Role |
+|------|------|
+| `onboarding/OnboardingOverlay.tsx` | Phase 1 language card |
+| `onboarding/SagaWelcomeOnboarding.tsx` | Phase 2 welcome panel + tour CTA |
+| `onboarding/navTour/NavTourContext.tsx` | Tour state machine + provider (`useNavTour`) |
+| `onboarding/navTour/NavTourOverlay.tsx` | Step UI (text + GIF + move hotspot + close) |
+| `onboarding/navTour/NavTourStepAnimation.tsx` | Per-step GIF `<img>` |
+| `onboarding/navTour/navTourConstants.ts` | Spawn names, step type, tolerances, timings |
+| `onboarding/navTour/navTourUtils.ts` | Saga projection / center-detection / face math |
+| `onboarding/navTour/navTour{Pick,Navigation,Interaction}Bridge.ts` | Module-singleton handler bridges |
+| `streaming/hooks/eventHandlers/interactionHandlers.ts` | Calls pick-probe / look-advance dispatchers |
+| `streaming/hooks/eventHandlers/navigationHandlers.ts` | Calls auto-move / arrival dispatchers |
+| `streaming/contexts/ChatContext.tsx` | `tryConsumeNavTourSagaClick` in `avatarChat.open` |
+| `streaming/CuViewLayer.tsx` | Mounts overlays + phase gating + `hadSagaProximityRef` leave-zone dismiss |
+| `streaming/hooks/useStreamConnection.ts` | `npcProximityRefreshRequest` on `scene.loaded` / `loading.phase: ready` |
+| `streaming/StreamOnlyWindow.tsx` | Mounts `NavTourProvider` |
+| `icons/onboarding/nav-tour/` | Step GIFs + `navTourAnimations.ts` |
+| `config_loader/tutorial_spawn_config.py` | Engine-side guide spawn poses + `parse_nav_tour_cfg` |
+| `config_loader/session_spawn_authoring.py` | Runtime `tutorial_spawnpoint` session-layer Xform |
+| `config_loader/session_npc_authoring.py` | `attach_npc_payload` → calls spawn authoring when guide matches |
+| `data/interactions/engine.json` | Root `navTour` block (`enabled`, `guideInteractionId`) |
+
+---
+
+## Adding / adapting
+
+- **New step**: extend `NavTourStep`, add a `stepMessageKey` case + GIF in `NAV_TOUR_ANIMATIONS`, wire the advance trigger (new bridge or reuse pick/nav), and insert the `setStep(...)` transition in `NavTourContext`.
+- **Different guide NPC / spawn**: set `engine.json` `navTour.guideInteractionId` to that interaction point id; add pose to `tutorial_spawn_config.py` `_GUIDE_SPAWN_PROFILES`. Update web `NAV_TOUR_*` constants and Saga-specific bridges (`tryConsumeNavTourSagaClick`, `isSagaPickHit`) if the guide is not Saga.
+- **Disable tour spawn authoring:** `navTour.enabled: false` (web tour UI may still exist — coordinate with product).
+- **Tuning feel**: settle/probe/grace/return timings in `navTourConstants.ts`; look-step **position/yaw** in `tutorial_spawn_config.py`; center tolerance is `NAV_TOUR_LOOK_CENTER_TOLERANCE`.
+
+## Related
+
+- Onboarding persistence / two-phase storage: `cu-ui-prefs.mdc`
+- Saga greeting bubble / chat / `avatarChat.open` consume: `interactions-avatars.mdc`
+- Auto-move `preserveOverlays` path: `interactions.mdc`
+- Teleport / face-player / spawn points: `camera-teleport.mdc`, `poi-teleport.mdc`
+- `engine.json` `navTour` + session-layer authoring: `interactions.mdc`, `interactions-avatars.mdc`
+- Localization keys: `localization.mdc`

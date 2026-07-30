@@ -5,7 +5,6 @@ class UiStageService:
     """
     Always-on UI/stage commands that must work even before appReady:
     - ui.ready: re-emit scene.loaded if already initialized
-    - getChildrenRequest: stage tree browsing in the web UI
 
     Includes a lightweight streaming health monitor that logs diagnostics
     when the ui.ready frequency suggests a poisoned session.  No automatic
@@ -29,6 +28,8 @@ class UiStageService:
         # health-monitor state
         self._wd_ui_ready_times: list = []
         self._wd_warned = False
+        self._last_dispatched_loading_phase = ""
+        self._logged_pre_init_ui_ready = False
 
     def start(self):
         try:
@@ -56,7 +57,6 @@ class UiStageService:
                     pass
 
             _observe("ui.ready", self._on_ui_ready)
-            _observe("getChildrenRequest", self._on_get_children)
         except Exception:
             pass
 
@@ -93,7 +93,9 @@ class UiStageService:
                     __import__("carb").events.type_from_string("loading.phase"), "loading.phase"
                 )
                 ed.dispatch_event("loading.phase", payload)
-                print(f"[ui_stage] ui.ready received — dispatched loading.phase: {phase}")
+                if phase != self._last_dispatched_loading_phase:
+                    self._last_dispatched_loading_phase = phase
+                print(f"[ui_stage] ui.ready received — dispatched loading.phase: {phase} ({message})")
             except Exception:
                 pass
 
@@ -102,7 +104,12 @@ class UiStageService:
 
             # If already initialized, send scene.loaded so client can leave loading overlay
             if not self._stage_readiness.is_initialized():
-                print("[ui_stage] ui.ready received — stage not yet initialized, skipping scene.loaded")
+                if not self._logged_pre_init_ui_ready:
+                    print(
+                        "[ui_stage] ui.ready received — stage not yet initialized, "
+                        "skipping scene.loaded (further ui.ready acks suppressed until ready)"
+                    )
+                    self._logged_pre_init_ui_ready = True
                 return
             import omni.usd as _omni_usd
 
@@ -121,20 +128,6 @@ class UiStageService:
                     print("[ui_stage] ui.ready — pushed worldStateSync snapshot")
                 except Exception:
                     pass
-        except Exception:
-            pass
-
-    def _on_get_children(self, event):
-        try:
-            if not self._stage_manager:
-                return
-            payload = getattr(event, "payload", None) or {}
-            prim_path = payload.get("prim_path", "/")
-            filters = payload.get("filters")
-            children = self._stage_manager.get_children(prim_path=prim_path, filters=filters)
-            import carb.eventdispatcher as _ed
-
-            _ed.get_eventdispatcher().dispatch_event("getChildrenResponse", {"prim_path": prim_path, "children": children})
         except Exception:
             pass
 

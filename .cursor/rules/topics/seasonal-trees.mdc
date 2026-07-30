@@ -1,5 +1,6 @@
 ---
 description: Seasonal tree textures — spring/fall/winter texture swap via session-layer overrides, block-grid texture generation, fallen leaves animation, ground leaf litter, maple leaf 3D model, nearby trees service, view-transition loading screen, localized label, adapting to different tree prototypes. Read when working on seasons, tree appearance, seasonal effects, fallen leaves, ground litter, or changing the tree model.
+status: stable
 ---
 
 # Seasonal Tree Textures
@@ -25,10 +26,10 @@ Source USDZ: `VEG_10500_Traed_genericTree.usdz`
 - **UV-based separation**: U < 0.5 → trunk faces (2 958), U >= 0.5 → leaf faces (7 612)
 - Opacity from the texture alpha channel (`opacityThreshold = 0.05`)
 
-The tree is instanced via `PointInstancer` in each of the 128 city tiles. Each tile's prototype lives at:
+The tree is instanced via `PointInstancer` in each city tile. **Discovery is suffix-based** — `SeasonsExtension` and `nearby_trees_service` traverse the composed stage for shader paths ending in `VEG_10500_Traed_genericTree/_materials/Tree_material/Image_Texture`; they do **not** hardcode tile folder names. Each tile's prototype lives at:
 
 ```
-/World/CU_DT_8km2_Project_Scene/Geometry/_XXXXX_CU_DT_8km2/_XXXXX_CU_DT_8km2_VEG/
+/World/CU_DT_8km2_Project_Scene/CU_8km2_with_hole_v3/_XXXXX_CU_8km2_with_hole_v3/_XXXXX_CU_8km2_with_hole_v3_VEG/
   Prototypes/VEG/VEG_10500_Traed_genericTree
 ```
 

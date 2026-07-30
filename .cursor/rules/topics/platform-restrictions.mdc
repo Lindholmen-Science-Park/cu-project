@@ -2,6 +2,7 @@
 description: Known platform restrictions and unsupported features — vGPU limitations, CUDA interop, feature blockers. Read before suggesting GPU-dependent features.
 globs: 
 alwaysApply: false
+status: stable
 ---
 
 # Platform Restrictions & Known Limitations
@@ -104,3 +105,6 @@ When you discover a feature that doesn't work due to platform constraints:
 1. Add a new `## Blocked: <Feature Name>` section above
 2. Include: what it is, why it fails, error messages, workarounds investigated, what would fix it
 3. Date the discovery so we know when to re-test after platform upgrades
+## Related
+
+- See also: `topic-index.mdc`

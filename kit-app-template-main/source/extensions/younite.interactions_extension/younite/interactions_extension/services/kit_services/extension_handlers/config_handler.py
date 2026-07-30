@@ -1,11 +1,11 @@
-"""Apply parsed ``interactions.json`` (LoadedConfig) to live services + web sync."""
+"""Apply parsed interaction config (LoadedConfig) to live services + web sync."""
 from __future__ import annotations
 
 
 class _ConfigHandler:
     """Base supplying config reload / apply / sync methods on InteractionsExtension."""
 
-    def _force_reload_config(self) -> None:
+    def _try_reload_config(self, *, force: bool = False) -> None:
         try:
             import omni.usd
 
@@ -17,12 +17,15 @@ class _ConfigHandler:
                 now_ms=self._now_ms(),
                 stage=stage,
                 media_content_theme=self._read_media_content_theme(),
-                force=True,
+                force=force,
             )
         except Exception:
             result = None
         if result is not None:
             self._apply_loaded_config(result)
+
+    def _force_reload_config(self) -> None:
+        self._try_reload_config(force=True)
 
     def _apply_loaded_config(self, cfg) -> None:
         self._all_points = cfg.all_points
@@ -33,6 +36,12 @@ class _ConfigHandler:
 
         self._nearest_npc.reset()
         self._nearest_icon.reset()
+        # Coins are (re)attached by this load — re-defer the distance cull so it
+        # waits for the fresh payloads to populate before hiding far coins.
+        try:
+            self._disarm_coin_cull()
+        except Exception:
+            pass
 
         if self._spatial_service:
             self._spatial_service.clear_all()
@@ -53,6 +62,12 @@ class _ConfigHandler:
                 active=spec.active,
             )
 
+        # Rebuild pyramid markers so paths/positions match the current stage.
+        try:
+            self._marker_service.destroy()
+        except Exception as e:
+            print(f"[interactions] marker destroy before reload: {e}")
+
         if cfg.npc_marker_paths:
             try:
                 self._marker_service.create_markers(cfg.npc_marker_paths, mode="npc")
@@ -68,7 +83,17 @@ class _ConfigHandler:
         except Exception as e:
             print(f"[interactions] Coin spinner registration error: {e}")
 
+        try:
+            if getattr(self, "_avatar_animation", None):
+                self._avatar_animation.schedule_idle_loops(self._npc_registry)
+        except Exception as e:
+            print(f"[interactions] avatar idle loop schedule failed: {e}")
+
         self._sync_to_web()
+        try:
+            self._sync_proximity_after_world_ready()
+        except Exception:
+            pass
 
     def _sync_to_web(self) -> None:
         try:

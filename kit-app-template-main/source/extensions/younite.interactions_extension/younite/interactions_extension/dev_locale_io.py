@@ -6,27 +6,11 @@ from typing import Any, Dict, Optional, Tuple
 
 
 def resolve_interactions_config_path(settings) -> str:
-    """Match the same path resolution as :meth:`ConfigLoader.get_config_path` in ``services/kit_services/config_loader/loader.py``."""
+    """Match :meth:`ConfigLoader.get_config_path` (``interactions/engine.json``)."""
     try:
-        if settings:
-            p = str(settings.get("/exts/younite.interactions_extension/data_file") or "").strip()
-            if p:
-                return p
-    except Exception:
-        pass
-    try:
-        here = Path(__file__).resolve()
-        probe = here
-        for _ in range(12):
-            if probe.name.lower() == "source" and (probe / "data" / "interactions.json").exists():
-                return str(probe / "data" / "interactions.json")
-            if probe.name.lower() == "kit-app-template-main" and (
-                probe / "source" / "data" / "interactions.json"
-            ).exists():
-                return str(probe / "source" / "data" / "interactions.json")
-            if probe.parent == probe:
-                break
-            probe = probe.parent
+        from .services.kit_services.config_loader.paths import resolve_engine_config_path
+
+        return resolve_engine_config_path(settings)
     except Exception:
         pass
     return ""
@@ -36,8 +20,12 @@ def locale_json_path_from_interactions(interactions_path: str, locale: str) -> O
     """``repo/web-viewer-sample-main/src/i18n/locales/{locale}.json`` next to kit-app."""
     try:
         p = Path(interactions_path).resolve()
-        # .../kit-app-template-main/source/data/interactions.json
-        kit_root = p.parent.parent.parent
+        # .../source/data/interactions/engine.json
+        if p.parent.name == "interactions":
+            data_dir = p.parent.parent
+        else:
+            data_dir = p.parent
+        kit_root = data_dir.parent
         repo_root = kit_root.parent
         out = repo_root / "web-viewer-sample-main" / "src" / "i18n" / "locales" / f"{locale}.json"
         if out.is_file():

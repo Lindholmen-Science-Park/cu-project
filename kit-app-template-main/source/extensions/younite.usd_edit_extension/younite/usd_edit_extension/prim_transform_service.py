@@ -5,8 +5,39 @@ via the session layer.  Edits can be saved to the shared edit sublayer.
 
 from .edit_layer_manager import EditLayerManager, _get_stage
 
+TRANSFORM_DOTS_ROOT = "/World/TransformEditDots"
+PROTO_PIVOT_PATH = f"{TRANSFORM_DOTS_ROOT}/Prototypes/PivotDot"
+MAT_PIVOT_PATH = f"{TRANSFORM_DOTS_ROOT}/Prototypes/PivotMat"
+INSTANCER_PATH = f"{TRANSFORM_DOTS_ROOT}/Instancer"
+
+DOT_RADIUS = 8.0
+COLOR_PIVOT = (0.3, 0.75, 1.0)
+
 # xformOp types we recognise for rotation
 _ROTATE_OP_TYPES = None  # lazy-populated
+
+
+def _make_dot_material(stage, mat_path, color):
+    from pxr import UsdShade, Sdf, Gf
+
+    mat = UsdShade.Material.Define(stage, mat_path)
+    shader = UsdShade.Shader.Define(stage, f"{mat_path}/Shader")
+    shader.CreateIdAttr("UsdPreviewSurface")
+    shader.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*color))
+    shader.CreateInput("opacity", Sdf.ValueTypeNames.Float).Set(0.9)
+    shader.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(0.4)
+    shader.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(0.0)
+    mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
+    return mat
+
+
+def _world_pivot(prim) -> tuple:
+    from pxr import UsdGeom
+
+    cache = UsdGeom.XformCache()
+    m = cache.GetLocalToWorldTransform(prim)
+    t = m.ExtractTranslation()
+    return float(t[0]), float(t[1]), float(t[2])
 
 
 def _rotate_op_types():
@@ -90,6 +121,7 @@ class PrimTransformService:
         print(f"[usd_edit:transform] Selected {prim_path}  "
               f"t=({translate[0]:.1f},{translate[1]:.1f},{translate[2]:.1f})  "
               f"r=({rotate[0]:.1f},{rotate[1]:.1f},{rotate[2]:.1f})")
+        self._show_pivot_dot(prim)
         return self._make_result(prim_path, prim.GetName())
 
     # ── Nudge ────────────────────────────────────────────────────────
@@ -123,6 +155,7 @@ class PrimTransformService:
                 self._has_translate_op = True
 
         self._edited_prim_paths.add(self._active_prim_path)
+        self._update_pivot_dot()
         return self._make_result(self._active_prim_path, prim.GetName())
 
     def nudge_rotate(self, dx: float, dy: float, dz: float) -> dict:
@@ -251,17 +284,103 @@ class PrimTransformService:
                 reset += 1
 
         self._edited_prim_paths.clear()
+        if self._active_prim_path:
+            self._update_pivot_dot()
         return reset
 
     # ── Exit ─────────────────────────────────────────────────────────
 
+    def exit_transform_dots(self):
+        """Remove pivot sphere only (tab switch away from Transform)."""
+        self._remove_pivot_dot()
+
     def exit_transform_mode(self):
         was_active = self._active_prim_path is not None
+        self._remove_pivot_dot()
         self._active_prim_path = None
         self._current_translate = None
         self._current_rotate = None
         if was_active:
             print("[usd_edit:transform] Exited transform mode")
+
+    # ── Pivot visualization ──────────────────────────────────────────
+
+    def _show_pivot_dot(self, prim):
+        from pxr import Usd, UsdGeom, UsdShade, Vt, Gf
+
+        stage = _get_stage()
+        if not stage or not prim or not prim.IsValid():
+            return
+
+        self._remove_pivot_dot()
+        wx, wy, wz = _world_pivot(prim)
+
+        session = stage.GetSessionLayer()
+        with Usd.EditContext(stage, Usd.EditTarget(session)):
+            UsdGeom.Xform.Define(stage, TRANSFORM_DOTS_ROOT)
+
+            sphere = UsdGeom.Sphere.Define(stage, PROTO_PIVOT_PATH)
+            sphere.GetRadiusAttr().Set(DOT_RADIUS)
+            sphere.GetDisplayColorAttr().Set(Vt.Vec3fArray([Gf.Vec3f(*COLOR_PIVOT)]))
+            mat = _make_dot_material(stage, MAT_PIVOT_PATH, COLOR_PIVOT)
+            UsdShade.MaterialBindingAPI.Apply(sphere.GetPrim()).Bind(mat)
+
+            instancer = UsdGeom.PointInstancer.Define(stage, INSTANCER_PATH)
+            instancer.CreatePrototypesRel().SetTargets([PROTO_PIVOT_PATH])
+            instancer.GetPositionsAttr().Set(Vt.Vec3fArray([Gf.Vec3f(wx, wy, wz)]))
+            instancer.GetProtoIndicesAttr().Set(Vt.IntArray([0]))
+            instancer.GetScalesAttr().Set(Vt.Vec3fArray([Gf.Vec3f(1.0, 1.0, 1.0)]))
+
+    def _update_pivot_dot(self):
+        from pxr import Usd, UsdGeom, Vt, Gf
+
+        if not self._active_prim_path:
+            return
+
+        stage = _get_stage()
+        if not stage:
+            return
+
+        prim = stage.GetPrimAtPath(self._active_prim_path)
+        if not prim or not prim.IsValid():
+            self._remove_pivot_dot()
+            return
+
+        wx, wy, wz = _world_pivot(prim)
+        prim_inst = stage.GetPrimAtPath(INSTANCER_PATH)
+        if not prim_inst or not prim_inst.IsValid():
+            self._show_pivot_dot(prim)
+            return
+
+        session = stage.GetSessionLayer()
+        with Usd.EditContext(stage, Usd.EditTarget(session)):
+            inst = UsdGeom.PointInstancer(prim_inst)
+            inst.GetPositionsAttr().Set(Vt.Vec3fArray([Gf.Vec3f(wx, wy, wz)]))
+
+    def _remove_pivot_dot(self):
+        from pxr import Usd, UsdGeom, Vt
+
+        stage = _get_stage()
+        if not stage:
+            return
+
+        try:
+            session = stage.GetSessionLayer()
+            with Usd.EditContext(stage, Usd.EditTarget(session)):
+                root_prim = stage.GetPrimAtPath(TRANSFORM_DOTS_ROOT)
+                if root_prim and root_prim.IsValid():
+                    UsdGeom.Imageable(root_prim).MakeInvisible()
+
+                prim = stage.GetPrimAtPath(INSTANCER_PATH)
+                if prim and prim.IsValid():
+                    UsdGeom.Imageable(prim).MakeInvisible()
+                    inst = UsdGeom.PointInstancer(prim)
+                    inst.GetPositionsAttr().Set(Vt.Vec3fArray())
+                    inst.GetProtoIndicesAttr().Set(Vt.IntArray())
+                    inst.GetScalesAttr().Set(Vt.Vec3fArray())
+                stage.RemovePrim(TRANSFORM_DOTS_ROOT)
+        except Exception as e:
+            print(f"[usd_edit:transform] pivot dot cleanup error: {e}")
 
     # ── Helpers ──────────────────────────────────────────────────────
 

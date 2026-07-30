@@ -26,9 +26,13 @@ import {
     ORIENTATION_DEBOUNCE_MS,
     RESIZE_RECONNECT_COOLDOWN_MS,
     getEffectiveServer,
+    getQueryStreamServer,
     getAlignedResolution,
+    buildSignalingPath,
+    shouldProxySignaling,
 } from './appStreamResolution';
 import { useRemoteVideoPointerGestures } from './useRemoteVideoPointerGestures';
+import AccessibleStreamPointerOverlay from './overlays/accessibleStreamPointer/AccessibleStreamPointerOverlay';
 
 
 const AppStreamCore: React.FC<AppStreamCoreProps> = ({
@@ -69,7 +73,14 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     onPoiArrivalDismiss,
     invertTouchLook = false,
     usdEditIntent = null,
+    copyLocationCoordinatesIntent = null,
     vertexDragActive = false,
+    immersiveMediaOverlayOpen = false,
+    accessibleStreamPointerEnabled = false,
+    navTourStep = null,
+    onNavTourLookDrag,
+    onNavTourLookEnd,
+    onResolutionReconnect,
 }) => {
     const { t } = useTranslation();
     const [streamReady, setStreamReady] = useState(false);
@@ -158,21 +169,24 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
             }
 
             else if (StreamConfig.source === 'local') {
-                const server = getEffectiveServer(StreamConfig.local.server);
+                const queryServer = getQueryStreamServer();
+                const server = queryServer || getEffectiveServer(StreamConfig.local.server);
                 const sigPort = isViewer
                     ? (StreamConfig.local as any).spectatorSignalingPort ?? 49200
                     : StreamConfig.local.signalingPort;
                 const medPort = isViewer
                     ? (StreamConfig.local as any).spectatorMediaPort ?? 48000
                     : StreamConfig.local.mediaPort;
+                const proxySignaling = queryServer && shouldProxySignaling();
                 streamSource = StreamType.DIRECT;
                 streamConfig = {
                     videoElementId: 'remote-video',
                     audioElementId: 'remote-audio',
                     authenticate: false,
                     maxReconnects: 0,
-                    signalingServer: server,
-                    signalingPort: sigPort,
+                    signalingServer: proxySignaling ? window.location.hostname : server,
+                    signalingPort: proxySignaling ? 443 : sigPort,
+                    ...(proxySignaling && { signalingPath: buildSignalingPath(server, sigPort) }),
                     mediaServer: server,
                     ...(medPort != null && { mediaPort: medPort }),
                     nativeTouchEvents: !isViewer,
@@ -294,14 +308,19 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
             gfnPlayer.muted = true;
             gfnPlayer.play().catch(() => {});
         }
-        // Ensure the direct video element can receive focus for keyboard events
+        // Keep #remote-video out of the tab order (CU production). Dev-only WASD may focus it in StreamOnlyWindow.
         const video = document.getElementById('remote-video') as HTMLVideoElement | null;
         if (video) {
-            try { (video as any).tabIndex = 0; } catch {}
-            try { video.focus(); } catch {}
+            try {
+                video.tabIndex = -1;
+            } catch {
+                /* ignore */
+            }
             try {
                 video.play().catch((e) => console.warn('[stream] video.play() after start:', e));
-            } catch {}
+            } catch {
+                /* ignore */
+            }
         }
 
         // Log remote video stream dimensions (videoWidth / videoHeight = actual decoded stream size)
@@ -345,6 +364,17 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         if (message.action === 'start' && message.status === 'success') {
             console.info('streamReady');
             setStreamReady(true);
+            // Send ui.ready as soon as the stream session starts — do not wait for the
+            // 450 ms resolution-sync delay. Video often connects before the NVST data
+            // channel accepts custom messages; an early ui.ready lets Kit respond with
+            // loading.phase while the client is still on the loading overlay.
+            if (!isViewer) {
+                try {
+                    AppStreamer.sendMessage({ event_type: 'ui.ready', payload: {} });
+                } catch (error) {
+                    console.warn('[stream] early ui.ready failed:', error);
+                }
+            }
         }
 
         if (message.status === "error" && StreamConfig.source === "stream")
@@ -419,7 +449,13 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         activeFixedCamera,
         invertTouchLook,
         usdEditIntent,
+        copyLocationCoordinatesIntent,
         vertexDragActive,
+        immersiveMediaOverlayOpen,
+        pointerGesturesDisabled: accessibleStreamPointerEnabled,
+        navTourStep,
+        onNavTourLookDrag,
+        onNavTourLookEnd,
     });
 
     // ui.ready is sent by handleStreamStarted (useStreamConnection) when onStarted()
@@ -490,6 +526,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                 lastResizeReconnectRef.current = Date.now();
                 console.log(`[resolution] viewport changed: ${prev.width}x${prev.height} -> ${next.width}x${next.height}`);
                 onLoadingStatus?.(`Resolution changed to ${next.width}×${next.height}, reconnecting…`);
+                onResolutionReconnect?.();
                 return next;
             });
         };
@@ -579,6 +616,36 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                     draggable={false}
                 />
                 {!isViewer && <BirdEyeRouteOverlay />}
+                {!isViewer && accessibleStreamPointerEnabled && !immersiveMediaOverlayOpen && (
+                    <AccessibleStreamPointerOverlay
+                        enabled={accessibleStreamPointerEnabled}
+                        sendCustomMessage={sendCustomMessage}
+                        invertTouchLook={invertTouchLook}
+                        activeFixedCamera={activeFixedCamera}
+                        isBirdEye={isBirdEye}
+                        navTourStep={navTourStep}
+                        onNavTourLookDrag={onNavTourLookDrag}
+                        onNavTourLookEnd={onNavTourLookEnd}
+                        pickContext={{
+                            nextClickPlacesMarker,
+                            nextClickPlacesIncident,
+                            nextClickPlacesCamera,
+                            incidentSizePreset,
+                            incidentShape,
+                            onMarkerClickConsumed,
+                            onIncidentClickConsumed,
+                            onCameraClickConsumed,
+                            pointClickEnabled,
+                            osmNavigateActive,
+                            osmRouteOverlayActive,
+                            isBirdEye,
+                            birdEyeRouteActive,
+                            activeFixedCamera,
+                            usdEditIntent,
+                            copyLocationCoordinatesIntent,
+                        }}
+                    />
+                )}
                 <audio id="remote-audio" muted></audio>
                 <h3 style={{ visibility: 'hidden' }} id="message-display">...</h3>
 
@@ -588,8 +655,6 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
 
                 <AppStreamSeatOverlays
                     isViewer={!!isViewer}
-                    streamReady={streamReady}
-                    handleCustomEvent={handleCustomEvent}
                     seatRouteStreamAudioMuted={seatRouteStreamAudioMuted}
                     setSeatRouteStreamAudioMuted={setSeatRouteStreamAudioMuted}
                     seatArrivalCelebrationVisible={!!seatArrivalCelebrationVisible}

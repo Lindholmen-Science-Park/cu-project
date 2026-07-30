@@ -1,0 +1,72 @@
+.cu-export-share-channel-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 325px;
+    height: 48px;
+    margin: 0;
+    padding: 14px 16px;
+    border: none;
+    border-radius: 32px;
+    background: var(--Off-white, #f6f6f6);
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.25);
+    font-family: Lexend, system-ui, sans-serif;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cu-export-share-channel-btn__icon {
+    flex-shrink: 0;
+    display: block;
+}
+
+.cu-export-share-channel-btn__label {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-export-share-channel-btn:focus {
+    outline: none;
+}
+
+.cu-export-share-channel-btn:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
+
+.cu-export-share-channel-btn:hover {
+    background: #fafafa;
+}
+
+.cu-export-share-channel-btn:active {
+    background: #f0f0f0;
+}
+
+/* Figma onboarding — 340×56, 16px padding, 8px gap, 17px label */
+.cu-export-share-channel-btn--lg {
+    gap: 8px;
+    width: 100%;
+    max-width: none;
+    height: 56px;
+    min-height: 56px;
+    padding: 16px;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.25);
+}
+
+.cu-export-share-channel-btn--lg .cu-export-share-channel-btn__label {
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cu-export-share-channel-btn {
+        transition: none;
+    }
+}

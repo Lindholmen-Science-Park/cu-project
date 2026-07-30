@@ -75,7 +75,10 @@ class BirdEyePinService:
 
     def _on_pin_teleport(self, evt) -> None:
         try:
-            from younite.messaging_core_extension.message_utils import normalize_event_payload
+            from younite.messaging_core_extension.message_utils import (
+                normalize_event_payload,
+                payload_truthy,
+            )
 
             payload = normalize_event_payload(getattr(evt, "payload", None) or {})
             try:
@@ -87,13 +90,61 @@ class BirdEyePinService:
                 return
 
             try:
+                from younite.usd_viewer_stage_core_extension.services.core_services.geo_coordinate_service import (
+                    GeoCoordinateService,
+                )
                 from younite.usd_viewer_stage_core_extension.teleport_registry import get_teleport_service
+
+                snap_to_ground = payload_truthy(payload, "snapToGround")
+                x, y, z = GeoCoordinateService.resolve_pin_teleport_xyz(
+                    x, y, z, snap_to_ground=snap_to_ground
+                )
+
+                restore_fp_view = payload_truthy(payload, "restoreFpView")
+                world_body_yaw_deg = None
+                if not restore_fp_view:
+                    try:
+                        yaw_raw = payload.get("worldBodyYawDeg")
+                        if yaw_raw is not None:
+                            world_body_yaw_deg = float(yaw_raw)
+                    except (TypeError, ValueError):
+                        world_body_yaw_deg = None
 
                 tp = get_teleport_service()
                 if not tp:
                     print("[bird_eye_pin] pinTeleport: TeleportService unavailable")
                     return
-                ok = tp.teleport_to_coordinates(x, y, z)
+                import omni.usd
+                from contextlib import nullcontext
+
+                from younite.navmesh_route_extension.services.kit_services.coin_teleport_guard import (
+                    suppress_coins_for_teleport,
+                )
+
+                stage = omni.usd.get_context().get_stage()
+                coin_guard = suppress_coins_for_teleport(stage) if stage else nullcontext()
+                with coin_guard:
+                    ok = tp.teleport_to_coordinates(
+                        x,
+                        y,
+                        z,
+                        world_body_yaw_deg=world_body_yaw_deg,
+                    )
+                    if ok and restore_fp_view:
+                        def _rot(key: str, default: float = 0.0) -> float:
+                            try:
+                                v = payload.get(key)
+                                return float(v) if v is not None else default
+                            except (TypeError, ValueError):
+                                return default
+
+                        tp.restore_first_person_view_rotation(
+                            body_rot_x=_rot("bodyRotX"),
+                            body_rot_y=_rot("bodyRotY"),
+                            body_rot_z=_rot("bodyRotZ"),
+                            cam_rot_x=_rot("camRotX"),
+                            cam_rot_y=_rot("camRotY"),
+                        )
                 if not ok:
                     print("[bird_eye_pin] pinTeleport: teleport_to_coordinates returned False")
             except Exception as e:

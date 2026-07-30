@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../messaging';
 import { aiLanguageFor } from '../../../services/aiLanguage';
@@ -10,9 +10,11 @@ import { useControl } from './ControlContext';
 import { useStream } from './StreamContext';
 import { useSpatialSound } from './SpatialSoundContext';
 import { useVideo360 } from './Video360Context';
+import { resolveInteractionConfigString } from '../utils/cmsLocalizedString';
+import { tryConsumeNavTourSagaClick } from '../../cu/overlays/onboarding/navTour/navTourInteractionBridge';
 
 // NOTE: avatar identity (id, name, image, primPath, chatBackgroundImage,
-// voiceProfile) lives in Kit's `interactions.json` (`avatar_red.npcConfig`).
+// voiceProfile) lives in Kit's `engine.json` (`avatar_saga.npcConfig`).
 // We mirror just enough here to drive the search-bar "welcome" entry point,
 // which has no real interaction click — without this mirror the search-bar
 // chat would have no avatar config to attach to.
@@ -20,22 +22,22 @@ import { useVideo360 } from './Video360Context';
 // Voice is mirrored alongside the rest because the search-bar entry path
 // never receives a Kit `avatarChat.open` payload, so without a frontend
 // default the chat falls through to NEUTRAL_VOICE_PROFILE → the OS default
-// voice, which on most machines is male (mismatching Red's character).
+// voice, which on most machines is male (mismatching Saga's character).
 // Whenever Kit *does* send an `avatarChat.open` payload (NPC click path),
 // the parsed payload voice still overrides this default — see line ~88 —
 // so Kit remains the source of truth for runtime voice changes.
 //
 // TODO(multi-avatar): when a second chat-capable NPC is added, drop this
 // constant entirely. Have Kit pick one NPC as the "search assistant" (e.g.
-// via an `isSearchAssistant: true` flag in interactions.json) and ship its
+// via an `isSearchAssistant: true` flag in engine.json) and ship its
 // full config to the frontend at scene-ready time, so all avatar identity
 // (name, image, voice, …) is data-driven from Kit instead of hardcoded.
 const WELCOME_AVATAR_CHAT_BASE = {
-    avatarId: 'red' as const,
-    avatarName: 'Red',
-    avatarImage: 'red_image.png',
-    primPath: '/World/Red',
-    chatBackgroundImage: 'red.svg',
+    avatarId: 'saga' as const,
+    avatarName: 'Saga',
+    avatarImage: 'image_avatar_saga.svg',
+    primPath: '/World/Saga',
+    chatBackgroundImage: 'saga_static.svg',
     voiceProfile: FEMALE_VOICE_PROFILE,
 };
 
@@ -69,12 +71,34 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
     const welcomeAvatarChatConfig = useMemo<AvatarChatConfig>(() => ({
         ...WELCOME_AVATAR_CHAT_BASE,
-        greeting: t('interactions.avatar_red.greeting'),
+        greeting: t('interactions.avatar_saga.greeting'),
         quickActions: [
-            { id: 'navigate_help', label: t('interactions.avatar_red.quickAction_navigate_help') },
-            { id: 'horseshow_info', label: t('interactions.avatar_red.quickAction_horseshow_info') },
+            { id: 'navigate_help', label: t('interactions.avatar_saga.quickAction_navigate_help') },
+            { id: 'horseshow_info', label: t('interactions.avatar_saga.quickAction_horseshow_info') },
         ],
     }), [t]);
+
+    // Keep Saga welcome greeting + preset quick actions in sync when UI language
+    // changes while chat stays open (e.g. in-chat switch_language confirm).
+    useEffect(() => {
+        if (!ctrl.avatarChatOpen || !ctrl.avatarChatConfig) return;
+        if (ctrl.avatarChatConfig.avatarId !== WELCOME_AVATAR_CHAT_BASE.avatarId) return;
+        ctrl.setAvatarChatConfig((prev) => {
+            if (!prev || prev.avatarId !== WELCOME_AVATAR_CHAT_BASE.avatarId) return prev;
+            return {
+                ...prev,
+                greeting: welcomeAvatarChatConfig.greeting,
+                quickActions: welcomeAvatarChatConfig.quickActions,
+            };
+        });
+    }, [
+        i18n.language,
+        welcomeAvatarChatConfig.greeting,
+        welcomeAvatarChatConfig.quickActions,
+        ctrl.avatarChatOpen,
+        ctrl.avatarChatConfig?.avatarId,
+        ctrl.setAvatarChatConfig,
+    ]);
 
     const interactionActions = useInteractionActions();
     const conversation = useConversationStore();
@@ -82,13 +106,22 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     const [avatarAgentTyping, setAvatarAgentTyping] = useState(false);
     const [chatOpenSource, setChatOpenSource] = useState<'npc' | 'search' | null>(null);
     const [sentFromSearchView, setSentFromSearchView] = useState(false);
+    /** Prim hidden for NPC chat — ref survives effect re-runs (e.g. onboarding dismiss). */
+    const hiddenNpcPrimRef = useRef<string | null>(null);
 
     // Register avatarChat.open interaction
     useEffect(() => {
         interactionActions.register('avatarChat.open', (_interactableId: string, payload: any) => {
+            if (payload?.chatEnabled === false) {
+                return;
+            }
             const avatarId = String(payload.avatarId || '');
 
-            // Voice character lives in `interactions.json` (avatar's
+            if (tryConsumeNavTourSagaClick(avatarId)) {
+                return;
+            }
+
+            // Voice character lives in `engine.json` (avatar's
             // `npcConfig.voice`). `undefined` means "no preference" → the
             // shared TTS layer falls back to NEUTRAL_VOICE_PROFILE. The
             // frontend deliberately doesn't pick a default so Kit stays
@@ -96,7 +129,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             const voiceProfile = parseVoiceProfile(payload.voice ?? payload.voiceProfile);
 
             if (avatarId === WELCOME_AVATAR_CHAT_BASE.avatarId) {
-                // Red uses the i18n-resolved welcome config (Kit ships i18n
+                // Saga uses the i18n-resolved welcome config (Kit ships i18n
                 // keys for greeting / quickActions), but voice still comes
                 // from the Kit payload so it doesn't get re-duplicated here.
                 ctrl.setAvatarChatConfig({ ...welcomeAvatarChatConfig, voiceProfile });
@@ -128,19 +161,23 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         interactionActions.register('videobook.open', (_interactableId: string, payload: any) => {
             if (!payload || !payload.iconId) return;
             ctrl.setVideobookShowEntrySplash(true);
+            const chapters = Array.isArray(payload.chapters) ? payload.chapters : [];
             ctrl.setVideobookEntry({
                 id: String(payload.iconId),
                 iconId: String(payload.iconId),
-                title: String(payload.title || ''),
-                subtitle: String(payload.subtitle || ''),
+                title: resolveInteractionConfigString(payload.title, i18n.language, t),
                 videoUrl: String(payload.videoUrl || ''),
                 captionsUrl: payload.captionsUrl ? String(payload.captionsUrl) : undefined,
-                chapters: Array.isArray(payload.chapters) ? payload.chapters : [],
+                chapters: chapters.map((ch: { id?: string; label?: unknown; timestampSeconds?: number }) => ({
+                    id: String(ch.id || ''),
+                    label: resolveInteractionConfigString(ch.label, i18n.language, t),
+                    timestampSeconds: Number(ch.timestampSeconds || 0),
+                })),
             });
             ctrl.setVideobookOpen(true);
         });
         return () => { interactionActions.unregister('videobook.open'); };
-    }, [interactionActions, ctrl.setVideobookEntry, ctrl.setVideobookOpen, ctrl.setVideobookShowEntrySplash]);
+    }, [interactionActions, ctrl.setVideobookEntry, ctrl.setVideobookOpen, ctrl.setVideobookShowEntrySplash, i18n.language, t]);
 
     // Register spatialSound.open interaction
     useEffect(() => {
@@ -150,15 +187,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             spatialSound.open({
                 id: String(payload.iconId),
                 iconId: String(payload.iconId),
-                title: String(payload.title || ''),
+                title: resolveInteractionConfigString(payload.title, i18n.language, t),
                 soundUrl: String(payload.soundUrl || ''),
-                soundTitle: String(payload.soundTitle || ''),
+                soundTitle: resolveInteractionConfigString(payload.soundTitle, i18n.language, t),
                 captionsUrl: payload.captionsUrl ? String(payload.captionsUrl) : undefined,
                 primPath: payload.primPath || (primName ? `/World/${primName}` : undefined),
             });
         });
         return () => { interactionActions.unregister('spatialSound.open'); };
-    }, [interactionActions, spatialSound.open]);
+    }, [interactionActions, spatialSound.open, i18n.language, t]);
 
     // Register coinPoi.open interaction — POI coins (round signs) clicked
     // in 3D. Payload carries the linked POI's metadata so the info card can
@@ -191,15 +228,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             video360.open({
                 id: String(payload.iconId),
                 iconId: String(payload.iconId),
-                title: String(payload.title || ''),
+                title: resolveInteractionConfigString(payload.title, i18n.language, t),
                 videoUrl: String(payload.videoUrl || ''),
-                videoTitle: String(payload.videoTitle || ''),
+                videoTitle: resolveInteractionConfigString(payload.videoTitle, i18n.language, t),
                 captionsUrl: payload.captionsUrl ? String(payload.captionsUrl) : undefined,
                 primPath: payload.primPath || (primName ? `/World/${primName}` : undefined),
             });
         });
         return () => { interactionActions.unregister('video360.open'); };
-    }, [interactionActions, video360.open]);
+    }, [interactionActions, video360.open, i18n.language, t]);
 
     // Request video catalog from Kit on scene ready
     useEffect(() => {
@@ -221,22 +258,41 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         return () => { interactionActions.unregister('video.open'); };
     }, [interactionActions, ctrl.handlePlayVideo, t]);
 
-    // Hide/show avatar prim when chat opens/closes
+    // Declarative avatar-prim visibility (NPC path only).
+    //
+    // The avatar model must be hidden EXACTLY while its chat panel is open.
+    // Earlier this was a fire-and-forget toggle (send `hide` on open, `show`
+    // on close): a single `show` lost to a stream reconnect, a `!streamReady`
+    // gate, or a busy/dropped data channel left the avatar permanently
+    // invisible. Instead we send the *desired* state and re-send it whenever
+    // the stream (re)connects — so any missed message self-heals on the next
+    // `streamReady` transition. `hiddenNpcPrimRef` remembers what we hid so we
+    // can always restore it even if the config primPath has since cleared.
     useEffect(() => {
-        if (!stream.streamReady || chatOpenSource !== 'npc') return;
-        const primPath = ctrl.avatarChatConfig?.primPath;
-        if (!primPath || !ctrl.avatarChatOpen) return;
-        sendMessage('avatarPrim.hide', { primPath });
-        return () => {
-            sendMessage('avatarPrim.show', { primPath });
-        };
+        if (!stream.streamReady) return;
+        const primPath = ctrl.avatarChatConfig?.primPath || null;
+        const wantHidden = chatOpenSource === 'npc' && ctrl.avatarChatOpen && !!primPath;
+        const prevHidden = hiddenNpcPrimRef.current;
+
+        if (wantHidden) {
+            if (prevHidden && prevHidden !== primPath) {
+                sendMessage('avatarPrim.show', { primPath: prevHidden });
+            }
+            hiddenNpcPrimRef.current = primPath;
+            sendMessage('avatarPrim.hide', { primPath });
+        } else if (prevHidden) {
+            sendMessage('avatarPrim.show', { primPath: prevHidden });
+            hiddenNpcPrimRef.current = null;
+        }
     }, [ctrl.avatarChatOpen, chatOpenSource, ctrl.avatarChatConfig?.primPath, stream.streamReady]);
 
     useEffect(() => {
         if (!stream.streamReady || !ctrl.avatarChatOpen) return;
-        sendMessage('npcMarkers.hide', {});
-        return () => { sendMessage('npcMarkers.show', {}); };
-    }, [ctrl.avatarChatOpen, stream.streamReady]);
+        const primPath = ctrl.avatarChatConfig?.primPath;
+        if (!primPath) return;
+        sendMessage('npcMarkers.hide', { primPath });
+        return () => { sendMessage('npcMarkers.show', { primPath }); };
+    }, [ctrl.avatarChatOpen, ctrl.avatarChatConfig?.primPath, stream.streamReady]);
 
     // Hide/show icon prim and markers when spatial sound player opens/closes
     useEffect(() => {
@@ -263,6 +319,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
     // Chat handlers
     const handleChatClose = useCallback(() => {
+        // Just flip the chat state — the declarative visibility effect above
+        // observes this and restores the avatar prim (and re-restores on the
+        // next reconnect if the message is dropped now). Avoids a second,
+        // streamReady-gated `show` that could be skipped mid-reconnect.
         ctrl.setAvatarChatOpen(false);
         setChatOpenSource(null);
     }, [ctrl.setAvatarChatOpen]);

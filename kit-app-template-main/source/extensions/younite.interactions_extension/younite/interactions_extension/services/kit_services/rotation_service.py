@@ -10,16 +10,81 @@ from typing import Tuple
 
 
 class RotationService:
-    """Queue and tick smooth Y-axis rotations on USD prims."""
+    """Queue and tick smooth Y-axis rotations on USD prims.
+
+    Operates on whichever Y-rotation op the anchor actually carries:
+    ``xformOp:rotateXYZ`` (the standard scene-anchor form, shared with spawn
+    points / CMS placements) is preferred, with ``xformOp:orient`` as a fallback
+    for any legacy anchor still authored as a quaternion. Either way the rotation
+    is a pure yaw about +Y, so the queued angle math is identical — only the
+    read/write of the op differs.
+    """
 
     def __init__(self) -> None:
         self._active: dict = {}
+
+    @staticmethod
+    def _find_yaw_op(prim):
+        """Return ``("rotateXYZ"|"orient", attr)`` for the prim's facing op, else ``(None, None)``.
+
+        Prefers ``xformOp:rotateXYZ``; ignores ``:spin`` ops (icon spinners).
+        """
+        from pxr import UsdGeom
+
+        xf = UsdGeom.Xformable(prim)
+        orient_attr = None
+        for op in xf.GetOrderedXformOps():
+            name = str(op.GetOpName())
+            if ":spin" in name.lower():
+                continue
+            op_type = op.GetOpType()
+            if op_type == UsdGeom.XformOp.TypeRotateXYZ:
+                attr = prim.GetAttribute(name)
+                if attr and attr.IsValid():
+                    return ("rotateXYZ", attr)
+            elif op_type == UsdGeom.XformOp.TypeOrient and orient_attr is None:
+                attr = prim.GetAttribute(name)
+                if attr and attr.IsValid():
+                    orient_attr = attr
+        if orient_attr is not None:
+            return ("orient", orient_attr)
+        return (None, None)
+
+    @staticmethod
+    def _read_yaw_rad(kind: str, attr) -> float:
+        import math
+
+        val = attr.Get()
+        if val is None:
+            return 0.0
+        if kind == "orient":
+            return 2.0 * math.atan2(float(val.GetImaginary()[1]), float(val.GetReal()))
+        # rotateXYZ: Euler degrees, yaw is the Y component.
+        return math.radians(float(val[1]))
+
+    @staticmethod
+    def _write_yaw_rad(kind: str, attr, angle_rad: float) -> None:
+        import math
+        from pxr import Gf
+
+        if kind == "orient":
+            half = angle_rad / 2.0
+            attr.Set(Gf.Quatf(math.cos(half), 0, math.sin(half), 0))
+            return
+        cur = attr.Get()
+        deg = math.degrees(angle_rad)
+        if cur is None:
+            attr.Set(Gf.Vec3d(0.0, deg, 0.0))
+        else:
+            # Preserve X/Z and the authored precision (double3 / float3).
+            attr.Set(type(cur)(float(cur[0]), deg, float(cur[2])))
 
     def start_rotation_toward(
         self,
         prim_path: str,
         target_pos: Tuple[float, float, float],
         duration: float = 0.6,
+        yaw_offset_deg: float = 0.0,
     ) -> None:
         """Queue a smooth Y-axis rotation of ``prim_path`` toward ``target_pos``.
 
@@ -37,20 +102,19 @@ class RotationService:
             prim = stage.GetPrimAtPath(prim_path)
             if not prim or not prim.IsValid():
                 return
-            orient_attr = prim.GetAttribute("xformOp:orient")
-            if not orient_attr or not orient_attr.IsValid():
+            kind, attr = self._find_yaw_op(prim)
+            if not kind:
                 return
 
             cache = UsdGeom.XformCache(Usd.TimeCode.Default())
             l2w = cache.GetLocalToWorldTransform(prim)
             prim_pos = l2w.ExtractTranslation()
 
-            cur = orient_attr.Get()
-            start_angle = 2.0 * math.atan2(float(cur.GetImaginary()[1]), float(cur.GetReal()))
+            start_angle = self._read_yaw_rad(kind, attr)
 
             dx = float(target_pos[0]) - float(prim_pos[0])
             dz = float(target_pos[2]) - float(prim_pos[2])
-            end_angle = math.atan2(dx, dz)
+            end_angle = math.atan2(dx, dz) + math.radians(float(yaw_offset_deg or 0.0))
 
             diff = end_angle - start_angle
             while diff > math.pi:
@@ -72,10 +136,8 @@ class RotationService:
         if not self._active:
             return
         try:
-            import math
             import time
             import omni.usd
-            from pxr import Gf
 
             stage = omni.usd.get_context().get_stage()
             if not stage:
@@ -87,14 +149,12 @@ class RotationService:
                 t = min((now - r["start_time"]) / r["duration"], 1.0)
                 t_ease = t * t * (3.0 - 2.0 * t)
                 angle = r["start_angle"] + r["diff"] * t_ease
-                half = angle / 2.0
-                quat = Gf.Quatf(math.cos(half), 0, math.sin(half), 0)
 
                 prim = stage.GetPrimAtPath(prim_path)
                 if prim and prim.IsValid():
-                    orient_attr = prim.GetAttribute("xformOp:orient")
-                    if orient_attr and orient_attr.IsValid():
-                        orient_attr.Set(quat)
+                    kind, attr = self._find_yaw_op(prim)
+                    if kind:
+                        self._write_yaw_rad(kind, attr, angle)
                 if t >= 1.0:
                     done.append(prim_path)
 

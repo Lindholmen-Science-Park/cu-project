@@ -347,9 +347,462 @@ over "World"
                 )
                 {
                 }
+
+                over "SC_Linoleum_Arena_Slabs008" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_row_floor"
+                }
+
+                over "SC_Linoleum_Arena_Stairs014" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_stairs"
+                }
+
+                over "SC_Linoleum_Arena_Slabs009" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_row_floor"
+                }
+
+                over "SC_Linoleum_Arena_Stairs000" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_stairs"
+                }
+
+                over "SC_Linoleum_Arena_Slabs010" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_row_floor"
+                }
+
+                over "SC_Linoleum_Arena_Slabs011" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_row_floor"
+                }
+
+                over "SC_Linoleum_Arena_Stairs001" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_stairs"
+                }
+
+                over "SC_Linoleum_Arena_Stairs002" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_stairs"
+                }
+
+                over "SC_Linoleum_Arena_Slabs012" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_row_floor"
+                }
+
+                over "SC_Linoleum_Arena_Stairs003" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_stairs"
+                }
+
+                over "SC_Linoleum_Arena_Slabs013" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_row_floor"
+                }
+
+                over "SC_Linoleum_Arena_Stairs004" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_stairs"
+                }
+
+                over "SC_Linoleum_Arena_Slabs014" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_row_floor"
+                }
+
+                over "SC_Linoleum_Arena_Stairs005" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_stairs"
+                }
+
+                over "SC_Linoleum_Arena_Slabs015" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_row_floor"
+                }
+
+                over "SC_Linoleum_Arena_Stairs006" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_stairs"
+                }
+
+                over "SC_Linoleum_Arena_Stairs007" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_stairs"
+                }
+
+                over "SC_Linoleum_Arena_Slabs000" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_row_floor"
+                }
+
+                over "SC_Linoleum_Arena_Slabs001" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_row_floor"
+                }
+
+                over "SC_Linoleum_Arena_Stairs008" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_stairs"
+                }
+
+                over "SC_Linoleum_Arena_Slabs002" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_row_floor"
+                }
+
+                over "SC_Linoleum_Arena_Slabs003" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_row_floor"
+                }
+
+                over "SC_Linoleum_Arena_Stairs009" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_stairs"
+                }
+
+                over "SC_Linoleum_Arena_Stairs010" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_stairs"
+                }
+
+                over "SC_Linoleum_Arena_Slabs004" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_row_floor"
+                }
+
+                over "SC_Linoleum_Arena_Stairs011" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_stairs"
+                }
+
+                over "SC_Linoleum_Arena_Slabs005" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_row_floor"
+                }
+
+                over "SC_Linoleum_Arena_Stairs012" (
+                    prepend apiSchemas = ["NavMeshAreaAPI"]
+                )
+                {
+                    string nav:area = "arena_stairs"
+                }
             }
         }
 
+        over "ArenaStairs"
+        {
+            over "ArenaStairs"
+            {
+                over "ArenaStairs"
+                {
+                    over "Trappa_nedre_parkett011"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["NavMeshAreaAPI"]
+                        )
+                        {
+                            string nav:area = "arena_stairs"
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett010"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["NavMeshAreaAPI"]
+                        )
+                        {
+                            string nav:area = "arena_stairs"
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett009"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["NavMeshAreaAPI"]
+                        )
+                        {
+                            string nav:area = "arena_stairs"
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett008"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["NavMeshAreaAPI"]
+                        )
+                        {
+                            string nav:area = "arena_stairs"
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett001"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["NavMeshAreaAPI"]
+                        )
+                        {
+                            string nav:area = "arena_stairs"
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett002"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["NavMeshAreaAPI"]
+                        )
+                        {
+                            string nav:area = "arena_stairs"
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett003"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["NavMeshAreaAPI"]
+                        )
+                        {
+                            string nav:area = "arena_stairs"
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett004"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["NavMeshAreaAPI"]
+                        )
+                        {
+                            string nav:area = "arena_stairs"
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett005"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["NavMeshAreaAPI"]
+                        )
+                        {
+                            string nav:area = "arena_stairs"
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett006"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["NavMeshAreaAPI"]
+                        )
+                        {
+                            string nav:area = "arena_stairs"
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett007"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["NavMeshAreaAPI"]
+                        )
+                        {
+                            string nav:area = "arena_stairs"
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett013"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["NavMeshAreaAPI"]
+                        )
+                        {
+                            string nav:area = "arena_stairs"
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett012"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["NavMeshAreaAPI"]
+                        )
+                        {
+                            string nav:area = "arena_stairs"
+                        }
+                    }
+                }
+            }
+        }
+
+        over "NS_NULL"
+        {
+            over "SC_Linoleum_Arena_Bleachers000" (
+                prepend apiSchemas = ["NavMeshAreaAPI"]
+            )
+            {
+                string nav:area = "arena_row_floor"
+            }
+
+            over "SC_Linoleum_Arena_Bleachers002" (
+                prepend apiSchemas = ["NavMeshAreaAPI"]
+            )
+            {
+                string nav:area = "arena_row_floor"
+
+                over "SC_Linoleum_Arena_Bleachers084"
+                {
+                    over "SC_Linoleum_Arena_Bleachers083"
+                    {
+                        over "SC_Linoleum_Arena_Bleachers082"
+                        {
+                            over "SC_Linoleum_Arena_Bleachers081"
+                            {
+                                over "SC_Linoleum_Arena_Bleachers080" (
+                                    delete apiSchemas = ["NavMeshAreaAPI"]
+                                )
+                                {
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            over "SC_Linoleum_Arena_Bleachers001" (
+                prepend apiSchemas = ["NavMeshAreaAPI"]
+            )
+            {
+                string nav:area = "arena_row_floor"
+            }
+
+            over "SC_Linoleum_Arena_Bleachers011" (
+                prepend apiSchemas = ["NavMeshAreaAPI"]
+            )
+            {
+                string nav:area = "arena_row_floor"
+            }
+
+            over "SC_Linoleum_Arena_Bleachers020" (
+                prepend apiSchemas = ["NavMeshAreaAPI"]
+            )
+            {
+                string nav:area = "arena_row_floor"
+            }
+
+            over "SC_Linoleum_Arena_Bleachers021" (
+                prepend apiSchemas = ["NavMeshAreaAPI"]
+            )
+            {
+                string nav:area = "arena_row_floor"
+            }
+
+            over "SC_Linoleum_Arena_Bleachers030" (
+                prepend apiSchemas = ["NavMeshAreaAPI"]
+            )
+            {
+                string nav:area = "arena_row_floor"
+            }
+
+            over "SC_Linoleum_Arena_Bleachers005" (
+                prepend apiSchemas = ["NavMeshAreaAPI"]
+            )
+            {
+                string nav:area = "arena_row_floor"
+            }
+
+            over "SC_Linoleum_Arena_Bleachers073" (
+                prepend apiSchemas = ["NavMeshAreaAPI"]
+            )
+            {
+                string nav:area = "arena_row_floor"
+            }
+
+            over "SC_Linoleum_Arena_Bleachers079" (
+                prepend apiSchemas = ["NavMeshAreaAPI"]
+            )
+            {
+                string nav:area = "arena_row_floor"
+            }
+
+            over "SC_Linoleum_Arena_Bleachers033" (
+                prepend apiSchemas = ["NavMeshAreaAPI"]
+            )
+            {
+                string nav:area = "arena_row_floor"
+            }
+
+            over "SC_Linoleum_Arena_Bleachers050" (
+                prepend apiSchemas = ["NavMeshAreaAPI"]
+            )
+            {
+                string nav:area = "arena_row_floor"
+            }
+
+            over "SC_Linoleum_Arena_Bleachers044" (
+                prepend apiSchemas = ["NavMeshAreaAPI"]
+            )
+            {
+                string nav:area = "arena_row_floor"
+            }
+
+            over "SC_Linoleum_Arena_Bleachers054" (
+                prepend apiSchemas = ["NavMeshAreaAPI"]
+            )
+            {
+                string nav:area = "arena_row_floor"
+            }
+        }
     }
 
     def NavMeshVolume "NavMeshVolume_01" (

@@ -51,6 +51,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         from .services.kit_services.nearest_entity_tracker import NearestEntityTracker
         from .services.kit_services.projectables_loop import ProjectablesLoop
         from .services.kit_services.projection_service import ProjectionService
+        from .services.kit_services.avatar_animation_service import AvatarAnimationService
         from .services.kit_services.rotation_service import RotationService
         from .services.kit_services.spatial_trigger_service import SpatialTriggerService
         from . import usd_helpers
@@ -60,6 +61,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
 
         self._projection = ProjectionService()
         self._rotation = RotationService()
+        self._avatar_animation = AvatarAnimationService()
         self._config_loader = ConfigLoader(settings=self._settings)
         self._marker_service = InteractionMarkerService()
 
@@ -138,6 +140,12 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         self._icon_registry: dict = {}
 
         self._auto_move_active: bool = False
+        self._auto_move_preserve_overlays: bool = False
+
+        # Coin distance-cull gate (see _UpdateHandler._maybe_arm_coin_cull).
+        self._coin_cull_armed: bool = False
+        self._coin_cull_loaded_since_ms: int = 0
+        self._coin_cull_scene_ready: bool = False
 
         try:
             register_outbound_events([
@@ -153,6 +161,14 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
 
         self._subscribe_events()
         self._subscribe_stage_events()
+        try:
+            from .services.kit_services.avatar_nav_exclusion import (
+                subscribe_avatar_nav_exclusion_events,
+            )
+
+            subscribe_avatar_nav_exclusion_events(self._subs)
+        except Exception:
+            pass
         self._start_update_loop()
 
         try:
@@ -186,6 +202,10 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         if getattr(self, "_rotation", None):
             _safe("rotation", self._rotation.clear)
         self._rotation = None
+
+        if getattr(self, "_avatar_animation", None):
+            _safe("avatar_animation", self._avatar_animation.clear)
+        self._avatar_animation = None
 
         self._projection = None
         self._action_handler = None

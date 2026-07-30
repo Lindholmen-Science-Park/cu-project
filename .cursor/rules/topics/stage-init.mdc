@@ -1,5 +1,6 @@
 ---
 description: Stage initialization flow, loading phases, readyForPlayer, scene.loaded, default view type, USD stage time range — read when working on stage load, UI loading states, or timeline length
+status: stable
 ---
 
 # Stage initialization flow
@@ -53,7 +54,7 @@ The **root scene** layer (e.g. `main_scene.usda`) sets **`startTimeCode`**, **`e
 - **Time-sampled** USD (SkelAnimation, many effects, some sky/material clocks) evaluates at **current stage time**. If authored keys **do not cover** the full **[start, end]** range, content **holds** after the last key until time resets or loops.
 - **Streaming viewport** target rate is configured in **`younite.usd_viewer_streaming_base.kit`** (`viewport.defaults.tickRate`, typically **60**); the **web** streamer also requests **60 fps** in `AppStream.tsx`. That is **display/update** rate; **animation phase** still follows **USD time codes** and `timeCodesPerSecond`.
 
-For the **Red** player avatar clip length vs `endTimeCode`, see **`avatar-red-asset.mdc`**.
+For the **Saga** player avatar clip length vs `endTimeCode`, see **`avatar-saga-asset.mdc`**.
 
 ## Late-connecting or re-requesting client
 
@@ -80,3 +81,6 @@ For the **Red** player avatar clip length vs `endTimeCode`, see **`avatar-red-as
 - **services/core_services/initial_stage_open_service.py** — Opens initial stage, sets phase "Opening scene...".
 - **services/core_services/player_ready_service.py** — Watches /younite/player/ready, marks initialized, dispatches scene.loaded.
 - **services/core_services/ui_stage_service.py** — On ui.ready, sets `/younite/client/connected`, sends current phase + scene.loaded if ready. Logs receipt with `[ui_stage]` tag. Also runs a streaming watchdog: if 5+ `ui.ready` messages arrive within 30 seconds (`_WD_THRESHOLD` / `_WD_WINDOW_SEC`), it resets all livestream extensions to recover poisoned sessions. See `resolution-streaming.mdc` → "Reconnection cooldown" for how the web side stays under this threshold.
+## Related
+
+- See also: `topic-index.mdc`

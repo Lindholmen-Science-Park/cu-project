@@ -17,16 +17,22 @@ class LandingDoorService:
     def __init__(
         self,
         payload_root: str = "/World/elevator_edit",
-        door_travel_duration_sec: float = 2.0,
+        door_open_duration_sec: float = 1.8,
+        door_close_duration_sec: float = 2.2,
     ):
         self._payload_root = payload_root.rstrip("/")
-        self._duration = max(0.2, float(door_travel_duration_sec))
+        self._open_duration = max(0.2, float(door_open_duration_sec))
+        self._close_duration = max(0.2, float(door_close_duration_sec))
         self._floor_open: Dict[int, bool] = {0: False, 1: False}
         self._controllers: Dict[int, DoorPairController] = {}
         for f in (0, 1):
             p1, p2 = self._paths_static(self._payload_root, f)
             self._controllers[f] = DoorPairController(
-                p1, p2, LANDING_DOOR_STOPS, self._duration
+                p1,
+                p2,
+                LANDING_DOOR_STOPS,
+                open_duration_sec=self._open_duration,
+                close_duration_sec=self._close_duration,
             )
 
     @staticmethod

@@ -110,6 +110,16 @@ export interface PoiResult {
     estimatedTimeSecondsBase: number;
     distanceMetersActual: number;
     estimatedTimeSecondsActual: number;
+    /** Corridor graph estimate (m) — always set for restroom / quiet-zone lists. */
+    distanceMetersGraph?: number;
+    /** Corridor graph estimate (s) — minute-level sort/display before NavMesh refines. */
+    estimatedTimeSecondsGraph?: number;
+    hasGraphEstimate?: boolean;
+    /** True when list row uses corridor graph only (no NavMesh yet). */
+    listEstimateOnly?: boolean;
+    corridorSection?: string;
+    corridorZone?: string;
+    estimateSource?: 'corridor_map' | 'nearest_section' | string;
     metadata?: Record<string, any>;
 }
 
@@ -119,11 +129,39 @@ export interface OsmRouteInfo {
     poiId: string;
 }
 
+export interface ExternalWayfindResult {
+    distanceMeters: number;
+    estimatedDurationSeconds: number;
+    waypointCount: number;
+    drawnCount?: number;
+    error?: string;
+}
+
 export interface CameraDataStats {
     current: number;
     unique_last_1m: number;
     avg_concurrent_1m: number;
     traffic_level?: string;
+}
+
+export type CameraDataPlaybackMode = 'loop' | 'timeline';
+
+/** Crowd sensor overlay mode (mutually exclusive). */
+export type CameraDataVizMode = 'off' | 'heatmap' | 'crowd_density';
+
+export interface CameraDataTimelineBin {
+    index: number;
+    activity: number;
+    label: string;
+}
+
+export interface CameraDataTimelineMeta {
+    playback: 'timeline';
+    binCount: number;
+    bins: CameraDataTimelineBin[];
+    fullClipActivity: number;
+    selectedStartBin: number;
+    selectedEndBin: number;
 }
 
 export type CameraDepthStatus = 'idle' | 'capturing' | 'done' | 'detecting' | 'obstacles_done' | 'error';

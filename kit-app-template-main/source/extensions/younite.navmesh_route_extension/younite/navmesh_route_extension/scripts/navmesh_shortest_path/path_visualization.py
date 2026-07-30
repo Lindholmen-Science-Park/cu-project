@@ -212,12 +212,48 @@ def remove_path_curve(path_prim: str = PATH_PRIM) -> bool:
         return False
 
 
+def _trim_points_for_display(
+    points_gf: list,
+    trim_from_pos: Optional[Tuple[float, float, float]],
+) -> list:
+    """Drop polyline vertices already passed by the player (display only)."""
+    if trim_from_pos is None or len(points_gf) < 2:
+        return list(points_gf)
+    try:
+        from ...services.kit_services.route_measure.guided_route_progress import (
+            trim_polyline_tail,
+        )
+
+        pts = [
+            (float(p[0]), float(p[1]), float(p[2]))
+            for p in points_gf
+        ]
+        trimmed, _trim_seg = trim_polyline_tail(trim_from_pos, pts)
+        if len(trimmed) >= 2:
+            from pxr import Gf
+
+            return [
+                Gf.Vec3f(float(p[0]), float(p[1]), float(p[2]))
+                for p in trimmed
+            ]
+    except Exception:
+        pass
+    return list(points_gf)
+
+
 def draw_path_curve(
     points_gf: list,
     path_prim: str = PATH_PRIM,
     curve_width: float = CURVE_WIDTH,
+    *,
+    trim_from_pos: Optional[Tuple[float, float, float]] = None,
 ) -> Tuple[bool, Optional[str]]:
-    """Draw floating glowing spheres along an already-computed polyline."""
+    """Draw floating glowing spheres along an already-computed polyline.
+
+    When ``trim_from_pos`` is set, only the remaining tail (ahead of the
+    player) is drawn so pause / recalc does not leave a trail of spheres on
+    the portion already walked.
+    """
     try:
         ctx = omni.usd.get_context()
         stage = ctx.get_stage()
@@ -227,9 +263,13 @@ def draw_path_curve(
         if len(points_gf) < 2:
             return False, f"Need at least 2 path points, got {len(points_gf)}"
 
-        resampled = _resample_path(points_gf, SPHERE_SPACING)
+        display_pts = _trim_points_for_display(points_gf, trim_from_pos)
+        if len(display_pts) < 2:
+            display_pts = list(points_gf)
+
+        resampled = _resample_path(display_pts, SPHERE_SPACING)
         _ensure_path_group(stage, path_prim)
-        update_route_end_flag(stage, path_prim, points_gf)
+        update_route_end_flag(stage, path_prim, display_pts)
         _place_spheres(stage, path_prim, list(resampled))
         return True, None
     except Exception as e:

@@ -1,5 +1,6 @@
 ---
 description: Turn-by-turn navigation guide from NavMesh polylines — RDP, turn detection, Kit events, CU seat pill
+status: stable
 ---
 
 # Turn-by-turn navigation guide (UI only)
@@ -59,8 +60,11 @@ Full NavMesh **re-queries** still follow **`recalc_interval`** on `RouteConfig` 
 
 - **Types**: `RouteMeasure` in `web-viewer-sample-main/src/features/streaming/types.ts` — optional `navigationDestinationKind`, `navigationSteps`, `navigationTotalMeters`, `navigationNextMeters`, `navigationNextAction`.
 - **Handlers**: `navigationHandlers.ts` — `navmeshRouteGuide`, merged fields on `navmeshRouteMeasure`.
-- **CU UI**: `AppStream.tsx` — seat navigation pill (`stream-seat-nav-info__turns-hint`); arrow icon mirrored for left turns, pin icon for approach.
-- **i18n**: `seat.navNextTurnLeft`, `navNextTurnRight`, `navContinueStraight`, `navApproachSeat`, `navApproachExit`, `navApproachRestroom`, `navApproachQuietZone`, `navApproachGeneric` (EN/SV/FR/ES).
+- **CU UI**: `AppStreamSeatOverlays.tsx` — shared `stream-seat-nav-info` shell for in-flight routes and arrival cards:
+  - **Turn-by-turn pill** (`stream-seat-nav-info__turns-hint`) — from `seatNavigationPillText()` + `navigationNextAction` / `navigationDestinationKind` on `RouteMeasure`.
+  - **Route header title** — `seatNavigationOverlay.displayLabel` (or formatted seat key); **not** the turn pill.
+  - **POI arrival header** — `poiArrivalLabel` from `schedulePoiArrival` (must match in-flight title; see `.cursor/rules/topics/bird-eye-route.mdc` § "Two paired state items").
+- **i18n**: `seat.navNextTurnLeft`, `navNextTurnRight`, `navContinueStraight`, `navApproachSeat`, `navApproachExit`, `navApproachRestroom`, `navApproachQuietZone`, `navApproachGeneric` (EN/SV/FR/ES); arrival pill: `seat.arrived`.
 
 ## Messaging registration
 

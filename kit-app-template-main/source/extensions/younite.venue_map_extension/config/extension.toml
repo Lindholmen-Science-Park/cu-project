@@ -1,0 +1,21 @@
+[package]
+title = "Younite Venue Map Extension"
+description = "CU static venue map — resolve restroom xform world XZ for web overlay pins"
+version = "0.1.0"
+authors = ["Younite"]
+keywords = ["venue", "map", "restroom", "poi"]
+category = "Feature"
+
+[dependencies]
+"younite.messaging_core_extension" = {}
+"younite.navmesh_route_extension" = {}
+"omni.usd" = {}
+
+[[python.module]]
+name = "younite.venue_map_extension"
+
+[build]
+include = [
+    "younite/**/*.py",
+    "*.toml",
+]

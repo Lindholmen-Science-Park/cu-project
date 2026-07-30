@@ -1,8 +1,9 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppUI, useChat, useControl, useStream } from '../../contexts';
+import { useNavTour } from '../../../cu/overlays/onboarding/navTour/NavTourContext';
 import './NpcBubbleOverlay.css';
-import imageAvatarSvg from '@icons/interaction/image-avatar.svg';
+import { npcPortraitIconUrl } from '@icons/npcPortraitIcons';
 import type { NearestNpcInfo } from '../../hooks/useControlHandlers';
 import { speakText, type SpeechController } from '../../../../services/speechSynthesis';
 import TtsSpeakerIcon from '../TtsSpeakerIcon';
@@ -15,10 +16,13 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
     const ttsControllerRef = useRef<SpeechController | null>(null);
 
     const cfg = npc.npcConfig;
+    const chatEnabled = cfg.chatEnabled !== false;
+    const avatarIconSrc = npcPortraitIconUrl(cfg.avatarId);
+    const greeting =
+        appUI.sagaWelcomeOnboardingVisible && npc.id === 'avatar_saga'
+            ? t('onboarding.sagaGreeting')
+            : t(cfg.greeting || '');
 
-    const greeting = t(cfg.greeting || '');
-
-    // Cancel any in-flight utterance on unmount.
     useEffect(() => {
         return () => {
             ttsControllerRef.current?.cancel();
@@ -42,18 +46,36 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
     }, [greeting, ttsPlaying, i18n.language, cfg.voiceProfile]);
 
     const handleClick = useCallback(() => {
+        if (!chatEnabled) return;
         chat.interactionActions.dispatch('overlay', 'avatarChat.open', cfg as Record<string, any>);
-    }, [chat.interactionActions, cfg]);
+    }, [chat.interactionActions, cfg, chatEnabled]);
 
     return (
-        <div className={`npc-bubble-wrap${appUI.streamNavOverlayActive ? ' npc-bubble-wrap--automove' : ''}`}>
+        <div className={`npc-bubble-wrap${
+            appUI.streamNavOverlayActive ? ' npc-bubble-wrap--automove' : ''
+        }${appUI.sagaWelcomeOnboardingVisible ? ' npc-bubble-wrap--saga-welcome' : ''}`}>
             <span className="npc-bubble-avatar-wrap" aria-hidden>
-                <img src={imageAvatarSvg} alt="" draggable={false} />
+                <img src={avatarIconSrc} alt="" draggable={false} />
             </span>
-            <div className="npc-bubble-body" onClick={handleClick}>
-                <p className="npc-bubble-text">{greeting}</p>
+            <div className="npc-bubble-body">
+                {chatEnabled ? (
                 <button
                     type="button"
+                    tabIndex={appUI.streamNavOverlayActive ? -1 : 0}
+                    className="npc-bubble-open"
+                    aria-label={t('avatar.openChatWithGuide')}
+                    onClick={handleClick}
+                >
+                    <span className="npc-bubble-text">{greeting}</span>
+                </button>
+                ) : (
+                <p className="npc-bubble-open npc-bubble-open--no-chat">
+                    <span className="npc-bubble-text">{greeting}</span>
+                </p>
+                )}
+                <button
+                    type="button"
+                    tabIndex={appUI.streamNavOverlayActive ? -1 : 0}
                     className={`npc-bubble-speaker${ttsPlaying ? ' npc-bubble-speaker--playing' : ''}`}
                     title={ttsPlaying ? t('common.stopListening') : t('common.listen')}
                     aria-label={ttsPlaying ? t('common.stopListening') : t('common.listen')}
@@ -70,7 +92,9 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
 const NpcBubbleOverlay: React.FC = () => {
     const ctrl = useControl();
     const stream = useStream();
-    if (ctrl.avatarChatOpen || stream.sceneLoading || !ctrl.nearestNpc) return null;
+    const appUI = useAppUI();
+    const navTour = useNavTour();
+    if (appUI.onboardingVisible || navTour.inTour || ctrl.avatarChatOpen || stream.sceneLoading || !ctrl.nearestNpc) return null;
     return <NpcBubbleOverlayInner npc={ctrl.nearestNpc} />;
 };
 

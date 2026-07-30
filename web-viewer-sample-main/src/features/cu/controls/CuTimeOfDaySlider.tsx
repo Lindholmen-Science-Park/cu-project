@@ -20,7 +20,7 @@ interface CuTimeOfDaySliderProps {
 
 /**
  * Shared time-of-day range for Quick settings and Settings → 3D world.
- * Quick: 60-minute steps, midnight at max; ticks stack below rail. World3d: 1-minute steps; ticks under track column.
+ * Both use 60-minute steps with midnight at the max end (same behaviour; layout/CSS differs).
  */
 const CuTimeOfDaySlider: React.FC<CuTimeOfDaySliderProps> = ({ variant }) => {
     const { timeOfDayMinutes, applyTimeOfDay } = useEnvironment();
@@ -31,22 +31,26 @@ const CuTimeOfDaySlider: React.FC<CuTimeOfDaySliderProps> = ({ variant }) => {
             ? CU_SLIDER_MAX_MINUTES
             : Math.max(CU_SLIDER_MIN_MINUTES, Math.min(CU_SLIDER_MAX_MINUTES, timeOfDayMinutes));
 
-    const onChangeQuick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const raw = Number(e.target.value);
         applyTimeOfDay(raw >= CU_SLIDER_MAX_MINUTES ? 0 : raw);
     };
 
-    const onChangeWorld3d = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const v = Number(e.target.value);
-        if (Number.isFinite(v)) {
-            applyTimeOfDay(
-                Math.min(CU_SLIDER_MAX_MINUTES, Math.max(CU_SLIDER_MIN_MINUTES, Math.round(v))),
-            );
-        }
-    };
-
     const tickKeys = variant === 'quick' ? CU_TIME_OF_DAY_TICK_KEYS_QUICK : CU_TIME_OF_DAY_TICK_KEYS_WORLD3D;
     const tickLabels = tickKeys.map((key) => t(key));
+
+    const rangeInputProps = {
+        type: 'range' as const,
+        min: CU_SLIDER_MIN_MINUTES,
+        max: CU_SLIDER_MAX_MINUTES,
+        step: 60,
+        value: timeSliderMinutes,
+        onChange,
+        'aria-valuemin': CU_SLIDER_MIN_MINUTES,
+        'aria-valuemax': CU_SLIDER_MAX_MINUTES,
+        'aria-valuenow': timeSliderMinutes,
+        'aria-valuetext': formatTimeOfDayLabelHh(timeOfDayMinutes),
+    };
 
     if (variant === 'quick') {
         return (
@@ -60,24 +64,18 @@ const CuTimeOfDaySlider: React.FC<CuTimeOfDaySliderProps> = ({ variant }) => {
                     trackSrc={SettingsIconAssets.track254}
                     startIcon={SettingsSliderEndIcons.worldTimeStart}
                     endIcon={SettingsSliderEndIcons.worldTimeEnd}
+                    trackColumnClassName="cu-time-slider-track-column"
+                    belowTrack={
+                        <CuDiscreteSliderTicks labels={tickLabels} className="cu-discrete-slider-ticks--quick" />
+                    }
                 >
                     <input
+                        {...rangeInputProps}
                         id="cu-time-of-day-slider"
-                        type="range"
                         className="cu-time-slider"
-                        min={CU_SLIDER_MIN_MINUTES}
-                        max={CU_SLIDER_MAX_MINUTES}
-                        step={60}
-                        value={timeSliderMinutes}
-                        onChange={onChangeQuick}
                         aria-label={t('people.timeOfDayAria')}
-                        aria-valuemin={CU_SLIDER_MIN_MINUTES}
-                        aria-valuemax={CU_SLIDER_MAX_MINUTES}
-                        aria-valuenow={timeSliderMinutes}
-                        aria-valuetext={formatTimeOfDayLabelHh(timeOfDayMinutes)}
                     />
                 </RangeTrackWithIcons>
-                <CuDiscreteSliderTicks labels={tickLabels} className="cu-discrete-slider-ticks--quick" />
             </div>
         );
     }
@@ -102,17 +100,10 @@ const CuTimeOfDaySlider: React.FC<CuTimeOfDaySliderProps> = ({ variant }) => {
                 }
             >
                 <input
-                    type="range"
+                    {...rangeInputProps}
+                    id="cu-w3d-time-of-day-slider"
                     className="cu-settings-world3d-range cu-settings-world3d-range--time-of-day"
-                    min={CU_SLIDER_MIN_MINUTES}
-                    max={CU_SLIDER_MAX_MINUTES}
-                    step={1}
-                    value={timeOfDayMinutes}
-                    onChange={onChangeWorld3d}
                     aria-label={t('settings.timeOfDay')}
-                    aria-valuemin={CU_SLIDER_MIN_MINUTES}
-                    aria-valuemax={CU_SLIDER_MAX_MINUTES}
-                    aria-valuenow={timeOfDayMinutes}
                 />
             </RangeTrackWithIcons>
         </div>

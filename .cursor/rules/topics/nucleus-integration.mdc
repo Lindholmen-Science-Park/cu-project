@@ -1,5 +1,6 @@
 ---
 description: Nucleus integration — pull-to-local sync, local wrappers, defaultPrim fix, folder structure, adding new Nucleus sources
+status: stable
 ---
 
 # Nucleus Integration (Pull-to-Local)
@@ -12,16 +13,15 @@ Heavy 3D assets (city tiles, Skandinavium model) live on an NVIDIA Nucleus serve
 Git (tracked)                          Nucleus (remote, not in Git)
 ─────────────                          ────────────────────────────
 main_scene.usda                        omniverse://10.1.116.242/
-  └─ payload → city tiles wrapper        /Projects/CU/SBF/USD/Tiles/
+  └─ payload → CU-DT-8km2.Project.Scene  /Projects/CU/SBF/USD/Tiles/
   └─ payload → scandinavium_asset        /Projects/CU/SBF/USD/References/
                                          /Projects/CU/Scandinavium/
 Local wrappers (in Git)
-  └─ nucleus/city_tiles/CU-DT-8km2.Project.Scene.usda
   └─ Assets/Skandinavium/scandinavium_asset.usda
 
 Pulled content (gitignored)
-  └─ nucleus/city_tiles/Tiles/       ← 128 tile folders
-  └─ nucleus/city_tiles/References/  ← materials, assets
+  └─ nucleus/city_tiles/Tiles/       ← *_CU_8km2_with_hole_v3* tile folders + Scene.usd
+  └─ nucleus/city_tiles/References/  ← materials, assets (shared by all tiles)
   └─ nucleus/skandinavium/           ← Skandinavium.usda + Assets/
 ```
 
@@ -37,16 +37,27 @@ Pulled content (gitignored)
 | `.env` | `NUCLEUS_SERVER`, `NUCLEUS_USERNAME`, `NUCLEUS_PASSWORD` |
 | `.env.example` | Template with placeholder credentials |
 
-## Wrapper Pattern
+## Composition pattern
 
-Nucleus files may lack a `defaultPrim`, which breaks USD payload composition. Local `.usda` wrappers solve this:
+**City tiles** — direct Nucleus scene payload (no Git-tracked city wrapper):
 
-**City tiles wrapper** (`nucleus/city_tiles/CU-DT-8km2.Project.Scene.usda`):
-- Text-based `.usda` with `defaultPrim = "scene"` (Xform wrapping Geometry + Materials)
-- References individual tiles via relative paths: `./Tiles/00xxx_CU-DT-8km2/...`
-- References materials via `./References/Materials/Materials.usd`
-- Tracked in Git (excluded from the gitignore via `!` rule)
-- The Nucleus-pulled binary `.usd` files in `Tiles/` are unused — only the individual tile folders matter
+`main_scene.usda` payloads `nucleus/city_tiles/Tiles/CU-DT-8km2.Project.Scene.usd` at `/World/CU_DT_8km2_Project_Scene`.
+
+**Georeferencing:** city tiles use **SWEREF 99 12 00** with CBO false-origin offsets (`metersPerUnit = 1` inside the payload). Composed-world unit migration and alignment with the new Skandinavium model → **`city-tile-georeferencing.mdc`** + `source/data/geo/city_tile_georef.json`.
+
+- Pulled via `pullnucleus.bat` from `/Projects/CU/SBF/USD/Tiles/`
+- `defaultPrim = "CU_8km2_with_hole_v3"`; per-tile payload arcs (`_00001_CU_8km2_with_hole_v3` … `_00128_CU_8km2_with_hole_v3`, plus stadium cutout tiles `_00129_*_cutout`, `_00130_*_cutout` as siblings under the scene prim)
+- Tile folders on disk: `00001_CU_8km2_with_hole_v3/`, … — **not** the legacy `000XX_CU-DT-8km2/` set (obsolete; safe to delete locally if still present)
+- Materials via `../References/Materials/Materials.usd` (relative to `Tiles/`)
+- Building/tile overrides in scene sublayers (e.g. `deactivation_layer.usda`, `city_tile_edits_layer.usda` for RTX fixes on `Roadmarkings`), **never** in pulled Nucleus files
+
+**Deprecated local content (do not use):**
+
+| Item | Status |
+|------|--------|
+| `000XX_CU-DT-8km2/` tile folders | Superseded by `*_with_hole_v3*`; may reappear after `pullnucleus.bat` until removed on Nucleus |
+| `environment/city/CU-DT-8km2.Project.Scene.usda` | Removed — was a local composition wrapper |
+| `CU-DT-8km2.Project.Scene2.usd` | Unused alternate export; safe to delete locally |
 
 **Skandinavium wrapper** (`Assets/Skandinavium/scandinavium_asset.usda`):
 - Sets `defaultPrim = "Root"`, references `../../nucleus/skandinavium/Skandinavium.usda`
@@ -57,12 +68,12 @@ Nucleus files may lack a `defaultPrim`, which breaks USD payload composition. Lo
 ```
 source/data/nucleus/                    ← .gitkeep tracked; contents gitignored
 ├── city_tiles/
-│   ├── CU-DT-8km2.Project.Scene.usda  ← LOCAL wrapper (tracked in Git)
 │   ├── Tiles/                          ← pulled from Nucleus (gitignored)
-│   │   ├── 00000_CU-DT-8km2/          ← individual tile geometry
-│   │   ├── ...                         ← 128 tile folders
-│   │   ├── CU-DT-8km2.Project.Scene.usd   ← Nucleus original (unused)
-│   │   └── CU-DT-8km2.Project.Scene2.usd  ← Nucleus original (unused)
+│   │   ├── 00001_CU_8km2_with_hole_v3/   ← individual tile geometry
+│   │   ├── ...                         ← tile folders
+│   │   ├── CU-DT-8km2.Project.Scene.usd  ← scene root (payload'd by main_scene)
+│   │   ├── 00129_CU_8km2_with_hole_v3_cutout/  ← stadium cutout tiles (optional)
+│   │   └── (legacy 000XX_CU-DT-8km2/ — obsolete, delete if still on disk)
 │   └── References/                     ← pulled from Nucleus (gitignored)
 │       ├── Assets/
 │       └── Materials/
@@ -99,9 +110,9 @@ Each rule maps a remote Nucleus path to a local destination:
 ## Adding New Nucleus Sources
 
 1. Add a sync rule to `nucleus_sync.json` (remote path → local path)
-2. Create a local `.usda` wrapper if the Nucleus file needs a `defaultPrim` fix or local overrides
-3. Reference the wrapper from `main_scene.usda` (or relevant scene file)
-4. Add gitignore entries for the pulled content; use `!` to exclude the wrapper
+2. Create a local `.usda` wrapper in Git **only if** the Nucleus file needs a `defaultPrim` fix or local overrides (city tiles use the pulled `Scene.usd` directly; Skandinavium uses a wrapper)
+3. Reference the wrapper or pulled asset from `main_scene.usda` (or relevant scene file)
+4. Add gitignore entries for pulled content; use `!` only for tracked wrappers or small sidecars (e.g. video captions)
 5. Run `./pullnucleus` to verify the sync works
 
 ## Authentication
@@ -117,9 +128,9 @@ Each rule maps a remote Nucleus path to a local destination:
 ## Rules
 
 - **Never modify Nucleus-pulled files locally** — they get overwritten on next pull
-- **Wrappers are the integration point** — all local customisation (defaultPrim, overrides, LOD variants) goes in wrappers, not in Nucleus content
-- **Keep wrappers in Git** — they are the source of truth for how Nucleus content is composed into the scene
-- **Gitignore pulled content** — only wrappers and `.gitkeep` are tracked under `nucleus/`
+- **Scene sublayers + asset wrappers are the integration point** — local customisation (building deactivation, LOD variants, Skandinavium overrides) goes in Git-tracked layers/wrappers, not in pulled Nucleus tiles
+- **Keep wrappers in Git** where used (e.g. Skandinavium); city uses pulled `Scene.usd` + sublayer overrides
+- **Gitignore pulled content** — only `.gitkeep`, caption sidecars, and similar small tracked files under `nucleus/`
 
 ## Cursor / AI troubleshooting (`.cursorignore` vs `.cursorindexingignore`)
 
@@ -132,7 +143,7 @@ Pulled Nucleus trees (`source/data/nucleus/skandinavium/`, `.../city_tiles/Tiles
 **When a bug might be material/model/USD under `nucleus/`** (missing ref, wrong variant, MDL path, post-pull regression):
 
 1. **Agent / human**: Prefer **explicit paths** — user **`@`**-mentions a file, or pastes a **Kit / Hydra log line** with the full layer or prim path.
-2. **Wrappers first**: Inspect **tracked** wrappers (`nucleus/city_tiles/CU-DT-8km2.Project.Scene.usda`, `Assets/Skandinavium/scandinavium_asset.usda`) — they show how pulled content is composed in.
+2. **Composition entry points**: City — `main_scene.usda` payload + `nucleus/city_tiles/Tiles/CU-DT-8km2.Project.Scene.usd`; stadium — tracked wrapper `Assets/Skandinavium/scandinavium_asset.usda`.
 3. **Binary USD**: Use `usdcat` to emit a readable `.usda` when the agent must inspect a `.usdc` payload.
 4. **Sync**: Confirm `pullnucleus.bat` was run after remote changes; re-pull and compare. Do **not** hand-edit pulled files — they are overwritten on the next sync (see **Rules** above).
 5. **Temporary widen access**: Comment out the relevant block in **`.cursorindexingignore`** (or `.cursorignore` if the path is listed there), reindex / restart Cursor if needed, then restore.
@@ -142,3 +153,7 @@ Pulled Nucleus trees (`source/data/nucleus/skandinavium/`, `.../city_tiles/Tiles
 **If Explorer search or drag-and-drop still skips Nucleus files:** use **File → Open File** with a pasted path, or report to Cursor support (product behaviour can change between versions).
 
 **Quick Open (Ctrl+P) still missing `nucleus/**/*.usda`:** those trees are **`.gitignored`**. VS Code / Cursor **omit gitignored paths from Quick Open** by default (independent of `.cursorignore`). This repo sets **`.vscode/settings.json`** → `"search.useIgnoreFiles": false` plus an explicit **`search.exclude`** list so `node_modules`, `dist`, `extscache`, `.env`, etc. stay excluded while **pulled Nucleus files remain pickable**. Reload the window after changing settings.
+## Related
+
+- Hub: `geo-coordinates-hub.mdc`
+- See also: `topic-index.mdc`

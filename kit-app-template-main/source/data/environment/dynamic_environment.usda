@@ -1,6 +1,7 @@
 #usda 1.0
 (
     defaultPrim = "Environment"
+    doc = "Standalone CumulusLight Environment for Composer/authoring (drag-in or reference). Not loaded by main_scene — runtime sky is scenes/sublayers/dynamic_sky_layer.usda. Keep light overrides in sync with that sublayer."
     metersPerUnit = 0.01
     upAxis = "Y"
 )
@@ -55,7 +56,7 @@ def Xform "Environment"
                         over "DistantLight"
                         {
                             color3f inputs:color = (1, 0.98, 0.95)
-                            float inputs:intensity = 5000
+                            float inputs:intensity = 2400
                         }
                     }
                 }

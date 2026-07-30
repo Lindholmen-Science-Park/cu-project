@@ -136,6 +136,8 @@
 .ssp-visualization--draggable {
     cursor: grab;
     touch-action: none;
+    user-select: none;
+    -webkit-user-drag: none;
 }
 
 .ssp-visualization--draggable:active {
@@ -147,6 +149,10 @@
     align-items: stretch;
     justify-content: stretch;
     padding-bottom: max(24px, env(safe-area-inset-bottom, 24px));
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-drag: none;
 }
 
 .ssp-rings {
@@ -157,6 +163,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    /* Decorative — drag hits the visualization surface, not ring children. */
+    pointer-events: none;
 }
 
 .ssp-ring {
@@ -217,6 +225,7 @@
     height: auto;
     pointer-events: none;
     user-select: none;
+    -webkit-user-drag: none;
 }
 
 /* Bottom controls — fade with chrome. `pointer-events` flips so the wake-tap
@@ -237,8 +246,17 @@
     transition: opacity 0.3s ease;
 }
 
-.ssp-controls--visible {
+.ssp-controls--visible,
+.ssp-controls:focus-within {
     opacity: 1;
+    pointer-events: auto;
+}
+
+.ssp-top-bar:focus-within {
+    opacity: 1;
+}
+
+.ssp-top-bar:focus-within .ssp-top-bar-right {
     pointer-events: auto;
 }
 
@@ -395,7 +413,7 @@
 
 /* Focus rings live in `MediaPlayerControls.css` (.mpc-btn:focus-visible). */
 
-/* Intro only: swipe icon + copy — lower area, centered on screen. */
+/* Swipe icon + copy — bottom area on the intro guidance screen. */
 .ssp-onboarding-hint {
     position: fixed;
     inset-inline: 0;

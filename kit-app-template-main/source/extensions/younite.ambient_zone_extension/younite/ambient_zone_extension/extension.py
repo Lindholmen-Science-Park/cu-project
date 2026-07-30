@@ -1,0 +1,281 @@
+from typing import Optional
+
+import math
+import omni.ext
+
+
+class AmbientZoneExtension(omni.ext.IExt):
+    """Publishes anchor catalog (v3) and periodic LOS audibility to the browser.
+
+    Discovers ``sound_area_<groupId>_<suffix>`` Xforms, loads
+    ``ambient_zone_sounds.json`` by group id, dispatches ``ambientZonesStatus``,
+    then raycasts anchor → listener on an interval for ``ambientZoneAudibility``.
+    """
+
+    EVENT_PUBLISH = "ambientZonesStatus"
+    EVENT_REQUEST = "ambientZones.request"
+    EVENT_AUDIBILITY = "ambientZoneAudibility"
+
+    _CATALOG_RETRY_SEC = 2.0
+    _STATUS_LOG_SEC = 15.0
+    _NO_PLAYER_LOG_SEC = 15.0
+    _MOVE_RECHECK_CM = 200.0
+
+    def on_startup(self, ext_id: str):
+        self._ext_id = ext_id
+        self._subs = []
+        self._last_enabled: Optional[bool] = None
+        self._last_config: Optional[dict] = None
+        self._last_audibility: Optional[dict] = None
+        self._last_publish_signature: Optional[str] = None
+        self._audibility_accum_s = 0.0
+        self._catalog_retry_accum_s = 0.0
+        self._status_log_accum_s = 0.0
+        self._no_player_log_accum_s = 0.0
+        self._check_interval_s = 5.0
+        self._audibility_check_count = 0
+        self._last_audibility_pos: Optional[tuple] = None
+        self._player_ready = False
+
+        try:
+            import carb.eventdispatcher
+            import omni.kit.app as kit_app
+            import carb
+            from younite.messaging_core_extension.message_utils import register_outbound_events
+
+            register_outbound_events([self.EVENT_PUBLISH, self.EVENT_AUDIBILITY])
+
+            ed = carb.eventdispatcher.get_eventdispatcher()
+
+            def _alias(name: str) -> None:
+                try:
+                    kit_app.register_event_alias(carb.events.type_from_string(name), name)
+                except Exception:
+                    pass
+
+            def _observe(name: str, handler):
+                _alias(name)
+                self._subs.append(
+                    ed.observe_event(
+                        observer_name=f"younite.ambient_zone_extension/{name}",
+                        event_name=name,
+                        on_event=handler,
+                        order=0,
+                    )
+                )
+
+            _observe("omni.usd@stage_event", self._on_stage_event)
+            _observe("younite.player.ready", self._on_player_ready)
+            _observe("younite.player.teleported", self._on_player_teleported)
+            _observe(self.EVENT_REQUEST, self._on_request)
+            _observe(kit_app.GLOBAL_EVENT_UPDATE, self._on_update)
+
+            print("[ambient_zone] extension started (LOS audibility)")
+        except Exception as e:
+            print(f"[ambient_zone] startup failed: {e}")
+
+    def on_shutdown(self):
+        if getattr(self, "_subs", None) is not None:
+            self._subs.clear()
+
+    def _catalog_signature(self, config: Optional[dict]) -> str:
+        if not config or not config.get("enabled"):
+            return "disabled"
+        zones = config.get("zones") or []
+        anchor_count = sum(len(z.get("anchors") or []) for z in zones if isinstance(z, dict))
+        return f"{len(zones)}:{anchor_count}"
+
+    def _publish(self, reason: str) -> None:
+        try:
+            from .anchor_catalog import build_zone_catalog, get_current_stage, log_published_catalog
+            from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+            stage = get_current_stage()
+            if not stage:
+                print(f"[ambient_zone] publish skipped — no stage (reason={reason})")
+                return
+
+            config = build_zone_catalog(stage)
+            self._last_config = config
+            if config:
+                self._check_interval_s = float(config.get("checkIntervalSec", 5.0))
+
+            dispatch_to_events2(self.EVENT_PUBLISH, {"config": config})
+
+            enabled = bool(config and config.get("enabled"))
+            signature = self._catalog_signature(config)
+            if signature != self._last_publish_signature:
+                self._last_publish_signature = signature
+                self._last_enabled = enabled
+                if reason == "player.ready":
+                    log_published_catalog(config, reason)
+            elif enabled != self._last_enabled:
+                self._last_enabled = enabled
+                if reason == "player.ready":
+                    log_published_catalog(config, reason)
+
+            if enabled and self._player_ready:
+                self._run_audibility_check(log=(reason == "player.ready"))
+        except Exception as e:
+            print(f"[ambient_zone] publish failed ({reason}): {e}")
+
+    def _get_player_position(self):
+        try:
+            from younite.usd_viewer_player_core_extension import extension as _pc
+
+            inst = getattr(_pc, "_instance", None)
+            if not inst:
+                return None
+
+            player_path = getattr(inst, "_player_character_path", None) or "/World/PlayerCharacter"
+            import omni.usd
+            from pxr import Usd, UsdGeom
+
+            stage = omni.usd.get_context().get_stage()
+            if stage:
+                prim = stage.GetPrimAtPath(player_path)
+                if prim and prim.IsValid():
+                    cache = UsdGeom.XformCache(Usd.TimeCode.Default())
+                    m = cache.GetLocalToWorldTransform(prim)
+                    t = m.ExtractTranslation()
+                    return (float(t[0]), float(t[1]), float(t[2]))
+
+            pls = inst.get_player_location_service()
+            if pls:
+                pos = pls.get_player_world_position()
+                if pos and len(pos) >= 3:
+                    return pos
+        except Exception as e:
+            print(f"[ambient_zone] player position lookup failed: {e}")
+        return None
+
+    def _run_audibility_check(self, *, log: bool = False, instant_cutoff: bool = False) -> None:
+        config = self._last_config
+        if not config or not config.get("enabled"):
+            return
+
+        pos = self._get_player_position()
+        if not pos or len(pos) < 3:
+            if log:
+                print("[ambient_zone] audibility skipped — player position unavailable")
+            return
+
+        try:
+            from .zone_audibility import evaluate_zone_audibility
+            from .zone_presence import log_now_playing
+            from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+            groups = evaluate_zone_audibility(config, pos)
+            changed = groups != self._last_audibility
+            if changed or instant_cutoff:
+                self._last_audibility = groups
+                dispatch_to_events2(
+                    self.EVENT_AUDIBILITY,
+                    {
+                        "groups": groups,
+                        "playerPos": [float(pos[0]), float(pos[1]), float(pos[2])],
+                        "instantCutoff": bool(instant_cutoff),
+                    },
+                )
+
+            self._last_audibility_pos = pos
+            self._audibility_check_count += 1
+            if log or changed:
+                log_now_playing(groups, player_pos=pos)
+        except Exception as e:
+            print(f"[ambient_zone] audibility check failed: {e}")
+
+    def _on_update(self, event) -> None:
+        dt = self._read_dt(event)
+
+        if not self._last_config or not self._last_config.get("enabled") or not self._player_ready:
+            self._catalog_retry_accum_s += dt
+            if self._catalog_retry_accum_s >= self._CATALOG_RETRY_SEC:
+                self._catalog_retry_accum_s = 0.0
+                try:
+                    from .anchor_catalog import get_current_stage
+
+                    if get_current_stage() and self._player_ready:
+                        self._publish("catalog.retry")
+                except Exception:
+                    pass
+            return
+
+        pos = self._get_player_position()
+        if pos and len(pos) >= 3 and self._last_audibility_pos:
+            dx = float(pos[0]) - float(self._last_audibility_pos[0])
+            dy = float(pos[1]) - float(self._last_audibility_pos[1])
+            dz = float(pos[2]) - float(self._last_audibility_pos[2])
+            moved = math.sqrt(dx * dx + dy * dy + dz * dz)
+            if moved >= self._MOVE_RECHECK_CM:
+                self._run_audibility_check()
+                self._audibility_accum_s = 0.0
+
+        self._audibility_accum_s += dt
+        if self._audibility_accum_s >= self._check_interval_s:
+            self._audibility_accum_s = 0.0
+            self._run_audibility_check()
+
+        self._status_log_accum_s += dt
+        if self._status_log_accum_s >= self._STATUS_LOG_SEC:
+            self._status_log_accum_s = 0.0
+            pos = self._get_player_position()
+            if not pos:
+                self._no_player_log_accum_s += self._STATUS_LOG_SEC
+                if self._no_player_log_accum_s >= self._NO_PLAYER_LOG_SEC:
+                    self._no_player_log_accum_s = 0.0
+                    print("[ambient_zone] heartbeat — waiting for player position")
+            else:
+                self._no_player_log_accum_s = 0.0
+                from .zone_presence import log_now_playing
+
+                log_now_playing(self._last_audibility, player_pos=pos)
+
+    @staticmethod
+    def _read_dt(event) -> float:
+        try:
+            payload = getattr(event, "payload", None) or {}
+            if isinstance(payload, dict):
+                dt = float(payload.get("dt", 0.0))
+            else:
+                dt = 0.0
+        except (TypeError, ValueError):
+            dt = 0.0
+        if dt <= 0.0:
+            dt = 1.0 / 60.0
+        return dt
+
+    def _on_stage_event(self, event) -> None:
+        try:
+            from omni.usd import StageEventType
+
+            et = int(getattr(event, "type", 0))
+            if et == int(StageEventType.OPENED):
+                self._player_ready = False
+                self._last_audibility = None
+                self._last_audibility_pos = None
+                self._last_publish_signature = None
+                self._publish("stage.opened")
+        except Exception as e:
+            print(f"[ambient_zone] stage event failed: {e}")
+
+    def _on_player_ready(self, event) -> None:
+        try:
+            from younite.messaging_core_extension.message_utils import normalize_event_payload
+
+            payload = normalize_event_payload(getattr(event, "payload", None) or {})
+            if bool(payload.get("success", True)):
+                self._player_ready = True
+                self._publish("player.ready")
+        except Exception as e:
+            print(f"[ambient_zone] player.ready handler failed: {e}")
+
+    def _on_player_teleported(self, _event) -> None:
+        if not self._player_ready:
+            return
+        self._run_audibility_check(instant_cutoff=True)
+
+    def _on_request(self, _event) -> None:
+        if not self._player_ready:
+            return
+        self._publish("request")

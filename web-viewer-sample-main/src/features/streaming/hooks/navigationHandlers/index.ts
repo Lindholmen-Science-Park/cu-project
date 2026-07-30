@@ -1,3 +1,4 @@
+import type { CameraType } from '../../types';
 import { useNavmeshCore } from './useNavmeshCore';
 import { useSpotNavigation } from './useSpotNavigation';
 import { useSeatNavigation } from './useSeatNavigation';
@@ -5,10 +6,15 @@ import { useExitNavigation } from './useExitNavigation';
 import { usePoiNavigation } from './usePoiNavigation';
 import { useQuietZoneNavigation } from './useQuietZoneNavigation';
 import { useOsmNavigation } from './useOsmNavigation';
+import { useExternalWayfinding } from './useExternalWayfinding';
 import { useMapMarkerPoiNavigation } from './useMapMarkerPoiNavigation';
 
-export function useNavigationHandlers(streamReady: boolean) {
-    const core = useNavmeshCore(streamReady);
+export function useNavigationHandlers(
+    streamReady: boolean,
+    currentCamera: CameraType,
+    setCurrentCamera: (camera: CameraType) => void,
+) {
+    const core = useNavmeshCore(streamReady, currentCamera, setCurrentCamera);
     const spots = useSpotNavigation(core.navigationSpots, core.navigationSpotsRef);
     const seats = useSeatNavigation(
         core.setRouteMeasureByRouteId,
@@ -19,6 +25,7 @@ export function useNavigationHandlers(streamReady: boolean) {
     const pois = usePoiNavigation(core.markRouteCalculating);
     const quietZones = useQuietZoneNavigation(core.markRouteCalculating);
     const osm = useOsmNavigation();
+    const externalWayfind = useExternalWayfinding();
     const mapMarkerPoi = useMapMarkerPoiNavigation();
 
     return {
@@ -29,6 +36,7 @@ export function useNavigationHandlers(streamReady: boolean) {
         ...pois,
         ...quietZones,
         ...osm,
+        ...externalWayfind,
         ...mapMarkerPoi,
     };
 }

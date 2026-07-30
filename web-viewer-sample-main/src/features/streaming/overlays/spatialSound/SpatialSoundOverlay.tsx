@@ -12,6 +12,8 @@ import {
 } from '../../../cu/controls/MediaPlayerControls';
 import VideoBookSettingsPanel from '../../../cu/videobook/VideoBookSettingsPanel';
 import headphonesSvg from '@icons/map-markers/headphones.svg';
+import { useControlsAutoHide } from '../../hooks/useControlsAutoHide';
+import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 import { useAmbisonicPlayer } from './useAmbisonicPlayer';
 import './SpatialSoundOverlay.css';
 
@@ -55,7 +57,7 @@ const SspIntroSwipeIcon: React.FC<{ className?: string }> = ({ className }) => (
             fill="currentColor"
         />
         <path
-            d="M31.9205 27.8944L27.8975 31.9494C27.835 32.0125 27.7553 32.0554 27.6685 32.0728C27.5818 32.0903 27.4919 32.0813 27.4101 32.0472C27.3284 32.0131 27.2586 31.9553 27.2095 31.8811C27.1604 31.8069 27.1342 31.7198 27.1342 31.6306V28.0262H21.7702C21.6517 28.0262 21.538 27.9787 21.4542 27.8942C21.3703 27.8097 21.3232 27.6951 21.3232 27.5756C21.3232 27.4561 21.3703 27.3415 21.4542 27.257C21.538 27.1725 21.6517 27.1251 21.7702 27.1251H27.1342V23.5206C27.1342 23.4314 27.1604 23.3443 27.2095 23.2701C27.2586 23.196 27.3284 23.1381 27.4101 23.104C27.4919 23.0699 27.5818 23.061 27.6685 23.0784C27.7553 23.0958 27.835 23.1388 27.8975 23.2018L31.9205 27.2568C31.9621 27.2987 31.995 27.3484 32.0175 27.4031C32.04 27.4578 32.0516 27.5164 32.0516 27.5756C32.0516 27.6348 32.04 27.6934 32.0175 27.7481C31.995 27.8028 31.9621 27.8525 31.9205 27.8944Z"
+            d="M31.9205 27.8944L27.8975 31.9494C27.835 32.0125 27.7553 32.0554 27.6685 32.0728C27.5818 32.0903 27.4919 32.0813 27.4101 32.0472C27.3284 32.0131 27.2586 31.9553 27.2095 31.8811C27.1604 31.8069 27.1342 31.7198 27.1342 31.6306V28.0262H21.7702C21.6517 28.0262 21.538 27.9787 21.4542 27.8942C21.3703 27.8097 21.3232 27.6951 21.3232 27.5756C21.3232 27.4561 21.3703 27.3415 21.4542 27.257C21.538 27.1725 21.6517 27.1251 21.7702 27.1251H27.1342V23.5206C27.1342 23.4314 27.1604 23.3443 27.2095 23.2701C27.2586 23.196 27.3284 23.1381 27.4101 23.104C27.4919 23.0699 27.5818 23.061 27.6685 27.0784C27.7553 27.0958 27.835 32.0125 27.8975 23.2018L31.9205 27.2568C31.9621 27.2987 31.995 27.3484 32.0175 27.4031C32.04 27.4578 32.0516 27.5164 32.0516 27.5756C32.0516 27.6348 32.04 27.6934 32.0175 27.7481C31.995 27.8028 31.9621 27.8525 31.9205 27.8944Z"
             fill="currentColor"
         />
         <path
@@ -82,33 +84,38 @@ function SspHeadphoneRings({ playing }: { playing: boolean }): React.ReactElemen
 /** Chrome auto-hide timeout — matches videobook + 360 overlays. */
 const SSP_CONTROLS_AUTO_HIDE_MS = 3000;
 
-/** Cinematic intro dwell before main audio — mirrors `Video360Overlay` `INTRO_DWELL_MS` (4 s). */
-const SSP_INTRO_DWELL_MS = 4000;
-
 type Phase = 'intro' | 'player';
 
 const SpatialSoundOverlayInner: React.FC = () => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const spatialSound = useSpatialSound();
     const entry = spatialSound.entry!;
     const seekBarRef = useRef<HTMLDivElement>(null);
+    const visualizationRef = useRef<HTMLDivElement>(null);
 
     const resolvedSource = resolveSoundSource(entry.soundUrl);
     const resolvedCaptions = entry.captionsUrl ? resolveSoundSource(entry.captionsUrl) : undefined;
 
-    // Session-scoped prefs shared with videobook + 360 (mute, captions, size).
-    // Ignores autoplay + speed (no chapters, no rate-changing here).
     const {
         muted, setMuted,
         captionsOn, setCaptionsOn,
         captionSizeIndex,
     } = useVideoBookSettings();
 
-    // Every open starts on the cinematic intro; main audio waits for player phase.
     const [phase, setPhase] = useState<Phase>('intro');
-    const [showControls, setShowControls] = useState(true);
+    const phaseRef = useRef<Phase>('intro');
+    phaseRef.current = phase;
+    /** Headphone art mounts after pointer-up when player was entered mid-drag (avoids native img drag). */
+    const [playerChromeRevealed, setPlayerChromeRevealed] = useState(false);
+
     const [settingsOpen, setSettingsOpen] = useState(false);
-    const controlsTimerRef = useRef<number | null>(null);
+    const {
+        chromeVisible,
+        chromeRootRef,
+        resetControlsTimer,
+        onChromeFocusCapture,
+        onChromeBlurCapture,
+    } = useControlsAutoHide(SSP_CONTROLS_AUTO_HIDE_MS);
 
     const player = useAmbisonicPlayer();
     const {
@@ -119,19 +126,25 @@ const SpatialSoundOverlayInner: React.FC = () => {
     } = player;
 
     const listenerYawRef = useRef(0);
-    const listenerPitchRef = useRef(0);
 
-    // Changing clip or listen spot replays the intro from the beginning.
     const mediaSessionKey = `${entry.primPath ?? ''}|${resolvedSource}`;
 
     useEffect(() => {
         setPhase('intro');
+        setPlayerChromeRevealed(false);
         pause();
         listenerYawRef.current = 0;
-        listenerPitchRef.current = 0;
     }, [mediaSessionKey, pause]);
 
-    // Preload during intro; playback is gated on `phase === 'player' && isReady`.
+    const advanceToPlayer = useCallback((options?: { revealChrome?: boolean }) => {
+        if (phaseRef.current === 'player') return;
+        phaseRef.current = 'player';
+        setPhase('player');
+        if (options?.revealChrome !== false) {
+            setPlayerChromeRevealed(true);
+        }
+    }, []);
+
     useEffect(() => {
         load(resolvedSource, resolvedCaptions).catch((err) => {
             console.warn('[SpatialSoundOverlay] load failed:', err);
@@ -145,19 +158,6 @@ const SpatialSoundOverlayInner: React.FC = () => {
     useEffect(() => {
         setPlayerMuted(muted);
     }, [muted, resolvedSource, setPlayerMuted]);
-
-    /** Wake chrome + arm auto-hide. Runs in both play and pause states. */
-    const resetControlsTimer = useCallback(() => {
-        setShowControls(true);
-        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
-        controlsTimerRef.current = window.setTimeout(() => {
-            setShowControls(false);
-        }, SSP_CONTROLS_AUTO_HIDE_MS);
-    }, []);
-
-    useEffect(() => () => {
-        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
-    }, []);
 
     const toggleMuted = useCallback(() => {
         const next = !muted;
@@ -179,55 +179,104 @@ const SpatialSoundOverlayInner: React.FC = () => {
         resetControlsTimer();
     }, [resetControlsTimer]);
 
-    const updateListenerOrientation = useCallback((dYaw: number, dPitch: number) => {
+    const updateListenerOrientation = useCallback((dYaw: number) => {
         listenerYawRef.current += dYaw;
-        listenerPitchRef.current = Math.max(-89, Math.min(89, listenerPitchRef.current + dPitch));
-        setRotation(listenerYawRef.current, listenerPitchRef.current);
+        setRotation(listenerYawRef.current, 0);
     }, [setRotation]);
 
-    // Device orientation drives listener rotation once the player phase is active
     const orientationSupported = isDeviceOrientationSupported();
-    useDeviceOrientation(phase === 'player' && isPlaying, updateListenerOrientation);
+    useDeviceOrientation(
+        phase === 'player' && isPlaying,
+        (dYaw) => updateListenerOrientation(dYaw),
+    );
 
-    // Drag-to-look -> Kit camera + spatial audio listener
     const dragActive = useRef(false);
     const dragMoved = useRef(false);
     const lastPointer = useRef({ x: 0, y: 0 });
+    const dragSessionCleanupRef = useRef<(() => void) | null>(null);
+
+    const applyLookDragDelta = useCallback((dx: number, _dy: number) => {
+        if (Math.abs(dx) <= 0.5 && Math.abs(_dy) <= 0.5) return;
+        dragMoved.current = true;
+        if (phaseRef.current === 'intro') {
+            advanceToPlayer({ revealChrome: false });
+        }
+        sendMessage('touchLookDelta', { dx, dy: 0 });
+        updateListenerOrientation(-dx * KIT_SENSITIVITY);
+    }, [advanceToPlayer, updateListenerOrientation]);
+
+    const finishDragSession = useCallback((pointerId: number) => {
+        dragSessionCleanupRef.current?.();
+        dragSessionCleanupRef.current = null;
+        dragActive.current = false;
+        setPlayerChromeRevealed(true);
+        try {
+            visualizationRef.current?.releasePointerCapture(pointerId);
+        } catch {
+            /* ignore */
+        }
+        if (phaseRef.current === 'player' && dragMoved.current) {
+            sendMessage('touchLookEnd', {});
+        }
+    }, []);
 
     const handleVisDragDown = useCallback((e: React.PointerEvent) => {
-        if (phase !== 'player' || e.button !== 0) return;
+        if (e.button !== 0) return;
+        e.preventDefault();
+
+        dragSessionCleanupRef.current?.();
+        dragSessionCleanupRef.current = null;
+
         dragActive.current = true;
         dragMoved.current = false;
         lastPointer.current = { x: e.clientX, y: e.clientY };
-        (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    }, [phase]);
+        const pointerId = e.pointerId;
 
-    const handleVisDragMove = useCallback((e: React.PointerEvent) => {
-        if (!dragActive.current) return;
-        const dx = e.clientX - lastPointer.current.x;
-        const dy = e.clientY - lastPointer.current.y;
-        lastPointer.current = { x: e.clientX, y: e.clientY };
-        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-            dragMoved.current = true;
-            // Rotate Kit camera + audio listener in lockstep so what the
-            // user sees and hears stay aligned. exit_xform_view restores
-            // the saved camera local pose verbatim, so any in-overlay
-            // rotation is wiped on close — no leak risk.
-            sendMessage('touchLookDelta', { dx, dy });
-            updateListenerOrientation(-dx * KIT_SENSITIVITY, -(dy * KIT_SENSITIVITY));
+        try {
+            visualizationRef.current?.setPointerCapture(pointerId);
+        } catch {
+            /* ignore */
         }
-    }, [updateListenerOrientation]);
 
-    const handleVisDragUp = useCallback(() => {
+        const onMove = (ev: PointerEvent) => {
+            if (!dragActive.current || ev.pointerId !== pointerId) return;
+            ev.preventDefault();
+            const dx = ev.clientX - lastPointer.current.x;
+            const dy = ev.clientY - lastPointer.current.y;
+            lastPointer.current = { x: ev.clientX, y: ev.clientY };
+            applyLookDragDelta(dx, dy);
+        };
+        const onFinish = (ev: PointerEvent) => {
+            if (ev.pointerId !== pointerId) return;
+            finishDragSession(pointerId);
+        };
+
+        const cleanup = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onFinish);
+            window.removeEventListener('pointercancel', onFinish);
+        };
+        dragSessionCleanupRef.current = cleanup;
+
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onFinish);
+        window.addEventListener('pointercancel', onFinish);
+    }, [applyLookDragDelta, finishDragSession]);
+
+    useEffect(() => () => {
+        dragSessionCleanupRef.current?.();
+        dragSessionCleanupRef.current = null;
         dragActive.current = false;
     }, []);
 
-    /** Tap (not drag) wakes the chrome. */
     const handleVisualizationTap = useCallback(() => {
-        if (phase !== 'player') return;
+        if (phaseRef.current === 'intro') {
+            advanceToPlayer();
+            return;
+        }
         if (dragMoved.current) return;
         resetControlsTimer();
-    }, [phase, resetControlsTimer]);
+    }, [advanceToPlayer, resetControlsTimer]);
 
     useEffect(() => {
         sendMessage('movementInputControl', { enabled: false });
@@ -235,27 +284,16 @@ const SpatialSoundOverlayInner: React.FC = () => {
     }, []);
 
     const handleClose = useCallback(() => {
-        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
         pause();
         spatialSound.close();
     }, [spatialSound, pause]);
 
     const togglePlayPause = useCallback(() => {
-        if (isPlaying) {
-            pause();
-        } else {
-            void play();
-        }
+        if (isPlaying) pause();
+        else void play();
     }, [isPlaying, pause, play]);
 
-    // Cinematic intro dwell — auto-advance to player (mirrors `Video360Overlay`).
-    useEffect(() => {
-        if (phase !== 'intro' || settingsOpen) return;
-        const id = window.setTimeout(() => setPhase('player'), SSP_INTRO_DWELL_MS);
-        return () => window.clearTimeout(id);
-    }, [phase, settingsOpen]);
-
-    // Main audio starts only after intro finishes and the buffer is ready.
+    // Always autoplay once guidance ends — unlike videobook chapter autoplay (settings).
     useEffect(() => {
         if (phase !== 'player' || !isReady) return;
 
@@ -272,9 +310,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
         return () => {
             cancelled = true;
         };
-    }, [phase, isReady, orientationSupported, play]);
-
-    // Teleport exit: `context.close()` only — no unmount cleanup (StrictMode).
+    }, [phase, isReady, orientationSupported, play, mediaSessionKey]);
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -293,8 +329,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
         if (!bar || !duration) return;
         const rect = bar.getBoundingClientRect();
         const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-        const time = ratio * duration;
-        seek(time);
+        seek(ratio * duration);
     }, [duration, seek]);
 
     const handleSeekPointerDown = useCallback((e: React.PointerEvent) => {
@@ -309,66 +344,59 @@ const SpatialSoundOverlayInner: React.FC = () => {
     }, [handleSeekBarInteraction]);
 
     const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
+    const titleText =
+        resolveInteractionConfigString(entry.soundTitle, i18n.language, t)
+        || resolveInteractionConfigString(entry.title, i18n.language, t);
 
-    // Hide chrome while settings is open so the panel reads as a true modal.
-    const chromeVisible = phase === 'player' && showControls && !settingsOpen;
-    const topBarVisible = (phase === 'intro' && !settingsOpen)
-        || (phase === 'player' && chromeVisible);
+    const playerChromeVisible = phase === 'player' && chromeVisible && !settingsOpen;
+    const topBarVisible = (phase === 'intro' && !settingsOpen) || playerChromeVisible;
 
     return (
-        <div className={`ssp-overlay ssp-overlay--${phase}`}>
-            {/* Top bar — visible in intro (unless settings modal); auto-hides with chrome in player. */}
+        <div
+            ref={chromeRootRef}
+            className={`ssp-overlay ssp-overlay--${phase}`}
+            onMouseMove={phase === 'player' ? resetControlsTimer : undefined}
+            onFocusCapture={phase === 'player' ? onChromeFocusCapture : undefined}
+            onBlurCapture={phase === 'player' ? onChromeBlurCapture : undefined}
+        >
             <div
                 className={`ssp-top-bar${topBarVisible ? ' ssp-top-bar--visible' : ''}`}
-                aria-hidden={!topBarVisible ? true : undefined}
             >
                 <div className="ssp-top-bar-right">
                     <PanelCloseButton
                         className="ssp-close-btn"
+                        title={t('common.close')}
                         onClick={(e) => { e.stopPropagation(); handleClose(); }}
                     />
                     <MediaSettingsButton
                         onClick={(e) => { e.stopPropagation(); handleOpenSettings(); }}
                         ariaLabel={t('spatialSound.openSettings', 'Open audio settings')}
+                        title={t('spatialSound.openSettings', 'Open audio settings')}
                     />
                 </div>
             </div>
 
-            {/* Title block — intro only; hidden during playback. */}
             {phase === 'intro' && (
                 <div className="ssp-header ssp-header--intro-center">
                     <span className="ssp-label">{t('spatialSound.label')}</span>
-                    <h1 className="ssp-title">{t(entry.soundTitle) || t(entry.title)}</h1>
+                    <h1 className="ssp-title">{titleText}</h1>
                 </div>
             )}
 
-            {/* Intro splash or player visualization. Click toggles chrome (drag is
-                guarded by `dragMoved` so slow rotations don't keep flashing the UI). */}
             <div
+                ref={visualizationRef}
                 className={`ssp-visualization${
                     phase === 'player' ? ' ssp-visualization--draggable' : ''
                 }${phase === 'intro' ? ' ssp-visualization--intro' : ''}`}
                 onClick={handleVisualizationTap}
                 onPointerDown={handleVisDragDown}
-                onPointerMove={handleVisDragMove}
-                onPointerUp={handleVisDragUp}
-                onPointerCancel={handleVisDragUp}
+                onDragStart={(e) => e.preventDefault()}
             >
-                {phase === 'intro' && (
-                    <div className="ssp-onboarding-hint">
-                        <SspIntroSwipeIcon className="ssp-intro-swipe-icon" />
-                        <p className="ssp-onboarding-desc">
-                            {orientationSupported
-                                ? t('spatialSound.onboarding.description')
-                                : t('spatialSound.onboarding.descriptionDesktop')}
-                        </p>
-                    </div>
-                )}
-                {phase === 'player' && <SspHeadphoneRings playing={isPlaying} />}
+                {phase === 'player' && playerChromeRevealed && <SspHeadphoneRings playing={isPlaying} />}
 
-                {phase === 'player' && hasCaptions && captionsOn && activeCueText && (
+                {phase === 'player' && playerChromeRevealed && hasCaptions && captionsOn && activeCueText && (
                     <div
-                        className={`ssp-captions${chromeVisible ? ' ssp-captions--with-controls' : ''}`}
+                        className={`ssp-captions${playerChromeVisible ? ' ssp-captions--with-controls' : ''}`}
                         role="status"
                         aria-live="polite"
                         data-caption-size={captionSizeIndex}
@@ -380,62 +408,76 @@ const SpatialSoundOverlayInner: React.FC = () => {
                 )}
             </div>
 
-            {/* Bottom controls — player phase only, auto-fades. */}
-            {phase === 'player' && <div
-                className={`ssp-controls${chromeVisible ? ' ssp-controls--visible' : ''}`}
-                onClick={(e) => e.stopPropagation()}
-                aria-hidden={!chromeVisible}
-            >
-                <div className="ssp-seek-row">
-                    <div
-                        className="ssp-seek-bar"
-                        ref={seekBarRef}
-                        onPointerDown={handleSeekPointerDown}
-                        role="slider"
-                        aria-valuemin={0}
-                        aria-valuemax={duration}
-                        aria-valuenow={currentTime}
-                        aria-label="Seek"
-                        tabIndex={0}
-                    >
-                        <div className="ssp-seek-track" />
-                        <div className="ssp-seek-fill" style={{ width: `${progress}%` }} />
-                        <div className="ssp-seek-thumb" style={{ left: `${progress}%` }} />
+            {phase === 'intro' && (
+                <div className="ssp-onboarding-hint" aria-hidden>
+                    <SspIntroSwipeIcon className="ssp-intro-swipe-icon" />
+                    <p className="ssp-onboarding-desc">
+                        {orientationSupported
+                            ? t('spatialSound.onboarding.description')
+                            : t('spatialSound.onboarding.descriptionDesktop')}
+                    </p>
+                </div>
+            )}
+
+            {phase === 'player' && (
+                <div
+                    className={`ssp-controls${playerChromeVisible ? ' ssp-controls--visible' : ''}`}
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    <div className="ssp-seek-row">
+                        <div
+                            className="ssp-seek-bar"
+                            ref={seekBarRef}
+                            onPointerDown={handleSeekPointerDown}
+                            role="slider"
+                            aria-valuemin={0}
+                            aria-valuemax={duration}
+                            aria-valuenow={currentTime}
+                            aria-valuetext={t('common.mediaSeekPosition', {
+                                current: formatTime(currentTime),
+                                total: formatTime(duration),
+                            })}
+                            aria-label={t('spatialSound.seek')}
+                            tabIndex={0}
+                        >
+                            <div className="ssp-seek-track" />
+                            <div className="ssp-seek-fill" style={{ width: `${progress}%` }} />
+                            <div className="ssp-seek-thumb" style={{ left: `${progress}%` }} />
+                        </div>
+                    </div>
+
+                    <div className="ssp-time-row">
+                        <span className="ssp-time">{formatTime(currentTime)}</span>
+                        <span className="ssp-time">{formatTime(duration)}</span>
+                    </div>
+
+                    <div className="ssp-transport">
+                        <MediaMuteButton
+                            className="ssp-transport-btn"
+                            muted={muted}
+                            onClick={(e) => { e.stopPropagation(); toggleMuted(); resetControlsTimer(); }}
+                            ariaLabel={muted ? t('spatialSound.unmute', 'Unmute') : t('spatialSound.mute', 'Mute')}
+                        />
+
+                        <MediaPlayPauseButton
+                            className="ssp-transport-btn"
+                            isPlaying={isPlaying}
+                            onClick={togglePlayPause}
+                            ariaLabel={isPlaying ? t('video.pause') : t('video.play')}
+                        />
+
+                        <MediaCaptionsButton
+                            className="ssp-transport-btn"
+                            captionsOn={captionsOn}
+                            hasCaptions={hasCaptions}
+                            onClick={(e) => { e.stopPropagation(); toggleCaptions(); resetControlsTimer(); }}
+                            ariaLabel={captionsOn ? t('spatialSound.hideCaptions') : t('spatialSound.showCaptions')}
+                            title={t('spatialSound.captions')}
+                        />
                     </div>
                 </div>
+            )}
 
-                <div className="ssp-time-row">
-                    <span className="ssp-time">{formatTime(currentTime)}</span>
-                    <span className="ssp-time">{formatTime(duration)}</span>
-                </div>
-
-                <div className="ssp-transport">
-                    <MediaMuteButton
-                        className="ssp-transport-btn"
-                        muted={muted}
-                        onClick={(e) => { e.stopPropagation(); toggleMuted(); resetControlsTimer(); }}
-                        ariaLabel={muted ? t('spatialSound.unmute', 'Unmute') : t('spatialSound.mute', 'Mute')}
-                    />
-
-                    <MediaPlayPauseButton
-                        className="ssp-transport-btn"
-                        isPlaying={isPlaying}
-                        onClick={togglePlayPause}
-                        ariaLabel={isPlaying ? 'Pause' : 'Play'}
-                    />
-
-                    <MediaCaptionsButton
-                        className="ssp-transport-btn"
-                        captionsOn={captionsOn}
-                        hasCaptions={hasCaptions}
-                        onClick={(e) => { e.stopPropagation(); toggleCaptions(); resetControlsTimer(); }}
-                        ariaLabel={captionsOn ? t('spatialSound.hideCaptions') : t('spatialSound.showCaptions')}
-                        title={t('spatialSound.captions')}
-                    />
-                </div>
-            </div>}
-
-            {/* Captions card only — no autoplay/speed. */}
             {settingsOpen && (
                 <VideoBookSettingsPanel
                     onClose={handleCloseSettings}

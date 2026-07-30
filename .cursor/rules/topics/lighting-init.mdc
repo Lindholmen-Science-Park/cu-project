@@ -1,8 +1,20 @@
 ---
-description: Lighting initialization — MDL race condition, session-layer visibility, MakeVisible pattern, DomeLight shadow suppression, DistantLight axis rotation, latitude. Read when working on lights, sky, DomeLight, shadows, sun direction, loading phases, or visibility toggling.
+description: Lighting initialization — MDL race condition, session-layer visibility, MakeVisible pattern, DomeLight shadow suppression, DistantLight axis rotation, latitude, outdoor sun intensity tuning. Read when working on lights, sky, DomeLight, shadows, sun direction, loading phases, or visibility toggling.
+status: stable
 ---
 
 # Lighting initialization
+
+## Which files matter at runtime
+
+| File | Loaded by `main_scene`? | Role |
+|------|-------------------------|------|
+| `scenes/sublayers/dynamic_sky_layer.usda` | **Yes** (sublayer) | Authored sky: `/World/Environment`, CumulusLight reference, DistantLight/DomeLight overrides, world placement |
+| `extensions/.../sky_service.py` | **Yes** (runtime) | `WEATHER_PRESETS`, time-of-day axis rotation, session-layer intensity overrides, min-intensity floors |
+| `data/environment/dynamic_environment.usda` | **No** | Standalone `Environment` template for Composer/authoring; same CumulusLight pattern as the sublayer. **Not** referenced by any scene or kit profile — keep in sync manually when tuning sky lights |
+| `data/environment/textures/` | **Yes** (via sublayer) | Fallback EXR for DomeLight IBL (`color_0C0C0C.exr`) when CumulusLight’s bundled HDR path is missing |
+
+Streaming loads `main_scene.usda` → `dynamic_sky_layer.usda` is the USD source of truth for authored sun/fill values before `skyControlRequest` runs.
 
 ## Light architecture
 
@@ -13,6 +25,8 @@ The CumulusLight dynamic sky defines two lights:
 | **DomeLight** | `/World/Environment/sky/DomeLight` | Ambient/fill IBL lighting from the MDL sky texture |
 | **DistantLight** | `/World/Environment/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination/DistantLight` | Sole directional shadow caster — positioned via axis rotation hierarchy |
 
+Outdoor character brightness (e.g. Saga plaza) is driven primarily by **DistantLight** intensity. DomeLight, RTX `ambientLightIntensity`, and USD `renderSettings` on the scene’s legacy Render hierarchy have much less visible effect on the streamed viewport than sun intensity.
+
 ### DomeLight shadow suppression
 
 The DomeLight's procedural MDL texture contains a bright sun disc. In RTX, this creates a secondary directional shadow from the IBL, opposing the DistantLight shadow ("double shadow" artifact). To prevent this, **shadow casting is disabled** on the DomeLight via `ShadowAPI`:
@@ -22,7 +36,7 @@ over "DomeLight" (
     prepend apiSchemas = ["ShadowAPI"]
 )
 {
-    float inputs:intensity = 1.5
+    float inputs:intensity = 0.9
     bool inputs:shadow:enable = false
 }
 ```
@@ -31,9 +45,27 @@ over "DomeLight" (
 
 ### DomeLight intensity
 
-Default intensity is `1.5` (set in both `dynamic_sky_layer.usda` and `dynamic_environment.usda`). This was increased from `0.9` to compensate for Gothenburg's latitude (57.7°N), where winter sun elevation is very low (~9° at noon on the solstice), making scenes dim without sufficient ambient fill.
+Authored default: **`0.9`** in `dynamic_sky_layer.usda` (and the `dynamic_environment.usda` template).
 
-Weather presets in `sky_service.py` override the DomeLight intensity dynamically (e.g. `0.2` for darkStorm, `0.9` for clearSky). A minimum-intensity floor of `0.5` is enforced when no weather preset is active.
+Weather presets in `sky_service.py` override DomeLight intensity dynamically (e.g. `0.2` for darkStorm, `0.9` for clearSky). When no weather preset is in the `skyControlRequest` payload, a minimum floor of **`0.5`** is enforced (`MIN_DOME_INTENSITY`).
+
+### DistantLight intensity (outdoor sun)
+
+Authored default: **`2400`** in `dynamic_sky_layer.usda` (aligned with CU default weather).
+
+Canonical per-weather values live in `sky_service.py` → `WEATHER_PRESETS` → `"distant"` (CU “sun” maps to `partlyCloudy` → **2400**). Examples:
+
+| Preset | DistantLight `distant` |
+|--------|------------------------|
+| `clearSky` | 2600 |
+| `partlyCloudy` | 2400 |
+| `cloudy` | 2100 |
+| `overcast` | 1500 |
+| `darkStorm` | 500 |
+
+**Minimum floor:** `MIN_DISTANT_INTENSITY = 1800` when no weather preset is active — only raises intensity if the composed prim is *below* that value (guards against broken references loading at 0). **Must stay below tuned sunny presets**; an old floor of `3000` masked small reductions and made sun-intensity tweaks appear to do nothing.
+
+**Tuning workflow:** change `WEATHER_PRESETS["distant"]`, the authored value in `dynamic_sky_layer.usda`, and (for authoring parity) `dynamic_environment.usda`. Subtle cuts (~25%) may be invisible; use a large diagnostic step (e.g. `0` vs `4000`) to confirm the lever, then settle in the **~2000–2600** range for Gothenburg outdoor CU.
 
 ## DistantLight sun positioning (axis hierarchy)
 
@@ -61,10 +93,10 @@ The `180.0 - sha` offset aligns the DistantLight direction with the CumulusLight
 
 Default latitude: **57.7089** (Gothenburg, Sweden). Set in:
 - `dynamic_sky_layer.usda` → `AxisLatitude` `xformOp:rotateZYX` Z component and `SkyMaterial/Shader` `inputs:Latitude`
-- `dynamic_environment.usda` → same two locations
+- `dynamic_environment.usda` → same two locations (template only)
 - `sky_service.py` → `calculate_solar_angles` default parameter and `latitude` variable default
 
-All three must agree. Changing the city requires updating all three.
+Runtime and sublayer must agree. Update the template when changing city/latitude for authoring consistency.
 
 ## The MDL race condition
 
@@ -97,3 +129,7 @@ Lives in `younite.usd_viewer_stage_core_extension` → `extension.py` → `_fina
 ## When to re-trigger the cycle
 
 The cycle runs once during loading. It does **not** need repeating because `MakeVisible()` leaves a persistent `inherited` opinion. If you add a feature that creates new UsdLux light prims at runtime (not currently the case), those prims would need their own `MakeVisible()` call.
+
+## Related
+
+- See also: `topic-index.mdc`

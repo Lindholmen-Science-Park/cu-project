@@ -6,7 +6,14 @@ from ..core_services.world_conventions import (
     PLAYER_FIRST_PERSON_CAMERA_NAME,
     player_camera_path,
 )
-from ..core_services.usd_xform_helpers import read_authored_world_transform
+from ..core_services.geo_teleport_transform import snap_xform_view_position_to_walkable
+from ..core_services.usd_xform_helpers import (
+    read_authored_world_transform,
+    read_placement_world_transform,
+)
+
+# CMS runtime anchors from interactions_extension (session-layer only).
+_CMS_PLACEMENT_PREFIX = "/World/CmsPlacements/"
 
 
 _CCT_UNAVAILABLE = object()
@@ -309,7 +316,11 @@ class CameraService:
                 self._dispatch_xform_view_ready(xform_prim_path, ok=False)
                 return False
 
-            pose = read_authored_world_transform(stage, xform_prim)
+            if xform_prim_path.startswith(_CMS_PLACEMENT_PREFIX):
+                # Session placement rotateXYZ; icon spin is on ``rotateY:spin``.
+                pose = read_placement_world_transform(stage, xform_prim)
+            else:
+                pose = read_authored_world_transform(stage, xform_prim)
             if pose is None:
                 print(
                     f"[camera_service] enter_xform_view: cannot read authored pose for {xform_prim_path}"
@@ -317,6 +328,11 @@ class CameraService:
                 self._dispatch_xform_view_ready(xform_prim_path, ok=False)
                 return False
             (tx, ty, tz), yaw_deg = pose
+            # Markers are often authored above walkable height; lower only to the
+            # floor nearest the marker (not outdoor geo / street-grade snap).
+            tx, ty, tz = snap_xform_view_position_to_walkable(
+                float(tx), float(ty), float(tz), quiet=True
+            )
 
             # Capture before teleporting. Don't overwrite — a second
             # enter while active must still restore to the *original*

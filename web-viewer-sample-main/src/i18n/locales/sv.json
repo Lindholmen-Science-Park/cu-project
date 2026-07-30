@@ -4,6 +4,10 @@
     "skipToContent": "Hoppa till huvudinnehåll",
     "mainLandmark": "Huvudvy"
   },
+  "mapMarkers": {
+    "avatarCluster": "{{count}} avatarer",
+    "placingPin": "Placerar n\u00e5l\u2026"
+  },
   "common": {
     "back": "Tillbaka",
     "close": "Stäng",
@@ -14,22 +18,37 @@
     "off": "AV",
     "on": "PÅ",
     "listen": "Lyssna",
-    "stopListening": "Sluta lyssna"
+    "stopListening": "Sluta lyssna",
+    "mediaSeekPosition": "{{current}} av {{total}}",
+    "labelInName": "{{visible}}, {{name}}"
   },
   "onboarding": {
     "ariaLabel": "Välkomstintroduktion",
-    "slidesAriaLabel": "Introduktionsbilder",
-    "slide": "Bild {{number}}",
     "welcomeHeading": "Välkommen till AccessCity\nGöteborg!",
-    "welcomeBody": "Utforska staden digitalt. Gå runt, prata med virtuella medborgare och få den vägledning du behöver för ett smidigt verkligt besök.",
     "selectLanguage": "Välj ditt språk",
-    "allSet": "Nu är du redo!",
-    "startExploring": "Börja utforska"
+    "letsStartExploring": "Börja utforska",
+    "languagePrompt": "Vilket språk föredrar du?",
+    "howDoINavigate": "Hur navigerar jag?",
+    "takeWelcomeTour": "Ta en välkomsttur",
+    "takeWelcomeTourComingSoon": "Ta en välkomsttur, kommer snart",
+    "sagaWelcomeAriaLabel": "Välkomstval med Saga",
+    "sagaWelcomeCtaGroup": "Snabb onboarding",
+    "sagaGreeting": "Välkommen till Scandinavium. Klicka på mig om du behöver hjälp!",
+    "navTour": {
+      "ariaLabel": "Handledning i navigering",
+      "close": "Stäng handledning",
+      "loading": "Laddar…",
+      "restoringView": "Återgår…",
+      "stepLook": "Håll och dra för att se dig omkring.",
+      "stepMove": "Tryck var som helst på golvet för att gå dit.",
+      "stepInteract": "Du kan interagera med alla objekt med en gul pil. Klicka bara på den.",
+      "moveHotspotLabel": "Tryck för att gå hit"
+    }
   },
   "settings": {
     "title": "Inställningar",
     "backToQuickActions": "Tillbaka till snabbåtgärder",
-    "backToControlsMenu": "Tillbaka till kontrollmenyn. Utforska, Inställningar och Utvecklarläge.",
+    "backToControlsMenu": "Tillbaka till kontrollmenyn. Utforska, Inställningar med mera.",
     "global": "Globalt",
     "themeAppearance": "Temaval",
     "dark": "Mörkt",
@@ -39,6 +58,40 @@
     "tabGeneral": "Allmänt",
     "tabPreferences": "Preferenser",
     "tabWorld3d": "3D-värld",
+    "sectionNav": "Inställningsavsnitt",
+    "aiChat": "AI-chatt",
+    "deleteChatHistory": "Radera chatthistorik",
+    "export": {
+      "open": "Exportera inställningar",
+      "title": "Exportera inställningar",
+      "description": "Exportera dina inställningar och bokmärken till en annan enhet.",
+      "includeBookmarks": "Inkludera bokmärken",
+      "includeBookmarksHint": "{{count}} sparade platser ingår, med förhandsbilder när de finns.",
+      "includeBookmarksEmpty": "Inga bokmärken sparade ännu. Spara platser från kartan för att kunna dela dem.",
+      "linkExpireLabel": "Länken går ut efter",
+      "expiry24h": "24 timmar",
+      "expiry7d": "7 dagar",
+      "expiry30d": "30 dagar",
+      "shareVia": "Dela via…",
+      "shareSms": "SMS",
+      "shareEmail": "E-post",
+      "shareWhatsapp": "WhatsApp",
+      "shareMessenger": "Messenger",
+      "copyLink": "Kopiera länk",
+      "copied": "Länk kopierad",
+      "copyFailed": "Kunde inte kopiera länken",
+      "shareCreating": "Skapar delningslänk…",
+      "shareFailed": "Kunde inte skapa delningslänk. Försök igen.",
+      "shareTitle": "Goteverse-inställningar",
+      "shareText": "Öppna den här länken för att använda mina Goteverse-inställningar:"
+    },
+    "import": {
+      "title": "Din länk innehåller data",
+      "description": "Vill du skriva över dina nuvarande data med den delade datan?",
+      "accept": "Ja, skriv över",
+      "decline": "Nej, behåll nuvarande data",
+      "bookmarksImportNote": "Länken kan innehålla sparade platser. Om du accepterar läggs de till eller uppdateras och dina egna bokmärken behålls. Om du behåller dina inställningar tas endast platser från länken bort som du inte hade sparat innan du öppnade den."
+    },
     "visualSettings": "Visuella inställningar",
     "audioSettings": "Ljudinställningar",
     "textSize": "Teckenstorlek",
@@ -82,13 +135,13 @@
     "timeOfDay1900": "19.00",
     "timeOfDay0000": "00.00",
     "display": "Visning",
-    "showSigns": "Visa skyltar",
     "exploringMode": "Utforskningsläge",
     "walking": "Till fots",
     "wheelchair": "Rullstol"
   },
   "controls": {
     "openControls": "Öppna kontroller",
+    "appChromeNav": "Verktygsfält för visning",
     "peopleGroups": "Personer / Grupper",
     "controls": "Kontroller",
     "quickActions": "Snabbåtgärder",
@@ -98,6 +151,15 @@
     "settingsTitle": "Inställningar",
     "settingsDescription": "Inställningar. Hitta inställningen som passar dig bäst.",
     "settingsSubtitle": "Hitta inställningen som passar dig bäst.",
+    "bookmarksTitle": "Bokmärken",
+    "bookmarksDescription": "Bokmärken. Spara dina favoritplatser.",
+    "bookmarksSubtitle": "Spara dina favoritplatser",
+    "overviewMenuTitle": "Översikt",
+    "overviewMenuDescription": "Översikt. Välj en plats och besök virtuellt.",
+    "overviewMenuSubtitle": "Välj en plats och besök virtuellt",
+    "venueMapTitle": "Anläggningskarta",
+    "venueMapDescription": "Anläggningskarta. Hitta bekvämligheter.",
+    "venueMapSubtitle": "Hitta bekvämligheter",
     "devMode": "Utvecklarläge",
     "devModeDescription": "Utvecklarläge. Verktyg och felsökning.",
     "toolsDebug": "Verktyg och felsökning",
@@ -144,6 +206,11 @@
     "toiletFilterNoMatch": "Inga toaletter matchar filtren.",
     "toiletEmpty": "Inga toaletter hittades. Beräknar\u2026",
     "toiletUnreachable": "Ingen väg till denna toalett.",
+    "poiRouteUnreachable": "Ingen gångväg kunde hittas till denna plats.",
+    "poiRouteErrorSuggestion": "Prova en annan plats, byt mellan gång och rullstol, eller välj en närmare entré.",
+    "quietRouteUnreachable": "Ingen gångväg kunde hittas till detta lugna område.",
+    "directionsRouteFailed": "Det gick inte att beräkna en väg för denna rutt.",
+    "directionsRouteErrorSuggestion": "Prova att byta start och mål, byt navigationsläge eller välj ett närmare mål.",
     "toiletSection": "Toalett sektion {{n}}",
     "toiletMinAway": "{{count}} min bort",
     "toiletSecAway": "{{count}} sek bort",
@@ -239,6 +306,12 @@
     "switchingOverview": "Byter till översikt\u2026",
     "goingToEntrance": "Går till arenans entré\u2026",
     "closeChat": "Stäng chatt",
+    "chatTourGuideTitle": "Virtuell reseguide",
+    "chatConfirm": "Bekräfta",
+    "chatCancel": "Avbryt",
+    "chatInputLabel": "Meddelande till reseledaren",
+    "chatInputPlaceholder": "Be mig visa dig runt\u2026 (Tryck Enter för att skicka)",
+    "chatTyping": "Reseledaren skriver",
     "viewOnly": "Endast visning",
     "resolutionAdjusting": "Justerar skärmupplösning\u2026",
     "resolutionSyncing": "Synkroniserar upplösning till {{width}}\u00d7{{height}}\u2026",
@@ -294,10 +367,15 @@
     "byFoot": "Till fots",
     "standard": "Standard",
     "wheelchair": "Rullstol",
+    "formInstructions": "Välj sektion, rad och plats i listorna, tryck sedan Hitta vägen.",
     "doesNotExist": "Plats {{id}} finns inte",
     "notAvailable": "Plats {{id}} är inte tillgänglig",
     "unreachable": "Plats {{id}} går inte att nå \u2014 ingen framkomlig väg hittades",
     "genericNotAvailable": "Platsen är inte tillgänglig",
+    "errorSuggestionNotFound": "Platsen kunde inte laddas i arenan. Välj en annan plats i listorna.",
+    "errorSuggestionNotAvailable": "Navigation till denna plats är inte tillgänglig just nu. Prova en annan plats eller byt mellan gång och rullstol.",
+    "errorSuggestionUnreachable": "Ingen gångväg hittades till platsen. Prova en annan plats, byt navigationsläge eller välj en närmare entré.",
+    "errorSuggestionGeneric": "Prova en annan plats eller ändra navigationsläge och tryck Hitta vägen igen.",
     "routeTo": "Rutt till plats {{id}}",
     "label": "Plats {{id}}",
     "sectionRowSeatLabel": "Sektion {{section}}, Rad {{row}}, Plats {{seat}}",
@@ -307,6 +385,7 @@
     "muteAudio": "Stäng av ljud för vägledning",
     "dismissArrival": "Stäng ankomstmeddelandet",
     "closeSeatRoute": "Stäng vägbeskrivning till platsen",
+    "navigationRoute": "Navigation längs gångrutt",
     "minutesLeft": "{{count}} min kvar",
     "secondsLeft": "{{count}} s kvar",
     "metersLeft": "{{count}} m kvar",
@@ -338,7 +417,13 @@
     "navApproachGeneric": "{{meters}} m kvar till målet"
   },
   "videobook": {
+    "bubbleLine1": "Titta på videoboken:",
+    "chapterMenuHint": "Välj ett kapitel från listan. Eller välj autoplay för att se hela videon.",
     "chaptersLabel": "Kapitel",
+    "openChapters": "Öppna kapitel",
+    "seek": "Sök i tidslinjen",
+    "previousChapter": "Föregående kapitel",
+    "nextChapter": "Nästa kapitel",
     "backToVideo": "Tillbaka till video",
     "backToVideoLabel": "Spelare",
     "autoplay": "Automatisk uppspelning",
@@ -369,16 +454,19 @@
     }
   },
   "interactions": {
-    "avatar_red": {
+    "avatar_saga": {
       "greeting": "Välkommen till Scandinavium\nHur kan jag hjälpa?",
       "quickAction_navigate_help": "Hur navigerar jag",
       "quickAction_horseshow_info": "Berätta om Gothenburg Horse Show"
     },
+    "avatar_oliv": {
+      "greeting": "Hej! Kul att se dig här."
+    },
+    "avatar_vera": {
+      "greeting": "Hej! Kul att se dig här."
+    },
     "icon_ipad": {
-      "greeting": "Titta i Videoboken",
-      "bubbleLine1": "Titta på videoboken:",
       "title": "Ankomst & Säkerhet",
-      "subtitle": "Välj ett kapitel från listan. Eller välj autoplay för att se hela videon.",
       "chapter_queues": "Köer",
       "chapter_what_can_i_bring": "Vad kan jag ta med?",
       "chapter_tickets": "Biljetter",
@@ -500,6 +588,7 @@
     }
   },
   "spatialSound": {
+    "seek": "Sök i tidslinjen",
     "label": "Rumsligt ljud",
     "settingsTitle": "Inställningar för rumsligt ljud",
     "listenButton": "Lyssna på rumsligt ljud: {{title}}",
@@ -521,6 +610,7 @@
     }
   },
   "video360": {
+    "seek": "Sök i tidslinjen",
     "label": "360°-VIDEO",
     "settingsTitle": "Inställningar för 360°-video",
     "watchButton": "Titta på 360°-video: {{title}}",
@@ -552,7 +642,13 @@
     "voiceInputToggle": "Växla röstinmatning",
     "openChat": "Öppna chatt",
     "openChatWithGuide": "Öppna chatt med guide",
-    "welcomeAvatar": "Välkomstavatar"
+    "welcomeAvatar": "Välkomstavatar",
+    "languageSwitchConfirm": "Självklart, är du säker på att du vill byta till {{language}}?",
+    "languageSwitchDone": "Nu kan vi prata svenska.",
+    "languageSwitchYes": "Ja",
+    "languageSwitchNo": "Nej",
+    "typing": "{{name}} skriver",
+    "messageFrom": "{{name}} sa: {{text}}"
   },
   "video": {
     "play": "Spela",
@@ -576,6 +672,63 @@
     "next": "Nästa bild",
     "goToSlide": "Gå till bild {{number}}"
   },
+  "venueMap": {
+    "filterBy": "Filtrera",
+    "floors": "Våningar",
+    "groundFloor": "BV",
+    "filterComingSoon": "Filter kommer snart",
+    "floorsComingSoon": "Våningsval kommer snart",
+    "loadingMarkers": "Laddar kartmarkörer…",
+    "markersEmpty": "Inga toaletter på kartan ännu — kontrollera att strömmen är ansluten.",
+    "markersError": "Kunde inte ladda kartmarkörer. Starta om strömmen och försök igen.",
+    "markersLoaded": "{{count}} bekvämligheter på kartan",
+    "pinAccessibleAria": "Tillgänglig toalett, {{name}}",
+    "pinAccessibleGeneric": "Tillgänglig toalett",
+    "pinUnisexAria": "Unisex-toalett, {{name}}",
+    "pinUnisexGeneric": "Unisex-toalett",
+    "playerLocationAria": "Din position på kartan"
+  },
+  "bookmarks": {
+    "bookmarkAria": "Spara som bokmärke",
+    "saveTitle": "Spara som bokmärke",
+    "nameLabel": "Namnge ditt bokmärke",
+    "saveAction": "Spara ditt bokmärke",
+    "savedTitle": "Bokmärke sparat",
+    "saveError": "Kunde inte spara bokmärket. Kontrollera lagringsinställningar och försök igen.",
+    "saveErrorNoLocation": "Kunde inte hitta platsen. Vänta tills strömmen har laddats klart och försök igen.",
+    "saveErrorStream": "Strömmen är inte ansluten. Vänta tills världen har laddats och försök igen.",
+    "saveSaving": "Sparar…",
+    "unnamed": "Sparad plats",
+    "panelTitle": "Bokmärken",
+    "emptyTitle": "Du har inga bokmärken än",
+    "emptyBody": "Börja utforska och spara dina favoritplatser inför nästa besök!",
+    "startExploring": "Börja utforska",
+    "cardAria": "{{name}}, {{location}}",
+    "getDirections": "Vägbeskrivning",
+    "teleportThere": "Teleportera hit",
+    "detailEditAria": "Redigera bokmärke",
+    "detailCloseAria": "Stäng bokmärkesdetaljer",
+    "editTitle": "Redigera bokmärke",
+    "renameLabel": "Byt namn på bokmärket",
+    "renameRequired": "Ange ett namn för bokmärket.",
+    "saveChanges": "Spara ändringar",
+    "deleteBookmark": "Ta bort bokmärke",
+    "exportLabel": "Exportera bokmärken",
+    "export": {
+      "title": "Exportera bokmärken",
+      "description": "Exportera dina bokmärken och inställningar till en annan enhet.",
+      "includeSettings": "Inkludera inställningar",
+      "includeSettingsHint": "Inkluderar språk, utseende, ljud och 3D-världspreferenser.",
+      "shareTitle": "Goteverse-bokmärken",
+      "shareText": "Öppna länken för att importera mina Goteverse-bokmärken:"
+    },
+    "reorderAction": "Ordna om bokmärken",
+    "reorderExitAria": "Avsluta omordningsläge",
+    "reorderDragHandleAria": "Dra för att ordna om {{name}}",
+    "reorderMoveEarlier": "Flytta bokmärke tidigare i listan",
+    "reorderMoveLater": "Flytta bokmärke senare i listan",
+    "reorderMoved": "{{name}}, position {{position}} av {{total}}"
+  },
   "coin": {
     "elevatorUse": "Använd hiss",
     "elevatorRiding": "Tar hissen…"
@@ -589,5 +742,14 @@
     "elevatorSectionR": "Hiss sektion R",
     "sectionR.floor1": "Sektion R — Våning 1",
     "sectionR.floor2": "Sektion R — Våning 2"
+  },
+  "accessibleStreamPointer": {
+    "ariaLabel": "Tangentbordspekare på strömmen",
+    "instructions": "Piltangenter flyttar markören. Enter eller mellanslag aktiverar ett klick. Håll Ctrl eller tryck L för tittläge, använd sedan piltangenterna för att vrida kameran.",
+    "hintCursorMode": "Pilar: flytta markör · Enter/mellanslag: klicka · Ctrl eller L: tittläge",
+    "hintLookMode": "Tittläge — pilar vrider kameran · L för att avsluta tittläge",
+    "enabled": "Tangentbordspekare aktiv",
+    "lookModeOn": "Tittläge på",
+    "pickSent": "Klick skickat"
   }
 }

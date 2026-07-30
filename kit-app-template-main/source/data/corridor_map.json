@@ -1,0 +1,688 @@
+{
+  "version": 1,
+  "generated_at": "2026-05-25T13:05:39Z",
+  "graph": {
+    "ring": {
+      "order": [
+        "nav_waypoint_R",
+        "nav_waypoint_RT",
+        "nav_waypoint_T",
+        "nav_waypoint_U",
+        "nav_waypoint_UA",
+        "nav_waypoint_A",
+        "nav_waypoint_AB",
+        "nav_waypoint_B",
+        "nav_waypoint_BC",
+        "nav_waypoint_C",
+        "nav_waypoint_CD",
+        "nav_waypoint_D",
+        "nav_waypoint_DG",
+        "nav_waypoint_G",
+        "nav_waypoint_GJ",
+        "nav_waypoint_J",
+        "nav_waypoint_JK",
+        "nav_waypoint_K",
+        "nav_waypoint_KL",
+        "nav_waypoint_L",
+        "nav_waypoint_LM",
+        "nav_waypoint_M",
+        "nav_waypoint_MN",
+        "nav_waypoint_N",
+        "nav_waypoint_NO",
+        "nav_waypoint_O",
+        "nav_waypoint_OR"
+      ],
+      "sections": {
+        "A": {
+          "waypoint": "nav_waypoint_A",
+          "ring_index": 5
+        },
+        "B": {
+          "waypoint": "nav_waypoint_B",
+          "ring_index": 7
+        },
+        "C": {
+          "waypoint": "nav_waypoint_C",
+          "ring_index": 9
+        },
+        "D": {
+          "waypoint": "nav_waypoint_D",
+          "ring_index": 11
+        },
+        "G": {
+          "waypoint": "nav_waypoint_G",
+          "ring_index": 13
+        },
+        "J": {
+          "waypoint": "nav_waypoint_J",
+          "ring_index": 15
+        },
+        "K": {
+          "waypoint": "nav_waypoint_K",
+          "ring_index": 17
+        },
+        "L": {
+          "waypoint": "nav_waypoint_L",
+          "ring_index": 19
+        },
+        "M": {
+          "waypoint": "nav_waypoint_M",
+          "ring_index": 21
+        },
+        "N": {
+          "waypoint": "nav_waypoint_N",
+          "ring_index": 23
+        },
+        "O": {
+          "waypoint": "nav_waypoint_O",
+          "ring_index": 25
+        },
+        "R": {
+          "waypoint": "nav_waypoint_R",
+          "ring_index": 0
+        },
+        "T": {
+          "waypoint": "nav_waypoint_T",
+          "ring_index": 2
+        },
+        "U": {
+          "waypoint": "nav_waypoint_U",
+          "ring_index": 3
+        }
+      }
+    },
+    "entrances": [
+      {
+        "waypoint": "nav_waypoint_entrance_01",
+        "section": "U",
+        "ring_index": 4,
+        "ring_waypoint": "nav_waypoint_UA",
+        "section_waypoint": "nav_waypoint_U"
+      },
+      {
+        "waypoint": "nav_waypoint_entrance_02",
+        "section": "U",
+        "ring_index": 4,
+        "ring_waypoint": "nav_waypoint_UA",
+        "section_waypoint": "nav_waypoint_U"
+      },
+      {
+        "waypoint": "nav_waypoint_entrance_03",
+        "section": "U",
+        "ring_index": 4,
+        "ring_waypoint": "nav_waypoint_UA",
+        "section_waypoint": "nav_waypoint_U"
+      }
+    ],
+    "branches": {
+      "E": {
+        "chain": [
+          "nav_waypoint_DEF",
+          "nav_waypoint_DEF_2",
+          "nav_waypoint_DE_1",
+          "nav_waypoint_E"
+        ],
+        "stair_base": "nav_waypoint_DEF",
+        "section": "D",
+        "ring_index": 11,
+        "ring_waypoint": "nav_waypoint_D",
+        "section_waypoint": "nav_waypoint_D"
+      },
+      "F": {
+        "chain": [
+          "nav_waypoint_DEF",
+          "nav_waypoint_DEF_2",
+          "nav_waypoint_DF_1",
+          "nav_waypoint_F"
+        ],
+        "stair_base": "nav_waypoint_DEF",
+        "section": "D",
+        "ring_index": 11,
+        "ring_waypoint": "nav_waypoint_D",
+        "section_waypoint": "nav_waypoint_D"
+      },
+      "H": {
+        "chain": [
+          "nav_waypoint_GH",
+          "nav_waypoint_GH_2",
+          "nav_waypoint_GH_3",
+          "nav_waypoint_H"
+        ],
+        "stair_base": "nav_waypoint_GH",
+        "section": "G",
+        "ring_index": 13,
+        "ring_waypoint": "nav_waypoint_G",
+        "section_waypoint": "nav_waypoint_G"
+      },
+      "P": {
+        "chain": [
+          "nav_waypoint_OP",
+          "nav_waypoint_OP_2",
+          "nav_waypoint_OP_3",
+          "nav_waypoint_P"
+        ],
+        "stair_base": "nav_waypoint_OP",
+        "section": "O",
+        "ring_index": 25,
+        "ring_waypoint": "nav_waypoint_O",
+        "section_waypoint": "nav_waypoint_O"
+      },
+      "S": {
+        "chain": [
+          "nav_waypoint_RS",
+          "nav_waypoint_RS_2",
+          "nav_waypoint_RS_3",
+          "nav_waypoint_S"
+        ],
+        "stair_base": "nav_waypoint_RS",
+        "section": "R",
+        "ring_index": 0,
+        "ring_waypoint": "nav_waypoint_R",
+        "section_waypoint": "nav_waypoint_R"
+      }
+    },
+    "transfers": [
+      {
+        "group_id": "elevator_1",
+        "type": "elevator",
+        "concourse_node": "floor_1",
+        "nodes": [
+          "floor_0",
+          "floor_1",
+          "floor_2",
+          "floor_3"
+        ],
+        "section": "A",
+        "ring_index": 5,
+        "ring_waypoint": "nav_waypoint_A",
+        "section_waypoint": "nav_waypoint_A"
+      },
+      {
+        "group_id": "elevator_2",
+        "type": "elevator",
+        "concourse_node": "floor_1",
+        "nodes": [
+          "floor_1",
+          "floor_2"
+        ],
+        "section": "R",
+        "ring_index": 1,
+        "ring_waypoint": "nav_waypoint_RT",
+        "section_waypoint": "nav_waypoint_R"
+      }
+    ]
+  },
+  "pois": {
+    "restroom_01": {
+      "type": "restroom",
+      "zone": "main_concourse",
+      "section": "B",
+      "ring_index": 7,
+      "ring_waypoint": "nav_waypoint_B",
+      "section_waypoint": "nav_waypoint_B"
+    },
+    "restroom_02": {
+      "type": "restroom",
+      "zone": "main_concourse",
+      "section": "U",
+      "ring_index": 3,
+      "ring_waypoint": "nav_waypoint_U",
+      "section_waypoint": "nav_waypoint_U"
+    },
+    "restroom_03": {
+      "type": "restroom",
+      "zone": "main_concourse",
+      "section": "C",
+      "ring_index": 9,
+      "ring_waypoint": "nav_waypoint_C",
+      "section_waypoint": "nav_waypoint_C"
+    },
+    "restroom_05": {
+      "type": "restroom",
+      "zone": "main_concourse",
+      "section": "R",
+      "ring_index": 0,
+      "ring_waypoint": "nav_waypoint_R",
+      "section_waypoint": "nav_waypoint_R"
+    },
+    "restroom_06": {
+      "type": "restroom",
+      "zone": "main_concourse",
+      "section": "O",
+      "ring_index": 26,
+      "ring_waypoint": "nav_waypoint_OR",
+      "section_waypoint": "nav_waypoint_O"
+    },
+    "restroom_07": {
+      "type": "restroom",
+      "zone": "main_concourse",
+      "section": "N",
+      "ring_index": 23,
+      "ring_waypoint": "nav_waypoint_N",
+      "section_waypoint": "nav_waypoint_N"
+    },
+    "restroom_08": {
+      "type": "restroom",
+      "zone": "main_concourse",
+      "section": "G",
+      "ring_index": 13,
+      "ring_waypoint": "nav_waypoint_G",
+      "section_waypoint": "nav_waypoint_G"
+    },
+    "restroom_09": {
+      "type": "restroom",
+      "zone": "main_concourse",
+      "section": "D",
+      "ring_index": 12,
+      "ring_waypoint": "nav_waypoint_DG",
+      "section_waypoint": "nav_waypoint_D"
+    },
+    "restroom_10": {
+      "type": "restroom",
+      "zone": "main_concourse",
+      "section": "T",
+      "ring_index": 2,
+      "ring_waypoint": "nav_waypoint_T",
+      "section_waypoint": "nav_waypoint_T"
+    },
+    "restroom_11": {
+      "type": "restroom",
+      "zone": "main_concourse",
+      "section": "D",
+      "ring_index": 11,
+      "ring_waypoint": "nav_waypoint_D",
+      "section_waypoint": "nav_waypoint_D"
+    },
+    "restroom_12": {
+      "type": "restroom",
+      "zone": "main_concourse",
+      "section": "D",
+      "ring_index": 11,
+      "ring_waypoint": "nav_waypoint_D",
+      "section_waypoint": "nav_waypoint_D"
+    },
+    "restroom_13": {
+      "type": "restroom",
+      "zone": "below_concourse",
+      "section": "U",
+      "ring_index": 4,
+      "ring_waypoint": "nav_waypoint_UA",
+      "section_waypoint": "nav_waypoint_U"
+    },
+    "restroom_14": {
+      "type": "restroom",
+      "zone": "main_concourse",
+      "section": "J",
+      "ring_index": 16,
+      "ring_waypoint": "nav_waypoint_JK",
+      "section_waypoint": "nav_waypoint_J"
+    },
+    "restroom_15": {
+      "type": "restroom",
+      "zone": "main_concourse",
+      "section": "M",
+      "ring_index": 21,
+      "ring_waypoint": "nav_waypoint_M",
+      "section_waypoint": "nav_waypoint_M"
+    },
+    "quiet_zone_01": {
+      "type": "quiet_zone",
+      "zone": "main_concourse",
+      "section": "G",
+      "ring_index": 13,
+      "ring_waypoint": "nav_waypoint_G",
+      "section_waypoint": "nav_waypoint_G"
+    },
+    "quiet_zone_02": {
+      "type": "quiet_zone",
+      "zone": "main_concourse",
+      "section": "O",
+      "ring_index": 25,
+      "ring_waypoint": "nav_waypoint_O",
+      "section_waypoint": "nav_waypoint_O"
+    },
+    "quiet_zone_03": {
+      "type": "quiet_zone",
+      "zone": "below_concourse",
+      "section": "A",
+      "ring_index": 4,
+      "ring_waypoint": "nav_waypoint_UA",
+      "section_waypoint": "nav_waypoint_A"
+    },
+    "exit_point_01": {
+      "type": "exit",
+      "zone": "main_concourse",
+      "section": "C",
+      "ring_index": 10,
+      "ring_waypoint": "nav_waypoint_CD",
+      "section_waypoint": "nav_waypoint_C"
+    },
+    "exit_point_02": {
+      "type": "exit",
+      "zone": "main_concourse",
+      "section": "D",
+      "ring_index": 10,
+      "ring_waypoint": "nav_waypoint_CD",
+      "section_waypoint": "nav_waypoint_D"
+    },
+    "exit_point_03": {
+      "type": "exit",
+      "zone": "main_concourse",
+      "section": "D",
+      "ring_index": 11,
+      "ring_waypoint": "nav_waypoint_D",
+      "section_waypoint": "nav_waypoint_D"
+    },
+    "exit_point_04": {
+      "type": "exit",
+      "zone": "main_concourse",
+      "section": "J",
+      "ring_index": 15,
+      "ring_waypoint": "nav_waypoint_J",
+      "section_waypoint": "nav_waypoint_J"
+    },
+    "exit_point_05": {
+      "type": "exit",
+      "zone": "main_concourse",
+      "section": "M",
+      "ring_index": 21,
+      "ring_waypoint": "nav_waypoint_M",
+      "section_waypoint": "nav_waypoint_M"
+    },
+    "exit_point_06": {
+      "type": "exit",
+      "zone": "main_concourse",
+      "section": "N",
+      "ring_index": 23,
+      "ring_waypoint": "nav_waypoint_N",
+      "section_waypoint": "nav_waypoint_N"
+    },
+    "exit_point_07": {
+      "type": "exit",
+      "zone": "main_concourse",
+      "section": "N",
+      "ring_index": 24,
+      "ring_waypoint": "nav_waypoint_NO",
+      "section_waypoint": "nav_waypoint_N"
+    },
+    "exit_point_08": {
+      "type": "exit",
+      "zone": "main_concourse",
+      "section": "O",
+      "ring_index": 24,
+      "ring_waypoint": "nav_waypoint_NO",
+      "section_waypoint": "nav_waypoint_O"
+    },
+    "exit_point_09": {
+      "type": "exit",
+      "zone": "main_concourse",
+      "section": "T",
+      "ring_index": 2,
+      "ring_waypoint": "nav_waypoint_T",
+      "section_waypoint": "nav_waypoint_T"
+    },
+    "exit_point_10": {
+      "type": "exit",
+      "zone": "main_concourse",
+      "section": "U",
+      "ring_index": 4,
+      "ring_waypoint": "nav_waypoint_UA",
+      "section_waypoint": "nav_waypoint_U"
+    },
+    "exit_point_11": {
+      "type": "exit",
+      "zone": "main_concourse",
+      "section": "G",
+      "ring_index": 12,
+      "ring_waypoint": "nav_waypoint_DG",
+      "section_waypoint": "nav_waypoint_G"
+    },
+    "exit_point_12": {
+      "type": "exit",
+      "zone": "main_concourse",
+      "section": "K",
+      "ring_index": 17,
+      "ring_waypoint": "nav_waypoint_K",
+      "section_waypoint": "nav_waypoint_K"
+    },
+    "kiosk_01": {
+      "type": "kiosk",
+      "zone": "main_concourse",
+      "section": "A",
+      "ring_index": 4,
+      "ring_waypoint": "nav_waypoint_UA",
+      "section_waypoint": "nav_waypoint_A"
+    },
+    "kiosk_02": {
+      "type": "kiosk",
+      "zone": "main_concourse",
+      "section": "R",
+      "ring_index": 1,
+      "ring_waypoint": "nav_waypoint_RT",
+      "section_waypoint": "nav_waypoint_R"
+    },
+    "kiosk_03": {
+      "type": "kiosk",
+      "zone": "main_concourse",
+      "section": "N",
+      "ring_index": 24,
+      "ring_waypoint": "nav_waypoint_NO",
+      "section_waypoint": "nav_waypoint_N"
+    },
+    "kiosk_04": {
+      "type": "kiosk",
+      "zone": "main_concourse",
+      "section": "C",
+      "ring_index": 10,
+      "ring_waypoint": "nav_waypoint_CD",
+      "section_waypoint": "nav_waypoint_C"
+    },
+    "kiosk_05": {
+      "type": "kiosk",
+      "zone": "main_concourse",
+      "section": "G",
+      "ring_index": 14,
+      "ring_waypoint": "nav_waypoint_GJ",
+      "section_waypoint": "nav_waypoint_G"
+    },
+    "kiosk_06": {
+      "type": "kiosk",
+      "zone": "main_concourse",
+      "section": "A",
+      "ring_index": 6,
+      "ring_waypoint": "nav_waypoint_AB",
+      "section_waypoint": "nav_waypoint_A"
+    },
+    "ticket_office_01": {
+      "type": "ticket_office",
+      "zone": "main_concourse",
+      "section": "U",
+      "ring_index": 3,
+      "ring_waypoint": "nav_waypoint_U",
+      "section_waypoint": "nav_waypoint_U"
+    },
+    "elevator_01": {
+      "type": "elevator",
+      "zone": "main_concourse",
+      "section": "A",
+      "ring_index": 5,
+      "ring_waypoint": "nav_waypoint_A",
+      "section_waypoint": "nav_waypoint_A"
+    },
+    "elevator_01_floor0": {
+      "type": "elevator",
+      "zone": "below_concourse",
+      "section": "A",
+      "ring_index": 5,
+      "ring_waypoint": "nav_waypoint_A",
+      "section_waypoint": "nav_waypoint_A"
+    },
+    "elevator_01_floor2": {
+      "type": "elevator",
+      "zone": "upper_bowl_branch",
+      "section": "A",
+      "ring_index": 5,
+      "ring_waypoint": "nav_waypoint_A",
+      "section_waypoint": "nav_waypoint_A"
+    },
+    "elevator_01_floor3": {
+      "type": "elevator",
+      "zone": "upper_bowl_branch",
+      "section": "A",
+      "ring_index": 5,
+      "ring_waypoint": "nav_waypoint_A",
+      "section_waypoint": "nav_waypoint_A"
+    },
+    "elevator_02": {
+      "type": "elevator",
+      "zone": "main_concourse",
+      "section": "R",
+      "ring_index": 1,
+      "ring_waypoint": "nav_waypoint_RT",
+      "section_waypoint": "nav_waypoint_R"
+    },
+    "elevator_02_floor2": {
+      "type": "elevator",
+      "zone": "upper_bowl_branch",
+      "section": "R",
+      "ring_index": 1,
+      "ring_waypoint": "nav_waypoint_RT",
+      "section_waypoint": "nav_waypoint_R"
+    }
+  },
+  "by_section": {
+    "B": {
+      "restroom": [
+        "restroom_01"
+      ]
+    },
+    "U": {
+      "restroom": [
+        "restroom_02",
+        "restroom_13"
+      ],
+      "exit": [
+        "exit_point_10"
+      ],
+      "ticket_office": [
+        "ticket_office_01"
+      ]
+    },
+    "C": {
+      "restroom": [
+        "restroom_03"
+      ],
+      "exit": [
+        "exit_point_01"
+      ],
+      "kiosk": [
+        "kiosk_04"
+      ]
+    },
+    "R": {
+      "restroom": [
+        "restroom_05"
+      ],
+      "kiosk": [
+        "kiosk_02"
+      ],
+      "elevator": [
+        "elevator_02",
+        "elevator_02_floor2"
+      ]
+    },
+    "O": {
+      "restroom": [
+        "restroom_06"
+      ],
+      "quiet_zone": [
+        "quiet_zone_02"
+      ],
+      "exit": [
+        "exit_point_08"
+      ]
+    },
+    "N": {
+      "restroom": [
+        "restroom_07"
+      ],
+      "exit": [
+        "exit_point_06",
+        "exit_point_07"
+      ],
+      "kiosk": [
+        "kiosk_03"
+      ]
+    },
+    "G": {
+      "restroom": [
+        "restroom_08"
+      ],
+      "quiet_zone": [
+        "quiet_zone_01"
+      ],
+      "exit": [
+        "exit_point_11"
+      ],
+      "kiosk": [
+        "kiosk_05"
+      ]
+    },
+    "D": {
+      "restroom": [
+        "restroom_09",
+        "restroom_11",
+        "restroom_12"
+      ],
+      "exit": [
+        "exit_point_02",
+        "exit_point_03"
+      ]
+    },
+    "T": {
+      "restroom": [
+        "restroom_10"
+      ],
+      "exit": [
+        "exit_point_09"
+      ]
+    },
+    "J": {
+      "restroom": [
+        "restroom_14"
+      ],
+      "exit": [
+        "exit_point_04"
+      ]
+    },
+    "M": {
+      "restroom": [
+        "restroom_15"
+      ],
+      "exit": [
+        "exit_point_05"
+      ]
+    },
+    "A": {
+      "quiet_zone": [
+        "quiet_zone_03"
+      ],
+      "kiosk": [
+        "kiosk_01",
+        "kiosk_06"
+      ],
+      "elevator": [
+        "elevator_01",
+        "elevator_01_floor0",
+        "elevator_01_floor2",
+        "elevator_01_floor3"
+      ]
+    },
+    "K": {
+      "exit": [
+        "exit_point_12"
+      ]
+    }
+  },
+  "missing_positions": []
+}

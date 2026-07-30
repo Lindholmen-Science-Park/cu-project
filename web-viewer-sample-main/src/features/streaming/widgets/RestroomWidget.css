@@ -556,6 +556,14 @@ img.cu-restroom-widget__filter-type-icon {
     font-weight: 600;
 }
 
+.cu-restroom-widget__route-error {
+    margin: 0 16px 8px;
+}
+
+.cu-restroom-widget__route-error--sheet {
+    margin: 0 0 12px;
+}
+
 /* Tap outside to close — no dim overlay (sheet is the focus) */
 .cu-restroom-widget__sheet-backdrop {
     position: absolute;
@@ -808,4 +816,16 @@ img.cu-restroom-widget__filter-type-icon {
     flex-shrink: 0;
     max-width: 52%;
     text-align: right;
+}
+
+/* Inline POI sheets above venue map / bookmarks (z-index above vm-panel-frost 10052). */
+.cu-poi-sheet-host {
+    background: transparent;
+    z-index: 10055;
+    pointer-events: none;
+}
+
+.cu-poi-sheet-host .cu-restroom-widget__sheet,
+.cu-poi-sheet-host .cu-restroom-widget__sheet-backdrop {
+    pointer-events: auto;
 }

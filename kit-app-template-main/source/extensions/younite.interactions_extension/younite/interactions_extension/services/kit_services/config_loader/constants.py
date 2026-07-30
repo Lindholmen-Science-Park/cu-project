@@ -1,13 +1,17 @@
-"""Constants for ``interactions.json`` parsing and iconGroup media indexing."""
+"""Constants for ``engine.json`` parsing and iconGroup media indexing."""
 
 # Kit-only npcConfig keys (paths / collider / spawn tuning) — stripped from web payloads.
 NPC_KIT_ONLY_KEYS = frozenset({
     "avatarAsset",
+    "avatarPayloadMount",
     "collider",
     "npcSpawnMeters",
     "spawnPointPrimName",
     "skipNpcSpawn",
     "npcSpawnForwardLocalZ",
+    "npcSpawnFixedWorldFacing",
+    "facePlayerYawOffsetDeg",
+    "avatarMountRotateYDeg",
 })
 
 # Extensions recognised when indexing iconGroup media folders.

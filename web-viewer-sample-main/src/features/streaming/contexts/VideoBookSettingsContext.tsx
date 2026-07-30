@@ -1,40 +1,32 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { CaptionSizeIndex, PlaybackSpeedIndex } from '../../cu/videobook/videoBookSettings';
 import {
-    DEFAULT_CAPTION_SIZE_INDEX,
-    DEFAULT_PLAYBACK_SPEED_INDEX,
-    type CaptionSizeIndex,
-    type PlaybackSpeedIndex,
-} from '../../cu/videobook/videoBookSettings';
+    readUserPrefs,
+    USER_PREFS_CHANGED_EVENT,
+    writeUserPrefs,
+} from '../../../services/userPrefs/userPrefsStorage';
+
+type PersistedMediaPrefsPatch = {
+    captionSizeIndex?: CaptionSizeIndex;
+    playbackSpeedIndex?: PlaybackSpeedIndex;
+    mediaMuted?: boolean;
+    mediaCaptionsOn?: boolean;
+    videobookAutoplayEnabled?: boolean;
+};
 
 /**
- * Session-scoped Video Book user preferences.
+ * Video Book / 360° / spatial-sound media preferences.
  *
- * State lives in the streaming context tree (mounted once in `StreamOnlyWindow.tsx`,
- * alongside the other media-overlay contexts) so the player and the settings panel share
- * the same values across view transitions, panel re-mounts, and even videobook
- * close/reopen cycles within the same browser session. Refreshing the page resets to the
- * defaults — no localStorage / cookies involved.
- *
- * Field-by-field intent:
- *   - `captionSizeIndex` — small / default / large caption font; bound to the captions
- *     slider in `VideoBookSettingsPanel` and to the `data-caption-size` attribute on the
- *     custom captions strip in `VideoBookPlayer`.
- *   - `autoplayEnabled` — mirror of the player's "play continuously through every chapter
- *     dot" mode (`fullVideoMode`). Overlay entry-points write it (icon / splash / menu
- *     "Autoplay" → true; chapter-row click → false); the settings-panel PillSwitch reads
- *     and writes it so the user can flip the mode mid-playback (replacing the in-player
- *     Autoplay button that used to sit next to mute).
- *   - `muted` — mirror of the in-player mute button so the volume preference survives
- *     closing & reopening the videobook within the same session.
- *   - `captionsOn` — mirror of the in-player CC button (same survival semantics).
- *   - `playbackSpeedIndex` — slow / normal / fast multiplier picked in the settings panel;
- *     applied to `HTMLVideoElement.playbackRate` by the player.
+ * Caption size, playback speed, mute, captions-on, and videobook chapter autoplay
+ * persist in `goteverse.cu.userPrefs.v1`. 360° / spatial sound ignore autoplay and
+ * always start after intro swipe.
  */
 export interface VideoBookSettingsContextType {
     captionSizeIndex: CaptionSizeIndex;
     setCaptionSizeIndex: (next: CaptionSizeIndex) => void;
     autoplayEnabled: boolean;
-    setAutoplayEnabled: (next: boolean) => void;
+    /** Session override; pass `persist: true` from the settings panel to save the preference. */
+    setAutoplayEnabled: (next: boolean, persist?: boolean) => void;
     muted: boolean;
     setMuted: (next: boolean) => void;
     captionsOn: boolean;
@@ -47,36 +39,84 @@ const VideoBookSettingsContext = createContext<VideoBookSettingsContextType | nu
 
 export function VideoBookSettingsProvider({ children }: { children: React.ReactNode }) {
     const [captionSizeIndex, setCaptionSizeIndexState] = useState<CaptionSizeIndex>(
-        DEFAULT_CAPTION_SIZE_INDEX,
+        () => readUserPrefs().captionSizeIndex,
     );
-    /* Default ON to match the historic "splash → autoplay" first-open path. */
-    const [autoplayEnabled, setAutoplayEnabledState] = useState<boolean>(true);
-    /* Mute / captions default off so the very first open behaves like the legacy player. */
-    const [muted, setMutedState] = useState<boolean>(false);
-    const [captionsOn, setCaptionsOnState] = useState<boolean>(false);
+    const [autoplayEnabled, setAutoplayEnabledState] = useState<boolean>(
+        () => readUserPrefs().videobookAutoplayEnabled,
+    );
+    const [muted, setMutedState] = useState<boolean>(() => readUserPrefs().mediaMuted);
+    const [captionsOn, setCaptionsOnState] = useState<boolean>(() => readUserPrefs().mediaCaptionsOn);
     const [playbackSpeedIndex, setPlaybackSpeedIndexState] = useState<PlaybackSpeedIndex>(
-        DEFAULT_PLAYBACK_SPEED_INDEX,
+        () => readUserPrefs().playbackSpeedIndex,
     );
 
-    const setCaptionSizeIndex = useCallback((next: CaptionSizeIndex) => {
-        setCaptionSizeIndexState(next);
+    const persistMediaPrefs = useCallback((patch: PersistedMediaPrefsPatch) => {
+        const current = readUserPrefs();
+        writeUserPrefs({
+            ...current,
+            ...patch,
+        });
+        try {
+            window.dispatchEvent(new CustomEvent(USER_PREFS_CHANGED_EVENT));
+        } catch {
+            /* ignore */
+        }
     }, []);
 
-    const setAutoplayEnabled = useCallback((next: boolean) => {
-        setAutoplayEnabledState(next);
+    useEffect(() => {
+        const onExternalChange = () => {
+            const stored = readUserPrefs();
+            setCaptionSizeIndexState(stored.captionSizeIndex);
+            setPlaybackSpeedIndexState(stored.playbackSpeedIndex);
+            setMutedState(stored.mediaMuted);
+            setCaptionsOnState(stored.mediaCaptionsOn);
+            setAutoplayEnabledState(stored.videobookAutoplayEnabled);
+        };
+        window.addEventListener(USER_PREFS_CHANGED_EVENT, onExternalChange);
+        return () => window.removeEventListener(USER_PREFS_CHANGED_EVENT, onExternalChange);
     }, []);
 
-    const setMuted = useCallback((next: boolean) => {
-        setMutedState(next);
-    }, []);
+    const setCaptionSizeIndex = useCallback(
+        (next: CaptionSizeIndex) => {
+            setCaptionSizeIndexState(next);
+            persistMediaPrefs({ captionSizeIndex: next });
+        },
+        [persistMediaPrefs],
+    );
 
-    const setCaptionsOn = useCallback((next: boolean) => {
-        setCaptionsOnState(next);
-    }, []);
+    const setAutoplayEnabled = useCallback(
+        (next: boolean, persist = false) => {
+            setAutoplayEnabledState(next);
+            if (persist) {
+                persistMediaPrefs({ videobookAutoplayEnabled: next });
+            }
+        },
+        [persistMediaPrefs],
+    );
 
-    const setPlaybackSpeedIndex = useCallback((next: PlaybackSpeedIndex) => {
-        setPlaybackSpeedIndexState(next);
-    }, []);
+    const setMuted = useCallback(
+        (next: boolean) => {
+            setMutedState(next);
+            persistMediaPrefs({ mediaMuted: next });
+        },
+        [persistMediaPrefs],
+    );
+
+    const setCaptionsOn = useCallback(
+        (next: boolean) => {
+            setCaptionsOnState(next);
+            persistMediaPrefs({ mediaCaptionsOn: next });
+        },
+        [persistMediaPrefs],
+    );
+
+    const setPlaybackSpeedIndex = useCallback(
+        (next: PlaybackSpeedIndex) => {
+            setPlaybackSpeedIndexState(next);
+            persistMediaPrefs({ playbackSpeedIndex: next });
+        },
+        [persistMediaPrefs],
+    );
 
     const value = useMemo<VideoBookSettingsContextType>(
         () => ({

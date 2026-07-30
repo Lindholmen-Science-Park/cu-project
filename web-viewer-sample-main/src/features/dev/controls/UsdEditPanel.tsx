@@ -463,13 +463,13 @@ const UsdEditPanel: React.FC = () => {
                                     onClick={() => onCopyMarkerWorldTransform?.()}
                                     title={
                                         markerCopyIncludeFullDiagnostic
-                                            ? 'Copy nested JSON (essential + full: matrix, quaternion, notes)'
-                                            : 'Copy flat JSON: prim, location, rotationDegWorld (composed scene only)'
+                                            ? 'Copy CMS geo placement + full USD diagnostic'
+                                            : 'Copy placement (crs, coordinates, axisOrder, rotation)'
                                     }
                                     aria-label={
                                         markerCopyIncludeFullDiagnostic
                                             ? 'Copy marker transform JSON including full diagnostic'
-                                            : 'Copy marker pose JSON: world location and world rotation only'
+                                            : 'Copy CMS geo placement JSON'
                                     }
                                 >
                                     Copy transform JSON
@@ -493,7 +493,7 @@ const UsdEditPanel: React.FC = () => {
                                         style={{ accentColor: '#6bb8ff', width: 18, height: 18, flexShrink: 0 }}
                                     />
                                     <span style={{ fontSize: 12, color: '#d9d9d9', lineHeight: 1.35 }}>
-                                        Include full diagnostic (matrix, quaternion, notes)
+                                        Include full diagnostic (USD world matrix, quaternion, usdWorld)
                                     </span>
                                 </label>
                                 <button

@@ -2,8 +2,22 @@ import { sendMessage } from '../../messaging';
 import type { InteractionPointDef, InteractionBehavior } from '../../types';
 import type { EventStateSetters } from './types';
 import { showTriggerNotification } from './helpers';
+import { dispatchVenueMapMarkers } from '../../../cu/venueMap/venueMapEventBus';
+import {
+    dispatchNavTourLookAdvance,
+    dispatchNavTourPickProbe,
+} from '../../../cu/overlays/onboarding/navTour/navTourPickBridge';
+import { endBirdEyePinPlacing } from '../../birdEyePinPlacingStore';
 
 export function handleInteractionEvents(event: any, s: EventStateSetters): void {
+    if (event.event_type === 'navTourLookAdvance') {
+        if (dispatchNavTourLookAdvance()) return;
+    }
+
+    if (event.event_type === 'younite.pick.response') {
+        if (dispatchNavTourPickProbe(event.payload ?? event)) return;
+    }
+
     if (event.event_type === 'uiInteractionBoxesUpdate') {
         if (s.sceneLoadingRef.current) return;
         try {
@@ -112,6 +126,7 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
         try {
             const p = event.payload || {};
             const wp = p.worldPos || {};
+            endBirdEyePinPlacing();
             if (s.openMapMarkerSheet && typeof wp.x === 'number' && typeof wp.z === 'number') {
                 s.openMapMarkerSheet({
                     id: String(p.id || `pin_${Date.now()}`),
@@ -129,6 +144,7 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
     }
 
     if (event.event_type === 'birdEyePinError') {
+        endBirdEyePinPlacing();
         try {
             const msg = String(event.payload?.error || 'Could not place a pin there.');
             console.warn('[bird-eye pin]', msg);
@@ -202,6 +218,18 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
                     });
                 }
             }
+        } catch {}
+        return;
+    }
+
+    if (event.event_type === 'venueMapMarkersResult') {
+        try {
+            const p = event.payload || {};
+            dispatchVenueMapMarkers({
+                markers: Array.isArray(p.markers) ? p.markers : [],
+                originXz: p.originXz,
+                error: typeof p.error === 'string' ? p.error : undefined,
+            });
         } catch {}
         return;
     }

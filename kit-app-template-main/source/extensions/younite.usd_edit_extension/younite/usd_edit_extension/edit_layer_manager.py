@@ -18,6 +18,80 @@ def _get_stage():
         return None
 
 
+def resolve_layer_filesystem_path(layer, stage=None) -> str:
+    """Absolute on-disk path for a non-anonymous ``Sdf.Layer`` (or ``""``)."""
+    if layer is None or layer.anonymous:
+        return ""
+
+    path = str(getattr(layer, "realPath", "") or "").strip()
+    if path:
+        return os.path.normpath(path)
+
+    ident = str(layer.identifier or "").strip()
+    if ident.startswith("@") and ident.endswith("@"):
+        ident = ident[1:-1]
+    ident = ident.replace("\\", "/")
+    if os.path.isabs(ident):
+        return os.path.normpath(ident)
+
+    if stage is None:
+        stage = _get_stage()
+    if stage:
+        root_layer = stage.GetRootLayer()
+        if root_layer and root_layer.realPath:
+            root_dir = os.path.dirname(root_layer.realPath)
+            rel = ident.lstrip("./")
+            return os.path.normpath(os.path.join(root_dir, rel))
+
+    return os.path.normpath(ident) if ident else ""
+
+
+def save_layer_to_disk(layer, stage=None) -> bool:
+    """Persist *layer* to its resolved filesystem path.
+
+    Exports to a ``*.usda.tmp`` sibling then ``os.replace`` into place so
+    Windows / open editors do not trigger USD emergency files like
+    ``avatars_layer.cqwxxf`` when in-place ``Save()`` / ``Export(path)`` fails.
+    """
+    if layer is None or layer.anonymous:
+        return False
+    tmp_path = ""
+    try:
+        abs_path = os.path.abspath(resolve_layer_filesystem_path(layer, stage=stage))
+        if not abs_path:
+            print(f"[usd_edit] save failed: no path for layer {layer.identifier!r}")
+            return False
+
+        parent = os.path.dirname(abs_path)
+        if parent and not os.path.isdir(parent):
+            os.makedirs(parent, exist_ok=True)
+
+        tmp_path = abs_path + ".tmp"
+        if os.path.isfile(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+
+        if not layer.Export(tmp_path):
+            print(f"[usd_edit] Export failed: {tmp_path}")
+            return False
+
+        os.replace(tmp_path, abs_path)
+        tmp_path = ""
+        print(f"[usd_edit] saved layer: {abs_path}")
+        return True
+    except Exception as exc:
+        print(f"[usd_edit] save_layer_to_disk error: {exc}")
+        return False
+    finally:
+        if tmp_path and os.path.isfile(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+
+
 class EditLayerManager:
     def __init__(self):
         self._edit_layer = None
@@ -78,13 +152,13 @@ class EditLayerManager:
     def save_layer(self):
         """Persist the edit layer to disk."""
         if self._edit_layer:
-            self._edit_layer.Save()
+            save_layer_to_disk(self._edit_layer)
 
     def clear_layer(self):
         """Erase all content from the edit layer and save."""
         if self._edit_layer:
             self._edit_layer.Clear()
-            self._edit_layer.Save()
+            save_layer_to_disk(self._edit_layer)
             print("[usd_edit] edit layer cleared (hard reset)")
 
     @property

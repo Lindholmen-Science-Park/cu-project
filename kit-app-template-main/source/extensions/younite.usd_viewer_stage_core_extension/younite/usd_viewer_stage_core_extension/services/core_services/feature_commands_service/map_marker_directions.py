@@ -135,8 +135,27 @@ class MapMarkerDirectionsHandler:
             # composed, so the user fades into a scene with the path
             # visible. On failure we still dispatch ready below so the
             # user never gets stuck on a black screen.
-            fp_ok = await svc.async_first_person_enter(
-                start_spawn, dispatch_ready=False
+            #
+            # When already in FP with no spawn override (bookmark / pin
+            # from the POI panel), do not restore the consumed FP snapshot
+            # or snap body yaw to the preview polyline — that caused a
+            # wrong turn that corrected only after waypoints arrived.
+            cam = svc.camera
+            preserve_fp_view = False
+            if (
+                cam is not None
+                and start_pos is None
+                and not (start_spawn or "").strip()
+            ):
+                preserve_fp_view = (
+                    str(getattr(cam, "_current_view_type", "") or "")
+                    == "firstPerson"
+                )
+
+            fp_ok = await svc.async_ensure_fp_for_directions(
+                start_spawn,
+                dispatch_ready=False,
+                preserve_player_pose=preserve_fp_view,
             )
             if not fp_ok:
                 return
@@ -200,10 +219,11 @@ class MapMarkerDirectionsHandler:
                 [list(p) for p in composed.polyline]
             )
 
-            self._apply_start_rotation(
-                start_pos=start_pos,
-                initial_yaw_deg=initial_yaw_deg,
-            )
+            if not preserve_fp_view:
+                self._apply_start_rotation(
+                    start_pos=start_pos,
+                    initial_yaw_deg=initial_yaw_deg,
+                )
 
             # Hand off to the orchestrator-driven route pipeline. From
             # here on the route lives on the *exact* same lifecycle as
@@ -431,6 +451,71 @@ class MapMarkerDirectionsHandler:
                 )
             except Exception as exc:
                 print(f"[feature_commands] body yaw rotate failed: {exc}")
+
+    # ------------------------------------------------------------------
+    # POI teleport (from bird-eye)
+    # ------------------------------------------------------------------
+    #
+    # Plain ``poiTeleport`` (navmesh_route_extension) only moves the player.
+    # From bird-eye that leaves the overhead camera and light LOD active.
+    # Mirror ``SeatDirectionsHandler.on_teleport_from_bird_eye``: enter
+    # first-person (view + LOD + navmesh prep), then dispatch ``poiTeleport``.
+
+    def on_poi_teleport_from_bird_eye(self, event) -> None:
+        try:
+            from younite.messaging_core_extension.message_utils import (
+                normalize_event_payload,
+            )
+
+            payload = normalize_event_payload(getattr(event, "payload", None) or {})
+            prim_path = str(payload.get("primPath") or payload.get("prim_path") or "").strip()
+            if not prim_path:
+                return
+            asyncio.ensure_future(self._run_poi_teleport_from_bird_eye(prim_path))
+        except Exception:
+            pass
+
+    async def _run_poi_teleport_from_bird_eye(self, prim_path: str) -> None:
+        svc = self._svc
+        try:
+            import omni.usd
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                raise RuntimeError("No USD stage")
+            prim = stage.GetPrimAtPath(prim_path)
+            if not prim or not prim.IsValid():
+                print(
+                    f"[feature_commands] POI teleport (bird-eye): prim not found: {prim_path}"
+                )
+                svc.dispatch_view_transition_ready(
+                    "firstPerson",
+                    False,
+                    f"prim not found: {prim_path}",
+                )
+                return
+
+            if svc.world_state:
+                try:
+                    svc.world_state.set("cameraViewType", "firstPerson")
+                except Exception:
+                    pass
+
+            # Keep the black overlay until ``poiTeleport`` finishes and
+            # ``poi_routes`` dispatches ``viewTransitionReady`` after settle
+            # (same deferral as ``mapMarkerDirectionsStart``).
+            fp_ok = await svc.async_first_person_enter("", dispatch_ready=False)
+            if not fp_ok:
+                return
+
+            from younite.messaging_core_extension.message_utils import (
+                dispatch_to_events2,
+            )
+
+            dispatch_to_events2("poiTeleport", {"primPath": prim_path})
+        except Exception as exc:
+            print(f"[feature_commands] POI teleport (bird-eye) failed: {exc}")
+            svc.dispatch_view_transition_ready("firstPerson", False, str(exc))
 
 
 __all__ = ["MapMarkerDirectionsHandler"]

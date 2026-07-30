@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useControl, useEnvironment, useNavigation } from '../contexts';
+import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sendMessage } from '../messaging';
+import { buildPinTeleportPayload } from '../pinTeleport';
+import { resetPoiRouteOverlay } from '../poiRouteOverlayReset';
 import { beginViewTransition } from '../viewTransition';
-import closeXUrl from '@icons/restrooms/close-x.svg';
+import PoiSheetHeaderActions from '../../cu/bookmarks/PoiSheetHeaderActions';
 import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
 import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
 import './RestroomWidget.css';
@@ -44,6 +47,8 @@ const MapMarkerPoiSheet: React.FC = () => {
     // POIs opened from the search list (`useNavmeshPoiTeleport`) — those
     // also push a `set_pin_marker` on Kit at sheet open, so the dismiss
     // path needs to fire for them too.
+    const sheetRef = useRef<HTMLDivElement>(null);
+    useModalAccessibility(sheetRef, { enabled: sheetVisible });
     const transitioningToDirectionsRef = useRef(false);
     const sheetIsAdHocPin = !!sheet?.isAdHocPin;
     const sheetUsesPinMarker = sheetIsAdHocPin || !!sheet?.useNavmeshPoiTeleport;
@@ -71,36 +76,37 @@ const MapMarkerPoiSheet: React.FC = () => {
         // unmount cleanup fires `birdEyePinDismiss` automatically, which
         // drops the pin marker + OSM preview before the view transition.
         close();
-        nav.clearPoiRouteState();
-        ctrl.setBirdEyeRoutePoints(null);
-        try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch {}
-        try { sendMessage('birdEyeRouteClear', {}); } catch {}
+        resetPoiRouteOverlay({
+            clearPoiRouteState: nav.clearPoiRouteState,
+            setBirdEyeRoutePoints: ctrl.setBirdEyeRoutePoints,
+        });
         beginViewTransition({
             target: 'firstPerson',
             message: t('streaming.switchingFirstPerson'),
             onFadeOutComplete: () => {
                 try {
                     if (isAdHocPin && worldPos) {
-                        sendMessage('pinTeleport', {
-                            x: worldPos.x,
-                            y: worldPos.y,
-                            z: worldPos.z,
-                            viewType: 'firstPerson',
-                        });
+                        sendMessage(
+                            'pinTeleport',
+                            buildPinTeleportPayload(worldPos, { snapToGround: true }),
+                        );
                     } else if (spawnPoint) {
                         sendMessage('teleportToSpawnpoint', {
                             spawnpointName: spawnPoint,
                             viewType: 'firstPerson',
                         });
                     } else if (navmeshPoiTeleportable) {
-                        sendMessage('poiTeleport', { primPath });
+                        // Same bird-eye contract as seatTeleportFromBirdEye:
+                        // Kit enters FP (LOD + navmesh) before poiTeleport runs.
+                        sendMessage('poiTeleportFromBirdEye', { primPath });
+                        env.setCurrentCamera('first_person');
                     }
                 } catch {
                     /* ignore */
                 }
             },
         });
-    }, [sheet, close, nav, ctrl, t]);
+    }, [sheet, close, nav, ctrl, env, t]);
 
     /** Draw route on the map and open the Directions panel (no auto-move until user starts navigation). */
     const handleGetDirections = useCallback(() => {
@@ -173,6 +179,7 @@ const MapMarkerPoiSheet: React.FC = () => {
             {/* No backdrop — tap-outside-to-close would block bird-eye drag-pan on the area
                 above the sheet. User dismisses via the visible X button in the sheet header. */}
             <div
+                ref={sheetRef}
                 className="cu-restroom-widget__sheet"
                 role="region"
                 aria-labelledby="cu-map-marker-sheet-title"
@@ -183,9 +190,11 @@ const MapMarkerPoiSheet: React.FC = () => {
                     <h2 id="cu-map-marker-sheet-title" className="cu-restroom-widget__sheet-title">
                         {title}
                     </h2>
-                    <button type="button" className="cu-restroom-widget__sheet-close" onClick={close} aria-label={t('people.closePanel')}>
-                        <img src={closeXUrl} alt="" className="cu-restroom-widget__sheet-close-img" width={23} height={23} />
-                    </button>
+                    <PoiSheetHeaderActions
+                        showBookmark={false}
+                        onClose={close}
+                        closeAriaLabel={t('people.closePanel')}
+                    />
                 </div>
                 <div className="cu-restroom-widget__sheet-actions">
                     <button

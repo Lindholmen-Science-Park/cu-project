@@ -1,5 +1,6 @@
 ---
 description: NavMesh areas, cost modifiers, pathfinding — read when working on navigation or path costs
+status: stable
 ---
 
 # NavMesh Areas (Cost Modifiers)
@@ -65,6 +66,8 @@ Because the baker only reads definitions at stage load, adding a new area requir
 
 - **Bake orchestrator** (provider protocol, rebake lifecycle): `.cursor/rules/topics/bake-orchestrator.mdc`
 - **Path refinement** (`query_shortest_path` costs vs validation sub-queries): `.cursor/rules/topics/navmesh-path-refinement.mdc`
-- **Camera areas** (frustum ground footprints): `.cursor/rules/topics/camera_navmesh_areas.mdc`
+- **Camera areas** (frustum ground footprints): `.cursor/rules/topics/camera-navmesh-areas.mdc`
 - **Sound areas** (radial ground zones): `.cursor/rules/topics/sound-areas.mdc`
 - **Incidents** (NavMesh-blocking obstacles): `.cursor/rules/topics/incidents.mdc`
+- **Avatar NPC cutout** (runtime `NavMeshVolume` Exclude on `navigation_layer.usda`, POI-style box): `.cursor/rules/topics/avatar-saga-asset.mdc` § NavMesh exclusion
+- **POI coins** (`NavMeshExcludeAPI` mesh exclude only — floor stays walkable under floating coins; no `NavMeshVolume` carve-out): `.cursor/rules/topics/poi-coins.mdc` § NavMesh exclusion
