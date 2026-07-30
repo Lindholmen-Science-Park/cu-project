@@ -3,6 +3,20 @@
      We set false and list heavy dirs in search.exclude so node_modules / dist / extscache stay excluded. */
   "git.ignoreLimitWarning": true,
   "search.useIgnoreFiles": false,
+
+  /* Prettier: only formats when a config is found (web-viewer-sample-main/.prettierrc).
+     Kit / Python / other roots have no Prettier config, so format-on-save skips them. */
+  "editor.formatOnSave": true,
+  "prettier.requireConfig": true,
+  "[typescript]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[typescriptreact]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[javascript]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[javascriptreact]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[json]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[jsonc]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[css]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[html]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[markdown]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
   "search.exclude": {
     "**/node_modules": true,
     "**/node_modules/**": true,
