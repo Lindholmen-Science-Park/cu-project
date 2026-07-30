@@ -16,7 +16,6 @@
  * the default use case requires a client to send a request to open a file.
  */
 import 'bootstrap/dist/css/bootstrap.min.css';
-import { AppStreamer } from '@nvidia/omniverse-webrtc-streaming-library';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { safeTerminateStream } from '../features/streaming/streamUtils';
