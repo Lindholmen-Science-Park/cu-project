@@ -20,9 +20,8 @@
         "noUnusedParameters": true,
         "noFallthroughCasesInSwitch": true,
 
-        "baseUrl": ".",
         "paths": {
-            "@icons/*": ["src/icons/*"]
+            "@icons/*": ["./src/icons/*"]
         }
     },
     "include": ["src", "src/assets"],
