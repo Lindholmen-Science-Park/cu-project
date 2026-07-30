@@ -16,7 +16,7 @@
  * the default use case requires a client to send a request to open a file.
  */
 import 'bootstrap/dist/css/bootstrap.min.css';
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { safeTerminateStream } from '../features/streaming/streamUtils';
 import './App.css';
@@ -34,61 +34,9 @@ import {
     getStreamingSessionInfo,
     createStreamingSession,
     destroyStreamingSession,
+    StreamData,
     StreamItem
 } from '../features/streaming/connection/Endpoints';
-
-// Debug flag to control console filtering
-const ENABLE_CONSOLE_FILTERING = true; // Set to false to see all messages
-
-// Filter out verbose streaming library messages from console
-const originalConsoleLog = console.log;
-if (ENABLE_CONSOLE_FILTERING) {
-    console.log = (...args: any[]) => {
-        // Check if any argument contains verbose streaming library patterns
-        const shouldFilter = args.some((arg) => {
-            if (typeof arg === 'string') {
-                return (
-                    arg.includes(
-                        '"type":"info","title":"unknown","status":100'
-                    ) ||
-                    arg.includes(
-                        '"type":"info","title":"success","status":200'
-                    ) ||
-                    (arg.includes('"detail":"{') && arg.includes('}##[')) ||
-                    (arg.includes('"detail":"{') &&
-                        arg.includes('}","request":"message"'))
-                );
-            }
-            if (typeof arg === 'object' && arg !== null) {
-                const o = arg as Record<string, any>;
-                if (
-                    o.type === 'info' &&
-                    o.title === 'success' &&
-                    o.status === 200
-                )
-                    return true;
-                const str = JSON.stringify(arg);
-                return (
-                    str.includes(
-                        '"type":"info","title":"unknown","status":100'
-                    ) ||
-                    str.includes(
-                        '"type":"info","title":"success","status":200'
-                    ) ||
-                    (str.includes('"detail":"{') && str.includes('}##[')) ||
-                    (str.includes('"detail":"{') &&
-                        str.includes('}","request":"message"'))
-                );
-            }
-            return false;
-        });
-
-        // Only log if it doesn't match the verbose patterns
-        if (!shouldFilter) {
-            originalConsoleLog.apply(console, args);
-        }
-    };
-}
 
 enum StreamStatus {
     IDLE,
@@ -96,7 +44,7 @@ enum StreamStatus {
     INITIALIZED
 }
 
-export enum Forms {
+enum Forms {
     IDLE,
     AppOnly,
     StreamURLs,
@@ -107,7 +55,7 @@ export enum Forms {
     StreamOnly
 }
 
-const App: React.FC = () => {
+export function App() {
     const { t } = useTranslation();
     const [currentForm, setCurrentForm] = useState<Forms>(
         StreamConfig.source === 'local' ? Forms.Stream : Forms.StreamURLs
@@ -277,6 +225,44 @@ const App: React.FC = () => {
     }, []);
 
     /**
+     * Sets up the stream with the created stream data
+     *
+     * @param createdStream - The created stream data
+     */
+    const setupStream = useCallback(
+        (createdStream: StreamItem) => {
+            console.info('createdStream', createdStream);
+
+            const sessionId = createdStream.id;
+            const serverIP = Object.keys(createdStream.routes)[0];
+            const routeData = createdStream.routes[serverIP].routes;
+
+            const signalingData = routeData.find(
+                (item: StreamData) => item.description === 'signaling'
+            );
+            const mediaData = routeData.find(
+                (item: StreamData) => item.description === 'media'
+            );
+
+            if (!signalingData || !mediaData) {
+                console.error('Signaling or media data is missing');
+                return;
+            }
+
+            setBackendUrl(`${streamServer}/streaming/stream`);
+            setSignalingserver(serverIP);
+            setSignalingport(signalingData.source_port);
+            setMediaserver(serverIP);
+            setMediaport(mediaData.source_port);
+            setAccessToken('');
+            setSessionId(sessionId);
+            setCurrentForm(Forms.Stream);
+            setStreamStatus(StreamStatus.INITIALIZED);
+        },
+        [streamServer]
+    );
+
+    /**
      * Polls for the session to be ready
      *
      * @param sessionId - The ID of the session
@@ -304,45 +290,7 @@ const App: React.FC = () => {
                 console.error('Error polling session info:', error);
             }
         },
-        [streamServer]
-    );
-
-    /**
-     * Sets up the stream with the created stream data
-     *
-     * @param createdStream - The created stream data
-     */
-    const setupStream = useCallback(
-        (createdStream: StreamItem) => {
-            console.info('createdStream', createdStream);
-
-            const sessionId = createdStream.id;
-            const serverIP = Object.keys(createdStream.routes)[0];
-            const routeData = createdStream.routes[serverIP].routes;
-
-            const signalingData = routeData.find(
-                (item: any) => item.description === 'signaling'
-            );
-            const mediaData = routeData.find(
-                (item: any) => item.description === 'media'
-            );
-
-            if (!signalingData || !mediaData) {
-                console.error('Signaling or media data is missing');
-                return;
-            }
-
-            setBackendUrl(`${streamServer}/streaming/stream`);
-            setSignalingserver(serverIP);
-            setSignalingport(signalingData.source_port);
-            setMediaserver(serverIP);
-            setMediaport(mediaData.source_port);
-            setAccessToken('');
-            setSessionId(sessionId);
-            setCurrentForm(Forms.Stream);
-            setStreamStatus(StreamStatus.INITIALIZED);
-        },
-        [streamServer]
+        [streamServer, setupStream]
     );
 
     /**
@@ -603,6 +551,4 @@ const App: React.FC = () => {
             </div>
         </AppModeProvider>
     );
-};
-
-export default App;
+}
