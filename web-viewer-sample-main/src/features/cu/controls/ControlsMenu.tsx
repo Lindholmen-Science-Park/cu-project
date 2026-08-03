@@ -213,6 +213,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const submitDockSearch = () => {
         const q = searchText.trim();
         if (!q) return;
+        voiceSearch.stop();
         if (!isSearchOverlayOpen) {
             flushSync(() => setIsSearchOverlayOpen(true));
         }

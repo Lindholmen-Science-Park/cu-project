@@ -19,22 +19,24 @@ type RecCtor = new () => RecInstance;
  */
 export function useVoiceSearch(onTextUpdate: (text: string) => void) {
     const recognitionRef = useRef<{ stop: () => void } | null>(null);
+    const sessionRef = useRef(0);
     const onTextUpdateRef = useRef(onTextUpdate);
     onTextUpdateRef.current = onTextUpdate;
     const [isListening, setIsListening] = useState(false);
 
     const stop = useCallback(() => {
+        sessionRef.current += 1;
         try {
             recognitionRef.current?.stop();
         } catch {
             /* ignore */
         }
+        recognitionRef.current = null;
         setIsListening(false);
     }, []);
 
     const cleanup = useCallback(() => {
         stop();
-        recognitionRef.current = null;
     }, [stop]);
 
     const start = useCallback(() => {
@@ -53,12 +55,16 @@ export function useVoiceSearch(onTextUpdate: (text: string) => void) {
             /* ignore */
         }
 
+        const session = sessionRef.current + 1;
+        sessionRef.current = session;
+
         try {
             const rec = new Ctor();
             rec.lang = /^fi/i.test(navigator.language || '') ? 'fi-FI' : 'en-US';
             rec.interimResults = true;
             rec.maxAlternatives = 1;
             rec.onresult = (event: any) => {
+                if (sessionRef.current !== session) return;
                 const results = event?.results;
                 if (!results) return;
                 let text = '';
@@ -71,10 +77,12 @@ export function useVoiceSearch(onTextUpdate: (text: string) => void) {
                 if (normalized) onTextUpdateRef.current(normalized);
             };
             rec.onerror = () => {
+                if (sessionRef.current !== session) return;
                 recognitionRef.current = null;
                 setIsListening(false);
             };
             rec.onend = () => {
+                if (sessionRef.current !== session) return;
                 recognitionRef.current = null;
                 setIsListening(false);
             };

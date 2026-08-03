@@ -176,6 +176,7 @@ const AvatarChatOverlayInner: React.FC = () => {
     const previouslyFocusedRef = useRef<HTMLElement | null>(null);
     const speechControllerRef = useRef<SpeechController | null>(null);
     const avatarMicRecognitionRef = useRef<{ stop: () => void } | null>(null);
+    const avatarMicSessionRef = useRef(0);
     const avatarMicStreamRef = useRef<MediaStream | null>(null);
     const [avatarMicRecording, setAvatarMicRecording] = useState(false);
     const [ttsPlayingMessageIndex, setTtsPlayingMessageIndex] = useState<number | null>(null);
@@ -414,6 +415,8 @@ const AvatarChatOverlayInner: React.FC = () => {
         }
 
         try { avatarMicRecognitionRef.current?.stop(); } catch {}
+        const session = avatarMicSessionRef.current + 1;
+        avatarMicSessionRef.current = session;
         try {
             const rec = new Ctor();
             rec.lang = /^fi/i.test(navigator.language || '') ? 'fi-FI' : 'en-US';
@@ -421,6 +424,7 @@ const AvatarChatOverlayInner: React.FC = () => {
             rec.continuous = true;
             rec.maxAlternatives = 1;
             rec.onresult = (event: any) => {
+                if (avatarMicSessionRef.current !== session) return;
                 const results = event?.results;
                 if (!results) return;
                 let text = '';
@@ -432,8 +436,12 @@ const AvatarChatOverlayInner: React.FC = () => {
                 const normalized = text.trim();
                 if (normalized) setInput(normalized);
             };
-            rec.onerror = () => { avatarMicRecognitionRef.current = null; };
+            rec.onerror = () => {
+                if (avatarMicSessionRef.current !== session) return;
+                avatarMicRecognitionRef.current = null;
+            };
             rec.onend = () => {
+                if (avatarMicSessionRef.current !== session) return;
                 avatarMicRecognitionRef.current = null;
                 setAvatarMicRecording(false);
             };
@@ -447,7 +455,9 @@ const AvatarChatOverlayInner: React.FC = () => {
     }, []);
 
     const stopAvatarVoiceInput = useCallback(() => {
+        avatarMicSessionRef.current += 1;
         try { avatarMicRecognitionRef.current?.stop(); } catch {}
+        avatarMicRecognitionRef.current = null;
         setAvatarMicRecording(false);
         const stream = avatarMicStreamRef.current;
         if (stream) {
@@ -457,7 +467,9 @@ const AvatarChatOverlayInner: React.FC = () => {
     }, []);
 
     useEffect(() => () => {
+        avatarMicSessionRef.current += 1;
         try { avatarMicRecognitionRef.current?.stop(); } catch {}
+        avatarMicRecognitionRef.current = null;
         const stream = avatarMicStreamRef.current;
         if (stream) {
             stream.getTracks().forEach((t) => t.stop());
@@ -468,6 +480,7 @@ const AvatarChatOverlayInner: React.FC = () => {
     const handleSend = () => {
         const text = input.trim();
         if (!text) return;
+        stopAvatarVoiceInput();
         onUserMessage?.({ role: 'user', text });
         setInput('');
         onSend?.(text);
