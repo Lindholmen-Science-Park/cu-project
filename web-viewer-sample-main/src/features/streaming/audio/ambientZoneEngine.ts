@@ -66,7 +66,7 @@ class AmbientZoneEngine {
         if (this._started) return;
         const ctx = getSharedAudioContext();
         this._masterGain = ctx.createGain();
-        this._masterGain.gain.value = 1.0;
+        this._masterGain.gain.value = this._masterLevel;
         this._masterGain.connect(ctx.destination);
         this._started = true;
         this._syncUnlockFromContext();
@@ -83,10 +83,10 @@ class AmbientZoneEngine {
     }
 
     setMasterGain(level: number): void {
-        if (!this._masterGain) return;
-        const ctx = getSharedAudioContext();
         const clamped = Math.max(0, level);
         this._masterLevel = clamped;
+        if (!this._masterGain) return;
+        const ctx = getSharedAudioContext();
         this._masterGain.gain.setTargetAtTime(clamped, ctx.currentTime, GAIN_RAMP_S);
         this._syncAudibleStates();
     }

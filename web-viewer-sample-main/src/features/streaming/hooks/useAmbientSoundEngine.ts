@@ -64,6 +64,7 @@ export function useAmbientSoundEngine(): void {
             spatialSound.isOpen || video360.isOpen || ctrl.videobookOpen;
         engine.setMasterGain(immersiveMediaOpen ? 0 : envLevel);
     }, [
+        stream.streamReady,
         spatialSound.isOpen,
         video360.isOpen,
         ctrl.videobookOpen,
