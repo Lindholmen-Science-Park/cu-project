@@ -29,6 +29,7 @@ export interface EventStateSetters {
     setActiveSeatRouteId: React.Dispatch<React.SetStateAction<string | null>>;
     setMovingToSeatId: React.Dispatch<React.SetStateAction<string | null>>;
     lastSeatPositionRef: React.MutableRefObject<number[] | null>;
+    closeSeatPanel: () => void;
     seatRouteFromSeatRef: React.MutableRefObject<boolean>;
     /** Paired clear for `seatRouteFromSeatRef` + `seatRouteDisplayLabel` — see `useSeatNavigation.clearSeatRouteSwapState`. */
     clearSeatRouteSwapState: () => void;

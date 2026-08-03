@@ -16,11 +16,12 @@ export function useSeatNavigation(
     /**
      * When true, the active `seat_nav` route uses the seat as the *start*
      * (bird-eye seat directions, swap mode) — the actual destination is the
-     * player's last position. Both the `seatTeleportResult` toast (fires when
-     * we hop to the seat) and the `seat_nav` arrival celebration (fires when
-     * the auto-move reaches the player position) must be suppressed in this
-     * mode, otherwise the user sees a misleading "arrived at your seat"
-     * celebration even though they're navigating *away* from it.
+     * player's last position. The `seatTeleportResult` handler must skip all
+     * side-effects in this mode (including route-state teardown), and the
+     * `seat_nav` arrival celebration (fires when the auto-move reaches the
+     * player position) must also be suppressed — otherwise the user sees a
+     * misleading "arrived at your seat" celebration even though they're
+     * navigating *away* from it.
      */
     const seatRouteFromSeatRef = useRef<boolean>(false);
     /**

@@ -1,24 +1,9 @@
-import i18n from '../../../../i18n';
-import { sendMessage } from '../../messaging';
 import type { EventStateSetters } from './types';
 import {
-    showTriggerNotification,
-    scheduleSeatArrivalCelebration,
-    schedulePoiArrival,
     revertWheelchairMode,
+    clearSeatNavigationAfterTeleport,
     clearPoiNavigationAfterTeleport,
 } from './helpers';
-
-function resolvePoiArrivalLabel(payload: Record<string, unknown> | undefined): string {
-    const primPath = String(payload?.primPath || '');
-    const i18nKey = String(payload?.arrivalLabelI18nKey || payload?.arrivalLabelI18n || '').trim();
-    if (i18nKey && i18n.exists(i18nKey)) {
-        return i18n.t(i18nKey);
-    }
-    const arrivalLabel = String(payload?.arrivalLabel || '').trim();
-    if (arrivalLabel) return arrivalLabel;
-    return primPath ? primPath.replace(/^.*\//, '') : 'location';
-}
 import { resolveSeatTeleportFromBirdEyeCheck } from '../../widgets/seat-navigate/seatBirdEyeTeleportRpc';
 
 export function handleSeatEvents(event: any, s: EventStateSetters): void {
@@ -67,16 +52,9 @@ export function handleSeatEvents(event: any, s: EventStateSetters): void {
             if (s.seatRouteFromSeatRef.current) {
                 return;
             }
-            s.setSeatArrivalLabel(String(seatNum || ''));
-            s.setActiveSeatRouteId(null);
-            s.setMovingToSeatId(null);
-            s.lastSeatPositionRef.current = null;
+            // Teleport completes silently — arrival overlays are navigation-only.
+            clearSeatNavigationAfterTeleport(s);
             revertWheelchairMode(s);
-            if (s.appModeRef.current === 'cu') {
-                scheduleSeatArrivalCelebration(s, { skipFaceTowardCenter: true });
-            } else {
-                showTriggerNotification(s, `Teleported to seat ${seatNum}`, 'navigation_arrival');
-            }
         } else if (event.payload?.success === false) {
             const errorType = event.payload?.error === 'not_available' ? 'not_available' : 'not_found';
             s.setActiveSeatRouteId(`${errorType}:${seatNum}`);
@@ -87,13 +65,8 @@ export function handleSeatEvents(event: any, s: EventStateSetters): void {
 
     if (event.event_type === 'poiTeleportResult') {
         if (event.payload?.success) {
+            // Teleport completes silently — arrival overlays are navigation-only.
             clearPoiNavigationAfterTeleport(s);
-            const label = resolvePoiArrivalLabel(event.payload);
-            if (s.appModeRef.current === 'cu') {
-                schedulePoiArrival(s, label);
-            } else {
-                showTriggerNotification(s, `Teleported to ${label}`, 'navigation_arrival');
-            }
         }
         return;
     }
@@ -108,13 +81,6 @@ export function handleSeatEvents(event: any, s: EventStateSetters): void {
             positionSceneCm: p?.position,
             error: p?.success === false ? p?.error : undefined,
         });
-        if (p?.success) {
-            if (s.appModeRef.current === 'cu') {
-                schedulePoiArrival(s, 'map location');
-            } else {
-                showTriggerNotification(s, 'Teleported to map location', 'navigation_arrival');
-            }
-        }
         return;
     }
 

@@ -55,7 +55,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const { t } = useTranslation();
     const [searchText, setSearchText] = useState('');
     const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false);
-    /** Stays set after chip click until menu closes, another chip is chosen, or seat sheet closes (seat intent). */
+    /** Stays set after chip click until menu closes, another chip is chosen, or the seat sheet closes (seat intent). */
     const [activeSearchChipIntent, setActiveSearchChipIntent] = useState<CUControlsSearchChipIntent | null>(null);
     const prevSeatWidgetOpenRef = useRef(false);
     const [pressedCard, setPressedCard] = useState<ControlsMenuCardId | null>(null);
@@ -114,18 +114,6 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
         };
     }, []);
 
-    useEffect(() => {
-        const open = nav.seatWidgetOpen;
-        if (
-            activeSearchChipIntent === 'seat' &&
-            prevSeatWidgetOpenRef.current &&
-            !open
-        ) {
-            setActiveSearchChipIntent(null);
-        }
-        prevSeatWidgetOpenRef.current = open;
-    }, [nav.seatWidgetOpen, activeSearchChipIntent]);
-
     const filteredChips = useMemo(() => {
         const q = searchText.trim().toLowerCase();
         if (!q) return SEARCH_SUGGESTION_CHIPS;
@@ -139,6 +127,20 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
         setPressedCard(null);
         onClose();
     };
+
+    // First-person "Find my seat" keeps the search overlay open behind the seat
+    // sheet; dismiss it when the sheet closes (teleport, X, or nav arrival).
+    useEffect(() => {
+        const open = nav.seatWidgetOpen;
+        if (
+            activeSearchChipIntent === 'seat' &&
+            prevSeatWidgetOpenRef.current &&
+            !open
+        ) {
+            closeMenu();
+        }
+        prevSeatWidgetOpenRef.current = open;
+    }, [nav.seatWidgetOpen, activeSearchChipIntent, onClose]);
 
     const handleSearchChipClick = (chipLabelKey: string, intent: CUControlsSearchChipIntent) => {
         if (!onSearchChipNavigate) {

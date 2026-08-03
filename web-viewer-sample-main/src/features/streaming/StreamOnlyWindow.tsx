@@ -260,6 +260,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setActiveSeatRouteId: nav.setActiveSeatRouteId,
         setMovingToSeatId: nav.setMovingToSeatId,
         lastSeatPositionRef: nav.lastSeatPositionRef,
+        closeSeatPanel: appUI.closeSeatPanel,
         seatRouteFromSeatRef: nav.seatRouteFromSeatRef,
         clearSeatRouteSwapState: nav.clearSeatRouteSwapState,
         setSeatingLayout: nav.setSeatingLayout,
