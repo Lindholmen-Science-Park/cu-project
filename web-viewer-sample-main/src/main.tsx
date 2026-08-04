@@ -23,30 +23,32 @@ if (ENABLE_CONSOLE_FILTERING) {
   const originalConsoleLog = console.log;
   const originalConsoleInfo = console.info;
 
+  const shouldFilterNvstLibraryMessage = (text: string): boolean => {
+    if (text.includes('"type":"info","title":"unknown","status":100')) return true;
+    if (text.includes('"detail":"{') && text.includes('}##[')) return true;
+    if (text.includes('"detail":"{') && text.includes('}","request":"message"')) return true;
+    // Per-frame / per-message NVST data-channel chatter
+    if (text.includes('Message successfully recieved from stream')) return true;
+    if (text.includes('Message sent to the stream')) return true;
+    if (text.includes('Config message successfully recieved from stream')) return true;
+  // Movement outbound messages (high frequency)
+    if (
+      text.includes('"type":"info","title":"inProgress","status":100') &&
+      text.includes('"detail":"Custom message being sent to the stream"') &&
+      text.includes('"event_type":"movement"')
+    ) {
+      return true;
+    }
+    return false;
+  };
+
   const shouldFilterMessage = (args: unknown[]): boolean => {
     return args.some((arg) => {
       if (typeof arg === 'string') {
-        return (
-          arg.includes('"type":"info","title":"unknown","status":100') ||
-          (arg.includes('"detail":"{') && arg.includes('}##[')) ||
-          (arg.includes('"detail":"{') && arg.includes('}","request":"message"')) ||
-          // Filter movement message logs specifically
-          (arg.includes('"type":"info","title":"inProgress","status":100') &&
-            arg.includes('"detail":"Custom message being sent to the stream"') &&
-            arg.includes('"event_type":"movement"'))
-        );
+        return shouldFilterNvstLibraryMessage(arg);
       }
       if (typeof arg === 'object' && arg !== null) {
-        const str = JSON.stringify(arg);
-        return (
-          str.includes('"type":"info","title":"unknown","status":100') ||
-          (str.includes('"detail":"{') && str.includes('}##[')) ||
-          (str.includes('"detail":"{') && str.includes('}","request":"message"')) ||
-          // Filter movement message logs specifically
-          (str.includes('"type":"info","title":"inProgress","status":100') &&
-            str.includes('"detail":"Custom message being sent to the stream"') &&
-            str.includes('"event_type":"movement"'))
-        );
+        return shouldFilterNvstLibraryMessage(JSON.stringify(arg));
       }
       return false;
     });

@@ -330,6 +330,18 @@ Shared by NPC greeting bubble (`npcNearestUpdate`) and icon bubble (`iconNearest
 
 Details: `interactions-avatars.mdc` § Nearest-NPC proximity lifecycle; onboarding phase 2: `onboarding-nav-tour.mdc`.
 
+### `interactionPointsSync` (large payload / NVST chunking)
+
+Kit sends the full interaction-point catalog via `interactionPointsSync` after config apply. Large payloads are split by the NVST data channel into **string fragments** (`event.part` / `event.numParts` on the message) before the assembled JSON object arrives.
+
+Web handler: `hooks/eventHandlers/interactionHandlers.ts`. Rules:
+
+- **Skip** when `typeof event.payload === 'string'` — mid-chunk fragment, not a complete sync.
+- **Process** only when `payload` is an object with `Array.isArray(payload.points)`.
+- **Do not** call `setInteractionPointDefs([])` on fragments — that wiped defs and spammed `[interactions] Synced 0 …` once per chunk.
+
+The event type is in `SILENT_EVENT_TYPES` (`messaging.ts`); the handler's one-line sync summary is the normal log surface. See `react-contexts.mdc` § Console logging.
+
 ### Config + web
 
 | File | Purpose |
