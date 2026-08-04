@@ -19,6 +19,8 @@ The flag is set on scene-load init (which dispatches `navigationStateSet { autoM
 
 Historical bug: a direct `street level → dev → space → globe pin → bird_eye` sequence skipped every other bird-eye entry point and never cleared the flag, leaving markers and the user-location arrow invisible until the user manually toggled to first-person and back. Fixed by moving the clear into `handleCameraChange`. See `camera-teleport.mdc` § "Centralized bird-eye autoMove clear".
 
+Historical bug (resize reconnect): a **resolution-changing** resize (e.g. responsive mode → fullscreen) triggers a WebRTC reconnect → `ui.ready` → Kit re-dispatches `scene.loaded`. Until fixed, the web handler sent `navigationStateSet { autoMove: true }` on **every** `scene.loaded`, re-arming `_auto_move_active` while the user stayed in bird-eye (no camera toggle, so `handleCameraChange` never ran). Projectables stopped and pins vanished permanently after `onResolutionReconnect` cleared overlay data. Partial fixes in Apr/Jun 2026 addressed camera toggles and stale viewport coords but not this re-arm path. **Fix**: `useStreamConnection.ts` sends entry `autoMove: true` only on the **first** `scene.loaded`; `AppStreamConnected` `onResolutionReconnect` clears overlay data and sends `autoMove: false` when `currentCamera === 'bird_eye'`. See `resolution-streaming.mdc` § "Bird-eye overlay sync on reconnect".
+
 **Config**: `source/data/interactions/engine.json` (map marker entries with `"style": "mapMarker"`)
 **Marker images**: `web-viewer-sample-main/src/features/cu/figma-export-icons/*.svg` — basenames referenced in `interactions/engine.json` `ui.icon`; globbed at build time in `InteractionBoxesOverlay.tsx`
 **Spawn points**: `source/data/scenes/sublayers/player_spawnpoints_layer.usda`

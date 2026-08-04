@@ -186,7 +186,9 @@ Resolution reconnects leave **stale** `uiInteractionBoxes` in React state until 
 
 While viewport and stream pixels disagree, bird-eye pins are withheld and `resetBirdEyeOverviewMotion()` runs so the motion-fade layer cannot keep pins hidden with stale data. See `map-markers.mdc` § "Pin hide during map motion" for the full fade + resize interaction.
 
-**Symptom**: pins vanish after closing dev tools or a large resize — usually stale viewport or missing post-reconnect `uiInteractionBoxesUpdate`. Check Kit projectables / `_auto_move_active` gating (`map-markers.mdc` § "Visibility gotcha") if updates never resume.
+**Permanent pin loss (autoMove re-arm)**: if Kit never resumes `uiInteractionBoxesUpdate` after reconnect, the usual cause is `_auto_move_active` stuck `True` — not stale viewport alone. Resize reconnect sends `ui.ready` → Kit re-dispatches `scene.loaded`; the web must **not** re-send entry `navigationStateSet { autoMove: true }` on reconnect (only on first load — `useStreamConnection.ts` `isReconnect` guard). While in bird-eye, `AppStreamConnected` `onResolutionReconnect` also sends `autoMove: false` before reconnect so projectables keep running while overlay state is cleared. See `map-markers.mdc` § "Visibility gotcha".
+
+**Symptom**: pins vanish after closing dev tools or a large resize — check `_auto_move_active` gating first; then stale viewport / missing post-reconnect `uiInteractionBoxesUpdate`.
 
 ## Loading status flow
 

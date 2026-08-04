@@ -109,13 +109,20 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
                 return true;
             }
             if (event.event_type === 'scene.loaded') {
+                const isReconnect = sceneLoadedOnceRef.current;
                 sceneLoadedOnceRef.current = true;
                 setSceneLoading(false);
                 setLoadingPhase({ phase: 'ready', message: 'Ready' });
-                sendMessage('navigationStateSet', { movementMode: 'pointClick', navigationEnabled: true, drawPath: false, autoMove: true, routeId: 'player' });
-                console.log('Default navigation state sent: point-and-click mode');
-                try { sendMessage('seatLayoutChange', { variant: '' }); } catch {}
-                try { sendMessage('seatedCrowdLayoutChange', { variant: '' }); } catch {}
+                // Only arm entry auto-move on the first load. Resize reconnects send
+                // ui.ready → Kit re-dispatches scene.loaded; re-sending autoMove: true
+                // sets interactions `_auto_move_active` and stops projectables — bird-eye
+                // map pins and the user-location arrow vanish until the user toggles camera.
+                if (!isReconnect) {
+                    sendMessage('navigationStateSet', { movementMode: 'pointClick', navigationEnabled: true, drawPath: false, autoMove: true, routeId: 'player' });
+                    console.log('Default navigation state sent: point-and-click mode');
+                    try { sendMessage('seatLayoutChange', { variant: '' }); } catch {}
+                    try { sendMessage('seatedCrowdLayoutChange', { variant: '' }); } catch {}
+                }
                 // Player may have spawned inside an NPC zone before Kit/web synced.
                 try { sendMessage('npcProximityRefreshRequest', {}); } catch {}
                 return true;
