@@ -70,6 +70,18 @@ Both call the same APIs; streaming applies via `stage_watcher.py` on stage OPENE
 
 **Composer property panel:** `main_scene.usda` keeps token fields empty on disk (by design). Runtime token is written to the **session layer** — the Ion Server inspector may still show an empty token field while tiles load correctly. Do not paste the token into the USD file.
 
+## Terrain clip (city hole)
+
+Satellite terrain is clipped under the city so local city tiles show through. Authored in **`sublayers/cesium_layer.usda`**:
+
+- `CesiumCartographicPolygons/cartographic_polygon` — `BasisCurves` with `CesiumGlobeAnchorSchemaAPI`
+- `Cesium_World_Terrain/City_Terrain_Clip` — `CesiumPolygonRasterOverlayPrim` with `overlayRenderMethod=clip`, `excludeSelectedTiles=true`, `invertSelection=false` (hole **inside** polygon)
+- Polygon binds via `cesium:cartographicPolygonBinding` on the overlay prim (not on the tileset roster)
+
+**Composer:** set **`cesium_layer.usda`** as the edit target in the Layer panel before moving/resizing the polygon — `user_edits_layer.usda` is the default authoring layer and will capture stray overrides if used by mistake.
+
+**Streaming:** `CesiumTileOrchestrator` loads tiles **only in bird's-eye view** (not during first-person startup after NavMesh bake — avoids vGPU device-lost crashes). Tile-load limits (`maximumScreenSpaceError=32`, etc.) are in `cesium_layer.usda`.
+
 ---
 
 ## Expected console output (healthy)
@@ -172,7 +184,8 @@ Production streaming base **does not** load `cesium.omniverse` (dev-only visual 
 | File | Role |
 |------|------|
 | `cesium_ion_token.py` (stage_core + composer_setup) | Token read + `specify_token` + USD session overrides + optional `reload_tileset` |
-| `cesium_tile_orchestrator.py` | Suspend/unsuspend tiles by camera view mode |
+| `cesium_tile_orchestrator.py` | Suspend tiles except in bird's-eye view |
+| `sublayers/cesium_layer.usda` | Terrain clip polygon + tile-load tuning |
 | `stage_watcher.py` | Applies token on OPENED (must reload tileset after apply) |
 | `main_scene.usda` | Cesium prims (empty token attrs — by design) |
 | `startstream.bat` / `start_streaming.bat` | Streaming `.env` → process env |

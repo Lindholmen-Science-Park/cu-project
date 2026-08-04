@@ -132,7 +132,7 @@ class StageCoreExtension(omni.ext.IExt):
             track_task_cb=self._track_task,
             frame_delay=6,
         )
-        self._cesium_orchestrator = CesiumTileOrchestrator(track_task_cb=self._track_task)
+        self._cesium_orchestrator = CesiumTileOrchestrator()
         self._geo_coordinate_service = GeoCoordinateService()
         self._geo_coordinate_service.start()
 

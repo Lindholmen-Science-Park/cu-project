@@ -1,24 +1,19 @@
 """
 Cesium tile-streaming orchestrator — controls tile updates by camera view mode.
 
-- **Initial load**: unsuspend for ``INITIAL_LOAD_SECONDS`` after ``scene.loaded``.
-- **Bird's eye**: tiles unsuspended (terrain stays sharp while panning).
-- **First person**: tiles suspended (``cesium:suspendUpdate = true``).
+Tiles stream **only in bird's-eye view**. First-person keeps
+``cesium:suspendUpdate = true`` so Cesium does not load after the long
+NavMesh bake at ``scene.loaded`` (that burst was causing vGPU device-lost
+crashes ~2 min into streaming startup).
 """
-
-import asyncio
 
 import omni.kit.app as kit_app
 
 
 class CesiumTileOrchestrator:
 
-    INITIAL_LOAD_SECONDS = 12.0
-
-    def __init__(self, *, track_task_cb=None):
-        self._track_task = track_task_cb or (lambda t: t)
+    def __init__(self):
         self._subs = []
-        self._init_task = None
         self._scene_loaded = False
 
     def start(self):
@@ -52,19 +47,16 @@ class CesiumTileOrchestrator:
             print(f"[cesium_orchestrator] start failed: {e}")
 
     def stop(self):
-        self._cancel_tasks()
         self._subs.clear()
-        self._track_task = None
         self._scene_loaded = False
 
     def _on_scene_loaded(self, event):
         if self._scene_loaded:
             return
         self._scene_loaded = True
-        self._cancel_tasks()
-        self._init_task = self._track_task(
-            asyncio.ensure_future(self._initial_load_then_activate())
-        )
+        payload = getattr(event, "payload", None) or {}
+        view_type = payload.get("viewType") or self._current_view_type()
+        self._set_suspend(view_type != "birdEye")
 
     def _on_view_type_changed(self, event):
         if not self._scene_loaded:
@@ -72,18 +64,6 @@ class CesiumTileOrchestrator:
         payload = getattr(event, "payload", None) or {}
         view_type = payload.get("viewType", "firstPerson")
         self._set_suspend(view_type != "birdEye")
-
-    async def _initial_load_then_activate(self):
-        try:
-            self._set_suspend(False)
-            await asyncio.sleep(self.INITIAL_LOAD_SECONDS)
-            view_type = self._current_view_type()
-            self._set_suspend(view_type != "birdEye")
-        except asyncio.CancelledError:
-            return
-        except Exception as e:
-            print(f"[cesium_orchestrator] initial load error: {e}")
-            self._set_suspend(True)
 
     def _set_suspend(self, suspended: bool):
         try:
@@ -112,8 +92,3 @@ class CesiumTileOrchestrator:
             return str(vt) if vt else "firstPerson"
         except Exception:
             return "firstPerson"
-
-    def _cancel_tasks(self):
-        if self._init_task and not self._init_task.done():
-            self._init_task.cancel()
-        self._init_task = None
