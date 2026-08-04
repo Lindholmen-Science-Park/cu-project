@@ -1,0 +1,69 @@
+/* AI chat card — Figma title + pill delete button */
+.cu-settings-switch-host--ai {
+    gap: 16px;
+}
+
+.cu-settings-switch-host--ai .cu-settings-switch-host-title {
+    margin: 0;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 130%;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-delete-chat-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-sizing: border-box;
+    align-self: center;
+    width: 100%;
+    max-width: 326px;
+    height: 56px;
+    margin: 0;
+    padding: 16px 18px;
+    border: 1px solid var(--Dark-Purple, #351a84);
+    border-radius: 32px;
+    background: transparent;
+    font-family: Lexend, system-ui, sans-serif;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cu-settings-delete-chat-btn-icon {
+    flex-shrink: 0;
+    width: 17px;
+    height: 20px;
+    display: block;
+}
+
+.cu-settings-delete-chat-btn-label {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-delete-chat-btn:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
+
+.cu-settings-frost--dark .cu-settings-delete-chat-btn {
+    border-color: rgba(236, 228, 255, 0.55);
+}
+
+.cu-settings-frost--dark .cu-settings-delete-chat-btn-label {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-settings-delete-chat-btn-icon {
+    filter: brightness(0) invert(1);
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host--ai .cu-settings-switch-host-title {
+    color: var(--Off-white, #f6f6f6);
+}

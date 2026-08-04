@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { SettingsSwitchProps } from '../types';
+import { SettingsSwitchProps } from '../../../types';
 
 /** OFF/ON segmented toggle */
 const SettingsSwitch: React.FC<SettingsSwitchProps> = ({

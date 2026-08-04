@@ -1,9 +1,9 @@
 import React from 'react';
+import SettingsTrackSwitch from '../components/SettingsTrackSwitch';
+import CuCameraHeightSlider from '../../CuCameraHeightSlider';
+import CuTimeOfDaySlider from '../../CuTimeOfDaySlider';
+import { useControl } from '../../../../streaming/contexts';
 import { useTranslation } from 'react-i18next';
-import SettingsTrackSwitch from './SettingsTrackSwitch';
-import CuCameraHeightSlider from './CuCameraHeightSlider';
-import CuTimeOfDaySlider from './CuTimeOfDaySlider';
-import { useControl } from '../../streaming/contexts';
 
 const World3dSettings: React.FC = () => {
     const { peopleVisible, handlePeopleToggle } = useControl();
@@ -32,10 +32,7 @@ const World3dSettings: React.FC = () => {
                 </div>
             </section>
 
-            <section
-                className="cu-settings-world3d-card cu-settings-world3d-card--display"
-                aria-labelledby="cu-w3d-display-title"
-            >
+            <section className="cu-settings-world3d-card cu-settings-world3d-card--display" aria-labelledby="cu-w3d-display-title">
                 <h3 className="cu-settings-world3d-card-title" id="cu-w3d-display-title">
                     {t('settings.display')}
                 </h3>
