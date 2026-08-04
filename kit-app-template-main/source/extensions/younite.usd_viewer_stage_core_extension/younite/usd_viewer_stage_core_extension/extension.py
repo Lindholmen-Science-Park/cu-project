@@ -201,6 +201,13 @@ class StageCoreExtension(omni.ext.IExt):
         # ui_stage_service._on_ui_ready won't dispatch scene.loaded prematurely
         # while we are still waiting for the MDL shader to compile.
 
+        try:
+            from .startup_timing import startup_timing
+
+            startup_timing.mark("player_ready", "")
+        except Exception:
+            pass
+
         # Apply default sky/light immediately so lighting params are set
         # while the loading screen is still visible.
         try:
@@ -237,20 +244,17 @@ class StageCoreExtension(omni.ext.IExt):
 
         The CumulusLight procedural sky MDL compiles asynchronously.  If the
         RTX renderer evaluates the DomeLight before compilation finishes it
-        caches a black environment texture.  We keep the loading screen up
-        while we wait for the MDL (3 s), then cycle every UsdLux light
-        invisible -> visible via ``MakeVisible()`` on the session layer.
-        ``MakeVisible()`` writes an explicit ``visibility = inherited``
-        opinion on the session layer which survives subsequent Hydra
-        invalidations (NavMesh bake, camera switches, etc.), unlike the
-        previous ``RemoveProperty`` approach which could silently fail and
-        leave lights stuck as invisible.
+        caches a black environment texture.  We poll for sky MDL readiness
+        (with a timeout cap), then cycle every UsdLux light invisible ->
+        visible via ``MakeVisible()`` on the session layer.
         """
         import asyncio
         import omni.kit.app as _kit
         import omni.usd
 
-        MDL_COMPILE_WAIT = 3.0
+        from .mdl_readiness import wait_for_cumulus_sky_mdl_ready
+        from .startup_timing import startup_timing
+
         FRAMES_OFF = 8
         FRAMES_ON = 8
 
@@ -259,9 +263,11 @@ class StageCoreExtension(omni.ext.IExt):
         try:
             stage_loading_phase.set_phase(PHASE_PREPARING_LIGHTS, "Preparing lights...")
 
-            await asyncio.sleep(MDL_COMPILE_WAIT)
-
             stage = omni.usd.get_context().get_stage()
+            await wait_for_cumulus_sky_mdl_ready(app, stage, timing=startup_timing)
+
+            if stage is None:
+                stage = omni.usd.get_context().get_stage()
 
             try:
                 if self._geo_coordinate_service:
@@ -301,8 +307,10 @@ class StageCoreExtension(omni.ext.IExt):
                         await app.next_update_async()
 
                     print(f"[stage_core] lights initialised — {len(light_paths)} UsdLux prims cycled")
+                    startup_timing.mark("lights_cycled", str(len(light_paths)))
                 else:
                     print("[stage_core] no UsdLux lights found — skipping light init")
+                    startup_timing.mark("lights_cycled", "0")
 
             try:
                 if not stage_readiness.is_initialized():
@@ -335,6 +343,7 @@ class StageCoreExtension(omni.ext.IExt):
                         "Preparing navigation (walking + wheelchair)...",
                     )
                     await await_first_person_navmesh_prepare()
+                    startup_timing.mark("navmesh_ready", "")
                     print("[stage_core] dual-mode navmesh ready")
                 except Exception as e:
                     print(f"[stage_core] navmesh wait failed: {e}")
@@ -343,6 +352,8 @@ class StageCoreExtension(omni.ext.IExt):
             scene_loaded_payload = {"scene": scene_path, "success": True, "viewType": current_vt}
 
             ed.dispatch_event("scene.loaded", scene_loaded_payload)
+            startup_timing.mark("scene_loaded", current_vt)
+            print(startup_timing.summary())
             print(f"[stage_core] scene.loaded dispatched (lights ready, viewType={current_vt})")
 
             try:

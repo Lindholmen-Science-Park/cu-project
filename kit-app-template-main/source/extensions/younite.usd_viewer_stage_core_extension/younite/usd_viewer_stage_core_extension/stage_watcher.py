@@ -110,6 +110,12 @@ class StageWatcher:
 
             if event_type == int(omni.usd.StageEventType.OPENED):
                 try:
+                    from .startup_timing import startup_timing
+
+                    startup_timing.begin("stage_opened")
+                except Exception:
+                    pass
+                try:
                     from .services.core_services.cesium_ion_token import apply_cesium_ion_token_from_env
 
                     apply_cesium_ion_token_from_env(reload_tileset=True)
@@ -134,10 +140,26 @@ class StageWatcher:
                     stage_readiness.mark_assets_loaded()
                 except Exception:
                     pass
+                try:
+                    import carb.eventdispatcher as _ed_mod
+
+                    _ed_mod.get_eventdispatcher().dispatch_event(
+                        "younite.stage.assetsLoaded",
+                        {"success": True},
+                    )
+                    print("[stage_core] younite.stage.assetsLoaded dispatched (early navmesh hook)")
+                except Exception as e:
+                    print(f"[stage_core] assetsLoaded dispatch failed: {e}")
                 gen = self._generation
                 self._track_task(asyncio.ensure_future(self._wait_then_initialize(gen)))
 
             elif event_type == int(omni.usd.StageEventType.CLOSED):
+                try:
+                    from .startup_timing import startup_timing
+
+                    startup_timing.reset()
+                except Exception:
+                    pass
                 self._generation += 1
                 self._stage_opened = False
                 self._assets_loaded = False
@@ -197,6 +219,12 @@ class StageWatcher:
             )
             if not ok:
                 return
+            try:
+                from .startup_timing import startup_timing
+
+                startup_timing.mark("hydra_settle_after_assets", f"{SETTLE_FRAMES_AFTER_ASSETS}f")
+            except Exception:
+                pass
             self._check_and_start_initialization(gen)
         except Exception as e:
             print(f"[stage_core] wait_then_initialize error: {e}")
@@ -274,6 +302,13 @@ class StageWatcher:
                 self._initialization_in_progress = False
                 return
 
+            try:
+                from .startup_timing import startup_timing
+
+                startup_timing.mark("hydra_settle_before_player", f"{SETTLE_FRAMES_BEFORE_PLAYER}f")
+            except Exception:
+                pass
+
             # Step 2: start timeline
             import omni.timeline
 
@@ -319,6 +354,12 @@ class StageWatcher:
                 s = self._settings if self._settings else carb.settings.get_settings()
                 s.set(self.READY_FOR_PLAYER_SETTING, True)
                 print("[stage_core] ✓ readyForPlayer set (settings-backed)")
+                try:
+                    from .startup_timing import startup_timing
+
+                    startup_timing.mark("ready_for_player", "")
+                except Exception:
+                    pass
             except Exception as e:
                 print(f"[stage_core] could not set readyForPlayer: {e}")
 

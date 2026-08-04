@@ -20,33 +20,68 @@ def register(ctx: NavmeshWireContext) -> None:
     normalize_event_payload = ctx.normalize_event_payload
     carb = ctx.carb
 
-    # ── Player ready: pre-bake only when not in bird's-eye (navmesh unused there) ──
+    # ── Dual-mode navmesh pre-bake (earliest: ASSETS_LOADED; fallback: player ready) ──
 
-    def _camera_view_type_is_bird_eye() -> bool:
+    def _effective_view_type_for_bake() -> str:
         try:
-            s = carb.settings.get_settings()
-            vt = str(s.get("/younite/camera/viewType") or "firstPerson")
-            return vt == "birdEye"
+            vt = str(carb.settings.get_settings().get("/younite/camera/viewType") or "").strip()
+            if vt in ("firstPerson", "birdEye"):
+                return vt
         except Exception:
-            return False
+            pass
+        try:
+            from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import (
+                get_default_view_type,
+            )
+
+            return get_default_view_type()
+        except Exception:
+            return "firstPerson"
+
+    def _should_skip_navmesh_prebake() -> bool:
+        return _effective_view_type_for_bake() == "birdEye"
+
+    def _try_schedule_initial_dual_bake(trigger: str) -> None:
+        try:
+            if _should_skip_navmesh_prebake():
+                if trigger == "younite.player.ready":
+                    print(
+                        "[navmesh_route] Player ready -> skip navmesh pre-bake (bird's-eye); "
+                        "first FP spawn will bake via stage_core"
+                    )
+                return
+            if ext._mode_cache.is_ready():
+                if trigger == "younite.player.ready":
+                    print("[navmesh_route] Player ready -> dual-mode cache already ready, skipping")
+                return
+            if ext._initial_bake_task is not None and not ext._initial_bake_task.done():
+                print(f"[navmesh_route] {trigger} -> dual-mode bake already in flight, skipping")
+                return
+            print(
+                f"[navmesh_route] {trigger} -> baking dual-mode navmeshes "
+                "(wheelchair + walking)..."
+            )
+            ext._initial_bake_task = asyncio.ensure_future(ext._orchestrator.request_rebake())
+        except Exception as e:
+            print(f"[navmesh_route] Pre-bake trigger ({trigger}) failed: {e}")
+
+    def _on_assets_loaded(evt):
+        try:
+            payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+            if not bool(payload.get("success", True)):
+                return
+            _try_schedule_initial_dual_bake("younite.stage.assetsLoaded")
+        except Exception as e:
+            print(f"[navmesh_route] assetsLoaded pre-bake failed: {e}")
+
+    observe("younite.stage.assetsLoaded", _on_assets_loaded)
 
     def _on_player_ready(evt):
         try:
             payload = normalize_event_payload(getattr(evt, "payload", None) or {})
             if not bool(payload.get("success", True)):
                 return
-            if _camera_view_type_is_bird_eye():
-                print(
-                    "[navmesh_route] Player ready -> skip navmesh pre-bake (bird's-eye); "
-                    "first FP spawn will bake via stage_core"
-                )
-                return
-            if ext._mode_cache.is_ready():
-                print("[navmesh_route] Player ready -> dual-mode cache already ready, skipping")
-                return
-            print("[navmesh_route] Player ready -> baking dual-mode navmeshes (wheelchair + walking)...")
-            if ext._initial_bake_task is None or ext._initial_bake_task.done():
-                ext._initial_bake_task = asyncio.ensure_future(ext._orchestrator.request_rebake())
+            _try_schedule_initial_dual_bake("younite.player.ready")
         except Exception as e:
             print(f"[navmesh_route] Pre-bake trigger failed: {e}")
 
