@@ -35,7 +35,8 @@
 /* Figma — card 324×217, 24px padding; positioned 40px from top on 844 frame. */
 .onboarding-minimal-card {
     position: absolute;
-    z-index: 1;
+    /* Above the CTA (z-index 1) so an open language list is not covered by the button. */
+    z-index: 2;
     top: max(var(--onboarding-card-top), env(safe-area-inset-top, 0px));
     left: 50%;
     transform: translateX(-50%);
@@ -83,6 +84,19 @@
 .onboarding-language-wrap--minimal {
     width: 100%;
     max-width: none;
+}
+
+/*
+ * Very short viewports only: cap list height so all four languages stay reachable
+ * via scroll instead of growing behind the fixed CTA. Common heights open fully.
+ */
+@media (max-height: 750px) {
+    .onboarding-overlay--language .cu-lang-dropdown-anchor--open .cu-lang-dropdown-list {
+        max-height: min(180px, 30dvh);
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+    }
 }
 
 .onboarding-overlay--language .cu-lang-dropdown-trigger:focus-visible,
