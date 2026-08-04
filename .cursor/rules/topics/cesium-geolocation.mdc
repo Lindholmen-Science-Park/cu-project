@@ -91,9 +91,8 @@ Controls `cesium:suspendUpdate` on all `CesiumTilesetPrim` prims based on the ac
 
 | Phase | Behaviour |
 |---|---|
-| **Initial load** (12 s after `scene.loaded`) | Tiles fully unsuspended so terrain streams in |
-| **Bird's eye** | Tiles unsuspended — Cesium runs every frame for sharp terrain while panning |
-| **First person** | Tiles fully suspended (`cesium:suspendUpdate = True`) — zero streaming overhead |
+| **First person** (default) | Tiles stay suspended — no Cesium load after NavMesh bake at `scene.loaded` |
+| **Bird's eye** | Tiles unsuspended — terrain streams while panning |
 
 ### UI settings
 

@@ -1,3 +1,4 @@
 #usda 1.0
 
-
+# Composer default authoring target for non-Cesium edits.
+# Cesium polygon/clip work belongs in cesium_layer.usda (set as edit target in Layer panel).
