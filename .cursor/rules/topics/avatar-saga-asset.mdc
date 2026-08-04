@@ -73,4 +73,5 @@ The second guide NPC **Oliv** (greeting-only `chatEnabled`, counter `npcSpawnFix
 ## Related
 
 - Hub: `interactions-hub.mdc`
+- First-person eye height vs Saga (default 1m70 → 125 cm): `cu-camera-height.mdc`
 - See also: `topic-index.mdc`

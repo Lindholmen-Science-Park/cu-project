@@ -3,6 +3,10 @@ import type { WeatherOption, SeasonOption } from '../../../cu/types';
 import { notifyViewTransitionKitReady } from '../../viewTransition';
 import { getAmbientZoneEngine, parseAmbientZonesConfig } from '../../audio/ambientZoneEngine';
 import { setLastPlayerPoseFromKit } from '../../../cu/bookmarks/lastPlayerPose';
+import {
+    readStoredCameraHeightCm,
+    shouldDeferCameraHeightWorldSync,
+} from '../../../../services/worldPrefs/worldPrefsStorage';
 
 const PRESET_TO_WEATHER: Record<string, WeatherOption> = {
     partlyCloudy: 'sun',
@@ -85,7 +89,13 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
         s.setTimeOfDayMinutes(Math.round(Number(p.timeOfDay) * 60));
     }
 
-    if (p.cameraHeight != null && s.setCameraHeight) s.setCameraHeight(Number(p.cameraHeight));
+    if (p.cameraHeight != null && s.setCameraHeight) {
+        s.setCameraHeight(
+            shouldDeferCameraHeightWorldSync()
+                ? readStoredCameraHeightCm()
+                : Number(p.cameraHeight),
+        );
+    }
     if (p.fogIntensity != null && s.setFogIntensity) s.setFogIntensity(Number(p.fogIntensity));
     if (p.timeOfDay != null && s.setTimeOfDay) s.setTimeOfDay(Number(p.timeOfDay));
     if (p.dayOfYear != null && s.setDayOfYear) s.setDayOfYear(Number(p.dayOfYear));

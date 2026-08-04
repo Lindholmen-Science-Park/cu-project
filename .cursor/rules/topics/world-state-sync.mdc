@@ -58,7 +58,7 @@ These services receive a `world_state` reference in their constructor and call `
 
 ### State keys
 
-**CU-facing:** `weatherPreset`, `timeOfDay` (float hours), `dayOfYear` (int 1–365), `cameraHeight` (int cm), `navmeshMode`, `navmeshBaking`, `peopleVisible`
+**CU-facing:** `weatherPreset`, `timeOfDay` (float hours), `dayOfYear` (int 1–365), `cameraHeight` (int cm eye height above player feet; default **125** = 1m70 tick, calibrated to 168 cm Saga — see `cu-camera-height.mdc`), `navmeshMode`, `navmeshBaking`, `peopleVisible`
 
 **Dev/env-facing:** `fogEnabled`, `fogIntensity`, `movementSpeed`, `cameraViewType`, `cloudCoverage`, `cumulusEnabled`, `physicsState`
 
@@ -113,4 +113,5 @@ The connect-time `skyControlRequest` in `useStreamConnection.ts` was **removed**
 World state is **never** persisted in browser storage. Kit is the single source of truth. CU **browser UI** preferences (theme, language, text size, narration/audio UI) use `goteverse.cu.userPrefs.v1` via `CuUiPrefsContext` — see `cu-ui-prefs.mdc`. Those are not world state.
 ## Related
 
+- `cu-camera-height.mdc` — slider steps, Kit apply, default 125 cm
 - See also: `topic-index.mdc`
