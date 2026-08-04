@@ -286,6 +286,22 @@ to state updates. When adding a new Kit event:
 1. Add a setter to the appropriate hook (e.g. `useControlHandlers`)
 2. Add the mapping in `useCustomEventHandler`'s `EventStateSetters` type
 3. Handle the event in the relevant handler file under `hooks/eventHandlers/`
+
+### Console logging (Kit events + NVST library)
+
+Browser console noise is controlled in three layers — do not add a second generic
+`console.log` per event in `AppStreamCore` (that duplicated every Kit message).
+
+| Layer | File | Role |
+|-------|------|------|
+| NVST library filter | `src/main.tsx` | `ENABLE_CONSOLE_FILTERING` (default `true`) wraps `console.log` / `console.info` and drops verbose `@nvidia/omniverse-webrtc-streaming-library` JSON: per-message sent/received confirmations, movement outbound messages, unknown high-frequency payloads. Set to `false` to see all library traffic. |
+| Event gating | `features/streaming/messaging.ts` | `DEBUG_VERBOSE` (default `false`) — when `true`, `shouldLogEvent()` logs every Kit event. When `false`, `SILENT_EVENT_TYPES` suppresses high-frequency events (`loading.phase`, `playerPose`, `npcNearestUpdate`, `iconNearestUpdate`, `worldStateSync`, `interactionPointsSync` chunks, etc.). Handlers may still emit one-line summaries. |
+| Dispatcher | `hooks/useCustomEventHandler.ts` | Logs `Custom Event:` only when `DEBUG_VERBOSE && shouldLogEvent(event)`. Normal debugging relies on handler summary lines (`Tile culling: …`, `[interactions] Synced N …`). |
+
+**Adding a new Kit event:** prefer a single summary `console.log` in the handler when the event is user-action or state-change worthy; add the `event_type` to `SILENT_EVENT_TYPES` only if it fires every frame or on every sync tick. For full payload dumps during investigation, temporarily set `DEBUG_VERBOSE = true` in `messaging.ts`.
+
+**Warnings/errors** are not filtered — NVST WebSocket failures during Kit startup, `video.play()` aborts, and handler `console.warn` still surface.
+
 ## Related
 
 - See also: `topic-index.mdc`

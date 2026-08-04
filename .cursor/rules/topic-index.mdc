@@ -43,6 +43,7 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 | Spatial sound wrong height / drops to street | `spatial-audio.mdc` § Walkable height snap |
 | Spatial sound / emitters | `spatial-audio.mdc` |
 | React shared state | `react-contexts.mdc` |
+| Browser console too noisy | `react-contexts.mdc` § Console logging |
 
 ---
 

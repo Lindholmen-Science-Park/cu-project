@@ -51,9 +51,13 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
 
     if (event.event_type === 'interactionPointsSync') {
         try {
-            const p = event.payload || {};
-            const points = Array.isArray(p.points) ? p.points : [];
-            s.setInteractionPointDefs(points as InteractionPointDef[]);
+            const raw = event.payload;
+            // Large payloads arrive as string fragments before NVST reassembles them.
+            if (typeof raw === 'string') return;
+            const p = raw || {};
+            if (!Array.isArray(p.points)) return;
+            const points = p.points as InteractionPointDef[];
+            s.setInteractionPointDefs(points);
             console.log(`[interactions] Synced ${points.length} interaction point definitions from Kit`);
         } catch {}
         return;

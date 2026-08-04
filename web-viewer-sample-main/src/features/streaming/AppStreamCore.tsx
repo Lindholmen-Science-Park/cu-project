@@ -407,11 +407,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     }
 
     const onCustomEvent = (message: any) => {
-        try {
-            if (message?.event_type !== 'uiInteractionBoxesUpdate' && message?.event_type !== 'birdEyeRouteOverlay') {
-                console.log('onCustomEvent received:', message);
-            }
-        } catch {}
+        // Event logging is centralized in useCustomEventHandler (shouldLogEvent / DEBUG_VERBOSE).
         // Handle only non-input events (weather, interactions, etc.)
         // Movement is handled automatically by AppStreamer → WebRTC → carb.input
         try {
