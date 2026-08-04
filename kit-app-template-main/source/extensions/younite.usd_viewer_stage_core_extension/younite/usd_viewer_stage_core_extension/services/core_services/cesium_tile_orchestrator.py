@@ -1,23 +1,9 @@
 """
-Cesium tile-streaming orchestrator — controls how often tiles update
-based on the active camera view mode.
+Cesium tile-streaming orchestrator — controls tile updates by camera view mode.
 
-Modes
------
-- **Bird's eye**: Periodic "pulse" updates. Tiles are suspended most of
-  the time, but every ``UPDATE_INTERVAL_SECONDS`` the orchestrator
-  unsuspends for ``UPDATE_BURST_FRAMES`` frames so the Cesium runtime
-  can process pending tile requests.  This keeps the terrain visually
-  current without burning CPU/GPU every single frame.
-
-- **First person**: Tiles are fully suspended (``suspendUpdate = true``).
-  The player is on the ground and terrain detail rarely matters enough
-  to justify the per-frame cost.
-
-- **Initial load**: On ``scene.loaded`` the orchestrator waits
-  ``INITIAL_LOAD_SECONDS`` with tiles *un*suspended so the first batch
-  of terrain can stream in, then switches to the mode that matches the
-  current view type.
+- **Initial load**: unsuspend for ``INITIAL_LOAD_SECONDS`` after ``scene.loaded``.
+- **Bird's eye**: tiles unsuspended (terrain stays sharp while panning).
+- **First person**: tiles suspended (``cesium:suspendUpdate = true``).
 """
 
 import asyncio
@@ -28,21 +14,12 @@ import omni.kit.app as kit_app
 class CesiumTileOrchestrator:
 
     INITIAL_LOAD_SECONDS = 12.0
-    UPDATE_INTERVAL_SECONDS = 1.0
-    UPDATE_BURST_FRAMES = 10
 
     def __init__(self, *, track_task_cb=None):
         self._track_task = track_task_cb or (lambda t: t)
         self._subs = []
-        self._pulse_task = None
         self._init_task = None
-        self._active_mode = None
         self._scene_loaded = False
-        self._token_applied = False
-
-    # ------------------------------------------------------------------
-    # Lifecycle
-    # ------------------------------------------------------------------
 
     def start(self):
         try:
@@ -71,7 +48,6 @@ class CesiumTileOrchestrator:
 
             _observe("younite.camera.viewTypeChanged", self._on_view_type_changed)
             _observe("scene.loaded", self._on_scene_loaded)
-            _observe("omni.usd@stage_event", self._on_stage_event)
         except Exception as e:
             print(f"[cesium_orchestrator] start failed: {e}")
 
@@ -79,54 +55,7 @@ class CesiumTileOrchestrator:
         self._cancel_tasks()
         self._subs.clear()
         self._track_task = None
-        self._active_mode = None
         self._scene_loaded = False
-        self._token_applied = False
-
-    # ------------------------------------------------------------------
-    # Event handlers
-    # ------------------------------------------------------------------
-
-    def _on_stage_event(self, event):
-        if self._token_applied:
-            return
-        try:
-            et = int(getattr(event, "type", -1))
-            from omni.usd import StageEventType
-            if et == int(StageEventType.OPENED):
-                self._apply_cesium_ion_token()
-        except Exception:
-            pass
-
-    def _apply_cesium_ion_token(self):
-        """Override Cesium Ion access token from CESIUM_ION_TOKEN env var
-        onto the session layer, so the token lives only in .env."""
-        import os
-        token = os.environ.get("CESIUM_ION_TOKEN", "")
-        if not token:
-            return
-        try:
-            import omni.usd
-            from pxr import Sdf, Usd
-
-            stage = omni.usd.get_context().get_stage()
-            if not stage:
-                return
-
-            prim = stage.GetPrimAtPath("/CesiumServers/IonOfficial")
-            if not prim or not prim.IsValid():
-                return
-
-            session = stage.GetSessionLayer()
-            with Usd.EditContext(stage, session):
-                attr = prim.GetAttribute("cesium:projectDefaultIonAccessToken")
-                if attr and attr.IsValid():
-                    attr.Set(token)
-
-            self._token_applied = True
-            print(f"[cesium_orchestrator] Ion token applied from env ({len(token)} chars)")
-        except Exception as e:
-            print(f"[cesium_orchestrator] token override failed: {e}")
 
     def _on_scene_loaded(self, event):
         if self._scene_loaded:
@@ -142,59 +71,19 @@ class CesiumTileOrchestrator:
             return
         payload = getattr(event, "payload", None) or {}
         view_type = payload.get("viewType", "firstPerson")
-        self._activate_mode(view_type)
-
-    # ------------------------------------------------------------------
-    # Mode control
-    # ------------------------------------------------------------------
-
-    def _activate_mode(self, view_type: str):
-        self._cancel_pulse()
-        if view_type == "birdEye":
-            self._active_mode = "birdEye"
-            self._set_suspend(False)
-            print("[cesium_orchestrator] mode → birdEye (unsuspended)")
-        else:
-            self._active_mode = "firstPerson"
-            self._set_suspend(True)
-            print("[cesium_orchestrator] mode → firstPerson (frozen)")
+        self._set_suspend(view_type != "birdEye")
 
     async def _initial_load_then_activate(self):
-        """Let tiles stream during initial load, then enter the right mode."""
         try:
             self._set_suspend(False)
-            print(
-                f"[cesium_orchestrator] initial load — "
-                f"tiles unsuspended for {self.INITIAL_LOAD_SECONDS}s"
-            )
             await asyncio.sleep(self.INITIAL_LOAD_SECONDS)
-
             view_type = self._current_view_type()
-            self._activate_mode(view_type)
+            self._set_suspend(view_type != "birdEye")
         except asyncio.CancelledError:
             return
         except Exception as e:
             print(f"[cesium_orchestrator] initial load error: {e}")
             self._set_suspend(True)
-
-    async def _run_bird_eye_loop(self):
-        """Periodically unsuspend tiles for a burst of frames."""
-        app = kit_app.get_app()
-        try:
-            while True:
-                self._set_suspend(False)
-                for _ in range(self.UPDATE_BURST_FRAMES):
-                    await app.next_update_async()
-                self._set_suspend(True)
-                await asyncio.sleep(self.UPDATE_INTERVAL_SECONDS)
-        except asyncio.CancelledError:
-            return
-        except Exception as e:
-            print(f"[cesium_orchestrator] pulse loop error: {e}")
-
-    # ------------------------------------------------------------------
-    # USD helpers
-    # ------------------------------------------------------------------
 
     def _set_suspend(self, suspended: bool):
         try:
@@ -224,17 +113,7 @@ class CesiumTileOrchestrator:
         except Exception:
             return "firstPerson"
 
-    # ------------------------------------------------------------------
-    # Task management
-    # ------------------------------------------------------------------
-
-    def _cancel_pulse(self):
-        if self._pulse_task and not self._pulse_task.done():
-            self._pulse_task.cancel()
-        self._pulse_task = None
-
     def _cancel_tasks(self):
-        self._cancel_pulse()
         if self._init_task and not self._init_task.done():
             self._init_task.cancel()
         self._init_task = None

@@ -155,4 +155,5 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 - USD sublayers → `sublayers.mdc`
 - Tile management → `tile-management.mdc`
 - City tile georeferencing → `city-tile-georeferencing.mdc`
-- Cesium geolocation → `cesium-geolocation.mdc`
+- Cesium geolocation (WGS84, tiles) → `cesium-geolocation.mdc`
+- Cesium Kit extension + Ion token + recovery → `cesium-omniverse-kit.mdc`

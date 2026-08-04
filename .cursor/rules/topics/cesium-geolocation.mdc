@@ -106,6 +106,8 @@ In `younite.usd_viewer_streaming_dev.kit` under `[settings.exts."cesium.omnivers
 
 If only coordinate conversion is needed (no visual background), `cesium.omniverse` can be removed from streaming `.kit` dependencies entirely — keep only `cesium.usd.plugins` for USD schema support.
 
+**Kit extension setup, Ion token, startup race, recovery:** see `cesium-omniverse-kit.mdc`.
+
 ## NavMesh & picking exclusion
 
 - **NavMesh**: `NavMeshExcludeAPI` applied to `/Cesium_World_Terrain` in `navigation_layer.usda`

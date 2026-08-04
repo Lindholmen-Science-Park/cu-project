@@ -76,11 +76,28 @@ async def open_mastah_stage():
             return False
         else:
             print(f"SUCCESS: Scene loaded automatically: {scene_path.name}")
+            asyncio.ensure_future(_apply_cesium_ion_token_after_load())
             return True
-            
+
     except Exception as e:
         print(f"ERROR: Exception occurred while loading scene: {e}")
         return False
+
+
+async def _apply_cesium_ion_token_after_load():
+    """Apply Ion token after the stage is fully open (Composer auto-load path)."""
+    try:
+        await omni.kit.app.get_app().next_update_async()
+        await asyncio.sleep(0.5)
+        from younite.usd_composer_setup_extension.cesium_ion_token import (
+            apply_cesium_ion_token_from_env,
+            configure_cesium_ion_token_from_env,
+        )
+
+        configure_cesium_ion_token_from_env()
+        apply_cesium_ion_token_from_env(reload_tileset=True)
+    except Exception as e:
+        print(f"[cesium_ion_token] auto_load apply failed: {e}")
 
 # Schedule the async function to run
 asyncio.ensure_future(open_mastah_stage())
