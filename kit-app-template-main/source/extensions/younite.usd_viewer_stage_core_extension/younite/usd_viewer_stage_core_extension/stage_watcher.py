@@ -11,7 +11,7 @@ Sequence (single source of truth):
   5. Timeline play   → one frame for physics
   6. READY_FOR_PLAYER → set /younite/player/readyForPlayer (signal to PlayerCore)
   7. PlayerCore     → sets up character, then sets /younite/player/ready
-  8. PlayerReadyService → mark_initialized, loading.phase ready, scene.loaded
+  8. PlayerReadyService → _finalize_scene_load → mark_initialized, loading.phase ready, scene.loaded
 
 User connecting immediately or during setup: they receive loading.phase at each step.
 User connecting after ready: ui.ready returns current phase + scene.loaded.

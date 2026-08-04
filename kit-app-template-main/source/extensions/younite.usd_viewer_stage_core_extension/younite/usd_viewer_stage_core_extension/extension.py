@@ -197,9 +197,9 @@ class StageCoreExtension(omni.ext.IExt):
         return task
 
     def _on_player_ready(self):
-        # NOTE: mark_initialized() is deferred to _finalize_scene_load so that
-        # ui_stage_service._on_ui_ready won't dispatch scene.loaded prematurely
-        # while we are still waiting for the MDL shader to compile.
+        # NOTE: mark_initialized() is deferred to the end of _finalize_scene_load
+        # (after MDL, lights, and navmesh) so ui_stage_service._on_ui_ready won't
+        # dispatch scene.loaded while the loading screen should still be up.
 
         try:
             from .startup_timing import startup_timing
@@ -312,12 +312,6 @@ class StageCoreExtension(omni.ext.IExt):
                     print("[stage_core] no UsdLux lights found — skipping light init")
                     startup_timing.mark("lights_cycled", "0")
 
-            try:
-                if not stage_readiness.is_initialized():
-                    stage_readiness.mark_initialized()
-            except Exception:
-                pass
-
             import carb
             import carb.eventdispatcher as _ed
             ed = _ed.get_eventdispatcher()
@@ -348,6 +342,12 @@ class StageCoreExtension(omni.ext.IExt):
                 except Exception as e:
                     print(f"[stage_core] navmesh wait failed: {e}")
 
+            try:
+                if not stage_readiness.is_initialized():
+                    stage_readiness.mark_initialized()
+            except Exception:
+                pass
+
             stage_loading_phase.set_phase(PHASE_READY, "Ready")
             scene_loaded_payload = {"scene": scene_path, "success": True, "viewType": current_vt}
 
@@ -373,6 +373,8 @@ class StageCoreExtension(omni.ext.IExt):
         except Exception as e:
             print(f"[stage_core] finalize_scene_load failed: {e}")
             try:
+                if not stage_readiness.is_initialized():
+                    stage_readiness.mark_initialized()
                 stage_loading_phase.set_phase(PHASE_READY, "Ready")
                 import carb
                 import carb.eventdispatcher as _ed

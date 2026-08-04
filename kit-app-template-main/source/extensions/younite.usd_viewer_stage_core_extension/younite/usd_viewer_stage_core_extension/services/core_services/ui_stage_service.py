@@ -30,6 +30,7 @@ class UiStageService:
         self._wd_warned = False
         self._last_dispatched_loading_phase = ""
         self._logged_pre_init_ui_ready = False
+        self._logged_pre_ready_ui_ready = False
 
     def start(self):
         try:
@@ -102,7 +103,7 @@ class UiStageService:
             # Streaming watchdog: track ui.ready frequency after initialization
             self._check_streaming_health()
 
-            # If already initialized, send scene.loaded so client can leave loading overlay
+            # If still loading, only report loading.phase — not scene.loaded.
             if not self._stage_readiness.is_initialized():
                 if not self._logged_pre_init_ui_ready:
                     print(
@@ -111,6 +112,20 @@ class UiStageService:
                     )
                     self._logged_pre_init_ui_ready = True
                 return
+
+            try:
+                from younite.usd_viewer_stage_core_extension.stage_loading_phase import stage_loading_phase
+
+                if not stage_loading_phase.is_ready():
+                    if not self._logged_pre_ready_ui_ready:
+                        print(
+                            "[ui_stage] ui.ready received — loading phase not ready, "
+                            "skipping scene.loaded"
+                        )
+                        self._logged_pre_ready_ui_ready = True
+                    return
+            except Exception:
+                pass
             import omni.usd as _omni_usd
 
             stage = _omni_usd.get_context().get_stage()
