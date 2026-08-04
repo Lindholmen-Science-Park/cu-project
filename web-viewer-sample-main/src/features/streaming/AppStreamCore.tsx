@@ -81,6 +81,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     onNavTourLookDrag,
     onNavTourLookEnd,
     onResolutionReconnect,
+    sceneLoading = false,
 }) => {
     const { t } = useTranslation();
     const [streamReady, setStreamReady] = useState(false);
@@ -103,8 +104,17 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     const desiredResolutionRef = useRef(desiredResolution);
     desiredResolutionRef.current = desiredResolution;
     const resizeReconnectingRef = useRef(false);
+    /** Latest viewport size queued while initialization is in progress (not yet applied). */
+    const queuedResolutionRef = useRef<{ width: number; height: number } | null>(null);
+    const sceneLoadingRef = useRef(sceneLoading);
+    sceneLoadingRef.current = sceneLoading;
     /** Avoid re-syncing mute glyph from `#remote-audio` on every seat overlay object churn (route metrics). */
     const seatNavOverlaySeenRef = useRef(false);
+
+    const isInitializing = useCallback(
+        () => !startedRef.current || sceneLoadingRef.current,
+        [],
+    );
 
     useEffect(() => {
         const active = seatNavigationOverlay != null;
@@ -501,6 +511,29 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         return () => window.clearTimeout(t1);
     }, [streamReady, desiredResolution]);
 
+    // After initialization, apply one reconnect if the viewport changed during loading.
+    useEffect(() => {
+        if (sceneLoading) return;
+
+        const queued = queuedResolutionRef.current;
+        if (!queued) return;
+        queuedResolutionRef.current = null;
+
+        const cur = desiredResolutionRef.current;
+        if (queued.width === cur.width && queued.height === cur.height) return;
+
+        console.log(
+            `[resolution] applying final initialization size: `
+            + `${cur.width}x${cur.height} -> ${queued.width}x${queued.height}`,
+        );
+        lastResizeReconnectRef.current = Date.now();
+        resizeReconnectingRef.current = true;
+        setResolutionSynced(false);
+        onLoadingStatus?.(`Resolution changed to ${queued.width}×${queued.height}, reconnecting…`);
+        onResolutionReconnect?.();
+        setDesiredResolution(queued);
+    }, [sceneLoading, onLoadingStatus, onResolutionReconnect]);
+
     // Reconnect at the new aligned resolution when the browser viewport changes.
     // The NVST encoder max is set at connect time — resize requires a fresh connection
     // so the livestream app's resizeAppWindow sets the Kit renderer to the new size.
@@ -534,6 +567,18 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         const handleResize = () => {
             const next = getAlignedResolution(window.innerWidth, window.innerHeight);
             const cur = desiredResolutionRef.current;
+
+            if (isInitializing()) {
+                if (next.width !== cur.width || next.height !== cur.height) {
+                    queuedResolutionRef.current = next;
+                    console.log(
+                        `[resolution] viewport ${next.width}x${next.height} `
+                        + `queued during initialization (current ${cur.width}x${cur.height})`,
+                    );
+                }
+                return;
+            }
+
             if (next.width !== cur.width || next.height !== cur.height) {
                 resizeReconnectingRef.current = true;
                 setResolutionSynced(false);

@@ -28,7 +28,8 @@ Browser viewport (e.g. 375×812)
 | `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx` | Wires `onLoadingStatus` to `setLoadingText` |
 | `web-viewer-sample-main/src/features/streaming/overlays/interactionBoxes/InteractionBoxesOverlay.tsx` | `computeVideoContentRect()` — overlay positioning (cover semantics) |
 | `web-viewer-sample-main/src/features/streaming/overlays/overlayUtils.ts` | `kitViewportMatchesStreamPixels()` — stale Kit viewport gate for bird-eye pins |
-| `web-viewer-sample-main/src/features/streaming/AppStreamCore.tsx` | Resize reconnect; `onResolutionReconnect` callback |
+| `web-viewer-sample-main/src/features/streaming/AppStreamCore.tsx` | Resize reconnect, init resize queue, `onResolutionReconnect` callback |
+| `web-viewer-sample-main/src/features/streaming/AppStreamConnected.tsx` | Passes `sceneLoading` into `AppStreamCore` for init resize gating |
 | `kit-app-template-main/.../resolution_service.py` | Kit-side: updates `/app/renderer/resolution/*` (belt-and-suspenders) |
 | `kit-app-template-main/source/apps/younite.usd_viewer_streaming_base.kit` | Livestream settings, small default resolution |
 
@@ -122,6 +123,20 @@ When the resize handler fires, the stream is hidden **immediately** (before the 
 
 If the user flips back before the debounce fires and the aligned resolution ends up unchanged, `applyResize` detects `prev === next`, clears the ref, and restores `resolutionSynced = true` — the stream reappears without an unnecessary reconnection.
 
+### Initialization resize queue (scene loading)
+
+While Kit is still loading the scene, viewport changes must **not** trigger resize reconnects — each reconnect sends `ui.ready` and tears down the WebRTC session, which can interrupt navmesh bake, asset load, and trigger `NVST_R_BUSY` / streaming-watchdog resets.
+
+**Initializing** = `!startedRef` (first resolution sync not yet complete) **or** `sceneLoading` (from `useStreamConnection`, true from `handleStreamStarted` until `scene.loaded` / `loading.phase` `ready`).
+
+| Phase | Resize behavior |
+|-------|-----------------|
+| Initializing | Queue latest aligned size in `queuedResolutionRef`; log `queued during initialization`; no reconnect, no readjusting overlay |
+| `sceneLoading` → false | If queue differs from current encoder size, **one** reconnect via flush effect; log `applying final initialization size: WxH -> WxH` |
+| After loadout | Normal debounced resize reconnect (above) |
+
+`AppStreamConnected` passes `sceneLoading={stream.sceneLoading}` into `AppStreamCore`. Post-init resize behavior is unchanged.
+
 ### Reconnection cooldown
 
 `RESIZE_RECONNECT_COOLDOWN_MS = 8000` throttles resize-triggered reconnections. Each reconnection sends one `ui.ready` message to Kit. The Kit-side streaming watchdog (`ui_stage_service.py`) resets all livestream extensions if 5+ `ui.ready` arrive within 30 seconds. Without the cooldown, rapid orientation flips on mobile could trigger the watchdog, causing `NVST_R_INVALID_STATE` errors, `scene.loaded` delivery failures, and eventually a black screen.
@@ -130,7 +145,7 @@ If a resize occurs during the cooldown period, it is **deferred** (via `deferred
 
 ### Resolution-adjusting overlay
 
-`AppStream.tsx` renders a "Readjusting screen resolution…" overlay (spinner + message, matching `LoadingOverlay` styling) when `!showStream && resizeReconnectingRef.current`. This covers the gap where:
+`AppStreamCore.tsx` renders a "Readjusting screen resolution…" overlay (spinner + message, matching `LoadingOverlay` styling) when `!showStream && resizeReconnectingRef.current`. This covers the gap where:
 - AppStream's internal `streamReady` is false (connect effect re-running)
 - The parent's `stream.streamReady` (from `useStreamConnection`) is still true (no failure callback fires during a normal reconnect)
 - Neither the parent's `LoadingOverlay` nor the stream div is visible
@@ -139,7 +154,7 @@ The ref is cleared in three places: `applyResize` (no-change fallback), the reso
 
 ### Duplicate ui.ready prevention
 
-`handleStreamStarted` in `useStreamConnection.ts` sends `ui.ready` when `onStarted()` fires. A previous `useEffect` in `AppStream.tsx` sent a second `ui.ready` 150ms after `streamReady` — this was removed because each reconnection (resize) would double-count toward the Kit-side watchdog threshold.
+`handleStreamStarted` in `useStreamConnection.ts` sends `ui.ready` when `onStarted()` fires. A previous `useEffect` in `AppStreamCore` sent a second `ui.ready` 150ms after `streamReady` — this was removed because each reconnection (resize) would double-count toward the Kit-side watchdog threshold.
 
 ## NVST encoder constraints
 
@@ -178,23 +193,24 @@ While viewport and stream pixels disagree, bird-eye pins are withheld and `reset
 | Phase | Loading text | Source |
 |-------|-------------|--------|
 | Connecting | "Connecting to local stream…" | `useStreamConnection` initial state |
-| Resolution sync | "Syncing resolution to WxH…" | `AppStream` via `onLoadingStatus` |
+| Resolution sync | "Syncing resolution to WxH…" | `AppStreamCore` via `onLoadingStatus` |
 | Synced | "Stream connected, waiting for scene…" | `useStreamConnection.handleStreamStarted` |
 | Scene loading | Kit loading.phase messages | `useStreamConnection.processSceneEvent` |
 | Ready | Hidden | `scene.loaded` or `loading.phase` phase=ready |
-| Resize reconnect | "Readjusting screen resolution…" | `AppStream` inline overlay (spinner + text) |
+| Resize reconnect | "Readjusting screen resolution…" | `AppStreamCore` inline overlay (spinner + text) |
 
 ## Initialization scenarios
 
 1. **Browser before Kit:** Connect fails → timeout → retry (up to `MAX_CONNECT_RETRIES` = 3) → Kit starts → connects
 2. **Kit first, then user (immediate):** Connect succeeds → resizeAppWindow → `ui.ready` → Kit responds with `scene.loaded` → ready
 3. **Kit first, then user (late):** Same as 2, but the initial `ui.ready` may be silently dropped because the WebRTC data channel isn't fully bidirectional yet. The periodic retry in `useStreamConnection` (every 3 s) resends `ui.ready` until the response arrives. See `stage-init.mdc` → "Late-connecting or re-requesting client".
-4. **User resizes:** Instant hide → debounced resize → new `desiredResolution` → terminate → reconnect at new resolution → overlay visible throughout → stream reappears at new resolution
-5. **User refreshes:** Kit detects CLIENT_DISCONNECTED → new page load → same as scenario 2/3
+4. **User resizes during init loading:** Queue latest aligned size; no reconnect until scene ready; then one flush reconnect if size changed
+5. **User resizes after loadout:** Instant hide → debounced resize → new `desiredResolution` → terminate → reconnect at new resolution → overlay visible throughout → stream reappears at new resolution
+6. **User refreshes:** Kit detects CLIENT_DISCONNECTED → new page load → same as scenario 2/3
 
 ## Gotchas
 
-- **Two `streamReady` states**: `AppStream` has its own internal `streamReady` (reset immediately when the connect effect re-runs) and `useStreamConnection` exposes `stream.streamReady` (only set to false on explicit failure). During a resize reconnect, the internal one goes false while the hook's stays true — neither the parent `LoadingOverlay` (needs `!stream.streamReady`) nor the stream div (needs internal `streamReady && resolutionSynced`) is visible. The `resizeReconnectingRef` overlay bridges this gap.
+- **Two `streamReady` states**: `AppStreamCore` has its own internal `streamReady` (reset immediately when the connect effect re-runs) and `useStreamConnection` exposes `stream.streamReady` (only set to false on explicit failure). During a resize reconnect, the internal one goes false while the hook's stays true — neither the parent `LoadingOverlay` (needs `!stream.streamReady`) nor the stream div (needs internal `streamReady && resolutionSynced`) is visible. The `resizeReconnectingRef` overlay bridges this gap.
 - **Kit-side streaming watchdog**: `ui_stage_service.py` tracks `ui.ready` arrivals — if 5+ arrive within 30 seconds, it resets all livestream extensions. Each WebRTC reconnection sends one `ui.ready`. Duplicate `ui.ready` effects or aggressive reconnection loops can trip this threshold. The `RESIZE_RECONNECT_COOLDOWN_MS` and duplicate-prevention measures keep us safely under the limit.
 - React StrictMode double-invokes effects in dev — `connectionIdRef` guards against stale callbacks
 - The `connectWithDelay` uses exponential backoff (1s, 2s, 4s, max 5s) to give Kit time to accept the new connection
