@@ -184,6 +184,8 @@ Production streaming base **does not** load `cesium.omniverse` (dev-only visual 
 | File | Role |
 |------|------|
 | `cesium_ion_token.py` (stage_core + composer_setup) | Token read + `specify_token` + USD session overrides + optional `reload_tileset` |
+| `composer_cesium_setup.py` | Composer stage-event listener for token apply |
+| `composer_menus.py` / `composer_layout.py` / `asset_generator.py` | Composer menu/layout/tools split from `extension.py` |
 | `cesium_tile_orchestrator.py` | Suspend tiles except in bird's-eye view |
 | `sublayers/cesium_layer.usda` | Terrain clip polygon + tile-load tuning |
 | `stage_watcher.py` | Applies token on OPENED (must reload tileset after apply) |
