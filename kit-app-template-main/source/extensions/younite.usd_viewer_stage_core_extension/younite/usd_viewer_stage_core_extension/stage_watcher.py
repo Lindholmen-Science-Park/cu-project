@@ -109,6 +109,12 @@ class StageWatcher:
                 return
 
             if event_type == int(omni.usd.StageEventType.OPENED):
+                try:
+                    from .services.core_services.cesium_ion_token import apply_cesium_ion_token_from_env
+
+                    apply_cesium_ion_token_from_env(reload_tileset=True)
+                except Exception as e:
+                    print(f"[cesium_ion_token] stage_watcher apply failed: {e}")
                 print("[stage_core] [STAGE] ✓ Stage OPENED")
                 self._stage_opened = True
                 try:

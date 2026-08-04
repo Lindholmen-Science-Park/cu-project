@@ -37,9 +37,8 @@ supportedTargets.platform = []
 [dependencies]
 "younite.usd_viewer_streaming_base" = {}
 # --- Dev / experimental only (not loaded in production) ---
-# Cesium disabled until Kit 110-compatible build is available (C++ ABI break: OpenUSD 25.11 + Carbonite 210)
-# "cesium.usd.plugins" = {}
-# "cesium.omniverse" = {}
+"cesium.usd.plugins" = {}
+"cesium.omniverse" = {}
 "younite.maintenance_bot_extension" = { order = 1220 }
 "younite.incident_extension" = { order = 1210 }
 "younite.geo_poi_extension" = { order = 1200 }
@@ -61,10 +60,9 @@ name = "Younite USD Viewer Streaming (Dev)"
 [settings.app.window]
 title = "Younite USD Viewer Streaming (Dev)"
 
-# Cesium disabled until Kit 110-compatible build is available
-# [settings.exts."cesium.omniverse"]
-# showOnStartup = false
-# showCreditsOnScreen = false
+[settings.exts."cesium.omniverse"]
+showOnStartup = false
+showCreditsOnScreen = false
 
 [template]
 type = "ApplicationLayerTemplate"

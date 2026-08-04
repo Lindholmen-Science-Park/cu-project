@@ -1,6 +1,7 @@
-# Copyright (c) 2018-2020, NVIDIA CORPORATION.  All rights reserved.
+# SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: LicenseRef-NvidiaProprietary
 #
-# NVIDIA CORPORATION and its licensors retain all intellectual property
+# NVIDIA CORPORATION, its licensors retain all intellectual property
 # and proprietary rights in and to this software, related documentation
 # and any modifications thereto.  Any use, reproduction, disclosure or
 # distribution of this software and related documentation without an express
@@ -32,6 +33,11 @@ from omni.kit.menu.utils import MenuLayout, MenuItemDescription
 from omni.kit.property.usd import PrimPathWidget
 from omni.kit.quicklayout import QuickLayout
 from omni.kit.window.title import get_main_window_title
+
+from .cesium_ion_token import (
+    apply_cesium_ion_token_from_env,
+    configure_cesium_ion_token_from_env,
+)
 
 # USD Python API imports for asset generation
 from pxr import Usd, UsdGeom, Gf
@@ -506,6 +512,21 @@ class CreateSetupExtension(omni.ext.IExt):
 
         self._menu_layout = []
         self._asset_generator = AssetGenerator()
+        self._cesium_token_applied = False
+        self._cesium_token_sub = None
+
+        configure_cesium_ion_token_from_env()
+
+        try:
+            usd_context = omni.usd.get_context()
+            self._cesium_token_sub = usd_context.get_stage_event_stream().create_subscription_to_pop(
+                self._on_stage_event_for_cesium_token,
+                name="younite.usd_composer_setup_extension.cesium_token",
+            )
+            if usd_context.get_stage_state() == omni.usd.StageState.OPENED:
+                self._apply_cesium_token_if_needed()
+        except Exception as e:
+            print(f"[cesium_ion_token] composer stage listener failed: {e}")
 
         telemetry_logger = logging.getLogger("idl.telemetry.opentelemetry")
         telemetry_logger.setLevel(logging.ERROR)
@@ -755,6 +776,19 @@ class CreateSetupExtension(omni.ext.IExt):
             )
         ]
         omni.kit.menu.utils.add_menu_items(self._asset_generator_menu_items, name="Tools")
+
+    def _on_stage_event_for_cesium_token(self, event):
+        if event.type == int(omni.usd.StageEventType.ASSETS_LOADED):
+            self._apply_cesium_token_if_needed()
+
+    def _apply_cesium_token_if_needed(self):
+        if self._cesium_token_applied:
+            return
+        try:
+            if apply_cesium_ion_token_from_env(reload_tileset=True):
+                self._cesium_token_applied = True
+        except Exception as e:
+            print(f"[cesium_ion_token] composer apply failed: {e}")
 
     def _set_defaults(self):
         """
@@ -1029,6 +1063,7 @@ class CreateSetupExtension(omni.ext.IExt):
     def on_shutdown(self):
         """Clean up the extension"""
         self._sub_fabric_delegate_changed = None
+        self._cesium_token_sub = None
 
         omni.kit.menu.utils.remove_layout(self._menu_layout)
         self._menu_layout = None

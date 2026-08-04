@@ -17,9 +17,8 @@ template_name = "omni.usd_composer"
 
 
 [dependencies]
-# Cesium disabled until Kit 110-compatible build is available (C++ ABI break: OpenUSD 25.11 + Carbonite 210)
-# "cesium.usd.plugins" = {}
-# "cesium.omniverse" = {}
+"cesium.usd.plugins" = {}
+"cesium.omniverse" = {}
 "omni.activity.ui" = {}
 "omni.activity.usd_resolver" = {}
 "omni.anim.curve.bundle" = {}
@@ -173,6 +172,11 @@ show_developer_preference_section = false
 
 [settings.app.environment]
 name = "Younite USD Composer"
+
+
+[settings.exts."cesium.omniverse"]
+showOnStartup = false
+showCreditsOnScreen = false
 
 
 [settings.app.extensions]

@@ -61,6 +61,16 @@ class StageCoreExtension(omni.ext.IExt):
         except Exception as e:
             print(f"[stage_core] runtime config failed: {e}")
 
+        try:
+            from .services.core_services.cesium_ion_token import configure_cesium_ion_token_from_env
+
+            if configure_cesium_ion_token_from_env():
+                print("[stage_core] Cesium Ion token configured from env")
+            else:
+                print("[stage_core] CESIUM_ION_TOKEN not set in environment")
+        except Exception as e:
+            print(f"[stage_core] Cesium Ion token configure failed: {e}")
+
         # Enable viewport safety early to prevent highlight/selection/manipulators
         try:
             import omni.kit.app as kit_app

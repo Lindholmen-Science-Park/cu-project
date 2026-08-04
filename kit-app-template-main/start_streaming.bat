@@ -3,6 +3,15 @@ setlocal enabledelayedexpansion
 echo Starting Younite USD Viewer Streaming...
 echo =============================================================
 
+REM Load .env when this script is run directly (fallback if not launched via startstream.bat)
+if not defined CESIUM_ION_TOKEN (
+    if exist "%~dp0..\.env" (
+        for /f "usebackq tokens=1,* delims==" %%A in ("%~dp0..\.env") do (
+            set "%%A=%%B"
+        )
+    )
+)
+
 REM Optional scene argument handling (inherited from startstream.bat or passed as %~1)
 if not defined YOUNITE_SCENE_NAME (
     if not "%~1"=="" (
@@ -41,6 +50,11 @@ echo.
 
 echo Launching USD Viewer Streaming with RTX Geometry Streaming...
 echo UJITSO LOD disabled (full-quality geometry for walkthrough experience).
+if defined CESIUM_ION_TOKEN (
+    echo Cesium Ion token: loaded from environment
+) else (
+    echo WARNING: CESIUM_ION_TOKEN is not set — Cesium terrain will fail to load.
+)
 echo.
 
 call repo.bat launch younite.usd_viewer_streaming_dev.kit -- ^
