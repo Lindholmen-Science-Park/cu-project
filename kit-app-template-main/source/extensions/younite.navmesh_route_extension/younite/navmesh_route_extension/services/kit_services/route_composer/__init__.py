@@ -23,9 +23,16 @@ Public surface (re-exported from submodules):
 Internal layout:
 
 * ``types`` — dataclasses + tunables (speeds, tolerances)
+* ``context`` — per-call :class:`ComposeContext` options bundle
 * ``geometry`` — pure polyline / sampling helpers
 * ``osm`` — :class:`OsmLegPlanner` (city graph wrapper + Dijkstra)
-* ``composer`` — the :class:`RouteComposer` class body
+* ``osm_classes`` — OSM edge-class recovery after trim/stitch
+* ``finalize`` — leg stitching into :class:`ComposedRoute`
+* ``navmesh`` — NavMesh queries, island ID, entrance scan, legs
+* ``bridges`` — NavMesh ↔ OSM bridge candidate selection
+* ``cases`` — per-terrain case handlers
+* ``shortcuts`` — elevator shortcut pre-pass + chain assembly
+* ``composer`` — :class:`RouteComposer` orchestration (``compose()``)
 * ``measure`` — cost-aware base / actual / delta helper
 * ``registry`` — singleton accessors
 """

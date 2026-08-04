@@ -31,7 +31,14 @@ There is no `_compute_via_composer` / `_compute_multi_segment` / `compute_route_
 
 | Submodule | Role |
 |---|---|
-| `composer.py` | `RouteComposer` class + private case handlers (`_same_navmesh`, `_navmesh_to_osm`, `_osm_to_navmesh`, `_osm_to_osm`, `_cross_navmesh`, `_finalize`) and the per-call `_ComposeContext` options bundle |
+| `composer.py` | `RouteComposer` class — `compose()` orchestration and case dispatch |
+| `context.py` | `ComposeContext` — per-call options bundle (costs, vias, stale callback, etc.) |
+| `navmesh.py` | NavMesh queries, island ID, entrance scan, `_navmesh_leg`, multi-segment builder |
+| `bridges.py` | NavMesh ↔ OSM bridge candidate selection (`_candidate_bridges`) |
+| `cases.py` | Per-terrain case handlers (`_same_navmesh`, `_navmesh_to_osm`, `_osm_to_navmesh`, `_cross_navmesh`, `_osm_to_osm`) |
+| `shortcuts.py` | Shortcut pre-pass, guided-plan stitch, shortcut-chain leg assembly |
+| `finalize.py` | `finalize_route()` — stitch legs into flat polyline + segment speeds/classes |
+| `osm_classes.py` | OSM edge-class recovery after trim/stitch (`osm_leg_classes`) |
 | `osm.py` | `OsmLegPlanner` — `OsmGraphService` wrapper + cached `/World/OSM_Roads` offset + Dijkstra leg + forward-bias probe |
 | `measure.py` | `compose_with_measure()` — runs `compose()` 1-3 times to build the base / actual / crowd-delta / sound-delta breakdown the seat / find-toilets / quiet-zone UI consumes |
 | `types.py` | `ComposedLeg` / `ComposedRoute` dataclasses + tunable constants |
@@ -226,10 +233,10 @@ Returns `None` on disconnected sub-graphs or on endpoints that are unreachable i
 
 ### Stitching
 
-`_finalize()` concatenates leg polylines dropping shared boundary vertices, and builds two parallel arrays:
+`finalize_route()` (in `finalize.py`) concatenates leg polylines dropping shared boundary vertices, and builds two parallel arrays:
 
 - **`segment_speeds`** — `OSM_SEGMENT_SPEED = 5.0` for OSM segments, `NAVMESH_SEGMENT_SPEED = 1.0` for NavMesh. Cross-kind handover segments inherit the *outgoing* leg's speed so each transition matches the terrain the player is about to enter. If lengths desync (empty / one-point legs) the array is dropped and the auto-mover defaults to `1.0`.
-- **`segment_classes`** — `"navmesh"` for NavMesh leg segments, `leg.edge_classes[i]` for OSM leg segments, `"bridge"` for the single cross-kind handover segment where an OSM leg joins a NavMesh leg. The helper `_osm_leg_classes()` matches stitched polyline segments back to the original OSM edge classes via `_OSM_CLASS_MATCH_TOL2`; unmatched segments fall back to `"bridge"`. Always stays length-aligned with `segment_speeds`.
+- **`segment_classes`** — `"navmesh"` for NavMesh leg segments, `leg.edge_classes[i]` for OSM leg segments, `"bridge"` for the single cross-kind handover segment where an OSM leg joins a NavMesh leg. The helper `osm_leg_classes()` (in `osm_classes.py`) matches stitched polyline segments back to the original OSM edge classes via `_OSM_CLASS_MATCH_TOL2`; unmatched segments fall back to `"bridge"`. Always stays length-aligned with `segment_speeds`.
 
 ---
 
