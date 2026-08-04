@@ -1,0 +1,327 @@
+/* Settings Dark mode variant */
+.cu-settings-frost--dark {
+    background: rgba(24, 17, 48, 0.62);
+    backdrop-filter: blur(25px);
+    -webkit-backdrop-filter: blur(25px);
+}
+
+.cu-settings-frost--dark .cu-settings-page-title,
+.cu-settings-frost--dark .cu-settings-card-title {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-settings-prefs-glass {
+    border-color: rgba(236, 228, 255, 0.2);
+    background: linear-gradient(180deg, rgba(33, 23, 64, 0) 0%, rgba(33, 23, 64, 0.2) 100%);
+}
+
+.cu-settings-frost--dark .cu-settings-prefs-section-title {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-settings-prefs-card:not(.cu-settings-prefs-card--selected) {
+    background: rgba(255, 255, 255, 0.96);
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-frost--dark .cu-settings-prefs-card--prefer:not(.cu-settings-prefs-card--selected) {
+    background: transparent;
+}
+
+.cu-settings-frost--dark .cu-settings-prefs-card--avoid:not(.cu-settings-prefs-card--selected) {
+    background: transparent;
+}
+
+.cu-settings-frost--dark .cu-settings-prefs-card--avoid.cu-settings-prefs-card--selected {
+    background: var(--Secondary-colours-Light-red, #ffafb9);
+    border-color: var(--Livedata-RED---LIGHT, #fa0043);
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-frost--dark .cu-settings-prefs-card--prefer.cu-settings-prefs-card--selected {
+    background: var(--Livedata-Green---DARK, #77fb9a);
+    border-color: var(--Dark-green-Data, #17c48b);
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-frost--dark .cu-settings-prefs-card:not(.cu-settings-prefs-card--selected) .cu-settings-prefs-card-icon-img {
+    filter: none;
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host {
+    border-color: rgba(236, 228, 255, 0.28);
+    background: linear-gradient(180deg, rgba(65, 36, 148, 0.9) 0%, rgba(45, 24, 107, 0.92) 100%);
+    box-shadow: 0 10px 30px rgba(8, 5, 18, 0.35);
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch--theme {
+    border-color: rgba(236, 228, 255, 0.28);
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 72%, #ffffff);
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch--theme .cu-settings-switch-seg {
+    color: #b8afe0;
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch--theme .cu-settings-switch-highlight,
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch--theme.cu-settings-switch--on .cu-settings-switch-highlight {
+    background: var(--Off-white, #f6f6f6);
+    box-shadow: 0 1px 5px rgba(9, 6, 20, 0.24);
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch--theme:not(.cu-settings-switch--on) .cu-settings-switch-seg:nth-child(2),
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch--theme.cu-settings-switch--on .cu-settings-switch-seg:nth-child(3) {
+    color: var(--Dark-Purple, #351a84);
+}
+
+/* About — dark mode */
+.cu-settings-frost--dark .cu-settings-about-host {
+    border-color: rgba(236, 228, 255, 0.28);
+    background: linear-gradient(180deg, rgba(65, 36, 148, 0.9) 0%, rgba(45, 24, 107, 0.92) 100%);
+    box-shadow: 0 10px 30px rgba(8, 5, 18, 0.35);
+}
+
+.cu-settings-frost--dark .cu-settings-about-trigger {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-settings-about-trigger:hover {
+    background: rgba(246, 246, 246, 0.06);
+}
+
+.cu-settings-frost--dark .cu-settings-about-caret {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-settings-about-dt {
+    color: #9f93c2;
+}
+
+.cu-settings-frost--dark .cu-settings-about-dd {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-settings-tab {
+    color: #9f93c2;
+}
+
+.cu-settings-frost--dark .cu-settings-tab:hover {
+    color: #c4bddc;
+}
+
+.cu-settings-frost--dark .cu-settings-tab--active {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-settings-tab--active::after {
+    background: var(--Off-white, #f6f6f6);
+}
+
+/* Toggle rows are light surfaces (white / light purple); labels stay readable */
+.cu-settings-frost--dark .cu-settings-toggle-row {
+    background: #ffffff;
+    border-color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-frost--dark .cu-settings-toggle-row:has(.cu-settings-track-switch--on) {
+    background: #ffffff;
+    border-color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-frost--dark .cu-settings-slider-label {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-settings-toggle-row-label {
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-frost--dark .cu-settings-toggle-row-state {
+    color: var(--Dark-Purple, #351a84);
+}
+
+/* Lightened Dark Purple on dark gradient card (same family as switch host surfaces) */
+.cu-settings-frost--dark .cu-settings-slider-icon-a,
+.cu-settings-frost--dark .cu-settings-volume-icon {
+    color: color-mix(in srgb, var(--Dark-Purple, #351a84) 72%, #ffffff);
+}
+
+.cu-settings-frost--dark .cu-settings-env-track-dot-wrap {
+    color: color-mix(in srgb, var(--Dark-Purple, #351a84) 72%, #ffffff);
+}
+
+.cu-settings-frost--dark .cu-settings-range {
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 55%, #ffffff);
+}
+
+.cu-settings-frost--dark .cu-settings-range::-moz-range-track {
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 55%, #ffffff);
+}
+
+.cu-settings-frost--dark .cu-settings-slider-rail--text-size .cu-settings-range--text-size,
+.cu-settings-frost--dark .cu-settings-slider-rail--volume .cu-settings-range--volume {
+    background: transparent;
+}
+
+.cu-settings-frost--dark .cu-settings-slider-rail--text-size .cu-settings-range--text-size::-webkit-slider-runnable-track,
+.cu-settings-frost--dark .cu-settings-slider-rail--volume .cu-settings-range--volume::-webkit-slider-runnable-track {
+    background: #d8cfff;
+}
+
+.cu-settings-frost--dark .cu-settings-slider-rail--text-size .cu-settings-range--text-size::-moz-range-track,
+.cu-settings-frost--dark .cu-settings-slider-rail--volume .cu-settings-range--volume::-moz-range-track {
+    background: #d8cfff;
+}
+
+.cu-settings-frost--dark .cu-settings-range::-webkit-slider-thumb {
+    background: var(--Off-white, #f6f6f6);
+    box-shadow: 0 1px 5px rgba(8, 5, 18, 0.35);
+}
+
+.cu-settings-frost--dark .cu-settings-range::-moz-range-thumb {
+    background: var(--Off-white, #f6f6f6);
+    box-shadow: 0 1px 5px rgba(8, 5, 18, 0.35);
+}
+
+.cu-settings-frost--dark .cu-settings-slider-rail--text-size .cu-settings-range--text-size::-webkit-slider-thumb,
+.cu-settings-frost--dark .cu-settings-slider-rail--text-size .cu-settings-range--text-size::-moz-range-thumb,
+.cu-settings-frost--dark .cu-settings-slider-rail--volume .cu-settings-range--volume::-webkit-slider-thumb,
+.cu-settings-frost--dark .cu-settings-slider-rail--volume .cu-settings-range--volume::-moz-range-thumb {
+    background: var(--Medium-Purple, #5421cc);
+    box-shadow: none;
+    filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.25));
+}
+
+.cu-settings-frost--dark .cu-settings-placeholder-text {
+    color: #c4bddc;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-cta {
+    border-color: rgba(236, 228, 255, 0.45);
+    background: rgba(53, 26, 132, 0.45);
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-cta:hover {
+    background: rgba(65, 36, 148, 0.65);
+}
+
+/*
+ * 3D world time + camera sliders: lavender track, Off-white thumb & icons.
+ * `.cu-settings-frost--dark` covers General/Preferences; the 3D tab omits that class
+ * (`useDarkFrost` is false on world3d) so we also key off `data-theme="dark"` + `--world3d-tab`.
+ */
+.cu-settings-frost--dark .cu-settings-world3d-slider-rail-inner-time,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-slider-rail-inner-time,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-slider-rail-inner-time {
+    position: relative;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-slider-rail-inner-time::before,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-slider-rail-inner-time::before,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-slider-rail-inner-time::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(230px, 100%);
+    height: 6px;
+    border-radius: 3px;
+    background: var(--Light-Purple, #b7a8ff);
+    z-index: 0;
+    pointer-events: none;
+    box-sizing: border-box;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-slider-rail-inner-time .cu-settings-world3d-track-bg,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-slider-rail-inner-time .cu-settings-world3d-track-bg,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-slider-rail-inner-time .cu-settings-world3d-track-bg {
+    opacity: 0 !important;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-camera-track-wrap,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-camera-track-wrap,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-camera-track-wrap {
+    position: relative;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-camera-track-wrap::before,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-camera-track-wrap::before,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-camera-track-wrap::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--Light-Purple, #b7a8ff);
+    z-index: 0;
+    pointer-events: none;
+    box-sizing: border-box;
+    margin: 0 auto;
+    max-width: 100%;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-camera-track-wrap .cu-settings-world3d-track-bg,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-camera-track-wrap .cu-settings-world3d-track-bg,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-camera-track-wrap .cu-settings-world3d-track-bg {
+    opacity: 0 !important;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-time-icon,
+.cu-settings-frost--dark .cu-settings-world3d-time-icon--moon,
+.cu-settings-frost--dark .cu-settings-world3d-camera-end-icon,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-time-icon,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-time-icon--moon,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-camera-end-icon,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-time-icon,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-time-icon--moon,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-camera-end-icon {
+    filter: brightness(0) invert(1) !important;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-range::-webkit-slider-thumb,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-range::-webkit-slider-thumb,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-range::-webkit-slider-thumb {
+    background-color: var(--Off-white, #f6f6f6) !important;
+    filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.25)) !important;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-range::-moz-range-thumb,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-range::-moz-range-thumb,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-range::-moz-range-thumb {
+    background-color: var(--Off-white, #f6f6f6) !important;
+    filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.25)) !important;
+}
+
+/* Tick labels: white like icons/thumb; text-shadow keeps them readable on light cards while Settings uses data-theme=dark */
+.cu-settings-frost--dark .cu-settings-world3d .cu-discrete-slider-ticks,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d .cu-discrete-slider-ticks,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d .cu-discrete-slider-ticks {
+    flex-shrink: 0;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d .cu-discrete-slider-ticks,
+.cu-settings-frost--dark .cu-settings-world3d .cu-discrete-slider-ticks__tick,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d .cu-discrete-slider-ticks,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d .cu-discrete-slider-ticks__tick,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d .cu-discrete-slider-ticks,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d .cu-discrete-slider-ticks__tick {
+    color: #ffffff !important;
+}
+
+/* WCAG 1.4.10 reflow: shrink slider rails on very narrow viewports (~320px) instead of clipping */
+@media (max-width: 360px) {
+    .cu-settings-slider-rail--text-size {
+        column-gap: 6px;
+    }
+
+    .cu-settings-world3d-slider-block--time-of-day,
+    .cu-settings-world3d-camera-slider-rail {
+        gap: 8px;
+    }
+}

@@ -1,0 +1,435 @@
+/* Controls menu — expanded search panel, assistant strip, suggestion chips */
+.cu-controls-search-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    width: 100%;
+    padding: 48px var(--page-edge-right) calc(100px + env(safe-area-inset-bottom, 0px)) var(--page-edge-left);
+    box-sizing: border-box;
+    -webkit-overflow-scrolling: touch;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 28px;
+}
+
+/*
+ * Avatar + bubble — same max-width as .cu-controls-search-panel-inner (title row);
+ * suggestion chips sit below in .cu-controls-search-section (full width of the panel).
+ */
+.cu-controls-search-assistant-strip {
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.cu-controls-search-panel-inner {
+    max-width: 560px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    align-items: center;
+}
+
+.cu-controls-search-panel-title {
+    margin: 0;
+    align-self: flex-start;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 20px;
+    font-style: normal;
+    font-weight: 500;
+    line-height: 115%;
+    color: var(--Dark-Purple, #351a84);
+    text-align: left;
+}
+
+/* Assistant card (avatar inside bubble + Open Chat) */
+.cu-controls-search-assistant {
+    width: 100%;
+    max-width: 100%;
+}
+
+.cu-controls-search-assistant-avatar {
+    flex-shrink: 0;
+    pointer-events: none;
+    user-select: none;
+}
+
+/* 56px circle, Lemon background */
+.cu-controls-search-assistant-avatar--in-bubble {
+    width: 56px;
+    height: 56px;
+    aspect-ratio: 1 / 1;
+    border-radius: 56px;
+    overflow: hidden;
+    box-sizing: border-box;
+    background-color: var(--Lemon, #dcff7d);
+    box-shadow: 0 1px 6px rgba(53, 26, 132, 0.18);
+}
+
+.cu-controls-search-assistant-avatar-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center center;
+    pointer-events: none;
+    user-select: none;
+}
+
+.cu-controls-search-assistant-bubble {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 12px 14px 14px;
+    border-radius: 16px;
+    background: var(--Off-white, #f6f6f6);
+    border: 1px solid rgba(33, 23, 64, 0.18);
+    box-shadow: 0 2px 12px rgba(33, 23, 64, 0.06);
+    box-sizing: border-box;
+}
+
+.cu-controls-search-assistant-bubble-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.cu-controls-search-assistant-bubble-text {
+    margin: 0;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 14px;
+    font-style: normal;
+    font-weight: 500;
+    line-height: 130%;
+    letter-spacing: -0.01em;
+    color: var(--Dark-Purple, #351a84);
+    white-space: normal;
+    overflow-wrap: break-word;
+    text-align: left;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cu-controls-search-assistant-bubble-text--error {
+    color: #991b1b;
+}
+
+/* Typing indicator dots in search assistant bubble */
+.cu-controls-search-typing-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 0;
+}
+
+.cu-controls-search-typing-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--Dark-Purple, #351a84);
+    opacity: 0.25;
+    animation: cu-search-typing-blink 1.2s ease-in-out infinite;
+}
+
+.cu-controls-search-typing-dot:nth-child(2) {
+    animation-delay: 0.2s;
+}
+
+.cu-controls-search-typing-dot:nth-child(3) {
+    animation-delay: 0.4s;
+}
+
+@keyframes cu-search-typing-blink {
+    0%, 80%, 100% {
+        opacity: 0.25;
+        transform: translateY(0);
+    }
+    40% {
+        opacity: 1;
+        transform: translateY(-2px);
+    }
+}
+
+/* Open Chat — Dark Purple button, Lemon icon + text */
+.cu-controls-search-assistant-open-chat {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-start;
+    gap: 6px;
+    margin: 0;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 32px;
+    background: var(--Dark-Purple, #351a84);
+    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: var(--Lemon, #dcff7d);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        background 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.15s ease;
+}
+
+.cu-controls-search-assistant-open-chat:hover {
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 88%, #ffffff);
+    box-shadow: 0 3px 5px 0 rgba(0, 0, 0, 0.28);
+}
+
+.cu-controls-search-assistant-open-chat:active {
+    transform: scale(0.98);
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 82%, #000000);
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.22);
+}
+
+.cu-controls-search-assistant-open-chat:focus {
+    outline: none;
+}
+
+.cu-controls-search-assistant-open-chat:focus-visible {
+    outline: 2px solid var(--Lemon, #dcff7d);
+    outline-offset: 3px;
+    border-radius: 32px;
+}
+
+.cu-controls-search-assistant-open-chat-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.cu-controls-search-assistant-open-chat-img {
+    display: block;
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+}
+
+.cu-controls-search-assistant-open-chat-label {
+    white-space: nowrap;
+    color: var(--Lemon, #dcff7d);
+}
+
+/* Full width of search panel (same edge alignment as seat sheet); not limited to 560px column. */
+.cu-controls-search-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-self: stretch;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    box-sizing: border-box;
+    padding-inline: 0;
+    align-items: stretch;
+}
+
+.cu-controls-search-chips {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: stretch;
+    gap: clamp(8px, 2.2vw, 18px);
+    align-self: stretch;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    box-sizing: border-box;
+    padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
+    overflow: visible;
+}
+
+/* Search suggestion chip card — equal flex columns; shrink on narrow screens, cap width on large */
+.cu-controls-search-chip {
+    display: flex;
+    box-sizing: border-box;
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    max-width: 156px;
+    min-height: clamp(96px, 24vw, 188px);
+    height: auto;
+    padding: clamp(8px, 2vw, 16px);
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: clamp(6px, 1.2vw, 10px);
+    border-radius: clamp(14px, 1.8vw, 20px);
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    background: var(--Secondary-colours-Light-blue, #9ecdff);
+    color: var(--Dark-Purple, #351a84);
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: clamp(12px, 1.15vw, 14px);
+    font-style: normal;
+    font-weight: 500;
+    line-height: 115%;
+    align-self: auto;
+    text-align: left;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    cursor: pointer;
+    transition:
+        background 0.18s ease,
+        border-color 0.18s ease,
+        box-shadow 0.18s ease,
+        transform 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Find my seat: rest = light blue; .--pressed = filter match (electric blue) */
+.cu-controls-search-chip--find-seat {
+    background: var(--Secondary-colours-Light-blue, #9ecdff);
+    color: var(--Dark-Purple, #351a84);
+    border-color: rgba(33, 23, 64, 0.3);
+}
+
+.cu-controls-search-chip--find-seat.cu-controls-search-chip--pressed {
+    background: var(--Secondary-colours-Electric-blue, #3731e5);
+    color: var(--Off-white, #f6f6f6);
+    border-color: rgba(255, 255, 255, 0.22);
+}
+
+.cu-controls-search-chip--toilet {
+    background: #a8e0d0;
+}
+
+.cu-controls-search-chip--quiet {
+    background: #ffd6a8;
+}
+
+.cu-controls-search-chip--coming-soon {
+    opacity: 1;
+    color: #4a4860;
+    background: #b8c8d8;
+    filter: grayscale(0.75);
+    cursor: default;
+    pointer-events: none;
+}
+
+.cu-controls-search-chip--coming-soon:hover {
+    box-shadow: none;
+    border-color: rgba(33, 23, 64, 0.3);
+}
+
+/* Icon: transparent background, contain + centered = full image visible, no harsh clipping */
+.cu-controls-search-chip-icon {
+    order: 2;
+    display: block;
+    flex: 0 0 auto;
+    align-self: stretch;
+    width: 100%;
+    aspect-ratio: 73 / 61;
+    box-sizing: border-box;
+    background-color: transparent;
+    background-position: center center;
+    background-size: contain;
+    background-repeat: no-repeat;
+    pointer-events: none;
+    user-select: none;
+}
+
+.cu-controls-search-chip-label {
+    order: 1;
+    display: block;
+    flex-shrink: 0;
+    width: 100%;
+    min-width: 0;
+    text-align: left;
+    align-self: flex-start;
+}
+
+.cu-controls-search-chip:hover {
+    border-color: rgba(33, 23, 64, 0.45);
+    box-shadow: 0 2px 10px rgba(33, 23, 64, 0.12);
+}
+
+.cu-controls-search-chip--find-seat:hover {
+    border-color: rgba(33, 23, 64, 0.45);
+    box-shadow: 0 2px 10px rgba(33, 23, 64, 0.12);
+}
+
+.cu-controls-search-chip--find-seat.cu-controls-search-chip--pressed:hover {
+    border-color: rgba(255, 255, 255, 0.38);
+    box-shadow: 0 2px 12px rgba(55, 49, 229, 0.38);
+}
+
+.cu-controls-search-chip:active {
+    background: #8ab8f5;
+    border-color: rgba(33, 23, 64, 0.4);
+    transform: scale(0.98);
+}
+
+.cu-controls-search-chip--find-seat:active:not(.cu-controls-search-chip--pressed) {
+    background: #7eb8f0;
+    color: var(--Dark-Purple, #351a84);
+    border-color: rgba(33, 23, 64, 0.4);
+}
+
+.cu-controls-search-chip--find-seat.cu-controls-search-chip--pressed:active {
+    background: #2e29c9;
+    color: var(--Off-white, #f6f6f6);
+    border-color: rgba(255, 255, 255, 0.28);
+}
+
+.cu-controls-search-chip--toilet:active {
+    background: #92cbb8;
+}
+
+.cu-controls-search-chip--quiet:active {
+    background: #ffc896;
+}
+
+.cu-controls-search-chip:focus {
+    outline: none;
+}
+
+.cu-controls-search-chip:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
+
+.cu-controls-search-chip--find-seat.cu-controls-search-chip--pressed:focus-visible {
+    outline-color: rgba(246, 246, 246, 0.95);
+}
+
+.cu-controls-search-chips-empty {
+    margin: 0;
+    width: 100%;
+    padding: 12px 8px;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 130%;
+    color: #a49cc8;
+    text-align: center;
+}
