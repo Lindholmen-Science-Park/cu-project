@@ -13,7 +13,7 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, -162.3234487487459, 0)
         float3 xformOp:scale = (0.8250234, 0.8250234, 1)
-        double3 xformOp:translate = (-5873.029447903849, 2231.534545377493, -5504.411544911045)
+        double3 xformOp:translate = (-5513.029447903849, 2231.534545377493, -5504.411544911045)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
