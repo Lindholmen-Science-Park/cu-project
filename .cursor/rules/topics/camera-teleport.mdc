@@ -237,6 +237,8 @@ SVG icons live in `features/cu/figma-export-icons/`.
 
 Every entry point to bird's-eye (CU view toggle, dev `CamerasSubmenu`, globe pin exit) goes through `env.handleCameraChange(cameraType)`. When `cameraType === 'bird_eye'`, that handler dispatches `navigationStateSet { autoMove: false, movementMode: 'pointClick', routeId: 'player', endPos: null, endpointPath: null }` **before** sending `cameraViewSwitchRequest`.
 
+**Resize reconnect** (resolution-changing viewport resize while already in bird-eye) does not call `handleCameraChange` — it goes through `AppStreamConnected` `onResolutionReconnect`, which clears `uiInteractionBoxes` and sends the same `autoMove: false` payload when `currentCamera === 'bird_eye'`. Entry `autoMove: true` is only sent on the **first** `scene.loaded` (`useStreamConnection.ts`), not on reconnect `scene.loaded` from `ui.ready`. See `resolution-streaming.mdc` § "Bird-eye overlay sync on reconnect".
+
 Why: the scene-load init dispatches `navigationStateSet { autoMove: true, routeId: 'player' }` which sets `_auto_move_active = True` in the **interactions extension** (`younite.interactions_extension`), which short-circuits its `_on_update` tick — including the projectables loop that publishes `uiInteractionBoxesUpdate`. Until that flag is cleared, both POI **map markers** and the bird-eye **user-location arrow** stay invisible in `InteractionBoxesOverlay`. Centralising the clear in `handleCameraChange` means **no caller can forget**, and the message is idempotent, so callers that previously sent it themselves (CU's old `handleViewToggle` block) can drop the duplicate. See also `map-markers.mdc` § "Visibility gotcha".
 
 ### User location marker (bird's eye)

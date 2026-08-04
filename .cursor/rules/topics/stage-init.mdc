@@ -59,6 +59,7 @@ For the **Saga** player avatar clip length vs `endTimeCode`, see **`avatar-saga-
 ## Late-connecting or re-requesting client
 
 - **ui.ready**: Backend always sends current **loading.phase** (phase + message), then **scene.loaded** if already initialized. Client sees the correct step and can leave loading when ready.
+- On reconnect (`ui.ready` after scene already loaded), the web sends entry `navigationStateSet { autoMove: true }` **only on the first** `scene.loaded` — not on subsequent reconnect dispatches (resize reconnect would otherwise re-arm `_auto_move_active` and hide bird-eye map pins). See `resolution-streaming.mdc` § "Bird-eye overlay sync on reconnect".
 - **scene.loaded** is re-dispatched once after ~1.5 s when the player becomes ready, so a missed first delivery can be caught.
 - **Periodic web-side retry**: `useStreamConnection` retries `ui.ready` every 3 s while `sceneLoading` is true (up to 20 retries = 60 s). This handles the case where the initial `ui.ready` is silently dropped because the WebRTC data channel isn't bidirectional yet (the video stream starts before the data channel is fully ready).
 - The retry interval self-clears the moment `scene.loaded` or `loading.phase: ready` arrives.

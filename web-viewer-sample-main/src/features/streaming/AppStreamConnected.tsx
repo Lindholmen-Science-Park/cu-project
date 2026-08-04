@@ -17,6 +17,7 @@ import type { AppProps } from './connection/types';
 import { useStream, useEnvironment, useNavigation, useControl, useAppUI, useSpatialSound, useVideo360 } from './contexts';
 import { useNavTour } from '../cu/overlays/onboarding/navTour/NavTourContext';
 import { resolvePoiLocalizedTitle } from './utils/poiLocalizedTitle';
+import { sendMessage } from './messaging';
 import AppStreamCore from './AppStreamCore';
 
 /**
@@ -209,7 +210,22 @@ export const AppStreamConnected: React.FC<{
             navTourStep={navTour.step}
             onNavTourLookDrag={navTour.notifyLookDrag}
             onNavTourLookEnd={navTour.notifyLookEnd}
-            onResolutionReconnect={() => ctrl.setUiInteractionBoxes(null)}
+            onResolutionReconnect={() => {
+                ctrl.setUiInteractionBoxes(null);
+                // Resize reconnect clears overlay data; keep projectables live in bird-eye
+                // (see map-markers.mdc § autoMove gating + useStreamConnection scene.loaded).
+                if (env.currentCamera === 'bird_eye') {
+                    try {
+                        sendMessage('navigationStateSet', {
+                            movementMode: 'pointClick',
+                            autoMove: false,
+                            routeId: 'player',
+                            endPos: null,
+                            endpointPath: null,
+                        });
+                    } catch { /* best-effort */ }
+                }
+            }}
             sceneLoading={stream.sceneLoading}
         />
     );
