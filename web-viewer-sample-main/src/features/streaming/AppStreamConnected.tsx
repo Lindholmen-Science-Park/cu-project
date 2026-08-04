@@ -210,6 +210,7 @@ export const AppStreamConnected: React.FC<{
             onNavTourLookDrag={navTour.notifyLookDrag}
             onNavTourLookEnd={navTour.notifyLookEnd}
             onResolutionReconnect={() => ctrl.setUiInteractionBoxes(null)}
+            sceneLoading={stream.sceneLoading}
         />
     );
 };
