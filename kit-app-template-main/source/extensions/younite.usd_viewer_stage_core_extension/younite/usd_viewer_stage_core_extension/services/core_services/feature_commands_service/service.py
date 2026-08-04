@@ -423,27 +423,12 @@ class FeatureCommandsService:
             )
 
             payload = normalize_event_payload(getattr(event, "payload", None) or {})
-            height_cm = float(payload.get("height", 155))
+            height_cm = float(payload.get("height", 125))
 
-            import omni.usd
-            from pxr import Gf, UsdGeom
+            from ..camera_height import apply_first_person_camera_height_cm
 
-            from ..world_conventions import PLAYER_FIRST_PERSON_CAMERA_PATH
-
-            stage = omni.usd.get_context().get_stage()
-            if not stage:
+            if not apply_first_person_camera_height_cm(height_cm):
                 return
-            cam_prim = stage.GetPrimAtPath(PLAYER_FIRST_PERSON_CAMERA_PATH)
-            if not cam_prim or not cam_prim.IsValid():
-                return
-
-            cam_xf = UsdGeom.Xformable(cam_prim)
-            translate_op = cam_xf.GetTranslateOp()
-            if translate_op:
-                cur = translate_op.Get()
-                translate_op.Set(
-                    Gf.Vec3d(float(cur[0]), float(height_cm), float(cur[2]))
-                )
 
             if self._world_state:
                 self._world_state.set("cameraHeight", height_cm)

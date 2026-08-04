@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Optional, Tuple
 
+from .anchor_catalog import DEFAULT_LISTENER_HEIGHT_CM
 from .physx_query import get_physx_scene_query, has_line_of_sight
 
 Vec3 = Tuple[float, float, float]
@@ -21,11 +22,36 @@ def _listener_ear(player_pos: Vec3, listener_height_cm: float) -> Vec3:
 
 
 def _anchor_ear(anchor: Dict[str, Any]) -> Optional[Vec3]:
-    """Anchor USD positions are already authored at ear height (nav floor + 155 cm)."""
+    """Anchor USD positions are authored at ear height (see ``listenerHeightCm`` in JSON)."""
     pos = anchor.get("position")
     if not isinstance(pos, (list, tuple)) or len(pos) < 3:
         return None
     return float(pos[0]), float(pos[1]), float(pos[2])
+
+
+def resolve_listener_height_cm(catalog: Dict[str, Any]) -> float:
+    """Ear height for LOS rays — follows CU ``cameraHeight`` (world state / camera prim)."""
+    fallback = float(catalog.get("listenerHeightCm", DEFAULT_LISTENER_HEIGHT_CM))
+    try:
+        from younite.usd_viewer_stage_core_extension.services.core_services.world_state_sync_service import (
+            get_world_state_sync_service,
+        )
+
+        wss = get_world_state_sync_service()
+        if wss:
+            raw = wss.get_all().get("cameraHeight")
+            if raw is not None:
+                return float(raw)
+    except Exception:
+        pass
+    try:
+        from younite.usd_viewer_stage_core_extension.services.core_services.camera_height import (
+            read_first_person_camera_height_cm,
+        )
+
+        return read_first_person_camera_height_cm(fallback)
+    except Exception:
+        return fallback
 
 
 def _anchor_floor_y(anchor_ear_y: float, listener_height_cm: float) -> float:
@@ -68,7 +94,7 @@ def evaluate_zone_audibility(
         _PHYSX_WARNED = True
         print("[ambient_zone] PhysX scene query unavailable — LOS audibility will stay silent")
 
-    listener_height = float(catalog.get("listenerHeightCm", 155.0))
+    listener_height = resolve_listener_height_cm(catalog)
     max_radius = float(catalog.get("losMaxRadiusCm", 5500.0))
     falloff_start = float(catalog.get("falloffStartCm", 600.0))
     falloff_end = float(catalog.get("falloffEndCm", 5000.0))

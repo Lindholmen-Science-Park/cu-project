@@ -6,6 +6,10 @@ import { CameraType, PhysicsState, ControlMode } from '../types';
 import { WeatherData } from '../../dev/environment/WeatherService';
 import type { WeatherOption, SeasonOption } from '../../cu/types';
 import { DEFAULT_TIME_OF_DAY_MINUTES } from '../../cu/constants';
+import {
+    readStoredCameraHeightCm,
+    writeStoredCameraHeightCm,
+} from '../../../services/worldPrefs/worldPrefsStorage';
 import { beginViewTransition, notifyViewTransitionKitReady } from '../viewTransition';
 
 export function useEnvironmentHandlers(streamReady: boolean) {
@@ -144,10 +148,10 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         sendMessage('movementSpeedChange', { speed });
     }, []);
 
-    // Default = 1m70 character height − 15 cm eye offset = 155 cm camera height.
-    const [cameraHeight, setCameraHeight] = useState(155);
+    const [cameraHeight, setCameraHeight] = useState(() => readStoredCameraHeightCm());
 
     const handleCameraHeightChange = useCallback((heightCm: number) => {
+        writeStoredCameraHeightCm(heightCm);
         setCameraHeight(heightCm);
         sendMessage('cameraHeightChange', { height: heightCm });
     }, []);

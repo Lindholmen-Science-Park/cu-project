@@ -5,13 +5,14 @@ status: stable
 
 # CU UI preferences (browser)
 
-Cross-visit **Control Unit chrome** preferences: theme, language, text size, narration toggles, environment/sfx volume UI. **Not** 3D world state (time of day, crowd, camera height) — that stays on Kit via `world-state-sync.mdc`.
+Cross-visit **Control Unit chrome** preferences: theme, language, text size, narration toggles, environment/sfx volume UI. **3D world prefs** (camera height) use a separate blob — see `cu-camera-height.mdc`. Other world knobs (time of day, crowd, navmesh mode) stay session-only on Kit via `world-state-sync.mdc` unless imported from a share link.
 
 ## localStorage keys (CU)
 
 | Key | Contents |
 |-----|----------|
 | `goteverse.cu.userPrefs.v1` | Single JSON blob (`CuUserPrefsV1`) — all UI prefs below |
+| `goteverse.cu.worldPrefs.v1` | Camera height (`cameraHeight` cm) — see `cu-camera-height.mdc` |
 | `goteverse.cu.bookmarks.v1` | Bookmarks only — see `bookmarks.mdc` |
 
 ## Module layout

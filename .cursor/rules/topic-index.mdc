@@ -118,6 +118,7 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 - Map markers → `map-markers.mdc`
 - CU venue map → `venue-map.mdc`
 - CU UI preferences → `cu-ui-prefs.mdc`
+- CU first-person camera height → `cu-camera-height.mdc`
 - CU onboarding & nav tour (`engine.json` `navTour` + Kit `tutorial_spawn_config.py`) → `onboarding-nav-tour.mdc`
 - CU bookmarks → `bookmarks.mdc`
 - CU settings share → `cu-settings-share.mdc`

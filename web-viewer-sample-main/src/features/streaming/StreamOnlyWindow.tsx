@@ -48,6 +48,11 @@ import { BookmarkSaveProvider } from '../cu/bookmarks/BookmarkSaveContext';
 import GlobeViewOverlay from './overlays/globeView/GlobeViewOverlay';
 import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
 import { applyWorldFromBundle } from '../../services/settingsBundle';
+import {
+    markCameraHeightWorldSyncApplied,
+    readStoredCameraHeightCm,
+    resetCameraHeightWorldSyncDeferral,
+} from '../../services/worldPrefs/worldPrefsStorage';
 import SpectatorJoinGate from './components/SpectatorJoinGate';
 import './StreamOnlyWindow.css';
 /**
@@ -193,6 +198,26 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         appUI.pendingWorldAfterImport,
         appUI.clearPendingWorldAfterImport,
         worldApplyHandlers,
+    ]);
+
+    // Re-apply stored camera height when Kit connects (fresh load or reconnect).
+    useEffect(() => {
+        if (!stream.streamReady) {
+            resetCameraHeightWorldSyncDeferral();
+            return;
+        }
+        if (stream.sceneLoading || appProps.isViewer) return;
+        if (appUI.pendingWorldAfterImport) return;
+
+        const stored = readStoredCameraHeightCm();
+        env.handleCameraHeightChange(stored);
+        markCameraHeightWorldSyncApplied();
+    }, [
+        stream.streamReady,
+        stream.sceneLoading,
+        appProps.isViewer,
+        appUI.pendingWorldAfterImport,
+        env.handleCameraHeightChange,
     ]);
 
     // Chrome extension (web-plugin): content script → window.postMessage → same path as manual geo teleport.

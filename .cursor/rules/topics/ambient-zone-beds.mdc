@@ -50,7 +50,7 @@ Prim pattern: `sound_area_<groupId>_<suffix>`
 - `groupId` must match a key under `sounds` in JSON (`foyer`, `arena`, …).
 - `suffix` is a label only (e.g. `R`, `U_lower`, `stair_RS`) — appears in Kit logs as `via anchor 'R_lower'`.
 
-**Y position:** author at **ear height** (nav floor + **155 cm**). Runtime does not add another +155 to anchors.
+**Y position:** author at **ear height** for the default camera step (nav floor + **~125 cm** at 1m70). Runtime listener height **follows live `cameraHeight`** (world state / camera prim), not a fixed JSON value — see `cu-camera-height.mdc` and `zone_audibility.resolve_listener_height_cm`.
 
 ### Composer workflow
 
@@ -73,9 +73,9 @@ Anchors are invisible (no mesh). Use `nav_waypoints_layer.usda` as a visual refe
 | Module | Role |
 |--------|------|
 | `anchor_catalog.py` | Discover anchors, load JSON, build v3 catalog |
-| `zone_audibility.py` | Floor filter → rank by XZ distance → LOS → linear distance falloff |
+| `zone_audibility.py` | Floor filter → rank by XZ distance → LOS → linear distance falloff; **`resolve_listener_height_cm`** follows CU `cameraHeight` |
 | `physx_query.py` | PhysX `raycast_closest`, bidirectional segment + optional lateral rays |
-| `extension.py` | Publish catalog; audibility every `checkIntervalSec` + on 200 cm move |
+| `extension.py` | Publish catalog; audibility every `checkIntervalSec` + on 200 cm move + on **`cameraHeightChange`** |
 | `zone_presence.py` | `[ambient_zone] now playing` console logs |
 
 ### Audibility algorithm (per group)
@@ -118,6 +118,7 @@ Current Scandinavium defaults (tune in `los` block):
 
 | Key | Typical | Meaning |
 |-----|---------|---------|
+| `listenerHeightCm` | 125 | Fallback ear height when world state / camera prim unavailable (normally tracks CU `cameraHeight`) |
 | `checkIntervalSec` | 2 | Audibility poll interval |
 | `losMaxRadiusCm` | 5500 | Max XZ search radius |
 | `falloffStartCm` | 600 | Full gain within this 3D distance |
@@ -177,4 +178,5 @@ Master gain follows CU env sound toggle × duck when Spatial Sound Overlay is op
 - `sound-areas.mdc` — NavMesh sound **areas** (pathfinding, not beds)
 - `sublayers.mdc` — `sound_zones_layer.usda` in sublayer table
 - `world-state-sync.mdc` — `ambientZones` catalog snapshot
+- `cu-camera-height.mdc` — default ear height (125 cm) shared with FP camera
 - `streaming-profiles.mdc` — extension in base kit

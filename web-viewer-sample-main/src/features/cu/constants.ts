@@ -33,15 +33,23 @@ export const CU_TIME_OF_DAY_TICK_KEYS_WORLD3D = [
 
 /**
  * Five discrete character heights shown in Quick settings and 3D world settings.
- * Camera height = character height − 15 cm (eye offset); values are what we send to Kit (cm).
+ * Values sent to Kit are eye height (cm) above the player origin (feet on nav floor).
+ * Offset calibrated to 168 cm Saga: 1m70 tick → 125 cm eyes (not top-of-head − 15 cm).
  */
+export const CU_CAMERA_CHARACTER_TO_EYE_OFFSET_CM = 45;
+
+const CU_CAMERA_HEIGHT_LABELS_CM = [100, 120, 140, 170, 195] as const;
+
 export const CU_CAMERA_HEIGHT_STEPS = [
-    { labelKey: 'settings.cameraHeightTick1m', cameraHeight: 85 },
-    { labelKey: 'settings.cameraHeightTick1m20', cameraHeight: 105 },
-    { labelKey: 'settings.cameraHeightTick1m40', cameraHeight: 125 },
-    { labelKey: 'settings.cameraHeightTick1m70', cameraHeight: 155 },
-    { labelKey: 'settings.cameraHeightTick1m95', cameraHeight: 180 },
+    { labelKey: 'settings.cameraHeightTick1m', cameraHeight: CU_CAMERA_HEIGHT_LABELS_CM[0] - CU_CAMERA_CHARACTER_TO_EYE_OFFSET_CM },
+    { labelKey: 'settings.cameraHeightTick1m20', cameraHeight: CU_CAMERA_HEIGHT_LABELS_CM[1] - CU_CAMERA_CHARACTER_TO_EYE_OFFSET_CM },
+    { labelKey: 'settings.cameraHeightTick1m40', cameraHeight: CU_CAMERA_HEIGHT_LABELS_CM[2] - CU_CAMERA_CHARACTER_TO_EYE_OFFSET_CM },
+    { labelKey: 'settings.cameraHeightTick1m70', cameraHeight: CU_CAMERA_HEIGHT_LABELS_CM[3] - CU_CAMERA_CHARACTER_TO_EYE_OFFSET_CM },
+    { labelKey: 'settings.cameraHeightTick1m95', cameraHeight: CU_CAMERA_HEIGHT_LABELS_CM[4] - CU_CAMERA_CHARACTER_TO_EYE_OFFSET_CM },
 ] as const;
+
+/** Default first-person eye height — 1m70 step, matches 168 cm Saga at spawn. */
+export const CU_DEFAULT_CAMERA_HEIGHT_CM = CU_CAMERA_HEIGHT_STEPS[3].cameraHeight;
 
 export function nearestCameraHeightStepIndex(cameraHeightCm: number): number {
     return CU_CAMERA_HEIGHT_STEPS.reduce(

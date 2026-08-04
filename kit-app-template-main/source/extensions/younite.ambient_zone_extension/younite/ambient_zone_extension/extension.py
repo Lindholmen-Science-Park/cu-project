@@ -53,20 +53,21 @@ class AmbientZoneExtension(omni.ext.IExt):
                 except Exception:
                     pass
 
-            def _observe(name: str, handler):
+            def _observe(name: str, handler, order: int = 0):
                 _alias(name)
                 self._subs.append(
                     ed.observe_event(
                         observer_name=f"younite.ambient_zone_extension/{name}",
                         event_name=name,
                         on_event=handler,
-                        order=0,
+                        order=order,
                     )
                 )
 
             _observe("omni.usd@stage_event", self._on_stage_event)
             _observe("younite.player.ready", self._on_player_ready)
             _observe("younite.player.teleported", self._on_player_teleported)
+            _observe("cameraHeightChange", self._on_camera_height_change, order=1)
             _observe(self.EVENT_REQUEST, self._on_request)
             _observe(kit_app.GLOBAL_EVENT_UPDATE, self._on_update)
 
@@ -274,6 +275,11 @@ class AmbientZoneExtension(omni.ext.IExt):
         if not self._player_ready:
             return
         self._run_audibility_check(instant_cutoff=True)
+
+    def _on_camera_height_change(self, _event) -> None:
+        if not self._player_ready:
+            return
+        self._run_audibility_check()
 
     def _on_request(self, _event) -> None:
         if not self._player_ready:

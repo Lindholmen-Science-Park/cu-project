@@ -1,6 +1,8 @@
 /** v3 ambient zone types — Kit LOS audibility drives per-group gain. */
 
-export const DEFAULT_LISTENER_HEIGHT_CM = 155;
+import { CU_DEFAULT_CAMERA_HEIGHT_CM } from '../../cu/constants';
+
+export const DEFAULT_LISTENER_HEIGHT_CM = CU_DEFAULT_CAMERA_HEIGHT_CM;
 
 export type AmbientZoneAnchor = {
     id: string;
