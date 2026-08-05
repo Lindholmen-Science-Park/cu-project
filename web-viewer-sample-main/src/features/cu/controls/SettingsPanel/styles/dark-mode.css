@@ -297,10 +297,6 @@
 
 /* WCAG 1.4.10 reflow: shrink slider rails on very narrow viewports (~320px) instead of clipping */
 @media (max-width: 360px) {
-    .cu-settings-slider-rail--text-size {
-        column-gap: 6px;
-    }
-
     .cu-settings-world3d-slider-block--time-of-day,
     .cu-settings-world3d-camera-slider-rail {
         gap: 8px;
