@@ -21,6 +21,8 @@ import {
     poiListTimeSeconds,
 } from '../utils/poiListEstimate';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { useSheetDismissSwipe } from '../hooks/useSheetDismissSwipe';
+import '../hooks/sheetDismissSwipe.css';
 import RouteErrorAlert from './RouteErrorAlert';
 import PoiSheetHeaderActions from '../../cu/bookmarks/PoiSheetHeaderActions';
 import type { BookmarkSaveInput } from '../../cu/bookmarks/bookmarkTypes';
@@ -149,6 +151,16 @@ const QuietZoneWidget: React.FC = () => {
     const dismissSheet = useCallback(() => {
         if (activePrimPath && activeRouteId) onItemClick(activePrimPath, activeRouteId);
     }, [activePrimPath, activeRouteId, onItemClick]);
+
+    const sheetOpen = Boolean(activeRouteId && activeResult);
+    const {
+        sheetRef: detailSheetRef,
+        sheetStyle: detailSheetStyle,
+        sheetExiting: detailSheetExiting,
+        requestClose: requestSheetClose,
+        onSheetAnimationEnd: onDetailSheetAnimationEnd,
+        dragBind: detailSheetDragBind,
+    } = useSheetDismissSwipe({ onClose: dismissSheet, enabled: sheetOpen });
 
     const showListLoadingOverlay = quietZonePoiListLoading;
     const showQuietEmpty = !quietZonePoiListLoading && sortedResults.length === 0;
@@ -291,30 +303,39 @@ const QuietZoneWidget: React.FC = () => {
                         type="button"
                         className="cu-quiet-widget__sheet-backdrop"
                         aria-label={t('search.quietDismissSheet')}
-                        onClick={dismissSheet}
+                        onClick={requestSheetClose}
                     />
-                    <div className="cu-quiet-widget__sheet" role="region" aria-labelledby="cu-quiet-sheet-title">
-                        <div className="cu-quiet-widget__sheet-handle" aria-hidden />
-                        <div className="cu-quiet-widget__sheet-head">
-                            <h2 id="cu-quiet-sheet-title" className="cu-quiet-widget__sheet-title">
-                                {sheetTitle}
-                            </h2>
-                            {sheetBookmarkInput ? (
-                                <PoiSheetHeaderActions
-                                    bookmarkInput={sheetBookmarkInput}
-                                    onClose={dismissSheet}
-                                    closeAriaLabel={t('people.closePanel')}
-                                />
-                            ) : (
-                                <button
-                                    type="button"
-                                    className="cu-quiet-widget__sheet-close"
-                                    onClick={dismissSheet}
-                                    aria-label={t('people.closePanel')}
-                                >
-                                    <img src={demoCloseXUrl} alt="" className="cu-quiet-widget__sheet-close-img" width={23} height={23} />
-                                </button>
-                            )}
+                    <div
+                        ref={detailSheetRef}
+                        className={`cu-quiet-widget__sheet${detailSheetExiting ? ' cu-sheet-dismiss-swipe--exiting' : ''}`}
+                        role="region"
+                        aria-labelledby="cu-quiet-sheet-title"
+                        style={detailSheetStyle}
+                        onAnimationEnd={onDetailSheetAnimationEnd}
+                    >
+                        <div className="cu-sheet-dismiss-drag cu-quiet-widget__sheet-drag-chrome" {...detailSheetDragBind}>
+                            <div className="cu-quiet-widget__sheet-handle" aria-hidden />
+                            <div className="cu-quiet-widget__sheet-head">
+                                <h2 id="cu-quiet-sheet-title" className="cu-quiet-widget__sheet-title">
+                                    {sheetTitle}
+                                </h2>
+                                {sheetBookmarkInput ? (
+                                    <PoiSheetHeaderActions
+                                        bookmarkInput={sheetBookmarkInput}
+                                        onClose={requestSheetClose}
+                                        closeAriaLabel={t('people.closePanel')}
+                                    />
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className="cu-quiet-widget__sheet-close"
+                                        onClick={requestSheetClose}
+                                        aria-label={t('people.closePanel')}
+                                    >
+                                        <img src={demoCloseXUrl} alt="" className="cu-quiet-widget__sheet-close-img" width={23} height={23} />
+                                    </button>
+                                )}
+                            </div>
                         </div>
                         <div className="cu-quiet-widget__sheet-actions">
                             <button

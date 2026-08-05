@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useControl, useEnvironment, useNavigation } from '../contexts';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { useSheetDismissSwipe } from '../hooks/useSheetDismissSwipe';
+import '../hooks/sheetDismissSwipe.css';
 import { sendMessage } from '../messaging';
 import { buildPinTeleportPayload } from '../pinTeleport';
 import { resetPoiRouteOverlay } from '../poiRouteOverlayReset';
@@ -47,9 +49,16 @@ const MapMarkerPoiSheet: React.FC = () => {
     // POIs opened from the search list (`useNavmeshPoiTeleport`) — those
     // also push a `set_pin_marker` on Kit at sheet open, so the dismiss
     // path needs to fire for them too.
-    const sheetRef = useRef<HTMLDivElement>(null);
-    useModalAccessibility(sheetRef, { enabled: sheetVisible });
     const transitioningToDirectionsRef = useRef(false);
+    const {
+        sheetRef,
+        sheetStyle,
+        sheetExiting,
+        requestClose,
+        onSheetAnimationEnd,
+        dragBind,
+    } = useSheetDismissSwipe({ onClose: close, enabled: sheetVisible });
+    useModalAccessibility(sheetRef, { enabled: sheetVisible && !sheetExiting });
     const sheetIsAdHocPin = !!sheet?.isAdHocPin;
     const sheetUsesPinMarker = sheetIsAdHocPin || !!sheet?.useNavmeshPoiTeleport;
     useEffect(() => {
@@ -180,21 +189,24 @@ const MapMarkerPoiSheet: React.FC = () => {
                 above the sheet. User dismisses via the visible X button in the sheet header. */}
             <div
                 ref={sheetRef}
-                className="cu-restroom-widget__sheet"
+                className={`cu-restroom-widget__sheet${sheetExiting ? ' cu-sheet-dismiss-swipe--exiting' : ''}`}
                 role="region"
                 aria-labelledby="cu-map-marker-sheet-title"
-                style={{ pointerEvents: 'auto' }}
+                style={{ pointerEvents: 'auto', ...sheetStyle }}
+                onAnimationEnd={onSheetAnimationEnd}
             >
-                <div className="cu-restroom-widget__sheet-handle" aria-hidden />
-                <div className="cu-restroom-widget__sheet-head">
-                    <h2 id="cu-map-marker-sheet-title" className="cu-restroom-widget__sheet-title">
-                        {title}
-                    </h2>
-                    <PoiSheetHeaderActions
-                        showBookmark={false}
-                        onClose={close}
-                        closeAriaLabel={t('people.closePanel')}
-                    />
+                <div className="cu-sheet-dismiss-drag cu-restroom-widget__sheet-drag-chrome" {...dragBind}>
+                    <div className="cu-restroom-widget__sheet-handle" aria-hidden />
+                    <div className="cu-restroom-widget__sheet-head">
+                        <h2 id="cu-map-marker-sheet-title" className="cu-restroom-widget__sheet-title">
+                            {title}
+                        </h2>
+                        <PoiSheetHeaderActions
+                            showBookmark={false}
+                            onClose={requestClose}
+                            closeAriaLabel={t('people.closePanel')}
+                        />
+                    </div>
                 </div>
                 <div className="cu-restroom-widget__sheet-actions">
                     <button

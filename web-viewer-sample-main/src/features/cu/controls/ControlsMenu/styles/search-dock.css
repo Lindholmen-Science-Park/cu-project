@@ -39,7 +39,6 @@
     flex-shrink: 0;
     /* overflow visible so upward shadow is not clipped */
     overflow: visible;
-    transform: translateY(6px);
 }
 
 .cu-controls-menu-search-inner {
