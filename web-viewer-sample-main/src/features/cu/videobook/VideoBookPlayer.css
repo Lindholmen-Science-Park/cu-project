@@ -187,16 +187,7 @@
     align-items: center;
     width: 100%;
     max-width: min(420px, var(--page-max-width-gutter, 100%));
-    gap: 10px;
     margin-bottom: 4px;
-}
-
-.vbp-seek-dot-left {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: #DCFF7D;
-    flex-shrink: 0;
 }
 
 .vbp-seek-bar {
@@ -266,7 +257,7 @@
     justify-content: space-between;
     width: 100%;
     max-width: min(420px, var(--page-max-width-gutter, 100%));
-    padding: 0 0 8px 22px;
+    padding: 0 0 8px;
 }
 
 .vbp-time {
