@@ -5,7 +5,8 @@ export type VisualCaptureView =
     | 'controls-menu'
     | 'bookmarks'
     | 'people-panel'
-    | 'venue-map';
+    | 'venue-map'
+    | 'export-share';
 
 export interface VisualCaptureParams {
     enabled: boolean;
@@ -21,6 +22,7 @@ const VIEW_IDS: readonly VisualCaptureView[] = [
     'bookmarks',
     'people-panel',
     'venue-map',
+    'export-share',
 ];
 
 export function parseVisualCaptureParams(search = window.location.search): VisualCaptureParams {

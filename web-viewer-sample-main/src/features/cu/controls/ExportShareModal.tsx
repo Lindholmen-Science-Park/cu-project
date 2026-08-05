@@ -4,7 +4,7 @@ import { collectSettingsBundle, createAnonymousShare } from '../../../services/s
 import { useControl, useCuUiPrefs, useEnvironment, useNavigation } from '../../streaming/contexts';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import PanelCloseButton from './PanelCloseButton';
-import { ExportShareTitleIcon } from './settings-icons/SettingsIcons';
+import { ExportShareTitleIcon, ExportShareChannelIcon, ExportShareUncheckedBoxIcon, ExportShareCheckedBoxIcon } from './settings-icons/SettingsIcons';
 import ExportExpiryDropdown, { type ExportExpiryOptionId } from './ExportExpiryDropdown';
 import ExportShareChannelButton from './ExportShareChannelButton';
 import { EXPORT_SHARE_CHANNELS, type ExportShareChannelId } from './exportShareChannels';
@@ -262,13 +262,24 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
                             aria-describedby={optionalHintId}
                             onChange={(e) => setIncludeOptional(e.target.checked)}
                         />
+                        {optionalChecked ? (
+                            <ExportShareCheckedBoxIcon />
+                        ) : (
+                            <ExportShareUncheckedBoxIcon />
+                        )}
                         <span className="cu-export-share-check-label">
                             {t(optionalLabelKey)}
                         </span>
                     </label>
-                    <span id={optionalHintId} className="sr-only">
-                        {optionalHint}
-                    </span>
+                    {isSettingsPrimary && !hasBookmarks ? (
+                        <p id={optionalHintId} className="cu-export-share-check-empty-hint">
+                            {optionalHint}
+                        </p>
+                    ) : (
+                        <span id={optionalHintId} className="sr-only">
+                            {optionalHint}
+                        </span>
+                    )}
 
                     <div className="cu-export-share-expiry">
                         <span id={expiryLabelId} className="cu-export-share-expiry-label">
@@ -292,9 +303,7 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
                             {EXPORT_SHARE_CHANNELS.map((channel) => (
                                 <li key={channel.id} className="cu-export-share-via-list-item">
                                     <ExportShareChannelButton
-                                        iconSrc={channel.iconSrc}
-                                        iconWidth={channel.iconWidth}
-                                        iconHeight={channel.iconHeight}
+                                        icon={<ExportShareChannelIcon channelId={channel.id} />}
                                         label={shareChannelLabel(channel.id, channel.labelKey)}
                                         ariaDescribedBy={
                                             channel.id === 'copy' ? copyStatusId : undefined

@@ -36,8 +36,9 @@
 }
 
 .cu-panel-close-btn__icon {
-    width: 23px;
-    height: 23px;
+    width: 24px;
+    height: 24px;
     display: block;
     flex-shrink: 0;
+    color: var(--Dark-Purple, #351a84);
 }

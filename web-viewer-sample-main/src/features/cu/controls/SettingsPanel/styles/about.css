@@ -51,7 +51,9 @@
 
 .cu-settings-about-caret {
     flex-shrink: 0;
-    display: block;
+    width: 24px;
+    height: 16px;
+    display: inline-flex;
     color: #aea6ce;
     transition: transform 0.22s ease;
 }

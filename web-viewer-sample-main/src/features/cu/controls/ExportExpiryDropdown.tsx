@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import clockIcon from '@icons/settings/icon_clock.svg';
 import type { SettingsShareExpiryId } from '../../../services/settingsBundle/expiry';
 import './LanguageDropdown.css';
 import './ExportExpiryDropdown.css';
-import { SettingsLangCaretIcon } from './settings-icons/SettingsIcons';
+import { ExportShareClockIcon, SettingsLangCaretIcon } from './settings-icons/SettingsIcons';
 
 export type ExportExpiryOptionId = SettingsShareExpiryId;
 
@@ -189,14 +188,7 @@ const ExportExpiryDropdown: React.FC<ExportExpiryDropdownProps> = ({ value, onCh
                     onKeyDown={onTriggerKeyDown}
                 >
                     <span className="cu-lang-dropdown-trigger-main cu-export-expiry-dropdown__trigger-main">
-                        <img
-                            className="cu-export-expiry-dropdown__clock"
-                            src={clockIcon}
-                            alt=""
-                            width={20}
-                            height={20}
-                            aria-hidden
-                        />
+                        <ExportShareClockIcon />
                         <span className="cu-lang-dropdown-value cu-export-expiry-dropdown__value">
                             {displayLabel}
                         </span>

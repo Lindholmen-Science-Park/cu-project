@@ -136,6 +136,8 @@
 
 .cu-settings-anchor-section-title-icon {
     flex-shrink: 0;
+    width: 24px;
+    height: 24px;
     color: var(--Dark-Purple, #351a84);
 }
 

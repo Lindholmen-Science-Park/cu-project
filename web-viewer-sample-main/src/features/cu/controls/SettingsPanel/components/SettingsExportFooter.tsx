@@ -16,8 +16,8 @@ const SettingsExportFooter: React.FC<SettingsExportFooterProps> = ({ onOpenExpor
                     className="cu-settings-export-cta-icon"
                     src={exportSettingsIcon}
                     alt=""
-                    width={20}
-                    height={20}
+                    width={24}
+                    height={24}
                     aria-hidden
                 />
                 <span className="cu-settings-export-cta-label">{t('settings.export.open')}</span>

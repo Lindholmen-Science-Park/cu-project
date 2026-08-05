@@ -20,7 +20,10 @@
 
 .cu-export-share-channel-btn__icon {
     flex-shrink: 0;
-    display: block;
+    display: inline-flex;
+    width: 24px;
+    height: 24px;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-export-share-channel-btn__label {

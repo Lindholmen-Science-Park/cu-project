@@ -161,10 +161,6 @@
     color: var(--Off-white, #f6f6f6);
 }
 
-.cu-settings-frost--dark .cu-settings-font-size-icon {
-    filter: brightness(0) invert(1);
-}
-
 .cu-settings-frost--dark .cu-settings-range {
     background: color-mix(in srgb, var(--Dark-Purple, #351a84) 55%, #ffffff);
 }
