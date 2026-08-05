@@ -33,6 +33,7 @@ import {
 } from './appStreamResolution';
 import { useRemoteVideoPointerGestures } from './useRemoteVideoPointerGestures';
 import AccessibleStreamPointerOverlay from './overlays/accessibleStreamPointer/AccessibleStreamPointerOverlay';
+import { isVisualCaptureMode } from '../../services/visualCapture';
 
 
 const AppStreamCore: React.FC<AppStreamCoreProps> = ({
@@ -129,6 +130,14 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     }, [seatNavigationOverlay]);
 
     useEffect(() => {
+        if (isVisualCaptureMode()) {
+            startedRef.current = true;
+            setStreamReady(true);
+            setResolutionSynced(true);
+            onStarted?.();
+            return;
+        }
+
         const currentConnectionId = `conn_${Date.now()}_${Math.random()}`;
         connectionIdRef.current = currentConnectionId;
         connectRetryRef.current = 0;

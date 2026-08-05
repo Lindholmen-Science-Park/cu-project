@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { sendMessage } from '../messaging';
 import StreamConfig from '../../../config/stream.config.json';
+import { isVisualCaptureMode } from '../../../services/visualCapture';
 
 export interface LoadingPhase {
     phase: string;
@@ -8,17 +9,24 @@ export interface LoadingPhase {
 }
 
 export function useStreamConnection(userId: string | undefined, onStreamFailedProp?: () => void, isViewer = false) {
-    const [streamReady, setStreamReady] = useState(false);
+    const visualCapture = isVisualCaptureMode();
+    const [streamReady, setStreamReady] = useState(visualCapture);
     const [loadingText, setLoadingText] = useState(
-        StreamConfig.source === 'local' ? 'Connecting to local stream...' : `User ${userId} connecting to stream...`
+        visualCapture
+            ? 'Visual capture'
+            : StreamConfig.source === 'local'
+              ? 'Connecting to local stream...'
+              : `User ${userId} connecting to stream...`,
     );
     const [appStreamKey, setAppStreamKey] = useState(Date.now());
     const [sceneLoading, setSceneLoading] = useState(false);
-    const [loadingPhase, setLoadingPhase] = useState<LoadingPhase>({ phase: 'idle', message: '' });
+    const [loadingPhase, setLoadingPhase] = useState<LoadingPhase>(
+        visualCapture ? { phase: 'ready', message: 'Ready' } : { phase: 'idle', message: '' },
+    );
 
     const timeoutRef = useRef<number | null>(null);
     const uiReadyRetryRef = useRef<number | null>(null);
-    const sceneLoadedOnceRef = useRef(false);
+    const sceneLoadedOnceRef = useRef(visualCapture);
     const sceneLoadingRef = useRef(false);
     sceneLoadingRef.current = sceneLoading;
 
@@ -40,7 +48,7 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
         setStreamReady(true);
         setLoadingText(`User ${userId} stream connected!`);
 
-        if (isViewer) {
+        if (isViewer || isVisualCaptureMode()) {
             sceneLoadedOnceRef.current = true;
             setSceneLoading(false);
             setLoadingPhase({ phase: 'ready', message: 'Ready' });
@@ -180,6 +188,8 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
 
     // Timeout on mount + cleanup
     useEffect(() => {
+        if (visualCapture) return;
+
         timeoutRef.current = window.setTimeout(() => {
             if (!streamReady) {
                 setLoadingText(`User ${userId} connection timeout. Please check if the stream server is running.`);

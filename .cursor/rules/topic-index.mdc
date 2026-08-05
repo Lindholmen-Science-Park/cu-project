@@ -44,6 +44,7 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 | Spatial sound / emitters | `spatial-audio.mdc` |
 | React shared state | `react-contexts.mdc` |
 | Browser console too noisy | `react-contexts.mdc` § Console logging |
+| Compare CU UI to Figma / capture panel screenshot | `visual-ui-capture.mdc` |
 
 ---
 
@@ -83,6 +84,7 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 - Camera placement → `camera-placement.mdc`
 - Camera teleport → `camera-teleport.mdc`
 - Viewport capture → `viewport-capture.mdc`
+- Visual UI capture (agent Figma QA, no Kit) → `visual-ui-capture.mdc`
 - LOD management → `lod-management.mdc`
 - Hydra rendering → `hydra-rendering.mdc`
 - Lighting init → `lighting-init.mdc`
@@ -122,6 +124,7 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 - CU onboarding & nav tour (`engine.json` `navTour` + Kit `tutorial_spawn_config.py`) → `onboarding-nav-tour.mdc`
 - CU bookmarks → `bookmarks.mdc`
 - CU settings share → `cu-settings-share.mdc`
+- Visual UI capture (agent design QA) → `visual-ui-capture.mdc`
 - Seated crowd → `seated-crowd.mdc`
 - Video playback → `video-playback.mdc`
 - Spatial audio → `spatial-audio.mdc`

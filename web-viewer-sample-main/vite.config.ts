@@ -11,6 +11,8 @@
  */
 import { defineConfig } from "vite";
 import { resolve } from "path";
+
+const visualTestHtml = resolve(__dirname, "visual-test.html");
 import { viteExternalsPlugin } from 'vite-plugin-externals';
 import cesium from 'vite-plugin-cesium';
 import react from "@vitejs/plugin-react";
@@ -43,6 +45,14 @@ export default defineConfig({
         host: true,
         fs: {
             allow: ['.', '../kit-app-template-main/source/data'],
+        },
+    },
+    build: {
+        rollupOptions: {
+            input: {
+                main: resolve(__dirname, 'index.html'),
+                visualTest: visualTestHtml,
+            },
         },
     },
 });

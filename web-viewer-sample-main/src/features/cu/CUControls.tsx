@@ -16,6 +16,12 @@ import { useNavTour } from './overlays/onboarding/navTour/NavTourContext';
 import { beginViewTransition } from '../streaming/viewTransition';
 import { resetPoiRouteOverlay } from '../streaming/poiRouteOverlayReset';
 import toggleOverviewSvg from '@icons/map-markers/toggleOverview.svg';
+import {
+    isVisualCaptureMode,
+    markVisualCaptureReady,
+    runVisualCaptureAnchorAction,
+    visualCaptureParams,
+} from '../../services/visualCapture';
 
 const ViewToggleExploreIcon: React.FC = () => (
     <svg
@@ -58,6 +64,38 @@ const CUControls: React.FC = () => {
     const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
     const [isBookmarksPanelOpen, setIsBookmarksPanelOpen] = useState(false);
     const [isVenueMapPanelOpen, setIsVenueMapPanelOpen] = useState(false);
+
+    useEffect(() => {
+        if (!isVisualCaptureMode() || !visualCaptureParams.view) return;
+
+        switch (visualCaptureParams.view) {
+            case 'settings':
+                setIsSettingsPanelOpen(true);
+                break;
+            case 'controls-menu':
+                setIsMenuOpen(true);
+                break;
+            case 'bookmarks':
+                setIsBookmarksPanelOpen(true);
+                break;
+            case 'people-panel':
+                setIsPeopleOpen(true);
+                break;
+            case 'venue-map':
+                setIsVenueMapPanelOpen(true);
+                break;
+            default:
+                break;
+        }
+
+        const needsAnchor = runVisualCaptureAnchorAction(
+            visualCaptureParams.view,
+            visualCaptureParams.anchor,
+        );
+        const delayMs = needsAnchor ? 950 : 450;
+        const timer = window.setTimeout(() => markVisualCaptureReady(), delayMs);
+        return () => window.clearTimeout(timer);
+    }, []);
 
     const hideCuChrome =
         navTour.inTour ||

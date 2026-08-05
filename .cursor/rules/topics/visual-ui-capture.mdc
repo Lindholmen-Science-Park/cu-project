@@ -1,0 +1,372 @@
+---
+description: Visual UI capture — agent-run Playwright screenshots of CU panels (real SPA, no Kit) for Figma/design comparison; visual-ui.bat, visualCapture mode, adding new views
+status: stable
+---
+
+# Visual UI Capture (Agent Design QA)
+
+Automated **screenshot capture** of CU web UI for design review. Replaces the manual step where a user starts the stream, opens a panel, and pastes a screenshot into chat.
+
+**This tool captures only.** Comparison is done by the **agent visually** (same as when the user pastes two images in chat). There is **no pixel-diff script** — do not add or use pixelmatch-style tooling for this workflow.
+
+| | Visual UI capture | Viewport capture (`viewport-capture.mdc`) |
+|---|---|---|
+| **Purpose** | CU panels, Settings, menus vs Figma | Stream / 3D viewport snapshot or Kit GPU render |
+| **Kit required** | No | Yes (for rendered mode) |
+| **Typical use** | Design QA, Figma alignment | In-world screenshots, dev Tools menu |
+
+The five built-in `--view` ids (`settings`, `controls-menu`, `bookmarks`, `people-panel`, `venue-map`) are a **starter set for Figma QA**, not an exhaustive list of CU UI. Many other panels exist; each new one needs a small wiring step (documented below). **`capture.mjs` itself rarely changes.**
+
+---
+
+## Agent workflow (copy this pattern)
+
+1. **User** pastes a Figma/reference PNG in chat and names the view (e.g. “Settings General, light theme, 390×844”).
+2. **Agent** runs capture (see commands below) → PNG under `scripts/visual-ui/output/current/`.
+3. **Agent** reads **both** images (reference from chat + capture file) and compares **visually**: layout, spacing, copy, colors, icons.
+4. **Agent** implements fixes if the user asks.
+5. **Agent** re-runs capture and compares again until satisfied.
+6. **Optional:** `visual-ui.bat clean` when the review session is done (output is ephemeral).
+
+**Do not** ask the user to manually screenshot the running app for “current state” — use this tool instead.
+
+---
+
+## Commands (repo root)
+
+First run installs Playwright Chromium under `scripts/visual-ui/` automatically (`npm install` + `npx playwright install chromium`).
+
+```bat
+visual-ui.bat list-views
+
+visual-ui.bat capture --name LABEL --view VIEW --region REGION --theme light --lang en
+
+visual-ui.bat clean
+```
+
+### Required flags
+
+| Flag | Meaning |
+|------|---------|
+| `--name LABEL` | Output stem → `scripts/visual-ui/output/current/LABEL.png` |
+| `--view VIEW` | Registered panel id (see list-views; must exist in `harness-views.json`) |
+| `--region REGION` **or** `--selector "CSS"` | What to screenshot (unless `--full-page`) |
+
+### All optional flags
+
+| Flag | Default | Notes |
+|------|---------|--------|
+| `--theme` | `dark` | `light` or `dark` — seeded into `localStorage` before React hydrates |
+| `--lang` | `en` | `en`, `sv`, `fr`, `es` (first segment of BCP-47 tag) |
+| `--width` / `--height` | `390` / `844` | Playwright viewport; match Figma mobile frame |
+| `--anchor` | — | Sub-section within a view (Settings: `general` \| `world3d`); extensible per view |
+| `--full-page` | off | Screenshot entire viewport instead of an element |
+| `--out DIR` | `scripts/visual-ui/output/current` | Override output directory |
+| `--keep-server` | off | Leave Vite running after capture (if script started it) |
+
+Environment override:
+
+| Variable | Default | Notes |
+|----------|---------|--------|
+| `VISUAL_UI_BASE_URL` | `http://127.0.0.1:5173` | Point at an already-running dev server |
+
+### Examples
+
+```bat
+REM Full Settings panel, light theme (typical Figma compare)
+visual-ui.bat capture --name settings-light --view settings --anchor general --region panel --theme light --lang en
+
+REM Settings General section only
+visual-ui.bat capture --name settings-general --view settings --anchor general --region general --theme light
+
+REM Controls menu
+visual-ui.bat capture --name controls-menu --view controls-menu --region panel --theme dark
+
+REM Custom crop via CSS (view must still be registered + auto-open wired)
+visual-ui.bat capture --name custom --view settings --selector "#cu-settings-section-general" --theme light
+
+REM Full viewport (chrome + panel context)
+visual-ui.bat capture --name viewport --view settings --full-page --theme light
+```
+
+---
+
+## Available views (`visual-ui.bat list-views`)
+
+Source of truth: `scripts/visual-ui/harness-views.json`. `list-views` prints this file — **update JSON first** when adding panels.
+
+| `--view` | Description | Common `--region` | `--anchor` |
+|----------|-------------|-------------------|------------|
+| `settings` | Settings panel | `panel`, `general`, `world3d` | `general`, `world3d` |
+| `controls-menu` | CU quick actions menu | `panel` | — |
+| `bookmarks` | Bookmarks panel | `panel` | — |
+| `people-panel` | Quick / 3D world settings | `panel` | — |
+| `venue-map` | Venue map panel | `panel` | — |
+
+Selectors (for `--region` or manual `--selector`):
+
+| Region key | CSS selector |
+|------------|--------------|
+| Settings `panel` | `#cu-settings-dialog` |
+| Settings `general` | `#cu-settings-section-general` |
+| Settings `world3d` | `#cu-settings-section-world3d` |
+| Controls menu `panel` | `#cu-controls-menu-dialog` |
+| Bookmarks `panel` | `#cu-bookmarks-dialog` |
+| People panel `panel` | `.cu-people-panel.cu-world-settings-panel` |
+| Venue map `panel` | `#cu-venue-map-dialog` |
+
+---
+
+## Architecture
+
+```mermaid
+sequenceDiagram
+    participant Agent
+    participant visual-ui.bat
+    participant capture.mjs
+    participant Vite as Vite SPA
+    participant CUControls
+
+    Agent->>visual-ui.bat: capture --view settings --region panel
+    visual-ui.bat->>capture.mjs: node capture.mjs ...
+    capture.mjs->>Vite: GET /?visualCapture=1&view=settings&theme=...
+    Note over Vite: index.html seeds prefs<br/>skip WebRTC, mock streamReady
+    Vite->>CUControls: auto-open panel from ?view=
+    CUControls->>Vite: data-visual-capture-ready=true
+    capture.mjs->>capture.mjs: Playwright screenshot element
+    capture.mjs->>Agent: output/current/name.png
+```
+
+### Layer responsibilities
+
+| Layer | Generic? | Role |
+|-------|----------|------|
+| `visual-ui.bat` | Yes | Install deps, forward args, `clean` |
+| `capture.mjs` | Yes | Playwright, Vite bootstrap, reads `harness-views.json` |
+| `harness-views.json` | Per view | View ids, `--region` → selector map, anchor labels |
+| `visualCapture.ts` | Per view | URL param whitelist, ready marker, anchor click actions |
+| `index.html` | Yes | Pref seed when `visualCapture=1` |
+| `useStreamConnection.ts` | Yes | Mock `streamReady`, skip connection timeout |
+| `AppStreamCore.tsx` | Yes | Skip WebRTC connect, call `onStarted` immediately |
+| `CUControls.tsx` | **Per view** | `switch` to open the correct panel state |
+
+---
+
+## How capture mode works (`visualCapture=1`)
+
+Playwright opens the **normal app** (`index.html`) with query params:
+
+```
+/?visualCapture=1&view=settings&theme=light&lang=en&anchor=general&width=390&height=844
+```
+
+Note: `width` / `height` on the URL are informational for the app; Playwright sets viewport separately via `--width` / `--height`.
+
+When `visualCapture=1`:
+
+1. **`index.html`** — writes `goteverse.cu.userPrefs.v1` to `localStorage` (theme, lang, onboarding skipped, default audio prefs) and sets `data-theme` **before** React hydrates.
+2. **`useStreamConnection.ts`** — initial `streamReady` / scene-loaded refs are `true`; connection timeout logic is skipped.
+3. **`AppStreamCore.tsx`** — skips WebRTC connect; immediately marks stream started.
+4. **`CUControls.tsx`** — on mount, opens the panel matching `?view=`; runs anchor action if any; after 450 ms (or 950 ms when anchor scroll needed), sets `[data-visual-capture-ready="true"]` on `<html>`.
+5. **`capture.mjs`** — waits for ready selector, extra 400 ms settle, then element or full-page screenshot.
+
+**Normal app usage** (`startstream.bat`, etc.) does **not** include `visualCapture=1` — none of the above runs; streaming and UI behave as before.
+
+---
+
+## What needs changing vs what does not
+
+### Already generic — no code change for new captures
+
+| Need | How |
+|------|-----|
+| Different theme / language | `--theme`, `--lang` |
+| Different viewport size | `--width`, `--height` |
+| Different crop of **same** registered panel | `--region` or `--selector` |
+| Full viewport shot | `--full-page` |
+| Output path | `--out` |
+| Use existing dev server | Already running on 5173, or `VISUAL_UI_BASE_URL` |
+
+### Requires wiring — each **new** CU panel
+
+| Step | File | Why |
+|------|------|-----|
+| 1 | `scripts/visual-ui/harness-views.json` | Script validates `--view`; `--region` resolves selectors; `list-views` docs |
+| 2 | `web-viewer-sample-main/src/services/visualCapture.ts` | `VisualCaptureView` type + `VIEW_IDS` whitelist — unknown `?view=` is ignored |
+| 3 | `web-viewer-sample-main/src/features/cu/CUControls.tsx` | Auto-open panel (`setIs…Open(true)`) — Playwright does not click the UI |
+| 4 | (optional) `visualCapture.ts` → `runVisualCaptureAnchorAction` | Tabs / scroll targets via `--anchor` |
+| 5 | This topic file | Add row to Available views table |
+
+**`capture.mjs` does not need edits** for new panels — it is data-driven from `harness-views.json`.
+
+Panels hosted **outside** `CUControls` (overlays, widgets, dev-only layers) may need additional open logic or context mocks — treat as case-by-case; the same three-file pattern applies wherever the open state lives.
+
+---
+
+## Adding a new capturable panel (checklist)
+
+Example: capturing a hypothetical incidents panel.
+
+### 1. Find the DOM root
+
+Inspect the panel in devtools when open. Prefer stable `id` attributes (e.g. `#cu-incidents-dialog`). Add regions for sub-crops if needed (`panel`, `header`, etc.).
+
+### 2. `harness-views.json`
+
+```json
+"incidents-panel": {
+  "description": "Incidents panel",
+  "selectors": {
+    "panel": "#cu-incidents-dialog"
+  }
+}
+```
+
+With tabs/sections:
+
+```json
+"some-panel": {
+  "description": "Panel with tabs",
+  "anchors": {
+    "tab-a": "First tab content",
+    "tab-b": "Second tab content"
+  },
+  "selectors": {
+    "panel": "#cu-some-dialog",
+    "tab-a": "#cu-some-section-a",
+    "tab-b": "#cu-some-section-b"
+  }
+}
+```
+
+### 3. `visualCapture.ts`
+
+Add id to the union type and `VIEW_IDS`:
+
+```typescript
+export type VisualCaptureView =
+    | 'settings'
+    | 'controls-menu'
+    // ...
+    | 'incidents-panel';
+```
+
+For anchors, extend `runVisualCaptureAnchorAction`:
+
+```typescript
+if (view === 'some-panel' && anchor === 'tab-a') {
+    document.getElementById('cu-some-anchor-tab-a')?.click();
+    return true; // true → 950 ms ready delay instead of 450 ms
+}
+```
+
+Ensure tab trigger elements have stable ids (same pattern as `#cu-settings-anchor-general`).
+
+### 4. `CUControls.tsx`
+
+Add state if the panel is new, then a `case` in the visual-capture `useEffect`:
+
+```typescript
+case 'incidents-panel':
+    setIsIncidentsPanelOpen(true);
+    break;
+```
+
+If the panel lives in another component tree, wire open logic there instead — but **something** must react to `visualCaptureParams.view`.
+
+### 5. Verify
+
+```bat
+visual-ui.bat list-views
+visual-ui.bat capture --name incidents-test --view incidents-panel --region panel --theme light
+```
+
+Open the PNG; confirm panel is visible and cropped correctly. Re-capture after CSS/copy fixes.
+
+### 6. Document
+
+Add the view to the **Available views** table in this topic file.
+
+---
+
+## Anchors and ready timing
+
+| `--anchor` | Behavior | Ready delay |
+|------------|----------|-------------|
+| omitted | Open panel only | 450 ms |
+| set + `runVisualCaptureAnchorAction` returns `true` | Clicks anchor control (e.g. Settings tab) | 950 ms |
+| set but no handler | No extra click; still 450 ms | Panel may show wrong tab — add handler |
+
+Playwright also waits 400 ms after `[data-visual-capture-ready="true"]` before screenshot.
+
+---
+
+## Output & cleanup
+
+| Path | Purpose |
+|------|---------|
+| `scripts/visual-ui/output/current/<name>.png` | Capture PNG |
+| `scripts/visual-ui/output/current/last-capture.json` | Metadata: `view`, `selector`, `appUrl`, `viewport`, timestamp |
+
+All of `scripts/visual-ui/output/` is **gitignored** and **ephemeral**. Nothing needs to be kept between sessions — re-run capture anytime.
+
+```bat
+visual-ui.bat clean
+```
+
+Removes output artifacts; does not affect source code.
+
+---
+
+## Key files
+
+| File | Role |
+|------|------|
+| `visual-ui.bat` | Repo-root entry: `capture`, `list-views`, `clean` |
+| `scripts/visual-ui/capture.mjs` | Playwright capture (generic; reads JSON) |
+| `scripts/visual-ui/harness-views.json` | View names, regions, selectors, anchor labels |
+| `scripts/visual-ui/package.json` | Playwright dependency only |
+| `web-viewer-sample-main/src/services/visualCapture.ts` | URL parsing, view whitelist, ready marker, anchor actions |
+| `web-viewer-sample-main/index.html` | Pref seed when `visualCapture=1` |
+| `web-viewer-sample-main/src/features/cu/CUControls.tsx` | Auto-open panel in capture mode |
+| `web-viewer-sample-main/src/features/streaming/hooks/useStreamConnection.ts` | Mock stream ready in capture mode |
+| `web-viewer-sample-main/src/features/streaming/AppStreamCore.tsx` | Skip WebRTC connect in capture mode |
+
+Legacy (do not use for Figma QA): `web-viewer-sample-main/visual-test.html`, `src/visual-test/*` — isolated harness; spacing/tokens diverge from production.
+
+---
+
+## Future scalability (not implemented)
+
+If many panels are added, consider refactoring **before** the switch grows unwieldy:
+
+- **Open registry** — map `view` id → setter or callback in one config object (still lives near `CUControls`).
+- **Anchor registry** — JSON `{ view, anchor } → elementId` instead of hardcoded `runVisualCaptureAnchorAction` branches.
+- **Shared panel ids** — align `harness-views.json` keys with a TS const imported by both script and app (single source of truth).
+
+Current design favors **explicit, reliable wiring** (~10 lines per panel) over magic.
+
+---
+
+## Troubleshooting
+
+| Issue | Fix |
+|-------|-----|
+| Playwright browser missing | `cd scripts/visual-ui && npx playwright install chromium` |
+| Dev server not running | Capture auto-starts Vite on `127.0.0.1:5173`, or run `startstream.bat` / `npm run dev` in `web-viewer-sample-main` |
+| `Unknown view` from script | Add entry to `harness-views.json` |
+| Panel empty / not open | Add `case` in `CUControls.tsx` (or wire open state elsewhere) |
+| `?view=` ignored | Add id to `VIEW_IDS` in `visualCapture.ts` |
+| Timeout waiting for ready | Invalid view, panel never opened, or selector never visible |
+| Wrong tab/section | Add `--anchor` handler in `runVisualCaptureAnchorAction` |
+| Capture spacing ≠ live app | Ensure **real SPA** (`visualCapture=1`), not `visual-test.html` |
+| Wrong theme/language | Pass `--theme` / `--lang`; prefs seed in `index.html` before React |
+
+---
+
+## Related
+
+- In-stream / Kit viewport screenshots → `viewport-capture.mdc`
+- CU Settings structure → `cu-ui-prefs.mdc`
+- WCAG when changing CU UI → `wcag-accessibility.mdc`
+- Localization strings → `localization.mdc`

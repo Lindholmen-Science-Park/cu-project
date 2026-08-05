@@ -1,0 +1,41 @@
+{
+    "defaultViewport": { "width": 390, "height": 844 },
+    "views": {
+        "settings": {
+            "description": "Settings panel",
+            "anchors": {
+                "general": "General tab/section",
+                "world3d": "3D world tab/section"
+            },
+            "selectors": {
+                "panel": "#cu-settings-dialog",
+                "general": "#cu-settings-section-general",
+                "world3d": "#cu-settings-section-world3d"
+            }
+        },
+        "controls-menu": {
+            "description": "CU controls / quick actions menu",
+            "selectors": {
+                "panel": "#cu-controls-menu-dialog"
+            }
+        },
+        "bookmarks": {
+            "description": "Bookmarks panel",
+            "selectors": {
+                "panel": "#cu-bookmarks-dialog"
+            }
+        },
+        "people-panel": {
+            "description": "Quick settings / 3D world panel",
+            "selectors": {
+                "panel": ".cu-people-panel.cu-world-settings-panel"
+            }
+        },
+        "venue-map": {
+            "description": "Venue map panel",
+            "selectors": {
+                "panel": "#cu-venue-map-dialog"
+            }
+        }
+    }
+}

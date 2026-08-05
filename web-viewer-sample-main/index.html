@@ -27,8 +27,37 @@ its affiliates is strictly prohibited.
         <script>
             (function () {
                 try {
+                    var params = new URLSearchParams(window.location.search);
+                    var visualCapture = params.get('visualCapture') === '1';
+                    var theme = params.get('theme') === 'dark' ? 'dark' : 'light';
+                    var lang = (params.get('lang') || 'en').split('-')[0];
+
+                    if (visualCapture) {
+                        var prefs = {
+                            v: 1,
+                            theme: theme,
+                            language: lang,
+                            languageEverConfirmed: true,
+                            onboardingCompleted: true,
+                            textSizePct: 100,
+                            environmentSoundEnabled: true,
+                            soundEffectsEnabled: true,
+                            envVolume: 70,
+                            fullScreenNarration: false,
+                            narrateTextByDefault: true,
+                            captionSizeIndex: 1,
+                            playbackSpeedIndex: 1,
+                            mediaMuted: false,
+                            mediaCaptionsOn: false,
+                            videobookAutoplayEnabled: true,
+                        };
+                        localStorage.setItem('goteverse.cu.userPrefs.v1', JSON.stringify(prefs));
+                        document.documentElement.setAttribute('data-theme', theme);
+                        return;
+                    }
+
                     var raw = localStorage.getItem('goteverse.cu.userPrefs.v1');
-                    var theme = 'light';
+                    theme = 'light';
                     if (raw) {
                         var parsed = JSON.parse(raw);
                         if (parsed && parsed.theme === 'dark') theme = 'dark';
