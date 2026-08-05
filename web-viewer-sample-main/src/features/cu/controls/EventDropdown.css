@@ -5,7 +5,8 @@
     display: block;
     width: 18px;
     height: 20px;
-    color: var(--Dark-Purple, #351a84);
+    /* Figma: Dark Purple — darker than language globe (#5421CC) */
+    color: #351a84;
     overflow: hidden;
 }
 
