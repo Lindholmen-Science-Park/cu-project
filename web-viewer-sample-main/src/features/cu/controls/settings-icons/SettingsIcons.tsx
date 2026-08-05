@@ -14,6 +14,7 @@ import themeMoonIconRaw from '@icons/settings/theme_moon.svg?raw';
 import themeSunIconRaw from '@icons/settings/theme_sun.svg?raw';
 import globeLanguageIconRaw from '@icons/settings/globe_language.svg?raw';
 import caretDownIconRaw from '@icons/settings/caret_down.svg?raw';
+import caretUpIconRaw from '@icons/settings/caret_up.svg?raw';
 import volumeMuteIconRaw from '@icons/settings/volume_mute.svg?raw';
 import volumeOnIconRaw from '@icons/settings/volume_on.svg?raw';
 import exportGlyphIconRaw from '@icons/settings/export_glyph.svg?raw';
@@ -97,7 +98,7 @@ export function SettingsGlobeIcon(props: React.HTMLAttributes<HTMLSpanElement>) 
 export function SettingsLangCaretIcon({ open, ...rest }: { open: boolean } & React.HTMLAttributes<HTMLSpanElement>) {
     return (
         <SettingsSvgFromRaw
-            raw={caretDownIconRaw}
+            raw={open ? caretUpIconRaw : caretDownIconRaw}
             className={`cu-lang-dropdown-caret${open ? ' cu-lang-dropdown-caret--open' : ''}`}
             width={24}
             height={16}

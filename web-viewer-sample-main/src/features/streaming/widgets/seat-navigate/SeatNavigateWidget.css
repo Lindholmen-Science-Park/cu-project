@@ -591,6 +591,9 @@
     border: none;
     background: transparent;
     box-shadow: none;
+    /* Reset settings-dropdown open shell (16px pad / 24px gap) */
+    padding: 0;
+    gap: 0;
     /* No filter: drop-shadow — it tints the whole control darker than closed */
     filter: none;
 }
@@ -690,6 +693,7 @@
     background: #d8cfff;
     box-shadow: none;
     padding: 16px 12px;
+    min-height: 0;
 }
 
 /* Same Lighter Purple as closed — no color-mix darkening while open */
