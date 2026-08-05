@@ -5,9 +5,9 @@
     min-width: 0;
     height: 52px;
     padding: 6px;
-    background: #ebe7f6;
-    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 20%, #ffffff);
-    border-color: rgba(33, 23, 64, 0.22);
+    /* Track fill matches card (--Off-white); no lavender fill */
+    background: var(--Off-white, #f6f6f6);
+    border: 1px solid var(--Dark-Purple, #351a84);
 }
 
 .cu-settings-switch-host .cu-settings-switch--theme .cu-settings-switch-highlight {

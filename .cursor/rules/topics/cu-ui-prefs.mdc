@@ -82,7 +82,23 @@ i18next **detection** stays disabled in `i18n/index.ts`; language is driven by `
 
 ## DOM prefs
 
-`applyUserPrefsToDom` sets `document.documentElement` `data-theme` and CSS variable `--cu-app-font-scale`. Called from `CuUiPrefsContext` on hydrate/change and share-link import (`applyFromBundle`).
+`applyUserPrefsToDom` sets `document.documentElement` `data-theme` and CSS variable `--cu-app-font-scale`. Called from `CuUiPrefsContext` on hydrate/change and share-link import (`applyFromBundle`). Settings panel also syncs theme while open via `useSettingsThemeSync` (`SettingsPanel/hooks/useSettingsThemeSync.ts`).
+
+## Settings → Global theme switch (feature flag)
+
+The Dark/Light segmented control in **Settings → Global** is gated until dark-mode design is finalized.
+
+| | |
+|---|---|
+| **Flag** | `SHOW_SETTINGS_THEME_SWITCH` |
+| **File** | `web-viewer-sample-main/src/features/cu/controls/SettingsPanel/constants.ts` |
+| **Default** | `false` (hidden) |
+| **UI** | `SettingsPanel/sections/GlobalSettingsCard.tsx` — renders `SettingsSwitch` `variant="theme"` when flag is `true` |
+| **Wiring** | Props already flow from `SettingsPanel` → `GeneralSection` → `GlobalSettingsCard` (`settingsLightMode` / `onThemeChange` → `setThemeLightMode`) |
+
+**To re-enable:** set `SHOW_SETTINGS_THEME_SWITCH = true`. No other wiring required. Theme still persists in `CuUserPrefsV1.theme` and can be applied via share import / storage even while the control is hidden.
+
+Dark-mode styles for the switch + language dropdown live under `.cu-settings-frost--dark` in `SettingsPanel/styles/dark-mode.css` and `LanguageDropdown.css`.
 
 ## Related topics
 

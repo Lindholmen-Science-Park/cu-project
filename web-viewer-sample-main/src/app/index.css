@@ -14,6 +14,8 @@
 :root {
     /* Design tokens from Figma */
     --Off-white: #F6F6F6;
+    --Beige: #EAE7E5;
+    --Lemon: #DCFF7D;
     --figma-purple: #351A84;
     --figma-text: #1a1a1a;
     --figma-text-muted: #666666;
@@ -22,6 +24,7 @@
     --figma-radius-panel: 12px;
     --figma-border: 1px solid rgba(33, 23, 64, 0.30);
     --Dark-Purple: #351A84;
+    --Medium-Purple: #5421CC;
 
     /* Figma layout: 16px horizontal gutter (mobile + global); use with safe-area */
     --page-gutter: 16px;

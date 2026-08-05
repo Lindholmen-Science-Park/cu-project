@@ -1,4 +1,4 @@
-/* Settings — Figma 2026-APRIL-DEMO: frame 390×1081, token --Beige, blur 25px */
+/* Settings — Figma: solid --Beige page (no frost/blur) */
 .cu-settings-frost {
     position: fixed;
     inset: 0;
@@ -8,9 +8,7 @@
     flex-direction: column;
     min-height: 100dvh;
     font-family: Lexend, system-ui, sans-serif;
-    background: rgba(234, 231, 229, 0.88);
-    backdrop-filter: blur(25px);
-    -webkit-backdrop-filter: blur(25px);
+    background: var(--Beige, #eae7e5);
     animation: cu-fadeIn 0.22s ease;
 }
 
@@ -22,11 +20,9 @@
     font-family: inherit;
 }
 
-/* 3D world tab — same shell; cards stay 390px max in stack */
-.cu-settings-frost--world3d-tab {
-    background: rgba(234, 231, 229, 0.88);
-    backdrop-filter: blur(25px);
-    -webkit-backdrop-filter: blur(25px);
+/* 3D world tab — same shell as General (beige light / dark via --dark) */
+.cu-settings-frost--world3d-tab:not(.cu-settings-frost--dark) {
+    background: var(--Beige, #eae7e5);
 }
 
 /* Title row + tab row (stacked; tabs match Figma tablist layout) */
@@ -143,8 +139,14 @@
     color: var(--Dark-Purple, #351a84);
 }
 
+/* General gear — same Medium Purple as language globe (#5421CC); Off-white in dark */
+#cu-settings-heading-general .cu-settings-anchor-section-title-icon {
+    color: var(--Medium-Purple, #5421cc);
+}
+
 .cu-settings-frost--dark .cu-settings-anchor-section-title,
-.cu-settings-frost--dark .cu-settings-anchor-section-title-icon {
+.cu-settings-frost--dark .cu-settings-anchor-section-title-icon,
+.cu-settings-frost--dark #cu-settings-heading-general .cu-settings-anchor-section-title-icon {
     color: var(--Off-white, #f6f6f6);
 }
 /* Tabs — General | Preferences | 3D world (legacy; preferences tab removed) */
