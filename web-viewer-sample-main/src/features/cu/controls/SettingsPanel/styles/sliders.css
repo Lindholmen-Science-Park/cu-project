@@ -85,10 +85,10 @@
 
 .cu-settings-slider-rail--text-size {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: max-content 1fr max-content;
     grid-template-rows: auto auto;
     align-items: center;
-    column-gap: 10px;
+    column-gap: 12px;
     row-gap: 9px;
     width: 100%;
     min-width: 0;
@@ -100,6 +100,7 @@
     grid-column: 1;
     grid-row: 1;
     flex-shrink: 0;
+    justify-self: start;
     color: var(--Dark-Purple, #351a84);
 }
 
@@ -167,6 +168,7 @@
     grid-column: 3;
     grid-row: 1;
     flex-shrink: 0;
+    justify-self: end;
     box-sizing: border-box;
     color: var(--Dark-Purple, #351a84);
 }
