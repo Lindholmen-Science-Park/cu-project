@@ -14,6 +14,13 @@
     animation: cu-fadeIn 0.22s ease;
 }
 
+/* Search view — solid beige, no frost blur (QA / Figma) */
+.cu-controls-menu-frost--search {
+    background: var(--Beige, #eae7e5);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
 .cu-controls-menu-x {
     position: fixed;
     top: 40px;

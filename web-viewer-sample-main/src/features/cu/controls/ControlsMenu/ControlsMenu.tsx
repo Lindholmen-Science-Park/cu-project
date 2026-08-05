@@ -177,7 +177,7 @@ function ControlsMenu({
         <div
             ref={dialogRef}
             id="cu-controls-menu-dialog"
-            className="cu-controls-menu-frost"
+            className={`cu-controls-menu-frost${isSearchOverlayOpen ? ' cu-controls-menu-frost--search' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-label={isSearchOverlayOpen ? t('common.search') : t('controls.controls')}

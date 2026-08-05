@@ -4,13 +4,14 @@
     min-height: 0;
     overflow: auto;
     width: 100%;
-    padding: 48px var(--page-edge-right) calc(100px + env(safe-area-inset-bottom, 0px)) var(--page-edge-left);
+    /* top 40px matches fixed hamburger; title row is 48px tall → 24px to cards (Figma) */
+    padding: 40px var(--page-edge-right) calc(100px + env(safe-area-inset-bottom, 0px)) var(--page-edge-left);
     box-sizing: border-box;
     -webkit-overflow-scrolling: touch;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 28px;
+    gap: 24px;
 }
 
 /*
@@ -31,8 +32,9 @@
     margin: 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 28px;
-    align-items: center;
+    justify-content: center;
+    min-height: 48px; /* same as .cu-hamburger so gap: 24px is from header bottom */
+    align-items: stretch;
 }
 
 .cu-controls-search-panel-title {
@@ -245,48 +247,51 @@
     align-items: stretch;
 }
 
+/*
+ * Suggestion chip grid — 3 columns.
+ * Side inset comes from .cu-controls-search-panel (--page-edge = 16px gutter).
+ * Gaps: 18px column / 16px row (QA). Cards fill columns (~Figma 108.67×128.75).
+ */
 .cu-controls-search-chips {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    justify-content: center;
-    align-items: stretch;
-    gap: clamp(8px, 2.2vw, 18px);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 18px;
+    row-gap: 16px;
     align-self: stretch;
     width: 100%;
     min-width: 0;
     max-width: none;
     margin: 0;
     box-sizing: border-box;
-    padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
+    padding-inline: 0;
     overflow: visible;
 }
 
-/* Search suggestion chip card — equal flex columns; shrink on narrow screens, cap width on large */
+/* Search suggestion chip card — fills grid cell; Figma padding / radius / aspect */
 .cu-controls-search-chip {
     display: flex;
     box-sizing: border-box;
-    flex: 1 1 0;
     min-width: 0;
-    width: auto;
-    max-width: 156px;
-    min-height: clamp(96px, 24vw, 188px);
+    width: 100%;
+    max-width: none;
+    aspect-ratio: 108.67 / 128.75;
     height: auto;
-    padding: clamp(8px, 2vw, 16px);
+    min-height: 0;
+    padding: 12px;
     flex-direction: column;
     align-items: flex-start;
     justify-content: space-between;
-    gap: clamp(6px, 1.2vw, 10px);
-    border-radius: clamp(14px, 1.8vw, 20px);
+    gap: 16px;
+    border-radius: 16px;
     border: 1px solid rgba(33, 23, 64, 0.3);
     background: var(--Secondary-colours-Light-blue, #9ecdff);
     color: var(--Dark-Purple, #351a84);
     font-family: Lexend, system-ui, sans-serif;
-    font-size: clamp(12px, 1.15vw, 14px);
+    font-size: 12px;
     font-style: normal;
     font-weight: 500;
     line-height: 115%;
-    align-self: auto;
+    align-self: stretch;
     text-align: left;
     overflow-wrap: anywhere;
     word-break: break-word;
@@ -418,6 +423,7 @@
 .cu-controls-search-chips-empty {
     margin: 0;
     width: 100%;
+    grid-column: 1 / -1;
     padding: 12px 8px;
     font-family: Lexend, system-ui, sans-serif;
     font-size: 14px;
