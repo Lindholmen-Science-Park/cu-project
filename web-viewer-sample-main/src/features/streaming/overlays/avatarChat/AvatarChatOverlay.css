@@ -362,7 +362,8 @@ p.avatar-chat-bubble-text {
   align-items: flex-start;
   gap: 12px;
   flex: 1 0 0;
-  border-radius: 12px;
+  /* Sharp bottom-left (tail toward avatar); other corners remain rounded */
+  border-radius: 12px 12px 12px 0;
   border: 1px solid rgba(33, 23, 64, 0.3);
   background: var(--Off-white, #f6f6f6);
   color: var(--Dark-Purple, #351a84);
@@ -377,7 +378,8 @@ p.avatar-chat-bubble-text {
   /* 44px = portrait 32 + gap 6 + 6px right margin for shadow */
   max-width: calc(min(390px, var(--page-max-width-gutter)) - 44px);
   padding: 8px 12px;
-  border-radius: 8px;
+  /* Sharp bottom-right (tail toward user portrait); other corners remain rounded */
+  border-radius: 8px 8px 0 8px;
   background: var(--Lighter-Purple, #D8CFFF);
   color: #1e1b4b;
   margin-left: auto;
