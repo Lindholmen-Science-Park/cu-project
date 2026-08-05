@@ -147,8 +147,9 @@ img.ibox-speech-bottom-avatar {
   object-fit: contain;
 }
 
+/* Above play/pause: 56px screen pad + 64px button + 24px Figma gap */
 .ibox-overlay-root--automove .ibox-speech-bottom-wrap {
-  bottom: max(156px, env(safe-area-inset-bottom, 0px) + 136px);
+  bottom: 144px;
 }
 
 .ibox-speech-bubble--bottom {
