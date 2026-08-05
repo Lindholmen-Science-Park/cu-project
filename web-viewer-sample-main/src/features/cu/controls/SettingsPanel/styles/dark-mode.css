@@ -142,7 +142,8 @@
 
 /* Lightened Dark Purple on dark gradient card (same family as switch host surfaces) */
 .cu-settings-frost--dark .cu-settings-slider-icon-a,
-.cu-settings-frost--dark .cu-settings-volume-icon {
+.cu-settings-frost--dark .cu-settings-volume-icon,
+.cu-settings-frost--dark .cu-settings-fa-icon {
     color: color-mix(in srgb, var(--Dark-Purple, #351a84) 72%, #ffffff);
 }
 

@@ -42,16 +42,26 @@
 }
 
 .cu-settings-slider-icon-a {
-    font-family: Lexend, system-ui, sans-serif;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--Dark-Purple, #351a84);
     flex-shrink: 0;
-    line-height: 1;
+    line-height: 0;
+    color: var(--Dark-Purple, #351a84);
 }
 
-.cu-settings-slider-icon-a--lg {
-    font-size: 18px;
+.cu-settings-fa-icon {
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-fa-icon > svg {
+    display: block;
+    color: inherit;
+}
+
+.cu-settings-font-size-icon {
+    display: block;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
 }
 
 .cu-settings-volume-icon {
@@ -98,12 +108,6 @@
     width: 32px;
     flex-shrink: 0;
     color: var(--Dark-Purple, #351a84);
-    text-align: center;
-    font-family: Lexend, system-ui, sans-serif;
-    font-size: 17px;
-    font-style: normal;
-    font-weight: 500;
-    line-height: 20px;
 }
 
 .cu-settings-slider-rail--text-size .cu-settings-range--text-size {
@@ -174,12 +178,6 @@
     flex-shrink: 0;
     box-sizing: border-box;
     color: var(--Dark-Purple, #351a84);
-    text-align: center;
-    font-family: Lexend, system-ui, sans-serif;
-    font-size: 24px;
-    font-style: normal;
-    font-weight: 500;
-    line-height: 110%;
 }
 
 .cu-settings-slider-rail--text-size .cu-settings-env-track-dots {

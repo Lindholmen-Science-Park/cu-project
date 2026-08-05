@@ -34,6 +34,11 @@
 .cu-settings-switch-host .cu-settings-switch--theme .cu-settings-switch-seg-icon {
     width: 20px;
     height: 20px;
+    color: inherit;
+}
+
+.cu-settings-switch-host .cu-settings-switch--theme .cu-settings-switch-seg .cu-settings-fa-icon {
+    color: inherit;
 }
 
 /* Selected side (highlight): Dark Purple, text Off White */

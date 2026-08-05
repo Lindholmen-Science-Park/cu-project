@@ -104,7 +104,7 @@
     transform: scale(0.98);
 }
 
-.cu-hamburger span {
+.cu-hamburger span:not(.cu-hamburger-icon):not(.cu-settings-fa-icon) {
     width: 20px;
     height: 1.5px;
     background: #1a1a1a;
@@ -128,19 +128,34 @@
     user-select: none;
 }
 
-.cu-hamburger.open span {
+.cu-hamburger-icon svg,
+.cu-settings-fa-icon svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.cu-settings-fa-icon {
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-fa-icon > svg {
+    color: inherit;
+}
+
+.cu-hamburger.open span:not(.cu-hamburger-icon):not(.cu-settings-fa-icon) {
     background: #1a1a1a;
 }
 
-.cu-hamburger.open span:nth-child(1) {
+.cu-hamburger.open span:not(.cu-hamburger-icon):not(.cu-settings-fa-icon):nth-child(1) {
     transform: rotate(45deg) translate(4px, 4px);
 }
 
-.cu-hamburger.open span:nth-child(2) {
+.cu-hamburger.open span:not(.cu-hamburger-icon):not(.cu-settings-fa-icon):nth-child(2) {
     opacity: 0;
 }
 
-.cu-hamburger.open span:nth-child(3) {
+.cu-hamburger.open span:not(.cu-hamburger-icon):not(.cu-settings-fa-icon):nth-child(3) {
     transform: rotate(-45deg) translate(4px, -4px);
 }
 
