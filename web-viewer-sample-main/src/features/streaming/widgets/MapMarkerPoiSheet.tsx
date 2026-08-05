@@ -26,9 +26,8 @@ const MapMarkerPoiSheet: React.FC = () => {
     const sheet = nav.mapMarkerSheet;
     const close = nav.closeMapMarkerSheet;
 
-    // Bird-eye cinematic tilt while the small POI sheet is open — same
-    // contract as the Directions panel. Hide pins for the full tilt, then
-    // reveal when the camera has settled (avoids lag-trail flicker).
+    // Bird-eye cinematic tilt + pin hide while the sheet is open (shared
+    // begin/end helper — Strict Mode safe restore).
     const sheetVisible = !!sheet;
     useEffect(() => {
         if (!sheetVisible) return;

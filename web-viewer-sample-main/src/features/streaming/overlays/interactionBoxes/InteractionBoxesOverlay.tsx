@@ -25,7 +25,6 @@ import TtsSpeakerIcon from '../TtsSpeakerIcon';
 import { computeVideoContentRect, kitViewportMatchesStreamPixels, type ContentRect } from '../overlayUtils';
 import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
 import {
-  getBirdEyeFramingBaselineEpoch,
   getBirdEyeOverviewMotionSnapshot,
   isBirdEyeOverviewKitMotionPulseSuppressed,
   pulseBirdEyeOverviewMotion,
@@ -518,14 +517,12 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   const ttsControllerRef = useRef<SpeechController | null>(null);
   const [ttsPlayingCardKey, setTtsPlayingCardKey] = useState<string | null>(null);
 
-  const birdEyeOverviewMotionActive = useSyncExternalStore(
+  const birdEyeOverviewMotion = useSyncExternalStore(
     subscribeBirdEyeOverviewMotion,
     getBirdEyeOverviewMotionSnapshot,
   );
-  const framingBaselineEpoch = useSyncExternalStore(
-    subscribeBirdEyeOverviewMotion,
-    getBirdEyeFramingBaselineEpoch,
-  );
+  const birdEyeOverviewMotionActive = birdEyeOverviewMotion.pinsHidden;
+  const framingBaselineEpoch = birdEyeOverviewMotion.framingBaselineEpoch;
 
   const kitViewportMatchesStream = useMemo(
     () => kitViewportMatchesStreamPixels(update?.viewport, streamPixelSize),

@@ -8,28 +8,47 @@ const IDLE_MS = 400;
 /** Kit `BirdEyeFramer.ANIM_DURATION_S` (0.45s) plus a small stream/settle slack. */
 const FRAMING_ANIM_MS = 550;
 
-/**
- * Hide for the tilt itself, then keep hidden for the same idle debounce used
- * after pan so reveal feels settled.
- */
+/** Hide for the tilt, then one idle debounce after settle (same as pan). */
 const FRAMING_PIN_HIDE_MS = FRAMING_ANIM_MS + IDLE_MS;
+
+export type BirdEyeOverviewMotionSnapshot = {
+  /** True while gesture motion or cinematic framing hide is active. */
+  pinsHidden: boolean;
+  /** Bumps when framing hide ends — overlay rebases Kit pin screens. */
+  framingBaselineEpoch: number;
+};
 
 let motionActive = false;
 let framingHidden = false;
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 let framingTimer: ReturnType<typeof setTimeout> | null = null;
-/** While > Date.now(), Kit pin-coord deltas must not pulse (tilt animation). */
+/** While > Date.now(), Kit pin-coord deltas must not pulse. */
 let kitPulseSuppressedUntilMs = 0;
-/** Bumps when framing hide ends — overlay rebases pin screens to avoid a settle pulse. */
 let framingBaselineEpoch = 0;
 /**
  * Monotonic session for web→Kit frame/restore. Strict Mode remounts bump the
  * session so a deferred restore from the discarded mount is ignored.
  */
 let framingSession = 0;
+let snapshot: BirdEyeOverviewMotionSnapshot = {
+  pinsHidden: false,
+  framingBaselineEpoch: 0,
+};
 const listeners = new Set<() => void>();
 
+function syncSnapshot(): void {
+  const pinsHidden = motionActive || framingHidden;
+  if (
+    snapshot.pinsHidden === pinsHidden
+    && snapshot.framingBaselineEpoch === framingBaselineEpoch
+  ) {
+    return;
+  }
+  snapshot = { pinsHidden, framingBaselineEpoch };
+}
+
 function emit(): void {
+  syncSnapshot();
   listeners.forEach((listener) => listener());
 }
 
@@ -54,26 +73,7 @@ function extendKitPulseSuppress(ms: number): void {
   }
 }
 
-/** Force pins visible — e.g. after viewport / stream reconnect remaps Kit screen coords. */
-export function resetBirdEyeOverviewMotion(): void {
-  clearIdleTimer();
-  clearFramingTimer();
-  kitPulseSuppressedUntilMs = 0;
-  const wasHidden = motionActive || framingHidden;
-  motionActive = false;
-  framingHidden = false;
-  if (wasHidden) emit();
-}
-
-/**
- * Hide overview pins for the cinematic tilt window, then show them again when
- * the animation has settled. Kit screen-coord deltas stay suppressed through
- * the hide window and one idle period after reveal so settle noise cannot
- * re-hide. User pan / zoom / twist still pulse via gesture handlers.
- */
-export function hideBirdEyeOverviewPinsForFraming(
-  ms: number = FRAMING_PIN_HIDE_MS,
-): void {
+function hidePinsForFraming(ms: number = FRAMING_PIN_HIDE_MS): void {
   const duration = Math.max(0, ms);
   extendKitPulseSuppress(duration);
 
@@ -90,12 +90,22 @@ export function hideBirdEyeOverviewPinsForFraming(
     framingHidden = false;
     clearIdleTimer();
     motionActive = false;
-    // Reveal — but keep ignoring Kit deltas for one idle window so residual
-    // projectable movement cannot pulse a second hide.
+    // Keep ignoring Kit deltas for one idle window so settle noise cannot re-hide.
     extendKitPulseSuppress(IDLE_MS);
     framingBaselineEpoch += 1;
     emit();
   }, duration);
+}
+
+/** Force pins visible — e.g. after viewport / stream reconnect remaps Kit screen coords. */
+export function resetBirdEyeOverviewMotion(): void {
+  clearIdleTimer();
+  clearFramingTimer();
+  kitPulseSuppressedUntilMs = 0;
+  const wasHidden = motionActive || framingHidden;
+  motionActive = false;
+  framingHidden = false;
+  if (wasHidden) emit();
 }
 
 /**
@@ -103,12 +113,8 @@ export function hideBirdEyeOverviewPinsForFraming(
  */
 export function beginBirdEyeCinematicFraming(): number {
   const session = ++framingSession;
-  hideBirdEyeOverviewPinsForFraming();
-  try {
-    sendMessage('birdEyeFrameTarget', {});
-  } catch {
-    /* ignore */
-  }
+  hidePinsForFraming();
+  sendMessage('birdEyeFrameTarget', {});
   return session;
 }
 
@@ -119,12 +125,8 @@ export function beginBirdEyeCinematicFraming(): number {
 export function endBirdEyeCinematicFraming(session: number): void {
   queueMicrotask(() => {
     if (framingSession !== session) return;
-    hideBirdEyeOverviewPinsForFraming();
-    try {
-      sendMessage('birdEyeFrameRestore', {});
-    } catch {
-      /* ignore */
-    }
+    hidePinsForFraming();
+    sendMessage('birdEyeFrameRestore', {});
   });
 }
 
@@ -132,16 +134,11 @@ export function isBirdEyeOverviewKitMotionPulseSuppressed(): boolean {
   return Date.now() < kitPulseSuppressedUntilMs;
 }
 
-export function getBirdEyeFramingBaselineEpoch(): number {
-  return framingBaselineEpoch;
-}
-
 export function pulseBirdEyeOverviewMotion(): void {
   if (!motionActive) {
     motionActive = true;
     emit();
   } else {
-    // Still notify so rAF subscribers can re-read; cheap no-op for most.
     emit();
   }
   clearIdleTimer();
@@ -159,6 +156,6 @@ export function subscribeBirdEyeOverviewMotion(listener: () => void): () => void
   };
 }
 
-export function getBirdEyeOverviewMotionSnapshot(): boolean {
-  return motionActive || framingHidden;
+export function getBirdEyeOverviewMotionSnapshot(): BirdEyeOverviewMotionSnapshot {
+  return snapshot;
 }

@@ -36,11 +36,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
         nav.routeErrorByRouteId['bird_eye']
         ?? (previewRouteId ? nav.routeErrorByRouteId[previewRouteId] : undefined);
 
-    // Bird-eye cinematic tilt while the panel is shown — Kit tilts the camera
-    // further down so the player marker pulls above the bottom sheet, then
-    // restores on close. Hide pins for the full tilt / restore window so they
-    // reappear only after the camera settles (directions also uses
-    // hiddenStyles while the panel is open).
+    // Bird-eye cinematic tilt + pin hide (same begin/end helper as POI sheet).
     useEffect(() => {
         if (!visible) return;
         if (env.currentCamera !== 'bird_eye') return;
