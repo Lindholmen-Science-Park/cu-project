@@ -224,16 +224,10 @@
 
 /* Same height as 44px close button for optical alignment */
 .cu-settings-header-bar .cu-settings-page-title {
-    margin: 0;
     flex: 1 1 auto;
     min-width: 0;
     text-align: start;
-    font-family: Lexend, system-ui, sans-serif;
-    font-size: 20px;
-    font-weight: 600;
     line-height: 44px;
-    letter-spacing: -0.03em;
-    color: var(--Dark-Purple, #351a84);
 }
 
 /* Same button as main menu hamburger (no .open = three bars) */

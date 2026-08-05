@@ -164,7 +164,7 @@ const QuietZoneWidget: React.FC = () => {
             aria-labelledby="cu-quiet-widget-title"
         >
             <header className="cu-quiet-widget__header">
-                <h1 id="cu-quiet-widget-title" className="cu-quiet-widget__title">
+                <h1 id="cu-quiet-widget-title" className="cu-panel-h1-title cu-quiet-widget__title">
                     {t('search.findQuietArea')}
                 </h1>
                 <button type="button" className="cu-quiet-widget__close" onClick={onClose} aria-label={t('people.closePanel')}>

@@ -111,7 +111,7 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
             >
                 <header className="bkm-panel-header-bar" onClick={(e) => e.stopPropagation()}>
                     <div className="bkm-panel-header-inner">
-                        <h1 className="bkm-panel-title" id="cu-bookmarks-panel-title">
+                        <h1 className="cu-panel-h1-title bkm-panel-title" id="cu-bookmarks-panel-title">
                             {t('bookmarks.panelTitle')}
                         </h1>
                         <button

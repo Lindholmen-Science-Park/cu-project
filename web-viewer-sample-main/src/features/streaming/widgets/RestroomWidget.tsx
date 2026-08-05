@@ -288,7 +288,7 @@ const RestroomWidget: React.FC = () => {
             aria-labelledby="cu-restroom-widget-title"
         >
             <header className="cu-restroom-widget__header">
-                <h1 id="cu-restroom-widget-title" className="cu-restroom-widget__title">
+                <h1 id="cu-restroom-widget-title" className="cu-panel-h1-title cu-restroom-widget__title">
                     {t('search.findToilet')}
                 </h1>
                 <button type="button" className="cu-restroom-widget__close" onClick={onClose} aria-label={t('people.closePanel')}>
