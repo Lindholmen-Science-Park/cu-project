@@ -140,15 +140,19 @@
     color: var(--Dark-Purple, #351a84);
 }
 
-/* Lightened Dark Purple on dark gradient card (same family as switch host surfaces) */
+/* Icons on dark frost surfaces match adjacent white labels */
 .cu-settings-frost--dark .cu-settings-slider-icon-a,
 .cu-settings-frost--dark .cu-settings-volume-icon,
 .cu-settings-frost--dark .cu-settings-fa-icon {
-    color: color-mix(in srgb, var(--Dark-Purple, #351a84) 72%, #ffffff);
+    color: var(--Off-white, #f6f6f6);
 }
 
 .cu-settings-frost--dark .cu-settings-env-track-dot-wrap {
-    color: color-mix(in srgb, var(--Dark-Purple, #351a84) 72%, #ffffff);
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-settings-font-size-icon {
+    filter: brightness(0) invert(1);
 }
 
 .cu-settings-frost--dark .cu-settings-range {

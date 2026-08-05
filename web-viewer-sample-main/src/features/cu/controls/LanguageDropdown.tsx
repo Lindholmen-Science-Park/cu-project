@@ -192,7 +192,7 @@ const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
                     onKeyDown={onTriggerKeyDown}
                 >
                     <span className="cu-lang-dropdown-trigger-main">
-                        <SettingsGlobeIcon />
+                        <SettingsGlobeIcon className="cu-lang-dropdown-globe" />
                         <span className="cu-lang-dropdown-value-row">
                             <span className="cu-lang-dropdown-value">{settingsLanguageLabel(value)}</span>
                             <span className="cu-lang-dropdown-code" aria-hidden>
