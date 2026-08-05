@@ -359,7 +359,7 @@
     color: var(--Dark-Purple, #351a84);
 }
 
-/* Body text - small - 14 (Figma): distance / time next to icons */
+/* Body text - small - 14 (Figma: 14/150): distance / time next to icons */
 .cu-quiet-card__meta {
     display: flex;
     flex-wrap: wrap;
@@ -369,7 +369,7 @@
     font-size: 14px;
     font-style: normal;
     font-weight: 400;
-    line-height: 130%;
+    line-height: var(--figma-body-line-height, 150%);
     color: var(--Dark-Purple, #351a84);
 }
 
@@ -636,7 +636,7 @@
     font-size: 14px;
     font-style: normal;
     font-weight: 400;
-    line-height: 140%;
+    line-height: var(--figma-body-line-height, 150%);
 }
 
 .cu-quiet-widget__sheet-info-icon {

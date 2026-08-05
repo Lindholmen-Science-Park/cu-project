@@ -78,7 +78,7 @@
 
 .ibox-body {
   font-size: 12px;
-  line-height: 1.35;
+  line-height: var(--figma-body-line-height, 150%);
   margin: 0;
   color: #ededed;
 }
@@ -267,7 +267,7 @@ img.ibox-speech-bottom-avatar {
   font-size: 14px;
   font-style: normal;
   font-weight: 500;
-  line-height: 130%;
+  line-height: var(--figma-body-line-height, 150%);
   white-space: pre-line;
   letter-spacing: 0;
 }

@@ -940,7 +940,7 @@
     font-size: 12px;
     color: #6c5a9e;
     margin-bottom: 8px;
-    line-height: 1.45;
+    line-height: var(--figma-body-line-height, 150%);
 }
 
 .cu-seat-panel__measure-row {

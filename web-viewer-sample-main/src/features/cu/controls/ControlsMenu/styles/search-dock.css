@@ -76,7 +76,7 @@
     font-size: 16px;
     font-style: normal;
     font-weight: 400;
-    line-height: 130%;
+    line-height: var(--figma-body-line-height, 150%);
     color: var(--Dark-Purple, #351a84);
     outline: none;
 }
@@ -134,7 +134,7 @@
     font-size: 16px;
     font-style: normal;
     font-weight: 400;
-    line-height: 130%;
+    line-height: var(--figma-body-line-height, 150%);
     color: var(--Dark-Purple, #351a84);
     text-align: left;
     opacity: 1;
@@ -313,7 +313,7 @@
     font-size: 16px;
     font-style: normal;
     font-weight: 400;
-    line-height: 130%;
+    line-height: var(--figma-body-line-height, 150%);
     color: #9086bd;
     text-align: left;
     display: flex;

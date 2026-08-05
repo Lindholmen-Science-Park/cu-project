@@ -1791,7 +1791,7 @@ body[data-theme='dark'] .cu-controls-menu-search-mic.mic-button:hover .mic-butto
     font-size: 14px !important;
     font-style: normal !important;
     font-weight: 500 !important;
-    line-height: 130% !important;
+    line-height: var(--figma-body-line-height, 150%) !important;
     white-space: pre-line !important;
   }
 
@@ -1878,7 +1878,7 @@ body[data-theme='dark'] .ibox-speech-text {
   font-size: 14px !important;
   font-style: normal !important;
   font-weight: 500 !important;
-  line-height: 130% !important;
+  line-height: var(--figma-body-line-height, 150%) !important;
   white-space: pre-line !important;
 }
 
