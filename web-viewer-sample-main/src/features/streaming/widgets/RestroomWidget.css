@@ -1,3 +1,5 @@
+@import '../../cu/controls/CuPanelH1Title.css';
+
 /* Find closest toilets — Figma-style full-screen panel */
 
 .cu-restroom-widget {
@@ -34,8 +36,6 @@
     flex-shrink: 0;
     box-sizing: border-box;
 }
-
-@import '../../cu/controls/CuPanelH1Title.css';
 
 .cu-restroom-widget__title {
     flex: 1 1 auto;

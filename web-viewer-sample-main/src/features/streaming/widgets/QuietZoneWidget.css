@@ -1,3 +1,5 @@
+@import '../../cu/controls/CuPanelH1Title.css';
+
 /* Find nearest quiet area — full-screen list + bottom sheet (orange cards, purple selection) */
 
 .cu-quiet-widget {
@@ -31,8 +33,6 @@
     flex-shrink: 0;
     gap: 8px;
 }
-
-@import '../../cu/controls/CuPanelH1Title.css';
 
 .cu-quiet-widget__title {
     flex: 1;
