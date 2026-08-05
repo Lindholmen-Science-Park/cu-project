@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ThemeCloudSunIcon, ThemeMoonIcon } from '../../../ThemeAppearanceIcons';
 import LanguageDropdown from '../../LanguageDropdown';
 import SettingsSwitch from '../components/SettingsSwitch';
+import { SHOW_SETTINGS_THEME_SWITCH } from '../constants';
 import type { SettingsLanguageId } from '../../../types';
 
 interface GlobalSettingsCardProps {
@@ -27,25 +28,27 @@ const GlobalSettingsCard: React.FC<GlobalSettingsCardProps> = ({
                     {t('settings.global')}
                 </h3>
                 <div className="cu-settings-global-theme-lang">
-                    <SettingsSwitch
-                        id="cu-settings-theme"
-                        label={t('settings.themeAppearance')}
-                        checked={settingsLightMode}
-                        onChange={onThemeChange}
-                        variant="theme"
-                        leftContent={
-                            <>
-                                <ThemeMoonIcon className="cu-settings-switch-seg-icon" />
-                                <span className="cu-settings-switch-seg-text">{t('settings.dark')}</span>
-                            </>
-                        }
-                        rightContent={
-                            <>
-                                <ThemeCloudSunIcon className="cu-settings-switch-seg-icon" />
-                                <span className="cu-settings-switch-seg-text">{t('settings.light')}</span>
-                            </>
-                        }
-                    />
+                    {SHOW_SETTINGS_THEME_SWITCH ? (
+                        <SettingsSwitch
+                            id="cu-settings-theme"
+                            label={t('settings.themeAppearance')}
+                            checked={settingsLightMode}
+                            onChange={onThemeChange}
+                            variant="theme"
+                            leftContent={
+                                <>
+                                    <ThemeMoonIcon className="cu-settings-switch-seg-icon" />
+                                    <span className="cu-settings-switch-seg-text">{t('settings.dark')}</span>
+                                </>
+                            }
+                            rightContent={
+                                <>
+                                    <ThemeCloudSunIcon className="cu-settings-switch-seg-icon" />
+                                    <span className="cu-settings-switch-seg-text">{t('settings.light')}</span>
+                                </>
+                            }
+                        />
+                    ) : null}
                     <LanguageDropdown value={settingsLanguageId} onChange={onLanguageChange} />
                 </div>
             </div>

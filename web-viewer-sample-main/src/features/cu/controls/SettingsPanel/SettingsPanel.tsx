@@ -77,7 +77,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ onClose, onBackToMenu, on
     const languageCode =
         SETTINGS_LANGUAGES.find((o) => o.id === settingsLanguageId)?.i18nCode ?? i18n.language.split('-')[0];
 
-    const useDarkFrost = !settingsLightMode && activeAnchor !== 'world3d';
+    const useDarkFrost = !settingsLightMode;
 
     return (
         <>

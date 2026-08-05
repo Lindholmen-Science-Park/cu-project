@@ -152,7 +152,7 @@
     box-sizing: border-box;
 }
 
-/* H2-20 / Lexend: 3D world settings card headings (e.g. Display, Camera height) */
+/* H2 - 20: 3D world settings card headings (e.g. Display, Camera height) */
 h3.cu-settings-world3d-card-title,
 .cu-settings-world3d-card-title {
     align-self: stretch;
@@ -163,7 +163,7 @@ h3.cu-settings-world3d-card-title,
     font-size: 20px;
     font-style: normal;
     font-weight: 500;
-    line-height: 115%;
+    line-height: 130%;
     color: var(--Dark-Purple, #351A84);
     text-align: start;
 }

@@ -1,9 +1,11 @@
+/* H2 - 20 (Figma): card section titles e.g. Visual settings, Global */
 .cu-settings-card-title {
     margin: 0 0 4px;
     font-family: Lexend, system-ui, sans-serif;
-    font-size: 18px;
+    font-style: normal;
     font-weight: 500;
-    line-height: 22px;
+    font-size: 20px;
+    line-height: 130%;
     color: var(--Dark-Purple, #351a84);
 }
 
@@ -71,12 +73,6 @@
 #cu-settings-grp-audio {
     align-self: stretch;
     margin: 0;
-    color: var(--Dark-Purple, #351A84);
-    font-family: Lexend, system-ui, sans-serif;
-    font-size: 20px;
-    font-style: normal;
-    font-weight: 500;
-    line-height: 115%;
 }
 
 /* Global: 24px between theme switch and language trigger (Figma) */

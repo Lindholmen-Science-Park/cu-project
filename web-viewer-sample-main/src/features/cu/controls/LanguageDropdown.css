@@ -322,55 +322,77 @@ button.cu-lang-dropdown-option {
     border: none;
 }
 
-/* Dark mode variants */
+/* Dark mode variants — trigger + open shell: Medium Purple */
 .cu-settings-frost--dark .cu-lang-dropdown-anchor--open {
     border-color: rgba(236, 228, 255, 0.26);
-    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 70%, #ffffff);
+    background: var(--Medium-Purple, #5421cc);
 }
 
 .cu-settings-frost--dark .cu-lang-dropdown-trigger {
     border-color: rgba(236, 228, 255, 0.26);
-    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 70%, #ffffff);
+    background: var(--Medium-Purple, #5421cc);
+    color: var(--Off-white, #f6f6f6);
+}
+
+/* Closed trigger label — beat light-mode .cu-lang-dropdown-value Dark Purple */
+.cu-settings-frost--dark .Dropdown_Language_LIGHT .cu-lang-dropdown-value,
+.cu-settings-frost--dark .cu-lang-dropdown-trigger .cu-lang-dropdown-value {
     color: var(--Off-white, #f6f6f6);
 }
 
 .cu-settings-frost--dark .cu-lang-dropdown-trigger:hover {
-    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 78%, #ffffff);
+    background: var(--Medium-Purple, #5421cc);
 }
 
 .cu-settings-frost--dark .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger:hover {
-    /* Same as closed default — no hover brightening while open */
-    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 70%, #ffffff);
+    background: var(--Medium-Purple, #5421cc);
 }
 
 .cu-settings-frost--dark .cu-lang-dropdown-trigger:focus-visible {
     outline-color: var(--Off-white, #f6f6f6);
 }
 
-.cu-settings-frost--dark .cu-lang-dropdown-globe,
-.cu-settings-frost--dark .cu-lang-dropdown-caret {
+/* Globe: Lemon (beat dark .cu-settings-fa-icon Off-white); caret stays Off-white */
+.cu-settings-frost--dark .cu-lang-dropdown-trigger .cu-lang-dropdown-globe,
+.cu-settings-frost--dark .cu-lang-dropdown-trigger .cu-lang-dropdown-globe.cu-settings-fa-icon {
+    color: var(--Lemon, #dcff7d);
+}
+
+.cu-settings-frost--dark .cu-lang-dropdown-caret,
+.cu-settings-frost--dark .cu-lang-dropdown-caret.cu-settings-fa-icon {
     color: var(--Off-white, #f6f6f6);
 }
 
+/* Trigger + unselected option badges: Lemon fill, Medium Purple text */
 .cu-settings-frost--dark .cu-lang-dropdown-code {
-    border-color: rgba(236, 228, 255, 0.24);
-    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 86%, #ffffff);
-    color: var(--Off-white, #f6f6f6);
+    border: none;
+    background: var(--Lemon, #dcff7d);
+    color: var(--Medium-Purple, #5421cc);
 }
 
 .cu-settings-frost--dark .cu-lang-dropdown-list {
     border-color: rgba(236, 228, 255, 0.26);
-    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 70%, #ffffff);
+    background: var(--Medium-Purple, #5421cc);
 }
 
 .cu-settings-frost--dark .cu-lang-dropdown-option {
     border-color: rgba(236, 228, 255, 0.45);
-    color: #dbd7e6;
+    color: var(--Off-white, #f6f6f6);
+}
+
+/* Unselected option labels — beat light-mode .cu-lang-dropdown-option-name Dark Purple */
+.cu-settings-frost--dark .cu-lang-dropdown-option:not(.cu-lang-dropdown-option--selected) .cu-lang-dropdown-option-name {
+    color: var(--Off-white, #f6f6f6);
 }
 
 .cu-settings-frost--dark .cu-lang-dropdown-option:hover:not(.cu-lang-dropdown-option--selected),
 .cu-settings-frost--dark .cu-lang-dropdown-option:focus-visible:not(.cu-lang-dropdown-option--selected) {
     background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 24%, #ffffff);
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-lang-dropdown-option:hover:not(.cu-lang-dropdown-option--selected) .cu-lang-dropdown-option-name,
+.cu-settings-frost--dark .cu-lang-dropdown-option:focus-visible:not(.cu-lang-dropdown-option--selected) .cu-lang-dropdown-option-name {
     color: var(--Off-white, #f6f6f6);
 }
 
@@ -380,15 +402,20 @@ button.cu-lang-dropdown-option {
     color: var(--Dark-Purple, #351a84);
 }
 
+.cu-settings-frost--dark .cu-lang-dropdown-option--selected .cu-lang-dropdown-option-name {
+    color: var(--Dark-Purple, #351a84);
+}
+
 .cu-settings-frost--dark .cu-lang-dropdown-option--selected:hover {
     background: color-mix(in srgb, var(--Off-white, #f6f6f6) 92%, #5421cc);
     color: var(--Dark-Purple, #351a84);
 }
 
+/* Selected option badge: Dark Purple fill, Lemon text */
 .cu-settings-frost--dark .cu-lang-dropdown-option--selected .cu-lang-dropdown-code {
-    background: var(--Medium-Purple, #5421cc);
-    color: var(--Off-white, #f6f6f6);
-    border-color: rgba(84, 33, 204, 0.5);
+    background: var(--Dark-Purple, #351a84);
+    color: var(--Lemon, #dcff7d);
+    border: none;
 }
 
 /* Seat sheet: do not use settings open-shell pad/gap/tint (SeatNavigateWidget.css owns layout) */
