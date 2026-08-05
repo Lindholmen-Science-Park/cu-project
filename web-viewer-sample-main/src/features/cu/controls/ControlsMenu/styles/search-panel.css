@@ -248,20 +248,23 @@
 }
 
 /*
- * Suggestion chip grid — 3 columns.
- * Side inset comes from .cu-controls-search-panel (--page-edge = 16px gutter).
- * Gaps: 18px column / 16px row (QA). Cards fill columns (~Figma 108.67×128.75).
+ * Suggestion chip grid — 3 equal columns (mobile-first).
+ * Side inset from .cu-controls-search-panel (--page-edge = 16px gutter).
+ * Cap at Figma card size (~108.67×128.75, 16px gap) so wide screens don't stretch;
+ * center the capped row so L/R margins stay equal ("nice grid").
  */
 .cu-controls-search-chips {
+    --cu-search-chip-max-w: 108.67px;
+    --cu-search-chip-gap: 16px;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    column-gap: 18px;
-    row-gap: 16px;
+    column-gap: var(--cu-search-chip-gap);
+    row-gap: var(--cu-search-chip-gap);
     align-self: stretch;
     width: 100%;
     min-width: 0;
-    max-width: none;
-    margin: 0;
+    max-width: calc(var(--cu-search-chip-max-w) * 3 + var(--cu-search-chip-gap) * 2);
+    margin-inline: auto;
     box-sizing: border-box;
     padding-inline: 0;
     overflow: visible;
@@ -273,7 +276,7 @@
     box-sizing: border-box;
     min-width: 0;
     width: 100%;
-    max-width: none;
+    max-width: var(--cu-search-chip-max-w);
     aspect-ratio: 108.67 / 128.75;
     height: auto;
     min-height: 0;
@@ -292,6 +295,7 @@
     font-weight: 500;
     line-height: 115%;
     align-self: stretch;
+    justify-self: stretch;
     text-align: left;
     overflow-wrap: anywhere;
     word-break: break-word;
