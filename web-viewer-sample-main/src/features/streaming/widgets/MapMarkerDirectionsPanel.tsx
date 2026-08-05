@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { beginBirdEyeCinematicFraming, endBirdEyeCinematicFraming } from '../birdEyeOverviewMotionStore';
 import { useControl, useEnvironment, useNavigation } from '../contexts';
 import { sendMessage } from '../messaging';
 import { beginViewTransition, subscribeViewTransitionKitReady } from '../viewTransition';
@@ -12,6 +13,8 @@ import flagPennantUrl from '@icons/navigation/flag-pennant.svg';
 import swapVertUrl from '@icons/navigation/swap-vert.svg';
 import navigationUrl from '@icons/navigation/navigation.svg';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { useSheetDismissSwipe } from '../hooks/useSheetDismissSwipe';
+import '../hooks/sheetDismissSwipe.css';
 import RouteErrorAlert from './RouteErrorAlert';
 import './MapMarkerDirectionsPanel.css';
 
@@ -24,7 +27,6 @@ const MapMarkerDirectionsPanel: React.FC = () => {
     const env = useEnvironment();
     const nav = useNavigation();
     const pendingStartRef = useRef(false);
-    const sheetRef = useRef<HTMLDivElement>(null);
 
     const preview = nav.mapMarkerDirectionsPreview;
     const visible = !!preview && !nav.movingToPoiId;
@@ -34,15 +36,13 @@ const MapMarkerDirectionsPanel: React.FC = () => {
         nav.routeErrorByRouteId['bird_eye']
         ?? (previewRouteId ? nav.routeErrorByRouteId[previewRouteId] : undefined);
 
-    // Bird-eye cinematic tilt while the panel is shown — Kit tilts the camera
-    // further down so the player marker pulls above the bottom sheet, then
-    // restores on close. No-op if we're not in bird-eye view (Kit guards it).
+    // Bird-eye cinematic tilt + pin hide (same begin/end helper as POI sheet).
     useEffect(() => {
         if (!visible) return;
         if (env.currentCamera !== 'bird_eye') return;
-        try { sendMessage('birdEyeFrameTarget', {}); } catch { /* ignore */ }
+        const session = beginBirdEyeCinematicFraming();
         return () => {
-            try { sendMessage('birdEyeFrameRestore', {}); } catch { /* ignore */ }
+            endBirdEyeCinematicFraming(session);
         };
     }, [visible, env.currentCamera]);
 
@@ -112,16 +112,25 @@ const MapMarkerDirectionsPanel: React.FC = () => {
         try { sendMessage('birdEyeRouteClear', {}); } catch {}
     }, [nav, ctrl]);
 
-    useModalAccessibility(sheetRef, { enabled: visible });
+    const {
+        sheetRef,
+        sheetStyle,
+        sheetExiting,
+        requestClose,
+        onSheetAnimationEnd,
+        dragBind,
+    } = useSheetDismissSwipe({ onClose: dismiss, enabled: visible });
+
+    useModalAccessibility(sheetRef, { enabled: visible && !sheetExiting });
 
     useEffect(() => {
         if (!visible) return;
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') dismiss();
+            if (e.key === 'Escape') requestClose();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [visible, dismiss]);
+    }, [visible, requestClose]);
 
     const onStartNavigation = useCallback(() => {
         if (!preview) return;
@@ -391,28 +400,35 @@ const MapMarkerDirectionsPanel: React.FC = () => {
             aria-modal="true"
             aria-labelledby="map-marker-directions-title"
         >
-            <div ref={sheetRef} className="map-marker-directions__sheet">
-                <div className="map-marker-directions__handle" aria-hidden />
-                <div className="map-marker-directions__toolbar">
-                    <button
-                        type="button"
-                        className="map-marker-directions__icon-btn"
-                        onClick={dismiss}
-                        aria-label={t('search.directionsBack')}
-                    >
-                        <img src={arrowLeftUrl} alt="" width={23} height={23} draggable={false} />
-                    </button>
-                    <h2 id="map-marker-directions-title" className="map-marker-directions__title">
-                        {t('search.directionsTitle')}
-                    </h2>
-                    <button
-                        type="button"
-                        className="map-marker-directions__icon-btn"
-                        onClick={dismiss}
-                        aria-label={t('people.closePanel')}
-                    >
-                        <img src={closeUrl} alt="" width={23} height={23} draggable={false} />
-                    </button>
+            <div
+                ref={sheetRef}
+                className={`map-marker-directions__sheet${sheetExiting ? ' cu-sheet-dismiss-swipe--exiting' : ''}`}
+                style={sheetStyle}
+                onAnimationEnd={onSheetAnimationEnd}
+            >
+                <div className="cu-sheet-dismiss-drag map-marker-directions__drag-chrome" {...dragBind}>
+                    <div className="map-marker-directions__handle" aria-hidden />
+                    <div className="map-marker-directions__toolbar">
+                        <button
+                            type="button"
+                            className="map-marker-directions__icon-btn"
+                            onClick={requestClose}
+                            aria-label={t('search.directionsBack')}
+                        >
+                            <img src={arrowLeftUrl} alt="" width={23} height={23} draggable={false} />
+                        </button>
+                        <h2 id="map-marker-directions-title" className="map-marker-directions__title">
+                            {t('search.directionsTitle')}
+                        </h2>
+                        <button
+                            type="button"
+                            className="map-marker-directions__icon-btn"
+                            onClick={requestClose}
+                            aria-label={t('people.closePanel')}
+                        >
+                            <img src={closeUrl} alt="" width={23} height={23} draggable={false} />
+                        </button>
+                    </div>
                 </div>
 
                 <div className="map-marker-directions__card">

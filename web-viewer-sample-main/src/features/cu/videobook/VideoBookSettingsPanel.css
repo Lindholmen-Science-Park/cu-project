@@ -125,7 +125,7 @@
     font-family: 'Lexend', system-ui, sans-serif;
     font-weight: 400;
     font-size: 12px;
-    line-height: 125%;
+    line-height: var(--figma-body-line-height, 150%);
     letter-spacing: 0;
     color: var(--Dark-Purple, #351A84);
 }

@@ -431,7 +431,6 @@ const Video360OverlayInner: React.FC = () => {
                     onClick={(e) => e.stopPropagation()}
                 >
                     <div className="v360-seek-row">
-                        <div className="v360-seek-dot-left" aria-hidden />
                         <div
                             className="v360-seek-bar"
                             ref={seekBarRef}

@@ -5,7 +5,8 @@
 .cu-restroom-widget {
     position: fixed;
     inset: 0;
-    z-index: 1200;
+    /* Above ControlsMenu frost (10051) so search can stay mounted underneath */
+    z-index: 10070;
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -629,9 +630,20 @@ img.cu-restroom-widget__filter-type-icon {
     width: 80px;
     height: 4px;
     margin: 10px auto 0;
+    padding: 10px 40px;
+    box-sizing: content-box;
     border-radius: 8px;
     background: var(--Dark-Purple, #351a84);
+    background-clip: content-box;
     flex-shrink: 0;
+}
+
+.cu-restroom-widget__sheet-drag-chrome {
+    gap: 0;
+}
+
+.cu-restroom-widget__sheet-drag-chrome .cu-restroom-widget__sheet-head {
+    margin-bottom: 0;
 }
 
 .cu-restroom-widget__sheet-head {
@@ -790,7 +802,7 @@ img.cu-restroom-widget__filter-type-icon {
     font-size: 14px;
     font-style: normal;
     font-weight: 400;
-    line-height: 140%;
+    line-height: var(--figma-body-line-height, 150%);
 }
 
 .cu-restroom-widget__sheet-info-icon {

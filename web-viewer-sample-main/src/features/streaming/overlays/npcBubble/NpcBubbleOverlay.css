@@ -120,7 +120,7 @@
   font-size: 14px;
   font-style: normal;
   font-weight: 500;
-  line-height: 130%;
+  line-height: var(--figma-body-line-height, 150%);
   white-space: pre-line;
   letter-spacing: 0;
   overflow-wrap: anywhere;

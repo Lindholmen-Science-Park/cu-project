@@ -48,7 +48,12 @@ export const AppStreamConnected: React.FC<{
                 displayLabel: nav.seatRouteDisplayLabel ?? undefined,
                 onPlay: nav.handleSeatMoveStart,
                 onStop: nav.handleSeatMoveStop,
-                onDismiss: nav.handleSeatRouteDismiss,
+                // Match toilet/quiet: overlay X closes the whole flow, not just the route
+                // (otherwise Find my seat remounts because sticky/open flags stayed true).
+                onDismiss: () => {
+                    nav.handleSeatRouteDismiss();
+                    appUI.closeSeatPanel();
+                },
                 routeMeasure: nav.routeMeasureByRouteId['seat_nav'],
                 routeMeasureEnabled: nav.routeMeasureEnabled,
                 approachUsesGenericLabel: isSeatSwap,
@@ -122,6 +127,7 @@ export const AppStreamConnected: React.FC<{
         nav.handleSeatMoveStart,
         nav.handleSeatMoveStop,
         nav.handleSeatRouteDismiss,
+        appUI.closeSeatPanel,
         nav.routeMeasureByRouteId,
         nav.routeMeasureEnabled,
         nav.movingToPoiId,

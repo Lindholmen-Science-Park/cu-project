@@ -46,9 +46,11 @@ function ControlsMenu({
     const { t } = useTranslation();
     const [searchText, setSearchText] = useState('');
     const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false);
-    /** Stays set after chip click until menu closes, another chip is chosen, or the seat sheet closes (seat intent). */
+    /** Stays set after chip click until menu closes, another chip is chosen, or the matching sheet/list closes. */
     const [activeSearchChipIntent, setActiveSearchChipIntent] = useState<CUControlsSearchChipIntent | null>(null);
     const prevSeatWidgetOpenRef = useRef(false);
+    const prevRestroomWidgetOpenRef = useRef(false);
+    const prevQuietWidgetOpenRef = useRef(false);
     const [, setPressedCard] = useState<ControlsMenuCardId | null>(null);
     const { explorePressedFlash, flashExplorePressed } = useExplorePressedFlash();
     const searchInputRef = useRef<HTMLInputElement>(null);
@@ -57,7 +59,9 @@ function ControlsMenu({
     const voiceSearch = useVoiceSearch(setSearchText);
 
     const seatSheetForeground = useSeatSheetForeground();
-    useModalAccessibility(dialogRef, { enabled: !seatSheetForeground });
+    const searchChildForeground =
+        seatSheetForeground || nav.restroomWidgetOpen || nav.quietZoneWidgetOpen;
+    useModalAccessibility(dialogRef, { enabled: !searchChildForeground });
 
     const closeMenu = useCallback(() => {
         setSearchText('');
@@ -89,8 +93,8 @@ function ControlsMenu({
         return SEARCH_SUGGESTION_CHIPS.filter((c) => t(c.labelKey).toLowerCase().includes(q));
     }, [searchText, t]);
 
-    // First-person "Find my seat" keeps the search overlay open behind the seat
-    // sheet; dismiss it when the sheet closes (teleport, X, or nav arrival).
+    // Search chips keep the search overlay mounted behind seat / toilet / quiet.
+    // When that child UI closes, return to the search card view (do not dismiss the menu).
     useEffect(() => {
         const open = nav.seatWidgetOpen;
         if (
@@ -98,10 +102,37 @@ function ControlsMenu({
             prevSeatWidgetOpenRef.current &&
             !open
         ) {
-            closeMenu();
+            setActiveSearchChipIntent(null);
+            setIsSearchOverlayOpen(true);
         }
         prevSeatWidgetOpenRef.current = open;
-    }, [nav.seatWidgetOpen, activeSearchChipIntent, closeMenu]);
+    }, [nav.seatWidgetOpen, activeSearchChipIntent]);
+
+    useEffect(() => {
+        const open = nav.restroomWidgetOpen;
+        if (
+            activeSearchChipIntent === 'restroom' &&
+            prevRestroomWidgetOpenRef.current &&
+            !open
+        ) {
+            setActiveSearchChipIntent(null);
+            setIsSearchOverlayOpen(true);
+        }
+        prevRestroomWidgetOpenRef.current = open;
+    }, [nav.restroomWidgetOpen, activeSearchChipIntent]);
+
+    useEffect(() => {
+        const open = nav.quietZoneWidgetOpen;
+        if (
+            activeSearchChipIntent === 'quiet' &&
+            prevQuietWidgetOpenRef.current &&
+            !open
+        ) {
+            setActiveSearchChipIntent(null);
+            setIsSearchOverlayOpen(true);
+        }
+        prevQuietWidgetOpenRef.current = open;
+    }, [nav.quietZoneWidgetOpen, activeSearchChipIntent]);
 
     const handleSearchChipClick = (chipLabelKey: string, intent: CUControlsSearchChipIntent) => {
         if (!onSearchChipNavigate) {
@@ -112,11 +143,10 @@ function ControlsMenu({
         setSearchText('');
         setPressedCard(null);
         setActiveSearchChipIntent(intent);
-        if (intent === 'seat') {
-            // First-person: keep search + frosted controls visible so the seat
-            // bottom sheet stacks above (see SeatNavigateWidget.css z-index).
-            // Bird-eye: close the search overlay so the bird-eye seat-directions
-            // panel + map polyline are visible.
+        if (intent === 'seat' || intent === 'restroom' || intent === 'quiet') {
+            // First-person: keep search mounted underneath so closing the child UI
+            // returns to the search card view.
+            // Bird-eye: close the menu so map sheets / polylines stay interactive.
             if (env.currentCamera === 'bird_eye') {
                 setIsSearchOverlayOpen(false);
                 onClose();
@@ -177,12 +207,12 @@ function ControlsMenu({
         <div
             ref={dialogRef}
             id="cu-controls-menu-dialog"
-            className="cu-controls-menu-frost"
+            className={`cu-controls-menu-frost${isSearchOverlayOpen ? ' cu-controls-menu-frost--search' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-label={isSearchOverlayOpen ? t('common.search') : t('controls.controls')}
-            aria-hidden={seatSheetForeground ? true : undefined}
-            inert={seatSheetForeground ? true : undefined}
+            aria-hidden={searchChildForeground ? true : undefined}
+            inert={searchChildForeground ? true : undefined}
             onClick={closeMenu}
         >
             <ControlsMenuHeader

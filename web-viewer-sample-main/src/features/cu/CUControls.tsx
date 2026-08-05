@@ -100,9 +100,13 @@ const CUControls: React.FC = () => {
         return () => window.clearTimeout(timer);
     }, []);
 
-    const hideCuChrome =
-        navTour.inTour ||
-        appUI.streamNavOverlayActive || nav.restroomWidgetOpen || nav.quietZoneWidgetOpen;
+    const hideCuChromeForTourNav =
+        navTour.inTour || appUI.streamNavOverlayActive;
+    /** Hamburger / view toggle / people — also hide while toilet/quiet list covers the stream. */
+    const hideFloatingChrome =
+        hideCuChromeForTourNav || nav.restroomWidgetOpen || nav.quietZoneWidgetOpen;
+    /** Force-close menus on tour / seat-route only — toilet/quiet keep ControlsMenu mounted so closing returns to search. */
+    const hideCuChrome = hideCuChromeForTourNav;
 
     const cuModalOpen =
         isPeopleOpen || isMenuOpen || isSettingsPanelOpen || isBookmarksPanelOpen || isVenueMapPanelOpen;
@@ -275,7 +279,7 @@ const CUControls: React.FC = () => {
     return (
         <div className={`cu-controls${appUI.streamNavOverlayActive ? ' cu-controls--seat-route-embed' : ''}`}>
             {/* Persistent chrome only — modals/panels stay outside this landmark nav */}
-            {!hideCuChrome && !isPeopleOpen && (
+            {!hideFloatingChrome && !isPeopleOpen && (
                 <nav className="cu-controls-chrome-nav" aria-label={t('controls.appChromeNav')}>
                     <button
                         className={`cu-hamburger ${isMenuOpen ? 'open' : ''}`}
@@ -330,7 +334,7 @@ const CUControls: React.FC = () => {
                 </nav>
             )}
 
-            {!hideCuChrome && isPeopleOpen && (
+            {!hideFloatingChrome && isPeopleOpen && (
                 <PeoplePanel
                     onClose={() => setIsPeopleOpen(false)}
                     overviewTimeOnly={env.currentCamera === 'bird_eye'}
@@ -346,14 +350,14 @@ const CUControls: React.FC = () => {
                 />
             )}
 
-            {isBookmarksPanelOpen && !hideCuChrome && (
+            {isBookmarksPanelOpen && !hideFloatingChrome && (
                 <BookmarksPanel
                     onClose={closeBookmarksPanel}
                     onBackToMenu={closeBookmarksAndOpenControlsMenu}
                 />
             )}
 
-            {isSettingsPanelOpen && !hideCuChrome && (
+            {isSettingsPanelOpen && !hideFloatingChrome && (
                 <SettingsPanel
                     onClose={closeSettingsPanel}
                     onBackToMenu={closeSettingsAndOpenControlsMenu}
@@ -361,7 +365,7 @@ const CUControls: React.FC = () => {
                 />
             )}
 
-            {isVenueMapPanelOpen && !hideCuChrome && (
+            {isVenueMapPanelOpen && !hideFloatingChrome && (
                 <VenueMapPanel
                     onClose={closeVenueMapPanel}
                     onBackToMenu={closeVenueMapAndOpenControlsMenu}

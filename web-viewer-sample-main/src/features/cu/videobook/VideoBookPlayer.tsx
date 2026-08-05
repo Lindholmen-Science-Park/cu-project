@@ -711,7 +711,6 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
             <div className={`vbp-controls ${chromeVisible ? 'vbp-visible' : ''}`} onClick={(e) => e.stopPropagation()}>
                 {/* Seek bar */}
                 <div className="vbp-seek-row">
-                    <div className="vbp-seek-dot-left" aria-hidden />
                     <div
                         className="vbp-seek-bar"
                         ref={seekBarRef}

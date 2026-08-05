@@ -310,7 +310,7 @@
   border-radius: 16px;
   max-width: 280px;
   font-size: 14px;
-  line-height: 1.4;
+  line-height: var(--figma-body-line-height, 150%);
   box-sizing: border-box;
 }
 
@@ -334,7 +334,7 @@ p.avatar-chat-bubble-text {
   font-size: 14px;
   font-style: normal;
   font-weight: 500;
-  line-height: 130%;
+  line-height: var(--figma-body-line-height, 150%);
   white-space: pre-line;
 }
 
@@ -387,7 +387,7 @@ p.avatar-chat-bubble-text {
   font-family: Lexend, system-ui, sans-serif;
   font-size: 14px;
   font-weight: 500;
-  line-height: 130%;
+  line-height: var(--figma-body-line-height, 150%);
   white-space: pre-line;
   overflow-wrap: break-word;
   box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.2);
@@ -763,7 +763,7 @@ body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn
   font-size: 14px;
   font-weight: 500;
   font-style: normal;
-  line-height: 1.2;
+  line-height: var(--figma-body-line-height, 150%);
   letter-spacing: 0;
   color: var(--Dark-Purple, #351a84);
   padding: 0;

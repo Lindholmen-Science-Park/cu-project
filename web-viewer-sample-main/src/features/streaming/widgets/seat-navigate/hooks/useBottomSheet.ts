@@ -206,7 +206,8 @@ export function useBottomSheet({
                 if (sheetCollapsed) {
                     expandFromPeek();
                 } else {
-                    collapseToPeek();
+                    // Same as swipe / X — do not leave a peek strip under search.
+                    requestClose();
                 }
                 return;
             }
@@ -218,16 +219,13 @@ export function useBottomSheet({
                 return;
             }
 
-            const maxDrag = computeMaxExpandedDragPull();
-            const closeIfPullPast = maxDrag - Math.max(12, HANDLE_PEEK_OVERSCROLL_PX / 2);
-
-            if (pullExpanded >= closeIfPullPast) {
+            // Swipe down = close (same as X). Do not collapse to peek — that left a
+            // handlebar “shadow” under the search dock when returning to search.
+            if (pullExpanded >= HANDLE_PEEK_PULL_PX) {
                 requestClose();
-            } else if (pullExpanded >= HANDLE_PEEK_PULL_PX) {
-                collapseToPeek();
             }
         },
-        [sheetCollapsed, expandFromPeek, collapseToPeek, requestClose]
+        [sheetCollapsed, expandFromPeek, requestClose]
     );
 
     const onHandlePointerCancel = useCallback(
@@ -253,9 +251,9 @@ export function useBottomSheet({
             if (e.key !== 'Enter' && e.key !== ' ') return;
             e.preventDefault();
             if (sheetCollapsed) expandFromPeek();
-            else collapseToPeek();
+            else requestClose();
         },
-        [sheetEnterDone, sheetExiting, sheetCollapsed, expandFromPeek, collapseToPeek]
+        [sheetEnterDone, sheetExiting, sheetCollapsed, expandFromPeek, requestClose]
     );
 
     // Compute the sheet transform style

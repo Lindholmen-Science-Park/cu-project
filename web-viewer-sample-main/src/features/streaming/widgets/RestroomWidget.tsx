@@ -29,6 +29,8 @@ import {
     poiListTimeSeconds,
 } from '../utils/poiListEstimate';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { useSheetDismissSwipe } from '../hooks/useSheetDismissSwipe';
+import '../hooks/sheetDismissSwipe.css';
 import RouteErrorAlert from './RouteErrorAlert';
 import PoiSheetHeaderActions from '../../cu/bookmarks/PoiSheetHeaderActions';
 import type { BookmarkSaveInput } from '../../cu/bookmarks/bookmarkTypes';
@@ -250,6 +252,16 @@ const RestroomWidget: React.FC = () => {
     const dismissSheet = useCallback(() => {
         if (activePrimPath && activeRouteId) onItemClick(activePrimPath, activeRouteId);
     }, [activePrimPath, activeRouteId, onItemClick]);
+
+    const sheetOpen = Boolean(activeRouteId && activeResult);
+    const {
+        sheetRef: detailSheetRef,
+        sheetStyle: detailSheetStyle,
+        sheetExiting: detailSheetExiting,
+        requestClose: requestSheetClose,
+        onSheetAnimationEnd: onDetailSheetAnimationEnd,
+        dragBind: detailSheetDragBind,
+    } = useSheetDismissSwipe({ onClose: dismissSheet, enabled: sheetOpen });
 
     const showListLoadingOverlay = restroomPoiListLoading;
     const showRestroomEmpty = !restroomPoiListLoading && sortedResults.length === 0;
@@ -504,34 +516,39 @@ const RestroomWidget: React.FC = () => {
                         type="button"
                         className="cu-restroom-widget__sheet-backdrop"
                         aria-label={t('search.toiletDismissSheet')}
-                        onClick={dismissSheet}
+                        onClick={requestSheetClose}
                     />
                     <div
-                        className="cu-restroom-widget__sheet"
+                        ref={detailSheetRef}
+                        className={`cu-restroom-widget__sheet${detailSheetExiting ? ' cu-sheet-dismiss-swipe--exiting' : ''}`}
                         role="region"
                         aria-labelledby="cu-restroom-sheet-title"
+                        style={detailSheetStyle}
+                        onAnimationEnd={onDetailSheetAnimationEnd}
                     >
-                        <div className="cu-restroom-widget__sheet-handle" aria-hidden />
-                        <div className="cu-restroom-widget__sheet-head">
-                            <h2 id="cu-restroom-sheet-title" className="cu-restroom-widget__sheet-title">
-                                {sheetTitle}
-                            </h2>
-                            {sheetBookmarkInput ? (
-                                <PoiSheetHeaderActions
-                                    bookmarkInput={sheetBookmarkInput}
-                                    onClose={dismissSheet}
-                                    closeAriaLabel={t('people.closePanel')}
-                                />
-                            ) : (
-                                <button
-                                    type="button"
-                                    className="cu-restroom-widget__sheet-close"
-                                    onClick={dismissSheet}
-                                    aria-label={t('people.closePanel')}
-                                >
-                                    <img src={closeXUrl} alt="" className="cu-restroom-widget__sheet-close-img" width={23} height={23} />
-                                </button>
-                            )}
+                        <div className="cu-sheet-dismiss-drag cu-restroom-widget__sheet-drag-chrome" {...detailSheetDragBind}>
+                            <div className="cu-restroom-widget__sheet-handle" aria-hidden />
+                            <div className="cu-restroom-widget__sheet-head">
+                                <h2 id="cu-restroom-sheet-title" className="cu-restroom-widget__sheet-title">
+                                    {sheetTitle}
+                                </h2>
+                                {sheetBookmarkInput ? (
+                                    <PoiSheetHeaderActions
+                                        bookmarkInput={sheetBookmarkInput}
+                                        onClose={requestSheetClose}
+                                        closeAriaLabel={t('people.closePanel')}
+                                    />
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className="cu-restroom-widget__sheet-close"
+                                        onClick={requestSheetClose}
+                                        aria-label={t('people.closePanel')}
+                                    >
+                                        <img src={closeXUrl} alt="" className="cu-restroom-widget__sheet-close-img" width={23} height={23} />
+                                    </button>
+                                )}
+                            </div>
                         </div>
                         <div className="cu-restroom-widget__sheet-actions">
                             <button

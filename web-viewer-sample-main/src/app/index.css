@@ -23,6 +23,8 @@
     --figma-radius-button: 80px;
     --figma-radius-panel: 12px;
     --figma-border: 1px solid rgba(33, 23, 64, 0.30);
+    /* Body text (Figma): Medium 16 / small 14 / Xsmall 12 — line-height 150% */
+    --figma-body-line-height: 150%;
     --Dark-Purple: #351A84;
     --Medium-Purple: #5421CC;
 

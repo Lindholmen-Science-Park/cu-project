@@ -26,6 +26,7 @@ import { computeVideoContentRect, kitViewportMatchesStreamPixels, type ContentRe
 import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
 import {
   getBirdEyeOverviewMotionSnapshot,
+  isBirdEyeOverviewKitMotionPulseSuppressed,
   pulseBirdEyeOverviewMotion,
   resetBirdEyeOverviewMotion,
   subscribeBirdEyeOverviewMotion,
@@ -516,10 +517,12 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   const ttsControllerRef = useRef<SpeechController | null>(null);
   const [ttsPlayingCardKey, setTtsPlayingCardKey] = useState<string | null>(null);
 
-  const birdEyeOverviewMotionActive = useSyncExternalStore(
+  const birdEyeOverviewMotion = useSyncExternalStore(
     subscribeBirdEyeOverviewMotion,
     getBirdEyeOverviewMotionSnapshot,
   );
+  const birdEyeOverviewMotionActive = birdEyeOverviewMotion.pinsHidden;
+  const framingBaselineEpoch = birdEyeOverviewMotion.framingBaselineEpoch;
 
   const kitViewportMatchesStream = useMemo(
     () => kitViewportMatchesStreamPixels(update?.viewport, streamPixelSize),
@@ -531,6 +534,13 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     && !directionsPreviewActive
     && birdEyeOverviewMotionActive
     && kitViewportMatchesStream;
+
+  // After cinematic tilt reveal, drop prior Kit screens so settle noise cannot
+  // compare against mid-tilt positions and pulse a second hide.
+  useEffect(() => {
+    if (framingBaselineEpoch === 0) return;
+    prevKitPinScreensRef.current.clear();
+  }, [framingBaselineEpoch]);
 
   // WASD / programmatic pan: Kit screen coords still move even when web gestures are idle.
   useEffect(() => {
@@ -580,7 +590,9 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
       }
       prevKitPinScreensRef.current.set(it.id, { x: sx, y: sy });
     }
-    if (maxDelta >= 1) {
+    // Framing tilt owns a dedicated hide window — ignore Kit deltas so the
+    // post-tilt reveal is not immediately re-hidden. Gesture pulses still apply.
+    if (maxDelta >= 1 && !isBirdEyeOverviewKitMotionPulseSuppressed()) {
       pulseBirdEyeOverviewMotion();
     }
   }, [

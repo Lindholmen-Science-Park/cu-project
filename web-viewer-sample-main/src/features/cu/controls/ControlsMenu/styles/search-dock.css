@@ -8,12 +8,8 @@
     padding: 16px env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
         env(safe-area-inset-left, 0px);
     box-sizing: border-box;
-    background: linear-gradient(
-        180deg,
-        rgba(252, 250, 247, 0) 0%,
-        rgba(252, 250, 247, 0.75) 28%,
-        rgba(252, 250, 247, 0.92) 100%
-    );
+    /* Transparent — lift comes from shell box-shadow (avoid light gradient “white halo”) */
+    background: transparent;
     pointer-events: none;
 }
 
@@ -39,10 +35,10 @@
     box-sizing: border-box;
     border-radius: 24px 24px 0 0;
     background: rgba(234, 231, 229, 0.9);
-    box-shadow: 0 -1px 4px 0 rgba(0, 0, 0, 0.08);
+    box-shadow: 0 -3px 15px 0 #00000026;
     flex-shrink: 0;
-    overflow: hidden;
-    transform: translateY(6px);
+    /* overflow visible so upward shadow is not clipped */
+    overflow: visible;
 }
 
 .cu-controls-menu-search-inner {
@@ -79,7 +75,7 @@
     font-size: 16px;
     font-style: normal;
     font-weight: 400;
-    line-height: 130%;
+    line-height: var(--figma-body-line-height, 150%);
     color: var(--Dark-Purple, #351a84);
     outline: none;
 }
@@ -137,7 +133,7 @@
     font-size: 16px;
     font-style: normal;
     font-weight: 400;
-    line-height: 130%;
+    line-height: var(--figma-body-line-height, 150%);
     color: var(--Dark-Purple, #351a84);
     text-align: left;
     opacity: 1;
@@ -316,7 +312,7 @@
     font-size: 16px;
     font-style: normal;
     font-weight: 400;
-    line-height: 130%;
+    line-height: var(--figma-body-line-height, 150%);
     color: #9086bd;
     text-align: left;
     display: flex;

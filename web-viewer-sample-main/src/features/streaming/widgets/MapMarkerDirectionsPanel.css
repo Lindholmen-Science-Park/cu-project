@@ -34,12 +34,19 @@
   -webkit-overflow-scrolling: touch;
 }
 
+.map-marker-directions__drag-chrome {
+  gap: 0;
+}
+
 .map-marker-directions__handle {
   width: 80px;
   height: 4px;
   margin: 6px auto 0;
+  padding: 10px 40px;
+  box-sizing: content-box;
   border-radius: 8px;
   background: #351a84;
+  background-clip: content-box;
   flex-shrink: 0;
   align-self: center;
 }

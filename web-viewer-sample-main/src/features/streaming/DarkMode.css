@@ -1111,6 +1111,13 @@ body[data-theme='dark'] .cu-panel-close-btn:focus-visible {
     -webkit-backdrop-filter: blur(24px);
   }
 
+  /* Search view stays solid beige (no blur) — matches light QA / Figma */
+  :root:not([data-theme='light']) .cu-controls-menu-frost--search {
+    background: var(--Beige, #eae7e5) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
   /* No nested backdrop-filter here — .cu-controls-menu-frost already blurs; stacking two
      caused the previous search overlay to appear as a ghost when returning to quick actions. */
   :root:not([data-theme='light']) .cu-controls-menu-body {
@@ -1123,6 +1130,13 @@ body[data-theme='dark'] .cu-controls-menu-frost {
   background: rgba(24, 17, 48, 0.62) !important;
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
+}
+
+:root[data-theme='dark'] .cu-controls-menu-frost--search,
+body[data-theme='dark'] .cu-controls-menu-frost--search {
+  background: var(--Beige, #eae7e5) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 :root[data-theme='dark'] .cu-controls-menu-body,
@@ -1777,7 +1791,7 @@ body[data-theme='dark'] .cu-controls-menu-search-mic.mic-button:hover .mic-butto
     font-size: 14px !important;
     font-style: normal !important;
     font-weight: 500 !important;
-    line-height: 130% !important;
+    line-height: var(--figma-body-line-height, 150%) !important;
     white-space: pre-line !important;
   }
 
@@ -1864,7 +1878,7 @@ body[data-theme='dark'] .ibox-speech-text {
   font-size: 14px !important;
   font-style: normal !important;
   font-weight: 500 !important;
-  line-height: 130% !important;
+  line-height: var(--figma-body-line-height, 150%) !important;
   white-space: pre-line !important;
 }
 
