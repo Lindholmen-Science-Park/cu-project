@@ -51,7 +51,29 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     }, [isCoinPoiBubble, cfg.metadata, cfg.poiType, cfg.title, cfg.displayName, cfg.mediaType, t]);
     const coinBubbleAriaLabel = isCoinPoiBubble && coinTitle ? coinTitle : undefined;
 
-    const pillCtaLayout = isVideobookBubble || isSpatialSoundBubble || isVr360Bubble || isCoinPoiBubble;
+    const isRichMediaBubble = isVideobookBubble || isSpatialSoundBubble || isVr360Bubble;
+    /** Shared Figma “Rich medias” pill (hug content) — media icons + coin POIs. */
+    const usesSharedPillCta = isRichMediaBubble || isCoinPoiBubble;
+
+    const richMediaLabel = isVideobookBubble
+        ? `${videobookBubbleLine1} ${videobookTitle}`.trim()
+        : isSpatialSoundBubble
+            ? `${spatialBubbleLine1} ${spatialLine2}`.trim()
+            : isVr360Bubble
+                ? `${vrBubbleLine1} ${vrLine2}`.trim()
+                : '';
+
+    const pillLabel = isRichMediaBubble
+        ? richMediaLabel
+        : isCoinPoiBubble
+            ? coinTitle
+            : bubbleText;
+
+    const avatarWrapClass = isRichMediaBubble
+        ? ' icon-bubble-avatar-wrap--rich-media'
+        : isCoinPoiBubble
+            ? ' icon-bubble-avatar-wrap--coin'
+            : '';
 
     const iconSrc = useMemo(
         () => resolveIconBubbleAvatarUrl(cfg.iconImage || ''),
@@ -123,37 +145,18 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
             <button
                 type="button"
                 tabIndex={appUI.streamNavOverlayActive ? -1 : 0}
-                className={`icon-bubble-btn${pillCtaLayout ? ' icon-bubble-btn--videobook-cta' : ''}`}
+                className={`icon-bubble-btn${usesSharedPillCta ? ' icon-bubble-btn--rich-media' : ''}`}
                 aria-label={videobookBubbleAriaLabel ?? spatialBubbleAriaLabel ?? vrBubbleAriaLabel ?? coinBubbleAriaLabel}
                 onClick={handleClick}
             >
-                <span className={`icon-bubble-avatar-wrap${isVideobookBubble ? ' icon-bubble-avatar-wrap--videobook' : ''}`} aria-hidden>
+                <span className={`icon-bubble-avatar-wrap${avatarWrapClass}`} aria-hidden>
                     {iconSrc ? (
                         <img src={iconSrc} alt="" draggable={false} />
                     ) : (
                         <span className="icon-bubble-avatar-placeholder" />
                     )}
                 </span>
-                {isVideobookBubble ? (
-                    <span className="icon-bubble-text icon-bubble-text--stack">
-                        <span className="icon-bubble-text-line">{videobookBubbleLine1}</span>
-                        <span className="icon-bubble-text-line">{videobookTitle}</span>
-                    </span>
-                ) : isSpatialSoundBubble ? (
-                    <span className="icon-bubble-text icon-bubble-text--stack">
-                        <span className="icon-bubble-text-line">{spatialBubbleLine1}</span>
-                        <span className="icon-bubble-text-line">{spatialLine2}</span>
-                    </span>
-                ) : isVr360Bubble ? (
-                    <span className="icon-bubble-text icon-bubble-text--stack">
-                        <span className="icon-bubble-text-line">{vrBubbleLine1}</span>
-                        <span className="icon-bubble-text-line">{vrLine2}</span>
-                    </span>
-                ) : isCoinPoiBubble ? (
-                    <span className="icon-bubble-text">{coinTitle}</span>
-                ) : (
-                    <span className="icon-bubble-text">{bubbleText}</span>
-                )}
+                <span className="icon-bubble-text">{pillLabel}</span>
             </button>
         </div>
     );
