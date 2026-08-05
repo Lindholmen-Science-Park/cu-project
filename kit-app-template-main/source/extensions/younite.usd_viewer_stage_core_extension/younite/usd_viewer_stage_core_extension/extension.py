@@ -348,10 +348,12 @@ class StageCoreExtension(omni.ext.IExt):
             except Exception:
                 pass
 
-            stage_loading_phase.set_phase(PHASE_READY, "Ready")
             scene_loaded_payload = {"scene": scene_path, "success": True, "viewType": current_vt}
 
+            # scene.loaded before loading.phase:ready so portrait FOV cap (scene.loaded
+            # listener) runs before the web hides its loading overlay on phase=ready.
             ed.dispatch_event("scene.loaded", scene_loaded_payload)
+            stage_loading_phase.set_phase(PHASE_READY, "Ready")
             startup_timing.mark("scene_loaded", current_vt)
             print(startup_timing.summary())
             print(f"[stage_core] scene.loaded dispatched (lights ready, viewType={current_vt})")
