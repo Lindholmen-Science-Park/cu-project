@@ -11,6 +11,7 @@ import GeneralSection from './sections/GeneralSection';
 import World3dSection from './sections/World3dSection';
 import { useSettingsAnchorScroll } from './hooks/useSettingsAnchorScroll';
 import { useSettingsThemeSync } from './hooks/useSettingsThemeSync';
+import { isVisualCaptureMode, visualCaptureParams } from '../../../../services/visualCapture';
 import './styles/index.css';
 
 interface SettingsPanelProps {
@@ -22,7 +23,9 @@ interface SettingsPanelProps {
 const SettingsPanel: React.FC<SettingsPanelProps> = ({ onClose, onBackToMenu, onSwitchToDevMode }) => {
     const { t, i18n } = useTranslation();
     const uiPrefs = useCuUiPrefs();
-    const [exportOpen, setExportOpen] = useState(false);
+    const [exportOpen, setExportOpen] = useState(
+        () => isVisualCaptureMode() && visualCaptureParams.view === 'export-share',
+    );
 
     const {
         settingsLightMode,

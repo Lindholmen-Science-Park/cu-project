@@ -36,6 +36,12 @@
             "selectors": {
                 "panel": "#cu-venue-map-dialog"
             }
+        },
+        "export-share": {
+            "description": "Export data / share settings modal (from Settings)",
+            "selectors": {
+                "panel": ".cu-export-share-modal"
+            }
         }
     }
 }

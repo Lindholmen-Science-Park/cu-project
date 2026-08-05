@@ -84,6 +84,9 @@ const CUControls: React.FC = () => {
             case 'venue-map':
                 setIsVenueMapPanelOpen(true);
                 break;
+            case 'export-share':
+                setIsSettingsPanelOpen(true);
+                break;
             default:
                 break;
         }

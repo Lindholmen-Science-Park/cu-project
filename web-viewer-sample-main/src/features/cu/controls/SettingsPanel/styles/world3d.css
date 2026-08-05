@@ -71,13 +71,12 @@
 
 /* Center end icons on the 35px track row only (middle column also contains tick labels). */
 .cu-settings-world3d-camera-slider-rail > .cu-settings-world3d-camera-end-icon {
-    margin-top: calc((35px - 28px) / 2);
+    margin-top: calc((35px - 24px) / 2);
 }
 
-/* Match CameraHeightIcon* default 40×24 — the prior ~24×23 box + contain shrank the art */
 .cu-settings-world3d-camera-end-icon {
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     flex-shrink: 0;
     display: block;
     object-fit: contain;
@@ -88,13 +87,13 @@
 }
 
 .cu-settings-world3d-camera-end-icon--left {
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
 }
 
 .cu-settings-world3d-camera-end-icon--right {
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
 }
 
 .cu-settings-world3d-camera-track-wrap {
@@ -276,7 +275,7 @@ h3.cu-settings-world3d-card-title,
 
 /* Sun/moon: align to 35px track row (column below adds tick labels). */
 .cu-settings-world3d-slider-block--time-of-day > .cu-settings-world3d-time-icon {
-    margin-top: calc((35px - 28px) / 2);
+    margin-top: calc((35px - 24px) / 2);
 }
 
 .cu-settings-world3d-eye {
@@ -441,8 +440,8 @@ h3.cu-settings-world3d-card-title,
 }
 
 .cu-settings-world3d-time-icon {
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     flex-shrink: 0;
     display: block;
     object-fit: contain;

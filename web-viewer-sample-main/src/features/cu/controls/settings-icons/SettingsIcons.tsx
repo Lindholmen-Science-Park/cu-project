@@ -6,8 +6,8 @@ import settingsWheelchairAccessible from '@icons/weather-season/wheelchair-acces
 import eventCalendarIcon from '@icons/settings/event_calendar_icon.svg';
 import cameraHeightLowIcon from '@icons/settings/camera_height_low.svg';
 import cameraHeightHighIcon from '@icons/settings/camera_height_high.svg';
-import fontSizeSmallIcon from '@icons/settings/font_size_small.svg';
-import fontSizeBigIcon from '@icons/settings/font_size_big.svg';
+import fontSizeSmallIconRaw from '@icons/settings/font_size_small.svg?raw';
+import fontSizeBigIconRaw from '@icons/settings/font_size_big.svg?raw';
 import menuBarsIcon from '@icons/settings/menu_bars.svg';
 import gearIconRaw from '@icons/settings/gear_icon.svg?raw';
 import themeMoonIconRaw from '@icons/settings/theme_moon.svg?raw';
@@ -18,6 +18,29 @@ import caretUpIconRaw from '@icons/settings/caret_up.svg?raw';
 import volumeMuteIconRaw from '@icons/settings/volume_mute.svg?raw';
 import volumeOnIconRaw from '@icons/settings/volume_on.svg?raw';
 import exportGlyphIconRaw from '@icons/settings/export_glyph.svg?raw';
+import crossIconRaw from '@icons/settings/cross.svg?raw';
+import clockIconRaw from '@icons/settings/icon_clock.svg?raw';
+import chatIconRaw from '@icons/settings/icon_text_message.svg?raw';
+import whatsappIconRaw from '@icons/settings/icon_whatsapp.svg?raw';
+import mailIconRaw from '@icons/settings/icon_email.svg?raw';
+import messengerIconRaw from '@icons/settings/icon_messenger.svg?raw';
+import copyIconRaw from '@icons/settings/icon_copy_link.svg?raw';
+import trashCanIconRaw from '@icons/settings/icon_trashcan.svg?raw';
+import boxUncheckedIconRaw from '@icons/settings/box_unchecked.svg?raw';
+import checkedBoxIconRaw from '@icons/settings/checked_box.svg?raw';
+import type { ExportShareChannelId } from '../exportShareChannels';
+
+/** Figma settings/export glyphs use a 24×24 artboard; UI sets container size, SVG scales inside. */
+export const SETTINGS_ICON_CONTAINER_PX = 24;
+export const EXPORT_ICON_CONTAINER_PX = SETTINGS_ICON_CONTAINER_PX;
+/** Share-via button row + modal title/close — 24×24 Figma container. */
+export const EXPORT_BUTTON_ICON_CONTAINER_PX = SETTINGS_ICON_CONTAINER_PX;
+/** Expiry dropdown clock — full 24×24 Figma container. */
+export const EXPORT_CLOCK_ICON_CONTAINER_PX = 24;
+/** Include bookmarks/settings checkbox — scaled container. */
+export const EXPORT_CHECKBOX_ICON_CONTAINER_PX = 32;
+/** Text size slider Aa endpoints — 24×24 SVG artboard in a slightly larger UI box. */
+export const SETTINGS_FONT_SIZE_ICON_CONTAINER_PX = 30;
 
 export interface SettingsEndIconSpec {
     src: string;
@@ -29,23 +52,34 @@ type SettingsSvgFromRawProps = {
     raw: string;
     width?: number | string;
     height?: number | string;
+    /** When set, letterbox non-square artwork inside the container without stretching. */
+    fit?: 'fill' | 'contain';
 } & React.HTMLAttributes<HTMLSpanElement>;
 
-function SettingsSvgFromRaw({ raw, className, width, height, style, ...rest }: SettingsSvgFromRawProps) {
+function SettingsSvgFromRaw({ raw, className, width, height, fit = 'fill', style, ...rest }: SettingsSvgFromRawProps) {
     let svg = raw;
-    if (width != null) svg = svg.replace(/\swidth="[^"]*"/, ` width="${width}"`);
-    if (height != null) svg = svg.replace(/\sheight="[^"]*"/, ` height="${height}"`);
+    if (width != null) svg = svg.replace(/\swidth="[^"]*"/, ' width="100%"');
+    if (height != null) svg = svg.replace(/\sheight="[^"]*"/, ' height="100%"');
+    if (fit === 'contain' && !/\spreserveAspectRatio=/.test(svg)) {
+        svg = svg.replace('<svg ', '<svg preserveAspectRatio="xMidYMid meet" ');
+    } else if (fit === 'fill' && !/\spreserveAspectRatio=/.test(svg)) {
+        svg = svg.replace('<svg ', '<svg preserveAspectRatio="none" ');
+    }
     if (/style="/.test(svg)) {
         svg = svg.replace(/<svg([^>]*?)style="/, '<svg$1style="color:inherit;');
     } else {
         svg = svg.replace('<svg ', '<svg style="color:inherit" ');
     }
 
+    const containerStyle: React.CSSProperties = { display: 'inline-flex', lineHeight: 0, flexShrink: 0 };
+    if (width != null) containerStyle.width = typeof width === 'number' ? `${width}px` : width;
+    if (height != null) containerStyle.height = typeof height === 'number' ? `${height}px` : height;
+
     return (
         <span
             className={className ? `cu-settings-fa-icon ${className}` : 'cu-settings-fa-icon'}
             aria-hidden
-            style={{ display: 'inline-flex', lineHeight: 0, ...style }}
+            style={{ ...containerStyle, ...style }}
             {...rest}
             dangerouslySetInnerHTML={{ __html: svg }}
         />
@@ -63,10 +97,10 @@ export const SettingsIconAssets = {
 
 /** Shared slider endpoint icon specs used across settings and quick-settings panels. */
 export const SettingsSliderEndIcons = {
-    worldTimeStart: { src: settingsSunHorizon, width: 24, height: 24 },
-    worldTimeEnd: { src: settingsMoonStars, width: 24, height: 24 },
-    cameraHeightStart: { src: cameraHeightLowIcon, width: 24, height: 24 },
-    cameraHeightEnd: { src: cameraHeightHighIcon, width: 24, height: 24 },
+    worldTimeStart: { src: settingsSunHorizon, width: SETTINGS_ICON_CONTAINER_PX, height: SETTINGS_ICON_CONTAINER_PX },
+    worldTimeEnd: { src: settingsMoonStars, width: SETTINGS_ICON_CONTAINER_PX, height: SETTINGS_ICON_CONTAINER_PX },
+    cameraHeightStart: { src: cameraHeightLowIcon, width: SETTINGS_ICON_CONTAINER_PX, height: SETTINGS_ICON_CONTAINER_PX },
+    cameraHeightEnd: { src: cameraHeightHighIcon, width: SETTINGS_ICON_CONTAINER_PX, height: SETTINGS_ICON_CONTAINER_PX },
 } as const satisfies Record<string, SettingsEndIconSpec>;
 
 /** Quick settings event selector — calendar with checkmark (Figma ~18×20) */
@@ -92,7 +126,15 @@ export function SettingsEventCalendarIcon(props: React.SVGProps<SVGSVGElement>) 
 
 export function SettingsGlobeIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
-    return <SettingsSvgFromRaw raw={globeLanguageIconRaw} className={className} width={24} height={24} {...rest} />;
+    return (
+        <SettingsSvgFromRaw
+            raw={globeLanguageIconRaw}
+            className={className}
+            width={SETTINGS_ICON_CONTAINER_PX}
+            height={SETTINGS_ICON_CONTAINER_PX}
+            {...rest}
+        />
+    );
 }
 
 export function SettingsLangCaretIcon({ open, ...rest }: { open: boolean } & React.HTMLAttributes<HTMLSpanElement>) {
@@ -109,47 +151,77 @@ export function SettingsLangCaretIcon({ open, ...rest }: { open: boolean } & Rea
 
 export function SettingsThemeMoonIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
-    return <SettingsSvgFromRaw raw={themeMoonIconRaw} className={className} width={20} height={20} {...rest} />;
-}
-
-export function SettingsThemeCloudSunIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
-    const { className, ...rest } = props;
-    return <SettingsSvgFromRaw raw={themeSunIconRaw} className={className} width={20} height={20} {...rest} />;
-}
-
-export function SettingsSpeakerLowIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
-    const { className, ...rest } = props;
-    return <SettingsSvgFromRaw raw={volumeMuteIconRaw} className={className} width={24} height={24} {...rest} />;
-}
-
-export function SettingsSpeakerHighIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
-    const { className, ...rest } = props;
-    return <SettingsSvgFromRaw raw={volumeOnIconRaw} className={className} width={24} height={24} {...rest} />;
-}
-
-export function SettingsFontSizeSmallIcon(props: React.ImgHTMLAttributes<HTMLImageElement>) {
-    const { className, ...rest } = props;
     return (
-        <img
-            src={fontSizeSmallIcon}
-            alt=""
-            className={className ? `cu-settings-font-size-icon ${className}` : 'cu-settings-font-size-icon'}
-            width={24}
-            height={24}
+        <SettingsSvgFromRaw
+            raw={themeMoonIconRaw}
+            className={className}
+            width={SETTINGS_ICON_CONTAINER_PX}
+            height={SETTINGS_ICON_CONTAINER_PX}
             {...rest}
         />
     );
 }
 
-export function SettingsFontSizeBigIcon(props: React.ImgHTMLAttributes<HTMLImageElement>) {
+export function SettingsThemeCloudSunIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
     return (
-        <img
-            src={fontSizeBigIcon}
-            alt=""
-            className={className ? `cu-settings-font-size-icon ${className}` : 'cu-settings-font-size-icon'}
-            width={24}
-            height={24}
+        <SettingsSvgFromRaw
+            raw={themeSunIconRaw}
+            className={className}
+            width={SETTINGS_ICON_CONTAINER_PX}
+            height={SETTINGS_ICON_CONTAINER_PX}
+            {...rest}
+        />
+    );
+}
+
+export function SettingsSpeakerLowIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
+    const { className, ...rest } = props;
+    return (
+        <SettingsSvgFromRaw
+            raw={volumeMuteIconRaw}
+            className={className}
+            width={SETTINGS_ICON_CONTAINER_PX}
+            height={SETTINGS_ICON_CONTAINER_PX}
+            {...rest}
+        />
+    );
+}
+
+export function SettingsSpeakerHighIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
+    const { className, ...rest } = props;
+    return (
+        <SettingsSvgFromRaw
+            raw={volumeOnIconRaw}
+            className={className}
+            width={SETTINGS_ICON_CONTAINER_PX}
+            height={SETTINGS_ICON_CONTAINER_PX}
+            {...rest}
+        />
+    );
+}
+
+export function SettingsFontSizeSmallIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
+    const { className, ...rest } = props;
+    return (
+        <SettingsSvgFromRaw
+            raw={fontSizeSmallIconRaw}
+            className={className}
+            width={SETTINGS_FONT_SIZE_ICON_CONTAINER_PX}
+            height={SETTINGS_FONT_SIZE_ICON_CONTAINER_PX}
+            {...rest}
+        />
+    );
+}
+
+export function SettingsFontSizeBigIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
+    const { className, ...rest } = props;
+    return (
+        <SettingsSvgFromRaw
+            raw={fontSizeBigIconRaw}
+            className={className}
+            width={SETTINGS_FONT_SIZE_ICON_CONTAINER_PX}
+            height={SETTINGS_FONT_SIZE_ICON_CONTAINER_PX}
             {...rest}
         />
     );
@@ -175,12 +247,20 @@ export function SettingsEnvTrackDotIcon(props: React.SVGProps<SVGSVGElement>) {
 
 export function SettingsSectionGearIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
-    return <SettingsSvgFromRaw raw={gearIconRaw} className={className} width={24} height={24} {...rest} />;
+    return (
+        <SettingsSvgFromRaw
+            raw={gearIconRaw}
+            className={className}
+            width={SETTINGS_ICON_CONTAINER_PX}
+            height={SETTINGS_ICON_CONTAINER_PX}
+            {...rest}
+        />
+    );
 }
 
 export function SettingsSectionCubeIcon(props: React.SVGProps<SVGSVGElement>) {
     return (
-        <svg width={24} height={24} viewBox="0 0 24 24" fill="none" aria-hidden {...props}>
+        <svg width={SETTINGS_ICON_CONTAINER_PX} height={SETTINGS_ICON_CONTAINER_PX} viewBox="0 0 24 24" fill="none" aria-hidden {...props}>
             <path
                 d="M12 3 19 7.5V16.5L12 21 5 16.5V7.5L12 3Z"
                 stroke="currentColor"
@@ -209,8 +289,22 @@ export function SettingsAboutChevronIcon({ expanded, ...rest }: { expanded: bool
         <SettingsSvgFromRaw
             raw={caretDownIconRaw}
             className={`cu-settings-about-caret${expanded ? ' cu-settings-about-caret--open' : ''}`}
-            width={20}
-            height={20}
+            width={SETTINGS_ICON_CONTAINER_PX}
+            height={16}
+            {...rest}
+        />
+    );
+}
+
+/** AI chat — delete history button (24×24 container). */
+export function SettingsDeleteChatIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
+    const { className, ...rest } = props;
+    return (
+        <SettingsSvgFromRaw
+            raw={trashCanIconRaw}
+            className={className ? `cu-settings-delete-chat-btn-icon ${className}` : 'cu-settings-delete-chat-btn-icon'}
+            width={SETTINGS_ICON_CONTAINER_PX}
+            height={SETTINGS_ICON_CONTAINER_PX}
             {...rest}
         />
     );
@@ -223,9 +317,87 @@ export function ExportShareTitleIcon(props: React.HTMLAttributes<HTMLSpanElement
         <SettingsSvgFromRaw
             raw={exportGlyphIconRaw}
             className={className ? `cu-export-share-title-icon ${className}` : 'cu-export-share-title-icon'}
-            width={20}
-            height={20}
+            width={EXPORT_BUTTON_ICON_CONTAINER_PX}
+            height={EXPORT_BUTTON_ICON_CONTAINER_PX}
             {...rest}
+        />
+    );
+}
+
+/** Shared panel close — Figma cross glyph in circular chrome. */
+export function PanelCloseIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
+    const { className, ...rest } = props;
+    return (
+        <SettingsSvgFromRaw
+            raw={crossIconRaw}
+            className={className ? `cu-panel-close-btn__icon ${className}` : 'cu-panel-close-btn__icon'}
+            width={EXPORT_BUTTON_ICON_CONTAINER_PX}
+            height={EXPORT_BUTTON_ICON_CONTAINER_PX}
+            {...rest}
+        />
+    );
+}
+
+export function ExportShareUncheckedBoxIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
+    const { className, ...rest } = props;
+    return (
+        <SettingsSvgFromRaw
+            raw={boxUncheckedIconRaw}
+            className={className ? `cu-export-share-check-box ${className}` : 'cu-export-share-check-box'}
+            width={EXPORT_CHECKBOX_ICON_CONTAINER_PX}
+            height={EXPORT_CHECKBOX_ICON_CONTAINER_PX}
+            {...rest}
+        />
+    );
+}
+
+export function ExportShareCheckedBoxIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
+    const { className, ...rest } = props;
+    return (
+        <SettingsSvgFromRaw
+            raw={checkedBoxIconRaw}
+            className={className ? `cu-export-share-check-box ${className}` : 'cu-export-share-check-box'}
+            width={EXPORT_CHECKBOX_ICON_CONTAINER_PX}
+            height={EXPORT_CHECKBOX_ICON_CONTAINER_PX}
+            {...rest}
+        />
+    );
+}
+
+export function ExportShareClockIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
+    const { className, ...rest } = props;
+    return (
+        <SettingsSvgFromRaw
+            raw={clockIconRaw}
+            className={className ? `cu-export-expiry-dropdown__clock ${className}` : 'cu-export-expiry-dropdown__clock'}
+            width={EXPORT_CLOCK_ICON_CONTAINER_PX}
+            height={EXPORT_CLOCK_ICON_CONTAINER_PX}
+            {...rest}
+        />
+    );
+}
+
+const EXPORT_SHARE_CHANNEL_ICON_RAW: Record<ExportShareChannelId, string> = {
+    sms: chatIconRaw,
+    whatsapp: whatsappIconRaw,
+    email: mailIconRaw,
+    messenger: messengerIconRaw,
+    copy: copyIconRaw,
+};
+
+export function ExportShareChannelIcon({
+    channelId,
+    className,
+}: {
+    channelId: ExportShareChannelId;
+    className?: string;
+}) {
+    return (
+        <SettingsSvgFromRaw
+            raw={EXPORT_SHARE_CHANNEL_ICON_RAW[channelId]}
+            className={className ? `cu-export-share-channel-btn__icon ${className}` : 'cu-export-share-channel-btn__icon'}
+            width={EXPORT_BUTTON_ICON_CONTAINER_PX}
+            height={EXPORT_BUTTON_ICON_CONTAINER_PX}
         />
     );
 }

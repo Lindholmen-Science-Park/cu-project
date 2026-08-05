@@ -2,9 +2,12 @@ import React from 'react';
 import './ExportShareChannelButton.css';
 
 export interface ExportShareChannelButtonProps {
-    iconSrc: string;
-    iconWidth: number;
-    iconHeight: number;
+    /** Figma share-channel glyph (export modal). */
+    icon?: React.ReactNode;
+    /** Legacy img src for non-export CTAs (e.g. onboarding). */
+    iconSrc?: string;
+    iconWidth?: number;
+    iconHeight?: number;
     label: string;
     /** Live region or hint id (e.g. copy-link status). */
     ariaDescribedBy?: string;
@@ -19,9 +22,10 @@ export interface ExportShareChannelButtonProps {
  * Figma export-modal share row — off-white pill with icon + label (reused per channel).
  */
 const ExportShareChannelButton: React.FC<ExportShareChannelButtonProps> = ({
+    icon,
     iconSrc,
-    iconWidth,
-    iconHeight,
+    iconWidth = 24,
+    iconHeight = 24,
     label,
     ariaDescribedBy,
     size = 'md',
@@ -42,14 +46,16 @@ const ExportShareChannelButton: React.FC<ExportShareChannelButtonProps> = ({
         disabled={disabled}
         onClick={onClick}
     >
-        <img
-            className="cu-export-share-channel-btn__icon"
-            src={iconSrc}
-            alt=""
-            width={iconWidth}
-            height={iconHeight}
-            aria-hidden
-        />
+        {icon ?? (
+            <img
+                className="cu-export-share-channel-btn__icon"
+                src={iconSrc}
+                alt=""
+                width={iconWidth}
+                height={iconHeight}
+                aria-hidden
+            />
+        )}
         <span className="cu-export-share-channel-btn__label">{label}</span>
     </button>
 );

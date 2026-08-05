@@ -31,9 +31,10 @@
 
 .cu-export-expiry-dropdown__clock {
     flex-shrink: 0;
-    display: block;
-    width: 20px;
-    height: 20px;
+    display: inline-flex;
+    width: 24px;
+    height: 24px;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-export-expiry-dropdown__value {

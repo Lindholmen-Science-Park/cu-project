@@ -29,9 +29,10 @@
 
 .cu-settings-delete-chat-btn-icon {
     flex-shrink: 0;
-    width: 17px;
-    height: 20px;
-    display: block;
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-settings-delete-chat-btn-label {
@@ -56,7 +57,7 @@
 }
 
 .cu-settings-frost--dark .cu-settings-delete-chat-btn-icon {
-    filter: brightness(0) invert(1);
+    color: var(--Off-white, #f6f6f6);
 }
 
 .cu-settings-frost--dark .cu-settings-switch-host--ai .cu-settings-switch-host-title {
