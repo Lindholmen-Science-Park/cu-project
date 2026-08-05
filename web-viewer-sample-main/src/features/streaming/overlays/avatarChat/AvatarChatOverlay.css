@@ -360,7 +360,7 @@ p.avatar-chat-bubble-text {
   padding: 10px;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: 12px;
   flex: 1 0 0;
   border-radius: 12px;
   border: 1px solid rgba(33, 23, 64, 0.3);
@@ -460,8 +460,8 @@ p.avatar-chat-bubble-text {
 .avatar-chat-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
+  gap: 12px;
+  margin-top: 12px;
 }
 
 /* Inside speech bubble: actions stack under greeting (parent gap handles spacing) */
@@ -473,7 +473,7 @@ p.avatar-chat-bubble-text {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
-  gap: 8px;
+  gap: 12px;
 }
 
 /* Language-switch confirm row (Figma: 222×40, 12px gap, 72px pill buttons). */
@@ -644,15 +644,23 @@ body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-lang-confirm-btn
   color: var(--Dark-Purple, #351a84);
 }
 
+/* XSmall CTA in avatar chat — Figma bubble instance: 41×Hug, padding 12/14, Lexend 13/600/130% */
 .avatar-chat-action-btn {
-  padding: 8px 16px;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 41px;
+  padding: 12px 14px;
+  border-radius: 32px;
   border: 1.5px solid #312e81;
   background: #ffffff;
   color: #312e81;
   font-family: Lexend, system-ui, sans-serif;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
+  line-height: 130%;
   cursor: pointer;
   transition:
     background 0.15s ease,
