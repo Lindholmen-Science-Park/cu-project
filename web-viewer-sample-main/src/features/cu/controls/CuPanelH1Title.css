@@ -1,0 +1,13 @@
+/* CU full-panel top heading — Figma H1 / 24 (Lexend 500, 120% line-height).
+   Use on the single top-of-panel <h1> in Settings, Search, Bookmarks, POI lists, etc.
+   Pair with a layout-specific class; do not use for section/card titles (H2/H3). */
+.cu-panel-h1-title {
+    margin: 0;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 24px;
+    font-style: normal;
+    font-weight: 500;
+    line-height: 120%;
+    letter-spacing: 0;
+    color: var(--Dark-Purple, #351a84);
+}

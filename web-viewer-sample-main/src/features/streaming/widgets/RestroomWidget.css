@@ -35,17 +35,12 @@
     box-sizing: border-box;
 }
 
+@import '../../cu/controls/CuPanelH1Title.css';
+
 .cu-restroom-widget__title {
-    margin: 0;
     flex: 1 1 auto;
     min-width: 0;
     text-align: left;
-    color: var(--Dark-Purple, #351a84);
-    font-family: Lexend, system-ui, sans-serif;
-    font-size: 24px;
-    font-style: normal;
-    font-weight: 500;
-    line-height: 1.1;
 }
 
 .cu-restroom-widget__close {

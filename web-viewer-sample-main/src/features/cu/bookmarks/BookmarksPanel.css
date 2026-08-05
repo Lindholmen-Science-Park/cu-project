@@ -40,12 +40,12 @@
     gap: 12px;
 }
 
+@import '../controls/CuPanelH1Title.css';
+
 .bkm-panel-title {
-    margin: 0;
-    font-size: 28px;
-    font-weight: 700;
-    line-height: 1.2;
-    color: var(--Dark-Purple, #351a84);
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: start;
 }
 
 .bkm-panel-scroll {

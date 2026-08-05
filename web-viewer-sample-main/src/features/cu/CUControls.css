@@ -1,3 +1,5 @@
+@import './controls/CuPanelH1Title.css';
+
 /* CU layer — top-right column; Figma dimensions + safe area right/bottom */
 .cu-controls {
     position: fixed;

@@ -25,7 +25,7 @@ const SettingsHeader: React.FC<SettingsHeaderProps> = ({
     return (
         <header className="cu-settings-header-bar" onClick={(e) => e.stopPropagation()}>
             <div className="cu-settings-header-inner">
-                <h1 className="cu-settings-page-title" id="cu-settings-panel-title">
+                <h1 className="cu-panel-h1-title cu-settings-page-title" id="cu-settings-panel-title">
                     {t('settings.title')}
                 </h1>
                 <button

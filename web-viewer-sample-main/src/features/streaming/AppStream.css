@@ -514,7 +514,9 @@ body[data-theme='dark'] .stream-seat-nav-info__metrics-block .cu-seat-panel__mea
     gap: 8px;
 }
 
-/* Bottom strip for Play/Stop — same for seat + restroom stream nav; sit closer to home indicator */
+/* Bottom strip for Play/Stop — same for seat + restroom stream nav.
+   Figma: 56px from button bottom to screen bottom (already clears the home
+   indicator; do not add safe-area on top or iPhone sits ~34px too high). */
 .stream-seat-nav-overlay {
     position: absolute;
     left: 50%;
@@ -527,7 +529,7 @@ body[data-theme='dark'] .stream-seat-nav-info__metrics-block .cu-seat-panel__mea
     flex-direction: column;
     align-items: center;
     gap: 8px;
-    padding: 0 var(--page-edge-right) calc(20px + env(safe-area-inset-bottom, 0px)) var(--page-edge-left);
+    padding: 0 var(--page-edge-right) 56px var(--page-edge-left);
     box-sizing: border-box;
     pointer-events: none;
     z-index: 48;

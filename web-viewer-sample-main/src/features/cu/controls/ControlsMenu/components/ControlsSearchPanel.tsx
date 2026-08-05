@@ -44,12 +44,12 @@ const ControlsSearchPanel: React.FC<ControlsSearchPanelProps> = ({
             onClick={(e) => e.stopPropagation()}
         >
             <div className="cu-controls-search-panel-inner">
-                <h2
-                    className="cu-controls-search-panel-title"
+                <h1
+                    className="cu-panel-h1-title cu-controls-search-panel-title"
                     id="cu-controls-search-panel-heading"
                 >
                     {t('common.search')}
-                </h2>
+                </h1>
             </div>
 
             {showAssistant && (

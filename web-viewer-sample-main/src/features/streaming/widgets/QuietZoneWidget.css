@@ -32,9 +32,9 @@
     gap: 8px;
 }
 
-/* H1 - 24 (Figma): Lexend 24 / 500 / 110%; left-aligned; single line */
+@import '../../cu/controls/CuPanelH1Title.css';
+
 .cu-quiet-widget__title {
-    margin: 0;
     flex: 1;
     min-width: 0;
     align-self: center;
@@ -42,12 +42,6 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-family: Lexend, system-ui, sans-serif;
-    font-size: 24px;
-    font-style: normal;
-    font-weight: 500;
-    line-height: 110%;
-    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-quiet-widget__close {

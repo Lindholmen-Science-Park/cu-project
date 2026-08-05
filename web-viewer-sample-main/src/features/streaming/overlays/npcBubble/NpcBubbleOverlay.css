@@ -15,8 +15,9 @@
   animation: npc-bubble-fade-in 0.28s ease-out;
 }
 
+/* Above play/pause: 56px screen pad + 64px button + 24px Figma gap */
 .npc-bubble-wrap--automove {
-  bottom: max(96px, env(safe-area-inset-bottom, 0px) + 96px);
+  bottom: 144px;
 }
 
 .npc-bubble-wrap--saga-welcome {
