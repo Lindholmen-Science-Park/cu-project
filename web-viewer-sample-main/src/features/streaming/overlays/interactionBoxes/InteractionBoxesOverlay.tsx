@@ -25,7 +25,9 @@ import TtsSpeakerIcon from '../TtsSpeakerIcon';
 import { computeVideoContentRect, kitViewportMatchesStreamPixels, type ContentRect } from '../overlayUtils';
 import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
 import {
+  getBirdEyeFramingBaselineEpoch,
   getBirdEyeOverviewMotionSnapshot,
+  isBirdEyeOverviewKitMotionPulseSuppressed,
   pulseBirdEyeOverviewMotion,
   resetBirdEyeOverviewMotion,
   subscribeBirdEyeOverviewMotion,
@@ -520,6 +522,10 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     subscribeBirdEyeOverviewMotion,
     getBirdEyeOverviewMotionSnapshot,
   );
+  const framingBaselineEpoch = useSyncExternalStore(
+    subscribeBirdEyeOverviewMotion,
+    getBirdEyeFramingBaselineEpoch,
+  );
 
   const kitViewportMatchesStream = useMemo(
     () => kitViewportMatchesStreamPixels(update?.viewport, streamPixelSize),
@@ -531,6 +537,13 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     && !directionsPreviewActive
     && birdEyeOverviewMotionActive
     && kitViewportMatchesStream;
+
+  // After cinematic tilt reveal, drop prior Kit screens so settle noise cannot
+  // compare against mid-tilt positions and pulse a second hide.
+  useEffect(() => {
+    if (framingBaselineEpoch === 0) return;
+    prevKitPinScreensRef.current.clear();
+  }, [framingBaselineEpoch]);
 
   // WASD / programmatic pan: Kit screen coords still move even when web gestures are idle.
   useEffect(() => {
@@ -580,7 +593,9 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
       }
       prevKitPinScreensRef.current.set(it.id, { x: sx, y: sy });
     }
-    if (maxDelta >= 1) {
+    // Framing tilt owns a dedicated hide window — ignore Kit deltas so the
+    // post-tilt reveal is not immediately re-hidden. Gesture pulses still apply.
+    if (maxDelta >= 1 && !isBirdEyeOverviewKitMotionPulseSuppressed()) {
       pulseBirdEyeOverviewMotion();
     }
   }, [

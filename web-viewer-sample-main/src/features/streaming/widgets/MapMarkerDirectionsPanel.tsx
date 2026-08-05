@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { beginBirdEyeCinematicFraming, endBirdEyeCinematicFraming } from '../birdEyeOverviewMotionStore';
 import { useControl, useEnvironment, useNavigation } from '../contexts';
 import { sendMessage } from '../messaging';
 import { beginViewTransition, subscribeViewTransitionKitReady } from '../viewTransition';
@@ -37,13 +38,15 @@ const MapMarkerDirectionsPanel: React.FC = () => {
 
     // Bird-eye cinematic tilt while the panel is shown — Kit tilts the camera
     // further down so the player marker pulls above the bottom sheet, then
-    // restores on close. No-op if we're not in bird-eye view (Kit guards it).
+    // restores on close. Hide pins for the full tilt / restore window so they
+    // reappear only after the camera settles (directions also uses
+    // hiddenStyles while the panel is open).
     useEffect(() => {
         if (!visible) return;
         if (env.currentCamera !== 'bird_eye') return;
-        try { sendMessage('birdEyeFrameTarget', {}); } catch { /* ignore */ }
+        const session = beginBirdEyeCinematicFraming();
         return () => {
-            try { sendMessage('birdEyeFrameRestore', {}); } catch { /* ignore */ }
+            endBirdEyeCinematicFraming(session);
         };
     }, [visible, env.currentCamera]);
 

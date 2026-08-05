@@ -4,6 +4,7 @@ import { useControl, useEnvironment, useNavigation } from '../contexts';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { useSheetDismissSwipe } from '../hooks/useSheetDismissSwipe';
 import '../hooks/sheetDismissSwipe.css';
+import { beginBirdEyeCinematicFraming, endBirdEyeCinematicFraming } from '../birdEyeOverviewMotionStore';
 import { sendMessage } from '../messaging';
 import { buildPinTeleportPayload } from '../pinTeleport';
 import { resetPoiRouteOverlay } from '../poiRouteOverlayReset';
@@ -26,14 +27,15 @@ const MapMarkerPoiSheet: React.FC = () => {
     const close = nav.closeMapMarkerSheet;
 
     // Bird-eye cinematic tilt while the small POI sheet is open — same
-    // contract as the Directions panel. Restored on close.
+    // contract as the Directions panel. Hide pins for the full tilt, then
+    // reveal when the camera has settled (avoids lag-trail flicker).
     const sheetVisible = !!sheet;
     useEffect(() => {
         if (!sheetVisible) return;
         if (env.currentCamera !== 'bird_eye') return;
-        try { sendMessage('birdEyeFrameTarget', {}); } catch { /* ignore */ }
+        const session = beginBirdEyeCinematicFraming();
         return () => {
-            try { sendMessage('birdEyeFrameRestore', {}); } catch { /* ignore */ }
+            endBirdEyeCinematicFraming(session);
         };
     }, [sheetVisible, env.currentCamera]);
 
