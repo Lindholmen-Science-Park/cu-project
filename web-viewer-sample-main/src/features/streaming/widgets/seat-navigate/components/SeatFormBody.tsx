@@ -5,7 +5,7 @@ import {
     CU_STADIUM_SECTION_LETTERS,
     CU_WHEELCHAIR_SECTION_LETTERS,
 } from '../constants';
-import SignpostIcon from '@icons/seat-navigation/SignpostIcon';
+import { GetDirectionsButtonIcon } from '../../NavigationIcons';
 import FlagPennantIcon from '@icons/seat-navigation/FlagPennantIcon';
 import RouteMeasureDisplay from './RouteMeasureDisplay';
 import SeatChoiceDropdown from './SeatChoiceDropdown';
@@ -278,7 +278,7 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                             : `seat-panel-default__btn ${hasValidRoute ? 'seat-panel-default__btn--stop' : 'seat-panel-default__btn--go'}`
                     }
                 >
-                    {isCu && !hasValidRoute ? <SignpostIcon /> : null}
+                    {isCu && !hasValidRoute ? <GetDirectionsButtonIcon aria-hidden /> : null}
                     <span className={isCu ? 'cu-seat-panel__btn-label' : undefined}>
                         {hasValidRoute ? t('common.stop') : t('seat.getDirections')}
                     </span>

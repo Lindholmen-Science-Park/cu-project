@@ -223,12 +223,13 @@
     transition: background 0.18s ease;
 }
 
-.cu-seat-panel__mode-tab-icon {
-    display: inline-block;
+.cu-seat-panel__mode-tab-icon,
+.cu-seat-panel__mode-tab .cu-settings-fa-icon.cu-seat-panel__mode-tab-icon {
+    display: inline-flex;
     flex-shrink: 0;
-    width: 20px;
-    height: 20px;
-    object-fit: contain;
+    width: 24px;
+    height: 24px;
+    color: inherit;
     transition: opacity 0.18s ease;
 }
 
@@ -820,18 +821,26 @@
     outline-color: var(--Medium-Purple, #5421cc);
 }
 
-/* Figma: solid medium purple + lemon/lime label & icon */
-.cu-seat-panel__btn--primary {
-    background: var(--Medium-Purple, #5421cc);
-    color: var(--Lemon, #dcff7d);
+.cu-seat-panel__btn.cu-seat-panel__btn--primary {
+    background: var(--Dark-Purple, #351a84);
+    color: var(--Off-white, #f6f6f6);
     border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 2px 8px rgba(84, 33, 204, 0.35);
+    box-shadow: 0 2px 8px rgba(53, 26, 132, 0.35);
 }
 
-.cu-seat-panel__btn--primary:not(:disabled):hover {
-    background: #4b1eb8;
+.cu-seat-panel__btn.cu-seat-panel__btn--primary:not(:disabled):hover {
+    background: #2d1570;
     border-color: rgba(255, 255, 255, 0.2);
-    box-shadow: 0 4px 12px rgba(84, 33, 204, 0.42);
+    box-shadow: 0 4px 12px rgba(53, 26, 132, 0.42);
+}
+
+.cu-seat-panel__btn.cu-seat-panel__btn--primary .cu-seat-panel__btn-label {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-seat-panel__btn.cu-seat-panel__btn--primary .cu-get-directions-btn__icon.nav-icon,
+.cu-seat-panel__btn.cu-seat-panel__btn--primary .cu-get-directions-btn__icon.cu-settings-fa-icon {
+    color: var(--Lemon, #dcff7d);
 }
 
 .cu-seat-panel__btn--primary:not(:disabled):active {
@@ -841,10 +850,19 @@
 .cu-seat-panel__btn--primary:disabled {
     opacity: 1;
     cursor: not-allowed;
-    background: rgba(84, 33, 204, 0.28);
-    color: rgba(220, 255, 125, 0.55);
-    border-color: rgba(84, 33, 204, 0.35);
     box-shadow: none;
+    background: rgba(53, 26, 132, 0.28);
+    color: rgba(246, 246, 246, 0.55);
+    border-color: rgba(53, 26, 132, 0.35);
+}
+
+.cu-seat-panel__btn--primary:disabled .cu-seat-panel__btn-label {
+    color: rgba(246, 246, 246, 0.55);
+}
+
+.cu-seat-panel__btn--primary:disabled .cu-get-directions-btn__icon.nav-icon,
+.cu-seat-panel__btn--primary:disabled .cu-get-directions-btn__icon.cu-settings-fa-icon {
+    color: rgba(220, 255, 125, 0.55);
 }
 
 .cu-seat-panel__btn--stop {

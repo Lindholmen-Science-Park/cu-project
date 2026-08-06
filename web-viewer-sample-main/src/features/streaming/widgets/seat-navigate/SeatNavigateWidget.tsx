@@ -24,6 +24,7 @@ import CuBottomSheet from './components/CuBottomSheet';
 import DefaultSeatPanel from './components/DefaultSeatPanel';
 import AvoidanceToggles from './components/AvoidanceToggles';
 import './SeatNavigateWidget.css';
+import '../GetDirectionsButton.css';
 
 export type { SeatQuery } from './types';
 

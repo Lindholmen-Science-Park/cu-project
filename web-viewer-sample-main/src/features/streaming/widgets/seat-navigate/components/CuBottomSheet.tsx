@@ -1,8 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import PanelCloseButton from '../../../../cu/controls/PanelCloseButton';
-import modeWalkIcon from '@icons/seat-navigation/PersonSimpleWalk.svg';
-import modeWheelchairIcon from '@icons/seat-navigation/Wheelchair.svg';
+import { NavigationPersonWalkIcon, NavigationWheelchairIcon } from '../../NavigationIcons';
 
 interface CuBottomSheetProps {
     children: React.ReactNode;
@@ -120,14 +119,9 @@ const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
                                     selectNavmeshTab('walking');
                                 }}
                             >
-                                <img
-                                    src={modeWalkIcon}
-                                    alt=""
+                                <NavigationPersonWalkIcon
                                     className="cu-seat-panel__mode-tab-icon"
-                                    width={20}
-                                    height={20}
-                                    draggable={false}
-                                    aria-hidden={true}
+                                    aria-hidden
                                 />
                                 {t('seat.byFoot')}
                             </button>
@@ -145,14 +139,9 @@ const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
                                     selectNavmeshTab('wheelchair');
                                 }}
                             >
-                                <img
-                                    src={modeWheelchairIcon}
-                                    alt=""
+                                <NavigationWheelchairIcon
                                     className="cu-seat-panel__mode-tab-icon"
-                                    width={20}
-                                    height={20}
-                                    draggable={false}
-                                    aria-hidden={true}
+                                    aria-hidden
                                 />
                                 {t('seat.wheelchair')}
                             </button>

@@ -10,7 +10,7 @@ import { buildPinTeleportPayload } from '../pinTeleport';
 import { resetPoiRouteOverlay } from '../poiRouteOverlayReset';
 import { beginViewTransition } from '../viewTransition';
 import PoiSheetHeaderActions from '../../cu/bookmarks/PoiSheetHeaderActions';
-import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
+import { GetDirectionsButtonIcon } from './NavigationIcons';
 import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
 import './RestroomWidget.css';
 
@@ -216,7 +216,7 @@ const MapMarkerPoiSheet: React.FC = () => {
                         disabled={!canDirections}
                         onClick={handleGetDirections}
                     >
-                        <img src={sheetSignpostUrl} alt="" className="cu-restroom-widget__btn-lead-icon" width={20} height={20} />
+                        <GetDirectionsButtonIcon aria-hidden />
                         {t('search.toiletGetDirections')}
                     </button>
                     {canTeleport ? (

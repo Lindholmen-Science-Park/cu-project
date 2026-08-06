@@ -216,6 +216,13 @@
   flex-shrink: 0;
 }
 
+.map-marker-directions__route-icon.nav-icon,
+.map-marker-directions__route-icon.cu-settings-fa-icon {
+  width: 24px;
+  height: 24px;
+  color: var(--Dark-Purple, #351a84);
+}
+
 /* Four round dots between markers (not dashes or rules) */
 .map-marker-directions__route-dots {
   display: flex;
@@ -295,12 +302,26 @@
   cursor: pointer;
 }
 
-.map-marker-directions__swap-icon {
-  width: 25.6px;
+.map-marker-directions__tab .nav-icon,
+.map-marker-directions__tab .cu-settings-fa-icon {
   flex-shrink: 0;
-  align-self: stretch;
-  aspect-ratio: 4 / 5;
-  height: auto;
+  color: inherit;
+}
+
+.map-marker-directions__swap-icon.nav-icon,
+.map-marker-directions__swap-icon.cu-settings-fa-icon {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  color: var(--Dark-Purple, #351a84);
+}
+
+.map-marker-directions__swap-icon {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  align-self: center;
+  aspect-ratio: 1;
   object-fit: contain;
 }
 
@@ -326,7 +347,7 @@
   border-radius: 32px;
   background: var(--Dark-Purple, #351a84);
   box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
-  color: #dcff7d;
+  color: var(--Off-white, #f6f6f6);
   font-family: Lexend, system-ui, sans-serif;
   font-size: 15px;
   font-style: normal;
@@ -338,6 +359,13 @@
 .map-marker-directions__start-btn-label {
   flex: 0 1 auto;
   text-align: center;
+}
+
+.map-marker-directions__start-btn-icon,
+.map-marker-directions__start-btn .nav-icon--start,
+.map-marker-directions__start-btn .cu-settings-fa-icon.map-marker-directions__start-btn-icon {
+  flex-shrink: 0;
+  color: var(--Lemon, #dcff7d);
 }
 
 .map-marker-directions__start-btn:focus-visible {

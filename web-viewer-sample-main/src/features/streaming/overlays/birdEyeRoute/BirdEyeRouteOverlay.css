@@ -43,40 +43,29 @@
   flex-direction: column;
   align-items: center;
   transform: translate(-50%, -100%);
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.18));
 }
 
-.bird-eye-route-bubble img {
+.bird-eye-route-bubble__glyph {
   display: block;
   flex-shrink: 0;
-  object-fit: contain;
-}
-
-.bird-eye-route-bubble--destination {
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.18));
-}
-
-.bird-eye-route-bubble--start {
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.18));
-}
-
-.bird-eye-route-bubble--destination > img,
-.bird-eye-route-bubble--start > img {
   box-sizing: border-box;
   width: 40px;
   height: 40px;
   padding: 8px;
   border-radius: 50%;
+  object-fit: contain;
 }
 
-.bird-eye-route-bubble--destination > img {
+.bird-eye-route-bubble__glyph--destination {
   background: #dcff7d;
 }
 
-.bird-eye-route-bubble--start > img {
+.bird-eye-route-bubble__glyph--location {
   background: #ffffff;
 }
 
-/* Triangular pointer under circle */
+/* Triangular pointer under circle — color follows glyph, not route endpoint */
 .bird-eye-route-bubble__pointer {
   display: block;
   width: 0;
@@ -86,15 +75,15 @@
   border-right: 7px solid transparent;
 }
 
-.bird-eye-route-bubble--destination .bird-eye-route-bubble__pointer {
+.bird-eye-route-bubble__pointer--destination {
   border-top: 9px solid #dcff7d;
 }
 
-.bird-eye-route-bubble--start .bird-eye-route-bubble__pointer {
+.bird-eye-route-bubble__pointer--location {
   border-top: 9px solid #ffffff;
 }
 
-/* Lime ground ring under start pin */
+/* Lime ground ring under current-position pin */
 .bird-eye-route-bubble__ground {
   position: absolute;
   bottom: -14px;

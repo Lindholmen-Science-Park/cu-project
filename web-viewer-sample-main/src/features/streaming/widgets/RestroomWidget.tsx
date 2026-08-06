@@ -14,7 +14,7 @@ import toiletsPublicUrl from '@icons/restrooms/toilets-public.svg';
 import wheelchairGlyphUrl from '@icons/restrooms/wheelchair-glyph.svg';
 import mapPinUrl from '@icons/restrooms/map-pin.svg';
 import clockUrl from '@icons/restrooms/clock.svg';
-import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
+import { GetDirectionsButtonIcon } from './NavigationIcons';
 import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
 import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
 import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
@@ -570,15 +570,7 @@ const RestroomWidget: React.FC = () => {
                                     }
                                 }}
                             >
-                                {!isMoving && (
-                                    <img
-                                        src={sheetSignpostUrl}
-                                        alt=""
-                                        className="cu-restroom-widget__btn-lead-icon"
-                                        width={20}
-                                        height={20}
-                                    />
-                                )}
+                                {!isMoving && <GetDirectionsButtonIcon aria-hidden />}
                                 {isMoving ? t('common.stop') : t('search.toiletGetDirections')}
                             </button>
                             {activePrimPath ? (

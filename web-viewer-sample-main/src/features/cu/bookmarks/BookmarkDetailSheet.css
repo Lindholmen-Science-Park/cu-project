@@ -4,10 +4,6 @@
     background: var(--Beige, #eae7e5);
 }
 
-.bkm-detail-host .cu-restroom-widget__btn--go {
-    color: var(--Off-white, #F6F6F6);
-}
-
 .bkm-detail-sheet__head {
     align-items: flex-start;
 }

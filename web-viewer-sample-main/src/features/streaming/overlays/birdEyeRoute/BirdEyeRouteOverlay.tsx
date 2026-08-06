@@ -3,8 +3,46 @@ import { useControl, useEnvironment, useNavigation, useStream } from '../../cont
 import { computeVideoContentRect, type ContentRect } from '../overlayUtils';
 import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
 import flagPennantUrl from '@icons/navigation/flag-pennant.svg';
-import mapPinUrl from '@icons/map-markers/MapPinSimpleArea.svg';
+import locationPinUrl from '@icons/map-markers/location_pin.svg';
 import './BirdEyeRouteOverlay.css';
+
+function RouteBubbleGlyph({ kind }: { kind: 'location' | 'destination' }) {
+    return (
+        <img
+            className={`bird-eye-route-bubble__glyph bird-eye-route-bubble__glyph--${kind}`}
+            src={kind === 'location' ? locationPinUrl : flagPennantUrl}
+            alt=""
+            width={22}
+            height={22}
+            draggable={false}
+        />
+    );
+}
+
+function RouteEndpointBubble({
+    kind,
+    targetX,
+    targetY,
+}: {
+    kind: 'location' | 'destination';
+    targetX: number;
+    targetY: number;
+}) {
+    return (
+        <BirdEyeRouteBubble className="bird-eye-route-bubble" targetX={targetX} targetY={targetY}>
+            <RouteBubbleGlyph kind={kind} />
+            <span
+                className={`bird-eye-route-bubble__pointer bird-eye-route-bubble__pointer--${kind}`}
+                aria-hidden
+            />
+            {kind === 'location' ? (
+                <span className="bird-eye-route-bubble__ground" aria-hidden>
+                    <span className="bird-eye-route-bubble__ground-dot" />
+                </span>
+            ) : null}
+        </BirdEyeRouteBubble>
+    );
+}
 
 const VIDEO_ID = 'remote-video';
 
@@ -167,6 +205,8 @@ const BirdEyeRouteOverlay: React.FC = () => {
     const showRouteBubbles = layout.showBubbles && layout.first && layout.last;
     const showPinOnly = layout.pinOnly && layout.pinMapped;
     const ariaHidden = !showRouteBubbles && !showPinOnly;
+    const startKind = swapped ? 'destination' : 'location';
+    const endKind = swapped ? 'location' : 'destination';
 
     return (
         <div ref={rootRef} className="bird-eye-route-overlay" aria-hidden={ariaHidden}>
@@ -188,37 +228,8 @@ const BirdEyeRouteOverlay: React.FC = () => {
             </svg>
             {showRouteBubbles ? (
                 <>
-                    <BirdEyeRouteBubble
-                        className="bird-eye-route-bubble bird-eye-route-bubble--start"
-                        targetX={layout.first!.x}
-                        targetY={layout.first!.y}
-                    >
-                        <img
-                            src={swapped ? flagPennantUrl : mapPinUrl}
-                            alt=""
-                            width={22}
-                            height={22}
-                            draggable={false}
-                        />
-                        <span className="bird-eye-route-bubble__pointer" aria-hidden />
-                        <span className="bird-eye-route-bubble__ground" aria-hidden>
-                            <span className="bird-eye-route-bubble__ground-dot" />
-                        </span>
-                    </BirdEyeRouteBubble>
-                    <BirdEyeRouteBubble
-                        className="bird-eye-route-bubble bird-eye-route-bubble--destination"
-                        targetX={layout.last!.x}
-                        targetY={layout.last!.y}
-                    >
-                        <img
-                            src={swapped ? mapPinUrl : flagPennantUrl}
-                            alt=""
-                            width={22}
-                            height={22}
-                            draggable={false}
-                        />
-                        <span className="bird-eye-route-bubble__pointer" aria-hidden />
-                    </BirdEyeRouteBubble>
+                    <RouteEndpointBubble kind={startKind} targetX={layout.first!.x} targetY={layout.first!.y} />
+                    <RouteEndpointBubble kind={endKind} targetX={layout.last!.x} targetY={layout.last!.y} />
                 </>
             ) : null}
             {showPinOnly ? (
@@ -227,18 +238,22 @@ const BirdEyeRouteOverlay: React.FC = () => {
                 // player marker continues to show via the userLocation
                 // projectable (InteractionBoxesOverlay).
                 <BirdEyeRouteBubble
-                    className="bird-eye-route-bubble bird-eye-route-bubble--destination"
+                    className="bird-eye-route-bubble"
                     targetX={layout.pinMapped!.x}
                     targetY={layout.pinMapped!.y}
                 >
                     <img
+                        className="bird-eye-route-bubble__glyph bird-eye-route-bubble__glyph--destination"
                         src={flagPennantUrl}
                         alt=""
                         width={22}
                         height={22}
                         draggable={false}
                     />
-                    <span className="bird-eye-route-bubble__pointer" aria-hidden />
+                    <span
+                        className="bird-eye-route-bubble__pointer bird-eye-route-bubble__pointer--destination"
+                        aria-hidden
+                    />
                 </BirdEyeRouteBubble>
             ) : null}
         </div>

@@ -1,4 +1,5 @@
 @import '../../cu/controls/CuPanelH1Title.css';
+@import './GetDirectionsButton.css';
 
 /* Find closest toilets — Figma-style full-screen panel */
 
@@ -732,10 +733,10 @@ img.cu-restroom-widget__filter-type-icon {
     object-fit: contain;
 }
 
-/* Primary: lime label + signpost icon (design) — Text CTA small */
-.cu-restroom-widget__btn--go {
-    background: #351a84;
-    color: var(--Lemon, #dcff7d);
+/* Primary: off-white label + directions icon — Text CTA small */
+.cu-restroom-widget__btn.cu-restroom-widget__btn--go {
+    background: var(--Dark-Purple, #351a84);
+    color: var(--Off-white, #f6f6f6);
     font-family: Lexend, system-ui, sans-serif;
     font-size: 15px;
     font-style: normal;
@@ -743,6 +744,11 @@ img.cu-restroom-widget__filter-type-icon {
     line-height: 110%;
     text-align: right;
     box-shadow: 0 2px 10px rgba(53, 26, 132, 0.38);
+}
+
+.cu-restroom-widget__btn--go .cu-get-directions-btn__icon.nav-icon,
+.cu-restroom-widget__btn--go .cu-get-directions-btn__icon.cu-settings-fa-icon {
+    color: var(--Lemon, #dcff7d);
 }
 
 .cu-restroom-widget__btn--go:hover {

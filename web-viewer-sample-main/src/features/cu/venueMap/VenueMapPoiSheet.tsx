@@ -6,7 +6,7 @@ import PoiMetadataRows from '../widgets/PoiMetadataRows';
 import { useControl, useEnvironment, useNavigation } from '../../streaming/contexts';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import { resolvePoiLocalizedTitle } from '../../streaming/utils/poiLocalizedTitle';
-import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
+import { GetDirectionsButtonIcon } from '../../streaming/widgets/NavigationIcons';
 import type { VenueMapMarker } from './venueMapTypes';
 import {
     onVenueMapSheetCloseBirdEye,
@@ -131,13 +131,7 @@ const VenueMapPoiSheet: React.FC<VenueMapPoiSheetProps> = ({ marker, onClose, on
                         className="cu-restroom-widget__btn cu-restroom-widget__btn--go"
                         onClick={handleGetDirections}
                     >
-                        <img
-                            src={sheetSignpostUrl}
-                            alt=""
-                            className="cu-restroom-widget__btn-lead-icon"
-                            width={20}
-                            height={20}
-                        />
+                        <GetDirectionsButtonIcon aria-hidden />
                         {t('search.toiletGetDirections')}
                     </button>
                     {marker.primPath ? (

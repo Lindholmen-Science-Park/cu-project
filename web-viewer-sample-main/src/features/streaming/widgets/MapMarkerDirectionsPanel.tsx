@@ -6,12 +6,14 @@ import { sendMessage } from '../messaging';
 import { beginViewTransition, subscribeViewTransitionKitReady } from '../viewTransition';
 import arrowLeftUrl from '@icons/navigation/arrow-left.svg';
 import closeUrl from '@icons/navigation/close.svg';
-import personWalkUrl from '@icons/navigation/person-walk.svg';
-import wheelchairUrl from '@icons/navigation/wheelchair.svg';
-import userLocationUrl from '@icons/map-markers/MapPinSimpleArea.svg';
-import flagPennantUrl from '@icons/navigation/flag-pennant.svg';
-import swapVertUrl from '@icons/navigation/swap-vert.svg';
-import navigationUrl from '@icons/navigation/navigation.svg';
+import {
+    NavigationDestinationIcon,
+    NavigationInverseIcon,
+    NavigationLocationPinIcon,
+    NavigationPersonWalkIcon,
+    NavigationStartIcon,
+    NavigationWheelchairIcon,
+} from './NavigationIcons';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { useSheetDismissSwipe } from '../hooks/useSheetDismissSwipe';
 import '../hooks/sheetDismissSwipe.css';
@@ -390,8 +392,8 @@ const MapMarkerDirectionsPanel: React.FC = () => {
     const endText = destinationLabel;
     const topLabel = swapped ? endText : startText;
     const bottomLabel = swapped ? startText : endText;
-    const topIcon = swapped ? flagPennantUrl : userLocationUrl;
-    const bottomIcon = swapped ? userLocationUrl : flagPennantUrl;
+    const topIcon = swapped ? 'destination' : 'location';
+    const bottomIcon = swapped ? 'location' : 'destination';
 
     return (
         <div
@@ -439,7 +441,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                                 className={`map-marker-directions__tab${travelMode === 'foot' ? ' map-marker-directions__tab--active' : ''}`}
                                 onClick={() => setTravelMode('foot')}
                             >
-                                <img src={personWalkUrl} alt="" width={20} height={20} draggable={false} />
+                                <NavigationPersonWalkIcon aria-hidden />
                                 <span>{t('search.directionsByFoot')}</span>
                             </button>
                             <button
@@ -447,7 +449,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                                 className={`map-marker-directions__tab${travelMode === 'wheelchair' ? ' map-marker-directions__tab--active' : ''}`}
                                 onClick={() => setTravelMode('wheelchair')}
                             >
-                                <img src={wheelchairUrl} alt="" width={20} height={20} draggable={false} />
+                                <NavigationWheelchairIcon aria-hidden />
                                 <span>{t('search.directionsWheelchair')}</span>
                             </button>
                         </div>
@@ -455,28 +457,46 @@ const MapMarkerDirectionsPanel: React.FC = () => {
 
                     <div className="map-marker-directions__route-block">
                         <div className="map-marker-directions__route-col" aria-hidden>
-                            <img
-                                className="map-marker-directions__route-icon"
-                                src={topIcon}
-                                alt=""
-                                width={22}
-                                height={22}
-                                draggable={false}
-                            />
+                            {topIcon === 'destination' ? (
+                                <NavigationDestinationIcon
+                                    className="map-marker-directions__route-icon"
+                                    width={24}
+                                    height={24}
+                                    fit="fill"
+                                    aria-hidden
+                                />
+                            ) : (
+                                <NavigationLocationPinIcon
+                                    className="map-marker-directions__route-icon map-marker-directions__route-icon--location"
+                                    width={24}
+                                    height={24}
+                                    fit="fill"
+                                    aria-hidden
+                                />
+                            )}
                             <div className="map-marker-directions__route-dots">
                                 <span className="map-marker-directions__route-dot" />
                                 <span className="map-marker-directions__route-dot" />
                                 <span className="map-marker-directions__route-dot" />
                                 <span className="map-marker-directions__route-dot" />
                             </div>
-                            <img
-                                className="map-marker-directions__route-icon"
-                                src={bottomIcon}
-                                alt=""
-                                width={22}
-                                height={22}
-                                draggable={false}
-                            />
+                            {bottomIcon === 'destination' ? (
+                                <NavigationDestinationIcon
+                                    className="map-marker-directions__route-icon"
+                                    width={24}
+                                    height={24}
+                                    fit="fill"
+                                    aria-hidden
+                                />
+                            ) : (
+                                <NavigationLocationPinIcon
+                                    className="map-marker-directions__route-icon map-marker-directions__route-icon--location"
+                                    width={24}
+                                    height={24}
+                                    fit="fill"
+                                    aria-hidden
+                                />
+                            )}
                         </div>
                         <div className="map-marker-directions__route-inputs">
                             <div className="map-marker-directions__route-inputs-inner">
@@ -495,11 +515,9 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                             aria-label={t('search.directionsSwapStartEnd')}
                             disabled={!canSwap}
                         >
-                            <img
-                                src={swapVertUrl}
-                                alt=""
+                            <NavigationInverseIcon
                                 className="map-marker-directions__swap-icon"
-                                draggable={false}
+                                aria-hidden
                             />
                         </button>
                     </div>
@@ -509,7 +527,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                     ) : null}
 
                     <button type="button" className="map-marker-directions__start-btn" onClick={onStartNavigation}>
-                        <img src={navigationUrl} alt="" width={22} height={22} draggable={false} />
+                        <NavigationStartIcon className="map-marker-directions__start-btn-icon" aria-hidden />
                         <span className="map-marker-directions__start-btn-label">{t('search.directionsStartNavigation')}</span>
                     </button>
                 </div>

@@ -7,7 +7,7 @@ import demoCloseXUrl from '@icons/quiet-zone/X.svg';
 import demoBellSlashUrl from '@icons/quiet-zone/BellSlash.svg';
 import demoMapPinUrl from '@icons/quiet-zone/MapPinSimpleArea.svg';
 import demoClockUrl from '@icons/quiet-zone/Clock.svg';
-import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
+import { GetDirectionsButtonIcon } from './NavigationIcons';
 import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
 import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
 import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
@@ -357,15 +357,7 @@ const QuietZoneWidget: React.FC = () => {
                                     }
                                 }}
                             >
-                                {!isMoving && (
-                                    <img
-                                        src={sheetSignpostUrl}
-                                        alt=""
-                                        className="cu-quiet-widget__btn-lead-icon"
-                                        width={20}
-                                        height={20}
-                                    />
-                                )}
+                                {!isMoving && <GetDirectionsButtonIcon aria-hidden />}
                                 {isMoving ? t('common.stop') : t('search.toiletGetDirections')}
                             </button>
                             {activePrimPath ? (

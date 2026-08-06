@@ -1,7 +1,7 @@
 import React, { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BookmarkEditIcon, BookmarkLocationPinIcon } from './BookmarkIcons';
-import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
+import { GetDirectionsButtonIcon } from '../../streaming/widgets/NavigationIcons';
 import PoiSheetHeaderActions from './PoiSheetHeaderActions';
 import { useControl, useEnvironment, useNavigation } from '../../streaming/contexts';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
@@ -111,13 +111,7 @@ const BookmarkDetailSheet: React.FC<BookmarkDetailSheetProps> = ({
                         disabled={!canNavigate}
                         onClick={handleGetDirections}
                     >
-                        <img
-                            src={sheetSignpostUrl}
-                            alt=""
-                            className="cu-restroom-widget__btn-lead-icon"
-                            width={20}
-                            height={20}
-                        />
+                        <GetDirectionsButtonIcon aria-hidden />
                         {t('bookmarks.getDirections')}
                     </button>
                     {canNavigate ? (
