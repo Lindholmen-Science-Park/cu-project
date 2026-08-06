@@ -54,11 +54,11 @@
 .mic-button__icon {
     display: block;
     flex-shrink: 0;
-    width: 20px;
-    height: 20px;
-    object-fit: contain;
+    width: 24px;
+    height: 24px;
     pointer-events: none;
     user-select: none;
+    color: inherit;
 }
 
 .mic-button[aria-pressed='true'] {
