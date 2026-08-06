@@ -1,9 +1,14 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import bookmarkFlagUrl from '@icons/bookmarks/bookmark_flag.svg';
-import closeXUrl from '@icons/restrooms/close-x.svg';
+import { PanelCloseIcon } from '../controls/settings-icons/SettingsIcons';
+import { BookmarkRibbonIcon } from './BookmarkIcons';
 import type { BookmarkSaveInput } from './bookmarkTypes';
+import {
+    bookmarkSaveInputsMatch,
+    hasBookmarkForSaveInput,
+} from './bookmarkStorage';
 import { useBookmarkSave } from './BookmarkSaveContext';
+import { useBookmarks } from './useBookmarks';
 import './PoiSheetHeaderActions.css';
 
 export interface PoiSheetHeaderActionsProps {
@@ -20,7 +25,18 @@ const PoiSheetHeaderActions: React.FC<PoiSheetHeaderActionsProps> = ({
     closeAriaLabel,
 }) => {
     const { t } = useTranslation();
-    const { openSave } = useBookmarkSave();
+    const bookmarks = useBookmarks();
+    const { openSave, saveModalOpen, pendingSaveInput } = useBookmarkSave();
+
+    const isBookmarkSelected = useMemo(() => {
+        if (!bookmarkInput) return false;
+        if (hasBookmarkForSaveInput(bookmarks, bookmarkInput)) return true;
+        return (
+            saveModalOpen &&
+            pendingSaveInput != null &&
+            bookmarkSaveInputsMatch(pendingSaveInput, bookmarkInput)
+        );
+    }, [bookmarkInput, bookmarks, pendingSaveInput, saveModalOpen]);
 
     const handleBookmark = useCallback(() => {
         if (bookmarkInput) openSave(bookmarkInput);
@@ -31,16 +47,21 @@ const PoiSheetHeaderActions: React.FC<PoiSheetHeaderActionsProps> = ({
             {showBookmark && bookmarkInput ? (
             <button
                 type="button"
-                className="poi-sheet-header-actions__bookmark"
+                className={
+                    isBookmarkSelected
+                        ? 'poi-sheet-header-actions__bookmark poi-sheet-header-actions__bookmark--selected'
+                        : 'poi-sheet-header-actions__bookmark'
+                }
                 onClick={handleBookmark}
                 aria-label={t('bookmarks.bookmarkAria')}
+                aria-pressed={isBookmarkSelected}
             >
-                <img
-                    src={bookmarkFlagUrl}
-                    alt=""
+                <BookmarkRibbonIcon
                     className="poi-sheet-header-actions__bookmark-icon"
+                    fit="contain"
                     width={20}
                     height={20}
+                    aria-hidden
                 />
             </button>
             ) : null}
@@ -50,13 +71,7 @@ const PoiSheetHeaderActions: React.FC<PoiSheetHeaderActionsProps> = ({
                 onClick={onClose}
                 aria-label={closeAriaLabel ?? t('common.close')}
             >
-                <img
-                    src={closeXUrl}
-                    alt=""
-                    className="poi-sheet-header-actions__close-img"
-                    width={23}
-                    height={23}
-                />
+                <PanelCloseIcon className="poi-sheet-header-actions__close-icon" aria-hidden />
             </button>
         </div>
     );

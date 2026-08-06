@@ -25,12 +25,14 @@ These are **already wired once** and used in multiple places:
 
 | Component | Asset(s) | Used in |
 |-----------|----------|---------|
-| `PanelCloseIcon` | `cross.svg` | Settings header close, Export share modal close, other panels via `PanelCloseButton` |
+| `PanelCloseIcon` | `cross.svg` | Settings header close, Export share modal close, bookmark save/edit modals, POI sheet header, other panels via `PanelCloseButton` |
 | `SettingsLangCaretIcon` | `caret_down.svg` / `caret_up.svg` | Language dropdown, **Export expiry dropdown** (same caret) |
 | `SettingsGlobeIcon` | `globe_language.svg` | Language dropdown (General) |
 | `SettingsSliderEndIcons` + `SettingsIconAssets.track254` | `camera_height_*.svg`, `sun-horizon.svg`, `moon-stars.svg`, `track-254.svg` | **Settings → 3D World** sliders **and** People panel (quick settings) |
 | `SettingsThemeMoonIcon` / `SettingsThemeCloudSunIcon` | `theme_moon.svg`, `theme_sun.svg` | General theme switch only |
 | `ExportShareTitleIcon` vs footer `<img>` | `export_glyph.svg` (purple) vs `export_icon.svg` (lemon CTA) | Modal title vs General/Export footer button — **two different assets** |
+| `SettingsDeleteChatIcon` | `icon_trashcan.svg` | General AI chat delete **and** Bookmarks edit modal “Delete bookmark” — **do not** add `bookmark_bin.svg` |
+| Export footer `<img>` (lemon) | `export_icon.svg` | General settings footer **and** Bookmarks panel “Export bookmarks” — **do not** duplicate under `icons/bookmarks/` |
 
 ---
 
@@ -74,13 +76,32 @@ These are **already wired once** and used in multiple places:
 | Slider track decoration | `track-254.svg` | background image | |
 | Crowd / display toggle | `SettingsTrackSwitch` | pill CSS | No icon glyph |
 
+### Bookmarks panel (`--view bookmarks`)
+
+Wiring: `features/cu/bookmarks/BookmarkIcons.tsx` — same `CuSvgFromRaw` + **24×24** container as settings (`SETTINGS_ICON_CONTAINER_PX`).
+
+| UI element | Asset / component | Container | Notes |
+|------------|-------------------|-----------|-------|
+| Panel menu title (main menu) | `main_menu/Bookmarks.svg` | `<img>` | Main-menu glyph, not bookmark ribbon |
+| Card ribbon | `bookmark_card_ribbon.svg` → `BookmarkCardRibbonIcon` | **18×24** | Cropped artboard |
+| Save modal title, POI bookmark CTA, saved toast | `bookmark.svg` → `BookmarkRibbonIcon` | 24×24 | `fit="contain"` |
+| Reorder pill/banner | `reorder.svg` → `BookmarkReorderIcon` | 20×20 in pill | Double-arrow glyph |
+| Reorder drag handle on cards | `drag_handle.svg` → `BookmarkDragHandleIcon` | 24×24 | Six-dot handle |
+| Location line | `location_pin.svg` → `BookmarkLocationPinIcon` | 16×16 on cards/sheet | |
+| Edit modal/sheet title, detail edit btn | `edit.svg` → `BookmarkEditIcon` | 24×24 | |
+| Save / save-changes CTA checkmark | `check_mark.svg` → `BookmarkCheckmarkIcon` | 24×24 | Lemon via CSS on icon; label off-white |
+| Reorder arrow circles | `arrow_left.svg`, `arrow_right.svg` | **16×16** | |
+| Get directions (detail sheet) | `restrooms/sheet-signpost.svg` | `<img>` 20×20 | Shared restroom POI sheet asset |
+| Export bookmarks footer | `settings/export_icon.svg` | `<img>` | **Shared** — see table above |
+| Delete bookmark | `SettingsDeleteChatIcon` | 24×24 | **Shared** — see table above |
+| Close (modals, POI sheet) | `PanelCloseIcon` | 24×24 | **Shared** — see table above |
+
 ---
 
 ## Not yet audited (settings-adjacent / next passes)
 
 | Area | Harness view | Icon sources today | Notes |
 |------|--------------|-------------------|-------|
-| **Bookmarks panel** | `bookmarks` | `icons/bookmarks/`, `icons/main_menu/`, `icons/restrooms/close-x.svg` | Export-from-bookmarks reuses **Export share modal** icons (already done) |
 | **Controls / quick menu** | `controls-menu` | `icons/main_menu/`, `icons/search-bar/` | Settings entry uses main-menu Settings icon — separate from `gear_icon` |
 | **People / quick 3D panel** | `people-panel` | Shares time/camera sliders with Settings 3D World; **weather/season** via `WeatherIcons.tsx` → `icons/weather-season/` | Re-check after any world3d slider icon change |
 | **Venue map panel** | `venue-map` | TBD | Not started |
@@ -112,6 +133,23 @@ These are **already wired once** and used in multiple places:
 | `volume_mute.svg`, `volume_on.svg` | Done — env volume slider |
 | `event_calendar_icon.svg` | **Present on disk; UI still uses inline calendar component** |
 
+### File inventory (`icons/bookmarks/`)
+
+Bookmark-only assets — **do not re-export settings glyphs here**.
+
+| File | Status |
+|------|--------|
+| `bookmark.svg` | Done — ribbon (save modal, POI CTA, toast) |
+| `bookmark_card_ribbon.svg` | Done — card thumbnail ribbon |
+| `reorder.svg` | Done — reorder pill/banner |
+| `drag_handle.svg` | Done — reorder mode card handle |
+| `location_pin.svg` | Done — location line |
+| `edit.svg` | Done — edit modal/sheet |
+| `check_mark.svg` | Done — save CTAs |
+| `arrow_left.svg`, `arrow_right.svg` | Done — reorder arrows (16×16 artboard) |
+
+**Removed staging duplicates (2026-08-06):** `bookmark_bin.svg`, `bookmark_export.svg`, `bookmark_edit.svg`, `bookmark_checkmark.svg`, `bookmark_reorder.svg`, `bookmark_flag.svg`, `bookmark_flag_round.svg` — never wired; bin/export/edit/trash reuse `icons/settings/`; check/reorder/drag use canonical files above.
+
 ---
 
 ## Legacy / cleanup candidates (not blocking)
@@ -120,6 +158,7 @@ These are **already wired once** and used in multiple places:
 |------|------|
 | `features/cu/world3d-settings/CameraHeightIconLow.tsx`, `CameraHeightIconHigh.tsx` | Old inline camera icons — **unused**; sliders use `camera_height_*.svg` |
 | `icons/new_export_icons/` | Staging folder — **removed** |
+| `icons/bookmarks/bookmark_*.svg` (prefixed staging exports) | **Removed 2026-08-06** — duplicates of settings or canonical `icons/bookmarks/` files |
 
 ---
 
@@ -136,4 +175,4 @@ EXPORT_CHECKBOX_ICON_CONTAINER_PX = 32
 
 ---
 
-*Last updated: 2026-08-05 — General + Export share + 3D World settings icon pass (font size slider final).*
+*Last updated: 2026-08-06 — Bookmarks icon pass + removed duplicate staging SVGs; shared bin/export/close documented.*

@@ -20,6 +20,7 @@ const SAVED_TOAST_MS = 3500;
 
 export interface BookmarkSaveContextValue {
     saveModalOpen: boolean;
+    pendingSaveInput: BookmarkSaveInput | null;
     savedToastVisible: boolean;
     saveInProgress: boolean;
     saveError: string | null;
@@ -44,6 +45,7 @@ export function useBookmarkSave(): BookmarkSaveContextValue {
 export const BookmarkSaveProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const { t } = useTranslation();
     const [saveModalOpen, setSaveModalOpen] = useState(false);
+    const [pendingSaveInput, setPendingSaveInput] = useState<BookmarkSaveInput | null>(null);
     const [savedToastVisible, setSavedToastVisible] = useState(false);
     const [saveInProgress, setSaveInProgress] = useState(false);
     const [draftName, setDraftName] = useState('');
@@ -77,10 +79,12 @@ export const BookmarkSaveProvider: React.FC<{ children: React.ReactNode }> = ({ 
         setSaveModalOpen(false);
         setSaveError(null);
         pendingInputRef.current = null;
+        setPendingSaveInput(null);
     }, [saveInProgress]);
 
     const openSave = useCallback((input: BookmarkSaveInput) => {
         pendingInputRef.current = input;
+        setPendingSaveInput(input);
         setDraftName(input.defaultName.trim() || '');
         setSaveError(null);
         setSaveModalOpen(true);
@@ -146,6 +150,7 @@ export const BookmarkSaveProvider: React.FC<{ children: React.ReactNode }> = ({ 
     const value = useMemo(
         (): BookmarkSaveContextValue => ({
             saveModalOpen,
+            pendingSaveInput,
             savedToastVisible,
             saveInProgress,
             saveError,
@@ -161,6 +166,7 @@ export const BookmarkSaveProvider: React.FC<{ children: React.ReactNode }> = ({ 
         }),
         [
             saveModalOpen,
+            pendingSaveInput,
             savedToastVisible,
             saveInProgress,
             saveError,

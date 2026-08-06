@@ -47,6 +47,12 @@
     box-sizing: border-box;
 }
 
+.bkm-edit-delete .cu-settings-delete-chat-btn-icon {
+    width: 24px;
+    height: 24px;
+    color: inherit;
+}
+
 .bkm-edit-delete:focus-visible {
     outline: 4px auto -webkit-focus-ring-color;
     outline-offset: 2px;

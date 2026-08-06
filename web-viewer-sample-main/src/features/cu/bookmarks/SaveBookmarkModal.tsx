@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import bookmarkFlagUrl from '@icons/bookmarks/bookmark_flag.svg';
-import bookmarkCheckmarkUrl from '@icons/bookmarks/bookmark_checkmark.svg';
 import PanelCloseButton from '../controls/PanelCloseButton';
+import { BookmarkCheckmarkIcon, BookmarkRibbonIcon } from './BookmarkIcons';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import { useCuModalBackgroundInert } from '../hooks/useCuModalBackgroundInert';
 import { useBookmarkSave } from './BookmarkSaveContext';
@@ -73,13 +72,7 @@ const SaveBookmarkModal: React.FC = () => {
             >
                 <header className="bkm-save-panel__header">
                     <div className="bkm-save-panel__title-row">
-                        <img
-                            src={bookmarkFlagUrl}
-                            alt=""
-                            className="bkm-save-panel__title-icon"
-                            width={24}
-                            height={24}
-                        />
+                        <BookmarkRibbonIcon className="bkm-save-panel__title-icon" fit="contain" aria-hidden />
                         <h2 id="bkm-save-title" className="bkm-save-panel__title">
                             {t('bookmarks.saveTitle')}
                         </h2>
@@ -119,13 +112,7 @@ const SaveBookmarkModal: React.FC = () => {
                         ) : null}
                     </div>
                     <button type="submit" className="bkm-save-panel__save" disabled={saveInProgress}>
-                        <img
-                            src={bookmarkCheckmarkUrl}
-                            alt=""
-                            className="bkm-save-panel__save-icon"
-                            width={22}
-                            height={22}
-                        />
+                        <BookmarkCheckmarkIcon className="bkm-save-panel__save-icon" aria-hidden />
                         {t('bookmarks.saveAction')}
                     </button>
                 </form>

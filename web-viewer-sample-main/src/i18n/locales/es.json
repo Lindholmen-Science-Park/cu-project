@@ -728,6 +728,9 @@
     "renameRequired": "Introduce un nombre para el marcador.",
     "saveChanges": "Guardar cambios",
     "deleteBookmark": "Eliminar marcador",
+    "deleteConfirmTitle": "¿Seguro que quieres eliminar este marcador?",
+    "deleteConfirmYes": "Sí, eliminar",
+    "deleteConfirmCancel": "Cancelar",
     "exportLabel": "Exportar marcadores",
     "export": {
       "title": "Exportar marcadores",
