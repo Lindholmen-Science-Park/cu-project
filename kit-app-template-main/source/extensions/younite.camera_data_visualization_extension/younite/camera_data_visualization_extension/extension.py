@@ -2,7 +2,7 @@
 Camera Data Visualization Extension.
 
 Listens to cameraDataVisualizationRequest (bridged by younite.messaging_core_extension).
-Payload: { action: "start" | "stop", mode: "heatmap" | "tracker" | "density_cloud", playback?: "loop"|"timeline", ... }
+Payload: { action: "start" | "stop", mode: "heatmap" | "tracker" | "density_cloud" | "map_overlay", playback?: "loop"|"timeline", ... }
 
 Heatmap, density cloud, and sphere tracker can be toggled independently except heatmap
 and density cloud are mutually exclusive (same footprint overlay).
@@ -27,6 +27,7 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
         self._heatmap_active = False
         self._density_cloud_active = False
         self._tracker_active = False
+        self._map_overlay_active = False
         self._footprint = None
         self._detection_map = None
         self._data_path: Optional[Path] = None
@@ -51,7 +52,7 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 action = (payload.get("action") or "").strip().lower()
                 mode = (payload.get("mode") or "").strip().lower()
-                if not mode or mode not in ("heatmap", "tracker", "density_cloud"):
+                if not mode or mode not in ("heatmap", "tracker", "density_cloud", "map_overlay"):
                     return
                 if action == "start":
                     playback = (payload.get("playback") or "loop").strip().lower()
@@ -102,6 +103,8 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
                 self._stop_mode("density_cloud")
             if self._tracker_active:
                 self._stop_mode("tracker")
+            if self._map_overlay_active:
+                self._stop_mode("map_overlay")
         except Exception:
             pass
         if getattr(self, "_subs", None) is not None:
@@ -109,6 +112,7 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
         self._heatmap_active = False
         self._density_cloud_active = False
         self._tracker_active = False
+        self._map_overlay_active = False
         self._footprint = None
         self._detection_map = None
 
@@ -358,6 +362,22 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
                 print(f"[camera_data_viz] Sphere tracker started for {TARGET_CAMERA_ID}")
                 dispatch_to_events2("cameraDataVisualizationTrackerStatus", {"active": True})
 
+            elif mode == "map_overlay":
+                if self._map_overlay_active:
+                    from .map_overlay_runner import stop_map_overlay
+                    stop_map_overlay()
+                    self._map_overlay_active = False
+
+                from .map_overlay_runner import main as map_overlay_main
+                map_overlay_main(
+                    camera_id=TARGET_CAMERA_ID,
+                    data_source=None,
+                    default_data_path=default_json,
+                    footprint=footprint,
+                    detection_map=detection_map,
+                )
+                self._map_overlay_active = True
+
         except Exception as e:
             print(f"[camera_data_viz] Failed to start {mode}: {e}")
             import traceback
@@ -393,6 +413,13 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
                 self._tracker_active = False
                 print("[camera_data_viz] Sphere tracker stopped")
                 dispatch_to_events2("cameraDataVisualizationTrackerStatus", {"active": False})
+
+            elif mode == "map_overlay":
+                if not self._map_overlay_active:
+                    return
+                from .map_overlay_runner import stop_map_overlay
+                stop_map_overlay()
+                self._map_overlay_active = False
 
         except Exception as e:
             print(f"[camera_data_viz] Failed to stop {mode}: {e}")

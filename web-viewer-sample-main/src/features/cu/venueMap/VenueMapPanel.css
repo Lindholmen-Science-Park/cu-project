@@ -131,10 +131,15 @@
 
 .vm-panel-status {
     margin: 12px 0 0;
+    min-height: calc(14px * 1.4);
     text-align: center;
     font-size: 14px;
     font-weight: 500;
     color: rgba(53, 26, 132, 0.75);
+}
+
+.vm-panel-status--hidden {
+    visibility: hidden;
 }
 
 .vm-panel-map-img {
@@ -261,6 +266,11 @@
 .vm-panel-action-btn[aria-disabled='true'] {
     cursor: not-allowed;
     opacity: 0.72;
+}
+
+.vm-panel-action-btn--active {
+    background: #d8cfff;
+    border-color: rgba(53, 26, 132, 0.35);
 }
 
 .vm-panel-live {

@@ -69,6 +69,7 @@ class MessagingCoreExtension(omni.ext.IExt):
             "cameraDataVisualizationHeatmapTimeline",
             "cameraDataVisualizationDensityCloudStatus",
             "cameraDataVisualizationTrackerStatus",
+            "cameraDataVisualizationMapOverlay",
             # Camera data calc (navmesh integration)
             "cameraDataCalcStatus",
             # Crowd toggle status (drives traffic + seated crowd visibility)

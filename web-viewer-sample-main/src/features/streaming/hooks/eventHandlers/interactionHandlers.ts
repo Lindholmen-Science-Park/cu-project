@@ -3,6 +3,7 @@ import type { InteractionPointDef, InteractionBehavior } from '../../types';
 import type { EventStateSetters } from './types';
 import { showTriggerNotification } from './helpers';
 import { dispatchVenueMapMarkers } from '../../../cu/venueMap/venueMapEventBus';
+import { dispatchVenueMapSensory, parseKitMapOverlayPayload } from '../../../cu/venueMap/sensory';
 import {
     dispatchNavTourLookAdvance,
     dispatchNavTourPickProbe,
@@ -234,6 +235,14 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
                 originXz: p.originXz,
                 error: typeof p.error === 'string' ? p.error : undefined,
             });
+        } catch {}
+        return;
+    }
+
+    if (event.event_type === 'cameraDataVisualizationMapOverlay') {
+        try {
+            const state = parseKitMapOverlayPayload(event.payload);
+            if (state) dispatchVenueMapSensory(state);
         } catch {}
         return;
     }
