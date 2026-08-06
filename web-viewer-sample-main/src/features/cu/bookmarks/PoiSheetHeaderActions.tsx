@@ -58,6 +58,7 @@ const PoiSheetHeaderActions: React.FC<PoiSheetHeaderActionsProps> = ({
             >
                 <BookmarkRibbonIcon
                     className="poi-sheet-header-actions__bookmark-icon"
+                    fit="contain"
                     width={20}
                     height={20}
                     aria-hidden

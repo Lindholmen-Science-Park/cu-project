@@ -74,7 +74,7 @@ const BookmarkSavedToast: React.FC = () => {
             style={style}
         >
             <div className="bkm-saved-toast__row">
-                <BookmarkRibbonIcon className="bkm-saved-toast__icon" aria-hidden />
+                <BookmarkRibbonIcon className="bkm-saved-toast__icon" fit="contain" aria-hidden />
                 <p className="bkm-saved-toast__message">{t('bookmarks.savedTitle')}</p>
                 <button
                     type="button"

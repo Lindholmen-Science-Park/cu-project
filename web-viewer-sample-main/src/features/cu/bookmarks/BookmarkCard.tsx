@@ -1,9 +1,9 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+    BookmarkCardRibbonIcon,
     BookmarkDragHandleIcon,
     BookmarkLocationPinIcon,
-    BookmarkRibbonIcon,
 } from './BookmarkIcons';
 import type { BookmarkEntry } from './bookmarkTypes';
 import type { ReorderInsertSide } from './reorderList';
@@ -46,7 +46,7 @@ export const BookmarkCardContent: React.FC<BookmarkCardContentProps> = ({
                 ) : (
                     <div className="bkm-card__thumb-placeholder" aria-hidden />
                 )}
-                <BookmarkRibbonIcon className="bkm-card__ribbon" aria-hidden />
+                <BookmarkCardRibbonIcon className="bkm-card__ribbon" aria-hidden />
                 {showReorderArrows && onMoveEarlier && onMoveLater ? (
                     <BookmarkReorderArrows
                         canMoveEarlier={canMoveEarlier}

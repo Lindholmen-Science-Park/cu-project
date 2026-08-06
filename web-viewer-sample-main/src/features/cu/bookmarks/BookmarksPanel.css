@@ -257,7 +257,7 @@
     border: none;
     border-radius: 999px;
     background: var(--Dark-Purple, #351A84);
-    color: #d4ff5c;
+    color: var(--Off-white, #F6F6F6);
     font-family: inherit;
     font-size: 17px;
     font-weight: 700;
@@ -395,45 +395,60 @@
 .bkm-card__ribbon {
     position: absolute;
     top: 0;
-    right: 0;
-    width: 24px;
+    right: 14px;
+    width: 18px;
     height: 24px;
     color: var(--Dark-Purple, #351a84);
     pointer-events: none;
+    align-items: flex-start;
+    justify-content: flex-end;
+    overflow: visible;
 }
 
 .bkm-card__reorder-arrows {
     position: absolute;
+    top: 95px;
     left: 0;
     right: 0;
-    bottom: 8px;
-    display: flex;
-    justify-content: center;
-    gap: 12px;
+    height: 32px;
     pointer-events: none;
 }
 
 .bkm-card__reorder-arrow {
+    position: absolute;
+    top: 0;
     pointer-events: auto;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: none;
-    border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    cursor: pointer;
-    box-sizing: border-box;
-}
-
-.bkm-card__reorder-arrow--prev {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 80px;
     background: #fff;
     color: var(--Dark-Purple, #351a84);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    cursor: pointer;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.bkm-card__reorder-arrow--prev {
+    left: 8px;
 }
 
 .bkm-card__reorder-arrow--next {
+    right: 8px;
+}
+
+.bkm-card__reorder-arrow .bkm-icon,
+.bkm-card__reorder-arrow .cu-settings-fa-icon {
+    color: inherit;
+}
+
+.bkm-card__reorder-arrow:hover:not(:disabled),
+.bkm-card__reorder-arrow:active:not(:disabled) {
     background: var(--Dark-Purple, #351a84);
     color: #fff;
 }

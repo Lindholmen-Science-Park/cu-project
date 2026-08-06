@@ -723,6 +723,9 @@
     "renameRequired": "Ange ett namn för bokmärket.",
     "saveChanges": "Spara ändringar",
     "deleteBookmark": "Ta bort bokmärke",
+    "deleteConfirmTitle": "Är du säker på att du vill ta bort det här bokmärket?",
+    "deleteConfirmYes": "Ja, ta bort",
+    "deleteConfirmCancel": "Avbryt",
     "exportLabel": "Exportera bokmärken",
     "export": {
       "title": "Exportera bokmärken",

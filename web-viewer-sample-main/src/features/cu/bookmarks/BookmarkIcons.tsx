@@ -1,6 +1,7 @@
-import React from 'react';
+/** Bookmark-only Figma glyphs — `icons/bookmarks/`. Shared close/export/delete reuse SettingsIcons (`PanelCloseIcon`, `export_icon.svg`, `SettingsDeleteChatIcon`). */
 import { CuSvgFromRaw, SETTINGS_ICON_CONTAINER_PX } from '../controls/settings-icons/SettingsIcons';
 import bookmarkIconRaw from '@icons/bookmarks/bookmark.svg?raw';
+import bookmarkCardRibbonIconRaw from '@icons/bookmarks/bookmark_card_ribbon.svg?raw';
 import dragHandleIconRaw from '@icons/bookmarks/drag_handle.svg?raw';
 import reorderIconRaw from '@icons/bookmarks/reorder.svg?raw';
 import locationPinIconRaw from '@icons/bookmarks/location_pin.svg?raw';
@@ -13,9 +14,14 @@ import arrowRightIconRaw from '@icons/bookmarks/arrow_right.svg?raw';
 export const BOOKMARK_ICON_CONTAINER_PX = SETTINGS_ICON_CONTAINER_PX;
 export const BOOKMARK_ARROW_ICON_PX = 16;
 
+/** Card thumbnail ribbon — glyph aspect ~14.4×19.25, not square. */
+export const BOOKMARK_CARD_RIBBON_WIDTH_PX = 18;
+export const BOOKMARK_CARD_RIBBON_HEIGHT_PX = 24;
+
 type BookmarkIconProps = {
     width?: number | string;
     height?: number | string;
+    fit?: 'fill' | 'contain';
 } & React.HTMLAttributes<HTMLSpanElement>;
 
 function bookmarkIcon(
@@ -25,6 +31,7 @@ function bookmarkIcon(
         className,
         width = BOOKMARK_ICON_CONTAINER_PX,
         height = BOOKMARK_ICON_CONTAINER_PX,
+        fit,
         ...rest
     }: BookmarkIconProps,
 ) {
@@ -34,6 +41,7 @@ function bookmarkIcon(
             className={className ? `${defaultClassName} ${className}` : defaultClassName}
             width={width}
             height={height}
+            fit={fit}
             {...rest}
         />
     );
@@ -41,7 +49,24 @@ function bookmarkIcon(
 
 /** Card ribbon, save modal title, POI bookmark CTA, saved toast. */
 export function BookmarkRibbonIcon(props: BookmarkIconProps) {
-    return bookmarkIcon(bookmarkIconRaw, 'bkm-icon bkm-icon--ribbon', props);
+    const { fit = 'contain', ...rest } = props;
+    return bookmarkIcon(bookmarkIconRaw, 'bkm-icon bkm-icon--ribbon', { fit, ...rest });
+}
+
+/** Card thumbnail ribbon — cropped artboard, natural ~18×24 aspect. */
+export function BookmarkCardRibbonIcon(props: BookmarkIconProps) {
+    const {
+        fit = 'contain',
+        width = BOOKMARK_CARD_RIBBON_WIDTH_PX,
+        height = BOOKMARK_CARD_RIBBON_HEIGHT_PX,
+        ...rest
+    } = props;
+    return bookmarkIcon(bookmarkCardRibbonIconRaw, 'bkm-icon bkm-icon--card-ribbon', {
+        fit,
+        width,
+        height,
+        ...rest,
+    });
 }
 
 /** Reorder bookmarks pill / banner action. */

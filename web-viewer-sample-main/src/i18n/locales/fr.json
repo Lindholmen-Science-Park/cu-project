@@ -723,6 +723,9 @@
     "renameRequired": "Saisissez un nom pour le favori.",
     "saveChanges": "Enregistrer les modifications",
     "deleteBookmark": "Supprimer le favori",
+    "deleteConfirmTitle": "Voulez-vous vraiment supprimer ce favori ?",
+    "deleteConfirmYes": "Oui, supprimer",
+    "deleteConfirmCancel": "Annuler",
     "exportLabel": "Exporter les favoris",
     "export": {
       "title": "Exporter les favoris",

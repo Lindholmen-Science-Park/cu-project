@@ -72,7 +72,7 @@ const SaveBookmarkModal: React.FC = () => {
             >
                 <header className="bkm-save-panel__header">
                     <div className="bkm-save-panel__title-row">
-                        <BookmarkRibbonIcon className="bkm-save-panel__title-icon" aria-hidden />
+                        <BookmarkRibbonIcon className="bkm-save-panel__title-icon" fit="contain" aria-hidden />
                         <h2 id="bkm-save-title" className="bkm-save-panel__title">
                             {t('bookmarks.saveTitle')}
                         </h2>

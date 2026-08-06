@@ -723,6 +723,9 @@
     "renameRequired": "Enter a name for your bookmark.",
     "saveChanges": "Save changes",
     "deleteBookmark": "Delete bookmark",
+    "deleteConfirmTitle": "Are you sure you want to delete this bookmark?",
+    "deleteConfirmYes": "Yes, delete",
+    "deleteConfirmCancel": "Cancel",
     "exportLabel": "Export bookmarks",
     "export": {
       "title": "Export bookmarks",
