@@ -8,6 +8,8 @@ import overviewIconRaw from '@icons/main/overview.svg?raw';
 import quickSettingsIconRaw from '@icons/main/quick_settings.svg?raw';
 import narrationOnIconRaw from '@icons/main/narration_on.svg?raw';
 import narrationOffIconRaw from '@icons/main/narration_off.svg?raw';
+import searchIconRaw from '@icons/main/search.svg?raw';
+import microphoneIconRaw from '@icons/main/microphone.svg?raw';
 
 /** Figma main/onboarding glyphs use a 24×24 artboard. */
 export const MAIN_VIEW_ICON_CONTAINER_PX = SETTINGS_ICON_CONTAINER_PX;
@@ -71,4 +73,14 @@ export function MainViewNarrationOffIcon(props: MainViewIconProps) {
 /** NPC / chat TTS — active playback state. */
 export function MainViewNarrationOnIcon(props: MainViewIconProps) {
     return mainViewIcon(narrationOnIconRaw, 'cu-main-view-narration-on-icon', props);
+}
+
+/** Controls menu search dock — magnifying glass (left of filter input). */
+export function MainViewSearchIcon(props: MainViewIconProps) {
+    return mainViewIcon(searchIconRaw, 'cu-main-view-search-icon', props);
+}
+
+/** Voice input — microphone (search dock + avatar chat). */
+export function MainViewMicrophoneIcon(props: MainViewIconProps) {
+    return mainViewIcon(microphoneIconRaw, 'cu-main-view-microphone-icon', props);
 }

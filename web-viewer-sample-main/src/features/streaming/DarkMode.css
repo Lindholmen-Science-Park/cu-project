@@ -180,12 +180,6 @@ body[data-theme='light'] .ibox-speech-bubble {
   border-color: var(--theme-border) !important;
 }
 
-.cu-controls-menu-search-mic.mic-button {
-  background: transparent !important;
-  color: var(--Dark-Purple, #351a84) !important;
-  border-color: var(--Dark-Purple, #351a84) !important;
-}
-
 .cu-seat-panel__field-label,
 .avatar-chat-header-title,
 .avatar-chat-header-subtitle {
@@ -1721,16 +1715,36 @@ body[data-theme='dark'] .cu-controls-search-chip--quiet {
 
 
 
-/* Dark mode only: voice-search mic lemon ring (shared MicButton) */
+/* Dark mode only: voice-search mic — match avatar-chat mic hover / pressed */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .cu-controls-menu-search-mic.mic-button {
-    border: 2px solid var(--Lemon, #dcff7d) !important;
+    border: 1px solid var(--Lemon, #dcff7d) !important;
     background: transparent !important;
+    box-shadow: none !important;
   }
 
   :root:not([data-theme='light']) .cu-controls-menu-search-mic.mic-button:hover {
-    background: var(--Lemon, #dcff7d) !important;
+    background: rgba(220, 255, 125, 0.14) !important;
     border-color: var(--Lemon, #dcff7d) !important;
+    box-shadow: none !important;
+    transform: none;
+  }
+
+  :root:not([data-theme='light']) .cu-controls-menu-search-mic.mic-button:active {
+    background: rgba(220, 255, 125, 0.22) !important;
+    box-shadow: none !important;
+  }
+
+  :root:not([data-theme='light']) .cu-controls-menu-search-mic.mic-button:focus-visible {
+    outline: 2px solid var(--Lemon, #dcff7d) !important;
+    outline-offset: 2px;
+  }
+
+  :root:not([data-theme='light']) .cu-controls-menu-search-mic.mic-button[aria-pressed='true'] {
+    background: var(--Lemon, #dcff7d) !important;
+    border-color: rgba(53, 26, 132, 0.45) !important;
+    color: var(--Dark-Purple, #351a84) !important;
+    box-shadow: none !important;
   }
 
   :root:not([data-theme='light']) .cu-controls-menu-search-mic.mic-button:hover .mic-button__icon {
@@ -1740,14 +1754,37 @@ body[data-theme='dark'] .cu-controls-search-chip--quiet {
 
 :root[data-theme='dark'] .cu-controls-menu-search-mic.mic-button,
 body[data-theme='dark'] .cu-controls-menu-search-mic.mic-button {
-  border: 2px solid var(--Lemon, #dcff7d) !important;
+  border: 1px solid var(--Lemon, #dcff7d) !important;
   background: transparent !important;
+  box-shadow: none !important;
 }
 
 :root[data-theme='dark'] .cu-controls-menu-search-mic.mic-button:hover,
 body[data-theme='dark'] .cu-controls-menu-search-mic.mic-button:hover {
-  background: var(--Lemon, #dcff7d) !important;
+  background: rgba(220, 255, 125, 0.14) !important;
   border-color: var(--Lemon, #dcff7d) !important;
+  box-shadow: none !important;
+  transform: none;
+}
+
+:root[data-theme='dark'] .cu-controls-menu-search-mic.mic-button:active,
+body[data-theme='dark'] .cu-controls-menu-search-mic.mic-button:active {
+  background: rgba(220, 255, 125, 0.22) !important;
+  box-shadow: none !important;
+}
+
+:root[data-theme='dark'] .cu-controls-menu-search-mic.mic-button:focus-visible,
+body[data-theme='dark'] .cu-controls-menu-search-mic.mic-button:focus-visible {
+  outline: 2px solid var(--Lemon, #dcff7d) !important;
+  outline-offset: 2px;
+}
+
+:root[data-theme='dark'] .cu-controls-menu-search-mic.mic-button[aria-pressed='true'],
+body[data-theme='dark'] .cu-controls-menu-search-mic.mic-button[aria-pressed='true'] {
+  background: var(--Lemon, #dcff7d) !important;
+  border-color: rgba(53, 26, 132, 0.45) !important;
+  color: var(--Dark-Purple, #351a84) !important;
+  box-shadow: none !important;
 }
 
 :root[data-theme='dark'] .cu-controls-menu-search-mic.mic-button:hover .mic-button__icon,

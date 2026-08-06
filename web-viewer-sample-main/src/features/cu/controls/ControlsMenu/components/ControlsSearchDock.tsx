@@ -1,7 +1,7 @@
 import React, { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
-import searchBarSearchSvg from '@icons/search-bar/Search.svg';
+import { MainViewSearchIcon } from '../../main-icons/MainViewIcons';
 import { MicButton } from '../../../../../components/mic/MicButton';
 import { useVoiceSearch } from '../../../hooks/useVoiceSearch';
 
@@ -56,13 +56,8 @@ const ControlsSearchDock: React.FC<ControlsSearchDockProps> = ({
                             if (searchText.trim()) onSubmitSearch();
                         }}
                     >
-                        <img
-                            src={searchBarSearchSvg}
-                            alt=""
-                            width={20}
-                            height={20}
-                            draggable={false}
-                            className="cu-controls-menu-search-edge-img"
+                        <MainViewSearchIcon
+                            className="cu-controls-menu-search-edge-icon"
                             aria-hidden
                         />
                         <input
