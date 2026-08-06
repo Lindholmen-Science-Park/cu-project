@@ -2,7 +2,7 @@ import omni.ext
 
 
 class VenueMapExtension(omni.ext.IExt):
-    """CU static venue map — restroom pin positions for the web schematic overlay."""
+    """CU static venue map — restroom + quiet-zone pin positions for the web schematic."""
 
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
@@ -18,7 +18,7 @@ class VenueMapExtension(omni.ext.IExt):
                 register_outbound_events,
             )
 
-            from .venue_map_service import collect_restroom_venue_map_markers
+            from .venue_map_service import collect_venue_map_markers
 
             register_outbound_events(["venueMapMarkersResult"])
 
@@ -42,7 +42,7 @@ class VenueMapExtension(omni.ext.IExt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 _ = payload
                 try:
-                    origin_xz, markers = collect_restroom_venue_map_markers()
+                    origin_xz, markers = collect_venue_map_markers()
                     result: dict = {"markers": markers}
                     if origin_xz is not None:
                         result["originXz"] = origin_xz

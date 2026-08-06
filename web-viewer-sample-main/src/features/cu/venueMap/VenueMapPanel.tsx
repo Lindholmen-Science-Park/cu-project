@@ -3,6 +3,9 @@ import { useTranslation } from 'react-i18next';
 import venueMapImgUrl from './assets/venue_map.svg';
 import venueMapAccessiblePinUrl from '@icons/venue_map_icons/venue_map_toilet_accessible.svg';
 import venueMapUnisexPinUrl from '@icons/venue_map_icons/venue_map_toilet_unisex.svg';
+import venueMapQuietPinUrl from '@icons/venue_map_icons/venue_map_quiet.svg';
+import findOnMapIconUrl from '@icons/venue_map_icons/find_on_map.svg';
+import sensoryDataIconUrl from '@icons/venue_map_icons/sensory_data.svg';
 import { SettingsMenuListIcon } from '../controls/settings-icons/SettingsIcons';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import { resolvePoiLocalizedTitle } from '../../streaming/utils/poiLocalizedTitle';
@@ -12,8 +15,10 @@ import { mapHeadingToCssRotation, poseToMapHeadingDeg } from './playerMapHeading
 import { placeVenueMapMarkers, placeVenueMapPlayer } from './worldToVenueMap';
 import { useVenueMapMarkers } from './useVenueMapMarkers';
 import { useVenueMapPlayerLocation } from './useVenueMapPlayerLocation';
+import { EMPTY_VENUE_MAP_FIND_FILTER, filterVenueMapMarkers } from './venueMapFilter';
+import VenueMapFindOnMapPanel from './VenueMapFindOnMapPanel';
 import VenueMapPoiSheet from './VenueMapPoiSheet';
-import type { VenueMapMarker, VenueMapPinType } from './venueMapTypes';
+import type { VenueMapFindFilterState, VenueMapMarker, VenueMapPinType } from './venueMapTypes';
 import './VenueMapPanel.css';
 
 interface VenueMapPanelProps {
@@ -21,29 +26,29 @@ interface VenueMapPanelProps {
     onBackToMenu: () => void;
 }
 
-const PIN_ICON_URL: Record<VenueMapPinType, string> = {
-    accessible: venueMapAccessiblePinUrl,
-    unisex: venueMapUnisexPinUrl,
-};
-
-const VenueMapFilterIcon: React.FC = () => (
-    <svg
-        className="vm-panel-filter-icon"
-        xmlns="http://www.w3.org/2000/svg"
-        width="20"
-        height="20"
-        viewBox="0 0 20 20"
-        fill="none"
-        aria-hidden
-    >
+const FloorCaretUp: React.FC = () => (
+    <svg className="vm-panel-floor-caret" width="12" height="8" viewBox="0 0 24 16" fill="none" aria-hidden>
         <path
-            d="M2.5 4.5H17.5M5 10H15M7.5 15.5H12.5"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
+            d="M20.296 11.796a1.125 1.125 0 0 1-1.594 0L12 5.094l-6.704 6.702a1.126 1.126 0 1 1-1.594-1.594l7.5-7.5a1.125 1.125 0 0 1 1.594 0l7.5 7.5a1.125 1.125 0 0 1 0 1.594Z"
+            fill="#351A84"
         />
     </svg>
 );
+
+const FloorCaretDown: React.FC = () => (
+    <svg className="vm-panel-floor-caret" width="12" height="8" viewBox="0 0 24 16" fill="none" aria-hidden>
+        <path
+            d="M3.704 4.204a1.125 1.125 0 0 1 1.594 0L12 10.906l6.704-6.702a1.126 1.126 0 1 1 1.594 1.594l-7.5 7.5a1.125 1.125 0 0 1-1.594 0l-7.5-7.5a1.125 1.125 0 0 1 0-1.594Z"
+            fill="#351A84"
+        />
+    </svg>
+);
+
+const PIN_ICON_URL: Record<VenueMapPinType, string> = {
+    accessible: venueMapAccessiblePinUrl,
+    unisex: venueMapUnisexPinUrl,
+    quiet: venueMapQuietPinUrl,
+};
 
 const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) => {
     const { t } = useTranslation();
@@ -51,18 +56,30 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
     const { markers, originXz, loading, error } = useVenueMapMarkers(true);
     const playerPose = useVenueMapPlayerLocation(true);
     const [selectedPrimPath, setSelectedPrimPath] = useState<string | null>(null);
+    const [findOnMapOpen, setFindOnMapOpen] = useState(false);
+    const [findFilter, setFindFilter] = useState<VenueMapFindFilterState>(EMPTY_VENUE_MAP_FIND_FILTER);
 
     const sheetOpen = selectedPrimPath !== null;
+    const overlayOpen = findOnMapOpen || sheetOpen;
 
-    useModalAccessibility(dialogRef, { enabled: !sheetOpen });
+    useModalAccessibility(dialogRef, { enabled: !overlayOpen });
 
     const dismissSheet = useCallback(() => {
         setSelectedPrimPath(null);
     }, []);
 
+    const closeFindOnMap = useCallback(() => {
+        setFindOnMapOpen(false);
+    }, []);
+
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key !== 'Escape') return;
+            // Find panel owns Escape (swipe-dismiss exit); do not unmount it here.
+            if (findOnMapOpen) {
+                e.stopPropagation();
+                return;
+            }
             if (selectedPrimPath) {
                 dismissSheet();
                 e.stopPropagation();
@@ -73,13 +90,18 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [onClose, selectedPrimPath, dismissSheet]);
+    }, [onClose, selectedPrimPath, dismissSheet, findOnMapOpen]);
 
     const transformRevision = venueMapTransformRevision(VENUE_MAP_CONFIG);
 
+    const visibleMarkers = useMemo(
+        () => filterVenueMapMarkers(markers, findFilter),
+        [markers, findFilter],
+    );
+
     const placements = useMemo(
-        () => placeVenueMapMarkers(markers, VENUE_MAP_CONFIG, originXz),
-        [markers, originXz, transformRevision],
+        () => placeVenueMapMarkers(visibleMarkers, VENUE_MAP_CONFIG, originXz),
+        [visibleMarkers, originXz, transformRevision],
     );
 
     const selectedMarker = useMemo((): VenueMapMarker | null => {
@@ -111,9 +133,14 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
             ? t('venueMap.markersEmpty')
             : t('venueMap.markersLoaded', { count: placements.length });
 
-    const pinAriaLabel = (pinType: VenueMapPinType, metadata?: Record<string, unknown>) => {
-        const title = resolvePoiLocalizedTitle('restroom', metadata, t);
-        if (pinType === 'accessible') {
+    const pinAriaLabel = (marker: VenueMapMarker) => {
+        const title = resolvePoiLocalizedTitle(marker.poiType, marker.metadata, t);
+        if (marker.pinType === 'quiet') {
+            return title
+                ? t('venueMap.pinQuietAria', { name: title })
+                : t('venueMap.pinQuietGeneric');
+        }
+        if (marker.pinType === 'accessible') {
             return title
                 ? t('venueMap.pinAccessibleAria', { name: title })
                 : t('venueMap.pinAccessibleGeneric');
@@ -148,18 +175,34 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                     <h1 className="vm-panel-title" id="cu-venue-map-panel-title">
                         {t('controls.venueMapTitle')}
                     </h1>
-                    <button
-                        type="button"
-                        className="cu-hamburger cu-settings-header-hamburger"
-                        title={t('settings.backToQuickActions')}
-                        aria-label={t('settings.backToControlsMenu')}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onBackToMenu();
-                        }}
-                    >
-                        <SettingsMenuListIcon />
-                    </button>
+                    <div className="vm-panel-header-actions">
+                        <button
+                            type="button"
+                            className="cu-hamburger cu-settings-header-hamburger"
+                            title={t('settings.backToQuickActions')}
+                            aria-label={t('settings.backToControlsMenu')}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onBackToMenu();
+                            }}
+                        >
+                            <SettingsMenuListIcon />
+                        </button>
+                        <button
+                            type="button"
+                            className="vm-panel-floor-btn"
+                            aria-label={`${t('venueMap.floors')}. ${t('venueMap.floorsComingSoon')}`}
+                            aria-disabled="true"
+                            disabled
+                        >
+                            <FloorCaretUp />
+                            <span className="vm-panel-floor-copy">
+                                <span className="vm-panel-floor-label">{t('venueMap.floorLabel')}</span>
+                                <span className="vm-panel-floor-value">{t('venueMap.groundFloor')}</span>
+                            </span>
+                            <FloorCaretDown />
+                        </button>
+                    </div>
                 </div>
             </header>
 
@@ -178,7 +221,7 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                                 key={marker.primPath}
                                 type="button"
                                 className={`vm-panel-pin${isSelected ? ' vm-panel-pin--selected' : ''}`}
-                                aria-label={pinAriaLabel(marker.pinType, marker.metadata)}
+                                aria-label={pinAriaLabel(marker)}
                                 aria-pressed={isSelected}
                                 style={{
                                     left: `${xFrac * 100}%`,
@@ -228,27 +271,35 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
             </div>
 
             <footer className="vm-panel-footer" onClick={(e) => e.stopPropagation()}>
-                <div
-                    className="vm-panel-footer-pill"
-                    aria-disabled="true"
-                    aria-label={`${t('venueMap.filterBy')}. ${t('venueMap.filterComingSoon')}`}
+                <button
+                    type="button"
+                    className="vm-panel-action-btn"
+                    onClick={() => setFindOnMapOpen(true)}
                 >
-                    <VenueMapFilterIcon />
-                    <span aria-hidden>{t('venueMap.filterBy')}</span>
-                </div>
-                <div
-                    className="vm-panel-footer-pill vm-panel-footer-pill--floor"
+                    <img src={findOnMapIconUrl} alt="" width={20} height={26} aria-hidden />
+                    <span>{t('venueMap.findOnMap')}</span>
+                </button>
+                <button
+                    type="button"
+                    className="vm-panel-action-btn"
+                    aria-label={`${t('venueMap.sensoryData')}. ${t('venueMap.sensoryComingSoon')}`}
                     aria-disabled="true"
-                    aria-label={`${t('venueMap.floors')}. ${t('venueMap.floorsComingSoon')}`}
+                    disabled
                 >
-                    <span aria-hidden>{t('venueMap.floors')}</span>
-                    <span className="vm-panel-floor-badge" aria-hidden>
-                        {t('venueMap.groundFloor')}
-                    </span>
-                </div>
+                    <img src={sensoryDataIconUrl} alt="" width={26} height={26} aria-hidden />
+                    <span aria-hidden>{t('venueMap.sensoryData')}</span>
+                </button>
             </footer>
 
-            {selectedMarker && (
+            {findOnMapOpen && (
+                <VenueMapFindOnMapPanel
+                    filter={findFilter}
+                    onFilterChange={setFindFilter}
+                    onClose={closeFindOnMap}
+                />
+            )}
+
+            {selectedMarker && !findOnMapOpen && (
                 <VenueMapPoiSheet
                     marker={selectedMarker}
                     onClose={dismissSheet}
