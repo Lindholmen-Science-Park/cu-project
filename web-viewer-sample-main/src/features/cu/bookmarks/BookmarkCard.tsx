@@ -1,8 +1,10 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import bookmarkFlagUrl from '@icons/bookmarks/bookmark_flag.svg';
-import bookmarkReorderUrl from '@icons/bookmarks/bookmark_reorder.svg';
-import pinScandinaviumUrl from '@icons/map-markers/Pin_scandinavium.svg';
+import {
+    BookmarkDragHandleIcon,
+    BookmarkLocationPinIcon,
+    BookmarkRibbonIcon,
+} from './BookmarkIcons';
 import type { BookmarkEntry } from './bookmarkTypes';
 import type { ReorderInsertSide } from './reorderList';
 import { getBookmarkLocationName } from './bookmarkStorage';
@@ -44,14 +46,7 @@ export const BookmarkCardContent: React.FC<BookmarkCardContentProps> = ({
                 ) : (
                     <div className="bkm-card__thumb-placeholder" aria-hidden />
                 )}
-                <img
-                    src={bookmarkFlagUrl}
-                    alt=""
-                    className="bkm-card__ribbon"
-                    width={20}
-                    height={20}
-                    draggable={false}
-                />
+                <BookmarkRibbonIcon className="bkm-card__ribbon" aria-hidden />
                 {showReorderArrows && onMoveEarlier && onMoveLater ? (
                     <BookmarkReorderArrows
                         canMoveEarlier={canMoveEarlier}
@@ -68,12 +63,12 @@ export const BookmarkCardContent: React.FC<BookmarkCardContentProps> = ({
                     <span className="bkm-card__title">{bookmark.name}</span>
                     {showReorderHandle ? (
                         <div className="bkm-card__drag-handle" aria-hidden>
-                            <img src={bookmarkReorderUrl} alt="" width={20} height={20} draggable={false} />
+                            <BookmarkDragHandleIcon aria-hidden />
                         </div>
                     ) : null}
                 </div>
                 <div className="bkm-card__location">
-                    <img src={pinScandinaviumUrl} alt="" width={14} height={14} />
+                    <BookmarkLocationPinIcon width={16} height={16} aria-hidden />
                     <span>{locationName}</span>
                 </div>
             </div>

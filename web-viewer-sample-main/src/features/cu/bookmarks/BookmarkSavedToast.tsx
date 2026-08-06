@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import bookmarkFlagUrl from '@icons/bookmarks/bookmark_flag.svg';
-import closeXUrl from '@icons/restrooms/close-x.svg';
+import { PanelCloseIcon } from '../controls/settings-icons/SettingsIcons';
+import { BookmarkRibbonIcon } from './BookmarkIcons';
 import { findActivePoiSheetElement, POI_SHEET_SELECTOR } from './poiSheetAnchor';
 import { useBookmarkSave } from './BookmarkSaveContext';
 import './BookmarkSavedToast.css';
@@ -74,13 +74,7 @@ const BookmarkSavedToast: React.FC = () => {
             style={style}
         >
             <div className="bkm-saved-toast__row">
-                <img
-                    src={bookmarkFlagUrl}
-                    alt=""
-                    className="bkm-saved-toast__icon"
-                    width={24}
-                    height={24}
-                />
+                <BookmarkRibbonIcon className="bkm-saved-toast__icon" aria-hidden />
                 <p className="bkm-saved-toast__message">{t('bookmarks.savedTitle')}</p>
                 <button
                     type="button"
@@ -88,7 +82,7 @@ const BookmarkSavedToast: React.FC = () => {
                     onClick={dismissSavedToast}
                     aria-label={t('common.close')}
                 >
-                    <img src={closeXUrl} alt="" width={23} height={23} />
+                    <PanelCloseIcon aria-hidden />
                 </button>
             </div>
         </div>

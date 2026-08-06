@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import bookmarkEditUrl from '@icons/bookmarks/bookmark_edit.svg';
-import bookmarkCheckmarkUrl from '@icons/bookmarks/bookmark_checkmark.svg';
-import bookmarkBinUrl from '@icons/bookmarks/bookmark_bin.svg';
+import { SettingsDeleteChatIcon } from '../controls/settings-icons/SettingsIcons';
 import PanelCloseButton from '../controls/PanelCloseButton';
+import { BookmarkCheckmarkIcon, BookmarkEditIcon } from './BookmarkIcons';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import { useCuModalBackgroundInert } from '../hooks/useCuModalBackgroundInert';
 import type { BookmarkEntry } from './bookmarkTypes';
@@ -90,7 +89,7 @@ const EditBookmarkModal: React.FC<EditBookmarkModalProps> = ({ bookmark, onClose
             >
                 <header className="bkm-save-panel__header">
                     <div className="bkm-save-panel__title-row">
-                        <img src={bookmarkEditUrl} alt="" className="bkm-save-panel__title-icon" width={24} height={24} />
+                        <BookmarkEditIcon className="bkm-save-panel__title-icon" aria-hidden />
                         <h2 id="bkm-edit-title" className="bkm-save-panel__title">
                             {t('bookmarks.editTitle')}
                         </h2>
@@ -141,11 +140,11 @@ const EditBookmarkModal: React.FC<EditBookmarkModalProps> = ({ bookmark, onClose
                         ) : null}
                     </div>
                     <button type="submit" className="bkm-save-panel__save">
-                        <img src={bookmarkCheckmarkUrl} alt="" className="bkm-save-panel__save-icon" width={22} height={22} />
+                        <BookmarkCheckmarkIcon className="bkm-save-panel__save-icon" aria-hidden />
                         {t('bookmarks.saveChanges')}
                     </button>
                     <button type="button" className="bkm-edit-delete" onClick={handleDelete}>
-                        <img src={bookmarkBinUrl} alt="" width={22} height={22} />
+                        <SettingsDeleteChatIcon aria-hidden />
                         {t('bookmarks.deleteBookmark')}
                     </button>
                 </form>

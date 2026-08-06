@@ -1,4 +1,5 @@
 import React from 'react';
+import { BookmarkArrowLeftIcon, BookmarkArrowRightIcon } from './BookmarkIcons';
 
 interface BookmarkReorderArrowsProps {
     canMoveEarlier: boolean;
@@ -8,30 +9,6 @@ interface BookmarkReorderArrowsProps {
     onEarlier: () => void;
     onLater: () => void;
 }
-
-const ChevronLeft: React.FC = () => (
-    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
-        <path
-            d="M9 2L4 7L9 12"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-        />
-    </svg>
-);
-
-const ChevronRight: React.FC = () => (
-    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
-        <path
-            d="M5 2L10 7L5 12"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-        />
-    </svg>
-);
 
 const BookmarkReorderArrows: React.FC<BookmarkReorderArrowsProps> = ({
     canMoveEarlier,
@@ -54,7 +31,7 @@ const BookmarkReorderArrows: React.FC<BookmarkReorderArrowsProps> = ({
                 onEarlier();
             }}
         >
-            <ChevronLeft />
+            <BookmarkArrowLeftIcon aria-hidden />
         </button>
         <button
             type="button"
@@ -68,7 +45,7 @@ const BookmarkReorderArrows: React.FC<BookmarkReorderArrowsProps> = ({
                 onLater();
             }}
         >
-            <ChevronRight />
+            <BookmarkArrowRightIcon aria-hidden />
         </button>
     </div>
 );

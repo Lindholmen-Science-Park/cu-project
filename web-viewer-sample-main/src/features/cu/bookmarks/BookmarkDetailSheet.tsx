@@ -1,8 +1,7 @@
 import React, { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import bookmarkEditUrl from '@icons/bookmarks/bookmark_edit.svg';
+import { BookmarkEditIcon, BookmarkLocationPinIcon } from './BookmarkIcons';
 import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
-import pinScandinaviumUrl from '@icons/map-markers/Pin_scandinavium.svg';
 import PoiSheetHeaderActions from './PoiSheetHeaderActions';
 import { useControl, useEnvironment, useNavigation } from '../../streaming/contexts';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
@@ -84,7 +83,7 @@ const BookmarkDetailSheet: React.FC<BookmarkDetailSheetProps> = ({
                             {bookmark.name}
                         </h2>
                         <div className="bkm-detail-sheet__location">
-                            <img src={pinScandinaviumUrl} alt="" width={16} height={16} />
+                            <BookmarkLocationPinIcon width={16} height={16} aria-hidden />
                             <span>{locationName}</span>
                         </div>
                     </div>
@@ -96,7 +95,7 @@ const BookmarkDetailSheet: React.FC<BookmarkDetailSheetProps> = ({
                             aria-label={t('bookmarks.detailEditAria')}
                             title={t('bookmarks.detailEditAria')}
                         >
-                            <img src={bookmarkEditUrl} alt="" width={22} height={22} />
+                            <BookmarkEditIcon width={24} height={24} aria-hidden />
                         </button>
                         <PoiSheetHeaderActions
                             showBookmark={false}

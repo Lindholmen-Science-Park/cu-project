@@ -2,10 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import bookmarksMenuIconUrl from '@icons/main_menu/Bookmarks.svg';
 import walkIconUrl from '@icons/seat-navigation/PersonSimpleWalk.svg';
-import bookmarkReorderUrl from '@icons/bookmarks/bookmark_reorder.svg';
-import bookmarkExportUrl from '@icons/bookmarks/bookmark_export.svg';
-import closeXUrl from '@icons/restrooms/close-x.svg';
-import { SettingsMenuListIcon } from '../controls/settings-icons/SettingsIcons';
+import exportSettingsIcon from '@icons/settings/export_icon.svg';
+import { PanelCloseIcon, SettingsMenuListIcon } from '../controls/settings-icons/SettingsIcons';
+import { BookmarkReorderIcon } from './BookmarkIcons';
 import ExportShareModal from '../controls/ExportShareModal';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import { useSeatSheetForeground } from '../../streaming/hooks/useSeatSheetForeground';
@@ -137,21 +136,21 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
                                 className="bkm-panel-reorder-pill"
                                 onClick={enterReorderMode}
                             >
-                                <span>{t('bookmarks.reorderAction')}</span>
-                                <img src={bookmarkReorderUrl} alt="" width={20} height={20} />
+                                <span className="bkm-panel-reorder-label">{t('bookmarks.reorderAction')}</span>
+                                <BookmarkReorderIcon width={20} height={20} aria-hidden />
                             </button>
                         ) : null}
 
                         {hasBookmarks && isReorderMode ? (
                             <div className="bkm-panel-reorder-banner" role="status">
-                                <span>{t('bookmarks.reorderAction')}</span>
+                                <span className="bkm-panel-reorder-label">{t('bookmarks.reorderAction')}</span>
                                 <button
                                     type="button"
                                     className="bkm-panel-reorder-exit"
                                     onClick={exitReorderMode}
                                     aria-label={t('bookmarks.reorderExitAria')}
                                 >
-                                    <img src={closeXUrl} alt="" width={20} height={20} />
+                                    <PanelCloseIcon style={{ width: 20, height: 20 }} aria-hidden />
                                 </button>
                             </div>
                         ) : null}
@@ -224,11 +223,12 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
                             onClick={() => setExportOpen(true)}
                         >
                             <img
-                                src={bookmarkExportUrl}
+                                src={exportSettingsIcon}
                                 alt=""
                                 className="bkm-panel-export-icon"
-                                width={22}
-                                height={22}
+                                width={24}
+                                height={24}
+                                aria-hidden
                             />
                             <span>{t('bookmarks.exportLabel')}</span>
                         </button>
