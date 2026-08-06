@@ -18,6 +18,11 @@ import { useVenueMapPlayerLocation } from './useVenueMapPlayerLocation';
 import { EMPTY_VENUE_MAP_FIND_FILTER, filterVenueMapMarkers } from './venueMapFilter';
 import VenueMapFindOnMapPanel from './VenueMapFindOnMapPanel';
 import VenueMapPoiSheet from './VenueMapPoiSheet';
+import {
+    VenueMapCrowdDensityMeter,
+    VenueMapSensoryStack,
+    useVenueMapSensoryOverlay,
+} from './sensory';
 import type { VenueMapFindFilterState, VenueMapMarker, VenueMapPinType } from './venueMapTypes';
 import './VenueMapPanel.css';
 
@@ -58,6 +63,8 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
     const [selectedPrimPath, setSelectedPrimPath] = useState<string | null>(null);
     const [findOnMapOpen, setFindOnMapOpen] = useState(false);
     const [findFilter, setFindFilter] = useState<VenueMapFindFilterState>(EMPTY_VENUE_MAP_FIND_FILTER);
+    const [sensoryActive, setSensoryActive] = useState(false);
+    const { sensoryState } = useVenueMapSensoryOverlay(sensoryActive);
 
     const sheetOpen = selectedPrimPath !== null;
     const overlayOpen = findOnMapOpen || sheetOpen;
@@ -70,6 +77,16 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
 
     const closeFindOnMap = useCallback(() => {
         setFindOnMapOpen(false);
+    }, []);
+
+    const toggleSensory = useCallback(() => {
+        setSensoryActive((prev) => {
+            const next = !prev;
+            if (next) {
+                setSelectedPrimPath(null);
+            }
+            return next;
+        });
     }, []);
 
     useEffect(() => {
@@ -125,13 +142,15 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
         };
     }, [playerPose, originXz, transformRevision]);
 
-    const liveStatus = loading
-        ? t('venueMap.loadingMarkers')
-        : error
-          ? t('venueMap.markersError')
-          : placements.length === 0
-            ? t('venueMap.markersEmpty')
-            : t('venueMap.markersLoaded', { count: placements.length });
+    const liveStatus = sensoryActive
+        ? t('venueMap.sensoryActive')
+        : loading
+          ? t('venueMap.loadingMarkers')
+          : error
+            ? t('venueMap.markersError')
+            : placements.length === 0
+              ? t('venueMap.markersEmpty')
+              : t('venueMap.markersLoaded', { count: placements.length });
 
     const pinAriaLabel = (marker: VenueMapMarker) => {
         const title = resolvePoiLocalizedTitle(marker.poiType, marker.metadata, t);
@@ -214,7 +233,10 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                         alt=""
                         draggable={false}
                     />
-                    {placements.map(({ marker, xFrac, yFrac }) => {
+                    {sensoryActive && sensoryState?.layers.length ? (
+                        <VenueMapSensoryStack layers={sensoryState.layers} originXz={originXz} />
+                    ) : null}
+                    {!sensoryActive && placements.map(({ marker, xFrac, yFrac }) => {
                         const isSelected = selectedPrimPath === marker.primPath;
                         return (
                             <button
@@ -263,11 +285,21 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                         </div>
                     )}
                 </div>
-                {(loading || error || placements.length === 0) && (
-                    <p className="vm-panel-status" role="status">
-                        {liveStatus}
-                    </p>
-                )}
+                <p
+                    className={`vm-panel-status${
+                        !(sensoryActive || loading || error || placements.length === 0)
+                            ? ' vm-panel-status--hidden'
+                            : ''
+                    }`}
+                    role="status"
+                    aria-hidden={!(sensoryActive || loading || error || placements.length === 0)}
+                >
+                    {liveStatus}
+                </p>
+            </div>
+
+            <div className="vm-crowd-meter-wrap" aria-hidden={!sensoryActive}>
+                <VenueMapCrowdDensityMeter className={sensoryActive ? undefined : 'vm-crowd-meter--hidden'} />
             </div>
 
             <footer className="vm-panel-footer" onClick={(e) => e.stopPropagation()}>
@@ -281,13 +313,13 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                 </button>
                 <button
                     type="button"
-                    className="vm-panel-action-btn"
-                    aria-label={`${t('venueMap.sensoryData')}. ${t('venueMap.sensoryComingSoon')}`}
-                    aria-disabled="true"
-                    disabled
+                    className={`vm-panel-action-btn${sensoryActive ? ' vm-panel-action-btn--active' : ''}`}
+                    aria-label={t('venueMap.sensoryData')}
+                    aria-pressed={sensoryActive}
+                    onClick={toggleSensory}
                 >
                     <img src={sensoryDataIconUrl} alt="" width={26} height={26} aria-hidden />
-                    <span aria-hidden>{t('venueMap.sensoryData')}</span>
+                    <span>{t('venueMap.sensoryData')}</span>
                 </button>
             </footer>
 
@@ -299,7 +331,7 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                 />
             )}
 
-            {selectedMarker && !findOnMapOpen && (
+            {selectedMarker && !findOnMapOpen && !sensoryActive && (
                 <VenueMapPoiSheet
                     marker={selectedMarker}
                     onClose={dismissSheet}
