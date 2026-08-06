@@ -179,8 +179,8 @@ img.ibox-speech-bottom-avatar {
   flex: 0 1 auto;
   width: 100%;
   min-width: 0;
-  /* Tilaa oikean ylänurkan Listen-painikkeelle (28px + väli) */
-  padding-right: 40px;
+  /* Space for top-right Listen button (30px + gap) */
+  padding-right: 42px;
 }
 
 .ibox-speech-bubble--bottom .ibox-speech-bottom-speaker {
@@ -196,8 +196,8 @@ img.ibox-speech-bottom-avatar {
 
 .ibox-speech-bottom-speaker {
   display: flex;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   flex-direction: column;
   justify-content: center;
   align-items: center;
@@ -241,11 +241,16 @@ img.ibox-speech-bottom-avatar {
 }
 
 .ibox-speech-bottom-speaker-icon {
-  width: 14px;
-  height: 14px;
+  width: 24px;
+  height: 24px;
   display: block;
   flex-shrink: 0;
   pointer-events: none;
+}
+
+.ibox-speech-bottom-speaker-icon,
+.ibox-speech-bottom-speaker .cu-settings-fa-icon {
+  color: inherit;
 }
 
 .ibox-speech-bubble::after {

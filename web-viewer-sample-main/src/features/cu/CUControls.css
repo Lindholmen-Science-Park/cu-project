@@ -248,9 +248,8 @@
 
 .cu-view-toggle-icon--overview {
     display: block;
-    width: 22px;
-    height: 20px;
-    object-fit: contain;
+    width: 24px;
+    height: 24px;
     flex-shrink: 0;
 }
 

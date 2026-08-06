@@ -711,7 +711,10 @@ const AvatarChatOverlayInner: React.FC = () => {
                                                                     handleListenClick(displayText, i, displayLang)
                                                                 }
                                                             >
-                                                                <TtsSpeakerIcon className="avatar-chat-speaker-icon" />
+                                                                <TtsSpeakerIcon
+                                                                    className="avatar-chat-speaker-icon"
+                                                                    playing={ttsPlayingMessageIndex === i}
+                                                                />
                                                             </button>
                                                         )}
                                                     </div>

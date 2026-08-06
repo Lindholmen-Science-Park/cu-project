@@ -131,8 +131,8 @@
   position: static;
   flex-shrink: 0;
   display: flex;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   justify-content: center;
   align-items: center;
   margin: 0;
@@ -172,9 +172,14 @@
 }
 
 .npc-bubble-speaker-icon {
-  width: 14px;
-  height: 14px;
+  width: 24px;
+  height: 24px;
   display: block;
   flex-shrink: 0;
   pointer-events: none;
+}
+
+.npc-bubble-speaker-icon,
+.npc-bubble-speaker .cu-settings-fa-icon {
+  color: inherit;
 }

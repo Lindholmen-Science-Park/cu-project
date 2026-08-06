@@ -82,7 +82,7 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
                     aria-pressed={ttsPlaying}
                     onClick={handleSpeak}
                 >
-                    <TtsSpeakerIcon className="npc-bubble-speaker-icon" />
+                    <TtsSpeakerIcon className="npc-bubble-speaker-icon" playing={ttsPlaying} />
                 </button>
             </div>
         </div>

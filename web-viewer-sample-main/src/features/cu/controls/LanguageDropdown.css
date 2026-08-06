@@ -100,6 +100,16 @@
     background: var(--Lighter-Purple, #d8cfff);
 }
 
+/* Settings + onboarding: lavender closed trigger only (transparent header when open) */
+.Dropdown_Language_LIGHT:not(.Dropdown_Language_LIGHT--chat) .cu-lang-dropdown-anchor:not(.cu-lang-dropdown-anchor--open) .cu-lang-dropdown-trigger {
+    background: var(--Lighter-Purple, #d8cfff);
+}
+
+.Dropdown_Language_LIGHT:not(.Dropdown_Language_LIGHT--chat) .cu-lang-dropdown-anchor:not(.cu-lang-dropdown-anchor--open) .cu-lang-dropdown-trigger:hover {
+    background: var(--Lighter-Purple, #d8cfff);
+    filter: brightness(0.98);
+}
+
 .cu-lang-dropdown-trigger:focus {
     outline: none;
 }
@@ -328,7 +338,7 @@ button.cu-lang-dropdown-option {
     background: var(--Medium-Purple, #5421cc);
 }
 
-.cu-settings-frost--dark .cu-lang-dropdown-trigger {
+.cu-settings-frost--dark .Dropdown_Language_LIGHT:not(.Dropdown_Language_LIGHT--chat) .cu-lang-dropdown-anchor:not(.cu-lang-dropdown-anchor--open) .cu-lang-dropdown-trigger {
     border-color: rgba(236, 228, 255, 0.26);
     background: var(--Medium-Purple, #5421cc);
     color: var(--Off-white, #f6f6f6);
@@ -340,8 +350,9 @@ button.cu-lang-dropdown-option {
     color: var(--Off-white, #f6f6f6);
 }
 
-.cu-settings-frost--dark .cu-lang-dropdown-trigger:hover {
+.cu-settings-frost--dark .Dropdown_Language_LIGHT:not(.Dropdown_Language_LIGHT--chat) .cu-lang-dropdown-anchor:not(.cu-lang-dropdown-anchor--open) .cu-lang-dropdown-trigger:hover {
     background: var(--Medium-Purple, #5421cc);
+    filter: none;
 }
 
 .cu-settings-frost--dark .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger:hover {

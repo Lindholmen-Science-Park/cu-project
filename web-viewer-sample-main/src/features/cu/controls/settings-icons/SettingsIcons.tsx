@@ -8,7 +8,7 @@ import cameraHeightLowIcon from '@icons/settings/camera_height_low.svg';
 import cameraHeightHighIcon from '@icons/settings/camera_height_high.svg';
 import fontSizeSmallIconRaw from '@icons/settings/font_size_small.svg?raw';
 import fontSizeBigIconRaw from '@icons/settings/font_size_big.svg?raw';
-import menuBarsIcon from '@icons/settings/menu_bars.svg';
+import menuBarsIconRaw from '@icons/settings/menu_bars.svg?raw';
 import gearIconRaw from '@icons/settings/gear_icon.svg?raw';
 import themeMoonIconRaw from '@icons/settings/theme_moon.svg?raw';
 import themeSunIconRaw from '@icons/settings/theme_sun.svg?raw';
@@ -56,7 +56,7 @@ type SettingsSvgFromRawProps = {
     fit?: 'fill' | 'contain';
 } & React.HTMLAttributes<HTMLSpanElement>;
 
-function SettingsSvgFromRaw({ raw, className, width, height, fit = 'fill', style, ...rest }: SettingsSvgFromRawProps) {
+export function CuSvgFromRaw({ raw, className, width, height, fit = 'fill', style, ...rest }: SettingsSvgFromRawProps) {
     let svg = raw;
     if (width != null) svg = svg.replace(/\swidth="[^"]*"/, ' width="100%"');
     if (height != null) svg = svg.replace(/\sheight="[^"]*"/, ' height="100%"');
@@ -127,7 +127,7 @@ export function SettingsEventCalendarIcon(props: React.SVGProps<SVGSVGElement>) 
 export function SettingsGlobeIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
     return (
-        <SettingsSvgFromRaw
+        <CuSvgFromRaw
             raw={globeLanguageIconRaw}
             className={className}
             width={SETTINGS_ICON_CONTAINER_PX}
@@ -139,7 +139,7 @@ export function SettingsGlobeIcon(props: React.HTMLAttributes<HTMLSpanElement>) 
 
 export function SettingsLangCaretIcon({ open, ...rest }: { open: boolean } & React.HTMLAttributes<HTMLSpanElement>) {
     return (
-        <SettingsSvgFromRaw
+        <CuSvgFromRaw
             raw={open ? caretUpIconRaw : caretDownIconRaw}
             className={`cu-lang-dropdown-caret${open ? ' cu-lang-dropdown-caret--open' : ''}`}
             width={24}
@@ -152,7 +152,7 @@ export function SettingsLangCaretIcon({ open, ...rest }: { open: boolean } & Rea
 export function SettingsThemeMoonIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
     return (
-        <SettingsSvgFromRaw
+        <CuSvgFromRaw
             raw={themeMoonIconRaw}
             className={className}
             width={SETTINGS_ICON_CONTAINER_PX}
@@ -165,7 +165,7 @@ export function SettingsThemeMoonIcon(props: React.HTMLAttributes<HTMLSpanElemen
 export function SettingsThemeCloudSunIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
     return (
-        <SettingsSvgFromRaw
+        <CuSvgFromRaw
             raw={themeSunIconRaw}
             className={className}
             width={SETTINGS_ICON_CONTAINER_PX}
@@ -178,7 +178,7 @@ export function SettingsThemeCloudSunIcon(props: React.HTMLAttributes<HTMLSpanEl
 export function SettingsSpeakerLowIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
     return (
-        <SettingsSvgFromRaw
+        <CuSvgFromRaw
             raw={volumeMuteIconRaw}
             className={className}
             width={SETTINGS_ICON_CONTAINER_PX}
@@ -191,7 +191,7 @@ export function SettingsSpeakerLowIcon(props: React.HTMLAttributes<HTMLSpanEleme
 export function SettingsSpeakerHighIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
     return (
-        <SettingsSvgFromRaw
+        <CuSvgFromRaw
             raw={volumeOnIconRaw}
             className={className}
             width={SETTINGS_ICON_CONTAINER_PX}
@@ -204,7 +204,7 @@ export function SettingsSpeakerHighIcon(props: React.HTMLAttributes<HTMLSpanElem
 export function SettingsFontSizeSmallIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
     return (
-        <SettingsSvgFromRaw
+        <CuSvgFromRaw
             raw={fontSizeSmallIconRaw}
             className={className}
             width={SETTINGS_FONT_SIZE_ICON_CONTAINER_PX}
@@ -217,7 +217,7 @@ export function SettingsFontSizeSmallIcon(props: React.HTMLAttributes<HTMLSpanEl
 export function SettingsFontSizeBigIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
     return (
-        <SettingsSvgFromRaw
+        <CuSvgFromRaw
             raw={fontSizeBigIconRaw}
             className={className}
             width={SETTINGS_FONT_SIZE_ICON_CONTAINER_PX}
@@ -248,7 +248,7 @@ export function SettingsEnvTrackDotIcon(props: React.SVGProps<SVGSVGElement>) {
 export function SettingsSectionGearIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
     return (
-        <SettingsSvgFromRaw
+        <CuSvgFromRaw
             raw={gearIconRaw}
             className={className}
             width={SETTINGS_ICON_CONTAINER_PX}
@@ -272,13 +272,14 @@ export function SettingsSectionCubeIcon(props: React.SVGProps<SVGSVGElement>) {
     );
 }
 
-export function SettingsMenuListIcon(props: React.ImgHTMLAttributes<HTMLImageElement>) {
+export function SettingsMenuListIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
     return (
-        <img
-            src={menuBarsIcon}
-            alt=""
+        <CuSvgFromRaw
+            raw={menuBarsIconRaw}
             className={className ? `cu-hamburger-icon ${className}` : 'cu-hamburger-icon'}
+            width={SETTINGS_ICON_CONTAINER_PX}
+            height={SETTINGS_ICON_CONTAINER_PX}
             {...rest}
         />
     );
@@ -286,7 +287,7 @@ export function SettingsMenuListIcon(props: React.ImgHTMLAttributes<HTMLImageEle
 
 export function SettingsAboutChevronIcon({ expanded, ...rest }: { expanded: boolean } & React.HTMLAttributes<HTMLSpanElement>) {
     return (
-        <SettingsSvgFromRaw
+        <CuSvgFromRaw
             raw={caretDownIconRaw}
             className={`cu-settings-about-caret${expanded ? ' cu-settings-about-caret--open' : ''}`}
             width={SETTINGS_ICON_CONTAINER_PX}
@@ -300,7 +301,7 @@ export function SettingsAboutChevronIcon({ expanded, ...rest }: { expanded: bool
 export function SettingsDeleteChatIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
     return (
-        <SettingsSvgFromRaw
+        <CuSvgFromRaw
             raw={trashCanIconRaw}
             className={className ? `cu-settings-delete-chat-btn-icon ${className}` : 'cu-settings-delete-chat-btn-icon'}
             width={SETTINGS_ICON_CONTAINER_PX}
@@ -314,7 +315,7 @@ export function SettingsDeleteChatIcon(props: React.HTMLAttributes<HTMLSpanEleme
 export function ExportShareTitleIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
     return (
-        <SettingsSvgFromRaw
+        <CuSvgFromRaw
             raw={exportGlyphIconRaw}
             className={className ? `cu-export-share-title-icon ${className}` : 'cu-export-share-title-icon'}
             width={EXPORT_BUTTON_ICON_CONTAINER_PX}
@@ -328,7 +329,7 @@ export function ExportShareTitleIcon(props: React.HTMLAttributes<HTMLSpanElement
 export function PanelCloseIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
     return (
-        <SettingsSvgFromRaw
+        <CuSvgFromRaw
             raw={crossIconRaw}
             className={className ? `cu-panel-close-btn__icon ${className}` : 'cu-panel-close-btn__icon'}
             width={EXPORT_BUTTON_ICON_CONTAINER_PX}
@@ -341,7 +342,7 @@ export function PanelCloseIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
 export function ExportShareUncheckedBoxIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
     return (
-        <SettingsSvgFromRaw
+        <CuSvgFromRaw
             raw={boxUncheckedIconRaw}
             className={className ? `cu-export-share-check-box ${className}` : 'cu-export-share-check-box'}
             width={EXPORT_CHECKBOX_ICON_CONTAINER_PX}
@@ -354,7 +355,7 @@ export function ExportShareUncheckedBoxIcon(props: React.HTMLAttributes<HTMLSpan
 export function ExportShareCheckedBoxIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
     return (
-        <SettingsSvgFromRaw
+        <CuSvgFromRaw
             raw={checkedBoxIconRaw}
             className={className ? `cu-export-share-check-box ${className}` : 'cu-export-share-check-box'}
             width={EXPORT_CHECKBOX_ICON_CONTAINER_PX}
@@ -367,7 +368,7 @@ export function ExportShareCheckedBoxIcon(props: React.HTMLAttributes<HTMLSpanEl
 export function ExportShareClockIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
     return (
-        <SettingsSvgFromRaw
+        <CuSvgFromRaw
             raw={clockIconRaw}
             className={className ? `cu-export-expiry-dropdown__clock ${className}` : 'cu-export-expiry-dropdown__clock'}
             width={EXPORT_CLOCK_ICON_CONTAINER_PX}
@@ -393,7 +394,7 @@ export function ExportShareChannelIcon({
     className?: string;
 }) {
     return (
-        <SettingsSvgFromRaw
+        <CuSvgFromRaw
             raw={EXPORT_SHARE_CHANNEL_ICON_RAW[channelId]}
             className={className ? `cu-export-share-channel-btn__icon ${className}` : 'cu-export-share-channel-btn__icon'}
             width={EXPORT_BUTTON_ICON_CONTAINER_PX}

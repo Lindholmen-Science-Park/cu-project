@@ -248,7 +248,7 @@ function buildStyleRenderers(
                 c.onSpeak?.();
               }}
             >
-              <TtsSpeakerIcon className="ibox-speech-bottom-speaker-icon" />
+              <TtsSpeakerIcon className="ibox-speech-bottom-speaker-icon" playing={c.ttsPlaying === true} />
             </button>
           </div>
         </div>

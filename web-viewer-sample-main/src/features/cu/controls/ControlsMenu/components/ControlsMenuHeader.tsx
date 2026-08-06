@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import listSvg from '@icons/search-bar/List.svg';
+import { SettingsMenuListIcon } from '../../settings-icons/SettingsIcons';
 import PanelCloseButton from '../../PanelCloseButton';
 
 interface ControlsMenuHeaderProps {
@@ -28,7 +28,7 @@ const ControlsMenuHeader: React.FC<ControlsMenuHeaderProps> = ({
                     onCloseSearchOverlay();
                 }}
             >
-                <img src={listSvg} alt="" className="cu-hamburger-icon" />
+                <SettingsMenuListIcon />
             </button>
         );
     }

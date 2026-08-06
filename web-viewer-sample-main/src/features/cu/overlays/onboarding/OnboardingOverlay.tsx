@@ -4,7 +4,7 @@ import { useModalAccessibility } from '../../../streaming/hooks/useModalAccessib
 import { SettingsLanguageId } from '../../types';
 import LanguageDropdown from '../../controls/LanguageDropdown';
 import ExportShareChannelButton from '../../controls/ExportShareChannelButton';
-import aLetterSvg from '@icons/onboarding/a_letter_purple.svg';
+import { MainViewLogoIcon } from '../../controls/main-icons/MainViewIcons';
 import decorativeArcsUrl from '@icons/loading/decorativeArcs.svg';
 import girlAvt2Url from '@icons/onboarding/girl-avt2.svg';
 import { useTranslation } from 'react-i18next';
@@ -79,16 +79,18 @@ const OnboardingOverlay: React.FC = () => {
                         className="onboarding-language-wrap onboarding-language-wrap--minimal"
                         aria-labelledby="onboarding-minimal-lang-prompt"
                     >
-                        <LanguageDropdown value={language} onChange={handleLanguageChange} />
+                        <LanguageDropdown
+                            value={language}
+                            onChange={handleLanguageChange}
+                            variant="onboarding"
+                        />
                     </div>
                 </div>
             </div>
             <ExportShareChannelButton
                 className="onboarding-cta onboarding-cta--language onboarding-cta--enter"
                 size="lg"
-                iconSrc={aLetterSvg}
-                iconWidth={24}
-                iconHeight={24}
+                icon={<MainViewLogoIcon className="cu-export-share-channel-btn__icon" />}
                 label={t('onboarding.letsStartExploring')}
                 onClick={handleDone}
             />
