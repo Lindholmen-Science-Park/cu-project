@@ -205,6 +205,7 @@
     "toiletFilterBaby": "Changing table",
     "toiletFilterSelectAll": "Select all",
     "toiletFilterReset": "Reset",
+    "toiletFilterClear": "Clear filter",
     "toiletFilterNoMatch": "No toilets match these filters.",
     "toiletEmpty": "No toilets found. Calculating\u2026",
     "toiletUnreachable": "No route to this toilet.",

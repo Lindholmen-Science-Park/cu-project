@@ -5,7 +5,7 @@ import { useNavigation, useAppUI, useEnvironment } from '../contexts';
 import { sendMessage } from '../messaging';
 import { PanelCloseIcon } from '../../cu/controls/settings-icons/SettingsIcons';
 import { FigmaCheckbox } from '../../../components/FigmaCheckbox';
-import { FunnelIcon } from '@icons/FigmaIcons';
+import { BackReverseIcon, FunnelIcon } from '@icons/FigmaIcons';
 import { GetDirectionsButtonIcon } from './NavigationIcons';
 import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
@@ -154,10 +154,6 @@ const RestroomWidget: React.FC = () => {
         setActiveFilterKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
     }, []);
 
-    const selectAllFilters = useCallback(() => {
-        setActiveFilterKeys([...RESTROOM_FILTER_KEYS]);
-    }, []);
-
     const resetFilters = useCallback(() => {
         setActiveFilterKeys([]);
     }, []);
@@ -278,7 +274,9 @@ const RestroomWidget: React.FC = () => {
                 <RouteErrorAlert id="cu-restroom-route-error" error={poiRouteError} />
             ) : null}
 
-            <div className="cu-restroom-widget__filter-slot">
+            <div
+                className={`cu-restroom-widget__filter-slot${filterPanelOpen ? ' cu-restroom-widget__filter-slot--panel-open' : ''}`}
+            >
                 <div
                     ref={filterAnchorRef}
                     className={`cu-restroom-widget__filter-wrap${filterPanelOpen ? ' cu-restroom-widget__filter-wrap--open' : ''}`}
@@ -351,11 +349,9 @@ const RestroomWidget: React.FC = () => {
                                 })}
                             </ul>
                             <div className="cu-restroom-widget__filter-popover-actions">
-                                <button type="button" className="cu-restroom-widget__filter-footer-btn" onClick={selectAllFilters}>
-                                    {t('search.toiletFilterSelectAll')}
-                                </button>
                                 <button type="button" className="cu-restroom-widget__filter-footer-btn" onClick={resetFilters}>
-                                    {t('search.toiletFilterReset')}
+                                    <BackReverseIcon className="cu-restroom-widget__filter-footer-btn-icon" width={20} height={20} fit="contain" aria-hidden />
+                                    {t('search.toiletFilterClear')}
                                 </button>
                             </div>
                         </div>

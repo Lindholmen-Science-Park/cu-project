@@ -69,6 +69,7 @@ import editRaw from '@icons/figma/edit.svg?raw';
 import checkMarkRaw from '@icons/figma/check_mark.svg?raw';
 import arrowLeftRaw from '@icons/figma/arrow_left.svg?raw';
 import arrowRightRaw from '@icons/figma/arrow_right.svg?raw';
+import backReverseRaw from '@icons/figma/back_reverse.svg?raw';
 import weatherRainRaw from '@icons/figma/weather_rain.svg?raw';
 import weatherFogRaw from '@icons/figma/weather_fog.svg?raw';
 import seasonSnowflakeRaw from '@icons/figma/season_snowflake.svg?raw';
@@ -511,6 +512,15 @@ export function ArrowRightIcon(props: FigmaIconProps) {
     return figmaIcon(arrowRightRaw, 'figma-icon figma-icon--arrow_right', {
         width: FIGMA_BOOKMARK_ARROW_ICON_PX,
         height: FIGMA_BOOKMARK_ARROW_ICON_PX,
+        ...props,
+    });
+}
+
+export function BackReverseIcon(props: FigmaIconProps) {
+    return figmaIcon(backReverseRaw, 'figma-icon figma-icon--back_reverse', {
+        width: 20,
+        height: 20,
+        fit: 'contain',
         ...props,
     });
 }
