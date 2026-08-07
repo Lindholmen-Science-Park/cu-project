@@ -13,6 +13,7 @@ import {
 } from '../../../services/settingsBundle';
 import { useCuUiPrefs } from './CuUiPrefsContext';
 import { readUserPrefs } from '../../../services/userPrefs/userPrefsStorage';
+import { closeCuControlsMenu } from '../../cu/controls/cuControlsEvents';
 
 function resolveInitialOnboarding(isViewer: boolean): { showPhase1: boolean; showPhase2: boolean } {
     if (isViewer) return { showPhase1: false, showPhase2: false };
@@ -80,6 +81,11 @@ export interface AppUIContextType {
     streamNavOverlayActive: boolean;
     seatRouteCuPortalEl: HTMLElement | null;
     closeSeatPanel: () => void;
+    /**
+     * Teleport commit: close Find my seat / toilet / quiet / map-marker sheets
+     * and the ControlsMenu search chrome. Sheet X still returns to search.
+     */
+    dismissSearchFlowForTeleport: () => void;
     dismissArrivalCelebration: () => void;
     // POI arrival (restroom/quiet zone) — top bar without celebration image
     poiArrivalVisible: boolean;
@@ -328,6 +334,25 @@ export function AppUIProvider({ isViewer, children }: {
         nav.clearBirdEyeMapMarkerFocus();
     }, [nav.setSeatWidgetOpen, nav.clearBirdEyeMapMarkerFocus]);
 
+    /** Teleport: tear down search children + ControlsMenu so search does not reopen. */
+    const dismissSearchFlowForTeleport = useCallback(() => {
+        // Close menu first so ControlsMenu unmounts and cannot restore search on child close.
+        closeCuControlsMenu();
+        closeSeatPanel();
+        if (nav.restroomWidgetOpen) nav.handleRestroomWidgetClose();
+        if (nav.quietZoneWidgetOpen) nav.handleQuietZoneWidgetClose();
+        nav.closeMapMarkerSheet();
+        nav.clearMapMarkerDirectionsPreview();
+    }, [
+        closeSeatPanel,
+        nav.restroomWidgetOpen,
+        nav.handleRestroomWidgetClose,
+        nav.quietZoneWidgetOpen,
+        nav.handleQuietZoneWidgetClose,
+        nav.closeMapMarkerSheet,
+        nav.clearMapMarkerDirectionsPreview,
+    ]);
+
     const dismissArrivalCelebration = useCallback(() => {
         setSeatArrivalCelebrationVisible(false);
         setSeatArrivalLabel(null);
@@ -443,7 +468,7 @@ export function AppUIProvider({ isViewer, children }: {
         seatPanelDraft, setSeatPanelDraft,
         seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
-        closeSeatPanel, dismissArrivalCelebration,
+        closeSeatPanel, dismissSearchFlowForTeleport, dismissArrivalCelebration,
         poiArrivalVisible, setPoiArrivalVisible, poiArrivalVisibleRef, poiArrivalTimerRef,
         poiArrivalLabel, setPoiArrivalLabel, dismissPoiArrival,
         handleSearchChipNavigate,
@@ -467,7 +492,7 @@ export function AppUIProvider({ isViewer, children }: {
         seatForceExpandSignal, seatPanelStickyOpen, seatPanelDraft,
         seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
-        closeSeatPanel, dismissArrivalCelebration,
+        closeSeatPanel, dismissSearchFlowForTeleport, dismissArrivalCelebration,
         poiArrivalVisible, poiArrivalLabel, dismissPoiArrival,
         handleSearchChipNavigate,
     ]);

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useControl, useEnvironment, useNavigation } from '../contexts';
+import { useControl, useEnvironment, useNavigation, useAppUI } from '../contexts';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { useSheetDismissSwipe } from '../hooks/useSheetDismissSwipe';
 import '../hooks/sheetDismissSwipe.css';
@@ -21,6 +21,7 @@ const MapMarkerPoiSheet: React.FC = () => {
     const { t } = useTranslation();
     const ctrl = useControl();
     const nav = useNavigation();
+    const appUI = useAppUI();
 
     const env = useEnvironment();
     const sheet = nav.mapMarkerSheet;
@@ -82,10 +83,9 @@ const MapMarkerPoiSheet: React.FC = () => {
         if (isAdHocPin && !isInsideNavmesh) return;
         const navmeshPoiTeleportable = !isAdHocPin && useNavmeshPoiTeleport && !!primPath;
         if (!spawnPoint && !(isAdHocPin && worldPos) && !navmeshPoiTeleportable) return;
-        // Teleport path short-circuits the directions route — the sheet
-        // unmount cleanup fires `birdEyePinDismiss` automatically, which
-        // drops the pin marker + OSM preview before the view transition.
-        close();
+        // Teleport path short-circuits the directions route — dismiss search /
+        // map sheets + CU chrome, then fade to first person.
+        appUI.dismissSearchFlowForTeleport();
         resetPoiRouteOverlay({
             clearPoiRouteState: nav.clearPoiRouteState,
             setBirdEyeRoutePoints: ctrl.setBirdEyeRoutePoints,
@@ -116,7 +116,7 @@ const MapMarkerPoiSheet: React.FC = () => {
                 }
             },
         });
-    }, [sheet, close, nav, ctrl, env, t]);
+    }, [sheet, appUI, nav, ctrl, env, t]);
 
     /** Draw route on the map and open the Directions panel (no auto-move until user starts navigation). */
     const handleGetDirections = useCallback(() => {

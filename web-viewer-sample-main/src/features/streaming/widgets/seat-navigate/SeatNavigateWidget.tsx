@@ -389,10 +389,11 @@ const SeatNavigateWidget: React.FC = () => {
                               env.setCurrentCamera('first_person');
                           },
                       });
-                      appUI.closeSeatPanel();
+                      appUI.dismissSearchFlowForTeleport();
                   });
                   return;
               }
+              appUI.dismissSearchFlowForTeleport();
               onSeatTeleport(query);
           }
         : undefined;

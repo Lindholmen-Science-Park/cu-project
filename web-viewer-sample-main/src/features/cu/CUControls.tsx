@@ -25,6 +25,7 @@ import {
     runVisualCaptureAnchorAction,
     visualCaptureParams,
 } from '../../services/visualCapture';
+import { CU_CONTROLS_CLOSE_ALL } from './controls/cuControlsEvents';
 
 const ViewToggleExploreIcon: React.FC = () => (
     <svg
@@ -123,8 +124,16 @@ const CUControls: React.FC = () => {
             setIsVenueMapPanelOpen(false);
             requestAnimationFrame(() => setIsMenuOpen(true));
         };
+        const onCloseAll = () => {
+            setIsMenuOpen(false);
+            setIsPeopleOpen(false);
+            setIsSettingsPanelOpen(false);
+            setIsBookmarksPanelOpen(false);
+            setIsVenueMapPanelOpen(false);
+        };
         window.addEventListener('cu-controls-toggle-menu', onToggle);
         window.addEventListener('cu-controls-reopen-menu', onReopen);
+        window.addEventListener(CU_CONTROLS_CLOSE_ALL, onCloseAll);
         const onOpenWorldSettings = () => {
             setIsSettingsPanelOpen(false);
             setIsBookmarksPanelOpen(false);
@@ -136,6 +145,7 @@ const CUControls: React.FC = () => {
         return () => {
             window.removeEventListener('cu-controls-toggle-menu', onToggle);
             window.removeEventListener('cu-controls-reopen-menu', onReopen);
+            window.removeEventListener(CU_CONTROLS_CLOSE_ALL, onCloseAll);
             window.removeEventListener('cu-open-3d-world-settings', onOpenWorldSettings);
         };
     }, []);
