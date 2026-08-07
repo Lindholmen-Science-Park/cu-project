@@ -9,11 +9,11 @@
  * - layoutRotationDeg: extra CW rotation in screen space (90° aligns schematic left entrance with world).
  * - layoutMirrorX: horizontal mirror after rotation (accessible/unisex order vs Figma top row).
  *
- * Pin anchor: world coord = tip of the triangular pointer (see venue_map_toilet_*.svg viewBox).
+ * Pin anchor: world coord = tip of the triangular pointer (see venue_map_pin_*.svg viewBox).
  */
 import type { VenueMapTransformConfig } from './venueMapTypes';
 
-/** Pointer tip Y / viewBox height in venue_map_toilet_*.svg (anchor in VenueMapPanel.css). */
+/** Pointer tip Y / viewBox height in venue_map_pin_*.svg (anchor in VenueMapPanel.css). */
 export const VENUE_MAP_PIN_TIP_Y_FRAC = 49 / 57;
 
 export const VENUE_MAP_SVG_WIDTH = 390;

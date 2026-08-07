@@ -56,7 +56,7 @@ Full-screen **2D schematic** (not bird-eye projection) opened from the CU contro
 
 **Menu:** `CUControls.tsx` → `VenueMapPanel`; entry in `ControlsMenu.tsx`.
 
-**Icons:** map pins `@icons/venue_map_icons/` (`venue_map_toilet_*`, `venue_map_quiet`, `find_on_map`, `sensory_data`); quiet row glyph `@icons/quiet-zone/quiet_area.svg`; player arrow `@icons/map-markers/location_arrow.svg`.
+**Icons:** map pins and sensory assets `@icons/figma/venue_map_pin_*`, `venue_map_sensory_data`, `venue_map_density_person_*`; filter glyphs via `VenueMapIcons.tsx` → `FigmaIcons`; footer “Find on map” uses `LocationPinIcon`; player arrow `@icons/map-markers/location_arrow.svg`.
 
 ## Event flow
 

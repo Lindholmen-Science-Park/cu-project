@@ -178,7 +178,7 @@
     display: block;
     width: 22px;
     height: 24px;
-    object-fit: contain;
+    color: #351a84;
 }
 
 .vm-find-expand:focus-visible {
@@ -244,18 +244,18 @@
     color: #351a84;
 }
 
-.vm-find-subtype-label span {
+.vm-find-subtype-text {
     flex: 1 1 auto;
     min-width: 0;
     text-align: left;
 }
 
 .vm-find-subtype-icon {
-    flex-shrink: 0;
+    flex: 0 0 auto;
     display: block;
     width: 24px;
     height: 24px;
-    object-fit: contain;
+    color: #351a84;
 }
 
 .vm-find-clear {

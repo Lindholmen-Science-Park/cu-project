@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import venueMapImgUrl from './assets/venue_map.svg';
-import venueMapAccessiblePinUrl from '@icons/venue_map_icons/venue_map_toilet_accessible.svg';
-import venueMapUnisexPinUrl from '@icons/venue_map_icons/venue_map_toilet_unisex.svg';
-import venueMapQuietPinUrl from '@icons/venue_map_icons/venue_map_quiet.svg';
-import findOnMapIconUrl from '@icons/venue_map_icons/find_on_map.svg';
-import sensoryDataIconUrl from '@icons/venue_map_icons/sensory_data.svg';
+import {
+    VenueMapFindOnMapIcon,
+    venueMapPinAccessibleUrl,
+    venueMapPinQuietUrl,
+    venueMapPinUnisexUrl,
+    venueMapSensoryDataUrl,
+} from './VenueMapIcons';
 import { SettingsMenuListIcon } from '../controls/settings-icons/SettingsIcons';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import { resolvePoiLocalizedTitle } from '../../streaming/utils/poiLocalizedTitle';
@@ -50,9 +52,9 @@ const FloorCaretDown: React.FC = () => (
 );
 
 const PIN_ICON_URL: Record<VenueMapPinType, string> = {
-    accessible: venueMapAccessiblePinUrl,
-    unisex: venueMapUnisexPinUrl,
-    quiet: venueMapQuietPinUrl,
+    accessible: venueMapPinAccessibleUrl,
+    unisex: venueMapPinUnisexUrl,
+    quiet: venueMapPinQuietUrl,
 };
 
 const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) => {
@@ -308,7 +310,7 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                     className="vm-panel-action-btn"
                     onClick={() => setFindOnMapOpen(true)}
                 >
-                    <img src={findOnMapIconUrl} alt="" width={20} height={26} aria-hidden />
+                    <VenueMapFindOnMapIcon width={24} height={24} aria-hidden />
                     <span>{t('venueMap.findOnMap')}</span>
                 </button>
                 <button
@@ -318,7 +320,7 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                     aria-pressed={sensoryActive}
                     onClick={toggleSensory}
                 >
-                    <img src={sensoryDataIconUrl} alt="" width={26} height={26} aria-hidden />
+                    <img src={venueMapSensoryDataUrl} alt="" width={26} height={26} aria-hidden />
                     <span>{t('venueMap.sensoryData')}</span>
                 </button>
             </footer>

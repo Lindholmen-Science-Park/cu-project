@@ -247,7 +247,8 @@
     -webkit-tap-highlight-color: transparent;
 }
 
-.vm-panel-action-btn img {
+.vm-panel-action-btn img,
+.vm-panel-action-btn .vm-panel-action-icon {
     display: block;
     flex-shrink: 0;
     object-fit: contain;

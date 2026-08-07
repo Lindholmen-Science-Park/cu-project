@@ -2,14 +2,16 @@ import React, { useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import funnelUrl from '@icons/restrooms/funnel.svg';
 import { PanelCloseIcon } from '../controls/settings-icons/SettingsIcons';
-import filterTypeUnisexUrl from '@icons/restrooms/filter-type-unisex.svg';
-import filterTypeMenUrl from '@icons/restrooms/filter-type-men.svg';
-import filterTypeWomenUrl from '@icons/restrooms/filter-type-women.svg';
-import filterTypeWheelchairUrl from '@icons/restrooms/filter-type-wheelchair.svg';
-import filterTypeBabyChangingUrl from '@icons/restrooms/filter-type-baby-changing.svg';
-import quietTrailingUrl from '@icons/quiet-zone/quiet_area.svg';
 import { MainViewSearchIcon } from '../controls/main-icons/MainViewIcons';
-import { caretDownUrl, caretUpUrl } from '@icons/FigmaIcons';
+import { caretDownUrl, caretUpUrl, type FigmaIconProps } from '@icons/FigmaIcons';
+import {
+    VenueMapFilterAccessibleIcon,
+    VenueMapFilterChangingTableIcon,
+    VenueMapFilterFemaleIcon,
+    VenueMapFilterMaleIcon,
+    VenueMapFilterQuietAreaIcon,
+    VenueMapFilterUnisexIcon,
+} from './VenueMapIcons';
 import { MicButton } from '../../../components/mic/MicButton';
 import { useVoiceSearch } from '../hooks/useVoiceSearch';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
@@ -30,12 +32,12 @@ const TOILET_FILTER_I18N: Record<VenueMapToiletFilterKey, string> = {
     baby: 'search.toiletFilterBaby',
 };
 
-const TOILET_FILTER_ICON: Record<VenueMapToiletFilterKey, string> = {
-    unisex: filterTypeUnisexUrl,
-    men: filterTypeMenUrl,
-    women: filterTypeWomenUrl,
-    accessible: filterTypeWheelchairUrl,
-    baby: filterTypeBabyChangingUrl,
+const TOILET_FILTER_ICON: Record<VenueMapToiletFilterKey, React.FC<FigmaIconProps>> = {
+    unisex: VenueMapFilterUnisexIcon,
+    men: VenueMapFilterMaleIcon,
+    women: VenueMapFilterFemaleIcon,
+    accessible: VenueMapFilterAccessibleIcon,
+    baby: VenueMapFilterChangingTableIcon,
 };
 
 const ClearFilterIcon: React.FC = () => (
@@ -205,6 +207,7 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                                 <ul className="vm-find-subtype-list">
                                     {VENUE_MAP_TOILET_FILTER_KEYS.map((key) => {
                                         const checked = filter.toiletTypes.includes(key);
+                                        const FilterIcon = TOILET_FILTER_ICON[key];
                                         return (
                                             <li
                                                 key={key}
@@ -217,10 +220,8 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                                                         checked={checked}
                                                         onChange={() => toggleToiletType(key)}
                                                     />
-                                                    <span>{t(TOILET_FILTER_I18N[key])}</span>
-                                                    <img
-                                                        src={TOILET_FILTER_ICON[key]}
-                                                        alt=""
+                                                    <span className="vm-find-subtype-text">{t(TOILET_FILTER_I18N[key])}</span>
+                                                    <FilterIcon
                                                         className="vm-find-subtype-icon"
                                                         width={24}
                                                         height={24}
@@ -248,9 +249,7 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                                     <span>{t('venueMap.categoryQuietAreas')}</span>
                                 </label>
                                 <span className="vm-find-trailing" aria-hidden>
-                                    <img
-                                        src={quietTrailingUrl}
-                                        alt=""
+                                    <VenueMapFilterQuietAreaIcon
                                         className="vm-find-trailing-icon"
                                         width={22}
                                         height={24}

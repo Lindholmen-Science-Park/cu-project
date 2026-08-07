@@ -77,6 +77,15 @@ import seasonLeafRaw from '@icons/figma/season_leaf.svg?raw';
 import sunOverHorizonRaw from '@icons/figma/sun_over_horizon.svg?raw';
 import moonStarsRaw from '@icons/figma/moon_stars.svg?raw';
 import eventCalendarRaw from '@icons/figma/event_calendar.svg?raw';
+import unisexToiletsRaw from '@icons/figma/unisex_toilets.svg?raw';
+import accessibleToiletsRaw from '@icons/figma/accessible_toilets.svg?raw';
+import maleToiletsRaw from '@icons/figma/male_toilets.svg?raw';
+import femaleToiletsRaw from '@icons/figma/female_toilets.svg?raw';
+import changingTableRaw from '@icons/figma/changing_table.svg?raw';
+import quietAreaRaw from '@icons/figma/quiet_area.svg?raw';
+import creditCardRaw from '@icons/figma/credit_card.svg?raw';
+import cleanRaw from '@icons/figma/clean.svg?raw';
+import toiletSeatRaw from '@icons/figma/toilet_seat.svg?raw';
 
 export type FigmaIconProps = {
     width?: number | string;
@@ -367,6 +376,43 @@ export function EventCalendarIcon(props: FigmaIconProps) {
     });
 }
 
+// —— Venue map filter + POI metadata ——
+export function UnisexToiletsIcon(props: FigmaIconProps) {
+    return figmaIcon(unisexToiletsRaw, 'figma-icon figma-icon--unisex_toilets', props);
+}
+
+export function AccessibleToiletsIcon(props: FigmaIconProps) {
+    return figmaIcon(accessibleToiletsRaw, 'figma-icon figma-icon--accessible_toilets', props);
+}
+
+export function MaleToiletsIcon(props: FigmaIconProps) {
+    return figmaIcon(maleToiletsRaw, 'figma-icon figma-icon--male_toilets', props);
+}
+
+export function FemaleToiletsIcon(props: FigmaIconProps) {
+    return figmaIcon(femaleToiletsRaw, 'figma-icon figma-icon--female_toilets', props);
+}
+
+export function ChangingTableIcon(props: FigmaIconProps) {
+    return figmaIcon(changingTableRaw, 'figma-icon figma-icon--changing_table', props);
+}
+
+export function QuietAreaIcon(props: FigmaIconProps) {
+    return figmaIcon(quietAreaRaw, 'figma-icon figma-icon--quiet_area', props);
+}
+
+export function CreditCardIcon(props: FigmaIconProps) {
+    return figmaIcon(creditCardRaw, 'figma-icon figma-icon--credit_card', props);
+}
+
+export function CleanIcon(props: FigmaIconProps) {
+    return figmaIcon(cleanRaw, 'figma-icon figma-icon--clean', props);
+}
+
+export function ToiletSeatIcon(props: FigmaIconProps) {
+    return figmaIcon(toiletSeatRaw, 'figma-icon figma-icon--toilet_seat', props);
+}
+
 // —— Bookmarks panel ——
 export function BookmarkIcon(props: FigmaIconProps) {
     return figmaIcon(bookmarkRaw, 'figma-icon figma-icon--bookmark', { fit: 'contain', ...props });
@@ -426,6 +472,12 @@ export { default as sunOverHorizonUrl } from '@icons/figma/sun_over_horizon.svg'
 export { default as moonStarsUrl } from '@icons/figma/moon_stars.svg';
 export { default as sliderTrack254Url } from '@icons/sliders/track-254.svg';
 export { default as eventCalendarUrl } from '@icons/figma/event_calendar.svg';
+export { default as venueMapPinUnisexUrl } from '@icons/figma/venue_map_pin_unisex.svg';
+export { default as venueMapPinAccessibleUrl } from '@icons/figma/venue_map_pin_accessible.svg';
+export { default as venueMapPinQuietUrl } from '@icons/figma/venue_map_pin_quiet.svg';
+export { default as venueMapSensoryDataUrl } from '@icons/figma/venue_map_sensory_data.svg';
+export { default as venueMapDensityPersonLowUrl } from '@icons/figma/venue_map_density_person_low.svg';
+export { default as venueMapDensityPersonHighUrl } from '@icons/figma/venue_map_density_person_high.svg';
 
 export {
     FIGMA_ICON_CONTAINER_PX,
