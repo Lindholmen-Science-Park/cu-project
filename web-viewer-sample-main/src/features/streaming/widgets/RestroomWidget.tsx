@@ -579,6 +579,7 @@ const RestroomWidget: React.FC = () => {
                                     className="cu-restroom-widget__btn cu-restroom-widget__btn--tele"
                                     onClick={() => {
                                         try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch { /* ignore */ }
+                                        appUI.dismissSearchFlowForTeleport();
                                         onTeleport(activePrimPath);
                                     }}
                                 >

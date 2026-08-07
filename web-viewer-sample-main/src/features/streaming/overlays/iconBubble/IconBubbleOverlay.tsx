@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppUI, useControl, useStream, useSpatialSound, useVideo360 } from '../../contexts';
 import { unlockSharedAudioContext } from '../../audio/sharedAudioContext';
@@ -7,6 +7,9 @@ import { resolvePoiLocalizedTitle } from '../../utils/poiLocalizedTitle';
 import './IconBubbleOverlay.css';
 import type { NearestIconInfo } from '../../hooks/useControlHandlers';
 import { resolveIconBubbleAvatarUrl } from '@icons/iconBubbleAvatars';
+
+/** During auto-move, keep a bottom pill readable even when proximity clears quickly. */
+const AUTOMOVE_BUBBLE_MIN_MS = 2000;
 
 const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) => {
     const { t, i18n } = useTranslation();
@@ -162,23 +165,112 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     );
 };
 
+/**
+ * During stream auto-move, Kit nearest updates can clear within a few frames as the
+ * player passes a coin/kiosk. Hold the last shown pill for {@link AUTOMOVE_BUBBLE_MIN_MS}
+ * so labels stay readable; a new nearest icon switches immediately and restarts the hold.
+ * Outside auto-move, display tracks Kit 1:1.
+ * When {@link suppressed}, drop the hold so a later un-suppress does not revive a stale pill.
+ */
+function useAutomoveStickyIcon(
+    liveIcon: NearestIconInfo | null,
+    automoveActive: boolean,
+    suppressed: boolean,
+): NearestIconInfo | null {
+    const [held, setHeld] = useState<NearestIconInfo | null>(liveIcon);
+    const shownAtRef = useRef(0);
+    const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const heldIdRef = useRef<string | null>(liveIcon?.id ?? null);
+
+    useEffect(() => {
+        const clearPending = () => {
+            if (clearTimerRef.current != null) {
+                clearTimeout(clearTimerRef.current);
+                clearTimerRef.current = null;
+            }
+        };
+
+        if (suppressed) {
+            clearPending();
+            heldIdRef.current = null;
+            setHeld(null);
+            return;
+        }
+
+        if (!automoveActive) {
+            clearPending();
+            heldIdRef.current = liveIcon?.id ?? null;
+            setHeld(liveIcon);
+            return;
+        }
+
+        if (liveIcon) {
+            clearPending();
+            if (heldIdRef.current !== liveIcon.id) {
+                shownAtRef.current = performance.now();
+                heldIdRef.current = liveIcon.id;
+            }
+            setHeld(liveIcon);
+            return;
+        }
+
+        // Kit cleared nearest — keep showing until the minimum dwell elapses.
+        if (!heldIdRef.current) {
+            setHeld(null);
+            return;
+        }
+
+        const remaining = AUTOMOVE_BUBBLE_MIN_MS - (performance.now() - shownAtRef.current);
+        if (remaining <= 0) {
+            clearPending();
+            heldIdRef.current = null;
+            setHeld(null);
+            return;
+        }
+
+        if (clearTimerRef.current == null) {
+            clearTimerRef.current = setTimeout(() => {
+                clearTimerRef.current = null;
+                heldIdRef.current = null;
+                setHeld(null);
+            }, remaining);
+        }
+    }, [liveIcon, automoveActive, suppressed]);
+
+    useEffect(() => () => {
+        if (clearTimerRef.current != null) {
+            clearTimeout(clearTimerRef.current);
+            clearTimerRef.current = null;
+        }
+    }, []);
+
+    if (suppressed) return null;
+    return automoveActive ? held : liveIcon;
+}
+
 const IconBubbleOverlay: React.FC = () => {
     const ctrl = useControl();
+    const appUI = useAppUI();
     const stream = useStream();
     const spatialSound = useSpatialSound();
     const video360 = useVideo360();
-    if (
+    const suppressed =
         ctrl.avatarChatOpen ||
         stream.sceneLoading ||
-        ctrl.nearestNpc ||
-        !ctrl.nearestIcon ||
+        !!ctrl.nearestNpc ||
         ctrl.videobookOpen ||
         spatialSound.isOpen ||
-        video360.isOpen
-    ) {
+        video360.isOpen;
+    const displayIcon = useAutomoveStickyIcon(
+        ctrl.nearestIcon,
+        appUI.streamNavOverlayActive,
+        suppressed,
+    );
+
+    if (!displayIcon) {
         return null;
     }
-    return <IconBubbleOverlayInner icon={ctrl.nearestIcon} />;
+    return <IconBubbleOverlayInner key={displayIcon.id} icon={displayIcon} />;
 };
 
 export default IconBubbleOverlay;
