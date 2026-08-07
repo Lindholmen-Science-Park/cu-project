@@ -174,6 +174,13 @@ export function bookmarkSaveInputsMatch(a: BookmarkSaveInput, b: BookmarkSaveInp
         return normalizeIdentity(a.coinType) === normalizeIdentity(b.coinType);
     }
 
+    if (a.worldPos && b.worldPos) {
+        return (
+            Math.round(a.worldPos.x) === Math.round(b.worldPos.x) &&
+            Math.round(a.worldPos.z) === Math.round(b.worldPos.z)
+        );
+    }
+
     return false;
 }
 
@@ -188,6 +195,8 @@ export function bookmarkMatchesSaveInput(entry: BookmarkEntry, input: BookmarkSa
             primPath: entry.primPath,
             displayName: entry.displayName,
             metadata: entry.metadata,
+            locationName: entry.locationName,
+            worldPos: entry.worldPos,
         },
         input,
     );

@@ -6,7 +6,9 @@
   },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatares",
-    "placingPin": "Colocando pin\u2026"
+    "placingPin": "Colocando pin\u2026",
+    "droppedPinAt": "Chincheta en {{location}}",
+    "pinnedLocation": "Ubicaci\u00f3n marcada"
   },
   "common": {
     "back": "Atrás",

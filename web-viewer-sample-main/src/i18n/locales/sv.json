@@ -6,7 +6,9 @@
   },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatarer",
-    "placingPin": "Placerar n\u00e5l\u2026"
+    "placingPin": "Placerar n\u00e5l\u2026",
+    "droppedPinAt": "N\u00e5l vid {{location}}",
+    "pinnedLocation": "N\u00e5lplats"
   },
   "common": {
     "back": "Tillbaka",

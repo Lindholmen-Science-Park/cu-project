@@ -142,6 +142,7 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
                     worldPos: { x: Number(wp.x), y: Number(wp.y || 0), z: Number(wp.z) },
                     isInsideNavmesh: !!p.isInsideNavmesh,
                     magnetName: String(p.magnetName || ''),
+                    locationName: String(p.locationName || '').trim() || undefined,
                 });
             }
         } catch {}

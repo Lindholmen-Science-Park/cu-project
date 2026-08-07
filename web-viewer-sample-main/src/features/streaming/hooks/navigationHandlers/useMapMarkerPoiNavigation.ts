@@ -25,6 +25,11 @@ export type MapMarkerSheetData = {
     /** Internal magnet name (`nav_waypoint_A`, `PlayerSpawnPoint_Foyer`…); empty when no magnet snapped. */
     magnetName?: string;
     /**
+     * Street (+ optional house number) from Kit reverse geocode for outside-NavMesh
+     * OSM snaps. Used as the sheet location row and bookmark ``locationName``.
+     */
+    locationName?: string;
+    /**
      * Set when the destination is a navmesh POI (e.g. a restroom or quiet
      * zone) that has no `PlayerSpawnPoint_*` companion. The sheet uses
      * `poiTeleport { primPath }` instead of `teleportToSpawnpoint` for the

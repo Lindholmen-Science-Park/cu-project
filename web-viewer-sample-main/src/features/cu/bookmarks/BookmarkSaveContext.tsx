@@ -12,7 +12,7 @@ import type { BookmarkEntry, BookmarkSaveInput } from './bookmarkTypes';
 import { DEFAULT_BOOKMARK_LOCATION_NAME } from './bookmarkTypes';
 import { addBookmark } from './bookmarkStorage';
 import { captureStreamThumbnail } from './captureStreamThumbnail';
-import { bookmarkKindForInput, getBookmarkSaveCoords } from './bookmarkSavePose';
+import { bookmarkKindForInput, resolveBookmarkSaveCoords } from './bookmarkSavePose';
 import SaveBookmarkModal from './SaveBookmarkModal';
 import BookmarkSavedToast from './BookmarkSavedToast';
 
@@ -97,7 +97,7 @@ export const BookmarkSaveProvider: React.FC<{ children: React.ReactNode }> = ({ 
         setSaveInProgress(true);
         setSaveError(null);
 
-        const coords = getBookmarkSaveCoords();
+        const coords = resolveBookmarkSaveCoords(input);
         if (!coords) {
             setSaveInProgress(false);
             setSaveError(t('bookmarks.saveErrorNoLocation'));
@@ -108,6 +108,8 @@ export const BookmarkSaveProvider: React.FC<{ children: React.ReactNode }> = ({ 
         const kind = bookmarkKindForInput(input, worldPos);
         const trimmed = draftName.trim() || input.defaultName.trim() || t('bookmarks.unnamed');
         const thumbnailJpeg = captureStreamThumbnail();
+        const locationName =
+            input.locationName?.trim() || DEFAULT_BOOKMARK_LOCATION_NAME;
         const entry: BookmarkEntry = {
             id:
                 typeof crypto !== 'undefined' && crypto.randomUUID
@@ -116,7 +118,7 @@ export const BookmarkSaveProvider: React.FC<{ children: React.ReactNode }> = ({ 
             name: trimmed,
             createdAt: Date.now(),
             kind,
-            locationName: DEFAULT_BOOKMARK_LOCATION_NAME,
+            locationName,
             thumbnailJpeg,
             worldPos,
             bodyRotX,

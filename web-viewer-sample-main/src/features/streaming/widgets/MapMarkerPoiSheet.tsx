@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useControl, useEnvironment, useNavigation, useAppUI } from '../contexts';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
@@ -10,7 +10,13 @@ import { buildPinTeleportPayload } from '../pinTeleport';
 import { resetPoiRouteOverlay } from '../poiRouteOverlayReset';
 import { beginViewTransition } from '../viewTransition';
 import PoiSheetHeaderActions from '../../cu/bookmarks/PoiSheetHeaderActions';
+import { BookmarkLocationPinIcon } from '../../cu/bookmarks/BookmarkIcons';
 import { GetDirectionsButtonIcon } from './NavigationIcons';
+import {
+    adHocBookmarkSaveInput,
+    adHocLocationLabel,
+    adHocSheetTitle,
+} from './mapMarkerAdHocPin';
 import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
 import './RestroomWidget.css';
 
@@ -73,6 +79,16 @@ const MapMarkerPoiSheet: React.FC = () => {
             try { sendMessage('birdEyePinDismiss', {}); } catch { /* ignore */ }
         };
     }, [sheetUsesPinMarker]);
+
+    const locationLabel = adHocLocationLabel(sheet);
+    const sheetTitle = useMemo(
+        () => (sheet ? adHocSheetTitle(sheet, locationLabel, t) : ''),
+        [sheet, locationLabel, t],
+    );
+    const adHocBookmarkInput = useMemo(
+        () => (sheet ? adHocBookmarkSaveInput(sheet, locationLabel, t) : undefined),
+        [sheet, locationLabel, t],
+    );
 
     const handleTeleport = useCallback(() => {
         if (!sheet) return;
@@ -154,7 +170,7 @@ const MapMarkerPoiSheet: React.FC = () => {
 
     if (!sheet) return null;
 
-    const { title, spawnPoint, primPath, isAccessible, isAdHocPin, worldPos, isInsideNavmesh, useNavmeshPoiTeleport } = sheet;
+    const { spawnPoint, primPath, isAccessible, isAdHocPin, worldPos, isInsideNavmesh, useNavmeshPoiTeleport } = sheet;
     // Teleport only makes sense for "real" POIs (spawnPoint), navmesh POIs
     // with a known prim path (restrooms / quiet zones reached via
     // `poiTeleport`), or pins that landed inside the navmesh. Outside-
@@ -172,6 +188,7 @@ const MapMarkerPoiSheet: React.FC = () => {
         ? !!worldPos
         : Boolean(primPath);
     const showWheelchairRow = !isAdHocPin && typeof isAccessible === 'boolean';
+    const showLocationRow = isAdHocPin && !!locationLabel;
 
     return (
         <div
@@ -198,12 +215,32 @@ const MapMarkerPoiSheet: React.FC = () => {
             >
                 <div className="cu-sheet-dismiss-drag cu-restroom-widget__sheet-drag-chrome" {...dragBind}>
                     <div className="cu-restroom-widget__sheet-handle" aria-hidden />
-                    <div className="cu-restroom-widget__sheet-head">
-                        <h2 id="cu-map-marker-sheet-title" className="cu-restroom-widget__sheet-title">
-                            {title}
-                        </h2>
+                    <div
+                        className={
+                            showLocationRow
+                                ? 'cu-restroom-widget__sheet-head cu-restroom-widget__sheet-head--with-location'
+                                : 'cu-restroom-widget__sheet-head'
+                        }
+                    >
+                        <div className="cu-restroom-widget__sheet-title-block">
+                            <h2 id="cu-map-marker-sheet-title" className="cu-restroom-widget__sheet-title">
+                                {sheetTitle}
+                            </h2>
+                            {showLocationRow ? (
+                                <div className="cu-restroom-widget__sheet-location">
+                                    <BookmarkLocationPinIcon
+                                        className="cu-restroom-widget__sheet-location-icon"
+                                        width={16}
+                                        height={16}
+                                        aria-hidden
+                                    />
+                                    <span>{locationLabel}</span>
+                                </div>
+                            ) : null}
+                        </div>
                         <PoiSheetHeaderActions
-                            showBookmark={false}
+                            showBookmark={!!adHocBookmarkInput}
+                            bookmarkInput={adHocBookmarkInput}
                             onClose={requestClose}
                             closeAriaLabel={t('people.closePanel')}
                         />

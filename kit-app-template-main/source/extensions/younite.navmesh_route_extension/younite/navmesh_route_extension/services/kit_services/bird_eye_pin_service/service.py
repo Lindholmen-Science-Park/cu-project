@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import Any, List, Optional, Tuple
 
-from .constants import MAX_MAGNET_SNAP_XZ_CM
+from .constants import FALLBACK_PINNED_LOCATION_TITLE, MAX_MAGNET_SNAP_XZ_CM
 from .labels import spawn_point_label, waypoint_label
 from .magnets import nearest_magnet_with_xz_dist2
 from .osm import BirdEyePinOsmSnap
 from .projector import clear_pin_overlay_state, push_pin_marker
+from .reverse_geocode import reverse_geocode_street_label
 from .sheet import dispatch_pin_error, dispatch_pin_sheet
 
 
@@ -216,11 +217,21 @@ class BirdEyePinService:
             )
             return
 
+        location_name = self._street_label_for_pin(snapped)
         push_pin_marker(self._route_projector, snapped)
         dispatch_pin_sheet(
             world=snapped,
-            title="Pinned location",
+            title=location_name or FALLBACK_PINNED_LOCATION_TITLE,
             spawn_point="",
             magnet_name="",
             is_inside=False,
+            location_name=location_name,
         )
+
+    @staticmethod
+    def _street_label_for_pin(world: Tuple[float, float, float]) -> str:
+        try:
+            return reverse_geocode_street_label(world) or ""
+        except Exception as e:
+            print(f"[bird_eye_pin] reverse geocode failed: {e}")
+            return ""

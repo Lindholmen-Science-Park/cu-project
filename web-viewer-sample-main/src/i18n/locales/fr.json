@@ -6,7 +6,9 @@
   },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatars",
-    "placingPin": "Placement de l\u2019\u00e9pingle\u2026"
+    "placingPin": "Placement de l\u2019\u00e9pingle\u2026",
+    "droppedPinAt": "\u00c9pingle d\u00e9pos\u00e9e \u00e0 {{location}}",
+    "pinnedLocation": "Emplacement \u00e9pingl\u00e9"
   },
   "common": {
     "back": "Retour",
