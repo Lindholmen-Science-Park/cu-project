@@ -3,8 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { PoiResult } from '../types';
 import { useNavigation, useAppUI, useEnvironment } from '../contexts';
 import { sendMessage } from '../messaging';
-import closeXUrl from '@icons/restrooms/close-x.svg';
-import filterBarCloseUrl from '@icons/restrooms/filter-bar-close.svg';
+import { PanelCloseIcon } from '../../cu/controls/settings-icons/SettingsIcons';
 import filterTypeUnisexUrl from '@icons/restrooms/filter-type-unisex.svg';
 import filterTypeMenUrl from '@icons/restrooms/filter-type-men.svg';
 import filterTypeWomenUrl from '@icons/restrooms/filter-type-women.svg';
@@ -304,7 +303,7 @@ const RestroomWidget: React.FC = () => {
                     {t('search.findToilet')}
                 </h1>
                 <button type="button" className="cu-restroom-widget__close" onClick={onClose} aria-label={t('people.closePanel')}>
-                    <img src={closeXUrl} alt="" className="cu-restroom-widget__close-img" width={23} height={23} />
+                    <PanelCloseIcon className="cu-restroom-widget__close-img" width={23} height={23} aria-hidden />
                 </button>
             </header>
 
@@ -342,12 +341,11 @@ const RestroomWidget: React.FC = () => {
                         </span>
                         <span className="cu-restroom-widget__filter-bar-trail">
                             {filterPanelOpen ? (
-                                <img
-                                    src={filterBarCloseUrl}
-                                    alt=""
+                                <PanelCloseIcon
                                     className="cu-restroom-widget__filter-bar-icon cu-restroom-widget__filter-bar-icon--close"
                                     width={23}
                                     height={23}
+                                    aria-hidden
                                 />
                             ) : (
                                 <img src={funnelUrl} alt="" className="cu-restroom-widget__filter-bar-icon" width={24} height={24} />
@@ -545,7 +543,7 @@ const RestroomWidget: React.FC = () => {
                                         onClick={requestSheetClose}
                                         aria-label={t('people.closePanel')}
                                     >
-                                        <img src={closeXUrl} alt="" className="cu-restroom-widget__sheet-close-img" width={23} height={23} />
+                                        <PanelCloseIcon className="cu-restroom-widget__sheet-close-img" width={23} height={23} aria-hidden />
                                     </button>
                                 )}
                             </div>

@@ -927,6 +927,7 @@
     flex-shrink: 0;
     box-sizing: border-box;
     display: block;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-seat-panel__status-text {

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { PoiResult } from '../types';
 import { useNavigation, useAppUI, useEnvironment } from '../contexts';
 import { sendMessage } from '../messaging';
-import demoCloseXUrl from '@icons/quiet-zone/X.svg';
+import { PanelCloseIcon } from '../../cu/controls/settings-icons/SettingsIcons';
 import demoBellSlashUrl from '@icons/quiet-zone/BellSlash.svg';
 import demoMapPinUrl from '@icons/quiet-zone/MapPinSimpleArea.svg';
 import demoClockUrl from '@icons/quiet-zone/Clock.svg';
@@ -180,7 +180,7 @@ const QuietZoneWidget: React.FC = () => {
                     {t('search.findQuietArea')}
                 </h1>
                 <button type="button" className="cu-quiet-widget__close" onClick={onClose} aria-label={t('people.closePanel')}>
-                    <img src={demoCloseXUrl} alt="" className="cu-quiet-widget__close-img" width={23} height={23} />
+                    <PanelCloseIcon className="cu-quiet-widget__close-img" width={23} height={23} aria-hidden />
                 </button>
             </header>
 
@@ -332,7 +332,7 @@ const QuietZoneWidget: React.FC = () => {
                                         onClick={requestSheetClose}
                                         aria-label={t('people.closePanel')}
                                     >
-                                        <img src={demoCloseXUrl} alt="" className="cu-quiet-widget__sheet-close-img" width={23} height={23} />
+                                        <PanelCloseIcon className="cu-quiet-widget__sheet-close-img" width={23} height={23} aria-hidden />
                                     </button>
                                 )}
                             </div>

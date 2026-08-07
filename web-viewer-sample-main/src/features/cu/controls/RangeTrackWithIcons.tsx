@@ -1,5 +1,8 @@
 import React from 'react';
-import type { SettingsEndIconSpec } from './settings-icons/SettingsIcons';
+import {
+    isSettingsEndIconComponent,
+    type SettingsSliderEndIcon,
+} from './settings-icons/SettingsIcons';
 
 interface RangeTrackWithIconsProps {
     railClassName: string;
@@ -8,14 +11,32 @@ interface RangeTrackWithIconsProps {
     trackWrapClassName: string;
     trackClassName: string;
     trackSrc: string;
-    startIcon: SettingsEndIconSpec;
-    endIcon: SettingsEndIconSpec;
+    startIcon: SettingsSliderEndIcon;
+    endIcon: SettingsSliderEndIcon;
     trackWidth?: number;
     trackHeight?: number;
     /** When set, wraps the track + this node in a column (tick labels use full track width). */
     belowTrack?: React.ReactNode;
     trackColumnClassName?: string;
     children: React.ReactNode;
+}
+
+function renderSliderEndIcon(icon: SettingsSliderEndIcon, className: string) {
+    if (isSettingsEndIconComponent(icon)) {
+        const { Icon, width, height } = icon;
+        return <Icon className={className} width={width} height={height} aria-hidden />;
+    }
+    return (
+        <img
+            className={className}
+            src={icon.src}
+            alt=""
+            width={icon.width}
+            height={icon.height}
+            draggable={false}
+            aria-hidden
+        />
+    );
 }
 
 const RangeTrackWithIcons: React.FC<RangeTrackWithIconsProps> = ({
@@ -60,25 +81,9 @@ const RangeTrackWithIcons: React.FC<RangeTrackWithIconsProps> = ({
 
     return (
         <div className={railClassName}>
-            <img
-                className={startIconClassName}
-                src={startIcon.src}
-                alt=""
-                width={startIcon.width}
-                height={startIcon.height}
-                draggable={false}
-                aria-hidden
-            />
+            {renderSliderEndIcon(startIcon, startIconClassName)}
             {middle}
-            <img
-                className={endIconClassName}
-                src={endIcon.src}
-                alt=""
-                width={endIcon.width}
-                height={endIcon.height}
-                draggable={false}
-                aria-hidden
-            />
+            {renderSliderEndIcon(endIcon, endIconClassName)}
         </div>
     );
 };

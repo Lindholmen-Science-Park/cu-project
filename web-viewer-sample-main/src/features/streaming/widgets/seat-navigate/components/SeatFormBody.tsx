@@ -5,8 +5,7 @@ import {
     CU_STADIUM_SECTION_LETTERS,
     CU_WHEELCHAIR_SECTION_LETTERS,
 } from '../constants';
-import { GetDirectionsButtonIcon } from '../../NavigationIcons';
-import FlagPennantIcon from '@icons/seat-navigation/FlagPennantIcon';
+import { GetDirectionsButtonIcon, NavigationDestinationIcon } from '../../NavigationIcons';
 import RouteMeasureDisplay from './RouteMeasureDisplay';
 import SeatChoiceDropdown from './SeatChoiceDropdown';
 
@@ -255,7 +254,7 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                     role="alert"
                     aria-live="assertive"
                 >
-                    <FlagPennantIcon aria-hidden />
+                    <NavigationDestinationIcon className="cu-seat-panel__status-flag" aria-hidden />
                     <span className="cu-seat-panel__status-text">
                         <span className="cu-seat-panel__status-line">{seatStatusText}</span>
                         {seatErrorSuggestion ? (
@@ -313,7 +312,7 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                 >
                     {isCu ? (
                         <>
-                            <FlagPennantIcon />
+                            <NavigationDestinationIcon className="cu-seat-panel__status-flag" aria-hidden />
                             {showCuStatusAsTwoRows ? (
                                 <span className="cu-seat-panel__status-text cu-seat-panel__status-text--stacked">
                                     <span className="cu-seat-panel__status-line">{cuStatusTopRow}</span>

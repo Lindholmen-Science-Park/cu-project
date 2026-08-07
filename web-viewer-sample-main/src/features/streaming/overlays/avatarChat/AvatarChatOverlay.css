@@ -179,11 +179,8 @@
 }
 
 .avatar-chat-hamburger-icon {
-  width: 23px;
-  height: 23px;
-  object-fit: contain;
-  pointer-events: none;
-  user-select: none;
+  flex-shrink: 0;
+  color: var(--Dark-Purple, #351a84);
 }
 
 /* ── Chat messages area ── */

@@ -3,8 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
 import './AvatarChatOverlay.css';
 import { MicButton } from '../../../../components/mic/MicButton';
-import avatarChatSendDarkSvg from '@icons/chat/Send-dark.svg';
-import cuListSvg from '@icons/search-bar/List.svg';
+import { MainMenuBarsIcon, sendDarkUrl } from '@icons/FigmaIcons';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
 import { useDocumentDarkMode } from '../../../cu/hooks/useDocumentDarkMode';
 import { useVisualViewportInsets } from '../../hooks/useVisualViewportInsets';
@@ -622,7 +621,7 @@ const AvatarChatOverlayInner: React.FC = () => {
                         aria-label={t('controls.openControls')}
                         title={t('controls.openControls')}
                     >
-                        <img src={cuListSvg} alt="" className="avatar-chat-hamburger-icon" draggable={false} />
+                        <MainMenuBarsIcon className="avatar-chat-hamburger-icon" width={23} height={23} aria-hidden />
                     </button>
                 </>
             )}
@@ -913,7 +912,7 @@ const AvatarChatOverlayInner: React.FC = () => {
                                 }}
                             >
                                 <img
-                                    src={avatarChatSendDarkSvg}
+                                    src={sendDarkUrl}
                                     alt=""
                                     width={20}
                                     height={20}

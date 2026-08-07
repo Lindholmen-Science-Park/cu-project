@@ -4,9 +4,9 @@ import { beginBirdEyeCinematicFraming, endBirdEyeCinematicFraming } from '../bir
 import { useControl, useEnvironment, useNavigation } from '../contexts';
 import { sendMessage } from '../messaging';
 import { beginViewTransition, subscribeViewTransitionKitReady } from '../viewTransition';
-import arrowLeftUrl from '@icons/navigation/arrow-left.svg';
-import closeUrl from '@icons/navigation/close.svg';
+import { PanelCloseIcon } from '../../cu/controls/settings-icons/SettingsIcons';
 import {
+    NavigationArrowLeftIcon,
     NavigationDestinationIcon,
     NavigationInverseIcon,
     NavigationLocationPinIcon,
@@ -417,7 +417,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                             onClick={requestClose}
                             aria-label={t('search.directionsBack')}
                         >
-                            <img src={arrowLeftUrl} alt="" width={23} height={23} draggable={false} />
+                            <NavigationArrowLeftIcon width={23} height={23} aria-hidden />
                         </button>
                         <h2 id="map-marker-directions-title" className="map-marker-directions__title">
                             {t('search.directionsTitle')}
@@ -428,7 +428,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                             onClick={requestClose}
                             aria-label={t('people.closePanel')}
                         >
-                            <img src={closeUrl} alt="" width={23} height={23} draggable={false} />
+                            <PanelCloseIcon width={23} height={23} aria-hidden />
                         </button>
                     </div>
                 </div>

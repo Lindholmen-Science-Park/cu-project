@@ -45,6 +45,7 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 | React shared state | `react-contexts.mdc` |
 | Browser console too noisy | `react-contexts.mdc` § Console logging |
 | Compare CU UI to Figma / capture panel screenshot | `visual-ui-capture.mdc` |
+| Add / move CU icon / Figma glyph | `frontend-figma-icons.mdc` |
 
 ---
 
@@ -124,6 +125,7 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 - CU onboarding & nav tour (`engine.json` `navTour` + Kit `tutorial_spawn_config.py`) → `onboarding-nav-tour.mdc`
 - CU bookmarks → `bookmarks.mdc`
 - CU settings share → `cu-settings-share.mdc`
+- Frontend Figma icons (registry, add new glyph) → `frontend-figma-icons.mdc`
 - Visual UI capture (agent design QA) → `visual-ui-capture.mdc`
 - Seated crowd → `seated-crowd.mdc`
 - Video playback → `video-playback.mdc`

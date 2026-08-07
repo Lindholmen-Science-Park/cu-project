@@ -69,6 +69,7 @@
     display: block;
     width: 23px;
     height: 23px;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-quiet-widget__close:hover {
@@ -541,6 +542,7 @@
     display: block;
     width: 23px;
     height: 23px;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-quiet-widget__sheet-actions {

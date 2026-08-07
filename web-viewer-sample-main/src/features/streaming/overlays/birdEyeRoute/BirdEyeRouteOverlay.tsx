@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useControl, useEnvironment, useNavigation, useStream } from '../../contexts';
 import { computeVideoContentRect, type ContentRect } from '../overlayUtils';
 import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
-import flagPennantUrl from '@icons/navigation/flag-pennant.svg';
+import { destinationUrl } from '@icons/FigmaIcons';
 import locationPinUrl from '@icons/map-markers/location_pin.svg';
 import './BirdEyeRouteOverlay.css';
 
@@ -10,7 +10,7 @@ function RouteBubbleGlyph({ kind }: { kind: 'location' | 'destination' }) {
     return (
         <img
             className={`bird-eye-route-bubble__glyph bird-eye-route-bubble__glyph--${kind}`}
-            src={kind === 'location' ? locationPinUrl : flagPennantUrl}
+            src={kind === 'location' ? locationPinUrl : destinationUrl}
             alt=""
             width={22}
             height={22}
@@ -244,7 +244,7 @@ const BirdEyeRouteOverlay: React.FC = () => {
                 >
                     <img
                         className="bird-eye-route-bubble__glyph bird-eye-route-bubble__glyph--destination"
-                        src={flagPennantUrl}
+                        src={destinationUrl}
                         alt=""
                         width={22}
                         height={22}

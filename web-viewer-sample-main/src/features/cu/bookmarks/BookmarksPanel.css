@@ -1,4 +1,5 @@
 @import '../controls/CuPanelH1Title.css';
+@import '../controls/SettingsPanel/styles/export-footer.css';
 
 .bkm-panel-frost {
     position: fixed;
@@ -208,17 +209,8 @@
 }
 
 .bkm-panel-empty__cta-icon {
-    display: inline-block;
-    width: 22px;
-    height: 22px;
     flex-shrink: 0;
-    background-color: currentColor;
-    -webkit-mask-size: contain;
-    mask-size: contain;
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-position: center;
-    mask-position: center;
+    color: inherit;
 }
 
 .bkm-panel-grid {
@@ -272,10 +264,6 @@
 .bkm-panel-export:focus-visible {
     outline: 4px auto -webkit-focus-ring-color;
     outline-offset: 2px;
-}
-
-.bkm-panel-export-icon {
-    flex-shrink: 0;
 }
 
 .bkm-panel-live {

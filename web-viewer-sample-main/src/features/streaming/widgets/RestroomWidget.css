@@ -65,6 +65,7 @@
     display: block;
     width: 23px;
     height: 23px;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-restroom-widget__close:hover {
@@ -202,6 +203,7 @@
 .cu-restroom-widget__filter-bar-icon--close {
     width: 23px;
     height: 23px;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-restroom-widget__filter-bar-text {
@@ -697,6 +699,7 @@ img.cu-restroom-widget__filter-type-icon {
     display: block;
     width: 23px;
     height: 23px;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-restroom-widget__sheet-actions {

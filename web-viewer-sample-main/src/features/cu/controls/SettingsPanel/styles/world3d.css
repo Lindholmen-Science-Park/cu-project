@@ -440,11 +440,7 @@ h3.cu-settings-world3d-card-title,
 }
 
 .cu-settings-world3d-time-icon {
-    width: 24px;
-    height: 24px;
     flex-shrink: 0;
-    display: block;
-    object-fit: contain;
     color: var(--Dark-Purple, #351a84);
 }
 

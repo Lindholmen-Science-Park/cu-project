@@ -1,16 +1,15 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import funnelUrl from '@icons/restrooms/funnel.svg';
-import closeXUrl from '@icons/restrooms/close-x.svg';
+import { PanelCloseIcon } from '../controls/settings-icons/SettingsIcons';
 import filterTypeUnisexUrl from '@icons/restrooms/filter-type-unisex.svg';
 import filterTypeMenUrl from '@icons/restrooms/filter-type-men.svg';
 import filterTypeWomenUrl from '@icons/restrooms/filter-type-women.svg';
 import filterTypeWheelchairUrl from '@icons/restrooms/filter-type-wheelchair.svg';
 import filterTypeBabyChangingUrl from '@icons/restrooms/filter-type-baby-changing.svg';
 import quietTrailingUrl from '@icons/quiet-zone/quiet_area.svg';
-import caretDownUrl from '@icons/settings/caret_down.svg';
-import caretUpUrl from '@icons/settings/caret_up.svg';
-import searchBarSearchSvg from '@icons/search-bar/Search.svg';
+import { MainViewSearchIcon } from '../controls/main-icons/MainViewIcons';
+import { caretDownUrl, caretUpUrl } from '@icons/FigmaIcons';
 import { MicButton } from '../../../components/mic/MicButton';
 import { useVoiceSearch } from '../hooks/useVoiceSearch';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
@@ -166,7 +165,7 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                             onClick={requestClose}
                             aria-label={t('venueMap.findOnMapClose')}
                         >
-                            <img src={closeXUrl} alt="" width={23} height={23} />
+                            <PanelCloseIcon width={23} height={23} aria-hidden />
                         </button>
                     </div>
                 </div>
@@ -274,14 +273,7 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                             role="search"
                             onSubmit={(e) => e.preventDefault()}
                         >
-                            <img
-                                src={searchBarSearchSvg}
-                                alt=""
-                                width={20}
-                                height={20}
-                                draggable={false}
-                                aria-hidden
-                            />
+                            <MainViewSearchIcon className="vm-find-search-icon" width={20} height={20} aria-hidden />
                             <input
                                 type="search"
                                 className="vm-find-search-input"

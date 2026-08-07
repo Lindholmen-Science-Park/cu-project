@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import bookmarksMenuIconUrl from '@icons/main_menu/Bookmarks.svg';
-import walkIconUrl from '@icons/seat-navigation/PersonSimpleWalk.svg';
-import exportSettingsIcon from '@icons/settings/export_icon.svg';
+import { PersonWalkingIcon } from '@icons/FigmaIcons';
+import { ExportCtaIcon } from '../controls/settings-icons/SettingsIcons';
 import { PanelCloseIcon, SettingsMenuListIcon } from '../controls/settings-icons/SettingsIcons';
 import { BookmarkReorderIcon } from './BookmarkIcons';
 import ExportShareModal from '../controls/ExportShareModal';
@@ -177,14 +177,7 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
                                     className="bkm-panel-empty__cta"
                                     onClick={onClose}
                                 >
-                                    <span
-                                        className="bkm-panel-empty__cta-icon"
-                                        style={{
-                                            WebkitMaskImage: `url(${walkIconUrl})`,
-                                            maskImage: `url(${walkIconUrl})`,
-                                        }}
-                                        aria-hidden
-                                    />
+                                    <PersonWalkingIcon className="bkm-panel-empty__cta-icon" width={22} height={22} />
                                     {t('bookmarks.startExploring')}
                                 </button>
                             </div>
@@ -222,14 +215,7 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
                             className="bkm-panel-export"
                             onClick={() => setExportOpen(true)}
                         >
-                            <img
-                                src={exportSettingsIcon}
-                                alt=""
-                                className="bkm-panel-export-icon"
-                                width={24}
-                                height={24}
-                                aria-hidden
-                            />
+                            <ExportCtaIcon />
                             <span>{t('bookmarks.exportLabel')}</span>
                         </button>
                     </div>
