@@ -113,7 +113,7 @@
     display: block;
     width: 24px;
     height: 24px;
-    object-fit: contain;
+    color: var(--Dark-Purple, #351a84);
     pointer-events: none;
     user-select: none;
 }
@@ -204,6 +204,14 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
     flex-shrink: 0;
     align-self: flex-start;
     color: var(--Dark-Purple, #351a84);
+}
+
+/* Arrival header — same checked_box glyph as settings export (purple fill + white tick). */
+.stream-seat-nav-info__arrival-check.cu-export-share-check-box {
+    width: 24px;
+    height: 24px;
+    background: var(--Dark-Purple, #351a84);
+    border-radius: 4px;
 }
 
 /* Dark purple speaker — same 40×40 frame as close (Figma pair).
@@ -361,6 +369,7 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
     flex-shrink: 0;
     width: 23px;
     height: 23px;
+    color: var(--Dark-Purple, #351a84);
     pointer-events: none;
     user-select: none;
 }
@@ -478,7 +487,7 @@ body[data-theme='dark'] .stream-seat-nav-info__arrival-pill {
     flex-shrink: 0;
     width: 16px;
     height: 16px;
-    object-fit: contain;
+    color: var(--Dark-Purple, #351a84);
     pointer-events: none;
     user-select: none;
 }
@@ -498,12 +507,24 @@ body[data-theme='dark'] .stream-seat-nav-info__arrival-pill {
     :root:not([data-theme='light']) .stream-seat-nav-info__metrics-block .cu-seat-panel__measure {
         color: #efedf7;
     }
+
+    :root:not([data-theme='light']) .stream-seat-nav-info__metric-icon,
+    :root:not([data-theme='light']) .stream-seat-nav-info__turns-icon {
+        color: #efedf7;
+    }
 }
 
 :root[data-theme='dark'] .stream-seat-nav-info__metric-text,
 body[data-theme='dark'] .stream-seat-nav-info__metric-text,
 :root[data-theme='dark'] .stream-seat-nav-info__metrics-block .cu-seat-panel__measure,
 body[data-theme='dark'] .stream-seat-nav-info__metrics-block .cu-seat-panel__measure {
+    color: #efedf7;
+}
+
+:root[data-theme='dark'] .stream-seat-nav-info__metric-icon,
+body[data-theme='dark'] .stream-seat-nav-info__metric-icon,
+:root[data-theme='dark'] .stream-seat-nav-info__turns-icon,
+body[data-theme='dark'] .stream-seat-nav-info__turns-icon {
     color: #efedf7;
 }
 
@@ -561,6 +582,7 @@ body[data-theme='dark'] .stream-seat-nav-info__metrics-block .cu-seat-panel__mea
 .stream-seat-nav-overlay__icon {
     display: block;
     flex-shrink: 0;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .stream-seat-nav-overlay__btn:hover {

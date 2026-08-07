@@ -3,8 +3,7 @@ import { useNavigation } from '../../streaming/contexts/NavigationContext';
 import { useControl } from '../../streaming/contexts/ControlContext';
 import { useEnvironment } from '../../streaming/contexts/EnvironmentContext';
 import { sendMessage } from '../../streaming/messaging';
-import seatNavPlayIcon from '@icons/seat-route/figma-5706-play.svg';
-import seatNavPauseIcon from '@icons/seat-route/figma-april-pause.svg';
+import { WayfindingPauseIcon, WayfindingPlayIcon } from '../../streaming/widgets/WayfindingIcons';
 
 /**
  * Floating Play/Pause action button for the OSM route overlay.
@@ -66,14 +65,21 @@ const OsmRouteOverlayAutoMoveFab: React.FC = () => {
                 title={isMoving ? 'Pause OSM route walk' : 'Walk to next junction'}
                 aria-label={isMoving ? 'Pause auto-walk along OSM route' : 'Auto-walk to next junction along OSM route'}
             >
-                <img
-                    src={isMoving ? seatNavPauseIcon : seatNavPlayIcon}
-                    alt=""
-                    width={32}
-                    height={32}
-                    draggable={false}
-                    className="stream-seat-nav-overlay__icon"
-                />
+                {isMoving ? (
+                    <WayfindingPauseIcon
+                        className="stream-seat-nav-overlay__icon"
+                        width={32}
+                        height={32}
+                        aria-hidden
+                    />
+                ) : (
+                    <WayfindingPlayIcon
+                        className="stream-seat-nav-overlay__icon"
+                        width={32}
+                        height={32}
+                        aria-hidden
+                    />
+                )}
             </button>
         </div>
     );
