@@ -818,7 +818,7 @@
 }
 
 .cu-seat-panel__btn--teleport:focus-visible {
-    outline-color: var(--Medium-Purple, #5421cc);
+    outline-color: var(--Dark-Purple, #351a84);
 }
 
 .cu-seat-panel__btn.cu-seat-panel__btn--primary {
@@ -882,31 +882,31 @@
     pointer-events: none;
 }
 
-/* Secondary: white fill, medium purple outline (Figma 444) */
+/* Secondary: white fill, dark purple outline (Figma) */
 .cu-seat-panel__btn--teleport {
     background: #ffffff;
-    color: var(--Medium-Purple, #5421cc);
-    border: 1px solid var(--Medium-Purple, #5421cc);
+    color: var(--Dark-Purple, #351a84);
+    border: 1px solid var(--Dark-Purple, #351a84);
     box-shadow: none;
 }
 
 .cu-seat-panel__btn--teleport:not(:disabled):hover {
-    background: rgba(84, 33, 204, 0.08);
-    border-color: var(--Medium-Purple, #5421cc);
-    color: var(--Medium-Purple, #5421cc);
+    background: rgba(53, 26, 132, 0.06);
+    border-color: var(--Dark-Purple, #351a84);
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-seat-panel__btn--teleport:not(:disabled):active {
     transform: scale(0.98);
-    background: rgba(84, 33, 204, 0.12);
+    background: rgba(53, 26, 132, 0.12);
 }
 
 .cu-seat-panel__btn--teleport:disabled {
     opacity: 1;
     cursor: not-allowed;
     background: #ffffff;
-    color: rgba(84, 33, 204, 0.42);
-    border-color: rgba(84, 33, 204, 0.35);
+    color: rgba(53, 26, 132, 0.42);
+    border-color: rgba(53, 26, 132, 0.35);
     box-shadow: none;
 }
 
