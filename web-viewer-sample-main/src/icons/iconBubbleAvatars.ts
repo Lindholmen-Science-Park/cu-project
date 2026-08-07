@@ -2,16 +2,17 @@
  * Proximity bubble avatars resolved by basename (`interactions.iconConfig` filenames).
  *
  * Looks up `*_avatar.{svg,png,jpg,webp}` under `map-markers/` (NPCs, video book,
- * spatial sound, 360° video icons) and non-restroom `*.svg` under `Coins/`
- * (kiosk, elevator, exit, ticket office — restroom coins use `@icons/figma/` via
- * `RestroomCoinPillIcon`; see `poi-coins.mdc`).
+ * spatial sound, 360° video icons) and non-restroom coin badge SVGs under
+ * `figma/` (`icon_elevator.svg`, `icon_kiosk.svg`, etc. — kiosk, elevator, exit,
+ * ticket office). Restroom coins use `@icons/figma/` glyphs via
+ * `RestroomCoinPillIcon`; see `poi-coins.mdc`.
  */
 const iconBubbleAvatarModules = import.meta.glob('./map-markers/*_avatar.{svg,png,jpg,webp}', {
     eager: true,
     import: 'default',
 }) as Record<string, string>;
 
-const coinIconModules = import.meta.glob('./Coins/*.svg', {
+const coinIconModules = import.meta.glob('./figma/icon_*.svg', {
     eager: true,
     import: 'default',
 }) as Record<string, string>;

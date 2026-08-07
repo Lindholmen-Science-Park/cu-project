@@ -87,6 +87,16 @@ import quietAreaRaw from '@icons/figma/quiet_area.svg?raw';
 import creditCardRaw from '@icons/figma/credit_card.svg?raw';
 import cleanRaw from '@icons/figma/clean.svg?raw';
 import toiletSeatRaw from '@icons/figma/toilet_seat.svg?raw';
+import skipRaw from '@icons/figma/skip.svg?raw';
+import captionsRaw from '@icons/figma/captions.svg?raw';
+import videoBookRaw from '@icons/figma/video_book.svg?raw';
+import videoBookMenuChaptersRaw from '@icons/figma/video_book_menu_chapters.svg?raw';
+import videoBookMenuPlayerRaw from '@icons/figma/video_book_menu_player.svg?raw';
+import video360Raw from '@icons/figma/360_video.svg?raw';
+import headphonesRaw from '@icons/figma/headphones.svg?raw';
+import rotate3dGyroRaw from '@icons/figma/rotate_3d_gyro.svg?raw';
+import playbackSpeedTurtleRaw from '@icons/figma/playback_speed_turtle.svg?raw';
+import playbackSpeedRabbitRaw from '@icons/figma/playback_speed_rabbit.svg?raw';
 
 export type FigmaIconProps = {
     width?: number | string;
@@ -159,6 +169,47 @@ export function PlayIcon(props: FigmaIconProps) {
 
 export function PauseIcon(props: FigmaIconProps) {
     return figmaIcon(pauseRaw, 'figma-icon figma-icon--pause', props);
+}
+
+// —— Rich media (videobook / 360° / spatial sound) ——
+export function SkipIcon(props: FigmaIconProps) {
+    return figmaIcon(skipRaw, 'figma-icon figma-icon--skip', props);
+}
+
+export function CaptionsIcon(props: FigmaIconProps) {
+    return figmaIcon(captionsRaw, 'figma-icon figma-icon--captions', props);
+}
+
+export function VideoBookIcon(props: FigmaIconProps) {
+    return figmaIcon(videoBookRaw, 'figma-icon figma-icon--video_book', props);
+}
+
+export function VideoBookMenuChaptersIcon(props: FigmaIconProps) {
+    return figmaIcon(videoBookMenuChaptersRaw, 'figma-icon figma-icon--video_book_menu_chapters', props);
+}
+
+export function VideoBookMenuPlayerIcon(props: FigmaIconProps) {
+    return figmaIcon(videoBookMenuPlayerRaw, 'figma-icon figma-icon--video_book_menu_player', props);
+}
+
+export function Video360Icon(props: FigmaIconProps) {
+    return figmaIcon(video360Raw, 'figma-icon figma-icon--360_video', props);
+}
+
+export function HeadphonesIcon(props: FigmaIconProps) {
+    return figmaIcon(headphonesRaw, 'figma-icon figma-icon--headphones', props);
+}
+
+export function Rotate3dGyroIcon(props: FigmaIconProps) {
+    return figmaIcon(rotate3dGyroRaw, 'figma-icon figma-icon--rotate_3d_gyro', props);
+}
+
+export function PlaybackSpeedTurtleIcon(props: FigmaIconProps) {
+    return figmaIcon(playbackSpeedTurtleRaw, 'figma-icon figma-icon--playback_speed_turtle', props);
+}
+
+export function PlaybackSpeedRabbitIcon(props: FigmaIconProps) {
+    return figmaIcon(playbackSpeedRabbitRaw, 'figma-icon figma-icon--playback_speed_rabbit', props);
 }
 
 export function DurationIcon(props: FigmaIconProps) {

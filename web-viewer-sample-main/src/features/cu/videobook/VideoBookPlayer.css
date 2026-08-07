@@ -307,6 +307,19 @@
     background: rgba(255, 255, 255, 0.1);
 }
 
+.vbp-skip-icon {
+    display: block;
+    color: #fff;
+}
+
+.vbp-skip-icon.cu-settings-fa-icon {
+    color: #fff;
+}
+
+.vbp-skip-icon--prev {
+    transform: scaleX(-1);
+}
+
 /* Focus-visible for the chapter-skip buttons */
 .vbp-ctrl-btn:focus-visible,
 .vbp-top-bar-right .vbook-floating-btn:focus-visible {

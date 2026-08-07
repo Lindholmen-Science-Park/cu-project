@@ -4,10 +4,12 @@ import type { PoiResult } from '../types';
 import { useNavigation, useAppUI, useEnvironment } from '../contexts';
 import { sendMessage } from '../messaging';
 import { PanelCloseIcon } from '../../cu/controls/settings-icons/SettingsIcons';
-import demoBellSlashUrl from '@icons/quiet-zone/BellSlash.svg';
-import demoMapPinUrl from '@icons/quiet-zone/MapPinSimpleArea.svg';
-import demoClockUrl from '@icons/quiet-zone/Clock.svg';
 import { GetDirectionsButtonIcon } from './NavigationIcons';
+import {
+    QuietZoneCardIcon,
+    QuietZoneMetaClockIcon,
+    QuietZoneMetaDistanceIcon,
+} from './QuietZoneIcons';
 import {
     RestroomSheetAccessibleIcon,
     RestroomSheetCleanIcon,
@@ -258,7 +260,7 @@ const QuietZoneWidget: React.FC = () => {
                                     >
                                         <div className="cu-quiet-card__icon-wrap">
                                             <div className="cu-quiet-card__icon-circle">
-                                                <img src={demoBellSlashUrl} alt="" width={32} height={32} />
+                                                <QuietZoneCardIcon aria-hidden />
                                             </div>
                                         </div>
                                         <div className="cu-quiet-card__body">
@@ -266,11 +268,11 @@ const QuietZoneWidget: React.FC = () => {
                                             {rowSelectable ? (
                                                 <div className="cu-quiet-card__meta">
                                                     <span className="cu-quiet-card__meta-item">
-                                                        <img src={demoMapPinUrl} alt="" className="cu-quiet-card__meta-icon" width={16} height={16} />
+                                                        <QuietZoneMetaDistanceIcon aria-hidden />
                                                         {approx ? `~${formatDistanceMeters(dist)}` : formatDistanceMeters(dist)}
                                                     </span>
                                                     <span className="cu-quiet-card__meta-item">
-                                                        <img src={demoClockUrl} alt="" className="cu-quiet-card__meta-icon" width={16} height={16} />
+                                                        <QuietZoneMetaClockIcon aria-hidden />
                                                         {sec < 60
                                                             ? (approx
                                                                 ? `~${t('search.toiletSecAway', { count: Math.max(1, Math.round(sec)) })}`

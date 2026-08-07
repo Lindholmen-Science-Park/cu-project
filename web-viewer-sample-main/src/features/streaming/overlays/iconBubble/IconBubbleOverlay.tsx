@@ -7,6 +7,11 @@ import { resolvePoiLocalizedTitle } from '../../utils/poiLocalizedTitle';
 import './IconBubbleOverlay.css';
 import type { NearestIconInfo } from '../../hooks/useControlHandlers';
 import { resolveIconBubbleAvatarUrl } from '@icons/iconBubbleAvatars';
+import {
+    HeadphonesIcon,
+    Video360Icon,
+    VideoBookIcon,
+} from '@icons/FigmaIcons';
 import { resolveRestroomCoinType, RestroomCoinPillIcon } from '../../widgets/RestroomIcons';
 
 /** During auto-move, keep a bottom pill readable even when proximity clears quickly. */
@@ -161,6 +166,12 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
                 <span className={`icon-bubble-avatar-wrap${avatarWrapClass}`} aria-hidden>
                     {restroomCoinType ? (
                         <RestroomCoinPillIcon coinType={coinType} aria-hidden />
+                    ) : isVideobookBubble ? (
+                        <VideoBookIcon className="icon-bubble-coin-glyph" width={20} height={20} fit="contain" aria-hidden />
+                    ) : isVr360Bubble ? (
+                        <Video360Icon className="icon-bubble-coin-glyph" width={20} height={20} fit="contain" aria-hidden />
+                    ) : isSpatialSoundBubble ? (
+                        <HeadphonesIcon className="icon-bubble-coin-glyph" width={20} height={20} fit="contain" aria-hidden />
                     ) : iconSrc ? (
                         <img src={iconSrc} alt="" draggable={false} />
                     ) : (
