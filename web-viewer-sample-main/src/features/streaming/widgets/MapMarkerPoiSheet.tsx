@@ -17,7 +17,7 @@ import {
     adHocLocationLabel,
     adHocSheetTitle,
 } from './mapMarkerAdHocPin';
-import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
+import { RestroomSheetAccessibleIcon } from './RestroomIcons';
 import './RestroomWidget.css';
 
 /**
@@ -265,7 +265,7 @@ const MapMarkerPoiSheet: React.FC = () => {
                 {showWheelchairRow ? (
                     <div className="cu-restroom-widget__sheet-info">
                         <div className="cu-restroom-widget__sheet-info-row">
-                            <img src={sheetWheelchairDetailUrl} alt="" className="cu-restroom-widget__sheet-info-icon" width={16} height={16} />
+                            <RestroomSheetAccessibleIcon aria-hidden />
                             <span className="cu-restroom-widget__sheet-info-label">{t('search.toiletInfoAccessible')}</span>
                             <span className="cu-restroom-widget__sheet-info-value">
                                 {isAccessible ? t('search.toiletInfoAccessibleYes') : t('search.toiletInfoAccessibleNo')}

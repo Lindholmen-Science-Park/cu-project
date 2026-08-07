@@ -4,22 +4,20 @@ import type { PoiResult } from '../types';
 import { useNavigation, useAppUI, useEnvironment } from '../contexts';
 import { sendMessage } from '../messaging';
 import { PanelCloseIcon } from '../../cu/controls/settings-icons/SettingsIcons';
-import filterTypeUnisexUrl from '@icons/restrooms/filter-type-unisex.svg';
-import filterTypeMenUrl from '@icons/restrooms/filter-type-men.svg';
-import filterTypeWomenUrl from '@icons/restrooms/filter-type-women.svg';
-import filterTypeWheelchairUrl from '@icons/restrooms/filter-type-wheelchair.svg';
-import filterTypeBabyChangingUrl from '@icons/restrooms/filter-type-baby-changing.svg';
-import toiletsPublicUrl from '@icons/restrooms/toilets-public.svg';
-import wheelchairGlyphUrl from '@icons/restrooms/wheelchair-glyph.svg';
-import mapPinUrl from '@icons/restrooms/map-pin.svg';
-import clockUrl from '@icons/restrooms/clock.svg';
+import { FigmaCheckbox } from '../../../components/FigmaCheckbox';
+import { FunnelIcon } from '@icons/FigmaIcons';
 import { GetDirectionsButtonIcon } from './NavigationIcons';
-import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
-import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
-import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
-import funnelUrl from '@icons/restrooms/funnel.svg';
 import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
+import PoiMetadataRows from '../../cu/widgets/PoiMetadataRows';
+import {
+    RESTROOM_FILTER_ICON,
+    RestroomCardAccessibleIcon,
+    RestroomCardUnisexIcon,
+    RestroomMetaClockIcon,
+    RestroomMetaDistanceIcon,
+    type RestroomFilterKey,
+} from './RestroomIcons';
 import {
     comparePoiListResults,
     poiListDistanceMeters,
@@ -39,7 +37,6 @@ import './RestroomWidget.css';
 const RESTROOM_DEFAULT_LIST_LIMIT = 10;
 
 const RESTROOM_FILTER_KEYS = ['unisex', 'men', 'accessible', 'women', 'baby'] as const;
-type RestroomFilterKey = (typeof RESTROOM_FILTER_KEYS)[number];
 
 const RESTROOM_FILTER_I18N: Record<RestroomFilterKey, string> = {
     unisex: 'search.toiletFilterUnisex',
@@ -49,13 +46,9 @@ const RESTROOM_FILTER_I18N: Record<RestroomFilterKey, string> = {
     baby: 'search.toiletFilterBaby',
 };
 
-const RESTROOM_FILTER_TYPE_ICON_SRC: Record<RestroomFilterKey, string> = {
-    unisex: filterTypeUnisexUrl,
-    men: filterTypeMenUrl,
-    women: filterTypeWomenUrl,
-    accessible: filterTypeWheelchairUrl,
-    baby: filterTypeBabyChangingUrl,
-};
+function cardGlyphIcon(r: PoiResult): React.FC {
+    return r.metadata?.is_accessible ? RestroomCardAccessibleIcon : RestroomCardUnisexIcon;
+}
 
 function poiMatchesFilter(r: PoiResult, key: RestroomFilterKey): boolean {
     const m = r.metadata;
@@ -74,32 +67,6 @@ function poiMatchesFilter(r: PoiResult, key: RestroomFilterKey): boolean {
         default:
             return false;
     }
-}
-
-function cardGlyphUrl(r: PoiResult): string {
-    return r.metadata?.is_accessible ? wheelchairGlyphUrl : toiletsPublicUrl;
-}
-
-const CLEANING_SCHEDULE_I18N: Record<string, string> = {
-    once_daily: 'search.poiCleaningOnceDaily',
-    twice_daily: 'search.poiCleaningTwiceDaily',
-};
-
-function formatFee(fee: unknown, t: (k: string, o?: Record<string, unknown>) => string): string {
-    if (typeof fee !== 'number') return '\u2014';
-    return fee === 0 ? t('search.poiFeeFree') : t('search.poiFeeAmount', { amount: fee });
-}
-
-function formatCleaning(code: unknown, t: (k: string) => string): string {
-    if (typeof code !== 'string') return '\u2014';
-    const key = CLEANING_SCHEDULE_I18N[code];
-    return key ? t(key) : String(code);
-}
-
-function RestroomFilterTypeIcon({ filterKey }: { filterKey: RestroomFilterKey }) {
-    const cls = 'cu-restroom-widget__filter-type-icon';
-    const src = RESTROOM_FILTER_TYPE_ICON_SRC[filterKey];
-    return <img src={src} alt="" className={cls} width={24} height={24} />;
 }
 
 function formatDistanceMeters(d: number): string {
@@ -348,7 +315,7 @@ const RestroomWidget: React.FC = () => {
                                     aria-hidden
                                 />
                             ) : (
-                                <img src={funnelUrl} alt="" className="cu-restroom-widget__filter-bar-icon" width={24} height={24} />
+                                <FunnelIcon className="cu-restroom-widget__filter-bar-icon" width={24} height={24} aria-hidden />
                             )}
                         </span>
                     </button>
@@ -369,15 +336,14 @@ const RestroomWidget: React.FC = () => {
                                             className={`cu-restroom-widget__filter-row-item${checked ? ' cu-restroom-widget__filter-row-item--checked' : ''}`}
                                         >
                                             <label className="cu-restroom-widget__filter-row">
-                                                <input
-                                                    type="checkbox"
-                                                    className="cu-restroom-widget__filter-check"
+                                                <FigmaCheckbox
+                                                    size="compact"
                                                     checked={checked}
                                                     onChange={() => toggleFilterKey(key)}
                                                 />
                                                 <span className="cu-restroom-widget__filter-row-label">{t(RESTROOM_FILTER_I18N[key])}</span>
                                                 <span className="cu-restroom-widget__filter-row-icon" aria-hidden>
-                                                    <RestroomFilterTypeIcon filterKey={key} />
+                                                    {React.createElement(RESTROOM_FILTER_ICON[key], { 'aria-hidden': true })}
                                                 </span>
                                             </label>
                                         </li>
@@ -420,7 +386,7 @@ const RestroomWidget: React.FC = () => {
                             const sec = poiListTimeSeconds(r);
                             const approx = poiListEstimateIsApproximate(r);
                             const rowSelectable = poiListRowSelectable(r, primPath);
-                            const glyphSrc = cardGlyphUrl(r);
+                            const CardGlyphIcon = cardGlyphIcon(r);
                             const title =
                                 resolvePoiLocalizedTitle('restroom', (r.metadata || {}) as Record<string, unknown>, t)
                                 || t('search.toiletSection', { n: i + 1 });
@@ -466,7 +432,7 @@ const RestroomWidget: React.FC = () => {
                                     >
                                         <div className="cu-restroom-card__icon-wrap">
                                             <div className="cu-restroom-card__icon-circle">
-                                                <img src={glyphSrc} alt="" width={32} height={32} />
+                                                <CardGlyphIcon aria-hidden />
                                             </div>
                                         </div>
                                         <div className="cu-restroom-card__body">
@@ -474,12 +440,12 @@ const RestroomWidget: React.FC = () => {
                                             {rowSelectable ? (
                                                 <div className="cu-restroom-card__meta">
                                                     <span className="cu-restroom-card__meta-item">
-                                                        <img src={mapPinUrl} alt="" className="cu-restroom-card__meta-icon" width={16} height={16} />
+                                                        <RestroomMetaDistanceIcon aria-hidden />
                                                         {approx ? `~${formatDistanceMeters(dist)}` : formatDistanceMeters(dist)}
                                                     </span>
                                                     <span className="cu-restroom-card__dot" aria-hidden />
                                                     <span className="cu-restroom-card__meta-item">
-                                                        <img src={clockUrl} alt="" className="cu-restroom-card__meta-icon" width={16} height={16} />
+                                                        <RestroomMetaClockIcon aria-hidden />
                                                         {sec < 60
                                                             ? (approx
                                                                 ? `~${t('search.toiletSecAway', { count: Math.max(1, Math.round(sec)) })}`
@@ -585,30 +551,11 @@ const RestroomWidget: React.FC = () => {
                                 </button>
                             ) : null}
                         </div>
-                        <div className="cu-restroom-widget__sheet-info">
-                            <div className="cu-restroom-widget__sheet-info-row">
-                                <img src={sheetFeeUrl} alt="" className="cu-restroom-widget__sheet-info-icon" width={16} height={16} />
-                                <span className="cu-restroom-widget__sheet-info-label">{t('search.toiletInfoFee')}</span>
-                                <span className="cu-restroom-widget__sheet-info-value">{formatFee(activeResult.metadata?.fee, t)}</span>
-                            </div>
-                            <div className="cu-restroom-widget__sheet-info-row">
-                                <img src={sheetWheelchairDetailUrl} alt="" className="cu-restroom-widget__sheet-info-icon" width={16} height={16} />
-                                <span className="cu-restroom-widget__sheet-info-label">{t('search.toiletInfoAccessible')}</span>
-                                <span className="cu-restroom-widget__sheet-info-value">
-                                    {activeResult.metadata?.is_accessible ? t('search.toiletInfoAccessibleYes') : t('search.toiletInfoAccessibleNo')}
-                                </span>
-                            </div>
-                            <div className="cu-restroom-widget__sheet-info-row">
-                                <img src={sheetSprayUrl} alt="" className="cu-restroom-widget__sheet-info-icon" width={16} height={16} />
-                                <span className="cu-restroom-widget__sheet-info-label">{t('search.toiletInfoCleaning')}</span>
-                                <span className="cu-restroom-widget__sheet-info-value">{formatCleaning(activeResult.metadata?.cleaning_schedule, t)}</span>
-                            </div>
-                            <div className="cu-restroom-widget__sheet-info-row">
-                                <img src={sheetSprayUrl} alt="" className="cu-restroom-widget__sheet-info-icon" width={16} height={16} />
-                                <span className="cu-restroom-widget__sheet-info-label">{t('search.toiletInfoSeats')}</span>
-                                <span className="cu-restroom-widget__sheet-info-value">{activeResult.metadata?.toilet_seats ?? '\u2014'}</span>
-                            </div>
-                        </div>
+                        <PoiMetadataRows
+                            poiType="restroom"
+                            metadata={activeResult.metadata as Record<string, unknown>}
+                            variant="sheet"
+                        />
                     </div>
                 </>
             )}

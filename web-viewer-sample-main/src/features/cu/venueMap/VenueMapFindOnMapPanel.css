@@ -63,6 +63,11 @@
     min-width: 0;
 }
 
+.vm-find-funnel-icon {
+    flex-shrink: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
 .vm-find-title {
     margin: 0;
     font-size: 20px;
@@ -185,28 +190,6 @@
     outline: 2px solid #351a84;
     outline-offset: 2px;
     border-radius: 8px;
-}
-
-.vm-find-check {
-    flex-shrink: 0;
-    appearance: none;
-    -webkit-appearance: none;
-    width: 20px;
-    height: 20px;
-    margin: 0;
-    border: none;
-    border-radius: 0;
-    background: transparent url('../../../icons/restrooms/filter-checkbox-unchecked.svg') center / contain no-repeat;
-    cursor: pointer;
-}
-
-.vm-find-check:checked {
-    background-image: url('../../../icons/restrooms/filter-checkbox-checked.svg');
-}
-
-.vm-find-check:focus-visible {
-    outline: 2px solid #351a84;
-    outline-offset: 2px;
 }
 
 .vm-find-subtype-list {

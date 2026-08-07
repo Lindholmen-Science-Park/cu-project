@@ -170,6 +170,12 @@
   filter: brightness(0) invert(1);
 }
 
+.icon-bubble-avatar-wrap--rich-media .icon-bubble-coin-glyph {
+  width: 20px;
+  height: 20px;
+  color: #f6f6f6;
+}
+
 .icon-bubble-avatar-wrap--rich-media .icon-bubble-avatar-placeholder {
   width: 20px;
   height: 20px;

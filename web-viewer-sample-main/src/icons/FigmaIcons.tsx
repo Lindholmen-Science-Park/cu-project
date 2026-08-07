@@ -29,6 +29,7 @@ import distanceRaw from '@icons/figma/distance.svg?raw';
 import arrowTurnLeftRaw from '@icons/figma/arrow_turn_left.svg?raw';
 import arrowTurnRightRaw from '@icons/figma/arrow_turn_right.svg?raw';
 import crossRaw from '@icons/figma/cross.svg?raw';
+import funnelRaw from '@icons/figma/funnel.svg?raw';
 import checkedBoxRaw from '@icons/figma/checked_box.svg?raw';
 import boxUncheckedRaw from '@icons/figma/box_unchecked.svg?raw';
 import clockRaw from '@icons/figma/clock.svg?raw';
@@ -188,6 +189,10 @@ export function WayfindingManeuverIcon({
 // —— Shared UI chrome ——
 export function CrossIcon(props: FigmaIconProps) {
     return figmaIcon(crossRaw, 'figma-icon figma-icon--cross', props);
+}
+
+export function FunnelIcon(props: FigmaIconProps) {
+    return figmaIcon(funnelRaw, 'figma-icon figma-icon--funnel', props);
 }
 
 export function CheckedBoxIcon(props: FigmaIconProps) {

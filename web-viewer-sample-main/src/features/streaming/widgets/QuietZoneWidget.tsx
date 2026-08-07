@@ -8,9 +8,11 @@ import demoBellSlashUrl from '@icons/quiet-zone/BellSlash.svg';
 import demoMapPinUrl from '@icons/quiet-zone/MapPinSimpleArea.svg';
 import demoClockUrl from '@icons/quiet-zone/Clock.svg';
 import { GetDirectionsButtonIcon } from './NavigationIcons';
-import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
-import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
-import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
+import {
+    RestroomSheetAccessibleIcon,
+    RestroomSheetCleanIcon,
+    RestroomSheetFeeIcon,
+} from './RestroomIcons';
 import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
 import {
@@ -376,19 +378,19 @@ const QuietZoneWidget: React.FC = () => {
                         </div>
                         <div className="cu-quiet-widget__sheet-info">
                             <div className="cu-quiet-widget__sheet-info-row">
-                                <img src={sheetFeeUrl} alt="" className="cu-quiet-widget__sheet-info-icon" width={16} height={16} />
+                                <RestroomSheetFeeIcon className="cu-quiet-widget__sheet-info-icon" aria-hidden />
                                 <span className="cu-quiet-widget__sheet-info-label">{t('search.toiletInfoFee')}</span>
                                 <span className="cu-quiet-widget__sheet-info-value">{formatFee(activeResult.metadata?.fee, t)}</span>
                             </div>
                             <div className="cu-quiet-widget__sheet-info-row">
-                                <img src={sheetWheelchairDetailUrl} alt="" className="cu-quiet-widget__sheet-info-icon" width={16} height={16} />
+                                <RestroomSheetAccessibleIcon className="cu-quiet-widget__sheet-info-icon" aria-hidden />
                                 <span className="cu-quiet-widget__sheet-info-label">{t('search.toiletInfoAccessible')}</span>
                                 <span className="cu-quiet-widget__sheet-info-value">
                                     {activeResult.metadata?.is_accessible ? t('search.toiletInfoAccessibleYes') : t('search.toiletInfoAccessibleNo')}
                                 </span>
                             </div>
                             <div className="cu-quiet-widget__sheet-info-row">
-                                <img src={sheetSprayUrl} alt="" className="cu-quiet-widget__sheet-info-icon" width={16} height={16} />
+                                <RestroomSheetCleanIcon className="cu-quiet-widget__sheet-info-icon" aria-hidden />
                                 <span className="cu-quiet-widget__sheet-info-label">{t('search.toiletInfoCleaning')}</span>
                                 <span className="cu-quiet-widget__sheet-info-value">{formatCleaning(activeResult.metadata?.cleaning_schedule, t)}</span>
                             </div>

@@ -104,15 +104,8 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
                     )}
 
                     {!overviewTimeOnly && (
-                        <div
-                            className="cu-quick-settings-event"
-                            role="group"
-                            aria-labelledby="cu-quick-settings-event-label"
-                        >
-                            <span className="cu-weather-sublabel" id="cu-quick-settings-event-label">
-                                {t('people.selectEvent')}
-                            </span>
-                            <EventDropdown labelId="cu-quick-settings-event-label" />
+                        <div className="cu-quick-settings-event">
+                            <EventDropdown />
                         </div>
                     )}
 

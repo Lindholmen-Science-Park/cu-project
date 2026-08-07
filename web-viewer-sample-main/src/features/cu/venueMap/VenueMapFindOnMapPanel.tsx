@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import funnelUrl from '@icons/restrooms/funnel.svg';
+import { FigmaCheckbox } from '../../../components/FigmaCheckbox';
+import { FunnelIcon } from '@icons/FigmaIcons';
 import { PanelCloseIcon } from '../controls/settings-icons/SettingsIcons';
 import { MainViewSearchIcon } from '../controls/main-icons/MainViewIcons';
 import { caretDownUrl, caretUpUrl, type FigmaIconProps } from '@icons/FigmaIcons';
@@ -156,7 +157,7 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                     <div className="vm-find-handle" aria-hidden />
                     <div className="vm-find-header">
                         <div className="vm-find-title-row">
-                            <img src={funnelUrl} alt="" width={20} height={20} aria-hidden />
+                            <FunnelIcon className="vm-find-funnel-icon" width={20} height={20} aria-hidden />
                             <h2 id={titleId} className="vm-find-title">
                                 {t('venueMap.findOnMap')}
                             </h2>
@@ -179,9 +180,8 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                         >
                             <div className="vm-find-category-row">
                                 <label className="vm-find-category-label">
-                                    <input
-                                        type="checkbox"
-                                        className="vm-find-check"
+                                    <FigmaCheckbox
+                                        size="compact"
                                         checked={toiletsChecked}
                                         onChange={toggleToiletsParent}
                                     />
@@ -214,9 +214,8 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                                                 className={`vm-find-subtype${checked ? ' vm-find-subtype--selected' : ''}`}
                                             >
                                                 <label className="vm-find-subtype-label">
-                                                    <input
-                                                        type="checkbox"
-                                                        className="vm-find-check"
+                                                    <FigmaCheckbox
+                                                        size="compact"
                                                         checked={checked}
                                                         onChange={() => toggleToiletType(key)}
                                                     />
@@ -240,9 +239,8 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                         >
                             <div className="vm-find-category-row">
                                 <label className="vm-find-category-label">
-                                    <input
-                                        type="checkbox"
-                                        className="vm-find-check"
+                                    <FigmaCheckbox
+                                        size="compact"
                                         checked={filter.quietAreas}
                                         onChange={() => setFilter({ quietAreas: !filter.quietAreas })}
                                     />
