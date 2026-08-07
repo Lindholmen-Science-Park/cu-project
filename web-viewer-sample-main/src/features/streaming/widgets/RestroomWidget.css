@@ -395,7 +395,7 @@ img.cu-restroom-widget__filter-type-icon {
     padding: 12px 15px;
     border-radius: 16px;
     border: 1px solid rgba(33, 23, 64, 0.3);
-    background: #9edfd9;
+    background: var(--Secondary-colours-Blue-green-light, #9edfd9);
     cursor: pointer;
     text-align: left;
     font-family: inherit;
@@ -414,16 +414,32 @@ img.cu-restroom-widget__filter-type-icon {
     opacity: 0.75;
 }
 
-/* Secondary — Blue Green dark (selected toilet) */
 .cu-restroom-card--active {
-    background: #005f6b;
+    background: var(--Dark-Purple, #351a84);
     border: 1px solid rgba(255, 255, 255, 0.22);
     padding: 12px 15px;
-    box-shadow: 0 4px 20px rgba(0, 47, 52, 0.35);
+    box-shadow: 0 4px 20px rgba(53, 26, 132, 0.35);
 }
 
 .cu-restroom-card--active .cu-restroom-card__icon-circle {
-    background: #9edfd9;
+    background: #fff;
+}
+
+.cu-restroom-card--active .cu-restroom-card__icon-circle .cu-restroom-card__glyph-icon {
+    color: var(--Secondary-colours-Blue-Green-dark, #00556d);
+}
+
+.cu-restroom-card--active .cu-restroom-card__title,
+.cu-restroom-card--active .cu-restroom-card__meta {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-restroom-card--active .cu-restroom-card__meta-icon.cu-settings-fa-icon {
+    color: var(--Secondary-colours-Blue-green-light, #9edfd9);
+}
+
+.cu-restroom-card--active .cu-restroom-card__dot {
+    background: var(--Off-white, #f6f6f6);
 }
 
 .cu-restroom-card--skeleton {
@@ -463,7 +479,7 @@ img.cu-restroom-widget__filter-type-icon {
     width: 52px;
     height: 52px;
     border-radius: 999px;
-    background: #005f6b;
+    background: var(--Secondary-colours-Blue-Green-dark, #00556d);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -476,7 +492,7 @@ img.cu-restroom-widget__filter-type-icon {
     width: 32px;
     height: 32px;
     object-fit: contain;
-    color: #f6f6f6;
+    color: var(--Off-white, #f6f6f6);
 }
 
 .cu-restroom-card__body {
@@ -492,7 +508,7 @@ img.cu-restroom-widget__filter-type-icon {
 .cu-restroom-card__title {
     font-size: 16px;
     font-weight: 700;
-    color: #351a84;
+    color: var(--Dark-Purple, #351a84);
     line-height: 1.3;
 }
 
@@ -503,7 +519,7 @@ img.cu-restroom-widget__filter-type-icon {
     gap: 6px 12px;
     font-size: 13px;
     font-weight: 600;
-    color: #351a84;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-restroom-card__meta-item {
@@ -512,19 +528,19 @@ img.cu-restroom-widget__filter-type-icon {
     gap: 6px;
 }
 
-.cu-restroom-card__meta-icon {
+.cu-restroom-card__meta-icon.cu-settings-fa-icon {
     display: block;
     flex-shrink: 0;
     width: 16px;
     height: 16px;
-    color: #351a84;
+    color: var(--Secondary-colours-Blue-Green-dark, #00556d);
 }
 
 .cu-restroom-card__dot {
     width: 4px;
     height: 4px;
     border-radius: 999px;
-    background: #351a84;
+    background: var(--Dark-Purple, #351a84);
     opacity: 0.35;
     flex-shrink: 0;
 }
