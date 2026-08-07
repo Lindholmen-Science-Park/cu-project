@@ -25,6 +25,7 @@ import locationPinRaw from '@icons/figma/location_pin.svg?raw';
 import playRaw from '@icons/figma/play.svg?raw';
 import pauseRaw from '@icons/figma/pause.svg?raw';
 import durationRaw from '@icons/figma/duration.svg?raw';
+import hourglassDurationRaw from '@icons/figma/hourglass-duration.svg?raw';
 import distanceRaw from '@icons/figma/distance.svg?raw';
 import arrowTurnLeftRaw from '@icons/figma/arrow_turn_left.svg?raw';
 import arrowTurnRightRaw from '@icons/figma/arrow_turn_right.svg?raw';
@@ -215,6 +216,16 @@ export function PlaybackSpeedRabbitIcon(props: FigmaIconProps) {
 
 export function DurationIcon(props: FigmaIconProps) {
     return figmaIcon(durationRaw, 'figma-icon figma-icon--duration', props);
+}
+
+/** 16×16 hourglass — language-switch confirm CTAs in avatar chat. */
+export function HourglassDurationIcon(props: FigmaIconProps) {
+    return figmaIcon(hourglassDurationRaw, 'figma-icon figma-icon--hourglass-duration', {
+        width: 16,
+        height: 16,
+        fit: 'contain',
+        ...props,
+    });
 }
 
 export function DistanceIcon(props: FigmaIconProps) {

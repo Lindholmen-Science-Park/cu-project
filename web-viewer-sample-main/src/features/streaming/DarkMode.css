@@ -360,8 +360,8 @@ body[data-theme='dark'] .avatar-chat-bubble.user {
   }
 
   @media (hover: hover) {
-    :root:not([data-theme='light']) .avatar-chat-msg.assistant .avatar-chat-action-btn:hover,
-    :root:not([data-theme='light']) .avatar-chat-msg.assistant .avatar-chat-action-btn.active {
+    :root:not([data-theme='light']) .avatar-chat-msg.assistant .avatar-chat-action-btn:hover:not(:disabled),
+    :root:not([data-theme='light']) .avatar-chat-msg.assistant .avatar-chat-action-btn.active:not(:disabled) {
       background: rgba(220, 255, 125, 0.14) !important;
       border-color: var(--Lemon, #dcff7d) !important;
       color: var(--Lemon, #dcff7d) !important;
@@ -548,10 +548,10 @@ body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn--long
 }
 
 @media (hover: hover) {
-  :root[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn:hover,
-  :root[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn.active,
-  body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn:hover,
-  body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn.active {
+  :root[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn:hover:not(:disabled),
+  :root[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn.active:not(:disabled),
+  body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn:hover:not(:disabled),
+  body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn.active:not(:disabled) {
     background: rgba(220, 255, 125, 0.14) !important;
     border-color: var(--Lemon, #dcff7d) !important;
     color: var(--Lemon, #dcff7d) !important;
