@@ -230,7 +230,7 @@ Keep **layout and visual styling out of component logic** for readability: use d
 
 **Do not** scatter new Figma glyphs under deleted duplicate trees (`settings/`, `navigation/`, `bookmarks/`, `weather-season/`, `search-bar/`, …). Import via **`@icons/FigmaIcons`** or a domain wrapper (`SettingsIcons`, `NavigationIcons`, `BookmarkIcons`, …).
 
-- **Kit-driven filenames** (`engine.json` `ui.icon` basenames, bird-eye markers) live only in **`icons/map-markers/`** — never rename without updating Kit config. Bulk loading: **`icons/kitMarkersRegistry.ts`** (and **`icons/iconBubbleAvatars.ts`** for `*_avatar` globs).
+- **Kit-driven filenames** (`engine.json` `ui.icon` basenames, bird-eye markers, coin badge SVGs, `*_avatar` world icons) live in **`icons/figma/`** — never rename without updating Kit config. Bulk loading: **`icons/kitMarkersRegistry.ts`**, **`icons/iconBubbleAvatars.ts`**, and **`icons/FigmaIcons.tsx`** for React glyphs.
 - **Non-glyph slider assets** → **`icons/sliders/`** (e.g. `track-254.svg`).
 - **Illustrated menu tiles** → **`icons/main_menu/`** (not the 24×24 Figma registry).
 - **Reuse before inventing**: shared glyphs (e.g. media mute/volume) already live as React SVG components in **`features/cu/controls/MediaPlayerControls.tsx`** (`MediaVolumeOnIcon`, `MediaMuteIcon`, etc.).

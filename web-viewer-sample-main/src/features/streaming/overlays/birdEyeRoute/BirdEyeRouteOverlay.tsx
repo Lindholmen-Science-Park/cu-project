@@ -2,8 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useControl, useEnvironment, useNavigation, useStream } from '../../contexts';
 import { computeVideoContentRect, type ContentRect } from '../overlayUtils';
 import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
-import { destinationUrl } from '@icons/FigmaIcons';
-import locationPinUrl from '@icons/map-markers/location_pin.svg';
+import { destinationUrl, locationPinUrl } from '@icons/FigmaIcons';
 import './BirdEyeRouteOverlay.css';
 
 function RouteBubbleGlyph({ kind }: { kind: 'location' | 'destination' }) {

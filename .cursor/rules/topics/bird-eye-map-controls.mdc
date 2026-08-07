@@ -280,7 +280,7 @@ There is also no backdrop button. (`RestroomWidget` itself still uses an interac
 
 ## 4. Map-marker icon swap mirror
 
-The directions panel has a swap button that flips the start / end inputs. The two endpoint markers on the bird-eye route overlay (start = white circle with dark-purple `MapPinSimpleArea.svg`; destination = lemon circle with dark-purple `flag-pennant.svg`) must follow that swap so the user sees a consistent "which end is the destination" indicator on the map.
+The directions panel has a swap button that flips the start / end inputs. The two endpoint markers on the bird-eye route overlay (start = white circle with dark-purple `location_pin.svg`; destination = lemon circle with dark-purple `destination.svg` flag) must follow that swap so the user sees a consistent "which end is the destination" indicator on the map.
 
 ### State lift
 

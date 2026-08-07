@@ -250,7 +250,7 @@ The single template entry in `interactions/engine.json`:
   "iconConfig": {
     "iconId": "headphones",
     "iconName": "Headphones",
-    "iconImage": "headphones_avatar.svg",
+    "iconImage": "headphones.svg",
     "mediaType": "spatialSound",
     "iconAsset": "interaction_icons/headphones.usd",
     "soundsDir": "${NUCLEUS_SPATIAL_SOUNDS_FOLDER}",

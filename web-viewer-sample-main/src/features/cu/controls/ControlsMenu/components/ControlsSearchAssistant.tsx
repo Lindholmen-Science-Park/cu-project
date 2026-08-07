@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import chatsSvg from '@icons/map-markers/Chats.svg';
+import chatsSvg from '@icons/figma/Chats.svg';
 
 interface ControlsSearchAssistantProps {
     avatarUrl: string;

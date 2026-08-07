@@ -19,7 +19,8 @@ CU and shared streaming widgets use a **single canonical glyph tree** under `web
 | **Registry** | `src/icons/FigmaIcons.tsx` | `?raw` imports → `*Icon` React exports + optional `*Url` static URL exports |
 | **Renderer** | `src/icons/cuSvgFromRaw.tsx` | `CuSvgFromRaw` — injects `currentColor`, sizes container, `fit: 'fill' \| 'contain'` |
 | **Domain wrappers** | e.g. `SettingsIcons.tsx`, `NavigationIcons.tsx`, `BookmarkIcons.tsx`, `WayfindingIcons.tsx`, `MainViewIcons.tsx`, `WeatherIcons.tsx` | Semantic class names + re-exports; **no duplicate SVGs** |
-| **Kit POI filenames** | `src/icons/map-markers/` | Filenames driven by `engine.json` / `kitMarkersRegistry.ts` — do not rename without Kit config |
+| **Kit POI filenames** | `src/icons/figma/` (Kit-driven basenames, e.g. `Entrance.svg`, `Pin_scandinavium.svg`) | Filenames driven by `engine.json` / `kitMarkersRegistry.ts` — do not rename without Kit config |
+| **Proximity / rich-media avatars** | `src/icons/figma/*_avatar.svg` + `iconBubbleAvatars.ts` | 360° / videobook world icons; legacy `headphones_avatar.svg` aliases to `headphones.svg` |
 | **Non-glyph assets** | `src/icons/sliders/` | Slider track PNG/SVG (`track-254.svg`), toggle chrome — not Figma UI glyphs |
 | **Illustrated tiles** | `src/icons/main_menu/` | Large menu illustrations — separate from 24×24 glyphs |
 | **Chat backgrounds** | `src/icons/chat/backgrounds/` | Full-body NPC images referenced by `chatBackgroundImage` filename |
@@ -120,7 +121,9 @@ Track image: `SettingsIconAssets.track254` → `icons/sliders/track-254.svg`.
 | Case | Pattern |
 |------|---------|
 | **Export share checkbox disabled** (no bookmarks) | `cu-export-share-check--disabled` + `color: rgba(53,26,132,0.55)` on box **and** label — do not rely on `:has(:disabled)` alone for SVG color |
-| **Kit map markers** | Keep filenames in `map-markers/`; bulk load via `kitMarkersRegistry.ts` |
+| **Kit map markers** | Keep Kit-driven basenames in `figma/` (e.g. `Entrance.svg`); bulk load via `kitMarkersRegistry.ts` |
+| **Coin POI label badges** | `figma/icon_*.svg` (legacy purple-disc badges) or Figma glyph components for restrooms (`RestroomCoinPillIcon`) |
+| **Rich-media proximity pills** | `VideoBookIcon`, `Video360Icon`, `HeadphonesIcon` from `FigmaIcons.tsx` — not Kit `iconImage` avatars |
 | **NPC portraits** | `npcPortraitIcons.ts` — precomposed circular avatars |
 | **Send button (chat)** | `sendDarkUrl` from `figma/send_dark.svg` |
 | **Orphan cleanup** | Delete unused PNG/SVG; chat `screen*.png` were unused design exports (~2 MB bundle savings) |

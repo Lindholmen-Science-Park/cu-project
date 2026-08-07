@@ -11,7 +11,7 @@ import {
 import { SettingsMenuListIcon } from '../controls/settings-icons/SettingsIcons';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import { resolvePoiLocalizedTitle } from '../../streaming/utils/poiLocalizedTitle';
-import locationArrowUrl from '@icons/map-markers/location_arrow.svg';
+import locationArrowUrl from '@icons/figma/location_arrow.svg';
 import { VENUE_MAP_CONFIG, venueMapTransformRevision } from './venueMapConfig';
 import { mapHeadingToCssRotation, poseToMapHeadingDeg } from './playerMapHeading';
 import { placeVenueMapMarkers, placeVenueMapPlayer } from './worldToVenueMap';

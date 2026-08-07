@@ -41,7 +41,7 @@ When `mapMarkerDirectionsPreview` is active (and not `movingToPoiId`), the overl
 
 | Marker | Icon | Background | Position |
 |---|---|---|---|
-| Start | `cu/figma-export-icons/MapPinSimpleArea.svg` (dark-purple pin) | White circle | First projected point |
+| Start | `@icons/figma/location_pin.svg` via `locationPinUrl` / `LocationPinIcon` (dark-purple pin) | White circle | First projected point |
 | Destination | `directions-icons/flag-pennant.svg` (dark-purple flag) | Lemon `#DCFF7D` circle | Last projected point |
 
 Both have a triangular pointer beneath the icon circle. The start marker additionally has a lime ground ring.
@@ -108,7 +108,7 @@ Three buttons in the "Bird's Eye Routes" section (visible only when `currentCame
 | `bird_eye_route_projector/` | RDP simplification, per-frame projection, overlay dispatch (no pathfinding) |
 | `navmesh_route_extension/extension.py` | Event handlers, start/end resolution, waypoint computation, bird-eye wiring |
 | `BirdEyeRouteOverlay.tsx` + `.css` | SVG polyline rendering + endpoint bubbles |
-| `directions-icons/flag-pennant.svg` + `cu/figma-export-icons/MapPinSimpleArea.svg` | Bubble marker icons (flag for destination, dark-purple pin for start) |
+| `@icons/figma/destination.svg` (`destinationUrl`) + `@icons/figma/location_pin.svg` (`locationPinUrl`) | Bubble marker icons (flag for destination, location pin for start) |
 | `overlayUtils.ts` | Shared `computeVideoContentRect` utility |
 | `useControlHandlers.ts` | `BirdEyeRouteData` state |
 | `interactionHandlers.ts` | `birdEyeRouteOverlay` event handler |
