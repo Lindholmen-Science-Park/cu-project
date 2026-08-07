@@ -49,6 +49,16 @@ export interface BookmarkSaveInput {
     primPath?: string;
     displayName?: string;
     metadata?: Record<string, unknown>;
+    /**
+     * Venue/area label persisted on the bookmark (e.g. Nominatim street).
+     * When omitted, save uses {@link DEFAULT_BOOKMARK_LOCATION_NAME}.
+     */
+    locationName?: string;
+    /**
+     * When set (bird-eye ad-hoc pin), bookmark stores this world position
+     * instead of requiring a live first-person ``playerPose``.
+     */
+    worldPos?: Vec3;
 }
 
 export interface BookmarkStorageFile {

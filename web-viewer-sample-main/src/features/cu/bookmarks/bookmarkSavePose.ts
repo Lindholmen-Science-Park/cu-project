@@ -32,3 +32,23 @@ export function getBookmarkSaveCoords(): BookmarkSaveCoords | undefined {
         camRotY: snap.camRotY,
     };
 }
+
+/**
+ * Resolve save pose: bird-eye ad-hoc pins pass ``input.worldPos`` (no FP pose);
+ * POI / FP saves use the latest ``playerPose`` snapshot.
+ */
+export function resolveBookmarkSaveCoords(
+    input: BookmarkSaveInput,
+): BookmarkSaveCoords | undefined {
+    if (input.worldPos) {
+        return {
+            worldPos: input.worldPos,
+            bodyRotX: 0,
+            bodyRotY: 0,
+            bodyRotZ: 0,
+            camRotX: 0,
+            camRotY: 0,
+        };
+    }
+    return getBookmarkSaveCoords();
+}

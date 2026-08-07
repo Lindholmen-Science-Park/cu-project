@@ -6,7 +6,9 @@
   },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatars",
-    "placingPin": "Placing pin\u2026"
+    "placingPin": "Placing pin\u2026",
+    "droppedPinAt": "Dropped pin at {{location}}",
+    "pinnedLocation": "Pinned location"
   },
   "common": {
     "back": "Back",
