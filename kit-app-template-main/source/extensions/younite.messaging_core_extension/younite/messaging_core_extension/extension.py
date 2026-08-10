@@ -112,6 +112,7 @@ class MessagingCoreExtension(omni.ext.IExt):
             "accessibilityDiffStatus",
             # Full active NavMesh debug overlay ack (dev Scene menu)
             "navmeshDebugStatus",
+            "navmeshEdgeGuardianStatus",
             # Seat directions (bird-eye seat navigation flow)
             "seatDirectionsResolved",
             # Seat teleport preflight from bird-eye (validate before fade)

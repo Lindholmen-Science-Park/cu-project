@@ -407,6 +407,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setDevLocaleWriteStatus: ctrl.setDevLocaleWriteStatus,
         setAccessibilityDiffVisible: nav.setAccessibilityDiffVisible,
         setNavmeshDebugOverlayVisible: nav.setNavmeshDebugOverlayVisible,
+        setNavmeshEdgeGuardianVisible: nav.setNavmeshEdgeGuardianVisible,
     });
 
     const combinedHandleCustomEvent = useMemo(

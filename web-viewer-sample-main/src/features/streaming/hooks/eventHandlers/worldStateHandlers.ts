@@ -126,6 +126,9 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
     if (p.navmeshDebugOverlayVisible !== undefined && p.navmeshDebugOverlayVisible !== null && s.setNavmeshDebugOverlayVisible) {
         s.setNavmeshDebugOverlayVisible(!!p.navmeshDebugOverlayVisible);
     }
+    if (p.navmeshEdgeGuardianVisible !== undefined && p.navmeshEdgeGuardianVisible !== null && s.setNavmeshEdgeGuardianVisible) {
+        s.setNavmeshEdgeGuardianVisible(!!p.navmeshEdgeGuardianVisible);
+    }
 
     if ('ambientZones' in p) {
         const config = parseAmbientZonesConfig(p.ambientZones);

@@ -47,15 +47,17 @@ function syncNavigationAutoMoveOff(): void {
 
 export function handleNavigationEvents(event: any, s: EventStateSetters): void {
     const et = event.event_type;
-    if (et === 'accessibilityDiffStatus' || et === 'navmeshDebugStatus') {
+    if (et === 'accessibilityDiffStatus' || et === 'navmeshDebugStatus' || et === 'navmeshEdgeGuardianStatus') {
         const p = event.payload || {};
         if (p.visible == null) return;
         const vis = !!p.visible;
         try {
             if (et === 'accessibilityDiffStatus') {
                 s.setAccessibilityDiffVisible?.(vis);
-            } else {
+            } else if (et === 'navmeshDebugStatus') {
                 s.setNavmeshDebugOverlayVisible?.(vis);
+            } else {
+                s.setNavmeshEdgeGuardianVisible?.(vis);
             }
         } catch { /* noop */ }
         return;
