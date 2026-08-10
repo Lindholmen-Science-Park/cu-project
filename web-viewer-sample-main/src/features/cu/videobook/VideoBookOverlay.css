@@ -125,18 +125,17 @@
 }
 
 .vbook-floating-videobook-icon {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     display: block;
     flex-shrink: 0;
     pointer-events: none;
-    object-fit: contain;
+    color: inherit;
 }
 
-/* Figma “back to player” glyph — 20×20, inherits chip color */
 .vbook-floating-videobook-icon--player {
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     flex-shrink: 0;
     color: var(--Dark-Purple, #351a84);
 }

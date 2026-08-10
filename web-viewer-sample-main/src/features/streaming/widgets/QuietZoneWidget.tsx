@@ -3,14 +3,18 @@ import { useTranslation } from 'react-i18next';
 import type { PoiResult } from '../types';
 import { useNavigation, useAppUI, useEnvironment } from '../contexts';
 import { sendMessage } from '../messaging';
-import demoCloseXUrl from '@icons/quiet-zone/X.svg';
-import demoBellSlashUrl from '@icons/quiet-zone/BellSlash.svg';
-import demoMapPinUrl from '@icons/quiet-zone/MapPinSimpleArea.svg';
-import demoClockUrl from '@icons/quiet-zone/Clock.svg';
+import { PanelCloseIcon } from '../../cu/controls/settings-icons/SettingsIcons';
 import { GetDirectionsButtonIcon } from './NavigationIcons';
-import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
-import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
-import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
+import {
+    QuietZoneCardIcon,
+    QuietZoneMetaClockIcon,
+    QuietZoneMetaDistanceIcon,
+} from './QuietZoneIcons';
+import {
+    RestroomSheetAccessibleIcon,
+    RestroomSheetCleanIcon,
+    RestroomSheetFeeIcon,
+} from './RestroomIcons';
 import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
 import {
@@ -180,7 +184,7 @@ const QuietZoneWidget: React.FC = () => {
                     {t('search.findQuietArea')}
                 </h1>
                 <button type="button" className="cu-quiet-widget__close" onClick={onClose} aria-label={t('people.closePanel')}>
-                    <img src={demoCloseXUrl} alt="" className="cu-quiet-widget__close-img" width={23} height={23} />
+                    <PanelCloseIcon className="cu-quiet-widget__close-img" width={23} height={23} aria-hidden />
                 </button>
             </header>
 
@@ -256,7 +260,7 @@ const QuietZoneWidget: React.FC = () => {
                                     >
                                         <div className="cu-quiet-card__icon-wrap">
                                             <div className="cu-quiet-card__icon-circle">
-                                                <img src={demoBellSlashUrl} alt="" width={32} height={32} />
+                                                <QuietZoneCardIcon aria-hidden />
                                             </div>
                                         </div>
                                         <div className="cu-quiet-card__body">
@@ -264,11 +268,11 @@ const QuietZoneWidget: React.FC = () => {
                                             {rowSelectable ? (
                                                 <div className="cu-quiet-card__meta">
                                                     <span className="cu-quiet-card__meta-item">
-                                                        <img src={demoMapPinUrl} alt="" className="cu-quiet-card__meta-icon" width={16} height={16} />
+                                                        <QuietZoneMetaDistanceIcon aria-hidden />
                                                         {approx ? `~${formatDistanceMeters(dist)}` : formatDistanceMeters(dist)}
                                                     </span>
                                                     <span className="cu-quiet-card__meta-item">
-                                                        <img src={demoClockUrl} alt="" className="cu-quiet-card__meta-icon" width={16} height={16} />
+                                                        <QuietZoneMetaClockIcon aria-hidden />
                                                         {sec < 60
                                                             ? (approx
                                                                 ? `~${t('search.toiletSecAway', { count: Math.max(1, Math.round(sec)) })}`
@@ -332,7 +336,7 @@ const QuietZoneWidget: React.FC = () => {
                                         onClick={requestSheetClose}
                                         aria-label={t('people.closePanel')}
                                     >
-                                        <img src={demoCloseXUrl} alt="" className="cu-quiet-widget__sheet-close-img" width={23} height={23} />
+                                        <PanelCloseIcon className="cu-quiet-widget__sheet-close-img" width={23} height={23} aria-hidden />
                                     </button>
                                 )}
                             </div>
@@ -376,19 +380,19 @@ const QuietZoneWidget: React.FC = () => {
                         </div>
                         <div className="cu-quiet-widget__sheet-info">
                             <div className="cu-quiet-widget__sheet-info-row">
-                                <img src={sheetFeeUrl} alt="" className="cu-quiet-widget__sheet-info-icon" width={16} height={16} />
+                                <RestroomSheetFeeIcon className="cu-quiet-widget__sheet-info-icon" aria-hidden />
                                 <span className="cu-quiet-widget__sheet-info-label">{t('search.toiletInfoFee')}</span>
                                 <span className="cu-quiet-widget__sheet-info-value">{formatFee(activeResult.metadata?.fee, t)}</span>
                             </div>
                             <div className="cu-quiet-widget__sheet-info-row">
-                                <img src={sheetWheelchairDetailUrl} alt="" className="cu-quiet-widget__sheet-info-icon" width={16} height={16} />
+                                <RestroomSheetAccessibleIcon className="cu-quiet-widget__sheet-info-icon" aria-hidden />
                                 <span className="cu-quiet-widget__sheet-info-label">{t('search.toiletInfoAccessible')}</span>
                                 <span className="cu-quiet-widget__sheet-info-value">
                                     {activeResult.metadata?.is_accessible ? t('search.toiletInfoAccessibleYes') : t('search.toiletInfoAccessibleNo')}
                                 </span>
                             </div>
                             <div className="cu-quiet-widget__sheet-info-row">
-                                <img src={sheetSprayUrl} alt="" className="cu-quiet-widget__sheet-info-icon" width={16} height={16} />
+                                <RestroomSheetCleanIcon className="cu-quiet-widget__sheet-info-icon" aria-hidden />
                                 <span className="cu-quiet-widget__sheet-info-label">{t('search.toiletInfoCleaning')}</span>
                                 <span className="cu-quiet-widget__sheet-info-value">{formatCleaning(activeResult.metadata?.cleaning_schedule, t)}</span>
                             </div>

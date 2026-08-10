@@ -1,0 +1,54 @@
+.figma-checkbox {
+    position: relative;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.figma-checkbox--default {
+    width: 32px;
+    height: 32px;
+}
+
+.figma-checkbox--compact {
+    width: 24px;
+    height: 24px;
+}
+
+.figma-checkbox__input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+    z-index: 1;
+}
+
+.figma-checkbox__box {
+    flex-shrink: 0;
+    display: inline-flex;
+    pointer-events: none;
+    color: var(--Dark-Purple, #351a84);
+    border-radius: 6px;
+}
+
+.figma-checkbox__input:checked + .figma-checkbox__box {
+    background: var(--Dark-Purple, #351a84);
+    color: #fff;
+}
+
+.figma-checkbox__input:focus-visible + .figma-checkbox__box {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
+
+.figma-checkbox__input:disabled {
+    cursor: not-allowed;
+}
+
+.figma-checkbox__input:disabled + .figma-checkbox__box {
+    opacity: 0.55;
+}

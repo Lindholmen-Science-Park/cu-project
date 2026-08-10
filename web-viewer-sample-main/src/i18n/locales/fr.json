@@ -205,6 +205,7 @@
     "toiletFilterBaby": "Table à langer",
     "toiletFilterSelectAll": "Tout sélectionner",
     "toiletFilterReset": "Réinitialiser",
+    "toiletFilterClear": "Effacer le filtre",
     "toiletFilterNoMatch": "Aucune toilette ne correspond à ces filtres.",
     "toiletEmpty": "Aucune toilette trouvée. Calcul en cours\u2026",
     "toiletUnreachable": "Aucun itinéraire vers ces toilettes.",

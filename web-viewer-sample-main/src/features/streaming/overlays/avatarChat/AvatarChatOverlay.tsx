@@ -3,8 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
 import './AvatarChatOverlay.css';
 import { MicButton } from '../../../../components/mic/MicButton';
-import avatarChatSendDarkSvg from '@icons/chat/Send-dark.svg';
-import cuListSvg from '@icons/search-bar/List.svg';
+import { HourglassDurationIcon, MainMenuBarsIcon, sendDarkUrl } from '@icons/FigmaIcons';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
 import { useDocumentDarkMode } from '../../../cu/hooks/useDocumentDarkMode';
 import { useVisualViewportInsets } from '../../hooks/useVisualViewportInsets';
@@ -30,27 +29,6 @@ const MAX_WORD_LENGTH = 60;
 /** Visible assistant copy for screen-reader status announcements (WCAG 4.1.3). */
 function assistantAnnounceText(m: AvatarChatMessage): string {
     return m.text.trim();
-}
-
-/** Figma language-confirm row: 16×16 left arrow, inherits `currentColor`. */
-function LangConfirmArrowIcon({ className }: { className?: string }) {
-    return (
-        <svg
-            className={className}
-            width={16}
-            height={16}
-            viewBox="0 0 16 16"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden
-            focusable="false"
-        >
-            <path
-                d="M13.333 8H4.276l2.724 2.724a.667.667 0 0 1-.943.943l-3.667-3.667a.667.667 0 0 1 0-.943l3.667-3.667a.667.667 0 1 1 .943.943L4.276 7.333H13.333a.667.667 0 1 1 0 1.334Z"
-                fill="currentColor"
-            />
-        </svg>
-    );
 }
 
 function truncateLongWords(text: string): string {
@@ -622,7 +600,7 @@ const AvatarChatOverlayInner: React.FC = () => {
                         aria-label={t('controls.openControls')}
                         title={t('controls.openControls')}
                     >
-                        <img src={cuListSvg} alt="" className="avatar-chat-hamburger-icon" draggable={false} />
+                        <MainMenuBarsIcon className="avatar-chat-hamburger-icon" width={23} height={23} aria-hidden />
                     </button>
                 </>
             )}
@@ -722,13 +700,17 @@ const AvatarChatOverlayInner: React.FC = () => {
                                                         <div
                                                             role="group"
                                                             aria-labelledby={confirmTextId}
-                                                            className="avatar-chat-actions avatar-chat-actions--in-bubble avatar-chat-actions--language-confirm"
+                                                            className={`avatar-chat-actions avatar-chat-actions--in-bubble avatar-chat-actions--language-confirm${
+                                                                yesSelected
+                                                                    ? ' avatar-chat-actions--language-confirm-settled'
+                                                                    : ''
+                                                            }`}
                                                         >
                                                             <button
                                                                 type="button"
                                                                 className={`avatar-chat-lang-confirm-btn${
                                                                     yesSelected
-                                                                        ? ' avatar-chat-lang-confirm-btn--selected'
+                                                                        ? ' avatar-chat-lang-confirm-btn--chosen'
                                                                         : ''
                                                                 }`}
                                                                 aria-describedby={confirmTextId}
@@ -736,7 +718,7 @@ const AvatarChatOverlayInner: React.FC = () => {
                                                                 disabled={yesSelected}
                                                                 onClick={() => handleLanguageSwitchYes(i)}
                                                             >
-                                                                <LangConfirmArrowIcon className="avatar-chat-lang-confirm-btn__arrow" />
+                                                                <HourglassDurationIcon className="avatar-chat-lang-confirm-btn__icon" />
                                                                 <span className="avatar-chat-lang-confirm-btn__label">
                                                                     {confirmLabels('avatar.languageSwitchYes')}
                                                                 </span>
@@ -748,7 +730,7 @@ const AvatarChatOverlayInner: React.FC = () => {
                                                                 disabled={yesSelected}
                                                                 onClick={() => handleLanguageSwitchNo(i)}
                                                             >
-                                                                <LangConfirmArrowIcon className="avatar-chat-lang-confirm-btn__arrow" />
+                                                                <HourglassDurationIcon className="avatar-chat-lang-confirm-btn__icon" />
                                                                 <span className="avatar-chat-lang-confirm-btn__label">
                                                                     {confirmLabels('avatar.languageSwitchNo')}
                                                                 </span>
@@ -913,7 +895,7 @@ const AvatarChatOverlayInner: React.FC = () => {
                                 }}
                             >
                                 <img
-                                    src={avatarChatSendDarkSvg}
+                                    src={sendDarkUrl}
                                     alt=""
                                     width={20}
                                     height={20}

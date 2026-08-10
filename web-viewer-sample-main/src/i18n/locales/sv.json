@@ -205,6 +205,7 @@
     "toiletFilterBaby": "Skötbord",
     "toiletFilterSelectAll": "Välj alla",
     "toiletFilterReset": "Återställ",
+    "toiletFilterClear": "Rensa filter",
     "toiletFilterNoMatch": "Inga toaletter matchar filtren.",
     "toiletEmpty": "Inga toaletter hittades. Beräknar\u2026",
     "toiletUnreachable": "Ingen väg till denna toalett.",

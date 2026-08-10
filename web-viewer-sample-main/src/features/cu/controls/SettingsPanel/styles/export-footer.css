@@ -64,11 +64,19 @@
     -webkit-tap-highlight-color: transparent;
 }
 
-.cu-settings-export-cta-icon {
+/* Shared lemon export glyph on purple CTA (settings footer + bookmarks export).
+   Specificity beats `.cu-settings-fa-icon` in sliders.css (dark purple on frost). */
+.cu-settings-export-cta .cu-export-cta-icon.cu-settings-fa-icon,
+.bkm-panel-export .cu-export-cta-icon.cu-settings-fa-icon {
     flex-shrink: 0;
     width: 24px;
     height: 24px;
-    display: block;
+    display: inline-flex;
+    color: var(--Lemon, #dcff7d);
+}
+
+.cu-settings-frost--dark .cu-settings-export-cta .cu-export-cta-icon.cu-settings-fa-icon {
+    color: var(--Lemon, #dcff7d);
 }
 
 .cu-settings-export-cta-label {

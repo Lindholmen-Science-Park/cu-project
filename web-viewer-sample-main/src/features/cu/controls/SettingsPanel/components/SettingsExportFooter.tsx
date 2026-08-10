@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import exportSettingsIcon from '@icons/settings/export_icon.svg';
+import { ExportCtaIcon } from '../../settings-icons/SettingsIcons';
 
 interface SettingsExportFooterProps {
     onOpenExport: () => void;
@@ -12,14 +12,7 @@ const SettingsExportFooter: React.FC<SettingsExportFooterProps> = ({ onOpenExpor
     return (
         <footer className="cu-settings-export-footer">
             <button type="button" className="cu-settings-export-cta" onClick={onOpenExport}>
-                <img
-                    className="cu-settings-export-cta-icon"
-                    src={exportSettingsIcon}
-                    alt=""
-                    width={24}
-                    height={24}
-                    aria-hidden
-                />
+                <ExportCtaIcon />
                 <span className="cu-settings-export-cta-label">{t('settings.export.open')}</span>
             </button>
         </footer>

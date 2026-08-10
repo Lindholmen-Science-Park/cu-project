@@ -205,6 +205,7 @@
     "toiletFilterBaby": "Cambiador de bebé",
     "toiletFilterSelectAll": "Seleccionar todo",
     "toiletFilterReset": "Restablecer",
+    "toiletFilterClear": "Borrar filtro",
     "toiletFilterNoMatch": "Ningún baño coincide con estos filtros.",
     "toiletEmpty": "No se encontraron baños. Calculando\u2026",
     "toiletUnreachable": "No hay ruta a este baño.",

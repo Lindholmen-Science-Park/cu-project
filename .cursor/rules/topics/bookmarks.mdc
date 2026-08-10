@@ -1,5 +1,5 @@
 ---
-description: CU bookmarks — save from POI sheets, localStorage persistence, browse panel, reorder, edit, directions/teleport; icons under src/icons/bookmarks/
+description: CU bookmarks — save from POI sheets, localStorage persistence, browse panel, reorder, edit, directions/teleport; icons via BookmarkIcons → @icons/FigmaIcons.
 status: stable
 ---
 

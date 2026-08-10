@@ -10,7 +10,7 @@
       "iconConfig": {
         "iconId": "headphones",
         "iconName": "Headphones",
-        "iconImage": "headphones_avatar.svg",
+        "iconImage": "headphones.svg",
         "mediaType": "spatialSound",
         "iconAsset": "interaction_icons/headphones.usd"
       }

@@ -134,7 +134,7 @@ PhysX raycast meta keys checked: `primPath`, `collider`, `rigidBody`, `colliderP
   "position": { "type": "xform", "positionOffset": [0, 50, 0] },
   "iconConfig": {
     "iconId": "headphones",
-    "iconImage": "headphones_avatar.svg",
+    "iconImage": "headphones.svg",
     "mediaType": "spatialSound",
     "iconAsset": "interaction_icons/headphones.usd",
     "soundsDir": "${NUCLEUS_SPATIAL_SOUNDS_FOLDER}",

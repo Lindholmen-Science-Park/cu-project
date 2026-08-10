@@ -4,7 +4,7 @@
  */
 export const kitMarkerIconUrlByBasename: Record<string, string> = (() => {
     const out: Record<string, string> = {};
-    const modules = import.meta.glob('./map-markers/*.svg', {
+    const modules = import.meta.glob('./figma/*.svg', {
         eager: true,
         import: 'default',
     }) as Record<string, string>;

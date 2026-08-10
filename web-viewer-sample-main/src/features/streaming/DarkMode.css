@@ -360,8 +360,8 @@ body[data-theme='dark'] .avatar-chat-bubble.user {
   }
 
   @media (hover: hover) {
-    :root:not([data-theme='light']) .avatar-chat-msg.assistant .avatar-chat-action-btn:hover,
-    :root:not([data-theme='light']) .avatar-chat-msg.assistant .avatar-chat-action-btn.active {
+    :root:not([data-theme='light']) .avatar-chat-msg.assistant .avatar-chat-action-btn:hover:not(:disabled),
+    :root:not([data-theme='light']) .avatar-chat-msg.assistant .avatar-chat-action-btn.active:not(:disabled) {
       background: rgba(220, 255, 125, 0.14) !important;
       border-color: var(--Lemon, #dcff7d) !important;
       color: var(--Lemon, #dcff7d) !important;
@@ -548,10 +548,10 @@ body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn--long
 }
 
 @media (hover: hover) {
-  :root[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn:hover,
-  :root[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn.active,
-  body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn:hover,
-  body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn.active {
+  :root[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn:hover:not(:disabled),
+  :root[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn.active:not(:disabled),
+  body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn:hover:not(:disabled),
+  body[data-theme='dark'] .avatar-chat-msg.assistant .avatar-chat-action-btn.active:not(:disabled) {
     background: rgba(220, 255, 125, 0.14) !important;
     border-color: var(--Lemon, #dcff7d) !important;
     color: var(--Lemon, #dcff7d) !important;
@@ -824,6 +824,11 @@ body[data-theme='dark'] .cu-figma-action-btn--featured .cu-figma-action-btn-sub 
     filter: brightness(0) invert(1) !important;
   }
 
+  :root:not([data-theme='light']) .cu-time-slider-rail .cu-time-slider-end-icon.cu-settings-fa-icon {
+    filter: none !important;
+    color: var(--Off-white, #f6f6f6) !important;
+  }
+
   :root:not([data-theme='light']) .cu-time-slider#cu-time-of-day-slider::-webkit-slider-thumb,
   :root:not([data-theme='light']) #cu-quick-camera-height-slider::-webkit-slider-thumb,
   :root:not([data-theme='light']) .cu-time-slider.cu-time-slider--camera-height::-webkit-slider-thumb {
@@ -1030,6 +1035,12 @@ body[data-theme='dark'] .cu-time-slider-rail .cu-time-slider-end-icon,
 body[data-theme='dark'] .cu-time-slider-rail .cu-time-slider-end-icon--camera-low,
 body[data-theme='dark'] .cu-time-slider-rail .cu-time-slider-end-icon--camera-high {
   filter: brightness(0) invert(1) !important;
+}
+
+:root[data-theme='dark'] .cu-time-slider-rail .cu-time-slider-end-icon.cu-settings-fa-icon,
+body[data-theme='dark'] .cu-time-slider-rail .cu-time-slider-end-icon.cu-settings-fa-icon {
+  filter: none !important;
+  color: var(--Off-white, #f6f6f6) !important;
 }
 
 :root[data-theme='dark'] .cu-time-slider#cu-time-of-day-slider::-webkit-slider-thumb,

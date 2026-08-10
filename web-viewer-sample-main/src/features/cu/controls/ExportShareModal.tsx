@@ -253,7 +253,9 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
                         </p>
                     ) : null}
 
-                    <label className="cu-export-share-check">
+                    <label
+                        className={`cu-export-share-check${optionalCheckboxDisabled ? ' cu-export-share-check--disabled' : ''}`}
+                    >
                         <input
                             type="checkbox"
                             className="cu-export-share-check-input"

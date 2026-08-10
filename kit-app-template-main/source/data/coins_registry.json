@@ -40,7 +40,7 @@
         },
         "kiosk": {
             "asset": "Assets/Coins/other_coins/coin_kiosk.usdc",
-            "labelIcon": "icon_kioski.svg",
+            "labelIcon": "icon_kiosk.svg",
             "modelRotation": [-90, 270, 0],
             "modelScale": 0.25,
             "spinAxis": "z"

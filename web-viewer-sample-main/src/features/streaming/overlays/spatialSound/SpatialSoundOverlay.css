@@ -222,10 +222,10 @@
     position: relative;
     z-index: 1;
     width: 220px;
-    height: auto;
+    height: 220px;
+    color: var(--Off-white, #f6f6f6);
     pointer-events: none;
     user-select: none;
-    -webkit-user-drag: none;
 }
 
 /* Bottom controls — fade with chrome. `pointer-events` flips so the wake-tap

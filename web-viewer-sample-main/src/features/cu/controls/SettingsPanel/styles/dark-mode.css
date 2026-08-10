@@ -270,10 +270,14 @@
     opacity: 0 !important;
 }
 
-.cu-settings-frost--dark .cu-settings-world3d-time-icon,
-.cu-settings-frost--dark .cu-settings-world3d-time-icon--moon,
 .cu-settings-frost--dark .cu-settings-world3d-camera-end-icon {
     filter: brightness(0) invert(1) !important;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-time-icon.cu-settings-fa-icon,
+.cu-settings-frost--dark .cu-settings-world3d-time-icon--moon.cu-settings-fa-icon {
+    filter: none !important;
+    color: var(--Off-white, #f6f6f6) !important;
 }
 
 .cu-settings-frost--dark .cu-settings-world3d-range::-webkit-slider-thumb {

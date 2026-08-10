@@ -69,6 +69,7 @@
     display: block;
     width: 23px;
     height: 23px;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-quiet-widget__close:hover {
@@ -285,8 +286,8 @@
     color: #ffffff;
 }
 
-.cu-quiet-card--active .cu-quiet-card__meta-icon {
-    filter: brightness(0) invert(1);
+.cu-quiet-card--active .cu-quiet-card__meta-icon.cu-settings-fa-icon {
+    color: var(--Off-white, #f6f6f6);
     opacity: 0.95;
 }
 
@@ -334,11 +335,13 @@
     overflow: hidden;
 }
 
-.cu-quiet-card__icon-circle img {
+.cu-quiet-card__icon-circle img,
+.cu-quiet-card__icon-circle .cu-quiet-card__glyph-icon {
     display: block;
     width: 32px;
     height: 32px;
     object-fit: contain;
+    color: var(--Off-white, #f6f6f6);
 }
 
 .cu-quiet-card__body {
@@ -382,11 +385,12 @@
     color: inherit;
 }
 
-.cu-quiet-card__meta-icon {
+.cu-quiet-card__meta-icon.cu-settings-fa-icon {
     display: block;
     flex-shrink: 0;
     width: 16px;
     height: 16px;
+    color: #e06100;
 }
 
 .cu-quiet-widget__route-error {
@@ -541,6 +545,7 @@
     display: block;
     width: 23px;
     height: 23px;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-quiet-widget__sheet-actions {
@@ -660,7 +665,7 @@
     flex-shrink: 0;
     width: 16px;
     height: 16px;
-    object-fit: contain;
+    color: #351a84;
 }
 
 .cu-quiet-widget__sheet-info-label {

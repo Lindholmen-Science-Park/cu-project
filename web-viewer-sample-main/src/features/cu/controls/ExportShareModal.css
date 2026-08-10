@@ -143,12 +143,14 @@
     cursor: not-allowed;
 }
 
-.cu-export-share-check:has(.cu-export-share-check-input:disabled) {
+.cu-export-share-check--disabled {
     cursor: not-allowed;
 }
 
-.cu-export-share-check:has(.cu-export-share-check-input:disabled) .cu-export-share-check-label {
-    opacity: 0.55;
+.cu-export-share-check--disabled .cu-export-share-check-box,
+.cu-export-share-check--disabled .cu-export-share-check-box.cu-settings-fa-icon,
+.cu-export-share-check--disabled .cu-export-share-check-label {
+    color: rgba(53, 26, 132, 0.55);
 }
 
 .cu-export-share-check-empty-hint {

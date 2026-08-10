@@ -8,7 +8,7 @@ import { useNavTour } from '../../../cu/overlays/onboarding/navTour/NavTourConte
 import type { MapMarkerSheetData } from '../../hooks/navigationHandlers/useMapMarkerPoiNavigation';
 import interactivePointerSvg from '@icons/interaction/interactive-pointer.svg';
 import { imageAvatarSagaSvg } from '@icons/npcPortraitIcons';
-import userLocationSvg from '@icons/map-markers/location_arrow.svg';
+import userLocationSvg from '@icons/figma/location_arrow.svg';
 import {
   AVATAR_PIN_CLUSTER_FOCUS_ZOOM_LEVEL,
   clusterAvatarMapPins,
@@ -71,7 +71,7 @@ export type UiInteractionBoxesUpdate = {
   }>;
 };
 
-/* Bird-eye map marker icons: see `icons/map-markers` + `icons/kitMarkersRegistry.ts`. */
+/* Bird-eye map marker icons: see `icons/figma/` + `icons/kitMarkersRegistry.ts`. */
 const markerImages = kitMarkerIconUrlByBasename;
 
 type CardData = {

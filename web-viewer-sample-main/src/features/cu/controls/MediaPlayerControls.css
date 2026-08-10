@@ -27,6 +27,10 @@
     transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
 }
 
+.mpc-btn .cu-settings-fa-icon {
+    color: inherit;
+}
+
 .mpc-btn:active {
     transform: scale(0.9);
 }
@@ -62,11 +66,21 @@
     outline-offset: 3px;
 }
 
-.mpc-settings-icon {
+.mpc-settings-icon,
+.mpc-volume-icon,
+.mpc-play-icon {
     display: block;
     flex-shrink: 0;
+}
+
+.mpc-settings-icon {
     width: 23px;
     height: 23px;
+}
+
+.mpc-volume-icon {
+    width: 20px;
+    height: 20px;
 }
 
 /* ------------------------------------------------------------------ */
@@ -115,23 +129,13 @@
 }
 
 /**
- * CC chip drawn from a single SVG path (chip outline + `CC` cutouts). Rendering
- * it as a CSS `mask-image` instead of an `<img>` lets the chip colour follow
- * `currentColor`, which means the active state — Dark-Purple text on a white
- * pill — works without touching the SVG file. The cutouts let the button's
- * background show through where the letters live, so a Dark-Purple mask on a
- * white button reads as "purple chip with white CC inside" exactly per Figma.
- *
- * `@icons/map-markers/ClosedCaptioning.svg` is the same asset both the
- * videobook and 360° overlay used previously.
+ * CC chip — Figma `captions.svg` via `CaptionsIcon` (`currentColor` fill).
  */
 .mpc-cc-icon {
-    display: inline-block;
+    display: block;
+    flex-shrink: 0;
     width: 20px;
     height: 20px;
-    background-color: currentColor;
-    -webkit-mask: url('../../../icons/map-markers/ClosedCaptioning.svg') center / contain no-repeat;
-    mask: url('../../../icons/map-markers/ClosedCaptioning.svg') center / contain no-repeat;
 }
 
 .mpc-btn--cc.mpc-btn--active {

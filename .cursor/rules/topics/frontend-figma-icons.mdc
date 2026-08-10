@@ -1,0 +1,149 @@
+---
+description: CU / shared frontend icons — canonical Figma glyph registry under src/icons/figma/, FigmaIcons.tsx, CuSvgFromRaw, domain wrappers, and how to add new icons without duplicating folders.
+status: stable
+---
+
+# Frontend Figma icons
+
+CU and shared streaming widgets use a **single canonical glyph tree** under `web-viewer-sample-main/src/icons/figma/`. Feature code should import React components from `@icons/FigmaIcons` (or a thin domain wrapper), not scatter new `.svg` files under `settings/`, `navigation/`, `main/`, etc.
+
+**Do not** recreate deleted duplicate folders (`icons/settings/`, `icons/navigation/`, `icons/bookmarks/`, `icons/weather-season/`, `icons/search-bar/`, …) for new CU glyphs.
+
+---
+
+## Architecture
+
+| Piece | Path | Role |
+|-------|------|------|
+| **SVG files** | `src/icons/figma/*.svg` | One file per Figma layer; **snake_case** filename matching Figma |
+| **Registry** | `src/icons/FigmaIcons.tsx` | `?raw` imports → `*Icon` React exports + optional `*Url` static URL exports |
+| **Renderer** | `src/icons/cuSvgFromRaw.tsx` | `CuSvgFromRaw` — injects `currentColor`, sizes container, `fit: 'fill' \| 'contain'` |
+| **Domain wrappers** | e.g. `SettingsIcons.tsx`, `NavigationIcons.tsx`, `BookmarkIcons.tsx`, `WayfindingIcons.tsx`, `MainViewIcons.tsx`, `WeatherIcons.tsx` | Semantic class names + re-exports; **no duplicate SVGs** |
+| **Kit POI filenames** | `src/icons/figma/` (Kit-driven basenames, e.g. `Entrance.svg`, `Pin_scandinavium.svg`) | Filenames driven by `engine.json` / `kitMarkersRegistry.ts` — do not rename without Kit config |
+| **Proximity / rich-media avatars** | `src/icons/figma/*_avatar.svg` + `iconBubbleAvatars.ts` | 360° / videobook world icons; legacy `headphones_avatar.svg` aliases to `headphones.svg` |
+| **Non-glyph assets** | `src/icons/sliders/` | Slider track PNG/SVG (`track-254.svg`), toggle chrome — not Figma UI glyphs |
+| **Illustrated tiles** | `src/icons/main_menu/` | Large menu illustrations — separate from 24×24 glyphs |
+| **Chat backgrounds** | `src/icons/chat/backgrounds/` | Full-body NPC images referenced by `chatBackgroundImage` filename |
+
+Vite alias: **`@icons/...`** (see `vite.config.ts`).
+
+---
+
+## Naming
+
+| Figma layer | File | React export |
+|-------------|------|--------------|
+| `person_walking` | `person_walking.svg` | `PersonWalkingIcon` |
+| `main_menu_bars` | `main_menu_bars.svg` | `MainMenuBarsIcon` |
+| `arrow_turn_left` | `arrow_turn_left.svg` | `ArrowTurnLeftIcon` |
+
+- SVG paths use **`fill="currentColor"`** (or `stroke="currentColor"`) — never hardcode `#351A84` in new Figma glyphs unless the asset is `<img>`-only (see slider camera height — migrate to `currentColor` when switching to components).
+- Default artboard: **24×24** (`FIGMA_ICON_CONTAINER_PX`). Non-square artboards get constants in `cuSvgFromRaw.tsx` (e.g. `FIGMA_EVENT_CALENDAR_*`, bookmark ribbon, 16×16 reorder arrows).
+
+### Same glyph, different contexts (do not merge)
+
+| Icons | Use |
+|-------|-----|
+| `sun_horizon` + `moon` | **Theme** toggle (Settings → Visual) |
+| `sun_over_horizon` + `moon_stars` | **World time** slider endpoints |
+| `ExportIcon` + `ExportCtaIcon` | Modal title (purple via CSS) vs lemon CTA on purple buttons |
+| `navigation` vs `navigation_intro` | Standard nav glyph vs onboarding intro artwork |
+
+---
+
+## Adding a new Figma glyph (checklist)
+
+1. **Export** from Figma to `src/icons/figma/<layer_name>.svg` (snake_case, `currentColor`).
+2. **Register** in `FigmaIcons.tsx`:
+   - `import fooRaw from '@icons/figma/foo.svg?raw';`
+   - `export function FooIcon(props: FigmaIconProps) { return figmaIcon(fooRaw, 'figma-icon figma-icon--foo', props); }`
+   - If non-24×24, pass `width` / `height` / `fit: 'contain'` and add constants to `cuSvgFromRaw.tsx` when reused.
+3. **Wire the feature** via the closest domain wrapper (preferred) or direct `FooIcon` import.
+4. **Style with CSS** on the wrapper class — set `color:` on the parent or `.cu-settings-fa-icon` context; avoid inline hex in SVG.
+5. **Do not** add a parallel copy under `settings/`, `main/`, etc.
+
+Optional: export `fooUrl` from `FigmaIcons.tsx` only when the consumer must use `<img src>` (bird-eye overlay URLs, legacy slider endpoints). Prefer **`FooIcon` components** whenever `currentColor` theming or dark mode is needed.
+
+---
+
+## Domain wrappers (where to import)
+
+| Wrapper | Import from | Examples |
+|---------|-------------|----------|
+| Settings / export / language | `settings-icons/SettingsIcons.tsx` | `PanelCloseIcon`, `ExportCtaIcon`, `SettingsEventCalendarIcon` |
+| Main menu / search dock | `main-icons/MainViewIcons.tsx` | `MainViewSearchIcon`, `MainViewPlayIcon` |
+| Bookmarks panel | `bookmarks/BookmarkIcons.tsx` | `BookmarkRibbonIcon`, `BookmarkArrowLeftIcon` |
+| Directions / map markers | `streaming/widgets/NavigationIcons.tsx` | `NavigationPersonWalkIcon`, `NavigationArrowLeftIcon` |
+| Wayfinding card / seat route | `streaming/widgets/WayfindingIcons.tsx` | `WayfindingPlayIcon`, `WayfindingManeuverIcon` |
+| Weather / seasons | `cu/WeatherIcons.tsx` | `CloudRainIcon`, `SeasonWinterIcon` |
+
+Wrappers only add **semantic CSS classes** (`bkm-icon--…`, `nav-icon--…`) and forward props to `FigmaIcons`.
+
+---
+
+## Rendering patterns
+
+### React component (preferred)
+
+```tsx
+import { SearchIcon } from '@icons/FigmaIcons';
+// or
+import { MainViewSearchIcon } from '../controls/main-icons/MainViewIcons';
+
+<MainViewSearchIcon className="cu-controls-menu-search-edge-icon" width={24} height={24} aria-hidden />
+```
+
+`CuSvgFromRaw` wraps SVG in `<span class="cu-settings-fa-icon …">`. Global rule in `SettingsPanel/styles/sliders.css`:
+
+```css
+.cu-settings-fa-icon { color: var(--Dark-Purple, #351a84); }
+```
+
+Dark frost overrides recolor via `color`, not hardcoded fills.
+
+### Static URL (`<img>`)
+
+Use only when necessary (e.g. bird-eye marker bubbles via `destinationUrl`). **`currentColor` SVGs loaded as `<img>` render black** — use components instead for themed UI.
+
+### Slider endpoints (`RangeTrackWithIcons`)
+
+`SettingsSliderEndIcons` in `SettingsIcons.tsx` holds endpoint specs:
+
+- **`kind: 'component'`** — world time sun/moon (`SunOverHorizonIcon`, `MoonStarsIcon`); respects `currentColor` + dark mode.
+- **URL spec** `{ src, width, height }` — camera height icons (still `<img>` until migrated to `currentColor` + component).
+
+Track image: `SettingsIconAssets.track254` → `icons/sliders/track-254.svg`.
+
+---
+
+## Special cases
+
+| Case | Pattern |
+|------|---------|
+| **Export share checkbox disabled** (no bookmarks) | `cu-export-share-check--disabled` + `color: rgba(53,26,132,0.55)` on box **and** label — do not rely on `:has(:disabled)` alone for SVG color |
+| **Kit map markers** | Keep Kit-driven basenames in `figma/` (e.g. `Entrance.svg`); bulk load via `kitMarkersRegistry.ts` |
+| **Coin POI label badges** | `figma/icon_*.svg` (legacy purple-disc badges) or Figma glyph components for restrooms (`RestroomCoinPillIcon`) |
+| **Rich-media proximity pills** | `VideoBookIcon`, `Video360Icon`, `HeadphonesIcon` from `FigmaIcons.tsx` — not Kit `iconImage` avatars |
+| **NPC portraits** | `npcPortraitIcons.ts` — precomposed circular avatars |
+| **Send button (chat)** | `sendDarkUrl` from `figma/send_dark.svg` |
+| **Orphan cleanup** | Delete unused PNG/SVG; chat `screen*.png` were unused design exports (~2 MB bundle savings) |
+
+---
+
+## Verification
+
+After adding or moving icons:
+
+1. `npm run build` in `web-viewer-sample-main/`
+2. Grep for old paths: `@icons/settings/`, `@icons/navigation/`, inline duplicate SVGs in TSX
+3. Visual check: light + dark theme, disabled states, lemon-on-purple CTAs (`ExportCtaIcon`)
+
+---
+
+## Related
+
+- Project layout & `@icons` alias → `project-base.mdc` § Frontend icons
+- CU settings share / export modal → `cu-settings-share.mdc`
+- Bookmarks UI → `bookmarks.mdc`
+- Map markers (Kit-driven names) → `map-markers.mdc`
+- Visual UI capture for Figma QA → `visual-ui-capture.mdc`

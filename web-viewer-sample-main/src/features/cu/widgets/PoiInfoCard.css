@@ -136,7 +136,7 @@
     flex-direction: row;
     align-items: center;
     gap: 10px;
-    color: var(--Dark-Purple, #351a84);
+    color: var(--Medium-Purple, #5421CC);
     font-family: Lexend, system-ui, sans-serif;
     font-size: 14px;
     font-weight: 400;
@@ -148,19 +148,25 @@
     flex-shrink: 0;
     width: 16px;
     height: 16px;
-    object-fit: contain;
+    color: var(--Medium-Purple, #5421CC);
+}
+
+.cu-poi-info-card__row-icon.cu-settings-fa-icon {
+    color: var(--Medium-Purple, #5421CC);
 }
 
 .cu-poi-info-card__row-label {
     flex: 1;
     min-width: 0;
     text-align: left;
+    color: var(--Medium-Purple, #5421CC);
 }
 
 .cu-poi-info-card__row-value {
     flex-shrink: 0;
     max-width: 52%;
     text-align: right;
+    color: var(--Medium-Purple, #5421CC);
 }
 
 .cu-poi-info-card__elevator {

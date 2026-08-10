@@ -1,16 +1,18 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import funnelUrl from '@icons/restrooms/funnel.svg';
-import closeXUrl from '@icons/restrooms/close-x.svg';
-import filterTypeUnisexUrl from '@icons/restrooms/filter-type-unisex.svg';
-import filterTypeMenUrl from '@icons/restrooms/filter-type-men.svg';
-import filterTypeWomenUrl from '@icons/restrooms/filter-type-women.svg';
-import filterTypeWheelchairUrl from '@icons/restrooms/filter-type-wheelchair.svg';
-import filterTypeBabyChangingUrl from '@icons/restrooms/filter-type-baby-changing.svg';
-import quietTrailingUrl from '@icons/quiet-zone/quiet_area.svg';
-import caretDownUrl from '@icons/settings/caret_down.svg';
-import caretUpUrl from '@icons/settings/caret_up.svg';
-import searchBarSearchSvg from '@icons/search-bar/Search.svg';
+import { FigmaCheckbox } from '../../../components/FigmaCheckbox';
+import { FunnelIcon } from '@icons/FigmaIcons';
+import { PanelCloseIcon } from '../controls/settings-icons/SettingsIcons';
+import { MainViewSearchIcon } from '../controls/main-icons/MainViewIcons';
+import { caretDownUrl, caretUpUrl, type FigmaIconProps } from '@icons/FigmaIcons';
+import {
+    VenueMapFilterAccessibleIcon,
+    VenueMapFilterChangingTableIcon,
+    VenueMapFilterFemaleIcon,
+    VenueMapFilterMaleIcon,
+    VenueMapFilterQuietAreaIcon,
+    VenueMapFilterUnisexIcon,
+} from './VenueMapIcons';
 import { MicButton } from '../../../components/mic/MicButton';
 import { useVoiceSearch } from '../hooks/useVoiceSearch';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
@@ -31,12 +33,12 @@ const TOILET_FILTER_I18N: Record<VenueMapToiletFilterKey, string> = {
     baby: 'search.toiletFilterBaby',
 };
 
-const TOILET_FILTER_ICON: Record<VenueMapToiletFilterKey, string> = {
-    unisex: filterTypeUnisexUrl,
-    men: filterTypeMenUrl,
-    women: filterTypeWomenUrl,
-    accessible: filterTypeWheelchairUrl,
-    baby: filterTypeBabyChangingUrl,
+const TOILET_FILTER_ICON: Record<VenueMapToiletFilterKey, React.FC<FigmaIconProps>> = {
+    unisex: VenueMapFilterUnisexIcon,
+    men: VenueMapFilterMaleIcon,
+    women: VenueMapFilterFemaleIcon,
+    accessible: VenueMapFilterAccessibleIcon,
+    baby: VenueMapFilterChangingTableIcon,
 };
 
 const ClearFilterIcon: React.FC = () => (
@@ -155,7 +157,7 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                     <div className="vm-find-handle" aria-hidden />
                     <div className="vm-find-header">
                         <div className="vm-find-title-row">
-                            <img src={funnelUrl} alt="" width={20} height={20} aria-hidden />
+                            <FunnelIcon className="vm-find-funnel-icon" width={20} height={20} aria-hidden />
                             <h2 id={titleId} className="vm-find-title">
                                 {t('venueMap.findOnMap')}
                             </h2>
@@ -166,7 +168,7 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                             onClick={requestClose}
                             aria-label={t('venueMap.findOnMapClose')}
                         >
-                            <img src={closeXUrl} alt="" width={23} height={23} />
+                            <PanelCloseIcon width={23} height={23} aria-hidden />
                         </button>
                     </div>
                 </div>
@@ -178,9 +180,8 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                         >
                             <div className="vm-find-category-row">
                                 <label className="vm-find-category-label">
-                                    <input
-                                        type="checkbox"
-                                        className="vm-find-check"
+                                    <FigmaCheckbox
+                                        size="compact"
                                         checked={toiletsChecked}
                                         onChange={toggleToiletsParent}
                                     />
@@ -206,22 +207,20 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                                 <ul className="vm-find-subtype-list">
                                     {VENUE_MAP_TOILET_FILTER_KEYS.map((key) => {
                                         const checked = filter.toiletTypes.includes(key);
+                                        const FilterIcon = TOILET_FILTER_ICON[key];
                                         return (
                                             <li
                                                 key={key}
                                                 className={`vm-find-subtype${checked ? ' vm-find-subtype--selected' : ''}`}
                                             >
                                                 <label className="vm-find-subtype-label">
-                                                    <input
-                                                        type="checkbox"
-                                                        className="vm-find-check"
+                                                    <FigmaCheckbox
+                                                        size="compact"
                                                         checked={checked}
                                                         onChange={() => toggleToiletType(key)}
                                                     />
-                                                    <span>{t(TOILET_FILTER_I18N[key])}</span>
-                                                    <img
-                                                        src={TOILET_FILTER_ICON[key]}
-                                                        alt=""
+                                                    <span className="vm-find-subtype-text">{t(TOILET_FILTER_I18N[key])}</span>
+                                                    <FilterIcon
                                                         className="vm-find-subtype-icon"
                                                         width={24}
                                                         height={24}
@@ -240,18 +239,15 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                         >
                             <div className="vm-find-category-row">
                                 <label className="vm-find-category-label">
-                                    <input
-                                        type="checkbox"
-                                        className="vm-find-check"
+                                    <FigmaCheckbox
+                                        size="compact"
                                         checked={filter.quietAreas}
                                         onChange={() => setFilter({ quietAreas: !filter.quietAreas })}
                                     />
                                     <span>{t('venueMap.categoryQuietAreas')}</span>
                                 </label>
                                 <span className="vm-find-trailing" aria-hidden>
-                                    <img
-                                        src={quietTrailingUrl}
-                                        alt=""
+                                    <VenueMapFilterQuietAreaIcon
                                         className="vm-find-trailing-icon"
                                         width={22}
                                         height={24}
@@ -274,14 +270,7 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                             role="search"
                             onSubmit={(e) => e.preventDefault()}
                         >
-                            <img
-                                src={searchBarSearchSvg}
-                                alt=""
-                                width={20}
-                                height={20}
-                                draggable={false}
-                                aria-hidden
-                            />
+                            <MainViewSearchIcon className="vm-find-search-icon" width={20} height={20} aria-hidden />
                             <input
                                 type="search"
                                 className="vm-find-search-input"

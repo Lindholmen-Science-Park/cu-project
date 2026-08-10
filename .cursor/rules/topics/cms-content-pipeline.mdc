@@ -181,9 +181,9 @@ The CMS service returns a **`data` array** for the requested theme. **v1 CMS sco
 
 | `kind` | `mediaType` | Default icon / asset |
 |--------|-------------|----------------------|
-| `spatialSound` | `spatialSound` | headphones / `headphones_avatar.svg` |
-| `video360` | `video360` | vr / `vr_avatar.svg` |
-| `videobook` | `videobook` | ipad defaults |
+| `spatialSound` | `spatialSound` | `headphones.svg` / `HeadphonesIcon` (proximity pill); legacy `headphones_avatar.svg` aliases in `iconBubbleAvatars.ts` |
+| `video360` | `video360` | `vr_avatar.svg` (world icon) / `Video360Icon` (proximity pill) |
+| `videobook` | `videobook` | `group_163_avatar.svg` (world icon) / `VideoBookIcon` (proximity pill) |
 | `coin` | — | Stays `engine.json` `coin_pois` + `coins_loader` |
 
 Normalizer: `placement + media + presentation + kind_defaults[kind] → interactionPoint` → existing expand helpers.

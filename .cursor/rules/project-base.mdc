@@ -226,11 +226,15 @@ Keep **layout and visual styling out of component logic** for readability: use d
 
 #### Frontend icons (SVG / assets)
 
-**Do not** scatter new `.svg` files under random feature folders. Add them under **`web-viewer-sample-main/src/icons/`** in an existing semantic subfolder (`map-markers/`, `chat/`, `navigation/`, `restrooms/`, `seat-route/`, `weather-season/`, etc.) or create a small new subfolder if none fits. Import with the Vite/TS alias **`@icons/...`** (see `vite.config.ts`) so paths stay short and agents can grep one tree.
+**CU / shared UI glyphs** live in **`web-viewer-sample-main/src/icons/figma/`** with a central React registry in **`FigmaIcons.tsx`** and renderer **`cuSvgFromRaw.tsx`**. Full checklist (naming, wrappers, `<img>` vs component, naming traps) → **`topics/frontend-figma-icons.mdc`**.
 
-- **Kit-driven filenames** (`engine.json` `ui.icon` basenames, bird-eye markers) live only in **`icons/map-markers/`** — never rename without updating Kit config. Bulk loading: **`icons/kitMarkersRegistry.ts`** (and **`icons/iconBubbleAvatars.ts`** for `*_avatar` globs).
+**Do not** scatter new Figma glyphs under deleted duplicate trees (`settings/`, `navigation/`, `bookmarks/`, `weather-season/`, `search-bar/`, …). Import via **`@icons/FigmaIcons`** or a domain wrapper (`SettingsIcons`, `NavigationIcons`, `BookmarkIcons`, …).
+
+- **Kit-driven filenames** (`engine.json` `ui.icon` basenames, bird-eye markers, coin badge SVGs, `*_avatar` world icons) live in **`icons/figma/`** — never rename without updating Kit config. Bulk loading: **`icons/kitMarkersRegistry.ts`**, **`icons/iconBubbleAvatars.ts`**, and **`icons/FigmaIcons.tsx`** for React glyphs.
+- **Non-glyph slider assets** → **`icons/sliders/`** (e.g. `track-254.svg`).
+- **Illustrated menu tiles** → **`icons/main_menu/`** (not the 24×24 Figma registry).
 - **Reuse before inventing**: shared glyphs (e.g. media mute/volume) already live as React SVG components in **`features/cu/controls/MediaPlayerControls.tsx`** (`MediaVolumeOnIcon`, `MediaMuteIcon`, etc.).
-- **Token efficiency**: one canonical asset root + `@icons` reduces blind repo-wide `.svg` hunts; prefer extending `src/icons/` over co-locating duplicates next to a single consumer.
+- **Token efficiency**: one canonical Figma tree + `@icons` alias; grep `FigmaIcons.tsx` before adding files.
 
 ---
 

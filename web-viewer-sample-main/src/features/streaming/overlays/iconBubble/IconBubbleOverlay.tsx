@@ -7,6 +7,12 @@ import { resolvePoiLocalizedTitle } from '../../utils/poiLocalizedTitle';
 import './IconBubbleOverlay.css';
 import type { NearestIconInfo } from '../../hooks/useControlHandlers';
 import { resolveIconBubbleAvatarUrl } from '@icons/iconBubbleAvatars';
+import {
+    HeadphonesIcon,
+    Video360Icon,
+    VideoBookIcon,
+} from '@icons/FigmaIcons';
+import { resolveRestroomCoinType, RestroomCoinPillIcon } from '../../widgets/RestroomIcons';
 
 /** During auto-move, keep a bottom pill readable even when proximity clears quickly. */
 const AUTOMOVE_BUBBLE_MIN_MS = 2000;
@@ -58,6 +64,11 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     /** Shared Figma “Rich medias” pill (hug content) — media icons + coin POIs. */
     const usesSharedPillCta = isRichMediaBubble || isCoinPoiBubble;
 
+    const coinType = String(cfg.coinType || '');
+    const restroomCoinType = isCoinPoiBubble
+        ? resolveRestroomCoinType(coinType, cfg.labelIcon ? String(cfg.labelIcon) : undefined)
+        : null;
+
     const richMediaLabel = isVideobookBubble
         ? `${videobookBubbleLine1} ${videobookTitle}`.trim()
         : isSpatialSoundBubble
@@ -72,7 +83,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
             ? coinTitle
             : bubbleText;
 
-    const avatarWrapClass = isRichMediaBubble
+    const avatarWrapClass = isRichMediaBubble || restroomCoinType
         ? ' icon-bubble-avatar-wrap--rich-media'
         : isCoinPoiBubble
             ? ' icon-bubble-avatar-wrap--coin'
@@ -153,7 +164,15 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
                 onClick={handleClick}
             >
                 <span className={`icon-bubble-avatar-wrap${avatarWrapClass}`} aria-hidden>
-                    {iconSrc ? (
+                    {restroomCoinType ? (
+                        <RestroomCoinPillIcon coinType={coinType} aria-hidden />
+                    ) : isVideobookBubble ? (
+                        <VideoBookIcon className="icon-bubble-coin-glyph" width={20} height={20} fit="contain" aria-hidden />
+                    ) : isVr360Bubble ? (
+                        <Video360Icon className="icon-bubble-coin-glyph" width={20} height={20} fit="contain" aria-hidden />
+                    ) : isSpatialSoundBubble ? (
+                        <HeadphonesIcon className="icon-bubble-coin-glyph" width={20} height={20} fit="contain" aria-hidden />
+                    ) : iconSrc ? (
                         <img src={iconSrc} alt="" draggable={false} />
                     ) : (
                         <span className="icon-bubble-avatar-placeholder" />
