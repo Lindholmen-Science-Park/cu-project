@@ -223,7 +223,6 @@
     z-index: 1;
     width: 220px;
     height: 220px;
-    color: var(--Off-white, #f6f6f6);
     pointer-events: none;
     user-select: none;
 }
