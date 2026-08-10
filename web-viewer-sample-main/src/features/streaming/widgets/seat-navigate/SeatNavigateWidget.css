@@ -821,26 +821,17 @@
     outline-color: var(--Dark-Purple, #351a84);
 }
 
-.cu-seat-panel__btn.cu-seat-panel__btn--primary {
-    background: var(--Dark-Purple, #351a84);
-    color: var(--Off-white, #f6f6f6);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 2px 8px rgba(53, 26, 132, 0.35);
-}
-
-.cu-seat-panel__btn.cu-seat-panel__btn--primary:not(:disabled):hover {
-    background: #2d1570;
-    border-color: rgba(255, 255, 255, 0.2);
-    box-shadow: 0 4px 12px rgba(53, 26, 132, 0.42);
+.cu-seat-panel__btn.cu-primary-pill-btn:focus-visible {
+    outline: none;
 }
 
 .cu-seat-panel__btn.cu-seat-panel__btn--primary .cu-seat-panel__btn-label {
-    color: var(--Off-white, #f6f6f6);
+    color: inherit;
 }
 
 .cu-seat-panel__btn.cu-seat-panel__btn--primary .cu-get-directions-btn__icon.nav-icon,
 .cu-seat-panel__btn.cu-seat-panel__btn--primary .cu-get-directions-btn__icon.cu-settings-fa-icon {
-    color: var(--Lemon, #dcff7d);
+    color: inherit;
 }
 
 .cu-seat-panel__btn--primary:not(:disabled):active {
@@ -850,10 +841,6 @@
 .cu-seat-panel__btn--primary:disabled {
     opacity: 1;
     cursor: not-allowed;
-    box-shadow: none;
-    background: rgba(53, 26, 132, 0.28);
-    color: rgba(246, 246, 246, 0.55);
-    border-color: rgba(53, 26, 132, 0.35);
 }
 
 .cu-seat-panel__btn--primary:disabled .cu-seat-panel__btn-label {

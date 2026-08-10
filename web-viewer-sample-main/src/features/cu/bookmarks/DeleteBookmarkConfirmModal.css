@@ -64,19 +64,7 @@
 }
 
 .bkm-delete-confirm-panel__btn--yes {
-    border: 2px solid transparent;
-    background: var(--Dark-Purple, #351a84);
-    color: var(--Off-white, #f6f6f6);
-    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
-}
-
-.bkm-delete-confirm-panel__btn--yes:hover {
-    background: #4a2599;
-}
-
-.bkm-delete-confirm-panel__btn--yes:focus-visible {
-    border-color: var(--Light-Purple, #b7a8ff);
-    outline: none;
+    /* Pill chrome from CuPrimaryPillButton.css */
 }
 
 .bkm-delete-confirm-panel__btn--yes .cu-settings-delete-chat-btn-icon {

@@ -11,7 +11,7 @@ const SettingsExportFooter: React.FC<SettingsExportFooterProps> = ({ onOpenExpor
 
     return (
         <footer className="cu-settings-export-footer">
-            <button type="button" className="cu-settings-export-cta" onClick={onOpenExport}>
+            <button type="button" className="cu-primary-pill-btn cu-settings-export-cta" onClick={onOpenExport}>
                 <ExportCtaIcon />
                 <span className="cu-settings-export-cta-label">{t('settings.export.open')}</span>
             </button>

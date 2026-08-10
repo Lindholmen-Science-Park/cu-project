@@ -249,7 +249,7 @@ const MapMarkerPoiSheet: React.FC = () => {
                 <div className="cu-restroom-widget__sheet-actions">
                     <button
                         type="button"
-                        className="cu-restroom-widget__btn cu-restroom-widget__btn--go"
+                        className="cu-primary-pill-btn cu-restroom-widget__btn cu-restroom-widget__btn--go"
                         disabled={!canDirections}
                         onClick={handleGetDirections}
                     >

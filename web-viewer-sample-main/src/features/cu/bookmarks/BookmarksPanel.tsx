@@ -174,7 +174,7 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
                                 </div>
                                 <button
                                     type="button"
-                                    className="bkm-panel-empty__cta"
+                                    className="cu-primary-pill-btn bkm-panel-empty__cta"
                                     onClick={onClose}
                                 >
                                     <PersonWalkingIcon className="bkm-panel-empty__cta-icon" width={22} height={22} />
@@ -212,7 +212,7 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
                     <div className="bkm-panel-export-wrap" onClick={(e) => e.stopPropagation()}>
                         <button
                             type="button"
-                            className="bkm-panel-export"
+                            className="cu-primary-pill-btn bkm-panel-export"
                             onClick={() => setExportOpen(true)}
                         >
                             <ExportCtaIcon />

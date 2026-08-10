@@ -1,3 +1,5 @@
+@import '../../CuPrimaryPillButton.css';
+
 .cu-settings-export-footer {
     position: absolute;
     left: 0;
@@ -44,39 +46,21 @@
     pointer-events: auto;
 }
 
+/* Layout + typography; pill chrome from CuPrimaryPillButton.css */
 .cu-settings-export-cta {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
     gap: 8px;
-    box-sizing: border-box;
     width: 100%;
     max-width: 358px;
     height: 56px;
-    margin: 0 auto;
     padding: 16px 18px;
-    border: none;
-    border-radius: 32px;
-    background: var(--Dark-Purple, #351a84);
-    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
-    font-family: inherit;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
 }
 
-/* Shared lemon export glyph on purple CTA (settings footer + bookmarks export).
-   Specificity beats `.cu-settings-fa-icon` in sliders.css (dark purple on frost). */
-.cu-settings-export-cta .cu-export-cta-icon.cu-settings-fa-icon,
-.bkm-panel-export .cu-export-cta-icon.cu-settings-fa-icon {
+.cu-settings-export-cta .cu-export-cta-icon.cu-settings-fa-icon {
     flex-shrink: 0;
     width: 24px;
     height: 24px;
     display: inline-flex;
-    color: var(--Lemon, #dcff7d);
-}
-
-.cu-settings-frost--dark .cu-settings-export-cta .cu-export-cta-icon.cu-settings-fa-icon {
-    color: var(--Lemon, #dcff7d);
+    color: inherit;
 }
 
 .cu-settings-export-cta-label {
@@ -84,10 +68,5 @@
     font-weight: 600;
     line-height: 1;
     letter-spacing: 0;
-    color: #fff;
-}
-
-.cu-settings-export-cta:focus-visible {
-    outline: 2px solid #fff;
-    outline-offset: 2px;
+    color: inherit;
 }

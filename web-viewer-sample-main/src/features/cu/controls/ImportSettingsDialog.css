@@ -153,34 +153,17 @@
 }
 
 .cu-import-settings-btn--secondary {
-    border: 1px solid #d8cfff4d;
-    background: #211740cc;
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    box-shadow: 0 4px 10px 0 #00000033;
+    /* Pill chrome from CuPrimaryPillButton.css */
 }
 
 .cu-import-settings-btn--secondary .cu-import-settings-btn-icon {
     width: 20px;
     height: 20px;
-    color: var(--Lemon, #dcff7d);
-}
-
-.cu-import-settings-btn--secondary .cu-import-settings-btn__label {
-    color: var(--Off-white, #f6f6f6);
+    color: inherit;
 }
 
 .cu-import-settings-btn:focus {
     outline: none;
-}
-
-.cu-import-settings-btn--secondary:focus-visible {
-    outline: 2px solid var(--Lemon, #dcff7d);
-    outline-offset: 2px;
-}
-
-.cu-import-settings-btn--secondary:hover {
-    background: rgba(33, 23, 64, 0.92);
 }
 
 @media (prefers-reduced-motion: reduce) {

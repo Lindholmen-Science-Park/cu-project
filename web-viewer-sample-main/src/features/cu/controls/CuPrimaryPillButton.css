@@ -1,0 +1,106 @@
+/* Shared dark-purple primary pill CTA — export, get directions, save, etc. */
+
+.cu-primary-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 32px;
+    background: var(--Dark-Purple, #351a84);
+    color: var(--Off-white, #f6f6f6);
+    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
+    font-family: Lexend, system-ui, sans-serif;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease,
+        color 0.15s ease;
+}
+
+.cu-primary-pill-btn:focus {
+    outline: none;
+}
+
+button.cu-primary-pill-btn:focus-visible {
+    border: 2px solid var(--Lilac-purple, #9c7ffd);
+    background: var(--Dark-Purple, #351a84);
+    color: var(--Off-white, #f6f6f6);
+    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
+    outline: none;
+}
+
+@media (hover: hover) {
+    button.cu-primary-pill-btn:hover:not(:disabled) {
+        background: var(--Medium-Purple, #5421cc);
+        box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
+        color: var(--Off-white, #f6f6f6);
+    }
+
+    button.cu-primary-pill-btn:focus-visible:hover:not(:disabled) {
+        background: var(--Dark-Purple, #351a84);
+        color: var(--Off-white, #f6f6f6);
+    }
+}
+
+button.cu-primary-pill-btn:active:not(:disabled) {
+    background: var(--Medium-Purple, #5421cc);
+}
+
+.cu-primary-pill-btn .cu-settings-fa-icon,
+.cu-primary-pill-btn .cu-get-directions-btn__icon,
+.cu-primary-pill-btn .cu-export-cta-icon,
+.cu-primary-pill-btn .cu-settings-delete-chat-btn-icon,
+.cu-primary-pill-btn [class*='-icon']:not(.cu-primary-pill-btn__label) {
+    color: var(--Lemon, #dcff7d);
+}
+
+button.cu-primary-pill-btn:focus-visible .cu-settings-fa-icon,
+button.cu-primary-pill-btn:focus-visible .cu-get-directions-btn__icon,
+button.cu-primary-pill-btn:focus-visible .cu-export-cta-icon,
+button.cu-primary-pill-btn:focus-visible .cu-settings-delete-chat-btn-icon,
+button.cu-primary-pill-btn:focus-visible [class*='-icon'] {
+    color: var(--Lemon, #dcff7d);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cu-primary-pill-btn {
+        transition: none;
+    }
+}
+
+/* Beat widget-specific base btn resets when composed */
+button.cu-primary-pill-btn.cu-restroom-widget__btn,
+button.cu-primary-pill-btn.cu-quiet-widget__btn,
+button.cu-primary-pill-btn.cu-seat-panel__btn,
+button.cu-primary-pill-btn.cu-settings-export-cta,
+button.cu-primary-pill-btn.bkm-panel-export,
+button.cu-primary-pill-btn.bkm-panel-empty__cta,
+button.cu-primary-pill-btn.bkm-save-panel__save,
+button.cu-primary-pill-btn.bkm-delete-confirm-panel__btn--yes,
+button.cu-primary-pill-btn.cu-import-settings-btn--secondary {
+    border: 2px solid transparent;
+    background: var(--Dark-Purple, #351a84);
+    color: var(--Off-white, #f6f6f6);
+    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
+}
+
+button.cu-primary-pill-btn.cu-restroom-widget__btn:focus-visible,
+button.cu-primary-pill-btn.cu-quiet-widget__btn:focus-visible,
+button.cu-primary-pill-btn.cu-seat-panel__btn:focus-visible,
+button.cu-primary-pill-btn.cu-settings-export-cta:focus-visible,
+button.cu-primary-pill-btn.bkm-panel-export:focus-visible,
+button.cu-primary-pill-btn.bkm-panel-empty__cta:focus-visible,
+button.cu-primary-pill-btn.bkm-save-panel__save:focus-visible,
+button.cu-primary-pill-btn.bkm-delete-confirm-panel__btn--yes:focus-visible,
+button.cu-primary-pill-btn.cu-import-settings-btn--secondary:focus-visible {
+    border: 2px solid var(--Lilac-purple, #9c7ffd);
+    background: var(--Dark-Purple, #351a84);
+    outline: none;
+}

@@ -338,7 +338,7 @@ const QuietZoneWidget: React.FC = () => {
                         <div className="cu-quiet-widget__sheet-actions">
                             <button
                                 type="button"
-                                className={`cu-quiet-widget__btn ${isMoving ? 'cu-quiet-widget__btn--stop' : 'cu-quiet-widget__btn--go'}`}
+                                className={`cu-primary-pill-btn cu-quiet-widget__btn ${isMoving ? 'cu-quiet-widget__btn--stop' : 'cu-quiet-widget__btn--go'}`}
                                 disabled={!isMoving && quietZoneTrackingScreen && !quietRouteReady}
                                 title={
                                     !isMoving && quietZoneTrackingScreen && !quietRouteReady
