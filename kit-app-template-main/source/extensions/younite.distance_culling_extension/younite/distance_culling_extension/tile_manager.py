@@ -6,20 +6,14 @@ then runs a 1 Hz async loop that moves each tile between three zones:
 
   Active  — loaded + visible
   Warmup  — loaded + invisible (preloaded for fast activation)
-  Outer   — invisible + payload unloaded (frees GPU memory)
+  Outer   — invisible + payload unloaded after cooldown
 
-Culling strategy is chosen automatically via the /younite/camera/viewType
-carb setting written by player_core:
+Culling strategy follows ``/younite/camera/viewType`` (player_core):
 
-  firstPerson → distance from player XZ position; full payload load/unload
+  firstPerson → distance from player XZ; payload load/unload
   birdEye     → all tiles shown, no culling
 
-Bird's-eye shows everything to avoid lag spikes from USD composition
-re-evaluation and BVH rebuilds during rapid camera panning.  When the user
-switches back to first-person, distance-based culling resumes and gradually
-unloads distant tiles through the normal cooldown path.
-
-All mutations go through the Payload Orchestrator for frame-budgeted execution.
+All mutations go through the Payload Orchestrator.
 """
 
 from __future__ import annotations
@@ -36,15 +30,16 @@ WARMUP_RADIUS = 100000.0
 HYSTERESIS_FACTOR = 1.15
 UPDATE_INTERVAL = 1.0
 MAX_OPS_PER_TICK = 5
-
-# ── Frustum-mode constants (bird's eye) ───────────────────────────────
-FRUSTUM_ACTIVE_MARGIN = 3.5   # 1.0 = screen edge
-FRUSTUM_WARMUP_MARGIN = 7.0
-FRUSTUM_HYSTERESIS = 1.15
 UNLOAD_COOLDOWN = 10.0
 
+# On by default — extension is currently not loaded in the streaming kit.
+# Re-add ``younite.distance_culling_extension`` to the .kit to activate.
+CULLING_ENABLED = True
+
 TILE_PARENTS = [
-    "/World/CU_DT_8km2_Project_Scene/CU_8km2_with_hole_v3",
+    # Composed stage: tile prims are direct children of the project scene root
+    # (payload defaultPrim remaps CU_8km2_with_hole_v3 onto this prim).
+    "/World/CU_DT_8km2_Project_Scene",
 ]
 NEVER_MANAGE = {
     "/World/Skandinavium",
@@ -112,6 +107,12 @@ class TileManager:
         if path_str in NEVER_MANAGE:
             return
 
+        name = prim.GetName()
+        if "cutout" in name.lower():
+            return
+        if not name.startswith("_") or "CU_8km2" not in name:
+            return
+
         try:
             bbox = bbox_cache.ComputeWorldBound(prim)
             rng = bbox.ComputeAlignedRange()
@@ -137,7 +138,7 @@ class TileManager:
     # ── Async loop ────────────────────────────────────────────────────
 
     def start(self) -> None:
-        if self._running:
+        if self._running or not CULLING_ENABLED:
             return
         self._running = True
         self._task = asyncio.ensure_future(self._run())
@@ -147,7 +148,11 @@ class TileManager:
         if self._task and not self._task.done():
             self._task.cancel()
         self._task = None
-        self._restore_all()
+        if self._tiles:
+            self._restore_all()
+
+    def is_running(self) -> bool:
+        return self._running and bool(self._tiles)
 
     async def _run(self) -> None:
         try:
@@ -160,7 +165,7 @@ class TileManager:
         except Exception:
             pass
 
-    # ── View-mode detection & frustum helpers ─────────────────────────
+    # ── View-mode detection ───────────────────────────────────────────
 
     @staticmethod
     def _is_birdeye() -> bool:
@@ -170,81 +175,6 @@ class TileManager:
                 "/younite/camera/viewType")) == "birdEye"
         except Exception:
             return False
-
-    @staticmethod
-    def _get_vp_matrix():
-        """Combined view-projection matrix with viewport aspect-ratio correction."""
-        try:
-            import omni.usd
-            import omni.kit.viewport.utility as vp_utils
-            from pxr import UsdGeom, Usd
-
-            vp = vp_utils.get_active_viewport()
-            if not vp:
-                return None
-
-            stage = omni.usd.get_context().get_stage()
-            if not stage:
-                return None
-
-            cam_prim = stage.GetPrimAtPath(vp.camera_path)
-            if not cam_prim or not cam_prim.IsValid():
-                return None
-
-            gf_cam = UsdGeom.Camera(cam_prim).GetCamera(Usd.TimeCode.Default())
-
-            res = vp.resolution
-            if res and res[0] > 0 and res[1] > 0:
-                gf_cam.verticalAperture = (
-                    gf_cam.horizontalAperture / (res[0] / res[1]))
-
-            f = gf_cam.frustum
-            return f.ComputeViewMatrix() * f.ComputeProjectionMatrix()
-        except Exception:
-            return None
-
-    @staticmethod
-    def _ndc_extent(tile: TrackedTile, vp_mat) -> float:
-        """max(|ndc_x|, |ndc_y|) for a tile centre; inf if behind camera."""
-        x, y, z = tile.cx, tile.cy, tile.cz
-        c0 = vp_mat.GetColumn(0)
-        c1 = vp_mat.GetColumn(1)
-        c3 = vp_mat.GetColumn(3)
-
-        clip_x = x * c0[0] + y * c0[1] + z * c0[2] + c0[3]
-        clip_y = x * c1[0] + y * c1[1] + z * c1[2] + c1[3]
-        clip_w = x * c3[0] + y * c3[1] + z * c3[2] + c3[3]
-
-        if clip_w <= 0:
-            return float("inf")
-        return max(abs(clip_x / clip_w), abs(clip_y / clip_w))
-
-    @staticmethod
-    def _desired_zone_frustum(tile: TrackedTile, ndc_ext: float) -> TileZone:
-        a_in = FRUSTUM_ACTIVE_MARGIN
-        a_out = FRUSTUM_ACTIVE_MARGIN * FRUSTUM_HYSTERESIS
-        w_in = FRUSTUM_WARMUP_MARGIN
-        w_out = FRUSTUM_WARMUP_MARGIN * FRUSTUM_HYSTERESIS
-
-        if tile.zone == TileZone.ACTIVE:
-            if ndc_ext > w_out:
-                return TileZone.OUTER
-            if ndc_ext > a_out:
-                return TileZone.WARMUP
-            return TileZone.ACTIVE
-
-        if tile.zone == TileZone.WARMUP:
-            if ndc_ext <= a_in:
-                return TileZone.ACTIVE
-            if ndc_ext > w_out:
-                return TileZone.OUTER
-            return TileZone.WARMUP
-
-        if ndc_ext <= a_in:
-            return TileZone.ACTIVE
-        if ndc_ext <= w_in:
-            return TileZone.WARMUP
-        return TileZone.OUTER
 
     # ── Core update ───────────────────────────────────────────────────
 
@@ -328,15 +258,12 @@ class TileManager:
             hide(tile.path, Priority.LOW, source="tile_mgr")
             tile.outer_since = time.monotonic()
 
-    # ── Bird's-eye show-all ─────────────────────────────────────────
-
     def _show_all(self) -> None:
         """Restore every non-active tile to ACTIVE (load if needed, show)."""
         from younite.payload_orchestrator_core_extension import (
             show, load_prim, Priority,
         )
 
-        restored = 0
         for tile in self._tiles:
             if tile.zone == TileZone.ACTIVE:
                 continue
@@ -345,9 +272,6 @@ class TileManager:
             show(tile.path, Priority.HIGH, source="tile_mgr")
             tile.zone = TileZone.ACTIVE
             tile.outer_since = 0.0
-            restored += 1
-
-    # ── Deferred unloads ─────────────────────────────────────────────
 
     def _process_deferred_unloads(self) -> None:
         if self._birdeye:
@@ -366,14 +290,11 @@ class TileManager:
                 unload_prim(tile.path, Priority.LOW, source="tile_mgr")
                 tile.outer_since = 0.0
 
-    # ── Shutdown restore ──────────────────────────────────────────────
-
     def _restore_all(self) -> None:
         from younite.payload_orchestrator_core_extension import (
             show, load_prim, Priority,
         )
 
-        restored = 0
         for tile in self._tiles:
             if tile.zone != TileZone.ACTIVE:
                 if tile.has_payload and tile.zone == TileZone.OUTER and tile.outer_since == 0.0:
@@ -381,5 +302,3 @@ class TileManager:
                 show(tile.path, Priority.CRITICAL, source="tile_mgr")
                 tile.zone = TileZone.ACTIVE
                 tile.outer_since = 0.0
-                restored += 1
-

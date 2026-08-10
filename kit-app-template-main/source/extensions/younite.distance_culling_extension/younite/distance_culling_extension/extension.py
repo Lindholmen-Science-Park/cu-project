@@ -1,12 +1,11 @@
 """
 Tile Management Extension — entry point.
 
-Listens for ``scene.loaded``, discovers city tile prims, then manages them
-via a hybrid culling strategy (distance in first-person, frustum in bird's
-eye) routed through the Payload Orchestrator.
+Listens for ``scene.loaded``, discovers city tile prims, then (when enabled)
+manages them via distance culling in first-person and show-all in bird's-eye,
+routed through the Payload Orchestrator.
 
-Starts **disabled** by default.  Web UI toggle: ``tileCullingToggle``
-with ``{"enabled": true/false}``.
+No web UI toggle. Flip ``CULLING_ENABLED`` in ``tile_manager.py`` to activate.
 """
 
 from __future__ import annotations
@@ -18,13 +17,11 @@ class DistanceCullingExtension(omni.ext.IExt):
 
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
-        self._subs = []
         self._scene_loaded_sub = None
         self._manager = None
-        self._enabled = False
 
         self._subscribe_scene_loaded()
-        self._subscribe_toggle()
+        self._try_bootstrap_if_stage_ready()
 
     def _subscribe_scene_loaded(self) -> None:
         try:
@@ -38,65 +35,32 @@ class DistanceCullingExtension(omni.ext.IExt):
         except Exception:
             pass
 
-    def _subscribe_toggle(self) -> None:
+    def _try_bootstrap_if_stage_ready(self) -> None:
         try:
-            import carb.eventdispatcher
-            import omni.kit.app as kit_app
-            import carb
-            from younite.messaging_core_extension.message_utils import normalize_event_payload
-
-            try:
-                kit_app.register_event_alias(
-                    carb.events.type_from_string("tileCullingToggle"),
-                    "tileCullingToggle",
-                )
-            except Exception:
-                pass
-
-            def _on_toggle(evt):
-                payload = normalize_event_payload(
-                    getattr(evt, "payload", None) or {})
-                self._enabled = bool(payload.get("enabled", not self._enabled))
-
-                if self._manager:
-                    if self._enabled:
-                        self._manager.start()
-                    else:
-                        self._manager.stop()
-                self._dispatch_status()
-
-            self._subs.append(
-                carb.eventdispatcher.get_eventdispatcher().observe_event(
-                    observer_name="younite.distance_culling_extension/tileCullingToggle",
-                    event_name="tileCullingToggle",
-                    on_event=_on_toggle,
-                    order=0,
-                )
-            )
+            import omni.usd
+            stage = omni.usd.get_context().get_stage()
+            if stage is not None:
+                self._on_scene_loaded(None)
         except Exception:
             pass
 
     def _on_scene_loaded(self, _event) -> None:
-        if self._manager is not None:
+        from .tile_manager import CULLING_ENABLED, TileManager
+
+        if self._manager is not None and self._manager.is_running():
             return
 
-        from .tile_manager import TileManager
+        if self._manager is not None:
+            self._manager.stop()
+            self._manager = None
+
+        if not CULLING_ENABLED:
+            return
 
         self._manager = TileManager(
             player_location_service=self._get_player_location_service())
-        count = self._manager.discover()
-
-        if count > 0 and self._enabled:
+        if self._manager.discover() > 0:
             self._manager.start()
-
-        self._dispatch_status()
-
-    def _dispatch_status(self) -> None:
-        try:
-            from younite.messaging_core_extension.message_utils import dispatch_to_events2
-            dispatch_to_events2("tileCullingToggleStatus", {"enabled": self._enabled})
-        except Exception:
-            pass
 
     @staticmethod
     def _get_player_location_service():
@@ -114,4 +78,3 @@ class DistanceCullingExtension(omni.ext.IExt):
             self._manager.stop()
             self._manager = None
         self._scene_loaded_sub = None
-        self._subs.clear()

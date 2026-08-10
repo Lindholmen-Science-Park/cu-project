@@ -300,7 +300,6 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setCameraDataStats: env.setCameraDataStats,
         setPeopleVisible: ctrl.setPeopleVisible,
         setLightCullingEnabled: ctrl.setLightCullingEnabled,
-        setTileCullingEnabled: ctrl.setTileCullingEnabled,
         setActiveFixedCamera: env.setActiveFixedCamera,
         setPlacedCameras: env.setPlacedCameras,
         setUiInteractionBoxes: ctrl.setUiInteractionBoxes,

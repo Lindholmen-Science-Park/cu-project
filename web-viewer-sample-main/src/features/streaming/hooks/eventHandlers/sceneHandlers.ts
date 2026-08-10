@@ -76,12 +76,6 @@ export function handleSceneEvents(event: any, s: EventStateSetters): void {
         return;
     }
 
-    if (event.event_type === 'tileCullingToggleStatus') {
-        s.setTileCullingEnabled(event.payload.enabled === true);
-        console.log(`Tile culling: enabled=${event.payload.enabled}`);
-        return;
-    }
-
     if (event.event_type === 'npcStatus') {
         const p = event.payload || {};
         const id = String(p.npcId || '');
