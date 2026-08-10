@@ -68,6 +68,8 @@ const CuViewLayer: React.FC = () => {
     ]);
 
     const hideCuChromeForTour = navTour.inTour;
+    const onboardingUiVisible =
+        (appUI.onboardingVisible || appUI.sagaWelcomeOnboardingVisible) && appUI.onboardingSpawnReady;
 
     return (
         <>
@@ -79,7 +81,7 @@ const CuViewLayer: React.FC = () => {
                 />
             )}
 
-            {!appUI.seatArrivalCelebrationVisible && !appUI.poiArrivalVisible && !appUI.onboardingVisible && !hideCuChromeForTour && !ctrl.videobookOpen && !spatialSound.isOpen && (!ctrl.avatarChatOpen || chat.chatOpenSource === 'search') && (
+            {!appUI.seatArrivalCelebrationVisible && !appUI.poiArrivalVisible && !onboardingUiVisible && !hideCuChromeForTour && !ctrl.videobookOpen && !spatialSound.isOpen && (!ctrl.avatarChatOpen || chat.chatOpenSource === 'search') && (
                 appUI.streamNavOverlayActive && appUI.seatRouteCuPortalEl
                     ? createPortal(<CUControls />, appUI.seatRouteCuPortalEl)
                     : /* Fallback: keep CU chrome when overlay is active but portal node is missing (e.g. timing) */
@@ -87,6 +89,7 @@ const CuViewLayer: React.FC = () => {
             )}
 
             {appUI.onboardingVisible &&
+                appUI.onboardingSpawnReady &&
                 appUI.settingsImportBundle == null &&
                 !appUI.settingsImportResolving &&
                 stream.streamReady &&
@@ -95,6 +98,7 @@ const CuViewLayer: React.FC = () => {
             )}
 
             {appUI.sagaWelcomeOnboardingVisible &&
+                appUI.onboardingSpawnReady &&
                 !navTour.inTour &&
                 !appUI.onboardingVisible &&
                 appUI.settingsImportBundle == null &&

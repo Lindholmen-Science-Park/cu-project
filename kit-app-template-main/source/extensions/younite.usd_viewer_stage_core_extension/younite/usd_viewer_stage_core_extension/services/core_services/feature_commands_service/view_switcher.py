@@ -195,6 +195,9 @@ class ViewSwitcher:
                     )
                 await await_first_person_navmesh_prepare()
 
+                if spawn_point:
+                    svc.fp_state.store(None)
+
                 stored = None if spawn_point else svc.fp_state.read()
                 if stored:
                     pos = stored["pos"]

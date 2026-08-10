@@ -11,7 +11,7 @@ export const NAV_TOUR_SAGA_PRIM_PATH = '/World/Saga';
 
 /** Saga anchor XZ from `avatars_layer.usda` — fallback when projection not synced yet. */
 export const NAV_TOUR_SAGA_ANCHOR_XZ = {
-    x: -5873.029447903849,
+    x: -5513.029447903849,
     z: -5504.411544911045,
 } as const;
 

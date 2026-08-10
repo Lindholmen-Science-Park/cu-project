@@ -60,7 +60,7 @@ Converts viewport dimensions to encoder-safe values:
 - Width: 32-aligned (NVENC macroblock constraint)
 - Height: 16-aligned (avoids FrameGrabFailed on certain heights like 1384, 1386)
 - Clamped to 640×360 – 1920×1440
-- Preserves the viewport's **true** aspect ratio (no cropping, no bars)
+- Preserves the viewport's **true** aspect ratio where possible; **`MIN_W = 640`** can force a taller computed height on narrow viewports — **`getAlignedResolution` clamps height to `MAX_H` (1440)** so connect size matches Kit (e.g. 315×1010 → 640×1440, not 640×2048). `object-fit: cover` on `#remote-video` handles the slight aspect mismatch on display. Without this clamp, Kit stays at 1440 tall while the web connects taller → `kitViewportMatchesStream` fails and bird-eye map pins stay hidden (`map-markers.mdc`).
 
 ## Portrait FOV cap (dynamic aperture)
 

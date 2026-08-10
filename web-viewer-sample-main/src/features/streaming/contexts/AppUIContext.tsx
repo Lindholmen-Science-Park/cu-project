@@ -12,8 +12,13 @@ import {
     snapshotBookmarkIds,
 } from '../../../services/settingsBundle';
 import { useCuUiPrefs } from './CuUiPrefsContext';
+import { useControl } from './ControlContext';
 import { readUserPrefs } from '../../../services/userPrefs/userPrefsStorage';
 import { closeCuControlsMenu } from '../../cu/controls/cuControlsEvents';
+import { NAV_TOUR_MEET_SPAWN } from '../../cu/overlays/onboarding/navTour/navTourConstants';
+import { scheduleFaceTowardSaga } from '../../cu/overlays/onboarding/navTour/navTourUtils';
+import i18n from '../../../i18n';
+import { beginViewTransition, subscribeViewTransitionKitReady } from '../viewTransition';
 
 function resolveInitialOnboarding(isViewer: boolean): { showPhase1: boolean; showPhase2: boolean } {
     if (isViewer) return { showPhase1: false, showPhase2: false };
@@ -40,6 +45,11 @@ export interface AppUIContextType {
     onboardingVisible: boolean;
     /** Phase 2: navy CTAs + Saga bubble while user stands at spawn. */
     sagaWelcomeOnboardingVisible: boolean;
+    /**
+     * False while onboarding re-home runs (bird-eye → first-person LOD switch
+     * + spawn teleport). Onboarding overlays stay hidden until this is true.
+     */
+    onboardingSpawnReady: boolean;
     handleOnboardingLanguageDone: () => void;
     dismissSagaWelcomeOnboarding: () => void;
     /** Non-null while the import-settings prompt is shown. */
@@ -108,18 +118,28 @@ export function AppUIProvider({ isViewer, children }: {
     const stream = useStream();
     const env = useEnvironment();
     const cuUiPrefs = useCuUiPrefs();
+    const ctrl = useControl();
+    const uiInteractionBoxesRef = useRef(ctrl.uiInteractionBoxes);
+    uiInteractionBoxesRef.current = ctrl.uiInteractionBoxes;
 
     const initialOnboarding = resolveInitialOnboarding(isViewer);
     const [onboardingVisible, setOnboardingVisible] = useState(initialOnboarding.showPhase1);
     const [sagaWelcomeOnboardingVisible, setSagaWelcomeOnboardingVisible] = useState(
         initialOnboarding.showPhase2,
     );
+    const [onboardingSpawnReady, setOnboardingSpawnReady] = useState(() => {
+        if (isViewer) return true;
+        return readUserPrefs().onboardingCompleted;
+    });
     const [settingsImportBundle, setSettingsImportBundle] = useState<SettingsBundleV1 | null>(null);
     const [settingsImportResolving, setSettingsImportResolving] = useState(false);
     const [pendingWorldAfterImport, setPendingWorldAfterImport] = useState<SettingsBundleWorldV1 | null>(null);
     const settingsImportConsumedRef = useRef(false);
     /** Bookmark ids saved before a share link import dialog (decline removes link-only ids). */
     const bookmarkIdsBeforeImportRef = useRef<Set<string> | null>(null);
+    /** Once per page load — re-home player when onboarding reruns after localStorage reset + refresh. */
+    const onboardingSpawnTeleportDoneRef = useRef(false);
+    const onboardingKitReadyUnsubRef = useRef<(() => void) | null>(null);
     useEffect(() => {
         if (isViewer || settingsImportConsumedRef.current) return;
         if (typeof window === 'undefined') return;
@@ -222,6 +242,80 @@ export function AppUIProvider({ isViewer, children }: {
         }, 500);
         return () => window.clearTimeout(retry);
     }, [sagaWelcomeOnboardingVisible]);
+
+    useEffect(() => {
+        if (isViewer || onboardingSpawnTeleportDoneRef.current) return;
+        if (settingsImportBundle || settingsImportResolving) return;
+        if (!stream.streamReady || stream.sceneLoading) return;
+        // Wait for scene.loaded so Kit viewType (and web camera) are settled before
+        // choosing the bird-eye LOD transition vs a direct first-person teleport.
+        if (stream.loadingPhase.phase !== 'ready') return;
+
+        const prefs = readUserPrefs();
+        if (prefs.onboardingCompleted) {
+            setOnboardingSpawnReady(true);
+            return;
+        }
+
+        onboardingSpawnTeleportDoneRef.current = true;
+
+        const refreshProximity = () => {
+            try { sendMessage('npcProximityRefreshRequest', {}); } catch {}
+            window.setTimeout(() => {
+                try { sendMessage('npcProximityRefreshRequest', {}); } catch {}
+            }, 500);
+        };
+
+        const finishOnboardingSpawn = () => {
+            scheduleFaceTowardSaga(() => uiInteractionBoxesRef.current);
+            setOnboardingSpawnReady(true);
+        };
+
+        const teleportToOnboardingSpawn = () => {
+            try {
+                sendMessage('teleportToSpawnpoint', {
+                    spawnpointName: NAV_TOUR_MEET_SPAWN,
+                    viewType: 'firstPerson',
+                });
+            } catch {
+                /* ignore */
+            }
+            refreshProximity();
+        };
+
+        const fromBirdEye = env.currentCamera === 'bird_eye';
+
+        if (fromBirdEye) {
+            onboardingKitReadyUnsubRef.current?.();
+            onboardingKitReadyUnsubRef.current = subscribeViewTransitionKitReady(() => {
+                onboardingKitReadyUnsubRef.current?.();
+                onboardingKitReadyUnsubRef.current = null;
+                finishOnboardingSpawn();
+            });
+
+            beginViewTransition({
+                target: 'firstPerson',
+                message: i18n.t('streaming.switchingFirstPerson'),
+                onFadeOutComplete: teleportToOnboardingSpawn,
+            });
+            return;
+        }
+
+        teleportToOnboardingSpawn();
+        finishOnboardingSpawn();
+    }, [
+        isViewer,
+        settingsImportBundle,
+        settingsImportResolving,
+        stream.streamReady,
+        stream.sceneLoading,
+        stream.loadingPhase.phase,
+    ]);
+
+    useEffect(() => () => {
+        onboardingKitReadyUnsubRef.current?.();
+        onboardingKitReadyUnsubRef.current = null;
+    }, []);
 
     const [invertTouchLook, setInvertTouchLook] = useState(true);
     const handleInvertTouchLookToggle = useCallback(() => setInvertTouchLook(prev => !prev), []);
@@ -447,6 +541,7 @@ export function AppUIProvider({ isViewer, children }: {
         isViewer,
         onboardingVisible,
         sagaWelcomeOnboardingVisible,
+        onboardingSpawnReady,
         handleOnboardingLanguageDone,
         dismissSagaWelcomeOnboarding,
         settingsImportBundle,
@@ -476,6 +571,7 @@ export function AppUIProvider({ isViewer, children }: {
         isViewer,
         onboardingVisible,
         sagaWelcomeOnboardingVisible,
+        onboardingSpawnReady,
         handleOnboardingLanguageDone,
         dismissSagaWelcomeOnboarding,
         settingsImportBundle,

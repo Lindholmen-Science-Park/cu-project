@@ -514,6 +514,8 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   isBirdEyeRef.current = env.currentCamera === 'bird_eye';
   const [contentRect, setContentRect] = useState<ContentRect | null>(null);
   const [streamPixelSize, setStreamPixelSize] = useState<{ width: number; height: number } | null>(null);
+  /** Keep last decoded stream size so a brief videoWidth=0 during layout resize does not hide pins. */
+  const lastStreamPixelSizeRef = useRef<{ width: number; height: number } | null>(null);
   const ttsControllerRef = useRef<SpeechController | null>(null);
   const [ttsPlayingCardKey, setTtsPlayingCardKey] = useState<string | null>(null);
 
@@ -524,9 +526,14 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   const birdEyeOverviewMotionActive = birdEyeOverviewMotion.pinsHidden;
   const framingBaselineEpoch = birdEyeOverviewMotion.framingBaselineEpoch;
 
+  if (streamPixelSize?.width && streamPixelSize?.height) {
+    lastStreamPixelSizeRef.current = streamPixelSize;
+  }
+  const streamPixelsForMatch = streamPixelSize ?? lastStreamPixelSizeRef.current;
+
   const kitViewportMatchesStream = useMemo(
-    () => kitViewportMatchesStreamPixels(update?.viewport, streamPixelSize),
-    [update?.viewport, streamPixelSize],
+    () => kitViewportMatchesStreamPixels(update?.viewport, streamPixelsForMatch),
+    [update?.viewport, streamPixelsForMatch],
   );
 
   const birdEyeOverviewPinsFaded =
@@ -628,6 +635,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     if (!stream.streamReady) {
       prevKitPinScreensRef.current.clear();
       prevKitViewportRef.current = null;
+      lastStreamPixelSizeRef.current = null;
       resetBirdEyeOverviewMotion();
     }
   }, [stream.streamReady]);

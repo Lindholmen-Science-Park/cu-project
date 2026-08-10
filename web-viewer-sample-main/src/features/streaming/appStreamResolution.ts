@@ -49,8 +49,10 @@ export function shouldProxySignaling(): boolean {
 
 // Compute an encoder-safe resolution that preserves the viewport's aspect ratio.
 // Width is 32-aligned, height is 16-aligned — satisfies NVENC macroblock constraints.
+// Clamped to 640×360 – 1920×1440 (see resolution-streaming.mdc).
 export function getAlignedResolution(vpWidth: number, vpHeight: number): { width: number; height: number } {
     const MIN_W = 640;
+    const MIN_H = 360;
     const MAX_W = 1920;
     const MAX_H = 1440;
     const ar = vpHeight / vpWidth;
@@ -58,5 +60,18 @@ export function getAlignedResolution(vpWidth: number, vpHeight: number): { width
     const scale = Math.min(MAX_W / vpWidth, MAX_H / vpHeight, 1.0);
     let w = Math.max(Math.floor((vpWidth * scale) / 32) * 32, MIN_W);
     let h = Math.round((w * ar) / 16) * 16;
+
+    // MIN_W can push height past MAX_H on tall narrow viewports (e.g. 315×1010 → 640×2048
+    // without this clamp). Kit caps at MAX_H; a taller connect size leaves projectables
+    // viewport ≠ decoded stream and bird-eye map pins stay hidden. object-fit: cover
+    // already crops the slight aspect mismatch on the display.
+    if (h > MAX_H) {
+        h = Math.floor(MAX_H / 16) * 16;
+    }
+    if (h < MIN_H) {
+        h = Math.ceil(MIN_H / 16) * 16;
+    }
+    w = Math.min(Math.max(w, MIN_W), MAX_W);
+
     return { width: w, height: h };
 }

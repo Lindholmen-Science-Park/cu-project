@@ -1,5 +1,8 @@
 export type ContentRect = { left: number; top: number; width: number; height: number };
 
+/** Benign Kit vs stream height skew when widths match (16px encoder steps + reconnect lag). */
+const MAX_HEIGHT_SKEW_WHEN_WIDTH_MATCHES_PX = 48;
+
 /** True when Kit projector viewport matches the decoded WebRTC frame size (±tolerance). */
 export function kitViewportMatchesStreamPixels(
   kitViewport: { width: number; height: number } | null | undefined,
@@ -9,10 +12,12 @@ export function kitViewportMatchesStreamPixels(
   if (!kitViewport?.width || !kitViewport?.height || !streamPixels?.width || !streamPixels?.height) {
     return false;
   }
-  return (
-    Math.abs(kitViewport.width - streamPixels.width) <= tolerancePx
-    && Math.abs(kitViewport.height - streamPixels.height) <= tolerancePx
-  );
+  const widthOk = Math.abs(kitViewport.width - streamPixels.width) <= tolerancePx;
+  if (!widthOk) return false;
+  // Height is 16-aligned in getAlignedResolution(); Kit carb settings can trail
+  // decoded videoHeight by one step after a narrow-width resize reconnect.
+  const heightTolerance = Math.max(tolerancePx, MAX_HEIGHT_SKEW_WHEN_WIDTH_MATCHES_PX);
+  return Math.abs(kitViewport.height - streamPixels.height) <= heightTolerance;
 }
 
 /**
