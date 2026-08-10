@@ -253,6 +253,10 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
         border-color: var(--Dark-Purple, #351a84);
         color: var(--Off-white, #f6f6f6);
     }
+
+    .stream-seat-nav-info__speaker:not(.stream-seat-nav-info__speaker--muted):hover {
+        border-color: var(--Dark-Purple, #351a84);
+    }
 }
 
 .stream-seat-nav-info__speaker:active {
@@ -264,16 +268,13 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
 }
 
 .stream-seat-nav-info__speaker--muted:focus-visible {
-    background: var(--Dark-Purple, #351a84);
-    border-color: var(--Dark-Purple, #351a84);
-    color: var(--Off-white, #f6f6f6);
-    outline: 2px solid var(--Dark-Purple, #351a84);
-    outline-offset: 2px;
+    border: 2px solid var(--Dark-Purple, #351a84);
+    outline: none;
 }
 
 .stream-seat-nav-info__speaker:not(.stream-seat-nav-info__speaker--muted):focus-visible {
-    outline: 2px solid var(--Dark-Purple, #351a84);
-    outline-offset: 2px;
+    border: 2px solid var(--Dark-Purple, #351a84);
+    outline: none;
 }
 
 .stream-seat-nav-info__speaker-icon {

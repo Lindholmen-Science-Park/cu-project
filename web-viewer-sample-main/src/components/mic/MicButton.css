@@ -20,6 +20,8 @@
 .mic-button[aria-pressed='true']:hover,
 .mic-button[aria-pressed='true']:focus-visible {
     background: var(--Lemon, #dcff7d);
+    border: 2px solid var(--Dark-Purple, #351a84);
     color: var(--Dark-Purple, #351a84);
     box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
+    outline: none;
 }

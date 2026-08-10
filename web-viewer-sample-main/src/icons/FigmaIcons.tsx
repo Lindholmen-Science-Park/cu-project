@@ -85,6 +85,10 @@ import accessibleToiletsRaw from '@icons/figma/accessible_toilets.svg?raw';
 import maleToiletsRaw from '@icons/figma/male_toilets.svg?raw';
 import femaleToiletsRaw from '@icons/figma/female_toilets.svg?raw';
 import changingTableRaw from '@icons/figma/changing_table.svg?raw';
+import kioskRaw from '@icons/figma/kiosk.svg?raw';
+import elevatorRaw from '@icons/figma/elevator.svg?raw';
+import emergencyExitsRaw from '@icons/figma/emergency_exits.svg?raw';
+import ticketRaw from '@icons/figma/ticket.svg?raw';
 import quietAreaRaw from '@icons/figma/quiet_area.svg?raw';
 import creditCardRaw from '@icons/figma/credit_card.svg?raw';
 import cleanRaw from '@icons/figma/clean.svg?raw';
@@ -469,6 +473,22 @@ export function FemaleToiletsIcon(props: FigmaIconProps) {
 
 export function ChangingTableIcon(props: FigmaIconProps) {
     return figmaIcon(changingTableRaw, 'figma-icon figma-icon--changing_table', props);
+}
+
+export function KioskIcon(props: FigmaIconProps) {
+    return figmaIcon(kioskRaw, 'figma-icon figma-icon--kiosk', props);
+}
+
+export function ElevatorIcon(props: FigmaIconProps) {
+    return figmaIcon(elevatorRaw, 'figma-icon figma-icon--elevator', props);
+}
+
+export function EmergencyExitsIcon(props: FigmaIconProps) {
+    return figmaIcon(emergencyExitsRaw, 'figma-icon figma-icon--emergency_exits', props);
+}
+
+export function TicketIcon(props: FigmaIconProps) {
+    return figmaIcon(ticketRaw, 'figma-icon figma-icon--ticket', props);
 }
 
 export function QuietAreaIcon(props: FigmaIconProps) {

@@ -9,14 +9,18 @@
     height: 48px;
     margin: 0;
     padding: 0;
-    border: none;
+    border: 2px solid transparent;
     border-radius: 80px;
     background: var(--Off-white, #f6f6f6);
     box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.30);
     box-sizing: border-box;
     color: var(--Dark-Purple, #351a84);
     cursor: pointer;
-    transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease,
+        transform 0.1s ease;
     -webkit-tap-highlight-color: transparent;
 }
 
@@ -24,6 +28,7 @@
 .cu-panel-close-btn:hover {
     background: var(--Lighter-Purple, #d8cfff);
     color: var(--Dark-Purple, #351a84);
+    border-color: transparent;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
     transform: scale(1.03);
 }
@@ -33,17 +38,15 @@
     transform: scale(0.98);
 }
 
-.cu-round-icon-btn:focus,
-.cu-panel-close-btn:focus {
+button.cu-round-icon-btn:focus,
+button.cu-panel-close-btn:focus {
     outline: none;
 }
 
-.cu-round-icon-btn:focus-visible,
-.cu-panel-close-btn:focus-visible {
-    background: var(--Lighter-Purple, #d8cfff);
-    color: var(--Dark-Purple, #351a84);
-    outline: 2px solid var(--Dark-Purple, #351a84);
-    outline-offset: 2px;
+button.cu-round-icon-btn:focus-visible,
+button.cu-panel-close-btn:focus-visible {
+    border: 2px solid var(--Dark-Purple, #351a84);
+    outline: none;
 }
 
 .cu-panel-close-btn__icon,

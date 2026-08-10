@@ -46,9 +46,6 @@
 /* ------------------------------------------------------------------ */
 
 /* Settings — shell/hover/focus from `.cu-round-icon-btn` (PanelCloseButton.css) */
-.mpc-btn--settings:focus-visible {
-    outline-offset: 3px;
-}
 
 .mpc-settings-icon,
 .mpc-volume-icon,
@@ -77,9 +74,10 @@
     height: 40px;
     border-radius: 80px;
     background: transparent;
-    border: 1px solid #f6f6f6;
+    border: 2px solid #f6f6f6;
     color: #f6f6f6;
     box-shadow: none;
+    box-sizing: border-box;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -93,21 +91,17 @@
     }
 }
 
-.mpc-btn--mute:focus-visible,
-.mpc-btn--mute.mpc-btn--active:focus-visible {
-    background: var(--Lighter-Purple, #d8cfff);
-    border-color: var(--Lighter-Purple, #d8cfff);
-    color: var(--Dark-Purple, #351a84);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
-    outline: 2px solid var(--Dark-Purple, #351a84);
-    outline-offset: 2px;
+button.mpc-btn--mute:focus-visible,
+button.mpc-btn--mute.mpc-btn--active:focus-visible {
+    border: 2px solid var(--Dark-Purple, #351a84);
+    outline: none;
 }
 
 /* `mpc-btn--active` on the mute button means sound is on (unmuted). Solid white
    pill with a Dark-Purple glyph; outline pill when muted. */
 .mpc-btn--mute.mpc-btn--active {
     background: #ffffff;
-    border-color: #ffffff;
+    border: 2px solid #ffffff;
     color: var(--Dark-Purple, #351a84);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
@@ -121,9 +115,10 @@
     height: 40px;
     border-radius: 80px;
     background: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.5);
+    border: 2px solid rgba(255, 255, 255, 0.5);
     color: #ffffff;
     box-shadow: none;
+    box-sizing: border-box;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -137,14 +132,10 @@
     }
 }
 
-.mpc-btn--cc:focus-visible:not(.mpc-btn--disabled),
-.mpc-btn--cc.mpc-btn--active:focus-visible {
-    background: var(--Lighter-Purple, #d8cfff);
-    border-color: var(--Lighter-Purple, #d8cfff);
-    color: var(--Dark-Purple, #351a84);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
-    outline: 2px solid var(--Dark-Purple, #351a84);
-    outline-offset: 2px;
+button.mpc-btn--cc:focus-visible:not(.mpc-btn--disabled),
+button.mpc-btn--cc.mpc-btn--active:focus-visible {
+    border: 2px solid var(--Dark-Purple, #351a84);
+    outline: none;
 }
 
 /**
@@ -160,7 +151,7 @@
 .mpc-btn--cc.mpc-btn--active {
     /* Captions on — same filled treatment as unmuted audio. */
     background: #ffffff;
-    border-color: #ffffff;
+    border: 2px solid #ffffff;
     color: var(--Dark-Purple, #351A84);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }

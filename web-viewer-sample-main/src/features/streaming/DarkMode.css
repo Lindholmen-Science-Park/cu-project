@@ -159,16 +159,13 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-hint {
   }
 
   :root:not([data-theme='light']) .stream-seat-nav-info__speaker--muted:focus-visible {
-    background: var(--Off-white, #f6f6f6) !important;
-    border-color: var(--Off-white, #f6f6f6) !important;
-    color: var(--Dark-Purple, #351a84) !important;
-    outline: 2px solid var(--Off-white, #f6f6f6) !important;
-    outline-offset: 2px;
+    border: 2px solid var(--Dark-Purple, #351a84) !important;
+    outline: none !important;
   }
 
   :root:not([data-theme='light']) .stream-seat-nav-info__speaker:not(.stream-seat-nav-info__speaker--muted):focus-visible {
-    outline: 2px solid var(--Off-white, #f6f6f6) !important;
-    outline-offset: 2px;
+    border: 2px solid var(--Dark-Purple, #351a84) !important;
+    outline: none !important;
   }
 }
 
@@ -198,17 +195,14 @@ body[data-theme='dark'] .stream-seat-nav-info__speaker:not(.stream-seat-nav-info
 
 :root[data-theme='dark'] .stream-seat-nav-info__speaker--muted:focus-visible,
 body[data-theme='dark'] .stream-seat-nav-info__speaker--muted:focus-visible {
-  background: var(--Off-white, #f6f6f6) !important;
-  border-color: var(--Off-white, #f6f6f6) !important;
-  color: var(--Dark-Purple, #351a84) !important;
-  outline: 2px solid var(--Off-white, #f6f6f6) !important;
-  outline-offset: 2px;
+  border: 2px solid var(--Dark-Purple, #351a84) !important;
+  outline: none !important;
 }
 
 :root[data-theme='dark'] .stream-seat-nav-info__speaker:not(.stream-seat-nav-info__speaker--muted):focus-visible,
 body[data-theme='dark'] .stream-seat-nav-info__speaker:not(.stream-seat-nav-info__speaker--muted):focus-visible {
-  outline: 2px solid var(--Off-white, #f6f6f6) !important;
-  outline-offset: 2px;
+  border: 2px solid var(--Dark-Purple, #351a84) !important;
+  outline: none !important;
 }
 
 /* Ibox speech — light theme only (dark: Figma 5750-14021 block at end of file) */
@@ -268,7 +262,7 @@ body[data-theme='light'] .cu-seat-panel__field-row .cu-seat-panel__field-label {
 /* Dark mode only: avatar chat Listen button — lemon border + icon (SVG uses currentColor) */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .avatar-chat-speaker {
-    border-color: var(--Lemon, #dcff7d) !important;
+    border: 1px solid var(--Lemon, #dcff7d) !important;
     color: var(--Lemon, #dcff7d) !important;
   }
 
@@ -281,7 +275,8 @@ body[data-theme='light'] .cu-seat-panel__field-row .cu-seat-panel__field-label {
   }
 
   :root:not([data-theme='light']) .avatar-chat-speaker:focus-visible {
-    outline-color: var(--Lemon, #dcff7d) !important;
+    border: 2px solid var(--Lemon, #dcff7d) !important;
+    outline: none !important;
   }
 
   :root:not([data-theme='light']) .avatar-chat-speaker--playing {
@@ -311,7 +306,7 @@ body[data-theme='light'] .cu-seat-panel__field-row .cu-seat-panel__field-label {
 
 :root[data-theme='dark'] .avatar-chat-speaker,
 body[data-theme='dark'] .avatar-chat-speaker {
-  border-color: var(--Lemon, #dcff7d) !important;
+  border: 1px solid var(--Lemon, #dcff7d) !important;
   color: var(--Lemon, #dcff7d) !important;
 }
 
@@ -326,7 +321,8 @@ body[data-theme='dark'] .avatar-chat-speaker {
 
 :root[data-theme='dark'] .avatar-chat-speaker:focus-visible,
 body[data-theme='dark'] .avatar-chat-speaker:focus-visible {
-  outline-color: var(--Lemon, #dcff7d) !important;
+  border: 2px solid var(--Lemon, #dcff7d) !important;
+  outline: none !important;
 }
 
 :root[data-theme='dark'] .avatar-chat-speaker--playing,
@@ -1070,7 +1066,7 @@ body[data-theme='dark'] .cu-time-slider.cu-time-slider--camera-height::-moz-rang
   :root:not([data-theme='light']) .cu-round-icon-btn,
   :root:not([data-theme='light']) .cu-hamburger,
   :root:not([data-theme='light']) .cu-icon-btn {
-    border: none !important;
+    border: 2px solid transparent !important;
     background: var(--Dark-Purple, #351a84) !important;
     color: var(--Off-white, #f6f6f6) !important;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
@@ -1103,6 +1099,7 @@ body[data-theme='dark'] .cu-time-slider.cu-time-slider--camera-height::-moz-rang
   :root:not([data-theme='light']) .cu-icon-btn.active {
     background: var(--Medium-Purple, #5421cc) !important;
     color: var(--Off-white, #f6f6f6) !important;
+    border-color: transparent !important;
     transform: scale(1.03);
   }
 
@@ -1110,10 +1107,8 @@ body[data-theme='dark'] .cu-time-slider.cu-time-slider--camera-height::-moz-rang
   :root:not([data-theme='light']) .cu-round-icon-btn:focus-visible,
   :root:not([data-theme='light']) .cu-hamburger:focus-visible,
   :root:not([data-theme='light']) .cu-icon-btn:focus-visible {
-    background: var(--Medium-Purple, #5421cc) !important;
-    color: var(--Off-white, #f6f6f6) !important;
-    outline: 2px solid var(--Off-white, #f6f6f6) !important;
-    outline-offset: 2px;
+    border: 2px solid var(--Dark-Purple, #351a84) !important;
+    outline: none !important;
   }
 
   :root:not([data-theme='light']) .mic-button.cu-round-icon-btn[aria-pressed='true'],
@@ -1121,7 +1116,9 @@ body[data-theme='dark'] .cu-time-slider.cu-time-slider--camera-height::-moz-rang
   :root:not([data-theme='light']) .mic-button.cu-round-icon-btn[aria-pressed='true']:focus-visible {
     background: var(--Lemon, #dcff7d) !important;
     color: var(--Dark-Purple, #351a84) !important;
+    border: 2px solid var(--Dark-Purple, #351a84) !important;
     box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25) !important;
+    outline: none !important;
   }
 
   :root:not([data-theme='light']) .mic-button.cu-round-icon-btn[aria-pressed='true'] svg path {
@@ -1137,7 +1134,7 @@ body[data-theme='dark'] .cu-panel-close-btn,
 body[data-theme='dark'] .cu-round-icon-btn,
 body[data-theme='dark'] .cu-hamburger,
 body[data-theme='dark'] .cu-icon-btn {
-  border: none !important;
+  border: 2px solid transparent !important;
   background: var(--Dark-Purple, #351a84) !important;
   color: var(--Off-white, #f6f6f6) !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
@@ -1186,6 +1183,7 @@ body[data-theme='dark'] .cu-icon-btn:hover,
 body[data-theme='dark'] .cu-icon-btn.active {
   background: var(--Medium-Purple, #5421cc) !important;
   color: var(--Off-white, #f6f6f6) !important;
+  border-color: transparent !important;
   transform: scale(1.03);
 }
 
@@ -1197,10 +1195,8 @@ body[data-theme='dark'] .cu-panel-close-btn:focus-visible,
 body[data-theme='dark'] .cu-round-icon-btn:focus-visible,
 body[data-theme='dark'] .cu-hamburger:focus-visible,
 body[data-theme='dark'] .cu-icon-btn:focus-visible {
-  background: var(--Medium-Purple, #5421cc) !important;
-  color: var(--Off-white, #f6f6f6) !important;
-  outline: 2px solid var(--Off-white, #f6f6f6) !important;
-  outline-offset: 2px;
+  border: 2px solid var(--Dark-Purple, #351a84) !important;
+  outline: none !important;
 }
 
 :root[data-theme='dark'] .mic-button.cu-round-icon-btn[aria-pressed='true'],
@@ -1211,7 +1207,9 @@ body[data-theme='dark'] .mic-button.cu-round-icon-btn[aria-pressed='true']:hover
 body[data-theme='dark'] .mic-button.cu-round-icon-btn[aria-pressed='true']:focus-visible {
   background: var(--Lemon, #dcff7d) !important;
   color: var(--Dark-Purple, #351a84) !important;
+  border: 2px solid var(--Dark-Purple, #351a84) !important;
   box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25) !important;
+  outline: none !important;
 }
 
 :root[data-theme='dark'] .mic-button.cu-round-icon-btn[aria-pressed='true'] svg path,
@@ -1934,6 +1932,11 @@ body[data-theme='dark'] .cu-controls-search-chip--quiet {
     border-color: var(--Dark-Purple, #351a84) !important;
     color: var(--Dark-Purple, #351a84) !important;
   }
+
+  :root:not([data-theme='light']) .ibox-speech-bottom-speaker:focus-visible {
+    border: 2px solid var(--Lemon, #dcff7d) !important;
+    outline: none !important;
+  }
 }
 
 :root[data-theme='dark'] .ibox-speech-bottom-wrap .ibox-speech-bubble--bottom,
@@ -2025,6 +2028,12 @@ body[data-theme='dark'] .ibox-speech-bottom-speaker--playing:hover {
   background: var(--Lemon, #dcff7d) !important;
   border-color: var(--Dark-Purple, #351a84) !important;
   color: var(--Dark-Purple, #351a84) !important;
+}
+
+:root[data-theme='dark'] .ibox-speech-bottom-speaker:focus-visible,
+body[data-theme='dark'] .ibox-speech-bottom-speaker:focus-visible {
+  border: 2px solid var(--Lemon, #dcff7d) !important;
+  outline: none !important;
 }
 
 /* Ibox bottom — vain dark */
@@ -2137,6 +2146,11 @@ body[data-theme='dark'] .ibox-speech-bottom-wrap .ibox-speech-bottom-avatar-wrap
     border-color: var(--Dark-Purple, #351a84) !important;
     color: var(--Dark-Purple, #351a84) !important;
   }
+
+  :root:not([data-theme='light']) .npc-bubble-speaker:focus-visible {
+    border: 2px solid var(--Lemon, #dcff7d) !important;
+    outline: none !important;
+  }
 }
 
 :root[data-theme='dark'] .npc-bubble-wrap,
@@ -2199,4 +2213,10 @@ body[data-theme='dark'] .npc-bubble-speaker--playing:hover {
   background: var(--Lemon, #dcff7d) !important;
   border-color: var(--Dark-Purple, #351a84) !important;
   color: var(--Dark-Purple, #351a84) !important;
+}
+
+:root[data-theme='dark'] .npc-bubble-speaker:focus-visible,
+body[data-theme='dark'] .npc-bubble-speaker:focus-visible {
+  border: 2px solid var(--Lemon, #dcff7d) !important;
+  outline: none !important;
 }
