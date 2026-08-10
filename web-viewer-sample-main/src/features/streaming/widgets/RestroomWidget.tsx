@@ -531,7 +531,7 @@ const RestroomWidget: React.FC = () => {
                             {activePrimPath ? (
                                 <button
                                     type="button"
-                                    className="cu-restroom-widget__btn cu-restroom-widget__btn--tele"
+                                    className="cu-outlined-pill-btn cu-restroom-widget__btn cu-restroom-widget__btn--tele"
                                     onClick={() => {
                                         try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch { /* ignore */ }
                                         appUI.dismissSearchFlowForTeleport();

@@ -118,7 +118,7 @@ const BookmarkDetailSheet: React.FC<BookmarkDetailSheetProps> = ({
                     {canNavigate ? (
                         <button
                             type="button"
-                            className="cu-restroom-widget__btn cu-restroom-widget__btn--tele"
+                            className="cu-outlined-pill-btn cu-restroom-widget__btn cu-restroom-widget__btn--tele"
                             onClick={handleTeleport}
                         >
                             {t('bookmarks.teleportThere')}

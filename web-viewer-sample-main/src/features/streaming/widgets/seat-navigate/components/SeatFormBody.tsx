@@ -287,7 +287,11 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                         type="button"
                         onClick={onTeleport}
                         disabled={!isComplete || actionsBusy}
-                        className={isCu ? 'cu-seat-panel__btn cu-seat-panel__btn--teleport' : 'seat-panel-default__btn seat-panel-default__btn--teleport'}
+                        className={
+                            isCu
+                                ? 'cu-outlined-pill-btn cu-seat-panel__btn cu-seat-panel__btn--teleport'
+                                : 'seat-panel-default__btn seat-panel-default__btn--teleport'
+                        }
                         title={t('seat.teleportTitle')}
                         aria-label={t('seat.teleportMe')}
                     >

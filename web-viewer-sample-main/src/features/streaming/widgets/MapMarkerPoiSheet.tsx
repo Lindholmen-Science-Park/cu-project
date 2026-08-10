@@ -257,7 +257,7 @@ const MapMarkerPoiSheet: React.FC = () => {
                         {t('search.toiletGetDirections')}
                     </button>
                     {canTeleport ? (
-                        <button type="button" className="cu-restroom-widget__btn cu-restroom-widget__btn--tele" onClick={handleTeleport}>
+                        <button type="button" className="cu-outlined-pill-btn cu-restroom-widget__btn cu-restroom-widget__btn--tele" onClick={handleTeleport}>
                             {t('search.toiletTeleportThere')}
                         </button>
                     ) : null}

@@ -137,7 +137,7 @@ const VenueMapPoiSheet: React.FC<VenueMapPoiSheetProps> = ({ marker, onClose, on
                     {marker.primPath ? (
                         <button
                             type="button"
-                            className="cu-restroom-widget__btn cu-restroom-widget__btn--tele"
+                            className="cu-outlined-pill-btn cu-restroom-widget__btn cu-restroom-widget__btn--tele"
                             onClick={handleTeleport}
                         >
                             {t('search.toiletTeleportThere')}

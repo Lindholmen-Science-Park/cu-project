@@ -17,7 +17,11 @@ const AiChatSettingsCard: React.FC = () => {
                 <h3 className="cu-settings-card-title cu-settings-switch-host-title" id="cu-settings-grp-ai">
                     {t('settings.aiChat')}
                 </h3>
-                <button type="button" className="cu-settings-delete-chat-btn" onClick={handleClearChatHistory}>
+                <button
+                    type="button"
+                    className="cu-outlined-pill-btn cu-settings-delete-chat-btn"
+                    onClick={handleClearChatHistory}
+                >
                     <SettingsDeleteChatIcon />
                     <span className="cu-settings-delete-chat-btn-label">{t('settings.deleteChatHistory')}</span>
                 </button>

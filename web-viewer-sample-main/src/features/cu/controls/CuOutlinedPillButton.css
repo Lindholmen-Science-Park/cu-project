@@ -1,0 +1,90 @@
+/* Shared outlined pill CTA — light mode (delete chat, teleport me there, etc.) */
+
+.cu-outlined-pill-btn {
+    box-sizing: border-box;
+    margin: 0;
+    border: 1px solid var(--Dark-Purple, #351a84);
+    border-radius: 32px;
+    background: transparent;
+    color: var(--Dark-Purple, #351a84);
+    font-family: Lexend, system-ui, sans-serif;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        color 0.15s ease;
+}
+
+.cu-outlined-pill-btn:focus {
+    outline: none;
+}
+
+button.cu-outlined-pill-btn:focus-visible {
+    border: 2px solid var(--Medium-Purple, #5421cc);
+    background: transparent;
+    color: var(--Dark-Purple, #351a84);
+    outline: none;
+}
+
+button.cu-outlined-pill-btn:focus-visible .cu-settings-delete-chat-btn-icon,
+button.cu-outlined-pill-btn:focus-visible .cu-outlined-pill-btn__icon {
+    color: var(--Dark-Purple, #351a84);
+}
+
+@media (hover: hover) {
+    button.cu-outlined-pill-btn:hover:not(:disabled) {
+        background: var(--Dark-Purple, #351a84);
+        border-color: var(--Dark-Purple, #351a84);
+        color: var(--Off-white, #f6f6f6);
+    }
+
+    button.cu-outlined-pill-btn:hover:not(:disabled) .cu-settings-delete-chat-btn-icon,
+    button.cu-outlined-pill-btn:hover:not(:disabled) .cu-outlined-pill-btn__icon {
+        color: var(--Lemon, #dcff7d);
+    }
+}
+
+button.cu-outlined-pill-btn:active:not(:disabled) {
+    background: var(--Dark-Purple, #351a84);
+    border-color: var(--Dark-Purple, #351a84);
+    color: var(--Off-white, #f6f6f6);
+}
+
+button.cu-outlined-pill-btn:active:not(:disabled) .cu-settings-delete-chat-btn-icon,
+button.cu-outlined-pill-btn:active:not(:disabled) .cu-outlined-pill-btn__icon {
+    color: var(--Lemon, #dcff7d);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cu-outlined-pill-btn {
+        transition: none;
+    }
+}
+
+/* Beat widget-specific base btn resets when composed */
+button.cu-outlined-pill-btn.cu-seat-panel__btn,
+button.cu-outlined-pill-btn.cu-restroom-widget__btn,
+button.cu-outlined-pill-btn.cu-quiet-widget__btn,
+button.cu-outlined-pill-btn.cu-settings-delete-chat-btn {
+    border: 1px solid var(--Dark-Purple, #351a84);
+    background: transparent;
+    color: var(--Dark-Purple, #351a84);
+}
+
+button.cu-outlined-pill-btn.cu-seat-panel__btn:focus-visible,
+button.cu-outlined-pill-btn.cu-restroom-widget__btn:focus-visible,
+button.cu-outlined-pill-btn.cu-quiet-widget__btn:focus-visible,
+button.cu-outlined-pill-btn.cu-settings-delete-chat-btn:focus-visible {
+    border: 2px solid var(--Medium-Purple, #5421cc);
+    background: transparent;
+    color: var(--Dark-Purple, #351a84);
+    outline: none;
+}
+
+button.cu-outlined-pill-btn.cu-seat-panel__btn:disabled,
+button.cu-outlined-pill-btn.cu-restroom-widget__btn:disabled,
+button.cu-outlined-pill-btn.cu-quiet-widget__btn:disabled {
+    background: transparent;
+}

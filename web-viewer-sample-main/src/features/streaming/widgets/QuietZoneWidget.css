@@ -548,20 +548,10 @@
     justify-content: center;
     align-items: center;
     gap: 6px;
-    border-radius: 32px;
-    border: 1px solid var(--Dark-Purple, #351a84);
-    background: transparent;
-    color: var(--Dark-Purple, #351a84);
-    font-family: Lexend, system-ui, sans-serif;
     font-size: 15px;
-    font-style: normal;
     font-weight: 600;
     line-height: 110%;
     text-align: right;
-}
-
-.cu-quiet-widget__btn--tele:hover {
-    background: rgba(53, 26, 132, 0.06);
 }
 
 .cu-quiet-widget__sheet-info {
@@ -609,3 +599,5 @@
     max-width: 52%;
     text-align: right;
 }
+
+@import '../../cu/controls/CuOutlinedPillButton.css';

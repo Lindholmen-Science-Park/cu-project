@@ -361,7 +361,7 @@ const QuietZoneWidget: React.FC = () => {
                             {activePrimPath ? (
                                 <button
                                     type="button"
-                                    className="cu-quiet-widget__btn cu-quiet-widget__btn--tele"
+                                    className="cu-outlined-pill-btn cu-quiet-widget__btn cu-quiet-widget__btn--tele"
                                     onClick={() => {
                                         try { sendMessage('navmeshRouteStop', { routeId: 'quiet_zone_nav' }); } catch { /* ignore */ }
                                         appUI.dismissSearchFlowForTeleport();
