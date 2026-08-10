@@ -44,6 +44,8 @@ _DEFAULTS = {
     "accessibilityDiffOverlayVisible": False,
     # Dev: translucent cyan mesh of the active NavMesh; default off.
     "navmeshDebugOverlayVisible": False,
+    # Dev: VR-style edge guardian near NavMesh volume AABB; default off.
+    "navmeshEdgeGuardianVisible": False,
 }
 
 

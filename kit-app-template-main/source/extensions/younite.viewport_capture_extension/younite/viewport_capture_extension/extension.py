@@ -1,33 +1,8 @@
-"""
-Viewport Capture Extension.
-
-Listens for ``viewportCaptureRequest`` (bridged by messaging_core_extension).
-Payload:
-    { "format": "jpeg" }   -- optional, defaults to jpeg; also supports "png"
-
-Captures the Kit viewport at full GPU resolution into an in-memory buffer,
-encodes it as JPEG/PNG via PIL, and serves it through a lightweight HTTP
-endpoint for the web client to download directly.
-
-Only the download URL is sent through the WebRTC data channel (well within
-the 64 KB NVST message limit).
-
-Result:
-    { "status": "ready", "port": int, "captureId": str, "filename": str,
-      "width": int, "height": int }
-
-Error:
-    { "status": "error", "error": str }
-
-Progress:
-    { "status": "capturing" }
-"""
-
 import asyncio
 import threading
 import time
 import uuid
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import omni.ext
 import omni.kit.app
@@ -38,8 +13,6 @@ _CAPTURE_TTL = 120
 
 
 class _CaptureStore:
-    """Thread-safe in-memory store for captured images with TTL cleanup."""
-
     def __init__(self):
         self._lock = threading.Lock()
         self._items: dict = {}
@@ -69,7 +42,6 @@ _store = _CaptureStore()
 
 
 class _CaptureHandler(BaseHTTPRequestHandler):
-
     def do_GET(self):
         capture_id = self.path.lstrip("/")
         item = _store.pop(capture_id)
@@ -98,16 +70,12 @@ class _CaptureHandler(BaseHTTPRequestHandler):
 
 
 class ViewportCaptureExtension(omni.ext.IExt):
-
     def on_startup(self, ext_id: str):
-        print(f"{_LOG} on_startup")
-        self._ext_id = ext_id
         self._subs = []
         self._capturing = False
         self._capture_task = None
         self._http_server = None
         self._http_thread = None
-
         self._start_http_server()
 
         try:
@@ -129,7 +97,6 @@ class ViewportCaptureExtension(omni.ext.IExt):
                 fmt = (payload.get("format") or "jpeg").strip().lower()
                 if fmt not in ("jpeg", "png"):
                     fmt = "jpeg"
-                print(f"{_LOG} capture request: format={fmt}")
                 self._do_capture(fmt)
 
             self._subs.append(
@@ -140,7 +107,6 @@ class ViewportCaptureExtension(omni.ext.IExt):
                     order=0,
                 )
             )
-            print(f"{_LOG} subscribed to viewportCaptureRequest")
         except Exception as e:
             print(f"{_LOG} subscribe failed: {e}")
 
@@ -156,9 +122,8 @@ class ViewportCaptureExtension(omni.ext.IExt):
             self._http_server = HTTPServer(("0.0.0.0", _CAPTURE_PORT), _CaptureHandler)
             self._http_thread = threading.Thread(target=self._http_server.serve_forever, daemon=True)
             self._http_thread.start()
-            print(f"{_LOG} HTTP server started on port {_CAPTURE_PORT}")
         except Exception as e:
-            print(f"{_LOG} HTTP server failed to start: {e}")
+            print(f"{_LOG} HTTP server failed: {e}")
 
     def _stop_http_server(self):
         if self._http_server:
@@ -170,11 +135,11 @@ class ViewportCaptureExtension(omni.ext.IExt):
 
     def _dispatch(self, payload: dict):
         from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
         dispatch_to_events2("viewportCaptureResult", payload)
 
     def _do_capture(self, fmt: str):
         if self._capturing:
-            print(f"{_LOG} capture already in progress, ignoring")
             return
         self._capturing = True
         self._dispatch({"status": "capturing"})
@@ -182,50 +147,9 @@ class ViewportCaptureExtension(omni.ext.IExt):
 
         async def _run():
             try:
-                import ctypes
-                import io
-                import base64
-                from PIL import Image
-                from omni.kit.viewport.utility import get_active_viewport, capture_viewport_to_buffer
-
-                viewport = get_active_viewport()
-                if not viewport:
-                    self._dispatch({"status": "error", "error": "No active viewport"})
-                    return
-
-                future = asyncio.get_event_loop().create_future()
-
-                def _on_buffer(buffer, buffer_size, width, height, pixel_format):
-                    try:
-                        ctypes.pythonapi.PyCapsule_GetPointer.restype = ctypes.c_void_p
-                        ctypes.pythonapi.PyCapsule_GetPointer.argtypes = [ctypes.py_object, ctypes.c_char_p]
-                        ptr = ctypes.pythonapi.PyCapsule_GetPointer(buffer, None)
-                        raw = bytes((ctypes.c_ubyte * buffer_size).from_address(ptr))
-                        future.set_result((raw, width, height))
-                    except Exception as e:
-                        future.set_exception(e)
-
-                capture_viewport_to_buffer(viewport, _on_buffer)
-                raw_rgba, w, h = await future
-
-                img = Image.frombytes("RGBA", (w, h), raw_rgba)
-                buf = io.BytesIO()
-                if fmt == "png":
-                    img.save(buf, format="PNG")
-                    content_type = "image/png"
-                    ext = "png"
-                else:
-                    img.convert("RGB").save(buf, format="JPEG", quality=95)
-                    content_type = "image/jpeg"
-                    ext = "jpg"
-                image_bytes = buf.getvalue()
-
-                capture_id = uuid.uuid4().hex[:12]
-                filename = f"rendered_{w}x{h}_{int(time.time())}.{ext}"
-                _store.put(capture_id, image_bytes, content_type, filename)
-
-                print(f"{_LOG} captured {len(image_bytes)} bytes, {w}x{h}, ready at /{capture_id}")
-
+                raw_rgba, w, h = await self._capture_raw_rgba()
+                capture_id, filename = self._encode_and_store(raw_rgba, w, h, fmt)
+                del raw_rgba
                 self._dispatch({
                     "status": "ready",
                     "port": _CAPTURE_PORT,
@@ -234,13 +158,54 @@ class ViewportCaptureExtension(omni.ext.IExt):
                     "width": w,
                     "height": h,
                 })
-
             except Exception as e:
                 print(f"{_LOG} capture failed: {e}")
-                import traceback
-                traceback.print_exc()
                 self._dispatch({"status": "error", "error": str(e)})
             finally:
                 self._capturing = False
 
         self._capture_task = asyncio.ensure_future(_run())
+
+    async def _capture_raw_rgba(self):
+        import ctypes
+        from omni.kit.viewport.utility import capture_viewport_to_buffer, get_active_viewport
+
+        viewport = get_active_viewport()
+        if not viewport:
+            raise RuntimeError("No active viewport")
+
+        future = asyncio.get_event_loop().create_future()
+
+        def _on_buffer(buffer, buffer_size, width, height, pixel_format):
+            try:
+                ctypes.pythonapi.PyCapsule_GetPointer.restype = ctypes.c_void_p
+                ctypes.pythonapi.PyCapsule_GetPointer.argtypes = [ctypes.py_object, ctypes.c_char_p]
+                ptr = ctypes.pythonapi.PyCapsule_GetPointer(buffer, None)
+                raw = bytes((ctypes.c_ubyte * buffer_size).from_address(ptr))
+                future.set_result((raw, width, height))
+            except Exception as e:
+                future.set_exception(e)
+
+        capture_viewport_to_buffer(viewport, _on_buffer)
+        return await future
+
+    def _encode_and_store(self, raw_rgba: bytes, w: int, h: int, fmt: str, filename_prefix: str = "rendered"):
+        import io
+        from PIL import Image
+
+        img = Image.frombytes("RGBA", (w, h), raw_rgba)
+        buf = io.BytesIO()
+        if fmt == "png":
+            img.save(buf, format="PNG")
+            content_type = "image/png"
+            ext = "png"
+        else:
+            img.convert("RGB").save(buf, format="JPEG", quality=95)
+            content_type = "image/jpeg"
+            ext = "jpg"
+        image_bytes = buf.getvalue()
+
+        capture_id = uuid.uuid4().hex[:12]
+        filename = f"{filename_prefix}_{w}x{h}_{int(time.time())}.{ext}"
+        _store.put(capture_id, image_bytes, content_type, filename)
+        return capture_id, filename

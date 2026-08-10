@@ -139,6 +139,7 @@ export function useNavmeshCore(
     const [accessibilityDiffVisible, setAccessibilityDiffVisible] = useState(false);
     /** Dev Tools: full active NavMesh triangulation overlay. */
     const [navmeshDebugOverlayVisible, setNavmeshDebugOverlayVisible] = useState(false);
+    const [navmeshEdgeGuardianVisible, setNavmeshEdgeGuardianVisible] = useState(false);
 
     const navigationSpots: NavigationSpot[] = useMemo(() =>
         interactionPointDefs
@@ -334,6 +335,14 @@ export function useNavmeshCore(
         } catch { /* noop */ }
     }, [navmeshDebugOverlayVisible]);
 
+    const handleNavmeshEdgeGuardianToggle = useCallback(() => {
+        const next = !navmeshEdgeGuardianVisible;
+        setNavmeshEdgeGuardianVisible(next);
+        try {
+            sendMessage('navmeshEdgeGuardianShow', { visible: next });
+        } catch { /* noop */ }
+    }, [navmeshEdgeGuardianVisible]);
+
     return {
         navmeshActive, setNavmeshActive,
         navmeshMode, setNavmeshMode,
@@ -379,5 +388,8 @@ export function useNavmeshCore(
         navmeshDebugOverlayVisible,
         setNavmeshDebugOverlayVisible,
         handleNavmeshDebugOverlayToggle,
+        navmeshEdgeGuardianVisible,
+        setNavmeshEdgeGuardianVisible,
+        handleNavmeshEdgeGuardianToggle,
     };
 }
