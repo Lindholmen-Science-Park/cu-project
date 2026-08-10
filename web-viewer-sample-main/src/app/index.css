@@ -133,6 +133,22 @@ button {
 button:hover {
     border-color: #646cff;
 }
+
+/* Round icon chrome — keep transparent border on hover (global Vite rule above turns it blue) */
+button:is(
+    .cu-round-icon-btn,
+    .cu-panel-close-btn,
+    .cu-hamburger,
+    .cu-icon-btn,
+    .avatar-chat-hamburger-btn,
+    .poi-sheet-header-actions__bookmark
+):hover {
+    border-color: transparent;
+}
+
+button.poi-sheet-header-actions__bookmark:hover {
+    border-color: var(--Dark-Purple, #351a84);
+}
 /*
  * Only render the focus ring for keyboard users (WCAG 2.4.7).
  * Mouse / touch activation no longer leaves a stray outline behind.
@@ -143,6 +159,25 @@ button:focus {
 button:focus-visible {
     outline: 4px auto -webkit-focus-ring-color;
     outline-offset: 2px;
+}
+
+/* Round icon chrome — inset border focus (PanelCloseButton.css); suppress global outline ring */
+button:is(
+    .cu-round-icon-btn,
+    .cu-panel-close-btn,
+    .cu-hamburger,
+    .cu-icon-btn,
+    .mpc-btn--mute,
+    .mpc-btn--cc,
+    .stream-seat-nav-info__speaker,
+    .poi-sheet-header-actions__bookmark,
+    .avatar-chat-hamburger-btn,
+    .avatar-chat-speaker,
+    .ibox-speech-bottom-speaker,
+    .npc-bubble-speaker
+):focus-visible {
+    outline: none;
+    outline-offset: 0;
 }
 
 /* WCAG 2.4.11 — keep focused controls visible when sticky chrome overlaps. */

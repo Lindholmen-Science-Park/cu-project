@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PanelCloseIcon } from '../controls/settings-icons/SettingsIcons';
+import PanelCloseButton from '../controls/PanelCloseButton';
 import { BookmarkRibbonIcon } from './BookmarkIcons';
 import { findActivePoiSheetElement, POI_SHEET_SELECTOR } from './poiSheetAnchor';
 import { useBookmarkSave } from './BookmarkSaveContext';
@@ -76,14 +76,10 @@ const BookmarkSavedToast: React.FC = () => {
             <div className="bkm-saved-toast__row">
                 <BookmarkRibbonIcon className="bkm-saved-toast__icon" fit="contain" aria-hidden />
                 <p className="bkm-saved-toast__message">{t('bookmarks.savedTitle')}</p>
-                <button
-                    type="button"
-                    className="bkm-saved-toast__close"
+                <PanelCloseButton
+                    className="bkm-saved-toast__close cu-round-icon-btn--40"
                     onClick={dismissSavedToast}
-                    aria-label={t('common.close')}
-                >
-                    <PanelCloseIcon aria-hidden />
-                </button>
+                />
             </div>
         </div>
     );

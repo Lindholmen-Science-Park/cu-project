@@ -90,35 +90,6 @@
     line-height: 115%;
 }
 
-.cu-poi-info-card__close {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: none;
-    border-radius: 999px;
-    background: #ffffff;
-    cursor: pointer;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-    line-height: 0;
-}
-
-.cu-poi-info-card__close:hover { background: #fafafa; }
-
-.cu-poi-info-card__close:focus-visible {
-    outline: 2px solid #351a84;
-    outline-offset: 2px;
-}
-
-.cu-poi-info-card__close-img {
-    display: block;
-    width: 23px;
-    height: 23px;
-}
-
 .cu-poi-info-card__info {
     align-self: stretch;
     width: 100%;

@@ -16,6 +16,7 @@ import StreamConfig from '../../config/stream.config.json';
 import { safeTerminateStream } from './streamUtils';
 import { setMessageSender } from './messaging';
 import './AppStream.css';
+import '../cu/controls/PanelCloseButton.css';
 import BirdEyeRouteOverlay from './overlays/birdEyeRoute/BirdEyeRouteOverlay';
 import { LoadingScreen } from './components/loading';
 import AppStreamSeatOverlays from './AppStreamSeatOverlays';

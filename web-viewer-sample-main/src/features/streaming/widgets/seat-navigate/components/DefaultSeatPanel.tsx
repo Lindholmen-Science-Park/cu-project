@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import PanelCloseButton from '../../../../cu/controls/PanelCloseButton';
 import './DefaultSeatPanel.css';
 
 interface DefaultSeatPanelProps {
@@ -52,13 +53,10 @@ const DefaultSeatPanel: React.FC<DefaultSeatPanelProps> = ({ children, onClose }
                     title={t('seat.dragToMove')}
                 >
                     <strong>{t('seat.findMySeat')}</strong>
-                    <button
-                        type="button"
+                    <PanelCloseButton
                         onClick={onClose}
                         className="seat-panel-default__close"
-                    >
-                        {'\u00D7'}
-                    </button>
+                    />
                 </div>
                 {children}
             </div>

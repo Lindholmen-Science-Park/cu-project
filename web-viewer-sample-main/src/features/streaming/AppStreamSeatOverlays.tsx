@@ -4,7 +4,8 @@
  */
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ExportShareCheckedBoxIcon, PanelCloseIcon } from '../cu/controls/settings-icons/SettingsIcons';
+import { ExportShareCheckedBoxIcon } from '../cu/controls/settings-icons/SettingsIcons';
+import PanelCloseButton from '../cu/controls/PanelCloseButton';
 import TtsSpeakerIcon from './overlays/TtsSpeakerIcon';
 import seatArrivalCelebrationImg from './assets/seat-arrival-celebration.png';
 import {
@@ -99,15 +100,12 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                                 </div>
                                 <div className="stream-seat-nav-info__actions">
                                     {narrationButton}
-                                    <button
-                                        type="button"
+                                    <PanelCloseButton
                                         className="stream-seat-nav-info__close"
                                         title={t('seat.dismissArrival')}
-                                        aria-label={t('seat.dismissArrival')}
+                                        ariaLabel={t('seat.dismissArrival')}
                                         onClick={() => onArrivalDismiss?.()}
-                                    >
-                                        <PanelCloseIcon className="stream-seat-nav-info__close-icon" />
-                                    </button>
+                                    />
                                 </div>
                             </div>
                             <div className="stream-seat-nav-info__arrival-pill">{t('seat.arrived')}</div>
@@ -132,15 +130,12 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                                 </div>
                                 <div className="stream-seat-nav-info__actions">
                                     {narrationButton}
-                                    <button
-                                        type="button"
+                                    <PanelCloseButton
                                         className="stream-seat-nav-info__close"
                                         title={t('seat.dismissArrival')}
-                                        aria-label={t('seat.dismissArrival')}
+                                        ariaLabel={t('seat.dismissArrival')}
                                         onClick={() => onPoiArrivalDismiss?.()}
-                                    >
-                                        <PanelCloseIcon className="stream-seat-nav-info__close-icon" />
-                                    </button>
+                                    />
                                 </div>
                             </div>
                             <div className="stream-seat-nav-info__arrival-pill">{t('seat.arrived')}</div>
@@ -168,15 +163,12 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                                     </div>
                                     <div className="stream-seat-nav-info__actions">
                                         {narrationButton}
-                                        <button
-                                            type="button"
+                                        <PanelCloseButton
                                             className="stream-seat-nav-info__close"
                                             title={t('seat.closeSeatRoute')}
-                                            aria-label={t('seat.closeSeatRoute')}
+                                            ariaLabel={t('seat.closeSeatRoute')}
                                             onClick={() => seatNavigationOverlay.onDismiss()}
-                                        >
-                                            <PanelCloseIcon className="stream-seat-nav-info__close-icon" />
-                                        </button>
+                                        />
                                     </div>
                                 </div>
                                 <div
@@ -280,7 +272,7 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                     <div className="stream-seat-nav-overlay" role="presentation">
                         <button
                             type="button"
-                            className="stream-seat-nav-overlay__btn"
+                            className="stream-seat-nav-overlay__btn cu-round-icon-btn cu-round-icon-btn--64"
                             onClick={() =>
                                 seatNavigationOverlay.isMoving
                                     ? seatNavigationOverlay.onStop()

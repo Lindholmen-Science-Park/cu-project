@@ -86,7 +86,7 @@ Bad / unparseable xForms (trailing token is neither a registry key nor digits, o
 | `spinEnabled` (root) | no, default `true` | Global default for **per-frame coin spin**. Set to `false` to stop all coins unless a type sets `spinEnabled: true`. |
 | `spinEnabled` (per type) | no | Overrides the root default for that coin type only. |
 | `asset` | yes | Path relative to `source/data/` (matches the convention used by `iconAsset` for spatial-sound headphones, etc.). |
-| `labelIcon` | yes | Basename of the SVG shown inside the bottom-pill IconBubble next to the POI name. **Restroom** types (`unisex`, `men`, …): white Figma glyph via `RestroomCoinPillIcon` (`unisex_toilets.svg`, etc.). **Other** types: legacy purple-disc badge SVGs under `web-viewer-sample-main/src/icons/figma/icon_*.svg` (e.g. `icon_kiosk.svg`), resolved by `iconBubbleAvatars.ts`. |
+| `labelIcon` | yes | Basename of the 24×24 Figma glyph for the bottom-pill IconBubble (metadata string; the web resolves it to a React icon). **Restroom** types: `RestroomCoinPillIcon` (`unisex_toilets.svg`, etc.). **Kiosk / elevator / exit / ticket office**: `GeneralCoinPillIcon` (`kiosk.svg`, `elevator.svg`, `emergency_exits.svg`, `ticket.svg`). Purple disc is CSS on the pill — glyphs use `currentColor`, not baked backgrounds. |
 | `modelRotation` | no, default `[0, 90, 0]` | XYZ degrees on session-layer `CoinModel` (`xformOp:rotateXYZ`). **Up-axis matters**: Y-up `.usd` (e.g. unisex) often uses `[0, 270, 0]`; Z-up `.usdc` under `other_coins/` typically `[-90, 270, 0]`. Parent anchor rotation stays **world arrow direction**. |
 | `modelScale` | no, default uniform `0.25` | Uniform number or `[sx,sy,sz]`. Authored as suffixed `xformOp:scale:registry` on `CoinModel` so it **multiplies** baked asset scale (do not use plain `xformOp:scale` here — `.usdc` coins would vanish). |
 | `spinAxis` | no, default `"z"` | `"x"` / `"y"` / `"z"` — CoinModel-local spin axis after `modelRotation`. Use `"none"` / `"off"` to disable spin for that type. Period 6 s in `InteractionMarkerService` mode `"coin"`. |
@@ -227,7 +227,7 @@ Two entry points lead to the same `PoiInfoCard`:
 [CuViewLayer mounts CoinPoiOverlay -> renders PoiInfoCard]
 ```
 
-**B. Bottom-pill `IconBubbleOverlay` click** — when the player is within the icon's `radiusMeters`, Kit dispatches `iconNearestUpdate` with the iconConfig and the pill renders the POI name + coin icon (restroom → `RestroomCoinPillIcon`; kiosk/elevator/exit/ticket office → `icon_*.svg` badge from `icons/figma/`). Tapping the pill skips the Kit round-trip and writes the iconConfig directly into `ControlContext`'s coinPoi slice (`mediaType: "coinPoi"` branch in `IconBubbleOverlay.handleClick`). Same overlay opens.
+**B. Bottom-pill `IconBubbleOverlay` click** — when the player is within the icon's `radiusMeters`, Kit dispatches `iconNearestUpdate` with the iconConfig and the pill renders the POI name + coin icon (restroom → `RestroomCoinPillIcon`; kiosk/elevator/exit/ticket office → `GeneralCoinPillIcon` with `kiosk.svg` / `elevator.svg` / `emergency_exits.svg` / `ticket.svg`). Tapping the pill skips the Kit round-trip and writes the iconConfig directly into `ControlContext`'s coinPoi slice (`mediaType: "coinPoi"` branch in `IconBubbleOverlay.handleClick`). Same overlay opens.
 
 ### State on `ControlContext`
 
@@ -308,13 +308,13 @@ Set `"in_use": false` on the JSON row. The coin **keeps rendering** — `in_use`
 
 1. Drop the asset into `source/data/Assets/Coins/`.
 2. Add an entry to `source/data/coins_registry.json` (mind `modelRotation` — Y-up `[0, 270, 0]` vs Z-up `[-90, 270, 0]`).
-3. Drop a label icon SVG into `web-viewer-sample-main/src/icons/figma/` as `icon_<type>.svg` (legacy purple-disc badge) — or wire a Figma glyph via `RestroomCoinPillIcon` if it is a restroom variant.
+3. Drop a 24×24 glyph SVG into `web-viewer-sample-main/src/icons/figma/`, register it in `FigmaIcons.tsx`, and wire it via `RestroomCoinPillIcon` (restroom variants) or `GeneralCoinPillIcon` (extend `CoinPillIcons.tsx`).
 4. Name a coin xForm with the new suffix (variant form: `coin_<anything>_<your_type>`).
 5. No code changes.
 
 ### Add a brand-new POI category (e.g. cafés, info desks) that should support simple-form coins
 
-1. Add the asset + registry entry, e.g. `"cafe": { "asset": "...", "labelIcon": "icon_cafe.svg", … }`.
+1. Add the asset + registry entry, e.g. `"cafe": { "asset": "...", "labelIcon": "cafe.svg", … }`.
 2. Add `"cafe": "cafe"` to `_CATEGORY_TO_COIN_TYPE` in `coins_loader.py`.
 3. (Optional) add a `cafe_data.json` file and register it in `_POI_DATA_FILES` for UI metadata; extend `PoiInfoCard.tsx` for any type-specific rows.
 4. Name xForms `coin_cafe_01`, `coin_cafe_02`, …

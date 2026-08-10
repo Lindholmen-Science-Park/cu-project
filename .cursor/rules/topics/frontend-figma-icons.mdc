@@ -122,7 +122,7 @@ Track image: `SettingsIconAssets.track254` → `icons/sliders/track-254.svg`.
 |------|---------|
 | **Export share checkbox disabled** (no bookmarks) | `cu-export-share-check--disabled` + `color: rgba(53,26,132,0.55)` on box **and** label — do not rely on `:has(:disabled)` alone for SVG color |
 | **Kit map markers** | Keep Kit-driven basenames in `figma/` (e.g. `Entrance.svg`); bulk load via `kitMarkersRegistry.ts` |
-| **Coin POI label badges** | `figma/icon_*.svg` (legacy purple-disc badges) or Figma glyph components for restrooms (`RestroomCoinPillIcon`) |
+| **Coin POI proximity pills** | `RestroomCoinPillIcon` / `GeneralCoinPillIcon` — 24×24 Figma glyphs (`kiosk.svg`, `unisex_toilets.svg`, …) on CSS purple disc |
 | **Rich-media proximity pills** | `VideoBookIcon`, `Video360Icon`, `HeadphonesIcon` from `FigmaIcons.tsx` — not Kit `iconImage` avatars |
 | **NPC portraits** | `npcPortraitIcons.ts` — precomposed circular avatars |
 | **Send button (chat)** | `sendDarkUrl` from `figma/send_dark.svg` |

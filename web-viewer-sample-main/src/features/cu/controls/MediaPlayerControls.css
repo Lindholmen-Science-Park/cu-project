@@ -4,12 +4,12 @@
  * `SpatialSoundOverlay`.
  *
  * Visual contract per Figma:
- *   Settings   — 48×48 white circle, Dark-Purple sliders glyph
- *   Mute (off) — 40×40 transparent pill, off-white border + glyph
- *   Mute (on)  — 40×40 white pill, Dark-Purple glyph
- *   CC   (off) — 40×40 transparent pill, white-border + white masked glyph
- *   CC   (on)  — 40×40 white pill, Dark-Purple masked glyph
- *   Play/Pause — 64×64 white circle, Dark-Purple play/pause glyph
+ *   Settings   — 48×48 Off-white circle (shared `.cu-round-icon-btn`), Dark-Purple sliders glyph
+ *   Mute (muted) — 40×40 transparent pill, off-white border + glyph
+ *   Mute (on)    — 40×40 white pill, Dark-Purple glyph
+ *   CC   (off)   — 40×40 transparent pill, white-border + white masked glyph
+ *   CC   (on)    — 40×40 white pill, Dark-Purple masked glyph
+ *   Play/Pause — 64×64 shared `.cu-round-icon-btn--64`, Dark-Purple play/pause glyph
  *
  * `mpc-` namespace = "media player controls". Layout / positioning lives with
  * the host overlay (transports pin mute left & CC right, etc.) so this file
@@ -35,7 +35,7 @@
     transform: scale(0.9);
 }
 
-.mpc-btn:focus-visible {
+.mpc-btn:focus-visible:not(.cu-round-icon-btn) {
     outline: 2px solid #DCFF7D;
     outline-offset: 2px;
 }
@@ -45,32 +45,14 @@
 /*  Hosts typically place this in the top-bar.                         */
 /* ------------------------------------------------------------------ */
 
-.mpc-btn--settings {
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.92);
-    color: var(--Dark-Purple, #351A84);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
-}
-
-.mpc-btn--settings:hover {
-    background: #ffffff;
-}
-
-.mpc-btn--settings:active {
-    transform: scale(0.94);
-}
-
-.mpc-btn--settings:focus-visible {
-    outline-offset: 3px;
-}
+/* Settings — shell/hover/focus from `.cu-round-icon-btn` (PanelCloseButton.css) */
 
 .mpc-settings-icon,
 .mpc-volume-icon,
 .mpc-play-icon {
     display: block;
     flex-shrink: 0;
+    color: inherit;
 }
 
 .mpc-settings-icon {
@@ -92,21 +74,34 @@
     height: 40px;
     border-radius: 80px;
     background: transparent;
-    border: 1px solid #f6f6f6;
+    border: 2px solid #f6f6f6;
     color: #f6f6f6;
+    box-shadow: none;
+    box-sizing: border-box;
 }
 
-.mpc-btn--mute:hover {
-    border-color: #ffffff;
-    background: rgba(255, 255, 255, 0.1);
+@media (hover: hover) and (pointer: fine) {
+    .mpc-btn--mute:hover,
+    .mpc-btn--mute.mpc-btn--active:hover {
+        background: var(--Lighter-Purple, #d8cfff);
+        border-color: var(--Lighter-Purple, #d8cfff);
+        color: var(--Dark-Purple, #351a84);
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+        transform: scale(1.03);
+    }
 }
 
-/* `mpc-btn--active` on the mute button means audio is muted. Flips to a solid
-   white pill with a Dark-Purple glyph — mirrors the captions "on" treatment so
-   the two togglable controls share one mental model. */
+button.mpc-btn--mute:focus-visible,
+button.mpc-btn--mute.mpc-btn--active:focus-visible {
+    border: 2px solid var(--Dark-Purple, #351a84);
+    outline: none;
+}
+
+/* `mpc-btn--active` on the mute button means sound is on (unmuted). Solid white
+   pill with a Dark-Purple glyph; outline pill when muted. */
 .mpc-btn--mute.mpc-btn--active {
     background: #ffffff;
-    border-color: #ffffff;
+    border: 2px solid #ffffff;
     color: var(--Dark-Purple, #351a84);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
@@ -120,12 +115,27 @@
     height: 40px;
     border-radius: 80px;
     background: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.5);
+    border: 2px solid rgba(255, 255, 255, 0.5);
     color: #ffffff;
+    box-shadow: none;
+    box-sizing: border-box;
 }
 
-.mpc-btn--cc:hover {
-    border-color: rgba(255, 255, 255, 0.8);
+@media (hover: hover) and (pointer: fine) {
+    .mpc-btn--cc:hover:not(.mpc-btn--disabled),
+    .mpc-btn--cc.mpc-btn--active:hover:not(.mpc-btn--disabled) {
+        background: var(--Lighter-Purple, #d8cfff);
+        border-color: var(--Lighter-Purple, #d8cfff);
+        color: var(--Dark-Purple, #351a84);
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+        transform: scale(1.03);
+    }
+}
+
+button.mpc-btn--cc:focus-visible:not(.mpc-btn--disabled),
+button.mpc-btn--cc.mpc-btn--active:focus-visible {
+    border: 2px solid var(--Dark-Purple, #351a84);
+    outline: none;
 }
 
 /**
@@ -139,8 +149,9 @@
 }
 
 .mpc-btn--cc.mpc-btn--active {
+    /* Captions on — same filled treatment as unmuted audio. */
     background: #ffffff;
-    border-color: #ffffff;
+    border: 2px solid #ffffff;
     color: var(--Dark-Purple, #351A84);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
@@ -154,37 +165,19 @@
 }
 
 /* ------------------------------------------------------------------ */
-/*  Play / pause (64 × 64 white circle)                                */
-/* ------------------------------------------------------------------ */
-
-.mpc-btn--play {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    background: #fff;
-    color: var(--Dark-Purple, #351a84);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-}
-
-.mpc-btn--play:hover {
-    background: #f0f0f0;
-}
-
-/* ------------------------------------------------------------------ */
-/*  Responsive — landscape / short viewports                           */
-/*  Host overlays already shrink other chrome at this breakpoint;      */
-/*  matching the buttons here keeps the proportions in sync.           */
+/*  Play / pause (64 × 64 — shell/hover/focus from `.cu-round-icon-btn--64`) */
 /* ------------------------------------------------------------------ */
 
 @media (max-height: 500px) {
-    .mpc-btn--settings {
+    .mpc-btn--settings.cu-round-icon-btn {
         width: 40px;
         height: 40px;
     }
 
-    .mpc-btn--play {
+    .mpc-btn--play.cu-round-icon-btn--64 {
         width: 52px;
         height: 52px;
+        min-width: 52px;
     }
 
     .mpc-btn--mute,

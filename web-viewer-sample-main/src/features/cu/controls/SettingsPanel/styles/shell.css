@@ -226,12 +226,12 @@
     outline-offset: 2px;
 }
 
-/* Same height as 44px close button for optical alignment */
+/* Same height as 48px header chrome for optical alignment */
 .cu-settings-header-bar .cu-settings-page-title {
     flex: 1 1 auto;
     min-width: 0;
     text-align: start;
-    line-height: 44px;
+    line-height: 48px;
 }
 
 /* Same button as main menu hamburger (no .open = three bars) */

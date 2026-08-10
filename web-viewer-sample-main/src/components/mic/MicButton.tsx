@@ -1,5 +1,6 @@
 import React from 'react';
 import { MainViewMicrophoneIcon } from '../../features/cu/controls/main-icons/MainViewIcons';
+import '../../features/cu/controls/PanelCloseButton.css';
 import './MicButton.css';
 
 export type MicButtonProps = Omit<React.ComponentPropsWithoutRef<'button'>, 'type' | 'children' | 'aria-pressed'> & {
@@ -19,7 +20,9 @@ export const MicButton = React.forwardRef<HTMLButtonElement, MicButtonProps>(fun
         <button
             ref={ref}
             type="button"
-            className={['mic-button', className].filter(Boolean).join(' ')}
+            className={['mic-button', 'cu-round-icon-btn', 'cu-round-icon-btn--40', className]
+                .filter(Boolean)
+                .join(' ')}
             disabled={disabled}
             aria-pressed={pressed === undefined ? undefined : pressed}
             {...rest}

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { PoiResult } from '../types';
 import { useNavigation, useAppUI, useEnvironment } from '../contexts';
 import { sendMessage } from '../messaging';
-import { PanelCloseIcon } from '../../cu/controls/settings-icons/SettingsIcons';
+import PanelCloseButton from '../../cu/controls/PanelCloseButton';
 import { GetDirectionsButtonIcon } from './NavigationIcons';
 import {
     QuietZoneCardIcon,
@@ -183,9 +183,7 @@ const QuietZoneWidget: React.FC = () => {
                 <h1 id="cu-quiet-widget-title" className="cu-panel-h1-title cu-quiet-widget__title">
                     {t('search.findQuietArea')}
                 </h1>
-                <button type="button" className="cu-quiet-widget__close" onClick={onClose} aria-label={t('people.closePanel')}>
-                    <PanelCloseIcon className="cu-quiet-widget__close-img" width={23} height={23} aria-hidden />
-                </button>
+                <PanelCloseButton onClick={onClose} ariaLabel={t('people.closePanel')} />
             </header>
 
             {quietRouteError ? (
@@ -330,14 +328,10 @@ const QuietZoneWidget: React.FC = () => {
                                         closeAriaLabel={t('people.closePanel')}
                                     />
                                 ) : (
-                                    <button
-                                        type="button"
-                                        className="cu-quiet-widget__sheet-close"
+                                    <PanelCloseButton
                                         onClick={requestSheetClose}
-                                        aria-label={t('people.closePanel')}
-                                    >
-                                        <PanelCloseIcon className="cu-quiet-widget__sheet-close-img" width={23} height={23} aria-hidden />
-                                    </button>
+                                        ariaLabel={t('people.closePanel')}
+                                    />
                                 )}
                             </div>
                         </div>

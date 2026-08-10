@@ -1,9 +1,8 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
+import PanelCloseButton from '../../cu/controls/PanelCloseButton';
 import { useControl } from '../contexts';
 
 const TriggerZoneToast: React.FC = () => {
-    const { t } = useTranslation();
     const ctrl = useControl();
     const n = ctrl.triggerZoneNotification;
     if (!n) return null;
@@ -23,14 +22,10 @@ const TriggerZoneToast: React.FC = () => {
                 {zoneType === 'navigation_arrival' ? '\u2714' : '\u26A0'}
             </span>
             <span>{message}</span>
-            <button
-                type="button"
-                className="trigger-zone-toast__close"
+            <PanelCloseButton
+                className="trigger-zone-toast__close cu-round-icon-btn--40"
                 onClick={onDismiss}
-                aria-label={t('common.close')}
-            >
-                {'\u2715'}
-            </button>
+            />
         </div>
         <style>{`
             .trigger-zone-toast {
@@ -56,15 +51,8 @@ const TriggerZoneToast: React.FC = () => {
                 max-width: 90vw;
             }
             .trigger-zone-toast__close {
-                background: none;
-                border: none;
-                color: rgba(255,255,255,0.6);
-                font-size: 18px;
-                cursor: pointer;
-                padding: 0 0 0 8px;
-                line-height: 1;
-                min-width: 44px;
-                min-height: 44px;
+                flex-shrink: 0;
+                margin-left: 4px;
             }
             @keyframes triggerZoneToastIn {
                 from { opacity: 0; transform: translateX(-50%) translateY(20px); }

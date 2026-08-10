@@ -224,9 +224,13 @@ img.ibox-speech-bottom-avatar {
   }
 }
 
+.ibox-speech-bottom-speaker:focus {
+  outline: none;
+}
+
 .ibox-speech-bottom-speaker:focus-visible {
-  outline: 2px solid var(--Dark-Purple, #351a84);
-  outline-offset: 2px;
+  border: 2px solid var(--Dark-Purple, #351a84);
+  outline: none;
 }
 
 .ibox-speech-bottom-speaker:active {

@@ -13,6 +13,7 @@ import {
     VideoBookIcon,
 } from '@icons/FigmaIcons';
 import { resolveRestroomCoinType, RestroomCoinPillIcon } from '../../widgets/RestroomIcons';
+import { resolveGeneralCoinPillType, GeneralCoinPillIcon } from '../../widgets/CoinPillIcons';
 
 /** During auto-move, keep a bottom pill readable even when proximity clears quickly. */
 const AUTOMOVE_BUBBLE_MIN_MS = 2000;
@@ -65,9 +66,14 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     const usesSharedPillCta = isRichMediaBubble || isCoinPoiBubble;
 
     const coinType = String(cfg.coinType || '');
+    const labelIcon = cfg.labelIcon ? String(cfg.labelIcon) : undefined;
     const restroomCoinType = isCoinPoiBubble
-        ? resolveRestroomCoinType(coinType, cfg.labelIcon ? String(cfg.labelIcon) : undefined)
+        ? resolveRestroomCoinType(coinType, labelIcon)
         : null;
+    const generalCoinPillType = isCoinPoiBubble && !restroomCoinType
+        ? resolveGeneralCoinPillType(coinType, labelIcon)
+        : null;
+    const figmaCoinPillType = restroomCoinType ?? generalCoinPillType;
 
     const richMediaLabel = isVideobookBubble
         ? `${videobookBubbleLine1} ${videobookTitle}`.trim()
@@ -83,7 +89,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
             ? coinTitle
             : bubbleText;
 
-    const avatarWrapClass = isRichMediaBubble || restroomCoinType
+    const avatarWrapClass = isRichMediaBubble || figmaCoinPillType
         ? ' icon-bubble-avatar-wrap--rich-media'
         : isCoinPoiBubble
             ? ' icon-bubble-avatar-wrap--coin'
@@ -102,7 +108,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
                 coinType: String(cfg.coinType || ''),
                 primPath: cfg.primPath ? String(cfg.primPath) : undefined,
                 displayName: cfg.displayName ? String(cfg.displayName) : (coinTitle || undefined),
-                labelIcon: cfg.labelIcon ? String(cfg.labelIcon) : undefined,
+                labelIcon,
                 metadata: (cfg.metadata && typeof cfg.metadata === 'object')
                     ? (cfg.metadata as Record<string, unknown>)
                     : {},
@@ -166,6 +172,8 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
                 <span className={`icon-bubble-avatar-wrap${avatarWrapClass}`} aria-hidden>
                     {restroomCoinType ? (
                         <RestroomCoinPillIcon coinType={coinType} aria-hidden />
+                    ) : generalCoinPillType ? (
+                        <GeneralCoinPillIcon coinType={coinType} labelIcon={labelIcon} aria-hidden />
                     ) : isVideobookBubble ? (
                         <VideoBookIcon className="icon-bubble-coin-glyph" width={20} height={20} fit="contain" aria-hidden />
                     ) : isVr360Bubble ? (

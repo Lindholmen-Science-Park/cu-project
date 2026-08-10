@@ -59,25 +59,8 @@
   gap: 8px;
 }
 
-.map-marker-directions__icon-btn {
-  display: flex;
-  width: 44px;
-  height: 44px;
+.map-marker-directions__back-btn {
   flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  cursor: pointer;
-  color: var(--Dark-Purple, #351a84);
-}
-
-.map-marker-directions__icon-btn:focus-visible {
-  outline: 2px solid #351a84;
-  outline-offset: 2px;
 }
 
 .map-marker-directions__title {

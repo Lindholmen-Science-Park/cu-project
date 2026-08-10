@@ -60,7 +60,7 @@ const OsmRouteOverlayAutoMoveFab: React.FC = () => {
         <div className="stream-seat-nav-overlay" role="presentation">
             <button
                 type="button"
-                className="stream-seat-nav-overlay__btn"
+                className="stream-seat-nav-overlay__btn cu-round-icon-btn cu-round-icon-btn--64"
                 onClick={handleClick}
                 title={isMoving ? 'Pause OSM route walk' : 'Walk to next junction'}
                 aria-label={isMoving ? 'Pause auto-walk along OSM route' : 'Auto-walk to next junction along OSM route'}
