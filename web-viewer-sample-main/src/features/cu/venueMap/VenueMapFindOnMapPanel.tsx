@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FigmaCheckbox } from '../../../components/FigmaCheckbox';
 import { FunnelIcon } from '@icons/FigmaIcons';
-import { PanelCloseIcon } from '../controls/settings-icons/SettingsIcons';
+import PanelCloseButton from '../controls/PanelCloseButton';
 import { MainViewSearchIcon } from '../controls/main-icons/MainViewIcons';
 import { caretDownUrl, caretUpUrl, type FigmaIconProps } from '@icons/FigmaIcons';
 import {
@@ -162,14 +162,10 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                                 {t('venueMap.findOnMap')}
                             </h2>
                         </div>
-                        <button
-                            type="button"
-                            className="vm-find-close"
+                        <PanelCloseButton
                             onClick={requestClose}
-                            aria-label={t('venueMap.findOnMapClose')}
-                        >
-                            <PanelCloseIcon width={23} height={23} aria-hidden />
-                        </button>
+                            ariaLabel={t('venueMap.findOnMapClose')}
+                        />
                     </div>
                 </div>
 

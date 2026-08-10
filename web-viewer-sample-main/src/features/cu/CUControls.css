@@ -95,9 +95,19 @@
 }
 
 .cu-hamburger:hover {
-    background: #eeeeee;
+    background: var(--Lighter-Purple, #d8cfff);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
     transform: scale(1.03);
+}
+
+.cu-hamburger:focus {
+    outline: none;
+}
+
+.cu-hamburger:focus-visible {
+    background: var(--Lighter-Purple, #d8cfff);
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
 }
 
 .cu-hamburger:active {
@@ -170,9 +180,19 @@
 }
 
 .cu-icon-btn:hover {
-    background: #eeeeee;
+    background: var(--Lighter-Purple, #d8cfff);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
     transform: scale(1.03);
+}
+
+.cu-icon-btn:focus {
+    outline: none;
+}
+
+.cu-icon-btn:focus-visible {
+    background: var(--Lighter-Purple, #d8cfff);
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
 }
 
 .cu-icon-btn:active {
@@ -187,7 +207,7 @@
 }
 
 .cu-icon-btn.active {
-    background: #eeeeee;
+    background: var(--Lighter-Purple, #d8cfff);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
 }
 

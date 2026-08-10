@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { PoiResult } from '../types';
 import { useNavigation, useAppUI, useEnvironment } from '../contexts';
 import { sendMessage } from '../messaging';
+import PanelCloseButton from '../../cu/controls/PanelCloseButton';
 import { PanelCloseIcon } from '../../cu/controls/settings-icons/SettingsIcons';
 import { FigmaCheckbox } from '../../../components/FigmaCheckbox';
 import { BackReverseIcon, FunnelIcon } from '@icons/FigmaIcons';
@@ -265,9 +266,7 @@ const RestroomWidget: React.FC = () => {
                 <h1 id="cu-restroom-widget-title" className="cu-panel-h1-title cu-restroom-widget__title">
                     {t('search.findToilet')}
                 </h1>
-                <button type="button" className="cu-restroom-widget__close" onClick={onClose} aria-label={t('people.closePanel')}>
-                    <PanelCloseIcon className="cu-restroom-widget__close-img" width={23} height={23} aria-hidden />
-                </button>
+                <PanelCloseButton onClick={onClose} ariaLabel={t('people.closePanel')} />
             </header>
 
             {poiRouteError ? (
@@ -499,14 +498,10 @@ const RestroomWidget: React.FC = () => {
                                         closeAriaLabel={t('people.closePanel')}
                                     />
                                 ) : (
-                                    <button
-                                        type="button"
-                                        className="cu-restroom-widget__sheet-close"
+                                    <PanelCloseButton
                                         onClick={requestSheetClose}
-                                        aria-label={t('people.closePanel')}
-                                    >
-                                        <PanelCloseIcon className="cu-restroom-widget__sheet-close-img" width={23} height={23} aria-hidden />
-                                    </button>
+                                        ariaLabel={t('people.closePanel')}
+                                    />
                                 )}
                             </div>
                         </div>

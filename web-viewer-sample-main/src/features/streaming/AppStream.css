@@ -214,57 +214,43 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
     border-radius: 4px;
 }
 
-/* Dark purple speaker — same 40×40 frame as close (Figma pair).
- * Glyph uses `currentColor` (same icons as `MediaMuteButton` in media overlays). */
+/* Route narration TTS — 48×48 outline pill (muted) / filled pill (unmuted); distinct from panel close. */
 .stream-seat-nav-info__speaker {
-    flex-shrink: 0;
     box-sizing: border-box;
     display: flex;
-    width: 40px;
-    height: 40px;
-    padding: 10px;
-    flex-direction: column;
-    justify-content: center;
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    flex-shrink: 0;
     align-items: center;
-    gap: 10px;
-    aspect-ratio: 1 / 1;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
     border-radius: 80px;
     border: 1px solid var(--Dark-Purple, #351a84);
-    background: var(--Dark-Purple, #351a84);
-    color: var(--Off-white, #f6f6f6);
-    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
+    background: transparent;
+    box-shadow: none;
+    color: var(--Dark-Purple, #351a84);
     cursor: pointer;
     transition:
-        background 0.2s ease,
-        border-color 0.2s ease,
-        box-shadow 0.2s ease,
-        transform 0.15s ease;
+        background 0.15s ease,
+        border-color 0.15s ease,
+        color 0.15s ease,
+        transform 0.1s ease;
     -webkit-tap-highlight-color: transparent;
 }
 
-.stream-seat-nav-info__speaker--muted {
-    background: transparent;
-    border: 1px solid var(--Dark-Purple, #351a84);
-    box-shadow: none;
-    color: var(--Dark-Purple, #351a84);
+/* Unmuted = narration on (selected / filled). */
+.stream-seat-nav-info__speaker:not(.stream-seat-nav-info__speaker--muted) {
+    background: var(--Dark-Purple, #351a84);
+    border-color: var(--Dark-Purple, #351a84);
+    color: var(--Off-white, #f6f6f6);
 }
 
-/* Touch devices synthesize sticky :hover after tap — without this, muted keeps the
-   filled-purple “hover” look and never matches the outline pill next to Close.
- * Require real hover capability + fine pointer (mouse/trackpad), not primary touch. */
 @media (hover: hover) and (pointer: fine) {
-    .stream-seat-nav-info__speaker:hover {
-        background: #4a258f;
-        border-color: #4a258f;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.22);
-        transform: scale(1.03);
-        color: var(--Off-white, #f6f6f6);
-    }
-
     .stream-seat-nav-info__speaker--muted:hover {
         background: var(--Dark-Purple, #351a84);
         border-color: var(--Dark-Purple, #351a84);
-        box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
         color: var(--Off-white, #f6f6f6);
     }
 }
@@ -277,14 +263,17 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
     outline: none;
 }
 
-.stream-seat-nav-info__speaker:focus-visible {
-    outline: 2px solid rgba(246, 246, 246, 0.9);
-    outline-offset: 3px;
+.stream-seat-nav-info__speaker--muted:focus-visible {
+    background: var(--Dark-Purple, #351a84);
+    border-color: var(--Dark-Purple, #351a84);
+    color: var(--Off-white, #f6f6f6);
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
 }
 
-.stream-seat-nav-info__speaker--muted:focus-visible {
+.stream-seat-nav-info__speaker:not(.stream-seat-nav-info__speaker--muted):focus-visible {
     outline: 2px solid var(--Dark-Purple, #351a84);
-    outline-offset: 3px;
+    outline-offset: 2px;
 }
 
 .stream-seat-nav-info__speaker-icon {
@@ -295,83 +284,16 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    gap: 10px;
     flex-shrink: 0;
-    aspect-ratio: 1 / 1;
     object-fit: contain;
     pointer-events: none;
     user-select: none;
     fill: currentColor;
 }
 
-/* Muted-state speaker glyph used in the seat-nav speaker button. Distinct
-   from the unmuted MediaVolumeOnIcon: wider (49:37) Figma artwork with
-   text-line indicators next to a crossed-out speaker. */
-.stream-seat-nav-info__speaker-icon--muted {
-    height: 16.612px;
-    flex-shrink: 0;
-    align-self: stretch;
-    aspect-ratio: 49 / 37;
-    fill: var(--Dark-Purple, #351a84);
-    object-fit: contain;
-    pointer-events: none;
-    user-select: none;
-}
-
-/* Close — 40×40, Off-white (Figma) */
+/* Close — layout hook only; chrome from PanelCloseButton */
 .stream-seat-nav-info__close {
     flex-shrink: 0;
-    box-sizing: border-box;
-    display: flex;
-    width: 40px;
-    height: 40px;
-    padding: 4px;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    gap: 0;
-    aspect-ratio: 1 / 1;
-    border: none;
-    border-radius: 80px;
-    background: var(--Off-white, #f6f6f6);
-    color: var(--Dark-Purple, #351a84);
-    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
-    cursor: pointer;
-    transition:
-        background 0.2s ease,
-        box-shadow 0.2s ease,
-        transform 0.15s ease;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.stream-seat-nav-info__close:hover {
-    background: #eeeeee;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-    transform: scale(1.03);
-}
-
-.stream-seat-nav-info__close:active {
-    transform: scale(0.98);
-}
-
-.stream-seat-nav-info__close:focus {
-    outline: none;
-}
-
-.stream-seat-nav-info__close:focus-visible {
-    outline: 2px solid rgba(53, 26, 132, 0.45);
-    outline-offset: 3px;
-}
-
-/* Same X geometry as `PanelCloseButton` (CU panels) */
-.stream-seat-nav-info__close-icon {
-    display: block;
-    flex-shrink: 0;
-    width: 23px;
-    height: 23px;
-    color: var(--Dark-Purple, #351a84);
-    pointer-events: none;
-    user-select: none;
 }
 
 /* Medium-Default / H4 — Lexend (stream route label, same row as buttons) */
@@ -556,51 +478,16 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-icon {
     z-index: 48;
 }
 
-/* Figma — 64px circle, Off-white fill (node 5706-9205) */
+/* Figma — 64px circle; shell/hover/focus from `.cu-round-icon-btn--64` */
 .stream-seat-nav-overlay__btn {
-    display: flex;
-    width: 64px;
-    height: 64px;
     padding: 8px;
-    justify-content: center;
-    align-items: center;
-    gap: 10px;
-    aspect-ratio: 1 / 1;
-    border-radius: 80px;
-    background: var(--Off-white, #F6F6F6);
-    flex-shrink: 0;
-    border: none;
     pointer-events: auto;
-    cursor: pointer;
-    transition:
-        background 0.2s ease,
-        box-shadow 0.2s ease,
-        transform 0.15s ease;
-    -webkit-tap-highlight-color: transparent;
 }
 
 .stream-seat-nav-overlay__icon {
     display: block;
     flex-shrink: 0;
-    color: var(--Dark-Purple, #351a84);
-}
-
-.stream-seat-nav-overlay__btn:hover {
-    background: #f0f0f0;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-}
-
-.stream-seat-nav-overlay__btn:active {
-    transform: scale(0.98);
-}
-
-.stream-seat-nav-overlay__btn:focus {
-    outline: none;
-}
-
-.stream-seat-nav-overlay__btn:focus-visible {
-    outline: 2px solid rgba(53, 26, 132, 0.45);
-    outline-offset: 3px;
+    color: inherit;
 }
 
 /* Full-bleed canvas inside #streamonly-wrapper (avoid inline sizing on the stream root). */

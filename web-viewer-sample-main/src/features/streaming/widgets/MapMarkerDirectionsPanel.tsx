@@ -4,7 +4,8 @@ import { beginBirdEyeCinematicFraming, endBirdEyeCinematicFraming } from '../bir
 import { useControl, useEnvironment, useNavigation } from '../contexts';
 import { sendMessage } from '../messaging';
 import { beginViewTransition, subscribeViewTransitionKitReady } from '../viewTransition';
-import { PanelCloseIcon } from '../../cu/controls/settings-icons/SettingsIcons';
+import PanelCloseButton from '../../cu/controls/PanelCloseButton';
+import '../../cu/controls/PanelCloseButton.css';
 import {
     NavigationArrowLeftIcon,
     NavigationDestinationIcon,
@@ -413,23 +414,19 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                     <div className="map-marker-directions__toolbar">
                         <button
                             type="button"
-                            className="map-marker-directions__icon-btn"
+                            className="cu-round-icon-btn map-marker-directions__back-btn"
                             onClick={requestClose}
                             aria-label={t('search.directionsBack')}
                         >
-                            <NavigationArrowLeftIcon width={23} height={23} aria-hidden />
+                            <NavigationArrowLeftIcon className="cu-round-icon-btn__icon" width={23} height={23} aria-hidden />
                         </button>
                         <h2 id="map-marker-directions-title" className="map-marker-directions__title">
                             {t('search.directionsTitle')}
                         </h2>
-                        <button
-                            type="button"
-                            className="map-marker-directions__icon-btn"
+                        <PanelCloseButton
                             onClick={requestClose}
-                            aria-label={t('people.closePanel')}
-                        >
-                            <PanelCloseIcon width={23} height={23} aria-hidden />
-                        </button>
+                            ariaLabel={t('people.closePanel')}
+                        />
                     </div>
                 </div>
 

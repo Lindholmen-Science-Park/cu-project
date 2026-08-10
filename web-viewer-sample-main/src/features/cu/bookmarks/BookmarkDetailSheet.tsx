@@ -13,6 +13,7 @@ import {
     runBookmarkTeleport,
 } from './bookmarkNavigation';
 import '../../streaming/widgets/RestroomWidget.css';
+import '../controls/PanelCloseButton.css';
 import './BookmarkDetailSheet.css';
 
 interface BookmarkDetailSheetProps {
@@ -90,12 +91,12 @@ const BookmarkDetailSheet: React.FC<BookmarkDetailSheetProps> = ({
                     <div className="bkm-detail-sheet__head-actions">
                         <button
                             type="button"
-                            className="bkm-detail-sheet__icon-btn"
+                            className="cu-round-icon-btn"
                             onClick={onEdit}
                             aria-label={t('bookmarks.detailEditAria')}
                             title={t('bookmarks.detailEditAria')}
                         >
-                            <BookmarkEditIcon width={24} height={24} aria-hidden />
+                            <BookmarkEditIcon className="cu-round-icon-btn__icon" aria-hidden />
                         </button>
                         <PoiSheetHeaderActions
                             showBookmark={false}

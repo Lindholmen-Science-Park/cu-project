@@ -11,8 +11,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
+    width: 48px;
+    height: 48px;
     padding: 0;
     border: 1px solid var(--Dark-Purple, #351a84);
     border-radius: 999px;
@@ -24,7 +24,7 @@
 }
 
 .poi-sheet-header-actions__bookmark:hover {
-    background: rgba(53, 26, 132, 0.06);
+    background: var(--Lighter-Purple, #d8cfff);
 }
 
 .poi-sheet-header-actions__bookmark:focus-visible {
@@ -50,38 +50,4 @@
 .poi-sheet-header-actions__bookmark--selected:hover {
     background: #4a2599;
     border-color: #4a2599;
-}
-
-.poi-sheet-header-actions__close {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: none;
-    border-radius: 999px;
-    background: #ffffff;
-    cursor: pointer;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-    line-height: 0;
-}
-
-.poi-sheet-header-actions__close:hover {
-    background: #fafafa;
-}
-
-.poi-sheet-header-actions__close:focus-visible {
-    outline: 2px solid #351a84;
-    outline-offset: 2px;
-}
-
-.poi-sheet-header-actions__close-icon,
-.poi-sheet-header-actions__close .cu-settings-fa-icon.poi-sheet-header-actions__close-icon {
-    display: block;
-    flex-shrink: 0;
-    width: 24px;
-    height: 24px;
-    color: var(--Dark-Purple, #351a84);
 }

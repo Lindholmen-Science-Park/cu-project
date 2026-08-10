@@ -169,9 +169,19 @@
 }
 
 .avatar-chat-hamburger-btn:hover {
-  background: #eeeeee;
+  background: var(--Lighter-Purple, #d8cfff);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
   transform: scale(1.03);
+}
+
+.avatar-chat-hamburger-btn:focus {
+  outline: none;
+}
+
+.avatar-chat-hamburger-btn:focus-visible {
+  background: var(--Lighter-Purple, #d8cfff);
+  outline: 2px solid var(--Dark-Purple, #351a84);
+  outline-offset: 2px;
 }
 
 .avatar-chat-hamburger-btn:active {

@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PanelCloseIcon } from '../controls/settings-icons/SettingsIcons';
+import PanelCloseButton from '../controls/PanelCloseButton';
 import { BookmarkRibbonIcon } from './BookmarkIcons';
 import type { BookmarkSaveInput } from './bookmarkTypes';
 import {
@@ -65,14 +65,10 @@ const PoiSheetHeaderActions: React.FC<PoiSheetHeaderActionsProps> = ({
                 />
             </button>
             ) : null}
-            <button
-                type="button"
-                className="poi-sheet-header-actions__close"
+            <PanelCloseButton
                 onClick={onClose}
-                aria-label={closeAriaLabel ?? t('common.close')}
-            >
-                <PanelCloseIcon className="poi-sheet-header-actions__close-icon" aria-hidden />
-            </button>
+                ariaLabel={closeAriaLabel ?? t('common.close')}
+            />
         </div>
     );
 };

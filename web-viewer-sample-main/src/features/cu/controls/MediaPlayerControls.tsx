@@ -8,6 +8,7 @@ import {
     VolumeOnIcon,
 } from '@icons/FigmaIcons';
 import './MediaPlayerControls.css';
+import './PanelCloseButton.css';
 
 /**
  * Shared media-player chrome — used by every overlay that plays time-based media:
@@ -43,7 +44,7 @@ export const MediaSettingsButton: React.FC<BaseButtonProps> = ({
 }) => (
     <button
         type="button"
-        className={joinClasses('mpc-btn', 'mpc-btn--settings', className)}
+        className={joinClasses('mpc-btn', 'mpc-btn--settings', 'cu-round-icon-btn', className)}
         onClick={onClick}
         aria-label={ariaLabel}
         title={title ?? ariaLabel}
@@ -54,7 +55,7 @@ export const MediaSettingsButton: React.FC<BaseButtonProps> = ({
 );
 
 interface MuteButtonProps extends BaseButtonProps {
-    /** True when audio is currently muted (drives the active visual + glyph swap). */
+    /** True when audio is currently muted (glyph swap only; filled pill when unmuted). */
     muted: boolean;
 }
 
@@ -71,7 +72,7 @@ export const MediaMuteButton: React.FC<MuteButtonProps> = ({
         className={joinClasses(
             'mpc-btn',
             'mpc-btn--mute',
-            muted && 'mpc-btn--active',
+            !muted && 'mpc-btn--active',
             className,
         )}
         onClick={onClick}
@@ -142,7 +143,7 @@ export const MediaPlayPauseButton: React.FC<PlayPauseButtonProps> = ({
 }) => (
     <button
         type="button"
-        className={joinClasses('mpc-btn', 'mpc-btn--play', className)}
+        className={joinClasses('mpc-btn', 'mpc-btn--play', 'cu-round-icon-btn', 'cu-round-icon-btn--64', className)}
         onClick={onClick}
         aria-label={ariaLabel}
         title={title ?? ariaLabel}

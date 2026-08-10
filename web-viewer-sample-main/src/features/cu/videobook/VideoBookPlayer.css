@@ -137,20 +137,6 @@
     pointer-events: auto;
 }
 
-.vbp-close-btn {
-    width: 48px;
-    height: 48px;
-}
-
-/* Design: solid white circle (match Figma stack) */
-.vbp-top-bar-right .vbp-top-bar-close.cu-panel-close-btn {
-    background: #ffffff;
-}
-
-.vbp-top-bar-right .vbp-top-bar-close.cu-panel-close-btn:hover {
-    background: #ffffff;
-}
-
 /* Middle (settings): now provided by `MediaSettingsButton`/`mpc-btn--settings`. */
 
 /* Bottom: chapter chip — same lavender squircle as `vbook-floating-btn--videobook` (see VideoBookOverlay.css) */
