@@ -141,7 +141,8 @@ button:is(
     .cu-hamburger,
     .cu-icon-btn,
     .avatar-chat-hamburger-btn,
-    .poi-sheet-header-actions__bookmark
+    .poi-sheet-header-actions__bookmark,
+    .cu-pill-btn
 ):hover {
     border-color: transparent;
 }
@@ -174,7 +175,8 @@ button:is(
     .avatar-chat-hamburger-btn,
     .avatar-chat-speaker,
     .ibox-speech-bottom-speaker,
-    .npc-bubble-speaker
+    .npc-bubble-speaker,
+    .cu-pill-btn
 ):focus-visible {
     outline: none;
     outline-offset: 0;

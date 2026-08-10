@@ -2,19 +2,16 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useControl, useEnvironment, useNavigation, useStream } from '../../contexts';
 import { computeVideoContentRect, type ContentRect } from '../overlayUtils';
 import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
-import { destinationUrl, locationPinUrl } from '@icons/FigmaIcons';
+import { DestinationIcon, LocationPinIcon } from '@icons/FigmaIcons';
 import './BirdEyeRouteOverlay.css';
 
 function RouteBubbleGlyph({ kind }: { kind: 'location' | 'destination' }) {
+    const wrapClass = `bird-eye-route-bubble__glyph bird-eye-route-bubble__glyph--${kind}`;
+    const Icon = kind === 'location' ? LocationPinIcon : DestinationIcon;
     return (
-        <img
-            className={`bird-eye-route-bubble__glyph bird-eye-route-bubble__glyph--${kind}`}
-            src={kind === 'location' ? locationPinUrl : destinationUrl}
-            alt=""
-            width={22}
-            height={22}
-            draggable={false}
-        />
+        <span className={wrapClass}>
+            <Icon className="bird-eye-route-bubble__glyph-icon" width={24} height={24} fit="contain" aria-hidden />
+        </span>
     );
 }
 
@@ -241,14 +238,15 @@ const BirdEyeRouteOverlay: React.FC = () => {
                     targetX={layout.pinMapped!.x}
                     targetY={layout.pinMapped!.y}
                 >
-                    <img
-                        className="bird-eye-route-bubble__glyph bird-eye-route-bubble__glyph--destination"
-                        src={destinationUrl}
-                        alt=""
-                        width={22}
-                        height={22}
-                        draggable={false}
-                    />
+                    <span className="bird-eye-route-bubble__glyph bird-eye-route-bubble__glyph--destination">
+                        <DestinationIcon
+                            className="bird-eye-route-bubble__glyph-icon"
+                            width={24}
+                            height={24}
+                            fit="contain"
+                            aria-hidden
+                        />
+                    </span>
                     <span
                         className="bird-eye-route-bubble__pointer bird-eye-route-bubble__pointer--destination"
                         aria-hidden

@@ -6,6 +6,7 @@ import decorativeArcsUrl from '@icons/loading/decorativeArcs.svg';
 import LoadingFooter from '../../streaming/components/loading/LoadingFooter';
 import { useCuModalBackgroundInert } from '../hooks/useCuModalBackgroundInert';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
+import './CuPillButton.css';
 import './ImportSettingsDialog.css';
 
 function CheckIcon(props: React.SVGProps<SVGSVGElement>) {
@@ -98,7 +99,7 @@ const ImportSettingsDialog: React.FC<ImportSettingsDialogProps> = ({
                 ) : null}
                 <button
                     type="button"
-                    className="cu-import-settings-btn cu-import-settings-btn--primary"
+                    className="cu-pill-btn cu-import-settings-btn cu-import-settings-btn--primary"
                     onClick={onAccept}
                 >
                     <CheckIcon className="cu-import-settings-btn-icon" />

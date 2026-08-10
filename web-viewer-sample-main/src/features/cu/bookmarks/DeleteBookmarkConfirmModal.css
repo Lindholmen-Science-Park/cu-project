@@ -44,33 +44,39 @@
 
 .bkm-delete-confirm-panel__btn {
     display: inline-flex;
-    width: min(293px, 100%);
-    min-height: 56px;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    width: min(293px, 100%);
+    min-height: 56px;
     padding: 16px 18px;
+    gap: 8px;
     border-radius: 32px;
-    border: none;
     font-family: Lexend, system-ui, sans-serif;
     font-size: 16px;
     font-weight: 600;
     line-height: 110%;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
 }
 
-.bkm-delete-confirm-panel__btn:focus-visible {
-    outline: 2px solid #351a84;
-    outline-offset: 2px;
+.bkm-delete-confirm-panel__btn:focus {
+    outline: none;
 }
 
 .bkm-delete-confirm-panel__btn--yes {
+    border: 2px solid transparent;
     background: var(--Dark-Purple, #351a84);
-    color: var(--Off-white, #F6F6F6);
+    color: var(--Off-white, #f6f6f6);
+    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
 }
 
 .bkm-delete-confirm-panel__btn--yes:hover {
     background: #4a2599;
+}
+
+.bkm-delete-confirm-panel__btn--yes:focus-visible {
+    border-color: var(--Light-Purple, #b7a8ff);
+    outline: none;
 }
 
 .bkm-delete-confirm-panel__btn--yes .cu-settings-delete-chat-btn-icon {
@@ -81,13 +87,7 @@
 }
 
 .bkm-delete-confirm-panel__btn--cancel {
-    background: #ffffff;
-    color: var(--Dark-Purple, #351a84);
-    border: 1px solid rgba(33, 23, 64, 0.25);
-}
-
-.bkm-delete-confirm-panel__btn--cancel:hover {
-    background: #fafafa;
+    /* Pill chrome from CuPillButton.css */
 }
 
 .bkm-delete-confirm-panel__btn--cancel .cu-panel-close-btn__icon {
