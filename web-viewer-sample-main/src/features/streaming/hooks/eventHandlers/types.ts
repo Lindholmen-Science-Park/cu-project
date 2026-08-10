@@ -45,7 +45,6 @@ export interface EventStateSetters {
     setCameraDataStats: React.Dispatch<React.SetStateAction<CameraDataStats | null>>;
     setPeopleVisible: React.Dispatch<React.SetStateAction<boolean>>;
     setLightCullingEnabled: React.Dispatch<React.SetStateAction<boolean>>;
-    setTileCullingEnabled: React.Dispatch<React.SetStateAction<boolean>>;
     setActiveFixedCamera: React.Dispatch<React.SetStateAction<string | null>>;
     setPlacedCameras: React.Dispatch<React.SetStateAction<{ id: string; label: string; primPath?: string }[]>>;
     setUiInteractionBoxes: React.Dispatch<React.SetStateAction<UiInteractionBoxesUpdate | null>>;
