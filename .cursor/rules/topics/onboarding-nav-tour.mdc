@@ -17,7 +17,7 @@ First-run experience for the **CU** (public) mode. Two cooperating pieces:
 
 ## Two-phase entry
 
-Both phases are gated in `CuViewLayer.tsx` and only render once `stream.streamReady && !stream.sceneLoading` and no settings-import bundle is pending.
+Both phases are gated in `CuViewLayer.tsx` and only render once `stream.streamReady && !stream.sceneLoading`, **`appUI.onboardingSpawnReady`**, and no settings-import bundle is pending.
 
 | Phase | Component | Visible when | Exit |
 |-------|-----------|--------------|------|
@@ -43,6 +43,47 @@ Phase 2 shares the **nearest-NPC** pipeline with the normal greeting bubble (`np
 **Leave zone while walking away:** `NearestEntityTracker.update()` runs **during** point-click auto-move (before the auto-move early return in `update_handler.py`). Otherwise `npcNearestUpdate` would never clear mid-walk and phase 2 UI would stick. `refresh_dispatch()` always pushes `nearest: null` when out of range after a resync.
 
 **Phase 2 Kit resync on panel open:** `AppUIContext` sends `npcProximityRefreshRequest` when `sagaWelcomeOnboardingVisible` becomes true (immediate + 500 ms retry). See also `cu-ui-prefs.mdc`.
+
+---
+
+## Onboarding re-run — spawn teleport (localStorage reset + refresh)
+
+When the user clears CU prefs / localStorage and refreshes while Kit keeps running, onboarding flags rerun but the player may still be wherever they walked. **`AppUIProvider`** (`AppUIContext.tsx`) re-homes the player to **`PlayerSpawnPoint_01`** once per page load when `!onboardingCompleted`.
+
+| Gate | Purpose |
+|------|---------|
+| `!isViewer` | CU only |
+| `onboardingSpawnTeleportDoneRef` | Once per page load |
+| `!settingsImportBundle && !settingsImportResolving` | Don't fight share-link import |
+| `stream.streamReady && !stream.sceneLoading` | Stream up |
+| `loadingPhase.phase === 'ready'` | Wait for `scene.loaded` so Kit `viewType` / web `currentCamera` are settled before choosing bird-eye vs first-person path |
+| `readUserPrefs().onboardingCompleted` | Skip when already complete; sets `onboardingSpawnReady = true` immediately |
+
+### Spawn paths
+
+| Starting camera (at `loadingPhase: ready`) | Behavior |
+|---------------------------------------------|----------|
+| **`bird_eye`** | `beginViewTransition({ target: 'firstPerson', onFadeOutComplete: teleport })` → LOD switch completes → `subscribeViewTransitionKitReady` → `finishOnboardingSpawn()` |
+| **`first_person`** (or any non–bird-eye) | `teleportToSpawnpoint` immediately → `finishOnboardingSpawn()` (no view-transition wait) |
+
+`finishOnboardingSpawn()` calls `scheduleFaceTowardSaga()` (retried `playerFaceWorldXZ` toward Saga), then sets **`onboardingSpawnReady = true`**.
+
+### UI gating (`CuViewLayer.tsx`)
+
+- **`onboardingSpawnReady`** starts `true` when `onboardingCompleted` (returning users).
+- Phase 1 / phase 2 overlays and CU-chrome hide logic use **`onboardingUiVisible = (onboardingVisible \|\| sagaWelcomeOnboardingVisible) && onboardingSpawnReady`** so language/welcome cards stay hidden during bird-eye → first-person LOD transition; CU chrome is not suppressed while spawn is still settling.
+
+### Kit / facing notes
+
+- **`teleportToSpawnpoint`** with explicit spawn name: `view_switcher.py` clears stale **`fp_state`** before teleport so spawn rotation is not overwritten by a prior first-person session.
+- **`playerFaceWorldXZ`** (`navigation_orchestrator_service.py`): parent body yaw is derived from the **world matrix forward (+Z)**, not raw rotate-op components — avoids wrong facing after bird-eye → spawn teleport when session-layer rotate ops are stale.
+- **`NAV_TOUR_SAGA_ANCHOR_XZ`** (`navTourConstants.ts`): fallback when live Saga projection is not synced yet; must match Saga's Xform translate in `avatars_layer.usda`.
+
+### Proximity after teleport
+
+Same pattern as phase 2: `npcProximityRefreshRequest` immediately + 500 ms retry after spawn teleport so the Saga greeting bubble syncs at the spawn point.
+
+**Does not affect** completed-onboarding users (effect returns early). **Does not** change normal bird-eye toggle / map-marker sync — only runs when onboarding prefs require re-home.
 
 ---
 
@@ -110,7 +151,7 @@ The tour reuses existing services on the wire — no dedicated `younite.nav_tour
 | `navigationStateSet` | Lock/unlock nav; start auto-move to Saga (`endpointPath`, `preserveOverlays`) |
 | `navmeshRouteStop` | Stop the player route on arrival / finish |
 | `younite.pick.request` (`intent: navTourProbe`) | Center-ray probe to detect Saga during the look step |
-| `playerFaceWorldXZ` | Turn the player to face Saga on arrival |
+| `playerFaceWorldXZ` | Turn the player to face Saga on arrival; also after onboarding re-run spawn (`AppUIContext`) |
 | `npcProximityRefreshRequest` / `npcMarkers.show` | Resync Saga bubble + pins after teleports; also on phase 2 open (`AppUIContext`) and after scene ready (`useStreamConnection.ts` → Kit `refresh_dispatch`) |
 
 ---
@@ -176,7 +217,8 @@ All copy is `onboarding.*` / `onboarding.navTour.*` i18n keys (EN/SV/FR/ES). Ste
 | `streaming/hooks/eventHandlers/interactionHandlers.ts` | Calls pick-probe / look-advance dispatchers |
 | `streaming/hooks/eventHandlers/navigationHandlers.ts` | Calls auto-move / arrival dispatchers |
 | `streaming/contexts/ChatContext.tsx` | `tryConsumeNavTourSagaClick` in `avatarChat.open` |
-| `streaming/CuViewLayer.tsx` | Mounts overlays + phase gating + `hadSagaProximityRef` leave-zone dismiss |
+| `streaming/CuViewLayer.tsx` | Mounts overlays + phase gating + `hadSagaProximityRef` leave-zone dismiss + `onboardingSpawnReady` / `onboardingUiVisible` |
+| `streaming/contexts/AppUIContext.tsx` | Onboarding re-run spawn teleport, `onboardingSpawnReady`, settings import |
 | `streaming/hooks/useStreamConnection.ts` | `npcProximityRefreshRequest` on `scene.loaded` / `loading.phase: ready` |
 | `streaming/StreamOnlyWindow.tsx` | Mounts `NavTourProvider` |
 | `icons/onboarding/nav-tour/` | Step GIFs + `navTourAnimations.ts` |
@@ -200,5 +242,6 @@ All copy is `onboarding.*` / `onboarding.navTour.*` i18n keys (EN/SV/FR/ES). Ste
 - Saga greeting bubble / chat / `avatarChat.open` consume: `interactions-avatars.mdc`
 - Auto-move `preserveOverlays` path: `interactions.mdc`
 - Teleport / face-player / spawn points: `camera-teleport.mdc`, `poi-teleport.mdc`
+- Bird-eye map pins vs stream viewport (narrow tall viewports): `resolution-streaming.mdc`, `map-markers.mdc`
 - `engine.json` `navTour` + session-layer authoring: `interactions.mdc`, `interactions-avatars.mdc`
 - Localization keys: `localization.mdc`
