@@ -1,6 +1,6 @@
 /* Controls menu — quick action cards (Explore, Overview, Bookmarks, etc.) */
 .cu-controls-menu-actions {
-    --cu-action-card-width: min(560px, var(--page-max-width-gutter));
+    --cu-action-card-width: min(358px, var(--page-max-width-gutter));
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -19,15 +19,15 @@
     }
 
     .cu-figma-action-btn--featured {
-        padding: 6px 14px;
         min-height: 72px;
         max-height: 72px;
+        padding: 6px 14px;
     }
 
-    .cu-figma-action-btn--featured .cu-figma-action-btn-gif--featured,
-    .cu-figma-action-btn--featured .cu-figma-action-btn-menu-icon--featured {
+    .cu-figma-action-btn--featured .cu-figma-action-btn-icon-wrap--featured {
         width: 56px;
         height: 56px;
+        padding: 3px 5px;
     }
 
     .cu-figma-action-btn--featured .cu-figma-action-btn-title {
@@ -35,7 +35,7 @@
     }
 
     .cu-figma-action-btn--featured .cu-figma-action-btn-sub {
-        font-size: 11px;
+        font-size: 12px;
     }
 
     .cu-figma-action-btn--compact {
@@ -48,96 +48,46 @@
     display: flex;
     width: var(--cu-action-card-width);
     max-width: 100%;
-    padding: 12px 20px;
+    padding: 8px 20px;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
+    justify-content: center;
     gap: 0;
-    border-radius: 24px;
-    border: 1px solid rgba(33, 23, 64, 0.3);
+    min-height: 88px;
+    max-height: 88px;
+    border-radius: 16px;
+    border: 1px solid #2117404d;
     background: var(--Off-white, #f6f6f6);
-    box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.2);
+    box-shadow: 0 2px 4px 0 #00000033;
     cursor: pointer;
     font-family: Lexend, system-ui, sans-serif;
     text-align: left;
     color: var(--Dark-Purple, #351a84);
-    transform: translateY(0) scale(1);
     transition:
-        background 0.22s ease,
-        box-shadow 0.22s ease,
-        transform 0.2s cubic-bezier(0.25, 0.8, 0.25, 1),
-        border-color 0.22s ease,
-        filter 0.2s ease;
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
     box-sizing: border-box;
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
 }
 
-/* Main menu cards — 88px tall, 16px gap in .cu-controls-menu-actions */
 .cu-figma-action-btn--featured {
-    padding: 8px 18px;
-    min-height: 88px;
-    max-height: 88px;
-    justify-content: center;
     overflow: hidden;
 }
 
 .cu-figma-action-btn--compact {
     padding: 10px 18px;
     min-height: 70px;
-    justify-content: center;
+    max-height: none;
+    border-radius: 16px;
 }
 
-/* Selected / toggle state (Lemon) — all devices */
+/* Selected / toggle state (Overview active, Explore flash) */
 .cu-figma-action-btn--pressed {
     background: var(--Lemon, #dcff7d);
-    border-color: rgba(33, 23, 64, 0.3);
-    box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.2);
-}
-
-.cu-figma-action-btn--pressed .cu-figma-action-btn-sub {
-    color: #5f5875;
-}
-
-/* Hover only for precise pointer (no touch "stuck" hover). Lift + shadow + subtle border highlight. */
-@media (hover: hover) and (pointer: fine) {
-    .cu-figma-action-btn:hover:not(:active):not(:disabled) {
-        background: #fffef8;
-        border-color: rgba(33, 23, 64, 0.4);
-        box-shadow:
-            0 6px 14px rgba(33, 23, 64, 0.08),
-            0 1px 4px rgba(0, 0, 0, 0.06);
-        transform: translateY(-2px) scale(1.004);
-    }
-
-    .cu-figma-action-btn--pressed:hover:not(:active):not(:disabled) {
-        background: #d4f56d;
-        border-color: rgba(33, 23, 64, 0.34);
-        box-shadow:
-            0 6px 14px rgba(33, 23, 64, 0.1),
-            0 1px 4px rgba(0, 0, 0, 0.06);
-        transform: translateY(-2px) scale(1.004);
-    }
-}
-
-.cu-figma-action-btn:active:not(:disabled) {
-    background: var(--Lemon, #dcff7d);
-    box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.2);
-    transform: translateY(0) scale(0.988);
-    border-color: rgba(33, 23, 64, 0.3);
-    transition-duration: 0.12s;
-}
-
-/* Explore / Settings (large cards): lemon while pointer is down */
-.cu-figma-action-btn--featured:active:not(:disabled) {
-    background: #dcff7d;
-    box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.2);
-    transform: translateY(0) scale(0.988);
-    border-color: rgba(33, 23, 64, 0.3);
-    transition-duration: 0.12s;
-}
-
-.cu-figma-action-btn--pressed:active:not(:disabled) {
-    background: var(--Lemon, #dcff7d);
-    transform: translateY(0) scale(0.988);
+    border-color: #2117404d;
+    box-shadow: 0 2px 4px 0 #00000033;
 }
 
 .cu-figma-action-btn:focus {
@@ -145,21 +95,47 @@
 }
 
 .cu-figma-action-btn:focus-visible {
-    outline: 2px solid var(--Dark-Purple, #351a84);
-    outline-offset: 3px;
+    background: var(--Off-white, #f6f6f6);
+    border: 2px solid var(--Medium-Purple, #5421cc);
+    box-shadow: 0 2px 4px 0 #00000033;
+    outline: none;
+}
+
+.cu-figma-action-btn--pressed:focus-visible {
+    background: var(--Lemon, #dcff7d);
+}
+
+@media (hover: hover) {
+    .cu-figma-action-btn:hover:not(:disabled) {
+        background: var(--Lighter-Purple, #d8cfff);
+        border: 1px solid #2117404d;
+        box-shadow: 0 2px 4px 0 #00000033;
+    }
+
+    .cu-figma-action-btn--pressed:hover:not(:disabled) {
+        background: var(--Lighter-Purple, #d8cfff);
+        border: 1px solid #2117404d;
+        box-shadow: 0 2px 4px 0 #00000033;
+    }
+
+    .cu-figma-action-btn:focus-visible:hover:not(:disabled) {
+        background: var(--Off-white, #f6f6f6);
+        border: 2px solid var(--Medium-Purple, #5421cc);
+        box-shadow: 0 2px 4px 0 #00000033;
+    }
+
+    .cu-figma-action-btn--pressed:focus-visible:hover:not(:disabled) {
+        background: var(--Lemon, #dcff7d);
+    }
 }
 
 .cu-figma-action-btn-row {
     display: flex;
     flex-direction: row;
-    align-items: flex-start;
+    align-items: center;
     gap: 16px;
     width: 100%;
-}
-
-.cu-figma-action-btn--featured .cu-figma-action-btn-row {
-    gap: 12px;
-    align-items: center;
+    min-width: 0;
 }
 
 .cu-figma-action-btn-text-stack {
@@ -167,14 +143,16 @@
     flex-direction: column;
     align-items: flex-start;
     justify-content: center;
-    gap: 6px;
+    gap: 8px;
+    width: min(222px, 100%);
+    min-height: 52px;
     min-width: 0;
     flex: 1 1 auto;
-    padding-top: 2px;
 }
 
 .cu-figma-action-btn--compact .cu-figma-action-btn-text-stack {
     gap: 4px;
+    min-height: 0;
     padding-top: 4px;
 }
 
@@ -184,6 +162,13 @@
     align-items: center;
     justify-content: center;
     color: var(--Dark-Purple, #351a84);
+}
+
+.cu-figma-action-btn-icon-wrap--featured {
+    width: 72px;
+    height: 72px;
+    padding: 4px 6px;
+    box-sizing: border-box;
 }
 
 .cu-figma-action-btn-icon-wrap--emoji {
@@ -205,17 +190,13 @@
 
 .cu-figma-action-btn-gif--featured,
 .cu-figma-action-btn-menu-icon--featured {
-    width: 72px;
-    height: 72px;
+    width: 100%;
+    height: 100%;
     object-fit: contain;
     display: block;
     flex-shrink: 0;
     pointer-events: none;
     user-select: none;
-}
-
-.cu-figma-action-btn-icon-wrap--featured {
-    align-self: center;
 }
 
 .cu-figma-action-btn-svg {
@@ -231,36 +212,28 @@
 
 .cu-figma-action-btn-title {
     font-family: Lexend, system-ui, sans-serif;
-    font-size: 17px;
-    font-weight: 500;
-    line-height: 1.25;
-}
-
-.cu-figma-action-btn--featured .cu-figma-action-btn-title {
     font-size: 20px;
-    font-weight: 600;
-    line-height: 1.12;
-    letter-spacing: -0.02em;
+    font-weight: 500;
+    font-style: normal;
+    line-height: 115%;
+    letter-spacing: 0;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-figma-action-btn-sub {
     font-family: Lexend, system-ui, sans-serif;
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 400;
     font-style: normal;
-    line-height: var(--figma-body-line-height, 150%);
-    color: #b0a8cf;
+    line-height: 150%;
+    letter-spacing: 0;
+    color: var(--Dark-Purple, #351a84);
     max-width: 100%;
 }
 
-.cu-figma-action-btn--featured .cu-figma-action-btn-sub {
-    font-size: 13px;
-    line-height: 1.28;
-    color: #a9a1cb;
-}
-
-.cu-figma-action-btn--featured .cu-figma-action-btn-text-stack {
-    gap: 3px;
-    padding-top: 0;
-    justify-content: center;
+.cu-figma-action-btn--featured .cu-figma-action-btn-title,
+.cu-figma-action-btn--featured .cu-figma-action-btn-sub,
+.cu-figma-action-btn--pressed .cu-figma-action-btn-title,
+.cu-figma-action-btn--pressed .cu-figma-action-btn-sub {
+    color: var(--Dark-Purple, #351a84);
 }

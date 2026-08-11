@@ -224,23 +224,42 @@ button.cu-icon-btn:focus-visible {
     gap: 2px;
     aspect-ratio: 1 / 1;
     border-radius: 12px;
-    border: 1px solid rgba(33, 23, 64, 0.30);
-    background-color: #D8CFFF;
-    box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.30);
+    border: 1px solid #2117404d;
+    background: var(--Lighter-Purple, #d8cfff);
+    box-shadow: 0 1px 6px 0 #0000004d;
     box-sizing: border-box;
     cursor: pointer;
-    transition: background 0.3s ease-out, box-shadow 0.3s ease-out, transform 0.1s ease;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
 }
 
-.cu-view-toggle-btn:hover {
-    background-color: #cbc0ff;
-    box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.22);
-    transform: scale(1.03);
+.cu-view-toggle-btn:focus {
+    outline: none;
 }
 
-.cu-view-toggle-btn:active {
-    transform: scale(0.96);
+.cu-view-toggle-btn:focus-visible {
+    background: var(--Lighter-Purple, #d8cfff);
+    border: 2px solid var(--Medium-Purple, #5421cc);
+    box-shadow: 0 1px 6px 0 #0000004d;
+    outline: none;
+}
+
+@media (hover: hover) {
+    .cu-view-toggle-btn:hover:not(:disabled) {
+        background: var(--Lemon, #dcff7d);
+        border: 1px solid #2117404d;
+        box-shadow: 0 1px 6px 0 #0000004d;
+    }
+
+    .cu-view-toggle-btn:focus-visible:hover:not(:disabled) {
+        background: var(--Lighter-Purple, #d8cfff);
+        border: 2px solid var(--Medium-Purple, #5421cc);
+        box-shadow: 0 1px 6px 0 #0000004d;
+    }
 }
 
 /* Explore state: icon anchored like Figma; label stays at bottom */
@@ -262,7 +281,7 @@ button.cu-icon-btn:focus-visible {
     aspect-ratio: 1 / 1;
     flex-shrink: 0;
     box-sizing: border-box;
-    color: #351a84;
+    color: var(--Dark-Purple, #351a84);
     pointer-events: none;
 }
 
@@ -271,6 +290,14 @@ button.cu-icon-btn:focus-visible {
     width: 24px;
     height: 24px;
     flex-shrink: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-view-toggle-btn:hover:not(:disabled) .cu-view-toggle-icon,
+.cu-view-toggle-btn:hover:not(:disabled) .cu-view-toggle-label,
+.cu-view-toggle-btn:focus-visible .cu-view-toggle-icon,
+.cu-view-toggle-btn:focus-visible .cu-view-toggle-label {
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-view-toggle-label {

@@ -146,7 +146,9 @@ button:is(
     .cu-outlined-pill-btn,
     .cu-primary-pill-btn,
     .map-marker-directions__start-btn,
-    .cu-filter-clear-btn
+    .cu-filter-clear-btn,
+    .cu-view-toggle-btn,
+    .cu-figma-action-btn
 ):hover {
     border-color: transparent;
 }
@@ -165,6 +167,14 @@ button.map-marker-directions__start-btn:hover {
 
 button.cu-filter-clear-btn:hover {
     border-color: transparent;
+}
+
+button.cu-view-toggle-btn:hover {
+    border-color: #2117404d;
+}
+
+button.cu-figma-action-btn:hover {
+    border-color: #2117404d;
 }
 
 button.poi-sheet-header-actions__bookmark:hover {
@@ -200,7 +210,9 @@ button:is(
     .cu-outlined-pill-btn,
     .cu-primary-pill-btn,
     .map-marker-directions__start-btn,
-    .cu-filter-clear-btn
+    .cu-filter-clear-btn,
+    .cu-view-toggle-btn,
+    .cu-figma-action-btn
 ):focus-visible {
     outline: none;
     outline-offset: 0;
