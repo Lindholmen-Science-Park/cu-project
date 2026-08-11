@@ -212,7 +212,9 @@ button:is(
     .map-marker-directions__start-btn,
     .cu-filter-clear-btn,
     .cu-view-toggle-btn,
-    .cu-figma-action-btn
+    .cu-figma-action-btn,
+    .cu-restroom-card,
+    .cu-quiet-card
 ):focus-visible {
     outline: none;
     outline-offset: 0;

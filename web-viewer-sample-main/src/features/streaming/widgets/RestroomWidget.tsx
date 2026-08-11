@@ -273,6 +273,8 @@ const RestroomWidget: React.FC = () => {
                 <RouteErrorAlert id="cu-restroom-route-error" error={poiRouteError} />
             ) : null}
 
+            <div className="cu-restroom-widget__main">
+            <div className="cu-restroom-widget__scroll">
             <div
                 className={`cu-restroom-widget__filter-slot${filterPanelOpen ? ' cu-restroom-widget__filter-slot--panel-open' : ''}`}
             >
@@ -358,8 +360,7 @@ const RestroomWidget: React.FC = () => {
                 </div>
             </div>
 
-            <div className="cu-restroom-widget__scroll">
-                {showListLoadingOverlay ? (
+            {showListLoadingOverlay ? (
                     <QuickLoadingOverlay
                         layout="embedded"
                         spinnerSize={140}
@@ -467,6 +468,7 @@ const RestroomWidget: React.FC = () => {
                         })}
                     </ul>
                 )}
+            </div>
             </div>
 
             {activeRouteId && activeResult && (

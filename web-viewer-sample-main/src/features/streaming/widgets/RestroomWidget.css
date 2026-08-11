@@ -6,12 +6,15 @@
 /* Find closest toilets — Figma-style full-screen panel */
 
 .cu-restroom-widget {
+    --cu-restroom-filter-width: 322px;
+    --cu-restroom-card-width: 358px;
     position: fixed;
     inset: 0;
     /* Above ControlsMenu frost (10051) so search can stay mounted underneath */
     z-index: 10070;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(16px, 1fr) min(var(--cu-restroom-card-width), calc(100% - 32px)) minmax(16px, 1fr);
+    grid-template-rows: auto 1fr;
     width: 100%;
     min-height: 100%;
     min-height: 100dvh;
@@ -30,15 +33,25 @@
 .cu-restroom-widget__header {
     position: relative;
     z-index: 6;
+    grid-column: 2;
     display: flex;
     flex-direction: row;
     align-self: stretch;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 40px 16px 24px;
+    padding: 40px 0 24px;
     flex-shrink: 0;
     box-sizing: border-box;
+}
+
+.cu-restroom-widget__main {
+    grid-column: 2;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
 }
 
 .cu-restroom-widget__title {
@@ -48,11 +61,17 @@
 }
 
 .cu-restroom-widget__filter-slot {
-    position: static;
+    position: sticky;
+    top: 0;
     z-index: 6;
     flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     align-self: stretch;
-    padding: 8px 35px 12px;
+    min-width: 0;
+    padding: 8px 0 24px;
+    background: #f2f2f2;
     box-sizing: border-box;
     /* Closed filter bar outer height (16+24+16 padding/icon + 2px border). */
     --cu-restroom-filter-bar-height: 58px;
@@ -60,21 +79,22 @@
 
 /* Floating panel is absolute; reserve the closed bar footprint so the list does not jump. */
 .cu-restroom-widget__filter-slot--panel-open {
-    min-height: calc(8px + var(--cu-restroom-filter-bar-height) + 12px);
+    min-height: calc(8px + var(--cu-restroom-filter-bar-height) + 24px);
 }
 
 /* Filter — closed: full width in layout; open: floating panel (positioned vs fixed widget) */
 .cu-restroom-widget__filter-wrap {
     position: relative;
-    width: 100%;
+    width: min(var(--cu-restroom-filter-width), 100%);
 }
 
 .cu-restroom-widget__filter-wrap--open {
     position: absolute;
-    left: 35px;
-    right: 35px;
+    left: 50%;
+    right: auto;
     top: 112px;
-    width: auto;
+    width: min(var(--cu-restroom-filter-width), calc(100% - 32px));
+    transform: translateX(-50%);
     z-index: 10060;
     display: flex;
     padding: 16px;
@@ -122,14 +142,14 @@
 
 .cu-restroom-widget__filter-bar {
     display: flex;
-    width: 322px;
+    width: 100%;
     padding: 16px;
     align-items: center;
     gap: 10px;
     flex-direction: row;
     justify-content: space-between;
-    max-width: 100%;
-    margin-inline: auto;
+    max-width: none;
+    margin-inline: 0;
     box-sizing: border-box;
     border-radius: 12px;
     border: 1px solid rgba(33, 23, 64, 0.3);
@@ -287,10 +307,11 @@ img.cu-restroom-widget__filter-type-icon {
     z-index: 0;
     flex: 1;
     min-height: 0;
+    min-width: 0;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 16px;
-    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0));
+    scrollbar-gutter: stable;
+    padding: 0 0 calc(16px + env(safe-area-inset-bottom, 0px));
     -webkit-overflow-scrolling: touch;
 }
 
@@ -308,7 +329,7 @@ img.cu-restroom-widget__filter-type-icon {
 
 .cu-restroom-widget__empty {
     text-align: center;
-    padding: 28px 16px;
+    padding: 28px 0;
     color: rgba(53, 26, 132, 0.5);
     font-size: 15px;
 }
@@ -319,11 +340,13 @@ img.cu-restroom-widget__filter-type-icon {
     padding: 0;
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 16px;
+    width: 100%;
 }
 
 .cu-restroom-widget__list > li {
-    align-self: stretch;
+    width: min(var(--cu-restroom-card-width), 100%);
 }
 
 /* Card: row = icon | stacked title + meta (matches design reference) */
@@ -331,23 +354,50 @@ img.cu-restroom-widget__filter-type-icon {
     display: flex;
     flex-direction: row;
     align-items: center;
-    align-self: stretch;
     gap: 16px;
-    padding: 12px 15px;
+    width: 100%;
+    height: 80px;
+    min-height: 80px;
+    max-height: 80px;
+    padding: 12px;
     border-radius: 16px;
-    border: 1px solid #2117404D;
-    background: var(--Off-white, #F6F6F6);
+    border: 1px solid #2117404d;
+    background: var(--Off-white, #f6f6f6);
     cursor: pointer;
     text-align: left;
     font-family: inherit;
-    width: 100%;
     box-sizing: border-box;
-    transition: border-color 0.15s, box-shadow 0.15s;
+    transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
     box-shadow: none;
+    overflow: hidden;
+}
+
+.cu-restroom-card:focus {
+    outline: none;
 }
 
 .cu-restroom-card:hover:not(:disabled):not(.cu-restroom-card--skeleton) {
-    box-shadow: 0 2px 12px rgba(33, 23, 64, 0.08);
+    background: var(--Lighter-Purple, #d8cfff);
+    border: 1px solid #2117404d;
+    box-shadow: none;
+}
+
+.cu-restroom-card:focus-visible:not(:disabled):not(.cu-restroom-card--skeleton):not(.cu-restroom-card--active) {
+    background: var(--Off-white, #f6f6f6);
+    border: 2px solid var(--Lilac-purple, #9c7ffd);
+    box-shadow: none;
+}
+
+.cu-restroom-card--active:focus-visible:not(:disabled):not(.cu-restroom-card--skeleton) {
+    background: var(--Lighter-Purple, #d8cfff);
+    border: 2px solid var(--Lilac-purple, #9c7ffd);
+    box-shadow: none;
+}
+
+.cu-restroom-card:focus-visible:hover:not(:disabled):not(.cu-restroom-card--skeleton) {
+    background: var(--Lighter-Purple, #d8cfff);
+    border: 2px solid var(--Lilac-purple, #9c7ffd);
+    box-shadow: none;
 }
 
 .cu-restroom-card:disabled:not(.cu-restroom-card--skeleton) {
@@ -356,9 +406,9 @@ img.cu-restroom-widget__filter-type-icon {
 }
 
 .cu-restroom-card--active {
-    background: var(--Lighter-Purple, #D8CFFF);
-    border: 1px solid #2117404D;
-    padding: 12px 15px;
+    background: var(--Lighter-Purple, #d8cfff);
+    border: 1px solid #2117404d;
+    padding: 12px;
     box-shadow: none;
 }
 

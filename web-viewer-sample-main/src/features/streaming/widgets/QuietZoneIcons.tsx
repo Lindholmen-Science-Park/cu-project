@@ -10,7 +10,7 @@ type QuietZoneIconProps = FigmaIconProps;
 
 const ICON_CONTAIN: Pick<FigmaIconProps, 'fit'> = { fit: 'contain' };
 
-/** List card — quiet area glyph (orange circle, off-white icon). */
+/** List card — quiet area glyph (medium-purple circle, off-white icon). */
 export function QuietZoneCardIcon(props: QuietZoneIconProps) {
     return (
         <QuietAreaIcon
