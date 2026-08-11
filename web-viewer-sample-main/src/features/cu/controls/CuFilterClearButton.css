@@ -1,0 +1,66 @@
+/* Shared “Clear filter” CTA — restroom filter popover, venue map Find on map, etc. */
+
+button.cu-filter-clear-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 48px;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 14px 16px;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: var(--Dark-Purple, #351a84);
+    color: var(--Off-white, #f6f6f6);
+    font-family: inherit;
+    font-weight: 600;
+    font-size: 15px;
+    line-height: 1.2;
+    letter-spacing: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease,
+        color 0.15s ease;
+}
+
+.cu-filter-clear-btn__icon {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+}
+
+button.cu-filter-clear-btn:focus {
+    outline: none;
+}
+
+button.cu-filter-clear-btn:focus-visible {
+    border: 2px solid var(--Lilac-purple, #9c7ffd);
+    background: var(--Dark-Purple, #351a84);
+    color: var(--Off-white, #f6f6f6);
+    outline: none;
+}
+
+@media (hover: hover) {
+    button.cu-filter-clear-btn:hover:not(:disabled) {
+        background: var(--Medium-Purple, #5421cc);
+        color: var(--Off-white, #f6f6f6);
+    }
+
+    button.cu-filter-clear-btn:focus-visible:hover:not(:disabled) {
+        background: var(--Dark-Purple, #351a84);
+        color: var(--Off-white, #f6f6f6);
+    }
+}
+
+button.cu-filter-clear-btn:active:not(:disabled) {
+    background: var(--Medium-Purple, #5421cc);
+}

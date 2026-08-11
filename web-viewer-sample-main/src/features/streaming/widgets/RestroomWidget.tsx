@@ -270,6 +270,8 @@ const RestroomWidget: React.FC = () => {
                 <RouteErrorAlert id="cu-restroom-route-error" error={poiRouteError} />
             ) : null}
 
+            <div className="cu-restroom-widget__main">
+            <div className="cu-restroom-widget__scroll">
             <div
                 className={`cu-restroom-widget__filter-slot${filterPanelOpen ? ' cu-restroom-widget__filter-slot--panel-open' : ''}`}
             >
@@ -345,8 +347,8 @@ const RestroomWidget: React.FC = () => {
                                 })}
                             </ul>
                             <div className="cu-restroom-widget__filter-popover-actions">
-                                <button type="button" className="cu-restroom-widget__filter-footer-btn" onClick={resetFilters}>
-                                    <BackReverseIcon className="cu-restroom-widget__filter-footer-btn-icon" width={20} height={20} fit="contain" aria-hidden />
+                                <button type="button" className="cu-filter-clear-btn" onClick={resetFilters}>
+                                    <BackReverseIcon className="cu-filter-clear-btn__icon" width={20} height={20} fit="contain" aria-hidden />
                                     {t('search.toiletFilterClear')}
                                 </button>
                             </div>
@@ -355,7 +357,6 @@ const RestroomWidget: React.FC = () => {
                 </div>
             </div>
 
-            <div className="cu-restroom-widget__scroll">
                 {filterNoMatch ? (
                     <p className="cu-restroom-widget__empty">{t('search.toiletFilterNoMatch')}</p>
                 ) : showRestroomEmpty ? (
@@ -456,6 +457,7 @@ const RestroomWidget: React.FC = () => {
                         })}
                     </ul>
                 )}
+            </div>
             </div>
 
             {activeRouteId && activeResult && (

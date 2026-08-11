@@ -5,7 +5,6 @@
 .cu-get-directions-btn__icon.nav-icon,
 .cu-get-directions-btn__icon.cu-settings-fa-icon {
     flex-shrink: 0;
-    color: inherit;
 }
 
 .cu-seat-panel__btn--primary:disabled .cu-get-directions-btn__icon.nav-icon,

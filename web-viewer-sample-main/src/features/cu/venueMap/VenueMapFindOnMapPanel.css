@@ -1,3 +1,5 @@
+@import '../controls/CuFilterClearButton.css';
+
 .vm-find-host {
     position: fixed;
     inset: 0;
@@ -219,38 +221,6 @@
     color: #351a84;
 }
 
-.vm-find-clear {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    align-self: stretch;
-    min-height: 48px;
-    padding: 12px 20px;
-    border: none;
-    border-radius: 999px;
-    background: #5421cc;
-    color: #fff;
-    font-family: inherit;
-    font-size: 15px;
-    font-weight: 700;
-    line-height: 1.2;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.vm-find-clear:hover {
-    background: #4519ad;
-}
-
-.vm-find-clear:focus-visible {
-    outline: 2px solid #351a84;
-    outline-offset: 2px;
-}
-
-.vm-find-clear-icon {
-    flex-shrink: 0;
-}
 
 .vm-find-search-dock {
     flex-shrink: 0;

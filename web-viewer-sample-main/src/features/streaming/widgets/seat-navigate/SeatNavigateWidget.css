@@ -833,7 +833,7 @@
 
 .cu-seat-panel__btn.cu-seat-panel__btn--primary .cu-get-directions-btn__icon.nav-icon,
 .cu-seat-panel__btn.cu-seat-panel__btn--primary .cu-get-directions-btn__icon.cu-settings-fa-icon {
-    color: inherit;
+    flex-shrink: 0;
 }
 
 .cu-seat-panel__btn--primary:not(:disabled):active {

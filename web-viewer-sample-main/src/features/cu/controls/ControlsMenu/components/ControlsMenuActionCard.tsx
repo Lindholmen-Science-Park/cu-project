@@ -35,8 +35,6 @@ const ControlsMenuActionCard: React.FC<ControlsMenuActionCardProps> = ({
                     className="cu-figma-action-btn-menu-icon--featured"
                     src={iconUrl}
                     alt=""
-                    width={72}
-                    height={72}
                     draggable={false}
                 />
             </span>
