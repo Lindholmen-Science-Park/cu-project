@@ -327,6 +327,8 @@ function isFindMySeatMapPin(
     icon.endsWith('find_my_seat.png') ||
     icon === 'find seat.svg' ||
     icon.endsWith('find seat.svg') ||
+    icon === 'find_seat.svg' ||
+    icon.endsWith('find_seat.svg') ||
     icon === 'arena.png' ||
     icon === 'arena' ||
     icon.endsWith('/arena.png') ||
@@ -404,7 +406,20 @@ function MapMarkerPin({
             decorative (alt=""). This avoids duplicate "<title> <title>"
             announcements in screen readers (WCAG 1.1.1).
           */}
-          {iconSrc ? <img className="ibox-map-marker-icon" src={iconSrc} alt="" /> : null}
+          {iconSrc ? (
+            findSeat ? (
+              <span
+                className="ibox-map-marker-icon ibox-map-marker-icon--masked"
+                style={{
+                  WebkitMaskImage: `url(${iconSrc})`,
+                  maskImage: `url(${iconSrc})`,
+                }}
+                aria-hidden
+              />
+            ) : (
+              <img className="ibox-map-marker-icon" src={iconSrc} alt="" />
+            )
+          ) : null}
           <span className="ibox-map-marker-label">{c.title}</span>
         </>
       )}
