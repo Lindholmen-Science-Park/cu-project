@@ -524,7 +524,7 @@
 
 .cu-quiet-widget__btn--go .cu-get-directions-btn__icon.nav-icon,
 .cu-quiet-widget__btn--go .cu-get-directions-btn__icon.cu-settings-fa-icon {
-    color: inherit;
+    flex-shrink: 0;
 }
 
 .cu-quiet-widget__btn--go:hover {

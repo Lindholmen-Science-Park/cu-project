@@ -348,8 +348,8 @@ const RestroomWidget: React.FC = () => {
                                 })}
                             </ul>
                             <div className="cu-restroom-widget__filter-popover-actions">
-                                <button type="button" className="cu-restroom-widget__filter-footer-btn" onClick={resetFilters}>
-                                    <BackReverseIcon className="cu-restroom-widget__filter-footer-btn-icon" width={20} height={20} fit="contain" aria-hidden />
+                                <button type="button" className="cu-filter-clear-btn" onClick={resetFilters}>
+                                    <BackReverseIcon className="cu-filter-clear-btn__icon" width={20} height={20} fit="contain" aria-hidden />
                                     {t('search.toiletFilterClear')}
                                 </button>
                             </div>

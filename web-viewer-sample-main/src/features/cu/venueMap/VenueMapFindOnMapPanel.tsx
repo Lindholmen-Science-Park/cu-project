@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FigmaCheckbox } from '../../../components/FigmaCheckbox';
-import { FunnelIcon } from '@icons/FigmaIcons';
+import { BackReverseIcon, FunnelIcon, caretDownUrl, caretUpUrl, type FigmaIconProps } from '@icons/FigmaIcons';
 import PanelCloseButton from '../controls/PanelCloseButton';
 import { MainViewSearchIcon } from '../controls/main-icons/MainViewIcons';
-import { caretDownUrl, caretUpUrl, type FigmaIconProps } from '@icons/FigmaIcons';
 import {
     VenueMapFilterAccessibleIcon,
     VenueMapFilterChangingTableIcon,
@@ -40,26 +39,6 @@ const TOILET_FILTER_ICON: Record<VenueMapToiletFilterKey, React.FC<FigmaIconProp
     accessible: VenueMapFilterAccessibleIcon,
     baby: VenueMapFilterChangingTableIcon,
 };
-
-const ClearFilterIcon: React.FC = () => (
-    <svg
-        className="vm-find-clear-icon"
-        width="20"
-        height="20"
-        viewBox="0 0 20 20"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden
-    >
-        <path
-            d="M4.5 7.5A5.5 5.5 0 0 1 15.5 7.5M15.5 7.5V4M15.5 7.5H12M15.5 12.5A5.5 5.5 0 0 1 4.5 12.5M4.5 12.5V16M4.5 12.5H8"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-        />
-    </svg>
-);
 
 interface VenueMapFindOnMapPanelProps {
     filter: VenueMapFindFilterState;
@@ -253,8 +232,8 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                         </li>
                     </ul>
 
-                    <button type="button" className="vm-find-clear" onClick={clearFilter}>
-                        <ClearFilterIcon />
+                    <button type="button" className="cu-filter-clear-btn" onClick={clearFilter}>
+                        <BackReverseIcon className="cu-filter-clear-btn__icon" width={20} height={20} fit="contain" aria-hidden />
                         <span>{t('venueMap.clearFilter')}</span>
                     </button>
                 </div>

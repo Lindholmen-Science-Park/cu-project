@@ -144,7 +144,9 @@ button:is(
     .poi-sheet-header-actions__bookmark,
     .cu-pill-btn,
     .cu-outlined-pill-btn,
-    .cu-primary-pill-btn
+    .cu-primary-pill-btn,
+    .map-marker-directions__start-btn,
+    .cu-filter-clear-btn
 ):hover {
     border-color: transparent;
 }
@@ -154,6 +156,14 @@ button.cu-outlined-pill-btn:hover {
 }
 
 button.cu-primary-pill-btn:hover {
+    border-color: transparent;
+}
+
+button.map-marker-directions__start-btn:hover {
+    border-color: transparent;
+}
+
+button.cu-filter-clear-btn:hover {
     border-color: transparent;
 }
 
@@ -188,7 +198,9 @@ button:is(
     .npc-bubble-speaker,
     .cu-pill-btn,
     .cu-outlined-pill-btn,
-    .cu-primary-pill-btn
+    .cu-primary-pill-btn,
+    .map-marker-directions__start-btn,
+    .cu-filter-clear-btn
 ):focus-visible {
     outline: none;
     outline-offset: 0;

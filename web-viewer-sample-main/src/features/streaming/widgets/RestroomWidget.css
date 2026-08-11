@@ -1,5 +1,6 @@
 @import '../../cu/controls/CuPanelH1Title.css';
 @import '../../cu/controls/CuOutlinedPillButton.css';
+@import '../../cu/controls/CuFilterClearButton.css';
 @import './GetDirectionsButton.css';
 
 /* Find closest toilets — Figma-style full-screen panel */
@@ -279,50 +280,6 @@ img.cu-restroom-widget__filter-type-icon {
 
 .cu-restroom-widget__filter-popover-actions {
     margin-top: 16px;
-}
-
-.cu-restroom-widget__filter-footer-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    width: 100%;
-    min-height: 48px;
-    padding: 14px 16px;
-    border: none;
-    border-radius: 999px;
-    background: var(--Dark-Purple, #351A84);
-    color: var(--Off-white, #F6F6F6);
-    font-family: inherit;
-    font-weight: 600;
-    font-size: 15px;
-    line-height: 1.2;
-    letter-spacing: 0;
-    cursor: pointer;
-    transition: background 0.15s ease, transform 0.08s ease;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.cu-restroom-widget__filter-footer-btn-icon {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-}
-
-.cu-restroom-widget__filter-footer-btn:hover {
-    background: #2a1468;
-}
-
-.cu-restroom-widget__filter-footer-btn:active {
-    transform: scale(0.98);
-}
-
-.cu-restroom-widget__filter-footer-btn:focus-visible {
-    outline: 2px solid #351a84;
-    outline-offset: 2px;
 }
 
 .cu-restroom-widget__scroll {
@@ -710,7 +667,7 @@ img.cu-restroom-widget__filter-type-icon {
 
 .cu-restroom-widget__btn--go .cu-get-directions-btn__icon.nav-icon,
 .cu-restroom-widget__btn--go .cu-get-directions-btn__icon.cu-settings-fa-icon {
-    color: inherit;
+    flex-shrink: 0;
 }
 
 .cu-restroom-widget__btn--go:hover {
