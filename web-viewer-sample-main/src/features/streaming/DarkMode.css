@@ -464,7 +464,7 @@ body[data-theme='dark'] .avatar-chat-bubble.user {
   }
 
   :root:not([data-theme='light']) .avatar-chat-messages {
-    padding: 12px 16px 12px 16px !important;
+    padding: 12px 16px 0 16px !important;
   }
 
   :root:not([data-theme='light']) .avatar-chat-input-dock {
@@ -629,7 +629,7 @@ body[data-theme='dark']
 
 :root[data-theme='dark'] .avatar-chat-messages,
 body[data-theme='dark'] .avatar-chat-messages {
-  padding: 12px 16px 12px 16px !important;
+  padding: 12px 16px 0 16px !important;
 }
 
 :root[data-theme='dark'] .avatar-chat-input-dock,
