@@ -1,4 +1,6 @@
-/* AI chat card — Figma title + pill delete button */
+@import '../../CuOutlinedPillButton.css';
+
+/* AI chat card — Figma title + outlined pill delete button */
 .cu-settings-switch-host--ai {
     gap: 16px;
 }
@@ -12,19 +14,11 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    box-sizing: border-box;
     align-self: center;
     width: 100%;
     max-width: 326px;
     height: 56px;
-    margin: 0;
     padding: 16px 18px;
-    border: 1px solid var(--Dark-Purple, #351a84);
-    border-radius: 32px;
-    background: transparent;
-    font-family: Lexend, system-ui, sans-serif;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
 }
 
 .cu-settings-delete-chat-btn-icon {
@@ -32,7 +26,7 @@
     width: 24px;
     height: 24px;
     display: inline-flex;
-    color: var(--Dark-Purple, #351a84);
+    color: inherit;
 }
 
 .cu-settings-delete-chat-btn-label {
@@ -40,12 +34,7 @@
     font-weight: 600;
     line-height: 1;
     letter-spacing: 0;
-    color: var(--Dark-Purple, #351a84);
-}
-
-.cu-settings-delete-chat-btn:focus-visible {
-    outline: 2px solid var(--Dark-Purple, #351a84);
-    outline-offset: 2px;
+    color: inherit;
 }
 
 .cu-settings-frost--dark .cu-settings-delete-chat-btn {

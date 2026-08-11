@@ -338,7 +338,7 @@ const QuietZoneWidget: React.FC = () => {
                         <div className="cu-quiet-widget__sheet-actions">
                             <button
                                 type="button"
-                                className={`cu-quiet-widget__btn ${isMoving ? 'cu-quiet-widget__btn--stop' : 'cu-quiet-widget__btn--go'}`}
+                                className={`cu-primary-pill-btn cu-quiet-widget__btn ${isMoving ? 'cu-quiet-widget__btn--stop' : 'cu-quiet-widget__btn--go'}`}
                                 disabled={!isMoving && quietZoneTrackingScreen && !quietRouteReady}
                                 title={
                                     !isMoving && quietZoneTrackingScreen && !quietRouteReady
@@ -361,7 +361,7 @@ const QuietZoneWidget: React.FC = () => {
                             {activePrimPath ? (
                                 <button
                                     type="button"
-                                    className="cu-quiet-widget__btn cu-quiet-widget__btn--tele"
+                                    className="cu-outlined-pill-btn cu-quiet-widget__btn cu-quiet-widget__btn--tele"
                                     onClick={() => {
                                         try { sendMessage('navmeshRouteStop', { routeId: 'quiet_zone_nav' }); } catch { /* ignore */ }
                                         appUI.dismissSearchFlowForTeleport();

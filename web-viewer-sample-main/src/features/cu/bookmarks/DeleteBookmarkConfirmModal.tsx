@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { PanelCloseIcon, SettingsDeleteChatIcon } from '../controls/settings-icons/SettingsIcons';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import './SaveBookmarkModal.css';
+import '../controls/CuPillButton.css';
+import '../controls/CuPrimaryPillButton.css';
 import './DeleteBookmarkConfirmModal.css';
 
 interface DeleteBookmarkConfirmModalProps {
@@ -62,7 +64,7 @@ const DeleteBookmarkConfirmModal: React.FC<DeleteBookmarkConfirmModalProps> = ({
                 <div className="bkm-delete-confirm-panel__actions">
                     <button
                         type="button"
-                        className="bkm-delete-confirm-panel__btn bkm-delete-confirm-panel__btn--yes"
+                        className="cu-primary-pill-btn bkm-delete-confirm-panel__btn bkm-delete-confirm-panel__btn--yes"
                         onClick={onConfirm}
                     >
                         <SettingsDeleteChatIcon aria-hidden />
@@ -71,7 +73,7 @@ const DeleteBookmarkConfirmModal: React.FC<DeleteBookmarkConfirmModalProps> = ({
                     <button
                         ref={cancelRef}
                         type="button"
-                        className="bkm-delete-confirm-panel__btn bkm-delete-confirm-panel__btn--cancel"
+                        className="cu-pill-btn bkm-delete-confirm-panel__btn bkm-delete-confirm-panel__btn--cancel"
                         onClick={onCancel}
                     >
                         <PanelCloseIcon aria-hidden />

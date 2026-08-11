@@ -127,31 +127,13 @@
 
 .bkm-save-panel__save {
     margin-top: auto;
-    display: inline-flex;
     width: 100%;
     min-height: 48px;
-    align-items: center;
-    justify-content: center;
     gap: 10px;
     padding: 14px 20px;
-    border: none;
-    border-radius: 999px;
-    background: var(--Dark-Purple, #351a84);
-    color: var(--Off-white, #F6F6F6);
-    font-family: Lexend, system-ui, sans-serif;
     font-size: 16px;
     font-weight: 500;
     line-height: 130%;
-    cursor: pointer;
-}
-
-.bkm-save-panel__save:hover {
-    background: #4a2599;
-}
-
-.bkm-save-panel__save:focus-visible {
-    outline: 2px solid #351a84;
-    outline-offset: 2px;
 }
 
 .bkm-save-panel__save:disabled {
@@ -165,7 +147,7 @@
     width: 24px;
     height: 24px;
     flex-shrink: 0;
-    color: var(--Lemon, #dcff7d);
+    color: inherit;
 }
 
 @media (prefers-reduced-motion: reduce) {

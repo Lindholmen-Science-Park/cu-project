@@ -141,8 +141,19 @@ button:is(
     .cu-hamburger,
     .cu-icon-btn,
     .avatar-chat-hamburger-btn,
-    .poi-sheet-header-actions__bookmark
+    .poi-sheet-header-actions__bookmark,
+    .cu-pill-btn,
+    .cu-outlined-pill-btn,
+    .cu-primary-pill-btn
 ):hover {
+    border-color: transparent;
+}
+
+button.cu-outlined-pill-btn:hover {
+    border-color: var(--Dark-Purple, #351a84);
+}
+
+button.cu-primary-pill-btn:hover {
     border-color: transparent;
 }
 
@@ -174,7 +185,10 @@ button:is(
     .avatar-chat-hamburger-btn,
     .avatar-chat-speaker,
     .ibox-speech-bottom-speaker,
-    .npc-bubble-speaker
+    .npc-bubble-speaker,
+    .cu-pill-btn,
+    .cu-outlined-pill-btn,
+    .cu-primary-pill-btn
 ):focus-visible {
     outline: none;
     outline-offset: 0;

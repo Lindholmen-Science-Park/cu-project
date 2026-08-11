@@ -1,3 +1,5 @@
+@import '../controls/CuPrimaryPillButton.css';
+
 @import '../controls/CuPanelH1Title.css';
 @import '../controls/SettingsPanel/styles/export-footer.css';
 
@@ -183,33 +185,20 @@
 }
 
 .bkm-panel-empty__cta {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
     gap: 10px;
     width: 100%;
     max-width: 320px;
     min-height: 52px;
     padding: 14px 28px;
-    border: none;
-    border-radius: 999px;
-    background: var(--Dark-Purple, #351a84);
-    color: #d4ff5c;
-    font-family: inherit;
     font-size: 17px;
     font-weight: 700;
-    cursor: pointer;
-    box-shadow: 0 3px 12px rgba(53, 26, 132, 0.25);
     box-sizing: border-box;
-}
-
-.bkm-panel-empty__cta:focus-visible {
-    outline: 4px auto -webkit-focus-ring-color;
-    outline-offset: 3px;
 }
 
 .bkm-panel-empty__cta-icon {
     flex-shrink: 0;
+    width: 22px;
+    height: 22px;
     color: inherit;
 }
 
@@ -237,33 +226,22 @@
 }
 
 .bkm-panel-export {
-    display: flex;
-    align-items: center;
-    justify-content: center;
     gap: 10px;
     width: 100%;
     max-width: min(390px, var(--page-max-width-gutter));
     margin: 0 auto;
     min-height: 52px;
     padding: 14px 24px;
-    border: none;
-    border-radius: 999px;
-    background: var(--Dark-Purple, #351A84);
-    color: var(--Off-white, #F6F6F6);
-    font-family: inherit;
     font-size: 17px;
     font-weight: 700;
-    cursor: pointer;
     box-sizing: border-box;
 }
 
-.bkm-panel-export:hover {
-    background: #4a2599;
-}
-
-.bkm-panel-export:focus-visible {
-    outline: 4px auto -webkit-focus-ring-color;
-    outline-offset: 2px;
+.bkm-panel-export .cu-export-cta-icon.cu-settings-fa-icon {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    color: inherit;
 }
 
 .bkm-panel-live {

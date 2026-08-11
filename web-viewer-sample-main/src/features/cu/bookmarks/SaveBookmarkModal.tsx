@@ -5,6 +5,7 @@ import { BookmarkCheckmarkIcon, BookmarkRibbonIcon } from './BookmarkIcons';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import { useCuModalBackgroundInert } from '../hooks/useCuModalBackgroundInert';
 import { useBookmarkSave } from './BookmarkSaveContext';
+import '../controls/CuPrimaryPillButton.css';
 import './SaveBookmarkModal.css';
 
 const SaveBookmarkModal: React.FC = () => {
@@ -111,7 +112,7 @@ const SaveBookmarkModal: React.FC = () => {
                             </p>
                         ) : null}
                     </div>
-                    <button type="submit" className="bkm-save-panel__save" disabled={saveInProgress}>
+                    <button type="submit" className="cu-primary-pill-btn bkm-save-panel__save" disabled={saveInProgress}>
                         <BookmarkCheckmarkIcon className="bkm-save-panel__save-icon" aria-hidden />
                         {t('bookmarks.saveAction')}
                     </button>

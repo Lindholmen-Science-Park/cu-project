@@ -508,7 +508,7 @@ const RestroomWidget: React.FC = () => {
                         <div className="cu-restroom-widget__sheet-actions">
                             <button
                                 type="button"
-                                className={`cu-restroom-widget__btn ${isMoving ? 'cu-restroom-widget__btn--stop' : 'cu-restroom-widget__btn--go'}`}
+                                className={`cu-primary-pill-btn cu-restroom-widget__btn ${isMoving ? 'cu-restroom-widget__btn--stop' : 'cu-restroom-widget__btn--go'}`}
                                 disabled={!isMoving && restroomTrackingScreen && !poiRouteReady}
                                 title={
                                     !isMoving && restroomTrackingScreen && !poiRouteReady
@@ -531,7 +531,7 @@ const RestroomWidget: React.FC = () => {
                             {activePrimPath ? (
                                 <button
                                     type="button"
-                                    className="cu-restroom-widget__btn cu-restroom-widget__btn--tele"
+                                    className="cu-outlined-pill-btn cu-restroom-widget__btn cu-restroom-widget__btn--tele"
                                     onClick={() => {
                                         try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch { /* ignore */ }
                                         appUI.dismissSearchFlowForTeleport();

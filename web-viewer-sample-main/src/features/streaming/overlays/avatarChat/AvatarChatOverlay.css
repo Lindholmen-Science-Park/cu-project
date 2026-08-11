@@ -69,32 +69,12 @@
   z-index: 10060;
 }
 
+/* Layout hook — chrome from `.cu-round-icon-btn` (PanelCloseButton.css) */
 .avatar-chat-back-btn {
   position: fixed;
   top: 40px;
   left: var(--page-edge-left);
   z-index: 10062;
-  width: 48px;
-  height: 48px;
-  border-radius: 80px;
-  border: none;
-  background: #DCFF7D;
-  color: #1e1b4b;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 1px 5px 0 rgba(0, 0, 0, 0.25);
-  transition: background 0.15s ease, transform 0.1s ease;
-  padding: 10px;
-}
-
-.avatar-chat-back-btn:hover {
-  background: #d0f060;
-}
-
-.avatar-chat-back-btn:active {
-  transform: scale(0.93);
 }
 
 /* Koko chat-lehti: klikit eivät sulje taustaa; dock täysleveä */

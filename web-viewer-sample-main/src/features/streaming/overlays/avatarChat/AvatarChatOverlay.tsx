@@ -5,6 +5,8 @@ import './AvatarChatOverlay.css';
 import { MicButton } from '../../../../components/mic/MicButton';
 import { HourglassDurationIcon, MainMenuBarsIcon, sendDarkUrl } from '@icons/FigmaIcons';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
+import '../../../cu/controls/PanelCloseButton.css';
+import { NavigationArrowLeftIcon } from '../../widgets/NavigationIcons';
 import { useDocumentDarkMode } from '../../../cu/hooks/useDocumentDarkMode';
 import { useVisualViewportInsets } from '../../hooks/useVisualViewportInsets';
 import { useModalAccessibility } from '../../hooks/useModalAccessibility';
@@ -579,14 +581,17 @@ const AvatarChatOverlayInner: React.FC = () => {
                 <>
                     <button
                         type="button"
-                        className="avatar-chat-back-btn"
+                        className="cu-round-icon-btn avatar-chat-back-btn"
                         onClick={onBack}
                         aria-label={t('avatar.backToSearch')}
                         title={t('avatar.back')}
                     >
-                        <svg width={18} height={18} viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
-                            <path d="M11.25 4.5L6.75 9L11.25 13.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
+                        <NavigationArrowLeftIcon
+                            className="cu-round-icon-btn__icon"
+                            width={23}
+                            height={23}
+                            aria-hidden
+                        />
                     </button>
                     <button
                         type="button"

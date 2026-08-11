@@ -9,6 +9,8 @@ import { useCuModalBackgroundInert } from '../hooks/useCuModalBackgroundInert';
 import type { BookmarkEntry } from './bookmarkTypes';
 import { deleteBookmark, updateBookmark } from './bookmarkStorage';
 import './SaveBookmarkModal.css';
+import '../controls/CuPillButton.css';
+import '../controls/CuPrimaryPillButton.css';
 import './EditBookmarkModal.css';
 
 interface EditBookmarkModalProps {
@@ -168,11 +170,11 @@ const EditBookmarkModal: React.FC<EditBookmarkModalProps> = ({ bookmark, onClose
                             </p>
                         ) : null}
                     </div>
-                    <button type="submit" className="bkm-save-panel__save">
+                    <button type="submit" className="cu-primary-pill-btn bkm-save-panel__save">
                         <BookmarkCheckmarkIcon className="bkm-save-panel__save-icon" aria-hidden />
                         {t('bookmarks.saveChanges')}
                     </button>
-                    <button type="button" className="bkm-edit-delete" onClick={handleDeleteRequest}>
+                    <button type="button" className="cu-pill-btn bkm-edit-delete" onClick={handleDeleteRequest}>
                         <SettingsDeleteChatIcon aria-hidden />
                         {t('bookmarks.deleteBookmark')}
                     </button>

@@ -273,7 +273,7 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                     disabled={(!hasValidRoute && !isComplete) || actionsBusy}
                     className={
                         isCu
-                            ? `cu-seat-panel__btn ${hasValidRoute ? 'cu-seat-panel__btn--stop' : 'cu-seat-panel__btn--primary'}`
+                            ? `cu-primary-pill-btn cu-seat-panel__btn ${hasValidRoute ? 'cu-seat-panel__btn--stop' : 'cu-seat-panel__btn--primary'}`
                             : `seat-panel-default__btn ${hasValidRoute ? 'seat-panel-default__btn--stop' : 'seat-panel-default__btn--go'}`
                     }
                 >
@@ -287,7 +287,11 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                         type="button"
                         onClick={onTeleport}
                         disabled={!isComplete || actionsBusy}
-                        className={isCu ? 'cu-seat-panel__btn cu-seat-panel__btn--teleport' : 'seat-panel-default__btn seat-panel-default__btn--teleport'}
+                        className={
+                            isCu
+                                ? 'cu-outlined-pill-btn cu-seat-panel__btn cu-seat-panel__btn--teleport'
+                                : 'seat-panel-default__btn seat-panel-default__btn--teleport'
+                        }
                         title={t('seat.teleportTitle')}
                         aria-label={t('seat.teleportMe')}
                     >

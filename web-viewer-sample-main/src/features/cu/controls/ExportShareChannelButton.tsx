@@ -1,4 +1,5 @@
 import React from 'react';
+import './CuPillButton.css';
 import './ExportShareChannelButton.css';
 
 export interface ExportShareChannelButtonProps {
@@ -36,6 +37,7 @@ const ExportShareChannelButton: React.FC<ExportShareChannelButtonProps> = ({
     <button
         type="button"
         className={[
+            'cu-pill-btn',
             'cu-export-share-channel-btn',
             size === 'lg' ? 'cu-export-share-channel-btn--lg' : '',
             className,
