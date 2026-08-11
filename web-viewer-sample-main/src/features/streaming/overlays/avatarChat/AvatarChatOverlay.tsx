@@ -145,7 +145,6 @@ const AvatarChatOverlayInner: React.FC = () => {
     const showCharacterBackground = chat.chatOpenSource === 'npc';
     const { t, i18n } = useTranslation();
     const [input, setInput] = useState('');
-    const messagesEndRef = useRef<HTMLDivElement>(null);
     const messagesContainerRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const overlayRootRef = useRef<HTMLDivElement>(null);
@@ -215,8 +214,13 @@ const AvatarChatOverlayInner: React.FC = () => {
 
     const scrollToBottom = (instant: boolean) => {
         const el = messagesContainerRef.current;
-        if (el) el.scrollTop = el.scrollHeight;
-        else messagesEndRef.current?.scrollIntoView({ behavior: instant ? 'instant' : 'smooth' });
+        if (!el) return;
+        const top = el.scrollHeight;
+        if (instant) {
+            el.scrollTop = top;
+        } else {
+            el.scrollTo({ top, behavior: 'smooth' });
+        }
     };
 
     // Show scrollbar only while user is actively scrolling
@@ -250,7 +254,7 @@ const AvatarChatOverlayInner: React.FC = () => {
             mountedRef.current = true;
             scrollToBottom(true);
         } else {
-            messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+            scrollToBottom(false);
         }
     }, [messages, typing]);
 
@@ -638,7 +642,6 @@ const AvatarChatOverlayInner: React.FC = () => {
                             >
                                 {liveAnnouncement}
                             </div>
-                            <div className="avatar-chat-messages-spacer" />
                             {messages.map((m, i) => {
                                 const showLanguageSwitchUi = Boolean(m.showLanguagePicker);
                                 const showConfirmButtons =
@@ -829,7 +832,6 @@ const AvatarChatOverlayInner: React.FC = () => {
                                     </div>
                                 </div>
                             )}
-                            <div ref={messagesEndRef} />
                         </div>
                     </div>
 

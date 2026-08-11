@@ -86,7 +86,6 @@
   max-width: 100%;
   flex: 1 1 0;
   min-height: 0;
-  justify-content: flex-end;
   pointer-events: auto;
   box-sizing: border-box;
   /* Yksi fontti koko chatille (viestit + syöttökenttä) */
@@ -102,10 +101,10 @@
   margin-right: auto;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   align-items: flex-start;
   flex: 1 1 0;
   min-height: 0;
+  overflow: hidden;
   padding-top: 72px;
   box-sizing: border-box;
 }
@@ -178,8 +177,7 @@
 .avatar-chat-messages {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  padding: 12px 0 12px 0;
+  padding: 12px 0 0 0;
   min-height: 0;
   flex: 1 1 0;
   overflow-y: auto;
@@ -218,13 +216,16 @@
   background: rgba(53, 26, 132, 0.3);
 }
 
-/* Pushes messages to the bottom when few; may shrink when the thread overflows */
-.avatar-chat-messages-spacer {
-  flex: 1 1 auto;
-  min-height: 0;
+/* ── Message rows ── */
+
+.avatar-chat-messages > .avatar-chat-msg:first-child,
+.avatar-chat-messages > .sr-only + .avatar-chat-msg {
+  margin-top: auto;
 }
 
-/* ── Message rows ── */
+.avatar-chat-messages > .avatar-chat-msg + .avatar-chat-msg {
+  margin-top: 24px;
+}
 
 .avatar-chat-msg {
   display: flex;
@@ -647,6 +648,7 @@ p.avatar-chat-bubble-text {
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
+  margin-top: 24px;
   padding: 16px 16px 40px 16px;
   border-radius: 16px 16px 0 0;
   background: rgba(234, 231, 229, 0.9);
@@ -655,7 +657,8 @@ p.avatar-chat-bubble-text {
     0 -1px 3px rgba(0, 0, 0, 0.07);
   flex-shrink: 0;
   overflow: hidden;
-  transform: translateY(6px);
+  position: relative;
+  z-index: 1;
 }
 
 .avatar-chat-input-bar {
