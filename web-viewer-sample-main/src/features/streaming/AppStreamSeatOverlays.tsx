@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { ExportShareCheckedBoxIcon } from '../cu/controls/settings-icons/SettingsIcons';
 import PanelCloseButton from '../cu/controls/PanelCloseButton';
 import TtsSpeakerIcon from './overlays/TtsSpeakerIcon';
-import seatArrivalCelebrationImg from './assets/seat-arrival-celebration.png';
+import seatArrivalCelebrationImg from './assets/flag_arrival.png';
 import {
     formatSeatLabel,
     formatSeatNavTimeRemainingLabel,
