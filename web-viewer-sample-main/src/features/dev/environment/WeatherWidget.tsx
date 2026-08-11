@@ -87,7 +87,7 @@ const WeatherWidget: React.FC = () => {
         </div>
       ) : (
         <div className="weather-loading">
-          <div className="loading-spinner">⏳</div>
+          <div className="weather-widget__loading-spinner">⏳</div>
           <div className="loading-text">Loading weather...</div>
         </div>
       )}

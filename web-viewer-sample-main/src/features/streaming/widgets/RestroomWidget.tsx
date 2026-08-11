@@ -8,7 +8,6 @@ import { PanelCloseIcon } from '../../cu/controls/settings-icons/SettingsIcons';
 import { FigmaCheckbox } from '../../../components/FigmaCheckbox';
 import { BackReverseIcon, FunnelIcon } from '@icons/FigmaIcons';
 import { GetDirectionsButtonIcon } from './NavigationIcons';
-import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
 import PoiMetadataRows from '../../cu/widgets/PoiMetadataRows';
 import {
@@ -89,7 +88,6 @@ const RestroomWidget: React.FC = () => {
         restroomPoiListLoading,
         activePoiRouteId: activeRouteId,
         movingToPoiId: movingToId,
-        restroomTrackingScreen,
         enterRestroomTrackingScreen,
         handleRestroomWidgetClose: onClose,
         handlePoiClick: onItemClick,
@@ -104,7 +102,7 @@ const RestroomWidget: React.FC = () => {
 
     const widgetOpen =
         nav.restroomWidgetOpen &&
-        !restroomTrackingScreen &&
+        !appUI.restroomStreamOverlayActive &&
         !appUI.seatArrivalCelebrationVisible &&
         !appUI.poiArrivalVisible;
     useModalAccessibility(dialogRef, { enabled: widgetOpen });
@@ -166,7 +164,6 @@ const RestroomWidget: React.FC = () => {
 
     const isMoving = !!movingToId;
 
-    const poiRouteReady = nav.routeReadyByRouteId['poi_nav'] === true;
     const poiRouteError = nav.routeErrorByRouteId['poi_nav'];
 
     const activePrimPath = useMemo(() => {
@@ -226,7 +223,6 @@ const RestroomWidget: React.FC = () => {
         dragBind: detailSheetDragBind,
     } = useSheetDismissSwipe({ onClose: dismissSheet, enabled: sheetOpen });
 
-    const showListLoadingOverlay = restroomPoiListLoading;
     const showRestroomEmpty = !restroomPoiListLoading && sortedResults.length === 0;
     const filterNoMatch =
         !restroomPoiListLoading &&
@@ -251,6 +247,7 @@ const RestroomWidget: React.FC = () => {
         document.addEventListener('mousedown', onDoc);
         return () => document.removeEventListener('mousedown', onDoc);
     }, [filterPanelOpen]);
+
 
     if (!widgetOpen) return null;
 
@@ -359,14 +356,6 @@ const RestroomWidget: React.FC = () => {
                     ) : null}
                 </div>
             </div>
-
-            {showListLoadingOverlay ? (
-                    <QuickLoadingOverlay
-                        layout="embedded"
-                        spinnerSize={140}
-                        message={t('search.toiletFinding')}
-                    />
-                ) : null}
 
                 {filterNoMatch ? (
                     <p className="cu-restroom-widget__empty">{t('search.toiletFilterNoMatch')}</p>
@@ -511,12 +500,6 @@ const RestroomWidget: React.FC = () => {
                             <button
                                 type="button"
                                 className={`cu-primary-pill-btn cu-restroom-widget__btn ${isMoving ? 'cu-restroom-widget__btn--stop' : 'cu-restroom-widget__btn--go'}`}
-                                disabled={!isMoving && restroomTrackingScreen && !poiRouteReady}
-                                title={
-                                    !isMoving && restroomTrackingScreen && !poiRouteReady
-                                        ? t('search.poiWaitForRoute')
-                                        : undefined
-                                }
                                 onClick={() => {
                                     if (isMoving) onMoveStop();
                                     else {

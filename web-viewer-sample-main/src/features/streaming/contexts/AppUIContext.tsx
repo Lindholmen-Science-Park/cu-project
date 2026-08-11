@@ -1,8 +1,12 @@
-import React, { createContext, useContext, useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { useNavigation } from './NavigationContext';
 import { useStream } from './StreamContext';
 import { useEnvironment } from './EnvironmentContext';
 import { sendMessage } from '../messaging';
+import {
+    getDirectionsLoadingSnapshot,
+    subscribeDirectionsLoading,
+} from '../components/loading/directionsLoaderVisibility';
 import type { SettingsBundleV1, SettingsBundleWorldV1 } from '../../../services/settingsBundle';
 import {
     getShareIdFromUrl,
@@ -390,12 +394,19 @@ export function AppUIProvider({ isViewer, children }: {
      * stays open while route is calculating, then collapses to overlay
      * once the route is drawable" behaviour without any static waits.
      */
+    const directionsLoaderVisible = useSyncExternalStore(
+        subscribeDirectionsLoading,
+        () => getDirectionsLoadingSnapshot().visible,
+        () => getDirectionsLoadingSnapshot().visible,
+    );
+
     const seatStreamOverlayActive =
         !isViewer &&
         stream.streamReady &&
         !!nav.activeSeatRouteId &&
         !nav.activeSeatRouteId.includes(':') &&
-        nav.routeReadyByRouteId['seat_nav'] === true;
+        nav.routeReadyByRouteId['seat_nav'] === true &&
+        !directionsLoaderVisible;
 
     /** Active route to POI — stream play/stop overlay (hidden during map-marker route preview before Start navigation, and while Kit is still calculating). */
     const restroomStreamOverlayActive =
@@ -403,14 +414,16 @@ export function AppUIProvider({ isViewer, children }: {
         stream.streamReady &&
         !!nav.activePoiRouteId &&
         !(nav.mapMarkerDirectionsPreview != null && !nav.movingToPoiId) &&
-        nav.routeReadyByRouteId['poi_nav'] === true;
+        nav.routeReadyByRouteId['poi_nav'] === true &&
+        !directionsLoaderVisible;
 
     const quietStreamOverlayActive =
         !isViewer &&
         stream.streamReady &&
         nav.quietZoneWidgetOpen &&
         !!nav.activeQuietZoneRouteId &&
-        nav.routeReadyByRouteId['quiet_zone_nav'] === true;
+        nav.routeReadyByRouteId['quiet_zone_nav'] === true &&
+        !directionsLoaderVisible;
 
     const streamNavOverlayActive = seatStreamOverlayActive || restroomStreamOverlayActive || quietStreamOverlayActive;
 

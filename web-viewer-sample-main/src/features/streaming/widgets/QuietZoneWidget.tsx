@@ -15,7 +15,6 @@ import {
     RestroomSheetCleanIcon,
     RestroomSheetFeeIcon,
 } from './RestroomIcons';
-import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
 import {
     comparePoiListResults,
@@ -68,7 +67,6 @@ const QuietZoneWidget: React.FC = () => {
         activeQuietZoneRouteId: activeRouteId,
         movingToQuietZoneId: movingToId,
         quietZoneWidgetOpen,
-        quietZoneTrackingScreen,
         enterQuietZoneTrackingScreen,
         handleQuietZoneWidgetClose: onClose,
         handleQuietZoneClick: onItemClick,
@@ -80,7 +78,7 @@ const QuietZoneWidget: React.FC = () => {
 
     const widgetOpen =
         quietZoneWidgetOpen &&
-        !quietZoneTrackingScreen &&
+        !appUI.quietStreamOverlayActive &&
         !appUI.seatArrivalCelebrationVisible &&
         !appUI.poiArrivalVisible;
     useModalAccessibility(dialogRef, { enabled: widgetOpen });
@@ -106,7 +104,6 @@ const QuietZoneWidget: React.FC = () => {
     };
 
     const isMoving = !!movingToId;
-    const quietRouteReady = nav.routeReadyByRouteId['quiet_zone_nav'] === true;
     const quietRouteError = nav.routeErrorByRouteId['quiet_zone_nav'];
 
     const activePrimPath = useMemo(() => {
@@ -166,8 +163,8 @@ const QuietZoneWidget: React.FC = () => {
         dragBind: detailSheetDragBind,
     } = useSheetDismissSwipe({ onClose: dismissSheet, enabled: sheetOpen });
 
-    const showListLoadingOverlay = quietZonePoiListLoading;
     const showQuietEmpty = !quietZonePoiListLoading && sortedResults.length === 0;
+
 
     if (!widgetOpen) return null;
 
@@ -191,14 +188,6 @@ const QuietZoneWidget: React.FC = () => {
             ) : null}
 
             <div className="cu-quiet-widget__scroll">
-                {showListLoadingOverlay ? (
-                    <QuickLoadingOverlay
-                        layout="embedded"
-                        spinnerSize={140}
-                        message={t('search.quietFinding')}
-                    />
-                ) : null}
-
                 {showQuietEmpty ? (
                     <p className="cu-quiet-widget__empty">{t('search.quietEmpty')}</p>
                 ) : (
@@ -339,12 +328,6 @@ const QuietZoneWidget: React.FC = () => {
                             <button
                                 type="button"
                                 className={`cu-primary-pill-btn cu-quiet-widget__btn ${isMoving ? 'cu-quiet-widget__btn--stop' : 'cu-quiet-widget__btn--go'}`}
-                                disabled={!isMoving && quietZoneTrackingScreen && !quietRouteReady}
-                                title={
-                                    !isMoving && quietZoneTrackingScreen && !quietRouteReady
-                                        ? t('search.poiWaitForRoute')
-                                        : undefined
-                                }
                                 onClick={() => {
                                     if (isMoving) onMoveStop();
                                     else {

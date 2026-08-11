@@ -1,6 +1,6 @@
 import React, { useEffect, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import QuickLoadingOverlay from '../../components/loading/QuickLoadingOverlay';
+import { QuickLoadingOverlay } from '../../components/loading';
 import { useEnvironment, useStream } from '../../contexts';
 import {
     endBirdEyePinPlacing,
@@ -29,9 +29,9 @@ const BirdEyePinPlacingOverlay: React.FC = () => {
         }
     }, [stream.streamReady]);
 
-    if (!placing || env.currentCamera !== 'bird_eye') return null;
+    const active = placing && env.currentCamera === 'bird_eye';
 
-    return <QuickLoadingOverlay message={t('mapMarkers.placingPin')} />;
+    return <QuickLoadingOverlay active={active} message={t('mapMarkers.placingPin')} />;
 };
 
 export default BirdEyePinPlacingOverlay;

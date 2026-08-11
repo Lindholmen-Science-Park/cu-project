@@ -27,6 +27,7 @@ export interface EventStateSetters {
     clearRouteError: (routeId: string) => void;
     setExitsResults: React.Dispatch<React.SetStateAction<ExitResult[]>>;
     setActiveSeatRouteId: React.Dispatch<React.SetStateAction<string | null>>;
+    setSeatRouteCalculating: React.Dispatch<React.SetStateAction<boolean>>;
     setMovingToSeatId: React.Dispatch<React.SetStateAction<string | null>>;
     lastSeatPositionRef: React.MutableRefObject<number[] | null>;
     closeSeatPanel: () => void;

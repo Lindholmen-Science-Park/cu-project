@@ -1,44 +1,64 @@
-import React from 'react';
-import LoadingSpinner from './LoadingSpinner';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import LoadingBrandCenter from './LoadingBrandCenter';
 import LoadingFooter from './LoadingFooter';
+import { useLoadingProgressCreep } from './useLoadingProgressCreep';
+import { useLoaderSession } from './useLoaderSession';
 import './QuickLoadingOverlay.css';
 
 export interface QuickLoadingOverlayProps {
-    /** Centered label rendered under the spinner. Optional. */
+    /** When false, progress completes to 100% briefly before the overlay hides. */
+    active?: boolean;
+    /** Centered label rendered under the logo. Optional. */
     message?: string;
     /** When true, the overlay can be dismissed by clicking through (no scrim). */
     nonBlocking?: boolean;
     /**
-     * `fullscreen` — fixed overlay over the viewport (default).
-     * `embedded` — `position: absolute` fill; parent must be `position: relative` (or other positioning).
+     * When true, portals to `document.body` and raises z-index above CU search panels.
      */
-    layout?: 'fullscreen' | 'embedded';
-    /** Passed to `LoadingSpinner` (default 180). */
-    spinnerSize?: number;
+    stackAbovePanels?: boolean;
+    /** Explicit 0–100 progress; when omitted, creeps while active. */
+    progress?: number;
+    /** When false, progress stays at `progress` / start without creeping. Default true. */
+    animateProgress?: boolean;
+    /** Fired when the overlay is shown or fully dismissed (after completion hold). */
+    onVisibleChange?: (visible: boolean) => void;
 }
 
 /**
- * Translucent in-context loading indicator — Navy Purple scrim at 60% opacity,
- * centered brand spinner + optional label, and the same EU funding footer as
- * `LoadingScreen` (Citiverses + EU co-funded lockup + disclaimer). Fullscreen
- * layout keeps the 60% Navy Purple scrim over the stream; `layout="embedded"`
- * uses a lighter veil + blur so in-panel loaders do not read as a solid gray slab.
-
- *
- * Use `layout="embedded"` inside a positioned panel (e.g. `position: relative`
- * scroll region) so the scrim covers only that region instead of the full viewport.
+ * Translucent in-session loader — Navy Purple scrim at 60% opacity, brand logo,
+ * optional label + progress bar, and the EU funding footer.
  */
 const QuickLoadingOverlay: React.FC<QuickLoadingOverlayProps> = ({
+    active = true,
     message,
     nonBlocking = false,
-    layout = 'fullscreen',
-    spinnerSize = 180,
+    stackAbovePanels = false,
+    progress: progressProp,
+    animateProgress = true,
+    onVisibleChange,
 }) => {
-    const cls =
-        layout === 'embedded'
-            ? 'quick-loading-overlay quick-loading-overlay--embedded'
-            : 'quick-loading-overlay';
-    return (
+    const creep = useLoadingProgressCreep(
+        active && animateProgress && progressProp === undefined,
+        { start: 6, cap: 72, durationMs: 28000 },
+    );
+    const targetProgress = progressProp ?? creep;
+    const { visible, progress, completing } = useLoaderSession(active, targetProgress);
+
+    useEffect(() => {
+        onVisibleChange?.(visible);
+    }, [visible, onVisibleChange]);
+
+    const cls = [
+        'quick-loading-overlay',
+        stackAbovePanels ? 'quick-loading-overlay--above-panels' : '',
+    ]
+        .filter(Boolean)
+        .join(' ');
+
+    if (!visible) return null;
+
+    const overlay = (
         <div
             className={cls}
             role="status"
@@ -47,12 +67,21 @@ const QuickLoadingOverlay: React.FC<QuickLoadingOverlayProps> = ({
             style={nonBlocking ? { pointerEvents: 'none' } : undefined}
         >
             <div className="quick-loading-overlay__main">
-                <LoadingSpinner size={spinnerSize} label={message} />
-                {message && <div className="quick-loading-overlay__label">{message}</div>}
+                <LoadingBrandCenter
+                    message={message}
+                    progress={progress}
+                    progressSnap={completing}
+                />
             </div>
             <LoadingFooter />
         </div>
     );
+
+    if (stackAbovePanels && typeof document !== 'undefined') {
+        return createPortal(overlay, document.body);
+    }
+
+    return overlay;
 };
 
 export default QuickLoadingOverlay;

@@ -1,5 +1,5 @@
 import React from 'react';
-import LoadingSpinner from './LoadingSpinner';
+import LoadingBrandCenter from './LoadingBrandCenter';
 import LoadingFooter from './LoadingFooter';
 import decorativeArcs from '@icons/loading/decorativeArcs.svg';
 import './LoadingScreen.css';
@@ -18,11 +18,15 @@ export interface LoadingScreenProps {
     blocking?: boolean;
     /** Optional id for aria-labelledby relationships. */
     titleId?: string;
+    /** 0–100 determinate bar fill. */
+    progress?: number;
+    /** When true, bar snaps quickly to the target (completion beat). */
+    progressSnap?: boolean;
 }
 
 /**
  * Full-viewport brand loading screen — Dark Purple background with the lemon
- * decorative arcs, a centered animated spinner, an optional message, and the
+ * decorative arcs, a centered animated logo, an optional message, and the
  * EU credits/disclaimer footer. Used for app boot, scene loading, and as the
  * "solid" frame between view-transition fade-out and fade-in.
  */
@@ -34,6 +38,8 @@ const LoadingScreen: React.FC<LoadingScreenProps> = ({
     fadeMs = 250,
     blocking = true,
     titleId,
+    progress,
+    progressSnap,
 }) => {
     const style: React.CSSProperties = {
         opacity: visible ? 1 : 0,
@@ -58,12 +64,7 @@ const LoadingScreen: React.FC<LoadingScreenProps> = ({
                 draggable={false}
             />
             <div className="loading-screen__center">
-                <LoadingSpinner size={180} label={message} />
-                {message && (
-                    <div id={titleId} className="loading-screen__label">
-                        {message}
-                    </div>
-                )}
+                <LoadingBrandCenter message={message} titleId={titleId} progress={progress} progressSnap={progressSnap} />
                 {actionLabel && onAction && (
                     <button
                         type="button"

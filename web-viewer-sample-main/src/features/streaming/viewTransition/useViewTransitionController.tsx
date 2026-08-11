@@ -4,6 +4,7 @@ import {
     VIEW_TRANSITION_FADE_IN_MS,
     VIEW_TRANSITION_FADE_OUT_MS,
 } from './constants';
+import { LOADER_COMPLETE_HOLD_MS } from '../components/loading/useLoaderSession';
 import { subscribeViewTransitionKitReady } from './viewTransitionChannel';
 import type { BeginViewTransitionOptions } from './types';
 import type { ViewTransitionPhase } from './ViewTransitionOverlay';
@@ -34,7 +35,7 @@ export function useViewTransitionController(
     useEffect(() => {
         return subscribeViewTransitionKitReady(() => {
             setPhase((p) => {
-                if (p === 'solid') return 'fadeIn';
+                if (p === 'solid' || p === 'complete') return 'complete';
                 if (p === 'fadeOut') {
                     kitReadyPendingRef.current = true;
                 }
@@ -43,7 +44,16 @@ export function useViewTransitionController(
         });
     }, []);
 
-    /** If opacity transitionend is skipped (browser / layer quirks), phase can stay 'fadeIn' forever and block new transitions. */
+    /** If opacity transitionend is skipped (browser / layer quirks), advance anyway. */
+    useEffect(() => {
+        if (phase !== 'fadeOut') return;
+        const ms = fadeOutMs + 200;
+        const id = window.setTimeout(() => {
+            setPhase((p) => (p === 'fadeOut' ? 'solid' : p));
+        }, ms);
+        return () => window.clearTimeout(id);
+    }, [phase, fadeOutMs]);
+
     useEffect(() => {
         if (phase !== 'fadeIn') return;
         const ms = fadeInMs + 200;
@@ -54,6 +64,14 @@ export function useViewTransitionController(
     }, [phase, fadeInMs]);
 
     useEffect(() => {
+        if (phase !== 'complete') return;
+        const id = window.setTimeout(() => {
+            setPhase((p) => (p === 'complete' ? 'fadeIn' : p));
+        }, LOADER_COMPLETE_HOLD_MS);
+        return () => window.clearTimeout(id);
+    }, [phase]);
+
+    useEffect(() => {
         if (phase !== 'solid') return;
         const cb = onFadeOutCompleteRef.current;
         if (cb) {
@@ -62,7 +80,7 @@ export function useViewTransitionController(
         }
         if (!kitReadyPendingRef.current) return;
         kitReadyPendingRef.current = false;
-        setPhase('fadeIn');
+        setPhase('complete');
     }, [phase]);
 
     const handleOpacityTransitionEnd = useCallback((e: React.TransitionEvent<HTMLDivElement>) => {
