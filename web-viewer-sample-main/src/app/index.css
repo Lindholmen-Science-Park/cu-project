@@ -214,7 +214,8 @@ button:is(
     .cu-view-toggle-btn,
     .cu-figma-action-btn,
     .cu-restroom-card,
-    .cu-quiet-card
+    .cu-quiet-card,
+    .icon-bubble-btn--rich-media
 ):focus-visible {
     outline: none;
     outline-offset: 0;

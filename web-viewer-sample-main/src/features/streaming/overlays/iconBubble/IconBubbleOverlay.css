@@ -116,10 +116,10 @@
   padding: 6px 16px 6px 6px;
   gap: 8px;
   justify-content: flex-start;
-  background: #dcff7d;
-  border: 1px solid rgba(33, 23, 64, 0.3);
+  background: var(--Lemon, #dcff7d);
+  border: 1px solid #2117404d;
   border-radius: 100px;
-  box-shadow: 0 4px 4px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 4px #00000040;
 }
 
 .icon-bubble-btn--rich-media .icon-bubble-text {
@@ -136,21 +136,30 @@
 
 @media (hover: hover) and (pointer: fine) {
   .icon-bubble-btn--rich-media:hover {
-    background: #f6f6f6;
-    box-shadow: 0 4px 4px rgba(0, 0, 0, 0.25);
+    background: var(--Off-white, #f6f6f6);
+    border: 1px solid #2117404d;
+    box-shadow: 0 4px 4px #00000040;
     transform: none;
   }
 }
 
 .icon-bubble-btn--rich-media:active {
   transform: scale(0.98);
-  box-shadow: 0 4px 4px rgba(0, 0, 0, 0.25);
+  border: 1px solid #2117404d;
+  box-shadow: 0 4px 4px #00000040;
 }
 
 .icon-bubble-btn--rich-media:focus-visible {
   outline: none;
-  border: 2px solid #9c7ffd;
-  background: #dcff7d;
+  background: var(--Lemon, #dcff7d);
+  border: 2px solid var(--Lilac-purple, #9c7ffd);
+  box-shadow: 0 4px 4px #00000040;
+}
+
+.icon-bubble-btn--rich-media:focus-visible:hover {
+  background: var(--Off-white, #f6f6f6);
+  border: 2px solid var(--Lilac-purple, #9c7ffd);
+  box-shadow: 0 4px 4px #00000040;
 }
 
 /* Icon circle — 32×32 purple disc, 20×20 glyph (map-marker avatars) */
