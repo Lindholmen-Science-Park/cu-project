@@ -3,6 +3,8 @@
  * Design ref: Figma 2026 APRIL DEMO — node 5706-9094
  */
 
+@import '../../../cu/controls/CuOutlinedPillButton.css';
+
 /* Fixed to bottom edge, full width */
 /* Above cu-controls-menu-frost (10051) so “Find my seat” sheet stacks on top while search stays open behind */
 .cu-seat-panel__dock {
@@ -974,5 +976,3 @@
     cursor: not-allowed;
     pointer-events: none;
 }
-
-@import '../../../cu/controls/CuOutlinedPillButton.css';

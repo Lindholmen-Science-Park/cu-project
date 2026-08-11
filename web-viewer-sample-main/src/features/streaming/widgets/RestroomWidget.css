@@ -1,4 +1,5 @@
 @import '../../cu/controls/CuPanelH1Title.css';
+@import '../../cu/controls/CuOutlinedPillButton.css';
 @import './GetDirectionsButton.css';
 
 /* Find closest toilets — Figma-style full-screen panel */
@@ -799,5 +800,3 @@ img.cu-restroom-widget__filter-type-icon {
 .cu-poi-sheet-host .cu-restroom-widget__sheet-backdrop {
     pointer-events: auto;
 }
-
-@import '../../cu/controls/CuOutlinedPillButton.css';
