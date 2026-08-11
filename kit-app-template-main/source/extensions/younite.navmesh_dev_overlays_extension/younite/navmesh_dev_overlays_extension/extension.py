@@ -32,7 +32,7 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
 
         self._diff_service = AccessibilityDiffService(mode_cache)
         self._navmesh_overlay = ActiveNavMeshOverlayService(mode_cache)
-        self._edge_guardian = NavMeshEdgeGuardianService(mode_cache)
+        self._edge_guardian = NavMeshEdgeGuardianService()
 
         try:
             register_outbound_events(
@@ -103,7 +103,6 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
                 try:
                     payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                     vis = bool(payload.get("visible", False))
-                    print(f"[navmesh_dev_overlays] navmeshEdgeGuardianShow visible={vis}")
                     self._edge_guardian.set_feature_enabled(vis)
                 except Exception as exc:
                     print(f"[navmesh_dev_overlays] navmeshEdgeGuardianShow failed: {exc}")

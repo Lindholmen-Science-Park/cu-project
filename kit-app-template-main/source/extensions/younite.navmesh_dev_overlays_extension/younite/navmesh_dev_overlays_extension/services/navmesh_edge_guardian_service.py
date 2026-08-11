@@ -1,9 +1,3 @@
-"""
-Dev-only VR-style edge guardian: a small local BasisCurves grid patch on the
-nearest face of the NavMesh bake volume AABB when the player is within ~2.5 m.
-
-Never builds a full stadium shell — one pooled curves prim, ≤16 segments.
-"""
 from __future__ import annotations
 
 import math
@@ -11,7 +5,7 @@ import time
 from typing import List, Optional, Tuple
 
 _PAYLOAD_ORCH_SOURCE = "younite.navmesh_dev_overlays"
-_NAV_VOLUME_PATH = "/World/NavMeshVolume"
+_WORLD_PATH = "/World"
 _PLAYER_PATH = "/World/PlayerCharacter"
 
 _ROOT = "/World/NavMeshEdgeGuardian"
@@ -27,6 +21,7 @@ _INSET_CM = 6.0
 _WAVE_AMP_CM = 14.0
 _WAVE_FREQ = 0.012
 _UPDATE_INTERVAL_S = 0.1
+_HEADROOM_CM = 400.0
 
 _DIFFUSE = (0.25, 0.85, 1.0)
 _EMISSIVE_MUL = 0.55
@@ -35,18 +30,15 @@ Bounds = Tuple[Tuple[float, float, float], Tuple[float, float, float]]
 
 
 class NavMeshEdgeGuardianService:
-    """Proximity-gated local grid patch on the NavMesh volume AABB."""
-
-    def __init__(self, mode_cache=None) -> None:
-        self._mode_cache = mode_cache
+    def __init__(self) -> None:
         self._feature_enabled = False
         self._patch_visible = False
         self._bounds: Optional[Bounds] = None
-        self._bounds_source: str = ""
+        self._need_bounds = False
         self._usd_ready = False
         self._accum = 0.0
         self._phase = 0.0
-        self._status_log_accum = 0.0
+        self._volume_bounds_cache: Optional[Tuple[int, Bounds]] = None
 
     def is_feature_enabled(self) -> bool:
         return self._feature_enabled
@@ -56,24 +48,14 @@ class NavMeshEdgeGuardianService:
         self._feature_enabled = en
         self._patch_visible = False
         self._accum = 0.0
-        self._status_log_accum = 0.0
         if not en:
-            print("[NAVMESH_GUARDIAN] disabled")
+            self._need_bounds = False
+            self._bounds = None
             self._clear_feature_state()
         else:
-            self._bounds, self._bounds_source = self._resolve_bounds()
-            if self._bounds is None:
-                print("[NAVMESH_GUARDIAN] walkable bounds unavailable — guardian disabled")
-                self._feature_enabled = False
-                en = False
-            else:
-                mn, mx = self._bounds
-                print(
-                    f"[NAVMESH_GUARDIAN] enabled — {self._bounds_source} AABB "
-                    f"min=({mn[0]:.0f},{mn[1]:.0f},{mn[2]:.0f}) "
-                    f"max=({mx[0]:.0f},{mx[1]:.0f},{mx[2]:.0f}) "
-                    f"proximity={_PROXIMITY_CM:.0f}cm"
-                )
+            self._bounds = None
+            self._need_bounds = True
+
         try:
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
@@ -100,57 +82,55 @@ class NavMeshEdgeGuardianService:
         self._accum = 0.0
         self._phase = time.time()
 
+        if self._need_bounds:
+            self._need_bounds = False
+            self._bounds = self._resolve_bounds()
+            if self._bounds is None:
+                self._feature_enabled = False
+                try:
+                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+                    dispatch_to_events2("navmeshEdgeGuardianStatus", {"visible": False})
+                except Exception:
+                    pass
+                return
+
         player = self._resolve_player_position()
         if player is None or self._bounds is None:
             self._set_patch_visible(False)
-            self._log_status_throttled("no player pose" if player is None else "no bounds")
             return
 
         mn, mx = self._bounds
         px, py, pz = player
         if not self._inside_aabb(px, py, pz, mn, mx):
             self._set_patch_visible(False)
-            self._log_status_throttled(
-                f"outside {self._bounds_source} bounds at ({px:.0f},{py:.0f},{pz:.0f}) "
-                f"[min=({mn[0]:.0f},{mn[1]:.0f},{mn[2]:.0f}) "
-                f"max=({mx[0]:.0f},{mx[1]:.0f},{mx[2]:.0f})]"
-            )
             return
 
-        dist, face_idx = self._nearest_face_distance(px, py, pz, mn, mx)
-        if dist > _PROXIMITY_CM:
+        near_faces = self._near_face_indices(px, py, pz, mn, mx)
+        if not near_faces:
             self._set_patch_visible(False)
-            self._log_status_throttled(
-                f"inside volume, {dist:.0f}cm from face {face_idx} (need ≤{_PROXIMITY_CM:.0f}cm)"
-            )
             return
 
-        points, counts = self._build_patch_points(px, py, pz, mn, mx, face_idx, self._phase)
+        points: List = []
+        counts: List[int] = []
+        for face_idx in near_faces:
+            face_pts, face_counts = self._build_patch_points(
+                px, py, pz, mn, mx, face_idx, self._phase
+            )
+            points.extend(face_pts)
+            counts.extend(face_counts)
+
         if not points:
             self._set_patch_visible(False)
-            self._log_status_throttled(f"near face {face_idx} but patch empty")
             return
 
         if not self._ensure_usd_shell():
             return
 
         self._write_curves(points, counts)
-        if self._set_patch_visible(True):
-            print(
-                f"[NAVMESH_GUARDIAN] patch visible on face {face_idx}, "
-                f"dist={dist:.0f}cm, segments={len(counts)}"
-            )
-
-    def _log_status_throttled(self, message: str, *, force: bool = False) -> None:
-        self._status_log_accum += _UPDATE_INTERVAL_S
-        if not force and self._status_log_accum < 2.0:
-            return
-        self._status_log_accum = 0.0
-        print(f"[NAVMESH_GUARDIAN] {message}")
+        self._set_patch_visible(True)
 
     def _clear_feature_state(self) -> None:
-        self._bounds = None
-        self._bounds_source = ""
         self._usd_ready = False
         self._strip_usd()
         try:
@@ -160,10 +140,10 @@ class NavMeshEdgeGuardianService:
         except Exception:
             pass
 
-    def _set_patch_visible(self, visible: bool) -> bool:
+    def _set_patch_visible(self, visible: bool) -> None:
         vis = bool(visible)
         if vis == self._patch_visible:
-            return False
+            return
         self._patch_visible = vis
         try:
             from younite.payload_orchestrator_core_extension import show_hide, hide, Priority
@@ -174,7 +154,6 @@ class NavMeshEdgeGuardianService:
                 hide(_ROOT, Priority.LOW, source=_PAYLOAD_ORCH_SOURCE)
         except Exception:
             pass
-        return True
 
     def _strip_usd(self) -> None:
         try:
@@ -196,69 +175,73 @@ class NavMeshEdgeGuardianService:
         except Exception:
             pass
 
-    def _resolve_bounds(self) -> Tuple[Optional[Bounds], str]:
-        bounds = self._bounds_from_navmesh()
-        if bounds is not None:
-            return bounds, "baked NavMesh"
-        bounds = self._bounds_from_nav_volume_prim()
-        if bounds is not None:
-            return bounds, "NavMeshVolume"
-        return None, ""
-
-    def _bounds_from_navmesh(self) -> Optional[Bounds]:
-        cache = self._mode_cache
-        if cache is None or not cache.is_ready():
-            return None
-        nav = cache.get_active_navmesh()
-        if nav is None:
-            return None
-
-        from .navmesh_draw_helpers import xyz_from_draw_point
-
-        min_x = min_y = min_z = float("inf")
-        max_x = max_y = max_z = float("-inf")
-        got = False
-        try:
-            n_areas = int(nav.get_area_count())
-        except Exception:
-            return None
-
-        for ai in range(n_areas):
-            try:
-                raw = nav.get_draw_triangles(ai)
-            except Exception:
-                continue
-            ptl = list(raw) if raw is not None else []
-            for pt in ptl:
-                x, y, z = xyz_from_draw_point(pt)
-                min_x = min(min_x, x)
-                min_y = min(min_y, y)
-                min_z = min(min_z, z)
-                max_x = max(max_x, x)
-                max_y = max(max_y, y)
-                max_z = max(max_z, z)
-                got = True
-
-        if not got:
-            return None
-        # Player capsule sits above the mesh — allow headroom inside the box.
-        max_y += 400.0
-        return ((min_x, min_y, min_z), (max_x, max_y, max_z))
-
-    def _bounds_from_nav_volume_prim(self) -> Optional[Bounds]:
-        """Manual extent × world xform — ComputeWorldBound is unreliable on NavMeshVolume."""
+    def _resolve_bounds(self) -> Optional[Bounds]:
         try:
             import omni.usd
-            from pxr import Gf, Usd, UsdGeom
         except Exception:
             return None
         ctx = omni.usd.get_context()
         stage = ctx.get_stage() if ctx else None
         if not stage:
             return None
-        prim = stage.GetPrimAtPath(_NAV_VOLUME_PATH)
-        if not prim or not prim.IsValid():
-            print(f"[NAVMESH_GUARDIAN] prim missing: {_NAV_VOLUME_PATH}")
+
+        stage_id = id(stage)
+        if self._volume_bounds_cache is not None:
+            cached_id, cached_bounds = self._volume_bounds_cache
+            if cached_id == stage_id:
+                return cached_bounds
+
+        bounds = self._bounds_from_include_volumes(stage)
+        if bounds is not None:
+            self._volume_bounds_cache = (stage_id, bounds)
+        return bounds
+
+    def _bounds_from_include_volumes(self, stage) -> Optional[Bounds]:
+        try:
+            from pxr import Gf, UsdGeom
+        except Exception:
+            return None
+
+        world = stage.GetPrimAtPath(_WORLD_PATH)
+        if not world or not world.IsValid():
+            return None
+
+        min_x = min_y = min_z = float("inf")
+        max_x = max_y = max_z = float("-inf")
+        got = False
+
+        for prim in world.GetChildren():
+            if prim.GetTypeName() != "NavMeshVolume":
+                continue
+            vol_type = "Include"
+            attr = prim.GetAttribute("nav:volume:type")
+            if attr and attr.IsValid():
+                val = attr.Get()
+                if val:
+                    vol_type = str(val)
+            if vol_type != "Include":
+                continue
+
+            box = self._world_aabb_from_volume_prim(prim)
+            if box is None:
+                continue
+            mn, mx = box
+            min_x = min(min_x, mn[0])
+            min_y = min(min_y, mn[1])
+            min_z = min(min_z, mn[2])
+            max_x = max(max_x, mx[0])
+            max_y = max(max_y, mx[1])
+            max_z = max(max_z, mx[2])
+            got = True
+
+        if not got:
+            return None
+        return ((min_x, min_y, min_z), (max_x, max_y, max_z))
+
+    def _world_aabb_from_volume_prim(self, prim) -> Optional[Bounds]:
+        try:
+            from pxr import Gf, Usd, UsdGeom
+        except Exception:
             return None
 
         extent = None
@@ -273,7 +256,6 @@ class NavMeshEdgeGuardianService:
             if attr and attr.IsValid():
                 extent = attr.Get()
         if not extent or len(extent) < 2:
-            print("[NAVMESH_GUARDIAN] NavMeshVolume has no extent attribute")
             return None
 
         xf = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
@@ -298,7 +280,7 @@ class NavMeshEdgeGuardianService:
             max_x = max(max_x, float(w[0]))
             max_y = max(max_y, float(w[1]))
             max_z = max(max_z, float(w[2]))
-        max_y += 400.0
+        max_y += _HEADROOM_CM
         return ((min_x, min_y, min_z), (max_x, max_y, max_z))
 
     def _resolve_player_position(self) -> Optional[Tuple[float, float, float]]:
@@ -328,9 +310,9 @@ class NavMeshEdgeGuardianService:
         return mn[0] <= px <= mx[0] and mn[1] <= py <= mx[1] and mn[2] <= pz <= mx[2]
 
     @staticmethod
-    def _nearest_face_distance(
+    def _near_face_indices(
         px: float, py: float, pz: float, mn: Bounds[0], mx: Bounds[1]
-    ) -> Tuple[float, int]:
+    ) -> List[int]:
         dists = [
             px - mn[0],
             mx[0] - px,
@@ -339,8 +321,7 @@ class NavMeshEdgeGuardianService:
             pz - mn[2],
             mx[2] - pz,
         ]
-        idx = min(range(6), key=lambda i: dists[i])
-        return float(dists[idx]), idx
+        return [i for i, d in enumerate(dists) if d <= _PROXIMITY_CM]
 
     @staticmethod
     def _face_point(
@@ -412,7 +393,6 @@ class NavMeshEdgeGuardianService:
         points: List[Gf.Vec3f] = []
         counts: List[int] = []
 
-        # Vertical lines (constant u, vary v).
         for u in u_vals:
             p0 = self._face_point(face_idx, u, v_vals[0], mn, mx)
             p1 = self._face_point(face_idx, u, v_vals[-1], mn, mx)
@@ -420,7 +400,6 @@ class NavMeshEdgeGuardianService:
             points.append(Gf.Vec3f(*p1))
             counts.append(2)
 
-        # Horizontal lines (constant v, vary u) with mild sine ripple along v.
         for v in v_vals:
             u_start = u_vals[0]
             u_end = u_vals[-1]
@@ -452,7 +431,6 @@ class NavMeshEdgeGuardianService:
         w0: float,
         w1: float,
     ) -> Tuple[Tuple[float, float, float], Tuple[float, float, float]]:
-        # Ripple along the face vertical axis (v).
         if face_idx in (0, 1):
             return (p0[0], p0[1] + w0, p0[2]), (p1[0], p1[1] + w1, p1[2])
         if face_idx in (2, 3):
@@ -508,8 +486,7 @@ class NavMeshEdgeGuardianService:
                     pass
             self._usd_ready = True
             return True
-        except Exception as exc:
-            print(f"[NAVMESH_GUARDIAN] USD shell failed: {exc}")
+        except Exception:
             return False
 
     def _write_curves(self, points: List, counts: List[int]) -> None:
@@ -535,5 +512,5 @@ class NavMeshEdgeGuardianService:
                 n_pts = len(points)
                 widths = Vt.FloatArray([_CURVE_WIDTH] * max(1, n_pts))
                 curves.GetWidthsAttr().Set(widths)
-        except Exception as exc:
-            print(f"[NAVMESH_GUARDIAN] curve update failed: {exc}")
+        except Exception:
+            pass
