@@ -96,7 +96,7 @@ Optional `contentPackId` in a JSON file is legacy validation only; omit it when 
 | **`content/manifests/manifest-row.examples.json`** | Human copy-paste templates aligned with `horseshow.json` |
 | **`interactions/kind_defaults.json`** | Engine-owned icons, `mediaType`, default trigger (not per CMS row) |
 
-**Add a new item:** copy an example → set `id`, `placement`, `presentation.strings`, `media` → append to pack `data[]`. **Copy transform JSON** → paste as row `placement` (`crs`, `coordinates`, `axisOrder`, `rotationEulerDeg`).
+**Add a new item:** copy an example → set `id`, `placement`, `presentation.strings`, `media` → append to pack `data[]`. **Copy transform JSON** (USD Edit → Markers) → paste into row `placement`: default copy is **`mode: "transform"`** with `position`, `rotationEulerDeg`, `offset`; optional top-level **`geo`** block for CRS rows (`crs`, `coordinates`, `axisOrder`) — see `usd-editing.mdc` § Copy transform JSON.
 
 ---
 

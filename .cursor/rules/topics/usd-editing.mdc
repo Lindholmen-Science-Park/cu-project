@@ -127,6 +127,8 @@ Markers are empty `UsdGeom.Xform` prims used as location/reference points (spawn
 
 It also includes **NPC avatar anchors** (`/World/Saga`, `/World/Oliv`, …) listed in `interactions/engine.json` (`npcConfig.avatarAsset`). Those prims gain payload + Collider children at runtime (like iconGroups) and are skipped by the plain leaf scan even though their authored `xformOp:translate` / `xformOp:rotateXYZ` on `avatars_layer.usda` are the editable anchor pose. With **Show Markers** on, avatar meshes are hidden via the Payload Orchestrator so the green dot + direction arrow stay visible.
 
+**Rich media anchors** (`spatial_sound_*`, `video_360_*`, videobook `ipad`) follow the same iconGroup path: patterns live in `marker_service/constants.py` (`RICH_MEDIA_ANCHOR_PATTERNS`) because CMS manifests replaced the old engine `iconGroup` templates. Runtime icon payloads (headphones, VR headset, iPad mesh) are hidden the same way as coins while dots are visible.
+
 **Direction arrow convention:** spawn/leaf markers use USD default **−Z** as forward. Avatar anchors use **anchor +Z** — the scene xform rotation you author in `avatars_layer.usda`. For standard Saga-style wrappers the runtime mesh faces that same axis (skel **−Y** = anchor **+Z**).
 
 It also scans **leaf Xforms under `/World/NavShortcuts`** (elevator floor points from `nav_shortcuts_layer.usda`, e.g. `/World/NavShortcuts/elevator_1/floor_0`). Those are nested two levels below `/World`, so the top-level scan alone would skip them. World translation for dots/selection uses `ComputeLocalToWorldTransform` (same rule as `shortcut_router.usd_scan`); nudges still write `xformOp:translate` on the floor prim with **Edit original layer** targeting `nav_shortcuts_layer.usda`.
@@ -169,10 +171,10 @@ Avatar anchors were migrated from `orient` to `rotateXYZ` (see `interactions-ava
 #### Copy transform JSON (clipboard)
 When a marker is selected and **Show Markers** is on, **Copy transform JSON** asks Kit for a JSON string the browser copies to the system clipboard.
 
-1. **Default (checkbox off)** — flat CMS **`placement`**: `crs`, `coordinates`, `axisOrder`, optional `rotationEulerDeg`. Marker copy: EPSG:5845 with 3 values (east, north, RH2000 height). No `mode`, no nested `geo`, no OV coords.
-2. **Include full diagnostic (checkbox on)** — OV transform + USD matrix bundle. Debug only.
+1. **Default (checkbox off)** — CMS **`placement`** for manifest **`mode: "transform"`**: `mode`, `position` (OV `xformOp:translate`), `rotationEulerDeg`, `offset`. When geo resolves, a sibling **`geo`** object adds `crs` + `coordinates` + `axisOrder` (EPSG:5845) for CRS-based manifest rows — paste either block into manifest `placement`, not both at once.
+2. **Include full diagnostic (checkbox on)** — nested bundle: `placement`, `geo`, `essential`, `full` (OV matrix, quaternions, panel vs world Euler). Debug only.
 3. **Web state** — `markerCopyIncludeFullDiagnostic` in `useControlHandlers` (default `false`); reset to `false` when exiting USD edit mode.
-4. **Kit details** — `MarkerService.get_selected_marker_world_transform_json()` delegates to `placement_helpers.build_placement_clipboard_json()`. Geo resolution via `crs_coordinate_service.world_xyz_to_geo_clipboard()`. World Euler uses `ExtractRotationMatrix` → quaternion (Shepperd/trace) → `Gf.Rotation(Quatd).Decompose` for X,Y,Z. Near-zero floats normalized via `jf()` for clean JSON. `clipKind`: `geo` (default) or `full`.
+4. **Kit details** — `MarkerService.get_selected_marker_world_transform_json()` delegates to `placement_helpers.build_placement_clipboard_json()`. Geo resolution via `crs_coordinate_service.world_xyz_to_geo_clipboard()`. World Euler uses `ExtractRotationMatrix` → quaternion (Shepperd/trace) → `Gf.Rotation(Quatd).Decompose` for X,Y,Z. Near-zero floats normalized via `jf()` for clean JSON. `clipKind`: `transform` (default) or `full`.
 
 #### Tab-switch cleanup
 Switching away from Markers sends `usdEdit.exitMarkerMode` → `MarkerService.exit_mode()` removes dots, clears selection and armed state.
@@ -214,7 +216,7 @@ Mutually exclusive with USD Edit mode (opening one closes the other).
 
 | Function | Purpose |
 |---|---|
-| `build_placement_clipboard_json(prim, …)` | CMS `placement` (geo) or full diagnostic bundle |
+| `build_placement_clipboard_json(prim, …)` | CMS transform placement (+ optional geo sibling) or full diagnostic bundle |
 | `read_cms_placement_from_prim(prim)` | `placement` block from local xform ops. Reads rotation from `xformOp:rotateXYZ`, `xformOp:orient` (quaternion → Euler XYZ via `euler_xyz_deg_from_quat`), or single-axis `rotateX/Y/Z`, so quaternion-authored prims (Composer-placed) keep their `rotationEulerDeg` instead of dropping to zero. `:spin` ops ignored. |
 | `read_local_xform_ops(prim)` | Panel `{x,y,z,rotX,rotY,rotZ}` from composed ops |
 | `show_facing_direction_line(stage, path, prim)` | Yellow arrow on session layer |
@@ -249,7 +251,7 @@ Used by both `MarkerService` (persistent markers) and `CopyLocationCoordinatesSe
 | `usdEditMarkerList` | `{ markers: [...], visible }` | After show/hide markers |
 | `usdEditMarkerSelected` | `{ primPath, primName, x, y, z, rotX, rotY, rotZ, layerIdentifier, layerDisplayName }` | Marker selected or nudged |
 | `usdEditMarkerRemoved` | `{ primPath, primName, layerDisplayName }` | Marker deleted from its layer |
-| `usdEditMarkerWorldTransform` | `{ clipboardJson, clipKind }` or `{ error }` | After `usdEdit.copyMarkerWorldTransform`; web copies `clipboardJson` to clipboard. `clipKind` is `geo` or `full` (toast only). |
+| `usdEditMarkerWorldTransform` | `{ clipboardJson, clipKind }` or `{ error }` | After `usdEdit.copyMarkerWorldTransform`; web copies `clipboardJson` to clipboard. `clipKind` is `transform` or `full` (toast only). |
 
 ## Messages (web → Kit)
 
@@ -265,7 +267,7 @@ Used by both `MarkerService` (persistent markers) and `CopyLocationCoordinatesSe
 | `usdEdit.showMarkers` | `{ visible }` | Toggle marker dot visualization |
 | `usdEdit.nudgeMarkerTranslate` | `{ dx, dy, dz, editOriginal }` | Nudge marker position; `editOriginal` controls target layer |
 | `usdEdit.nudgeMarkerRotate` | `{ dx, dy, dz, editOriginal }` | Nudge marker rotation (degrees) |
-| `usdEdit.copyMarkerWorldTransform` | `{ includeFullDiagnostic: bool }` | Build JSON for clipboard; default `false` = flat CRS placement |
+| `usdEdit.copyMarkerWorldTransform` | `{ includeFullDiagnostic: bool }` | Build JSON for clipboard; default `false` = transform placement (+ optional `geo` sibling) |
 | `usdEdit.removeMarker` | `{}` | Delete selected marker from its defining layer |
 | `usdEdit.exitMarkerMode` | `{}` | Clean up marker dots (tab switch) |
 | `usdEdit.save` | `{}` | Persist session edits to sublayer |

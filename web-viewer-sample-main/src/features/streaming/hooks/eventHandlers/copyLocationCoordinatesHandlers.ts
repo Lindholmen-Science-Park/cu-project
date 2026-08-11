@@ -51,9 +51,11 @@ export function handleCopyLocationCoordinatesEvents(event: any, s: EventStateSet
                 const msg =
                     kind === 'full'
                         ? 'Copied location JSON (full diagnostic)'
-                        : kind === 'geo'
-                          ? 'Copied CRS placement (paste into manifest placement)'
-                          : 'Copied location coordinates';
+                        : kind === 'transform'
+                          ? 'Copied placement (transform; geo block included when available)'
+                          : kind === 'geo'
+                            ? 'Copied CRS placement (paste into manifest placement)'
+                            : 'Copied location coordinates';
                 s.setCopyLocationCoordinatesStatus?.({ status: 'ok', message: msg });
             } catch {
                 s.setCopyLocationCoordinatesStatus?.({

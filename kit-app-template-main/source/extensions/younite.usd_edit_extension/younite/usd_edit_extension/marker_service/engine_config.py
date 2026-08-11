@@ -4,6 +4,7 @@ import json
 import os
 
 from ..edit_layer_manager import _get_stage
+from .constants import RICH_MEDIA_ANCHOR_PATTERNS
 
 
 def _interactions_engine_path():
@@ -52,12 +53,18 @@ def npc_body_forward_local_z(npc: dict) -> float:
 
 
 def load_icon_group_patterns() -> list:
-    """Return fnmatch globs for iconGroup primNamePattern entries in engine.json."""
+    """Return fnmatch globs for editable icon-group-style anchors (hide mesh, show dot).
+
+    Sources: ``iconGroup`` ``primNamePattern`` rows in engine.json (e.g. ``coin_*``),
+    plus fixed CMS rich-media anchor globs (spatial sound, 360°, videobook) that no
+    longer have engine iconGroup templates after the CMS manifest split.
+    """
+    patterns: list = list(RICH_MEDIA_ANCHOR_PATTERNS)
+
     cfg = _load_engine_json()
     if not cfg:
-        return []
+        return patterns
 
-    patterns: list = []
     for entry in _interaction_entries(cfg):
         if not isinstance(entry, dict):
             continue
