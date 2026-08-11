@@ -708,6 +708,7 @@ img.cu-restroom-widget__filter-type-icon {
 
 /* Primary get-directions — layout only; pill chrome from GetDirectionsButton.css / CuPrimaryPillButton.css */
 .cu-restroom-widget__btn.cu-restroom-widget__btn--go {
+    padding: 14px 16px;
     font-family: Lexend, system-ui, sans-serif;
     font-size: 15px;
     font-weight: 600;
@@ -725,6 +726,7 @@ img.cu-restroom-widget__filter-type-icon {
 }
 
 .cu-restroom-widget__btn--stop {
+    padding: 14px 16px;
     background: #c62828;
 }
 

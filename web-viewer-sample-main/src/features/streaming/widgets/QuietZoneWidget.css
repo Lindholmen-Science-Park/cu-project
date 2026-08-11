@@ -535,6 +535,7 @@
 
 /* Primary get-directions — layout only; pill chrome from GetDirectionsButton.css / CuPrimaryPillButton.css */
 .cu-quiet-widget__btn.cu-quiet-widget__btn--go {
+    padding: 14px 16px;
     font-family: Lexend, system-ui, sans-serif;
     font-size: 15px;
     font-weight: 600;
@@ -552,6 +553,7 @@
 }
 
 .cu-quiet-widget__btn--stop {
+    padding: 14px 16px;
     background: #c62828;
 }
 

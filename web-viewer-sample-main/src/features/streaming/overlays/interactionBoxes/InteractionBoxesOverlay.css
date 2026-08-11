@@ -375,6 +375,18 @@ img.ibox-speech-bottom-avatar {
   flex-shrink: 0;
 }
 
+/* Monochrome kit SVG (e.g. find_seat.svg) — brand purple regardless of source fill. */
+.ibox-map-marker-icon--masked {
+  display: block;
+  background-color: var(--Dark-Purple, #351a84);
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  -webkit-mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
+}
+
 .ibox-map-marker-label {
   font-family: Lexend, system-ui, sans-serif;
   font-size: 14px;
