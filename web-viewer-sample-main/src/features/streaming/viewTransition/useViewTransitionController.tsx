@@ -6,6 +6,7 @@ import {
 } from './constants';
 import { LOADER_COMPLETE_HOLD_MS } from '../components/loading/useLoaderSession';
 import { subscribeViewTransitionKitReady } from './viewTransitionChannel';
+import { setViewTransitionPhase } from './viewTransitionPhaseStore';
 import type { BeginViewTransitionOptions } from './types';
 import type { ViewTransitionPhase } from './ViewTransitionOverlay';
 import ViewTransitionOverlay from './ViewTransitionOverlay';
@@ -31,6 +32,12 @@ export function useViewTransitionController(
     const [message, setMessage] = useState(defaultMessage);
     const kitReadyPendingRef = useRef(false);
     const onFadeOutCompleteRef = useRef<(() => void) | null>(null);
+
+    useEffect(() => {
+        setViewTransitionPhase(phase);
+    }, [phase]);
+
+    useEffect(() => () => setViewTransitionPhase('idle'), []);
 
     useEffect(() => {
         return subscribeViewTransitionKitReady(() => {

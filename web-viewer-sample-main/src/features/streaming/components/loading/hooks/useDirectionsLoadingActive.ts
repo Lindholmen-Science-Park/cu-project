@@ -1,5 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { useEnvironment, useNavigation } from '../../../contexts';
+import {
+    getViewTransitionPhase,
+    subscribeViewTransitionPhase,
+} from '../../../viewTransition/viewTransitionPhaseStore';
 
 /** True while a toilet / quiet / seat "get directions" route is being calculated (FP only). */
 export function useDirectionsLoadingActive(): boolean {
@@ -7,8 +11,14 @@ export function useDirectionsLoadingActive(): boolean {
     const nav = useNavigation();
     const isBirdEye = env.currentCamera === 'bird_eye';
 
+    const viewTransitionPhase = useSyncExternalStore(
+        subscribeViewTransitionPhase,
+        getViewTransitionPhase,
+    );
+    const viewTransitionActive = viewTransitionPhase !== 'idle';
+
     return useMemo(() => {
-        if (isBirdEye) return false;
+        if (isBirdEye || viewTransitionActive) return false;
 
         const restroom =
             nav.restroomTrackingScreen && nav.routeReadyByRouteId['poi_nav'] !== true;
@@ -25,6 +35,7 @@ export function useDirectionsLoadingActive(): boolean {
         return restroom || quiet || seat;
     }, [
         isBirdEye,
+        viewTransitionActive,
         nav.restroomTrackingScreen,
         nav.quietZoneTrackingScreen,
         nav.seatRouteCalculating,
