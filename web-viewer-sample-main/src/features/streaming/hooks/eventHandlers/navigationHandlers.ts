@@ -235,6 +235,7 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
         // flag so they don't activate optimistically before Kit confirms.
         const routeId = String(event.payload?.routeId || '');
         if (routeId) s.markRouteReady(routeId, true);
+        if (routeId === 'seat_nav') s.setSeatRouteCalculating(false);
         return;
     }
 
@@ -250,6 +251,7 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
             s.setRouteError(routeIdStr, announcement);
         }
         if (routeId === 'seat_nav') {
+            s.setSeatRouteCalculating(false);
             try { sendMessage('seatNavigate', { action: 'stop' }); } catch {}
             try { sendMessage('navmeshRouteStop', { routeId: 'seat_nav' }); } catch {}
             s.setActiveSeatRouteId((prev) => {

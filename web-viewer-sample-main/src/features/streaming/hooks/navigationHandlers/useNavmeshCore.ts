@@ -56,10 +56,8 @@ export function useNavmeshCore(
         (routeId: string) => {
             if (!routeId) return;
             setRouteReadyByRouteId((prev) => {
-                if (prev[routeId] !== true) return prev;
-                const next = { ...prev };
-                delete next[routeId];
-                return next;
+                if (prev[routeId] === false) return prev;
+                return { ...prev, [routeId]: false };
             });
             clearRouteError(routeId);
         },

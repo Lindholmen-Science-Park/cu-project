@@ -10,7 +10,7 @@ import SpatialSoundOverlay from './overlays/spatialSound/SpatialSoundOverlay';
 import Video360Overlay from './overlays/video360/Video360Overlay';
 import VideoBookOverlay from '../cu/videobook/VideoBookOverlay';
 import TriggerZoneToast from './components/TriggerZoneToast';
-import SceneLoadingOverlay from './components/SceneLoadingOverlay';
+import { CuSearchLoadingOverlays } from './components/loading';
 import BirdEyePinPlacingOverlay from './overlays/birdEyePin/BirdEyePinPlacingOverlay';
 import IotAirStationsPanel from './overlays/iotAirQuality/IotAirStationsPanel';
 import IotBikeSharePanel from './overlays/iotBikeShare/IotBikeSharePanel';
@@ -56,7 +56,7 @@ const SharedOverlayLayer: React.FC<SharedOverlayLayerProps> = ({ viewTransitionO
 
             <IotOsmPoisPanel />
 
-            <SceneLoadingOverlay />
+            <CuSearchLoadingOverlays />
 
             <BirdEyePinPlacingOverlay />
 

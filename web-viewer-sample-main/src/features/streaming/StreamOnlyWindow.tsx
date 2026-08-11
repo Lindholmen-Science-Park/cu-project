@@ -10,7 +10,7 @@ import { AppStreamConnected } from './AppStream';
 import './DarkMode.css';
 import type { AppProps } from './connection/types';
 import { registerViewTransitionBegin, useViewTransitionController } from './viewTransition';
-import LoadingOverlay from './components/LoadingOverlay';
+import { BootLoadingOverlay } from './components/loading';
 import PlacementButtons from './components/PlacementButtons';
 import SkipToMainLink from './components/SkipToMainLink';
 
@@ -283,6 +283,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         clearRouteError: nav.clearRouteError,
         setExitsResults: nav.setExitsResults,
         setActiveSeatRouteId: nav.setActiveSeatRouteId,
+        setSeatRouteCalculating: nav.setSeatRouteCalculating,
         setMovingToSeatId: nav.setMovingToSeatId,
         lastSeatPositionRef: nav.lastSeatPositionRef,
         closeSeatPanel: appUI.closeSeatPanel,
@@ -506,7 +507,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         <div className="stream-only-window">
             <SkipToMainLink />
 
-            <LoadingOverlay />
+            <BootLoadingOverlay />
 
             <PlacementButtons />
 

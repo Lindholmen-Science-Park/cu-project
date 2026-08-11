@@ -1,0 +1,5 @@
+.loading-brand-logo {
+    display: block;
+    object-fit: contain;
+    animation: none;
+}

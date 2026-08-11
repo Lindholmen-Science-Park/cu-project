@@ -220,6 +220,7 @@
     "toiletGo": "Go",
     "toiletGetDirections": "Get directions",
     "poiWaitForRoute": "Calculating walking route\u2026",
+    "findingDirections": "Finding directions\u2026",
     "directionsTitle": "Directions",
     "directionsBack": "Back",
     "directionsByFoot": "By foot",

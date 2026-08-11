@@ -62,6 +62,7 @@ const SeatNavigateWidget: React.FC = () => {
     const onDraftChange = appUI.setSeatPanelDraft;
 
     const { t } = useTranslation();
+    const isBirdEye = env.currentCamera === 'bird_eye';
 
     // Form field state (section is one letter; WC seat draft may be legacy "R1")
     const [section, setSection] = useState(
@@ -482,36 +483,39 @@ const SeatNavigateWidget: React.FC = () => {
 
     if (isCu) {
         return (
-            <CuBottomSheet
-                rootRef={seatDockRef}
-                sheetShellRef={sheetShellRef}
-                handlebarHitRef={handlebarHitRef}
-                sheetExiting={sheetExiting}
-                sheetEnterDone={sheetEnterDone}
-                sheetCollapsed={sheetCollapsed}
-                cuSheetShellStyle={cuSheetShellStyle}
-                requestClose={requestClose}
-                onSheetShellAnimationEnd={onSheetShellAnimationEnd}
-                onHandlePointerDown={onHandlePointerDown}
-                onHandlePointerMove={onHandlePointerMove}
-                finishHandlePull={finishHandlePull}
-                onHandlePointerCancel={onHandlePointerCancel}
-                onHandleKeyDown={onHandleKeyDown}
-                onNavmeshModeChange={onNavmeshModeChange}
-                cuTabMode={cuMode.cuTabMode}
-                navmeshBaking={navmeshBaking}
-                cuModeSwitchBusy={cuMode.cuModeSwitchBusy}
-                selectNavmeshTab={cuMode.selectNavmeshTab}
-                cuInteractLocked={cuMode.cuInteractLocked}
-                hideHandlebar={hideBottomSheetHandlebar}
-            >
-                {formBody}
-            </CuBottomSheet>
+            <>
+                <CuBottomSheet
+                    rootRef={seatDockRef}
+                    sheetShellRef={sheetShellRef}
+                    handlebarHitRef={handlebarHitRef}
+                    sheetExiting={sheetExiting}
+                    sheetEnterDone={sheetEnterDone}
+                    sheetCollapsed={sheetCollapsed}
+                    cuSheetShellStyle={cuSheetShellStyle}
+                    requestClose={requestClose}
+                    onSheetShellAnimationEnd={onSheetShellAnimationEnd}
+                    onHandlePointerDown={onHandlePointerDown}
+                    onHandlePointerMove={onHandlePointerMove}
+                    finishHandlePull={finishHandlePull}
+                    onHandlePointerCancel={onHandlePointerCancel}
+                    onHandleKeyDown={onHandleKeyDown}
+                    onNavmeshModeChange={onNavmeshModeChange}
+                    cuTabMode={cuMode.cuTabMode}
+                    navmeshBaking={navmeshBaking}
+                    cuModeSwitchBusy={cuMode.cuModeSwitchBusy}
+                    selectNavmeshTab={cuMode.selectNavmeshTab}
+                    cuInteractLocked={cuMode.cuInteractLocked}
+                    hideHandlebar={hideBottomSheetHandlebar}
+                >
+                    {formBody}
+                </CuBottomSheet>
+            </>
         );
     }
 
     return (
-        <DefaultSeatPanel onClose={onClose}>
+        <>
+            <DefaultSeatPanel onClose={onClose}>
             {formBody}
             <div style={{ padding: '0 12px 12px' }}>
                 <AvoidanceToggles
@@ -535,7 +539,8 @@ const SeatNavigateWidget: React.FC = () => {
                     moveDisabled={actionsBusy}
                 />
             </div>
-        </DefaultSeatPanel>
+            </DefaultSeatPanel>
+        </>
     );
 };
 

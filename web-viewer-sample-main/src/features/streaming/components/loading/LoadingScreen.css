@@ -52,18 +52,6 @@
     min-height: 0;
 }
 
-/* Lexend H1-24 per Figma. */
-.loading-screen__label {
-    margin-top: 8px;
-    font-family: Lexend, system-ui, sans-serif;
-    font-weight: 500;
-    font-size: 24px;
-    line-height: 1.1;
-    letter-spacing: 0;
-    color: #FFFFFF;
-    max-width: 280px;
-}
-
 .loading-screen__action {
     margin-top: 16px;
     padding: 10px 20px;
@@ -101,14 +89,9 @@
     }
 
     /* Inline width/height on <LoadingSpinner> requires !important to override. */
-    .loading-screen__center .loading-spinner {
+    .loading-screen__center .loading-brand-logo {
         width: 120px !important;
         height: 120px !important;
-    }
-
-    .loading-screen__label {
-        margin-top: 4px;
-        font-size: 20px;
     }
 
     .loading-screen__action {

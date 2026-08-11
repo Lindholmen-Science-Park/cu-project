@@ -1,29 +1,25 @@
 import React from 'react';
-import spinner from '@icons/loading/spinner.gif';
+import logoJumpSwing from '@icons/loading/logo-jump-swing.gif';
+import './LoadingSpinner.css';
 
 interface LoadingSpinnerProps {
     size?: number;
-    label?: string;
 }
 
 /**
- * Single brand spinner (white circle + dark "G" icon) used by every loading
- * screen. Marked with `essential-motion` so it keeps animating under
- * `prefers-reduced-motion` (load progress is an essential indicator —
- * WCAG 2.2.2 accepted exception).
+ * Brand jump-swing logo animation used by every loading screen. Marked with
+ * `essential-motion` so it keeps animating under prefers-reduced-motion
+ * (WCAG 2.2.2 accepted exception).
  */
 const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
     size = 180,
-    label,
 }) => {
     return (
         <img
-            src={spinner}
+            src={logoJumpSwing}
             alt=""
-            role="progressbar"
-            aria-label={label}
-            aria-valuetext={label}
-            className="loading-spinner essential-motion"
+            aria-hidden="true"
+            className="loading-brand-logo essential-motion"
             style={{ width: size, height: size }}
             draggable={false}
         />

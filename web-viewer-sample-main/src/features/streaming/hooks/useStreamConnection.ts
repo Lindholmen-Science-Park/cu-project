@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
+import { KIT_BOOT_PHASES } from '../components/loading/loadingProgress';
 import { sendMessage } from '../messaging';
 import StreamConfig from '../../../config/stream.config.json';
 import { isVisualCaptureMode } from '../../../services/visualCapture';
@@ -113,7 +114,6 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
         try {
             if (event.event_type === 'scene.loading') {
                 setSceneLoading(true);
-                setLoadingPhase((p) => ({ phase: 'loading', message: p.message || 'Loading scene...' }));
                 return true;
             }
             if (event.event_type === 'scene.loaded') {
@@ -173,11 +173,15 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
                 return;
             }
             console.log(`[useStreamConnection] ui.ready retry ${uiReadyRetryCountRef.current}/${UI_READY_MAX_RETRIES}`);
-            setLoadingPhase((p) => ({
-                ...p,
-                phase: 'connecting',
-                message: `Syncing with Kit (${uiReadyRetryCountRef.current}/${UI_READY_MAX_RETRIES})…`,
-            }));
+            setLoadingPhase((p) => {
+                if (KIT_BOOT_PHASES.has(p.phase)) {
+                    return p;
+                }
+                return {
+                    phase: 'connecting',
+                    message: `Syncing with Kit (${uiReadyRetryCountRef.current}/${UI_READY_MAX_RETRIES})…`,
+                };
+            });
             try { sendMessage('ui.ready', {}); } catch {}
         }, UI_READY_RETRY_MS);
 

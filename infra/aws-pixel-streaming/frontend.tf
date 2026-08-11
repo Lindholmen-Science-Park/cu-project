@@ -162,7 +162,7 @@ locals {
       content_type = "image/png"
     }
     "assets/loading/spinner.gif" = {
-      source       = "${path.module}/../../web-viewer-sample-main/src/icons/loading/spinner.gif"
+      source       = "${path.module}/../../web-viewer-sample-main/src/icons/loading/logo-jump-swing.gif"
       content_type = "image/gif"
     }
   }

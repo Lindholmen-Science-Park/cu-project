@@ -285,15 +285,11 @@ Failure handling: if pathfinding fails, the helper still dispatches `viewTransit
 
 > Anti-pattern: never gate the panel's mount/visibility on `routeReadyByRouteId` directly — the panel must stay visible during the calculating window. Gate the **stream overlay / FAB** layer instead, exactly like above.
 
-### FP search widgets — `RestroomWidget` / `QuietZoneWidget` vs tracking screen
+### FP search widgets — `RestroomWidget` / `QuietZoneWidget` / `SeatNavigateWidget` vs tracking screen
 
-The CU **detail sheet** **“Get directions”** calls **`enterRestroomTrackingScreen` / `enterQuietZoneTrackingScreen`**, which sets **`restroomTrackingScreen` / `quietZoneTrackingScreen`** so the full-screen list unmounts (`return null` while tracking) and the **stream nav overlay** (play FAB, dismiss, measure) is meant to take over. That overlay is still gated on **`nav.routeReadyByRouteId['poi_nav'|'quiet_zone_nav'] === true`** (same `navmeshRouteReady` relay as above).
+FP **“Get directions”** keeps the search panel mounted. **`enterRestroomTrackingScreen` / `enterQuietZoneTrackingScreen`** (toilet / quiet) or an in-flight **`seat_nav`** request (seat) triggers fullscreen **`QuickLoadingOverlay`** with **`search.findingDirections`** while **`routeReadyByRouteId`** is false. The panel unmounts only when **`restroomStreamOverlayActive` / `quietStreamOverlayActive` / `seatStreamOverlayActive`** flips true (same **`navmeshRouteReady`** gate as bird-eye directions).
 
-**Historic blank-screen bug:** tapping **Get directions** *before* Kit confirms the route hid the list while **`routeReady`** stayed false — **no FAB, no panel**. Mitigations wired in the web app:
-
-- **Disable** the sheet **“Get directions”** button until the matching **`routeReadyByRouteId`** is true; expose **`title={t('search.poiWaitForRoute')}`** (`search.poiWaitForRoute` in all four locale files).
-- On **`navmeshRouteError`** for **`poi_nav`** / **`quiet_zone_nav`**, **`navigationHandlers.ts`** clears **`restroomTrackingScreen` / `quietZoneTrackingScreen`** via setters passed through **`StreamOnlyWindow`** → **`EventStateSetters`** so the list can render again.
-- Changing the active list selection or toggling the same item off resets tracking in **`usePoiNavigation`** / **`useQuietZoneNavigation`** so the user is not stuck off-widget after switching POIs.
+**Error recovery:** on **`navmeshRouteError`** for **`poi_nav`** / **`quiet_zone_nav`**, **`navigationHandlers.ts`** clears restroom/quiet tracking via **`EventStateSetters`** so the list returns. Changing the active list selection or toggling the same item off resets tracking in **`usePoiNavigation`** / **`useQuietZoneNavigation`**.
 
 ## Related
 
