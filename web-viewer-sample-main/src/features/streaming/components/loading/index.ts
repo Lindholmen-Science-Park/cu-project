@@ -4,12 +4,13 @@
  * Entry points:
  * - `BootLoadingOverlay` — initial WebRTC + Kit scene boot (StreamOnlyWindow)
  * - `CuSearchLoadingOverlays` — toilet/quiet POI list + get-directions loaders
- * - `QuickLoadingOverlay` — generic navy-scrim loader (bird-eye pin placing, etc.)
+ * - `ResolutionAdjustingOverlay` — viewport resize stream reconnect
  * - `loadingProgress` — boot bar + view-transition progress helpers
  */
 
 export { default as BootLoadingOverlay } from './BootLoadingOverlay';
 export { default as CuSearchLoadingOverlays } from './overlays/CuSearchLoadingOverlays';
+export { default as ResolutionAdjustingOverlay } from './ResolutionAdjustingOverlay';
 export { default as LoadingScreen } from './LoadingScreen';
 export type { LoadingScreenProps } from './LoadingScreen';
 export { default as QuickLoadingOverlay } from './QuickLoadingOverlay';

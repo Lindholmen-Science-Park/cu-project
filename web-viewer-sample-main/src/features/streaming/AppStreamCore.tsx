@@ -10,7 +10,6 @@
  * its affiliates is strictly prohibited.
  */
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useTranslation } from 'react-i18next';
 import { AppStreamer, StreamEvent, StreamProps, DirectConfig, GFNConfig, StreamType } from '@nvidia/omniverse-webrtc-streaming-library';
 import StreamConfig from '../../config/stream.config.json';
 import { safeTerminateStream } from './streamUtils';
@@ -18,7 +17,7 @@ import { setMessageSender } from './messaging';
 import './AppStream.css';
 import '../cu/controls/PanelCloseButton.css';
 import BirdEyeRouteOverlay from './overlays/birdEyeRoute/BirdEyeRouteOverlay';
-import { LoadingScreen } from './components/loading';
+import { ResolutionAdjustingOverlay } from './components/loading';
 import AppStreamSeatOverlays from './AppStreamSeatOverlays';
 import type { AppStreamCoreProps } from './appStreamTypes';
 import {
@@ -85,9 +84,9 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     onResolutionReconnect,
     sceneLoading = false,
 }) => {
-    const { t } = useTranslation();
     const [streamReady, setStreamReady] = useState(false);
     const [resolutionSynced, setResolutionSynced] = useState(false);
+    const [resolutionAdjusting, setResolutionAdjusting] = useState(false);
     const [desiredResolution, setDesiredResolution] = useState(() =>
         getAlignedResolution(
             typeof window !== 'undefined' ? window.innerWidth : 1280,
@@ -508,6 +507,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                 console.log(`[resolution] synced ${desiredResolution.width}x${desiredResolution.height}`);
                 startedRef.current = true;
                 resizeReconnectingRef.current = false;
+                setResolutionAdjusting(false);
                 setResolutionSynced(true);
                 onStarted();
             }, 400);
@@ -534,6 +534,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         );
         lastResizeReconnectRef.current = Date.now();
         resizeReconnectingRef.current = true;
+        setResolutionAdjusting(true);
         setResolutionSynced(false);
         onLoadingStatus?.(`Resolution changed to ${queued.width}×${queued.height}, reconnecting…`);
         onResolutionReconnect?.();
@@ -559,6 +560,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
             setDesiredResolution((prev) => {
                 if (prev.width === next.width && prev.height === next.height) {
                     resizeReconnectingRef.current = false;
+                    setResolutionAdjusting(false);
                     setResolutionSynced(true);
                     return prev;
                 }
@@ -587,6 +589,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
 
             if (next.width !== cur.width || next.height !== cur.height) {
                 resizeReconnectingRef.current = true;
+                setResolutionAdjusting(true);
                 setResolutionSynced(false);
             }
 
@@ -631,12 +634,9 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         );
     } else if (source === 'local' || source === 'stream') {
         const showStream = streamReady && resolutionSynced;
-        const resolutionAdjusting = !showStream && resizeReconnectingRef.current;
         return (
             <>
-            {resolutionAdjusting && (
-                <LoadingScreen message={t('loading.readjustingResolution')} />
-            )}
+            <ResolutionAdjustingOverlay active={resolutionAdjusting} />
             <div
                 key={'stream-canvas'}
                 id={'main-div'}
