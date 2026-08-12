@@ -1,9 +1,9 @@
 [package]
-title = "Younite Ambient Zone Extension"
-description = "LOS-driven ambient zone beds for browser-side group-mixed background audio"
+title = "Younite Environmental Sounds Extension"
+description = "LOS-driven environmental sound beds for browser-side group-mixed background audio"
 version = "0.2.0"
 authors = ["Younite"]
-keywords = ["sound", "ambient", "zone"]
+keywords = ["sound", "environmental", "zone"]
 category = "Feature"
 
 [dependencies]
@@ -13,7 +13,7 @@ category = "Feature"
 "omni.physx" = {}
 
 [[python.module]]
-name = "younite.ambient_zone_extension"
+name = "younite.environmental_sounds_extension"
 
 [build]
 include = [

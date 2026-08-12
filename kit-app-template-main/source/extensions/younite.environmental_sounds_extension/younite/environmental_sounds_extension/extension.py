@@ -4,38 +4,36 @@ import math
 import omni.ext
 
 
-class AmbientZoneExtension(omni.ext.IExt):
+class EnvironmentalSoundsExtension(omni.ext.IExt):
     """Publishes anchor catalog (v3) and periodic LOS audibility to the browser.
 
-    Discovers ``sound_area_<groupId>_<suffix>`` Xforms, loads
-    ``ambient_zone_sounds.json`` by group id, dispatches ``ambientZonesStatus``,
-    then raycasts anchor → listener on an interval for ``ambientZoneAudibility``.
+    Discovers ``environmental_sound_node_<groupId>_<suffix>`` Xforms, loads
+    ``environmental_sounds.json`` by group id, dispatches ``environmentalSoundsStatus``,
+    then raycasts anchor → listener on an interval for ``environmentalSoundAudibility``.
     """
 
-    EVENT_PUBLISH = "ambientZonesStatus"
-    EVENT_REQUEST = "ambientZones.request"
-    EVENT_AUDIBILITY = "ambientZoneAudibility"
+    EVENT_PUBLISH = "environmentalSoundsStatus"
+    EVENT_REQUEST = "environmentalSounds.request"
+    EVENT_AUDIBILITY = "environmentalSoundAudibility"
+    EVENT_COVERAGE_VIZ = "showEnvironmentalSoundCoverageRequest"
 
     _CATALOG_RETRY_SEC = 2.0
-    _STATUS_LOG_SEC = 15.0
-    _NO_PLAYER_LOG_SEC = 15.0
+    _STATUS_LOG_SEC = 10.0
     _MOVE_RECHECK_CM = 200.0
 
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
         self._subs = []
-        self._last_enabled: Optional[bool] = None
         self._last_config: Optional[dict] = None
         self._last_audibility: Optional[dict] = None
         self._last_publish_signature: Optional[str] = None
         self._audibility_accum_s = 0.0
         self._catalog_retry_accum_s = 0.0
         self._status_log_accum_s = 0.0
-        self._no_player_log_accum_s = 0.0
         self._check_interval_s = 5.0
-        self._audibility_check_count = 0
         self._last_audibility_pos: Optional[tuple] = None
         self._player_ready = False
+        self._coverage_viz_visible = False
 
         try:
             import carb.eventdispatcher
@@ -57,7 +55,7 @@ class AmbientZoneExtension(omni.ext.IExt):
                 _alias(name)
                 self._subs.append(
                     ed.observe_event(
-                        observer_name=f"younite.ambient_zone_extension/{name}",
+                        observer_name=f"younite.environmental_sounds_extension/{name}",
                         event_name=name,
                         on_event=handler,
                         order=order,
@@ -71,13 +69,21 @@ class AmbientZoneExtension(omni.ext.IExt):
             _observe("younite.player.teleported", self._on_player_teleported)
             _observe("cameraHeightChange", self._on_camera_height_change, order=1)
             _observe(self.EVENT_REQUEST, self._on_request)
+            _observe(self.EVENT_COVERAGE_VIZ, self._on_coverage_viz_request)
             _observe(kit_app.GLOBAL_EVENT_UPDATE, self._on_update)
 
-            print("[ambient_zone] extension started (LOS audibility)")
+            print("[environmental_sounds] extension started (LOS audibility)")
         except Exception as e:
-            print(f"[ambient_zone] startup failed: {e}")
+            print(f"[environmental_sounds] startup failed: {e}")
 
     def on_shutdown(self):
+        try:
+            from .zone_coverage_viz import strip_overlay
+
+            strip_overlay()
+        except Exception:
+            pass
+        self._coverage_viz_visible = False
         if getattr(self, "_subs", None) is not None:
             self._subs.clear()
 
@@ -95,7 +101,7 @@ class AmbientZoneExtension(omni.ext.IExt):
 
             stage = get_current_stage()
             if not stage:
-                print(f"[ambient_zone] publish skipped — no stage (reason={reason})")
+                print(f"[environmental_sounds] publish skipped — no stage (reason={reason})")
                 return
 
             config = build_zone_catalog(stage)
@@ -105,22 +111,23 @@ class AmbientZoneExtension(omni.ext.IExt):
 
             dispatch_to_events2(self.EVENT_PUBLISH, {"config": config})
 
-            enabled = bool(config and config.get("enabled"))
             signature = self._catalog_signature(config)
             if signature != self._last_publish_signature:
                 self._last_publish_signature = signature
-                self._last_enabled = enabled
-                if reason == "player.ready":
-                    log_published_catalog(config, reason)
-            elif enabled != self._last_enabled:
-                self._last_enabled = enabled
-                if reason == "player.ready":
-                    log_published_catalog(config, reason)
+                log_published_catalog(config, reason)
 
+            enabled = bool(config and config.get("enabled"))
             if enabled and self._player_ready:
                 self._run_audibility_check(log=(reason == "player.ready"))
+            if self._coverage_viz_visible and enabled:
+                try:
+                    from .zone_coverage_viz import build_overlay
+
+                    build_overlay(config)
+                except Exception as viz_err:
+                    print(f"[environmental_sounds] coverage viz refresh failed: {viz_err}")
         except Exception as e:
-            print(f"[ambient_zone] publish failed ({reason}): {e}")
+            print(f"[environmental_sounds] publish failed ({reason}): {e}")
 
     def _get_player_position(self):
         try:
@@ -149,7 +156,7 @@ class AmbientZoneExtension(omni.ext.IExt):
                 if pos and len(pos) >= 3:
                     return pos
         except Exception as e:
-            print(f"[ambient_zone] player position lookup failed: {e}")
+            print(f"[environmental_sounds] player position lookup failed: {e}")
         return None
 
     def _run_audibility_check(
@@ -166,7 +173,7 @@ class AmbientZoneExtension(omni.ext.IExt):
         pos = self._get_player_position()
         if not pos or len(pos) < 3:
             if log:
-                print("[ambient_zone] audibility skipped — player position unavailable")
+                print("[environmental_sounds] audibility skipped — player position unavailable")
             return
 
         try:
@@ -188,11 +195,10 @@ class AmbientZoneExtension(omni.ext.IExt):
                 )
 
             self._last_audibility_pos = pos
-            self._audibility_check_count += 1
             if log or changed:
                 log_now_playing(groups, player_pos=pos)
         except Exception as e:
-            print(f"[ambient_zone] audibility check failed: {e}")
+            print(f"[environmental_sounds] audibility check failed: {e}")
 
     def _on_update(self, event) -> None:
         dt = self._read_dt(event)
@@ -229,16 +235,12 @@ class AmbientZoneExtension(omni.ext.IExt):
         if self._status_log_accum_s >= self._STATUS_LOG_SEC:
             self._status_log_accum_s = 0.0
             pos = self._get_player_position()
-            if not pos:
-                self._no_player_log_accum_s += self._STATUS_LOG_SEC
-                if self._no_player_log_accum_s >= self._NO_PLAYER_LOG_SEC:
-                    self._no_player_log_accum_s = 0.0
-                    print("[ambient_zone] heartbeat — waiting for player position")
-            else:
-                self._no_player_log_accum_s = 0.0
+            if pos:
                 from .zone_presence import log_now_playing
 
                 log_now_playing(self._last_audibility, player_pos=pos)
+            else:
+                print("[environmental_sounds] heartbeat — waiting for player position")
 
     @staticmethod
     def _read_dt(event) -> float:
@@ -264,9 +266,16 @@ class AmbientZoneExtension(omni.ext.IExt):
                 self._last_audibility = None
                 self._last_audibility_pos = None
                 self._last_publish_signature = None
+                self._coverage_viz_visible = False
+                try:
+                    from .zone_coverage_viz import strip_overlay
+
+                    strip_overlay()
+                except Exception:
+                    pass
                 self._publish("stage.opened")
         except Exception as e:
-            print(f"[ambient_zone] stage event failed: {e}")
+            print(f"[environmental_sounds] stage event failed: {e}")
 
     def _on_player_ready(self, event) -> None:
         try:
@@ -277,7 +286,7 @@ class AmbientZoneExtension(omni.ext.IExt):
                 self._player_ready = True
                 self._publish("player.ready")
         except Exception as e:
-            print(f"[ambient_zone] player.ready handler failed: {e}")
+            print(f"[environmental_sounds] player.ready handler failed: {e}")
 
     def _stage_fully_initialized(self) -> bool:
         try:
@@ -321,3 +330,19 @@ class AmbientZoneExtension(omni.ext.IExt):
             self._redispatch_audibility_if_ready()
             return
         self._publish("request")
+
+    def _on_coverage_viz_request(self, event) -> None:
+        try:
+            from younite.messaging_core_extension.message_utils import normalize_event_payload
+            from .zone_coverage_viz import set_coverage_visible
+
+            payload = normalize_event_payload(getattr(event, "payload", None) or {})
+            visible = bool(payload.get("visible", False))
+            self._coverage_viz_visible = visible
+            catalog = self._last_config
+            if visible and (not catalog or not catalog.get("enabled")):
+                self._publish("coverage.viz")
+                catalog = self._last_config
+            set_coverage_visible(visible, catalog)
+        except Exception as e:
+            print(f"[environmental_sounds] coverage viz request failed: {e}")

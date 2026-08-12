@@ -21,7 +21,7 @@ import {
     settingsLanguageIdForAiLang,
 } from '../../services/applyCuLanguageChange';
 import { useCustomEventHandler } from './hooks/useCustomEventHandler';
-import { useAmbientSoundEngine } from './hooks/useAmbientSoundEngine';
+import { useEnvironmentalSoundEngine } from './hooks/useEnvironmentalSoundEngine';
 import { useReleaseFocusOnStreamSurface } from './hooks/useReleaseFocusOnStreamSurface';
 import {
     StreamProvider, useStream,
@@ -125,7 +125,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
 
     const viewTransitionCtrl = useViewTransitionController();
 
-    useAmbientSoundEngine();
+    useEnvironmentalSoundEngine();
     useReleaseFocusOnStreamSurface(stream.streamReady);
 
     useEffect(() => {

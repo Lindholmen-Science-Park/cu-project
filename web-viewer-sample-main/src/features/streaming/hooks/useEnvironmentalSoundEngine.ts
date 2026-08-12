@@ -1,20 +1,20 @@
 import { useEffect, useRef } from 'react';
 import { useControl, useCuUiPrefs, useSpatialSound, useStream, useVideo360 } from '../contexts';
-import { getAmbientZoneEngine } from '../audio/ambientZoneEngine';
+import { getEnvironmentalSoundEngine } from '../audio/EnvironmentalSoundEngine';
 import { onSharedAudioUnlocked, unlockSharedAudioContext } from '../audio/sharedAudioContext';
 
 /**
- * Wires the browser-side ambient zone engine to the streaming lifecycle.
+ * Wires the browser-side Environmental sound engine to the streaming lifecycle.
  *
  * - Starts the engine once the stream is ready.
  * - Unlocks the shared AudioContext on first user gesture.
  * - CU environment-sound toggle + volume slider drive master gain.
  * - Mutes ambient beds while videobook, 360° video, or spatial-sound overlays are open.
  *
- * Zone config is driven by ``worldStateHandlers`` (``ambientZones``).
- * v3 LOS audibility gains arrive via ``ambientZoneAudibility``.
+ * Zone config is driven by ``worldStateHandlers`` (``environmentalSounds``).
+ * v3 LOS audibility gains arrive via ``environmentalSoundAudibility``.
  */
-export function useAmbientSoundEngine(): void {
+export function useEnvironmentalSoundEngine(): void {
     const stream = useStream();
     const spatialSound = useSpatialSound();
     const video360 = useVideo360();
@@ -25,7 +25,7 @@ export function useAmbientSoundEngine(): void {
 
     useEffect(() => {
         if (!stream.streamReady || startedRef.current) return;
-        getAmbientZoneEngine().start();
+        getEnvironmentalSoundEngine().start();
         startedRef.current = true;
     }, [stream.streamReady]);
 
@@ -33,7 +33,7 @@ export function useAmbientSoundEngine(): void {
         const markUnlocked = () => {
             if (unlockedRef.current) return;
             unlockedRef.current = true;
-            getAmbientZoneEngine().markUnlocked();
+            getEnvironmentalSoundEngine().markUnlocked();
         };
 
         const offUnlockListener = onSharedAudioUnlocked(markUnlocked);
@@ -58,7 +58,7 @@ export function useAmbientSoundEngine(): void {
     }, []);
 
     useEffect(() => {
-        const engine = getAmbientZoneEngine();
+        const engine = getEnvironmentalSoundEngine();
         const envLevel = prefs.environmentSoundEnabled ? prefs.envVolume / 100 : 0;
         const immersiveMediaOpen =
             spatialSound.isOpen || video360.isOpen || ctrl.videobookOpen;

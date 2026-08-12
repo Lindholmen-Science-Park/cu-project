@@ -1,17 +1,16 @@
 /**
- * Ambient zone engine — non-spatial loop beds; v3 Kit LOS audibility drives per-zone gain.
+ * Environmental sound engine — non-spatial loop beds; v3 Kit LOS audibility drives per-zone gain.
  */
 
 import { getSharedAudioContext, onSharedAudioUnlocked } from './sharedAudioContext';
-import { sendMessage } from '../messaging';
-import { basenameSoundFile, resolveNucleusSoundUrl } from './nucleusSoundResolve';
+import { resolveNucleusSoundUrl } from './nucleusSoundResolve';
 import {
-    type AmbientZoneDef,
-    type AmbientZonesConfig,
+    type EnvironmentalSoundDef,
+    type EnvironmentalSoundsConfig,
     DEFAULT_LISTENER_HEIGHT_CM,
     isLosZonesConfig,
     zoneVoiceDefs,
-} from './ambientZoneGain';
+} from './environmentalSoundGain';
 
 /** Fast rise when entering / Kit gain increases. */
 const GAIN_ATTACK_S = 0.15;
@@ -22,7 +21,6 @@ const GAIN_RELEASE_S = 2.5;
 const GAIN_SILENCE_EPS = 0.001;
 const GAIN_CHANGE_EPS = 0.0005;
 const GAIN_RAMP_S = GAIN_ATTACK_S;
-const AUDIBLE_GAIN_THRESHOLD = 0.015;
 
 type ZoneVoice = {
     id: string;
@@ -33,8 +31,8 @@ type ZoneVoice = {
     failed: boolean;
 };
 
-class AmbientZoneEngine {
-    private _config: AmbientZonesConfig | null = null;
+class EnvironmentalSoundEngine {
+    private _config: EnvironmentalSoundsConfig | null = null;
     private _voices = new Map<string, ZoneVoice>();
     private _masterGain: GainNode | null = null;
     private _started = false;
@@ -42,10 +40,7 @@ class AmbientZoneEngine {
     private _bufferCache = new Map<string, Promise<AudioBuffer>>();
     private _unlockSubscribed = false;
     private _masterLevel = 1;
-    private _audible = new Map<string, boolean>();
-    private _lastPlayingZoneIds = '';
     private _kitGains = new Map<string, number>();
-    private _releaseSyncTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
     constructor() {
         this._ensureUnlockSubscription();
@@ -88,18 +83,15 @@ class AmbientZoneEngine {
         if (!this._masterGain) return;
         const ctx = getSharedAudioContext();
         this._masterGain.gain.setTargetAtTime(clamped, ctx.currentTime, GAIN_RAMP_S);
-        this._syncAudibleStates();
     }
 
-    setConfig(config: AmbientZonesConfig | null): void {
+    setConfig(config: EnvironmentalSoundsConfig | null): void {
         const enabled = Boolean(config?.enabled && config.zones?.length);
         const next = enabled ? config : null;
         const same = JSON.stringify(this._config) === JSON.stringify(next);
         if (same) return;
         this._disposeAllVoices();
-        this._audible.clear();
         this._kitGains.clear();
-        this._lastPlayingZoneIds = '';
         this._config = next;
         this._syncUnlockFromContext();
         if (next) this._prefetchZoneBuffers(next);
@@ -109,25 +101,15 @@ class AmbientZoneEngine {
         }
     }
 
-    private _clearReleaseSyncTimer(voiceId: string): void {
-        const timer = this._releaseSyncTimers.get(voiceId);
-        if (timer) {
-            clearTimeout(timer);
-            this._releaseSyncTimers.delete(voiceId);
-        }
-    }
-
     /** Ramp from whatever is audibly playing now (including mid-fade), not a stale target. */
     private _scheduleZoneGain(
         gainNode: GainNode,
-        voiceId: string,
         target: number,
         now: number,
         instantCutoff = false,
     ): void {
         const targetClamped = Math.max(0, target);
         if (instantCutoff && targetClamped <= GAIN_SILENCE_EPS) {
-            this._clearReleaseSyncTimer(voiceId);
             gainNode.gain.cancelScheduledValues(now);
             gainNode.gain.setValueAtTime(0, now);
             return;
@@ -138,29 +120,15 @@ class AmbientZoneEngine {
         gainNode.gain.setValueAtTime(current, now);
 
         const delta = targetClamped - current;
-        if (Math.abs(delta) <= GAIN_CHANGE_EPS) {
-            this._clearReleaseSyncTimer(voiceId);
-            return;
-        }
+        if (Math.abs(delta) <= GAIN_CHANGE_EPS) return;
 
         if (delta < 0) {
             const duration =
                 targetClamped <= GAIN_SILENCE_EPS ? GAIN_RELEASE_S : GAIN_FOLLOW_S;
             gainNode.gain.linearRampToValueAtTime(targetClamped, now + duration);
-            if (targetClamped <= GAIN_SILENCE_EPS) {
-                this._clearReleaseSyncTimer(voiceId);
-                const timer = setTimeout(() => {
-                    this._releaseSyncTimers.delete(voiceId);
-                    this._syncAudibleStates();
-                }, duration * 1000 + 50);
-                this._releaseSyncTimers.set(voiceId, timer);
-            } else {
-                this._clearReleaseSyncTimer(voiceId);
-            }
             return;
         }
 
-        this._clearReleaseSyncTimer(voiceId);
         gainNode.gain.setTargetAtTime(targetClamped, now, GAIN_ATTACK_S);
     }
 
@@ -168,15 +136,12 @@ class AmbientZoneEngine {
         if (!this._config || !isLosZonesConfig(this._config) || !this._masterGain) return;
         const ctx = getSharedAudioContext();
         const now = ctx.currentTime;
-        const effective = new Map<string, number>();
         for (const [id, voice] of this._voices) {
             const zone = this._config.zones.find((z) => z.id === id);
             const base = zone?.volume ?? 1;
             const g = (this._kitGains.get(id) ?? 0) * base;
-            this._scheduleZoneGain(voice.gain, id, g, now, instantCutoff);
-            effective.set(id, g);
+            this._scheduleZoneGain(voice.gain, g, now, instantCutoff);
         }
-        this._syncAudibleStates(effective);
     }
 
     /** Cut any zone already at Kit gain 0 (e.g. mid-release fade after relocation). */
@@ -189,10 +154,9 @@ class AmbientZoneEngine {
             const base = zone?.volume ?? 1;
             const g = (this._kitGains.get(id) ?? 0) * base;
             if (g <= GAIN_SILENCE_EPS) {
-                this._scheduleZoneGain(voice.gain, id, 0, now, true);
+                this._scheduleZoneGain(voice.gain, 0, now, true);
             }
         }
-        this._syncAudibleStates();
     }
 
     setAudibility(
@@ -207,16 +171,14 @@ class AmbientZoneEngine {
             const gain = entry && typeof entry === 'object' ? Number(entry.gain ?? 0) : 0;
             next.set(groupId, Number.isFinite(gain) ? Math.max(0, gain) : 0);
         }
-        for (const id of this._voices.keys()) {
-            if (!next.has(id)) next.set(id, 0);
-        }
 
-        let changed = false;
-        for (const [id, gain] of next) {
-            const prev = this._kitGains.get(id) ?? 0;
-            if (Math.abs(prev - gain) > GAIN_CHANGE_EPS) {
-                changed = true;
-                break;
+        let changed = this._kitGains.size !== next.size;
+        if (!changed) {
+            for (const [id, gain] of next) {
+                if ((this._kitGains.get(id) ?? 0) !== gain) {
+                    changed = true;
+                    break;
+                }
             }
         }
         if (!changed && !instantCutoff) return;
@@ -225,68 +187,12 @@ class AmbientZoneEngine {
         this._applyKitGainsToVoices(instantCutoff);
     }
 
-    private _reportPlayback(
-        voice: ZoneVoice,
-        action: 'loaded' | 'playing' | 'stopped',
-        gain?: number,
-    ): void {
-        const file = basenameSoundFile(voice.zone.file);
-        const payload: Record<string, string | number> = {
-            zoneId: voice.id,
-            file,
-            action,
-        };
-        if (gain != null) payload.gain = gain;
-        try {
-            sendMessage('ambientZonePlayback', payload);
-        } catch {
-            /* stream not ready */
-        }
-    }
-
-    private _reportNowPlaying(gains?: Map<string, number>): void {
-        const playing: Array<{ zoneId: string; file: string; gain: number }> = [];
-        for (const [id, voice] of this._voices) {
-            const zoneGain = gains?.get(id) ?? voice.gain.gain.value;
-            const effective = zoneGain * this._masterLevel;
-            if (effective < AUDIBLE_GAIN_THRESHOLD) continue;
-            playing.push({
-                zoneId: id,
-                file: basenameSoundFile(voice.zone.file),
-                gain: effective,
-            });
-        }
-        playing.sort((a, b) => a.zoneId.localeCompare(b.zoneId));
-        const zoneIds = playing.map((z) => z.zoneId).join(',');
-        if (zoneIds === this._lastPlayingZoneIds) return;
-        this._lastPlayingZoneIds = zoneIds;
-        try {
-            sendMessage('ambientZonePlayback', { action: 'nowPlaying', zones: playing });
-        } catch {
-            /* stream not ready */
-        }
-    }
-
-    private _syncAudibleStates(gains?: Map<string, number>): void {
-        let changed = false;
-        for (const [id, voice] of this._voices) {
-            const zoneGain = gains?.get(id) ?? voice.gain.gain.value;
-            const effective = zoneGain * this._masterLevel;
-            const audible = effective >= AUDIBLE_GAIN_THRESHOLD;
-            const was = this._audible.get(id) ?? false;
-            if (audible === was) continue;
-            changed = true;
-            this._audible.set(id, audible);
-        }
-        if (changed) this._reportNowPlaying(gains);
-    }
-
-    private _prefetchZoneBuffers(config: AmbientZonesConfig): void {
+    private _prefetchZoneBuffers(config: EnvironmentalSoundsConfig): void {
         for (const zone of zoneVoiceDefs(config)) {
             const url = resolveNucleusSoundUrl(zone.file);
             if (!url || url === zone.file) {
                 console.warn(
-                    `[ambientZoneEngine] zone ${zone.id}: sound not in Vite bundle — ` +
+                    `[environmentalSoundEngine] zone ${zone.id}: sound not in Vite bundle — ` +
                         `expected nucleus/sounds/${zone.file} (restart dev server after adding assets)`,
                 );
             }
@@ -319,7 +225,7 @@ class AmbientZoneEngine {
         voice.loading = true;
         const url = resolveNucleusSoundUrl(voice.zone.file);
         if (!url) {
-            console.warn(`[ambientZoneEngine] zone ${voice.id} has empty file; skipping`);
+            console.warn(`[environmentalSoundEngine] zone ${voice.id} has empty file; skipping`);
             voice.failed = true;
             voice.loading = false;
             return;
@@ -328,7 +234,10 @@ class AmbientZoneEngine {
         try {
             buffer = await this._decode(url);
         } catch (err) {
-            console.warn(`[ambientZoneEngine] failed to decode ${url} for zone ${voice.id}:`, err);
+            console.warn(
+                `[environmentalSoundEngine] failed to decode ${url} for zone ${voice.id}:`,
+                err,
+            );
             voice.failed = true;
             voice.loading = false;
             return;
@@ -342,12 +251,10 @@ class AmbientZoneEngine {
         source.connect(voice.gain);
         source.start();
         voice.source = source;
-        this._reportPlayback(voice, 'loaded');
 
         const zone = this._config?.zones.find((z) => z.id === voice.id);
         const base = zone?.volume ?? 1;
         voice.gain.gain.value = (this._kitGains.get(voice.id) ?? 0) * base;
-        this._syncAudibleStates();
     }
 
     private _decode(url: string): Promise<AudioBuffer> {
@@ -367,10 +274,7 @@ class AmbientZoneEngine {
         return promise;
     }
 
-    private _disposeVoice(voice: ZoneVoice): boolean {
-        this._clearReleaseSyncTimer(voice.id);
-        const wasAudible = this._audible.get(voice.id) ?? false;
-        this._audible.delete(voice.id);
+    private _disposeVoice(voice: ZoneVoice): void {
         try {
             voice.source?.stop();
         } catch {
@@ -387,37 +291,31 @@ class AmbientZoneEngine {
             /* noop */
         }
         voice.source = null;
-        return wasAudible;
     }
 
     private _disposeAllVoices(): void {
-        let hadAudible = false;
         for (const voice of this._voices.values()) {
-            if (this._disposeVoice(voice)) hadAudible = true;
+            this._disposeVoice(voice);
         }
         this._voices.clear();
-        if (hadAudible) {
-            this._lastPlayingZoneIds = '';
-            this._reportNowPlaying();
-        }
     }
 }
 
-let singleton: AmbientZoneEngine | null = null;
+let singleton: EnvironmentalSoundEngine | null = null;
 
-export function getAmbientZoneEngine(): AmbientZoneEngine {
-    if (!singleton) singleton = new AmbientZoneEngine();
+export function getEnvironmentalSoundEngine(): EnvironmentalSoundEngine {
+    if (!singleton) singleton = new EnvironmentalSoundEngine();
     return singleton;
 }
 
-function parseLosZone(raw: unknown): AmbientZoneDef | null {
+function parseLosZone(raw: unknown): EnvironmentalSoundDef | null {
     if (!raw || typeof raw !== 'object') return null;
     const entry = raw as Record<string, unknown>;
     const id = entry.id;
     const file = entry.file;
     if (typeof id !== 'string' || typeof file !== 'string') return null;
     const anchorsRaw = entry.anchors;
-    const anchors: AmbientZoneDef['anchors'] = [];
+    const anchors: EnvironmentalSoundDef['anchors'] = [];
     if (Array.isArray(anchorsRaw)) {
         for (const a of anchorsRaw) {
             if (!a || typeof a !== 'object') continue;
@@ -440,8 +338,8 @@ function parseLosZone(raw: unknown): AmbientZoneDef | null {
     };
 }
 
-/** Parse Kit ``ambientZonesStatus`` catalog (schema v3 only). */
-export function parseAmbientZonesConfig(raw: unknown): AmbientZonesConfig | null {
+/** Parse Kit ``environmentalSoundsStatus`` catalog (schema v3 only). */
+export function parseEnvironmentalSoundsConfig(raw: unknown): EnvironmentalSoundsConfig | null {
     if (!raw || typeof raw !== 'object') return null;
     const p = raw as Record<string, unknown>;
     if (!p.enabled) return null;
@@ -449,7 +347,7 @@ export function parseAmbientZonesConfig(raw: unknown): AmbientZonesConfig | null
     const zonesRaw = p.zones;
     if (!Array.isArray(zonesRaw) || zonesRaw.length === 0) return null;
 
-    const zones: AmbientZoneDef[] = [];
+    const zones: EnvironmentalSoundDef[] = [];
     for (const z of zonesRaw) {
         const parsed = parseLosZone(z);
         if (parsed) zones.push(parsed);

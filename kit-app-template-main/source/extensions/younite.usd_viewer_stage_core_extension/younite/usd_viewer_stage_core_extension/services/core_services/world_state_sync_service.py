@@ -32,9 +32,9 @@ _DEFAULTS = {
     "navmeshMode": "walking",
     "navmeshBaking": False,
     "season": "summer",
-    # Ambient zone beds — populated by younite.ambient_zone_extension from
-    # sound_area_* anchors + ambient_zone_sounds.json.  Null when disabled.
-    "ambientZones": None,
+    # Environmental sound beds — populated by younite.environmental_sounds_extension from
+    # environmental_sound_node_* anchors + environmental_sounds.json.  Null when disabled.
+    "environmentalSounds": None,
     # Legacy point emitters (sound_emitter_extension) — unused; kept for compat.
     "soundEmitters": [],
     # Media packs: ``iconGroup`` templates may set ``contentThemes`` so only
@@ -112,7 +112,7 @@ class WorldStateSyncService:
             _observe("navmeshModeStatus", self._on_navmesh_mode_status)
             _observe("seasonStatus", self._on_season_status)
             _observe("soundEmittersStatus", self._on_sound_emitters_status)
-            _observe("ambientZonesStatus", self._on_ambient_zones_status)
+            _observe("environmentalSoundsStatus", self._on_environmental_sounds_status)
 
         except Exception:
             pass
@@ -165,7 +165,7 @@ class WorldStateSyncService:
         except Exception:
             pass
 
-    def _on_ambient_zones_status(self, event) -> None:
+    def _on_environmental_sounds_status(self, event) -> None:
         try:
             from younite.messaging_core_extension.message_utils import (
                 normalize_event_payload,
@@ -175,7 +175,7 @@ class WorldStateSyncService:
                 getattr(event, "payload", None) or {}
             )
             config = payload.get("config")
-            self._state["ambientZones"] = config
+            self._state["environmentalSounds"] = config
             self._dispatch()
         except Exception:
             pass

@@ -1,4 +1,4 @@
-"""Kit-side console debug for LOS-driven ambient zone audibility."""
+"""Kit-side console debug for LOS-driven environmental sound audibility."""
 
 from __future__ import annotations
 
@@ -12,15 +12,15 @@ def log_now_playing(
 ) -> None:
     """Single-line console summary of audible zone beds.
 
-    ``via <name>`` is the anchor suffix from ``sound_area_<group>_<name>`` in
-    ``sound_zones_layer.usda``. Audibility always requires PhysX line-of-sight.
+    ``via <name>`` is the anchor suffix from ``environmental_sound_node_<group>_<name>``
+    in ``environmental_sounds_layer.usda``. Audibility always requires PhysX line-of-sight.
     """
     pos_tag = ""
     if player_pos and len(player_pos) >= 3:
         pos_tag = f" @ ({float(player_pos[0]):.0f}, {float(player_pos[1]):.0f}, {float(player_pos[2]):.0f})"
 
     if not audibility:
-        print(f"[ambient_zone] now playing{pos_tag}: (none)")
+        print(f"[environmental_sounds] now playing{pos_tag}: (none)")
         return
 
     active = [
@@ -29,7 +29,7 @@ def log_now_playing(
         if isinstance(entry, dict) and float(entry.get("gain", 0.0)) > 0.001
     ]
     if not active:
-        print(f"[ambient_zone] now playing{pos_tag}: (none)")
+        print(f"[environmental_sounds] now playing{pos_tag}: (none)")
         return
 
     parts = []
@@ -42,4 +42,4 @@ def log_now_playing(
         if isinstance(dist_cm, (int, float)) and float(dist_cm) > 0:
             dist_s = f", {float(dist_cm) / 100.0:.1f}m"
         parts.append(f"{gid} ({gain:.3f}{anchor_s}{dist_s})")
-    print(f"[ambient_zone] now playing{pos_tag}: {', '.join(parts)}")
+    print(f"[environmental_sounds] now playing{pos_tag}: {', '.join(parts)}")

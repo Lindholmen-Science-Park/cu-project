@@ -56,6 +56,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
 
     // Sound
     const [soundAreasVisible, setSoundAreasVisible] = useState(false);
+    const [environmentalSoundCoverageVisible, setEnvironmentalSoundCoverageVisible] = useState(false);
     const [soundDataCalcActive, setSoundDataCalcActive] = useState(false);
     const [soundDataCalcBaking, setSoundDataCalcBaking] = useState(false);
     const [soundCostWidgetOpen, setSoundCostWidgetOpen] = useState(false);
@@ -367,6 +368,13 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         console.log(`Sound areas ${newState ? 'shown' : 'hidden'}`);
     }, [soundAreasVisible]);
 
+    const handleEnvironmentalSoundCoverageToggle = useCallback(() => {
+        const newState = !environmentalSoundCoverageVisible;
+        setEnvironmentalSoundCoverageVisible(newState);
+        sendMessage('showEnvironmentalSoundCoverageRequest', { visible: newState });
+        console.log(`Environmental sound coverage ${newState ? 'shown' : 'hidden'}`);
+    }, [environmentalSoundCoverageVisible]);
+
     const handleSoundDataCalcToggle = useCallback(() => {
         if (soundDataCalcBaking) return;
         const newState = !soundDataCalcActive;
@@ -458,6 +466,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         cameraDepthPointsVisible, setCameraDepthPointsVisible,
         cameraDepthAreasVisible, setCameraDepthAreasVisible,
         soundAreasVisible,
+        environmentalSoundCoverageVisible,
         soundDataCalcActive, setSoundDataCalcActive,
         soundDataCalcBaking, setSoundDataCalcBaking,
         soundCostWidgetOpen, setSoundCostWidgetOpen,
@@ -478,7 +487,8 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         handleCameraDataTrackerToggle,
         handleRemovePlacedCamera,
         handleCameraAreaCubesToggle, handleCameraDataCalcToggle,
-        handleSoundAreasToggle, handleSoundDataCalcToggle, handleSoundCostChange,
+        handleSoundAreasToggle, handleEnvironmentalSoundCoverageToggle,
+        handleSoundDataCalcToggle, handleSoundCostChange,
         handleCameraDepthCapture, handleCameraDepthDetectObstacles,
         handleCameraDepthClear, handleCameraDepthTogglePoints, handleCameraDepthToggleAreas,
         cleanupDebounces,
