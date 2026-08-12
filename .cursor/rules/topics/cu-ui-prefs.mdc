@@ -5,14 +5,13 @@ status: stable
 
 # CU UI preferences (browser)
 
-Cross-visit **Control Unit chrome** preferences: theme, language, text size, narration toggles, environment/sfx volume UI. **3D world prefs** (camera height) use a separate blob — see `cu-camera-height.mdc`. Other world knobs (time of day, crowd, navmesh mode) stay session-only on Kit via `world-state-sync.mdc` unless imported from a share link.
+Cross-visit **Control Unit chrome** preferences: theme, language, text size, narration toggles, environment/sfx volume UI, and **first-person camera height** (cm eye height — see `cu-camera-height.mdc`). Other world knobs (time of day, crowd, navmesh mode) stay session-only on Kit via `world-state-sync.mdc` unless imported from a share link.
 
 ## localStorage keys (CU)
 
 | Key | Contents |
 |-----|----------|
-| `goteverse.cu.userPrefs.v1` | Single JSON blob (`CuUserPrefsV1`) — all UI prefs below |
-| `goteverse.cu.worldPrefs.v1` | Camera height (`cameraHeight` cm) — see `cu-camera-height.mdc` |
+| `goteverse.cu.userPrefs.v1` | Single JSON blob (`CuUserPrefsV1`) — UI prefs + `cameraHeight` |
 | `goteverse.cu.bookmarks.v1` | Bookmarks only — see `bookmarks.mdc` |
 
 ## Module layout
@@ -35,6 +34,7 @@ Cross-visit **Control Unit chrome** preferences: theme, language, text size, nar
 - `onboardingCompleted`: `true` after saga welcome onboarding (phase 2) is dismissed — skips both onboarding phases on return visits
 - `textSizePct`: 85–115
 - `environmentSoundEnabled`, `soundEffectsEnabled`, `envVolume`
+- `cameraHeight` — FP eye height in cm (default **125** = 1m70 tick); runtime state in `EnvironmentContext`, persisted here
 - `fullScreenNarration`, `narrateTextByDefault` (UI + export only until wired to TTS/ambient engine)
 - `captionSizeIndex`, `playbackSpeedIndex`, `mediaMuted`, `mediaCaptionsOn` — shared videobook / 360° / spatial-sound (`VideoBookSettingsContext`)
 - `videobookAutoplayEnabled` — videobook chapter-to-chapter continuous playback only (`VideoBookSettingsContext`; 360° / spatial ignore it)

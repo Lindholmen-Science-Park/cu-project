@@ -2,11 +2,14 @@ import type { EventStateSetters } from './types';
 import type { WeatherOption, SeasonOption } from '../../../cu/types';
 import { notifyViewTransitionKitReady } from '../../viewTransition';
 import { getEnvironmentalSoundEngine, parseEnvironmentalSoundsConfig } from '../../audio/environmentalSoundEngine';
+import { sendMessage } from '../../messaging';
 import { setLastPlayerPoseFromKit } from '../../../cu/bookmarks/lastPlayerPose';
 import {
     readStoredCameraHeightCm,
+} from '../../../../services/userPrefs/userPrefsStorage';
+import {
     shouldDeferCameraHeightWorldSync,
-} from '../../../../services/worldPrefs/worldPrefsStorage';
+} from '../../../../services/userPrefs/cameraHeightWorldSync';
 
 const PRESET_TO_WEATHER: Record<string, WeatherOption> = {
     partlyCloudy: 'sun',
@@ -28,6 +31,21 @@ function dayOfYearToSeason(day: number): SeasonOption {
     return 'winter';
 }
 
+/** Apply zone catalog from Kit and ask for a fresh audibility snapshot (gains are not in worldStateSync). */
+function applyEnvironmentalSoundsCatalogFromKit(raw: unknown, warnContext?: unknown): void {
+    const config = parseEnvironmentalSoundsConfig(raw);
+    if (!config && warnContext !== undefined) {
+        console.warn('[environmentalSound] catalog disabled or unparsable', warnContext);
+    }
+    getEnvironmentalSoundEngine().setConfig(config);
+    if (!config) return;
+    try {
+        sendMessage('environmentalSounds.request', {});
+    } catch {
+        /* stream not ready */
+    }
+}
+
 export function handleWorldStateEvents(event: any, s: EventStateSetters): boolean {
     if (event.event_type === 'seasonChangeStarted') {
         return true;
@@ -38,11 +56,7 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
     }
 
     if (event.event_type === 'environmentalSoundsStatus') {
-        const config = parseEnvironmentalSoundsConfig(event.payload?.config);
-        if (!config) {
-            console.warn('[environmentalSound] catalog disabled or unparsable', event.payload?.config);
-        }
-        getEnvironmentalSoundEngine().setConfig(config);
+        applyEnvironmentalSoundsCatalogFromKit(event.payload?.config, event.payload?.config);
         return true;
     }
 
@@ -131,8 +145,7 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
     }
 
     if ('environmentalSounds' in p) {
-        const config = parseEnvironmentalSoundsConfig(p.environmentalSounds);
-        getEnvironmentalSoundEngine().setConfig(config);
+        applyEnvironmentalSoundsCatalogFromKit(p.environmentalSounds);
     }
 
     if (s.setFirstPersonLocation) {

@@ -100,7 +100,7 @@ Anchors are invisible (no mesh). Use `nav_waypoints_layer.usda` as a visual refe
 | Event | Direction | Payload |
 |-------|-----------|---------|
 | `environmentalSoundsStatus` | Kit → web | `{ config: v3 catalog }` |
-| `environmentalSounds.request` | web → Kit | Force catalog refresh |
+| `environmentalSounds.request` | web → Kit | Request fresh audibility snapshot (catalog unchanged on reconnect); also forces catalog refresh when disabled |
 | `environmentalSoundAudibility` | Kit → web | `{ groups: { foyer: { gain, anchorId, distanceCm, … } } }` |
 | `showEnvironmentalSoundCoverageRequest` | web → Kit | `{ visible }` — build/hide session-layer coverage overlay |
 
@@ -122,6 +122,22 @@ Builds under `/World/EnvironmentalSoundCoverageViz` (session layer):
 **How to read gaps:** space with no spoke fans from any nearby node ≈ no wall-open path within falloff. This is a **horizontal reach approximation** — runtime audio still requires bidirectional ear LOS (door frames / voids can silence spots inside a spoke fan).
 
 First enable can hitch (~80 anchors × 240 PhysX radial scans). Toggle Off to strip the overlay.
+
+### Browser reconnect / refresh
+
+The **environment sound toggle** is browser-only (`CuUserPrefsV1.environmentSoundEnabled` in localStorage — see `cu-ui-prefs.mdc`). Kit keeps evaluating audibility regardless.
+
+On refresh/reconnect the web engine **rebuilds voices and clears cached Kit gains** when it applies the zone catalog from `worldStateSync` or `environmentalSoundsStatus`. Kit normally sends `environmentalSoundAudibility` only when gains **change**, so a silent mismatch can occur: UI defaults to sound ON while zone gains stay at zero until the player moves.
+
+**Fix (both sides):**
+
+| Side | Behavior |
+|------|----------|
+| **Web** (`worldStateHandlers.ts`) | After applying catalog, send `environmentalSounds.request` |
+| **Kit** (`extension.py`) | On `ui.ready`, `scene.loaded`, or `environmentalSounds.request`: re-dispatch current audibility (`force_redispatch`) — **not** a full catalog rebuild |
+| **Kit gate** | Reconnect audibility work runs only after `stage_readiness.is_initialized()` so periodic `ui.ready` retries during startup (preparing lights) do not block the asyncio load pipeline |
+
+**Do not** call full `_publish()` on every `ui.ready` — catalog rebuild + LOS raycasts for all anchors runs synchronously and can stall `_finalize_scene_load` at “Preparing lights…”.
 
 ### Console logs
 
@@ -186,6 +202,8 @@ Master gain follows CU env sound toggle × duck when Spatial Sound Overlay is op
 | Silent in bowl center | All anchors fail LOS (seats); ray miss > 20 m; try anchor at vomitory mouth |
 | Gain always 1.000 in logs | Within `falloffStartCm` of winning anchor |
 | Log says off, still hear | Web release fade (up to 2.5 s) |
+| Silent after localStorage clear + refresh (Kit still running) | Web reset catalog/gains; Kit did not re-send unchanged audibility — see § Browser reconnect / refresh |
+| Kit stuck at “Preparing lights…” after reconnect change | Full catalog publish on every `ui.ready` during load — must use audibility-only redispatch gated on `stage_readiness.is_initialized()` |
 
 ---
 

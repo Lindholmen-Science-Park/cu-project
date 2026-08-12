@@ -49,10 +49,12 @@ import GlobeViewOverlay from './overlays/globeView/GlobeViewOverlay';
 import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
 import { applyWorldFromBundle } from '../../services/settingsBundle';
 import {
-    markCameraHeightWorldSyncApplied,
     readStoredCameraHeightCm,
+} from '../../services/userPrefs/userPrefsStorage';
+import {
+    markCameraHeightWorldSyncApplied,
     resetCameraHeightWorldSyncDeferral,
-} from '../../services/worldPrefs/worldPrefsStorage';
+} from '../../services/userPrefs/cameraHeightWorldSync';
 import SpectatorJoinGate from './components/SpectatorJoinGate';
 import './StreamOnlyWindow.css';
 /**
