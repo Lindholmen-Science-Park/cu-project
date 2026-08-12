@@ -66,6 +66,8 @@ class AmbientZoneExtension(omni.ext.IExt):
 
             _observe("omni.usd@stage_event", self._on_stage_event)
             _observe("younite.player.ready", self._on_player_ready)
+            _observe("scene.loaded", self._on_scene_loaded)
+            _observe("ui.ready", self._on_ui_ready)
             _observe("younite.player.teleported", self._on_player_teleported)
             _observe("cameraHeightChange", self._on_camera_height_change, order=1)
             _observe(self.EVENT_REQUEST, self._on_request)
@@ -150,7 +152,13 @@ class AmbientZoneExtension(omni.ext.IExt):
             print(f"[ambient_zone] player position lookup failed: {e}")
         return None
 
-    def _run_audibility_check(self, *, log: bool = False, instant_cutoff: bool = False) -> None:
+    def _run_audibility_check(
+        self,
+        *,
+        log: bool = False,
+        instant_cutoff: bool = False,
+        force_redispatch: bool = False,
+    ) -> None:
         config = self._last_config
         if not config or not config.get("enabled"):
             return
@@ -168,7 +176,7 @@ class AmbientZoneExtension(omni.ext.IExt):
 
             groups = evaluate_zone_audibility(config, pos)
             changed = groups != self._last_audibility
-            if changed or instant_cutoff:
+            if changed or instant_cutoff or force_redispatch:
                 self._last_audibility = groups
                 dispatch_to_events2(
                     self.EVENT_AUDIBILITY,
@@ -271,6 +279,31 @@ class AmbientZoneExtension(omni.ext.IExt):
         except Exception as e:
             print(f"[ambient_zone] player.ready handler failed: {e}")
 
+    def _stage_fully_initialized(self) -> bool:
+        try:
+            from younite.usd_viewer_stage_core_extension.stage_readiness import stage_readiness
+
+            return stage_readiness.is_initialized()
+        except Exception:
+            return False
+
+    def _redispatch_audibility_if_ready(self) -> None:
+        """Re-push current zone gains after browser reconnect (catalog unchanged)."""
+        if not self._player_ready or not self._stage_fully_initialized():
+            return
+        config = self._last_config
+        if not config or not config.get("enabled"):
+            return
+        self._run_audibility_check(force_redispatch=True)
+
+    def _on_ui_ready(self, _event) -> None:
+        """Re-push audibility after browser refresh/reconnect (web resets gain state)."""
+        self._redispatch_audibility_if_ready()
+
+    def _on_scene_loaded(self, _event) -> None:
+        """Startup complete — web may have reset zone gains during loading."""
+        self._redispatch_audibility_if_ready()
+
     def _on_player_teleported(self, _event) -> None:
         if not self._player_ready:
             return
@@ -283,5 +316,8 @@ class AmbientZoneExtension(omni.ext.IExt):
 
     def _on_request(self, _event) -> None:
         if not self._player_ready:
+            return
+        if self._last_config and self._last_config.get("enabled"):
+            self._redispatch_audibility_if_ready()
             return
         self._publish("request")

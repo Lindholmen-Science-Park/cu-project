@@ -97,10 +97,26 @@ Anchors are invisible (no mesh). Use `nav_waypoints_layer.usda` as a visual refe
 | Event | Direction | Payload |
 |-------|-----------|---------|
 | `ambientZonesStatus` | Kit → web | `{ config: v3 catalog }` |
-| `ambientZones.request` | web → Kit | Force catalog refresh |
+| `ambientZones.request` | web → Kit | Request fresh audibility snapshot (catalog unchanged on reconnect) |
 | `ambientZoneAudibility` | Kit → web | `{ groups: { foyer: { gain, anchorId, distanceCm, … } } }` |
 
 World state sync stores catalog under `ambientZones` (not live gains). Gains are event-driven.
+
+### Browser reconnect / refresh
+
+The **environment sound toggle** is browser-only (`CuUserPrefsV1.environmentSoundEnabled` in localStorage — see `cu-ui-prefs.mdc`). Kit keeps evaluating audibility regardless.
+
+On refresh/reconnect the web engine **rebuilds voices and clears cached Kit gains** when it applies the zone catalog from `worldStateSync` or `ambientZonesStatus`. Kit normally sends `ambientZoneAudibility` only when gains **change**, so a silent mismatch can occur: UI defaults to sound ON while zone gains stay at zero until the player moves.
+
+**Fix (both sides):**
+
+| Side | Behavior |
+|------|----------|
+| **Web** (`worldStateHandlers.ts`) | After applying catalog, send `ambientZones.request` |
+| **Kit** (`extension.py`) | On `ui.ready`, `scene.loaded`, or `ambientZones.request`: re-dispatch current audibility (`force_redispatch`) — **not** a full catalog rebuild |
+| **Kit gate** | Reconnect audibility work runs only after `stage_readiness.is_initialized()` so periodic `ui.ready` retries during startup (preparing lights) do not block the asyncio load pipeline |
+
+**Do not** call full `_publish()` on every `ui.ready` — catalog rebuild + LOS raycasts for all anchors runs synchronously and can stall `_finalize_scene_load` at “Preparing lights…”.
 
 ### Console log example
 
@@ -160,6 +176,8 @@ Master gain follows CU env sound toggle × duck when Spatial Sound Overlay is op
 | Silent in bowl center | All anchors fail LOS (seats); ray miss > 20 m; try anchor at vomitory mouth |
 | Gain always 1.000 in logs | Within `falloffStartCm` of winning anchor |
 | Log says off, still hear | Web release fade (up to 2.5 s) |
+| Silent after localStorage clear + refresh (Kit still running) | Web reset catalog/gains; Kit did not re-send unchanged audibility — see § Browser reconnect / refresh |
+| Kit stuck at “Preparing lights…” after ambient reconnect change | Full catalog publish on every `ui.ready` during load — must use audibility-only redispatch gated on `stage_readiness.is_initialized()` |
 
 ---
 

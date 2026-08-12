@@ -2,6 +2,7 @@ import type { EventStateSetters } from './types';
 import type { WeatherOption, SeasonOption } from '../../../cu/types';
 import { notifyViewTransitionKitReady } from '../../viewTransition';
 import { getAmbientZoneEngine, parseAmbientZonesConfig } from '../../audio/ambientZoneEngine';
+import { sendMessage } from '../../messaging';
 import { setLastPlayerPoseFromKit } from '../../../cu/bookmarks/lastPlayerPose';
 import {
     readStoredCameraHeightCm,
@@ -28,6 +29,21 @@ function dayOfYearToSeason(day: number): SeasonOption {
     return 'winter';
 }
 
+/** Apply zone catalog from Kit and ask for a fresh audibility snapshot (gains are not in worldStateSync). */
+function applyAmbientZoneCatalogFromKit(raw: unknown, warnContext?: unknown): void {
+    const config = parseAmbientZonesConfig(raw);
+    if (!config && warnContext !== undefined) {
+        console.warn('[ambientZone] catalog disabled or unparsable', warnContext);
+    }
+    getAmbientZoneEngine().setConfig(config);
+    if (!config) return;
+    try {
+        sendMessage('ambientZones.request', {});
+    } catch {
+        /* stream not ready */
+    }
+}
+
 export function handleWorldStateEvents(event: any, s: EventStateSetters): boolean {
     if (event.event_type === 'seasonChangeStarted') {
         return true;
@@ -38,11 +54,7 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
     }
 
     if (event.event_type === 'ambientZonesStatus') {
-        const config = parseAmbientZonesConfig(event.payload?.config);
-        if (!config) {
-            console.warn('[ambientZone] catalog disabled or unparsable', event.payload?.config);
-        }
-        getAmbientZoneEngine().setConfig(config);
+        applyAmbientZoneCatalogFromKit(event.payload?.config, event.payload?.config);
         return true;
     }
 
@@ -131,8 +143,7 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
     }
 
     if ('ambientZones' in p) {
-        const config = parseAmbientZonesConfig(p.ambientZones);
-        getAmbientZoneEngine().setConfig(config);
+        applyAmbientZoneCatalogFromKit(p.ambientZones);
     }
 
     if (s.setFirstPersonLocation) {
