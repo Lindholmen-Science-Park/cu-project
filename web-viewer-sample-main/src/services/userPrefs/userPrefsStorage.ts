@@ -2,6 +2,12 @@ export const USER_PREFS_STORAGE_KEY = 'goteverse.cu.userPrefs.v1';
 export const USER_PREFS_CHANGED_EVENT = 'goteverse.cu.userPrefs.changed' as const;
 export const USER_PREFS_SCHEMA_VERSION = 1 as const;
 
+/** 1m70 tick eye height (170 − 45). Must match `CU_DEFAULT_CAMERA_HEIGHT_CM` in `features/cu/constants.ts`. */
+const DEFAULT_CAMERA_HEIGHT_CM = 125;
+
+const MIN_CAMERA_HEIGHT_CM = 50;
+const MAX_CAMERA_HEIGHT_CM = 200;
+
 export type CuThemeMode = 'light' | 'dark';
 
 export type CuUserPrefsV1 = {
@@ -28,6 +34,8 @@ export type CuUserPrefsV1 = {
     mediaCaptionsOn: boolean;
     /** Videobook chapter-to-chapter continuous playback (settings panel; not 360°/spatial). */
     videobookAutoplayEnabled: boolean;
+    /** First-person eye height above player feet (cm). See `cu-camera-height.mdc`. */
+    cameraHeight: number;
 };
 
 export const DEFAULT_CU_USER_PREFS: CuUserPrefsV1 = {
@@ -47,6 +55,7 @@ export const DEFAULT_CU_USER_PREFS: CuUserPrefsV1 = {
     mediaMuted: false,
     mediaCaptionsOn: false,
     videobookAutoplayEnabled: true,
+    cameraHeight: DEFAULT_CAMERA_HEIGHT_CM,
 };
 
 function readStorageString(key: string): string | null {
@@ -80,6 +89,15 @@ function normalizeLanguage(raw: string | null | undefined): string {
     const code = String(raw || 'en').split('-')[0];
     if (code === 'en' || code === 'sv' || code === 'fr' || code === 'es') return code;
     return 'en';
+}
+
+function normalizeCameraHeightCm(raw: unknown): number {
+    if (typeof raw !== 'number' || !Number.isFinite(raw)) return DEFAULT_CAMERA_HEIGHT_CM;
+    const rounded = Math.round(raw);
+    if (rounded < MIN_CAMERA_HEIGHT_CM || rounded > MAX_CAMERA_HEIGHT_CM) {
+        return DEFAULT_CAMERA_HEIGHT_CM;
+    }
+    return rounded;
 }
 
 function parseUserPrefs(raw: string): CuUserPrefsV1 | null {
@@ -138,6 +156,7 @@ function parseUserPrefs(raw: string): CuUserPrefsV1 | null {
                 typeof parsed.videobookAutoplayEnabled === 'boolean'
                     ? parsed.videobookAutoplayEnabled
                     : DEFAULT_CU_USER_PREFS.videobookAutoplayEnabled,
+            cameraHeight: normalizeCameraHeightCm(parsed.cameraHeight),
         };
     } catch {
         return null;
@@ -174,4 +193,13 @@ export function resetUserPrefsToDefaults(): CuUserPrefsV1 {
     const defaults = { ...DEFAULT_CU_USER_PREFS };
     writeUserPrefs(defaults);
     return defaults;
+}
+
+export function readStoredCameraHeightCm(): number {
+    return readUserPrefs().cameraHeight;
+}
+
+export function writeStoredCameraHeightCm(cameraHeightCm: number): void {
+    const cameraHeight = normalizeCameraHeightCm(cameraHeightCm);
+    writeUserPrefs({ ...readUserPrefs(), cameraHeight });
 }

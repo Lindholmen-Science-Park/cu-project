@@ -9,7 +9,7 @@ import { DEFAULT_TIME_OF_DAY_MINUTES } from '../../cu/constants';
 import {
     readStoredCameraHeightCm,
     writeStoredCameraHeightCm,
-} from '../../../services/worldPrefs/worldPrefsStorage';
+} from '../../../services/userPrefs/userPrefsStorage';
 import { beginViewTransition, notifyViewTransitionKitReady } from '../viewTransition';
 
 export function useEnvironmentHandlers(streamReady: boolean) {

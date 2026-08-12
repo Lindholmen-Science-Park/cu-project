@@ -6,8 +6,10 @@ import { sendMessage } from '../../messaging';
 import { setLastPlayerPoseFromKit } from '../../../cu/bookmarks/lastPlayerPose';
 import {
     readStoredCameraHeightCm,
+} from '../../../../services/userPrefs/userPrefsStorage';
+import {
     shouldDeferCameraHeightWorldSync,
-} from '../../../../services/worldPrefs/worldPrefsStorage';
+} from '../../../../services/userPrefs/cameraHeightWorldSync';
 
 const PRESET_TO_WEATHER: Record<string, WeatherOption> = {
     partlyCloudy: 'sun',
