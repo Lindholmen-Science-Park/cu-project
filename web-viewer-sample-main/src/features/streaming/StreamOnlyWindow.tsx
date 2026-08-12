@@ -407,6 +407,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         openMapMarkerSheet: nav.openMapMarkerSheet,
         setMediaAdminKitRegistry: ctrl.setMediaAdminKitRegistry,
         setMediaContentTheme: ctrl.setMediaContentTheme,
+        setCmsEvents: ctrl.setCmsEvents,
+        setSelectedCmsEventId: ctrl.setSelectedCmsEventId,
         setDevLocaleWriteStatus: ctrl.setDevLocaleWriteStatus,
         setAccessibilityDiffVisible: nav.setAccessibilityDiffVisible,
         setNavmeshDebugOverlayVisible: nav.setNavmeshDebugOverlayVisible,

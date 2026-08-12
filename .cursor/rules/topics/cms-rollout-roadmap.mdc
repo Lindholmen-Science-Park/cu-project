@@ -20,7 +20,7 @@ Living plan for remaining CMS work. **Current shipped behavior** is in `cms-cont
 | **3** | `enabled: false` + coin skip/hide policy in merge or `coins_loader` | Medium | Open |
 | **4** | Migrate `icon_ipad` / one iconGroup kind off USD scan | Medium | Open |
 | **5** | CRS `placement` + USD Edit marker clipboard + schema | Medium | Done |
-| **6** | HTTP manifest provider + hot-reload | Later | Open |
+| **6** | HTTP manifest provider + hot-reload | Later | **Partial** — startup `GET /events`, Quick settings dropdown, `GET /events/{id}` on select (log-only); merge + signed URLs + hot-reload still open |
 
 **Do not change in early phases:** `expansion.py` contracts, `nearest_entity_tracker` loop structure, overlay mount order.
 
@@ -72,6 +72,7 @@ Living plan for remaining CMS work. **Current shipped behavior** is in `cms-cont
 |------|--------|
 | 2026-05-27 | Initial plan; phases 1–2 shipped |
 | 2026-06-17 | Split from pipeline doc; phases 0–2, 5 marked done |
+| 2026-08-12 | Phase 6 partial: `cms_api` module, env `CMS_API_BASE_URL`, dynamic Quick settings event dropdown |
 
 ---
 

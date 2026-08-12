@@ -136,6 +136,8 @@ export function useControlHandlers() {
     const [mediaAdminOpen, setMediaAdminOpen] = useState(false);
     const [transitLiveOverlayStatus, setTransitLiveOverlayStatus] = useState<TransitLiveOverlayStatusState | null>(null);
     const [mediaContentTheme, setMediaContentTheme] = useState('horseshow');
+    const [cmsEvents, setCmsEvents] = useState<Array<{ id: string; name: string }>>([]);
+    const [selectedCmsEventId, setSelectedCmsEventId] = useState<string | null>(null);
     const [mediaAdminKitRegistry, setMediaAdminKitRegistry] = useState<KitRegistryItem[] | null>(null);
     const [mediaAdminKitRefreshToken, setMediaAdminKitRefreshToken] = useState(0);
     const [devLocaleWriteStatus, setDevLocaleWriteStatus] = useState<{
@@ -702,6 +704,8 @@ export function useControlHandlers() {
         setTransitLiveOverlayStatus,
         handleTransitLiveOverlayToggle,
         mediaContentTheme, setMediaContentTheme,
+        cmsEvents, setCmsEvents,
+        selectedCmsEventId, setSelectedCmsEventId,
         mediaAdminKitRegistry, setMediaAdminKitRegistry,
         mediaAdminKitRefreshToken,
         bumpMediaAdminKitRefresh,

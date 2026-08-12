@@ -52,6 +52,7 @@ class _InteractionEventHandler:
             _observe("navigationStateSet", self._on_navigation_state)
             _observe("autoMoveStatus", self._on_auto_move_status)
             _observe("navmeshRouteWaypoints", self._on_waypoints, order=10)
+            _observe("cmsEventSelect", self._on_cms_event_select)
             _observe("devMediaRegistryRequest", self._on_dev_media_registry_request)
             _observe("devLocaleJsonWrite", self._on_dev_locale_json_write)
             _observe("devAvatarAnimationPlay", self._on_dev_avatar_animation_play)
@@ -224,6 +225,25 @@ class _InteractionEventHandler:
         self._projectables_loop.reset()
         self._config_loader.reset()
         print("[interactions] Stage opened - all state cleared, config will reload")
+
+    def _on_cms_event_select(self, evt) -> None:
+        """Fetch CMS event data for Quick settings selection (log-only for now)."""
+        try:
+            payload = self._payload(evt)
+            cms_event_id = payload.get("cmsEventId")
+            if cms_event_id is None and payload.get("quickEventId") == "none":
+                cms_event_id = None
+            elif cms_event_id is not None:
+                cms_event_id = str(cms_event_id).strip() or None
+            else:
+                cms_event_id = str(payload.get("eventId") or "").strip() or None
+            svc = getattr(self, "_cms_api_service", None)
+            if svc is None:
+                print("[interactions][cms_api] service unavailable")
+                return
+            svc.select_event(cms_event_id)
+        except Exception as exc:
+            print(f"[interactions][cms_api] cmsEventSelect handler failed: {exc}")
 
     def _on_dev_media_registry_request(self, evt) -> None:
         try:

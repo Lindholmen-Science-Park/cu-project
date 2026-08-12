@@ -27,5 +27,7 @@ include = [
 [settings.exts."younite.interactions_extension"]
 data_file = ""
 content_manifest = ""
+cms_api_base_url = ""
+cms_api_timeout_sec = 30
 range_overlays_enabled = true
 update_interval_ms = 100

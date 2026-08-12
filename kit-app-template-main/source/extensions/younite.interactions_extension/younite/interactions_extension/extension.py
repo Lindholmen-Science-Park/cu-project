@@ -47,6 +47,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         from .services.kit_services.approach_service import ApproachService
         from .services.kit_services.click_router import ClickRouter
         from .services.kit_services.config_loader import ConfigLoader
+        from .services.kit_services.config_loader.cms_api import CmsContentApiService
         from .services.kit_services.interaction_marker_service import InteractionMarkerService
         from .services.kit_services.nearest_entity_tracker import NearestEntityTracker
         from .services.kit_services.projectables_loop import ProjectablesLoop
@@ -63,6 +64,8 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         self._rotation = RotationService()
         self._avatar_animation = AvatarAnimationService()
         self._config_loader = ConfigLoader(settings=self._settings)
+        self._cms_api_service = CmsContentApiService(settings=self._settings)
+        self._cms_api_service.refresh_event_catalog()
         self._marker_service = InteractionMarkerService()
 
         def _dispatch(name: str, payload: dict) -> None:
@@ -214,5 +217,8 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         self._projectables_loop = None
         self._nearest_npc = None
         self._nearest_icon = None
+        if getattr(self, "_cms_api_service", None):
+            _safe("cms_api", self._cms_api_service.shutdown)
+        self._cms_api_service = None
         self._config_loader = None
         self._settings = None

@@ -1,30 +1,35 @@
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import './LanguageDropdown.css';
 import './EventDropdown.css';
 import { SettingsEventCalendarIcon, SettingsLangCaretIcon } from './settings-icons/SettingsIcons';
+import { sendMessage } from '../../streaming/messaging';
+import { useControl } from '../../streaming/contexts';
 
-/** Placeholder IDs until Kit / world-state wiring exists */
-export type QuickSettingsEventId = 'none' | 'horse_show_2026' | 'hockey';
+/** CMS event row synced from Kit world state (`GET /events` at startup). */
+export type CmsEventListItem = {
+    id: string;
+    name: string;
+};
 
-const QUICK_SETTINGS_EVENT_IDS: readonly QuickSettingsEventId[] = ['none', 'horse_show_2026', 'hockey'];
+const NONE_EVENT_ID = '';
 
-function eventLabelKey(id: QuickSettingsEventId): string {
-    switch (id) {
-        case 'none':
-            return 'people.eventNone';
-        case 'horse_show_2026':
-            return 'people.eventHorseShow2026';
-        case 'hockey':
-            return 'people.eventHockey';
-        default:
-            return 'people.eventNone';
+function parseCmsEvents(raw: unknown): CmsEventListItem[] {
+    if (!Array.isArray(raw)) return [];
+    const out: CmsEventListItem[] = [];
+    for (const row of raw) {
+        if (!row || typeof row !== 'object') continue;
+        const id = String((row as CmsEventListItem).id || '').trim();
+        if (!id) continue;
+        const name = String((row as CmsEventListItem).name || id).trim() || id;
+        out.push({ id, name });
     }
+    return out;
 }
 
 /**
- * Quick settings event selector — listbox with Tab between options (and arrow keys).
- * Selection is local UI state only until backend integration is added.
+ * Quick settings event selector — options come from Kit CMS catalog (`cmsEvents`).
+ * Labels use CMS `name` (English for now; localized names later).
  */
 interface EventDropdownProps {
     /** Visible label id from parent (WCAG 3.3.2). */
@@ -32,8 +37,8 @@ interface EventDropdownProps {
 }
 
 const EventDropdown: React.FC<EventDropdownProps> = ({ labelId }) => {
+    const { cmsEvents, selectedCmsEventId } = useControl();
     const [open, setOpen] = useState(false);
-    const [value, setValue] = useState<QuickSettingsEventId>('none');
     const { t } = useTranslation();
     const triggerRef = useRef<HTMLButtonElement>(null);
     const anchorRef = useRef<HTMLDivElement>(null);
@@ -44,16 +49,30 @@ const EventDropdown: React.FC<EventDropdownProps> = ({ labelId }) => {
     const listId = `cu-quick-event-listbox-${reactId}`;
     const triggerId = `cu-quick-event-trigger-${reactId}`;
     const triggerValueId = `cu-quick-event-value-${reactId}`;
-    const optionId = (id: string) => `cu-quick-event-opt-${reactId}-${id}`;
+    const optionId = (id: string) => `cu-quick-event-opt-${reactId}-${id || 'none'}`;
 
-    const selectedIdx = Math.max(0, QUICK_SETTINGS_EVENT_IDS.indexOf(value));
+    const events = useMemo(() => parseCmsEvents(cmsEvents), [cmsEvents]);
+    const options = useMemo(
+        () => [
+            { id: NONE_EVENT_ID, label: t('people.eventNone') },
+            ...events.map((event) => ({ id: event.id, label: event.name })),
+        ],
+        [events, t],
+    );
+
+    const value = selectedCmsEventId ? String(selectedCmsEventId) : NONE_EVENT_ID;
+    const selectedIdx = Math.max(0, options.findIndex((opt) => opt.id === value));
     const [activeIdx, setActiveIdx] = useState<number>(selectedIdx);
 
     const focusOption = useCallback((idx: number) => {
-        const clamped = Math.max(0, Math.min(QUICK_SETTINGS_EVENT_IDS.length - 1, idx));
+        const clamped = Math.max(0, Math.min(options.length - 1, idx));
         setActiveIdx(clamped);
         optionRefs.current[clamped]?.focus({ preventScroll: true });
-    }, []);
+    }, [options.length]);
+
+    useEffect(() => {
+        setActiveIdx(selectedIdx);
+    }, [selectedIdx]);
 
     useEffect(() => {
         if (!open) return;
@@ -103,11 +122,17 @@ const EventDropdown: React.FC<EventDropdownProps> = ({ labelId }) => {
     }, [open]);
 
     const commit = (idx: number) => {
-        const opt = QUICK_SETTINGS_EVENT_IDS[idx];
+        const opt = options[idx];
         if (!opt) return;
-        setValue(opt);
         setOpen(false);
         triggerRef.current?.focus();
+        try {
+            sendMessage('cmsEventSelect', {
+                cmsEventId: opt.id || null,
+            });
+        } catch {
+            /* stream not ready */
+        }
     };
 
     const onTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -131,7 +156,7 @@ const EventDropdown: React.FC<EventDropdownProps> = ({ labelId }) => {
     };
 
     const onOptionKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
-        const last = QUICK_SETTINGS_EVENT_IDS.length - 1;
+        const last = options.length - 1;
         switch (e.key) {
             case 'ArrowDown':
                 e.preventDefault();
@@ -165,16 +190,13 @@ const EventDropdown: React.FC<EventDropdownProps> = ({ labelId }) => {
         }
     };
 
+    const selectedOption = options[selectedIdx] ?? options[0];
     const triggerDisplayLabel =
-        value === 'none' ? t('people.selectEvent') : t(eventLabelKey(value));
+        value === NONE_EVENT_ID ? t('people.selectEvent') : (selectedOption?.label ?? t('people.selectEvent'));
     const triggerAriaLabel =
-        value === 'none'
+        value === NONE_EVENT_ID
             ? t('people.selectEvent')
-            : `${t('people.selectEvent')}: ${t(eventLabelKey(value))}`;
-    const options = QUICK_SETTINGS_EVENT_IDS.map((id) => ({
-        id,
-        label: t(eventLabelKey(id)),
-    }));
+            : `${t('people.selectEvent')}: ${selectedOption?.label ?? ''}`;
 
     return (
         <div className="Dropdown_Language_LIGHT cu-event-dropdown-wrap">
@@ -219,7 +241,7 @@ const EventDropdown: React.FC<EventDropdownProps> = ({ labelId }) => {
                             const active = idx === activeIdx;
                             return (
                                 <button
-                                    key={opt.id}
+                                    key={opt.id || 'none'}
                                     ref={(el) => {
                                         optionRefs.current[idx] = el;
                                     }}

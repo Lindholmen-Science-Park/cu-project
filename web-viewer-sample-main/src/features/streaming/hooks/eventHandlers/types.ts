@@ -161,6 +161,8 @@ export interface EventStateSetters {
         >
     >;
     setMediaContentTheme?: React.Dispatch<React.SetStateAction<string>>;
+    setCmsEvents?: React.Dispatch<React.SetStateAction<Array<{ id: string; name: string }>>>;
+    setSelectedCmsEventId?: React.Dispatch<React.SetStateAction<string | null>>;
     setDevLocaleWriteStatus?: React.Dispatch<
         React.SetStateAction<{ ok: boolean; message?: string; error?: string } | null>
     >;
