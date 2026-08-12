@@ -1,0 +1,120 @@
+/* H2 - 20 (Figma): card section titles e.g. Visual settings, Global */
+.cu-settings-card-title {
+    margin: 0 0 4px;
+    font-family: Lexend, system-ui, sans-serif;
+    font-style: normal;
+    font-weight: 500;
+    font-size: 20px;
+    line-height: 130%;
+    color: var(--Dark-Purple, #351a84);
+}
+
+/* Row — container: Medium Purple as light fill, Dark Purple text */
+.cu-settings-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 16px;
+    row-gap: 8px;
+    padding: 16px 18px;
+    border-radius: 18px;
+    box-sizing: border-box;
+    /* Fallback without color-mix */
+    background: #ebe7f6;
+    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 14%, #ffffff);
+    border: 1px solid color-mix(in srgb, var(--Medium-Purple, #5421cc) 32%, #ffffff);
+    box-shadow: 0 1px 3px rgba(53, 26, 132, 0.07);
+}
+/* Title + switch inside same rounded host */
+.cu-settings-switch-host-title {
+    margin: 0 0 -8px;
+    width: 100%;
+    text-align: start;
+    flex-shrink: 0;
+    font-family: Lexend, system-ui, sans-serif;
+}
+
+/* Global card — Off-white, full column width */
+.cu-settings-switch-host {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    padding: 24px 16px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 24px;
+    flex: 0 0 auto;
+    align-self: stretch;
+    box-sizing: border-box;
+    border-radius: 24px;
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    background: var(--Off-white, #f6f6f6);
+}
+
+/* Global card: 16px between section title and theme switch */
+.cu-settings-switch-host--global {
+    gap: 16px;
+}
+
+/* Visual card: full 24px from title to “Size” row (default title margin -8px would shrink gap) */
+.cu-settings-switch-host--visual .cu-settings-switch-host-title {
+    margin: 0;
+}
+
+/* Audio card: 24px from “Audio settings” to Volume block; host gap 24px between Volume / Environment / Sound effects */
+.cu-settings-switch-host--audio {
+    gap: 24px;
+}
+
+.cu-settings-switch-host--audio .cu-settings-switch-host-title {
+    margin: 0;
+}
+
+#cu-settings-grp-audio {
+    align-self: stretch;
+    margin: 0;
+}
+
+/* Global: 24px between theme switch and language trigger (Figma) */
+.cu-settings-global-theme-lang {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    align-self: stretch;
+    width: 100%;
+    gap: 24px;
+}
+.cu-settings-item-text {
+    min-width: 0;
+    justify-self: stretch;
+    text-align: start;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cu-settings-item-trail {
+    justify-self: end;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.cu-settings-item-label {
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: var(--figma-body-line-height, 150%);
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-item-desc {
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.35;
+    /* Dark Purple (#351a84), secondary row */
+    color: #dbd8ea;
+}
+

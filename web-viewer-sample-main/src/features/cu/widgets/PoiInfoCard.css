@@ -90,35 +90,6 @@
     line-height: 115%;
 }
 
-.cu-poi-info-card__close {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: none;
-    border-radius: 999px;
-    background: #ffffff;
-    cursor: pointer;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-    line-height: 0;
-}
-
-.cu-poi-info-card__close:hover { background: #fafafa; }
-
-.cu-poi-info-card__close:focus-visible {
-    outline: 2px solid #351a84;
-    outline-offset: 2px;
-}
-
-.cu-poi-info-card__close-img {
-    display: block;
-    width: 23px;
-    height: 23px;
-}
-
 .cu-poi-info-card__info {
     align-self: stretch;
     width: 100%;
@@ -136,11 +107,11 @@
     flex-direction: row;
     align-items: center;
     gap: 10px;
-    color: var(--Dark-Purple, #351a84);
+    color: var(--Medium-Purple, #5421CC);
     font-family: Lexend, system-ui, sans-serif;
     font-size: 14px;
     font-weight: 400;
-    line-height: 140%;
+    line-height: var(--figma-body-line-height, 150%);
 }
 
 .cu-poi-info-card__row-icon {
@@ -148,19 +119,25 @@
     flex-shrink: 0;
     width: 16px;
     height: 16px;
-    object-fit: contain;
+    color: var(--Medium-Purple, #5421CC);
+}
+
+.cu-poi-info-card__row-icon.cu-settings-fa-icon {
+    color: var(--Medium-Purple, #5421CC);
 }
 
 .cu-poi-info-card__row-label {
     flex: 1;
     min-width: 0;
     text-align: left;
+    color: var(--Medium-Purple, #5421CC);
 }
 
 .cu-poi-info-card__row-value {
     flex-shrink: 0;
     max-width: 52%;
     text-align: right;
+    color: var(--Medium-Purple, #5421CC);
 }
 
 .cu-poi-info-card__elevator {

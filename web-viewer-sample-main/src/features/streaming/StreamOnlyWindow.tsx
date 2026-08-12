@@ -10,7 +10,7 @@ import { AppStreamConnected } from './AppStream';
 import './DarkMode.css';
 import type { AppProps } from './connection/types';
 import { registerViewTransitionBegin, useViewTransitionController } from './viewTransition';
-import LoadingOverlay from './components/LoadingOverlay';
+import { BootLoadingOverlay } from './components/loading';
 import PlacementButtons from './components/PlacementButtons';
 import SkipToMainLink from './components/SkipToMainLink';
 
@@ -21,7 +21,7 @@ import {
     settingsLanguageIdForAiLang,
 } from '../../services/applyCuLanguageChange';
 import { useCustomEventHandler } from './hooks/useCustomEventHandler';
-import { useAmbientSoundEngine } from './hooks/useAmbientSoundEngine';
+import { useEnvironmentalSoundEngine } from './hooks/useEnvironmentalSoundEngine';
 import { useReleaseFocusOnStreamSurface } from './hooks/useReleaseFocusOnStreamSurface';
 import {
     StreamProvider, useStream,
@@ -48,6 +48,13 @@ import { BookmarkSaveProvider } from '../cu/bookmarks/BookmarkSaveContext';
 import GlobeViewOverlay from './overlays/globeView/GlobeViewOverlay';
 import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
 import { applyWorldFromBundle } from '../../services/settingsBundle';
+import {
+    readStoredCameraHeightCm,
+} from '../../services/userPrefs/userPrefsStorage';
+import {
+    markCameraHeightWorldSyncApplied,
+    resetCameraHeightWorldSyncDeferral,
+} from '../../services/userPrefs/cameraHeightWorldSync';
 import SpectatorJoinGate from './components/SpectatorJoinGate';
 import './StreamOnlyWindow.css';
 /**
@@ -118,7 +125,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
 
     const viewTransitionCtrl = useViewTransitionController();
 
-    useAmbientSoundEngine();
+    useEnvironmentalSoundEngine();
     useReleaseFocusOnStreamSurface(stream.streamReady);
 
     useEffect(() => {
@@ -195,6 +202,26 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         worldApplyHandlers,
     ]);
 
+    // Re-apply stored camera height when Kit connects (fresh load or reconnect).
+    useEffect(() => {
+        if (!stream.streamReady) {
+            resetCameraHeightWorldSyncDeferral();
+            return;
+        }
+        if (stream.sceneLoading || appProps.isViewer) return;
+        if (appUI.pendingWorldAfterImport) return;
+
+        const stored = readStoredCameraHeightCm();
+        env.handleCameraHeightChange(stored);
+        markCameraHeightWorldSyncApplied();
+    }, [
+        stream.streamReady,
+        stream.sceneLoading,
+        appProps.isViewer,
+        appUI.pendingWorldAfterImport,
+        env.handleCameraHeightChange,
+    ]);
+
     // Chrome extension (web-plugin): content script → window.postMessage → same path as manual geo teleport.
     const streamReadyGeoBridgeRef = useRef(stream.streamReady);
     const sceneLoadingGeoBridgeRef = useRef(stream.sceneLoading);
@@ -258,8 +285,10 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         clearRouteError: nav.clearRouteError,
         setExitsResults: nav.setExitsResults,
         setActiveSeatRouteId: nav.setActiveSeatRouteId,
+        setSeatRouteCalculating: nav.setSeatRouteCalculating,
         setMovingToSeatId: nav.setMovingToSeatId,
         lastSeatPositionRef: nav.lastSeatPositionRef,
+        closeSeatPanel: appUI.closeSeatPanel,
         seatRouteFromSeatRef: nav.seatRouteFromSeatRef,
         clearSeatRouteSwapState: nav.clearSeatRouteSwapState,
         setSeatingLayout: nav.setSeatingLayout,
@@ -274,7 +303,6 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setCameraDataStats: env.setCameraDataStats,
         setPeopleVisible: ctrl.setPeopleVisible,
         setLightCullingEnabled: ctrl.setLightCullingEnabled,
-        setTileCullingEnabled: ctrl.setTileCullingEnabled,
         setActiveFixedCamera: env.setActiveFixedCamera,
         setPlacedCameras: env.setPlacedCameras,
         setUiInteractionBoxes: ctrl.setUiInteractionBoxes,
@@ -382,6 +410,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setDevLocaleWriteStatus: ctrl.setDevLocaleWriteStatus,
         setAccessibilityDiffVisible: nav.setAccessibilityDiffVisible,
         setNavmeshDebugOverlayVisible: nav.setNavmeshDebugOverlayVisible,
+        setNavmeshEdgeGuardianVisible: nav.setNavmeshEdgeGuardianVisible,
     });
 
     const combinedHandleCustomEvent = useMemo(
@@ -480,7 +509,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         <div className="stream-only-window">
             <SkipToMainLink />
 
-            <LoadingOverlay />
+            <BootLoadingOverlay />
 
             <PlacementButtons />
 

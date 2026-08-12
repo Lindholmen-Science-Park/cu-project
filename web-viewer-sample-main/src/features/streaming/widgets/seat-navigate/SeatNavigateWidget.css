@@ -3,6 +3,8 @@
  * Design ref: Figma 2026 APRIL DEMO — node 5706-9094
  */
 
+@import '../../../cu/controls/CuOutlinedPillButton.css';
+
 /* Fixed to bottom edge, full width */
 /* Above cu-controls-menu-frost (10051) so “Find my seat” sheet stacks on top while search stays open behind */
 .cu-seat-panel__dock {
@@ -223,12 +225,13 @@
     transition: background 0.18s ease;
 }
 
-.cu-seat-panel__mode-tab-icon {
-    display: inline-block;
+.cu-seat-panel__mode-tab-icon,
+.cu-seat-panel__mode-tab .cu-settings-fa-icon.cu-seat-panel__mode-tab-icon {
+    display: inline-flex;
     flex-shrink: 0;
-    width: 20px;
-    height: 20px;
-    object-fit: contain;
+    width: 24px;
+    height: 24px;
+    color: inherit;
     transition: opacity 0.18s ease;
 }
 
@@ -591,6 +594,9 @@
     border: none;
     background: transparent;
     box-shadow: none;
+    /* Reset settings-dropdown open shell (16px pad / 24px gap) */
+    padding: 0;
+    gap: 0;
     /* No filter: drop-shadow — it tints the whole control darker than closed */
     filter: none;
 }
@@ -690,6 +696,7 @@
     background: #d8cfff;
     box-shadow: none;
     padding: 16px 12px;
+    min-height: 0;
 }
 
 /* Same Lighter Purple as closed — no color-mix darkening while open */
@@ -813,21 +820,20 @@
 }
 
 .cu-seat-panel__btn--teleport:focus-visible {
-    outline-color: var(--Medium-Purple, #5421cc);
+    outline-color: var(--Dark-Purple, #351a84);
 }
 
-/* Figma: solid medium purple + lemon/lime label & icon */
-.cu-seat-panel__btn--primary {
-    background: var(--Medium-Purple, #5421cc);
-    color: var(--Lemon, #dcff7d);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 2px 8px rgba(84, 33, 204, 0.35);
+.cu-seat-panel__btn.cu-primary-pill-btn:focus-visible {
+    outline: none;
 }
 
-.cu-seat-panel__btn--primary:not(:disabled):hover {
-    background: #4b1eb8;
-    border-color: rgba(255, 255, 255, 0.2);
-    box-shadow: 0 4px 12px rgba(84, 33, 204, 0.42);
+.cu-seat-panel__btn.cu-seat-panel__btn--primary .cu-seat-panel__btn-label {
+    color: inherit;
+}
+
+.cu-seat-panel__btn.cu-seat-panel__btn--primary .cu-get-directions-btn__icon.nav-icon,
+.cu-seat-panel__btn.cu-seat-panel__btn--primary .cu-get-directions-btn__icon.cu-settings-fa-icon {
+    flex-shrink: 0;
 }
 
 .cu-seat-panel__btn--primary:not(:disabled):active {
@@ -837,10 +843,15 @@
 .cu-seat-panel__btn--primary:disabled {
     opacity: 1;
     cursor: not-allowed;
-    background: rgba(84, 33, 204, 0.28);
+}
+
+.cu-seat-panel__btn--primary:disabled .cu-seat-panel__btn-label {
+    color: rgba(246, 246, 246, 0.55);
+}
+
+.cu-seat-panel__btn--primary:disabled .cu-get-directions-btn__icon.nav-icon,
+.cu-seat-panel__btn--primary:disabled .cu-get-directions-btn__icon.cu-settings-fa-icon {
     color: rgba(220, 255, 125, 0.55);
-    border-color: rgba(84, 33, 204, 0.35);
-    box-shadow: none;
 }
 
 .cu-seat-panel__btn--stop {
@@ -860,31 +871,21 @@
     pointer-events: none;
 }
 
-/* Secondary: white fill, medium purple outline (Figma 444) */
+/* Secondary teleport — layout only; chrome from CuOutlinedPillButton.css */
 .cu-seat-panel__btn--teleport {
-    background: #ffffff;
-    color: var(--Medium-Purple, #5421cc);
-    border: 1px solid var(--Medium-Purple, #5421cc);
     box-shadow: none;
-}
-
-.cu-seat-panel__btn--teleport:not(:disabled):hover {
-    background: rgba(84, 33, 204, 0.08);
-    border-color: var(--Medium-Purple, #5421cc);
-    color: var(--Medium-Purple, #5421cc);
 }
 
 .cu-seat-panel__btn--teleport:not(:disabled):active {
     transform: scale(0.98);
-    background: rgba(84, 33, 204, 0.12);
 }
 
 .cu-seat-panel__btn--teleport:disabled {
     opacity: 1;
     cursor: not-allowed;
-    background: #ffffff;
-    color: rgba(84, 33, 204, 0.42);
-    border-color: rgba(84, 33, 204, 0.35);
+    background: transparent;
+    color: rgba(53, 26, 132, 0.42);
+    border-color: rgba(53, 26, 132, 0.35);
     box-shadow: none;
 }
 
@@ -905,6 +906,7 @@
     flex-shrink: 0;
     box-sizing: border-box;
     display: block;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-seat-panel__status-text {
@@ -936,7 +938,7 @@
     font-size: 12px;
     color: #6c5a9e;
     margin-bottom: 8px;
-    line-height: 1.45;
+    line-height: var(--figma-body-line-height, 150%);
 }
 
 .cu-seat-panel__measure-row {

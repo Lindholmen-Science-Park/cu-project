@@ -103,7 +103,7 @@
     font-size: 14px;
     font-weight: 400;
     font-style: normal;
-    line-height: 1.4;
+    line-height: var(--figma-body-line-height, 150%);
     letter-spacing: 0;
     text-align: center;
     color: var(--Off-white, #f6f6f6);
@@ -127,6 +127,12 @@
     -webkit-tap-highlight-color: transparent;
 }
 
+.cu-import-settings-btn-icon {
+    flex-shrink: 0;
+    display: block;
+    color: inherit;
+}
+
 .cu-import-settings-btn__label {
     font-family: inherit;
     font-size: 15px;
@@ -134,62 +140,30 @@
     font-style: normal;
     line-height: 1.1;
     letter-spacing: 0;
-}
-
-.cu-import-settings-btn-icon {
-    flex-shrink: 0;
-    display: block;
+    color: inherit;
 }
 
 .cu-import-settings-btn--primary {
-    border: none;
-    background: var(--Off-white, #f6f6f6);
-    box-shadow: 0 2px 3px 0 #00000040;
+    /* Pill chrome from CuPillButton.css */
 }
 
 .cu-import-settings-btn--primary .cu-import-settings-btn-icon {
     width: 20px;
     height: 20px;
-    color: var(--Dark-Purple, #351a84);
-}
-
-.cu-import-settings-btn--primary .cu-import-settings-btn__label {
-    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-import-settings-btn--secondary {
-    border: 1px solid #d8cfff4d;
-    background: #211740cc;
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    box-shadow: 0 4px 10px 0 #00000033;
+    /* Pill chrome from CuPrimaryPillButton.css */
 }
 
 .cu-import-settings-btn--secondary .cu-import-settings-btn-icon {
     width: 20px;
     height: 20px;
-    color: var(--Lemon, #dcff7d);
-}
-
-.cu-import-settings-btn--secondary .cu-import-settings-btn__label {
-    color: var(--Off-white, #f6f6f6);
+    color: inherit;
 }
 
 .cu-import-settings-btn:focus {
     outline: none;
-}
-
-.cu-import-settings-btn:focus-visible {
-    outline: 2px solid var(--Lemon, #dcff7d);
-    outline-offset: 2px;
-}
-
-.cu-import-settings-btn--primary:hover {
-    background: #fafafa;
-}
-
-.cu-import-settings-btn--secondary:hover {
-    background: rgba(33, 23, 64, 0.92);
 }
 
 @media (prefers-reduced-motion: reduce) {

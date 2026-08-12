@@ -168,7 +168,7 @@
     font-size: 16px;
     font-style: normal;
     font-weight: 400;
-    line-height: 130%;
+    line-height: var(--figma-body-line-height, 150%);
 }
 
 .v360-intro-helper-line--gyro {
@@ -177,7 +177,7 @@
     gap: 8px;
 }
 
-.v360-intro-helper-icon--gyro {
+.v360-intro-helper-icon--gyro.cu-settings-fa-icon {
     width: 24px;
     height: 24px;
     flex-shrink: 0;
@@ -346,7 +346,7 @@
     box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.3);
 }
 
-.v360-gyro-btn .v360-intro-helper-icon--gyro {
+.v360-gyro-btn .v360-intro-helper-icon--gyro.cu-settings-fa-icon {
     width: 22px;
     height: 22px;
     color: currentColor;
@@ -449,18 +449,9 @@
 .v360-seek-row {
     display: flex;
     align-items: center;
+    /* Full width of padded chrome — Figma mobile: 16px edge gutters, Fill track. */
     width: 100%;
-    max-width: min(420px, var(--page-max-width-gutter, 100%));
-    gap: 10px;
     margin-bottom: 4px;
-}
-
-.v360-seek-dot-left {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: #DCFF7D;
-    flex-shrink: 0;
 }
 
 .v360-seek-bar {
@@ -511,8 +502,7 @@
     display: flex;
     justify-content: space-between;
     width: 100%;
-    max-width: min(420px, var(--page-max-width-gutter, 100%));
-    padding: 0 0 8px 22px;
+    padding: 0 0 8px;
 }
 
 .v360-time {
@@ -530,7 +520,6 @@
     align-items: center;
     justify-content: center;
     width: 100%;
-    max-width: min(420px, var(--page-max-width-gutter, 100%));
 }
 
 /* Mute on the left, CC on the right — bracketing the central play button. The

@@ -10,14 +10,14 @@
  * its affiliates is strictly prohibited.
  */
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useTranslation } from 'react-i18next';
 import { AppStreamer, StreamEvent, StreamProps, DirectConfig, GFNConfig, StreamType } from '@nvidia/omniverse-webrtc-streaming-library';
 import StreamConfig from '../../config/stream.config.json';
 import { safeTerminateStream } from './streamUtils';
 import { setMessageSender } from './messaging';
 import './AppStream.css';
+import '../cu/controls/PanelCloseButton.css';
 import BirdEyeRouteOverlay from './overlays/birdEyeRoute/BirdEyeRouteOverlay';
-import { LoadingScreen } from './components/loading';
+import { ResolutionAdjustingOverlay } from './components/loading';
 import AppStreamSeatOverlays from './AppStreamSeatOverlays';
 import type { AppStreamCoreProps } from './appStreamTypes';
 import {
@@ -33,6 +33,7 @@ import {
 } from './appStreamResolution';
 import { useRemoteVideoPointerGestures } from './useRemoteVideoPointerGestures';
 import AccessibleStreamPointerOverlay from './overlays/accessibleStreamPointer/AccessibleStreamPointerOverlay';
+import { isVisualCaptureMode } from '../../services/visualCapture';
 
 
 const AppStreamCore: React.FC<AppStreamCoreProps> = ({
@@ -81,10 +82,11 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     onNavTourLookDrag,
     onNavTourLookEnd,
     onResolutionReconnect,
+    sceneLoading = false,
 }) => {
-    const { t } = useTranslation();
     const [streamReady, setStreamReady] = useState(false);
     const [resolutionSynced, setResolutionSynced] = useState(false);
+    const [resolutionAdjusting, setResolutionAdjusting] = useState(false);
     const [desiredResolution, setDesiredResolution] = useState(() =>
         getAlignedResolution(
             typeof window !== 'undefined' ? window.innerWidth : 1280,
@@ -103,8 +105,17 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     const desiredResolutionRef = useRef(desiredResolution);
     desiredResolutionRef.current = desiredResolution;
     const resizeReconnectingRef = useRef(false);
+    /** Latest viewport size queued while initialization is in progress (not yet applied). */
+    const queuedResolutionRef = useRef<{ width: number; height: number } | null>(null);
+    const sceneLoadingRef = useRef(sceneLoading);
+    sceneLoadingRef.current = sceneLoading;
     /** Avoid re-syncing mute glyph from `#remote-audio` on every seat overlay object churn (route metrics). */
     const seatNavOverlaySeenRef = useRef(false);
+
+    const isInitializing = useCallback(
+        () => !startedRef.current || sceneLoadingRef.current,
+        [],
+    );
 
     useEffect(() => {
         const active = seatNavigationOverlay != null;
@@ -119,6 +130,14 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     }, [seatNavigationOverlay]);
 
     useEffect(() => {
+        if (isVisualCaptureMode()) {
+            startedRef.current = true;
+            setStreamReady(true);
+            setResolutionSynced(true);
+            onStarted?.();
+            return;
+        }
+
         const currentConnectionId = `conn_${Date.now()}_${Math.random()}`;
         connectionIdRef.current = currentConnectionId;
         connectRetryRef.current = 0;
@@ -397,11 +416,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     }
 
     const onCustomEvent = (message: any) => {
-        try {
-            if (message?.event_type !== 'uiInteractionBoxesUpdate' && message?.event_type !== 'birdEyeRouteOverlay') {
-                console.log('onCustomEvent received:', message);
-            }
-        } catch {}
+        // Event logging is centralized in useCustomEventHandler (shouldLogEvent / DEBUG_VERBOSE).
         // Handle only non-input events (weather, interactions, etc.)
         // Movement is handled automatically by AppStreamer → WebRTC → carb.input
         try {
@@ -492,6 +507,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                 console.log(`[resolution] synced ${desiredResolution.width}x${desiredResolution.height}`);
                 startedRef.current = true;
                 resizeReconnectingRef.current = false;
+                setResolutionAdjusting(false);
                 setResolutionSynced(true);
                 onStarted();
             }, 400);
@@ -500,6 +516,30 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
 
         return () => window.clearTimeout(t1);
     }, [streamReady, desiredResolution]);
+
+    // After initialization, apply one reconnect if the viewport changed during loading.
+    useEffect(() => {
+        if (sceneLoading) return;
+
+        const queued = queuedResolutionRef.current;
+        if (!queued) return;
+        queuedResolutionRef.current = null;
+
+        const cur = desiredResolutionRef.current;
+        if (queued.width === cur.width && queued.height === cur.height) return;
+
+        console.log(
+            `[resolution] applying final initialization size: `
+            + `${cur.width}x${cur.height} -> ${queued.width}x${queued.height}`,
+        );
+        lastResizeReconnectRef.current = Date.now();
+        resizeReconnectingRef.current = true;
+        setResolutionAdjusting(true);
+        setResolutionSynced(false);
+        onLoadingStatus?.(`Resolution changed to ${queued.width}×${queued.height}, reconnecting…`);
+        onResolutionReconnect?.();
+        setDesiredResolution(queued);
+    }, [sceneLoading, onLoadingStatus, onResolutionReconnect]);
 
     // Reconnect at the new aligned resolution when the browser viewport changes.
     // The NVST encoder max is set at connect time — resize requires a fresh connection
@@ -520,6 +560,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
             setDesiredResolution((prev) => {
                 if (prev.width === next.width && prev.height === next.height) {
                     resizeReconnectingRef.current = false;
+                    setResolutionAdjusting(false);
                     setResolutionSynced(true);
                     return prev;
                 }
@@ -534,8 +575,21 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         const handleResize = () => {
             const next = getAlignedResolution(window.innerWidth, window.innerHeight);
             const cur = desiredResolutionRef.current;
+
+            if (isInitializing()) {
+                if (next.width !== cur.width || next.height !== cur.height) {
+                    queuedResolutionRef.current = next;
+                    console.log(
+                        `[resolution] viewport ${next.width}x${next.height} `
+                        + `queued during initialization (current ${cur.width}x${cur.height})`,
+                    );
+                }
+                return;
+            }
+
             if (next.width !== cur.width || next.height !== cur.height) {
                 resizeReconnectingRef.current = true;
+                setResolutionAdjusting(true);
                 setResolutionSynced(false);
             }
 
@@ -580,12 +634,9 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         );
     } else if (source === 'local' || source === 'stream') {
         const showStream = streamReady && resolutionSynced;
-        const resolutionAdjusting = !showStream && resizeReconnectingRef.current;
         return (
             <>
-            {resolutionAdjusting && (
-                <LoadingScreen message={t('loading.readjustingResolution')} />
-            )}
+            <ResolutionAdjustingOverlay active={resolutionAdjusting} />
             <div
                 key={'stream-canvas'}
                 id={'main-div'}

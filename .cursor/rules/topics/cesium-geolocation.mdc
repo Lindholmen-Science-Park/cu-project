@@ -91,9 +91,8 @@ Controls `cesium:suspendUpdate` on all `CesiumTilesetPrim` prims based on the ac
 
 | Phase | Behaviour |
 |---|---|
-| **Initial load** (12 s after `scene.loaded`) | Tiles fully unsuspended so terrain streams in |
-| **Bird's eye** | Tiles unsuspended — Cesium runs every frame for sharp terrain while panning |
-| **First person** | Tiles fully suspended (`cesium:suspendUpdate = True`) — zero streaming overhead |
+| **First person** (default) | Tiles stay suspended — no Cesium load after NavMesh bake at `scene.loaded` |
+| **Bird's eye** | Tiles unsuspended — terrain streams while panning |
 
 ### UI settings
 
@@ -105,6 +104,8 @@ In `younite.usd_viewer_streaming_dev.kit` under `[settings.exts."cesium.omnivers
 | `showCreditsOnScreen` | `false` | No credits overlay |
 
 If only coordinate conversion is needed (no visual background), `cesium.omniverse` can be removed from streaming `.kit` dependencies entirely — keep only `cesium.usd.plugins` for USD schema support.
+
+**Kit extension setup, Ion token, startup race, recovery:** see `cesium-omniverse-kit.mdc`.
 
 ## NavMesh & picking exclusion
 

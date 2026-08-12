@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
 import './AvatarChatOverlay.css';
 import { MicButton } from '../../../../components/mic/MicButton';
-import avatarChatSendDarkSvg from '@icons/chat/Send-dark.svg';
-import cuListSvg from '@icons/search-bar/List.svg';
+import { HourglassDurationIcon, MainMenuBarsIcon, sendDarkUrl } from '@icons/FigmaIcons';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
+import '../../../cu/controls/PanelCloseButton.css';
+import { NavigationArrowLeftIcon } from '../../widgets/NavigationIcons';
 import { useDocumentDarkMode } from '../../../cu/hooks/useDocumentDarkMode';
 import { useVisualViewportInsets } from '../../hooks/useVisualViewportInsets';
 import { useModalAccessibility } from '../../hooks/useModalAccessibility';
@@ -62,27 +63,6 @@ function avatarMicErrorKeyForCode(code: GatewaySttRecorderErrorCode): AvatarMicE
 /** Visible assistant copy for screen-reader status announcements (WCAG 4.1.3). */
 function assistantAnnounceText(m: AvatarChatMessage): string {
     return m.text.trim();
-}
-
-/** Figma language-confirm row: 16×16 left arrow, inherits `currentColor`. */
-function LangConfirmArrowIcon({ className }: { className?: string }) {
-    return (
-        <svg
-            className={className}
-            width={16}
-            height={16}
-            viewBox="0 0 16 16"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden
-            focusable="false"
-        >
-            <path
-                d="M13.333 8H4.276l2.724 2.724a.667.667 0 0 1-.943.943l-3.667-3.667a.667.667 0 0 1 0-.943l3.667-3.667a.667.667 0 1 1 .943.943L4.276 7.333H13.333a.667.667 0 1 1 0 1.334Z"
-                fill="currentColor"
-            />
-        </svg>
-    );
 }
 
 function truncateLongWords(text: string): string {
@@ -197,7 +177,6 @@ const AvatarChatOverlayInner: React.FC = () => {
     const showCharacterBackground = chat.chatOpenSource === 'npc';
     const { t, i18n } = useTranslation();
     const [input, setInput] = useState('');
-    const messagesEndRef = useRef<HTMLDivElement>(null);
     const messagesContainerRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const overlayRootRef = useRef<HTMLDivElement>(null);
@@ -301,8 +280,13 @@ const AvatarChatOverlayInner: React.FC = () => {
 
     const scrollToBottom = (instant: boolean) => {
         const el = messagesContainerRef.current;
-        if (el) el.scrollTop = el.scrollHeight;
-        else messagesEndRef.current?.scrollIntoView({ behavior: instant ? 'instant' : 'smooth' });
+        if (!el) return;
+        const top = el.scrollHeight;
+        if (instant) {
+            el.scrollTop = top;
+        } else {
+            el.scrollTo({ top, behavior: 'smooth' });
+        }
     };
 
     // Show scrollbar only while user is actively scrolling
@@ -336,7 +320,7 @@ const AvatarChatOverlayInner: React.FC = () => {
             mountedRef.current = true;
             scrollToBottom(true);
         } else {
-            messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+            scrollToBottom(false);
         }
     }, [messages, typing]);
 
@@ -452,6 +436,7 @@ const AvatarChatOverlayInner: React.FC = () => {
     const handleSend = () => {
         const text = input.trim();
         if (!text) return;
+        avatarMic.cleanup();
         onUserMessage?.({ role: 'user', text });
         setInput('');
         onSend?.(text);
@@ -586,14 +571,17 @@ const AvatarChatOverlayInner: React.FC = () => {
                 <>
                     <button
                         type="button"
-                        className="avatar-chat-back-btn"
+                        className="cu-round-icon-btn avatar-chat-back-btn"
                         onClick={onBack}
                         aria-label={t('avatar.backToSearch')}
                         title={t('avatar.back')}
                     >
-                        <svg width={18} height={18} viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
-                            <path d="M11.25 4.5L6.75 9L11.25 13.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
+                        <NavigationArrowLeftIcon
+                            className="cu-round-icon-btn__icon"
+                            width={23}
+                            height={23}
+                            aria-hidden
+                        />
                     </button>
                     <button
                         type="button"
@@ -607,7 +595,7 @@ const AvatarChatOverlayInner: React.FC = () => {
                         aria-label={t('controls.openControls')}
                         title={t('controls.openControls')}
                     >
-                        <img src={cuListSvg} alt="" className="avatar-chat-hamburger-icon" draggable={false} />
+                        <MainMenuBarsIcon className="avatar-chat-hamburger-icon" width={23} height={23} aria-hidden />
                     </button>
                 </>
             )}
@@ -640,7 +628,6 @@ const AvatarChatOverlayInner: React.FC = () => {
                             >
                                 {liveAnnouncement}
                             </div>
-                            <div className="avatar-chat-messages-spacer" />
                             {messages.map((m, i) => {
                                 const showLanguageSwitchUi = Boolean(m.showLanguagePicker);
                                 const showConfirmButtons =
@@ -696,7 +683,10 @@ const AvatarChatOverlayInner: React.FC = () => {
                                                                     handleListenClick(displayText, i, displayLang)
                                                                 }
                                                             >
-                                                                <TtsSpeakerIcon className="avatar-chat-speaker-icon" />
+                                                                <TtsSpeakerIcon
+                                                                    className="avatar-chat-speaker-icon"
+                                                                    playing={ttsPlayingMessageIndex === i}
+                                                                />
                                                             </button>
                                                         )}
                                                     </div>
@@ -704,13 +694,17 @@ const AvatarChatOverlayInner: React.FC = () => {
                                                         <div
                                                             role="group"
                                                             aria-labelledby={confirmTextId}
-                                                            className="avatar-chat-actions avatar-chat-actions--in-bubble avatar-chat-actions--language-confirm"
+                                                            className={`avatar-chat-actions avatar-chat-actions--in-bubble avatar-chat-actions--language-confirm${
+                                                                yesSelected
+                                                                    ? ' avatar-chat-actions--language-confirm-settled'
+                                                                    : ''
+                                                            }`}
                                                         >
                                                             <button
                                                                 type="button"
                                                                 className={`avatar-chat-lang-confirm-btn${
                                                                     yesSelected
-                                                                        ? ' avatar-chat-lang-confirm-btn--selected'
+                                                                        ? ' avatar-chat-lang-confirm-btn--chosen'
                                                                         : ''
                                                                 }`}
                                                                 aria-describedby={confirmTextId}
@@ -718,7 +712,7 @@ const AvatarChatOverlayInner: React.FC = () => {
                                                                 disabled={yesSelected}
                                                                 onClick={() => handleLanguageSwitchYes(i)}
                                                             >
-                                                                <LangConfirmArrowIcon className="avatar-chat-lang-confirm-btn__arrow" />
+                                                                <HourglassDurationIcon className="avatar-chat-lang-confirm-btn__icon" />
                                                                 <span className="avatar-chat-lang-confirm-btn__label">
                                                                     {confirmLabels('avatar.languageSwitchYes')}
                                                                 </span>
@@ -730,7 +724,7 @@ const AvatarChatOverlayInner: React.FC = () => {
                                                                 disabled={yesSelected}
                                                                 onClick={() => handleLanguageSwitchNo(i)}
                                                             >
-                                                                <LangConfirmArrowIcon className="avatar-chat-lang-confirm-btn__arrow" />
+                                                                <HourglassDurationIcon className="avatar-chat-lang-confirm-btn__icon" />
                                                                 <span className="avatar-chat-lang-confirm-btn__label">
                                                                     {confirmLabels('avatar.languageSwitchNo')}
                                                                 </span>
@@ -824,7 +818,6 @@ const AvatarChatOverlayInner: React.FC = () => {
                                     </div>
                                 </div>
                             )}
-                            <div ref={messagesEndRef} />
                         </div>
                     </div>
 
@@ -939,7 +932,7 @@ const AvatarChatOverlayInner: React.FC = () => {
                                     }}
                                 >
                                     <img
-                                        src={avatarChatSendDarkSvg}
+                                        src={sendDarkUrl}
                                         alt=""
                                         width={20}
                                         height={20}

@@ -23,14 +23,32 @@ export function isMessagingAvailable(): boolean {
     return _messageSender != null;
 }
 
+/** High-frequency Kit events — silent unless DEBUG_VERBOSE (handlers may still log summaries). */
+const SILENT_EVENT_TYPES = new Set([
+    'loading.phase',
+    'npcNearestUpdate',
+    'iconNearestUpdate',
+    'playerPose',
+    'worldStateSync',
+    'environmentalSoundAudibility',
+    'environmentalSoundsStatus',
+    'changeResolutionConfirmation',
+    'uiInteractionBoxesUpdate',
+    'birdEyeRouteOverlay',
+    'soundEmittersStatus',
+    'soundLocationsSync',
+    'interactionPointsSync',
+    'sceneListSync',
+    'cameraDataVisualizationMapOverlay',
+]);
+
 export function shouldLogEvent(event: any): boolean {
     if (!event || typeof event !== 'object') return false;
     if (DEBUG_VERBOSE) return true;
+    if (event.event_type && SILENT_EVENT_TYPES.has(event.event_type)) return false;
     if (event.type === 'info' && event.title === 'unknown' && event.status === 100) return false;
     if (event.type === 'info' && event.detail && typeof event.detail === 'string') {
         if (event.detail.includes('##[') || (event.detail.includes('{') && event.detail.includes('}'))) return false;
     }
-    if (event.event_type === 'uiInteractionBoxesUpdate') return false;
-    if (event.event_type === 'birdEyeRouteOverlay') return false;
     return !!(event.event_type || event.action || event.type === 'error');
 }

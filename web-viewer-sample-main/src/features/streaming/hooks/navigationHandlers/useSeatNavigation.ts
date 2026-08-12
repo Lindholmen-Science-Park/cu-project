@@ -16,11 +16,12 @@ export function useSeatNavigation(
     /**
      * When true, the active `seat_nav` route uses the seat as the *start*
      * (bird-eye seat directions, swap mode) — the actual destination is the
-     * player's last position. Both the `seatTeleportResult` toast (fires when
-     * we hop to the seat) and the `seat_nav` arrival celebration (fires when
-     * the auto-move reaches the player position) must be suppressed in this
-     * mode, otherwise the user sees a misleading "arrived at your seat"
-     * celebration even though they're navigating *away* from it.
+     * player's last position. The `seatTeleportResult` handler must skip all
+     * side-effects in this mode (including route-state teardown), and the
+     * `seat_nav` arrival celebration (fires when the auto-move reaches the
+     * player position) must also be suppressed — otherwise the user sees a
+     * misleading "arrived at your seat" celebration even though they're
+     * navigating *away* from it.
      */
     const seatRouteFromSeatRef = useRef<boolean>(false);
     /**
@@ -35,6 +36,7 @@ export function useSeatNavigation(
     const [seatedCrowdLayout, setSeatedCrowdLayout] = useState<string | null>(null);
     const [availableSeatedCrowdLayouts, setAvailableSeatedCrowdLayouts] = useState<string[]>([]);
     const [seatWidgetOpen, setSeatWidgetOpen] = useState(false);
+    const [seatRouteCalculating, setSeatRouteCalculating] = useState(false);
 
     /**
      * Paired setter for the swap-mode fields — `seatRouteFromSeatRef` (handler-time
@@ -69,6 +71,7 @@ export function useSeatNavigation(
             try { sendMessage('navmeshRouteStop', { routeId: 'player' }); } catch {}
             setActiveSeatRouteId(null);
             lastSeatPositionRef.current = null;
+            setSeatRouteCalculating(false);
             markRouteCalculating('seat_nav');
             revertWheelchairMode();
             console.log(`Seat route stopped: ${seatKey}`);
@@ -84,6 +87,7 @@ export function useSeatNavigation(
         lastSeatPositionRef.current = null;
         clearSeatRouteSwapState();
         setActiveSeatRouteId(seatKey);
+        setSeatRouteCalculating(true);
         // Reset the ready gate so the play FAB stays hidden until Kit
         // confirms the new route via `navmeshRouteReady` (see
         // AppUIContext.seatStreamOverlayActive).
@@ -135,6 +139,7 @@ export function useSeatNavigation(
         try { sendMessage('navmeshRouteStop', { routeId: 'seat_nav' }); } catch {}
         setActiveSeatRouteId(null);
         lastSeatPositionRef.current = null;
+        setSeatRouteCalculating(false);
         clearSeatRouteSwapState();
         markRouteCalculating('seat_nav');
         revertWheelchairMode();
@@ -201,6 +206,7 @@ export function useSeatNavigation(
         seatedCrowdLayout, setSeatedCrowdLayout,
         availableSeatedCrowdLayouts, setAvailableSeatedCrowdLayouts,
         seatWidgetOpen, setSeatWidgetOpen,
+        seatRouteCalculating, setSeatRouteCalculating,
         handleSeatNavigate,
         handleSeatMoveStart,
         handleSeatMoveStop,

@@ -104,7 +104,6 @@ export function useControlHandlers() {
     const [npcTestActive, setNpcTestActive] = useState(false);
     const [maintenanceBotsActive, setMaintenanceBotsActive] = useState(false);
     const [lightCullingEnabled, setLightCullingEnabled] = useState(false);
-    const [tileCullingEnabled, setTileCullingEnabled] = useState(false);
     const [stadiumLodLight, setStadiumLodLight] = useState(false);
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     const [triggerZoneNotification, setTriggerZoneNotification] = useState<{ message: string; zoneType: string } | null>(null);
@@ -332,12 +331,6 @@ export function useControlHandlers() {
         setLightCullingEnabled(newState);
         sendMessage('lightCullingToggle', { enabled: newState });
     }, [lightCullingEnabled]);
-
-    const handleTileCullingToggle = useCallback(() => {
-        const newState = !tileCullingEnabled;
-        setTileCullingEnabled(newState);
-        sendMessage('tileCullingToggle', { enabled: newState });
-    }, [tileCullingEnabled]);
 
     const handleStadiumLodToggle = useCallback(() => {
         const newLod = stadiumLodLight ? 'full' : 'light';
@@ -637,7 +630,6 @@ export function useControlHandlers() {
         dismissIotTransitLivePanel,
         npcTestActive, setNpcTestActive,
         lightCullingEnabled, setLightCullingEnabled,
-        tileCullingEnabled, setTileCullingEnabled,
         stadiumLodLight, setStadiumLodLight,
         maintenanceBotsActive, setMaintenanceBotsActive,
         uiInteractionBoxes, setUiInteractionBoxes,
@@ -694,7 +686,6 @@ export function useControlHandlers() {
         handleAddCameraClick, handleCameraClickConsumed,
         handlePeopleToggle,
         handleLightCullingToggle,
-        handleTileCullingToggle,
         handleStadiumLodToggle,
         handleNpcTestToggle, handleMaintenanceBotsToggle,
         handlePlayVideo, handleVideoClose, handleVideoComplete,

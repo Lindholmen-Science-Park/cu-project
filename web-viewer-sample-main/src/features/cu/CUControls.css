@@ -1,3 +1,5 @@
+@import './controls/CuPanelH1Title.css';
+
 /* CU layer — top-right column; Figma dimensions + safe area right/bottom */
 .cu-controls {
     position: fixed;
@@ -76,7 +78,7 @@
     gap: 10px;
     aspect-ratio: 1 / 1;
     border-radius: 80px;
-    border: none;
+    border: 2px solid transparent;
     background: var(--Off-white, #f6f6f6);
     box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.30);
     box-sizing: border-box;
@@ -93,16 +95,26 @@
 }
 
 .cu-hamburger:hover {
-    background: #eeeeee;
+    background: var(--Lighter-Purple, #d8cfff);
+    border-color: transparent;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
     transform: scale(1.03);
+}
+
+button.cu-hamburger:focus {
+    outline: none;
+}
+
+button.cu-hamburger:focus-visible {
+    border: 2px solid var(--Dark-Purple, #351a84);
+    outline: none;
 }
 
 .cu-hamburger:active {
     transform: scale(0.98);
 }
 
-.cu-hamburger span {
+.cu-hamburger span:not(.cu-hamburger-icon):not(.cu-settings-fa-icon) {
     width: 20px;
     height: 1.5px;
     background: #1a1a1a;
@@ -126,19 +138,34 @@
     user-select: none;
 }
 
-.cu-hamburger.open span {
+.cu-hamburger-icon svg,
+.cu-settings-fa-icon svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.cu-settings-fa-icon {
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-fa-icon > svg {
+    color: inherit;
+}
+
+.cu-hamburger.open span:not(.cu-hamburger-icon):not(.cu-settings-fa-icon) {
     background: #1a1a1a;
 }
 
-.cu-hamburger.open span:nth-child(1) {
+.cu-hamburger.open span:not(.cu-hamburger-icon):not(.cu-settings-fa-icon):nth-child(1) {
     transform: rotate(45deg) translate(4px, 4px);
 }
 
-.cu-hamburger.open span:nth-child(2) {
+.cu-hamburger.open span:not(.cu-hamburger-icon):not(.cu-settings-fa-icon):nth-child(2) {
     opacity: 0;
 }
 
-.cu-hamburger.open span:nth-child(3) {
+.cu-hamburger.open span:not(.cu-hamburger-icon):not(.cu-settings-fa-icon):nth-child(3) {
     transform: rotate(-45deg) translate(4px, -4px);
 }
 
@@ -153,9 +180,19 @@
 }
 
 .cu-icon-btn:hover {
-    background: #eeeeee;
+    background: var(--Lighter-Purple, #d8cfff);
+    border-color: transparent;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
     transform: scale(1.03);
+}
+
+button.cu-icon-btn:focus {
+    outline: none;
+}
+
+button.cu-icon-btn:focus-visible {
+    border: 2px solid var(--Dark-Purple, #351a84);
+    outline: none;
 }
 
 .cu-icon-btn:active {
@@ -170,7 +207,7 @@
 }
 
 .cu-icon-btn.active {
-    background: #eeeeee;
+    background: var(--Lighter-Purple, #d8cfff);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
 }
 
@@ -187,23 +224,42 @@
     gap: 2px;
     aspect-ratio: 1 / 1;
     border-radius: 12px;
-    border: 1px solid rgba(33, 23, 64, 0.30);
-    background-color: #D8CFFF;
-    box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.30);
+    border: 1px solid #2117404d;
+    background: var(--Lighter-Purple, #d8cfff);
+    box-shadow: 0 1px 6px 0 #0000004d;
     box-sizing: border-box;
     cursor: pointer;
-    transition: background 0.3s ease-out, box-shadow 0.3s ease-out, transform 0.1s ease;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
 }
 
-.cu-view-toggle-btn:hover {
-    background-color: #cbc0ff;
-    box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.22);
-    transform: scale(1.03);
+.cu-view-toggle-btn:focus {
+    outline: none;
 }
 
-.cu-view-toggle-btn:active {
-    transform: scale(0.96);
+.cu-view-toggle-btn:focus-visible {
+    background: var(--Lighter-Purple, #d8cfff);
+    border: 2px solid var(--Medium-Purple, #5421cc);
+    box-shadow: 0 1px 6px 0 #0000004d;
+    outline: none;
+}
+
+@media (hover: hover) {
+    .cu-view-toggle-btn:hover:not(:disabled) {
+        background: var(--Lemon, #dcff7d);
+        border: 1px solid #2117404d;
+        box-shadow: 0 1px 6px 0 #0000004d;
+    }
+
+    .cu-view-toggle-btn:focus-visible:hover:not(:disabled) {
+        background: var(--Lighter-Purple, #d8cfff);
+        border: 2px solid var(--Medium-Purple, #5421cc);
+        box-shadow: 0 1px 6px 0 #0000004d;
+    }
 }
 
 /* Explore state: icon anchored like Figma; label stays at bottom */
@@ -225,16 +281,23 @@
     aspect-ratio: 1 / 1;
     flex-shrink: 0;
     box-sizing: border-box;
-    color: #351a84;
+    color: var(--Dark-Purple, #351a84);
     pointer-events: none;
 }
 
 .cu-view-toggle-icon--overview {
     display: block;
-    width: 22px;
-    height: 20px;
-    object-fit: contain;
+    width: 24px;
+    height: 24px;
     flex-shrink: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-view-toggle-btn:hover:not(:disabled) .cu-view-toggle-icon,
+.cu-view-toggle-btn:hover:not(:disabled) .cu-view-toggle-label,
+.cu-view-toggle-btn:focus-visible .cu-view-toggle-icon,
+.cu-view-toggle-btn:focus-visible .cu-view-toggle-label {
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-view-toggle-label {

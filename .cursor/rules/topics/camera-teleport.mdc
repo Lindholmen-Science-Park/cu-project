@@ -227,15 +227,17 @@ Both dispatch `fixedCameraStatus` events to the web UI.
 
 **File**: `web-viewer-sample-main/src/features/cu/CUControls.tsx` + `CUControls.css`
 
-A purple rounded-square button in the CU control column that toggles between first person and bird's eye. Shows `toggleFirstPerson.svg` when in bird's eye (inviting the user to enter FP) and `toggleOverview.svg` when in first person.
+A purple rounded-square button in the CU control column that toggles between first person and bird's eye. Uses `MainViewOverviewIcon` (`figma/overview.svg`) from `MainViewIcons.tsx`.
 
 **`handleViewToggle`** fires `beginViewTransition` with `onFadeOutComplete: () => env.handleCameraChange(target)`.
 
-SVG icons live in `features/cu/figma-export-icons/`.
+Overview / explore glyphs live in `icons/figma/` and are registered in `FigmaIcons.tsx`.
 
 ### Centralized bird-eye autoMove clear (`useEnvironmentHandlers.handleCameraChange`)
 
 Every entry point to bird's-eye (CU view toggle, dev `CamerasSubmenu`, globe pin exit) goes through `env.handleCameraChange(cameraType)`. When `cameraType === 'bird_eye'`, that handler dispatches `navigationStateSet { autoMove: false, movementMode: 'pointClick', routeId: 'player', endPos: null, endpointPath: null }` **before** sending `cameraViewSwitchRequest`.
+
+**Resize reconnect** (resolution-changing viewport resize while already in bird-eye) does not call `handleCameraChange` — it goes through `AppStreamConnected` `onResolutionReconnect`, which clears `uiInteractionBoxes` and sends the same `autoMove: false` payload when `currentCamera === 'bird_eye'`. Entry `autoMove: true` is only sent on the **first** `scene.loaded` (`useStreamConnection.ts`), not on reconnect `scene.loaded` from `ui.ready`. See `resolution-streaming.mdc` § "Bird-eye overlay sync on reconnect".
 
 Why: the scene-load init dispatches `navigationStateSet { autoMove: true, routeId: 'player' }` which sets `_auto_move_active = True` in the **interactions extension** (`younite.interactions_extension`), which short-circuits its `_on_update` tick — including the projectables loop that publishes `uiInteractionBoxesUpdate`. Until that flag is cleared, both POI **map markers** and the bird-eye **user-location arrow** stay invisible in `InteractionBoxesOverlay`. Centralising the clear in `handleCameraChange` means **no caller can forget**, and the message is idempotent, so callers that previously sent it themselves (CU's old `handleViewToggle` block) can drop the duplicate. See also `map-markers.mdc` § "Visibility gotcha".
 
@@ -247,7 +249,7 @@ A lemon-colored (`#DCFF7D`) arrow icon projected onto the bird's eye view showin
 
 To transfer the looking direction, the same method reconstructs the player's first-person forward vector by composing the stored `lastFpBodyRot[X/Y/Z]` **and** `lastFpCamRot[X/Y]` Euler angles. Important: in this kit's first-person controller the *body* rotation is typically `(0, 0, 0)` and the look yaw lives on the *camera* (`camRotY`) — using body rotation alone yields a constant arrow direction. Camera is parented under body, so world forward = `body_rot * cam_rot * (0, 0, -1)` (USD camera convention: -Z=forward, Y=up). The Y component of the resulting forward vector is dropped (yaw-only / horizontal heading; pitch is irrelevant for a top-down marker), then a short offset point (100 USD units along the X-Z forward) is projected to screen, and `ui.headingDeg` is emitted as the CSS `rotate()` angle between the two screen points (0° = screen-up, CW positive). Robust to any camera orientation since the heading is computed in screen space.
 
-**Web rendering** (`InteractionBoxesOverlay.tsx`): `userLocation` style renderer — an `<img>` using `location_arrow.svg` wrapped with `transform: rotate(${headingDeg + USER_LOCATION_ARROW_SVG_OFFSET_DEG}deg)`. The SVG offset constant (~39.2°) compensates for the Figma arrow's natural orientation (tip is 39.2° CCW of straight-up). Hidden via `hiddenStyles` when `currentCamera !== 'bird_eye'`.
+**Web rendering** (`InteractionBoxesOverlay.tsx`): `userLocation` style renderer — an `<img>` using `@icons/figma/location_arrow.svg` wrapped with `transform: rotate(${headingDeg + USER_LOCATION_ARROW_SVG_OFFSET_DEG}deg)`. The SVG offset constant (~39.2°) compensates for the Figma arrow's natural orientation (tip is 39.2° CCW of straight-up). Hidden via `hiddenStyles` when `currentCamera !== 'bird_eye'`.
 
 **CSS** (`InteractionBoxesOverlay.css`): `.ibox-user-location` uses `z-index: 0` (not negative — negative z-index paints behind the parent stacking context and becomes invisible). DOM ordering via `items.insert(0, ...)` ensures it appears behind map markers.
 
@@ -353,6 +355,7 @@ Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a ne
 
 ## Related
 
+- CU first-person camera height (slider steps, eye calibration): `.cursor/rules/topics/cu-camera-height.mdc`
 - Bird's-eye route overlay (dotted path between two world points in overview): `.cursor/rules/topics/bird-eye-route.mdc`
 - Map markers (bird's eye overlays → spawnpoint click): `.cursor/rules/topics/map-markers.mdc`
 - World state sync (Kit-side registry, `worldStateSync` event): `.cursor/rules/topics/world-state-sync.mdc`

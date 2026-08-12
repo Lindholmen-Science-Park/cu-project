@@ -4,24 +4,24 @@
  */
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import seatNavPlayIcon from '@icons/seat-route/figma-5706-play.svg';
-import seatNavPauseIcon from '@icons/seat-route/figma-april-pause.svg';
-import StreamCloseXIcon from '@icons/seat-route/StreamCloseXIcon';
-import FlagPennantIcon from '@icons/seat-navigation/FlagPennantIcon';
-import NavArrivalCheckIcon from '@icons/seat-navigation/NavArrivalCheckIcon';
-import SeatNavSpeakerMutedIcon from '@icons/seat-route/SeatNavSpeakerMutedIcon';
-import { MediaVolumeOnIcon } from '../cu/controls/MediaPlayerControls';
-import clockSvg from '@icons/seat-route/clock.svg';
-import distanceSvg from '@icons/seat-route/distance.svg';
-import mapPinSimpleAreaSvg from '@icons/seat-route/map-pin-simple-area.svg';
-import arrowElbowUpRightSvg from '@icons/seat-route/arrow-elbow-up-right.svg';
-import seatArrivalCelebrationImg from './assets/seat-arrival-celebration.png';
+import { ExportShareCheckedBoxIcon } from '../cu/controls/settings-icons/SettingsIcons';
+import PanelCloseButton from '../cu/controls/PanelCloseButton';
+import TtsSpeakerIcon from './overlays/TtsSpeakerIcon';
+import seatArrivalCelebrationImg from './assets/flag_arrival.png';
 import {
     formatSeatLabel,
     formatSeatNavTimeRemainingLabel,
     seatNavigationPillText,
 } from './seatNavigationLabels';
 import type { SeatNavigationOverlayProps } from './appStreamTypes';
+import {
+    WayfindingDestinationIcon,
+    WayfindingDistanceIcon,
+    WayfindingDurationIcon,
+    WayfindingManeuverIcon,
+    WayfindingPauseIcon,
+    WayfindingPlayIcon,
+} from './widgets/WayfindingIcons';
 
 export interface AppStreamSeatOverlaysProps {
     isViewer: boolean;
@@ -50,6 +50,30 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
 }) => {
     const { t } = useTranslation();
 
+    const toggleStreamAudioMute = () => {
+        const a = document.getElementById('remote-audio') as HTMLAudioElement | null;
+        if (!a) return;
+        a.muted = !a.muted;
+        setSeatRouteStreamAudioMuted(a.muted);
+    };
+
+    const narrationButton = (
+        <button
+            type="button"
+            className={`stream-seat-nav-info__speaker${
+                seatRouteStreamAudioMuted ? ' stream-seat-nav-info__speaker--muted' : ''
+            }`}
+            aria-label={seatRouteStreamAudioMuted ? t('seat.unmuteAudio') : t('seat.muteAudio')}
+            aria-pressed={seatRouteStreamAudioMuted}
+            onClick={toggleStreamAudioMute}
+        >
+            <TtsSpeakerIcon
+                className="stream-seat-nav-info__speaker-icon"
+                playing={!seatRouteStreamAudioMuted}
+            />
+        </button>
+    );
+
     return (
         <>
             {!isViewer && seatArrivalCelebrationVisible && (
@@ -64,49 +88,24 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                         <div className="stream-seat-nav-info__route-row">
                             <div className="stream-seat-nav-info__header-row">
                                 <div className="stream-seat-nav-info__title-block">
-                                    <NavArrivalCheckIcon className="stream-seat-nav-info__route-flag" />
+                                    <ExportShareCheckedBoxIcon
+                                        className="stream-seat-nav-info__route-flag stream-seat-nav-info__arrival-check"
+                                        width={24}
+                                        height={24}
+                                        aria-hidden
+                                    />
                                     <div className="cu-seat-panel__status">
                                         {formatSeatLabel(seatArrivalLabel, t)}
                                     </div>
                                 </div>
                                 <div className="stream-seat-nav-info__actions">
-                                    <button
-                                        type="button"
-                                        className={`stream-seat-nav-info__speaker${
-                                            seatRouteStreamAudioMuted
-                                                ? ' stream-seat-nav-info__speaker--muted'
-                                                : ''
-                                        }`}
-                                        aria-label={
-                                            seatRouteStreamAudioMuted
-                                                ? t('seat.unmuteAudio')
-                                                : t('seat.muteAudio')
-                                        }
-                                        aria-pressed={seatRouteStreamAudioMuted}
-                                        onClick={() => {
-                                            const a = document.getElementById(
-                                                'remote-audio',
-                                            ) as HTMLAudioElement | null;
-                                            if (!a) return;
-                                            a.muted = !a.muted;
-                                            setSeatRouteStreamAudioMuted(a.muted);
-                                        }}
-                                    >
-                                        {seatRouteStreamAudioMuted ? (
-                                            <SeatNavSpeakerMutedIcon />
-                                        ) : (
-                                            <MediaVolumeOnIcon className="stream-seat-nav-info__speaker-icon" />
-                                        )}
-                                    </button>
-                                    <button
-                                        type="button"
+                                    {narrationButton}
+                                    <PanelCloseButton
                                         className="stream-seat-nav-info__close"
                                         title={t('seat.dismissArrival')}
-                                        aria-label={t('seat.dismissArrival')}
+                                        ariaLabel={t('seat.dismissArrival')}
                                         onClick={() => onArrivalDismiss?.()}
-                                    >
-                                        <StreamCloseXIcon className="stream-seat-nav-info__close-icon" />
-                                    </button>
+                                    />
                                 </div>
                             </div>
                             <div className="stream-seat-nav-info__arrival-pill">{t('seat.arrived')}</div>
@@ -121,47 +120,22 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                         <div className="stream-seat-nav-info__route-row">
                             <div className="stream-seat-nav-info__header-row">
                                 <div className="stream-seat-nav-info__title-block">
-                                    <NavArrivalCheckIcon className="stream-seat-nav-info__route-flag" />
+                                    <ExportShareCheckedBoxIcon
+                                        className="stream-seat-nav-info__route-flag stream-seat-nav-info__arrival-check"
+                                        width={24}
+                                        height={24}
+                                        aria-hidden
+                                    />
                                     <div className="cu-seat-panel__status">{poiArrivalLabel}</div>
                                 </div>
                                 <div className="stream-seat-nav-info__actions">
-                                    <button
-                                        type="button"
-                                        className={`stream-seat-nav-info__speaker${
-                                            seatRouteStreamAudioMuted
-                                                ? ' stream-seat-nav-info__speaker--muted'
-                                                : ''
-                                        }`}
-                                        aria-label={
-                                            seatRouteStreamAudioMuted
-                                                ? t('seat.unmuteAudio')
-                                                : t('seat.muteAudio')
-                                        }
-                                        aria-pressed={seatRouteStreamAudioMuted}
-                                        onClick={() => {
-                                            const a = document.getElementById(
-                                                'remote-audio',
-                                            ) as HTMLAudioElement | null;
-                                            if (!a) return;
-                                            a.muted = !a.muted;
-                                            setSeatRouteStreamAudioMuted(a.muted);
-                                        }}
-                                    >
-                                        {seatRouteStreamAudioMuted ? (
-                                            <SeatNavSpeakerMutedIcon />
-                                        ) : (
-                                            <MediaVolumeOnIcon className="stream-seat-nav-info__speaker-icon" />
-                                        )}
-                                    </button>
-                                    <button
-                                        type="button"
+                                    {narrationButton}
+                                    <PanelCloseButton
                                         className="stream-seat-nav-info__close"
                                         title={t('seat.dismissArrival')}
-                                        aria-label={t('seat.dismissArrival')}
+                                        ariaLabel={t('seat.dismissArrival')}
                                         onClick={() => onPoiArrivalDismiss?.()}
-                                    >
-                                        <StreamCloseXIcon className="stream-seat-nav-info__close-icon" />
-                                    </button>
+                                    />
                                 </div>
                             </div>
                             <div className="stream-seat-nav-info__arrival-pill">{t('seat.arrived')}</div>
@@ -181,50 +155,20 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                             <div className="stream-seat-nav-info__route-row">
                                 <div className="stream-seat-nav-info__header-row">
                                     <div className="stream-seat-nav-info__title-block">
-                                        <FlagPennantIcon className="stream-seat-nav-info__route-flag" />
+                                        <WayfindingDestinationIcon className="stream-seat-nav-info__route-flag" />
                                         <div className="cu-seat-panel__status">
                                             {seatNavigationOverlay.displayLabel ??
                                                 formatSeatLabel(seatNavigationOverlay.seatLabel, t)}
                                         </div>
                                     </div>
                                     <div className="stream-seat-nav-info__actions">
-                                        <button
-                                            type="button"
-                                            className={`stream-seat-nav-info__speaker${
-                                                seatRouteStreamAudioMuted
-                                                    ? ' stream-seat-nav-info__speaker--muted'
-                                                    : ''
-                                            }`}
-                                            aria-label={
-                                                seatRouteStreamAudioMuted
-                                                    ? t('seat.unmuteAudio')
-                                                    : t('seat.muteAudio')
-                                            }
-                                            aria-pressed={seatRouteStreamAudioMuted}
-                                            onClick={() => {
-                                                const a = document.getElementById(
-                                                    'remote-audio',
-                                                ) as HTMLAudioElement | null;
-                                                if (!a) return;
-                                                a.muted = !a.muted;
-                                                setSeatRouteStreamAudioMuted(a.muted);
-                                            }}
-                                        >
-                                            {seatRouteStreamAudioMuted ? (
-                                                <SeatNavSpeakerMutedIcon />
-                                            ) : (
-                                                <MediaVolumeOnIcon className="stream-seat-nav-info__speaker-icon" />
-                                            )}
-                                        </button>
-                                        <button
-                                            type="button"
+                                        {narrationButton}
+                                        <PanelCloseButton
                                             className="stream-seat-nav-info__close"
                                             title={t('seat.closeSeatRoute')}
-                                            aria-label={t('seat.closeSeatRoute')}
+                                            ariaLabel={t('seat.closeSeatRoute')}
                                             onClick={() => seatNavigationOverlay.onDismiss()}
-                                        >
-                                            <StreamCloseXIcon className="stream-seat-nav-info__close-icon" />
-                                        </button>
+                                        />
                                     </div>
                                 </div>
                                 <div
@@ -254,26 +198,22 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                                             <div className="cu-seat-panel__measure">
                                                 <div className="stream-seat-nav-info__metric-list">
                                                     <div className="stream-seat-nav-info__metric-row">
-                                                        <img
-                                                            src={clockSvg}
-                                                            alt=""
+                                                        <WayfindingDurationIcon
                                                             className="stream-seat-nav-info__metric-icon"
                                                             width={16}
                                                             height={16}
-                                                            draggable={false}
+                                                            aria-hidden
                                                         />
                                                         <span className="stream-seat-nav-info__metric-text">
                                                             {formatSeatNavTimeRemainingLabel(secondsLeft, t)}
                                                         </span>
                                                     </div>
                                                     <div className="stream-seat-nav-info__metric-row">
-                                                        <img
-                                                            src={distanceSvg}
-                                                            alt=""
+                                                        <WayfindingDistanceIcon
                                                             className="stream-seat-nav-info__metric-icon"
                                                             width={16}
                                                             height={16}
-                                                            draggable={false}
+                                                            aria-hidden
                                                         />
                                                         <span className="stream-seat-nav-info__metric-text">
                                                             {t('seat.metersLeft', { count: metersLeft })}
@@ -297,14 +237,13 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                                     if (!pillText) return null;
                                     const act = rm.navigationNextAction;
                                     const firstStep = rm.navigationSteps?.[0];
-                                    const showPin =
-                                        act === 'approach' ||
-                                        (!act && firstStep?.action === 'approach');
-                                    const iconClass = showPin
-                                        ? 'stream-seat-nav-info__turns-icon'
-                                        : act === 'turn_left'
-                                          ? 'stream-seat-nav-info__turns-icon stream-seat-nav-info__turns-icon--mirror'
-                                          : 'stream-seat-nav-info__turns-icon';
+                                    const maneuverAction =
+                                        act === 'turn_left' || act === 'turn_right'
+                                            ? act
+                                            : act === 'approach' ||
+                                                (!act && firstStep?.action === 'approach')
+                                              ? 'approach'
+                                              : null;
                                     return (
                                         <div
                                             className="stream-seat-nav-info__turns-hint"
@@ -312,13 +251,12 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                                             aria-atomic="true"
                                             aria-label={pillText}
                                         >
-                                            <img
-                                                src={showPin ? mapPinSimpleAreaSvg : arrowElbowUpRightSvg}
-                                                alt=""
-                                                className={iconClass}
+                                            <WayfindingManeuverIcon
+                                                action={maneuverAction}
+                                                className="stream-seat-nav-info__turns-icon"
                                                 width={24}
                                                 height={24}
-                                                draggable={false}
+                                                aria-hidden
                                             />
                                             <span className="stream-seat-nav-info__turns-text">{pillText}</span>
                                         </div>
@@ -334,7 +272,7 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                     <div className="stream-seat-nav-overlay" role="presentation">
                         <button
                             type="button"
-                            className="stream-seat-nav-overlay__btn"
+                            className="stream-seat-nav-overlay__btn cu-round-icon-btn cu-round-icon-btn--64"
                             onClick={() =>
                                 seatNavigationOverlay.isMoving
                                     ? seatNavigationOverlay.onStop()
@@ -359,16 +297,21 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                                       })
                             }
                         >
-                            <img
-                                src={
-                                    seatNavigationOverlay.isMoving ? seatNavPauseIcon : seatNavPlayIcon
-                                }
-                                alt=""
-                                width={32}
-                                height={32}
-                                draggable={false}
-                                className="stream-seat-nav-overlay__icon"
-                            />
+                            {seatNavigationOverlay.isMoving ? (
+                                <WayfindingPauseIcon
+                                    className="stream-seat-nav-overlay__icon"
+                                    width={32}
+                                    height={32}
+                                    aria-hidden
+                                />
+                            ) : (
+                                <WayfindingPlayIcon
+                                    className="stream-seat-nav-overlay__icon"
+                                    width={32}
+                                    height={32}
+                                    aria-hidden
+                                />
+                            )}
                         </button>
                     </div>
                 </>

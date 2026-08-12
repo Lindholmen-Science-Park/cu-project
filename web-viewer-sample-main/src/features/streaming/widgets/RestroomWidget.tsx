@@ -3,24 +3,21 @@ import { useTranslation } from 'react-i18next';
 import type { PoiResult } from '../types';
 import { useNavigation, useAppUI, useEnvironment } from '../contexts';
 import { sendMessage } from '../messaging';
-import closeXUrl from '@icons/restrooms/close-x.svg';
-import filterBarCloseUrl from '@icons/restrooms/filter-bar-close.svg';
-import filterTypeUnisexUrl from '@icons/restrooms/filter-type-unisex.svg';
-import filterTypeMenUrl from '@icons/restrooms/filter-type-men.svg';
-import filterTypeWomenUrl from '@icons/restrooms/filter-type-women.svg';
-import filterTypeWheelchairUrl from '@icons/restrooms/filter-type-wheelchair.svg';
-import filterTypeBabyChangingUrl from '@icons/restrooms/filter-type-baby-changing.svg';
-import toiletsPublicUrl from '@icons/restrooms/toilets-public.svg';
-import wheelchairGlyphUrl from '@icons/restrooms/wheelchair-glyph.svg';
-import mapPinUrl from '@icons/restrooms/map-pin.svg';
-import clockUrl from '@icons/restrooms/clock.svg';
-import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
-import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
-import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
-import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
-import funnelUrl from '@icons/restrooms/funnel.svg';
-import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
+import PanelCloseButton from '../../cu/controls/PanelCloseButton';
+import { PanelCloseIcon } from '../../cu/controls/settings-icons/SettingsIcons';
+import { FigmaCheckbox } from '../../../components/FigmaCheckbox';
+import { BackReverseIcon, FunnelIcon } from '@icons/FigmaIcons';
+import { GetDirectionsButtonIcon } from './NavigationIcons';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
+import PoiMetadataRows from '../../cu/widgets/PoiMetadataRows';
+import {
+    RESTROOM_FILTER_ICON,
+    RestroomCardAccessibleIcon,
+    RestroomCardUnisexIcon,
+    RestroomMetaClockIcon,
+    RestroomMetaDistanceIcon,
+    type RestroomFilterKey,
+} from './RestroomIcons';
 import {
     comparePoiListResults,
     poiListDistanceMeters,
@@ -29,6 +26,8 @@ import {
     poiListTimeSeconds,
 } from '../utils/poiListEstimate';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { useSheetDismissSwipe } from '../hooks/useSheetDismissSwipe';
+import '../hooks/sheetDismissSwipe.css';
 import RouteErrorAlert from './RouteErrorAlert';
 import PoiSheetHeaderActions from '../../cu/bookmarks/PoiSheetHeaderActions';
 import type { BookmarkSaveInput } from '../../cu/bookmarks/bookmarkTypes';
@@ -38,7 +37,6 @@ import './RestroomWidget.css';
 const RESTROOM_DEFAULT_LIST_LIMIT = 10;
 
 const RESTROOM_FILTER_KEYS = ['unisex', 'men', 'accessible', 'women', 'baby'] as const;
-type RestroomFilterKey = (typeof RESTROOM_FILTER_KEYS)[number];
 
 const RESTROOM_FILTER_I18N: Record<RestroomFilterKey, string> = {
     unisex: 'search.toiletFilterUnisex',
@@ -48,13 +46,9 @@ const RESTROOM_FILTER_I18N: Record<RestroomFilterKey, string> = {
     baby: 'search.toiletFilterBaby',
 };
 
-const RESTROOM_FILTER_TYPE_ICON_SRC: Record<RestroomFilterKey, string> = {
-    unisex: filterTypeUnisexUrl,
-    men: filterTypeMenUrl,
-    women: filterTypeWomenUrl,
-    accessible: filterTypeWheelchairUrl,
-    baby: filterTypeBabyChangingUrl,
-};
+function cardGlyphIcon(r: PoiResult): React.FC {
+    return r.metadata?.is_accessible ? RestroomCardAccessibleIcon : RestroomCardUnisexIcon;
+}
 
 function poiMatchesFilter(r: PoiResult, key: RestroomFilterKey): boolean {
     const m = r.metadata;
@@ -73,32 +67,6 @@ function poiMatchesFilter(r: PoiResult, key: RestroomFilterKey): boolean {
         default:
             return false;
     }
-}
-
-function cardGlyphUrl(r: PoiResult): string {
-    return r.metadata?.is_accessible ? wheelchairGlyphUrl : toiletsPublicUrl;
-}
-
-const CLEANING_SCHEDULE_I18N: Record<string, string> = {
-    once_daily: 'search.poiCleaningOnceDaily',
-    twice_daily: 'search.poiCleaningTwiceDaily',
-};
-
-function formatFee(fee: unknown, t: (k: string, o?: Record<string, unknown>) => string): string {
-    if (typeof fee !== 'number') return '\u2014';
-    return fee === 0 ? t('search.poiFeeFree') : t('search.poiFeeAmount', { amount: fee });
-}
-
-function formatCleaning(code: unknown, t: (k: string) => string): string {
-    if (typeof code !== 'string') return '\u2014';
-    const key = CLEANING_SCHEDULE_I18N[code];
-    return key ? t(key) : String(code);
-}
-
-function RestroomFilterTypeIcon({ filterKey }: { filterKey: RestroomFilterKey }) {
-    const cls = 'cu-restroom-widget__filter-type-icon';
-    const src = RESTROOM_FILTER_TYPE_ICON_SRC[filterKey];
-    return <img src={src} alt="" className={cls} width={24} height={24} />;
 }
 
 function formatDistanceMeters(d: number): string {
@@ -120,7 +88,6 @@ const RestroomWidget: React.FC = () => {
         restroomPoiListLoading,
         activePoiRouteId: activeRouteId,
         movingToPoiId: movingToId,
-        restroomTrackingScreen,
         enterRestroomTrackingScreen,
         handleRestroomWidgetClose: onClose,
         handlePoiClick: onItemClick,
@@ -135,7 +102,7 @@ const RestroomWidget: React.FC = () => {
 
     const widgetOpen =
         nav.restroomWidgetOpen &&
-        !restroomTrackingScreen &&
+        !appUI.restroomStreamOverlayActive &&
         !appUI.seatArrivalCelebrationVisible &&
         !appUI.poiArrivalVisible;
     useModalAccessibility(dialogRef, { enabled: widgetOpen });
@@ -186,10 +153,6 @@ const RestroomWidget: React.FC = () => {
         setActiveFilterKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
     }, []);
 
-    const selectAllFilters = useCallback(() => {
-        setActiveFilterKeys([...RESTROOM_FILTER_KEYS]);
-    }, []);
-
     const resetFilters = useCallback(() => {
         setActiveFilterKeys([]);
     }, []);
@@ -201,7 +164,6 @@ const RestroomWidget: React.FC = () => {
 
     const isMoving = !!movingToId;
 
-    const poiRouteReady = nav.routeReadyByRouteId['poi_nav'] === true;
     const poiRouteError = nav.routeErrorByRouteId['poi_nav'];
 
     const activePrimPath = useMemo(() => {
@@ -251,7 +213,16 @@ const RestroomWidget: React.FC = () => {
         if (activePrimPath && activeRouteId) onItemClick(activePrimPath, activeRouteId);
     }, [activePrimPath, activeRouteId, onItemClick]);
 
-    const showListLoadingOverlay = restroomPoiListLoading;
+    const sheetOpen = Boolean(activeRouteId && activeResult);
+    const {
+        sheetRef: detailSheetRef,
+        sheetStyle: detailSheetStyle,
+        sheetExiting: detailSheetExiting,
+        requestClose: requestSheetClose,
+        onSheetAnimationEnd: onDetailSheetAnimationEnd,
+        dragBind: detailSheetDragBind,
+    } = useSheetDismissSwipe({ onClose: dismissSheet, enabled: sheetOpen });
+
     const showRestroomEmpty = !restroomPoiListLoading && sortedResults.length === 0;
     const filterNoMatch =
         !restroomPoiListLoading &&
@@ -277,6 +248,7 @@ const RestroomWidget: React.FC = () => {
         return () => document.removeEventListener('mousedown', onDoc);
     }, [filterPanelOpen]);
 
+
     if (!widgetOpen) return null;
 
     return (
@@ -288,19 +260,21 @@ const RestroomWidget: React.FC = () => {
             aria-labelledby="cu-restroom-widget-title"
         >
             <header className="cu-restroom-widget__header">
-                <h1 id="cu-restroom-widget-title" className="cu-restroom-widget__title">
+                <h1 id="cu-restroom-widget-title" className="cu-panel-h1-title cu-restroom-widget__title">
                     {t('search.findToilet')}
                 </h1>
-                <button type="button" className="cu-restroom-widget__close" onClick={onClose} aria-label={t('people.closePanel')}>
-                    <img src={closeXUrl} alt="" className="cu-restroom-widget__close-img" width={23} height={23} />
-                </button>
+                <PanelCloseButton onClick={onClose} ariaLabel={t('people.closePanel')} />
             </header>
 
             {poiRouteError ? (
                 <RouteErrorAlert id="cu-restroom-route-error" error={poiRouteError} />
             ) : null}
 
-            <div className="cu-restroom-widget__filter-slot">
+            <div className="cu-restroom-widget__main">
+            <div className="cu-restroom-widget__scroll">
+            <div
+                className={`cu-restroom-widget__filter-slot${filterPanelOpen ? ' cu-restroom-widget__filter-slot--panel-open' : ''}`}
+            >
                 <div
                     ref={filterAnchorRef}
                     className={`cu-restroom-widget__filter-wrap${filterPanelOpen ? ' cu-restroom-widget__filter-wrap--open' : ''}`}
@@ -330,15 +304,14 @@ const RestroomWidget: React.FC = () => {
                         </span>
                         <span className="cu-restroom-widget__filter-bar-trail">
                             {filterPanelOpen ? (
-                                <img
-                                    src={filterBarCloseUrl}
-                                    alt=""
+                                <PanelCloseIcon
                                     className="cu-restroom-widget__filter-bar-icon cu-restroom-widget__filter-bar-icon--close"
                                     width={23}
                                     height={23}
+                                    aria-hidden
                                 />
                             ) : (
-                                <img src={funnelUrl} alt="" className="cu-restroom-widget__filter-bar-icon" width={24} height={24} />
+                                <FunnelIcon className="cu-restroom-widget__filter-bar-icon" width={24} height={24} aria-hidden />
                             )}
                         </span>
                     </button>
@@ -359,15 +332,14 @@ const RestroomWidget: React.FC = () => {
                                             className={`cu-restroom-widget__filter-row-item${checked ? ' cu-restroom-widget__filter-row-item--checked' : ''}`}
                                         >
                                             <label className="cu-restroom-widget__filter-row">
-                                                <input
-                                                    type="checkbox"
-                                                    className="cu-restroom-widget__filter-check"
+                                                <FigmaCheckbox
+                                                    size="compact"
                                                     checked={checked}
                                                     onChange={() => toggleFilterKey(key)}
                                                 />
                                                 <span className="cu-restroom-widget__filter-row-label">{t(RESTROOM_FILTER_I18N[key])}</span>
                                                 <span className="cu-restroom-widget__filter-row-icon" aria-hidden>
-                                                    <RestroomFilterTypeIcon filterKey={key} />
+                                                    {React.createElement(RESTROOM_FILTER_ICON[key], { 'aria-hidden': true })}
                                                 </span>
                                             </label>
                                         </li>
@@ -375,26 +347,15 @@ const RestroomWidget: React.FC = () => {
                                 })}
                             </ul>
                             <div className="cu-restroom-widget__filter-popover-actions">
-                                <button type="button" className="cu-restroom-widget__filter-footer-btn" onClick={selectAllFilters}>
-                                    {t('search.toiletFilterSelectAll')}
-                                </button>
-                                <button type="button" className="cu-restroom-widget__filter-footer-btn" onClick={resetFilters}>
-                                    {t('search.toiletFilterReset')}
+                                <button type="button" className="cu-filter-clear-btn" onClick={resetFilters}>
+                                    <BackReverseIcon className="cu-filter-clear-btn__icon" width={20} height={20} fit="contain" aria-hidden />
+                                    {t('search.toiletFilterClear')}
                                 </button>
                             </div>
                         </div>
                     ) : null}
                 </div>
             </div>
-
-            <div className="cu-restroom-widget__scroll">
-                {showListLoadingOverlay ? (
-                    <QuickLoadingOverlay
-                        layout="embedded"
-                        spinnerSize={140}
-                        message={t('search.toiletFinding')}
-                    />
-                ) : null}
 
                 {filterNoMatch ? (
                     <p className="cu-restroom-widget__empty">{t('search.toiletFilterNoMatch')}</p>
@@ -410,7 +371,7 @@ const RestroomWidget: React.FC = () => {
                             const sec = poiListTimeSeconds(r);
                             const approx = poiListEstimateIsApproximate(r);
                             const rowSelectable = poiListRowSelectable(r, primPath);
-                            const glyphSrc = cardGlyphUrl(r);
+                            const CardGlyphIcon = cardGlyphIcon(r);
                             const title =
                                 resolvePoiLocalizedTitle('restroom', (r.metadata || {}) as Record<string, unknown>, t)
                                 || t('search.toiletSection', { n: i + 1 });
@@ -456,7 +417,7 @@ const RestroomWidget: React.FC = () => {
                                     >
                                         <div className="cu-restroom-card__icon-wrap">
                                             <div className="cu-restroom-card__icon-circle">
-                                                <img src={glyphSrc} alt="" width={32} height={32} />
+                                                <CardGlyphIcon aria-hidden />
                                             </div>
                                         </div>
                                         <div className="cu-restroom-card__body">
@@ -464,12 +425,12 @@ const RestroomWidget: React.FC = () => {
                                             {rowSelectable ? (
                                                 <div className="cu-restroom-card__meta">
                                                     <span className="cu-restroom-card__meta-item">
-                                                        <img src={mapPinUrl} alt="" className="cu-restroom-card__meta-icon" width={16} height={16} />
+                                                        <RestroomMetaDistanceIcon aria-hidden />
                                                         {approx ? `~${formatDistanceMeters(dist)}` : formatDistanceMeters(dist)}
                                                     </span>
                                                     <span className="cu-restroom-card__dot" aria-hidden />
                                                     <span className="cu-restroom-card__meta-item">
-                                                        <img src={clockUrl} alt="" className="cu-restroom-card__meta-icon" width={16} height={16} />
+                                                        <RestroomMetaClockIcon aria-hidden />
                                                         {sec < 60
                                                             ? (approx
                                                                 ? `~${t('search.toiletSecAway', { count: Math.max(1, Math.round(sec)) })}`
@@ -497,6 +458,7 @@ const RestroomWidget: React.FC = () => {
                     </ul>
                 )}
             </div>
+            </div>
 
             {activeRouteId && activeResult && (
                 <>
@@ -504,45 +466,40 @@ const RestroomWidget: React.FC = () => {
                         type="button"
                         className="cu-restroom-widget__sheet-backdrop"
                         aria-label={t('search.toiletDismissSheet')}
-                        onClick={dismissSheet}
+                        onClick={requestSheetClose}
                     />
                     <div
-                        className="cu-restroom-widget__sheet"
+                        ref={detailSheetRef}
+                        className={`cu-restroom-widget__sheet${detailSheetExiting ? ' cu-sheet-dismiss-swipe--exiting' : ''}`}
                         role="region"
                         aria-labelledby="cu-restroom-sheet-title"
+                        style={detailSheetStyle}
+                        onAnimationEnd={onDetailSheetAnimationEnd}
                     >
-                        <div className="cu-restroom-widget__sheet-handle" aria-hidden />
-                        <div className="cu-restroom-widget__sheet-head">
-                            <h2 id="cu-restroom-sheet-title" className="cu-restroom-widget__sheet-title">
-                                {sheetTitle}
-                            </h2>
-                            {sheetBookmarkInput ? (
-                                <PoiSheetHeaderActions
-                                    bookmarkInput={sheetBookmarkInput}
-                                    onClose={dismissSheet}
-                                    closeAriaLabel={t('people.closePanel')}
-                                />
-                            ) : (
-                                <button
-                                    type="button"
-                                    className="cu-restroom-widget__sheet-close"
-                                    onClick={dismissSheet}
-                                    aria-label={t('people.closePanel')}
-                                >
-                                    <img src={closeXUrl} alt="" className="cu-restroom-widget__sheet-close-img" width={23} height={23} />
-                                </button>
-                            )}
+                        <div className="cu-sheet-dismiss-drag cu-restroom-widget__sheet-drag-chrome" {...detailSheetDragBind}>
+                            <div className="cu-restroom-widget__sheet-handle" aria-hidden />
+                            <div className="cu-restroom-widget__sheet-head">
+                                <h2 id="cu-restroom-sheet-title" className="cu-restroom-widget__sheet-title">
+                                    {sheetTitle}
+                                </h2>
+                                {sheetBookmarkInput ? (
+                                    <PoiSheetHeaderActions
+                                        bookmarkInput={sheetBookmarkInput}
+                                        onClose={requestSheetClose}
+                                        closeAriaLabel={t('people.closePanel')}
+                                    />
+                                ) : (
+                                    <PanelCloseButton
+                                        onClick={requestSheetClose}
+                                        ariaLabel={t('people.closePanel')}
+                                    />
+                                )}
+                            </div>
                         </div>
                         <div className="cu-restroom-widget__sheet-actions">
                             <button
                                 type="button"
-                                className={`cu-restroom-widget__btn ${isMoving ? 'cu-restroom-widget__btn--stop' : 'cu-restroom-widget__btn--go'}`}
-                                disabled={!isMoving && restroomTrackingScreen && !poiRouteReady}
-                                title={
-                                    !isMoving && restroomTrackingScreen && !poiRouteReady
-                                        ? t('search.poiWaitForRoute')
-                                        : undefined
-                                }
+                                className={`cu-primary-pill-btn cu-restroom-widget__btn ${isMoving ? 'cu-restroom-widget__btn--stop' : 'cu-restroom-widget__btn--go'}`}
                                 onClick={() => {
                                     if (isMoving) onMoveStop();
                                     else {
@@ -553,23 +510,16 @@ const RestroomWidget: React.FC = () => {
                                     }
                                 }}
                             >
-                                {!isMoving && (
-                                    <img
-                                        src={sheetSignpostUrl}
-                                        alt=""
-                                        className="cu-restroom-widget__btn-lead-icon"
-                                        width={20}
-                                        height={20}
-                                    />
-                                )}
+                                {!isMoving && <GetDirectionsButtonIcon aria-hidden />}
                                 {isMoving ? t('common.stop') : t('search.toiletGetDirections')}
                             </button>
                             {activePrimPath ? (
                                 <button
                                     type="button"
-                                    className="cu-restroom-widget__btn cu-restroom-widget__btn--tele"
+                                    className="cu-outlined-pill-btn cu-restroom-widget__btn cu-restroom-widget__btn--tele"
                                     onClick={() => {
                                         try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch { /* ignore */ }
+                                        appUI.dismissSearchFlowForTeleport();
                                         onTeleport(activePrimPath);
                                     }}
                                 >
@@ -577,30 +527,11 @@ const RestroomWidget: React.FC = () => {
                                 </button>
                             ) : null}
                         </div>
-                        <div className="cu-restroom-widget__sheet-info">
-                            <div className="cu-restroom-widget__sheet-info-row">
-                                <img src={sheetFeeUrl} alt="" className="cu-restroom-widget__sheet-info-icon" width={16} height={16} />
-                                <span className="cu-restroom-widget__sheet-info-label">{t('search.toiletInfoFee')}</span>
-                                <span className="cu-restroom-widget__sheet-info-value">{formatFee(activeResult.metadata?.fee, t)}</span>
-                            </div>
-                            <div className="cu-restroom-widget__sheet-info-row">
-                                <img src={sheetWheelchairDetailUrl} alt="" className="cu-restroom-widget__sheet-info-icon" width={16} height={16} />
-                                <span className="cu-restroom-widget__sheet-info-label">{t('search.toiletInfoAccessible')}</span>
-                                <span className="cu-restroom-widget__sheet-info-value">
-                                    {activeResult.metadata?.is_accessible ? t('search.toiletInfoAccessibleYes') : t('search.toiletInfoAccessibleNo')}
-                                </span>
-                            </div>
-                            <div className="cu-restroom-widget__sheet-info-row">
-                                <img src={sheetSprayUrl} alt="" className="cu-restroom-widget__sheet-info-icon" width={16} height={16} />
-                                <span className="cu-restroom-widget__sheet-info-label">{t('search.toiletInfoCleaning')}</span>
-                                <span className="cu-restroom-widget__sheet-info-value">{formatCleaning(activeResult.metadata?.cleaning_schedule, t)}</span>
-                            </div>
-                            <div className="cu-restroom-widget__sheet-info-row">
-                                <img src={sheetSprayUrl} alt="" className="cu-restroom-widget__sheet-info-icon" width={16} height={16} />
-                                <span className="cu-restroom-widget__sheet-info-label">{t('search.toiletInfoSeats')}</span>
-                                <span className="cu-restroom-widget__sheet-info-value">{activeResult.metadata?.toilet_seats ?? '\u2014'}</span>
-                            </div>
-                        </div>
+                        <PoiMetadataRows
+                            poiType="restroom"
+                            metadata={activeResult.metadata as Record<string, unknown>}
+                            variant="sheet"
+                        />
                     </div>
                 </>
             )}

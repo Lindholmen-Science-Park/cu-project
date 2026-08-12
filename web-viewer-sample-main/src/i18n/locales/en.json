@@ -6,7 +6,9 @@
   },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatars",
-    "placingPin": "Placing pin\u2026"
+    "placingPin": "Placing pin\u2026",
+    "droppedPinAt": "Dropped pin at {{location}}",
+    "pinnedLocation": "Pinned location"
   },
   "common": {
     "back": "Back",
@@ -68,7 +70,7 @@
     "tabPreferences": "Preferences",
     "tabWorld3d": "3D world",
     "sectionNav": "Settings sections",
-    "aiChat": "AI chat",
+    "aiChat": "Ai Chat",
     "deleteChatHistory": "Delete chat history",
     "export": {
       "open": "Export settings",
@@ -221,6 +223,7 @@
     "toiletFilterBaby": "Changing table",
     "toiletFilterSelectAll": "Select all",
     "toiletFilterReset": "Reset",
+    "toiletFilterClear": "Clear filter",
     "toiletFilterNoMatch": "No toilets match these filters.",
     "toiletEmpty": "No toilets found. Calculating\u2026",
     "toiletUnreachable": "No route to this toilet.",
@@ -235,6 +238,7 @@
     "toiletGo": "Go",
     "toiletGetDirections": "Get directions",
     "poiWaitForRoute": "Calculating walking route\u2026",
+    "findingDirections": "Finding directions\u2026",
     "directionsTitle": "Directions",
     "directionsBack": "Back",
     "directionsByFoot": "By foot",
@@ -700,19 +704,34 @@
     "goToSlide": "Go to slide {{number}}"
   },
   "venueMap": {
-    "filterBy": "Filter by",
     "floors": "Floors",
     "groundFloor": "GF",
-    "filterComingSoon": "Filters coming soon",
+    "floorLabel": "Floor",
     "floorsComingSoon": "Floor selection coming soon",
+    "findOnMap": "Find on map",
+    "findOnMapClose": "Close find on map",
+    "sensoryData": "Sensory data",
+    "sensoryComingSoon": "Sensory data coming soon",
+    "sensoryActive": "Showing crowd density on map",
+    "crowdDensity": "Crowd density",
+    "densityLow": "Low",
+    "densityHigh": "High",
+    "crowdDensityScaleAria": "Crowd density scale from low to high",
+    "searchAmenityPlaceholder": "Search amenity or places",
+    "clearFilter": "Clear filter",
+    "categoryToilets": "Toilets",
+    "categoryQuietAreas": "Quiet areas",
+    "expandToilets": "Expand toilet types",
     "loadingMarkers": "Loading map markers…",
-    "markersEmpty": "No toilets on map yet — check that the stream is connected.",
+    "markersEmpty": "No amenities on map yet — check that the stream is connected.",
     "markersError": "Could not load map markers. Restart the stream and try again.",
     "markersLoaded": "{{count}} amenities on map",
     "pinAccessibleAria": "Accessible toilet, {{name}}",
     "pinAccessibleGeneric": "Accessible toilet",
     "pinUnisexAria": "Unisex toilet, {{name}}",
     "pinUnisexGeneric": "Unisex toilet",
+    "pinQuietAria": "Quiet area, {{name}}",
+    "pinQuietGeneric": "Quiet area",
     "playerLocationAria": "Your location on the map"
   },
   "bookmarks": {
@@ -740,6 +759,9 @@
     "renameRequired": "Enter a name for your bookmark.",
     "saveChanges": "Save changes",
     "deleteBookmark": "Delete bookmark",
+    "deleteConfirmTitle": "Are you sure you want to delete this bookmark?",
+    "deleteConfirmYes": "Yes, delete",
+    "deleteConfirmCancel": "Cancel",
     "exportLabel": "Export bookmarks",
     "export": {
       "title": "Export bookmarks",

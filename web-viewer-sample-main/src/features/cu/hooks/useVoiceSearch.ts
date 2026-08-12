@@ -8,7 +8,7 @@ export type VoiceSearchErrorCode = GatewaySttRecorderErrorCode;
 
 export function useVoiceSearch(
     onTextUpdate: (text: string) => void,
-    uiLanguage: string | undefined | null,
+    uiLanguage?: string | null,
 ) {
     const recorder = useGatewaySttRecorder({
         context: 'search',

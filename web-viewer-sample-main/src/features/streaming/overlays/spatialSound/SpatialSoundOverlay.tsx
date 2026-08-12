@@ -11,7 +11,7 @@ import {
     MediaPlayPauseButton,
 } from '../../../cu/controls/MediaPlayerControls';
 import VideoBookSettingsPanel from '../../../cu/videobook/VideoBookSettingsPanel';
-import headphonesSvg from '@icons/map-markers/headphones.svg';
+import { HeadphonesMediaPlayerIcon } from '@icons/FigmaIcons';
 import { useControlsAutoHide } from '../../hooks/useControlsAutoHide';
 import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 import { useAmbisonicPlayer } from './useAmbisonicPlayer';
@@ -76,7 +76,7 @@ function SspHeadphoneRings({ playing }: { playing: boolean }): React.ReactElemen
             <div className={`ssp-ring ssp-ring--3${playCls}`} />
             <div className={`ssp-ring ssp-ring--2${playCls}`} />
             <div className={`ssp-ring ssp-ring--1${playCls}`} />
-            <img className="ssp-icon" src={headphonesSvg} alt="" draggable={false} aria-hidden />
+            <HeadphonesMediaPlayerIcon className="ssp-icon" width={220} height={220} fit="contain" aria-hidden />
         </div>
     );
 }

@@ -1,0 +1,57 @@
+import React from 'react';
+import {
+    AccessibleToiletsIcon,
+    ChangingTableIcon,
+    FemaleToiletsIcon,
+    LocationPinIcon,
+    MaleToiletsIcon,
+    QuietAreaIcon,
+    UnisexToiletsIcon,
+    venueMapDensityPersonHighUrl,
+    venueMapDensityPersonLowUrl,
+    venueMapPinAccessibleUrl,
+    venueMapPinQuietUrl,
+    venueMapPinUnisexUrl,
+    venueMapSensoryDataUrl,
+    type FigmaIconProps,
+} from '@icons/FigmaIcons';
+
+type VenueMapIconProps = FigmaIconProps;
+
+/** Footer “Find on map” — same glyph as `location_pin.svg`. */
+export function VenueMapFindOnMapIcon(props: VenueMapIconProps) {
+    return <LocationPinIcon className="vm-panel-action-icon" {...props} />;
+}
+
+export function VenueMapFilterUnisexIcon(props: VenueMapIconProps) {
+    return <UnisexToiletsIcon {...props} />;
+}
+
+export function VenueMapFilterMaleIcon(props: VenueMapIconProps) {
+    return <MaleToiletsIcon {...props} />;
+}
+
+export function VenueMapFilterFemaleIcon(props: VenueMapIconProps) {
+    return <FemaleToiletsIcon {...props} />;
+}
+
+export function VenueMapFilterAccessibleIcon(props: VenueMapIconProps) {
+    return <AccessibleToiletsIcon {...props} />;
+}
+
+export function VenueMapFilterChangingTableIcon(props: VenueMapIconProps) {
+    return <ChangingTableIcon {...props} />;
+}
+
+export function VenueMapFilterQuietAreaIcon(props: VenueMapIconProps) {
+    return <QuietAreaIcon {...props} />;
+}
+
+export {
+    venueMapPinAccessibleUrl,
+    venueMapPinQuietUrl,
+    venueMapPinUnisexUrl,
+    venueMapSensoryDataUrl,
+    venueMapDensityPersonLowUrl,
+    venueMapDensityPersonHighUrl,
+};

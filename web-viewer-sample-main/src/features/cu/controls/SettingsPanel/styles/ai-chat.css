@@ -1,0 +1,54 @@
+@import '../../CuOutlinedPillButton.css';
+
+/* AI chat card — Figma title + outlined pill delete button */
+.cu-settings-switch-host--ai {
+    gap: 16px;
+}
+
+.cu-settings-switch-host--ai .cu-settings-switch-host-title {
+    margin: 0;
+}
+
+.cu-settings-delete-chat-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    align-self: center;
+    width: 100%;
+    max-width: 326px;
+    height: 56px;
+    padding: 16px 18px;
+}
+
+.cu-settings-delete-chat-btn-icon {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    color: inherit;
+}
+
+.cu-settings-delete-chat-btn-label {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0;
+    color: inherit;
+}
+
+.cu-settings-frost--dark .cu-settings-delete-chat-btn {
+    border-color: rgba(236, 228, 255, 0.55);
+}
+
+.cu-settings-frost--dark .cu-settings-delete-chat-btn-label {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-settings-delete-chat-btn-icon {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host--ai .cu-settings-switch-host-title {
+    color: var(--Off-white, #f6f6f6);
+}

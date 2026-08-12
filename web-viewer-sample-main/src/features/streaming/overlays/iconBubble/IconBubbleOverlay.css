@@ -4,7 +4,9 @@
   right: var(--page-edge-right);
   bottom: calc(40px + env(safe-area-inset-bottom, 0px));
   z-index: 905;
-  display: block;
+  display: flex;
+  justify-content: center;
+  align-items: center;
   width: auto;
   min-width: 0;
   box-sizing: border-box;
@@ -12,8 +14,9 @@
   animation: icon-bubble-fade-in 0.28s ease-out;
 }
 
+/* Above play/pause: 56px screen pad + 64px button + 24px Figma gap */
 .icon-bubble-wrap--automove {
-  bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+  bottom: 144px;
 }
 
 @keyframes icon-bubble-fade-in {
@@ -42,14 +45,13 @@
   pointer-events: auto;
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
-  transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .icon-bubble-btn:hover {
     background: #d0f060;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18), 0 3px 10px rgba(0, 0, 0, 0.12);
-    transform: translateY(-1px);
   }
 }
 
@@ -80,7 +82,6 @@
   margin: 0;
   padding: 0;
   border: none;
-  vertical-align: middle;
   object-fit: contain;
 }
 
@@ -104,67 +105,103 @@
   text-align: left;
 }
 
-/* Text CTA medium — videobook (ipad): two lines, “Watch Video Book:” + title */
-.icon-bubble-text--stack {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 4px;
-  min-width: 0;
-  flex: 0 1 auto;
-  max-width: calc(100% - 48px);
-  text-align: left;
-}
-
-.icon-bubble-text-line {
-  display: block;
-  color: var(--Dark-Purple, #351a84);
-  font-family: Lexend, sans-serif;
-  font-size: 17px;
-  font-style: normal;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: 0.01em;
-}
-
-/* Pill CTA — icon + text grouped and centered horizontally in full-width bar (design ref) */
-.icon-bubble-btn--videobook-cta {
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
+/*
+ * Shared proximity pill CTA — Figma “Rich medias”
+ * (videobook / spatial sound / 360 video / coin POI). Hug content.
+ */
+.icon-bubble-btn--rich-media {
+  width: auto;
   max-width: 100%;
-  padding: 10px 22px;
-  border-radius: 9999px;
-  box-shadow:
-    0 8px 28px rgba(0, 0, 0, 0.18),
-    0 2px 10px rgba(0, 0, 0, 0.1);
+  height: 44px;
+  padding: 6px 16px 6px 6px;
+  gap: 8px;
+  justify-content: flex-start;
+  background: var(--Lemon, #dcff7d);
+  border: 1px solid #2117404d;
+  border-radius: 100px;
+  box-shadow: 0 4px 4px #00000040;
 }
 
-.icon-bubble-btn--videobook-cta .icon-bubble-text--stack {
-  gap: 2px;
-}
-
-.icon-bubble-btn--videobook-cta .icon-bubble-text-line {
-  font-size: 16px;
-  line-height: 1.18;
+.icon-bubble-btn--rich-media .icon-bubble-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 120%;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .icon-bubble-btn--videobook-cta:hover {
-    box-shadow:
-      0 10px 32px rgba(0, 0, 0, 0.2),
-      0 3px 12px rgba(0, 0, 0, 0.12);
+  .icon-bubble-btn--rich-media:hover {
+    background: var(--Off-white, #f6f6f6);
+    border: 1px solid #2117404d;
+    box-shadow: 0 4px 4px #00000040;
+    transform: none;
   }
 }
 
-.icon-bubble-avatar-wrap--videobook {
-  width: 32px;
-  height: 29px;
+.icon-bubble-btn--rich-media:active {
+  transform: scale(0.98);
+  border: 1px solid #2117404d;
+  box-shadow: 0 4px 4px #00000040;
 }
 
-.icon-bubble-avatar-wrap--videobook img {
+.icon-bubble-btn--rich-media:focus-visible {
+  outline: none;
+  background: var(--Lemon, #dcff7d);
+  border: 2px solid var(--Lilac-purple, #9c7ffd);
+  box-shadow: 0 4px 4px #00000040;
+}
+
+.icon-bubble-btn--rich-media:focus-visible:hover {
+  background: var(--Off-white, #f6f6f6);
+  border: 2px solid var(--Lilac-purple, #9c7ffd);
+  box-shadow: 0 4px 4px #00000040;
+}
+
+/* Icon circle — 32×32 purple disc, 20×20 glyph (map-marker avatars) */
+.icon-bubble-avatar-wrap--rich-media {
   width: 32px;
-  height: 29px;
-  object-fit: contain;
+  height: 32px;
+  padding: 3px;
+  box-sizing: border-box;
+  background: #351a84;
+  border-radius: 100px;
+}
+
+.icon-bubble-avatar-wrap--rich-media img {
+  width: 20px;
+  height: 20px;
+  /* Existing map-marker glyphs are #351A84; invert to light on the disc */
+  filter: brightness(0) invert(1);
+}
+
+.icon-bubble-avatar-wrap--rich-media .icon-bubble-coin-glyph {
+  width: 20px;
+  height: 20px;
+  color: #f6f6f6;
+}
+
+.icon-bubble-avatar-wrap--rich-media .icon-bubble-coin-glyph.cu-settings-fa-icon {
+  color: #f6f6f6;
+}
+
+.icon-bubble-avatar-wrap--rich-media .icon-bubble-avatar-placeholder {
+  width: 20px;
+  height: 20px;
+  background: #f6f6f6;
+}
+
+/* Coin SVGs already include the purple disc — size only, no invert */
+.icon-bubble-avatar-wrap--coin {
+  width: 32px;
+  height: 32px;
+}
+
+.icon-bubble-avatar-wrap--coin img {
+  width: 32px;
+  height: 32px;
 }

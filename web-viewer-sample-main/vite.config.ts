@@ -11,6 +11,8 @@
  */
 import { defineConfig } from "vite";
 import { resolve } from "path";
+
+const visualTestHtml = resolve(__dirname, "visual-test.html");
 import { viteExternalsPlugin } from 'vite-plugin-externals';
 import cesium from 'vite-plugin-cesium';
 import react from "@vitejs/plugin-react";
@@ -31,7 +33,7 @@ export default defineConfig({
             '@kit-avatars': resolve(__dirname, '../kit-app-template-main/source/data/Assets/Avatars'),
             '@nucleus-videos': resolve(__dirname, '../kit-app-template-main/source/data/nucleus/videos'),
             // Audio root — globbed RECURSIVELY by SpatialSoundOverlay,
-            // Zone beds (ambientZoneEngine) and mediaRegistryUtils via `@nucleus-sounds/**`.
+            // Zone beds (EnvironmentalSoundEngine) and mediaRegistryUtils via `@nucleus-sounds/**`.
             // Filenames are looked up by basename, so subfolder layout
             // (spatial/, ambient/, ui/, …) is purely organisational and must
             // stay unique across subfolders. Mirror the Kit indexer with
@@ -43,6 +45,14 @@ export default defineConfig({
         host: true,
         fs: {
             allow: ['.', '../kit-app-template-main/source/data'],
+        },
+    },
+    build: {
+        rollupOptions: {
+            input: {
+                main: resolve(__dirname, 'index.html'),
+                visualTest: visualTestHtml,
+            },
         },
     },
 });

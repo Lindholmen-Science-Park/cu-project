@@ -1,4 +1,4 @@
-/* Language dropdown (Dropdown_Language_LIGHT) */
+/* Language dropdown (Dropdown_Language_LIGHT — 2026 Fall Designs) */
 .Dropdown_Language_LIGHT {
     display: flex;
     flex-direction: column;
@@ -14,17 +14,18 @@
     box-sizing: border-box;
 }
 
-/* Open: trigger + listbox form one unified box (no detached list) */
+/* Open: trigger + listbox form one unified box (Figma: #F6F6F6, 16px pad, 24px header→list gap) */
 .cu-lang-dropdown-anchor--open {
     z-index: 10060;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    border: 1px solid rgba(33, 23, 64, 0.22);
-    border-radius: 18px;
-    background: #ebe7f6;
-    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 20%, #ffffff);
-    box-shadow: 0 8px 24px rgba(33, 23, 64, 0.12);
+    padding: 16px;
+    gap: 24px;
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    border-radius: 16px;
+    background: var(--Off-white, #f6f6f6);
+    box-shadow: none;
     overflow: hidden;
 }
 
@@ -33,6 +34,8 @@
     border-radius: 0;
     background: transparent;
     box-shadow: none;
+    min-height: 29px;
+    padding: 0;
 }
 
 .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger:hover {
@@ -42,7 +45,7 @@
 }
 
 .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger:focus-visible {
-    outline-offset: -2px;
+    outline-offset: 2px;
 }
 
 .cu-lang-dropdown-trigger {
@@ -50,22 +53,22 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
+    gap: 8px;
     width: 100%;
-    min-height: 52px;
+    min-height: 48px;
     margin: 0;
-    padding: 14px 16px;
+    padding: 12px 16px;
     box-sizing: border-box;
-    border-radius: 18px;
-    border: 1px solid rgba(33, 23, 64, 0.22);
-    background: #ebe7f6;
-    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 20%, #ffffff);
+    border-radius: 16px;
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    background: var(--Off-white, #f6f6f6);
+    /* H3 - 17 */
     font-family: Lexend, sans-serif;
     font-size: 17px;
     font-weight: 500;
-    line-height: 20px;
+    line-height: 130%;
     letter-spacing: 0;
-    color: var(--Dark-Purple, #351a84);
+    color: #351a84;
     text-align: left;
     cursor: pointer;
     transition:
@@ -75,19 +78,36 @@
     -webkit-tap-highlight-color: transparent;
 }
 
+/* Globe + EN badge fill — Medium Purple #5421CC (beat `.cu-settings-fa-icon` Dark Purple) */
 .Dropdown_Language_LIGHT .cu-lang-dropdown-globe {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
+    color: #5421cc;
+}
+
+.Dropdown_Language_LIGHT .cu-lang-dropdown-globe svg {
+    color: #5421cc;
 }
 
 .Dropdown_Language_LIGHT .cu-lang-dropdown-caret {
-    width: 26px;
-    height: auto;
+    width: 24px;
+    height: 16px;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-lang-dropdown-trigger:hover {
-    border-color: rgba(33, 23, 64, 0.35);
-    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 26%, #ffffff);
+    border-color: rgba(33, 23, 64, 0.4);
+    background: var(--Lighter-Purple, #d8cfff);
+}
+
+/* Settings + onboarding: lavender closed trigger only (transparent header when open) */
+.Dropdown_Language_LIGHT:not(.Dropdown_Language_LIGHT--chat) .cu-lang-dropdown-anchor:not(.cu-lang-dropdown-anchor--open) .cu-lang-dropdown-trigger {
+    background: var(--Lighter-Purple, #d8cfff);
+}
+
+.Dropdown_Language_LIGHT:not(.Dropdown_Language_LIGHT--chat) .cu-lang-dropdown-anchor:not(.cu-lang-dropdown-anchor--open) .cu-lang-dropdown-trigger:hover {
+    background: var(--Lighter-Purple, #d8cfff);
+    filter: brightness(0.98);
 }
 
 .cu-lang-dropdown-trigger:focus {
@@ -95,7 +115,7 @@
 }
 
 .cu-lang-dropdown-trigger:focus-visible {
-    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline: 2px solid #b7a8ff;
     outline-offset: 2px;
 }
 
@@ -103,7 +123,7 @@
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
     flex: 1 1 auto;
     min-width: 0;
 }
@@ -111,7 +131,6 @@
 .cu-lang-dropdown-globe {
     flex-shrink: 0;
     display: block;
-    color: var(--Medium-Purple, #5421cc);
 }
 
 /* Language name + abbreviation side by side */
@@ -133,43 +152,43 @@
     white-space: nowrap;
 }
 
-/*
- * Language code badge (EN, FR, …):
- * unpressed = Medium Purple bg + Off White text;
- * pressed / selected = Lighter Purple bg + Medium Purple text.
- */
+/* Settings/onboarding header label — H3 Medium 17 / #351A84 (not chat compact) */
+.Dropdown_Language_LIGHT:not(.Dropdown_Language_LIGHT--chat) .cu-lang-dropdown-value {
+    font-family: Lexend, sans-serif;
+    font-size: 17px;
+    font-weight: 500;
+    font-style: normal;
+    line-height: 130%;
+    letter-spacing: 0;
+    color: #351a84;
+}
+
+/* Language code badge — Text CTA Xsmall 13 / fill #5421CC */
 .cu-lang-dropdown-code {
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 32px;
-    min-height: 26px;
-    padding: 7px 9px;
+    min-width: 29px;
+    min-height: 29px;
+    padding: 6px;
     box-sizing: border-box;
     font-family: Lexend, sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: 0.04em;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 130%;
+    letter-spacing: 0;
     text-transform: uppercase;
-    border-radius: 9px;
-    border: 1px solid rgba(33, 23, 64, 0.22);
-    background: var(--Medium-Purple, #5421cc);
+    border-radius: 6px;
+    border: none;
+    background: #5421cc;
     color: var(--Off-white, #f6f6f6);
 }
 
-/* Figma CaretDown: ∨ when closed, ∧ when open */
+/* Figma: caret_down when closed, caret_up when open (swap asset — no rotate) */
 .cu-lang-dropdown-caret {
     flex-shrink: 0;
     display: block;
-    color: #4a2d95;
-    transform: rotate(0deg);
-    transition: transform 0.2s ease;
-}
-
-.cu-lang-dropdown-caret--open {
-    transform: rotate(180deg);
 }
 
 /* List: closed = not rendered. Open: attached to trigger (anchor--open), no separate card */
@@ -181,18 +200,17 @@
     right: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 16px;
     max-height: min(300px, 50vh);
     overflow-y: auto;
-    padding: 8px;
+    padding: 16px;
     margin: 0;
     box-sizing: border-box;
     list-style: none;
-    border-radius: 18px;
-    border: 1px solid rgba(33, 23, 64, 0.22);
-    background: #ebe7f6;
-    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 20%, #ffffff);
-    box-shadow: 0 8px 24px rgba(33, 23, 64, 0.12);
+    border-radius: 16px;
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    background: var(--Off-white, #f6f6f6);
+    box-shadow: none;
     -webkit-overflow-scrolling: touch;
 }
 
@@ -208,7 +226,7 @@
     border-radius: 0;
     box-shadow: none;
     background: transparent;
-    padding: 6px 16px 16px;
+    padding: 0;
     gap: 16px;
 }
 
@@ -218,16 +236,25 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    text-align: left;
+    text-align: center;
+    /* Text CTA small — SemiBold 15 / #351A84 */
+    font-family: Lexend, sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    font-style: normal;
+    line-height: 110%;
+    letter-spacing: 0;
+    color: var(--Dark-Purple, #351a84);
 }
 
 button.cu-lang-dropdown-option {
     appearance: none;
     -webkit-appearance: none;
     font: inherit;
-    text-align: left;
+    text-align: center;
 }
 
+/* Option row — Text CTA small 15; border + text #351A84 */
 .cu-lang-dropdown-option {
     display: flex;
     flex-direction: row;
@@ -235,116 +262,148 @@ button.cu-lang-dropdown-option {
     justify-content: space-between;
     align-self: stretch;
     width: 100%;
+    height: 48px;
     margin: 0;
     padding: 12px 16px;
     box-sizing: border-box;
-    border: 1px solid var(--Dark-Purple, #351a84);
-    border-radius: 15px;
+    border: 1px solid #351a84;
+    border-radius: 12px;
     background: transparent;
     font-family: Lexend, sans-serif;
     font-size: 15px;
     font-weight: 600;
-    line-height: 1.1;
+    font-style: normal;
+    line-height: 110%;
     letter-spacing: 0;
-    color: var(--Dark-Purple, #351a84);
+    color: #351a84;
     text-align: center;
     cursor: pointer;
     transition:
         background 0.15s ease,
-        color 0.15s ease,
-        box-shadow 0.15s ease;
+        border-color 0.15s ease,
+        border-width 0.15s ease,
+        color 0.15s ease;
     -webkit-tap-highlight-color: transparent;
 }
 
-.cu-lang-dropdown-option:hover:not(.cu-lang-dropdown-option--selected) {
-    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 12%, #ffffff);
+/* Hover + selected share Lighter Purple fill; keep #351A84 border + text */
+.cu-lang-dropdown-option:hover,
+.cu-lang-dropdown-option--selected {
+    background: var(--Lighter-Purple, #d8cfff);
+    border: 1px solid #351a84;
+    color: #351a84;
 }
 
 .cu-lang-dropdown-option:focus {
     outline: none;
 }
 
-.cu-lang-dropdown-option:focus-visible:not(.cu-lang-dropdown-option--selected),
-.cu-lang-dropdown-option--active:not(.cu-lang-dropdown-option--selected) {
-    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 12%, #ffffff);
-    box-shadow: inset 0 0 0 2px var(--Dark-Purple, #351a84);
+/*
+ * Focus / keyboard active: 2px Soft Purple ring, no fill (distinct from hover/selected).
+ * Prefer border over inset shadow so it matches Figma; height stays 48px via border-box.
+ */
+.cu-lang-dropdown-option:focus-visible,
+.cu-lang-dropdown-option--active {
+    background: transparent;
+    border: 2px solid #b7a8ff;
+    color: #351a84;
 }
 
-.cu-lang-dropdown-option--selected {
-    background: var(--Dark-Purple, #351a84);
-    border-color: rgba(246, 246, 246, 0.55);
+/* Selected + focused: keep selected fill, use focus ring */
+.cu-lang-dropdown-option--selected:focus-visible,
+.cu-lang-dropdown-option--selected.cu-lang-dropdown-option--active {
+    background: var(--Lighter-Purple, #d8cfff);
+    border: 2px solid #b7a8ff;
+    color: #351a84;
+}
+
+/* Hover while focused: focus ring wins (no lavender fill under keyboard ring) */
+.cu-lang-dropdown-option:hover:focus-visible:not(.cu-lang-dropdown-option--selected),
+.cu-lang-dropdown-option--active:hover:not(.cu-lang-dropdown-option--selected) {
+    background: transparent;
+    border: 2px solid #b7a8ff;
+    color: #351a84;
+}
+
+.cu-lang-dropdown-option--selected .cu-lang-dropdown-code,
+.cu-lang-dropdown-option:hover .cu-lang-dropdown-code {
+    background: #5421cc;
     color: var(--Off-white, #f6f6f6);
-    font-weight: 600;
-    box-shadow: 0 1px 4px rgba(33, 23, 64, 0.25);
+    border: none;
 }
 
-.cu-lang-dropdown-option--selected:hover {
-    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 90%, #ffffff);
-    color: var(--Off-white, #f6f6f6);
-}
-
-.cu-lang-dropdown-option--selected .cu-lang-dropdown-code {
-    background: #ebe7f6;
-    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 20%, #ffffff);
-    color: var(--Medium-Purple, #5421cc);
-    border-color: rgba(84, 33, 204, 0.35);
-}
-
-.cu-lang-dropdown-option--selected:focus-visible {
-    box-shadow:
-        0 1px 4px rgba(33, 23, 64, 0.25),
-        inset 0 0 0 2px var(--Off-white, #f6f6f6);
-}
-
-/* Dark mode variants */
+/* Dark mode variants — trigger + open shell: Medium Purple */
 .cu-settings-frost--dark .cu-lang-dropdown-anchor--open {
     border-color: rgba(236, 228, 255, 0.26);
-    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 70%, #ffffff);
+    background: var(--Medium-Purple, #5421cc);
 }
 
-.cu-settings-frost--dark .cu-lang-dropdown-trigger {
+.cu-settings-frost--dark .Dropdown_Language_LIGHT:not(.Dropdown_Language_LIGHT--chat) .cu-lang-dropdown-anchor:not(.cu-lang-dropdown-anchor--open) .cu-lang-dropdown-trigger {
     border-color: rgba(236, 228, 255, 0.26);
-    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 70%, #ffffff);
+    background: var(--Medium-Purple, #5421cc);
     color: var(--Off-white, #f6f6f6);
 }
 
-.cu-settings-frost--dark .cu-lang-dropdown-trigger:hover {
-    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 78%, #ffffff);
+/* Closed trigger label — beat light-mode .cu-lang-dropdown-value Dark Purple */
+.cu-settings-frost--dark .Dropdown_Language_LIGHT .cu-lang-dropdown-value,
+.cu-settings-frost--dark .cu-lang-dropdown-trigger .cu-lang-dropdown-value {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .Dropdown_Language_LIGHT:not(.Dropdown_Language_LIGHT--chat) .cu-lang-dropdown-anchor:not(.cu-lang-dropdown-anchor--open) .cu-lang-dropdown-trigger:hover {
+    background: var(--Medium-Purple, #5421cc);
+    filter: none;
 }
 
 .cu-settings-frost--dark .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger:hover {
-    /* Same as closed default — no hover brightening while open */
-    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 70%, #ffffff);
+    background: var(--Medium-Purple, #5421cc);
 }
 
 .cu-settings-frost--dark .cu-lang-dropdown-trigger:focus-visible {
     outline-color: var(--Off-white, #f6f6f6);
 }
 
-.cu-settings-frost--dark .cu-lang-dropdown-globe,
-.cu-settings-frost--dark .cu-lang-dropdown-caret {
+/* Globe: Lemon (beat dark .cu-settings-fa-icon Off-white); caret stays Off-white */
+.cu-settings-frost--dark .cu-lang-dropdown-trigger .cu-lang-dropdown-globe,
+.cu-settings-frost--dark .cu-lang-dropdown-trigger .cu-lang-dropdown-globe.cu-settings-fa-icon {
+    color: var(--Lemon, #dcff7d);
+}
+
+.cu-settings-frost--dark .cu-lang-dropdown-caret,
+.cu-settings-frost--dark .cu-lang-dropdown-caret.cu-settings-fa-icon {
     color: var(--Off-white, #f6f6f6);
 }
 
+/* Trigger + unselected option badges: Lemon fill, Medium Purple text */
 .cu-settings-frost--dark .cu-lang-dropdown-code {
-    border-color: rgba(236, 228, 255, 0.24);
-    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 86%, #ffffff);
-    color: var(--Off-white, #f6f6f6);
+    border: none;
+    background: var(--Lemon, #dcff7d);
+    color: var(--Medium-Purple, #5421cc);
 }
 
 .cu-settings-frost--dark .cu-lang-dropdown-list {
     border-color: rgba(236, 228, 255, 0.26);
-    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 70%, #ffffff);
+    background: var(--Medium-Purple, #5421cc);
 }
 
 .cu-settings-frost--dark .cu-lang-dropdown-option {
     border-color: rgba(236, 228, 255, 0.45);
-    color: #dbd7e6;
+    color: var(--Off-white, #f6f6f6);
+}
+
+/* Unselected option labels — beat light-mode .cu-lang-dropdown-option-name Dark Purple */
+.cu-settings-frost--dark .cu-lang-dropdown-option:not(.cu-lang-dropdown-option--selected) .cu-lang-dropdown-option-name {
+    color: var(--Off-white, #f6f6f6);
 }
 
 .cu-settings-frost--dark .cu-lang-dropdown-option:hover:not(.cu-lang-dropdown-option--selected),
 .cu-settings-frost--dark .cu-lang-dropdown-option:focus-visible:not(.cu-lang-dropdown-option--selected) {
     background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 24%, #ffffff);
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-lang-dropdown-option:hover:not(.cu-lang-dropdown-option--selected) .cu-lang-dropdown-option-name,
+.cu-settings-frost--dark .cu-lang-dropdown-option:focus-visible:not(.cu-lang-dropdown-option--selected) .cu-lang-dropdown-option-name {
     color: var(--Off-white, #f6f6f6);
 }
 
@@ -354,19 +413,26 @@ button.cu-lang-dropdown-option {
     color: var(--Dark-Purple, #351a84);
 }
 
+.cu-settings-frost--dark .cu-lang-dropdown-option--selected .cu-lang-dropdown-option-name {
+    color: var(--Dark-Purple, #351a84);
+}
+
 .cu-settings-frost--dark .cu-lang-dropdown-option--selected:hover {
     background: color-mix(in srgb, var(--Off-white, #f6f6f6) 92%, #5421cc);
     color: var(--Dark-Purple, #351a84);
 }
 
+/* Selected option badge: Dark Purple fill, Lemon text */
 .cu-settings-frost--dark .cu-lang-dropdown-option--selected .cu-lang-dropdown-code {
-    background: var(--Medium-Purple, #5421cc);
-    color: var(--Off-white, #f6f6f6);
-    border-color: rgba(84, 33, 204, 0.5);
+    background: var(--Dark-Purple, #351a84);
+    color: var(--Lemon, #dcff7d);
+    border: none;
 }
 
-/* Seat sheet: do not use generic open-anchor tint / transparent trigger (SeatNavigateWidget.css owns fills) */
+/* Seat sheet: do not use settings open-shell pad/gap/tint (SeatNavigateWidget.css owns layout) */
 .cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-anchor--open {
+    padding: 0 !important;
+    gap: 0 !important;
     background: transparent !important;
     filter: none !important;
     box-shadow: none !important;

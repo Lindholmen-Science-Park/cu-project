@@ -40,28 +40,28 @@
         },
         "kiosk": {
             "asset": "Assets/Coins/other_coins/coin_kiosk.usdc",
-            "labelIcon": "icon_kioski.svg",
+            "labelIcon": "kiosk.svg",
             "modelRotation": [-90, 270, 0],
             "modelScale": 0.25,
             "spinAxis": "z"
         },
         "elevator": {
             "asset": "Assets/Coins/other_coins/coin_elevator.usdc",
-            "labelIcon": "icon_elevator.svg",
+            "labelIcon": "elevator.svg",
             "modelRotation": [-90, 270, 0],
             "modelScale": 0.25,
             "spinAxis": "z"
         },
         "emergency_exit": {
             "asset": "Assets/Coins/other_coins/coin_emergency_exit.usdc",
-            "labelIcon": "icon_emergency_exit.svg",
+            "labelIcon": "emergency_exits.svg",
             "modelRotation": [-90, 270, 0],
             "modelScale": 0.25,
             "spinAxis": "z"
         },
         "ticket_office": {
             "asset": "Assets/Coins/other_coins/coin_ticket_office.usdc",
-            "labelIcon": "icon_ticket_office.svg",
+            "labelIcon": "ticket.svg",
             "modelRotation": [-90, 270, 0],
             "modelScale": 0.25,
             "spinAxis": "z"

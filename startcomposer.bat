@@ -4,6 +4,16 @@ echo Starting Younite USD Composer
 echo ========================================
 echo.
 
+REM Load credentials from .env (kept out of version control)
+if exist "%~dp0.env" (
+    for /f "usebackq tokens=1,* delims==" %%A in ("%~dp0.env") do (
+        set "%%A=%%B"
+    )
+) else (
+    echo WARNING: .env file not found — CESIUM_ION_TOKEN and other credentials are not set.
+    echo          Copy .env.example to .env and fill in the values.
+)
+
 REM Elevator extension loads only via startcomposer_elevator_test.bat (not this script).
 if /i not "%~1"=="elevator_test_scene" set "YOUNITE_KIT_EXTRA_ARGS="
 
@@ -18,6 +28,7 @@ IF NOT "%~1"=="" (
 REM Navigate to kit-app-template-main and run Composer
 echo Starting Composer...
 cd kit-app-template-main
+set "CESIUM_ION_TOKEN=%CESIUM_ION_TOKEN%"
 call start_composer.bat
 cd ..
 

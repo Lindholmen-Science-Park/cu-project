@@ -51,9 +51,9 @@
 
 .cu-export-share-title-icon {
     flex-shrink: 0;
-    display: block;
-    width: 20px;
-    height: 20px;
+    display: inline-flex;
+    width: 24px;
+    height: 24px;
     color: var(--Dark-Purple, #351a84);
 }
 
@@ -88,7 +88,7 @@
     font-family: Lexend, system-ui, sans-serif;
     font-size: 16px;
     font-weight: 400;
-    line-height: 140%;
+    line-height: var(--figma-body-line-height, 150%);
     letter-spacing: 0;
     color: var(--Dark-Purple, #351a84);
 }
@@ -102,23 +102,66 @@
     min-height: 44px;
     margin: 0;
     cursor: pointer;
+    position: relative;
 }
 
 .cu-export-share-check-input {
-    flex-shrink: 0;
-    width: 24px;
-    height: 24px;
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 32px;
+    height: 32px;
     margin: 0;
-    border: 1px solid var(--Dark-Purple, #351a84);
-    border-radius: 4px;
-    background: #fff;
-    accent-color: var(--Dark-Purple, #351a84);
+    opacity: 0;
     cursor: pointer;
+    z-index: 2;
 }
 
-.cu-export-share-check-input:focus-visible {
+.cu-export-share-check-box {
+    flex-shrink: 0;
+    display: inline-flex;
+    width: 32px;
+    height: 32px;
+    color: var(--Dark-Purple, #351a84);
+    background: transparent;
+    pointer-events: none;
+    border-radius: 6px;
+}
+
+.cu-export-share-check-input:checked + .cu-export-share-check-box {
+    background: var(--Dark-Purple, #351a84);
+    color: #fff;
+}
+
+.cu-export-share-check-input:focus-visible + .cu-export-share-check-box {
     outline: 2px solid var(--Dark-Purple, #351a84);
     outline-offset: 2px;
+}
+
+.cu-export-share-check-input:disabled {
+    cursor: not-allowed;
+}
+
+.cu-export-share-check--disabled {
+    cursor: not-allowed;
+}
+
+.cu-export-share-check--disabled .cu-export-share-check-box,
+.cu-export-share-check--disabled .cu-export-share-check-box.cu-settings-fa-icon,
+.cu-export-share-check--disabled .cu-export-share-check-label {
+    color: rgba(53, 26, 132, 0.55);
+}
+
+.cu-export-share-check-empty-hint {
+    margin: -8px 0 0;
+    padding: 0;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 140%;
+    color: var(--Dark-Purple, #351a84);
+    opacity: 0.85;
 }
 
 .cu-export-share-check-label {

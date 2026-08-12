@@ -7,7 +7,7 @@ status: stable
 
 Visual overlays (heatmap density map, point cloud, sphere tracker) projected onto a camera's ground footprint area. Independent of the NavMesh camera area system — visualization modes can run alongside pathfinding camera areas.
 
-**Extension**: `younite.camera_data_visualization_extension`
+**Extension**: `younite.camera_data_visualization_extension` (production base + dev kit)
 **Target camera**: `camera_main_entrance_exit` (hardcoded; prim path `/World/camera_main_entrance_exit`)
 
 ## Architecture
@@ -34,8 +34,9 @@ Three visualization modes toggled from the web UI via `cameraDataVisualizationRe
 | Heatmap | `{ action, mode: "heatmap", playback?: "loop"\|"timeline" }` | `heatmap_runner.py` | `/World/camera_main_entrance_exit_heatmap` | `cameraDataVisualizationHeatmapStatus` |
 | Density Cloud | `{ action, mode: "density_cloud", playback?: "loop"\|"timeline" }` | `density_cloud_runner.py` | `/World/camera_main_entrance_exit_density_cloud/instancer` | `cameraDataVisualizationDensityCloudStatus` |
 | Sphere Tracker | `{ action, mode: "tracker" }` | `playback_runner.py` | `/World/Humans/camera_main_entrance_exit/*` | `cameraDataVisualizationTrackerStatus` |
+| **Venue map overlay** | `{ action, mode: "map_overlay", playback?: "loop" }` | `map_overlay_runner.py` | *(none — WebRTC grid only)* | `cameraDataVisualizationMapOverlay` |
 
-**Heatmap** and **Density Cloud** are mutually exclusive (same footprint overlay). **Sphere Tracker** can run alongside either.
+**Heatmap** and **Density Cloud** are mutually exclusive (same footprint overlay). **Sphere Tracker** can run alongside either. **Map overlay** is independent (no USD prims; streams compact density grid to CU venue map).
 
 ### Playback sub-modes (heatmap + density cloud)
 
@@ -138,7 +139,7 @@ State in `useEnvironmentHandlers.ts`: `cameraDataVizMode` (`off` | `heatmap` | `
 
 | Event | Payload |
 |-------|---------|
-| `cameraDataVisualizationRequest` | `{ action: "start"\|"stop", mode: "heatmap"\|"density_cloud"\|"tracker", playback?: "loop"\|"timeline", timelineStartBin?, timelineEndBin? }` |
+| `cameraDataVisualizationRequest` | `{ action: "start"\|"stop", mode: "heatmap"\|"density_cloud"\|"tracker"\|"map_overlay", playback?: "loop"\|"timeline", timelineStartBin?, timelineEndBin? }` |
 | `cameraDataVisualizationHeatmapScrub` | `{ startBin, endBin }` (heatmap or density cloud timeline) |
 
 ### Outbound (Kit → web)
@@ -150,6 +151,11 @@ State in `useEnvironmentHandlers.ts`: `cameraDataVizMode` (`off` | `heatmap` | `
 | `cameraDataVisualizationHeatmapTimeline` | `{ playback: "timeline", binCount, bins: [{ index, activity, label }], fullClipActivity, selectedStartBin, selectedEndBin }` |
 | `cameraDataVisualizationTrackerStatus` | `{ active }` |
 | `cameraDataVisualizationStats` | `{ current, unique_last_1m, avg_concurrent_1m, traffic_level }` |
+| `cameraDataVisualizationMapOverlay` | `{ active, cameraId?, bbox?, hullXz?, gridW?, gridH?, values? }` — uint8 density grid, row-major |
+
+## Venue map (CU production)
+
+`VenueMapPanel` **Sensory data** toggle starts `map_overlay` **timeline** mode. Kit merges all timeline bins and applies the same blurred display field as dev **Crowd density** (not the live heatmap loop); web draws soft overlapping teal blobs on the schematic. See `venue-map.mdc`.
 
 ## Interaction with other camera features
 

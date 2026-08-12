@@ -39,6 +39,12 @@ class StageLoadingPhase:
         self._phase = phase
         self._message = message or phase
         try:
+            from .startup_timing import startup_timing
+
+            startup_timing.mark(f"phase:{phase}", message)
+        except Exception:
+            pass
+        try:
             import omni.kit.app as kit_app
             ed = carb.eventdispatcher.get_eventdispatcher()
             type_id = carb.events.type_from_string("loading.phase")

@@ -31,3 +31,7 @@ SPAWN_POINT_LABELS: Dict[str, str] = {
 
 SPAWN_PREFIX = "PlayerSpawnPoint_"
 ENTRANCE_PREFIX = "nav_waypoint_entrance_"
+
+# Outside-OSM pin title when Nominatim has no usable street/area label.
+# Web i18n may replace this for display; Kit still needs a non-empty title.
+FALLBACK_PINNED_LOCATION_TITLE = "Pinned location"

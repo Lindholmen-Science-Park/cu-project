@@ -15,7 +15,7 @@
     margin: 0;
     padding: 0;
     border: none;
-    background: rgba(0, 0, 0, 0.5);
+    background: transparent;
     cursor: pointer;
     pointer-events: auto;
 }
@@ -352,14 +352,8 @@
 }
 
 .cu-time-slider-end-icon {
-    width: 24px;
-    height: 24px;
     flex-shrink: 0;
-    aspect-ratio: 1 / 1;
-    display: block;
-    object-fit: contain;
-    pointer-events: none;
-    user-select: none;
+    color: var(--Dark-Purple, #351a84);
 }
 
 /* Camera height row: same person silhouette, low vs slightly larger (Figma) */

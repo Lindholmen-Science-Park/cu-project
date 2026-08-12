@@ -97,4 +97,6 @@ export interface AppStreamCoreProps {
     onNavTourLookEnd?: () => void;
     /** Fired when viewport resolution changes and the stream will reconnect. */
     onResolutionReconnect?: () => void;
+    /** True while Kit scene is still loading (initial load or scene switch). */
+    sceneLoading?: boolean;
 }

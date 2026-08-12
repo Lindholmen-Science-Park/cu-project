@@ -3,15 +3,18 @@ import { useTranslation } from 'react-i18next';
 import type { PoiResult } from '../types';
 import { useNavigation, useAppUI, useEnvironment } from '../contexts';
 import { sendMessage } from '../messaging';
-import demoCloseXUrl from '@icons/quiet-zone/X.svg';
-import demoBellSlashUrl from '@icons/quiet-zone/BellSlash.svg';
-import demoMapPinUrl from '@icons/quiet-zone/MapPinSimpleArea.svg';
-import demoClockUrl from '@icons/quiet-zone/Clock.svg';
-import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
-import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
-import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
-import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
-import QuickLoadingOverlay from '../components/loading/QuickLoadingOverlay';
+import PanelCloseButton from '../../cu/controls/PanelCloseButton';
+import { GetDirectionsButtonIcon } from './NavigationIcons';
+import {
+    QuietZoneCardIcon,
+    QuietZoneMetaClockIcon,
+    QuietZoneMetaDistanceIcon,
+} from './QuietZoneIcons';
+import {
+    RestroomSheetAccessibleIcon,
+    RestroomSheetCleanIcon,
+    RestroomSheetFeeIcon,
+} from './RestroomIcons';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
 import {
     comparePoiListResults,
@@ -21,6 +24,8 @@ import {
     poiListTimeSeconds,
 } from '../utils/poiListEstimate';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { useSheetDismissSwipe } from '../hooks/useSheetDismissSwipe';
+import '../hooks/sheetDismissSwipe.css';
 import RouteErrorAlert from './RouteErrorAlert';
 import PoiSheetHeaderActions from '../../cu/bookmarks/PoiSheetHeaderActions';
 import type { BookmarkSaveInput } from '../../cu/bookmarks/bookmarkTypes';
@@ -62,7 +67,6 @@ const QuietZoneWidget: React.FC = () => {
         activeQuietZoneRouteId: activeRouteId,
         movingToQuietZoneId: movingToId,
         quietZoneWidgetOpen,
-        quietZoneTrackingScreen,
         enterQuietZoneTrackingScreen,
         handleQuietZoneWidgetClose: onClose,
         handleQuietZoneClick: onItemClick,
@@ -74,7 +78,7 @@ const QuietZoneWidget: React.FC = () => {
 
     const widgetOpen =
         quietZoneWidgetOpen &&
-        !quietZoneTrackingScreen &&
+        !appUI.quietStreamOverlayActive &&
         !appUI.seatArrivalCelebrationVisible &&
         !appUI.poiArrivalVisible;
     useModalAccessibility(dialogRef, { enabled: widgetOpen });
@@ -100,7 +104,6 @@ const QuietZoneWidget: React.FC = () => {
     };
 
     const isMoving = !!movingToId;
-    const quietRouteReady = nav.routeReadyByRouteId['quiet_zone_nav'] === true;
     const quietRouteError = nav.routeErrorByRouteId['quiet_zone_nav'];
 
     const activePrimPath = useMemo(() => {
@@ -150,8 +153,18 @@ const QuietZoneWidget: React.FC = () => {
         if (activePrimPath && activeRouteId) onItemClick(activePrimPath, activeRouteId);
     }, [activePrimPath, activeRouteId, onItemClick]);
 
-    const showListLoadingOverlay = quietZonePoiListLoading;
+    const sheetOpen = Boolean(activeRouteId && activeResult);
+    const {
+        sheetRef: detailSheetRef,
+        sheetStyle: detailSheetStyle,
+        sheetExiting: detailSheetExiting,
+        requestClose: requestSheetClose,
+        onSheetAnimationEnd: onDetailSheetAnimationEnd,
+        dragBind: detailSheetDragBind,
+    } = useSheetDismissSwipe({ onClose: dismissSheet, enabled: sheetOpen });
+
     const showQuietEmpty = !quietZonePoiListLoading && sortedResults.length === 0;
+
 
     if (!widgetOpen) return null;
 
@@ -164,12 +177,10 @@ const QuietZoneWidget: React.FC = () => {
             aria-labelledby="cu-quiet-widget-title"
         >
             <header className="cu-quiet-widget__header">
-                <h1 id="cu-quiet-widget-title" className="cu-quiet-widget__title">
+                <h1 id="cu-quiet-widget-title" className="cu-panel-h1-title cu-quiet-widget__title">
                     {t('search.findQuietArea')}
                 </h1>
-                <button type="button" className="cu-quiet-widget__close" onClick={onClose} aria-label={t('people.closePanel')}>
-                    <img src={demoCloseXUrl} alt="" className="cu-quiet-widget__close-img" width={23} height={23} />
-                </button>
+                <PanelCloseButton onClick={onClose} ariaLabel={t('people.closePanel')} />
             </header>
 
             {quietRouteError ? (
@@ -177,14 +188,6 @@ const QuietZoneWidget: React.FC = () => {
             ) : null}
 
             <div className="cu-quiet-widget__scroll">
-                {showListLoadingOverlay ? (
-                    <QuickLoadingOverlay
-                        layout="embedded"
-                        spinnerSize={140}
-                        message={t('search.quietFinding')}
-                    />
-                ) : null}
-
                 {showQuietEmpty ? (
                     <p className="cu-quiet-widget__empty">{t('search.quietEmpty')}</p>
                 ) : (
@@ -244,7 +247,7 @@ const QuietZoneWidget: React.FC = () => {
                                     >
                                         <div className="cu-quiet-card__icon-wrap">
                                             <div className="cu-quiet-card__icon-circle">
-                                                <img src={demoBellSlashUrl} alt="" width={32} height={32} />
+                                                <QuietZoneCardIcon aria-hidden />
                                             </div>
                                         </div>
                                         <div className="cu-quiet-card__body">
@@ -252,11 +255,11 @@ const QuietZoneWidget: React.FC = () => {
                                             {rowSelectable ? (
                                                 <div className="cu-quiet-card__meta">
                                                     <span className="cu-quiet-card__meta-item">
-                                                        <img src={demoMapPinUrl} alt="" className="cu-quiet-card__meta-icon" width={16} height={16} />
+                                                        <QuietZoneMetaDistanceIcon aria-hidden />
                                                         {approx ? `~${formatDistanceMeters(dist)}` : formatDistanceMeters(dist)}
                                                     </span>
                                                     <span className="cu-quiet-card__meta-item">
-                                                        <img src={demoClockUrl} alt="" className="cu-quiet-card__meta-icon" width={16} height={16} />
+                                                        <QuietZoneMetaClockIcon aria-hidden />
                                                         {sec < 60
                                                             ? (approx
                                                                 ? `~${t('search.toiletSecAway', { count: Math.max(1, Math.round(sec)) })}`
@@ -291,41 +294,40 @@ const QuietZoneWidget: React.FC = () => {
                         type="button"
                         className="cu-quiet-widget__sheet-backdrop"
                         aria-label={t('search.quietDismissSheet')}
-                        onClick={dismissSheet}
+                        onClick={requestSheetClose}
                     />
-                    <div className="cu-quiet-widget__sheet" role="region" aria-labelledby="cu-quiet-sheet-title">
-                        <div className="cu-quiet-widget__sheet-handle" aria-hidden />
-                        <div className="cu-quiet-widget__sheet-head">
-                            <h2 id="cu-quiet-sheet-title" className="cu-quiet-widget__sheet-title">
-                                {sheetTitle}
-                            </h2>
-                            {sheetBookmarkInput ? (
-                                <PoiSheetHeaderActions
-                                    bookmarkInput={sheetBookmarkInput}
-                                    onClose={dismissSheet}
-                                    closeAriaLabel={t('people.closePanel')}
-                                />
-                            ) : (
-                                <button
-                                    type="button"
-                                    className="cu-quiet-widget__sheet-close"
-                                    onClick={dismissSheet}
-                                    aria-label={t('people.closePanel')}
-                                >
-                                    <img src={demoCloseXUrl} alt="" className="cu-quiet-widget__sheet-close-img" width={23} height={23} />
-                                </button>
-                            )}
+                    <div
+                        ref={detailSheetRef}
+                        className={`cu-quiet-widget__sheet${detailSheetExiting ? ' cu-sheet-dismiss-swipe--exiting' : ''}`}
+                        role="region"
+                        aria-labelledby="cu-quiet-sheet-title"
+                        style={detailSheetStyle}
+                        onAnimationEnd={onDetailSheetAnimationEnd}
+                    >
+                        <div className="cu-sheet-dismiss-drag cu-quiet-widget__sheet-drag-chrome" {...detailSheetDragBind}>
+                            <div className="cu-quiet-widget__sheet-handle" aria-hidden />
+                            <div className="cu-quiet-widget__sheet-head">
+                                <h2 id="cu-quiet-sheet-title" className="cu-quiet-widget__sheet-title">
+                                    {sheetTitle}
+                                </h2>
+                                {sheetBookmarkInput ? (
+                                    <PoiSheetHeaderActions
+                                        bookmarkInput={sheetBookmarkInput}
+                                        onClose={requestSheetClose}
+                                        closeAriaLabel={t('people.closePanel')}
+                                    />
+                                ) : (
+                                    <PanelCloseButton
+                                        onClick={requestSheetClose}
+                                        ariaLabel={t('people.closePanel')}
+                                    />
+                                )}
+                            </div>
                         </div>
                         <div className="cu-quiet-widget__sheet-actions">
                             <button
                                 type="button"
-                                className={`cu-quiet-widget__btn ${isMoving ? 'cu-quiet-widget__btn--stop' : 'cu-quiet-widget__btn--go'}`}
-                                disabled={!isMoving && quietZoneTrackingScreen && !quietRouteReady}
-                                title={
-                                    !isMoving && quietZoneTrackingScreen && !quietRouteReady
-                                        ? t('search.poiWaitForRoute')
-                                        : undefined
-                                }
+                                className={`cu-primary-pill-btn cu-quiet-widget__btn ${isMoving ? 'cu-quiet-widget__btn--stop' : 'cu-quiet-widget__btn--go'}`}
                                 onClick={() => {
                                     if (isMoving) onMoveStop();
                                     else {
@@ -336,23 +338,16 @@ const QuietZoneWidget: React.FC = () => {
                                     }
                                 }}
                             >
-                                {!isMoving && (
-                                    <img
-                                        src={sheetSignpostUrl}
-                                        alt=""
-                                        className="cu-quiet-widget__btn-lead-icon"
-                                        width={20}
-                                        height={20}
-                                    />
-                                )}
+                                {!isMoving && <GetDirectionsButtonIcon aria-hidden />}
                                 {isMoving ? t('common.stop') : t('search.toiletGetDirections')}
                             </button>
                             {activePrimPath ? (
                                 <button
                                     type="button"
-                                    className="cu-quiet-widget__btn cu-quiet-widget__btn--tele"
+                                    className="cu-outlined-pill-btn cu-quiet-widget__btn cu-quiet-widget__btn--tele"
                                     onClick={() => {
                                         try { sendMessage('navmeshRouteStop', { routeId: 'quiet_zone_nav' }); } catch { /* ignore */ }
+                                        appUI.dismissSearchFlowForTeleport();
                                         onTeleport(activePrimPath);
                                     }}
                                 >
@@ -362,19 +357,19 @@ const QuietZoneWidget: React.FC = () => {
                         </div>
                         <div className="cu-quiet-widget__sheet-info">
                             <div className="cu-quiet-widget__sheet-info-row">
-                                <img src={sheetFeeUrl} alt="" className="cu-quiet-widget__sheet-info-icon" width={16} height={16} />
+                                <RestroomSheetFeeIcon className="cu-quiet-widget__sheet-info-icon" aria-hidden />
                                 <span className="cu-quiet-widget__sheet-info-label">{t('search.toiletInfoFee')}</span>
                                 <span className="cu-quiet-widget__sheet-info-value">{formatFee(activeResult.metadata?.fee, t)}</span>
                             </div>
                             <div className="cu-quiet-widget__sheet-info-row">
-                                <img src={sheetWheelchairDetailUrl} alt="" className="cu-quiet-widget__sheet-info-icon" width={16} height={16} />
+                                <RestroomSheetAccessibleIcon className="cu-quiet-widget__sheet-info-icon" aria-hidden />
                                 <span className="cu-quiet-widget__sheet-info-label">{t('search.toiletInfoAccessible')}</span>
                                 <span className="cu-quiet-widget__sheet-info-value">
                                     {activeResult.metadata?.is_accessible ? t('search.toiletInfoAccessibleYes') : t('search.toiletInfoAccessibleNo')}
                                 </span>
                             </div>
                             <div className="cu-quiet-widget__sheet-info-row">
-                                <img src={sheetSprayUrl} alt="" className="cu-quiet-widget__sheet-info-icon" width={16} height={16} />
+                                <RestroomSheetCleanIcon className="cu-quiet-widget__sheet-info-icon" aria-hidden />
                                 <span className="cu-quiet-widget__sheet-info-label">{t('search.toiletInfoCleaning')}</span>
                                 <span className="cu-quiet-widget__sheet-info-value">{formatCleaning(activeResult.metadata?.cleaning_schedule, t)}</span>
                             </div>

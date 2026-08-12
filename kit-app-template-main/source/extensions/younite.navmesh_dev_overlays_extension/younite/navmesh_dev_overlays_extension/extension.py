@@ -21,6 +21,7 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
         )
         from .services.accessibility_diff_service import AccessibilityDiffService
         from .services.active_navmesh_overlay_service import ActiveNavMeshOverlayService
+        from .services.navmesh_edge_guardian_service import NavMeshEdgeGuardianService
 
         mode_cache = get_navmesh_mode_cache_for_dev()
         if mode_cache is None:
@@ -31,12 +32,14 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
 
         self._diff_service = AccessibilityDiffService(mode_cache)
         self._navmesh_overlay = ActiveNavMeshOverlayService(mode_cache)
+        self._edge_guardian = NavMeshEdgeGuardianService()
 
         try:
             register_outbound_events(
                 [
                     "accessibilityDiffStatus",
                     "navmeshDebugStatus",
+                    "navmeshEdgeGuardianStatus",
                 ]
             )
         except Exception as exc:
@@ -96,6 +99,14 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
                 except Exception as exc:
                     print(f"[navmesh_dev_overlays] navmeshDebugShow failed: {exc}")
 
+            def _on_edge_guardian_show(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    vis = bool(payload.get("visible", False))
+                    self._edge_guardian.set_feature_enabled(vis)
+                except Exception as exc:
+                    print(f"[navmesh_dev_overlays] navmeshEdgeGuardianShow failed: {exc}")
+
             def _on_dual_bake_complete(evt):
                 try:
                     payload = normalize_event_payload(getattr(evt, "payload", None) or {})
@@ -131,15 +142,49 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
                 except Exception as exc:
                     print(f"[navmesh_dev_overlays] navmeshModeStatus handler failed: {exc}")
 
+            def _on_update(evt):
+                if not self._edge_guardian.is_feature_enabled():
+                    return
+                dt = 0.0
+                try:
+                    payload = getattr(evt, "payload", None) or {}
+                    if isinstance(payload, dict):
+                        dt = float(payload.get("dt", 0.0))
+                except Exception:
+                    dt = 0.0
+                if dt <= 0.0:
+                    dt = 1.0 / 60.0
+                try:
+                    self._edge_guardian.update(dt)
+                except Exception as exc:
+                    print(f"[navmesh_dev_overlays] edge guardian update failed: {exc}")
+
             _observe("accessibilityDiffShow", _on_accessibility_diff_show)
             _observe("navmeshDebugShow", _on_navmesh_debug_show)
+            _observe("navmeshEdgeGuardianShow", _on_edge_guardian_show)
             _observe("navmeshDualBakeComplete", _on_dual_bake_complete)
             _observe("navmeshModeStatus", _on_navmesh_mode_status)
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.navmesh_dev_overlays_extension/update",
+                    event_name=omni.kit.app.GLOBAL_EVENT_UPDATE,
+                    on_event=_on_update,
+                    order=0,
+                )
+            )
 
         except Exception as exc:
             print(f"[navmesh_dev_overlays] event subscribe failed: {exc}")
+        else:
+            print("[navmesh_dev_overlays] edge guardian listener ready (navmeshEdgeGuardianShow)")
 
     def on_shutdown(self):
+        try:
+            if getattr(self, "_edge_guardian", None):
+                self._edge_guardian.set_feature_enabled(False)
+        except Exception:
+            pass
         self._subs.clear()
         self._diff_service = None
         self._navmesh_overlay = None
+        self._edge_guardian = None

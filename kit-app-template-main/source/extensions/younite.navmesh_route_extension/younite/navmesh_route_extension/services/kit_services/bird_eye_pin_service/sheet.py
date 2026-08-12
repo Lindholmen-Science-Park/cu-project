@@ -12,6 +12,7 @@ def dispatch_pin_sheet(
     spawn_point: str,
     magnet_name: str,
     is_inside: bool,
+    location_name: str = "",
 ) -> None:
     try:
         from younite.messaging_core_extension.message_utils import dispatch_to_events2
@@ -23,6 +24,8 @@ def dispatch_pin_sheet(
             "magnetName": magnet_name,
             "isInsideNavmesh": bool(is_inside),
             "worldPos": {"x": float(world[0]), "y": float(world[1]), "z": float(world[2])},
+            # Street (+ house number) from Nominatim when available; empty for magnets.
+            "locationName": str(location_name or ""),
         }
         dispatch_to_events2("birdEyePinSheet", payload)
     except Exception as e:

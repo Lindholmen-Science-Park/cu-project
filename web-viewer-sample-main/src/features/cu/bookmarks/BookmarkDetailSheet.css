@@ -1,5 +1,9 @@
 /* Layout overrides — z-index / pointer-events live in RestroomWidget.css `.cu-poi-sheet-host`. */
 
+.bkm-detail-host .cu-restroom-widget__sheet {
+    background: var(--Beige, #eae7e5);
+}
+
 .bkm-detail-sheet__head {
     align-items: flex-start;
 }
@@ -20,28 +24,15 @@
     color: rgba(53, 26, 132, 0.8);
 }
 
+.bkm-detail-sheet__location .bkm-icon--location,
+.bkm-detail-sheet__location .cu-settings-fa-icon.bkm-icon--location {
+    flex-shrink: 0;
+    color: var(--Medium-Purple, #5421cc);
+}
+
 .bkm-detail-sheet__head-actions {
     display: flex;
     align-items: center;
     gap: 8px;
     flex-shrink: 0;
-}
-
-.bkm-detail-sheet__icon-btn {
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: none;
-    border-radius: 50%;
-    background: rgba(84, 33, 204, 0.12);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    flex-shrink: 0;
-}
-
-.bkm-detail-sheet__icon-btn:focus-visible {
-    outline: 4px auto -webkit-focus-ring-color;
-    outline-offset: 2px;
 }

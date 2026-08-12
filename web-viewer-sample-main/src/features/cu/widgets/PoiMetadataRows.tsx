@@ -1,8 +1,15 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
-import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
-import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
+import {
+    PoiCardAccessibleIcon,
+    PoiCardCleanIcon,
+    PoiCardFeeIcon,
+    PoiCardToiletSeatIcon,
+    RestroomSheetAccessibleIcon,
+    RestroomSheetCleanIcon,
+    RestroomSheetFeeIcon,
+    RestroomSheetToiletSeatIcon,
+} from '../../streaming/widgets/RestroomIcons';
 
 const CLEANING_SCHEDULE_I18N: Record<string, string> = {
     once_daily: 'search.poiCleaningOnceDaily',
@@ -55,22 +62,26 @@ const PoiMetadataRows: React.FC<PoiMetadataRowsProps> = ({
     const isSheet = variant === 'sheet';
     const infoClass = isSheet ? 'cu-restroom-widget__sheet-info' : 'cu-poi-info-card__info';
     const rowClass = isSheet ? 'cu-restroom-widget__sheet-info-row' : 'cu-poi-info-card__row';
-    const iconClass = isSheet ? 'cu-restroom-widget__sheet-info-icon' : 'cu-poi-info-card__row-icon';
     const labelClass = isSheet ? 'cu-restroom-widget__sheet-info-label' : 'cu-poi-info-card__row-label';
     const valueClass = isSheet ? 'cu-restroom-widget__sheet-info-value' : 'cu-poi-info-card__row-value';
+
+    const FeeIcon = isSheet ? RestroomSheetFeeIcon : PoiCardFeeIcon;
+    const AccessibleIcon = isSheet ? RestroomSheetAccessibleIcon : PoiCardAccessibleIcon;
+    const CleanIcon = isSheet ? RestroomSheetCleanIcon : PoiCardCleanIcon;
+    const SeatIcon = isSheet ? RestroomSheetToiletSeatIcon : PoiCardToiletSeatIcon;
 
     return (
         <div className={infoClass}>
             {showFee && (
                 <div className={rowClass}>
-                    <img src={sheetFeeUrl} alt="" className={iconClass} width={16} height={16} />
+                    <FeeIcon aria-hidden />
                     <span className={labelClass}>{t('search.toiletInfoFee')}</span>
                     <span className={valueClass}>{formatFee(fee, t)}</span>
                 </div>
             )}
             {showAccessibility && (
                 <div className={rowClass}>
-                    <img src={sheetWheelchairDetailUrl} alt="" className={iconClass} width={16} height={16} />
+                    <AccessibleIcon aria-hidden />
                     <span className={labelClass}>{t('search.toiletInfoAccessible')}</span>
                     <span className={valueClass}>
                         {isAccessible ? t('search.toiletInfoAccessibleYes') : t('search.toiletInfoAccessibleNo')}
@@ -79,14 +90,14 @@ const PoiMetadataRows: React.FC<PoiMetadataRowsProps> = ({
             )}
             {showCleaning && (
                 <div className={rowClass}>
-                    <img src={sheetSprayUrl} alt="" className={iconClass} width={16} height={16} />
+                    <CleanIcon aria-hidden />
                     <span className={labelClass}>{t('search.toiletInfoCleaning')}</span>
                     <span className={valueClass}>{formatCleaning(cleaning, t)}</span>
                 </div>
             )}
             {showSeats && (
                 <div className={rowClass}>
-                    <img src={sheetSprayUrl} alt="" className={iconClass} width={16} height={16} />
+                    <SeatIcon aria-hidden />
                     <span className={labelClass}>{t('search.toiletInfoSeats')}</span>
                     <span className={valueClass}>{seats}</span>
                 </div>

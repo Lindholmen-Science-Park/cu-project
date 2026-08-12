@@ -1,17 +1,23 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { beginBirdEyeCinematicFraming, endBirdEyeCinematicFraming } from '../birdEyeOverviewMotionStore';
 import { useControl, useEnvironment, useNavigation } from '../contexts';
 import { sendMessage } from '../messaging';
 import { beginViewTransition, subscribeViewTransitionKitReady } from '../viewTransition';
-import arrowLeftUrl from '@icons/navigation/arrow-left.svg';
-import closeUrl from '@icons/navigation/close.svg';
-import personWalkUrl from '@icons/navigation/person-walk.svg';
-import wheelchairUrl from '@icons/navigation/wheelchair.svg';
-import userLocationUrl from '@icons/map-markers/MapPinSimpleArea.svg';
-import flagPennantUrl from '@icons/navigation/flag-pennant.svg';
-import swapVertUrl from '@icons/navigation/swap-vert.svg';
-import navigationUrl from '@icons/navigation/navigation.svg';
+import PanelCloseButton from '../../cu/controls/PanelCloseButton';
+import '../../cu/controls/PanelCloseButton.css';
+import {
+    NavigationArrowLeftIcon,
+    NavigationDestinationIcon,
+    NavigationInverseIcon,
+    NavigationLocationPinIcon,
+    NavigationPersonWalkIcon,
+    NavigationStartIcon,
+    NavigationWheelchairIcon,
+} from './NavigationIcons';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { useSheetDismissSwipe } from '../hooks/useSheetDismissSwipe';
+import '../hooks/sheetDismissSwipe.css';
 import RouteErrorAlert from './RouteErrorAlert';
 import './MapMarkerDirectionsPanel.css';
 
@@ -24,7 +30,6 @@ const MapMarkerDirectionsPanel: React.FC = () => {
     const env = useEnvironment();
     const nav = useNavigation();
     const pendingStartRef = useRef(false);
-    const sheetRef = useRef<HTMLDivElement>(null);
 
     const preview = nav.mapMarkerDirectionsPreview;
     const visible = !!preview && !nav.movingToPoiId;
@@ -34,15 +39,13 @@ const MapMarkerDirectionsPanel: React.FC = () => {
         nav.routeErrorByRouteId['bird_eye']
         ?? (previewRouteId ? nav.routeErrorByRouteId[previewRouteId] : undefined);
 
-    // Bird-eye cinematic tilt while the panel is shown — Kit tilts the camera
-    // further down so the player marker pulls above the bottom sheet, then
-    // restores on close. No-op if we're not in bird-eye view (Kit guards it).
+    // Bird-eye cinematic tilt + pin hide (same begin/end helper as POI sheet).
     useEffect(() => {
         if (!visible) return;
         if (env.currentCamera !== 'bird_eye') return;
-        try { sendMessage('birdEyeFrameTarget', {}); } catch { /* ignore */ }
+        const session = beginBirdEyeCinematicFraming();
         return () => {
-            try { sendMessage('birdEyeFrameRestore', {}); } catch { /* ignore */ }
+            endBirdEyeCinematicFraming(session);
         };
     }, [visible, env.currentCamera]);
 
@@ -112,16 +115,25 @@ const MapMarkerDirectionsPanel: React.FC = () => {
         try { sendMessage('birdEyeRouteClear', {}); } catch {}
     }, [nav, ctrl]);
 
-    useModalAccessibility(sheetRef, { enabled: visible });
+    const {
+        sheetRef,
+        sheetStyle,
+        sheetExiting,
+        requestClose,
+        onSheetAnimationEnd,
+        dragBind,
+    } = useSheetDismissSwipe({ onClose: dismiss, enabled: visible });
+
+    useModalAccessibility(sheetRef, { enabled: visible && !sheetExiting });
 
     useEffect(() => {
         if (!visible) return;
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') dismiss();
+            if (e.key === 'Escape') requestClose();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [visible, dismiss]);
+    }, [visible, requestClose]);
 
     const onStartNavigation = useCallback(() => {
         if (!preview) return;
@@ -381,8 +393,8 @@ const MapMarkerDirectionsPanel: React.FC = () => {
     const endText = destinationLabel;
     const topLabel = swapped ? endText : startText;
     const bottomLabel = swapped ? startText : endText;
-    const topIcon = swapped ? flagPennantUrl : userLocationUrl;
-    const bottomIcon = swapped ? userLocationUrl : flagPennantUrl;
+    const topIcon = swapped ? 'destination' : 'location';
+    const bottomIcon = swapped ? 'location' : 'destination';
 
     return (
         <div
@@ -391,28 +403,31 @@ const MapMarkerDirectionsPanel: React.FC = () => {
             aria-modal="true"
             aria-labelledby="map-marker-directions-title"
         >
-            <div ref={sheetRef} className="map-marker-directions__sheet">
-                <div className="map-marker-directions__handle" aria-hidden />
-                <div className="map-marker-directions__toolbar">
-                    <button
-                        type="button"
-                        className="map-marker-directions__icon-btn"
-                        onClick={dismiss}
-                        aria-label={t('search.directionsBack')}
-                    >
-                        <img src={arrowLeftUrl} alt="" width={23} height={23} draggable={false} />
-                    </button>
-                    <h2 id="map-marker-directions-title" className="map-marker-directions__title">
-                        {t('search.directionsTitle')}
-                    </h2>
-                    <button
-                        type="button"
-                        className="map-marker-directions__icon-btn"
-                        onClick={dismiss}
-                        aria-label={t('people.closePanel')}
-                    >
-                        <img src={closeUrl} alt="" width={23} height={23} draggable={false} />
-                    </button>
+            <div
+                ref={sheetRef}
+                className={`map-marker-directions__sheet${sheetExiting ? ' cu-sheet-dismiss-swipe--exiting' : ''}`}
+                style={sheetStyle}
+                onAnimationEnd={onSheetAnimationEnd}
+            >
+                <div className="cu-sheet-dismiss-drag map-marker-directions__drag-chrome" {...dragBind}>
+                    <div className="map-marker-directions__handle" aria-hidden />
+                    <div className="map-marker-directions__toolbar">
+                        <button
+                            type="button"
+                            className="cu-round-icon-btn map-marker-directions__back-btn"
+                            onClick={requestClose}
+                            aria-label={t('search.directionsBack')}
+                        >
+                            <NavigationArrowLeftIcon className="cu-round-icon-btn__icon" width={23} height={23} aria-hidden />
+                        </button>
+                        <h2 id="map-marker-directions-title" className="map-marker-directions__title">
+                            {t('search.directionsTitle')}
+                        </h2>
+                        <PanelCloseButton
+                            onClick={requestClose}
+                            ariaLabel={t('people.closePanel')}
+                        />
+                    </div>
                 </div>
 
                 <div className="map-marker-directions__card">
@@ -423,7 +438,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                                 className={`map-marker-directions__tab${travelMode === 'foot' ? ' map-marker-directions__tab--active' : ''}`}
                                 onClick={() => setTravelMode('foot')}
                             >
-                                <img src={personWalkUrl} alt="" width={20} height={20} draggable={false} />
+                                <NavigationPersonWalkIcon aria-hidden />
                                 <span>{t('search.directionsByFoot')}</span>
                             </button>
                             <button
@@ -431,7 +446,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                                 className={`map-marker-directions__tab${travelMode === 'wheelchair' ? ' map-marker-directions__tab--active' : ''}`}
                                 onClick={() => setTravelMode('wheelchair')}
                             >
-                                <img src={wheelchairUrl} alt="" width={20} height={20} draggable={false} />
+                                <NavigationWheelchairIcon aria-hidden />
                                 <span>{t('search.directionsWheelchair')}</span>
                             </button>
                         </div>
@@ -439,28 +454,46 @@ const MapMarkerDirectionsPanel: React.FC = () => {
 
                     <div className="map-marker-directions__route-block">
                         <div className="map-marker-directions__route-col" aria-hidden>
-                            <img
-                                className="map-marker-directions__route-icon"
-                                src={topIcon}
-                                alt=""
-                                width={22}
-                                height={22}
-                                draggable={false}
-                            />
+                            {topIcon === 'destination' ? (
+                                <NavigationDestinationIcon
+                                    className="map-marker-directions__route-icon"
+                                    width={24}
+                                    height={24}
+                                    fit="fill"
+                                    aria-hidden
+                                />
+                            ) : (
+                                <NavigationLocationPinIcon
+                                    className="map-marker-directions__route-icon map-marker-directions__route-icon--location"
+                                    width={24}
+                                    height={24}
+                                    fit="fill"
+                                    aria-hidden
+                                />
+                            )}
                             <div className="map-marker-directions__route-dots">
                                 <span className="map-marker-directions__route-dot" />
                                 <span className="map-marker-directions__route-dot" />
                                 <span className="map-marker-directions__route-dot" />
                                 <span className="map-marker-directions__route-dot" />
                             </div>
-                            <img
-                                className="map-marker-directions__route-icon"
-                                src={bottomIcon}
-                                alt=""
-                                width={22}
-                                height={22}
-                                draggable={false}
-                            />
+                            {bottomIcon === 'destination' ? (
+                                <NavigationDestinationIcon
+                                    className="map-marker-directions__route-icon"
+                                    width={24}
+                                    height={24}
+                                    fit="fill"
+                                    aria-hidden
+                                />
+                            ) : (
+                                <NavigationLocationPinIcon
+                                    className="map-marker-directions__route-icon map-marker-directions__route-icon--location"
+                                    width={24}
+                                    height={24}
+                                    fit="fill"
+                                    aria-hidden
+                                />
+                            )}
                         </div>
                         <div className="map-marker-directions__route-inputs">
                             <div className="map-marker-directions__route-inputs-inner">
@@ -479,11 +512,9 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                             aria-label={t('search.directionsSwapStartEnd')}
                             disabled={!canSwap}
                         >
-                            <img
-                                src={swapVertUrl}
-                                alt=""
+                            <NavigationInverseIcon
                                 className="map-marker-directions__swap-icon"
-                                draggable={false}
+                                aria-hidden
                             />
                         </button>
                     </div>
@@ -493,7 +524,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                     ) : null}
 
                     <button type="button" className="map-marker-directions__start-btn" onClick={onStartNavigation}>
-                        <img src={navigationUrl} alt="" width={22} height={22} draggable={false} />
+                        <NavigationStartIcon className="map-marker-directions__start-btn-icon" aria-hidden />
                         <span className="map-marker-directions__start-btn-label">{t('search.directionsStartNavigation')}</span>
                     </button>
                 </div>

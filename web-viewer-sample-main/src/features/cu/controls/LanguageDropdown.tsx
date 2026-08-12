@@ -5,12 +5,12 @@ import { useTranslation } from 'react-i18next';
 import './LanguageDropdown.css';
 import { SettingsGlobeIcon, SettingsLangCaretIcon } from './settings-icons/SettingsIcons';
 
-export type LanguageDropdownVariant = 'settings' | 'chat';
+export type LanguageDropdownVariant = 'settings' | 'onboarding' | 'chat';
 
 interface LanguageDropdownProps {
     value: SettingsLanguageId;
     onChange: (id: SettingsLanguageId) => void;
-    /** `settings` = full-size (Settings/Onboarding). `chat` = compact Figma chat-bubble style. */
+    /** `settings` / `onboarding` = lavender closed trigger. `chat` = compact bubble style. */
     variant?: LanguageDropdownVariant;
 }
 
@@ -170,7 +170,9 @@ const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
     const rootClass =
         variant === 'chat'
             ? 'Dropdown_Language_LIGHT Dropdown_Language_LIGHT--chat'
-            : 'Dropdown_Language_LIGHT';
+            : variant === 'onboarding'
+              ? 'Dropdown_Language_LIGHT Dropdown_Language_LIGHT--onboarding'
+              : 'Dropdown_Language_LIGHT';
 
     return (
         <div className={rootClass}>
@@ -192,7 +194,7 @@ const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
                     onKeyDown={onTriggerKeyDown}
                 >
                     <span className="cu-lang-dropdown-trigger-main">
-                        <SettingsGlobeIcon />
+                        <SettingsGlobeIcon className="cu-lang-dropdown-globe" />
                         <span className="cu-lang-dropdown-value-row">
                             <span className="cu-lang-dropdown-value">{settingsLanguageLabel(value)}</span>
                             <span className="cu-lang-dropdown-code" aria-hidden>

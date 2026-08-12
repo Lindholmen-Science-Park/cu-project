@@ -55,6 +55,7 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `camera_tracker_layer.usda` | Camera tracker sphere prims |
 | `collider_layer.usda` | PhysX collision geometry |
 | `city_tile_edits_layer.usda` | Non-destructive RTX overrides on city-tile `Roadmarkings` meshes (`primvars:doNotCastShadows`, `primvars:invisibleToSecondaryRays`) — fixes z-fight / dark halos on thin pavement decals. **Auto-generated**; re-run after Nucleus tile pulls: `python scripts/generate_city_tile_roadmark_shadow_edits.py`. |
+| `cesium_layer.usda` | City terrain clip polygon (`CesiumCartographicPolygons/cartographic_polygon` + `City_Terrain_Clip` on `Cesium_World_Terrain`), tile-load limits. Ion token left empty — runtime injects from `.env`. Edit this layer in Composer (not `user_edits_layer`). |
 | `deactivation_layer.usda` | Deactivated/hidden prims |
 | `dynamic_sky_layer.usda` | DomeLight (shadow disabled, intensity 1.5), DistantLight, CumulusLight sky, axis hierarchy for sun positioning |
 | `exit_points_layer.usda` | Exit point Xforms for route-to-exit |
@@ -72,7 +73,7 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `restroom_layer.usda` | Restroom location Xforms |
 | `sensor_layer.usda` | Sensor placement prims |
 | `sound_location_layer.usda` | Sound NavMesh area location Xforms (`sound_location_01`–`sound_location_04`); inputs to the sound-area NavMesh modifier |
-| `sound_zones_layer.usda` | LOS ambient zone anchors (`sound_area_<group>_<suffix>`) for foyer/arena beds — hand-placed in Composer. See `ambient-zone-beds.mdc`. |
+| `environmental_sounds_layer.usda` | LOS environmental sound anchors (`environmental_sound_node_<group>_<suffix>`) for foyer/arena beds — hand-placed in Composer. See `environmental-sounds.mdc`. |
 | `spatial_sound_locations_layer.usda` | Spatial Sound Overlay trigger locations (`spatial_sound_NN` bare Xforms). The `icon_spatial_sound` iconGroup template in `interactions/engine.json` auto-discovers them and runtime-attaches the headphones payload + Collider via session-layer override; wav file binds by matching `NN` prefix in `nucleus/sounds/`. See `topics/interactions.mdc` § iconGroup template. |
 
 ## Caveats

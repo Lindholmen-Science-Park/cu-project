@@ -1,0 +1,34 @@
+html.visual-test-page,
+html.visual-test-page body {
+    margin: 0;
+    padding: 0;
+    width: var(--visual-test-width, 390px);
+    height: var(--visual-test-height, 844px);
+    overflow: hidden;
+    background: #0f1419;
+}
+
+.visual-test-root {
+    position: relative;
+    width: var(--visual-test-width, 390px);
+    height: var(--visual-test-height, 844px);
+    overflow: hidden;
+}
+
+.visual-test-stream-placeholder {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, #1a2332 0%, #0d1218 100%);
+}
+
+.visual-test-ui-layer {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.visual-test-ui-layer .cu-settings-frost {
+    pointer-events: auto;
+}

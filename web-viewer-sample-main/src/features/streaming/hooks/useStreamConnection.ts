@@ -1,6 +1,8 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
+import { KIT_BOOT_PHASES } from '../components/loading/loadingProgress';
 import { sendMessage } from '../messaging';
 import StreamConfig from '../../../config/stream.config.json';
+import { isVisualCaptureMode } from '../../../services/visualCapture';
 
 export interface LoadingPhase {
     phase: string;
@@ -8,17 +10,24 @@ export interface LoadingPhase {
 }
 
 export function useStreamConnection(userId: string | undefined, onStreamFailedProp?: () => void, isViewer = false) {
-    const [streamReady, setStreamReady] = useState(false);
+    const visualCapture = isVisualCaptureMode();
+    const [streamReady, setStreamReady] = useState(visualCapture);
     const [loadingText, setLoadingText] = useState(
-        StreamConfig.source === 'local' ? 'Connecting to local stream...' : `User ${userId} connecting to stream...`
+        visualCapture
+            ? 'Visual capture'
+            : StreamConfig.source === 'local'
+              ? 'Connecting to local stream...'
+              : `User ${userId} connecting to stream...`,
     );
     const [appStreamKey, setAppStreamKey] = useState(Date.now());
     const [sceneLoading, setSceneLoading] = useState(false);
-    const [loadingPhase, setLoadingPhase] = useState<LoadingPhase>({ phase: 'idle', message: '' });
+    const [loadingPhase, setLoadingPhase] = useState<LoadingPhase>(
+        visualCapture ? { phase: 'ready', message: 'Ready' } : { phase: 'idle', message: '' },
+    );
 
     const timeoutRef = useRef<number | null>(null);
     const uiReadyRetryRef = useRef<number | null>(null);
-    const sceneLoadedOnceRef = useRef(false);
+    const sceneLoadedOnceRef = useRef(visualCapture);
     const sceneLoadingRef = useRef(false);
     sceneLoadingRef.current = sceneLoading;
 
@@ -40,7 +49,7 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
         setStreamReady(true);
         setLoadingText(`User ${userId} stream connected!`);
 
-        if (isViewer) {
+        if (isViewer || isVisualCaptureMode()) {
             sceneLoadedOnceRef.current = true;
             setSceneLoading(false);
             setLoadingPhase({ phase: 'ready', message: 'Ready' });
@@ -105,17 +114,23 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
         try {
             if (event.event_type === 'scene.loading') {
                 setSceneLoading(true);
-                setLoadingPhase((p) => ({ phase: 'loading', message: p.message || 'Loading scene...' }));
                 return true;
             }
             if (event.event_type === 'scene.loaded') {
+                const isReconnect = sceneLoadedOnceRef.current;
                 sceneLoadedOnceRef.current = true;
                 setSceneLoading(false);
                 setLoadingPhase({ phase: 'ready', message: 'Ready' });
-                sendMessage('navigationStateSet', { movementMode: 'pointClick', navigationEnabled: true, drawPath: false, autoMove: true, routeId: 'player' });
-                console.log('Default navigation state sent: point-and-click mode');
-                try { sendMessage('seatLayoutChange', { variant: '' }); } catch {}
-                try { sendMessage('seatedCrowdLayoutChange', { variant: '' }); } catch {}
+                // Only arm entry auto-move on the first load. Resize reconnects send
+                // ui.ready → Kit re-dispatches scene.loaded; re-sending autoMove: true
+                // sets interactions `_auto_move_active` and stops projectables — bird-eye
+                // map pins and the user-location arrow vanish until the user toggles camera.
+                if (!isReconnect) {
+                    sendMessage('navigationStateSet', { movementMode: 'pointClick', navigationEnabled: true, drawPath: false, autoMove: true, routeId: 'player' });
+                    console.log('Default navigation state sent: point-and-click mode');
+                    try { sendMessage('seatLayoutChange', { variant: '' }); } catch {}
+                    try { sendMessage('seatedCrowdLayoutChange', { variant: '' }); } catch {}
+                }
                 // Player may have spawned inside an NPC zone before Kit/web synced.
                 try { sendMessage('npcProximityRefreshRequest', {}); } catch {}
                 return true;
@@ -158,11 +173,15 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
                 return;
             }
             console.log(`[useStreamConnection] ui.ready retry ${uiReadyRetryCountRef.current}/${UI_READY_MAX_RETRIES}`);
-            setLoadingPhase((p) => ({
-                ...p,
-                phase: 'connecting',
-                message: `Syncing with Kit (${uiReadyRetryCountRef.current}/${UI_READY_MAX_RETRIES})…`,
-            }));
+            setLoadingPhase((p) => {
+                if (KIT_BOOT_PHASES.has(p.phase)) {
+                    return p;
+                }
+                return {
+                    phase: 'connecting',
+                    message: `Syncing with Kit (${uiReadyRetryCountRef.current}/${UI_READY_MAX_RETRIES})…`,
+                };
+            });
             try { sendMessage('ui.ready', {}); } catch {}
         }, UI_READY_RETRY_MS);
 
@@ -173,6 +192,8 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
 
     // Timeout on mount + cleanup
     useEffect(() => {
+        if (visualCapture) return;
+
         timeoutRef.current = window.setTimeout(() => {
             if (!streamReady) {
                 setLoadingText(`User ${userId} connection timeout. Please check if the stream server is running.`);

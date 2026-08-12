@@ -1,0 +1,203 @@
+---
+description: Cesium for Omniverse in Kit — extension setup, Ion token from .env, tile streaming, known startup race, recovery checklist
+globs:
+  - "**/cesium.omniverse/**"
+  - "**/cesium.usd.plugins/**"
+  - "**/cesium_ion_token*"
+  - "**/cesium_tile_orchestrator*"
+  - "**/younite.usd_viewer_streaming_dev.kit"
+  - "**/younite.usd_composer.kit"
+alwaysApply: false
+status: stable
+---
+
+# Cesium for Omniverse — Kit integration (working baseline)
+
+**Last verified working:** 2026-08-04 on Kit **110.2**, `cesium.omniverse` **0.29.0**, `cesium.usd.plugins` **0.9.0**.
+
+This doc is the **recovery checkpoint** for Cesium terrain tiles in Composer and streaming dev. If a token/race refactor breaks tiles again, restore the patterns below before trying anything more elaborate.
+
+---
+
+## What works today
+
+| App | Kit profile | Cesium extensions |
+|-----|-------------|-------------------|
+| Streaming dev | `younite.usd_viewer_streaming_dev.kit` | `cesium.usd.plugins` + `cesium.omniverse` |
+| Composer | `younite.usd_composer.kit` | same |
+
+Vendored extensions live under `kit-app-template-main/source/extensions/cesium.{omniverse,usd.plugins}/` and are built into `_build/.../exts/`.
+
+**Scene:** `source/data/scenes/main_scene.usda` defines `/CesiumGeoreference`, `/CesiumServers/IonOfficial`, `/Cesium_World_Terrain` (+ Bing raster overlay). Token fields in the USD are **intentionally empty** — runtime injects from `.env`.
+
+**Tiles render** in bird's-eye view after `scene.loaded`. First-person suspends tile updates via `CesiumTileOrchestrator` (see `cesium-geolocation.mdc`).
+
+---
+
+## Update-proof rule (read before changing Cesium)
+
+**Never edit files inside `cesium.omniverse/` or `cesium.usd.plugins/`** except when replacing the whole folder with a new upstream drop. All Goteverse-specific behaviour lives in **Younite extensions** and **launch scripts** listed below.
+
+When you upgrade Cesium:
+
+1. Replace `kit-app-template-main/source/extensions/cesium.omniverse/` and `cesium.usd.plugins/` with the new Kit-compatible builds (match Kit SDK version — see `kit-sdk-update.mdc`).
+2. Rebuild / launch via `startstream.bat` or `startcomposer.bat`.
+3. Confirm `.kit` files still list both Cesium deps (they are not part of the vendor folders).
+4. Confirm `.env` still has `CESIUM_ION_TOKEN` and launch scripts still load it.
+5. **Do not** re-apply AI patches to vendored `extension.py` — token glue is entirely in `cesium_ion_token.py` + `stage_watcher.py`.
+
+If tiles stop loading after an upgrade, fix **deps, Kit version pins, or Younite glue** — not vendor Python.
+
+---
+
+## Ion token flow (do NOT commit the token)
+
+| Step | Where |
+|------|--------|
+| 1. Store token | Repo-root `.env` → `CESIUM_ION_TOKEN=...` (same token as web globe overlay) |
+| 2. Load `.env` | `startstream.bat` / `startcomposer.bat` (fallback in `kit-app-template-main/start_streaming.bat` and `start_composer.bat`) |
+| 3. Early Kit setting | `configure_cesium_ion_token_from_env()` in `stage_core` on_startup → `/exts/cesium.omniverse/defaultAccessToken` |
+| 4. Stage apply | `apply_cesium_ion_token_from_env()` on `StageEventType.OPENED` in `stage_watcher.py` |
+| 5. Cesium API | `ICesiumOmniverseInterface.specify_token(token)` |
+| 6. USD session overrides | `cesium:projectDefaultIonAccessToken` on `/CesiumServers/IonOfficial` + `cesium:ionAccessToken` on all `CesiumTilesetPrim` / `CesiumIonRasterOverlayPrim` prims |
+
+**Implementation:** mirrored in two Younite modules (keep in sync):
+
+- `younite.usd_viewer_stage_core_extension/.../cesium_ion_token.py` (streaming)
+- `younite.usd_composer_setup_extension/cesium_ion_token.py` (Composer)
+
+Both call the same APIs; streaming applies via `stage_watcher.py` on stage OPENED (with `reload_tileset`). Composer applies after `auto_load_mastah.py` finishes opening the scene and again on `ASSETS_LOADED` as backup.
+
+**Composer property panel:** `main_scene.usda` keeps token fields empty on disk (by design). Runtime token is written to the **session layer** — the Ion Server inspector may still show an empty token field while tiles load correctly. Do not paste the token into the USD file.
+
+## Terrain clip (city hole)
+
+Satellite terrain is clipped under the city so local city tiles show through. Authored in **`sublayers/cesium_layer.usda`**:
+
+- `CesiumCartographicPolygons/cartographic_polygon` — `BasisCurves` with `CesiumGlobeAnchorSchemaAPI`
+- `Cesium_World_Terrain/City_Terrain_Clip` — `CesiumPolygonRasterOverlayPrim` with `overlayRenderMethod=clip`, `excludeSelectedTiles=true`, `invertSelection=false` (hole **inside** polygon)
+- Polygon binds via `cesium:cartographicPolygonBinding` on the overlay prim (not on the tileset roster)
+
+**Composer:** set **`cesium_layer.usda`** as the edit target in the Layer panel before moving/resizing the polygon — `user_edits_layer.usda` is the default authoring layer and will capture stray overrides if used by mistake.
+
+**Streaming:** `CesiumTileOrchestrator` loads tiles **only in bird's-eye view** (not during first-person startup after NavMesh bake — avoids vGPU device-lost crashes). Tile-load limits (`maximumScreenSpaceError=32`, etc.) are in `cesium_layer.usda`.
+
+---
+
+## Expected console output (healthy)
+
+```
+Cesium Ion token: loaded from environment          ← start_streaming.bat
+[stage_core] Cesium Ion token configured from env  ← carb setting, before stage open
+[cesium_ion_token] Ion token applied from env (NN chars)  ← on stage OPENED
+[stage_core] [STAGE] ✓ Stage OPENED
+```
+
+Orchestrator runs silently unless an error occurs.
+
+---
+
+## Known benign startup errors (tiles still work)
+
+On stage OPENED you may see **401** lines like:
+
+```
+Received status code 401 for asset response https://api.cesium.com/v1/assets/1/endpoint?access_token=
+```
+
+### Why (extension load order)
+
+| Time | What happens |
+|------|----------------|
+| ~6 s | `cesium.omniverse` loads and subscribes to USD stage events |
+| ~9 s | `stage_core` loads `stage_watcher` (subscribes **after** Cesium) |
+| ~20 s | Stage OPENED: Cesium's handler ran first → `on_stage_change` → first HTTP requests with empty token from USD |
+| ~20 s | `stage_watcher` applies token + `reload_tileset` |
+| ~23 s | **401 logs** — often async completion of the *first* failed requests (not proof that reload failed) |
+
+**Cesium credits/trademark in the viewport corner** appear as soon as the extension is active — that only means Cesium is running, not that the first tile request succeeded.
+
+**Tiles working** = bird's-eye shows satellite terrain (or trademark + successful reload). The 401 burst is **cosmetic log noise** if terrain appears.
+
+**Do not try to eliminate 401s** by patching vendored Cesium or adding monkey-hook extensions — a prior attempt at that broke the whole setup. Accept the log noise.
+
+`stage_watcher` applies USD session overrides + `reload_tileset` on OPENED; that is what makes tiles work despite the early empty-token requests.
+
+**Do not** fix this with a separate env extension or monkey hooks — that path previously broke the working setup entirely.
+
+---
+
+## What broke it before (avoid)
+
+| Attempt | Result |
+|---------|--------|
+| Commenting out Cesium in `.kit` during Kit 110 upgrade | Tiles never load — extensions disabled |
+| Separate `younite.cesium_env` extension + monkey hooks | Everything stopped working; hard to revert |
+| Only setting `/CesiumServers/IonOfficial` token | 401 — tileset has explicit empty `cesium:ionAccessToken` in USD |
+| Applying token only via Events 2.0 orchestrator | Missed OPENED or ran after Cesium already requested tiles |
+| Applying token at orchestrator `start()` before stage exists | Misleading "applied" log; no USD writes |
+| Patching vendored `cesium.omniverse/extension.py` | Must re-apply after every Cesium upgrade; did not remove 401 noise anyway |
+
+---
+
+## Kit settings (streaming dev)
+
+In `younite.usd_viewer_streaming_dev.kit`:
+
+```toml
+[dependencies]
+"cesium.usd.plugins" = {}
+"cesium.omniverse" = {}
+
+[settings.exts."cesium.omniverse"]
+showOnStartup = false
+showCreditsOnScreen = false
+```
+
+Production streaming base **does not** load `cesium.omniverse` (dev-only visual background). Geo conversion still works via `GeoCoordinateService` + `cesium.usd.plugins` schema if needed — see `cesium-geolocation.mdc`.
+
+**Composer** uses the same Cesium settings block in `younite.usd_composer.kit`. `showOnStartup = false` is required — with the default `true`, a 401 on first tile load opens Cesium's Token Troubleshooter UI, which has crashed Composer (native `update_troubleshooting_details` in `troubleshooter_window.py`).
+
+---
+
+## Verification checklist
+
+**Streaming dev**
+
+1. `.env` has non-empty `CESIUM_ION_TOKEN` (181 chars typical).
+2. Launch via **`startstream.bat`** (not raw `repo.bat launch` unless env is set).
+3. Console shows `Cesium Ion token: loaded from environment`.
+4. Open bird's-eye — satellite terrain visible beyond city tiles.
+5. First-person — tiles suspended (no per-frame Cesium cost); geo APIs still work.
+
+**Composer**
+
+1. Same `.env` token; launch via **`startcomposer.bat`**.
+2. Console shows `Cesium Ion token: loaded from environment` and `[cesium_ion_token] Ion token applied from env`.
+3. Tiles visible after scene auto-load (zoom out — terrain is below/around the city mesh).
+4. No startup crash; brief 401 log burst is OK if terrain appears.
+
+---
+
+## Key files
+
+| File | Role |
+|------|------|
+| `cesium_ion_token.py` (stage_core + composer_setup) | Token read + `specify_token` + USD session overrides + optional `reload_tileset` |
+| `composer_cesium_setup.py` | Composer stage-event listener for token apply |
+| `composer_menus.py` / `composer_layout.py` / `asset_generator.py` | Composer menu/layout/tools split from `extension.py` |
+| `cesium_tile_orchestrator.py` | Suspend tiles except in bird's-eye view |
+| `sublayers/cesium_layer.usda` | Terrain clip polygon + tile-load tuning |
+| `stage_watcher.py` | Applies token on OPENED (must reload tileset after apply) |
+| `main_scene.usda` | Cesium prims (empty token attrs — by design) |
+| `startstream.bat` / `start_streaming.bat` | Streaming `.env` → process env |
+| `startcomposer.bat` / `start_composer.bat` | Composer `.env` → process env |
+| `auto_load_mastah.py` | Composer scene auto-load + post-open token apply |
+
+---
+
+## Related
+
+- WGS84 ↔ USD math, alignment, orchestrator behaviour: `cesium-geolocation.mdc`
+- Web globe overlay (same `CESIUM_ION_TOKEN`): `globe-space-view.mdc`
+- Kit 110 upgrade history (Cesium was temporarily disabled in `.kit`): git commit `26747fe1`

@@ -5,13 +5,13 @@ status: stable
 
 # CU UI preferences (browser)
 
-Cross-visit **Control Unit chrome** preferences: theme, language, text size, narration toggles, environment/sfx volume UI. **Not** 3D world state (time of day, crowd, camera height) — that stays on Kit via `world-state-sync.mdc`.
+Cross-visit **Control Unit chrome** preferences: theme, language, text size, narration toggles, environment/sfx volume UI, and **first-person camera height** (cm eye height — see `cu-camera-height.mdc`). Other world knobs (time of day, crowd, navmesh mode) stay session-only on Kit via `world-state-sync.mdc` unless imported from a share link.
 
 ## localStorage keys (CU)
 
 | Key | Contents |
 |-----|----------|
-| `goteverse.cu.userPrefs.v1` | Single JSON blob (`CuUserPrefsV1`) — all UI prefs below |
+| `goteverse.cu.userPrefs.v1` | Single JSON blob (`CuUserPrefsV1`) — UI prefs + `cameraHeight` |
 | `goteverse.cu.bookmarks.v1` | Bookmarks only — see `bookmarks.mdc` |
 
 ## Module layout
@@ -34,6 +34,7 @@ Cross-visit **Control Unit chrome** preferences: theme, language, text size, nar
 - `onboardingCompleted`: `true` after saga welcome onboarding (phase 2) is dismissed — skips both onboarding phases on return visits
 - `textSizePct`: 85–115
 - `environmentSoundEnabled`, `soundEffectsEnabled`, `envVolume`
+- `cameraHeight` — FP eye height in cm (default **125** = 1m70 tick); runtime state in `EnvironmentContext`, persisted here
 - `fullScreenNarration`, `narrateTextByDefault` (UI + export only until wired to TTS/ambient engine)
 - `captionSizeIndex`, `playbackSpeedIndex`, `mediaMuted`, `mediaCaptionsOn` — shared videobook / 360° / spatial-sound (`VideoBookSettingsContext`)
 - `videobookAutoplayEnabled` — videobook chapter-to-chapter continuous playback only (`VideoBookSettingsContext`; 360° / spatial ignore it)
@@ -81,7 +82,23 @@ i18next **detection** stays disabled in `i18n/index.ts`; language is driven by `
 
 ## DOM prefs
 
-`applyUserPrefsToDom` sets `document.documentElement` `data-theme` and CSS variable `--cu-app-font-scale`. Called from `CuUiPrefsContext` on hydrate/change and share-link import (`applyFromBundle`).
+`applyUserPrefsToDom` sets `document.documentElement` `data-theme` and CSS variable `--cu-app-font-scale`. Called from `CuUiPrefsContext` on hydrate/change and share-link import (`applyFromBundle`). Settings panel also syncs theme while open via `useSettingsThemeSync` (`SettingsPanel/hooks/useSettingsThemeSync.ts`).
+
+## Settings → Global theme switch (feature flag)
+
+The Dark/Light segmented control in **Settings → Global** is gated until dark-mode design is finalized.
+
+| | |
+|---|---|
+| **Flag** | `SHOW_SETTINGS_THEME_SWITCH` |
+| **File** | `web-viewer-sample-main/src/features/cu/controls/SettingsPanel/constants.ts` |
+| **Default** | `false` (hidden) |
+| **UI** | `SettingsPanel/sections/GlobalSettingsCard.tsx` — renders `SettingsSwitch` `variant="theme"` when flag is `true` |
+| **Wiring** | Props already flow from `SettingsPanel` → `GeneralSection` → `GlobalSettingsCard` (`settingsLightMode` / `onThemeChange` → `setThemeLightMode`) |
+
+**To re-enable:** set `SHOW_SETTINGS_THEME_SWITCH = true`. No other wiring required. Theme still persists in `CuUserPrefsV1.theme` and can be applied via share import / storage even while the control is hidden.
+
+Dark-mode styles for the switch + language dropdown live under `.cu-settings-frost--dark` in `SettingsPanel/styles/dark-mode.css` and `LanguageDropdown.css`.
 
 ## Related topics
 

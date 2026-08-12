@@ -19,8 +19,10 @@ The flag is set on scene-load init (which dispatches `navigationStateSet { autoM
 
 Historical bug: a direct `street level → dev → space → globe pin → bird_eye` sequence skipped every other bird-eye entry point and never cleared the flag, leaving markers and the user-location arrow invisible until the user manually toggled to first-person and back. Fixed by moving the clear into `handleCameraChange`. See `camera-teleport.mdc` § "Centralized bird-eye autoMove clear".
 
+Historical bug (resize reconnect): a **resolution-changing** resize (e.g. responsive mode → fullscreen) triggers a WebRTC reconnect → `ui.ready` → Kit re-dispatches `scene.loaded`. Until fixed, the web handler sent `navigationStateSet { autoMove: true }` on **every** `scene.loaded`, re-arming `_auto_move_active` while the user stayed in bird-eye (no camera toggle, so `handleCameraChange` never ran). Projectables stopped and pins vanished permanently after `onResolutionReconnect` cleared overlay data. Partial fixes in Apr/Jun 2026 addressed camera toggles and stale viewport coords but not this re-arm path. **Fix**: `useStreamConnection.ts` sends entry `autoMove: true` only on the **first** `scene.loaded`; `AppStreamConnected` `onResolutionReconnect` clears overlay data and sends `autoMove: false` when `currentCamera === 'bird_eye'`. See `resolution-streaming.mdc` § "Bird-eye overlay sync on reconnect".
+
 **Config**: `source/data/interactions/engine.json` (map marker entries with `"style": "mapMarker"`)
-**Marker images**: `web-viewer-sample-main/src/features/cu/figma-export-icons/*.svg` — basenames referenced in `interactions/engine.json` `ui.icon`; globbed at build time in `InteractionBoxesOverlay.tsx`
+**Marker images**: `web-viewer-sample-main/src/icons/figma/*.svg` — basenames referenced in `interactions/engine.json` `ui.icon` (e.g. `Entrance.svg`, `Pin_scandinavium.svg`); bulk-loaded at build time via `kitMarkersRegistry.ts` and consumed in `InteractionBoxesOverlay.tsx`
 **Spawn points**: `source/data/scenes/sublayers/player_spawnpoints_layer.usda`
 **Frontend**: `InteractionBoxesOverlay.tsx` (mapMarker style renderer), `InteractionBoxesOverlay.css`
 
@@ -75,7 +77,7 @@ Key fields:
 - `"markerVariant": "findSeat"` — bird-eye cluster UX shared with Foyer / Find my seat: off-white bubble, peer fade when another marker sheet is open, lime highlight when this marker’s sheet is selected. `"markerVariant": "entrance"` uses the same cluster behavior plus entrance-specific root class for label rules.
 - `"title"` — English fallback string (also used if the i18n key is missing).
 - `"titleI18nKey"` (optional) — i18next key for the visible label (e.g. `interactions.map_marker_stadium_entrance.title`, or reuse `search.findSeat` for the arena pin). Translations live in `web-viewer-sample-main/src/i18n/locales/*.json`. If omitted, legacy `title_sv` / `title_fr` / … from Kit are still supported by `resolveLocalized`.
-- `"icon"` — basename of an SVG in `web-viewer-sample-main/src/features/cu/figma-export-icons/` (e.g. `Entrance.svg`, `arena.svg`, `Find seat.svg`, `Pin_scandinavium.svg`). Registered in `InteractionBoxesOverlay.tsx` via `import.meta.glob('.../figma-export-icons/*.svg')`.
+- `"icon"` — basename of an SVG in `web-viewer-sample-main/src/icons/figma/` (e.g. `Entrance.svg`, `arena.svg`, `Find seat.svg`, `Pin_scandinavium.svg`). Registered in `kitMarkersRegistry.ts` (`import.meta.glob('./figma/*.svg')`) and keyed by filename for `InteractionBoxesOverlay.tsx`.
 - `"spawnPoint"` — spawn point prim **leaf name** (e.g. `PlayerSpawnPoint_Foyer`) passed to `teleportToSpawnpoint` / bird-eye routing; Kit resolves nested paths such as `/World/Saga/PlayerSpawnPoint_Saga` when the spawn is not a direct child of `/World`.
 - `"routingPrimPath"` (optional) — full USD path used as the map-marker sheet / **Get directions** destination (`primPath` on the web). Use when `position` anchors the pin on one prim (e.g. avatar `/World/Saga`) but walking routes should end at another (e.g. `.../PlayerSpawnPoint_Saga`). If omitted, `primPath` defaults to the projectable `path` from Kit (same as the position prim).
 
@@ -86,7 +88,7 @@ Key fields:
 ## Adding a new map marker
 
 1. **Spawn point**: Add a new `def Xform` to `player_spawnpoints_layer.usda` with the desired position/rotation
-2. **Marker image**: Add an SVG under `features/cu/figma-export-icons/` — referenced by basename in `interactions/engine.json` `ui.icon`
+2. **Marker image**: Add an SVG under `web-viewer-sample-main/src/icons/figma/` — referenced by basename in `interactions/engine.json` `ui.icon` (do not rename without updating Kit config)
 3. **interactions/engine.json**: Add an entry following the format above, with matching `primName`, `icon`, and `spawnPoint`
 
 Most markers are **data-only**. Shared label typography for CU bird-eye pins (Entrance + Foyer + Find my seat) is in `InteractionBoxesOverlay.css` (classes `ibox-map-marker--entrance`, `ibox-map-marker--cu-poi-label`); `InteractionBoxesOverlay.tsx` assigns `cu-poi-label` by interaction id for foyer/arena.
@@ -180,14 +182,15 @@ If pins stay missing after reconnect settles, check the console for fresh `uiInt
 
 ## Marker image serving
 
-Map marker icons are **SVG files** next to other CU Figma exports. `InteractionBoxesOverlay.tsx` uses `import.meta.glob('../../../cu/figma-export-icons/*.svg', { eager: true, import: 'default' })` and keys the resulting URLs by **filename** so `interactions/engine.json` can use `"icon": "Entrance.svg"` etc. Vite bundles them at build time (not loaded from Kit at runtime).
+Map marker icons are **SVG files** in the shared Figma icon tree. `kitMarkersRegistry.ts` uses `import.meta.glob('./figma/*.svg', { eager: true, import: 'default' })` and keys the resulting URLs by **filename** so `interactions/engine.json` can use `"icon": "Entrance.svg"` etc. Vite bundles them at build time (not loaded from Kit at runtime). Bird-eye user-location arrow: `@icons/figma/location_arrow.svg`.
 
 ## Key files
 
 | File | Purpose |
 |------|---------|
 | `source/data/interactions/engine.json` | Map marker interaction point definitions |
-| `web-viewer-sample-main/src/features/cu/figma-export-icons/*.svg` | Map marker (and other CU) icons — basename in `interactions/engine.json` |
+| `web-viewer-sample-main/src/icons/figma/*.svg` | Map marker icons — basename in `interactions/engine.json`; loaded via `kitMarkersRegistry.ts` |
+| `web-viewer-sample-main/src/icons/kitMarkersRegistry.ts` | Basename → bundled URL map for bird-eye map markers |
 | `source/data/scenes/sublayers/player_spawnpoints_layer.usda` | Spawn point Xform prims |
 | `InteractionBoxesOverlay.tsx` + `.css` | mapMarker renderer; avatar pin clustering; pin motion fade; `resolveLocalized` + `titleI18nKey` / `subtitleI18nKey` / `bodyI18nKey` |
 | `birdEyeOverviewMotionStore.ts` | Bird-eye pin hide while map is moving (`IDLE_MS`, pulse / reset) |

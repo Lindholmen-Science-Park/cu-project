@@ -1,13 +1,19 @@
 ---
-description: CU venue map — static schematic overlay, restroom pins from Kit xforms, live player arrow, world XZ→SVG calibration in venueMapConfig.ts
+description: CU venue map — static schematic overlay, toilet + quiet pins, Find on map filter sheet, live player arrow, world XZ→SVG calibration
 status: stable
 ---
 
 # CU Venue Map
 
-Full-screen **2D schematic** (not bird-eye projection) opened from the CU controls menu. Shows `venue_map.svg` with **accessible / unisex toilet pins** from Kit restroom xforms and a **live player arrow** (`location_arrow.svg`) while the panel is open.
+Full-screen **2D schematic** (not bird-eye projection) opened from the CU controls menu. Shows `venue_map.svg` with **accessible / unisex toilet pins** and **quiet-zone pins** from Kit POI xforms, plus a **live player arrow** (`location_arrow.svg`) while the panel is open.
 
-Filter and floor footer pills are **placeholders only** (disabled, no logic).
+## Chrome
+
+| Control | Behaviour |
+|---------|-----------|
+| **GF** (under hamburger, 16px gap) | Floor stub — disabled, no multi-floor logic yet |
+| **Find on map** | Opens swipeable filter sheet |
+| **Sensory data** | Toggle — hides amenity pins, streams camera crowd-density heatmap on schematic + crowd density meter |
 
 ## Module layout
 
@@ -15,33 +21,52 @@ Filter and floor footer pills are **placeholders only** (disabled, no logic).
 
 | File | Role |
 |------|------|
-| `VenueMapPanel.tsx` / `.css` | Full-screen dialog, clickable pins + player overlays |
+| `VenueMapPanel.tsx` / `.css` | Full-screen dialog, pins, GF stub, footer actions |
+| `VenueMapFindOnMapPanel.tsx` / `.css` | Find on map sheet (toilets + quiet filters, clear, search dock) |
+| `venueMapFilter.ts` | Client-side pin visibility from filter state |
 | `VenueMapPoiSheet.tsx` | Inline bottom POI sheet (bookmark, directions, teleport, metadata rows) |
 | `venueMapPoiNavigation.ts` | Camera-mode branches → `NavigationContext` + Kit events |
+| `sensory/` | **Sensory overlay submodule** — see table below |
 | `venueMapConfig.ts` | **Single tuning surface** — `VENUE_MAP_CONFIG`, `venueMapTransformRevision()` for HMR |
 | `worldToVenueMap.ts` | World XZ → schematic fractions; `placeVenueMapMarkers()` / `placeVenueMapPlayer()` |
 | `playerMapHeading.ts` | Body+camera look direction → CSS arrow rotation |
-| `venueMapTypes.ts` | Markers, transform config, event payloads |
+| `venueMapTypes.ts` | Markers, filter state, transform config, event payloads |
 | `useVenueMapMarkers.ts` | Request markers on panel open |
 | `useVenueMapPlayerLocation.ts` | Poll `lastPlayerPose` while panel open |
 | `venueMapEventBus.ts` | In-process bus for `venueMapMarkersResult` |
 | `assets/venue_map.svg` | Figma schematic (viewBox 390×328) |
 
-**Kit:** `kit-app-template-main/source/extensions/younite.venue_map_extension/` — registered on **production base** `.kit` (`order = 1205`).
+**`sensory/` submodule** (import via `./sensory`):
+
+| File | Role |
+|------|------|
+| `index.ts` | Barrel exports for `VenueMapPanel` + `interactionHandlers` |
+| `types.ts` | `VenueMapDensityField`, `VenueMapSensoryState` (layered; multi-camera ready) |
+| `parseKitPayload.ts` | Kit `cameraDataVisualizationMapOverlay` → state (supports future `overlays[]`) |
+| `kitRequests.ts` | `cameraDataVisualizationRequest` start/stop for `map_overlay` |
+| `eventBus.ts` | In-process bus between handler and hook |
+| `useVenueMapSensoryOverlay.ts` | Toggle lifecycle + strict-mode retry |
+| `heatmapField.ts` | Blur, percentile stretch, teal ramp |
+| `drawOverlay.ts` | Pure canvas draw (no React) |
+| `VenueMapSensoryStack.tsx` | One canvas per layer |
+| `VenueMapSensoryOverlay.tsx` / `.css` | Single-layer canvas |
+| `VenueMapCrowdDensityMeter.tsx` / `.css` | Low → High legend |
+
+**Kit:** `kit-app-template-main/source/extensions/younite.venue_map_extension/` — registered on **production base** `.kit` (`order = 1205`). Sensory overlay data from `younite.camera_data_visualization_extension` (`map_overlay` mode, production base `order = 1200`).
 
 **Menu:** `CUControls.tsx` → `VenueMapPanel`; entry in `ControlsMenu.tsx`.
 
-**Icons:** toilet pins `@icons/venue_map_icons/`; player arrow `@icons/map-markers/location_arrow.svg` (39.2° artwork offset in `userLocationArrow.ts`).
+**Icons:** map pins and sensory assets `@icons/figma/venue_map_pin_*`, `venue_map_sensory_data`, `venue_map_density_person_*`; filter glyphs via `VenueMapIcons.tsx` → `FigmaIcons`; footer “Find on map” uses `LocationPinIcon`; player arrow `@icons/figma/location_arrow.svg`.
 
 ## Event flow
 
 ```
 VenueMapPanel open
   → useVenueMapMarkers: subscribe venueMapEventBus, send venueMapMarkersRequest
-  → Kit venue_map_extension: collect_restroom_venue_map_markers()
+  → Kit venue_map_extension: collect_venue_map_markers()
   → venueMapMarkersResult { markers[], originXz? }
   → interactionHandlers.ts dispatches to venueMapEventBus
-  → parse + placeVenueMapMarkers()
+  → parse + filterVenueMapMarkers() + placeVenueMapMarkers()
 
 Player (parallel):
   → useVenueMapPlayerLocation polls getLastPlayerPoseSnapshot() (~rAF)
@@ -53,9 +78,39 @@ Player (parallel):
 | `venueMapMarkersRequest` | Web → Kit | `{}` |
 | `venueMapMarkersResult` | Kit → Web | `markers[]`, `originXz?`, `error?` |
 
+**Sensory data (CU toggle):**
+
+```
+Sensory ON
+  → Web: cameraDataVisualizationRequest { action: "start", mode: "map_overlay", playback: "timeline" }
+  → Kit: full-timeline bin merge + crowd-density blurred display field (same as dev Crowd density "Show all")
+  → cameraDataVisualizationMapOverlay { bbox, hullXz, gridW/H, values[] } (v1 flat; future `overlays[]`)
+  → interactionHandlers → parseKitMapOverlayPayload → sensory eventBus → VenueMapSensoryStack
+Sensory OFF / panel close
+  → cameraDataVisualizationRequest { action: "stop", mode: "map_overlay" }
+```
+
+| Event | Direction | Payload |
+|-------|-----------|---------|
+| `cameraDataVisualizationRequest` | Web → Kit | `{ action, mode: "map_overlay", playback?: "timeline" }` |
+| `cameraDataVisualizationMapOverlay` | Kit → Web | `{ active, cameraId, bbox, hullXz, gridW, gridH, values }` |
+
 Subscribe **before** `sendMessage` in `useVenueMapMarkers` (race on fast Kit response).
 
-### Pin tap → POI sheet
+## Find on map
+
+Swipeable bottom sheet (`useSheetDismissSwipe`, 48px top inset). Categories:
+
+- **Toilets** — parent checkbox + expandable subtypes (`unisex` / `men` / `accessible` / `women` / `baby`); reuses RestroomWidget icons + `search.toiletFilter*` i18n. Selected row fill `#d8cfff`.
+- **Quiet areas** — flat checkbox only (no subtypes); hush icon trailing where toilets show chevron.
+
+**Filter semantics** (`venueMapFilter.ts`): no filters checked → show all loaded pins; otherwise union of selected categories / toilet subtypes.
+
+Search dock at sheet bottom mirrors CU search chrome (placeholder + mic); text is local-only for now (no amenity search results yet).
+
+**Escape:** Find sheet → POI sheet → close venue map.
+
+## Pin tap → POI sheet
 
 Pins are `<button>` elements (44×44 px touch target). Tap toggles selection and opens **`VenueMapPoiSheet`** inline (`z-index: 10055` above the schematic — not global `MapMarkerPoiSheet`, which sits behind this dialog).
 
@@ -75,20 +130,18 @@ Teleport
   → handlePoiTeleport (poiTeleport / poiTeleportFromBirdEye) → close venue map
 ```
 
-**Escape:** dismiss sheet first, then close the venue map panel.
-
 **Reuse:** `PoiSheetHeaderActions`, `PoiMetadataRows`, `resolvePoiLocalizedTitle`, `NavigationContext` handlers — same contracts as find-toilets / bird-eye restroom list.
 
 ## Kit marker collection
 
-`venue_map_service.collect_restroom_venue_map_markers()`:
+`venue_map_service.collect_venue_map_markers()`:
 
 1. **Origin** — seat-bbox centre XZ via `get_seat_positions_bbox_center_xz()` (fallback in config: `VENUE_MAP_DEFAULT_ORIGIN_XZ`).
-2. **Markers** — `discover_pois("restroom_", restroom_data.json)`; include only `is_accessible` or `is_unisex` rows.
-3. **Position** — `resolve_position(stage, prim_path, use_ground=False)` → `worldX` / `worldZ`.
-4. **Payload** — each marker includes `poiType: "restroom"` (for web sheet info rows; future amenity types extend collection).
+2. **Restrooms** — `discover_pois("restroom_", restroom_data.json)`; include only `is_accessible` or `is_unisex` → `pinType` accessible/unisex, `poiType: "restroom"`.
+3. **Quiet zones** — `discover_pois("quiet_zone_", quiet_zone_data.json)` → `pinType: "quiet"`, `poiType: "quiet_zone"` (same POI data as search “Find quiet”).
+4. **Position** — `resolve_position(stage, prim_path, use_ground=False)` → `worldX` / `worldZ`.
 
-Reuses navmesh route POI helpers; does **not** duplicate restroom discovery.
+Reuses navmesh route POI helpers; does **not** duplicate discovery.
 
 ## Coordinate transform
 
@@ -114,7 +167,7 @@ Pins and player share the **same** transform. Heading maps world forward through
 
 ### Pin anchor
 
-Toilet SVG tip (not centre) — CSS `translate(-50%, calc(-100% * 49/57))` using `VENUE_MAP_PIN_TIP_Y_FRAC`.
+Pin SVG tip (not centre) — CSS `translate(-50%, calc(-100% * 49 / 57))` (57px-tall venue_map_* pins).
 
 Player arrow is **centre**-anchored.
 
@@ -126,22 +179,23 @@ Player arrow is **centre**-anchored.
 
 ## WCAG
 
-Dialog: `role="dialog"`, `aria-modal`, layered **Escape** (sheet then panel), `useModalAccessibility` (disabled while sheet open), pin `aria-label` + `aria-pressed` when selected, `focus-visible` on pins, `aria-live` for marker load status. Player arrow: wrapper `role="img"` + `aria-label` (decorative child `alt=""`). Footer placeholders `aria-disabled` with **`aria-label`** (filter/floor + coming-soon copy in i18n — not `title`-only). POI sheet: backdrop dismiss button — see `VenueMapPoiSheet.tsx`.
+Dialog: `role="dialog"`, `aria-modal`, layered **Escape**, `useModalAccessibility` (disabled while Find/POI overlay open), pin `aria-label` + `aria-pressed`, `focus-visible`, `aria-live` for marker load status. Player arrow: wrapper `role="img"` + `aria-label`. GF floor stub: `disabled` + coming-soon **`aria-label`**. Sensory toggle: `aria-pressed`. Find sheet: backdrop dismiss, swipe/X close, 44px targets. POI sheet: backdrop dismiss — see `VenueMapPoiSheet.tsx`.
 
 ## i18n
 
-`controls.venueMap*` and `venueMap.*` in `en/sv/fr/es.json`.
+`controls.venueMap*` and `venueMap.*` in `en/sv/fr/es.json`. Toilet subtype labels reuse `search.toiletFilter*`.
 
 ## Deferred
 
-- Filter by amenity type
-- Multi-floor selector
-- Non-restroom amenities on schematic (marker contract already carries `poiType` + `PoiMetadataRows` per type)
+- Multi-floor GF selector
+- Find-on-map search results (dock is UI-only today)
+- Expanding restroom collection beyond accessible/unisex
+- Additional amenity categories (food, stairs, etc.)
 
 ## Related topics
 
 - `map-markers.mdc` — bird-eye markers (different projection)
-- `poi-data-pipeline.mdc` — `restroom_data.json`
+- `poi-data-pipeline.mdc` — `restroom_data.json`, `quiet_zone_data.json`
 - `poi-coins.mdc` — `PoiMetadataRows` shared with `PoiInfoCard`
 - `bookmarks.mdc` — same `playerPose` / `lastPlayerPose` source
 - `wcag-accessibility.mdc` — CU overlay patterns

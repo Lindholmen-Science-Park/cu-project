@@ -27,15 +27,6 @@
     touch-action: none;
 }
 
-.seat-panel-default__close {
-    background: none;
-    border: none;
-    color: #b3b3b3;
-    cursor: pointer;
-    font-size: 18px;
-    padding: 0 4px;
-}
-
 .seat-panel-default__body {
     padding: 12px;
 }

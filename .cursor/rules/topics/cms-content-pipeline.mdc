@@ -96,7 +96,7 @@ Optional `contentPackId` in a JSON file is legacy validation only; omit it when 
 | **`content/manifests/manifest-row.examples.json`** | Human copy-paste templates aligned with `horseshow.json` |
 | **`interactions/kind_defaults.json`** | Engine-owned icons, `mediaType`, default trigger (not per CMS row) |
 
-**Add a new item:** copy an example → set `id`, `placement`, `presentation.strings`, `media` → append to pack `data[]`. **Copy transform JSON** → paste as row `placement` (`crs`, `coordinates`, `axisOrder`, `rotationEulerDeg`).
+**Add a new item:** copy an example → set `id`, `placement`, `presentation.strings`, `media` → append to pack `data[]`. **Copy transform JSON** (USD Edit → Markers) → paste into row `placement`: default copy is **`mode: "transform"`** with `position`, `rotationEulerDeg`, `offset`; optional top-level **`geo`** block for CRS rows (`crs`, `coordinates`, `axisOrder`) — see `usd-editing.mdc` § Copy transform JSON.
 
 ---
 
@@ -181,9 +181,9 @@ The CMS service returns a **`data` array** for the requested theme. **v1 CMS sco
 
 | `kind` | `mediaType` | Default icon / asset |
 |--------|-------------|----------------------|
-| `spatialSound` | `spatialSound` | headphones / `headphones_avatar.svg` |
-| `video360` | `video360` | vr / `vr_avatar.svg` |
-| `videobook` | `videobook` | ipad defaults |
+| `spatialSound` | `spatialSound` | `headphones.svg` / `HeadphonesIcon` (proximity pill); legacy `headphones_avatar.svg` aliases in `iconBubbleAvatars.ts` |
+| `video360` | `video360` | `vr_avatar.svg` (world icon) / `Video360Icon` (proximity pill) |
+| `videobook` | `videobook` | `group_163_avatar.svg` (world icon) / `VideoBookIcon` (proximity pill) |
 | `coin` | — | Stays `engine.json` `coin_pois` + `coins_loader` |
 
 Normalizer: `placement + media + presentation + kind_defaults[kind] → interactionPoint` → existing expand helpers.

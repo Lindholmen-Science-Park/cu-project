@@ -1,8 +1,12 @@
-import React, { createContext, useContext, useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { useNavigation } from './NavigationContext';
 import { useStream } from './StreamContext';
 import { useEnvironment } from './EnvironmentContext';
 import { sendMessage } from '../messaging';
+import {
+    getDirectionsLoadingSnapshot,
+    subscribeDirectionsLoading,
+} from '../components/loading/directionsLoaderVisibility';
 import type { SettingsBundleV1, SettingsBundleWorldV1 } from '../../../services/settingsBundle';
 import {
     getShareIdFromUrl,
@@ -12,7 +16,13 @@ import {
     snapshotBookmarkIds,
 } from '../../../services/settingsBundle';
 import { useCuUiPrefs } from './CuUiPrefsContext';
+import { useControl } from './ControlContext';
 import { readUserPrefs } from '../../../services/userPrefs/userPrefsStorage';
+import { closeCuControlsMenu } from '../../cu/controls/cuControlsEvents';
+import { NAV_TOUR_MEET_SPAWN } from '../../cu/overlays/onboarding/navTour/navTourConstants';
+import { scheduleFaceTowardSaga } from '../../cu/overlays/onboarding/navTour/navTourUtils';
+import i18n from '../../../i18n';
+import { beginViewTransition, subscribeViewTransitionKitReady } from '../viewTransition';
 
 function resolveInitialOnboarding(isViewer: boolean): { showPhase1: boolean; showPhase2: boolean } {
     if (isViewer) return { showPhase1: false, showPhase2: false };
@@ -39,6 +49,11 @@ export interface AppUIContextType {
     onboardingVisible: boolean;
     /** Phase 2: navy CTAs + Saga bubble while user stands at spawn. */
     sagaWelcomeOnboardingVisible: boolean;
+    /**
+     * False while onboarding re-home runs (bird-eye → first-person LOD switch
+     * + spawn teleport). Onboarding overlays stay hidden until this is true.
+     */
+    onboardingSpawnReady: boolean;
     handleOnboardingLanguageDone: () => void;
     dismissSagaWelcomeOnboarding: () => void;
     /** Non-null while the import-settings prompt is shown. */
@@ -80,6 +95,11 @@ export interface AppUIContextType {
     streamNavOverlayActive: boolean;
     seatRouteCuPortalEl: HTMLElement | null;
     closeSeatPanel: () => void;
+    /**
+     * Teleport commit: close Find my seat / toilet / quiet / map-marker sheets
+     * and the ControlsMenu search chrome. Sheet X still returns to search.
+     */
+    dismissSearchFlowForTeleport: () => void;
     dismissArrivalCelebration: () => void;
     // POI arrival (restroom/quiet zone) — top bar without celebration image
     poiArrivalVisible: boolean;
@@ -102,18 +122,28 @@ export function AppUIProvider({ isViewer, children }: {
     const stream = useStream();
     const env = useEnvironment();
     const cuUiPrefs = useCuUiPrefs();
+    const ctrl = useControl();
+    const uiInteractionBoxesRef = useRef(ctrl.uiInteractionBoxes);
+    uiInteractionBoxesRef.current = ctrl.uiInteractionBoxes;
 
     const initialOnboarding = resolveInitialOnboarding(isViewer);
     const [onboardingVisible, setOnboardingVisible] = useState(initialOnboarding.showPhase1);
     const [sagaWelcomeOnboardingVisible, setSagaWelcomeOnboardingVisible] = useState(
         initialOnboarding.showPhase2,
     );
+    const [onboardingSpawnReady, setOnboardingSpawnReady] = useState(() => {
+        if (isViewer) return true;
+        return readUserPrefs().onboardingCompleted;
+    });
     const [settingsImportBundle, setSettingsImportBundle] = useState<SettingsBundleV1 | null>(null);
     const [settingsImportResolving, setSettingsImportResolving] = useState(false);
     const [pendingWorldAfterImport, setPendingWorldAfterImport] = useState<SettingsBundleWorldV1 | null>(null);
     const settingsImportConsumedRef = useRef(false);
     /** Bookmark ids saved before a share link import dialog (decline removes link-only ids). */
     const bookmarkIdsBeforeImportRef = useRef<Set<string> | null>(null);
+    /** Once per page load — re-home player when onboarding reruns after localStorage reset + refresh. */
+    const onboardingSpawnTeleportDoneRef = useRef(false);
+    const onboardingKitReadyUnsubRef = useRef<(() => void) | null>(null);
     useEffect(() => {
         if (isViewer || settingsImportConsumedRef.current) return;
         if (typeof window === 'undefined') return;
@@ -217,6 +247,80 @@ export function AppUIProvider({ isViewer, children }: {
         return () => window.clearTimeout(retry);
     }, [sagaWelcomeOnboardingVisible]);
 
+    useEffect(() => {
+        if (isViewer || onboardingSpawnTeleportDoneRef.current) return;
+        if (settingsImportBundle || settingsImportResolving) return;
+        if (!stream.streamReady || stream.sceneLoading) return;
+        // Wait for scene.loaded so Kit viewType (and web camera) are settled before
+        // choosing the bird-eye LOD transition vs a direct first-person teleport.
+        if (stream.loadingPhase.phase !== 'ready') return;
+
+        const prefs = readUserPrefs();
+        if (prefs.onboardingCompleted) {
+            setOnboardingSpawnReady(true);
+            return;
+        }
+
+        onboardingSpawnTeleportDoneRef.current = true;
+
+        const refreshProximity = () => {
+            try { sendMessage('npcProximityRefreshRequest', {}); } catch {}
+            window.setTimeout(() => {
+                try { sendMessage('npcProximityRefreshRequest', {}); } catch {}
+            }, 500);
+        };
+
+        const finishOnboardingSpawn = () => {
+            scheduleFaceTowardSaga(() => uiInteractionBoxesRef.current);
+            setOnboardingSpawnReady(true);
+        };
+
+        const teleportToOnboardingSpawn = () => {
+            try {
+                sendMessage('teleportToSpawnpoint', {
+                    spawnpointName: NAV_TOUR_MEET_SPAWN,
+                    viewType: 'firstPerson',
+                });
+            } catch {
+                /* ignore */
+            }
+            refreshProximity();
+        };
+
+        const fromBirdEye = env.currentCamera === 'bird_eye';
+
+        if (fromBirdEye) {
+            onboardingKitReadyUnsubRef.current?.();
+            onboardingKitReadyUnsubRef.current = subscribeViewTransitionKitReady(() => {
+                onboardingKitReadyUnsubRef.current?.();
+                onboardingKitReadyUnsubRef.current = null;
+                finishOnboardingSpawn();
+            });
+
+            beginViewTransition({
+                target: 'firstPerson',
+                message: i18n.t('streaming.switchingFirstPerson'),
+                onFadeOutComplete: teleportToOnboardingSpawn,
+            });
+            return;
+        }
+
+        teleportToOnboardingSpawn();
+        finishOnboardingSpawn();
+    }, [
+        isViewer,
+        settingsImportBundle,
+        settingsImportResolving,
+        stream.streamReady,
+        stream.sceneLoading,
+        stream.loadingPhase.phase,
+    ]);
+
+    useEffect(() => () => {
+        onboardingKitReadyUnsubRef.current?.();
+        onboardingKitReadyUnsubRef.current = null;
+    }, []);
+
     const [invertTouchLook, setInvertTouchLook] = useState(true);
     const handleInvertTouchLookToggle = useCallback(() => setInvertTouchLook(prev => !prev), []);
 
@@ -290,12 +394,19 @@ export function AppUIProvider({ isViewer, children }: {
      * stays open while route is calculating, then collapses to overlay
      * once the route is drawable" behaviour without any static waits.
      */
+    const directionsLoaderVisible = useSyncExternalStore(
+        subscribeDirectionsLoading,
+        () => getDirectionsLoadingSnapshot().visible,
+        () => getDirectionsLoadingSnapshot().visible,
+    );
+
     const seatStreamOverlayActive =
         !isViewer &&
         stream.streamReady &&
         !!nav.activeSeatRouteId &&
         !nav.activeSeatRouteId.includes(':') &&
-        nav.routeReadyByRouteId['seat_nav'] === true;
+        nav.routeReadyByRouteId['seat_nav'] === true &&
+        !directionsLoaderVisible;
 
     /** Active route to POI — stream play/stop overlay (hidden during map-marker route preview before Start navigation, and while Kit is still calculating). */
     const restroomStreamOverlayActive =
@@ -303,14 +414,16 @@ export function AppUIProvider({ isViewer, children }: {
         stream.streamReady &&
         !!nav.activePoiRouteId &&
         !(nav.mapMarkerDirectionsPreview != null && !nav.movingToPoiId) &&
-        nav.routeReadyByRouteId['poi_nav'] === true;
+        nav.routeReadyByRouteId['poi_nav'] === true &&
+        !directionsLoaderVisible;
 
     const quietStreamOverlayActive =
         !isViewer &&
         stream.streamReady &&
         nav.quietZoneWidgetOpen &&
         !!nav.activeQuietZoneRouteId &&
-        nav.routeReadyByRouteId['quiet_zone_nav'] === true;
+        nav.routeReadyByRouteId['quiet_zone_nav'] === true &&
+        !directionsLoaderVisible;
 
     const streamNavOverlayActive = seatStreamOverlayActive || restroomStreamOverlayActive || quietStreamOverlayActive;
 
@@ -327,6 +440,25 @@ export function AppUIProvider({ isViewer, children }: {
         setSeatPanelDraft({ section: '', row: '', seat: '' });
         nav.clearBirdEyeMapMarkerFocus();
     }, [nav.setSeatWidgetOpen, nav.clearBirdEyeMapMarkerFocus]);
+
+    /** Teleport: tear down search children + ControlsMenu so search does not reopen. */
+    const dismissSearchFlowForTeleport = useCallback(() => {
+        // Close menu first so ControlsMenu unmounts and cannot restore search on child close.
+        closeCuControlsMenu();
+        closeSeatPanel();
+        if (nav.restroomWidgetOpen) nav.handleRestroomWidgetClose();
+        if (nav.quietZoneWidgetOpen) nav.handleQuietZoneWidgetClose();
+        nav.closeMapMarkerSheet();
+        nav.clearMapMarkerDirectionsPreview();
+    }, [
+        closeSeatPanel,
+        nav.restroomWidgetOpen,
+        nav.handleRestroomWidgetClose,
+        nav.quietZoneWidgetOpen,
+        nav.handleQuietZoneWidgetClose,
+        nav.closeMapMarkerSheet,
+        nav.clearMapMarkerDirectionsPreview,
+    ]);
 
     const dismissArrivalCelebration = useCallback(() => {
         setSeatArrivalCelebrationVisible(false);
@@ -422,6 +554,7 @@ export function AppUIProvider({ isViewer, children }: {
         isViewer,
         onboardingVisible,
         sagaWelcomeOnboardingVisible,
+        onboardingSpawnReady,
         handleOnboardingLanguageDone,
         dismissSagaWelcomeOnboarding,
         settingsImportBundle,
@@ -443,7 +576,7 @@ export function AppUIProvider({ isViewer, children }: {
         seatPanelDraft, setSeatPanelDraft,
         seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
-        closeSeatPanel, dismissArrivalCelebration,
+        closeSeatPanel, dismissSearchFlowForTeleport, dismissArrivalCelebration,
         poiArrivalVisible, setPoiArrivalVisible, poiArrivalVisibleRef, poiArrivalTimerRef,
         poiArrivalLabel, setPoiArrivalLabel, dismissPoiArrival,
         handleSearchChipNavigate,
@@ -451,6 +584,7 @@ export function AppUIProvider({ isViewer, children }: {
         isViewer,
         onboardingVisible,
         sagaWelcomeOnboardingVisible,
+        onboardingSpawnReady,
         handleOnboardingLanguageDone,
         dismissSagaWelcomeOnboarding,
         settingsImportBundle,
@@ -467,7 +601,7 @@ export function AppUIProvider({ isViewer, children }: {
         seatForceExpandSignal, seatPanelStickyOpen, seatPanelDraft,
         seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
-        closeSeatPanel, dismissArrivalCelebration,
+        closeSeatPanel, dismissSearchFlowForTeleport, dismissArrivalCelebration,
         poiArrivalVisible, poiArrivalLabel, dismissPoiArrival,
         handleSearchChipNavigate,
     ]);

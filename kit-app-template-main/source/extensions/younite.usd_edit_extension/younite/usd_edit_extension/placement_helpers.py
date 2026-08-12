@@ -359,8 +359,9 @@ def build_placement_clipboard_json(
             )
 
         essential_note = (
-            "CMS placement: crs + coordinates + axisOrder (+ rotationEulerDeg). "
-            "Paste as manifest row ``placement``. OV coords only in full diagnostic."
+            "CMS manifest placement: default copy = mode transform + position (OV) + "
+            "rotationEulerDeg + offset; optional geo sibling for CRS rows. "
+            "Full diagnostic adds matrix/quaternion verification."
             + essential_note_suffix
         )
         if max_abs_delta > 0.5:
@@ -418,27 +419,29 @@ def build_placement_clipboard_json(
             body = nested
             clip_kind = "full"
         else:
+            # Default clipboard: OV transform placement (manifest mode: transform) plus
+            # optional geo sibling for CRS-based manifest rows.
+            body = dict(cms_placement)
+            clip_kind = "transform"
             try:
                 from younite.usd_viewer_stage_core_extension.services.core_services.crs_coordinate_service import (
                     world_xyz_to_geo_clipboard,
                 )
 
                 geo_resolved = world_xyz_to_geo_clipboard(tx, ty, tz)
+                if geo_resolved.get("wgs84"):
+                    geo_block = geo_resolved.get("sweref5845") or geo_resolved.get("wgs84")
+                    geo_placement = build_cms_geo_placement(geo_block, rotation_euler)
+                    if geo_placement.get("crs"):
+                        body["geo"] = {
+                            k: geo_placement[k]
+                            for k in ("crs", "coordinates", "axisOrder")
+                            if k in geo_placement
+                        }
             except Exception as exc:
-                return {"error": f"Geo resolution failed: {exc}"}
-            if not geo_resolved.get("wgs84"):
-                notes = "; ".join(geo_resolved.get("notes") or [])
-                return {
-                    "error": (
-                        "Could not resolve WGS84 — load scene with CesiumGeoreference."
-                        + (f" ({notes})" if notes else "")
-                    ),
-                }
-            geo_block = geo_resolved.get("sweref5845") or geo_resolved.get("wgs84")
-            body = build_cms_geo_placement(geo_block, rotation_euler)
-            if not body.get("crs"):
-                return {"error": f"Could not build CRS placement from {geo_error_context}."}
-            clip_kind = "geo"
+                print(
+                    f"[usd_edit] geo resolution skipped for clipboard ({geo_error_context}): {exc}"
+                )
 
         return {
             "clipboardJson": json.dumps(body, indent=2),

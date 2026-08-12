@@ -486,17 +486,18 @@ class NavigationOrchestratorService:
 
             world_yaw = math.degrees(math.atan2(-dx, -dz))
 
-            parent_yaw = 0.0
-            p_xf = UsdGeom.Xformable(player_prim)
-            rot_op = p_xf.GetRotateXYZOp()
-            if rot_op and rot_op.Get():
-                parent_yaw = float(rot_op.Get()[1])
+            # Body yaw from composed world forward (+Z), not raw rotate-op
+            # components — stale session-layer ops after bird-eye → spawn
+            # teleport made parent_yaw wrong and camera faced away from target.
+            fwd = m.TransformDir(Gf.Vec3d(0.0, 0.0, 1.0))
+            fx, fz = float(fwd[0]), float(fwd[2])
+            if (fx * fx + fz * fz) >= 1e-12:
+                parent_yaw = math.degrees(math.atan2(fx, fz))
             else:
-                rot_op = p_xf.GetRotateYXZOp()
-                if rot_op and rot_op.Get():
-                    parent_yaw = float(rot_op.Get()[0])
+                parent_yaw = 0.0
 
             target_yaw = world_yaw - parent_yaw
+
             self._start_face_turn(target_yaw, profile="stadium")
         except Exception:
             pass

@@ -8,7 +8,7 @@ import { useNavTour } from '../../../cu/overlays/onboarding/navTour/NavTourConte
 import type { MapMarkerSheetData } from '../../hooks/navigationHandlers/useMapMarkerPoiNavigation';
 import interactivePointerSvg from '@icons/interaction/interactive-pointer.svg';
 import { imageAvatarSagaSvg } from '@icons/npcPortraitIcons';
-import userLocationSvg from '@icons/map-markers/location_arrow.svg';
+import userLocationSvg from '@icons/figma/location_arrow.svg';
 import {
   AVATAR_PIN_CLUSTER_FOCUS_ZOOM_LEVEL,
   clusterAvatarMapPins,
@@ -29,6 +29,7 @@ import { computeVideoContentRect, kitViewportMatchesStreamPixels, type ContentRe
 import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
 import {
   getBirdEyeOverviewMotionSnapshot,
+  isBirdEyeOverviewKitMotionPulseSuppressed,
   pulseBirdEyeOverviewMotion,
   resetBirdEyeOverviewMotion,
   subscribeBirdEyeOverviewMotion,
@@ -75,7 +76,7 @@ export type UiInteractionBoxesUpdate = {
   }>;
 };
 
-/* Bird-eye map marker icons: see `icons/map-markers` + `icons/kitMarkersRegistry.ts`. */
+/* Bird-eye map marker icons: see `icons/figma/` + `icons/kitMarkersRegistry.ts`. */
 const markerImages = kitMarkerIconUrlByBasename;
 
 type CardData = {
@@ -258,7 +259,7 @@ function buildStyleRenderers(
                 c.onSpeak?.();
               }}
             >
-              <TtsSpeakerIcon className="ibox-speech-bottom-speaker-icon" />
+              <TtsSpeakerIcon className="ibox-speech-bottom-speaker-icon" playing={c.ttsPlaying === true} />
             </button>
             {c.ttsStatusText ? (
               <p
@@ -346,6 +347,8 @@ function isFindMySeatMapPin(
     icon.endsWith('find_my_seat.png') ||
     icon === 'find seat.svg' ||
     icon.endsWith('find seat.svg') ||
+    icon === 'find_seat.svg' ||
+    icon.endsWith('find_seat.svg') ||
     icon === 'arena.png' ||
     icon === 'arena' ||
     icon.endsWith('/arena.png') ||
@@ -424,7 +427,20 @@ function MapMarkerPin({
             decorative (alt=""). This avoids duplicate "<title> <title>"
             announcements in screen readers (WCAG 1.1.1).
           */}
-          {iconSrc ? <img className="ibox-map-marker-icon" src={iconSrc} alt="" /> : null}
+          {iconSrc ? (
+            findSeat ? (
+              <span
+                className="ibox-map-marker-icon ibox-map-marker-icon--masked"
+                style={{
+                  WebkitMaskImage: `url(${iconSrc})`,
+                  maskImage: `url(${iconSrc})`,
+                }}
+                aria-hidden
+              />
+            ) : (
+              <img className="ibox-map-marker-icon" src={iconSrc} alt="" />
+            )
+          ) : null}
           <span className="ibox-map-marker-label">{c.title}</span>
         </>
       )}
@@ -534,20 +550,29 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   isBirdEyeRef.current = env.currentCamera === 'bird_eye';
   const [contentRect, setContentRect] = useState<ContentRect | null>(null);
   const [streamPixelSize, setStreamPixelSize] = useState<{ width: number; height: number } | null>(null);
+  /** Keep last decoded stream size so a brief videoWidth=0 during layout resize does not hide pins. */
+  const lastStreamPixelSizeRef = useRef<{ width: number; height: number } | null>(null);
   const ttsControllerRef = useRef<SpeechController | null>(null);
   const [ttsPlayingCardKey, setTtsPlayingCardKey] = useState<string | null>(null);
   const [ttsStatusCardKey, setTtsStatusCardKey] = useState<string | null>(null);
   const [ttsPlaybackStatus, setTtsPlaybackStatus] = useState<TtsPlaybackStatus | null>(null);
   const [ttsErrorKey, setTtsErrorKey] = useState<TtsErrorI18nKey | null>(null);
 
-  const birdEyeOverviewMotionActive = useSyncExternalStore(
+  const birdEyeOverviewMotion = useSyncExternalStore(
     subscribeBirdEyeOverviewMotion,
     getBirdEyeOverviewMotionSnapshot,
   );
+  const birdEyeOverviewMotionActive = birdEyeOverviewMotion.pinsHidden;
+  const framingBaselineEpoch = birdEyeOverviewMotion.framingBaselineEpoch;
+
+  if (streamPixelSize?.width && streamPixelSize?.height) {
+    lastStreamPixelSizeRef.current = streamPixelSize;
+  }
+  const streamPixelsForMatch = streamPixelSize ?? lastStreamPixelSizeRef.current;
 
   const kitViewportMatchesStream = useMemo(
-    () => kitViewportMatchesStreamPixels(update?.viewport, streamPixelSize),
-    [update?.viewport, streamPixelSize],
+    () => kitViewportMatchesStreamPixels(update?.viewport, streamPixelsForMatch),
+    [update?.viewport, streamPixelsForMatch],
   );
 
   const birdEyeOverviewPinsFaded =
@@ -555,6 +580,13 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     && !directionsPreviewActive
     && birdEyeOverviewMotionActive
     && kitViewportMatchesStream;
+
+  // After cinematic tilt reveal, drop prior Kit screens so settle noise cannot
+  // compare against mid-tilt positions and pulse a second hide.
+  useEffect(() => {
+    if (framingBaselineEpoch === 0) return;
+    prevKitPinScreensRef.current.clear();
+  }, [framingBaselineEpoch]);
 
   // WASD / programmatic pan: Kit screen coords still move even when web gestures are idle.
   useEffect(() => {
@@ -604,7 +636,9 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
       }
       prevKitPinScreensRef.current.set(it.id, { x: sx, y: sy });
     }
-    if (maxDelta >= 1) {
+    // Framing tilt owns a dedicated hide window — ignore Kit deltas so the
+    // post-tilt reveal is not immediately re-hidden. Gesture pulses still apply.
+    if (maxDelta >= 1 && !isBirdEyeOverviewKitMotionPulseSuppressed()) {
       pulseBirdEyeOverviewMotion();
     }
   }, [
@@ -641,6 +675,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     if (!stream.streamReady) {
       prevKitPinScreensRef.current.clear();
       prevKitViewportRef.current = null;
+      lastStreamPixelSizeRef.current = null;
       resetBirdEyeOverviewMotion();
     }
   }, [stream.streamReady]);

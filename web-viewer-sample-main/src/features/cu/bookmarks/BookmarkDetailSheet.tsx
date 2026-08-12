@@ -1,8 +1,7 @@
 import React, { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import bookmarkEditUrl from '@icons/bookmarks/bookmark_edit.svg';
-import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
-import pinScandinaviumUrl from '@icons/map-markers/Pin_scandinavium.svg';
+import { BookmarkEditIcon, BookmarkLocationPinIcon } from './BookmarkIcons';
+import { GetDirectionsButtonIcon } from '../../streaming/widgets/NavigationIcons';
 import PoiSheetHeaderActions from './PoiSheetHeaderActions';
 import { useControl, useEnvironment, useNavigation } from '../../streaming/contexts';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
@@ -14,6 +13,7 @@ import {
     runBookmarkTeleport,
 } from './bookmarkNavigation';
 import '../../streaming/widgets/RestroomWidget.css';
+import '../controls/PanelCloseButton.css';
 import './BookmarkDetailSheet.css';
 
 interface BookmarkDetailSheetProps {
@@ -84,19 +84,19 @@ const BookmarkDetailSheet: React.FC<BookmarkDetailSheetProps> = ({
                             {bookmark.name}
                         </h2>
                         <div className="bkm-detail-sheet__location">
-                            <img src={pinScandinaviumUrl} alt="" width={16} height={16} />
+                            <BookmarkLocationPinIcon width={16} height={16} aria-hidden />
                             <span>{locationName}</span>
                         </div>
                     </div>
                     <div className="bkm-detail-sheet__head-actions">
                         <button
                             type="button"
-                            className="bkm-detail-sheet__icon-btn"
+                            className="cu-round-icon-btn"
                             onClick={onEdit}
                             aria-label={t('bookmarks.detailEditAria')}
                             title={t('bookmarks.detailEditAria')}
                         >
-                            <img src={bookmarkEditUrl} alt="" width={22} height={22} />
+                            <BookmarkEditIcon className="cu-round-icon-btn__icon" aria-hidden />
                         </button>
                         <PoiSheetHeaderActions
                             showBookmark={false}
@@ -108,23 +108,17 @@ const BookmarkDetailSheet: React.FC<BookmarkDetailSheetProps> = ({
                 <div className="cu-restroom-widget__sheet-actions">
                     <button
                         type="button"
-                        className="cu-restroom-widget__btn cu-restroom-widget__btn--go"
+                        className="cu-primary-pill-btn cu-restroom-widget__btn cu-restroom-widget__btn--go"
                         disabled={!canNavigate}
                         onClick={handleGetDirections}
                     >
-                        <img
-                            src={sheetSignpostUrl}
-                            alt=""
-                            className="cu-restroom-widget__btn-lead-icon"
-                            width={20}
-                            height={20}
-                        />
+                        <GetDirectionsButtonIcon aria-hidden />
                         {t('bookmarks.getDirections')}
                     </button>
                     {canNavigate ? (
                         <button
                             type="button"
-                            className="cu-restroom-widget__btn cu-restroom-widget__btn--tele"
+                            className="cu-outlined-pill-btn cu-restroom-widget__btn cu-restroom-widget__btn--tele"
                             onClick={handleTeleport}
                         >
                             {t('bookmarks.teleportThere')}

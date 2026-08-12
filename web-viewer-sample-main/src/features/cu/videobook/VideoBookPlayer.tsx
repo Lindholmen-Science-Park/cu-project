@@ -13,6 +13,7 @@ import {
     MediaCaptionsButton,
     MediaPlayPauseButton,
 } from '../../cu/controls/MediaPlayerControls';
+import { SkipIcon } from '@icons/FigmaIcons';
 import '../CUControls.css';
 import './VideoBookOverlay.css';
 import './VideoBookPlayer.css';
@@ -711,7 +712,6 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
             <div className={`vbp-controls ${chromeVisible ? 'vbp-visible' : ''}`} onClick={(e) => e.stopPropagation()}>
                 {/* Seek bar */}
                 <div className="vbp-seek-row">
-                    <div className="vbp-seek-dot-left" aria-hidden />
                     <div
                         className="vbp-seek-bar"
                         ref={seekBarRef}
@@ -768,10 +768,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                         aria-label={t('videobook.previousChapter')}
                         title={t('videobook.previousChapter')}
                     >
-                        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden>
-                            <path d="M19 20L9 12l10-8v16z" fill="currentColor" />
-                            <rect x="5" y="5" width="2.5" height="14" rx="1" fill="currentColor" />
-                        </svg>
+                        <SkipIcon className="vbp-skip-icon vbp-skip-icon--prev" width={26} height={26} fit="contain" aria-hidden />
                     </button>
 
                     <MediaPlayPauseButton
@@ -788,10 +785,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                         aria-label={t('videobook.nextChapter')}
                         title={t('videobook.nextChapter')}
                     >
-                        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden>
-                            <path d="M5 4l10 8-10 8V4z" fill="currentColor" />
-                            <rect x="16.5" y="5" width="2.5" height="14" rx="1" fill="currentColor" />
-                        </svg>
+                        <SkipIcon className="vbp-skip-icon" width={26} height={26} fit="contain" aria-hidden />
                     </button>
 
                     <MediaCaptionsButton

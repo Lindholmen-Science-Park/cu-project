@@ -69,6 +69,7 @@ class MessagingCoreExtension(omni.ext.IExt):
             "cameraDataVisualizationHeatmapTimeline",
             "cameraDataVisualizationDensityCloudStatus",
             "cameraDataVisualizationTrackerStatus",
+            "cameraDataVisualizationMapOverlay",
             # Camera data calc (navmesh integration)
             "cameraDataCalcStatus",
             # Crowd toggle status (drives traffic + seated crowd visibility)
@@ -77,8 +78,6 @@ class MessagingCoreExtension(omni.ext.IExt):
             "seatedCrowdLayoutChanged",
             # Light culling toggle
             "lightCullingToggleStatus",
-            # Tile management toggle
-            "tileCullingToggleStatus",
             # Unified interaction points
             "interactionPointsSync",
             "interactionPointTriggered",
@@ -102,9 +101,9 @@ class MessagingCoreExtension(omni.ext.IExt):
             "stadiumLodResponse",
             # World state sync (full snapshot on connect + incremental on change)
             "worldStateSync",
-            # Ambient zone beds + LOS audibility (ambient_zone_extension).
-            "ambientZonesStatus",
-            "ambientZoneAudibility",
+            # Environmental sound beds + LOS audibility (environmental_sounds_extension).
+            "environmentalSoundsStatus",
+            "environmentalSoundAudibility",
             # Legacy point emitters (sound_emitter_extension).
             "soundEmittersStatus",
             # Player pose for ambient audio + CU bookmarks (position, basis, view angles, ~20 Hz).
@@ -113,6 +112,7 @@ class MessagingCoreExtension(omni.ext.IExt):
             "accessibilityDiffStatus",
             # Full active NavMesh debug overlay ack (dev Scene menu)
             "navmeshDebugStatus",
+            "navmeshEdgeGuardianStatus",
             # Seat directions (bird-eye seat navigation flow)
             "seatDirectionsResolved",
             # Seat teleport preflight from bird-eye (validate before fade)

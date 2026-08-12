@@ -173,7 +173,7 @@
             "title": "Find my seat",
             "titleI18nKey": "search.findSeat",
             "style": "mapMarker",
-            "icon": "Find seat.svg",
+            "icon": "find_seat.svg",
             "spawnPoint": "PlayerSpawnPoint_Arena",
             "markerVariant": "findSeat"
           }

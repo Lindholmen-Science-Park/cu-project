@@ -26,8 +26,6 @@
     top: max(40px, env(safe-area-inset-top, 0px));
     right: max(var(--page-edge-right, 16px), env(safe-area-inset-right, 0px));
     z-index: 2;
-    width: 48px;
-    height: 48px;
     pointer-events: auto;
 }
 

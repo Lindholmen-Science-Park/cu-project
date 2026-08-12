@@ -118,7 +118,7 @@ The branch is **suppressed once a route polyline is already drawn** on the bird-
 
 ### Placement loading overlay (web)
 
-Between sending the pick and receiving `birdEyePinSheet` / `birdEyePinError`, the web shows **`QuickLoadingOverlay`** (`layout="fullscreen"`, blocking — not `nonBlocking`) so users get feedback while Kit raycasts + magnet / OSM snap runs, and double-taps are suppressed.
+Between sending the pick and receiving `birdEyePinSheet` / `birdEyePinError`, the web shows **`QuickLoadingOverlay`** (`layout="fullscreen"`, blocking — not `nonBlocking`) so users get feedback while Kit raycasts + magnet / OSM snap (+ Nominatim reverse geocode on outside pins) runs, and double-taps are suppressed.
 
 | Trigger | Action |
 |---|---|
@@ -147,6 +147,8 @@ Localized label: `mapMarkers.placingPin` (EN / SV / FR / ES). Mounted in `Shared
 
 Mode resolution reads the production CU accessibility state from `NavMeshModeCache.get_active_mode()` and maps it onto the OSM mode (`walking` / `wheelchair`); the component id is resolved against the same mode-scoped labelling, so in wheelchair mode the pin cannot snap to a foot-only node that is unreachable from the main wheelchair-connected subgraph.
 
+After the snap, `reverse_geocode.py` converts the pin world XYZ → WGS84 via `GeoCoordinateService` and calls **Nominatim** reverse geocode (street + optional house number). The placing overlay covers this network hop (throttled ≤1 req/s per public Nominatim policy). Failure falls back to title `"Pinned location"` with an empty `locationName`.
+
 No OSM route is planned at pin time — route composition is entirely deferred to the `RouteComposer` when the user presses "Get directions". The composer resolves the same mode via its own `_active_osm_mode()` helper, so the snap and the composed route always agree on reachability.
 
 ### Sheet payload (`birdEyePinSheet`)
@@ -154,14 +156,17 @@ No OSM route is planned at pin time — route composition is entirely deferred t
 | Field | Purpose |
 |---|---|
 | `id` | Synthetic `pin_{int(x)}_{int(z)}` stable key |
-| `title` | Magnet label (inside) or "Pinned location" (outside / no magnet) |
-| `worldPos` | Where the pin flag renders; used as the composer end-point on "Get directions" |
+| `title` | Magnet label (inside) or street label / `"Pinned location"` (outside) |
+| `locationName` | Nominatim street (+ house number) for outside OSM pins; empty for magnets. Drives the sheet location row and bookmark `locationName`. |
+| `worldPos` | Where the pin flag renders; used as the composer end-point on "Get directions"; also the bookmark save pose for ad-hoc pins |
 | `isInsideNavmesh` | UI gate for the teleport button only (outside pins would land in dead geometry) |
 | `magnetName` | Debug / future affordance |
 | `spawnPoint` | Inside pin that snapped to a `PlayerSpawnPoint_*` — enables the regular POI-sheet teleport path |
 
 ### UI branches (`MapMarkerPoiSheet`)
 
+- **Title / location** — outside geocoded pins: `mapMarkers.droppedPinAt` + location row (`mapMarkerAdHocPin.ts`). Magnets keep their waypoint/spawn title.
+- **Bookmark** — ad-hoc pins expose save with `worldPos` override (no FP `playerPose` required); editable name defaults to the street; `locationName` keeps the street (or Scandinavium for magnets).
 - **Teleport** — enabled for inside pins (dispatches `pinTeleport` with world coords) or regular POIs (existing `teleportToSpawnpoint`). Outside pins cannot teleport.
 - **Get directions** — enabled for any pin with a `worldPos`. Always dispatches `birdEyeRouteRequest { endPos: worldPos }`; the RouteComposer figures out the rest.
 
@@ -257,7 +262,7 @@ All three channels have independent lifetimes (the pin sheet may still be open a
 | File | Role |
 |---|---|
 | `kit/.../bird_eye_zoom_service.py` | `focalLength` mutation on session layer |
-| `kit/.../bird_eye_pin_service/` | Package — `service.BirdEyePinService` (Events 2.0 pick / teleport / dismiss); `magnets` (waypoint + spawn scan, nearest magnet); `osm.BirdEyePinOsmSnap`; `labels`, `constants`, `sheet`, `projector` |
+| `kit/.../bird_eye_pin_service/` | Package — `service.BirdEyePinService` (Events 2.0 pick / teleport / dismiss); `magnets` (waypoint + spawn scan, nearest magnet); `osm.BirdEyePinOsmSnap`; `reverse_geocode` (Nominatim street label); `labels`, `constants`, `sheet`, `projector` |
 | `kit/.../bird_eye_route_projector/` | Package — `projector.BirdEyeRouteProjector`; `projection`, `overlay_dispatch`, `resolution`, `constants` (NavMesh + OSM + pin + start/end anchors) |
 | `kit/.../route_composer/` | Unified route planning package — see `route-composer.mdc` |
 | `kit/.../feature_commands_service/map_marker_directions.py` | `MapMarkerDirectionsHandler` — orchestrates compose-preview → FP-enter → teleport → `navigationStateSet`(useComposer=True) → overlay lift |
@@ -272,10 +277,11 @@ All three channels have independent lifetimes (the pin sheet may still be open a
 | `web/.../birdEyePinPlacingStore.ts` | Placement loading state (`begin` / `end`, 15 s safety timeout) |
 | `web/.../BirdEyePinPlacingOverlay.tsx` | Fullscreen `QuickLoadingOverlay` while placing |
 | `web/.../SharedOverlayLayer.tsx` | Mounts `BirdEyePinPlacingOverlay` |
-| `web/.../MapMarkerPoiSheet.tsx` | Teleport (inside only) / Get directions |
+| `web/.../MapMarkerPoiSheet.tsx` | Teleport (inside only) / Get directions / geocoded title + bookmark |
+| `web/.../mapMarkerAdHocPin.ts` | Ad-hoc pin title, location label, bookmark save input helpers |
 | `web/.../MapMarkerDirectionsPanel.tsx` | `pin` variant preview + Start Navigation dispatch |
 | `web/.../usePoiNavigation.ts` | `forceActivatePinRoute`, `mapMarker`-source-gated Play / Pause via `navigationStateSet` |
-| `web/.../useMapMarkerPoiNavigation.ts` | `MapMarkerSheetData` with `isAdHocPin`, `worldPos`, `isInsideNavmesh` |
+| `web/.../useMapMarkerPoiNavigation.ts` | `MapMarkerSheetData` with `isAdHocPin`, `worldPos`, `isInsideNavmesh`, `locationName` |
 | `web/.../interactionHandlers.ts` | `birdEyePinSheet` / `birdEyePinError` handlers + `endBirdEyePinPlacing()` |
 | `web/.../BirdEyeRouteOverlay.tsx` | Two polylines + solo pin marker rendering |
 

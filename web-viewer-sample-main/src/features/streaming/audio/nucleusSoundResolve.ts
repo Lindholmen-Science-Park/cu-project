@@ -32,7 +32,7 @@ export function basenameSoundFile(file: string): string {
 }
 
 /**
- * Resolve a Kit ``ambient_zones`` / emitter ``file`` field to a browser URL.
+ * Resolve a Kit ``environmental_sounds`` / emitter ``file`` field to a browser URL.
  * Accepts paths relative to ``nucleus/sounds/`` or bare filenames.
  */
 export function resolveNucleusSoundUrl(file: string): string {

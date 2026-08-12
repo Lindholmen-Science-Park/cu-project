@@ -1,11 +1,20 @@
+@import '../../cu/controls/CuPanelH1Title.css';
+@import '../../cu/controls/CuOutlinedPillButton.css';
+@import '../../cu/controls/CuFilterClearButton.css';
+@import './GetDirectionsButton.css';
+
 /* Find closest toilets — Figma-style full-screen panel */
 
 .cu-restroom-widget {
+    --cu-restroom-filter-width: 322px;
+    --cu-restroom-card-width: 358px;
     position: fixed;
     inset: 0;
-    z-index: 1200;
-    display: flex;
-    flex-direction: column;
+    /* Above ControlsMenu frost (10051) so search can stay mounted underneath */
+    z-index: 10070;
+    display: grid;
+    grid-template-columns: minmax(16px, 1fr) min(var(--cu-restroom-card-width), calc(100% - 32px)) minmax(16px, 1fr);
+    grid-template-rows: auto 1fr;
     width: 100%;
     min-height: 100%;
     min-height: 100dvh;
@@ -24,82 +33,68 @@
 .cu-restroom-widget__header {
     position: relative;
     z-index: 6;
+    grid-column: 2;
     display: flex;
     flex-direction: row;
     align-self: stretch;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 40px 16px 24px;
+    padding: 40px 0 24px;
     flex-shrink: 0;
     box-sizing: border-box;
+}
+
+.cu-restroom-widget__main {
+    grid-column: 2;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
 }
 
 .cu-restroom-widget__title {
-    margin: 0;
     flex: 1 1 auto;
     min-width: 0;
     text-align: left;
-    color: var(--Dark-Purple, #351a84);
-    font-family: Lexend, system-ui, sans-serif;
-    font-size: 24px;
-    font-style: normal;
-    font-weight: 500;
-    line-height: 1.1;
-}
-
-.cu-restroom-widget__close {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: none;
-    border-radius: 999px;
-    background: #ffffff;
-    cursor: pointer;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-    line-height: 0;
-}
-
-.cu-restroom-widget__close-img {
-    display: block;
-    width: 23px;
-    height: 23px;
-}
-
-.cu-restroom-widget__close:hover {
-    background: #fafafa;
-}
-
-.cu-restroom-widget__close:focus-visible {
-    outline: 2px solid #351a84;
-    outline-offset: 2px;
 }
 
 .cu-restroom-widget__filter-slot {
-    position: static;
+    position: sticky;
+    top: 0;
     z-index: 6;
     flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     align-self: stretch;
-    padding: 8px 35px 12px;
+    min-width: 0;
+    padding: 8px 0 24px;
+    background: #f2f2f2;
     box-sizing: border-box;
+    /* Closed filter bar outer height (16+24+16 padding/icon + 2px border). */
+    --cu-restroom-filter-bar-height: 58px;
+}
+
+/* Floating panel is absolute; reserve the closed bar footprint so the list does not jump. */
+.cu-restroom-widget__filter-slot--panel-open {
+    min-height: calc(8px + var(--cu-restroom-filter-bar-height) + 24px);
 }
 
 /* Filter — closed: full width in layout; open: floating panel (positioned vs fixed widget) */
 .cu-restroom-widget__filter-wrap {
     position: relative;
-    width: 100%;
+    width: min(var(--cu-restroom-filter-width), 100%);
 }
 
 .cu-restroom-widget__filter-wrap--open {
     position: absolute;
-    left: 35px;
-    right: 35px;
+    left: 50%;
+    right: auto;
     top: 112px;
-    width: auto;
+    width: min(var(--cu-restroom-filter-width), calc(100% - 32px));
+    transform: translateX(-50%);
     z-index: 10060;
     display: flex;
     padding: 16px;
@@ -147,14 +142,14 @@
 
 .cu-restroom-widget__filter-bar {
     display: flex;
-    width: 322px;
+    width: 100%;
     padding: 16px;
     align-items: center;
     gap: 10px;
     flex-direction: row;
     justify-content: space-between;
-    max-width: 100%;
-    margin: 0;
+    max-width: none;
+    margin-inline: 0;
     box-sizing: border-box;
     border-radius: 12px;
     border: 1px solid rgba(33, 23, 64, 0.3);
@@ -200,11 +195,13 @@
     flex-shrink: 0;
     width: 24px;
     height: 24px;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-restroom-widget__filter-bar-icon--close {
     width: 23px;
     height: 23px;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-restroom-widget__filter-bar-text {
@@ -247,14 +244,13 @@
 
 .cu-restroom-widget__filter-row-item {
     border-radius: 12px;
-    border: 1px solid rgba(53, 26, 132, 0.45);
+    border: 1px solid #0000001A;
     background: #ffffff;
     transition: background 0.15s ease;
 }
 
 .cu-restroom-widget__filter-row-item--checked {
-    background: #ebe4f7;
-    border-color: rgba(53, 26, 132, 0.5);
+    background: var(--Lighter-Purple, #D8CFFF);
 }
 
 .cu-restroom-widget__filter-row {
@@ -267,30 +263,6 @@
     cursor: pointer;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-}
-
-.cu-restroom-widget__filter-check {
-    flex-shrink: 0;
-    appearance: none;
-    -webkit-appearance: none;
-    width: 20px;
-    height: 20px;
-    margin: 0;
-    border: none;
-    border-radius: 0;
-    background: transparent url('../../../icons/restrooms/filter-checkbox-unchecked.svg') center / contain no-repeat;
-    cursor: pointer;
-    position: relative;
-    transition: opacity 0.12s ease;
-}
-
-.cu-restroom-widget__filter-check:checked {
-    background-image: url('../../../icons/restrooms/filter-checkbox-checked.svg');
-}
-
-.cu-restroom-widget__filter-check:focus-visible {
-    outline: 2px solid #351a84;
-    outline-offset: 2px;
 }
 
 .cu-restroom-widget__filter-row-label {
@@ -327,42 +299,7 @@ img.cu-restroom-widget__filter-type-icon {
 }
 
 .cu-restroom-widget__filter-popover-actions {
-    display: flex;
-    flex-direction: row;
-    gap: 10px;
     margin-top: 16px;
-}
-
-.cu-restroom-widget__filter-footer-btn {
-    flex: 1;
-    min-width: 0;
-    padding: 14px 12px;
-    border: none;
-    border-radius: 999px;
-    background: #351a84;
-    color: #cfff4a;
-    font-family: inherit;
-    font-weight: 700;
-    font-size: 14px;
-    line-height: 1.2;
-    letter-spacing: 0.02em;
-    cursor: pointer;
-    transition: background 0.15s ease, transform 0.08s ease, color 0.15s ease;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.cu-restroom-widget__filter-footer-btn:hover {
-    background: #2a1468;
-    color: #d8ff6a;
-}
-
-.cu-restroom-widget__filter-footer-btn:active {
-    transform: scale(0.98);
-}
-
-.cu-restroom-widget__filter-footer-btn:focus-visible {
-    outline: 2px solid #351a84;
-    outline-offset: 2px;
 }
 
 .cu-restroom-widget__scroll {
@@ -370,10 +307,11 @@ img.cu-restroom-widget__filter-type-icon {
     z-index: 0;
     flex: 1;
     min-height: 0;
+    min-width: 0;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 16px;
-    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0));
+    scrollbar-gutter: stable;
+    padding: 0 0 calc(16px + env(safe-area-inset-bottom, 0px));
     -webkit-overflow-scrolling: touch;
 }
 
@@ -391,7 +329,7 @@ img.cu-restroom-widget__filter-type-icon {
 
 .cu-restroom-widget__empty {
     text-align: center;
-    padding: 28px 16px;
+    padding: 28px 0;
     color: rgba(53, 26, 132, 0.5);
     font-size: 15px;
 }
@@ -402,11 +340,13 @@ img.cu-restroom-widget__filter-type-icon {
     padding: 0;
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 16px;
+    width: 100%;
 }
 
 .cu-restroom-widget__list > li {
-    align-self: stretch;
+    width: min(var(--cu-restroom-card-width), 100%);
 }
 
 /* Card: row = icon | stacked title + meta (matches design reference) */
@@ -414,23 +354,50 @@ img.cu-restroom-widget__filter-type-icon {
     display: flex;
     flex-direction: row;
     align-items: center;
-    align-self: stretch;
     gap: 16px;
-    padding: 12px 15px;
+    width: 100%;
+    height: 80px;
+    min-height: 80px;
+    max-height: 80px;
+    padding: 12px;
     border-radius: 16px;
-    border: 1px solid rgba(33, 23, 64, 0.3);
-    background: #9edfd9;
+    border: 1px solid #2117404d;
+    background: var(--Off-white, #f6f6f6);
     cursor: pointer;
     text-align: left;
     font-family: inherit;
-    width: 100%;
     box-sizing: border-box;
-    transition: border-color 0.15s, box-shadow 0.15s;
+    transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
     box-shadow: none;
+    overflow: hidden;
+}
+
+.cu-restroom-card:focus {
+    outline: none;
 }
 
 .cu-restroom-card:hover:not(:disabled):not(.cu-restroom-card--skeleton) {
-    box-shadow: 0 2px 12px rgba(33, 23, 64, 0.08);
+    background: var(--Lighter-Purple, #d8cfff);
+    border: 1px solid #2117404d;
+    box-shadow: none;
+}
+
+.cu-restroom-card:focus-visible:not(:disabled):not(.cu-restroom-card--skeleton):not(.cu-restroom-card--active) {
+    background: var(--Off-white, #f6f6f6);
+    border: 2px solid var(--Lilac-purple, #9c7ffd);
+    box-shadow: none;
+}
+
+.cu-restroom-card--active:focus-visible:not(:disabled):not(.cu-restroom-card--skeleton) {
+    background: var(--Lighter-Purple, #d8cfff);
+    border: 2px solid var(--Lilac-purple, #9c7ffd);
+    box-shadow: none;
+}
+
+.cu-restroom-card:focus-visible:hover:not(:disabled):not(.cu-restroom-card--skeleton) {
+    background: var(--Lighter-Purple, #d8cfff);
+    border: 2px solid var(--Lilac-purple, #9c7ffd);
+    box-shadow: none;
 }
 
 .cu-restroom-card:disabled:not(.cu-restroom-card--skeleton) {
@@ -438,16 +405,11 @@ img.cu-restroom-widget__filter-type-icon {
     opacity: 0.75;
 }
 
-/* Secondary — Blue Green dark (selected toilet) */
 .cu-restroom-card--active {
-    background: #005f6b;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    padding: 12px 15px;
-    box-shadow: 0 4px 20px rgba(0, 47, 52, 0.35);
-}
-
-.cu-restroom-card--active .cu-restroom-card__icon-circle {
-    background: #9edfd9;
+    background: var(--Lighter-Purple, #d8cfff);
+    border: 1px solid #2117404d;
+    padding: 12px;
+    box-shadow: none;
 }
 
 .cu-restroom-card--skeleton {
@@ -487,18 +449,24 @@ img.cu-restroom-widget__filter-type-icon {
     width: 52px;
     height: 52px;
     border-radius: 999px;
-    background: #005f6b;
+    background: var(--Medium-Purple, #5421CC);
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
 }
 
-.cu-restroom-card__icon-circle img {
+.cu-restroom-card__icon-circle img,
+.cu-restroom-card__icon-circle .cu-restroom-card__glyph-icon {
     display: block;
     width: 32px;
     height: 32px;
     object-fit: contain;
+    color: var(--Off-white, #F6F6F6);
+}
+
+.cu-restroom-card__icon-circle .cu-restroom-card__glyph-icon.cu-settings-fa-icon {
+    color: var(--Off-white, #F6F6F6);
 }
 
 .cu-restroom-card__body {
@@ -514,7 +482,7 @@ img.cu-restroom-widget__filter-type-icon {
 .cu-restroom-card__title {
     font-size: 16px;
     font-weight: 700;
-    color: #351a84;
+    color: var(--Dark-Purple, #351a84);
     line-height: 1.3;
 }
 
@@ -525,7 +493,7 @@ img.cu-restroom-widget__filter-type-icon {
     gap: 6px 12px;
     font-size: 13px;
     font-weight: 600;
-    color: #351a84;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-restroom-card__meta-item {
@@ -539,13 +507,18 @@ img.cu-restroom-widget__filter-type-icon {
     flex-shrink: 0;
     width: 16px;
     height: 16px;
+    color: var(--Medium-Purple, #5421CC);
+}
+
+.cu-restroom-card__meta-icon.cu-settings-fa-icon {
+    color: var(--Medium-Purple, #5421CC);
 }
 
 .cu-restroom-card__dot {
     width: 4px;
     height: 4px;
     border-radius: 999px;
-    background: #351a84;
+    background: var(--Dark-Purple, #351a84);
     opacity: 0.35;
     flex-shrink: 0;
 }
@@ -634,9 +607,20 @@ img.cu-restroom-widget__filter-type-icon {
     width: 80px;
     height: 4px;
     margin: 10px auto 0;
+    padding: 10px 40px;
+    box-sizing: content-box;
     border-radius: 8px;
     background: var(--Dark-Purple, #351a84);
+    background-clip: content-box;
     flex-shrink: 0;
+}
+
+.cu-restroom-widget__sheet-drag-chrome {
+    gap: 0;
+}
+
+.cu-restroom-widget__sheet-drag-chrome .cu-restroom-widget__sheet-head {
+    margin-bottom: 0;
 }
 
 .cu-restroom-widget__sheet-head {
@@ -649,6 +633,34 @@ img.cu-restroom-widget__filter-type-icon {
     margin-bottom: 0;
 }
 
+.cu-restroom-widget__sheet-head--with-location {
+    align-items: flex-start;
+}
+
+.cu-restroom-widget__sheet-title-block {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.cu-restroom-widget__sheet-location {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 120%;
+    color: rgba(53, 26, 132, 0.8);
+}
+
+.cu-restroom-widget__sheet-location-icon {
+    flex-shrink: 0;
+    color: var(--Medium-Purple, #5421cc);
+}
+
 .cu-restroom-widget__sheet-title {
     margin: 0;
     flex: 1;
@@ -658,37 +670,6 @@ img.cu-restroom-widget__filter-type-icon {
     font-style: normal;
     font-weight: 500;
     line-height: 115%;
-}
-
-.cu-restroom-widget__sheet-close {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: none;
-    border-radius: 999px;
-    background: #ffffff;
-    cursor: pointer;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-    line-height: 0;
-}
-
-.cu-restroom-widget__sheet-close:hover {
-    background: #fafafa;
-}
-
-.cu-restroom-widget__sheet-close:focus-visible {
-    outline: 2px solid #351a84;
-    outline-offset: 2px;
-}
-
-.cu-restroom-widget__sheet-close-img {
-    display: block;
-    width: 23px;
-    height: 23px;
 }
 
 .cu-restroom-widget__sheet-actions {
@@ -725,24 +706,27 @@ img.cu-restroom-widget__filter-type-icon {
     object-fit: contain;
 }
 
-/* Primary: lime label + signpost icon (design) — Text CTA small */
-.cu-restroom-widget__btn--go {
-    background: #351a84;
-    color: var(--Lemon, #dcff7d);
+/* Primary get-directions — layout only; pill chrome from GetDirectionsButton.css / CuPrimaryPillButton.css */
+.cu-restroom-widget__btn.cu-restroom-widget__btn--go {
+    padding: 14px 16px;
     font-family: Lexend, system-ui, sans-serif;
     font-size: 15px;
-    font-style: normal;
     font-weight: 600;
     line-height: 110%;
     text-align: right;
-    box-shadow: 0 2px 10px rgba(53, 26, 132, 0.38);
+}
+
+.cu-restroom-widget__btn--go .cu-get-directions-btn__icon.nav-icon,
+.cu-restroom-widget__btn--go .cu-get-directions-btn__icon.cu-settings-fa-icon {
+    flex-shrink: 0;
 }
 
 .cu-restroom-widget__btn--go:hover {
-    filter: brightness(1.06);
+    filter: none;
 }
 
 .cu-restroom-widget__btn--stop {
+    padding: 14px 16px;
     background: #c62828;
 }
 
@@ -756,20 +740,10 @@ img.cu-restroom-widget__filter-type-icon {
     justify-content: center;
     align-items: center;
     gap: 6px;
-    border-radius: 32px;
-    border: 1px solid var(--Dark-Purple, #351a84);
-    background: transparent;
-    color: var(--Dark-Purple, #351a84);
-    font-family: Lexend, system-ui, sans-serif;
     font-size: 15px;
-    font-style: normal;
     font-weight: 600;
     line-height: 110%;
     text-align: right;
-}
-
-.cu-restroom-widget__btn--tele:hover {
-    background: rgba(53, 26, 132, 0.06);
 }
 
 .cu-restroom-widget__sheet-info {
@@ -790,12 +764,12 @@ img.cu-restroom-widget__filter-type-icon {
     align-items: center;
     gap: 10px;
     padding: 0;
-    color: var(--Dark-Purple, #351a84);
+    color: var(--Medium-Purple, #5421CC);
     font-family: Lexend, system-ui, sans-serif;
     font-size: 14px;
     font-style: normal;
     font-weight: 400;
-    line-height: 140%;
+    line-height: var(--figma-body-line-height, 150%);
 }
 
 .cu-restroom-widget__sheet-info-icon {
@@ -803,19 +777,25 @@ img.cu-restroom-widget__filter-type-icon {
     flex-shrink: 0;
     width: 16px;
     height: 16px;
-    object-fit: contain;
+    color: var(--Medium-Purple, #5421CC);
+}
+
+.cu-restroom-widget__sheet-info-icon.cu-settings-fa-icon {
+    color: var(--Medium-Purple, #5421CC);
 }
 
 .cu-restroom-widget__sheet-info-label {
     flex: 1;
     min-width: 0;
     text-align: left;
+    color: var(--Medium-Purple, #5421CC);
 }
 
 .cu-restroom-widget__sheet-info-value {
     flex-shrink: 0;
     max-width: 52%;
     text-align: right;
+    color: var(--Medium-Purple, #5421CC);
 }
 
 /* Inline POI sheets above venue map / bookmarks (z-index above vm-panel-frost 10052). */

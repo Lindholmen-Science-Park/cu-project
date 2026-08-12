@@ -154,6 +154,19 @@ export function schedulePoiArrival(
     }, durationMs);
 }
 
+/** Tear down seat route UI after a successful teleport (no arrival overlay). */
+export function clearSeatNavigationAfterTeleport(s: {
+    setActiveSeatRouteId: React.Dispatch<React.SetStateAction<string | null>>;
+    setMovingToSeatId: React.Dispatch<React.SetStateAction<string | null>>;
+    lastSeatPositionRef: React.MutableRefObject<number[] | null>;
+    closeSeatPanel: () => void;
+}): void {
+    s.setActiveSeatRouteId(null);
+    s.setMovingToSeatId(null);
+    s.lastSeatPositionRef.current = null;
+    s.closeSeatPanel();
+}
+
 /** Mirror seat teleport cleanup so stream nav overlays and CU chrome restore. */
 export function clearPoiNavigationAfterTeleport(s: {
     setActivePoiRouteId: React.Dispatch<React.SetStateAction<string | null>>;

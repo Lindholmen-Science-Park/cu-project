@@ -1,0 +1,229 @@
+/* Wide theme switch only — do not target compact OFF/ON row switches */
+.cu-settings-switch-host .cu-settings-switch--theme {
+    align-self: stretch;
+    width: 100%;
+    min-width: 0;
+    height: 52px;
+    padding: 6px;
+    /* Track fill matches card (--Off-white); no lavender fill */
+    background: var(--Off-white, #f6f6f6);
+    border: 1px solid var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-switch-host .cu-settings-switch--theme .cu-settings-switch-highlight {
+    top: 6px;
+    bottom: 6px;
+    left: 6px;
+    width: calc(50% - 6px);
+}
+
+.cu-settings-switch-host .cu-settings-switch--theme.cu-settings-switch--on .cu-settings-switch-highlight {
+    left: calc(50%);
+}
+
+/* Unselected segment */
+.cu-settings-switch-host .cu-settings-switch--theme .cu-settings-switch-seg {
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 20px;
+    letter-spacing: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-switch-host .cu-settings-switch--theme .cu-settings-switch-seg-icon {
+    width: 24px;
+    height: 24px;
+    color: inherit;
+}
+
+.cu-settings-switch-host .cu-settings-switch--theme .cu-settings-switch-seg .cu-settings-fa-icon {
+    color: inherit;
+}
+
+/* Selected side (highlight): Dark Purple, text Off White */
+.cu-settings-switch-host .cu-settings-switch--theme .cu-settings-switch-highlight,
+.cu-settings-switch-host .cu-settings-switch--theme.cu-settings-switch--on .cu-settings-switch-highlight {
+    background: var(--Dark-Purple, #351a84);
+    box-shadow: 0 1px 4px rgba(33, 23, 64, 0.25);
+}
+
+.cu-settings-switch-host .cu-settings-switch--theme:not(.cu-settings-switch--on) .cu-settings-switch-seg:nth-child(2) {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-switch-host .cu-settings-switch--theme.cu-settings-switch--on .cu-settings-switch-seg:nth-child(3) {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-switch-seg--rich {
+    flex-direction: row;
+    gap: 6px;
+    letter-spacing: 0.02em;
+}
+
+.cu-settings-switch-seg-icon {
+    flex-shrink: 0;
+    display: block;
+}
+
+.cu-settings-switch-seg-text {
+    white-space: nowrap;
+}
+
+/* Compact pill with no inner OFF/ON copy (state is in .cu-settings-toggle-row-state) */
+.cu-settings-switch--no-seg-text .cu-settings-switch-seg--blank {
+    font-size: 0;
+    line-height: 0;
+    overflow: hidden;
+    color: transparent;
+}
+
+/* OFF / ON segmented toggle */
+.cu-settings-switch {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: stretch;
+    width: 80px;
+    height: 32px;
+    margin: 0;
+    padding: 3px;
+    border: 1px solid rgba(33, 23, 64, 0.22);
+    border-radius: 999px;
+    background: rgba(53, 26, 132, 0.08);
+    cursor: pointer;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cu-settings-switch:focus {
+    outline: none;
+}
+
+.cu-settings-switch:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 3px;
+}
+
+.cu-settings-switch-highlight {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    width: 37px;
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(33, 23, 64, 0.12);
+    transition:
+        left 0.22s cubic-bezier(0.25, 0.8, 0.25, 1),
+        background 0.2s ease,
+        box-shadow 0.2s ease;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.cu-settings-switch--on .cu-settings-switch-highlight {
+    left: 40px;
+    background: var(--Lemon, #dcff7d);
+    box-shadow: 0 1px 4px rgba(33, 23, 64, 0.14);
+}
+
+.cu-settings-switch-seg {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: #8278b0;
+    transition: color 0.2s ease;
+    user-select: none;
+}
+
+/* 2 = OFF, 3 = ON (1 = highlight span) */
+.cu-settings-switch:not(.cu-settings-switch--on) .cu-settings-switch-seg:nth-child(2) {
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-switch--on .cu-settings-switch-seg:nth-child(3) {
+    color: var(--Dark-Purple, #351a84);
+}
+/* Labeled OFF | ON row + compact switch — OFF: white row, ON: light purple (:has switch state) */
+.cu-settings-toggle-row {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    padding: 14px 16px;
+    box-sizing: border-box;
+    border-radius: 16px;
+    background: #ffffff;
+    border: 1px solid var(--Dark-Purple, #351a84);
+    transition:
+        background 0.18s ease,
+        border-color 0.18s ease;
+}
+
+.cu-settings-toggle-row:has(.cu-settings-track-switch--on) {
+    background: #ffffff;
+    border: 1px solid var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-toggle-row-label {
+    margin-right: auto;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: var(--figma-body-line-height, 150%);
+    color: var(--Dark-Purple, #351a84);
+    text-align: start;
+}
+
+.cu-settings-toggle-row-state {
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--Dark-Purple, #351a84);
+    flex-shrink: 0;
+}
+
+/* Figma track switch: OFF = light purple track + dark thumb; ON = dark track + white thumb */
+.cu-settings-track-switch {
+    position: relative;
+    width: 57px;
+    height: 31px;
+    flex-shrink: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    cursor: pointer;
+    background: transparent url('../../../../../icons/sliders/slider-switch.svg') center / contain no-repeat;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.2s ease;
+}
+
+.cu-settings-track-switch--on {
+    transform: scaleX(-1);
+}
+
+.cu-settings-track-switch-thumb {
+    display: none;
+}
+
+.cu-settings-track-switch:focus {
+    outline: none;
+}
+
+.cu-settings-track-switch:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 3px;
+}

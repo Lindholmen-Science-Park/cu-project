@@ -47,7 +47,7 @@ See `.env.example`. Values are baked in at `npm run build`.
 
 - `v: 1`
 - UI: language, theme, text size, narration/media prefs, `onboardingCompleted` (from `goteverse.cu.userPrefs.v1`)
-- `world`: time of day, camera height, navmesh mode, people visibility (applied after Kit ready via `pendingWorldAfterImport`; not in `localStorage`)
+- `world`: time of day, camera height, navmesh mode, people visibility (applied after Kit ready via `pendingWorldAfterImport`; camera height also persists in `userPrefs.cameraHeight`)
 - `bookmarks` (optional): full `goteverse.cu.bookmarks.v1` document including `thumbnailJpeg` when present
 
 ## Bookmarks in share links

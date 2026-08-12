@@ -50,19 +50,6 @@
     pointer-events: none;
 }
 
-/* Close — circular, white chip (mockup) */
-.vbook-floating-stack .cu-panel-close-btn.vbp-close-btn.vbook-floating-close {
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: var(--Off-white, #f6f6f6);
-    box-shadow: 0 1px 5px 0 rgba(0, 0, 0, 0.25);
-}
-
-.vbook-floating-stack .cu-panel-close-btn.vbp-close-btn.vbook-floating-close:hover {
-    background: #fff;
-}
-
 .vbook-floating-btn {
     margin: 0;
     padding: 10px;
@@ -125,18 +112,17 @@
 }
 
 .vbook-floating-videobook-icon {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     display: block;
     flex-shrink: 0;
     pointer-events: none;
-    object-fit: contain;
+    color: inherit;
 }
 
-/* Figma “back to player” glyph — 20×20, inherits chip color */
 .vbook-floating-videobook-icon--player {
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     flex-shrink: 0;
     color: var(--Dark-Purple, #351a84);
 }
@@ -268,7 +254,7 @@
     font-family: Lexend, sans-serif;
     font-weight: 400;
     font-size: 16px;
-    line-height: 130%;
+    line-height: var(--figma-body-line-height, 150%);
     text-align: center;
     color: var(--Dark-Purple, #351a84);
     opacity: 0.7;

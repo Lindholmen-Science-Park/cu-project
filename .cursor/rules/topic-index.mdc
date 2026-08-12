@@ -39,10 +39,13 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 | Keyboard pointer on stream (dev) | `accessible-stream-pointer.mdc` |
 | Nucleus pull / missing assets | `nucleus-integration.mdc` |
 | City tile / EPSG:5845 | `geo-coordinates-hub.mdc` → `city-tile-georeferencing.mdc` |
-| Foyer/arena ambient bleed / silence | `ambient-zone-beds.mdc` |
+| Foyer/arena ambient bleed / silence | `environmental-sounds.mdc` |
 | Spatial sound wrong height / drops to street | `spatial-audio.mdc` § Walkable height snap |
 | Spatial sound / emitters | `spatial-audio.mdc` |
 | React shared state | `react-contexts.mdc` |
+| Browser console too noisy | `react-contexts.mdc` § Console logging |
+| Compare CU UI to Figma / capture panel screenshot | `visual-ui-capture.mdc` |
+| Add / move CU icon / Figma glyph | `frontend-figma-icons.mdc` |
 
 ---
 
@@ -82,6 +85,7 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 - Camera placement → `camera-placement.mdc`
 - Camera teleport → `camera-teleport.mdc`
 - Viewport capture → `viewport-capture.mdc`
+- Visual UI capture (agent Figma QA, no Kit) → `visual-ui-capture.mdc`
 - LOD management → `lod-management.mdc`
 - Hydra rendering → `hydra-rendering.mdc`
 - Lighting init → `lighting-init.mdc`
@@ -117,13 +121,16 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 - Map markers → `map-markers.mdc`
 - CU venue map → `venue-map.mdc`
 - CU UI preferences → `cu-ui-prefs.mdc`
+- CU first-person camera height → `cu-camera-height.mdc`
 - CU onboarding & nav tour (`engine.json` `navTour` + Kit `tutorial_spawn_config.py`) → `onboarding-nav-tour.mdc`
 - CU bookmarks → `bookmarks.mdc`
 - CU settings share → `cu-settings-share.mdc`
+- Frontend Figma icons (registry, add new glyph) → `frontend-figma-icons.mdc`
+- Visual UI capture (agent design QA) → `visual-ui-capture.mdc`
 - Seated crowd → `seated-crowd.mdc`
 - Video playback → `video-playback.mdc`
 - Spatial audio → `spatial-audio.mdc`
-- Ambient zone beds (LOS foyer/arena) → `ambient-zone-beds.mdc`
+- Environmental sounds (LOS foyer/arena beds) → `environmental-sounds.mdc`
 - 360° video → `360-video.mdc`
 - AI Agent → `ai-agent.mdc`
 - Text-to-Speech → `text-to-speech.mdc`
@@ -155,4 +162,5 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 - USD sublayers → `sublayers.mdc`
 - Tile management → `tile-management.mdc`
 - City tile georeferencing → `city-tile-georeferencing.mdc`
-- Cesium geolocation → `cesium-geolocation.mdc`
+- Cesium geolocation (WGS84, tiles) → `cesium-geolocation.mdc`
+- Cesium Kit extension + Ion token + recovery → `cesium-omniverse-kit.mdc`

@@ -1,0 +1,166 @@
+/* —— Preferences tab: “I prefer” / “I want to avoid” (Figma glass + grids) —— */
+.cu-settings-section--prefs {
+    width: 100%;
+    align-self: stretch;
+}
+
+.cu-settings-prefs-root {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    max-width: 390px;
+    margin-left: auto;
+    margin-right: auto;
+    box-sizing: border-box;
+}
+
+.cu-settings-prefs-glass {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    align-self: stretch;
+    gap: 16px;
+    width: 100%;
+    max-width: 390px;
+    padding: 24px 16px;
+    box-sizing: border-box;
+    border-radius: 24px;
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    background: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-prefs-glass .cu-settings-prefs-section-title {
+    margin: 0;
+}
+
+.cu-settings-prefs-section-title {
+    margin: 0 0 12px;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 22px;
+    letter-spacing: -0.02em;
+    color: var(--Dark-Purple, #351a84);
+    text-align: start;
+}
+
+.cu-settings-prefs-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    width: 100%;
+}
+
+.cu-settings-prefs-grid--avoid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cu-settings-prefs-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 104px;
+    padding: 10px 6px;
+    border-radius: 16px;
+    border: 1.5px solid transparent;
+    background: #ffffff;
+    cursor: pointer;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-align: center;
+    color: var(--Dark-Purple, #351a84);
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        background 0.18s ease,
+        border-color 0.18s ease,
+        color 0.18s ease,
+        box-shadow 0.18s ease;
+}
+
+.cu-settings-prefs-card:focus {
+    outline: none;
+}
+
+.cu-settings-prefs-card:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
+
+/* Prefer — default tile + selected fill */
+.cu-settings-prefs-card--prefer {
+    box-sizing: border-box;
+    width: 98px;
+    height: 112px;
+    padding: 16px 8px;
+    border-radius: 8px;
+}
+
+.cu-settings-prefs-card--prefer:not(.cu-settings-prefs-card--selected) {
+    background: transparent;
+    border: 1px solid #22c55e;
+    box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.25);
+}
+
+/* Prefer — selected (pressed): livedata green fill + dark green border */
+.cu-settings-prefs-card--prefer.cu-settings-prefs-card--selected {
+    background: var(--Livedata-Green---DARK, #77fb9a);
+    border: 1px solid var(--Dark-green-Data, #17c48b);
+    color: var(--Dark-Purple, #351a84);
+    box-shadow: none;
+}
+
+.cu-settings-prefs-card--prefer.cu-settings-prefs-card--selected .cu-settings-prefs-card-icon-img {
+    filter: none;
+}
+
+/* Avoid — same tile size as prefer; unpressed transparent + pink frame */
+.cu-settings-prefs-card--avoid {
+    box-sizing: border-box;
+    width: 98px;
+    height: 112px;
+    padding: 16px 8px;
+    border-radius: 8px;
+}
+
+.cu-settings-prefs-card--avoid:not(.cu-settings-prefs-card--selected) {
+    background: transparent;
+    border: 1px solid #f472b6;
+    box-shadow: 0 0 0 1px rgba(244, 114, 182, 0.35);
+}
+
+/* Avoid — pressed: light red fill + livedata red border */
+.cu-settings-prefs-card--avoid.cu-settings-prefs-card--selected {
+    background: var(--Secondary-colours-Light-red, #ffafb9);
+    border: 1px solid var(--Livedata-RED---LIGHT, #fa0043);
+    color: var(--Dark-Purple, #351a84);
+    box-shadow: none;
+}
+
+.cu-settings-prefs-card--avoid.cu-settings-prefs-card--selected .cu-settings-prefs-card-icon-img {
+    filter: none;
+}
+
+.cu-settings-prefs-card-icon-img {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    display: block;
+}
+
+.cu-settings-prefs-card--selected .cu-settings-prefs-card-icon-img {
+    filter: brightness(0) invert(1);
+}
+
+.cu-settings-prefs-card-label {
+    display: block;
+    max-width: 100%;
+    word-wrap: break-word;
+    hyphens: auto;
+}

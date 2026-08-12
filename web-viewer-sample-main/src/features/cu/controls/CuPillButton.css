@@ -1,0 +1,70 @@
+/* Shared off-white pill CTA — light-mode chrome (chat quick actions, export share rows, etc.) */
+
+.cu-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 32px;
+    background: var(--Off-white, #f6f6f6);
+    color: var(--Dark-Purple, #351a84);
+    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
+    font-family: Lexend, system-ui, sans-serif;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.cu-pill-btn:focus {
+    outline: none;
+}
+
+button.cu-pill-btn:focus-visible {
+    border: 2px solid var(--Light-Purple, #b7a8ff);
+    background: var(--Off-white, #f6f6f6);
+    color: var(--Dark-Purple, #351a84);
+    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
+    outline: none;
+}
+
+@media (hover: hover) {
+    button.cu-pill-btn:focus-visible:hover:not(:disabled) {
+        background: var(--Off-white, #f6f6f6);
+        color: var(--Dark-Purple, #351a84);
+    }
+}
+
+button.cu-pill-btn.cu-export-share-channel-btn:focus-visible,
+button.cu-pill-btn.cu-import-settings-btn--primary:focus-visible,
+button.cu-pill-btn.bkm-edit-delete:focus-visible,
+button.cu-pill-btn.bkm-delete-confirm-panel__btn--cancel:focus-visible {
+    border: 2px solid var(--Light-Purple, #b7a8ff);
+    background: var(--Off-white, #f6f6f6);
+    color: var(--Dark-Purple, #351a84);
+    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
+    outline: none;
+}
+
+@media (hover: hover) {
+    button.cu-pill-btn:hover:not(:disabled) {
+        background: var(--Lighter-Purple, #d8cfff);
+    }
+}
+
+button.cu-pill-btn:active:not(:disabled) {
+    background: var(--Lighter-Purple, #d8cfff);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cu-pill-btn {
+        transition: none;
+    }
+}

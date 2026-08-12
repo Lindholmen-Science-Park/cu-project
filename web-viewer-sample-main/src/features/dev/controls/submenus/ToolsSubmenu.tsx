@@ -118,6 +118,18 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     <div className="controls-button-icon">{nav.accessibilityDiffVisible ? '⛔' : '♿'}</div>
                     <span>{nav.accessibilityDiffVisible ? 'Hide NavMesh difference' : 'NavMesh difference'}</span>
                 </button>
+                <button
+                    type="button"
+                    className={`controls-menu-button ${nav.navmeshEdgeGuardianVisible ? 'active' : ''}`}
+                    onClick={() => {
+                        nav.handleNavmeshEdgeGuardianToggle();
+                        closeMenu();
+                    }}
+                    aria-pressed={nav.navmeshEdgeGuardianVisible}
+                >
+                    <div className="controls-button-icon">{nav.navmeshEdgeGuardianVisible ? '🔲' : '🧊'}</div>
+                    <span>{nav.navmeshEdgeGuardianVisible ? 'Hide edge guardian' : 'NavMesh edge guardian'}</span>
+                </button>
             </div>
 
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Viewport Capture</h4>

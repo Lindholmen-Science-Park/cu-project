@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react';
-import { shouldLogEvent } from '../messaging';
+import { shouldLogEvent, DEBUG_VERBOSE } from '../messaging';
 import {
     handleNavigationEvents,
     handleSeatEvents,
@@ -26,7 +26,8 @@ export function useCustomEventHandler(setters: EventStateSetters) {
     }, []);
 
     const handleCustomEvent = useCallback((event: any) => {
-        if (shouldLogEvent(event)) {
+        // Handler-level summary logs cover normal debugging; full payloads need DEBUG_VERBOSE.
+        if (DEBUG_VERBOSE && shouldLogEvent(event)) {
             console.log('Custom Event:', event);
         }
 

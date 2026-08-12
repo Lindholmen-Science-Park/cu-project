@@ -1,5 +1,5 @@
 ---
-description: CU bookmarks — save from POI sheets, localStorage persistence, browse panel, reorder, edit, directions/teleport; icons under src/icons/bookmarks/
+description: CU bookmarks — save from POI sheets, localStorage persistence, browse panel, reorder, edit, directions/teleport; icons via BookmarkIcons → @icons/FigmaIcons.
 status: stable
 ---
 
@@ -37,7 +37,7 @@ On load, legacy entries with `bodyYawDeg` migrate to `camRotY` in `bookmarkStora
 3. `captureStreamThumbnail()` — one frame from `#remote-video` (no CU chrome); omitted if storage quota fails.
 4. `addBookmark()` prepends entry; toast positioned above active POI sheet (`poiSheetAnchor.ts`).
 
-**Integrations**: `PoiInfoCard`, `RestroomWidget`, `QuietZoneWidget`, `MapMarkerPoiSheet` (ad-hoc pins → `kind: 'location'`).
+**Integrations**: `PoiInfoCard`, `RestroomWidget`, `QuietZoneWidget`, `MapMarkerPoiSheet` (ad-hoc pins → `kind: 'location'`; outside OSM pins pass Nominatim street as `locationName` + pin `worldPos` so save works from bird-eye without `playerPose`).
 
 ## Kit
 

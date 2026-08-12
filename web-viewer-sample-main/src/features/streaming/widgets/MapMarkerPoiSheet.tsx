@@ -1,14 +1,23 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useControl, useEnvironment, useNavigation } from '../contexts';
+import { useControl, useEnvironment, useNavigation, useAppUI } from '../contexts';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { useSheetDismissSwipe } from '../hooks/useSheetDismissSwipe';
+import '../hooks/sheetDismissSwipe.css';
+import { beginBirdEyeCinematicFraming, endBirdEyeCinematicFraming } from '../birdEyeOverviewMotionStore';
 import { sendMessage } from '../messaging';
 import { buildPinTeleportPayload } from '../pinTeleport';
 import { resetPoiRouteOverlay } from '../poiRouteOverlayReset';
 import { beginViewTransition } from '../viewTransition';
 import PoiSheetHeaderActions from '../../cu/bookmarks/PoiSheetHeaderActions';
-import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
-import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
+import { BookmarkLocationPinIcon } from '../../cu/bookmarks/BookmarkIcons';
+import { GetDirectionsButtonIcon } from './NavigationIcons';
+import {
+    adHocBookmarkSaveInput,
+    adHocLocationLabel,
+    adHocSheetTitle,
+} from './mapMarkerAdHocPin';
+import { RestroomSheetAccessibleIcon } from './RestroomIcons';
 import './RestroomWidget.css';
 
 /**
@@ -18,20 +27,21 @@ const MapMarkerPoiSheet: React.FC = () => {
     const { t } = useTranslation();
     const ctrl = useControl();
     const nav = useNavigation();
+    const appUI = useAppUI();
 
     const env = useEnvironment();
     const sheet = nav.mapMarkerSheet;
     const close = nav.closeMapMarkerSheet;
 
-    // Bird-eye cinematic tilt while the small POI sheet is open — same
-    // contract as the Directions panel. Restored on close.
+    // Bird-eye cinematic tilt + pin hide while the sheet is open (shared
+    // begin/end helper — Strict Mode safe restore).
     const sheetVisible = !!sheet;
     useEffect(() => {
         if (!sheetVisible) return;
         if (env.currentCamera !== 'bird_eye') return;
-        try { sendMessage('birdEyeFrameTarget', {}); } catch { /* ignore */ }
+        const session = beginBirdEyeCinematicFraming();
         return () => {
-            try { sendMessage('birdEyeFrameRestore', {}); } catch { /* ignore */ }
+            endBirdEyeCinematicFraming(session);
         };
     }, [sheetVisible, env.currentCamera]);
 
@@ -47,9 +57,16 @@ const MapMarkerPoiSheet: React.FC = () => {
     // POIs opened from the search list (`useNavmeshPoiTeleport`) — those
     // also push a `set_pin_marker` on Kit at sheet open, so the dismiss
     // path needs to fire for them too.
-    const sheetRef = useRef<HTMLDivElement>(null);
-    useModalAccessibility(sheetRef, { enabled: sheetVisible });
     const transitioningToDirectionsRef = useRef(false);
+    const {
+        sheetRef,
+        sheetStyle,
+        sheetExiting,
+        requestClose,
+        onSheetAnimationEnd,
+        dragBind,
+    } = useSheetDismissSwipe({ onClose: close, enabled: sheetVisible });
+    useModalAccessibility(sheetRef, { enabled: sheetVisible && !sheetExiting });
     const sheetIsAdHocPin = !!sheet?.isAdHocPin;
     const sheetUsesPinMarker = sheetIsAdHocPin || !!sheet?.useNavmeshPoiTeleport;
     useEffect(() => {
@@ -63,6 +80,16 @@ const MapMarkerPoiSheet: React.FC = () => {
         };
     }, [sheetUsesPinMarker]);
 
+    const locationLabel = adHocLocationLabel(sheet);
+    const sheetTitle = useMemo(
+        () => (sheet ? adHocSheetTitle(sheet, locationLabel, t) : ''),
+        [sheet, locationLabel, t],
+    );
+    const adHocBookmarkInput = useMemo(
+        () => (sheet ? adHocBookmarkSaveInput(sheet, locationLabel, t) : undefined),
+        [sheet, locationLabel, t],
+    );
+
     const handleTeleport = useCallback(() => {
         if (!sheet) return;
         const { spawnPoint, isAdHocPin, worldPos, isInsideNavmesh, useNavmeshPoiTeleport, primPath } = sheet;
@@ -72,10 +99,9 @@ const MapMarkerPoiSheet: React.FC = () => {
         if (isAdHocPin && !isInsideNavmesh) return;
         const navmeshPoiTeleportable = !isAdHocPin && useNavmeshPoiTeleport && !!primPath;
         if (!spawnPoint && !(isAdHocPin && worldPos) && !navmeshPoiTeleportable) return;
-        // Teleport path short-circuits the directions route — the sheet
-        // unmount cleanup fires `birdEyePinDismiss` automatically, which
-        // drops the pin marker + OSM preview before the view transition.
-        close();
+        // Teleport path short-circuits the directions route — dismiss search /
+        // map sheets + CU chrome, then fade to first person.
+        appUI.dismissSearchFlowForTeleport();
         resetPoiRouteOverlay({
             clearPoiRouteState: nav.clearPoiRouteState,
             setBirdEyeRoutePoints: ctrl.setBirdEyeRoutePoints,
@@ -106,7 +132,7 @@ const MapMarkerPoiSheet: React.FC = () => {
                 }
             },
         });
-    }, [sheet, close, nav, ctrl, env, t]);
+    }, [sheet, appUI, nav, ctrl, env, t]);
 
     /** Draw route on the map and open the Directions panel (no auto-move until user starts navigation). */
     const handleGetDirections = useCallback(() => {
@@ -144,7 +170,7 @@ const MapMarkerPoiSheet: React.FC = () => {
 
     if (!sheet) return null;
 
-    const { title, spawnPoint, primPath, isAccessible, isAdHocPin, worldPos, isInsideNavmesh, useNavmeshPoiTeleport } = sheet;
+    const { spawnPoint, primPath, isAccessible, isAdHocPin, worldPos, isInsideNavmesh, useNavmeshPoiTeleport } = sheet;
     // Teleport only makes sense for "real" POIs (spawnPoint), navmesh POIs
     // with a known prim path (restrooms / quiet zones reached via
     // `poiTeleport`), or pins that landed inside the navmesh. Outside-
@@ -162,6 +188,7 @@ const MapMarkerPoiSheet: React.FC = () => {
         ? !!worldPos
         : Boolean(primPath);
     const showWheelchairRow = !isAdHocPin && typeof isAccessible === 'boolean';
+    const showLocationRow = isAdHocPin && !!locationLabel;
 
     return (
         <div
@@ -180,34 +207,57 @@ const MapMarkerPoiSheet: React.FC = () => {
                 above the sheet. User dismisses via the visible X button in the sheet header. */}
             <div
                 ref={sheetRef}
-                className="cu-restroom-widget__sheet"
+                className={`cu-restroom-widget__sheet${sheetExiting ? ' cu-sheet-dismiss-swipe--exiting' : ''}`}
                 role="region"
                 aria-labelledby="cu-map-marker-sheet-title"
-                style={{ pointerEvents: 'auto' }}
+                style={{ pointerEvents: 'auto', ...sheetStyle }}
+                onAnimationEnd={onSheetAnimationEnd}
             >
-                <div className="cu-restroom-widget__sheet-handle" aria-hidden />
-                <div className="cu-restroom-widget__sheet-head">
-                    <h2 id="cu-map-marker-sheet-title" className="cu-restroom-widget__sheet-title">
-                        {title}
-                    </h2>
-                    <PoiSheetHeaderActions
-                        showBookmark={false}
-                        onClose={close}
-                        closeAriaLabel={t('people.closePanel')}
-                    />
+                <div className="cu-sheet-dismiss-drag cu-restroom-widget__sheet-drag-chrome" {...dragBind}>
+                    <div className="cu-restroom-widget__sheet-handle" aria-hidden />
+                    <div
+                        className={
+                            showLocationRow
+                                ? 'cu-restroom-widget__sheet-head cu-restroom-widget__sheet-head--with-location'
+                                : 'cu-restroom-widget__sheet-head'
+                        }
+                    >
+                        <div className="cu-restroom-widget__sheet-title-block">
+                            <h2 id="cu-map-marker-sheet-title" className="cu-restroom-widget__sheet-title">
+                                {sheetTitle}
+                            </h2>
+                            {showLocationRow ? (
+                                <div className="cu-restroom-widget__sheet-location">
+                                    <BookmarkLocationPinIcon
+                                        className="cu-restroom-widget__sheet-location-icon"
+                                        width={16}
+                                        height={16}
+                                        aria-hidden
+                                    />
+                                    <span>{locationLabel}</span>
+                                </div>
+                            ) : null}
+                        </div>
+                        <PoiSheetHeaderActions
+                            showBookmark={!!adHocBookmarkInput}
+                            bookmarkInput={adHocBookmarkInput}
+                            onClose={requestClose}
+                            closeAriaLabel={t('people.closePanel')}
+                        />
+                    </div>
                 </div>
                 <div className="cu-restroom-widget__sheet-actions">
                     <button
                         type="button"
-                        className="cu-restroom-widget__btn cu-restroom-widget__btn--go"
+                        className="cu-primary-pill-btn cu-restroom-widget__btn cu-restroom-widget__btn--go"
                         disabled={!canDirections}
                         onClick={handleGetDirections}
                     >
-                        <img src={sheetSignpostUrl} alt="" className="cu-restroom-widget__btn-lead-icon" width={20} height={20} />
+                        <GetDirectionsButtonIcon aria-hidden />
                         {t('search.toiletGetDirections')}
                     </button>
                     {canTeleport ? (
-                        <button type="button" className="cu-restroom-widget__btn cu-restroom-widget__btn--tele" onClick={handleTeleport}>
+                        <button type="button" className="cu-outlined-pill-btn cu-restroom-widget__btn cu-restroom-widget__btn--tele" onClick={handleTeleport}>
                             {t('search.toiletTeleportThere')}
                         </button>
                     ) : null}
@@ -215,7 +265,7 @@ const MapMarkerPoiSheet: React.FC = () => {
                 {showWheelchairRow ? (
                     <div className="cu-restroom-widget__sheet-info">
                         <div className="cu-restroom-widget__sheet-info-row">
-                            <img src={sheetWheelchairDetailUrl} alt="" className="cu-restroom-widget__sheet-info-icon" width={16} height={16} />
+                            <RestroomSheetAccessibleIcon aria-hidden />
                             <span className="cu-restroom-widget__sheet-info-label">{t('search.toiletInfoAccessible')}</span>
                             <span className="cu-restroom-widget__sheet-info-value">
                                 {isAccessible ? t('search.toiletInfoAccessibleYes') : t('search.toiletInfoAccessibleNo')}

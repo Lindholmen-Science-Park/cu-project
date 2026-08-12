@@ -33,6 +33,12 @@
     transition: none;
 }
 
+.view-transition-layer--complete {
+    opacity: 1;
+    pointer-events: auto;
+    transition: none;
+}
+
 /* Never capture hits while fading in: opacity hits 0 before transitionend in some
    cases, leaving an invisible blocking layer if pointer-events stayed auto
    (see useViewTransitionController fallback). */

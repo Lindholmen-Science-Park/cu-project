@@ -14,6 +14,8 @@
 :root {
     /* Design tokens from Figma */
     --Off-white: #F6F6F6;
+    --Beige: #EAE7E5;
+    --Lemon: #DCFF7D;
     --figma-purple: #351A84;
     --figma-text: #1a1a1a;
     --figma-text-muted: #666666;
@@ -21,7 +23,10 @@
     --figma-radius-button: 80px;
     --figma-radius-panel: 12px;
     --figma-border: 1px solid rgba(33, 23, 64, 0.30);
+    /* Body text (Figma): Medium 16 / small 14 / Xsmall 12 — line-height 150% */
+    --figma-body-line-height: 150%;
     --Dark-Purple: #351A84;
+    --Medium-Purple: #5421CC;
 
     /* Figma layout: 16px horizontal gutter (mobile + global); use with safe-area */
     --page-gutter: 16px;
@@ -128,6 +133,53 @@ button {
 button:hover {
     border-color: #646cff;
 }
+
+/* Round icon chrome — keep transparent border on hover (global Vite rule above turns it blue) */
+button:is(
+    .cu-round-icon-btn,
+    .cu-panel-close-btn,
+    .cu-hamburger,
+    .cu-icon-btn,
+    .avatar-chat-hamburger-btn,
+    .poi-sheet-header-actions__bookmark,
+    .cu-pill-btn,
+    .cu-outlined-pill-btn,
+    .cu-primary-pill-btn,
+    .map-marker-directions__start-btn,
+    .cu-filter-clear-btn,
+    .cu-view-toggle-btn,
+    .cu-figma-action-btn
+):hover {
+    border-color: transparent;
+}
+
+button.cu-outlined-pill-btn:hover {
+    border-color: var(--Dark-Purple, #351a84);
+}
+
+button.cu-primary-pill-btn:hover {
+    border-color: transparent;
+}
+
+button.map-marker-directions__start-btn:hover {
+    border-color: transparent;
+}
+
+button.cu-filter-clear-btn:hover {
+    border-color: transparent;
+}
+
+button.cu-view-toggle-btn:hover {
+    border-color: #2117404d;
+}
+
+button.cu-figma-action-btn:hover {
+    border-color: #2117404d;
+}
+
+button.poi-sheet-header-actions__bookmark:hover {
+    border-color: var(--Dark-Purple, #351a84);
+}
 /*
  * Only render the focus ring for keyboard users (WCAG 2.4.7).
  * Mouse / touch activation no longer leaves a stray outline behind.
@@ -138,6 +190,35 @@ button:focus {
 button:focus-visible {
     outline: 4px auto -webkit-focus-ring-color;
     outline-offset: 2px;
+}
+
+/* Round icon chrome — inset border focus (PanelCloseButton.css); suppress global outline ring */
+button:is(
+    .cu-round-icon-btn,
+    .cu-panel-close-btn,
+    .cu-hamburger,
+    .cu-icon-btn,
+    .mpc-btn--mute,
+    .mpc-btn--cc,
+    .stream-seat-nav-info__speaker,
+    .poi-sheet-header-actions__bookmark,
+    .avatar-chat-hamburger-btn,
+    .avatar-chat-speaker,
+    .ibox-speech-bottom-speaker,
+    .npc-bubble-speaker,
+    .cu-pill-btn,
+    .cu-outlined-pill-btn,
+    .cu-primary-pill-btn,
+    .map-marker-directions__start-btn,
+    .cu-filter-clear-btn,
+    .cu-view-toggle-btn,
+    .cu-figma-action-btn,
+    .cu-restroom-card,
+    .cu-quiet-card,
+    .icon-bubble-btn--rich-media
+):focus-visible {
+    outline: none;
+    outline-offset: 0;
 }
 
 /* WCAG 2.4.11 — keep focused controls visible when sticky chrome overlaps. */

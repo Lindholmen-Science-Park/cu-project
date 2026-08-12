@@ -1,43 +1,75 @@
+/* Shared 48×48 round chrome — close (PanelCloseButton) and sheet header icon actions */
+.cu-round-icon-btn,
 .cu-panel-close-btn {
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    width: 44px;
-    height: 44px;
+    width: 48px;
+    height: 48px;
     margin: 0;
     padding: 0;
-    border: none;
-    border-radius: 50%;
-    background: rgba(246, 246, 246, 0.92);
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+    border: 2px solid transparent;
+    border-radius: 80px;
+    background: var(--Off-white, #f6f6f6);
+    box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.30);
+    box-sizing: border-box;
+    color: var(--Dark-Purple, #351a84);
     cursor: pointer;
-    transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease,
+        transform 0.1s ease;
     -webkit-tap-highlight-color: transparent;
 }
 
+.cu-round-icon-btn:hover,
 .cu-panel-close-btn:hover {
-    background: rgba(246, 246, 246, 1);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-    transform: scale(1.05);
+    background: var(--Lighter-Purple, #d8cfff);
+    color: var(--Dark-Purple, #351a84);
+    border-color: transparent;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+    transform: scale(1.03);
 }
 
+.cu-round-icon-btn:active,
 .cu-panel-close-btn:active {
-    transform: scale(0.93);
+    transform: scale(0.98);
 }
 
-.cu-panel-close-btn:focus {
+button.cu-round-icon-btn:focus,
+button.cu-panel-close-btn:focus {
     outline: none;
 }
 
-.cu-panel-close-btn:focus-visible {
-    outline: 2px solid var(--Dark-Purple, #351a84);
-    outline-offset: 2px;
+button.cu-round-icon-btn:focus-visible,
+button.cu-panel-close-btn:focus-visible {
+    border: 2px solid var(--Dark-Purple, #351a84);
+    outline: none;
 }
 
-.cu-panel-close-btn__icon {
-    width: 23px;
-    height: 23px;
+.cu-panel-close-btn__icon,
+.cu-round-icon-btn__icon {
+    width: 24px;
+    height: 24px;
     display: block;
     flex-shrink: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+/* Compact 40×40 variant — search mic, route narration, toasts, etc. */
+.cu-round-icon-btn--40,
+.cu-panel-close-btn.cu-round-icon-btn--40 {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+}
+
+/* Large 64×64 variant — media player + navigation play/pause FAB */
+.cu-round-icon-btn--64,
+.cu-panel-close-btn.cu-round-icon-btn--64 {
+    width: 64px;
+    height: 64px;
+    min-width: 64px;
 }

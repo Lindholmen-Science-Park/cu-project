@@ -61,6 +61,7 @@ class ResolutionService:
                     pass
 
             _observe("changeResolutionRequest", self._on_change_resolution_request)
+            _observe("younite.player.ready", self._on_camera_changed)
             _observe("younite.camera.viewTypeChanged", self._on_camera_changed)
             _observe("fixedCameraStatus", self._on_camera_changed)
             _observe("scene.loaded", self._on_camera_changed)
@@ -127,6 +128,23 @@ class ResolutionService:
             except Exception:
                 pass
 
+    def _get_render_dimensions(self) -> tuple[int, int]:
+        """Return cached render size, falling back to carb renderer settings."""
+        w, h = self._render_width, self._render_height
+        if w > 0 and h > 0:
+            return w, h
+        try:
+            if self._settings:
+                w = int(self._settings.get("/app/renderer/resolution/width") or 0)
+                h = int(self._settings.get("/app/renderer/resolution/height") or 0)
+                if w > 0 and h > 0:
+                    self._render_width = w
+                    self._render_height = h
+                    return w, h
+        except Exception:
+            pass
+        return 0, 0
+
     # ------------------------------------------------------------------
     # Portrait FOV cap — narrow aperture on session layer
     # ------------------------------------------------------------------
@@ -137,7 +155,7 @@ class ResolutionService:
         Clears the overrides for landscape so the original values apply.
         """
         try:
-            w, h = self._render_width, self._render_height
+            w, h = self._get_render_dimensions()
             if w <= 0 or h <= 0:
                 return
 

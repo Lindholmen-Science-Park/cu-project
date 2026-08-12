@@ -5,11 +5,17 @@ import type { VenueMapMarker, VenueMapOriginXz, VenueMapPinType } from './venueM
 
 function parseVenueMapMarker(raw: Record<string, unknown>): VenueMapMarker | null {
     const pinType: VenueMapPinType | null =
-        raw.pinType === 'accessible' || raw.pinType === 'unisex' ? raw.pinType : null;
+        raw.pinType === 'accessible' || raw.pinType === 'unisex' || raw.pinType === 'quiet'
+            ? raw.pinType
+            : null;
     if (!pinType) return null;
 
     const poiType =
-        typeof raw.poiType === 'string' && raw.poiType.trim() ? raw.poiType.trim() : 'restroom';
+        typeof raw.poiType === 'string' && raw.poiType.trim()
+            ? raw.poiType.trim()
+            : pinType === 'quiet'
+              ? 'quiet_zone'
+              : 'restroom';
 
     const marker: VenueMapMarker = {
         primPath: String(raw.primPath ?? ''),

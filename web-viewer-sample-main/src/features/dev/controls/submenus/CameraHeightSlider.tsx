@@ -1,7 +1,9 @@
 import React, { useCallback } from 'react';
 import { useEnvironment } from '../../../streaming/contexts';
 
-const DEFAULT_HEIGHT = 125;
+import { CU_DEFAULT_CAMERA_HEIGHT_CM } from '../../../cu/constants';
+
+const DEFAULT_HEIGHT = CU_DEFAULT_CAMERA_HEIGHT_CM;
 const MIN_HEIGHT = 90;
 const MAX_HEIGHT = 185;
 const STEP = 1;

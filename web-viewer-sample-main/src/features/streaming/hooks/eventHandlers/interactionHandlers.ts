@@ -3,6 +3,7 @@ import type { InteractionPointDef, InteractionBehavior } from '../../types';
 import type { EventStateSetters } from './types';
 import { showTriggerNotification } from './helpers';
 import { dispatchVenueMapMarkers } from '../../../cu/venueMap/venueMapEventBus';
+import { dispatchVenueMapSensory, parseKitMapOverlayPayload } from '../../../cu/venueMap/sensory';
 import {
     dispatchNavTourLookAdvance,
     dispatchNavTourPickProbe,
@@ -51,9 +52,13 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
 
     if (event.event_type === 'interactionPointsSync') {
         try {
-            const p = event.payload || {};
-            const points = Array.isArray(p.points) ? p.points : [];
-            s.setInteractionPointDefs(points as InteractionPointDef[]);
+            const raw = event.payload;
+            // Large payloads arrive as string fragments before NVST reassembles them.
+            if (typeof raw === 'string') return;
+            const p = raw || {};
+            if (!Array.isArray(p.points)) return;
+            const points = p.points as InteractionPointDef[];
+            s.setInteractionPointDefs(points);
             console.log(`[interactions] Synced ${points.length} interaction point definitions from Kit`);
         } catch {}
         return;
@@ -137,6 +142,7 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
                     worldPos: { x: Number(wp.x), y: Number(wp.y || 0), z: Number(wp.z) },
                     isInsideNavmesh: !!p.isInsideNavmesh,
                     magnetName: String(p.magnetName || ''),
+                    locationName: String(p.locationName || '').trim() || undefined,
                 });
             }
         } catch {}
@@ -230,6 +236,14 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
                 originXz: p.originXz,
                 error: typeof p.error === 'string' ? p.error : undefined,
             });
+        } catch {}
+        return;
+    }
+
+    if (event.event_type === 'cameraDataVisualizationMapOverlay') {
+        try {
+            const state = parseKitMapOverlayPayload(event.payload);
+            if (state) dispatchVenueMapSensory(state);
         } catch {}
         return;
     }

@@ -1,7 +1,9 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import navigationIconUrl from '@icons/navigation/navigation.svg';
-import flagPennantIconUrl from '@icons/onboarding/flag-pennant_lemon.svg';
+import {
+    MainViewHandPointingIcon,
+    MainViewNavigationIcon,
+} from '../../controls/main-icons/MainViewIcons';
 import { useNavTour } from './navTour/NavTourContext';
 import './SagaWelcomeOnboarding.css';
 
@@ -22,14 +24,10 @@ const SagaWelcomeOnboarding: React.FC = () => {
                     className="saga-welcome-onboarding__cta"
                     onClick={navTour.startNavTour}
                 >
-                    <img
+                    <MainViewNavigationIcon
                         className="saga-welcome-onboarding__cta-icon"
-                        src={navigationIconUrl}
-                        alt=""
-                        width={13}
-                        height={13}
-                        aria-hidden="true"
-                        draggable={false}
+                        width={16}
+                        height={16}
                     />
                     <span className="saga-welcome-onboarding__cta-label">
                         {t('onboarding.howDoINavigate')}
@@ -42,14 +40,10 @@ const SagaWelcomeOnboarding: React.FC = () => {
                     aria-disabled="true"
                     aria-label={t('onboarding.takeWelcomeTourComingSoon')}
                 >
-                    <img
+                    <MainViewHandPointingIcon
                         className="saga-welcome-onboarding__cta-icon"
-                        src={flagPennantIconUrl}
-                        alt=""
-                        width={13}
-                        height={13}
-                        aria-hidden="true"
-                        draggable={false}
+                        width={16}
+                        height={16}
                     />
                     <span className="saga-welcome-onboarding__cta-label">
                         {t('onboarding.takeWelcomeTour')}

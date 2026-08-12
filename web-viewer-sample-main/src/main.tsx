@@ -11,58 +11,64 @@
  */
 
 import './i18n';
-import React from "react";
-import ReactDOM from "react-dom/client";
-import App from "./app/App.tsx";
-import "./app/index.css";
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { App } from './app/App.tsx';
+import './app/index.css';
 
 // Global console filter for verbose streaming library messages
 const ENABLE_CONSOLE_FILTERING = true; // Set to false to see all messages
 
 if (ENABLE_CONSOLE_FILTERING) {
-    const originalConsoleLog = console.log;
-    const originalConsoleInfo = console.info;
-    
-    const shouldFilterMessage = (args: any[]): boolean => {
-        return args.some(arg => {
-            if (typeof arg === 'string') {
-                return arg.includes('"type":"info","title":"unknown","status":100') ||
-                       (arg.includes('"detail":"{') && arg.includes('}##[')) ||
-                       arg.includes('"detail":"{') && arg.includes('}","request":"message"') ||
-                       // Filter movement message logs specifically
-                       (arg.includes('"type":"info","title":"inProgress","status":100') && 
-                        arg.includes('"detail":"Custom message being sent to the stream"') &&
-                        arg.includes('"event_type":"movement"'));
-            }
-            if (typeof arg === 'object' && arg !== null) {
-                const str = JSON.stringify(arg);
-                return str.includes('"type":"info","title":"unknown","status":100') ||
-                       (str.includes('"detail":"{') && str.includes('}##[')) ||
-                       (str.includes('"detail":"{') && str.includes('}","request":"message"')) ||
-                       // Filter movement message logs specifically
-                       (str.includes('"type":"info","title":"inProgress","status":100') && 
-                        str.includes('"detail":"Custom message being sent to the stream"') &&
-                        str.includes('"event_type":"movement"'));
-            }
-            return false;
-        });
-    };
-    
-    console.log = (...args: any[]) => {
-        if (!shouldFilterMessage(args)) {
-            originalConsoleLog.apply(console, args);
-        }
-    };
-    
-    console.info = (...args: any[]) => {
-        if (!shouldFilterMessage(args)) {
-            originalConsoleInfo.apply(console, args);
-        }
-    };
+  const originalConsoleLog = console.log;
+  const originalConsoleInfo = console.info;
+
+  const shouldFilterNvstLibraryMessage = (text: string): boolean => {
+    if (text.includes('"type":"info","title":"unknown","status":100')) return true;
+    if (text.includes('"detail":"{') && text.includes('}##[')) return true;
+    if (text.includes('"detail":"{') && text.includes('}","request":"message"')) return true;
+    // Per-frame / per-message NVST data-channel chatter
+    if (text.includes('Message successfully recieved from stream')) return true;
+    if (text.includes('Message sent to the stream')) return true;
+    if (text.includes('Config message successfully recieved from stream')) return true;
+  // Movement outbound messages (high frequency)
+    if (
+      text.includes('"type":"info","title":"inProgress","status":100') &&
+      text.includes('"detail":"Custom message being sent to the stream"') &&
+      text.includes('"event_type":"movement"')
+    ) {
+      return true;
+    }
+    return false;
+  };
+
+  const shouldFilterMessage = (args: unknown[]): boolean => {
+    return args.some((arg) => {
+      if (typeof arg === 'string') {
+        return shouldFilterNvstLibraryMessage(arg);
+      }
+      if (typeof arg === 'object' && arg !== null) {
+        return shouldFilterNvstLibraryMessage(JSON.stringify(arg));
+      }
+      return false;
+    });
+  };
+
+  console.log = (...args: unknown[]) => {
+    if (!shouldFilterMessage(args)) {
+      originalConsoleLog(...args);
+    }
+  };
+
+  console.info = (...args: unknown[]) => {
+    if (!shouldFilterMessage(args)) {
+      originalConsoleInfo(...args);
+    }
+  };
 }
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-    <React.StrictMode>
-        <App />
-    </React.StrictMode>
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
 );

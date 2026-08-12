@@ -1,5 +1,6 @@
 import React from 'react';
-import micSvg from '@icons/chat/Microphone.svg';
+import { MainViewMicrophoneIcon } from '../../features/cu/controls/main-icons/MainViewIcons';
+import '../../features/cu/controls/PanelCloseButton.css';
 import './MicButton.css';
 
 export type MicButtonProps = Omit<React.ComponentPropsWithoutRef<'button'>, 'type' | 'children' | 'aria-pressed'> & {
@@ -26,7 +27,13 @@ export const MicButton = React.forwardRef<HTMLButtonElement, MicButtonProps>(fun
         <button
             ref={ref}
             type="button"
-            className={['mic-button', showActiveLabel ? 'mic-button--with-label' : '', className]
+            className={[
+                'mic-button',
+                'cu-round-icon-btn',
+                'cu-round-icon-btn--40',
+                showActiveLabel ? 'mic-button--with-label' : '',
+                className,
+            ]
                 .filter(Boolean)
                 .join(' ')}
             disabled={disabled}
@@ -41,14 +48,7 @@ export const MicButton = React.forwardRef<HTMLButtonElement, MicButtonProps>(fun
                     ) : null}
                 </>
             ) : (
-                <img
-                    className="mic-button__icon"
-                    src={micSvg}
-                    alt=""
-                    width={20}
-                    height={20}
-                    draggable={false}
-                />
+                <MainViewMicrophoneIcon className="mic-button__icon" style={{ color: 'inherit' }} />
             )}
         </button>
     );

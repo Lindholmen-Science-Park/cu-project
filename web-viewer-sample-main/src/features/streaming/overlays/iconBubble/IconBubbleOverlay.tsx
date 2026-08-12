@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppUI, useControl, useStream, useSpatialSound, useVideo360 } from '../../contexts';
 import { unlockSharedAudioContext } from '../../audio/sharedAudioContext';
@@ -7,6 +7,16 @@ import { resolvePoiLocalizedTitle } from '../../utils/poiLocalizedTitle';
 import './IconBubbleOverlay.css';
 import type { NearestIconInfo } from '../../hooks/useControlHandlers';
 import { resolveIconBubbleAvatarUrl } from '@icons/iconBubbleAvatars';
+import {
+    HeadphonesIcon,
+    Video360Icon,
+    VideoBookIcon,
+} from '@icons/FigmaIcons';
+import { resolveRestroomCoinType, RestroomCoinPillIcon } from '../../widgets/RestroomIcons';
+import { resolveGeneralCoinPillType, GeneralCoinPillIcon } from '../../widgets/CoinPillIcons';
+
+/** During auto-move, keep a bottom pill readable even when proximity clears quickly. */
+const AUTOMOVE_BUBBLE_MIN_MS = 2000;
 
 const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) => {
     const { t, i18n } = useTranslation();
@@ -51,7 +61,39 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     }, [isCoinPoiBubble, cfg.metadata, cfg.poiType, cfg.title, cfg.displayName, cfg.mediaType, t]);
     const coinBubbleAriaLabel = isCoinPoiBubble && coinTitle ? coinTitle : undefined;
 
-    const pillCtaLayout = isVideobookBubble || isSpatialSoundBubble || isVr360Bubble || isCoinPoiBubble;
+    const isRichMediaBubble = isVideobookBubble || isSpatialSoundBubble || isVr360Bubble;
+    /** Shared Figma “Rich medias” pill (hug content) — media icons + coin POIs. */
+    const usesSharedPillCta = isRichMediaBubble || isCoinPoiBubble;
+
+    const coinType = String(cfg.coinType || '');
+    const labelIcon = cfg.labelIcon ? String(cfg.labelIcon) : undefined;
+    const restroomCoinType = isCoinPoiBubble
+        ? resolveRestroomCoinType(coinType, labelIcon)
+        : null;
+    const generalCoinPillType = isCoinPoiBubble && !restroomCoinType
+        ? resolveGeneralCoinPillType(coinType, labelIcon)
+        : null;
+    const figmaCoinPillType = restroomCoinType ?? generalCoinPillType;
+
+    const richMediaLabel = isVideobookBubble
+        ? `${videobookBubbleLine1} ${videobookTitle}`.trim()
+        : isSpatialSoundBubble
+            ? `${spatialBubbleLine1} ${spatialLine2}`.trim()
+            : isVr360Bubble
+                ? `${vrBubbleLine1} ${vrLine2}`.trim()
+                : '';
+
+    const pillLabel = isRichMediaBubble
+        ? richMediaLabel
+        : isCoinPoiBubble
+            ? coinTitle
+            : bubbleText;
+
+    const avatarWrapClass = isRichMediaBubble || figmaCoinPillType
+        ? ' icon-bubble-avatar-wrap--rich-media'
+        : isCoinPoiBubble
+            ? ' icon-bubble-avatar-wrap--coin'
+            : '';
 
     const iconSrc = useMemo(
         () => resolveIconBubbleAvatarUrl(cfg.iconImage || ''),
@@ -66,7 +108,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
                 coinType: String(cfg.coinType || ''),
                 primPath: cfg.primPath ? String(cfg.primPath) : undefined,
                 displayName: cfg.displayName ? String(cfg.displayName) : (coinTitle || undefined),
-                labelIcon: cfg.labelIcon ? String(cfg.labelIcon) : undefined,
+                labelIcon,
                 metadata: (cfg.metadata && typeof cfg.metadata === 'object')
                     ? (cfg.metadata as Record<string, unknown>)
                     : {},
@@ -123,59 +165,139 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
             <button
                 type="button"
                 tabIndex={appUI.streamNavOverlayActive ? -1 : 0}
-                className={`icon-bubble-btn${pillCtaLayout ? ' icon-bubble-btn--videobook-cta' : ''}`}
+                className={`icon-bubble-btn${usesSharedPillCta ? ' icon-bubble-btn--rich-media' : ''}`}
                 aria-label={videobookBubbleAriaLabel ?? spatialBubbleAriaLabel ?? vrBubbleAriaLabel ?? coinBubbleAriaLabel}
                 onClick={handleClick}
             >
-                <span className={`icon-bubble-avatar-wrap${isVideobookBubble ? ' icon-bubble-avatar-wrap--videobook' : ''}`} aria-hidden>
-                    {iconSrc ? (
+                <span className={`icon-bubble-avatar-wrap${avatarWrapClass}`} aria-hidden>
+                    {restroomCoinType ? (
+                        <RestroomCoinPillIcon coinType={coinType} aria-hidden />
+                    ) : generalCoinPillType ? (
+                        <GeneralCoinPillIcon coinType={coinType} labelIcon={labelIcon} aria-hidden />
+                    ) : isVideobookBubble ? (
+                        <VideoBookIcon className="icon-bubble-coin-glyph" width={20} height={20} fit="contain" aria-hidden />
+                    ) : isVr360Bubble ? (
+                        <Video360Icon className="icon-bubble-coin-glyph" width={20} height={20} fit="contain" aria-hidden />
+                    ) : isSpatialSoundBubble ? (
+                        <HeadphonesIcon className="icon-bubble-coin-glyph" width={20} height={20} fit="contain" aria-hidden />
+                    ) : iconSrc ? (
                         <img src={iconSrc} alt="" draggable={false} />
                     ) : (
                         <span className="icon-bubble-avatar-placeholder" />
                     )}
                 </span>
-                {isVideobookBubble ? (
-                    <span className="icon-bubble-text icon-bubble-text--stack">
-                        <span className="icon-bubble-text-line">{videobookBubbleLine1}</span>
-                        <span className="icon-bubble-text-line">{videobookTitle}</span>
-                    </span>
-                ) : isSpatialSoundBubble ? (
-                    <span className="icon-bubble-text icon-bubble-text--stack">
-                        <span className="icon-bubble-text-line">{spatialBubbleLine1}</span>
-                        <span className="icon-bubble-text-line">{spatialLine2}</span>
-                    </span>
-                ) : isVr360Bubble ? (
-                    <span className="icon-bubble-text icon-bubble-text--stack">
-                        <span className="icon-bubble-text-line">{vrBubbleLine1}</span>
-                        <span className="icon-bubble-text-line">{vrLine2}</span>
-                    </span>
-                ) : isCoinPoiBubble ? (
-                    <span className="icon-bubble-text">{coinTitle}</span>
-                ) : (
-                    <span className="icon-bubble-text">{bubbleText}</span>
-                )}
+                <span className="icon-bubble-text">{pillLabel}</span>
             </button>
         </div>
     );
 };
 
+/**
+ * During stream auto-move, Kit nearest updates can clear within a few frames as the
+ * player passes a coin/kiosk. Hold the last shown pill for {@link AUTOMOVE_BUBBLE_MIN_MS}
+ * so labels stay readable; a new nearest icon switches immediately and restarts the hold.
+ * Outside auto-move, display tracks Kit 1:1.
+ * When {@link suppressed}, drop the hold so a later un-suppress does not revive a stale pill.
+ */
+function useAutomoveStickyIcon(
+    liveIcon: NearestIconInfo | null,
+    automoveActive: boolean,
+    suppressed: boolean,
+): NearestIconInfo | null {
+    const [held, setHeld] = useState<NearestIconInfo | null>(liveIcon);
+    const shownAtRef = useRef(0);
+    const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const heldIdRef = useRef<string | null>(liveIcon?.id ?? null);
+
+    useEffect(() => {
+        const clearPending = () => {
+            if (clearTimerRef.current != null) {
+                clearTimeout(clearTimerRef.current);
+                clearTimerRef.current = null;
+            }
+        };
+
+        if (suppressed) {
+            clearPending();
+            heldIdRef.current = null;
+            setHeld(null);
+            return;
+        }
+
+        if (!automoveActive) {
+            clearPending();
+            heldIdRef.current = liveIcon?.id ?? null;
+            setHeld(liveIcon);
+            return;
+        }
+
+        if (liveIcon) {
+            clearPending();
+            if (heldIdRef.current !== liveIcon.id) {
+                shownAtRef.current = performance.now();
+                heldIdRef.current = liveIcon.id;
+            }
+            setHeld(liveIcon);
+            return;
+        }
+
+        // Kit cleared nearest — keep showing until the minimum dwell elapses.
+        if (!heldIdRef.current) {
+            setHeld(null);
+            return;
+        }
+
+        const remaining = AUTOMOVE_BUBBLE_MIN_MS - (performance.now() - shownAtRef.current);
+        if (remaining <= 0) {
+            clearPending();
+            heldIdRef.current = null;
+            setHeld(null);
+            return;
+        }
+
+        if (clearTimerRef.current == null) {
+            clearTimerRef.current = setTimeout(() => {
+                clearTimerRef.current = null;
+                heldIdRef.current = null;
+                setHeld(null);
+            }, remaining);
+        }
+    }, [liveIcon, automoveActive, suppressed]);
+
+    useEffect(() => () => {
+        if (clearTimerRef.current != null) {
+            clearTimeout(clearTimerRef.current);
+            clearTimerRef.current = null;
+        }
+    }, []);
+
+    if (suppressed) return null;
+    return automoveActive ? held : liveIcon;
+}
+
 const IconBubbleOverlay: React.FC = () => {
     const ctrl = useControl();
+    const appUI = useAppUI();
     const stream = useStream();
     const spatialSound = useSpatialSound();
     const video360 = useVideo360();
-    if (
+    const suppressed =
         ctrl.avatarChatOpen ||
         stream.sceneLoading ||
-        ctrl.nearestNpc ||
-        !ctrl.nearestIcon ||
+        !!ctrl.nearestNpc ||
         ctrl.videobookOpen ||
         spatialSound.isOpen ||
-        video360.isOpen
-    ) {
+        video360.isOpen;
+    const displayIcon = useAutomoveStickyIcon(
+        ctrl.nearestIcon,
+        appUI.streamNavOverlayActive,
+        suppressed,
+    );
+
+    if (!displayIcon) {
         return null;
     }
-    return <IconBubbleOverlayInner icon={ctrl.nearestIcon} />;
+    return <IconBubbleOverlayInner key={displayIcon.id} icon={displayIcon} />;
 };
 
 export default IconBubbleOverlay;

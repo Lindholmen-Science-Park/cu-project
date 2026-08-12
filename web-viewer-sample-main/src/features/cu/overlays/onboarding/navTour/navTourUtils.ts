@@ -83,8 +83,9 @@ export function scheduleFaceTowardSaga(
     getBoxes: () => UiInteractionBoxesUpdate | null,
 ): number[] {
     const timerIds: number[] = [];
-    const faceOnce = () => {
-        const { x, z } = resolveSagaFaceXZ(getBoxes());
+    const faceOnce = (delayMs: number) => {
+        const boxes = getBoxes();
+        const { x, z } = resolveSagaFaceXZ(boxes);
         try {
             sendMessage('playerFaceWorldXZ', { x, z });
         } catch {
@@ -92,7 +93,7 @@ export function scheduleFaceTowardSaga(
         }
     };
     for (const delay of FACE_TOWARD_SAGA_DELAYS_MS) {
-        timerIds.push(window.setTimeout(faceOnce, delay));
+        timerIds.push(window.setTimeout(() => faceOnce(delay), delay));
     }
     return timerIds;
 }

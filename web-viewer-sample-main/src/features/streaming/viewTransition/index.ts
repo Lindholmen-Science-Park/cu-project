@@ -5,6 +5,11 @@ export {
 } from './constants';
 export { registerViewTransitionBegin, beginViewTransition } from './viewTransitionApi';
 export { subscribeViewTransitionKitReady, notifyViewTransitionKitReady } from './viewTransitionChannel';
+export {
+    subscribeViewTransitionPhase,
+    getViewTransitionPhase,
+    isViewTransitionActive,
+} from './viewTransitionPhaseStore';
 export { useViewTransitionController } from './useViewTransitionController';
 export type { BeginViewTransitionOptions, ViewTransitionTarget } from './types';
 export { default as ViewTransitionOverlay } from './ViewTransitionOverlay';

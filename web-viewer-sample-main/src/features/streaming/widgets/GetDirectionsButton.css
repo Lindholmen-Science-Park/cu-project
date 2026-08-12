@@ -1,0 +1,24 @@
+@import '../../cu/controls/CuPrimaryPillButton.css';
+
+/* Get directions icon sizing + disabled tints on primary pill CTAs */
+
+.cu-get-directions-btn__icon.nav-icon,
+.cu-get-directions-btn__icon.cu-settings-fa-icon {
+    flex-shrink: 0;
+}
+
+.cu-seat-panel__btn--primary:disabled .cu-get-directions-btn__icon.nav-icon,
+.cu-seat-panel__btn--primary:disabled .cu-get-directions-btn__icon.cu-settings-fa-icon {
+    color: rgba(220, 255, 125, 0.55);
+}
+
+.cu-seat-panel__btn.cu-seat-panel__btn--primary:disabled {
+    background: rgba(53, 26, 132, 0.28);
+    color: rgba(246, 246, 246, 0.55);
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.cu-seat-panel__btn.cu-seat-panel__btn--primary:disabled .cu-seat-panel__btn-label {
+    color: rgba(246, 246, 246, 0.55);
+}

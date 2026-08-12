@@ -125,7 +125,7 @@
     font-family: 'Lexend', system-ui, sans-serif;
     font-weight: 400;
     font-size: 12px;
-    line-height: 125%;
+    line-height: var(--figma-body-line-height, 150%);
     letter-spacing: 0;
     color: var(--Dark-Purple, #351A84);
 }
@@ -158,29 +158,33 @@
 }
 
 /*
- * "Aa" labels flanking the captions slider — both in Dark Purple Lexend Medium, sized
- * differently to telegraph the range direction. Each label is forced into a 25px-tall box
- * with its text vertically centred so the small/large variants share a baseline with the
- * slider track regardless of their intrinsic font height.
+ * Figma Aa glyphs flanking the captions slider — same assets as CU settings text size.
  */
-.vbsp-aa {
+.vbsp-font-size-icon {
     flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
     height: 25px;
-    font-family: 'Lexend', system-ui, sans-serif;
-    font-weight: 500;
     color: var(--Dark-Purple, #351A84);
-    user-select: none;
-    line-height: 1;
 }
 
-.vbsp-aa--sm { font-size: 17px; }
-.vbsp-aa--lg { font-size: 24px; }
+.vbsp-font-size-icon.cu-settings-fa-icon {
+    color: var(--Dark-Purple, #351A84);
+}
+
+.vbsp-font-size-icon--sm {
+    width: 30px;
+    height: 30px;
+}
+
+.vbsp-font-size-icon--lg {
+    width: 30px;
+    height: 30px;
+}
 
 /*
- * Speed slider end glyphs (Min / Max). Wrapped in a fixed 25px-tall flex box so the SVGs —
+ * Speed slider end glyphs (turtle / rabbit). Wrapped in a fixed 25px-tall flex box so the SVGs —
  * which have different intrinsic heights (14 vs 19) — share the same vertical centre as
  * the slider track and the Aa labels on neighbouring cards.
  */
@@ -190,6 +194,10 @@
     align-items: center;
     justify-content: center;
     height: 25px;
+    color: var(--Dark-Purple, #351A84);
+}
+
+.vbsp-speed-icon.cu-settings-fa-icon {
     color: var(--Dark-Purple, #351A84);
 }
 

@@ -47,15 +47,17 @@ function syncNavigationAutoMoveOff(): void {
 
 export function handleNavigationEvents(event: any, s: EventStateSetters): void {
     const et = event.event_type;
-    if (et === 'accessibilityDiffStatus' || et === 'navmeshDebugStatus') {
+    if (et === 'accessibilityDiffStatus' || et === 'navmeshDebugStatus' || et === 'navmeshEdgeGuardianStatus') {
         const p = event.payload || {};
         if (p.visible == null) return;
         const vis = !!p.visible;
         try {
             if (et === 'accessibilityDiffStatus') {
                 s.setAccessibilityDiffVisible?.(vis);
-            } else {
+            } else if (et === 'navmeshDebugStatus') {
                 s.setNavmeshDebugOverlayVisible?.(vis);
+            } else {
+                s.setNavmeshEdgeGuardianVisible?.(vis);
             }
         } catch { /* noop */ }
         return;
@@ -233,6 +235,7 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
         // flag so they don't activate optimistically before Kit confirms.
         const routeId = String(event.payload?.routeId || '');
         if (routeId) s.markRouteReady(routeId, true);
+        if (routeId === 'seat_nav') s.setSeatRouteCalculating(false);
         return;
     }
 
@@ -248,6 +251,7 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
             s.setRouteError(routeIdStr, announcement);
         }
         if (routeId === 'seat_nav') {
+            s.setSeatRouteCalculating(false);
             try { sendMessage('seatNavigate', { action: 'stop' }); } catch {}
             try { sendMessage('navmeshRouteStop', { routeId: 'seat_nav' }); } catch {}
             s.setActiveSeatRouteId((prev) => {

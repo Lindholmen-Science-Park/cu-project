@@ -1,8 +1,11 @@
 import React from 'react';
 import { LoadingScreen } from '../components/loading';
+import { progressFromViewTransitionPhase } from '../components/loading/loadingProgress';
+import { useLoadingProgressCreep } from '../components/loading/useLoadingProgressCreep';
+import { useProgressDriftToward } from '../components/loading/useProgressDriftToward';
 import './ViewTransitionOverlay.css';
 
-export type ViewTransitionPhase = 'idle' | 'fadeOut' | 'solid' | 'fadeIn';
+export type ViewTransitionPhase = 'idle' | 'fadeOut' | 'solid' | 'complete' | 'fadeIn';
 
 export interface ViewTransitionOverlayProps {
     phase: ViewTransitionPhase;
@@ -15,9 +18,10 @@ export interface ViewTransitionOverlayProps {
 /**
  * Full-screen brand canvas with timed opacity transitions for camera / spawn
  * flows. Driven by {@link useViewTransitionController}: idle → fadeOut →
- * solid (Kit work happens here) → fadeIn → idle. Renders the same brand
- * loading visual (purple + arcs + spinner + label + EU footer) as the boot
- * and scene-loading screens.
+ * solid (Kit work) → complete (100% hold) → fadeIn → idle.
+ *
+ * The wrapper div stays mounted so idle → fadeOut can animate opacity and
+ * fire transitionend (unmounting on idle breaks that chain).
  */
 const ViewTransitionOverlay: React.FC<ViewTransitionOverlayProps> = ({
     phase,
@@ -26,6 +30,21 @@ const ViewTransitionOverlay: React.FC<ViewTransitionOverlayProps> = ({
     fadeInMs,
     onOpacityTransitionEnd,
 }) => {
+    const solidCreep = useLoadingProgressCreep(phase === 'solid', {
+        start: 10,
+        cap: 92,
+        durationMs: 20000,
+    });
+    const targetProgress = progressFromViewTransitionPhase(phase, solidCreep);
+    const driftProgress = useProgressDriftToward(phase !== 'idle', targetProgress, {
+        catchUpPerSec: 22,
+        idleCreepPerSec: 2.5,
+        idleHeadroom: 6,
+    });
+
+    const progress = phase === 'complete' || phase === 'fadeIn' ? 100 : driftProgress;
+    const progressSnap = phase === 'complete' || phase === 'fadeIn';
+
     const style = {
         '--vt-fade-out': `${fadeOutMs}ms`,
         '--vt-fade-in': `${fadeInMs}ms`,
@@ -38,13 +57,16 @@ const ViewTransitionOverlay: React.FC<ViewTransitionOverlayProps> = ({
             aria-hidden={phase === 'idle'}
             onTransitionEnd={onOpacityTransitionEnd}
         >
-            {/* Reuse the brand loading visual; the wrapper handles opacity transitions. */}
-            <LoadingScreen
-                message={message}
-                visible
-                blocking={false}
-                fadeMs={0}
-            />
+            {phase !== 'idle' ? (
+                <LoadingScreen
+                    message={message}
+                    visible
+                    blocking={false}
+                    fadeMs={0}
+                    progress={progress}
+                    progressSnap={progressSnap}
+                />
+            ) : null}
         </div>
     );
 };

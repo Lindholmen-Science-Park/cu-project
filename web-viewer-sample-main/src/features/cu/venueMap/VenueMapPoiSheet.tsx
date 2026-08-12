@@ -6,7 +6,7 @@ import PoiMetadataRows from '../widgets/PoiMetadataRows';
 import { useControl, useEnvironment, useNavigation } from '../../streaming/contexts';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import { resolvePoiLocalizedTitle } from '../../streaming/utils/poiLocalizedTitle';
-import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
+import { GetDirectionsButtonIcon } from '../../streaming/widgets/NavigationIcons';
 import type { VenueMapMarker } from './venueMapTypes';
 import {
     onVenueMapSheetCloseBirdEye,
@@ -49,6 +49,7 @@ const VenueMapPoiSheet: React.FC<VenueMapPoiSheetProps> = ({ marker, onClose, on
     const title = useMemo(() => {
         const localized = resolvePoiLocalizedTitle(marker.poiType, marker.metadata, t);
         if (localized) return localized;
+        if (marker.poiType === 'quiet_zone') return t('search.findQuietArea');
         return t('search.findToilet');
     }, [marker.poiType, marker.metadata, t]);
 
@@ -127,22 +128,16 @@ const VenueMapPoiSheet: React.FC<VenueMapPoiSheetProps> = ({ marker, onClose, on
                 <div className="cu-restroom-widget__sheet-actions">
                     <button
                         type="button"
-                        className="cu-restroom-widget__btn cu-restroom-widget__btn--go"
+                        className="cu-primary-pill-btn cu-restroom-widget__btn cu-restroom-widget__btn--go"
                         onClick={handleGetDirections}
                     >
-                        <img
-                            src={sheetSignpostUrl}
-                            alt=""
-                            className="cu-restroom-widget__btn-lead-icon"
-                            width={20}
-                            height={20}
-                        />
+                        <GetDirectionsButtonIcon aria-hidden />
                         {t('search.toiletGetDirections')}
                     </button>
                     {marker.primPath ? (
                         <button
                             type="button"
-                            className="cu-restroom-widget__btn cu-restroom-widget__btn--tele"
+                            className="cu-outlined-pill-btn cu-restroom-widget__btn cu-restroom-widget__btn--tele"
                             onClick={handleTeleport}
                         >
                             {t('search.toiletTeleportThere')}

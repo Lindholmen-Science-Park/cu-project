@@ -60,6 +60,7 @@
     flex-shrink: 0;
     width: 24px;
     height: 24px;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .bkm-save-panel__title {
@@ -81,7 +82,7 @@
     font-family: Lexend, system-ui, sans-serif;
     font-size: 14px;
     font-weight: 400;
-    line-height: 140%;
+    line-height: var(--figma-body-line-height, 150%);
     color: var(--Dark-Purple, #351a84);
 }
 
@@ -112,7 +113,7 @@
 .bkm-save-panel__error {
     margin: 0;
     font-size: 14px;
-    line-height: 140%;
+    line-height: var(--figma-body-line-height, 150%);
     color: #b42318;
 }
 
@@ -126,31 +127,13 @@
 
 .bkm-save-panel__save {
     margin-top: auto;
-    display: inline-flex;
     width: 100%;
     min-height: 48px;
-    align-items: center;
-    justify-content: center;
     gap: 10px;
     padding: 14px 20px;
-    border: none;
-    border-radius: 999px;
-    background: var(--Dark-Purple, #351a84);
-    color: #dcff7d;
-    font-family: Lexend, system-ui, sans-serif;
     font-size: 16px;
     font-weight: 500;
     line-height: 130%;
-    cursor: pointer;
-}
-
-.bkm-save-panel__save:hover {
-    background: #4a2599;
-}
-
-.bkm-save-panel__save:focus-visible {
-    outline: 2px solid #351a84;
-    outline-offset: 2px;
 }
 
 .bkm-save-panel__save:disabled {
@@ -158,11 +141,13 @@
     opacity: 0.85;
 }
 
-.bkm-save-panel__save-icon {
+.bkm-save-panel__save-icon,
+.bkm-save-panel__save .cu-settings-fa-icon.bkm-save-panel__save-icon {
     display: block;
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     flex-shrink: 0;
+    color: inherit;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -5,6 +5,7 @@ import {
     DEFAULT_BOOKMARK_LOCATION_NAME,
     MAX_BOOKMARKS,
     type BookmarkEntry,
+    type BookmarkSaveInput,
     type BookmarkStorageFile,
 } from './bookmarkTypes';
 
@@ -153,4 +154,57 @@ export function reorderBookmarks(orderedIds: string[]): boolean {
 
 export function getBookmarkLocationName(entry: BookmarkEntry): string {
     return entry.locationName?.trim() || DEFAULT_BOOKMARK_LOCATION_NAME;
+}
+
+function normalizeIdentity(value: string | undefined): string {
+    return value?.trim() ?? '';
+}
+
+/** Whether two save inputs refer to the same POI (for modal pending state). */
+export function bookmarkSaveInputsMatch(a: BookmarkSaveInput, b: BookmarkSaveInput): boolean {
+    const primA = normalizeIdentity(a.primPath);
+    const primB = normalizeIdentity(b.primPath);
+    if (primA && primB) return primA === primB;
+
+    const xformA = normalizeIdentity(a.xformId);
+    const xformB = normalizeIdentity(b.xformId);
+    if (xformA && xformB) return xformA === xformB;
+
+    if (a.poiType && b.poiType && a.poiType === b.poiType) {
+        return normalizeIdentity(a.coinType) === normalizeIdentity(b.coinType);
+    }
+
+    if (a.worldPos && b.worldPos) {
+        return (
+            Math.round(a.worldPos.x) === Math.round(b.worldPos.x) &&
+            Math.round(a.worldPos.z) === Math.round(b.worldPos.z)
+        );
+    }
+
+    return false;
+}
+
+/** Whether a stored bookmark corresponds to the given save input. */
+export function bookmarkMatchesSaveInput(entry: BookmarkEntry, input: BookmarkSaveInput): boolean {
+    return bookmarkSaveInputsMatch(
+        {
+            defaultName: entry.name,
+            poiType: entry.poiType,
+            xformId: entry.xformId,
+            coinType: entry.coinType,
+            primPath: entry.primPath,
+            displayName: entry.displayName,
+            metadata: entry.metadata,
+            locationName: entry.locationName,
+            worldPos: entry.worldPos,
+        },
+        input,
+    );
+}
+
+export function hasBookmarkForSaveInput(
+    bookmarks: BookmarkEntry[],
+    input: BookmarkSaveInput,
+): boolean {
+    return bookmarks.some((entry) => bookmarkMatchesSaveInput(entry, input));
 }

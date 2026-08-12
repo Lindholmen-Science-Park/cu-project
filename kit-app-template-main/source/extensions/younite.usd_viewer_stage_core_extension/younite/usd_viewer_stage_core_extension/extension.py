@@ -61,6 +61,16 @@ class StageCoreExtension(omni.ext.IExt):
         except Exception as e:
             print(f"[stage_core] runtime config failed: {e}")
 
+        try:
+            from .services.core_services.cesium_ion_token import configure_cesium_ion_token_from_env
+
+            if configure_cesium_ion_token_from_env():
+                print("[stage_core] Cesium Ion token configured from env")
+            else:
+                print("[stage_core] CESIUM_ION_TOKEN not set in environment")
+        except Exception as e:
+            print(f"[stage_core] Cesium Ion token configure failed: {e}")
+
         # Enable viewport safety early to prevent highlight/selection/manipulators
         try:
             import omni.kit.app as kit_app
@@ -122,7 +132,7 @@ class StageCoreExtension(omni.ext.IExt):
             track_task_cb=self._track_task,
             frame_delay=6,
         )
-        self._cesium_orchestrator = CesiumTileOrchestrator(track_task_cb=self._track_task)
+        self._cesium_orchestrator = CesiumTileOrchestrator()
         self._geo_coordinate_service = GeoCoordinateService()
         self._geo_coordinate_service.start()
 
@@ -187,9 +197,16 @@ class StageCoreExtension(omni.ext.IExt):
         return task
 
     def _on_player_ready(self):
-        # NOTE: mark_initialized() is deferred to _finalize_scene_load so that
-        # ui_stage_service._on_ui_ready won't dispatch scene.loaded prematurely
-        # while we are still waiting for the MDL shader to compile.
+        # NOTE: mark_initialized() is deferred to the end of _finalize_scene_load
+        # (after MDL, lights, and navmesh) so ui_stage_service._on_ui_ready won't
+        # dispatch scene.loaded while the loading screen should still be up.
+
+        try:
+            from .startup_timing import startup_timing
+
+            startup_timing.mark("player_ready", "")
+        except Exception:
+            pass
 
         # Apply default sky/light immediately so lighting params are set
         # while the loading screen is still visible.
@@ -227,20 +244,17 @@ class StageCoreExtension(omni.ext.IExt):
 
         The CumulusLight procedural sky MDL compiles asynchronously.  If the
         RTX renderer evaluates the DomeLight before compilation finishes it
-        caches a black environment texture.  We keep the loading screen up
-        while we wait for the MDL (3 s), then cycle every UsdLux light
-        invisible -> visible via ``MakeVisible()`` on the session layer.
-        ``MakeVisible()`` writes an explicit ``visibility = inherited``
-        opinion on the session layer which survives subsequent Hydra
-        invalidations (NavMesh bake, camera switches, etc.), unlike the
-        previous ``RemoveProperty`` approach which could silently fail and
-        leave lights stuck as invisible.
+        caches a black environment texture.  We poll for sky MDL readiness
+        (with a timeout cap), then cycle every UsdLux light invisible ->
+        visible via ``MakeVisible()`` on the session layer.
         """
         import asyncio
         import omni.kit.app as _kit
         import omni.usd
 
-        MDL_COMPILE_WAIT = 3.0
+        from .mdl_readiness import wait_for_cumulus_sky_mdl_ready
+        from .startup_timing import startup_timing
+
         FRAMES_OFF = 8
         FRAMES_ON = 8
 
@@ -249,9 +263,11 @@ class StageCoreExtension(omni.ext.IExt):
         try:
             stage_loading_phase.set_phase(PHASE_PREPARING_LIGHTS, "Preparing lights...")
 
-            await asyncio.sleep(MDL_COMPILE_WAIT)
-
             stage = omni.usd.get_context().get_stage()
+            await wait_for_cumulus_sky_mdl_ready(app, stage, timing=startup_timing)
+
+            if stage is None:
+                stage = omni.usd.get_context().get_stage()
 
             try:
                 if self._geo_coordinate_service:
@@ -291,14 +307,10 @@ class StageCoreExtension(omni.ext.IExt):
                         await app.next_update_async()
 
                     print(f"[stage_core] lights initialised — {len(light_paths)} UsdLux prims cycled")
+                    startup_timing.mark("lights_cycled", str(len(light_paths)))
                 else:
                     print("[stage_core] no UsdLux lights found — skipping light init")
-
-            try:
-                if not stage_readiness.is_initialized():
-                    stage_readiness.mark_initialized()
-            except Exception:
-                pass
+                    startup_timing.mark("lights_cycled", "0")
 
             import carb
             import carb.eventdispatcher as _ed
@@ -325,14 +337,25 @@ class StageCoreExtension(omni.ext.IExt):
                         "Preparing navigation (walking + wheelchair)...",
                     )
                     await await_first_person_navmesh_prepare()
+                    startup_timing.mark("navmesh_ready", "")
                     print("[stage_core] dual-mode navmesh ready")
                 except Exception as e:
                     print(f"[stage_core] navmesh wait failed: {e}")
 
-            stage_loading_phase.set_phase(PHASE_READY, "Ready")
+            try:
+                if not stage_readiness.is_initialized():
+                    stage_readiness.mark_initialized()
+            except Exception:
+                pass
+
             scene_loaded_payload = {"scene": scene_path, "success": True, "viewType": current_vt}
 
+            # scene.loaded before loading.phase:ready so portrait FOV cap (scene.loaded
+            # listener) runs before the web hides its loading overlay on phase=ready.
             ed.dispatch_event("scene.loaded", scene_loaded_payload)
+            stage_loading_phase.set_phase(PHASE_READY, "Ready")
+            startup_timing.mark("scene_loaded", current_vt)
+            print(startup_timing.summary())
             print(f"[stage_core] scene.loaded dispatched (lights ready, viewType={current_vt})")
 
             try:
@@ -352,6 +375,8 @@ class StageCoreExtension(omni.ext.IExt):
         except Exception as e:
             print(f"[stage_core] finalize_scene_load failed: {e}")
             try:
+                if not stage_readiness.is_initialized():
+                    stage_readiness.mark_initialized()
                 stage_loading_phase.set_phase(PHASE_READY, "Ready")
                 import carb
                 import carb.eventdispatcher as _ed

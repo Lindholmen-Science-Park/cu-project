@@ -5,8 +5,7 @@ import {
     CU_STADIUM_SECTION_LETTERS,
     CU_WHEELCHAIR_SECTION_LETTERS,
 } from '../constants';
-import SignpostIcon from '@icons/seat-navigation/SignpostIcon';
-import FlagPennantIcon from '@icons/seat-navigation/FlagPennantIcon';
+import { GetDirectionsButtonIcon, NavigationDestinationIcon } from '../../NavigationIcons';
 import RouteMeasureDisplay from './RouteMeasureDisplay';
 import SeatChoiceDropdown from './SeatChoiceDropdown';
 
@@ -255,7 +254,7 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                     role="alert"
                     aria-live="assertive"
                 >
-                    <FlagPennantIcon aria-hidden />
+                    <NavigationDestinationIcon className="cu-seat-panel__status-flag" aria-hidden />
                     <span className="cu-seat-panel__status-text">
                         <span className="cu-seat-panel__status-line">{seatStatusText}</span>
                         {seatErrorSuggestion ? (
@@ -274,11 +273,11 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                     disabled={(!hasValidRoute && !isComplete) || actionsBusy}
                     className={
                         isCu
-                            ? `cu-seat-panel__btn ${hasValidRoute ? 'cu-seat-panel__btn--stop' : 'cu-seat-panel__btn--primary'}`
+                            ? `cu-primary-pill-btn cu-seat-panel__btn ${hasValidRoute ? 'cu-seat-panel__btn--stop' : 'cu-seat-panel__btn--primary'}`
                             : `seat-panel-default__btn ${hasValidRoute ? 'seat-panel-default__btn--stop' : 'seat-panel-default__btn--go'}`
                     }
                 >
-                    {isCu && !hasValidRoute ? <SignpostIcon /> : null}
+                    {isCu && !hasValidRoute ? <GetDirectionsButtonIcon aria-hidden /> : null}
                     <span className={isCu ? 'cu-seat-panel__btn-label' : undefined}>
                         {hasValidRoute ? t('common.stop') : t('seat.getDirections')}
                     </span>
@@ -288,7 +287,11 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                         type="button"
                         onClick={onTeleport}
                         disabled={!isComplete || actionsBusy}
-                        className={isCu ? 'cu-seat-panel__btn cu-seat-panel__btn--teleport' : 'seat-panel-default__btn seat-panel-default__btn--teleport'}
+                        className={
+                            isCu
+                                ? 'cu-outlined-pill-btn cu-seat-panel__btn cu-seat-panel__btn--teleport'
+                                : 'seat-panel-default__btn seat-panel-default__btn--teleport'
+                        }
                         title={t('seat.teleportTitle')}
                         aria-label={t('seat.teleportMe')}
                     >
@@ -313,7 +316,7 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                 >
                     {isCu ? (
                         <>
-                            <FlagPennantIcon />
+                            <NavigationDestinationIcon className="cu-seat-panel__status-flag" aria-hidden />
                             {showCuStatusAsTwoRows ? (
                                 <span className="cu-seat-panel__status-text cu-seat-panel__status-text--stacked">
                                     <span className="cu-seat-panel__status-line">{cuStatusTopRow}</span>

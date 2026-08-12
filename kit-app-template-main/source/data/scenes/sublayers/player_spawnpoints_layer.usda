@@ -10,7 +10,7 @@ over "World"
         token visibility = "inherited"
         double3 xformOp:rotateXYZ = (0, -164.76280212402344, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-5925.041302571314, 2245.785888627629, -5742.339475028431)
+        double3 xformOp:translate = (-5575.041302571314, 2236.785888627629, -5744.339475028431)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -46,7 +46,6 @@ over "World"
         double3 xformOp:translate = (-3191.699462890625, 2289.593505859375, -6583.5830078125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
-
 }
 
 over "OmniverseKit_Persp"

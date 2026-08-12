@@ -27,8 +27,10 @@ export interface EventStateSetters {
     clearRouteError: (routeId: string) => void;
     setExitsResults: React.Dispatch<React.SetStateAction<ExitResult[]>>;
     setActiveSeatRouteId: React.Dispatch<React.SetStateAction<string | null>>;
+    setSeatRouteCalculating: React.Dispatch<React.SetStateAction<boolean>>;
     setMovingToSeatId: React.Dispatch<React.SetStateAction<string | null>>;
     lastSeatPositionRef: React.MutableRefObject<number[] | null>;
+    closeSeatPanel: () => void;
     seatRouteFromSeatRef: React.MutableRefObject<boolean>;
     /** Paired clear for `seatRouteFromSeatRef` + `seatRouteDisplayLabel` — see `useSeatNavigation.clearSeatRouteSwapState`. */
     clearSeatRouteSwapState: () => void;
@@ -44,7 +46,6 @@ export interface EventStateSetters {
     setCameraDataStats: React.Dispatch<React.SetStateAction<CameraDataStats | null>>;
     setPeopleVisible: React.Dispatch<React.SetStateAction<boolean>>;
     setLightCullingEnabled: React.Dispatch<React.SetStateAction<boolean>>;
-    setTileCullingEnabled: React.Dispatch<React.SetStateAction<boolean>>;
     setActiveFixedCamera: React.Dispatch<React.SetStateAction<string | null>>;
     setPlacedCameras: React.Dispatch<React.SetStateAction<{ id: string; label: string; primPath?: string }[]>>;
     setUiInteractionBoxes: React.Dispatch<React.SetStateAction<UiInteractionBoxesUpdate | null>>;
@@ -165,4 +166,5 @@ export interface EventStateSetters {
     >;
     setAccessibilityDiffVisible?: React.Dispatch<React.SetStateAction<boolean>>;
     setNavmeshDebugOverlayVisible?: React.Dispatch<React.SetStateAction<boolean>>;
+    setNavmeshEdgeGuardianVisible?: React.Dispatch<React.SetStateAction<boolean>>;
 }
