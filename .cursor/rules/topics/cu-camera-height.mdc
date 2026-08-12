@@ -36,7 +36,7 @@ CU slider (CuCameraHeightSlider / PeoplePanel / World3dSettings)
   → first_person_camera local translate Y
   → WorldStateSyncService.set("cameraHeight", height)
   → worldStateSync on ui.ready / reconnect
-  → ambient_zone: resolve_listener_height_cm (same value) + audibility recheck
+  → environmental_sounds: resolve_listener_height_cm (same value) + audibility recheck
 ```
 
 | Location | Role |
@@ -71,17 +71,17 @@ First visit (no blob): factory default **125** (1m70 tick). Changing the slider 
 - **Camera** is a child prim: local **Y = eye height** only; X/Z stay 0.
 - First-person view uses `/World/PlayerCharacter/first_person_camera` for rendering, touch-look, and many nav helpers — see `camera-teleport.mdc`.
 
-## Ambient zone listener height
+## Environmental sound listener height
 
 LOS ambient beds use the **same ear height as the FP camera**, resolved at runtime:
 
 1. `WorldStateSyncService` key **`cameraHeight`** (updated on every slider change)
 2. Else `read_first_person_camera_height_cm()` from the camera prim
-3. Else `listenerHeightCm` in `ambient_zone_sounds.json` (fallback default **125**)
+3. Else `listenerHeightCm` in `environmental_sounds.json` (fallback default **125**)
 
-`zone_audibility.resolve_listener_height_cm()` applies this on every audibility tick. `younite.ambient_zone_extension` also observes **`cameraHeightChange`** (order **1**, after `FeatureCommandsService` applies the camera) and re-runs LOS immediately.
+`zone_audibility.resolve_listener_height_cm()` applies this on every audibility tick. `younite.environmental_sounds_extension` also observes **`cameraHeightChange`** (order **1**, after `FeatureCommandsService` applies the camera) and re-runs LOS immediately.
 
-Sound anchors in `sound_zones_layer.usda` should be authored at **nav floor + default ear height** (~125 cm at 1m70). When the user lowers/raises the camera slider, the **listener moves** with the camera; anchor positions in USD are unchanged. See `ambient-zone-beds.mdc`.
+Sound anchors in `environmental_sounds_layer.usda` should be authored at **nav floor + default ear height** (~125 cm at 1m70). When the user lowers/raises the camera slider, the **listener moves** with the camera; anchor positions in USD are unchanged. See `environmental-sounds.mdc`.
 
 ## Pitfalls
 
@@ -98,4 +98,4 @@ Sound anchors in `sound_zones_layer.usda` should be authored at **nav floor + de
 - `cu-ui-prefs.mdc` — UI prefs blob (`userPrefs`); camera height lives in **`worldPrefs`** instead
 - `camera-teleport.mdc` — same camera prim, view modes
 - `avatar-saga-asset.mdc` — Saga mesh height / placement
-- `ambient-zone-beds.mdc` — listener ear height + anchor Y
+- `environmental-sounds.mdc` — listener ear height + anchor Y

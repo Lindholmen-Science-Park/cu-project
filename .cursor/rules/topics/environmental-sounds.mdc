@@ -1,9 +1,9 @@
 ---
-description: LOS ambient zone beds — foyer/arena non-spatial loops gated by PhysX raycasts from sound_area_* anchors; Kit audibility + browser gain smoothing. Read when tuning zone audio, placing anchors, or debugging bleed/silence.
+description: LOS environmental sound beds — foyer/arena non-spatial loops gated by PhysX raycasts from environmental_sound_node_* anchors; Kit audibility + browser gain smoothing. Read when tuning zone audio, placing anchors, or debugging bleed/silence.
 status: stable
 ---
 
-# Ambient zone beds (LOS v3)
+# Environmental sounds (LOS v3)
 
 Non-spatial stereo loop beds (foyer, arena, …) whose **volume** is driven by Kit **line-of-sight** from authored USD anchors to the player. Distinct from:
 
@@ -11,22 +11,24 @@ Non-spatial stereo loop beds (foyer, arena, …) whose **volume** is driven by K
 - **Sound emitters** — per-prim `PannerNode` point sources (`sound_emitters.json`). See `spatial-audio.mdc` §2.
 - **Sound NavMesh areas** — pathfinding cost modifiers (`sound_location_*`). See `sound-areas.mdc`.
 
+Naming aligns with CU **environmental** sound settings and wav paths under `nucleus/sounds/environmental/`.
+
 ---
 
 ## Architecture
 
 ```
-sound_zones_layer.usda          ambient_zone_sounds.json
-  sound_area_<group>_<suffix>       sounds.foyer / sounds.arena
+environmental_sounds_layer.usda     environmental_sounds.json
+  environmental_sound_node_<g>_<s>      sounds.foyer / sounds.arena
            │                              │
            └──────────┬───────────────────┘
                       ▼
-         younite.ambient_zone_extension (Kit, streaming base)
+         younite.environmental_sounds_extension (Kit, streaming base)
            • discover anchors, publish catalog (v3)
-           • periodic LOS + distance gain → ambientZoneAudibility
+           • periodic LOS + distance gain → environmentalSoundAudibility
                       │
                       ▼
-         web ambientZoneEngine.ts
+         web environmentalSoundEngine.ts
            • stereo loop per group
            • attack / follow / release gain smoothing
 ```
@@ -39,24 +41,24 @@ Kit does **not** stream audio. Browser decodes wavs from `@nucleus-sounds/**` (s
 
 | File | Role |
 |------|------|
-| `kit-app-template-main/source/data/scenes/sublayers/sound_zones_layer.usda` | Empty `Xform` anchors under `/World` — **author in Composer** |
-| `kit-app-template-main/source/data/ambient_zone_sounds.json` | Group → wav path, volume, LOS tuning (`los` block) |
-| `main_scene.usda` | Sublayer reference: `@./sublayers/sound_zones_layer.usda@` |
+| `kit-app-template-main/source/data/scenes/sublayers/environmental_sounds_layer.usda` | Empty `Xform` anchors under `/World` — **author in Composer** |
+| `kit-app-template-main/source/data/environmental_sounds.json` | Group → wav path, volume, LOS tuning (`los` block) |
+| `main_scene.usda` | Sublayer reference: `@./sublayers/environmental_sounds_layer.usda@` |
 
 ### Anchor naming
 
-Prim pattern: `sound_area_<groupId>_<suffix>`
+Prim pattern: `environmental_sound_node_<groupId>_<suffix>`
 
-- `groupId` must match a key under `sounds` in JSON (`foyer`, `arena`, …).
-- `suffix` is a label only (e.g. `R`, `U_lower`, `stair_RS`) — appears in Kit logs as `via anchor 'R_lower'`.
+- `groupId` must match a key under `sounds` in JSON (`foyer`, `arena`, …). Hyphens in JSON become underscores in the prim segment (`outside-scandinavium` → `outside_scandinavium`).
+- `suffix` is a label only (e.g. `R`, `U_lower`, `06`) — appears in Kit logs as `via anchor 'R_lower'`.
 
 **Y position:** author at **ear height** for the default camera step (nav floor + **~125 cm** at 1m70). Runtime listener height **follows live `cameraHeight`** (world state / camera prim), not a fixed JSON value — see `cu-camera-height.mdc` and `zone_audibility.resolve_listener_height_cm`.
 
 ### Composer workflow
 
 1. `startcomposer.bat` → `main_scene`.
-2. Layer panel → set **edit target** to `sound_zones_layer.usda`.
-3. Search Stage for `sound_area_`.
+2. Layer panel → set **edit target** to `environmental_sounds_layer.usda`.
+3. Search Stage for `environmental_sound_node_`.
 4. Move empty Xforms; save sublayer (not root `main_scene` unless you intend an override).
 
 Anchors are invisible (no mesh). Use `nav_waypoints_layer.usda` as a visual reference for ring sections if helpful.
@@ -67,7 +69,7 @@ Anchors are invisible (no mesh). Use `nav_waypoints_layer.usda` as a visual refe
 
 ## Kit extension
 
-**Package:** `younite.ambient_zone_extension`  
+**Package:** `younite.environmental_sounds_extension`  
 **Profile:** `younite.usd_viewer_streaming_base.kit` (production)
 
 | Module | Role |
@@ -75,8 +77,9 @@ Anchors are invisible (no mesh). Use `nav_waypoints_layer.usda` as a visual refe
 | `anchor_catalog.py` | Discover anchors, load JSON, build v3 catalog |
 | `zone_audibility.py` | Floor filter → rank by XZ distance → LOS → linear distance falloff; **`resolve_listener_height_cm`** follows CU `cameraHeight` |
 | `physx_query.py` | PhysX `raycast_closest`, bidirectional segment + optional lateral rays |
-| `extension.py` | Publish catalog; audibility every `checkIntervalSec` + on 200 cm move + on **`cameraHeightChange`** |
-| `zone_presence.py` | `[ambient_zone] now playing` console logs |
+| `extension.py` | Publish catalog; audibility every `checkIntervalSec` + on 200 cm move + on **`cameraHeightChange`**; **`showEnvironmentalSoundCoverageRequest`** → coverage overlay |
+| `zone_presence.py` | `[environmental_sounds] now playing` console logs |
+| `zone_coverage_viz.py` | Dev session-layer overlay: node spheres + dense pen-thin ray spokes |
 
 ### Audibility algorithm (per group)
 
@@ -96,23 +99,46 @@ Anchors are invisible (no mesh). Use `nav_waypoints_layer.usda` as a visual refe
 
 | Event | Direction | Payload |
 |-------|-----------|---------|
-| `ambientZonesStatus` | Kit → web | `{ config: v3 catalog }` |
-| `ambientZones.request` | web → Kit | Force catalog refresh |
-| `ambientZoneAudibility` | Kit → web | `{ groups: { foyer: { gain, anchorId, distanceCm, … } } }` |
+| `environmentalSoundsStatus` | Kit → web | `{ config: v3 catalog }` |
+| `environmentalSounds.request` | web → Kit | Force catalog refresh |
+| `environmentalSoundAudibility` | Kit → web | `{ groups: { foyer: { gain, anchorId, distanceCm, … } } }` |
+| `showEnvironmentalSoundCoverageRequest` | web → Kit | `{ visible }` — build/hide session-layer coverage overlay |
 
-World state sync stores catalog under `ambientZones` (not live gains). Gains are event-driven.
+World state sync stores catalog under `environmentalSounds` (not live gains). Gains are event-driven.
 
-### Console log example
+### Dev coverage overlay
+
+**Menu:** Dev hamburger → **Sound** → **Environmental sounds (LOS)** → **Show coverage**.
+
+Builds under `/World/EnvironmentalSoundCoverageViz` (session layer):
+
+| Element | Meaning |
+|---------|---------|
+| Glowing sphere | `environmental_sound_node_*` at ear height (same group color) |
+| Dense pen-thin spokes + stem | BasisCurves mimicking the radial wall-scan (240 rays/node → floor) |
+
+**Per-group colors:** foyer cyan, arena amber, entre green, outside-scandinavium violet.
+
+**How to read gaps:** space with no spoke fans from any nearby node ≈ no wall-open path within falloff. This is a **horizontal reach approximation** — runtime audio still requires bidirectional ear LOS (door frames / voids can silence spots inside a spoke fan).
+
+First enable can hitch (~80 anchors × 240 PhysX radial scans). Toggle Off to strip the overlay.
+
+### Console logs
+
+Kept intentionally for tuning:
 
 ```
-[ambient_zone] now playing @ (-1941, 2262, -3753): foyer (0.827 via anchor 'UA', 13.6m)
+[environmental_sounds] catalog published — …
+[environmental_sounds] now playing @ (x, y, z): foyer (0.827 via anchor 'UA', 13.6m)
 ```
+
+`now playing` prints when audibility **changes**, and again every **10 s** as a heartbeat while standing still.
 
 Gain is Kit target; browser may ramp (see web below).
 
 ---
 
-## Config (`ambient_zone_sounds.json`)
+## Config (`environmental_sounds.json`)
 
 Current Scandinavium defaults (tune in `los` block):
 
@@ -135,12 +161,12 @@ Current Scandinavium defaults (tune in `los` block):
 
 | File | Role |
 |------|------|
-| `features/streaming/audio/ambientZoneEngine.ts` | Loop playback + gain smoothing |
-| `features/streaming/audio/ambientZoneGain.ts` | v3 types only |
-| `features/streaming/hooks/useAmbientSoundEngine.ts` | Lifecycle, env volume, spatial-overlay duck |
-| `features/streaming/hooks/eventHandlers/worldStateHandlers.ts` | `ambientZonesStatus`, `ambientZoneAudibility` |
+| `features/streaming/audio/environmentalSoundEngine.ts` | Loop playback + gain smoothing |
+| `features/streaming/audio/environmentalSoundGain.ts` | v3 types only |
+| `features/streaming/hooks/useEnvironmentalSoundEngine.ts` | Lifecycle, env volume, spatial-overlay duck |
+| `features/streaming/hooks/eventHandlers/worldStateHandlers.ts` | `environmentalSoundsStatus`, `environmentalSoundAudibility` |
 
-Gain smoothing (`ambientZoneEngine.ts`):
+Gain smoothing (`environmentalSoundEngine.ts`):
 
 - **Attack** ~0.15 s when increasing.
 - **Follow** ~0.4 s linear when Kit gain decreases (still in zone).
@@ -165,9 +191,9 @@ Master gain follows CU env sound toggle × duck when Spatial Sound Overlay is op
 
 ## Maintenance
 
-- **Hand-authored anchors:** edit `sound_zones_layer.usda` in Composer only. There is **no** required regen script.
-- **New group:** add `sounds.<id>` in JSON + prims `sound_area_<id>_*` in sublayer.
-- **New wav:** place under `kit-app-template-main/source/data/nucleus/sounds/`, reference relative path in JSON.
+- **Hand-authored anchors:** edit `environmental_sounds_layer.usda` in Composer only. There is **no** required regen script.
+- **New group:** add `sounds.<id>` in JSON + prims `environmental_sound_node_<id>_*` in sublayer.
+- **New wav:** place under `kit-app-template-main/source/data/nucleus/sounds/`, reference relative path in JSON (typically under `environmental/…`).
 - **Hot-reload:** Python + Vite reload on save; reopen stage if USD sublayer changed on disk while Kit was running.
 
 ---
@@ -176,7 +202,7 @@ Master gain follows CU env sound toggle × duck when Spatial Sound Overlay is op
 
 - `spatial-audio.mdc` — ambisonic overlay + point emitters (different systems)
 - `sound-areas.mdc` — NavMesh sound **areas** (pathfinding, not beds)
-- `sublayers.mdc` — `sound_zones_layer.usda` in sublayer table
-- `world-state-sync.mdc` — `ambientZones` catalog snapshot
+- `sublayers.mdc` — `environmental_sounds_layer.usda` in sublayer table
+- `world-state-sync.mdc` — `environmentalSounds` catalog snapshot
 - `cu-camera-height.mdc` — default ear height (125 cm) shared with FP camera
 - `streaming-profiles.mdc` — extension in base kit

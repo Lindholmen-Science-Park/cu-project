@@ -184,7 +184,7 @@ lives in the dedicated `SpatialSoundContext` / `Video360Context` below.
 - Consumed by: `SpatialSoundOverlay` (everything), `IconBubbleOverlay`
   (`isOpen` to suppress, `open()` from the bubble click), `ChatContext`
   (registers `spatialSound.open` interaction action → `open()`; hides the
-  icon prim while `isOpen`), `useAmbientSoundEngine` (`isOpen` to duck
+  icon prim while `isOpen`), `useEnvironmentalSoundEngine` (`isOpen` to duck
   ambient gain), `CuViewLayer` (`isOpen` to hide CU chrome).
 
 See `spatial-audio.mdc` for the full pipeline.

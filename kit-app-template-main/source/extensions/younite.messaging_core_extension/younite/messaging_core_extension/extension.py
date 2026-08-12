@@ -101,9 +101,9 @@ class MessagingCoreExtension(omni.ext.IExt):
             "stadiumLodResponse",
             # World state sync (full snapshot on connect + incremental on change)
             "worldStateSync",
-            # Ambient zone beds + LOS audibility (ambient_zone_extension).
-            "ambientZonesStatus",
-            "ambientZoneAudibility",
+            # Environmental sound beds + LOS audibility (environmental_sounds_extension).
+            "environmentalSoundsStatus",
+            "environmentalSoundAudibility",
             # Legacy point emitters (sound_emitter_extension).
             "soundEmittersStatus",
             # Player pose for ambient audio + CU bookmarks (position, basis, view angles, ~20 Hz).

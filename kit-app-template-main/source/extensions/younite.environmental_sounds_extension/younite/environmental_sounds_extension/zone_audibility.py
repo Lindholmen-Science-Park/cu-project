@@ -92,7 +92,7 @@ def evaluate_zone_audibility(
         sqi = get_physx_scene_query()
     if not sqi and not _PHYSX_WARNED:
         _PHYSX_WARNED = True
-        print("[ambient_zone] PhysX scene query unavailable — LOS audibility will stay silent")
+        print("[environmental_sounds] PhysX scene query unavailable — LOS audibility will stay silent")
 
     listener_height = resolve_listener_height_cm(catalog)
     max_radius = float(catalog.get("losMaxRadiusCm", 5500.0))

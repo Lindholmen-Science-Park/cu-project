@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
   "scene": null,
-  "_comment": "Foyer ring + arena bowl beds. Kit discovers sound_area_<groupId>_* anchors and evaluates LOS audibility on an interval.",
+  "_comment": "Foyer ring + arena bowl beds. Kit discovers environmental_sound_node_<groupId>_* anchors and evaluates LOS audibility on an interval.",
   "listenerHeightCm": 125,
   "los": {
     "checkIntervalSec": 2.0,

@@ -1,23 +1,23 @@
-/** v3 ambient zone types — Kit LOS audibility drives per-group gain. */
+/** v3 environmental sound types — Kit LOS audibility drives per-group gain. */
 
 import { CU_DEFAULT_CAMERA_HEIGHT_CM } from '../../cu/constants';
 
 export const DEFAULT_LISTENER_HEIGHT_CM = CU_DEFAULT_CAMERA_HEIGHT_CM;
 
-export type AmbientZoneAnchor = {
+export type EnvironmentalSoundAnchor = {
     id: string;
     primPath?: string;
     position: [number, number, number];
 };
 
-export type AmbientZoneDef = {
+export type EnvironmentalSoundDef = {
     id: string;
     file: string;
     volume?: number;
-    anchors: AmbientZoneAnchor[];
+    anchors: EnvironmentalSoundAnchor[];
 };
 
-export type AmbientZonesConfig = {
+export type EnvironmentalSoundsConfig = {
     enabled: boolean;
     schemaVersion: 3;
     listenerHeightCm?: number;
@@ -25,16 +25,16 @@ export type AmbientZonesConfig = {
     losMaxRadiusCm?: number;
     falloffStartCm?: number;
     falloffEndCm?: number;
-    zones: AmbientZoneDef[];
+    zones: EnvironmentalSoundDef[];
 };
 
 export function isLosZonesConfig(
-    config: AmbientZonesConfig | null | undefined,
-): config is AmbientZonesConfig {
+    config: EnvironmentalSoundsConfig | null | undefined,
+): config is EnvironmentalSoundsConfig {
     return Boolean(config?.enabled && config.schemaVersion === 3);
 }
 
-export function zoneVoiceDefs(config: AmbientZonesConfig): Array<{
+export function zoneVoiceDefs(config: EnvironmentalSoundsConfig): Array<{
     id: string;
     file: string;
     volume?: number;

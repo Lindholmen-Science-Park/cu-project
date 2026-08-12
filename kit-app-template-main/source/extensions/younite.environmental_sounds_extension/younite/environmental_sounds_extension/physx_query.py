@@ -1,4 +1,4 @@
-"""PhysX scene queries for ambient zone line-of-sight checks."""
+"""PhysX scene queries for environmental sound line-of-sight checks."""
 
 from __future__ import annotations
 

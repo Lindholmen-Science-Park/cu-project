@@ -1,7 +1,7 @@
 import type { EventStateSetters } from './types';
 import type { WeatherOption, SeasonOption } from '../../../cu/types';
 import { notifyViewTransitionKitReady } from '../../viewTransition';
-import { getAmbientZoneEngine, parseAmbientZonesConfig } from '../../audio/ambientZoneEngine';
+import { getEnvironmentalSoundEngine, parseEnvironmentalSoundsConfig } from '../../audio/environmentalSoundEngine';
 import { setLastPlayerPoseFromKit } from '../../../cu/bookmarks/lastPlayerPose';
 import {
     readStoredCameraHeightCm,
@@ -37,17 +37,17 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
         return true;
     }
 
-    if (event.event_type === 'ambientZonesStatus') {
-        const config = parseAmbientZonesConfig(event.payload?.config);
+    if (event.event_type === 'environmentalSoundsStatus') {
+        const config = parseEnvironmentalSoundsConfig(event.payload?.config);
         if (!config) {
-            console.warn('[ambientZone] catalog disabled or unparsable', event.payload?.config);
+            console.warn('[environmentalSound] catalog disabled or unparsable', event.payload?.config);
         }
-        getAmbientZoneEngine().setConfig(config);
+        getEnvironmentalSoundEngine().setConfig(config);
         return true;
     }
 
-    if (event.event_type === 'ambientZoneAudibility') {
-        getAmbientZoneEngine().setAudibility(event.payload ?? null);
+    if (event.event_type === 'environmentalSoundAudibility') {
+        getEnvironmentalSoundEngine().setAudibility(event.payload ?? null);
         return true;
     }
 
@@ -111,7 +111,7 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
         // to-bird_eye flow already calls setCurrentCamera('bird_eye') from
         // handleCameraChange when the user clicks a pin.
         s.setCurrentCamera((cur) => (cur === 'space' ? cur : (mapped as any)));
-        getAmbientZoneEngine().snapSilentZoneGains();
+        getEnvironmentalSoundEngine().snapSilentZoneGains();
     }
 
     if (p.movementSpeed != null && s.setMovementSpeed) s.setMovementSpeed(Number(p.movementSpeed));
@@ -130,9 +130,9 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
         s.setNavmeshEdgeGuardianVisible(!!p.navmeshEdgeGuardianVisible);
     }
 
-    if ('ambientZones' in p) {
-        const config = parseAmbientZonesConfig(p.ambientZones);
-        getAmbientZoneEngine().setConfig(config);
+    if ('environmentalSounds' in p) {
+        const config = parseEnvironmentalSoundsConfig(p.environmentalSounds);
+        getEnvironmentalSoundEngine().setConfig(config);
     }
 
     if (s.setFirstPersonLocation) {

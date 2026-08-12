@@ -1,4 +1,4 @@
-"""Discover sound_area_* anchors and build v3 zone catalog."""
+"""Discover environmental_sound_node_* anchors and build v3 zone catalog."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-SOUNDS_CONFIG_RELATIVE = ("source", "data", "ambient_zone_sounds.json")
-ANCHOR_PREFIX = "sound_area_"
+SOUNDS_CONFIG_RELATIVE = ("source", "data", "environmental_sounds.json")
+ANCHOR_PREFIX = "environmental_sound_node_"
 
 
 def _group_id_prim_token(group_id: str) -> str:
@@ -17,7 +17,7 @@ def _group_id_prim_token(group_id: str) -> str:
 
 
 def _parse_anchor_name(name: str, known_group_ids: List[str]) -> Optional[Tuple[str, str]]:
-    """Return (canonical group id, suffix) for a sound_area_* prim name."""
+    """Return (canonical group id, suffix) for an environmental_sound_node_* prim name."""
     if not name.startswith(ANCHOR_PREFIX):
         return None
     rest = name[len(ANCHOR_PREFIX) :]
@@ -100,7 +100,7 @@ def _read_json(path: str) -> Optional[Dict[str, Any]]:
             data = json.load(fh)
         return data if isinstance(data, dict) else None
     except Exception as e:
-        print(f"[ambient_zone] failed to read {path}: {e}")
+        print(f"[environmental_sounds] failed to read {path}: {e}")
         return None
 
 
@@ -147,18 +147,18 @@ def _world_position(stage, prim_path: str) -> Optional[Tuple[float, float, float
 def _load_sounds_config(stage) -> Optional[Dict[str, Any]]:
     path = get_sounds_config_path()
     if not path:
-        print("[ambient_zone] ambient_zone_sounds.json not found — disabled")
+        print("[environmental_sounds] environmental_sounds.json not found — disabled")
         return None
     raw = _read_json(path)
     if not raw:
         return None
     candidates = _scene_candidates_from_stage(stage)
     if not _matches_scene(raw.get("scene"), candidates):
-        print(f"[ambient_zone] sound config scene filter mismatch (candidates={candidates!r})")
+        print(f"[environmental_sounds] sound config scene filter mismatch (candidates={candidates!r})")
         return None
     sounds = raw.get("sounds")
     if not isinstance(sounds, dict) or not sounds:
-        print("[ambient_zone] ambient_zone_sounds.json has no sounds — disabled")
+        print("[environmental_sounds] environmental_sounds.json has no sounds — disabled")
         return None
     return raw
 
@@ -171,7 +171,7 @@ def _float_setting(raw: Dict[str, Any], key: str, default: float) -> float:
 
 
 def build_zone_catalog(stage) -> Optional[Dict[str, Any]]:
-    """Build enabled v3 catalog from stage anchors + ambient_zone_sounds.json."""
+    """Build enabled v3 catalog from stage anchors + environmental_sounds.json."""
     raw = _load_sounds_config(stage)
     if not raw:
         return None
@@ -180,7 +180,7 @@ def build_zone_catalog(stage) -> Optional[Dict[str, Any]]:
     known_group_ids = list(sounds.keys())
     anchors = _discover_anchors(stage, known_group_ids) if stage else []
     if not anchors:
-        print("[ambient_zone] no sound_area_* anchors under /World — disabled")
+        print("[environmental_sounds] no environmental_sound_node_* anchors under /World — disabled")
         return None
 
     pending: Dict[str, List[Dict[str, Any]]] = {}
@@ -220,7 +220,7 @@ def build_zone_catalog(stage) -> Optional[Dict[str, Any]]:
         )
 
     if not zones:
-        print("[ambient_zone] no valid zone groups after anchor discovery — disabled")
+        print("[environmental_sounds] no valid zone groups after anchor discovery — disabled")
         return None
 
     los = raw.get("los") if isinstance(raw.get("los"), dict) else {}
@@ -243,12 +243,12 @@ def build_zone_catalog(stage) -> Optional[Dict[str, Any]]:
 
 def log_published_catalog(config: Optional[Dict[str, Any]], reason: str) -> None:
     if not config or not config.get("enabled"):
-        print(f"[ambient_zone] disabled (reason={reason})")
+        print(f"[environmental_sounds] disabled (reason={reason})")
         return
     zone_list = config.get("zones") or []
     anchor_count = sum(len(z.get("anchors") or []) for z in zone_list if isinstance(z, dict))
     print(
-        f"[ambient_zone] catalog published — {len(zone_list)} group(s), "
+        f"[environmental_sounds] catalog published — {len(zone_list)} group(s), "
         f"{anchor_count} anchor(s) (reason={reason})"
     )
     for zone in zone_list:
@@ -257,4 +257,4 @@ def log_published_catalog(config: Optional[Dict[str, Any]], reason: str) -> None
         zid = zone.get("id", "?")
         zfile = zone.get("file", "?")
         n = len(zone.get("anchors") or [])
-        print(f"[ambient_zone]   {zid} -> {zfile} ({n} anchor(s))")
+        print(f"[environmental_sounds]   {zid} -> {zfile} ({n} anchor(s))")
