@@ -136,7 +136,9 @@ export function useControlHandlers() {
     const [mediaAdminOpen, setMediaAdminOpen] = useState(false);
     const [transitLiveOverlayStatus, setTransitLiveOverlayStatus] = useState<TransitLiveOverlayStatusState | null>(null);
     const [mediaContentTheme, setMediaContentTheme] = useState('horseshow');
-    const [cmsEvents, setCmsEvents] = useState<Array<{ id: string; name: string }>>([]);
+    const [cmsEvents, setCmsEvents] = useState<
+        Array<{ id: string; name: string | Record<string, string> }>
+    >([]);
     const [selectedCmsEventId, setSelectedCmsEventId] = useState<string | null>(null);
     const [mediaAdminKitRegistry, setMediaAdminKitRegistry] = useState<KitRegistryItem[] | null>(null);
     const [mediaAdminKitRefreshToken, setMediaAdminKitRefreshToken] = useState(0);

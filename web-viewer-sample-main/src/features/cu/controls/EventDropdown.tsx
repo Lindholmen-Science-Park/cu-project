@@ -5,31 +5,16 @@ import './EventDropdown.css';
 import { SettingsEventCalendarIcon, SettingsLangCaretIcon } from './settings-icons/SettingsIcons';
 import { sendMessage } from '../../streaming/messaging';
 import { useControl } from '../../streaming/contexts';
+import { parseCmsEventListItems } from '../../streaming/utils/cmsEventCatalog';
+import { resolveCmsLocalizedString } from '../../streaming/utils/cmsLocalizedString';
 
-/** CMS event row synced from Kit world state (`GET /events` at startup). */
-export type CmsEventListItem = {
-    id: string;
-    name: string;
-};
+export type { CmsEventListItem } from '../../streaming/utils/cmsEventCatalog';
 
 const NONE_EVENT_ID = '';
 
-function parseCmsEvents(raw: unknown): CmsEventListItem[] {
-    if (!Array.isArray(raw)) return [];
-    const out: CmsEventListItem[] = [];
-    for (const row of raw) {
-        if (!row || typeof row !== 'object') continue;
-        const id = String((row as CmsEventListItem).id || '').trim();
-        if (!id) continue;
-        const name = String((row as CmsEventListItem).name || id).trim() || id;
-        out.push({ id, name });
-    }
-    return out;
-}
-
 /**
- * Quick settings event selector — options come from Kit CMS catalog (`cmsEvents`).
- * Labels use CMS `name` (English for now; localized names later).
+ * Quick settings event selector — options from Kit CMS catalog (`cmsEvents`).
+ * Labels resolve CMS inline locale maps via the active UI language.
  */
 interface EventDropdownProps {
     /** Visible label id from parent (WCAG 3.3.2). */
@@ -39,7 +24,7 @@ interface EventDropdownProps {
 const EventDropdown: React.FC<EventDropdownProps> = ({ labelId }) => {
     const { cmsEvents, selectedCmsEventId } = useControl();
     const [open, setOpen] = useState(false);
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const triggerRef = useRef<HTMLButtonElement>(null);
     const anchorRef = useRef<HTMLDivElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
@@ -51,13 +36,21 @@ const EventDropdown: React.FC<EventDropdownProps> = ({ labelId }) => {
     const triggerValueId = `cu-quick-event-value-${reactId}`;
     const optionId = (id: string) => `cu-quick-event-opt-${reactId}-${id || 'none'}`;
 
-    const events = useMemo(() => parseCmsEvents(cmsEvents), [cmsEvents]);
+    const events = useMemo(() => parseCmsEventListItems(cmsEvents), [cmsEvents]);
+    const resolveEventLabel = useCallback(
+        (name: string | Record<string, string>, fallbackId: string) =>
+            resolveCmsLocalizedString(name, i18n.language) || fallbackId,
+        [i18n.language],
+    );
     const options = useMemo(
         () => [
             { id: NONE_EVENT_ID, label: t('people.eventNone') },
-            ...events.map((event) => ({ id: event.id, label: event.name })),
+            ...events.map((event) => ({
+                id: event.id,
+                label: resolveEventLabel(event.name, event.id),
+            })),
         ],
-        [events, t],
+        [events, t, resolveEventLabel],
     );
 
     const value = selectedCmsEventId ? String(selectedCmsEventId) : NONE_EVENT_ID;

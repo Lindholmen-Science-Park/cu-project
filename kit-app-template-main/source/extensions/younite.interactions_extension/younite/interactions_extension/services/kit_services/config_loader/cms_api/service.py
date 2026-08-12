@@ -6,7 +6,13 @@ import threading
 from typing import Any, Dict, List, Optional
 
 from .adapter import adapt_api_event_to_manifest, summarize_event_for_log
-from .catalog import normalize_event_catalog
+from .catalog import (
+    CatalogEntry,
+    cms_events_for_world_state,
+    find_default_event_id,
+    normalize_event_catalog,
+    pick_display_name,
+)
 from .client import CmsApiClient
 from .http_client import CmsHttpError
 from .settings import resolve_cms_api_settings
@@ -21,7 +27,7 @@ class CmsContentApiService:
         self._lock = threading.Lock()
         self._catalog_thread: Optional[threading.Thread] = None
         self._fetch_thread: Optional[threading.Thread] = None
-        self._catalog: List[Dict[str, str]] = []
+        self._catalog: List[CatalogEntry] = []
         self._selected_event_id: Optional[str] = None
         self._last_event: Optional[Dict[str, Any]] = None
         self._last_error: str = ""
@@ -32,7 +38,7 @@ class CmsContentApiService:
             print("[interactions][cms_api] disabled — set CMS_API_BASE_URL in repo-root .env")
 
     @property
-    def catalog(self) -> List[Dict[str, str]]:
+    def catalog(self) -> List[CatalogEntry]:
         return list(self._catalog)
 
     def shutdown(self) -> None:
@@ -59,7 +65,7 @@ class CmsContentApiService:
         """Update selected event in world state and fetch its detail (log-only)."""
         event_id = str(cms_event_id or "").strip() or None
         self._publish_world_state(
-            cms_events=self.catalog,
+            cms_events=cms_events_for_world_state(self._catalog),
             selected_cms_event_id=event_id,
         )
 
@@ -84,13 +90,25 @@ class CmsContentApiService:
             catalog = normalize_event_catalog(events)
             self._catalog = catalog
             self._publish_world_state(
-                cms_events=catalog,
+                cms_events=cms_events_for_world_state(catalog),
                 selected_cms_event_id=self._selected_event_id,
             )
+            labels = [
+                pick_display_name(row.get("name"), fallback=str(row.get("id") or ""))
+                for row in catalog
+            ]
             print(
                 f"[interactions][cms_api] catalog loaded — {len(catalog)} event(s): "
-                + ", ".join(f"'{row['name']}'" for row in catalog)
+                + ", ".join(f"'{label}'" for label in labels)
             )
+
+            default_id = find_default_event_id(catalog)
+            if default_id and not self._selected_event_id:
+                print(
+                    f"[interactions][cms_api] default event '{default_id}' — "
+                    "fetching detail and selecting"
+                )
+                self.select_event(default_id)
         except (CmsHttpError, ValueError) as exc:
             self._last_error = str(exc)
             print(f"[interactions][cms_api] catalog load failed: {exc}")
@@ -113,8 +131,12 @@ class CmsContentApiService:
             event = self._client.get_event(cms_event_id)
             self._last_event = event
             manifest_preview = adapt_api_event_to_manifest(event)
+            event_label = pick_display_name(
+                event.get("name"),
+                fallback=str(event.get("id") or cms_event_id),
+            )
             print(
-                f"[interactions][cms_api] fetched event '{event.get('name')}' "
+                f"[interactions][cms_api] fetched event '{event_label}' "
                 f"(id={event.get('id')}, rows={len(manifest_preview.get('data') or [])})"
             )
             print(f"[interactions][cms_api] payload summary:\n{summarize_event_for_log(event)}")
@@ -133,7 +155,7 @@ class CmsContentApiService:
     @staticmethod
     def _publish_world_state(
         *,
-        cms_events: List[Dict[str, str]],
+        cms_events: List[Dict[str, Any]],
         selected_cms_event_id: Optional[str],
     ) -> None:
         try:

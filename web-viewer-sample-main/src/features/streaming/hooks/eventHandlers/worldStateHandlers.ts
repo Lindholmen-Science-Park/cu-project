@@ -10,6 +10,7 @@ import {
 import {
     shouldDeferCameraHeightWorldSync,
 } from '../../../../services/userPrefs/cameraHeightWorldSync';
+import { parseCmsEventListItems } from '../../utils/cmsEventCatalog';
 
 const PRESET_TO_WEATHER: Record<string, WeatherOption> = {
     partlyCloudy: 'sun',
@@ -44,19 +45,6 @@ function applyEnvironmentalSoundsCatalogFromKit(raw: unknown, warnContext?: unkn
     } catch {
         /* stream not ready */
     }
-}
-
-function parseCmsEventsFromWorldState(raw: unknown): Array<{ id: string; name: string }> {
-    if (!Array.isArray(raw)) return [];
-    const out: Array<{ id: string; name: string }> = [];
-    for (const row of raw) {
-        if (!row || typeof row !== 'object') continue;
-        const id = String((row as { id?: unknown }).id || '').trim();
-        if (!id) continue;
-        const name = String((row as { name?: unknown }).name || id).trim() || id;
-        out.push({ id, name });
-    }
-    return out;
 }
 
 export function handleWorldStateEvents(event: any, s: EventStateSetters): boolean {
@@ -148,7 +136,7 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
     }
 
     if ('cmsEvents' in p && s.setCmsEvents) {
-        s.setCmsEvents(parseCmsEventsFromWorldState(p.cmsEvents));
+        s.setCmsEvents(parseCmsEventListItems(p.cmsEvents));
     }
     if ('selectedCmsEventId' in p && s.setSelectedCmsEventId) {
         const raw = p.selectedCmsEventId;
