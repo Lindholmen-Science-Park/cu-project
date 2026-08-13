@@ -1,5 +1,5 @@
 ---
-description: Elevator / transfer-edge routing roadmap — time-based hop costs, ring integration, planning vs traversal, multi-hop, POI list perf. Read when extending shortcuts beyond v1 or changing how lifts compete with stairs.
+description: [roadmap] Elevator/transfer-edge routing — hop costs, multi-hop, planning vs traversal. Not v1.
 alwaysApply: false
 status: roadmap
 ---
@@ -10,7 +10,17 @@ Living plan for evolving **navigation transfers** (elevators today; buses/tunnel
 
 **Design stance:** lifts are **not free shortcuts**. They are **edges with a time budget** that must beat walking (corridor + stairs + NavMesh area costs) in normal mode. **No proximity-based rules** — elevators may be placed anywhere; only **total time / distance** decides.
 
----
+## Invariants
+- **Roadmap — not v1.** Current hops: `shortcuts.mdc`. Do not implement this plan unless the user asked for the roadmap work.
+- Target: lifts are timed edges, not free teleports; no `servesSections` allow-list.
+
+## Key files
+- `shortcuts.mdc` (shipped), this file (plan only)
+
+## Do not
+- Leak hop-cost / multi-hop changes into CU from this doc alone.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Goals
 
@@ -71,7 +81,7 @@ flowchart TB
 | **Planning / measure** | Always run transfer search when feature enabled for route id; use full hop friction in normal mode; populate lists + ETAs + `viaShortcut`. |
 | **Traversal** | CU: walk only, or walk + one transfer, or prefer + multi-hop when built; dev toggles mirror policy for testing. |
 
-CU **“Elevators” preference** should drive `prefer_shortcuts` (future wire from `PreferencesGrids.tsx`), not duplicate logic.
+CU **“Elevators” preference** should drive `prefer_shortcuts` (future CU control; locale key `prefsElevators` exists unused), not duplicate logic.
 
 ---
 

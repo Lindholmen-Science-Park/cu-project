@@ -1,5 +1,5 @@
 ---
-description: Streaming Kit profiles — dev vs prod extension separation, adding new extensions
+description: Streaming Kit profiles — dev vs prod extension separation, adding new extensions.
 globs:
   - source/apps/*.kit
   - startstream*.bat
@@ -18,7 +18,20 @@ Two `.kit` files in `kit-app-template-main/source/apps/`:
 - **`younite.usd_viewer_streaming_base.kit`** — single source of truth for all shared `[settings]` and the **production** `[dependencies]` (core stack, navigation, interactions, sky, video, livestream, etc.). This is also the production entry point — launch it directly for production. Edit shared settings and production extensions **only here**.
 - **`younite.usd_viewer_streaming_dev.kit`** (dev) — thin layer: depends on `younite.usd_viewer_streaming_base` and adds **dev-only** extensions (camera_data_visualization, camera_depth, camera_placement, geo_poi, incident, maintenance_bot, open_data_live, osm_navigation, sound_area, viewport_capture, usd_edit, Cesium when ready). Production CU features in base include `younite.ai_agent_extension` (avatar chat).
 
-The dev kit carries a `[settings.app.exts] folders.'++' = [...]` block with extension search paths so Kit can discover the base `.kit` in `${app}/../apps` before resolving dependencies. This block is required — without it Kit cannot find the base.
+## Invariants
+- Shared settings/deps live **only** in `younite.usd_viewer_streaming_base.kit`. Dev kit depends on base and adds dev extensions.
+- Do not add extensions to production without asking. New extension: folder + `premake5.lua` + `__init__.py` + `extension.toml` + **dev** `.kit`.
+- Launch from repo root `startstream.bat` / `startstream_prod.bat` — those build Kit and web.
+
+## Key files
+- `source/apps/younite.usd_viewer_streaming_base.kit`, `younite.usd_viewer_streaming_dev.kit`
+- `premake5.lua`, `startstream.bat`
+
+## Do not
+- Duplicate livestream settings in the dev kit, or add a prod extension "just for now".
+- Suggest a separate `npm run build` / `repo build` unless debugging startup.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Launch
 
@@ -108,4 +121,5 @@ This guarantees they are part of the prod resolution closure and get fetched/cac
 4. Verify with `git clean -xdf _build/ && startstream_prod.bat` on the previously-broken machine.
 ## Related
 
-- See also: `topic-index.mdc`
+- Dev vs prod kit profiles: `streaming-profiles.mdc`
+- Kit SDK version pins: `kit-sdk-update.mdc`

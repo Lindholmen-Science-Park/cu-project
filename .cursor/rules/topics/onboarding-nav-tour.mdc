@@ -1,5 +1,5 @@
 ---
-description: CU onboarding & interactive nav tour — two-phase entry (language card → Saga welcome), 3-step in-world tutorial (look/move/interact), module-singleton bridges, `engine.json` navTour flags + Kit `tutorial_spawn_config.py` spawn pose, GIF step hints, persistence hand-off to cu-ui-prefs. Read when working on first-run onboarding, the "How do I navigate?" tour, or the NavTour* code.
+description: CU onboarding & nav tour — language card, Saga welcome, 3-step tutorial, engine.json navTour.
 status: stable
 ---
 
@@ -13,7 +13,20 @@ First-run experience for the **CU** (public) mode. Two cooperating pieces:
 **Mode**: CU only (`features/cu/overlays/onboarding/`), rendered from `CuViewLayer.tsx`.
 **Persistence**: completion + language confirmation live in **`cu-ui-prefs.mdc`** (`onboardingCompleted`, `languageEverConfirmed`) — this file covers the **flow**, not the storage.
 
----
+## Invariants
+- CU only (`CuViewLayer`). Two phases: language card → Saga welcome CTA → 3-step nav tour. Prefs persist in `cu-ui-prefs.mdc`.
+- Phase 2 spacer is `pointer-events: none` so the Saga bubble stays clickable. "Take welcome tour" is disabled (aria coming-soon) — do not invent a second tour.
+- Do not call `useCuModalBackgroundInert` on the in-world tour overlay (it `inert`s `#remote-video`). Spawn pose is Kit `tutorial_spawn_config.py` + `engine.json` `navTour`.
+
+## Key files
+- `features/cu/overlays/onboarding/`, `navTour/`
+- `CuViewLayer.tsx`, `interactions/engine.json` `navTour`
+
+## Do not
+- Persist onboarding flags outside `CuUiPrefsContext`.
+- Invent visible CTA copy for the disabled welcome-tour button.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Two-phase entry
 

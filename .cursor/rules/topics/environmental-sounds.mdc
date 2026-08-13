@@ -1,5 +1,5 @@
 ---
-description: LOS environmental sound beds — foyer/arena non-spatial loops gated by PhysX raycasts from environmental_sound_node_* anchors; Kit audibility + browser gain smoothing. Read when tuning zone audio, placing anchors, or debugging bleed/silence.
+description: LOS environmental sound beds — foyer/arena loops, bleed/silence, environmental_sound_node_* raycasts. Not 3D emitters (spatial-audio) or NavMesh sound costs (sound-areas).
 status: stable
 ---
 
@@ -8,12 +8,25 @@ status: stable
 Non-spatial stereo loop beds (foyer, arena, …) whose **volume** is driven by Kit **line-of-sight** from authored USD anchors to the player. Distinct from:
 
 - **Spatial Sound Overlay** — one-shot ambisonic experiences (`spatial_sound_*`). See `spatial-audio.mdc`.
-- **Sound emitters** — per-prim `PannerNode` point sources (`sound_emitters.json`). See `spatial-audio.mdc` §2.
+- **Sound emitters** — per-prim `PannerNode` point sources (`sound_emitters.json`). See `spatial-audio-ambient-emitters.mdc`.
 - **Sound NavMesh areas** — pathfinding cost modifiers (`sound_location_*`). See `sound-areas.mdc`.
 
 Naming aligns with CU **environmental** sound settings and wav paths under `nucleus/sounds/environmental/`.
 
----
+## Invariants
+- Stereo **beds**, LOS volume from `environmental_sound_node_*` raycasts. Kit does **not** stream audio — web decodes `@nucleus-sounds`.
+- Distinct from Omnitone emitters (`spatial-audio.mdc`) and NavMesh cost zones (`sound-areas.mdc`).
+- Catalog via `environmentalSoundAudibility`; world-state key `environmentalSounds`.
+
+## Key files
+- `younite.environmental_sounds_extension/`, `environmental_sounds_layer.usda`, `environmental_sounds.json`
+- `environmentalSoundEngine.ts`
+
+## Do not
+- Drive bed gain with Omnitone FOA, or put anchors in `usd_edits.usda`.
+- Use payload orchestrator to hide sound nodes for mute — this is a gain engine.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture
 

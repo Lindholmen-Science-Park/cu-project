@@ -1,0 +1,91 @@
+---
+description: RouteComposer algorithm — island ID, NavMesh vs OSM cases, OsmLegPlanner, finalize stitch/speeds/classes.
+status: stable
+---
+
+# RouteComposer — algorithm
+
+Parent: `route-composer.mdc` (public `compose()` contract). Callers: `route-composer-callers.mdc`.
+
+## Invariants
+- Case dispatch from start/end island: same / cross / to-OSM / from-OSM / OSM-OSM.
+- Any failed leg → `compose()` returns `None` (never a partial polyline).
+- OSM mode from `NavMeshModeCache.get_active_mode()` — no per-compose `mode=` kwarg.
+
+## Key files
+- `route_composer/cases.py`, `navmesh.py`, `osm.py`, `finalize.py`, `osm_classes.py`
+
+## Do not
+- Add a parallel Dijkstra beside `OsmLegPlanner`, or stitch OSM vertices through `smooth_path_xz`.
+
+## Appendix — skip unless debugging this subsystem
+
+## Algorithm
+
+```
+compose(start, end, ctx)
+   │
+   ├─ start_island = _identify_island(start)     # navmesh closest-point + entrance name lookup
+   ├─ end_island   = _identify_island(end)
+   │
+   ├── both same island        → _same_navmesh    (corridor or direct, see below)
+   ├── cross-island            → _cross_navmesh   (NavMesh → OSM → NavMesh)
+   ├── inside start, outside   → _navmesh_to_osm  (NavMesh leg to entrance + OSM leg)
+   ├── outside start, inside   → _osm_to_navmesh  (OSM leg to entrance + NavMesh leg)
+   └── both outside            → _osm_to_osm      (single OSM leg)
+```
+
+### Island identification
+
+`_identify_island(pos)` runs the NavMesh containment test via `query_closest_point` and the 50 cm XZ tolerance. If walkable, the nearest entrance waypoint's island prefix determines the island. Entrance naming:
+
+- **Modern**: `nav_waypoint_entrance_<island>_<idx>` — e.g. `nav_waypoint_entrance_artmuseum_01`
+- **Legacy**: `nav_waypoint_entrance_<idx>` — maps to `DEFAULT_ISLAND = "scandinavium"` so existing entrances keep working without renaming a single prim.
+
+If walkable but no entrance exists at all, falls back to `DEFAULT_ISLAND`.
+
+### NavMesh leg
+
+`_navmesh_leg(start, end, ctx)` wraps `navmesh_shortest_path.calculate_path_points` with:
+
+- `camera_area_costs=ctx.merged_costs` — camera + sound costs combined into one dict (`route_measure.compute_single.compute_route_measure` still exposes separate `camera_area_costs` / `sound_area_costs` kwargs at the bulk-measure API; the composer merges for `_navmesh_leg`)
+- `apply_navmesh_validated_straighten=ctx.apply_navmesh_validated_straighten` — gated upstream by the `ENABLE_VALIDATED_STRAIGHTEN_CALCULATED_ROUTES` toggle in `route_engine/constants.py` (default **False**, so calculated routes pass `False` regardless of leg shape). Player point-and-click (`_player_compute_in_thread` in `route_engine/player_route.py`) is the only caller that currently passes `True`. See `.cursor/rules/topics/navmesh-path-refinement.mdc` § "Master switch" for the full contract and the wall-clip rationale.
+- `is_stale=ctx.is_stale` — passed straight through so the worker-thread player route can cancel before the heavy native call
+- `navmesh_override=<active cached mesh>` — respects the current mode (walking / wheelchair)
+
+Returns `None` on any failure (and validates 2-point fallbacks against the navmesh to reject paths that pierce walls — same logic as before the unification).
+
+### Same-island (intra-NavMesh) routing
+
+`_same_navmesh` picks via-points using a three-step precedence:
+
+1. **`ctx.via_points` (caller-supplied)** — POI search, bird-eye seat directions, `find_my_seat`, etc. pre-compute corridor via-points and pass them in. Take priority because they encode section-aware logic the composer can't replicate.
+2. **Auto corridor router** — when `ctx.enable_corridor_routing=True` and the caller did **not** supply via-points, the composer asks `waypoint_router.plan_route_to_position` for ring/entrance via-points. Bird-eye / `poi_nav` opts in here so a within-arena pin doesn't cut across the bowl.
+3. **Direct single leg** — player point-and-click and the `default` route fall through to `_navmesh_leg(start, end)` directly. A click on the floor must produce the closest direct path the user pointed at.
+
+**Shortcut hop outer legs** (elevators, dev toggle): `_shortcut_leg_vias` supplies vias for the NavMesh legs bracketing the zero-length shortcut segment — walk **to** the lift uses `plan_route_to_position` (never seat `plan_route` toward the door); walk **from** the lift toward the seat uses `plan_route(..., section=corridor_section, floor_hint_y=, branch_join_pos=)` when `corridor_section` is set on the route config (`seat_nav`). See `shortcuts.mdc` and `waypoint-routing.mdc`.
+
+All legs run the cheap native string-pull (`navmesh.query_shortest_path(..., straighten=True)`). The validated XZ straightener (Stage 2 in `navmesh-path-refinement.mdc`) is currently OFF for every calculated route — see § "Master switch" in that topic — and was historically off for multi-segment legs anyway because the per-leg O(n²) sub-query cost wasn't worth the visual gain. Player point-and-click is the only route that currently runs the validated straightener.
+
+Matters most for **pause + free-walk recompose**: after the user pauses and wanders into the arena interior, the route engine's periodic recalc fires — `RouteInstance._compute_path` re-resolves `start_ref` (live `/World/PlayerCharacter`) and re-runs `RouteComposer.compose(current_player, cached_end, …)`. Both endpoints now sit on the same NavMesh, so `_same_navmesh` runs — and respects the same corridor structure (or direct leg) the initial path followed because the engine passes the same `enable_corridor_routing` / `via_points` options it always does.
+
+### OSM leg (`OsmLegPlanner.plan`)
+
+`OsmLegPlanner` lazily loads `OsmGraphService`, converts world → local frame via `/World/OSM_Roads` translate offset, runs **mode-aware** Dijkstra with a forward-bias probe at each terminal (so `nearest_node` doesn't snap behind the bridge and produce a 180° hook), and converts back. Single shared graph instance across calls.
+
+The planner now takes `mode: str = "walking"` and returns `Optional[OsmLegResult]` where `OsmLegResult = Tuple[List[Vec3], List[str]]` — the polyline *and* its per-edge class list from `OsmGraphService.path_to_edge_classes()`. The composer uses the class list when building `ComposedLeg.edge_classes` so `segment_classes` survives the world-frame conversion and trimming.
+
+Returns `None` on disconnected sub-graphs or on endpoints that are unreachable in the current mode (e.g. a `wheelchair` query whose `nearest_node` can only find a `steps`-only node) — the composer surfaces the failure as "no route", matching the city-navigate flow.
+
+#### Mode resolution (`_active_osm_mode`)
+
+`RouteComposer._active_osm_mode()` reads `self._mode_cache.get_active_mode()` and falls back to `"walking"` if the cache isn't available or returns an unrecognised value. Every `_osm.plan(...)` call site (`_navmesh_to_osm`, `_osm_to_navmesh`, `_cross_navmesh`, `_osm_to_osm`) resolves the mode this way **once** at the top of the case handler and threads the same value into both the Dijkstra query and the forward-bias probe. There is no public per-compose-call `mode=` kwarg — the production CU mode toggle is the single source of truth. The dev widget's standalone `osmNavigateSetMode` event does **not** go through the composer; it is wired directly to `OsmNavigationExtension` for its own `OsmGraphService` calls.
+
+### Stitching
+
+`finalize_route()` (in `finalize.py`) concatenates leg polylines dropping shared boundary vertices, and builds two parallel arrays:
+
+- **`segment_speeds`** — `OSM_SEGMENT_SPEED = 5.0` for OSM segments, `NAVMESH_SEGMENT_SPEED = 1.0` for NavMesh. Cross-kind handover segments inherit the *outgoing* leg's speed so each transition matches the terrain the player is about to enter. If lengths desync (empty / one-point legs) the array is dropped and the auto-mover defaults to `1.0`.
+- **`segment_classes`** — `"navmesh"` for NavMesh leg segments, `leg.edge_classes[i]` for OSM leg segments, `"bridge"` for the single cross-kind handover segment where an OSM leg joins a NavMesh leg. The helper `osm_leg_classes()` (in `osm_classes.py`) matches stitched polyline segments back to the original OSM edge classes via `_OSM_CLASS_MATCH_TOL2`; unmatched segments fall back to `"bridge"`. Always stays length-aligned with `segment_speeds`.
+
+---

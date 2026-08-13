@@ -11,6 +11,21 @@ globs:
 
 Shared "Directions" sheet for POI and seat destinations in bird-eye view. Pairs with the dashed SVG polyline from `bird-eye-route.mdc`.
 
+## Invariants
+- One shared `MapMarkerDirectionsPanel` for POI **and** seat preview. Swap mirrors endpoint **icons** only — geometry stays put (`nav.mapMarkerDirectionsSwapped`).
+- Kit projector + `birdEyeRouteOverlay` own the polyline; this file is the **sheet / commit** UX. Hide the lemon user-location pulse while the panel is open.
+- Commit goes through `mapMarkerDirectionsStart` (not a second pathfinder). Seat highlight waits for full-LOD FP enter (`seat-navigation-bird-eye.mdc`).
+
+## Key files
+- `MapMarkerDirectionsPanel.tsx`, `usePoiNavigation.ts`, `seatBirdEyeTeleportRpc.ts`
+- `BirdEyeRouteOverlay.tsx` (endpoint bubbles only — projector in `bird-eye-route.mdc`)
+
+## Do not
+- Duplicate the Kit polyline projector here, or re-introduce a tap-outside backdrop (`bird-eye-map-controls.mdc`).
+- Commit route geometry on pin placement (`bird-eye-pin-anywhere.mdc`).
+
+## Appendix — skip unless debugging this subsystem
+
 ## Web frontend
 
 ### State management
@@ -293,7 +308,6 @@ FP **“Get directions”** keeps the search panel mounted. **`enterRestroomTrac
 
 ## Related
 
-- Hub: `navigation-hub.mdc`
 - `bird-eye-route.mdc` — Kit overlay projector
 - `bird-eye-map-controls.mdc`, `bird-eye-pin-anywhere.mdc`
-- `seat-navigation.mdc`, `poi-teleport.mdc`, `route-measurement.mdc`
+- `seat-navigation.mdc`, `seat-navigation-bird-eye.mdc`, `poi-teleport.mdc`, `route-measurement.mdc`

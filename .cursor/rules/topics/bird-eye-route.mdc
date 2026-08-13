@@ -12,6 +12,20 @@ globs:
 
 Draws a dashed polyline on the web UI from NavMesh path via `BirdEyeRouteProjector`. **Directions panel / swap UX:** see `bird-eye-directions-panel.mdc`.
 
+## Invariants
+- Kit `BirdEyeRouteProjector` + `birdEyeRouteOverlay` own the SVG polyline. `routeId: "bird_eye"`. RDP simplifies before project.
+- Directions sheet / swap icons: `bird-eye-directions-panel.mdc`. End flag is FP-only (`route-end-flag.mdc`) — never on this SVG.
+- Requests go through `NavMeshRouteService.set_route_for_id` / `RouteComposer` — `draw_path=False`, `auto_move=False`.
+
+## Key files
+- `bird_eye_route_projector/`, `BirdEyeRouteOverlay.tsx`, `overlayUtils.ts`
+- `events/bird_eye_routes.py` (`_on_bird_eye_route_request`)
+
+## Do not
+- Draw the FP green end-flag on the bird-eye SVG, or compute a second polyline on the web.
+
+## Appendix — skip unless debugging this subsystem
+
 ## Architecture overview
 
 ```
@@ -21,7 +35,7 @@ Web UI button click
 sendMessage('birdEyeRouteRequest', { startPos, endSpawnPoint|endSeatNumber|endPos, useWaypoints?, section? })
        │
        ▼
-navmesh_route_extension/extension.py  (_on_bird_eye_route_request)
+navmesh_route_extension/events/bird_eye_routes.py  (_on_bird_eye_route_request)
        │
        ├─ _resolve_bird_eye_start()     → start_ref  (explicit pos, spawn point, or stored lastFpPos)
        ├─ resolve end_ref               (explicit pos, seat via seat_lookup, or spawn point)
@@ -37,7 +51,7 @@ NavMeshRouteService.set_route_for_id("bird_eye", start, end, draw_path=False, au
 dispatch_to_events2('navmeshRouteWaypoints', { routeId: "bird_eye", points, ... })
        │
        ▼
-extension.py  (_on_bird_eye_waypoints)  — intercepts routeId == "bird_eye"
+events/bird_eye_routes.py  (_on_bird_eye_waypoints)  — intercepts routeId == "bird_eye"
        │
        ▼
 BirdEyeRouteProjector.on_route_computed(points_3d)
@@ -85,7 +99,7 @@ The only difference is **visualization**: walking routes draw BasisCurves in 3D;
 For destinations reachable via a single NavMesh path (e.g., from player position to Foyer spawn point). `RouteInstance._compute_path()` calls `RouteComposer.compose(...)` which produces a single-leg NavMesh polyline (or a NavMesh ↔ OSM bridge if the destination is outside any island).
 
 ### Auto-corridor pruning parity (preview ↔ engine)
-For intra-island routes, the bird-eye preview path calls `composer.compose(..., enable_corridor_routing=True)` and the composer's `_same_navmesh` branch internally derives via-points via `_plan_intra_island_via` → `waypoint_router.plan_route_to_position`. Those auto-derived via-points are then run through the **same** `waypoint_router.prune_passed_via_points` helper the engine uses on caller-supplied via-points, so the dashed preview cannot diverge from the eventual first-person sphere route. Without this shared pass the preview would re-introduce ring waypoints the engine had pruned, showing as an "extra arm" most visible when the player is already inside the corridor and asks for directions to an outdoor map-marker spawn (e.g. Foyer → "Start"). See `waypoint-routing.mdc` → "waypoint_router.py internals" for the helper. Anti-pattern: adding a new bird-eye-only auto-corridor source that bypasses `prune_passed_via_points` will silently re-introduce the bug.
+For intra-island routes, the bird-eye preview path calls `composer.compose(..., enable_corridor_routing=True)` and the composer's `_same_navmesh` branch internally derives via-points via `_plan_intra_island_via` → `waypoint_router.plan_route_to_position`. Those auto-derived via-points are then run through the **same** `waypoint_router.prune_passed_via_points` helper the engine uses on caller-supplied via-points, so the dashed preview cannot diverge from the eventual first-person sphere route. Without this shared pass the preview would re-introduce ring waypoints the engine had pruned, showing as an "extra arm" most visible when the player is already inside the corridor and asks for directions to an outdoor map-marker spawn (e.g. Foyer → "Start"). See `waypoint-routing.mdc` → "waypoint_router/ internals" for the helper. Anti-pattern: adding a new bird-eye-only auto-corridor source that bypasses `prune_passed_via_points` will silently re-introduce the bug.
 
 ### Waypoint-guided route
 For destinations requiring corridor routing (e.g., seats in upper sections). When the web request includes `useWaypoints: true`:
@@ -141,10 +155,10 @@ The navmesh route extension's `services/kit_services/` folder is organized as:
 | `navmesh_route_service/` | (package) | `service.py` — `NavMeshRouteService`; `constants.py` / `waypoint_dispatch.py` / `refs.py` — small helpers |
 | `navmesh_bake_utils.py` | ~160 | Standalone async baking functions: `wait_for_navmesh_ready`, `change_agent_settings_and_rebake`, `rebake_navmesh` |
 | `bird_eye_route_projector/` | (package) | Bird-eye overlay: `projector.BirdEyeRouteProjector`, `projection`, `overlay_dispatch`, `resolution`, `constants` — receives computed 3D path, RDP, per-frame projection (no pathfinding) |
-| `navmesh_bake_orchestrator.py` | ~560 | Bake orchestrator, area providers |
+| `navmesh_bake_orchestrator/` | (package) | Bake orchestrator, area providers (`orchestrator.py`, `providers.py`, `constants.py`) |
 | `route_measure/` | (package) | Route measurement (distance/time): `compute_single`, `compute_multi`, `exits`, `shortcut_fallback`, etc.; import from `route_measure` or `route_measure.route_measure_service` |
 | `navigation_guide.py` | ~253 | Turn-by-turn guide, RDP algorithm |
-| `waypoint_router.py` | ~574 | Corridor waypoint graph |
+| `waypoint_router/` | (package) | Corridor waypoint graph (`plan_route`, `plan_route_to_position`, `config.py`) |
 | `seat_lookup.py` | ~243 | Seat position lookup |
 | `seat_highlight.py` | ~167 | Seat highlight visualization |
 
@@ -177,7 +191,6 @@ Priority order:
 
 ## Related
 
-- Hub: `navigation-hub.mdc`
 - `bird-eye-directions-panel.mdc` — web directions sheet
 - `bird-eye-map-controls.mdc`, `bird-eye-pin-anywhere.mdc`
 - `waypoint-routing.mdc`, `route-composer.mdc`, `seat-navigation.mdc`

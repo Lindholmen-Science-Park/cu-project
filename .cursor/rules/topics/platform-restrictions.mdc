@@ -1,6 +1,5 @@
 ---
-description: Known platform restrictions and unsupported features — vGPU limitations, CUDA interop, feature blockers. Read before suggesting GPU-dependent features.
-globs: 
+description: Platform restrictions — vGPU, CUDA interop, GPU feature blockers. Check before GPU-dependent work.
 alwaysApply: false
 status: stable
 ---
@@ -9,7 +8,18 @@ status: stable
 
 This file documents features that **do not work** in our environment due to hardware, virtualisation, or platform constraints. Check here before suggesting or implementing GPU-intensive or platform-specific features.
 
----
+## Invariants
+- Check this file **before** GPU-dependent work. GPU is **L40S-48Q vGPU** — CUDA-graphics interop is blocked.
+- NuRec / Gaussian splats **crash Composer** (`cudaErrorNotSupported`). Do not add OmniNuRecVolumeAPI pipelines expecting them to run here.
+- Kit version documented below; alternatives that do work are listed in the appendix.
+
+## Key files
+- This topic only (environment constraint, not an extension)
+
+## Do not
+- Propose NuRec/splat rendering, CUDA interop features, or `pip install` GPU stacks without reading the blocked list.
+
+## Appendix — skip unless debugging this subsystem
 
 ## GPU Environment
 
@@ -107,4 +117,5 @@ When you discover a feature that doesn't work due to platform constraints:
 3. Date the discovery so we know when to re-test after platform upgrades
 ## Related
 
-- See also: `topic-index.mdc`
+- GPU / vGPU blockers: `platform-restrictions.mdc`
+- Kit profiles: `streaming-profiles.mdc`

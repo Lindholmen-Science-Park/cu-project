@@ -1,5 +1,5 @@
 ---
-description: Tile management extension — distance-based culling in first-person, show-all in bird's-eye, three-zone warmup model, Payload Orchestrator integration. Read when working on tile visibility, payload loading, city geometry performance, or distance culling.
+description: Tile management — FP distance cull, bird-eye show-all, three-zone warmup, payload orchestrator.
 globs:
   - "**/distance_culling_extension/**"
 alwaysApply: false
@@ -7,6 +7,19 @@ status: stable
 ---
 
 # Tile management
+
+## Invariants
+- All tile Load/Unload / visibility goes through the **Payload Orchestrator** (`payload-orchestrator.mdc`) — never `MakeVisible()` / `prim.Load()`.
+- **Off by default.** First-person: distance cull + three-zone warmup. Bird-eye: show-all (different policy).
+- Extension: `younite.distance_culling_extension`.
+
+## Key files
+- `younite.distance_culling_extension/`
+
+## Do not
+- Toggle tile payloads with raw USD visibility, or enable culling by default without the web toggle.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Purpose
 
@@ -97,5 +110,4 @@ At the top of `tile_manager.py`:
 - **City-tile RTX overrides** — `city_tile_edits_layer.usda` disables shadow casting and secondary-ray interaction on thin `Roadmarkings` decals (see `sublayers.mdc`); modest RTX savings when many tiles are loaded
 ## Related
 
-- Hub: `geo-coordinates-hub.mdc`
-- See also: `topic-index.mdc`
+- City tiles / sublayers: `city-tile-georeferencing.mdc`, `sublayers.mdc`

@@ -1,11 +1,24 @@
 ---
-description: Text-to-Speech (TTS) — "Listen" buttons, AvatarVoiceProfile, per-avatar voice data in interactions/engine.json, voice vs text language separation, AI reply language tagging
+description: TTS — Listen buttons, AvatarVoiceProfile in engine.json, voice vs text language, AI reply tags.
 status: stable
 ---
 
 # Text-to-Speech (TTS)
 
 CU "Listen" buttons read out content via the browser **Web Speech API** (`SpeechSynthesis`). All voice logic lives in **one** place: `web-viewer-sample-main/src/services/speechSynthesis.ts`. Per-character voice data lives in **`interactions/engine.json`** on the Kit side — the frontend never picks a default character voice.
+
+## Invariants
+- One module: `speechSynthesis.ts`. Voice **language** = language of the spoken text (WCAG 3.1.2). Voice **character** (gender/rate/pitch) from `AvatarVoiceProfile` in `engine.json`.
+- Gender is a preference, not a hard OS filter. TTS language must match the text being spoken (`wcag-accessibility.mdc`).
+- Frontend never invents a default character voice.
+
+## Key files
+- `src/services/speechSynthesis.ts`, `interactions/engine.json`
+
+## Do not
+- Duplicate SpeechSynthesis helpers, hardcode gender allowlists, or pick a character voice in React.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Two axes, kept separate
 
@@ -16,7 +29,7 @@ CU "Listen" buttons read out content via the browser **Web Speech API** (`Speech
 
 Voice gender is a **preference**, not a hard filter — many OSes only ship one voice per locale.
 
-## Key files
+## File map
 
 | File | Purpose |
 |------|---------|
@@ -111,5 +124,5 @@ That's it — `parseVoiceProfile` reads the `voice` field on the `avatarChat.ope
 - **Always cancel on unmount** — utterances continue speaking after the component unmounts unless you call `controller.cancel()` in a cleanup effect.
 ## Related
 
-- Hub: `interactions-hub.mdc`
-- See also: `topic-index.mdc`
+- Voice vs UI language: `localization.mdc`
+- AI reply tags: `ai-agent.mdc`

@@ -1,11 +1,25 @@
 ---
-description: CU venue map — static schematic overlay, toilet + quiet pins, Find on map filter sheet, live player arrow, world XZ→SVG calibration
+description: CU venue map — schematic overlay, Find on map, toilet/quiet pins, live player arrow, XZ→SVG. Not bird-eye 3D pins (map-markers).
 status: stable
 ---
 
 # CU Venue Map
 
 Full-screen **2D schematic** (not bird-eye projection) opened from the CU controls menu. Shows `venue_map.svg` with **accessible / unisex toilet pins** and **quiet-zone pins** from Kit POI xforms, plus a **live player arrow** (`location_arrow.svg`) while the panel is open.
+
+## Invariants
+- Schematic overlay, not bird-eye 3D pins (`map-markers.mdc`). World XZ → SVG via `worldToVenueMap.ts` / `VENUE_MAP_CONFIG`.
+- Live player arrow from `lastPlayerPose` while the panel is open. Find on map is a filter sheet, not a new Kit projector.
+- Sensory toggle hides amenity pins and streams crowd heatmap on the schematic (`camera-data-visualization.mdc`).
+
+## Key files
+- `features/cu/venueMap/` (`VenueMapPanel.tsx`, `worldToVenueMap.ts`, `venueMapConfig.ts`)
+- `assets/venue_map.svg`
+
+## Do not
+- Project Kit bird-eye screen coords onto this SVG, or add a second transform table outside `venueMapConfig.ts`.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Chrome
 

@@ -1,5 +1,5 @@
 ---
-description: CMS content pipeline — engine + manifest merge, kind_defaults, placement modes, normalize_cms_placements. Read before CMS work.
+description: CMS pipeline — engine+manifest merge, kind_defaults, placement.crs, normalize_cms_placements.
 status: in-progress
 alwaysApply: false
 ---
@@ -14,7 +14,33 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) in `content/m
 
 **Aligned with:** team base flow (OV placement tool → CMS content → Kit type + placement). USD Edit marker tooling is **existing** — see `usd-editing.mdc`.
 
----
+## Invariants
+- Web and Kit consume **merged** `interactionPoints`, not raw CMS JSON (except optional inline locale on web).
+- CMS scope is rich media only (spatial sound, 360°, videobook) in `content/manifests/<pack>.json`; coins, NPCs, map markers stay on engine.
+- HTTP CMS API is fetch/log only — `horseshow.json` still drives runtime pills/overlays; catalog does not replace the merge yet.
+- `enabled: false` = hard off (omit from merge). Merge by id (CMS replaces the engine row with the same id). `iconGroup` skips anchors claimed by active CMS rows.
+- Carb `content_manifest` empty/unset = CMS off. Pack id comes from `mediaContentTheme` + filename (or API path), not from repeating `contentPackId` in every row.
+
+## Key files
+- `kit-app-template-main/source/data/interactions/engine.json` — templates / system entries
+- `kit-app-template-main/source/data/interactions/kind_defaults.json` — per-kind icons, mediaType, defaults
+- `kit-app-template-main/source/data/content/manifests/` — pack `data[]` + schema
+- `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/cms_normalize.py` + `merge.py` + `loader.py` — normalize + merge + parse
+- `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/cms_api/` — Phase 6 `GET /events` (fetch/log)
+- `web-viewer-sample-main/src/features/cu/controls/EventDropdown.tsx` — Quick settings event picker
+
+## Events
+- inbound: `cmsEventSelect` — `{ cmsEventId }` (or `null`) → Kit `GET /events/{id}` (log only)
+- outbound: `worldStateSync` (`cmsEvents`, `selectedCmsEventId`) — catalog + selection
+- outbound: `interactionPointsSync` — merged catalog after ConfigLoader parse
+
+## Do not
+- Point feature code at raw CMS JSON; consume merged `interactionPoints`.
+- Treat the HTTP catalog as live content — local `horseshow.json` still drives media until merge lands.
+- Use `metadata.in_use: false` as a hard hide for coins (soft off; coin `enabled` policy still open).
+- Repeat `contentPackId` inside rows when the pack is already known from the URL/path.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Problem today
 
@@ -260,8 +286,6 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 - **CMS placement:** flat `crs`, `coordinates`, `axisOrder` on `placement` — EPSG:5845 with 3 coordinates (east, north, RH2000 height)
 - **Height:** 3 coords = use height; 2 coords = `snapToGround: true` default
 
-See `geo-coordinates-hub.mdc` for decision tree.
-
 ---
 
 ## Kind reference (CMS `kind` → runtime)
@@ -322,7 +346,6 @@ See `geo-coordinates-hub.mdc` for decision tree.
 
 ## Related
 
-- Hub: `interactions-hub.mdc`
 - `cms-rollout-roadmap.mdc` — phases 3–6, migration, open decisions
 - `interactions.mdc`, `poi-coins.mdc`, `poi-data-pipeline.mdc`, `usd-editing.mdc`
 - `cesium-geolocation.mdc`, `video-playback.mdc`, `360-video.mdc`, `spatial-audio.mdc`

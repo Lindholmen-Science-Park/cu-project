@@ -1,5 +1,5 @@
 ---
-description: Camera view switching, spawnpoint teleport, view-type propagation, fixed scene cameras, TeleportService, view transition overlay, CU view toggle, FP state capture/restore, user location marker
+description: Camera switch + spawn teleport — view types, TeleportService, CU view toggle, FP state restore. Fade overlay: camera-teleport-view-transition.mdc.
 globs:
   - "**/camera_service*"
   - "**/teleport_service*"
@@ -7,8 +7,6 @@ globs:
   - "**/feature_commands_service/**"
   - "**/settings_watchers*"
   - "**/player_spawnpoints_layer*"
-  - "**/viewTransition*"
-  - "**/view_transition*"
   - "**/CUControls*"
 alwaysApply: false
 status: stable
@@ -19,6 +17,41 @@ status: stable
 Two view modes: **firstPerson** (ground level, mouse look) and **birdEye** (overhead, mouse pan). Both use the same camera prim (`/World/PlayerCharacter/first_person_camera`) — the difference is spawnpoint height and how input is interpreted.
 
 The default startup view is configured via `/younite/camera/defaultViewType` in the `.kit` app config (see `stage-init.mdc`). All modules read this through `get_default_view_type()` in `world_conventions.py`.
+
+## Invariants
+- Both views use the same camera prim (`/World/PlayerCharacter/first_person_camera`) — the difference is spawn height and how input is interpreted.
+- `_apply_view_type` is the single source of truth for view-type transitions and does **not** teleport. `switch_camera_view` applies view type first, then teleports.
+- Every teleport / view-switch goes through `beginViewTransition`; Kit dispatches `viewTransitionReady` after `STREAM_SETTLE_FRAMES` (4). Overlay copy names the **destination view**, not the action.
+- FP pose is captured when leaving first-person (`FpStateStore`); restore on toggle-back. Capture is gated on currently-FP. `FpStateStore.store(None)` runs after teleport inside the coroutine, not before.
+- All teleport variants land through `_apply_transform_to_player`. `teleport_to_coordinates` is translate-only; spawn / `teleport_to_pose` set body rotation and reset camera to identity.
+- Bird-eye entry via `env.handleCameraChange` must dispatch `navigationStateSet { autoMove: false, … }` so the projectables loop keeps publishing markers.
+
+## Key files
+- `camera_service.py` — `_apply_view_type`, `switch_camera_view`, fixed cameras
+- `teleport_service.py` — spawn-point resolution and player repositioning
+- `feature_commands_service/view_switcher.py` — async FP / non-FP paths, `viewTransitionReady`
+- `feature_commands_service/fp_state.py` — `FpStateStore` capture / restore
+- `viewTransition/` — fade overlay (types, controller, CSS)
+- `CUControls.tsx` — CU FP ↔ bird-eye toggle
+- `player_spawnpoints_layer.usda` — `PlayerSpawnPoint_*` Xforms
+
+## Events
+- inbound: `cameraViewSwitchRequest` — switch first-person / bird's-eye
+- inbound: `teleportToSpawnpoint` — named spawn + view type (defaults to firstPerson)
+- inbound: `playerStateCaptureRequest` — snapshot FP pose without switching view (globe Space)
+- inbound: `navigationStateSet` — stop auto-mover before bird-eye switch
+- inbound: `fixedCameraSwitchRequest` / `fixedCameraExitRequest` — scene camera in/out
+- outbound: `viewTransitionReady` — overlay fade-in for all teleport / view-switch paths
+- outbound: `younite.camera.viewTypeChanged` — Kit internal (player core, LOD, Cesium)
+- outbound: `fixedCameraStatus` — fixed camera active/inactive
+
+## Do not
+- Hard-code overlay text like `'Teleporting…'` or reuse a button label — use i18n destination-view keys (`streaming.switchingFirstPerson` / `switchingOverview`).
+- Call `FpStateStore.store(None)` in `on_camera_view_switch` before the async coroutine (wipes state before restore can read it). Capture on birdEye→birdEye overwrites the stored FP pose.
+- Use `teleport_to_coordinates` for bird-eye→FP restroom / pin / quiet-zone landings (leaves bird-eye body rotation) — use `teleport_to_pose` / yaw-from-polyline.
+- Leave `fadeIn` with `pointer-events: auto` (invisible input blocker). Forget `autoMove: false` on bird-eye entry (markers + user-location arrow vanish).
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture overview
 
@@ -48,55 +81,10 @@ ViewTransitionOverlay          FeatureCommandsService
        └──────────── fade-in (1s) ◄───────────────────┘
 ```
 
+
 ## View transition overlay (web)
 
-**Package**: `web-viewer-sample-main/src/features/streaming/viewTransition/`
-
-All teleport and view-switch actions go through a full-screen fade overlay. The flow is consistent for every entry point (camera buttons, map markers, chat, seat teleport, POI teleport):
-
-1. Caller invokes `beginViewTransition({ onFadeOutComplete: () => { ... } })`
-2. Overlay fades to black (1s CSS transition)
-3. Phase reaches `solid` — `onFadeOutComplete` fires, sending the Kit command
-4. Kit processes (LOD switch, navmesh bake if first FP entry, teleport)
-5. Kit dispatches `viewTransitionReady`
-6. Web receives the event, overlay fades in (1s)
-
-The overlay shows a centered label while the screen is solid black.
-
-### Overlay message convention (target the *destination view*, not the action)
-
-Every entry point that calls `beginViewTransition({ message })` must label the overlay by **the view the player is switching INTO**, not by the underlying action (teleport, navigate, chat-move, etc.). The very first thing every flow does — whether it is a seat teleport, a POI teleport, a click on a map-marker, a chat "go there", a geo-teleport, or the CU view-toggle — is move the player out of bird's-eye and into first person. Naming the overlay after that universal step keeps the UX consistent across all flows.
-
-| Destination | i18n key | English value |
-|---|---|---|
-| First person (any path: teleport / directions / chat / map-marker / CU toggle / geo) | `streaming.switchingFirstPerson` | "Switching to first person…" |
-| Bird's-eye (CU toggle back to overview, GlobeViewOverlay return) | `streaming.switchingOverview` | "Switching to overview…" |
-| Space view (Globe view) | `streaming.enteringSpace` | "Entering space view…" |
-
-**Anti-patterns to avoid** (historic bugs):
-- Hard-coding `'Teleporting…'` in non-component modules (`useSeatNavigation`, `useNavmeshCore`, `geoTeleport`) — bypasses i18n and reads as an *action* not a destination.
-- Reusing a button label as the overlay text (e.g. `t('search.toiletTeleportThere')` → "Teleport me there") — describes the click intent, not the resulting view.
-
-For non-component modules, use `import i18n from '../.../i18n'` and `i18n.t('streaming.switchingFirstPerson')` directly (this is the same pattern `navigationHandlers.ts` uses).
-
-### Key types
-
-- `BeginViewTransitionOptions.onFadeOutComplete` — callback fired when screen is fully opaque; send Kit commands here
-- `ViewTransitionPhase` — `'idle' | 'fadeOut' | 'solid' | 'fadeIn'`
-- `beginViewTransition()` — imperative API callable from any component
-- `useViewTransitionController()` — React hook managing the state machine
-
-### Reliability (fade-in phase must return to `idle`)
-
-If the overlay stays in **`fadeIn`** without receiving **`transitionend`** on opacity (browser timing quirks), two issues appeared historically:
-
-1. **Invisible input blocker** — `.view-transition-layer--fadeIn` used **`pointer-events: auto`** while **`opacity: 0`**, so the full-screen layer ate all clicks/look even though it looked clear.
-2. **Stuck state** — `begin()` refuses to start unless `phase === 'idle'`, so a second teleport never began.
-
-**Fixes** (`ViewTransitionOverlay.css`, `useViewTransitionController.tsx`):
-
-- **`fadeIn`** uses **`pointer-events: none`** so input reaches the stream while fading in (and if stuck, the app stays usable).
-- **Fallback timeout** after entering **`fadeIn`** (`fadeInMs + 200`) forces **`idle`** if `transitionend` never fires.
+Full-screen fade for every teleport / view-switch — **`camera-teleport-view-transition.mdc`**.
 
 ## CameraService
 
@@ -355,13 +343,7 @@ Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a ne
 
 ## Related
 
-- CU first-person camera height (slider steps, eye calibration): `.cursor/rules/topics/cu-camera-height.mdc`
-- Bird's-eye route overlay (dotted path between two world points in overview): `.cursor/rules/topics/bird-eye-route.mdc`
-- Map markers (bird's eye overlays → spawnpoint click): `.cursor/rules/topics/map-markers.mdc`
-- World state sync (Kit-side registry, `worldStateSync` event): `.cursor/rules/topics/world-state-sync.mdc`
-- React contexts (6 domain contexts, `useEnvironment` for `firstPersonLocation`): `.cursor/rules/topics/react-contexts.mdc`
-- Cesium tile orchestrator (reacts to viewTypeChanged): `.cursor/rules/topics/cesium-geolocation.mdc`
-- Stage init / loading phases: `.cursor/rules/topics/stage-init.mdc`
-- Seat auto-move (uses teleport): `.cursor/rules/topics/seat-navigation.mdc`
-- PhysX CCT movement (WASD/joystick, on-demand CCT, jump): `.cursor/rules/topics/cct-movement.mdc`
-- LOD management (variant switching): `.cursor/rules/topics/lod-management.mdc`
+- Take Me There (stay-in-FP): `poi-teleport.mdc`
+- Bird-eye pan / autoMove clear: `bird-eye-map-controls.mdc`, `map-markers.mdc`
+- Eye height: `cu-camera-height.mdc`
+- View-transition fade overlay: `camera-teleport-view-transition.mdc`

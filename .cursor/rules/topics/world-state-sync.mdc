@@ -1,5 +1,5 @@
 ---
-description: World state sync — Kit-side central registry, reconnect snapshot, worldStateSync event, web handler
+description: World state sync — Kit-side central registry, reconnect snapshot, worldStateSync event, web handler.
 globs:
   - kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/younite/usd_viewer_stage_core_extension/services/core_services/world_state_sync_service.py
   - web-viewer-sample-main/src/features/streaming/hooks/eventHandlers/worldStateHandlers.ts
@@ -9,6 +9,20 @@ status: stable
 # World State Sync Service
 
 Centralised Kit-side registry that tracks resolved world settings and pushes the full snapshot to web clients on connect/reconnect via a single `worldStateSync` outbound event.
+
+## Invariants
+- Kit is authoritative for world knobs. Push via `WorldStateSyncService.set` / `set_many`; web applies `worldStateSync` on connect/reconnect.
+- Never persist world truth in React `useState` or `localStorage`. CU browser prefs (`cu-ui-prefs.mdc`) are **not** world state.
+- Snapshot on `ui.ready`. One outbound event, not per-knob reconnect floods.
+
+## Key files
+- `world_state_sync_service.py`, `worldStateHandlers.ts`
+
+## Do not
+- Mirror a Kit-backed setting in a second `useState` in CU and again in dev.
+- Put theme/language/text size on this service.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Why it exists
 
@@ -115,4 +129,5 @@ World state is **never** persisted in browser storage. Kit is the single source 
 ## Related
 
 - `cu-camera-height.mdc` — slider steps, Kit apply, default 125 cm
-- See also: `topic-index.mdc`
+- Browser prefs (not world state): `cu-ui-prefs.mdc`
+- React providers: `react-contexts.mdc`

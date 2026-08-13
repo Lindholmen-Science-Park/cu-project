@@ -1,6 +1,7 @@
 ---
-description: React Context architecture — centralized state management, provider hierarchy, adding new state
-globs: web-viewer-sample-main/src/features/**/*.tsx,web-viewer-sample-main/src/features/**/*.ts
+description: React Context architecture — streaming/contexts providers, adding shared state, console logging.
+globs:
+  - "**/streaming/contexts/**"
 status: stable
 ---
 
@@ -14,6 +15,26 @@ contexts cover most of the app; three narrow feature contexts
 overlay-specific or session media preferences (the first two: entry, open flag,
 per-session onboarding; `VideoBookSettingsContext`: shared videobook / 360 /
 spatial caption size and related controls).
+
+## Invariants
+- Runtime tree is **contexts → shared layers → CU or DEV view layer**. `features/cu/` and `features/dev/` are not above the providers.
+- Kit-backed knobs live in **one field** on Environment / Control / Navigation. No parallel `useState` for the same world setting. Kit is authoritative on reconnect (`world-state-sync.mdc`).
+- Browser prefs (theme, language, CU text size, narration UI) live in `CuUiPrefsContext` — not world sync.
+- Never pass context-available values as props. Read the matching hook (`useEnvironment`, `useNavigation`, …).
+- New shared state: extend an existing context, or add a provider in `streaming/contexts/` and register it in `StreamOnlyWindow.tsx`.
+
+## Key files
+- `web-viewer-sample-main/src/features/streaming/contexts/` — domain providers + `index.ts` barrel
+- `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx` — provider nest
+- `web-viewer-sample-main/src/context/AppModeContext.tsx` — CU vs dev (re-exported from the barrel)
+- `web-viewer-sample-main/src/features/streaming/hooks/eventHandlers/worldStateHandlers.ts` — Kit snapshot → context setters
+
+## Do not
+- Duplicate a Kit-backed setting in local `useState` in CU and again in dev.
+- Log every Kit message in `AppStreamCore`; use handler summaries + `SILENT_EVENT_TYPES` for per-frame events.
+- Put SpatialSound / Video360 providers inside `ChatProvider` — Chat must read them, so they sit outside Chat and inside Control.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Repository layout vs runtime tree
 
@@ -304,4 +325,5 @@ Browser console noise is controlled in three layers — do not add a second gene
 
 ## Related
 
-- See also: `topic-index.mdc`
+- CU view layers: `frontend-conventions.mdc`
+- World truth vs browser prefs: `world-state-sync.mdc`, `cu-ui-prefs.mdc`

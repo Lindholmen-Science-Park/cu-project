@@ -1,5 +1,5 @@
 ---
-description: 360° video — browser-side equirectangular sphere via Three.js, iconGroup template, per-session onboarding, mount-ordering rule, optional WebVTT captions. Read when working on the Video360Overlay, adding new 360° videos, or any feature touching `video_360_*` Xforms.
+description: 360° video — Three.js equirect sphere, video_360_* Xforms, iconGroup, WebVTT captions.
 alwaysApply: false
 status: stable
 ---
@@ -10,7 +10,21 @@ Browser-side equirectangular 360° video player. Triggered from interactions (`v
 
 Parallel to the spatial-sound overlay: same iconGroup template shape, same per-session onboarding, same caption pipeline, same drag/orientation conventions. Render path is Three.js (vs Web Audio FOA for spatial sound).
 
----
+## Invariants
+- Kit camera does **not** move while the overlay is open. One clip at a time (`video360.open`).
+- Sphere host `<div>` mounts only after `load()` resolves (`isReady`) — constructing `THREE.VideoTexture` before `src` yields a permanent black sphere.
+- Onboarding is per-session on `Video360Context.hasOnboarded` (not world-state). Captions via WebVTT, same pipeline as spatial audio.
+
+## Key files
+- `Video360Overlay.tsx`, `useVideoSphere.ts`, `Video360Context.tsx`
+- `interactions/engine.json` `iconGroup` / `video_360_*` Xforms
+
+## Do not
+- Mount the Three.js host before `isReady`.
+- Drive the Kit camera or a per-Xform viewport camera for 360 playback.
+- Duplicate spatial-sound overlay chrome — share onboarding/caption patterns.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Pipeline
 
@@ -198,7 +212,7 @@ Video360Overlay unmount cleanup
         (restores saved translate + body yaw + camera local yaw/pitch)
 ```
 
-The mechanism — including the rationale for teleport-instead-of-camera-switch and the use of `read_authored_world_transform` to skip the iconGroup spin-loop's session-layer overrides — is **shared verbatim with `SpatialSoundOverlay`**. See `spatial-audio.mdc` § "Player teleport to the trigger Xform pose" for the full pipeline, gating contract, and historical context. The two overlays use the same Kit events (`playerEnterXformView` / `playerExitXformView` / `xformViewCameraReady`) and the same `xformViewCameraChannel` for ack-gating overlay mount on the teleport landing.
+The mechanism — including the rationale for teleport-instead-of-camera-switch and the use of `read_authored_world_transform` to skip the iconGroup spin-loop's session-layer overrides — is **shared verbatim with `SpatialSoundOverlay`**. See `spatial-audio-overlay-pose.mdc` for the full pipeline, gating contract, and historical context. The two overlays use the same Kit events (`playerEnterXformView` / `playerExitXformView` / `xformViewCameraReady`) and the same `xformViewCameraChannel` for ack-gating overlay mount on the teleport landing.
 
 Convention: forward = local **−Z** (USD), same axis `marker_service._show_direction_line` uses for the dev arrow — what the author sees the arrow point at in the USD-edit visualizer is exactly where the player will face after the teleport. To re-aim a clip, rotate the `video_360_NN` Xform in `video_360_locations_layer.usda` rather than adding offsets in code.
 
@@ -309,7 +323,7 @@ Replace the `SphereGeometry` + `MeshBasicMaterial` block in `useVideoSphere.moun
 | `kit-app-template-main/source/data/scenes/main_scene.usda` | Registers the locations sublayer. |
 | `kit-app-template-main/source/data/interactions/engine.json` | `icon_video_360` iconGroup template; optional `contentThemes` filters by `mediaContentTheme`. |
 | `kit-app-template-main/source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/config_loader/loader.py` | `_expand_icon_group_entry`: `mediaType: "video360"` → `video360.open`; `contentThemes` gate; injects `videoTitle` i18n key. |
-| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/kit_services/camera_service.py` | `enter_xform_view()` / `exit_xform_view()` — teleports the player to the marker pose for the overlay session and restores their original pose on close (shared with spatial sound). See `spatial-audio.mdc` for the full pipeline. |
+| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/kit_services/camera_service.py` | `enter_xform_view()` / `exit_xform_view()` — teleports the player to the marker pose for the overlay session and restores their original pose on close (shared with spatial sound). See `spatial-audio-overlay-pose.mdc` for the full pipeline. |
 | `web-viewer-sample-main/src/features/streaming/overlays/xformViewCameraChannel.ts` | Kit→web ack channel for `xformViewCameraReady`; `Video360Context.open()` and `Video360Overlay.handleStartExperience` await it before mounting the overlay. |
 | `web-viewer-sample-main/src/features/dev/mediaAdmin/MediaAdminPanel.tsx` | Dev registry UI (360 + spatial sound tabs, theme, Kit save/export). |
 | `kit-app-template-main/source/data/nucleus/videos/` | Video storage (`NN_<name>.{mp4,webm,mov}` + optional `NN_<name>.vtt`). |
@@ -319,7 +333,7 @@ Replace the `SphereGeometry` + `MeshBasicMaterial` block in `useVideoSphere.moun
 
 ## Related topics
 
-- **Spatial audio** (sibling overlay; same iconGroup template, same per-session onboarding, same caption pipeline) → `spatial-audio.mdc`
+- **Spatial audio** (sibling overlay; same iconGroup template, same per-session onboarding, same caption pipeline) → `spatial-audio.mdc`, `spatial-audio-overlay-pose.mdc`, `spatial-audio-overlay-captions.mdc`
 - **Interactions framework** (iconGroup expansion, projectable overlays, action registry) → `interactions.mdc`
 - **React Contexts** (provider hierarchy, where `Video360Provider` sits) → `react-contexts.mdc`
 - **Localization** (i18n key conventions for interactions) → `localization.mdc`

@@ -1,0 +1,51 @@
+---
+description: Spatial audio overlay captions — optional WebVTT next to NN_ wav, CC button, parseVtt.
+status: stable
+---
+
+# Spatial audio — overlay captions
+
+Parent: `spatial-audio.mdc`. Sidecar `.vtt` next to the ambisonic wav (same `NN_` prefix). 360° video uses the same parser pattern.
+
+## Invariants
+- Captions are optional; missing VTT disables the CC button. Overlay drives audio via Web Audio so native `<track>` is unused.
+- File match is the same `NN_` prefix as the wav (`captionsDir` defaults to `soundsDir`).
+
+## Key files
+- `useAmbisonicPlayer.ts`, `parseVtt.ts`, `SpatialSoundOverlay.tsx`
+
+## Do not
+- Rely on HTML `<track>` for overlay captions.
+
+## Appendix — skip unless debugging this subsystem
+
+### Captions (optional)
+
+Spatial-sound experiences can ship with optional **WebVTT** captions (subtitles describing dialogue, narration, ambient cues, etc.). Captions are entirely optional — most ambisonic recordings have none, and locations without a `.vtt` simply render the overlay with the CC button disabled.
+
+**Authoring** — drop a sidecar VTT next to the `.wav`, with the same `NN_` numeric prefix:
+
+```
+source/data/nucleus/sounds/spatial/
+  03_scandinavium_foyer.wav
+  03_scandinavium_foyer.vtt   ← optional sidecar; same NN_ prefix
+```
+
+The iconGroup expander (`_index_files_by_prefix`) indexes audio extensions and `.vtt` separately, then injects a `captionsUrl` field on the synthesised iconConfig only when a sidecar is found. This flows through the existing `spatialSound.open` payload → `SpatialSoundEntry.captionsUrl` and into `useAmbisonicPlayer.load(url, captionsUrl?)`.
+
+**Frontend pipeline** — `useAmbisonicPlayer` fetches the VTT in parallel with the audio decode, parses it once with `parseVtt()` (a small in-house parser; see "Why a hand-rolled parser?" below), and exposes `hasCaptions` + `activeCueText` on the hook API. The existing rAF tick that updates `currentTime` also runs `findActiveCue()` (binary search) to update the active cue text — no extra timers, and the cue is re-evaluated on pause / seek so the readout matches the visible playhead even with the rAF loop stopped.
+
+**UI behaviour** — `SpatialSoundOverlay` renders captions only while `phase === 'player' && hasCaptions && captionsOn && activeCueText`. The CC button:
+- **No `.vtt`** → button is rendered but `disabled` (greyed out, like the videobook player's CC button). No caption row appears.
+- **VTT present, captions on (default)** → button shows the active "lit" state (`ssp-ctrl-btn--active`); a black-on-white caption strip sits between the rings and the bottom controls.
+- **VTT present, captions off** → button reverts to its outline state, caption strip hidden. State is overlay-local and resets on each open.
+
+Caption strip styling lives in `SpatialSoundOverlay.css` (`.ssp-captions` / `.ssp-caption-line`) and uses `pointer-events: none` so the drag-to-look gesture passes straight through.
+
+**VTT format** — the parser supports the subset we need: `HH:MM:SS.mmm --> HH:MM:SS.mmm` (hours optional), one or more text lines per cue, blank line separator, optional cue identifiers, and inline tag stripping (`<v Speaker>`, `<i>`, etc.). Cue settings (positioning) and STYLE/REGION blocks are ignored — the overlay owns layout. Multi-line cue text is split on `\n` and each line rendered as a separate strip element. NOTE blocks and the `WEBVTT` header are skipped automatically.
+
+**Why a hand-rolled parser?** The overlay drives the audio graph directly via Web Audio (no `<audio>` / `<video>` element), so we cannot lean on the browser's native `<track>` machinery for cue scheduling. A 90-line parser + binary-search active-cue lookup (`parseVtt.ts`) is cheaper than pulling in `vtt.js` and gives us exact control over what tags are stripped vs. preserved.
+
+**Adjusting placement / styling** — edit `.ssp-captions` (position) and `.ssp-caption-line` (typography) in `SpatialSoundOverlay.css`. Caption **font size** is shared with the videobook and 360° player: `VideoBookSettingsContext.captionSizeIndex` → `data-caption-size` on the caption strip, implementing the Figma steps in `video-playback.mdc` § Caption size. The short-viewport media query adjusts padding and strip position only, not a separate type scale.
+
+**Translated captions** — for a multi-language deployment, ship one VTT per language under a per-locale subfolder (e.g. `nucleus/sounds/captions/en/03_scandinavium_foyer.vtt`) and resolve the locale at expansion time in `_expand_icon_group_entry` (read `omni.kit.app` locale or accept a query string). Out of scope for the current single-VTT-per-location convention but the indexer + `captionsUrl` plumbing are already locale-agnostic.

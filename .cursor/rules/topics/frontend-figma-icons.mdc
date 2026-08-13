@@ -1,5 +1,8 @@
 ---
-description: CU / shared frontend icons — canonical Figma glyph registry under src/icons/figma/, FigmaIcons.tsx, CuSvgFromRaw, domain wrappers, and how to add new icons without duplicating folders.
+description: CU Figma icons — src/icons/figma/, FigmaIcons.tsx, CuSvgFromRaw, @icons alias; do not duplicate folders.
+globs:
+  - web-viewer-sample-main/src/icons/**
+alwaysApply: false
 status: stable
 ---
 
@@ -9,7 +12,19 @@ CU and shared streaming widgets use a **single canonical glyph tree** under `web
 
 **Do not** recreate deleted duplicate folders (`icons/settings/`, `icons/navigation/`, `icons/bookmarks/`, `icons/weather-season/`, `icons/search-bar/`, …) for new CU glyphs.
 
----
+## Invariants
+- Canonical glyphs: `src/icons/figma/` + `@icons/FigmaIcons` / `CuSvgFromRaw`. Domain wrappers re-export — **no duplicate SVGs**.
+- Kit-driven basenames (`engine.json` `ui.icon`, markers, `*_avatar`) stay in `figma/` — never rename without Kit config.
+- Sliders → `icons/sliders/`. Menu tiles → `icons/main_menu/`. Chat bodies → `icons/chat/backgrounds/`.
+
+## Key files
+- `src/icons/figma/`, `FigmaIcons.tsx`, `cuSvgFromRaw.tsx`
+- `frontend-conventions.mdc` (short icons section)
+
+## Do not
+- Recreate deleted `icons/settings/` (etc.) trees, or inline new SVGs next to a feature.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture
 

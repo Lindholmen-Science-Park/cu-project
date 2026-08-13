@@ -1,5 +1,5 @@
 ---
-description: Gate AI external wayfinding (dev) — API fetch, SWEREF/RH2000 UI, player-start height bridge, sphere visualization; not NavMesh routing
+description: Gate AI external wayfinding (dev) — SWEREF UI, API fetch, height bridge; not NavMesh routing.
 globs:
   - "**/younite.external_wayfinding_extension/**"
   - "**/useExternalWayfinding.ts"
@@ -20,7 +20,20 @@ status: stable
 | **Web UI** | Dev → Navigation → **Gate wayfinding (API debug)** |
 | **Related geo** | `cesium-geolocation.mdc`, `city-tile-georeferencing.mdc` |
 
----
+## Invariants
+- Dev kit only. Debug spheres + polyline on the **session** layer. Does **not** drive NavMesh, auto-move, turn-by-turn, or world-state.
+- Gate API is WGS84 lon/lat + **RH2000** `z`. SWEREF UI converts before POST. Does not work in bird-eye.
+- Horizontal stadium graph may disagree with our Skandinavium translate until CBO alignment.
+
+## Key files
+- `younite.external_wayfinding_extension/`
+- `ExternalWayfindWidget.tsx`, `useExternalWayfinding.ts`
+
+## Do not
+- Feed Gate polylines into `RouteComposer` / `viaPoints`, or publish results to `WorldStateSyncService`.
+- POST raw EPSG:5845 — convert to WGS84 first.
+
+## Appendix — skip unless debugging this subsystem
 
 ## What it does / does not do
 
@@ -263,7 +276,6 @@ web-viewer-sample-main/src/features/
 
 ## Related topics
 
-- `geo-coordinates-hub.mdc` — when to use Cesium vs city-tile CRS
 - `city-tile-georeferencing.mdc` — false origin, CU_DT bridge
 - `cesium-geolocation.mdc` — `GeoCoordinateService`
 - `seat-navigation.mdc` / `seats_lookup.json` — seat SWEREF targets

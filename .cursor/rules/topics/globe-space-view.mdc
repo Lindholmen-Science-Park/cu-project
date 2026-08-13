@@ -1,5 +1,5 @@
 ---
-description: Globe "Space" view — CesiumJS/Resium globe overlay, cinematic fly-in with cloud layer, waypoint flight mechanics, view transition back to Kit. Read when working on the globe view, space camera mode, fly-in animation, cloud effects, or adding new globe locations.
+description: Web globe Space view (dev) — CesiumJS/Resium overlay, fly-in, clouds; Kit stream stays in background. Not Kit Cesium georef (cesium-geolocation).
 alwaysApply: false
 status: stable
 ---
@@ -8,7 +8,20 @@ status: stable
 
 A CesiumJS-powered 3D globe overlay accessible as a third camera mode (`space`) alongside `first_person` and `bird_eye`. Available only in **dev mode** via the hamburger menu. The Kit streaming instance stays alive in the background throughout.
 
----
+## Invariants
+- Dev-only web overlay (`camera === 'space'`). Kit stream stays alive; do not stop WebRTC.
+- Ion token: repo-root `.env` `CESIUM_ION_TOKEN` (same as Kit Cesium). Not `GeoCoordinateService` / Kit tileset alignment (`cesium-geolocation.mdc`).
+- Locations: `globe-locations.json`. Entry via `beginViewTransition` from Cameras submenu.
+
+## Key files
+- `GlobeViewOverlay.tsx`, `useGlobeCameraFlight.ts`, `globe-locations.json`
+- `vite.config.ts` `envPrefix: ['VITE_', 'CESIUM_']`
+
+## Do not
+- Conflate with Kit Cesium georef, or tear down the stream while the globe is open.
+- Commit Ion tokens into source.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture
 
@@ -222,5 +235,4 @@ No native volumetric clouds in CesiumJS — the cloud pass-through is a CSS over
 | `common.back` | Back button |
 ## Related
 
-- Hub: `geo-coordinates-hub.mdc`
-- See also: `topic-index.mdc`
+- Kit Cesium georef (do not conflate): `cesium-geolocation.mdc`

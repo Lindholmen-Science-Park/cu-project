@@ -1,5 +1,5 @@
 ---
-description: Cesium geolocation — GeoCoordinateService, WGS84↔USD conversion, tileset alignment, performance freeze, NavMesh/picking exclusion
+description: Kit Cesium geolocation — GeoCoordinateService, WGS84↔USD, tileset alignment, NavMesh/picking exclusion. Not the web globe overlay (globe-space-view).
 globs:
   - "**/geo_coordinate_service*"
   - "**/cesium.omniverse/**"
@@ -14,6 +14,19 @@ status: stable
 Two purposes for Cesium in this project:
 1. **Geospatial coordinate mapping** — convert WGS84 lat/lon ↔ USD scene positions (POIs, real-world features)
 2. **Visual background** — satellite imagery beyond the city tiles (optional in streaming)
+
+## Invariants
+- Kit `GeoCoordinateService` is WGS84 ↔ USD. Calibrate the **tileset / georeference origin**, not `/World` (city geometry cannot move).
+- Not the web CesiumJS globe (`globe-space-view.mdc`). City tiles / SWEREF: `city-tile-georeferencing.mdc`.
+- NavMesh / picking exclusion for Cesium geometry as documented below.
+
+## Key files
+- `geo_coordinate_service*`, `cesium.omniverse/**`, `geo_poi_extension/**`
+
+## Do not
+- Translate `/World` to match GPS, or mix this with the React globe overlay.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Alignment workflow (Composer)
 
@@ -113,7 +126,7 @@ If only coordinate conversion is needed (no visual background), `cesium.omnivers
 - **Picking**: `_is_cesium_prim()` filter in `picking_extension` rejects hits on paths starting with `/Cesium` or containing `cesium_world_terrain`
 - **Frame delta time**: player `runtime/update_loop.py` reads `event.payload["dt"]` for auto-move / bird-eye (see `events-api.mdc` § Delta time). If Cesium causes large frame spikes, consider clamping `dt` after the payload read (e.g. `min(dt, 0.1)`) in that loop only — not implemented today.
 
-## Key files
+## File map
 
 | File | Role |
 |---|---|

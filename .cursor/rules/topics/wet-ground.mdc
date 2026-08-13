@@ -1,5 +1,5 @@
 ---
-description: Wet ground & terrain winter textures — wet salted pavement on rain/snow/winter, snow-cover natural terrain on winter only, multi-source reason tracking, generate_frost_textures.py offline tool. Read when working on ground appearance, rain/snow side-effects, terrain materials, or winter visuals.
+description: Wet ground — salted pavement on rain/snow/winter, snow-cover terrain in winter, frost texture tool.
 status: stable
 ---
 
@@ -15,6 +15,20 @@ Two terrain texture treatments are applied via session-layer `inputs:file` overr
 | **Snow cover** | Grass, soil, forest, misc natural terrain (13 materials) | Winter season only | Heavy white wash with subtle original texture bleeding through |
 
 Both treatments are non-destructive — textures are overridden on the session layer and cleared when no longer needed.
+
+## Invariants
+- Session-layer `inputs:file` only. Wet pavement: rain **or** snow **or** winter (`set_wet` reasons `"weather"` / `"season"`). Snow-cover terrain: **winter only**.
+- Multi-source reasons: clear wet only when **no** reason remains. Offline textures: `generate_frost_textures.py`.
+- Rain/snow services must call `set_wet` — do not duplicate paved overrides in those files.
+
+## Key files
+- `wet_ground_service.py`, `SeasonsExtension` (`extension.py`), `sky_service.py`
+- `data/Assets/Tools/generate_frost_textures.py`
+
+## Do not
+- Edit Nucleus source textures in place, or clear wet while winter or precipitation is still active.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture
 

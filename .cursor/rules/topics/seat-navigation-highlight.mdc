@@ -1,0 +1,95 @@
+---
+description: Seat navigation highlight — session protoIndices, green chair, fold vs nav-visited vs highlight, crowd hide.
+globs:
+  - "**/seat_highlight.py"
+  - "**/seat_proto_override.py"
+  - "**/seat_fold_state.py"
+  - "**/seated_crowd_highlight.py"
+status: stable
+---
+
+# Seat navigation — highlight & fold-state
+
+Parent: `seat-navigation.mdc`. Session-layer PointInstancer prototype swaps for the green target chair, crowd fold-state, and nav-visited Down. Offline DXF: `seat-data-pipeline.mdc`. Crowd hide mechanism: `seated-crowd.mdc`.
+
+## Invariants
+- `seat_proto_override` is the **only** writer of session-layer `protoIndices`. Priority: fold 1 / nav-visited 5 / highlight 10.
+- Highlight never writes the root layer. `unhighlight_seat()` writes a session-persistent NAV_VISITED Down.
+- Wheelchair seats (`/World/WheelchairSpots`) and companions get no highlight / visited Down.
+- Do not call `highlight_seat` on the bird-eye preview path (light LOD deactivates `SeatInstancer`) — `seat-navigation-bird-eye.mdc`.
+
+## Key files
+- `seat_proto_override.py`, `seat_highlight.py`, `seat_fold_state.py`, `seated_crowd_highlight.py`
+
+## Do not
+- Write `protoIndices` from highlight/fold independently — last writer wins and fold-state is lost.
+
+## Appendix — skip unless debugging this subsystem
+
+## Seat prototype override service (seat_proto_override.py)
+
+Single owner of the seat instancer's session-layer `protoIndices` opinion. Three callers (`seat_highlight`, `seat_fold_state`, and the unhighlight nav-visited write) need to flip prototype indices on the same PointInstancer attribute — doing it from each module independently means whichever writes last wins, which would lose fold-state every time a highlight is applied (and vice versa). This module is the only place that writes the override; everyone else routes through `set_one` / `clear_one` / `set_overrides` / `set_down_for_seat`.
+
+Internal state is `{instance_idx: (proto_idx, priority)}`; `_flush()` rebuilds the merged array from the variant baseline + every override and writes it once. The variant baseline is read by walking the property stack and skipping the session layer, so our own override never loops back into the merge.
+
+**Priority ladder** (higher wins):
+
+| Constant | Value | Producer | Lifecycle |
+|---|---|---|---|
+| `FOLD_PRIORITY` | 1 | `seat_fold_state.refresh()` (crowd density change) | Bulk-cleared on every density flip via `set_overrides({}, clear_priority=FOLD_PRIORITY)` |
+| `NAV_VISITED_PRIORITY` | 5 | `seat_highlight.unhighlight_seat()` writes one when a route ends | Persists for the rest of the session — survives crowd flips and seating-variant swaps; only cleared by `reset()` (stage close) |
+| `HIGHLIGHT_PRIORITY` | 10 | `seat_highlight.highlight_seat()` writes one for the active nav target | Cleared by `unhighlight_seat()` (then immediately replaced with a NAV_VISITED Down at the same index) |
+
+**Helpers**:
+
+| Function | Use |
+|---|---|
+| `set_one(idx, proto, prio)` | Single-index override |
+| `clear_one(idx, prio)` | Drop one override **only if its priority matches** — guards against highlight clearing fold-state, etc. |
+| `set_overrides(updates, clear_priority=None)` | Bulk write at one priority; `clear_priority` drops every existing override at that level first |
+| `set_down_for_seat(idx, prio)` | Reads variant baseline at idx (0/1), maps via `_UP_TO_DOWN` to the matching Down (2/3), writes the override. Used by both `seat_fold_state` and `unhighlight_seat`. No-op for indices that don't sit on a known Up prototype. |
+| `get_baseline_proto(idx)` | Diagnostic — variant-baseline proto at idx |
+| `reapply()` | Re-flush against the current baseline. Called after `seating` variant change so existing overrides survive the baseline swap. |
+| `reset()` | Drop everything (e.g. stage close) |
+
+**Seating variant interaction**: `_on_seat_layout_change` in `events/seat_navigation.py` calls `seat_proto_override.reapply()` immediately after the USD VariantSet flips, then `seat_fold_state.refresh()`. Variant order is generator-stable, so visited / fold overrides at instance idx N still target the same seat after the flip.
+
+## Seat highlighting (seat_highlight.py)
+
+Runtime per-seat highlight using PointInstancer prototype swapping. Routes through `seat_proto_override` so highlight composes with crowd-driven Down-state and nav-visited Down-state without clobbering them.
+
+**Key design**: All highlight edits are written to the **session layer** so they never pollute the VariantSet data on the root layer. This prevents corruption when switching variants while a seat is highlighted.
+
+| Function | Behavior |
+|---|---|
+| `highlight_seat(seat_number)` | Reads `primvars:seatId` to find the instance index, calls `seat_proto_override.set_one(idx, HIGHLIGHT_INDEX=4, HIGHLIGHT_PRIORITY)`. Auto-unhighlights any previously highlighted seat first. |
+| `unhighlight_seat()` | Clears the highlight override, then **writes a NAV_VISITED Down override** at the same index via `set_down_for_seat` so the seat stays unfolded — the user has effectively sat down (see "Nav-visited Down state" below). Restores the seated-crowd character. |
+| `invalidate_cache()` | Clears the `seatId -> index` mapping (must be called after variant switch since instance arrays change) |
+| `get_highlighted_seat()` | Returns the currently highlighted seat number or `None` |
+
+**Seat ID format**: Full IDs like `"A-4-15"` are used directly for lookup (case-insensitive fallback). No zero-padding.
+
+**Instancer path**: `/World/Skandinavium/seats_instanced/SeatInstancer`
+
+### Nav-visited Down state
+
+When a seat route ends — auto-walk arrival, manual stop, proximity arrival, dismiss, switching to a different seat — `unhighlight_seat()` does **not** clear the seat back to baseline. It writes a `NAV_VISITED_PRIORITY` Down override so the chair stays unfolded for the rest of the session. Rationale: the user has "sat down" there, the chair shouldn't fold up behind them.
+
+| Behaviour | Why |
+|---|---|
+| Survives crowd density flips | Visited (priority 5) > FOLD (priority 1); the bulk-clear in `set_overrides(..., clear_priority=FOLD_PRIORITY)` only touches priority-1 entries. |
+| Survives seating-variant flips | `seat_proto_override.reapply()` re-flushes overrides against the new baseline; instance order is variant-stable in the generator so the visited idx still maps to the right seat. |
+| Loses to a new highlight | `HIGHLIGHT_PRIORITY` (10) > `NAV_VISITED_PRIORITY` (5); when the highlight is cleared, the visited Down on that seat is rewritten (it's the same priority-5 opinion that was already present, plus a fresh one from the new arrival). |
+| Cleared on stage close | `seat_proto_override.reset()` wipes everything; the override map is process-local. |
+
+**Wheelchair / companion seats**: visited Down is a no-op for these. Wheelchair seats live under `/World/WheelchairSpots` (separate Xforms, not in the PointInstancer); companion seats are in the instancer but are not navigable (`is_seat_available` returns False / never gets a `seatNavigate`). For both, no highlight ever writes a HIGHLIGHT override → no `unhighlight_seat()` call → no visited Down. Works as intended.
+
+### Seated-crowd character hide (companion to highlight)
+
+`highlight_seat()` and `unhighlight_seat()` also drive `seated_crowd_highlight.py` so the **sitting character** on the target seat is removed from view while the seat route is active — otherwise the green chair would be mostly occluded by a seated body. The hide rides on the existing seat-highlight lifecycle, so every existing call site (route stop, seat layout switch, seat teleport completion, bird-eye seat-directions teardown, …) restores the character automatically — no per-call-site wiring.
+
+It also re-applies on `seatedCrowdLayoutChanged` (observed by `navmesh_route_extension/extension.py`), so toggling "Display crowd" off/on or switching density via the dev picker mid-route keeps the target uncovered.
+
+The hide is a silent no-op when the seated-crowd payload has not loaded yet, when the seat is wheelchair/companion (no character placed), or when the current `crowd_density` variant already hides that character.
+
+**Mechanism, regen requirement, the `primvars:seatId` lookup, and the session-layer `invisibleIds` union → see `.cursor/rules/topics/seated-crowd.mdc` § "Per-seat character hide".**

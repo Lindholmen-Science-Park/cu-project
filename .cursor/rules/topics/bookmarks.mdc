@@ -1,11 +1,24 @@
 ---
-description: CU bookmarks — save from POI sheets, localStorage persistence, browse panel, reorder, edit, directions/teleport; icons via BookmarkIcons → @icons/FigmaIcons.
+description: CU bookmarks — save from POI sheets, localStorage, browse/reorder/edit, directions and teleport.
 status: stable
 ---
 
 # CU Bookmarks
 
 User-saved places in the Control Unit (CU). **Web-only** — no Kit extension. Data lives in `localStorage`; navigation reuses `pinTeleport` and pin/POI routes.
+
+## Invariants
+- Web-only `goteverse.cu.bookmarks.v1` — not world-state, not a Kit extension. Separate from UI prefs (`cu-ui-prefs.mdc`).
+- Directions / teleport **reuse** `pinTeleport` and existing pin/POI routes — do not add a parallel teleport event.
+- Share import merges bookmarks (`cu-settings-share.mdc`); do not clobber without the merge path.
+
+## Key files
+- `src/features/cu/bookmarks/` (`bookmarkStorage.ts`, `bookmarkNavigation.ts`, `useBookmarks.ts`)
+
+## Do not
+- Persist bookmarks on Kit, or invent a new teleport/route event for bookmark go-to.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Module layout
 

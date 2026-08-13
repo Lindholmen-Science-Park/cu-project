@@ -1,166 +1,56 @@
 ---
-description: Topic index — grouped directory of all deep-dive topic files in .cursor/rules/topics/. Read this to find the right topic file for any feature area.
+description: Topic index — all topics grouped by filename prefix. Open for the map or siblings; match descriptions first.
 alwaysApply: false
 ---
 
 # Topic Index
 
-All topic files live in `.cursor/rules/topics/`. **For navigation, interactions, or geo work, read the hub page first** (below), then the leaf topic.
+All topics live in `.cursor/rules/topics/`. **Match 1–2 topic descriptions first** and Read those files. Open this for the **map** (what exists, same-prefix siblings). Parent files name their siblings in the description.
 
----
+Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.mdc` is a sibling. Read the parent unless the task is clearly the sibling.
 
-## Start here (hubs)
+## Navigation
 
-| Hub | Scope |
-|-----|--------|
-| `navigation-hub.mdc` | Routing, NavMesh, bird-eye, elevators, seats |
-| `interactions-hub.mdc` | engine.json, CMS, NPCs, coins, POI, dev IoT |
-| `geo-coordinates-hub.mdc` | WGS84, SWEREF/city tiles, globe UI, CMS CRS |
+**seat-navigation*** — `seat-navigation` (runtime), `seat-navigation-arrival`, `seat-navigation-bird-eye`, `seat-navigation-highlight`, `seat-navigation-labels`. Related: `seat-data-pipeline` (offline DXF), `seated-crowd`.
 
----
+**bird-eye*** — `bird-eye-route`, `bird-eye-directions-panel`, `bird-eye-map-controls`, `bird-eye-map-controls-tilt-yaw`, `bird-eye-pin-anywhere`, `bird-eye-pin-anywhere-directions`. Related: `map-markers` (bird-eye 3D pins, not the CU schematic).
 
-## Symptom → topic
+**shortcuts*** — `shortcuts` (hops), `shortcuts-data`, `shortcuts-adding`, `shortcuts-routing-roadmap` *(roadmap)*. Related: `elevator-test-composer` (Composer cab rig, not routing).
 
-| Symptom / task | Topic |
-|----------------|--------|
-| Red crowd / SdrShaderNode materials | `seated-crowd.mdc` |
-| Elevator / lift routing | `navigation-hub.mdc` → `shortcuts.mdc` |
-| CMS manifest / placement | `interactions-hub.mdc` → `cms-content-pipeline.mdc` |
-| Seat DXF / JSON rebuild | `seat-data-pipeline.mdc` |
-| Seat auto-move / highlight | `seat-navigation.mdc` |
-| Bird-eye directions panel / swap | `bird-eye-directions-panel.mdc` |
-| Bird-eye pin hide on pan/rotate/zoom | `map-markers.mdc` § motion fade; `bird-eye-map-controls.mdc` §6 |
-| Bird-eye SVG polyline | `bird-eye-route.mdc` |
-| New NPC avatar | `avatar-blender-wrapper.mdc` |
-| Payload / MakeVisible errors | `payload-orchestrator.mdc` |
-| Events 1.0 / stage subscription | `events-api.mdc` |
-| Add Kit extension (dev vs prod) | `streaming-profiles.mdc` |
-| WCAG / CU accessibility | `wcag-accessibility.mdc` |
-| Keyboard pointer on stream (dev) | `accessible-stream-pointer.mdc` |
-| Nucleus pull / missing assets | `nucleus-integration.mdc` |
-| City tile / EPSG:5845 | `geo-coordinates-hub.mdc` → `city-tile-georeferencing.mdc` |
-| Foyer/arena ambient bleed / silence | `environmental-sounds.mdc` |
-| Spatial sound wrong height / drops to street | `spatial-audio.mdc` § Walkable height snap |
-| Spatial sound / emitters | `spatial-audio.mdc` |
-| React shared state | `react-contexts.mdc` |
-| Browser console too noisy | `react-contexts.mdc` § Console logging |
-| Compare CU UI to Figma / capture panel screenshot | `visual-ui-capture.mdc` |
-| Add / move CU icon / Figma glyph | `frontend-figma-icons.mdc` |
+**route-composer*** — `route-composer`, `route-composer-algorithm`, `route-composer-callers`. Related: `route-measurement`, `route-end-flag`, `waypoint-routing`, `navigation-turn-by-turn`.
 
----
+**navmesh*** — `navmesh-areas`, `navmesh-dual-mode`, `navmesh-dev-overlays`, `navmesh-path-refinement`. Related: `bake-orchestrator`, `sound-areas`, `camera-navmesh-areas`.
 
-## Navigation & Pathfinding
+**osm*** — `osm-navigation`, `osm-route-overlay`, `osm-poi-overlay`. Related: `external-wayfinding`, `transit-live-overlay`, `open-data-live-waqi-gbfs`.
 
-*(hub: `navigation-hub.mdc`)*
+**poi*** — `poi-teleport`, `poi-coins`, `poi-data-pipeline`.
 
-- NavMesh areas → `navmesh-areas.mdc`
-- Bake orchestrator → `bake-orchestrator.mdc`
-- Dual-mode walking/wheelchair → `navmesh-dual-mode.mdc`
-- NavMesh dev overlays → `navmesh-dev-overlays.mdc`
-- Path refinement + package layout → `navmesh-path-refinement.mdc`
-- Route end flag → `route-end-flag.mdc`
-- RouteComposer → `route-composer.mdc`
-- Waypoint routing → `waypoint-routing.mdc`
-- Turn-by-turn UI → `navigation-turn-by-turn.mdc`
-- Route measurement → `route-measurement.mdc`
-- Bird-eye overlay (Kit) → `bird-eye-route.mdc`
-- Bird-eye directions panel → `bird-eye-directions-panel.mdc`
-- Bird-eye map controls → `bird-eye-map-controls.mdc`
-- Bird-eye pin anywhere → `bird-eye-pin-anywhere.mdc`
-- Seat data pipeline (offline) → `seat-data-pipeline.mdc`
-- Seat navigation (runtime) → `seat-navigation.mdc`
-- OSM city navigation → `osm-navigation.mdc`
-- OSM route overlay (dev) → `osm-route-overlay.mdc`
-- Gate external wayfinding (dev) → `external-wayfinding.mdc`
-- Sound NavMesh areas → `sound-areas.mdc`
-- Navigation shortcuts → `shortcuts.mdc`
-- Elevator routing roadmap → `shortcuts-routing-roadmap.mdc` *(roadmap)*
+## Interactions & avatars
 
-## Camera, Rendering & Visuals
+**interactions*** — `interactions`, `interactions-icongroup`, `interactions-approach`, `interactions-markers`, `interactions-avatars`. Related: `cms-content-pipeline`, `cms-rollout-roadmap` *(roadmap)*, `usd-editing`.
 
-- Globe space view (dev) → `globe-space-view.mdc`
-- Camera NavMesh areas → `camera-navmesh-areas.mdc`
-- Camera depth capture → `camera-depth-capture.mdc`
-- Camera data visualization → `camera-data-visualization.mdc`
-- Camera placement → `camera-placement.mdc`
-- Camera teleport → `camera-teleport.mdc`
-- Viewport capture → `viewport-capture.mdc`
-- Visual UI capture (agent Figma QA, no Kit) → `visual-ui-capture.mdc`
-- LOD management → `lod-management.mdc`
-- Hydra rendering → `hydra-rendering.mdc`
-- Lighting init → `lighting-init.mdc`
-- Light culling → `light-culling.mdc`
+**avatar*** — `avatar-blender-wrapper`, `avatar-saga-asset`, `avatar-oliv-asset` *(reference)*, `avatar-animation` *(roadmap)*. Related: `ai-agent`, `text-to-speech`.
 
-## Weather & Environment
+**spatial-audio*** — `spatial-audio`, `spatial-audio-overlay-pose`, `spatial-audio-overlay-captions`, `spatial-audio-icongroup`, `spatial-audio-ambient-emitters`. Related: `environmental-sounds` (foyer/arena LOS beds, not FOA).
 
-- Rain effect → `rain-effect.mdc`
-- Snow effect → `snow-effect.mdc`
-- Wet ground & winter terrain → `wet-ground.mdc`
-- Seasonal trees → `seasonal-trees.mdc`
+## Camera, player, CU
 
-## Player & Movement
+**camera-teleport*** — `camera-teleport`, `camera-teleport-view-transition`.
 
-- PhysX CCT movement → `cct-movement.mdc`
-- Touch/drag look → `touch-look.mdc`
-- Accessible keyboard pointer on stream (dev) → `accessible-stream-pointer.mdc`
-- POI teleportation → `poi-teleport.mdc`
-- Add new NPC avatar → `avatar-blender-wrapper.mdc`
-- Saga avatar asset → `avatar-saga-asset.mdc`
-- Oliv NPC avatar *(reference — counter spawn, greeting-only)* → `avatar-oliv-asset.mdc`
-- Vera / greeting-only NPCs → `interactions-avatars.mdc` (no separate asset topic yet)
-- Avatar skeletal animation → `avatar-animation.mdc` *(roadmap)*
+**camera*** — `camera-placement`, `camera-navmesh-areas`, `camera-depth-capture`, `camera-data-visualization`.
 
-## Interactions & Content
+**player** — `cct-movement`, `touch-look`, `cu-camera-height`, `accessible-stream-pointer`.
 
-*(hub: `interactions-hub.mdc`)*
+**cu / web** — `frontend-conventions`, `frontend-figma-icons`, `react-contexts`, `localization`, `wcag-accessibility`, `wcag-accessibility-pitfalls`, `cu-ui-prefs`, `cu-settings-share`, `bookmarks`, `onboarding-nav-tour`, `venue-map` (CU schematic, not bird-eye pins), `visual-ui-capture`.
 
-- CMS content pipeline → `cms-content-pipeline.mdc`
-- CMS rollout roadmap → `cms-rollout-roadmap.mdc` *(roadmap)*
-- Interactions framework → `interactions.mdc`
-- NPC avatar interactions → `interactions-avatars.mdc`
-- Map markers → `map-markers.mdc`
-- CU venue map → `venue-map.mdc`
-- CU UI preferences → `cu-ui-prefs.mdc`
-- CU first-person camera height → `cu-camera-height.mdc`
-- CU onboarding & nav tour (`engine.json` `navTour` + Kit `tutorial_spawn_config.py`) → `onboarding-nav-tour.mdc`
-- CU bookmarks → `bookmarks.mdc`
-- CU settings share → `cu-settings-share.mdc`
-- Frontend Figma icons (registry, add new glyph) → `frontend-figma-icons.mdc`
-- Visual UI capture (agent design QA) → `visual-ui-capture.mdc`
-- Seated crowd → `seated-crowd.mdc`
-- Video playback → `video-playback.mdc`
-- Spatial audio → `spatial-audio.mdc`
-- Environmental sounds (LOS foyer/arena beds) → `environmental-sounds.mdc`
-- 360° video → `360-video.mdc`
-- AI Agent → `ai-agent.mdc`
-- Text-to-Speech → `text-to-speech.mdc`
-- POI data pipeline → `poi-data-pipeline.mdc`
-- POI coins → `poi-coins.mdc`
-- Incidents → `incidents.mdc`
-- Maintenance bots → `maintenance-bots.mdc`
-- USD editing → `usd-editing.mdc`
-- Elevator test (Composer) → `elevator-test-composer.mdc`
-- Open data live (WAQI, GBFS, OSM) → `open-data-live-waqi-gbfs.mdc`
-- OSM POI overlay (baked) → `osm-poi-overlay.mdc`
-- Live transit overlay → `transit-live-overlay.mdc`
+**media** — `video-playback`, `360-video`.
 
-## Infrastructure & Streaming
+## World, weather, geo, infra
 
-- Stage init → `stage-init.mdc`
-- Events API → `events-api.mdc`
-- Streaming profiles → `streaming-profiles.mdc`
-- Resolution streaming → `resolution-streaming.mdc`
-- Payload orchestrator → `payload-orchestrator.mdc`
-- World state sync → `world-state-sync.mdc`
-- React contexts → `react-contexts.mdc`
-- Localization → `localization.mdc`
-- WCAG accessibility → `wcag-accessibility.mdc`
-- Accessible keyboard pointer (dev) → `accessible-stream-pointer.mdc`
-- Kit SDK update → `kit-sdk-update.mdc`
-- Platform restrictions → `platform-restrictions.mdc`
-- Nucleus integration → `nucleus-integration.mdc`
-- USD sublayers → `sublayers.mdc`
-- Tile management → `tile-management.mdc`
-- City tile georeferencing → `city-tile-georeferencing.mdc`
-- Cesium geolocation (WGS84, tiles) → `cesium-geolocation.mdc`
-- Cesium Kit extension + Ion token + recovery → `cesium-omniverse-kit.mdc`
+**weather** — `rain-effect`, `snow-effect`, `wet-ground`, `seasonal-trees`. Lights: `lighting-init`, `light-culling`.
+
+**city-tile*** — `city-tile-georeferencing`, `city-tile-georeferencing-units`. Related: `cesium-geolocation` (Kit), `cesium-omniverse-kit`, `globe-space-view` (web overlay), `tile-management`, `nucleus-integration`, `sublayers`.
+
+**kit / stream** — `events-api`, `streaming-profiles`, `payload-orchestrator`, `world-state-sync`, `stage-init`, `resolution-streaming`, `lod-management`, `hydra-rendering`, `viewport-capture`, `kit-sdk-update`, `platform-restrictions`.
+
+**ops** — `incidents`, `maintenance-bots`.

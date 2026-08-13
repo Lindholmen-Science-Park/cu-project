@@ -1,5 +1,5 @@
 ---
-description: Data-driven POI pipeline — JSON data files, Kit discovery/enrichment, web metadata filtering, i18n for structured values, adding new POI types. Read when working on restrooms, quiet zones, exits, or adding a new POI type.
+description: POI data pipeline — JSON files, Kit discovery, web filters, i18n; restrooms/exits/quiet zones.
 globs:
   - "**/restroom_data.json"
   - "**/quiet_zone_data.json"
@@ -16,6 +16,21 @@ status: stable
 # Data-Driven POI Pipeline
 
 All point-of-interest types (restrooms, quiet zones, exits) follow a single data-driven pattern: USD xForms define **positions**, external JSON files define **properties**, and the Kit backend merges them at request time. The web frontend receives enriched results and filters/formats entirely client-side.
+
+## Invariants
+- List widgets: only xforms **with a JSON row** are discoverable. `in_use: false` keeps the row but marks unavailable.
+- Client-side filters; structured codes for i18n (not display strings). Orphan xforms log a WARNING.
+- Coins are **not** this pipeline — they render from `coins_registry.json` even without a POI row (`poi-coins.mdc`).
+
+## Key files
+- `restroom_data.json`, `quiet_zone_data.json`, `exit_data.json` + matching `*_layer.usda`
+- `poi_state.py`, `poi_routes.py`, `RestroomWidget` / `QuietZoneWidget` / `ExitsWidget`
+
+## Do not
+- Re-request Kit when toggling filters, or store localised sentences in the JSON.
+- Hide coins because a POI JSON row is missing.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Design principles
 

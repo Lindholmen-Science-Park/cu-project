@@ -1,0 +1,39 @@
+---
+description: Seat navigation labels — formatSeatLabel, ticket C-6-* vs legacy WC/R* bookmarks.
+status: stable
+---
+
+# Seat navigation — seat label formatting
+
+Parent: `seat-navigation.mdc`. Human-readable overlay / arrival / directions labels from raw seat keys (`A-4-15`). Lookup IDs themselves are unpadded and case-insensitive — see parent `_resolve_seat_number`.
+
+## Invariants
+- Canonical keys are `SECTION-ROW-SEAT` (e.g. `C-6-1`, `O-8-11`). No zero-padding. Wheelchair uses the same pattern after DXF post-process (`seat-data-pipeline.mdc`).
+- `formatSeatLabel()` in `AppStream.tsx` is the overlay/arrival formatter. Widget `displayLabel` uses `t('seat.label', { id: seatLabel })`.
+- Legacy `C-WC-R*` keys still render (row `WC` omitted; `R`+digits collapsed) for old bookmarks — do not strip that branch.
+
+## Key files
+- `AppStream.tsx` (`formatSeatLabel`)
+- `SeatNavigateWidget.tsx` (`buildQuery`, `t('seat.label')`)
+
+## Do not
+- Invent a second formatter beside `formatSeatLabel` / `t('seat.label')`.
+- Strip the legacy `WC` + `R\d+` branch while old bookmark keys may still exist.
+
+## Appendix — skip unless debugging this subsystem
+
+## Seat label formatting (`formatSeatLabel`)
+
+The stream navigation overlay and arrival card display human-readable labels via `formatSeatLabel()` in `AppStream.tsx`. It converts the raw seat key into a structured label:
+
+| Key | Output |
+|---|---|
+| `"O-8-11"` | `"Section O, Row 8, Seat 11"` |
+| `"C-6-1"` | `"Section C, Row 6, Seat 1"` (canonical wheelchair / ticket-style after post-process) |
+| `"C-WC-R1"` | Legacy keys still render as `"Section C, Seat 1"` (row `WC` omitted; `R`+digits collapsed to the number) for overlays and old bookmarks |
+
+For current data, wheelchair keys match the same **section / row / seat** pattern as walking. The **`WC`** + **`R\d+`** branch in `formatSeatLabel` remains for **legacy** seat strings only.
+
+## Wheelchair / ticket-style labels
+
+`handleGo` builds **`seatLabel`** from `query` as **`${section}-${row}-${seat}`** (uppercase section/row from `buildQuery()`). That string is sent as **`endSeatNumber`** to Kit and used for **`displayLabel`** via `t('seat.label', { id: seatLabel })` — no separate WC/`R` stripping in the widget once data uses **`C-6-*`** ids. Legacy **`C-WC-R*`** keys are still accepted by Kit lookup if present in old `seats_lookup` snapshots; **`formatSeatLabel`** in `AppStream.tsx` keeps a branch for those for overlays and bookmarks (see § Seat label formatting).

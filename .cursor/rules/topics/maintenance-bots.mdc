@@ -1,5 +1,5 @@
 ---
-description: Maintenance bots — incident orchestrator, bot spawning, NavMesh travel time dispatch, deferred rebake
+description: Maintenance bots — incident orchestrator, bot spawning, NavMesh travel-time dispatch, deferred rebake.
 status: stable
 ---
 
@@ -10,6 +10,19 @@ Spawns maintenance bot prims at predefined spawn points and orchestrates them to
 **Extension**: `younite.maintenance_bot_extension` (order 1220, after incident extension at 1210)
 **Depends on**: `younite.messaging_core_extension`, `younite.navmesh_route_extension`, `younite.incident_extension`
 **Frontend**: "Spawn Maintenance Bots" / "Remove Bots" toggle in Simulation submenu (`UIControls.tsx`)
+
+## Invariants
+- Runs **after** incidents (`order 1220` vs incident `1210`). Dispatch by severity then NavMesh **travel time**; defer if a busy bot would still arrive first.
+- Rebake via the **Bake Orchestrator** — do not call `rebake_navmesh()` from this extension (`bake-orchestrator.mdc`).
+- Spawn Xforms `/World/maintenance_bot_spawn_XX` in `maintenance_bot_layer.usda`.
+
+## Key files
+- `younite.maintenance_bot_extension/`, `sublayers/maintenance_bot_layer.usda`
+
+## Do not
+- Dispatch bots before incidents exist, or rebake NavMesh directly from bot code.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Spawn points
 

@@ -1,9 +1,22 @@
 ---
-description: Light culling extension — distance-based light visibility, per-group cull distances, session-layer toggling, hysteresis, web UI toggle. Read when working on light performance, light visibility, culling extensions, or the light culling extension.
+description: Light culling — distance visibility, per-group cull, session-layer hysteresis, web toggle.
 status: stable
 ---
 
 # Light culling
+
+## Invariants
+- **Off by default.** Distance-based UsdLux visibility on the **session layer** with hysteresis (~960 cullable lights).
+- Path tracer **flickers** on every light toggle (sample buffer invalidation) — fundamental, not a bug to "fix" with more toggles.
+- Patterns (scene.loaded discovery, batched session writes) are a reference for future culling — do not copy into production CU without asking.
+
+## Key files
+- `younite.light_culling_extension/`
+
+## Do not
+- Enable by default, write cull visibility onto a sublayer, or expect path tracing to stay stable while lights pop.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Purpose and status
 
@@ -101,4 +114,5 @@ The following patterns from this extension are reusable:
 6. **Graceful restore** — restore all hidden prims on stop/shutdown
 ## Related
 
-- See also: `topic-index.mdc`
+- Session-layer lights: `lighting-init.mdc`
+- Payload visibility: `payload-orchestrator.mdc`
