@@ -6,7 +6,7 @@ alwaysApply: false
 
 # CMS content pipeline
 
-**Shipped:** merge loader, `kind_defaults.json`, `cms_normalize.py`, CRS placement, USD Edit marker clipboard (phases 0–2, 5). **Open:** coin `enabled` policy, iconGroup migration off USD scan, HTTP provider (phases 3–4, 6) — see `cms-rollout-roadmap.mdc`.
+**Shipped:** merge loader, `kind_defaults.json`, `cms_normalize.py`, CRS placement, USD Edit marker clipboard (phases 0–2, 5); **HTTP event catalog + Quick settings dropdown** (Phase 6 partial — fetch/log only, local manifest still used at runtime). **Open:** coin `enabled` policy, iconGroup migration off USD scan, merge API payloads into `interactionPoints`, signed URLs (phases 3–4, 6 remainder) — see `cms-rollout-roadmap.mdc`.
 
 CMS scope = **rich media** (spatial sound, 360° video, videobook) in `content/manifests/<pack>.json` → `data[]`. Coins, NPCs, map markers, test scenes stay on **engine** (`engine.json`, POI JSON, `coins_loader`).
 
@@ -136,6 +136,43 @@ The CMS service returns a **`data` array** for the requested theme. **v1 CMS sco
 
 **Also accepted:** bare array `[ ... ]`. Legacy dev files may use `"placements"` instead of `"data"`.
 
+---
+
+## HTTP CMS API (Phase 6 — fetch-only, shipped)
+
+Kit-side module: `younite.interactions_extension/.../config_loader/cms_api/`.
+
+| Piece | Role |
+|-------|------|
+| `settings.py` | `CMS_API_BASE_URL` (+ optional `CMS_API_TIMEOUT_SEC`) from repo-root `.env`; Carb override `/exts/younite.interactions_extension/cms_api_base_url` |
+| `client.py` | `GET /events`, `GET /events/{id}`, `GET /uploads/signed-url?key=` (signed URL not wired to playback yet) |
+| `catalog.py` | List response → `[{ id, name }, …]` for world state |
+| `adapter.py` | API event → manifest row preview (`mode: transform` inferred from `placement.position`) |
+| `service.py` | Startup catalog fetch; selection detail fetch; log-only (does **not** replace `horseshow.json` merge yet) |
+
+**Config (repo-root `.env`, loaded by `startstream.bat`):**
+
+| Variable | Purpose |
+|----------|---------|
+| `CMS_API_BASE_URL` | API base (required for CMS fetch; no hardcoded default in extension) |
+| `CMS_API_TIMEOUT_SEC` | Optional; default 30 |
+
+**Runtime flow:**
+
+1. **Kit startup** — background `GET /events?limit=20&offset=0` → normalize to `cmsEvents` → `worldStateSync`.
+2. **CU Quick settings** — `EventDropdown.tsx` builds options from `cmsEvents` (`name` label; English until CMS localizes `name`).
+3. **User selects event** — web `cmsEventSelect` `{ cmsEventId }` (or `null` for None) → Kit `GET /events/{id}` → terminal log (payload summary + manifest preview).
+4. **Local media unchanged** — `content/manifests/horseshow.json` + nucleus files still drive pills/overlays until merge step lands.
+
+**External API shape (events service):**
+
+- List: `{ "items": [ { id, name, venueId, data[], … } ], limit, offset }`
+- Detail: `{ id, name, venueId, data[], createdAt, updatedAt }`
+- Rows: `id` (stable UUID per item), `kind`, `enabled`, `placement` (`position` / `rotation` / `offset` — no `mode`; adapter adds `transform`), `media`
+- Media keys are S3 object keys; resolve via signed-url endpoint before playback (not implemented yet)
+
+**World state keys:** `cmsEvents`, `selectedCmsEventId` — see `world-state-sync.mdc`.
+
 | Field | Who owns it |
 |-------|-------------|
 | Theme / pack (`horseshow`, `hockey`) | API path or `mediaContentTheme` + manifest filename |
@@ -250,6 +287,8 @@ See `geo-coordinates-hub.mdc` for decision tree.
 | Session anchors | `config_loader/session_icon_authoring.py` (via `session_authoring` facade) |
 | Nav-tour guide spawn pose | `config_loader/tutorial_spawn_config.py` + `session_spawn_authoring.py` |
 | Geo placement | `geo_coordinate_service.py`, `geo_teleport_transform.py` |
+| HTTP CMS API | `config_loader/cms_api/` (`service.py`, `client.py`, `adapter.py`); `extension.py`, `event_handler.py` (`cmsEventSelect`) |
+| Quick settings event UI | `EventDropdown.tsx`; `useControlHandlers.ts` (`cmsEvents`, `selectedCmsEventId`); `worldStateHandlers.ts` |
 | Web strings | `IconBubbleOverlay.tsx`, `VideoBookOverlay.tsx`, `PoiInfoCard.tsx` |
 
 ---
@@ -275,6 +314,9 @@ See `geo-coordinates-hub.mdc` for decision tree.
 - [ ] Mock CMS spatial sound: pill + overlay at correct place
 - [ ] Horseshow vs hockey pack switch filters CMS + `contentThemes` entries
 - [ ] USD Edit marker copy JSON round-trips into manifest transform mode
+- [ ] With `CMS_API_BASE_URL` in `.env`: Kit logs `[interactions][cms_api] catalog loaded — N event(s): …`
+- [ ] Quick settings event dropdown lists CMS `name` values from `worldStateSync.cmsEvents`
+- [ ] Selecting an event logs `GET /events/{id}` payload in Kit terminal (media still from local manifest)
 
 ---
 

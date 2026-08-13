@@ -40,6 +40,9 @@ _DEFAULTS = {
     # Media packs: ``iconGroup`` templates may set ``contentThemes`` so only
     # the active pack's 360° / spatial-sound icons expand (see interactions).
     "mediaContentTheme": "horseshow",
+    # CMS events for Quick settings dropdown — populated by interactions_extension.
+    "cmsEvents": [],
+    "selectedCmsEventId": None,
     # Dev / CU: show red stair overlay (dual NavMesh diff); default off.
     "accessibilityDiffOverlayVisible": False,
     # Dev: translucent cyan mesh of the active NavMesh; default off.

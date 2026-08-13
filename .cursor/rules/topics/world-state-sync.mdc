@@ -54,11 +54,12 @@ These services receive a `world_state` reference in their constructor and call `
 
 - **`SkyControlService`**: after successful `_apply_with_retry`, publishes **resolved** state including preset-expanded values (cloudCoverage, cumulusEnabled, fog from weather presets)
 - **`FeatureCommandsService`**: publishes `fogEnabled`/`fogIntensity`, `cameraViewType`, `movementSpeed`, `cameraHeight`, `physicsState`
+- **`CmsContentApiService`** (`younite.interactions_extension`): publishes `cmsEvents`, `selectedCmsEventId` via `get_world_state_sync_service().set_many()` after catalog load / event selection
 - **`UiStageService`**: calls `push_snapshot()` after dispatching `scene.loaded` on `ui.ready`
 
 ### State keys
 
-**CU-facing:** `weatherPreset`, `timeOfDay` (float hours), `dayOfYear` (int 1–365), `cameraHeight` (int cm eye height above player feet; default **125** = 1m70 tick, calibrated to 168 cm Saga — see `cu-camera-height.mdc`), `navmeshMode`, `navmeshBaking`, `peopleVisible`
+**CU-facing:** `weatherPreset`, `timeOfDay` (float hours), `dayOfYear` (int 1–365), `cameraHeight` (int cm eye height above player feet; default **125** = 1m70 tick, calibrated to 168 cm Saga — see `cu-camera-height.mdc`), `navmeshMode`, `navmeshBaking`, `peopleVisible`, `cmsEvents` (array of `{ id, name }` from CMS `GET /events`), `selectedCmsEventId` (nullable UUID; Quick settings event selection)
 
 **Dev/env-facing:** `fogEnabled`, `fogIntensity`, `movementSpeed`, `cameraViewType`, `cloudCoverage`, `cumulusEnabled`, `physicsState`
 
@@ -76,7 +77,7 @@ Handles `event_type === 'worldStateSync'` in the central event handler chain. Ma
 - `dayOfYear` → `SeasonOption` via `dayOfYearToSeason()` (spring 60–151, summer 152–243, autumn 244–334, winter rest)
 - `timeOfDay` (hours) → `timeOfDayMinutes` (`Math.round(hours * 60)`)
 - `cameraViewType` → `CameraType` (`firstPerson→first_person`, `birdEye→bird_eye`)
-- Direct passthrough for: `cameraHeight`, `fogIntensity`, `cloudCoverage`, `cumulusEnabled`, `physicsState`, `navmeshMode`, `navmeshBaking`, `peopleVisible`
+- Direct passthrough for: `cameraHeight`, `fogIntensity`, `cloudCoverage`, `cumulusEnabled`, `physicsState`, `navmeshMode`, `navmeshBaking`, `peopleVisible`, `cmsEvents`, `selectedCmsEventId`
 
 Those handlers update **`Environment`** / **`Control`** / **`Navigation`** context
 setters so CU **World 3D** settings, dev environment widgets, and
