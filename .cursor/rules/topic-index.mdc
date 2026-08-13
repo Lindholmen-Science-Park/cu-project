@@ -25,7 +25,7 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 |----------------|--------|
 | Red crowd / SdrShaderNode materials | `seated-crowd.mdc` |
 | Elevator / lift routing | `navigation-hub.mdc` → `shortcuts.mdc` |
-| CMS manifest / placement | `interactions-hub.mdc` → `cms-content-pipeline.mdc` |
+| CMS event / placement | `interactions-hub.mdc` → `cms-content-pipeline.mdc` |
 | Seat DXF / JSON rebuild | `seat-data-pipeline.mdc` |
 | Seat auto-move / highlight | `seat-navigation.mdc` |
 | Bird-eye directions panel / swap | `bird-eye-directions-panel.mdc` |

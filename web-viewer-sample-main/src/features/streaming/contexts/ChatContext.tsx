@@ -10,7 +10,11 @@ import { useControl } from './ControlContext';
 import { useStream } from './StreamContext';
 import { useSpatialSound } from './SpatialSoundContext';
 import { useVideo360 } from './Video360Context';
-import { resolveInteractionConfigString } from '../utils/cmsLocalizedString';
+import {
+    resolveInteractionConfigString,
+    resolveMediaUrl,
+    resolveCmsMediaUrl,
+} from '../utils/cmsLocalizedString';
 import { tryConsumeNavTourSagaClick } from '../../cu/overlays/onboarding/navTour/navTourInteractionBridge';
 
 // NOTE: avatar identity (id, name, image, primPath, chatBackgroundImage,
@@ -166,8 +170,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                 id: String(payload.iconId),
                 iconId: String(payload.iconId),
                 title: resolveInteractionConfigString(payload.title, i18n.language, t),
-                videoUrl: String(payload.videoUrl || ''),
-                captionsUrl: payload.captionsUrl ? String(payload.captionsUrl) : undefined,
+                videoUrl: resolveCmsMediaUrl(payload.videoUrl),
+                captionsUrl: resolveMediaUrl(payload.captionsUrl, i18n.language) || undefined,
                 chapters: chapters.map((ch: { id?: string; label?: unknown; timestampSeconds?: number }) => ({
                     id: String(ch.id || ''),
                     label: resolveInteractionConfigString(ch.label, i18n.language, t),
@@ -188,9 +192,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                 id: String(payload.iconId),
                 iconId: String(payload.iconId),
                 title: resolveInteractionConfigString(payload.title, i18n.language, t),
-                soundUrl: String(payload.soundUrl || ''),
+                soundUrl: resolveCmsMediaUrl(payload.soundUrl),
                 soundTitle: resolveInteractionConfigString(payload.soundTitle, i18n.language, t),
-                captionsUrl: payload.captionsUrl ? String(payload.captionsUrl) : undefined,
+                captionsUrl: resolveMediaUrl(payload.captionsUrl, i18n.language) || undefined,
                 primPath: payload.primPath || (primName ? `/World/${primName}` : undefined),
             });
         });
@@ -220,7 +224,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         return () => { interactionActions.unregister('coinPoi.open'); };
     }, [interactionActions, ctrl.setCoinPoiPayload, ctrl.setCoinPoiOpen]);
 
-    // Register video360.open interaction (3D click on a video_360_* Xform)
+    // Register video360.open interaction (CMS video360 rows / session placement Xforms)
     useEffect(() => {
         interactionActions.register('video360.open', (_interactableId: string, payload: any) => {
             if (!payload || !payload.iconId) return;
@@ -229,9 +233,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                 id: String(payload.iconId),
                 iconId: String(payload.iconId),
                 title: resolveInteractionConfigString(payload.title, i18n.language, t),
-                videoUrl: String(payload.videoUrl || ''),
+                videoUrl: resolveCmsMediaUrl(payload.videoUrl),
                 videoTitle: resolveInteractionConfigString(payload.videoTitle, i18n.language, t),
-                captionsUrl: payload.captionsUrl ? String(payload.captionsUrl) : undefined,
+                captionsUrl: resolveMediaUrl(payload.captionsUrl, i18n.language) || undefined,
                 primPath: payload.primPath || (primName ? `/World/${primName}` : undefined),
             });
         });

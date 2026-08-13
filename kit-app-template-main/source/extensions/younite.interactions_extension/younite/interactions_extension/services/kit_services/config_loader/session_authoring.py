@@ -7,6 +7,7 @@ from .session_icon_authoring import (
     attach_icon_payload,
     ensure_cms_placement_xform,
     position_offset_tuple,
+    prune_cms_placements,
 )
 from .session_npc_authoring import attach_npc_payload
 from .session_spawn_authoring import (
@@ -23,4 +24,5 @@ __all__ = [
     "create_or_update_tutorial_spawn_point",
     "ensure_cms_placement_xform",
     "position_offset_tuple",
+    "prune_cms_placements",
 ]

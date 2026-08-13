@@ -13,23 +13,6 @@ export interface VideoConfig {
     onCompleteAction?: { type: string; payload: Record<string, any> };
 }
 
-const nucleusVideoModules: Record<string, string> = {};
-const rawNucleusVideos = import.meta.glob(
-    '../../../../../../kit-app-template-main/source/data/nucleus/videos/*.{mp4,webm,ogg}',
-    { eager: true, import: 'default' },
-);
-for (const [path, url] of Object.entries(rawNucleusVideos)) {
-    const filename = path.split('/').pop();
-    if (filename) nucleusVideoModules[filename] = url as string;
-}
-
-function resolveVideoSource(source: string): string {
-    if (source.startsWith('http://') || source.startsWith('https://')) {
-        return source;
-    }
-    return nucleusVideoModules[source] || source;
-}
-
 const VideoPlayerOverlayInner: React.FC = () => {
     const ctrl = useControl();
     const { t } = useTranslation();
@@ -49,7 +32,7 @@ const VideoPlayerOverlayInner: React.FC = () => {
     const playLabel = t('video.play');
     const pauseLabel = t('video.pause');
 
-    const resolvedSource = resolveVideoSource(config.source);
+    const resolvedSource = config.source;
 
     useEffect(() => {
         sendMessage('movementInputControl', { enabled: false });

@@ -19,57 +19,6 @@ import './VideoBookOverlay.css';
 import './VideoBookPlayer.css';
 import { VideoBookFloatingChipIcon } from './VideoBookChipIcons';
 
-const nucleusVideoModules: Record<string, string> = {};
-const rawNucleusVideos = import.meta.glob(
-    '../../../../../kit-app-template-main/source/data/nucleus/videos/*.{mp4,webm,ogg}',
-    { eager: true, import: 'default' },
-);
-for (const [path, url] of Object.entries(rawNucleusVideos)) {
-    const filename = path.split('/').pop();
-    if (filename) nucleusVideoModules[filename] = url as string;
-}
-
-function resolveVideoSource(source: string): string {
-    if (source.startsWith('http://') || source.startsWith('https://')) return source;
-    return nucleusVideoModules[source] || source;
-}
-
-/**
- * Sidecar WebVTT captions live next to the videos under
- * `nucleus/videos/captions/<lang>/<videoBasename>.vtt`. The expander on the Kit side does
- * not need to know about them — the convention is purely a frontend lookup so localised
- * captions can be shipped without touching `engine.json`. An explicit `captionsUrl`
- * on the entry still wins (back-compat with spatialSound / video360 plumbing).
- */
-const captionVttModules: Record<string, Record<string, string>> = {};
-{
-    const rawCaptionVtts = import.meta.glob(
-        '../../../../../kit-app-template-main/source/data/nucleus/videos/captions/*/*.vtt',
-        { eager: true, import: 'default' },
-    );
-    for (const [path, url] of Object.entries(rawCaptionVtts)) {
-        const parts = path.split('/');
-        const filename = parts[parts.length - 1];
-        const lang = parts[parts.length - 2];
-        if (!filename || !lang) continue;
-        const base = filename.replace(/\.vtt$/i, '');
-        if (!captionVttModules[lang]) captionVttModules[lang] = {};
-        captionVttModules[lang][base] = url as string;
-    }
-}
-
-/**
- * Resolve the captions URL for a given video filename + active locale.
- * Falls back from regional locale ("en-GB") → base ("en"). Returns undefined when no
- * sidecar VTT exists for that combination (the CC button stays disabled in that case).
- */
-function resolveCaptionSource(videoSource: string, lang: string): string | undefined {
-    const filename = (videoSource.split('/').pop() || videoSource).replace(/\.[^.]+$/, '');
-    if (!filename) return undefined;
-    const base = String(lang || 'en').split('-')[0].toLowerCase();
-    return captionVttModules[base]?.[filename];
-}
-
 /** From menu chapter button: play [startSeconds, endExclusiveSeconds) — same as dot at start to dot at next chapter. */
 export interface PickedChapterSegment {
     startSeconds: number;
@@ -209,8 +158,6 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
     const playToSegmentEndAfterAutoplayOffRef = useRef(false);
     const seekBarRef = useRef<HTMLDivElement>(null);
 
-    const resolvedSource = useMemo(() => resolveVideoSource(entry.videoUrl), [entry.videoUrl]);
-
     const sortedChapters = useMemo(
         () => [...entry.chapters].sort((a, b) => a.timestampSeconds - b.timestampSeconds),
         [entry.chapters],
@@ -261,15 +208,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
         () => String(i18n.language || 'en').split('-')[0].toLowerCase(),
         [i18n.language],
     );
-    /**
-     * Explicit `entry.captionsUrl` (passed from the Kit-side payload) wins; otherwise we
-     * auto-discover a sidecar VTT keyed by the active locale + video basename.
-     */
-    const resolvedCaptionsUrl = useMemo(
-        () => entry.captionsUrl || resolveCaptionSource(entry.videoUrl, captionLang),
-        [entry.captionsUrl, entry.videoUrl, captionLang],
-    );
-    const hasCaptions = !!resolvedCaptionsUrl;
+    const hasCaptions = !!entry.captionsUrl;
 
     useEffect(() => {
         if (!allowFullVideoModeToggle) {
@@ -299,7 +238,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
             video.addEventListener('canplay', startPlayback, { once: true });
             return () => video.removeEventListener('canplay', startPlayback);
         }
-    }, [startAtSeconds, resolvedSource, pickedChapterSegment]);
+    }, [startAtSeconds, entry.videoUrl, pickedChapterSegment]);
 
     const activeChapterIndex = useMemo(() => {
         const chapters = sortedChapters;
@@ -439,7 +378,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
         const step = PLAYBACK_SPEED_STEPS[playbackSpeedIndex] ?? PLAYBACK_SPEED_STEPS[1];
         video.playbackRate = step.rate;
         video.defaultPlaybackRate = step.rate;
-    }, [playbackSpeedIndex, resolvedSource]);
+    }, [playbackSpeedIndex, entry.videoUrl]);
 
     /**
      * Drive cue scheduling via the browser's native `<track>` machinery (which parses VTT for
@@ -451,7 +390,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
      * stops parsing entirely (cheap when captions are off).
      *
      * The `<track>` element is re-keyed on locale change so the browser refetches the new VTT;
-     * the dependency on `captionLang` / `resolvedCaptionsUrl` re-runs this effect against the
+     * the dependency on `captionLang` / `entry.captionsUrl` re-runs this effect against the
      * fresh `TextTrack` instance after that remount.
      */
     useEffect(() => {
@@ -485,7 +424,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
         return () => {
             track.removeEventListener('cuechange', updateCue);
         };
-    }, [captionsOn, captionLang, resolvedCaptionsUrl]);
+    }, [captionsOn, captionLang, entry.captionsUrl]);
 
     /**
      * Open the Video Book settings panel via the parent overlay (so the panel can also be
@@ -627,7 +566,7 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
             <div className="vbp-video-area" onClick={handleVideoAreaTap}>
                 <video
                     ref={videoRef}
-                    src={resolvedSource}
+                    src={entry.videoUrl}
                     autoPlay={initialFullVideoAutoplay}
                     muted={muted}
                     onVolumeChange={(e) => setMuted((e.currentTarget as HTMLVideoElement).muted)}
@@ -643,9 +582,9 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                 >
                     {hasCaptions && (
                         <track
-                            key={`${captionLang}:${resolvedCaptionsUrl}`}
+                            key={`${captionLang}:${entry.captionsUrl}`}
                             kind="subtitles"
-                            src={resolvedCaptionsUrl}
+                            src={entry.captionsUrl}
                             srcLang={captionLang}
                             label={captionLang.toUpperCase()}
                         />

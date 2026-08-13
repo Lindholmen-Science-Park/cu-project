@@ -107,7 +107,7 @@ flowchart TD
   Registry["coins_registry.json"] --> Loader
   POIData["restroom_data.json + quiet_zone_data.json + exit_data.json"] --> Loader
   Loader -->|"attach_coin_payload"| SessionLayer[Session-layer payload + Cube Collider]
-  Loader -->|"synth icon entry (mediaType: coinPoi)"| ExpandIcon["expansion.expand_icon_entry()<br/>(shared with spatialSound / video360)"]
+  Loader -->|"synth icon entry (mediaType: coinPoi)"| ExpandIcon["expansion.expand_icon_entry()"]
   ExpandIcon --> Parse[ConfigLoader._parse]
   Parse --> IconReg["icon_registry → NearestEntityTracker<br/>(one loop: dist_m → coin 50 m visibility + nearest pill)"]
   Parse --> Click["click_points_by_path (coinPoi.open)"]

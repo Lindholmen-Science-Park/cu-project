@@ -1,7 +1,6 @@
-"""Resolve Kit ``source/data`` paths for engine + CMS interaction config."""
+"""Resolve Kit ``source/data`` paths for engine interaction config."""
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Optional
 
@@ -39,24 +38,6 @@ def resolve_engine_config_path(settings=None) -> str:
         if engine.is_file():
             return str(engine)
     return ""
-
-
-def resolve_manifest_path(settings=None, content_pack_id: str = "horseshow") -> str:
-    """CMS manifest for a content pack (empty path if missing / disabled)."""
-    try:
-        if settings:
-            p = str(settings.get("/exts/younite.interactions_extension/content_manifest") or "").strip()
-            if p:
-                return p if os.path.isfile(p) else ""
-    except Exception:
-        pass
-
-    pack = str(content_pack_id or "horseshow").strip() or "horseshow"
-    data = find_data_dir()
-    if not data:
-        return ""
-    manifest = data / "content" / "manifests" / f"{pack}.json"
-    return str(manifest) if manifest.is_file() else ""
 
 
 def resolve_interactions_json_for_tools(data_dir: Optional[Path] = None) -> str:

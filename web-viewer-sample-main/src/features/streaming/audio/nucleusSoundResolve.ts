@@ -1,9 +1,8 @@
 /**
  * Resolve Kit-relative paths under ``nucleus/sounds/`` to Vite asset URLs.
  *
- * Pulled from Nucleus ``/Projects/CU/Sounds/`` via ``pullnucleus.bat``.
- * Index keys: path relative to ``nucleus/sounds/`` (e.g.
- * ``environmental/no event/260430_006_arena.wav``) and basename fallback.
+ * Used by environmental zone beds (`environmental_sounds.json`) and optional
+ * ``sound_emitters.json`` — not CMS rich media (spatial sound / 360° / videobook).
  */
 
 const SOUNDS_ROOT_MARKER = '/nucleus/sounds/';

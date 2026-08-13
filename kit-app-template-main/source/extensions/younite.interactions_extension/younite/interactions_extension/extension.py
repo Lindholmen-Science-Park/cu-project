@@ -64,6 +64,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         self._rotation = RotationService()
         self._avatar_animation = AvatarAnimationService()
         self._config_loader = ConfigLoader(settings=self._settings)
+
         self._cms_api_service = CmsContentApiService(settings=self._settings)
         self._cms_api_service.refresh_event_catalog()
         self._marker_service = InteractionMarkerService()

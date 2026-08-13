@@ -42,3 +42,21 @@ export function resolveInteractionConfigString(
     }
     return inline;
 }
+
+// Plain URL string or CMS locale map → validated http(s) media URL.
+export function resolveMediaUrl(value: unknown, language: string): string {
+    const raw =
+        typeof value === 'string'
+            ? value.trim()
+            : resolveCmsLocalizedString(value, language);
+    return resolveCmsMediaUrl(raw);
+}
+
+/** CMS rich media must be absolute http(s) URLs (signed at runtime). No local nucleus fallback. */
+export function resolveCmsMediaUrl(source: string | undefined | null): string {
+    const s = String(source ?? '').trim();
+    if (!s) return '';
+    if (s.startsWith('http://') || s.startsWith('https://')) return s;
+    console.warn('[cms-media] expected http(s) URL:', s);
+    return '';
+}

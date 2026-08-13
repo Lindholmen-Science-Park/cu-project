@@ -5,13 +5,14 @@ from __future__ import annotations
 class _ConfigHandler:
     """Base supplying config reload / apply / sync methods on InteractionsExtension."""
 
-    def _try_reload_config(self, *, force: bool = False) -> None:
+    def _try_reload_config(self, *, force: bool = False) -> bool:
         try:
             import omni.usd
 
             stage = omni.usd.get_context().get_stage()
         except Exception:
             stage = None
+        result = None
         try:
             result = self._config_loader.maybe_reload(
                 now_ms=self._now_ms(),
@@ -19,10 +20,15 @@ class _ConfigHandler:
                 media_content_theme=self._read_media_content_theme(),
                 force=force,
             )
-        except Exception:
+        except Exception as exc:
+            print(f"[interactions] config reload failed: {exc}")
             result = None
         if result is not None:
+            if len(result.all_points) == 0 and not force:
+                return False
             self._apply_loaded_config(result)
+            return True
+        return False
 
     def _force_reload_config(self) -> None:
         self._try_reload_config(force=True)

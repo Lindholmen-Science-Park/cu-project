@@ -1,21 +1,21 @@
 ---
-description: Interactions hub — read first for engine.json, CMS manifests, NPCs, coins, POI data, media overlays.
+description: Interactions hub — read first for engine.json, CMS API events, NPCs, coins, POI data, media overlays.
 status: stable
 alwaysApply: false
 ---
 
 # Interactions hub
 
-**Read this first** for spatial interactions, CMS content packs, NPCs, coins, POI JSON, and dev IoT overlays.
+**Read this first** for spatial interactions, CMS API events, NPCs, coins, POI JSON, and dev IoT overlays.
 
 ## Entry points
 
 | Area | Start here |
 |------|------------|
 | Framework (triggers, overlays, engine.json schema) | `interactions.mdc` |
-| CMS manifests + merge pipeline | `cms-content-pipeline.mdc` |
-| CMS future phases / migration | `cms-rollout-roadmap.mdc` (roadmap) |
-| USD Edit markers → manifest JSON | `usd-editing.mdc` |
+| CMS API + merge pipeline | `cms-content-pipeline.mdc` |
+| CMS remaining phases (coins, policy) | `cms-rollout-roadmap.mdc` (roadmap) |
+| USD Edit Copy transform → CMS placement | `usd-editing.mdc` |
 
 Runtime invariant: web and Kit consume **merged** `interactionPoints` from `ConfigLoader` — not raw CMS JSON directly.
 

@@ -111,9 +111,21 @@ def startup_navmesh_route_services(ext) -> None:
     ext._orchestrator.register_provider(ext._camera_depth_provider)
 
     def _schedule_rebake_if_idle() -> None:
-        try:
+        def _start_rebake() -> None:
             if ext._initial_bake_task is None or ext._initial_bake_task.done():
-                ext._initial_bake_task = asyncio.ensure_future(ext._orchestrator.request_rebake())
+                ext._initial_bake_task = asyncio.ensure_future(
+                    ext._orchestrator.request_rebake()
+                )
+
+        try:
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                loop = asyncio.get_event_loop()
+            if loop.is_running():
+                loop.call_soon_threadsafe(_start_rebake)
+            else:
+                _start_rebake()
         except Exception as exc:
             print(f"[navmesh_route] schedule rebake if idle failed: {exc}")
 

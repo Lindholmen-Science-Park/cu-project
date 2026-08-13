@@ -65,6 +65,12 @@ export function mergeUiPrefsFromBundle(current: CuUserPrefsV1, bundle: SettingsB
     if (bundle.onboardingCompleted != null) {
         next = mergePrefs(next, { onboardingCompleted: !!bundle.onboardingCompleted });
     }
+    if (Object.prototype.hasOwnProperty.call(bundle, 'selectedCmsEventId')) {
+        const raw = bundle.selectedCmsEventId;
+        next = mergePrefs(next, {
+            selectedCmsEventId: raw == null || raw === '' ? null : String(raw).trim(),
+        });
+    }
 
     return next;
 }

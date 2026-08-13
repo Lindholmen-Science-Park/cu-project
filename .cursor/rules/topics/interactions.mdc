@@ -10,7 +10,7 @@ globs:
 Unified spatial interaction system: proximity triggers, projectable overlays, click detection with parent-path traversal, and web-side action dispatch. Data-driven via `interactions/engine.json` (+ CMS manifests) — new interaction points require no code changes.
 
 **Extension**: `younite.interactions_extension`
-**Config**: `source/data/interactions/engine.json` (+ CMS `source/data/content/manifests/<pack>.json`, merged at load). Hot-reloaded every ~1s when engine or manifest mtime changes. See `cms-content-pipeline.mdc`.
+**Config**: `source/data/interactions/engine.json` (+ CMS API event `data[]` merged at runtime via `runtime_manifest.py`). Hot-reloaded when engine mtime or CMS event selection changes. See `cms-content-pipeline.mdc`.
 **Depends on**: `younite.picking_extension`, `younite.messaging_core_extension`, `younite.usd_viewer_player_core_extension`
 **Frontend**: `InteractionBoxesOverlay.tsx` (projectable overlays), `useInteractionActions.ts` (action registry)
 
@@ -70,15 +70,25 @@ Key fields:
 
 ### Localization of interaction strings
 
-User-facing text in `npcConfig` and `iconConfig` entries (greetings, titles, subtitles, quick action labels, chapter labels) are stored as **i18n key references**, not literal text:
+**NPCs (engine):** `npcConfig` strings remain **i18n key references** in `engine.json`:
 
 ```json
-"greeting": "interactions.avatar_saga.greeting",
-"title": "interactions.icon_ipad.title",
-"chapters": [{ "id": "queues", "label": "interactions.icon_ipad.chapter_queues", ... }]
+"greeting": "interactions.avatar_saga.greeting"
 ```
 
-Translations live in the `"interactions"` section of each locale file (`en.json`, `sv.json`, etc.). Frontend components resolve them via `t(key)`. See `.cursor/rules/topics/localization.mdc` § Interaction locale keys.
+Translations live in the `"interactions"` section of each locale file (`en.json`, `sv.json`, …). Frontend resolves via `t(key)`. See `localization.mdc` § Interaction locale keys.
+
+**Rich media (CMS):** spatial sound, 360°, and videobook **titles and chapter labels** arrive as **inline locale maps** on the CMS row (`media.title`, `media.chapters[].label`). Kit passes them through `iconConfig`; web resolves via `resolveInteractionConfigString()` — **not** `interactions.icon_spatial_sound_NN.*` or `interactions.icon_ipad.*` keys.
+
+**Proximity pill line 1 (frontend only):** shared CTA prefixes in locale files — same pattern for all three kinds:
+
+| Kind | Locale key |
+|------|------------|
+| Spatial sound | `interactions.icon_headphones.bubbleLine1` |
+| 360° video | `interactions.icon_vr.bubbleLine1` |
+| Videobook | `interactions.icon_ipad.bubbleLine1` |
+
+Line 2 of each pill = CMS `title` (or kind-specific `soundTitle` / `videoTitle` when present). Implemented in `IconBubbleOverlay.tsx`.
 
 Area/object interactions still use the `title_{lang}` inline pattern with `resolveLocalized()` on the frontend.
 
@@ -120,37 +130,13 @@ def Cube "Collider" (
 
 PhysX raycast meta keys checked: `primPath`, `collider`, `rigidBody`, `colliderPrimPath`, `bodyPrimPath`, `rigidBodyPrimPath` (handles multiple naming conventions across Kit versions).
 
-## iconGroup template (one entry → many icons)
+## iconGroup template (coins only in production)
 
-`interactionType: "iconGroup"` is a template entry that fans out across every Xform under `/World` whose name matches a glob, producing one fully-formed icon interaction per match. Use this when several locations share the same icon, range, onboarding, and behavior but bind to different media files.
+`interactionType: "iconGroup"` fans out across every Xform under `/World` whose name matches a glob. **`engine.json` today** uses this **only for POI coins** (`primNamePattern: "coin_*"`) — see `poi-coins.mdc` / `coins_loader.py`.
 
-```json
-{
-  "id": "icon_spatial_sound",
-  "interactionType": "iconGroup",
-  "scene": ["main_scene", "main_scene_light"],
-  "primNamePattern": "spatial_sound_*",
-  "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
-  "position": { "type": "xform", "positionOffset": [0, 50, 0] },
-  "iconConfig": {
-    "iconId": "headphones",
-    "iconImage": "headphones.svg",
-    "mediaType": "spatialSound",
-    "iconAsset": "interaction_icons/headphones.usd",
-    "soundsDir": "${NUCLEUS_SPATIAL_SOUNDS_FOLDER}",
-    "i18nKeyPattern": "interactions.{id}"
-  }
-}
-```
+**Rich media** (spatial sound, 360°, videobook) is **CMS-only**: rows normalize via `cms_normalize.py` + `kind_defaults.json` → session `/World/CmsPlacements/<rowId>`. See `cms-content-pipeline.mdc`.
 
-Expansion (`ConfigLoader._expand_icon_group_entry` in `services/kit_services/config_loader/loader.py`; NPC/icon synthetic points in `expansion.py`):
-
-1. **Discover** matching Xforms via `fnmatch.fnmatch` against `primNamePattern` (recursive walk under `/World`).
-2. **Resolve media** from `soundsDir` / `videosDir` (relative to `source/data/`) — files indexed by leading numeric prefix (`02_*.wav` → key `"02"`). The trailing digits of each prim name (`spatial_sound_02` → `"02"`) select the file. Missing prefix → warning, skip.
-3. **Attach payload + Collider** at runtime via session-layer override: `iconAsset` is added as a payload on the Xform, and a standard invisible `Cube "Collider"` child is defined. Idempotent on hot-reload (skips re-add if payload/Collider already present). This means the source sublayer can keep bare Xforms — no per-location boilerplate.
-4. **Synthesise** a normal icon entry per match with `id = "icon_<primName>"`, the resolved media URL, and i18n keys derived from `i18nKeyPattern` (the `{id}` placeholder is replaced with the synthesised id; e.g. `interactions.icon_spatial_sound_02.title`). The synth entry then passes through the regular `_expand_icon_entry` flow, producing pointer + click points just like a hand-authored icon.
-
-The `mediaType` field on `iconConfig` selects the click action (`spatialSound.open` vs `videobook.open`) and the media field name (`soundUrl` vs `videoUrl`). To use the same template for videobooks, swap `mediaType` to `"videobook"` and provide `videosDir` instead of `soundsDir`.
+**Legacy code path:** none — non-coin `iconGroup` templates log a warning and are skipped. Rich media is CMS-only via `cms_normalize.py`.
 
 ## Approach before action
 
@@ -278,7 +264,6 @@ The extension uses a **thin** `extension.py` (`IExt` entrypoint only: `on_startu
 younite/interactions_extension/
 ├── extension.py                 # IExt: startup/shutdown, compose services, subscribe
 ├── usd_helpers.py
-├── dev_locale_io.py
 └── services/
     └── kit_services/
         ├── action_handler_service.py

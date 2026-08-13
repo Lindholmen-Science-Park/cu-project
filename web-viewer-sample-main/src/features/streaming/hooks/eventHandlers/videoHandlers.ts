@@ -1,5 +1,6 @@
 import type { VideoConfig } from '../../overlays/videoPlayer/VideoPlayerOverlay';
 import type { EventStateSetters } from './types';
+import { resolveCmsMediaUrl } from '../../utils/cmsLocalizedString';
 
 export function handleVideoEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'videoListSync') {
@@ -19,7 +20,7 @@ export function handleVideoEvents(event: any, s: EventStateSetters): void {
                 id: String(p.id || ''),
                 title: String(p.title || 'Video'),
                 description: p.description ? String(p.description) : undefined,
-                source: String(p.source || ''),
+                source: resolveCmsMediaUrl(p.source),
                 durationSeconds: p.durationSeconds ? Number(p.durationSeconds) : undefined,
                 onCompleteAction: p.onCompleteAction || undefined,
             };

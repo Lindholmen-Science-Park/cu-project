@@ -7,6 +7,7 @@ import { sendMessage } from '../../streaming/messaging';
 import { useControl } from '../../streaming/contexts';
 import { parseCmsEventListItems } from '../../streaming/utils/cmsEventCatalog';
 import { resolveCmsLocalizedString } from '../../streaming/utils/cmsLocalizedString';
+import { writeCmsEventSelectionPreference } from '../../../services/userPrefs/userPrefsStorage';
 
 export type { CmsEventListItem } from '../../streaming/utils/cmsEventCatalog';
 
@@ -119,6 +120,7 @@ const EventDropdown: React.FC<EventDropdownProps> = ({ labelId }) => {
         if (!opt) return;
         setOpen(false);
         triggerRef.current?.focus();
+        writeCmsEventSelectionPreference(opt.id || null);
         try {
             sendMessage('cmsEventSelect', {
                 cmsEventId: opt.id || null,

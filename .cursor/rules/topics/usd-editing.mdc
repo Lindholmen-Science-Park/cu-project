@@ -127,7 +127,7 @@ Markers are empty `UsdGeom.Xform` prims used as location/reference points (spawn
 
 It also includes **NPC avatar anchors** (`/World/Saga`, `/World/Oliv`, …) listed in `interactions/engine.json` (`npcConfig.avatarAsset`). Those prims gain payload + Collider children at runtime (like iconGroups) and are skipped by the plain leaf scan even though their authored `xformOp:translate` / `xformOp:rotateXYZ` on `avatars_layer.usda` are the editable anchor pose. With **Show Markers** on, avatar meshes are hidden via the Payload Orchestrator so the green dot + direction arrow stay visible.
 
-**Rich media anchors** (`spatial_sound_*`, `video_360_*`, videobook `ipad`) follow the same iconGroup path: patterns live in `marker_service/constants.py` (`RICH_MEDIA_ANCHOR_PATTERNS`) because CMS manifests replaced the old engine `iconGroup` templates. Runtime icon payloads (headphones, VR headset, iPad mesh) are hidden the same way as coins while dots are visible.
+**Rich media** (spatial sound, 360°, videobook) no longer uses USD anchor sublayers — placements come from the selected CMS event as session-layer Xforms under `/World/CmsPlacements/`. Use **Copy transform JSON** (Copy location tab) or CMS authoring tools for coordinates; do not expect `spatial_sound_*` / `video_360_*` prims in the stage.
 
 **Direction arrow convention:** spawn/leaf markers use USD default **−Z** as forward. Avatar anchors use **anchor +Z** — the scene xform rotation you author in `avatars_layer.usda`. For standard Saga-style wrappers the runtime mesh faces that same axis (skel **−Y** = anchor **+Z**).
 
@@ -171,7 +171,7 @@ Avatar anchors were migrated from `orient` to `rotateXYZ` (see `interactions-ava
 #### Copy transform JSON (clipboard)
 When a marker is selected and **Show Markers** is on, **Copy transform JSON** asks Kit for a JSON string the browser copies to the system clipboard.
 
-1. **Default (checkbox off)** — CMS **`placement`** for manifest **`mode: "transform"`**: `mode`, `position` (OV `xformOp:translate`), `rotationEulerDeg`, `offset`. When geo resolves, a sibling **`geo`** object adds `crs` + `coordinates` + `axisOrder` (EPSG:5845) for CRS-based manifest rows — paste either block into manifest `placement`, not both at once.
+1. **Default (checkbox off)** — CMS **`placement`** block for API paste: `position` (OV `xformOp:translate`), `rotation` / `rotationEulerDeg`, optional `offset`. When geo resolves, a sibling **`geo`** object adds `crs` + `coordinates` + `axisOrder` (EPSG:5845) for CRS-based rows — paste the transform block or the geo block into CMS `placement`, not both at once.
 2. **Include full diagnostic (checkbox on)** — nested bundle: `placement`, `geo`, `essential`, `full` (OV matrix, quaternions, panel vs world Euler). Debug only.
 3. **Web state** — `markerCopyIncludeFullDiagnostic` in `useControlHandlers` (default `false`); reset to `false` when exiting USD edit mode.
 4. **Kit details** — `MarkerService.get_selected_marker_world_transform_json()` delegates to `placement_helpers.build_placement_clipboard_json()`. Geo resolution via `crs_coordinate_service.world_xyz_to_geo_clipboard()`. World Euler uses `ExtractRotationMatrix` → quaternion (Shepperd/trace) → `Gf.Rotation(Quatd).Decompose` for X,Y,Z. Near-zero floats normalized via `jf()` for clean JSON. `clipKind`: `transform` (default) or `full`.

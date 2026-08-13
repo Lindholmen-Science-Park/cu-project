@@ -7,7 +7,7 @@ status: stable
 
 Non-spatial stereo loop beds (foyer, arena, …) whose **volume** is driven by Kit **line-of-sight** from authored USD anchors to the player. Distinct from:
 
-- **Spatial Sound Overlay** — one-shot ambisonic experiences (`spatial_sound_*`). See `spatial-audio.mdc`.
+- **Spatial Sound Overlay** — CMS event rows; one-shot ambisonic experiences at session `/World/CmsPlacements/<id>`. See `spatial-audio.mdc`.
 - **Sound emitters** — per-prim `PannerNode` point sources (`sound_emitters.json`). See `spatial-audio.mdc` §2.
 - **Sound NavMesh areas** — pathfinding cost modifiers (`sound_location_*`). See `sound-areas.mdc`.
 

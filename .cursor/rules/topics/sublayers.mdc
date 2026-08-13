@@ -74,7 +74,8 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `sensor_layer.usda` | Sensor placement prims |
 | `sound_location_layer.usda` | Sound NavMesh area location Xforms (`sound_location_01`–`sound_location_04`); inputs to the sound-area NavMesh modifier |
 | `environmental_sounds_layer.usda` | LOS environmental sound anchors (`environmental_sound_node_<group>_<suffix>`) for foyer/arena beds — hand-placed in Composer. See `environmental-sounds.mdc`. |
-| `spatial_sound_locations_layer.usda` | Spatial Sound Overlay trigger locations (`spatial_sound_NN` bare Xforms). The `icon_spatial_sound` iconGroup template in `interactions/engine.json` auto-discovers them and runtime-attaches the headphones payload + Collider via session-layer override; wav file binds by matching `NN` prefix in `nucleus/sounds/`. See `topics/interactions.mdc` § iconGroup template. |
+
+Rich media (spatial sound, 360°, videobook) no longer uses USD anchor sublayers — CMS events place session-layer Xforms under `/World/CmsPlacements/` at runtime. See `cms-content-pipeline.mdc`.
 
 ## Caveats
 

@@ -28,6 +28,29 @@ class _UpdateHandler:
             print(f"[interactions] update loop start failed: {e}")
 
     def _on_update(self, _e=None):
+        reloaded_this_frame = False
+        try:
+            from ..config_loader.cms_api.runtime_manifest import (
+                clear_config_reload_pending,
+                peek_config_reload_pending,
+            )
+
+            if peek_config_reload_pending():
+                try:
+                    import omni.usd
+
+                    stage = omni.usd.get_context().get_stage()
+                    ready = bool(
+                        stage
+                        and self._config_loader._stage_ready_for_config_reload(stage)
+                    )
+                except Exception:
+                    ready = False
+                if ready and self._try_reload_config(force=False):
+                    clear_config_reload_pending()
+                    reloaded_this_frame = True
+        except Exception:
+            pass
         try:
             self._rotation.tick()
         except Exception:
@@ -106,16 +129,17 @@ class _UpdateHandler:
 
         now_ms = self._now_ms()
 
-        try:
-            result = self._config_loader.maybe_reload(
-                now_ms=now_ms,
-                stage=stage,
-                media_content_theme=self._read_media_content_theme(),
-            )
-            if result is not None:
-                self._apply_loaded_config(result)
-        except Exception:
-            pass
+        if not reloaded_this_frame:
+            try:
+                result = self._config_loader.maybe_reload(
+                    now_ms=now_ms,
+                    stage=stage,
+                    media_content_theme=self._read_media_content_theme(),
+                )
+                if result is not None:
+                    self._apply_loaded_config(result)
+            except Exception as exc:
+                print(f"[interactions] periodic config reload failed: {exc}")
 
         try:
             self._projectables_loop.tick(

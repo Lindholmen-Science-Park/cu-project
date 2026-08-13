@@ -53,8 +53,6 @@ class _InteractionEventHandler:
             _observe("autoMoveStatus", self._on_auto_move_status)
             _observe("navmeshRouteWaypoints", self._on_waypoints, order=10)
             _observe("cmsEventSelect", self._on_cms_event_select)
-            _observe("devMediaRegistryRequest", self._on_dev_media_registry_request)
-            _observe("devLocaleJsonWrite", self._on_dev_locale_json_write)
             _observe("devAvatarAnimationPlay", self._on_dev_avatar_animation_play)
             _observe("scene.loaded", self._on_scene_loaded_retry_config)
             _observe("younite.player.ready", self._on_proximity_resync)
@@ -82,13 +80,16 @@ class _InteractionEventHandler:
         return normalize_event_payload(getattr(evt, "payload", None) or {})
 
     def _on_scene_loaded_retry_config(self, _evt=None) -> None:
-        # Late-connect / scene-ready retry only — skip if config already applied
-        # (stage_core and ui.ready both dispatch scene.loaded more than once).
-        # scene.loaded is the milestone Hydra has populated the scene, so it
-        # also releases the coin distance cull (armed after a short settle).
+        # Authoritative reload after Hydra/instancers settle — engine.json NPCs/coins
+        # must not depend on CMS event selection. force=True bypasses early empty load.
         self._coin_cull_scene_ready = True
         try:
-            self._try_reload_config(force=False)
+            if self._try_reload_config(force=True):
+                from ..config_loader.cms_api.runtime_manifest import (
+                    clear_config_reload_pending,
+                )
+
+                clear_config_reload_pending()
         except Exception:
             pass
         try:
@@ -227,7 +228,7 @@ class _InteractionEventHandler:
         print("[interactions] Stage opened - all state cleared, config will reload")
 
     def _on_cms_event_select(self, evt) -> None:
-        """Fetch CMS event data for Quick settings selection (log-only for now)."""
+        """Fetch CMS event data for Quick settings selection and apply to runtime."""
         try:
             payload = self._payload(evt)
             cms_event_id = payload.get("cmsEventId")
@@ -244,94 +245,6 @@ class _InteractionEventHandler:
             svc.select_event(cms_event_id)
         except Exception as exc:
             print(f"[interactions][cms_api] cmsEventSelect handler failed: {exc}")
-
-    def _on_dev_media_registry_request(self, evt) -> None:
-        try:
-            from younite.messaging_core_extension.message_utils import (
-                dispatch_to_events2,
-            )
-
-            payload = self._payload(evt)
-            patterns = payload.get("patterns")
-            if not isinstance(patterns, list) or not patterns:
-                patterns = ["video_360_*", "spatial_sound_*"]
-            items: list = []
-            for pat in patterns:
-                pstr = str(pat or "").strip()
-                if not pstr:
-                    continue
-                for prim_path, leaf in self._usd_helpers.find_xforms_by_glob(pstr):
-                    pos = self._usd_helpers.resolve_prim_position(prim_path)
-                    items.append(
-                        {
-                            "pattern": pstr,
-                            "primPath": prim_path,
-                            "primName": leaf,
-                            "worldTranslate": [pos[0], pos[1], pos[2]] if pos else None,
-                        }
-                    )
-            dispatch_to_events2("devMediaRegistryResponse", {"items": items})
-        except Exception as e:
-            try:
-                from younite.messaging_core_extension.message_utils import (
-                    dispatch_to_events2,
-                )
-
-                dispatch_to_events2(
-                    "devMediaRegistryResponse",
-                    {"items": [], "error": str(e)},
-                )
-            except Exception:
-                pass
-
-    def _on_dev_locale_json_write(self, evt) -> None:
-        try:
-            from younite.messaging_core_extension.message_utils import (
-                dispatch_to_events2,
-            )
-
-            payload = self._payload(evt)
-            locale = str(payload.get("locale") or "").strip().lower()
-            patch = payload.get("patch") or {}
-            inter = patch.get("interactions") if isinstance(patch, dict) else None
-            if not locale or not isinstance(inter, dict):
-                dispatch_to_events2(
-                    "devLocaleJsonWriteResult",
-                    {"ok": False, "error": "locale and patch.interactions required"},
-                )
-                return
-
-            from ....dev_locale_io import resolve_interactions_config_path, write_locale_patch
-
-            cfg_path = resolve_interactions_config_path(self._settings)
-            if not cfg_path:
-                dispatch_to_events2(
-                    "devLocaleJsonWriteResult",
-                    {"ok": False, "error": "interactions/engine.json path not resolved"},
-                )
-                return
-
-            ok, msg = write_locale_patch(
-                interactions_path=cfg_path,
-                locale=locale,
-                patch_interactions=inter,
-            )
-            dispatch_to_events2(
-                "devLocaleJsonWriteResult",
-                {"ok": ok, "message": msg},
-            )
-        except Exception as e:
-            try:
-                from younite.messaging_core_extension.message_utils import (
-                    dispatch_to_events2,
-                )
-
-                dispatch_to_events2(
-                    "devLocaleJsonWriteResult",
-                    {"ok": False, "error": str(e)},
-                )
-            except Exception:
-                pass
 
     def _on_dev_avatar_animation_play(self, evt) -> None:
         try:

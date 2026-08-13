@@ -1,8 +1,12 @@
+import type { CmsEventSelectionPreference } from '../../../services/userPrefs/userPrefsStorage';
+
 /** CMS event row from Kit world state (`GET /events` at startup). */
 export type CmsEventListItem = {
     id: string;
     /** Plain string or inline locale map from CMS (`{ en, sv, … }`). */
     name: string | Record<string, string>;
+    /** True when CMS marks this event as the venue default. */
+    default?: boolean;
 };
 
 function parseCmsEventName(raw: unknown, fallbackId: string): string | Record<string, string> {
@@ -34,7 +38,31 @@ export function parseCmsEventListItems(raw: unknown): CmsEventListItem[] {
         out.push({
             id,
             name: parseCmsEventName((row as CmsEventListItem).name, id),
+            default: (row as { default?: unknown }).default === true,
         });
     }
     return out;
+}
+
+export function findDefaultCmsEventId(events: CmsEventListItem[]): string | null {
+    const match = events.find((event) => event.default);
+    return match?.id ?? null;
+}
+
+/** Resolve startup/restore selection from stored pref + current catalog. */
+export function resolveEffectiveCmsEventId(
+    events: CmsEventListItem[],
+    preference: CmsEventSelectionPreference,
+): string | null {
+    if (preference.mode === 'default') {
+        return findDefaultCmsEventId(events);
+    }
+    if (preference.mode === 'none') {
+        return null;
+    }
+    const exists = events.some((event) => event.id === preference.eventId);
+    if (exists) {
+        return preference.eventId;
+    }
+    return findDefaultCmsEventId(events);
 }

@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import coins_loader
-from . import legacy_media
 
 
 def load_kind_defaults(data_root: Optional[Path]) -> Dict[str, dict]:
@@ -56,6 +55,9 @@ def cms_dynamic_prim_path(placement_id: str) -> str:
     """Stable session-layer Xform path for a CMS placement row (no scene anchor)."""
     safe = re.sub(r"[^A-Za-z0-9_]", "_", str(placement_id or "").strip())
     safe = safe.strip("_") or "placement"
+    # USD prim names must not start with a digit — CMS UUIDs often do.
+    if safe[0].isdigit():
+        safe = f"cms_{safe}"
     return f"{CMS_PLACEMENTS_ROOT}/{safe}"
 
 
@@ -187,7 +189,7 @@ def _resolve_position(placement: dict, *, placement_id: str = "") -> Optional[di
                         float(lat), float(lon), height, snap_to_ground=snap,
                     )
                 except Exception as exc:
-                    print(f"[interactions] cms legacy geo placement failed: {exc}")
+                    print(f"[interactions] cms geo placement failed: {exc}")
                     return None
             else:
                 return None
@@ -208,16 +210,13 @@ def _resolve_position(placement: dict, *, placement_id: str = "") -> Optional[di
             pos["positionOffset"] = [float(offset[0]), float(offset[1]), float(offset[2])]
         return pos
 
-    mode = str(placement.get("mode") or "anchor").strip().lower()
-
-    if mode == "anchor":
-        anchor_id = str(placement.get("anchorId") or placement.get("primName") or "").strip()
-        if not anchor_id:
+    mode = str(placement.get("mode") or "").strip().lower()
+    if not mode:
+        coords = placement.get("position") or placement.get("coordinates")
+        if isinstance(coords, (list, tuple)) and len(coords) >= 3:
+            mode = "transform"
+        else:
             return None
-        pos: dict = {"type": "xform", "primName": anchor_id}
-        if offset is not None:
-            pos["positionOffset"] = [float(offset[0]), float(offset[1]), float(offset[2])]
-        return pos
 
     if mode in ("transform", "world"):
         coords = placement.get("position") or placement.get("coordinates")
@@ -242,46 +241,42 @@ def _resolve_position(placement: dict, *, placement_id: str = "") -> Optional[di
     return None
 
 
-def _apply_cms_media(
-    icon_cfg: dict,
-    media: dict,
-    *,
-    placement_row: dict,
-    data_root: Optional[Path],
-) -> bool:
-    """Fill iconConfig media fields. Return False if spatial/360 row cannot resolve any file."""
+def _resolve_captions_from_media(media: dict) -> Any:
+    """Return captions URL string, locale map, or omit when CMS sent empty placeholders."""
+    raw = media.get("captionsUrl")
+    if raw is None:
+        raw = media.get("captionUrl")
+    if _is_locale_map(raw):
+        cleaned = {
+            str(k).lower(): str(v).strip()
+            for k, v in raw.items()
+            if isinstance(v, str) and str(v).strip()
+        }
+        return cleaned if cleaned else None
+    if isinstance(raw, str):
+        text = raw.strip()
+        return text if text else None
+    return None
+
+
+def _apply_cms_media(icon_cfg: dict, media: dict) -> bool:
+    """Fill iconConfig media fields from explicit CMS URLs (post-adapter / signed)."""
     mt = str(icon_cfg.get("mediaType") or "")
-    placement = placement_row.get("placement") or {}
-    anchor_id = legacy_media.anchor_id_from_placement(placement)
-    if not anchor_id:
-        # Transform/geo rows: resolve NN_* media from row id (e.g. icon_spatial_sound_01 → 01).
-        anchor_id = str(placement_row.get("id") or "").strip()
-    inherit = bool(media.get("inheritEngineMedia"))
 
     if mt == "spatialSound":
         url = str(media.get("soundUrl") or "").strip()
-        if inherit or not url or legacy_media.is_placeholder_media_url(url):
-            url = legacy_media.resolve_sound_for_anchor(anchor_id, data_root=data_root) or ""
         if url:
             icon_cfg["soundUrl"] = url
-        captions = str(media.get("captionsUrl") or "").strip()
-        if inherit or not captions or legacy_media.is_placeholder_media_url(captions):
-            captions = legacy_media.resolve_captions_for_anchor(anchor_id, data_root=data_root) or ""
+        captions = _resolve_captions_from_media(media)
         if captions:
             icon_cfg["captionsUrl"] = captions
         return bool(icon_cfg.get("soundUrl"))
 
     if mt == "video360":
         url = str(media.get("videoUrl") or "").strip()
-        if inherit or not url or legacy_media.is_placeholder_media_url(url):
-            url = legacy_media.resolve_video_for_anchor(anchor_id, data_root=data_root) or ""
         if url:
             icon_cfg["videoUrl"] = url
-        captions = str(media.get("captionsUrl") or "").strip()
-        if inherit or not captions or legacy_media.is_placeholder_media_url(captions):
-            captions = (
-                legacy_media.resolve_captions_for_video_anchor(anchor_id, data_root=data_root) or ""
-            )
+        captions = _resolve_captions_from_media(media)
         if captions:
             icon_cfg["captionsUrl"] = captions
         return bool(icon_cfg.get("videoUrl"))
@@ -290,12 +285,10 @@ def _apply_cms_media(
         url = str(media.get("videoUrl") or "").strip()
         if url:
             icon_cfg["videoUrl"] = url
-        captions = str(media.get("captionsUrl") or "").strip()
-        if inherit or not captions or legacy_media.is_placeholder_media_url(captions):
-            captions = (
-                legacy_media.resolve_captions_for_video_basename(url, data_root=data_root) or ""
-            )
-        if captions:
+        captions = _resolve_captions_from_media(media)
+        if isinstance(captions, dict):
+            icon_cfg["captionsUrl"] = dict(captions)
+        elif isinstance(captions, str) and captions:
             icon_cfg["captionsUrl"] = captions
         if isinstance(media.get("chapters"), list):
             icon_cfg["chapters"] = _normalize_chapter_list(media["chapters"])
@@ -417,35 +410,20 @@ def normalize_placement(
         mt = str(icon_cfg.get("mediaType") or "")
         media_dict = media if isinstance(media, dict) else {}
         if mt in ("spatialSound", "video360"):
-            if not _apply_cms_media(
-                icon_cfg,
-                media_dict,
-                placement_row=placement_row,
-                data_root=data_root,
-            ):
+            if not _apply_cms_media(icon_cfg, media_dict):
                 print(
-                    f"[interactions] cms: skipping '{pid}' — no media file for anchor "
-                    f"(add NN_* under nucleus or set media.soundUrl / videoUrl)"
+                    f"[interactions] cms: skipping '{pid}' — missing resolvable media URL "
+                    f"(set media.mediaUrl on the CMS row)"
                 )
                 return None
         elif mt == "videobook":
-            if not _apply_cms_media(
-                icon_cfg,
-                media_dict,
-                placement_row=placement_row,
-                data_root=data_root,
-            ):
+            if not _apply_cms_media(icon_cfg, media_dict):
                 print(
                     f"[interactions] cms: skipping '{pid}' — videobook needs media.videoUrl"
                 )
                 return None
         elif isinstance(media, dict) and media:
-            _apply_cms_media(
-                icon_cfg,
-                media_dict,
-                placement_row=placement_row,
-                data_root=data_root,
-            )
+            _apply_cms_media(icon_cfg, media_dict)
 
     presentation = placement_row.get("presentation") or {}
     strings = presentation.get("strings") if isinstance(presentation, dict) else None
@@ -470,7 +448,7 @@ def _parse_manifest_body(
 
     - ``[ {...}, ... ]`` — API returns the item array only (preferred).
     - ``{ "data": [ ... ] }`` — same array, explicit wrapper (CMS field name).
-    - ``{ "placements": [ ... ] }`` — legacy alias for ``data`` (dev files only).
+    - ``{ "placements": [ ... ] }`` — alias for ``data`` (some API envelopes).
     - ``{ "contentPackId", "sceneId", "localeDefault", "data" }`` — optional file envelope;
       ``contentPackId`` is only validated when present (filename / API path already selects the pack).
     """

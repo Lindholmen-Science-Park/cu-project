@@ -105,7 +105,19 @@ def attach_payload_and_collider(
 
         session_layer = stage.GetSessionLayer()
 
-        parent_spec = Sdf.CreatePrimInLayer(session_layer, Sdf.Path(prim_path))
+        from .session_icon_authoring import _ensure_cms_placements_root
+
+        raw_path = str(prim_path or "").strip()
+        if not raw_path.startswith("/"):
+            return
+        path = Sdf.Path(raw_path)
+        if path.isEmpty:
+            return
+        if str(path).startswith("/World/CmsPlacements/"):
+            if not _ensure_cms_placements_root(stage=stage, session_layer=session_layer):
+                return
+
+        parent_spec = Sdf.CreatePrimInLayer(session_layer, path)
         if parent_spec is None:
             print(
                 f"[interactions] {purpose_label}: cannot create primSpec on session layer for {prim_path}"
