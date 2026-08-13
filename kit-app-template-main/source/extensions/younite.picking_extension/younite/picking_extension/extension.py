@@ -216,6 +216,7 @@ class PickingExtension(omni.ext.IExt):
                             "primPath",
                             "prim_path",
                             "path",
+                            "collision",
                             "colliderPrimPath",
                             "bodyPrimPath",
                             "rigidBodyPrimPath",
