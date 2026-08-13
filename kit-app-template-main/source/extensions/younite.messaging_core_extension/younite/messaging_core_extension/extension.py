@@ -125,9 +125,6 @@ class MessagingCoreExtension(omni.ext.IExt):
             "poiSpawnPositionResult",
             "sceneGroundSnapResult",
             "crsToUsdResult",
-            # Dev-only media CMS (web admin panel)
-            "devMediaRegistryResponse",
-            "devLocaleJsonWriteResult",
             # Live GTFS-RT transit overlay (dev kit)
             "transitLiveOverlayStatus",
             # Gate AI external wayfinding debug (dev kit)

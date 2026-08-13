@@ -20,7 +20,7 @@ Parent: `spatial-audio.mdc` (FOA overlay). Shared with 360° video (`enter_xform
 
 ## Do not
 - Use outdoor geo snap for indoor markers.
-- Read composed `ComputeLocalToWorldTransform` (iconGroup spin corrupts yaw).
+- Read composed `ComputeLocalToWorldTransform` (session icon-spin corrupts yaw).
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -30,7 +30,7 @@ The moment the overlay enters its `player` phase (either after onboarding "Start
 
 This means:
 
-- The ambisonic recording's "front" lines up with the world direction the marker points in (authoring convention: rotate `spatial_sound_NN` so its local **−Z** points where the recording's front-of-mic was). The listener's reference yaw 0 corresponds to that same direction.
+- The ambisonic recording's "front" lines up with the world direction the marker points in (authoring convention: CMS `placement.rotation` / session `/World/CmsPlacements/<id>` local **−Z** points where the recording's front-of-mic was). The listener's reference yaw 0 corresponds to that same direction.
 - Drag-to-look inside the overlay updates both Omnitone (`setRotation`) and Kit (`touchLookDelta`). On close, `playerExitXformView` restores the saved pose — drag during the session does not persist after exit.
 - On close, the round-trip is invisible — the player avatar lands back at the original location with the original camera direction.
 
@@ -72,11 +72,11 @@ SpatialSoundOverlay unmount cleanup
 
 **Why teleport instead of switching to a per-Xform camera?** An earlier iteration baked dedicated `UsdGeom.Camera` prims under `/World/_xform_view_cameras/` and switched the viewport between them via `switch_to_fixed_camera`. That looked elegant but every renderer/input system in Kit is wired to the active camera prim, so the swap caused a long tail of side-effects: black sky on the temp camera (atmospheric scattering didn't compose against it), broken drag-to-look (touch-look was bound to the player camera), spurious `fixedCameraStatus` events, and a visible flicker as Hydra rebound the camera transform. Teleport keeps the player camera bound throughout — sky, drag-look, FOV, fog, post-processing all keep working unmodified — and just moves it where the recording was made. Same flow as `teleport_to_spawn_point` and bird-eye → first-person directions.
 
-**Why read `read_authored_world_transform` instead of `ComputeLocalToWorldTransform`?** The `interactions_extension` icon-spin loop continually overwrites `xformOp:rotateXYZ` for iconGroup markers (headphones, goggles, ...) into the **session** layer so the visible model spins. Reading the composed transform would inherit whatever spin sample happened to be live the frame the click arrived, so the player would land at a slightly different yaw on every open. The helper walks `GetPropertyStack()` and picks the strongest non-session opinion — so the user always lands at the *authored* yaw, not whichever rotation the spin happened to be at.
+**Why read `read_authored_world_transform` instead of `ComputeLocalToWorldTransform`?** The interactions extension **icon-spin loop** continually overwrites `xformOp:rotateXYZ` on CMS placement icons (headphones, VR goggles, videobook avatar) into the **session** layer so the visible model spins. Reading the composed transform would inherit whatever spin sample happened to be live the frame the click arrived, so the player would land at a slightly different yaw on every open. The helper walks `GetPropertyStack()` and picks the strongest non-session opinion — so the user always lands at the *authored* yaw, not whichever rotation the spin happened to be at.
 
 **Forward = local −Z** is the same convention `marker_service._show_direction_line` uses to draw the dev arrow over a marker — whatever direction an author sees the arrow point in the USD-edit visualizer is exactly where the player will face after the teleport.
 
-If the spatial sound's "front" feels rotated 180° (or another fixed offset) relative to the world after authoring, fix the **Xform** rotation in `spatial_sound_locations_layer.usda` rather than adding offsets in code — the convention is intentionally that what you see in the USD-edit direction arrow is what the player will face. (For batch-fixing many existing markers, the USD-edit Markers tab nudges 90° at a time.)
+If the spatial sound's "front" feels rotated 180° (or another fixed offset) relative to the world after authoring, fix **`placement.rotation`** in the CMS event row (or nudge the session `/World/CmsPlacements/<id>` Xform via USD Edit **Copy transform JSON** on a reference prim) rather than adding offsets in code — the convention is intentionally that what you see in the USD-edit direction arrow is what the player will face when using that rotation.
 
 ### Walkable height snap (enter pose)
 
@@ -87,7 +87,7 @@ Marker Xforms are often authored at icon / mic height above the floor the user w
 - Lowers the player only when walkable floor is **40–150 cm** below the anchor; otherwise keeps authored Y.
 - **No** 85 cm geo lift (`snap_geo_scene_position_to_ground` is for outdoor geo / bird-eye pins only — do not use it here; it raycasts from the sky, biases toward spawn height, and can drop indoor markers to the wrong floor).
 
-Tuning constants live at the top of `geo_teleport_transform.py` (`_XFORM_VIEW_SNAP_*`). The same snap runs for **360° video** (`enter_xform_view` is shared). If a marker is still wrong after snap, fix the anchor in `spatial_sound_locations_layer.usda` or widen/narrow the snap band — do not switch back to geo snap.
+Tuning constants live at the top of `geo_teleport_transform.py` (`_XFORM_VIEW_SNAP_*`). The same snap runs for **360° video** (`enter_xform_view` is shared). If a marker is still wrong after snap, adjust CMS placement height/rotation or widen/narrow the snap band — do not switch back to geo snap.
 
 ### Gating the overlay on `xformViewCameraReady`
 

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppUI, useControl, useStream, useSpatialSound, useVideo360 } from '../../contexts';
 import { unlockSharedAudioContext } from '../../audio/sharedAudioContext';
-import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
+import { resolveInteractionConfigString, resolveMediaUrl, resolveCmsMediaUrl } from '../../utils/cmsLocalizedString';
 import { resolvePoiLocalizedTitle } from '../../utils/poiLocalizedTitle';
 import './IconBubbleOverlay.css';
 import type { NearestIconInfo } from '../../hooks/useControlHandlers';
@@ -31,7 +31,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     const resolveConfigLine = (value: unknown) =>
         resolveInteractionConfigString(value, i18n.language, t);
 
-    /** Videobook proximity bubble: shared CTA line + per-entry title from Kit/i18n. */
+    /** Videobook proximity bubble: shared CTA line + per-entry title from CMS. */
     const isVideobookBubble = cfg.mediaType === 'videobook';
     const isSpatialSoundBubble = cfg.mediaType === 'spatialSound';
     const isVr360Bubble = cfg.mediaType === 'video360';
@@ -47,10 +47,12 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     const vrBubbleAriaLabel =
         isVr360Bubble && vrLine2 ? `${vrBubbleLine1} ${vrLine2}` : undefined;
 
-    const videobookBubbleLine1 = t('videobook.bubbleLine1', 'Watch Video Book:');
-    const videobookTitle = resolveConfigLine(cfg.title);
+    const videobookBubbleLine1 = t('interactions.icon_ipad.bubbleLine1');
+    const videobookLine2 = resolveConfigLine(cfg.title);
     const videobookBubbleAriaLabel =
-        isVideobookBubble && cfg.title ? `${videobookBubbleLine1} ${videobookTitle}` : undefined;
+        isVideobookBubble && videobookLine2
+            ? `${videobookBubbleLine1} ${videobookLine2}`
+            : undefined;
 
     /** POI coin proximity pill: localized title from metadata, else Kit label. */
     const coinTitle = useMemo(() => {
@@ -76,7 +78,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     const figmaCoinPillType = restroomCoinType ?? generalCoinPillType;
 
     const richMediaLabel = isVideobookBubble
-        ? `${videobookBubbleLine1} ${videobookTitle}`.trim()
+        ? `${videobookBubbleLine1} ${videobookLine2}`.trim()
         : isSpatialSoundBubble
             ? `${spatialBubbleLine1} ${spatialLine2}`.trim()
             : isVr360Bubble
@@ -122,9 +124,9 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
                 id: String(cfg.iconId || ''),
                 iconId: String(cfg.iconId || ''),
                 title: resolveConfigLine(cfg.title),
-                soundUrl: String(cfg.soundUrl || ''),
+                soundUrl: resolveCmsMediaUrl(cfg.soundUrl),
                 soundTitle: resolveConfigLine(cfg.soundTitle),
-                captionsUrl: cfg.captionsUrl ? String(cfg.captionsUrl) : undefined,
+                captionsUrl: resolveMediaUrl(cfg.captionsUrl, i18n.language) || undefined,
                 primPath: cfg.primPath || undefined,
             });
             return;
@@ -135,9 +137,9 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
                 id: String(cfg.iconId || ''),
                 iconId: String(cfg.iconId || ''),
                 title: resolveConfigLine(cfg.title),
-                videoUrl: String(cfg.videoUrl || ''),
+                videoUrl: resolveCmsMediaUrl(cfg.videoUrl),
                 videoTitle: resolveConfigLine(cfg.videoTitle),
-                captionsUrl: cfg.captionsUrl ? String(cfg.captionsUrl) : undefined,
+                captionsUrl: resolveMediaUrl(cfg.captionsUrl, i18n.language) || undefined,
                 primPath: cfg.primPath || undefined,
             });
             return;
@@ -149,8 +151,8 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
             id: String(cfg.iconId || ''),
             iconId: String(cfg.iconId || ''),
             title: resolveConfigLine(cfg.title),
-            videoUrl: String(cfg.videoUrl || ''),
-            captionsUrl: cfg.captionsUrl ? String(cfg.captionsUrl) : undefined,
+            videoUrl: resolveCmsMediaUrl(cfg.videoUrl),
+            captionsUrl: resolveMediaUrl(cfg.captionsUrl, i18n.language) || undefined,
             chapters: chapters.map((ch: { id?: string; label?: unknown; timestampSeconds?: number }) => ({
                 id: String(ch.id || ''),
                 label: resolveConfigLine(ch.label),

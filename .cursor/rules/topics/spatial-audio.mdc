@@ -1,5 +1,5 @@
 ---
-description: Spatial audio overlay — Omnitone FOA player, rotation, onboarding. Pose: spatial-audio-overlay-pose.mdc. Captions: spatial-audio-overlay-captions.mdc. iconGroup: spatial-audio-icongroup.mdc. Ambient: spatial-audio-ambient-emitters.mdc.
+description: Spatial audio overlay — Omnitone FOA, CMS spatialSound rows. Pose: spatial-audio-overlay-pose.mdc. Captions: spatial-audio-overlay-captions.mdc. Ambient: spatial-audio-ambient-emitters.mdc.
 alwaysApply: false
 status: stable
 ---
@@ -15,16 +15,16 @@ Two related systems. Overlay + LOS beds run in the browser against a single shar
 Everything is free and runs locally in Web Audio. Kit does **not** stream audio over WebRTC — keeping overlay + LOS-bed audio browser-side gives us <10 ms latency, full HRTF, and no GPU cost.
 
 ## Invariants
-- Overlay enter/exit pose: `spatial-audio-overlay-pose.mdc`. Captions: `spatial-audio-overlay-captions.mdc`. iconGroup: `spatial-audio-icongroup.mdc`. Ambient catalog (Kit only, no web engine): `spatial-audio-ambient-emitters.mdc`.
+- Overlay enter/exit pose: `spatial-audio-overlay-pose.mdc`. Captions: `spatial-audio-overlay-captions.mdc`. Ambient catalog (Kit only, no web engine): `spatial-audio-ambient-emitters.mdc`. Former `icon_spatial_sound` fan-out: `spatial-audio-icongroup.mdc` (removed).
 - Kit does **not** stream audio over WebRTC. Overlay + LOS beds share one browser `AudioContext` (`getSharedAudioContext` / `unlockSharedAudioContext` on first gesture).
-- New ambisonic spots: `NN_` wav in `nucleus/sounds/spatial/` + `spatial_sound_NN` in `spatial_sound_locations_layer.usda` + i18n — `icon_spatial_sound` iconGroup auto-discovers (no `engine.json` edit).
+- New ambisonic spots: CMS `kind: spatialSound` row + signed `media.mediaUrl` (select event in Quick settings). No USD anchor sublayer, no `engine.json` iconGroup.
 - Ambient emitters stay dormant until `sound_emitters.json` has entries whose `id` matches an Xform leaf name; `playerPose` is gated on a non-empty list.
 
 ## Key files
 - `web-viewer-sample-main/src/features/streaming/audio/sharedAudioContext.ts` — single AudioContext + unlock
 - `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/SpatialSoundOverlay.tsx` — overlay UI + drag/orientation
 - `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/useAmbisonicPlayer.ts` — Omnitone FOA + VTT
-- `kit-app-template-main/source/data/scenes/sublayers/spatial_sound_locations_layer.usda` — trigger Xforms
+- CMS `spatialSound` rows → session `/World/CmsPlacements/<id>` (`cms-content-pipeline.mdc`)
 - `kit-app-template-main/source/data/sound_emitters.json` — ambient emitter catalog
 - `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../camera_service.py` — `enter_xform_view` / `exit_xform_view`
 
@@ -38,7 +38,7 @@ Everything is free and runs locally in Web Audio. Kit does **not** stream audio 
 
 ## Do not
 - Use `snap_geo_scene_position_to_ground` for xform-view (outdoor geo only; wrong floor indoors).
-- Author `spatial_sound_NN` in `usd_edits.usda` — canonical home is `spatial_sound_locations_layer.usda`.
+- Author rich-media anchors in USD sublayers — placements come from the CMS event (`cms-content-pipeline.mdc`).
 - Flatten `buildRotationMatrix3` row-major (Omnitone expects column-major world-to-listener).
 - Switch viewport to a per-Xform camera; teleport keeps the player camera bound.
 
@@ -46,7 +46,7 @@ Everything is free and runs locally in Web Audio. Kit does **not** stream audio 
 
 ## Shared AudioContext
 
-One instance for the whole app lives in `web-viewer-sample-main/src/features/streaming/audio/sharedAudioContext.ts`. Both the overlay and the ambient engine call `getSharedAudioContext()` so we drive a single hardware output and can cross-duck between sources.
+One instance for the whole app lives in `web-viewer-sample-main/src/features/streaming/audio/sharedAudioContext.ts`. The overlay and LOS beds (`useEnvironmentalSoundEngine`) call `getSharedAudioContext()` so we drive a single hardware output and can cross-duck between sources.
 
 Browsers start the context in `suspended` state; `unlockSharedAudioContext()` must be called inside a user gesture. `useEnvironmentalSoundEngine` attaches pointer / key / touch listeners to `window` and unlocks on the first gesture in the session.
 
@@ -133,36 +133,36 @@ If an axis feels inverted after swapping in a different AmbiX file, flip the `dx
 
 ## Overlay enter/exit pose
 
-Teleport to authored Xform, walkable snap, `xformViewCameraReady` — **`spatial-audio-overlay-pose.mdc`**.
+Teleport to authored CMS Xform, walkable snap, `xformViewCameraReady` — **`spatial-audio-overlay-pose.mdc`**.
 
 ### Authoring checklist for a new ambisonic experience
 
-Spatial sound triggers use the **iconGroup template pattern** — one entry in `interactions/engine.json` fans out across every matching Xform, with the wav file resolved by leading number prefix in the prim name. To add a new spot:
+Rich media rows are **CMS-owned**. Kit loads them when the user selects an event in Quick settings (`cmsEventSelect` → `GET /events/{id}` → `cms_normalize.py` → session `/World/CmsPlacements/<rowId>` + icon payload attach).
 
-1. Drop the `.wav` (4 channels, 48 kHz recommended) into `kit-app-template-main/source/data/nucleus/sounds/spatial/`. The filename **must** start with `NN_` where `NN` is a unique numeric prefix (e.g. `04_press_room.wav`). The folder is pulled from Nucleus by the existing `Sounds (CU)` sync rule (recursive, `/Projects/CU/Sounds/` → `nucleus/sounds/`); new files appear locally on the next `pullnucleus.bat` run.
-2. Add an empty `Xform` named `spatial_sound_NN` to `kit-app-template-main/source/data/scenes/sublayers/spatial_sound_locations_layer.usda` at the world position where the experience should trigger. The trailing number must match the wav prefix exactly (leading zeros preserved). This sublayer is the canonical home for spatial-sound trigger Xforms — do **not** leave them in `usd_edits.usda` (that's the dev edit-extension scratch layer).
-3. Add a per-location i18n block to all four locale files (`en.json`, `sv.json`, `fr.json`, `es.json`) under `interactions.icon_spatial_sound_NN` with `greeting`, `title`, `subtitle`, `soundTitle` strings. **`soundTitle` is the one displayed in the overlay header and inside the bubble's "Listen to spatial sound: …" label** (`title` is used as fallback). `greeting` and `subtitle` are kept on the synthesised entry for future variants but are not currently rendered for spatial-sound bubbles.
-4. **Optional** — drop a `NN_<name>.vtt` next to the wav (same `NN` prefix) to enable closed captions. See `spatial-audio-overlay-captions.mdc`.
-5. Done — no `interactions/engine.json` edit needed. The single `icon_spatial_sound` template entry there auto-discovers the new Xform, attaches the headphones model + Collider via session-layer override, and synthesises the pointer/click pair on next stage load.
+1. Upload the ambisonic `.wav` (4 channels, 48 kHz recommended) to CMS storage (`media.mediaUrl` on the row). Kit resolves signed URLs from the API at runtime.
+2. Add a CMS row: `kind: spatialSound`, `enabled: true`, `placement.position` / `placement.rotation` (flat API shape — see `backup_data/horse_show_data.json` and `cms-content-pipeline.mdc`).
+3. Put localized titles in `media.title` (API) — they become bubble/overlay strings at runtime; legacy `interactions.icon_spatial_sound_NN.*` locale keys are no longer required for CMS rows.
+4. **Optional** — `media.captionUrl` per locale (WebVTT). See `spatial-audio-overlay-captions.mdc`.
+5. Select the event in CU Quick settings — pills and overlay appear without repo USD anchor sublayers.
 
-The wav (and the optional `.vtt`) are resolved via the Vite `@nucleus-sounds` glob on the frontend — no extra config there either.
+To derive `placement` numbers from the stadium: place a temporary Xform in Composer or USD Edit, use **Copy transform JSON**, paste into CMS.
 
 ### i18n strings — fixed vs. per-location
 
 | Scope | Path | Notes |
 |---|---|---|
 | Fixed (overlay chrome) | `spatialSound.label`, `spatialSound.onboarding.{title,description,descriptionDesktop,startButton}` | Same text for every spatial-sound experience |
-| Fixed (bubble label) | `spatialSound.listenButton` | Templated string `"Listen to spatial sound: {{title}}"`. Rendered by `IconBubbleOverlay` only when `cfg.mediaType === 'spatialSound'`; the templated `{{title}}` is filled with `t(cfg.soundTitle) \|\| t(cfg.title)`. Other bubble types continue to use their `cfg.greeting`. |
-| Per-location | `interactions.icon_spatial_sound_NN.{greeting,title,subtitle,soundTitle}` | Synthesised by the iconGroup expander; `soundTitle` is the canonical display string |
+| Fixed (bubble label) | `spatialSound.listenButton` | Templated string `"Listen to spatial sound: {{title}}"`. Rendered by `IconBubbleOverlay` when `cfg.mediaType === 'spatialSound'`; `{{title}}` from CMS-resolved `soundTitle` / `title` on the interaction point. |
+| Per-location (CMS) | Inline locale maps on the CMS row (`media.title` → `presentation.strings`) | Kit adapter maps API title into interaction point strings; web resolves via `resolveInteractionConfigString`. |
 
-Keep all four locales in sync when editing — every key referenced by the synthesised entries must resolve in `en/sv/fr/es.json`.
-
-**Rendering rule (overlay header):** `SpatialSoundOverlay` displays `t(entry.soundTitle) || t(entry.title)`. Both fields arrive at the overlay as i18n keys (e.g. `interactions.icon_spatial_sound_02.soundTitle`), not as literal text — the overlay is responsible for translating them. Don't pre-resolve them in the bubble or elsewhere.
+**Rendering rule (overlay header):** `SpatialSoundOverlay` displays `t(entry.soundTitle) || t(entry.title)`. CMS rows pass localized strings from the event payload; the overlay translates when the value looks like an i18n key.
 
 
-## Captions and iconGroup
+## Captions and CMS merge
 
-Optional WebVTT: **`spatial-audio-overlay-captions.mdc`**. `icon_spatial_sound` fan-out: **`spatial-audio-icongroup.mdc`**.
+Optional WebVTT (`media.captionUrl`): **`spatial-audio-overlay-captions.mdc`**. Former `icon_spatial_sound` fan-out is **removed** — **`spatial-audio-icongroup.mdc`**. CMS rows → interaction points: **`cms-content-pipeline.mdc`**.
+
+Playback URLs are signed http(s) from the CMS API (`soundUrl` / `captionsUrl`). Zone beds and `sound_emitters.json` still use `@nucleus-sounds` — separate from CMS rich media. Session icons attach via `session_icon_authoring.py` on `/World/CmsPlacements/<id>`.
 
 ### Performance
 
@@ -173,13 +173,13 @@ Omnitone FOA decoding uses two small HRIR buffers (baked into the library, ~50 K
 
 ## Ambient emitter pool
 
-Dormant `PannerNode` voices from `sound_emitters.json` — **`spatial-audio-ambient-emitters.mdc`**. Overlay ducking still uses the shared AudioContext above.
+Dormant Kit catalog from `sound_emitters.json` — **`spatial-audio-ambient-emitters.mdc`**. There is **no** web `PannerNode` engine (`ambientSoundEngine.ts` was removed). Overlay ducking still uses the shared AudioContext above.
 
 ## Extending
 
 ### New ambisonic assets
 
-No code changes — just drop the `.wav` in `source/data/nucleus/sounds/` (filename prefixed `NN_`), add the matching `spatial_sound_NN` Xform to `spatial_sound_locations_layer.usda`, and add the `interactions.icon_spatial_sound_NN` block to all four locales. The iconGroup template auto-discovers it on the next stage load. Drop a `NN_<name>.vtt` next to the wav (same `NN`) for optional captions.
+Add a CMS `spatialSound` row to the event and upload media to CMS storage. See `cms-content-pipeline.mdc` and `backup_data/horse_show_data.json`.
 
 ### Adjust ambisonic rotation axes
 
@@ -199,13 +199,15 @@ Flip the `dx` sign in `SpatialSoundOverlay.applyLookDragDelta` (and the matching
 | `web-viewer-sample-main/src/features/streaming/hooks/useEnvironmentalSoundEngine.ts` | Environmental LOS bed lifecycle, gesture unlock, overlay ducking (see `environmental-sounds.mdc`) |
 | `web-viewer-sample-main/src/features/streaming/hooks/eventHandlers/worldStateHandlers.ts` | `playerPose` → last-known pose store; `worldStateSync` snapshot |
 | `web-viewer-sample-main/src/types/omnitone.d.ts` | Ambient type declarations for the untyped `omnitone` package |
+| `kit-app-template-main/source/data/backup_data/horse_show_data.json` | CMS authoring template (spatial / 360 / videobook rows; not loaded by Kit) |
+| `kit-app-template-main/source/extensions/younite.interactions_extension/.../cms_api/` | Event fetch, signed URLs, runtime in-memory manifest |
 | `kit-app-template-main/source/data/sound_emitters.json` | Authoring source of truth — defines which emitters exist and how they sound |
 | `kit-app-template-main/source/extensions/younite.sound_emitter_extension/**` | Loads JSON, resolves world position from matching Xforms, dispatches `soundEmittersStatus` |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../world_state_sync_service.py` | Folds `soundEmitters` into the `worldStateSync` snapshot |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_player_core_extension/.../player_location_service.py` | Throttled `playerPose` dispatch, gated on emitter count |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/kit_services/camera_service.py` | `enter_xform_view()` / `exit_xform_view()` + pose capture/restore; calls `snap_xform_view_position_to_walkable` before teleport; dispatches `xformViewCameraReady` ack (shared with 360° video). |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/geo_teleport_transform.py` | `snap_xform_view_position_to_walkable()` — marker-centered walkable Y for xform-view teleports; `snap_geo_scene_position_to_ground()` is the separate outdoor-geo path — do not confuse them. |
-| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/usd_xform_helpers.py` | `read_authored_world_transform()` — returns `(translate_world, yaw_deg)` from the strongest **non-session** opinions in the property stack, so the iconGroup spin loop's session-layer rotation overrides don't corrupt the teleport target yaw. |
+| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/usd_xform_helpers.py` | `read_authored_world_transform()` — returns `(translate_world, yaw_deg)` from the strongest **non-session** opinions in the property stack, so the session icon-spin loop's rotation overrides don't corrupt the teleport target yaw. |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/feature_commands_service/service.py` | `_on_player_enter_xform_view` / `_on_player_exit_xform_view` — IncomingMessageBridge → CameraService wiring. |
 | `web-viewer-sample-main/src/features/streaming/overlays/xformViewCameraChannel.ts` | Pub/sub channel for the Kit→web `xformViewCameraReady` ack; subscribed by both contexts and by `SpatialSoundOverlay.handleStartExperience` to gate the overlay mount on the teleport landing. |
 | `kit-app-template-main/source/extensions/younite.messaging_core_extension/.../extension.py` | Registers `soundEmittersStatus` + `playerPose` + `xformViewCameraReady` outbound |
@@ -213,18 +215,18 @@ Flip the `dx` sign in `SpatialSoundOverlay.applyLookDragDelta` (and the matching
 
 Overlay is live in production; ambient emitters are Kit-side only:
 
-- **Spatial Sound Overlay** — `interactions_extension` reads the shared `interactions/engine.json` (which contains the `icon_spatial_sound` iconGroup template), attaches headphones + Colliders to every `spatial_sound_*` Xform from `spatial_sound_locations_layer.usda` (a sublayer of `main_scene.usda`), and dispatches `spatial_sound.open` on click. Launching `startstream_prod.bat` gives a fully working ambisonic overlay with captions.
+- **Spatial Sound Overlay** — CMS event rows merge into `interactionPoints`; session `/World/CmsPlacements/<id>` Xforms get headphones + Collider; `spatialSound.open` on click. Requires a selected CMS event with `spatialSound` rows.
 - **Ambient emitters** — `sound_emitter_extension` is active but dormant: `sound_emitters.json` starts empty, so no `playerPose` dispatch fires. Adding the first JSON entry plus its matching Xform publishes `soundEmittersStatus` on the next scene load. There is **no** web `PannerNode` consumer (`ambientSoundEngine.ts` was removed).
 
 ---
 
 ## Related topics
 
-- **360° video** (sibling overlay; same iconGroup template, same per-session onboarding pattern, same caption pipeline — different render path) → `360-video.mdc`
-- **React Contexts** (where `SpatialSoundProvider` sits in the provider hierarchy, when to create dedicated narrow contexts) → `react-contexts.mdc`
-- **Interactions framework** (iconGroup expansion, projectable overlays, action registry) → `interactions.mdc`, `interactions-icongroup.mdc`
-- **Localization** (i18n key conventions for interactions) → `localization.mdc`
-- **USD sublayers** (where `spatial_sound_locations_layer.usda` slots in) → `sublayers.mdc`
+- **360° video** (sibling overlay; same CMS placement, onboarding, captions — different render path) → `360-video.mdc`
+- **CMS content pipeline** → `cms-content-pipeline.mdc`
+- **React Contexts** (where `SpatialSoundProvider` sits) → `react-contexts.mdc`
+- **Interactions framework** (merge loader, coins-only iconGroup, projectable overlays) → `interactions.mdc`, `interactions-icongroup.mdc`
+- **Localization** (fixed overlay chrome keys) → `localization.mdc`
 - **World state sync** (why `hasOnboarded` is **not** synced through Kit) → `world-state-sync.mdc`
 - **Ambient emitter pool** (JSON + Xform + `playerPose`) → `spatial-audio-ambient-emitters.mdc`
-- Overlay pose / captions / iconGroup: `spatial-audio-overlay-pose.mdc`, `spatial-audio-overlay-captions.mdc`, `spatial-audio-icongroup.mdc`
+- Overlay pose / captions / removed iconGroup: `spatial-audio-overlay-pose.mdc`, `spatial-audio-overlay-captions.mdc`, `spatial-audio-icongroup.mdc`

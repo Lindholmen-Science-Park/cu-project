@@ -1,12 +1,12 @@
 ---
-description: [roadmap] CMS phases 3–6 — migration map, open decisions. Not current behavior.
+description: [roadmap] CMS remaining work — coins, enabled policy. Current rich media: cms-content-pipeline.mdc.
 status: roadmap
 alwaysApply: false
 ---
 
 # CMS rollout roadmap
 
-Living plan for remaining CMS work. **Current shipped behavior** is in `cms-content-pipeline.mdc`.
+Living plan for **remaining** CMS work. **Current shipped behavior** (rich media from CMS API, transform placements, no repo manifests) is in `cms-content-pipeline.mdc`.
 
 ## Invariants
 - **Roadmap — not current behavior.** Phases 3–6 are open/planned. Implement only if the user asked for this roadmap work.
@@ -25,54 +25,53 @@ Living plan for remaining CMS work. **Current shipped behavior** is in `cms-cont
 | Phase | Deliverable | Risk | Status |
 |-------|-------------|------|--------|
 | **0** | Plan doc + topic file | — | Done |
-| **1** | `engine.json` + empty `manifests/horseshow.json` + merge loader | Low | Done |
+| **1** | `engine.json` + in-memory CMS runtime manifest merge | Low | Done |
 | **2** | `kind_defaults.json` + `cms_normalize.py` | Low | Done |
 | **3** | `enabled: false` + coin skip/hide policy in merge or `coins_loader` | Medium | Open |
-| **4** | Migrate `icon_ipad` / one iconGroup kind off USD scan | Medium | Open |
-| **5** | CRS `placement` + USD Edit marker clipboard + schema | Medium | Done |
-| **6** | HTTP manifest provider + hot-reload | Later | **Partial** — startup `GET /events`, Quick settings dropdown, `GET /events/{id}` on select (log-only); merge + signed URLs + hot-reload still open |
+| **4** | Rich media off USD anchor scan + local manifest pack | Medium | **Done** — CMS API only; anchor sublayers + manifest files removed |
+| **5** | CRS `placement` + USD Edit marker clipboard | Medium | Done |
+| **6** | HTTP CMS API + event selection + signed URLs + hot-reload | Medium | **Done** — catalog, Quick settings, `GET /events/{id}`, `runtime_manifest.py`, config reload |
 
-**Do not change in early phases:** `expansion.py` contracts, `nearest_entity_tracker` loop structure, overlay mount order.
-
----
-
-## Web changes (planned)
-
-- **`interactionPointsSync`:** unchanged if merge happens in Kit.
-- **Inline locales:** `presentation.strings` as `{ "en": "...", "sv": "..." }` — Kit passes the **full map** to the web. Web resolves via `resolveInteractionConfigString()` / `cmsLocalizedString.ts`.
-- **Language switch:** changing language re-renders overlays; walk away and back if a pill shows stale string after Kit hot-reload.
+**Do not change casually:** `expansion.py` contracts, `nearest_entity_tracker` loop structure, overlay mount order.
 
 ---
 
-## Migration map (engine.json → CMS)
+## Web (shipped for rich media)
 
-| Entry | Engine after split | CMS |
-|-------|-------------------|-----|
-| `icon_spatial_sound`, `icon_video_360` | Template or `kind_defaults` only | Per-prim placements |
-| `coin_pois` | Template + registry | Per-coin + metadata |
+- **`interactionPointsSync`:** Kit merge → web defs unchanged.
+- **Inline locales:** CMS `media.title` / chapter labels → `resolveInteractionConfigString()` / `cmsLocalizedString.ts`.
+- **Proximity pill prefixes:** `interactions.icon_headphones|icon_vr|icon_ipad.bubbleLine1` (frontend locale only).
+- **Language switch:** re-renders overlays; walk away and back if a pill shows stale string after Kit hot-reload.
+
+---
+
+## Migration map (current split)
+
+| Entry | Engine | CMS event `data[]` |
+|-------|--------|---------------------|
+| Spatial sound, 360°, videobook | `kind_defaults.json` only | Placement + media + inline strings |
+| `coin_pois` | Template + registry + USD `coin_*` | Per-coin + metadata (future) |
 | `avatar_saga` | Avatar asset, voice | Greeting, quick actions |
 | `avatar_oliv` | Avatar asset, `avatarPayloadMount`, `chatEnabled` | Greeting only |
-| `icon_ipad` | Defaults | Chapters, video URL, titles |
-| Map markers | spawnPoint, variant, icon | title strings |
+| Map markers | spawnPoint, variant, icon | title strings (future) |
 | `iBox_*`, `trigger_volume`, … | engine only | — |
 
 ---
 
-## Open decisions (resolve before / during Phase 3)
+## Open decisions (Phase 3+)
 
 1. **`in_use: false` on coins:** hide completely vs show with "unavailable" banner?
-2. **Hybrid USD + CMS:** CMS id overrides scan, or manifest is exclusive list?
-3. **Transform mode:** session Xform path vs `coordinates`-only for v1?
-4. **API auth / cache / offline** when moving off JSON files?
-5. **Production Kit:** CMS fetch in base profile or dev-first?
+2. **Coin CMS migration:** when/how POI coins move off `coin_*` USD scan?
+3. **API auth / cache / offline** for production streaming profile?
+4. **Coin CMS migration:** when/how POI coins move off `coin_*` USD scan (`coins_loader.build_coin_cms_entry` already supports anchor rows)?
 
 ---
 
-## Verification checklist (per remaining phase)
+## Verification checklist (remaining)
 
-- [ ] `enabled: false` removes coin/pill after manifest reload
-- [ ] Language switch resolves CMS inline strings
-- [ ] `interactionPointsSync` count stable when migrating entries off engine
+- [ ] `enabled: false` removes coin/pill after CMS reload (when coin CMS lands)
+- [ ] Language switch resolves CMS inline strings on all rich-media overlays
+- [ ] `interactionPointsSync` count stable when migrating coin entries off engine
 
 ---
 
@@ -82,7 +81,8 @@ Living plan for remaining CMS work. **Current shipped behavior** is in `cms-cont
 |------|--------|
 | 2026-05-27 | Initial plan; phases 1–2 shipped |
 | 2026-06-17 | Split from pipeline doc; phases 0–2, 5 marked done |
-| 2026-08-12 | Phase 6 partial: `cms_api` module, env `CMS_API_BASE_URL`, dynamic Quick settings event dropdown |
+| 2026-08-12 | Phase 6: `cms_api` module, env `CMS_API_BASE_URL`, Quick settings event dropdown |
+| 2026-08-13 | Rich-media legacy Kit paths removed (`legacy_media.py`, anchor/inheritEngineMedia normalize, non-coin iconGroup branch) |
 
 ---
 

@@ -73,16 +73,22 @@ Example keys for the NPC `avatar_saga`:
 Example keys for the NPC `avatar_oliv` (greeting-only; no quick actions until chat is enabled):
 - `interactions.avatar_oliv.greeting` — proximity bubble + TTS (not a chat opener while `chatEnabled: false`)
 
-Example keys for icon `icon_ipad` (videobook):
-- `videobook.bubbleLine1` — shared proximity-bubble CTA (frontend only; not in `engine.json`)
-- `videobook.chapterMenuHint` — shared chapter-menu hint under the title (frontend only)
-- `interactions.icon_ipad.title` — videobook title
-- `interactions.icon_ipad.chapter_queues` — chapter label
+Example keys for rich-media proximity pills (frontend only — **not** per CMS row):
+
+| Kind | Locale key |
+|------|------------|
+| Spatial sound | `interactions.icon_headphones.bubbleLine1` |
+| 360° video | `interactions.icon_vr.bubbleLine1` |
+| Videobook | `interactions.icon_ipad.bubbleLine1` |
+
+CMS row titles and videobook chapter labels are **inline locale maps** on the API payload — resolved by `resolveInteractionConfigString()`, not `interactions.icon_*` keys.
+
+Shared videobook player UI (not CMS): `videobook.chapterMenuHint`, `videobook.chaptersLabel`, `videobook.videoSettings.*`, etc.
 
 Frontend resolution:
-- `NpcBubbleOverlay.tsx` — `t(cfg.greeting)`
-- `IconBubbleOverlay.tsx` — `videobook.bubbleLine1` + per-entry `title` for videobook; `cfg.greeting` only for generic single-line icons
-- `VideoBookOverlay.tsx` — `t(entry.title)`, `videobook.chapterMenuHint`, `t(ch.label)` via a `localizedEntry` memo
+- `NpcBubbleOverlay.tsx` — `t(cfg.greeting)` or CMS-resolved strings
+- `IconBubbleOverlay.tsx` — bubble line 1 from table above + line 2 from `resolveInteractionConfigString(cfg.title | soundTitle | videoTitle)`
+- `VideoBookOverlay.tsx` — `resolveInteractionConfigString(entry.title)`, chapter labels via `resolveInteractionConfigString(ch.label)`
 - `ChatContext.tsx` — `t('interactions.avatar_saga.greeting')` for the welcome chat config
 
 The `videobook` section in locale files holds UI labels for the videobook player (`videobook.autoplay`, `videobook.settings`).

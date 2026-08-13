@@ -37,6 +37,10 @@ export function collectSettingsBundle(options: CollectSettingsBundleOptions): Se
         bundle.mediaCaptionsOn = ui.mediaCaptionsOn;
         bundle.videobookAutoplayEnabled = ui.videobookAutoplayEnabled;
         bundle.onboardingCompleted = ui.onboardingCompleted;
+        if (options.selectedCmsEventId !== undefined) {
+            const raw = options.selectedCmsEventId;
+            bundle.selectedCmsEventId = raw == null || raw === '' ? null : String(raw).trim();
+        }
         bundle.world = options.world;
     }
     if (options.includeBookmarks) {

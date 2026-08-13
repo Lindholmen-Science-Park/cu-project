@@ -6,7 +6,6 @@ spawn Xforms (see :mod:`.session_authoring`).
 from __future__ import annotations
 
 import os
-import re
 from typing import Any, List, Optional, Set
 
 from .... import usd_helpers
@@ -15,14 +14,8 @@ from . import expansion as exp
 from . import session_authoring as sess
 from .tutorial_spawn_config import parse_nav_tour_cfg
 from . import cms_normalize
-from . import legacy_media
 from . import merge as config_merge
-from .constants import (
-    ENV_FALLBACKS,
-    _CAPTION_EXTS,
-    _MEDIA_EXTS,
-)
-from .paths import find_data_dir, resolve_engine_config_path, resolve_manifest_path
+from .paths import find_data_dir, resolve_engine_config_path
 from .types import LoadedConfig, SpatialTriggerSpec
 
 
@@ -30,37 +23,35 @@ class ConfigLoader:
     """Stateful loader that tracks file mtime + scene changes."""
 
     SETTINGS_KEY = "/exts/younite.interactions_extension/data_file"
-    MANIFEST_SETTINGS_KEY = "/exts/younite.interactions_extension/content_manifest"
-    _ENV_FALLBACKS = ENV_FALLBACKS
 
     def __init__(self, settings=None):
         self._settings = settings
 
         self._cfg_mtime: int = 0
-        self._manifest_mtime: int = 0
         self._cfg_last_check_ms: int = 0
         self._cfg_warned_missing: bool = False
         self._raw_cfg: Optional[dict] = None
         self._last_scene_key: str = ""
         self._last_applied_theme: str = ""
-        self._last_manifest_path: str = ""
-        self._cms_claimed_anchors: Set[str] = set()
+        self._cms_manifest_revision: int = -1
+        self._parse_in_progress: bool = False
 
     def reset(self) -> None:
         """Clear caches so the next :meth:`maybe_reload` definitely reloads."""
         self._cfg_mtime = 0
-        self._manifest_mtime = 0
         self._cfg_last_check_ms = 0
         self._last_scene_key = ""
-        self._last_manifest_path = ""
+        self._parse_in_progress = False
+        try:
+            from .cms_api.runtime_manifest import get_manifest_revision
+
+            self._cms_manifest_revision = int(get_manifest_revision())
+        except Exception:
+            self._cms_manifest_revision = -1
 
     def get_config_path(self) -> str:
         """Resolve the engine config file path (``interactions/engine.json``)."""
         return resolve_engine_config_path(self._settings)
-
-    def get_manifest_path(self, content_pack_id: str = "horseshow") -> str:
-        """Resolve the CMS manifest for the active content pack."""
-        return resolve_manifest_path(self._settings, content_pack_id)
 
     def maybe_reload(
         self,
@@ -74,14 +65,24 @@ class ConfigLoader:
         theme = str(media_content_theme or "horseshow").strip() or "horseshow"
         theme_changed = theme != str(self._last_applied_theme or "")
 
+        from .cms_api.runtime_manifest import get_active_manifest, get_manifest_revision
+
+        cms_revision = int(get_manifest_revision())
+        cms_revision_changed = int(self._cms_manifest_revision or -1) != cms_revision
+
+        if self._parse_in_progress:
+            return None
+
         if not force:
-            if not theme_changed:
-                try:
-                    if (now_ms - int(self._cfg_last_check_ms or 0)) < 1000:
-                        return None
-                except Exception:
-                    pass
-            if stage is not None and not self._stage_ready_for_interactions(stage):
+            min_interval_ms = 250 if cms_revision_changed else 1000
+            try:
+                if (now_ms - int(self._cfg_last_check_ms or 0)) < min_interval_ms:
+                    return None
+            except Exception:
+                pass
+            if not theme_changed and not cms_revision_changed:
+                return None
+            if stage is not None and not self._stage_ready_for_config_reload(stage):
                 return None
         try:
             self._cfg_last_check_ms = int(now_ms)
@@ -91,8 +92,6 @@ class ConfigLoader:
         engine_path = self.get_config_path()
         if not engine_path:
             return None
-
-        manifest_path = self.get_manifest_path(theme)
 
         candidates = self._scene_candidates_from_stage(stage)
         scene_key = "|".join(sorted(candidates))
@@ -105,18 +104,8 @@ class ConfigLoader:
                 print(f"[interactions] engine config missing/unreadable: {engine_path}")
             return None
 
-        manifest_mtime = 0
-        if manifest_path:
-            try:
-                manifest_mtime = int(os.path.getmtime(manifest_path))
-            except Exception:
-                manifest_mtime = 0
-
         same_engine = int(self._cfg_mtime or 0) == engine_mtime
-        same_manifest = (
-            int(self._manifest_mtime or 0) == manifest_mtime
-            and str(self._last_manifest_path or "") == str(manifest_path or "")
-        )
+        same_manifest = int(self._cms_manifest_revision or -1) == int(cms_revision)
         if (
             same_engine
             and same_manifest
@@ -126,33 +115,49 @@ class ConfigLoader:
         ):
             return None
 
-        self._cfg_mtime = engine_mtime
-        self._manifest_mtime = manifest_mtime
-        self._last_manifest_path = manifest_path or ""
-
         engine_raw = config_merge.load_json_file(engine_path)
-        manifest_raw = (
-            config_merge.load_json_file(manifest_path) if manifest_path else {}
-        )
+
+        manifest_raw = get_active_manifest()
+
         data_root = find_data_dir()
         cms_points = cms_normalize.normalize_manifest_placements(
             manifest_raw,
             data_root=data_root,
             content_pack_id=theme,
         )
-        self._cms_claimed_anchors = legacy_media.claimed_anchor_ids(cms_points)
         raw = config_merge.merge_interaction_config(engine_raw, cms_points)
         self._raw_cfg = raw
         if cms_points:
             try:
                 print(
-                    f"[interactions] cms: merged {len(cms_points)} placement(s) "
-                    f"from {manifest_path or '(none)'}"
+                    f"[interactions] cms: merged {len(cms_points)} placement(s)"
                 )
             except Exception:
                 pass
 
-        result = self._parse(raw, candidates, stage, theme)
+        try:
+            self._parse_in_progress = True
+            result = self._parse(raw, candidates, stage, theme)
+        except Exception as exc:
+            print(f"[interactions] config parse failed: {exc}")
+            raise
+        finally:
+            self._parse_in_progress = False
+
+        if not force and len(result.all_points) == 0:
+            engine_entries = len(raw.get("interactionPoints") or [])
+            if engine_entries > 0:
+                try:
+                    print(
+                        "[interactions] config reload deferred — 0 points resolved "
+                        "(stage not ready for engine.json)"
+                    )
+                except Exception:
+                    pass
+                return None
+
+        self._cfg_mtime = engine_mtime
+        self._cms_manifest_revision = cms_revision
         self._last_scene_key = scene_key
         self._last_applied_theme = theme
         return result
@@ -198,6 +203,12 @@ class ConfigLoader:
         except Exception:
             return False
 
+    def _stage_ready_for_config_reload(self, stage) -> bool:
+        """World anchors exist and the root scene identity is known (scene filter works)."""
+        if not self._stage_ready_for_interactions(stage):
+            return False
+        return bool(self._scene_candidates_from_stage(stage))
+
     @staticmethod
     def _scene_match(entry: dict, scene_candidates: set) -> bool:
         s = entry.get("scene", None)
@@ -228,6 +239,9 @@ class ConfigLoader:
         nav_tour_cfg = parse_nav_tour_cfg(raw)
 
         raw_points = list(raw.get("interactionPoints") or [])
+        active_cms_paths = self._active_cms_dynamic_paths(raw_points)
+        self._ensure_cms_dynamic_xforms(raw_points)
+        sess.prune_cms_placements(active_cms_paths)
         expanded_points: List[Any] = []
         for pt in raw_points:
             if not isinstance(pt, dict):
@@ -248,33 +262,10 @@ class ConfigLoader:
                     )
                     model_translate = sess.position_offset_tuple(pos_cfg_attach)
                     if pos_cfg_attach.get("_cmsDynamicPlacement"):
-                        coords = pos_cfg_attach.get("coordinates")
-                        rot = pos_cfg_attach.get("rotationEulerDeg")
-                        rot_tuple = None
-                        if isinstance(rot, (list, tuple)) and len(rot) >= 3:
-                            rot_tuple = (
-                                float(rot[0]),
-                                float(rot[1]),
-                                float(rot[2]),
-                            )
-                        if (
-                            prim_attach
-                            and isinstance(coords, (list, tuple))
-                            and len(coords) >= 3
-                            and sess.ensure_cms_placement_xform(
-                                prim_attach,
-                                (
-                                    float(coords[0]),
-                                    float(coords[1]),
-                                    float(coords[2]),
-                                ),
-                                rotation_euler_deg=rot_tuple,
-                                offset=model_translate,
-                            )
-                        ):
-                            model_translate = None
-                        else:
+                        if not self._cms_dynamic_xform_ready(pos_cfg_attach):
                             prim_attach = ""
+                        else:
+                            model_translate = None
                     if prim_attach:
                         if asset_rel:
                             sess.attach_icon_payload(
@@ -287,17 +278,11 @@ class ConfigLoader:
                             str(icon_cfg_attach.get("mediaType") or "") == "videobook"
                             and pos_cfg_attach.get("_cmsDynamicPlacement")
                         ):
-                            # CMS transform: no scene ipad anchor — attach payload here.
                             sess.attach_icon_payload(
                                 prim_attach,
                                 "interaction_icons/ipad.usd",
                                 data_root=self._data_root(),
                                 model_translate=model_translate,
-                            )
-                        elif model_translate is not None:
-                            # Anchor videobook: mesh lives on scene ``ipad`` prim (no iconAsset).
-                            sess.apply_icon_visual_offset(
-                                prim_attach, model_translate
                             )
                 expanded_points.extend(exp.expand_icon_entry(pt))
             else:
@@ -345,6 +330,14 @@ class ConfigLoader:
                 prim_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
                 if prim_path:
                     world_pos = usd_helpers.resolve_prim_position(prim_path)
+                if world_pos is None and pos_cfg.get("_cmsDynamicPlacement"):
+                    coords = pos_cfg.get("coordinates")
+                    if isinstance(coords, (list, tuple)) and len(coords) >= 3:
+                        world_pos = (
+                            float(coords[0]),
+                            float(coords[1]),
+                            float(coords[2]),
+                        )
             elif pos_type == "coordinates":
                 coords = pos_cfg.get("coordinates")
                 if isinstance(coords, (list, tuple)) and len(coords) >= 3:
@@ -467,154 +460,64 @@ class ConfigLoader:
 
         return result
 
+    def _ensure_cms_dynamic_xforms(self, raw_points: List[Any]) -> None:
+        """Author all CMS transform Xforms before any payload attach (session-layer order)."""
+        for pt in raw_points:
+            if not isinstance(pt, dict) or str(pt.get("_source") or "") != "cms":
+                continue
+            if not isinstance(pt.get("iconConfig"), dict):
+                continue
+            pos_cfg = pt.get("position") or {}
+            if not pos_cfg.get("_cmsDynamicPlacement"):
+                continue
+            self._cms_dynamic_xform_ready(pos_cfg)
+
+    @staticmethod
+    def _active_cms_dynamic_paths(raw_points: List[Any]) -> Set[str]:
+        paths: Set[str] = set()
+        for pt in raw_points:
+            if not isinstance(pt, dict) or str(pt.get("_source") or "") != "cms":
+                continue
+            pos_cfg = pt.get("position") or {}
+            if not pos_cfg.get("_cmsDynamicPlacement"):
+                continue
+            prim_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
+            if prim_path:
+                paths.add(str(prim_path))
+        return paths
+
+    @staticmethod
+    def _cms_dynamic_xform_ready(pos_cfg: dict) -> bool:
+        prim_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
+        coords = pos_cfg.get("coordinates")
+        if not prim_path or not isinstance(coords, (list, tuple)) or len(coords) < 3:
+            return False
+        rot = pos_cfg.get("rotationEulerDeg")
+        rot_tuple = None
+        if isinstance(rot, (list, tuple)) and len(rot) >= 3:
+            rot_tuple = (float(rot[0]), float(rot[1]), float(rot[2]))
+        offset = sess.position_offset_tuple(pos_cfg)
+        return sess.ensure_cms_placement_xform(
+            prim_path,
+            (float(coords[0]), float(coords[1]), float(coords[2])),
+            rotation_euler_deg=rot_tuple,
+            offset=offset,
+        )
+
     def _expand_icon_group_entry(self, pt: dict, media_content_theme: str = "horseshow") -> list:
         if not self._icon_group_matches_content_theme(pt, media_content_theme):
             return []
 
         icon_cfg = pt.get("iconConfig") or {}
-        pattern = str(pt.get("primNamePattern") or "").strip()
-        if not pattern or not isinstance(icon_cfg, dict):
-            return []
-
-        # Coin POIs use the iconGroup template but resolve their per-coin
-        # asset + metadata from a registry + the existing POI data files.
-        # See coins_loader.py for the naming convention and expansion rules.
         if str(icon_cfg.get("kind") or "").strip() == "coin":
             return coins_loader.expand_coin_group_entry(pt, data_root=self._data_root())
 
-        matches = usd_helpers.find_xforms_by_glob(pattern)
-        if not matches:
-            if usd_helpers.stage_has_world_children():
-                print(f"[interactions] iconGroup '{pt.get('id')}': no Xforms match pattern '{pattern}'")
-            return []
-
-        media_dir = self._expand_env(icon_cfg.get("soundsDir") or icon_cfg.get("videosDir") or "")
-        media_index = self._index_files_by_prefix(media_dir) if media_dir else {}
-        captions_dir = self._expand_env(icon_cfg.get("captionsDir") or "") or media_dir
-        captions_index = (
-            self._index_files_by_prefix(captions_dir, _CAPTION_EXTS)
-            if captions_dir else {}
+        entry_id = str(pt.get("id") or "").strip() or "?"
+        print(
+            f"[interactions] iconGroup '{entry_id}': unsupported template "
+            f"(engine.json uses iconGroup for coin_pois only)"
         )
-
-        media_field = "soundUrl" if icon_cfg.get("mediaType") == "spatialSound" else "videoUrl"
-        i18n_pattern = str(icon_cfg.get("i18nKeyPattern") or "interactions.{id}")
-        icon_asset = icon_cfg.get("iconAsset")
-
-        shared_icon = {
-            k: v for k, v in icon_cfg.items()
-            if k not in ("soundsDir", "videosDir", "captionsDir", "iconAsset", "i18nKeyPattern")
-        }
-
-        expanded: list = []
-        for prim_path, leaf_name in matches:
-            if leaf_name in self._cms_claimed_anchors:
-                continue
-            prefix = self._extract_number_prefix(leaf_name)
-            if prefix is None:
-                print(f"[interactions] iconGroup: cannot extract number prefix from '{leaf_name}', skipping")
-                continue
-            media_filename = media_index.get(prefix)
-            if not media_filename:
-                print(
-                    f"[interactions] iconGroup: no media file with prefix '{prefix}' in '{media_dir}' for {leaf_name}"
-                )
-                continue
-
-            if icon_asset:
-                group_pos = pt.get("position") or {}
-                sess.attach_icon_payload(
-                    prim_path,
-                    str(icon_asset),
-                    data_root=self._data_root(),
-                    model_translate=sess.position_offset_tuple(group_pos),
-                )
-
-            synth_id = f"icon_{leaf_name}"
-            i18n_base = i18n_pattern.format(id=synth_id)
-            pos_offset = (pt.get("position") or {}).get("positionOffset")
-
-            icon_payload = {
-                **shared_icon,
-                media_field: media_filename,
-                "title": f"{i18n_base}.title",
-                "soundTitle": f"{i18n_base}.soundTitle",
-                "videoTitle": f"{i18n_base}.videoTitle",
-            }
-            if icon_cfg.get("mediaType") != "videobook":
-                icon_payload["greeting"] = f"{i18n_base}.greeting"
-                icon_payload["subtitle"] = f"{i18n_base}.subtitle"
-            captions_filename = captions_index.get(prefix)
-            if captions_filename:
-                icon_payload["captionsUrl"] = captions_filename
-
-            synth_entry = {
-                "id": synth_id,
-                "interactionType": "icon",
-                "scene": pt.get("scene"),
-                "position": {
-                    "type": "xform",
-                    "primName": leaf_name,
-                    "positionOffset": pos_offset,
-                },
-                "trigger": dict(pt.get("trigger") or {}),
-                "iconConfig": icon_payload,
-            }
-            expanded.extend(exp.expand_icon_entry(synth_entry))
-
-        return expanded
+        return []
 
     def _data_root(self):
         return find_data_dir()
-
-    @classmethod
-    def _expand_env(cls, raw: str) -> str:
-        if not raw or "$" not in raw:
-            return raw
-        expanded = os.path.expandvars(raw)
-        if "$" in expanded:
-            def _resolve(match):
-                name = match.group(1) or match.group(2)
-                fallback = cls._ENV_FALLBACKS.get(name, "")
-                if fallback:
-                    print(
-                        f"[interactions] env var ${{{name}}} unset — falling back to "
-                        f"hardcoded default '{fallback}'. Add {name} to repo-root .env "
-                        f"to silence this warning."
-                    )
-                else:
-                    print(f"[interactions] env var ${{{name}}} unset and no fallback registered")
-                return fallback
-            expanded = re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)", _resolve, expanded)
-        return expanded
-
-    def _index_files_by_prefix(self, rel_dir: str, extensions: Optional[set] = None) -> dict:
-        out: dict = {}
-        root = self._data_root()
-        if not root or not rel_dir:
-            return out
-        ext_filter = extensions if extensions is not None else _MEDIA_EXTS
-        try:
-            abs_dir = (root / rel_dir).resolve()
-            if not abs_dir.is_dir():
-                print(f"[interactions] iconGroup: media dir not found: {abs_dir}")
-                return out
-            for name in os.listdir(str(abs_dir)):
-                m = re.match(r"^(\d+)_", name)
-                if not m:
-                    continue
-                ext = os.path.splitext(name)[1].lower()
-                if ext_filter and ext not in ext_filter:
-                    continue
-                prefix = m.group(1)
-                if prefix not in out:
-                    out[prefix] = name
-        except Exception:
-            pass
-        return out
-
-    @staticmethod
-    def _extract_number_prefix(leaf_name: str):
-        m = re.search(r"_(\d+)$", leaf_name)
-        if not m:
-            m = re.search(r"(\d+)$", leaf_name)
-        return m.group(1) if m else None

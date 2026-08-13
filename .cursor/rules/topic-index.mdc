@@ -31,7 +31,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **avatar*** — `avatar-blender-wrapper`, `avatar-saga-asset`, `avatar-oliv-asset` *(reference)*, `avatar-animation` *(roadmap)*. Related: `ai-agent`, `text-to-speech`.
 
-**spatial-audio*** — `spatial-audio`, `spatial-audio-overlay-pose`, `spatial-audio-overlay-captions`, `spatial-audio-icongroup`, `spatial-audio-ambient-emitters`. Related: `environmental-sounds` (foyer/arena LOS beds, not FOA).
+**spatial-audio*** — `spatial-audio`, `spatial-audio-overlay-pose`, `spatial-audio-overlay-captions`, `spatial-audio-icongroup` *(removed path)*, `spatial-audio-ambient-emitters`. Related: `environmental-sounds` (foyer/arena LOS beds, not FOA), `cms-content-pipeline`.
 
 ## Camera, player, CU
 

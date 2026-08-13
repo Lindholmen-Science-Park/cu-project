@@ -6,8 +6,8 @@ import {
 } from '../overlays/xformViewCameraChannel';
 
 /**
- * Spatial-sound iconGroup payload. Synthesised Kit-side by
- * `_expand_icon_group_entry`. See `topics/spatial-audio.mdc`.
+ * Spatial-sound overlay entry. Populated from CMS event rows via
+ * `spatialSound.open` (see `topics/spatial-audio.mdc`).
  */
 export interface SpatialSoundEntry {
     id: string;

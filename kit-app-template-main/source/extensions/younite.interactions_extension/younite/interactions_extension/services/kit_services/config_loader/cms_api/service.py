@@ -1,20 +1,24 @@
 """Background CMS event catalog + detail fetch for Quick settings."""
 from __future__ import annotations
 
-import json
 import threading
 from typing import Any, Dict, List, Optional
 
-from .adapter import adapt_api_event_to_manifest, summarize_event_for_log
+from .adapter import adapt_api_event_to_manifest
 from .catalog import (
     CatalogEntry,
     cms_events_for_world_state,
-    find_default_event_id,
     normalize_event_catalog,
     pick_display_name,
 )
 from .client import CmsApiClient
 from .http_client import CmsHttpError
+from .media_resolver import resolve_manifest_media_urls
+from .runtime_manifest import (
+    enable_api_manifest_mode,
+    request_config_reload_on_main,
+    set_active_manifest,
+)
 from .settings import resolve_cms_api_settings
 
 
@@ -32,6 +36,7 @@ class CmsContentApiService:
         self._last_event: Optional[Dict[str, Any]] = None
         self._last_error: str = ""
 
+        enable_api_manifest_mode(empty=True)
         if self._client.enabled:
             print(f"[interactions][cms_api] ready — base URL {self._client.base_url}")
         else:
@@ -45,6 +50,7 @@ class CmsContentApiService:
         with self._lock:
             self._catalog_thread = None
             self._fetch_thread = None
+        set_active_manifest({"data": []})
 
     def refresh_event_catalog(self) -> None:
         """Fetch ``GET /events`` once on a background thread and sync to web."""
@@ -62,7 +68,7 @@ class CmsContentApiService:
             thread.start()
 
     def select_event(self, cms_event_id: Optional[str]) -> None:
-        """Update selected event in world state and fetch its detail (log-only)."""
+        """Update selected event in world state and fetch its detail for runtime merge."""
         event_id = str(cms_event_id or "").strip() or None
         self._publish_world_state(
             cms_events=cms_events_for_world_state(self._catalog),
@@ -101,14 +107,6 @@ class CmsContentApiService:
                 f"[interactions][cms_api] catalog loaded — {len(catalog)} event(s): "
                 + ", ".join(f"'{label}'" for label in labels)
             )
-
-            default_id = find_default_event_id(catalog)
-            if default_id and not self._selected_event_id:
-                print(
-                    f"[interactions][cms_api] default event '{default_id}' — "
-                    "fetching detail and selecting"
-                )
-                self.select_event(default_id)
         except (CmsHttpError, ValueError) as exc:
             self._last_error = str(exc)
             print(f"[interactions][cms_api] catalog load failed: {exc}")
@@ -124,33 +122,36 @@ class CmsContentApiService:
 
         if not cms_event_id:
             self._last_event = None
-            print("[interactions][cms_api] event selection cleared")
+            self._apply_manifest({"data": []})
+            print("[interactions][cms_api] event selection cleared — rich media unloaded")
             return
 
         try:
             event = self._client.get_event(cms_event_id)
             self._last_event = event
-            manifest_preview = adapt_api_event_to_manifest(event)
+            manifest = adapt_api_event_to_manifest(event)
+            manifest = resolve_manifest_media_urls(manifest, self._client)
+            row_count = len(manifest.get("data") or [])
             event_label = pick_display_name(
                 event.get("name"),
                 fallback=str(event.get("id") or cms_event_id),
             )
             print(
                 f"[interactions][cms_api] fetched event '{event_label}' "
-                f"(id={event.get('id')}, rows={len(manifest_preview.get('data') or [])})"
+                f"(id={event.get('id')}, rows={row_count})"
             )
-            print(f"[interactions][cms_api] payload summary:\n{summarize_event_for_log(event)}")
-            preview_rows = manifest_preview.get("data") or []
-            print(
-                "[interactions][cms_api] manifest preview (not applied yet):\n"
-                f"{json.dumps({'data': preview_rows}, ensure_ascii=False, indent=2)}"
-            )
+            self._apply_manifest(manifest)
         except (CmsHttpError, ValueError) as exc:
             self._last_error = str(exc)
             print(f"[interactions][cms_api] fetch failed: {exc}")
         except Exception as exc:
             self._last_error = str(exc)
             print(f"[interactions][cms_api] fetch failed unexpectedly: {exc}")
+
+    def _apply_manifest(self, manifest: Dict[str, Any]) -> None:
+        set_active_manifest(manifest)
+        # Never touch USD from cms-event-fetch — schedule reload on the Kit main thread.
+        request_config_reload_on_main()
 
     @staticmethod
     def _publish_world_state(

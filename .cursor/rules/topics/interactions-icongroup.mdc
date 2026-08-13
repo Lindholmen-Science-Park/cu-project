@@ -1,53 +1,34 @@
 ---
-description: Interactions iconGroup — one engine.json entry fans out via primNamePattern, session payload+Collider, mediaType.
+description: Interactions iconGroup — coins-only fan-out via primNamePattern. Rich media is CMS, not iconGroup.
 status: stable
 ---
 
 # Interactions — iconGroup template
 
-Parent: `interactions.mdc`. Spatial-sound instance: `spatial-audio-icongroup.mdc`. Coins: `poi-coins.mdc`.
+Parent: `interactions.mdc`. Coins: `poi-coins.mdc`. Rich media (spatial / 360 / videobook): `cms-content-pipeline.mdc`. Removed spatial template: `spatial-audio-icongroup.mdc`.
 
 ## Invariants
-- `interactionType: "iconGroup"` + `primNamePattern` → one synth icon per matching `/World` Xform.
+- Production `iconGroup` is **coins only** (`primNamePattern: "coin_*"`). Non-coin templates log a warning and are skipped.
 - Payload + Collider attach on the **session layer**; source Xforms stay bare.
-- `mediaType` selects click action (`spatialSound.open` vs `videobook.open`) and media field.
+- Do not add `iconGroup` templates for spatial sound, 360°, or videobook.
 
 ## Key files
-- `config_loader/loader.py` (`_expand_icon_group_entry`), `expansion.py`, `engine.json`
+- `config_loader/loader.py` (`_expand_icon_group_entry`), `expansion.py`, `engine.json`, `coins_loader.py`
 
 ## Do not
 - Hand-author per-location Colliders for iconGroup prims, or put them on `collider_layer.usda`.
+- Restore Nucleus `soundsDir` / `videosDir` prefix indexing for CMS rich media.
 
 ## Appendix — skip unless debugging this subsystem
 
-## iconGroup template (one entry → many icons)
+## iconGroup template (coins only)
 
-`interactionType: "iconGroup"` is a template entry that fans out across every Xform under `/World` whose name matches a glob, producing one fully-formed icon interaction per match. Use this when several locations share the same icon, range, onboarding, and behavior but bind to different media files.
-
-```json
-{
-  "id": "icon_spatial_sound",
-  "interactionType": "iconGroup",
-  "scene": ["main_scene", "main_scene_light"],
-  "primNamePattern": "spatial_sound_*",
-  "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
-  "position": { "type": "xform", "positionOffset": [0, 50, 0] },
-  "iconConfig": {
-    "iconId": "headphones",
-    "iconImage": "headphones.svg",
-    "mediaType": "spatialSound",
-    "iconAsset": "interaction_icons/headphones.usd",
-    "soundsDir": "${NUCLEUS_SPATIAL_SOUNDS_FOLDER}",
-    "i18nKeyPattern": "interactions.{id}"
-  }
-}
-```
+`interactionType: "iconGroup"` fans out across every Xform under `/World` whose name matches a glob. **`engine.json` today** uses this **only for POI coins** (`primNamePattern: "coin_*"`).
 
 Expansion (`ConfigLoader._expand_icon_group_entry` in `services/kit_services/config_loader/loader.py`; NPC/icon synthetic points in `expansion.py`):
 
 1. **Discover** matching Xforms via `fnmatch.fnmatch` against `primNamePattern` (recursive walk under `/World`).
-2. **Resolve media** from `soundsDir` / `videosDir` (relative to `source/data/`) — files indexed by leading numeric prefix (`02_*.wav` → key `"02"`). The trailing digits of each prim name (`spatial_sound_02` → `"02"`) select the file. Missing prefix → warning, skip.
-3. **Attach payload + Collider** at runtime via session-layer override: `iconAsset` is added as a payload on the Xform, and a standard invisible `Cube "Collider"` child is defined. Idempotent on hot-reload (skips re-add if payload/Collider already present). This means the source sublayer can keep bare Xforms — no per-location boilerplate.
-4. **Synthesise** a normal icon entry per match with `id = "icon_<primName>"`, the resolved media URL, and i18n keys derived from `i18nKeyPattern` (the `{id}` placeholder is replaced with the synthesised id; e.g. `interactions.icon_spatial_sound_02.title`). The synth entry then passes through the regular `_expand_icon_entry` flow, producing pointer + click points just like a hand-authored icon.
+2. **Attach payload + Collider** at runtime via session-layer override. Idempotent on hot-reload.
+3. **Synthesise** a normal icon entry per match (`id = "icon_<primName>"`) that then passes through `_expand_icon_entry`.
 
-The `mediaType` field on `iconConfig` selects the click action (`spatialSound.open` vs `videobook.open`) and the media field name (`soundUrl` vs `videoUrl`). To use the same template for videobooks, swap `mediaType` to `"videobook"` and provide `videosDir` instead of `soundsDir`.
+**Rich media** is CMS-only: `cms_normalize.py` + `kind_defaults.json` → session `/World/CmsPlacements/<rowId>`. See `cms-content-pipeline.mdc`.

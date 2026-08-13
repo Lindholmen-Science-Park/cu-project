@@ -30,13 +30,7 @@ export default defineConfig({
         alias: {
             '@icons': resolve(__dirname, 'src/icons'),
             '@kit-avatars': resolve(__dirname, '../kit-app-template-main/source/data/Assets/Avatars'),
-            '@nucleus-videos': resolve(__dirname, '../kit-app-template-main/source/data/nucleus/videos'),
-            // Audio root — globbed RECURSIVELY by SpatialSoundOverlay,
-            // Zone beds (EnvironmentalSoundEngine) and mediaRegistryUtils via `@nucleus-sounds/**`.
-            // Filenames are looked up by basename, so subfolder layout
-            // (spatial/, ambient/, ui/, …) is purely organisational and must
-            // stay unique across subfolders. Mirror the Kit indexer with
-            // `iconConfig.soundsDir` in `kit-app-template-main/source/data/interactions/engine.json`.
+            // Environmental zone beds + sound_emitters.json (not CMS rich media).
             '@nucleus-sounds': resolve(__dirname, '../kit-app-template-main/source/data/nucleus/sounds'),
         },
     },

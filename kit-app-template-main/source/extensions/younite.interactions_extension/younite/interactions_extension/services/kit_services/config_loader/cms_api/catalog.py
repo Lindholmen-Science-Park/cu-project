@@ -73,7 +73,7 @@ def cms_events_for_world_state(catalog: List[CatalogEntry]) -> List[Dict[str, An
         event_id = str(entry.get("id") or "").strip()
         if not event_id:
             continue
-        rows.append({"id": event_id, "name": entry.get("name") or event_id})
+        rows.append({"id": event_id, "name": entry.get("name") or event_id, "default": bool(entry.get("default"))})
     return rows
 
 

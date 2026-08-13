@@ -1,64 +1,22 @@
 ---
-description: Spatial audio iconGroup — icon_spatial_sound template, primNamePattern, session payload+Collider, i18nKeyPattern.
+description: Spatial audio iconGroup — REMOVED. Rich media is CMS-only. Coins still use interactions-icongroup.mdc.
 status: stable
 ---
 
-# Spatial audio — iconGroup fan-out
+# Spatial audio — iconGroup fan-out (removed)
 
-Parent: `spatial-audio.mdc`. Framework: `interactions-icongroup.mdc`. One `engine.json` entry fans out to every `spatial_sound_*` Xform.
+Parent: `spatial-audio.mdc`. Coins fan-out: `interactions-icongroup.mdc`. CMS rich media: `cms-content-pipeline.mdc`.
+
+The `icon_spatial_sound` `engine.json` template (`primNamePattern: "spatial_sound_*"`, `spatial_sound_locations_layer.usda`, `NUCLEUS_SPATIAL_SOUNDS_FOLDER`, per-location `interactions.icon_spatial_sound_NN.*` locale keys) is **gone**. Spatial sound, 360°, and videobook load only from the selected CMS event.
 
 ## Invariants
-- Canonical Xforms live in `spatial_sound_locations_layer.usda` only — not `usd_edits.usda`.
-- Payload + Collider attach on the session layer; source Xforms stay bare.
-- New spots: wav + Xform + i18n — no new `engine.json` row.
+- Do not add a new `iconGroup` template for spatial sound / 360 / videobook — Kit skips non-coin templates with a warning.
+- Author a CMS `kind: spatialSound` row (`media.mediaUrl`, `placement`, `media.title`). See `spatial-audio.mdc` and `backup_data/horse_show_data.json`.
+- Session headphones + Collider attach on `/World/CmsPlacements/<id>` (`session_icon_authoring.py`).
 
 ## Key files
-- `interactions/engine.json` (`icon_spatial_sound`), `spatial_sound_locations_layer.usda`, `config_loader/loader.py`
+- `cms_normalize.py`, `kind_defaults.json`, `cms_api/runtime_manifest.py`
 
 ## Do not
-- Duplicate the template per location, or author the same prim in a stronger sublayer.
-
-## Appendix — skip unless debugging this subsystem
-
-### iconGroup template anatomy
-
-The single template entry in `interactions/engine.json`:
-
-```json
-{
-  "id": "icon_spatial_sound",
-  "interactionType": "iconGroup",
-  "scene": ["main_scene", "main_scene_light"],
-  "primNamePattern": "spatial_sound_*",
-  "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
-  "position": { "type": "xform", "positionOffset": [0, 50, 0] },
-  "iconConfig": {
-    "iconId": "headphones",
-    "iconName": "Headphones",
-    "iconImage": "headphones.svg",
-    "mediaType": "spatialSound",
-    "iconAsset": "interaction_icons/headphones.usd",
-    "soundsDir": "${NUCLEUS_SPATIAL_SOUNDS_FOLDER}",
-    "i18nKeyPattern": "interactions.{id}"
-  }
-}
-```
-
-**Where the audio path is configured:**
-
-- **Single source of truth — `.env`** — `NUCLEUS_SPATIAL_SOUNDS_FOLDER` (default `nucleus/sounds/spatial/`) is the one variable to edit when files move. `interactions/engine.json` references it via `${NUCLEUS_SPATIAL_SOUNDS_FOLDER}` inside `iconConfig.soundsDir`; `ConfigLoader._expand_env()` in `services/kit_services/config_loader/loader.py` substitutes `os.environ` at scan time. If the var is unset (e.g. fresh clone with no `.env`), the loader falls back to a hardcoded default registered in `constants.py` (`ENV_FALLBACKS`) and prints a warning. Both `startstream.bat` and `startstream_prod.bat` forward the variable to the Kit child process via their `set X=%X%` chain — adding new env-var-driven `iconConfig` paths means appending one more `set` to both launchers and registering a fallback in `ENV_FALLBACKS`.
-- **Web side — no matching var needed** — the Vite alias `@nucleus-sounds` in `web-viewer-sample-main/vite.config.ts` points at the audio root (`nucleus/sounds/`). The globs that consume it (`SpatialSoundOverlay.tsx`, `mediaRegistryUtils.ts`) use the **recursive** pattern `@nucleus-sounds/**/*.{ext,…}` and look files up by basename. So any subfolder layout works (`spatial/`, `ambient/`, `ui/`, …) as long as filenames stay unique across subfolders. Moving the spatial folder doesn't require a Vite restart or alias change.
-- **Nucleus pull** — the `Sounds (CU)` rule in `kit-app-template-main/nucleus_sync.json` (recursive) syncs `/Projects/CU/Sounds/` → `nucleus/sounds/`. Adding a new subfolder on the Nucleus server is picked up automatically on the next `pullnucleus.bat` run.
-
-So the **only edit needed when files move under `nucleus/sounds/`** is the `.env` variable. The web side discovers everything under the alias root automatically; the cross-reference comments in `.env`, `interactions/engine.json` and the launcher scripts make the contract visible to future maintainers.
-
-Expansion is handled by `_expand_icon_group_entry()` in `younite.interactions_extension`:
-- `primNamePattern` — fnmatch glob applied to leaf prim names under `/World` (recursive). Warns if no matches are found, but only after the stage has children — silent during the early pre-open load pass.
-- `iconAsset` — path relative to `source/data/`; attached to each matched Xform via session-layer override (idempotent on hot-reload). Structural prim creation goes through raw `Sdf` so the parent primSpec exists before the child Cube is defined; attribute / schema authoring then runs through `UsdGeom` + `UsdPhysics` under an `EditContext`. The bare `spatial_sound_NN` Xforms in the sublayer thus stay free of payload boilerplate; the headphones mesh + invisible Collider appear at runtime.
-- `soundsDir` — directory (relative to `source/data/`) scanned for `NN_*` audio files (`.wav/.mp3/.ogg/.flac/...`); the file whose `NN` matches the trailing digits of the prim name is bound to that spot. The indexer filters by extension, so sidecar `.vtt` captions in the same folder don't collide with the audio match.
-- `captionsDir` — *optional*; defaults to `soundsDir`. Directory scanned for sidecar `.vtt` captions with the same `NN_` prefix as the audio file. When a match is found, `captionsUrl` is added to the synthesised iconConfig; otherwise the field is omitted and the overlay's CC button stays disabled.
-- `i18nKeyPattern` — `{id}` placeholder is replaced with `icon_<primName>`, so e.g. `spatial_sound_02` → `interactions.icon_spatial_sound_02.{greeting,title,subtitle,soundTitle}`.
-
-The same template will serve videobooks later by switching `mediaType` to `"videobook"`, swapping `soundsDir` for `videosDir`, and using a video icon asset.
-
-**Layer hygiene:** A given `spatial_sound_NN` Xform must be defined in **exactly one** layer — `spatial_sound_locations_layer.usda`. Authoring the same prim in `usd_edits.usda` (or any other stronger sublayer) will silently win composition and override the position you set in the canonical layer. Symptom: the headphones model spawns at one elevation while the projectable arrows render at another, because the marker service caches the "wrong" composed value at register time. If you see this divergence, search every sublayer for the prim name first.
+- Restore `spatial_sound_locations_layer.usda` or Nucleus basename playback for CMS overlays.
+- Duplicate this removed path in `engine.json`.

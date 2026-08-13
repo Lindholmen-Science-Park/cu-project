@@ -7,25 +7,25 @@ globs:
 
 # Interactions Extension
 
-Unified spatial interaction system: proximity triggers, projectable overlays, click detection with parent-path traversal, and web-side action dispatch. Data-driven via `interactions/engine.json` (+ CMS manifests) — new interaction points require no code changes.
+Unified spatial interaction system: proximity triggers, projectable overlays, click detection with parent-path traversal, and web-side action dispatch. Data-driven via `interactions/engine.json` (+ CMS event merge) — new interaction points require no code changes.
 
 **Extension**: `younite.interactions_extension`
-**Config**: `source/data/interactions/engine.json` (+ CMS `source/data/content/manifests/<pack>.json`, merged at load). Hot-reloaded every ~1s when engine or manifest mtime changes. See `cms-content-pipeline.mdc`.
+**Config**: `source/data/interactions/engine.json` (+ CMS API event `data[]` merged at runtime via `runtime_manifest.py`). Hot-reloaded when engine mtime or CMS event selection changes. See `cms-content-pipeline.mdc`.
 **Depends on**: `younite.picking_extension`, `younite.messaging_core_extension`, `younite.usd_viewer_player_core_extension`
 **Frontend**: `InteractionBoxesOverlay.tsx` (projectable overlays), `useInteractionActions.ts` (action registry)
 
 ## Invariants
-- Data-driven via `interactions/engine.json` (+ CMS manifests); hot-reloaded ~1 s on mtime. New points need no code.
+- Data-driven via `interactions/engine.json` (+ selected CMS event); hot-reloaded on engine mtime or event change. New points need no code.
 - Click: web `younite.pick.request` (`intent: "pointClick"`) → PhysX → parent-path traversal of `_click_points_by_path`.
 - Every clickable prim needs a child `Cube "Collider"` (`PhysicsCollisionAPI`, `visibility = "invisible"`) in the **same layer** as the prim.
-- `iconGroup` fans out via `primNamePattern`; payload + Collider attach on the session layer (`_expand_icon_group_entry`).
+- `iconGroup` in production is **coins only** (`coin_*`). Rich media is CMS-only (`cms-content-pipeline.mdc`). Non-coin templates log a warning and are skipped.
 - `"approach"` walks via `younite.navigation.requestPoint`; any new click cancels; 30 s timeout drops the pending approach.
 - `NearestEntityTracker` stays live during auto-move; `interactionPointsSync` NVST fragments must not wipe defs.
 
 ## Key files
 - `kit-app-template-main/source/data/interactions/engine.json` — interaction points + optional `navTour`
 - `kit-app-template-main/source/extensions/younite.interactions_extension/extension.py` — IExt wiring
-- `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/loader.py` — ConfigLoader, iconGroup fan-out, `maybe_reload`
+- `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/loader.py` — ConfigLoader, coins-only iconGroup, `maybe_reload`
 - `web-viewer-sample-main/src/features/streaming/overlays/interactionBoxes/InteractionBoxesOverlay.tsx` — projectable overlays
 - `web-viewer-sample-main/src/features/streaming/hooks/useInteractionActions.ts` — web action registry
 
@@ -101,15 +101,25 @@ Key fields:
 
 ### Localization of interaction strings
 
-User-facing text in `npcConfig` and `iconConfig` entries (greetings, titles, subtitles, quick action labels, chapter labels) are stored as **i18n key references**, not literal text:
+**NPCs (engine):** `npcConfig` strings remain **i18n key references** in `engine.json`:
 
 ```json
-"greeting": "interactions.avatar_saga.greeting",
-"title": "interactions.icon_ipad.title",
-"chapters": [{ "id": "queues", "label": "interactions.icon_ipad.chapter_queues", ... }]
+"greeting": "interactions.avatar_saga.greeting"
 ```
 
-Translations live in the `"interactions"` section of each locale file (`en.json`, `sv.json`, etc.). Frontend components resolve them via `t(key)`. See `.cursor/rules/topics/localization.mdc` § Interaction locale keys.
+Translations live in the `"interactions"` section of each locale file (`en.json`, `sv.json`, …). Frontend resolves via `t(key)`. See `localization.mdc` § Interaction locale keys.
+
+**Rich media (CMS):** spatial sound, 360°, and videobook **titles and chapter labels** arrive as **inline locale maps** on the CMS row (`media.title`, `media.chapters[].label`). Kit passes them through `iconConfig`; web resolves via `resolveInteractionConfigString()` — **not** `interactions.icon_spatial_sound_NN.*` or `interactions.icon_ipad.*` keys.
+
+**Proximity pill line 1 (frontend only):** shared CTA prefixes in locale files — same pattern for all three kinds:
+
+| Kind | Locale key |
+|------|------------|
+| Spatial sound | `interactions.icon_headphones.bubbleLine1` |
+| 360° video | `interactions.icon_vr.bubbleLine1` |
+| Videobook | `interactions.icon_ipad.bubbleLine1` |
+
+Line 2 of each pill = CMS `title` (or kind-specific `soundTitle` / `videoTitle` when present). Implemented in `IconBubbleOverlay.tsx`.
 
 Area/object interactions still use the `title_{lang}` inline pattern with `resolveLocalized()` on the frontend.
 
@@ -151,10 +161,9 @@ def Cube "Collider" (
 
 PhysX raycast meta keys checked: `primPath`, `collider`, `rigidBody`, `colliderPrimPath`, `bodyPrimPath`, `rigidBodyPrimPath` (handles multiple naming conventions across Kit versions).
 
-
 ## iconGroup, approach, markers
 
-Fan-out template: **`interactions-icongroup.mdc`**. Walk-before-onclick: **`interactions-approach.mdc`**. Projectables + Kit pyramids: **`interactions-markers.mdc`**.
+Fan-out template (**coins only** in production): **`interactions-icongroup.mdc`**. Walk-before-onclick: **`interactions-approach.mdc`**. Projectables + Kit pyramids: **`interactions-markers.mdc`**. Rich media (spatial / 360 / videobook) is CMS-only — **`cms-content-pipeline.mdc`**. Non-coin `iconGroup` templates log a warning and are skipped.
 
 ## Web-side action registry
 
@@ -214,7 +223,6 @@ The extension uses a **thin** `extension.py` (`IExt` entrypoint only: `on_startu
 younite/interactions_extension/
 ├── extension.py                 # IExt: startup/shutdown, compose services, subscribe
 ├── usd_helpers.py
-├── dev_locale_io.py
 └── services/
     └── kit_services/
         ├── action_handler_service.py
@@ -292,6 +300,7 @@ The event type is in `SILENT_EVENT_TYPES` (`messaging.ts`); the handler's one-li
 
 - NPC avatars (face-player, chat overlay, avatar images): `.cursor/rules/topics/interactions-avatars.mdc`
 - POI coins (round-sign 3D markers using a coin-flavored `iconGroup` template and the `coinPoi.open` action): `.cursor/rules/topics/poi-coins.mdc`
+- CMS rich media (spatial / 360 / videobook from selected event): `.cursor/rules/topics/cms-content-pipeline.mdc`
 - Video playback (videoTrigger overlay, video player, Kit catalog): `.cursor/rules/topics/video-playback.mdc`
 - Picking extension: `younite.picking_extension` — PhysX + RTX raycasting
 - Messaging: `younite.messaging_core_extension` — `interactionTriggered` event dispatch to web

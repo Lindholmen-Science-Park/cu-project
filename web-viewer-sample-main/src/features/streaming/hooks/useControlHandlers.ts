@@ -13,6 +13,7 @@ import { UiInteractionBoxesUpdate } from '../overlays/interactionBoxes/Interacti
 import { AvatarChatConfig } from '../overlays/avatarChat/AvatarChatOverlay';
 import { VideoConfig } from '../overlays/videoPlayer/VideoPlayerOverlay';
 import type { VideoBookEntry } from '../../cu/videobook/VideoBookOverlay';
+import { resolveCmsMediaUrl } from '../utils/cmsLocalizedString';
 
 export interface CoinPoiPayload {
     poiType: string;
@@ -23,7 +24,6 @@ export interface CoinPoiPayload {
     labelIcon?: string;
     metadata?: Record<string, unknown>;
 }
-import type { KitRegistryItem } from '../../dev/mediaAdmin/mediaRegistryUtils';
 import type { IotAirQualityStation } from '../../../types/iotAirQuality';
 import type { IotBikeShareStation } from '../../../types/iotBikeShare';
 import type { IotOsmPoiCategory, IotOsmPoiStation } from '../../../types/iotOsmPois';
@@ -133,23 +133,12 @@ export function useControlHandlers() {
     const [editingVertexCount, setEditingVertexCount] = useState(0);
     const [usdEditSaveStatus, setUsdEditSaveStatus] = useState<{ status: string; message?: string } | null>(null);
 
-    const [mediaAdminOpen, setMediaAdminOpen] = useState(false);
     const [transitLiveOverlayStatus, setTransitLiveOverlayStatus] = useState<TransitLiveOverlayStatusState | null>(null);
     const [mediaContentTheme, setMediaContentTheme] = useState('horseshow');
     const [cmsEvents, setCmsEvents] = useState<
         Array<{ id: string; name: string | Record<string, string> }>
     >([]);
     const [selectedCmsEventId, setSelectedCmsEventId] = useState<string | null>(null);
-    const [mediaAdminKitRegistry, setMediaAdminKitRegistry] = useState<KitRegistryItem[] | null>(null);
-    const [mediaAdminKitRefreshToken, setMediaAdminKitRefreshToken] = useState(0);
-    const [devLocaleWriteStatus, setDevLocaleWriteStatus] = useState<{
-        ok: boolean;
-        message?: string;
-        error?: string;
-    } | null>(null);
-    const bumpMediaAdminKitRefresh = useCallback(() => {
-        setMediaAdminKitRefreshToken((n) => n + 1);
-    }, []);
     const [transformInfo, setTransformInfo] = useState<{ primPath: string; primName: string; x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number } | null>(null);
     const [nextClickSelectsVertex, setNextClickSelectsVertex] = useState(false);
     const [nextClickSelectsPrim, setNextClickSelectsPrim] = useState(false);
@@ -580,7 +569,10 @@ export function useControlHandlers() {
             sendMessage('videoListRequest', {});
             return;
         }
-        setVideoPlayerConfig(target);
+        setVideoPlayerConfig({
+            ...target,
+            source: resolveCmsMediaUrl(target.source),
+        });
         setVideoPlayerOpen(true);
     }, [videoList]);
 
@@ -701,17 +693,12 @@ export function useControlHandlers() {
         handleCopyMarkerWorldTransform,
         handleUsdEditSave, handleUsdEditResetSession, handleUsdEditHardReset,
         usdEditSaveStatus, setUsdEditSaveStatus,
-        mediaAdminOpen, setMediaAdminOpen,
         transitLiveOverlayStatus,
         setTransitLiveOverlayStatus,
         handleTransitLiveOverlayToggle,
         mediaContentTheme, setMediaContentTheme,
         cmsEvents, setCmsEvents,
         selectedCmsEventId, setSelectedCmsEventId,
-        mediaAdminKitRegistry, setMediaAdminKitRegistry,
-        mediaAdminKitRefreshToken,
-        bumpMediaAdminKitRefresh,
-        devLocaleWriteStatus, setDevLocaleWriteStatus,
         cleanupTimers,
     };
 }

@@ -17,22 +17,6 @@ import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 import { useAmbisonicPlayer } from './useAmbisonicPlayer';
 import './SpatialSoundOverlay.css';
 
-const nucleusSoundModules: Record<string, string> = {};
-const rawNucleusSounds = import.meta.glob(
-    '@nucleus-sounds/**/*.{wav,mp3,ogg,flac,vtt}',
-    { eager: true, import: 'default' },
-);
-for (const [path, url] of Object.entries(rawNucleusSounds)) {
-    const filename = path.split('/').pop();
-    if (filename) nucleusSoundModules[filename] = url as string;
-}
-
-function resolveSoundSource(source: string): string {
-    if (!source) return source;
-    if (source.startsWith('http://') || source.startsWith('https://')) return source;
-    return nucleusSoundModules[source] || source;
-}
-
 function formatTime(seconds: number): string {
     const m = Math.floor(seconds / 60);
     const s = Math.floor(seconds % 60);
@@ -93,8 +77,8 @@ const SpatialSoundOverlayInner: React.FC = () => {
     const seekBarRef = useRef<HTMLDivElement>(null);
     const visualizationRef = useRef<HTMLDivElement>(null);
 
-    const resolvedSource = resolveSoundSource(entry.soundUrl);
-    const resolvedCaptions = entry.captionsUrl ? resolveSoundSource(entry.captionsUrl) : undefined;
+    const resolvedSource = entry.soundUrl;
+    const resolvedCaptions = entry.captionsUrl;
 
     const {
         muted, setMuted,

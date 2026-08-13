@@ -5,7 +5,7 @@ import {
     type XformViewCameraReady,
 } from '../overlays/xformViewCameraChannel';
 
-/** 360° video iconGroup payload. Mirrors `SpatialSoundEntry`. */
+/** 360° video overlay entry. Populated from CMS event rows via `video360.open`. */
 export interface Video360Entry {
     id: string;
     iconId: string;
