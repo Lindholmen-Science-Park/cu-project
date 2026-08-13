@@ -2,8 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import bookmarksMenuIconUrl from '@icons/main_menu/Bookmarks.svg';
 import { PersonWalkingIcon } from '@icons/FigmaIcons';
-import { ExportCtaIcon } from '../controls/settings-icons/SettingsIcons';
-import { PanelCloseIcon, SettingsMenuListIcon } from '../controls/settings-icons/SettingsIcons';
+import { ExportCtaIcon, PanelCloseIcon, SettingsMenuListIcon } from '../controls/settings-icons/SettingsIcons';
 import { BookmarkReorderIcon } from './BookmarkIcons';
 import ExportShareModal from '../controls/ExportShareModal';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
@@ -53,7 +52,7 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
     }, [bookmarks, selectedBookmark?.id]);
 
     useModalAccessibility(dialogRef, {
-        enabled: !selectedBookmark && !editingBookmark && !exportOpen,
+        enabled: !editingBookmark && !exportOpen,
     });
 
     const handleNavigateAway = useCallback(() => {
@@ -62,6 +61,17 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
         exitReorderMode();
         onClose();
     }, [onClose, exitReorderMode]);
+
+    const handleEnterReorder = useCallback(() => {
+        setSelectedBookmark(null);
+        enterReorderMode();
+    }, [enterReorderMode]);
+
+    const handleBackToMenu = useCallback(() => {
+        setSelectedBookmark(null);
+        setEditingBookmark(null);
+        onBackToMenu();
+    }, [onBackToMenu]);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -90,6 +100,8 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
     }, [editingBookmark, selectedBookmark, isReorderMode, exitReorderMode, exportOpen, onClose]);
 
     const hasBookmarks = bookmarks.length > 0;
+    const hasSelection = selectedBookmark !== null;
+    const sheetOpen = hasSelection && editingBookmark === null && !exportOpen;
     const bookmarksBackgroundInert = seatSheetForeground || exportOpen;
     const languageCode = i18n.language.split('-')[0];
     const liveRegionId = 'bkm-reorder-live';
@@ -100,14 +112,16 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
             <div
                 ref={dialogRef}
                 id="cu-bookmarks-dialog"
-                className="bkm-panel-frost"
                 role="dialog"
-                aria-modal={exportOpen ? undefined : true}
+                aria-modal={exportOpen || Boolean(editingBookmark) ? undefined : true}
                 aria-labelledby="cu-bookmarks-panel-title"
                 aria-hidden={bookmarksBackgroundInert ? true : undefined}
                 inert={bookmarksBackgroundInert ? true : undefined}
-                onClick={onClose}
             >
+                <div
+                    className={`bkm-panel-frost${hasSelection ? ' bkm-panel-frost--detail-open' : ''}`}
+                    onClick={onClose}
+                >
                 <header className="bkm-panel-header-bar" onClick={(e) => e.stopPropagation()}>
                     <div className="bkm-panel-header-inner">
                         <h1 className="cu-panel-h1-title bkm-panel-title" id="cu-bookmarks-panel-title">
@@ -120,7 +134,7 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
                             aria-label={t('settings.backToControlsMenu')}
                             onClick={(e) => {
                                 e.stopPropagation();
-                                onBackToMenu();
+                                handleBackToMenu();
                             }}
                         >
                             <SettingsMenuListIcon />
@@ -134,7 +148,7 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
                             <button
                                 type="button"
                                 className="bkm-panel-reorder-pill"
-                                onClick={enterReorderMode}
+                                onClick={handleEnterReorder}
                             >
                                 <span className="bkm-panel-reorder-label">{t('bookmarks.reorderAction')}</span>
                                 <BookmarkReorderIcon width={20} height={20} aria-hidden />
@@ -191,6 +205,7 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
                                             total={bookmarks.length}
                                             isReorderMode={isReorderMode}
                                             isDragging={draggingId === bookmark.id}
+                                            isSelected={selectedBookmark?.id === bookmark.id}
                                             dropSide={
                                                 dropIndicator?.targetId === bookmark.id
                                                     ? dropIndicator.side
@@ -222,26 +237,22 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({ onClose, onBackToMenu }
                 ) : null}
             </div>
 
+                {sheetOpen && selectedBookmark ? (
+                    <BookmarkDetailSheet
+                        bookmark={selectedBookmark}
+                        onClose={() => setSelectedBookmark(null)}
+                        onEdit={() => setEditingBookmark(selectedBookmark)}
+                        onNavigate={handleNavigateAway}
+                    />
+                ) : null}
+            </div>
+
             {exportOpen ? (
                 <ExportShareModal
                     variant="bookmarks"
                     languageCode={languageCode}
                     onClose={() => setExportOpen(false)}
                 />
-            ) : null}
-
-            {selectedBookmark && !editingBookmark ? (
-                <>
-                    <div className="bkm-panel-backdrop-dim" aria-hidden />
-                    <BookmarkDetailSheet
-                        bookmark={selectedBookmark}
-                        onClose={() => setSelectedBookmark(null)}
-                        onEdit={() => {
-                            setEditingBookmark(selectedBookmark);
-                        }}
-                        onNavigate={handleNavigateAway}
-                    />
-                </>
             ) : null}
 
             <EditBookmarkModal

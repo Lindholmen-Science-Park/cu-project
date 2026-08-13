@@ -1,10 +1,9 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BookmarkEditIcon, BookmarkLocationPinIcon } from './BookmarkIcons';
 import { GetDirectionsButtonIcon } from '../../streaming/widgets/NavigationIcons';
 import PoiSheetHeaderActions from './PoiSheetHeaderActions';
 import { useControl, useEnvironment, useNavigation } from '../../streaming/contexts';
-import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import type { BookmarkEntry } from './bookmarkTypes';
 import { getBookmarkLocationName } from './bookmarkStorage';
 import {
@@ -33,10 +32,7 @@ const BookmarkDetailSheet: React.FC<BookmarkDetailSheetProps> = ({
     const nav = useNavigation();
     const env = useEnvironment();
     const ctrl = useControl();
-    const sheetRef = useRef<HTMLDivElement>(null);
     const locationName = getBookmarkLocationName(bookmark);
-
-    useModalAccessibility(sheetRef, { enabled: true });
 
     const navCtx = {
         t,
@@ -64,17 +60,9 @@ const BookmarkDetailSheet: React.FC<BookmarkDetailSheetProps> = ({
             className="cu-restroom-widget cu-restroom-widget--sheet-open cu-poi-sheet-host bkm-detail-host"
             role="presentation"
         >
-            <button
-                type="button"
-                className="cu-restroom-widget__sheet-backdrop"
-                aria-label={t('bookmarks.detailCloseAria')}
-                onClick={onClose}
-            />
             <div
-                ref={sheetRef}
                 className="cu-restroom-widget__sheet bkm-detail-sheet"
-                role="dialog"
-                aria-modal="true"
+                role="region"
                 aria-labelledby="bkm-detail-sheet-title"
             >
                 <div className="cu-restroom-widget__sheet-handle" aria-hidden />

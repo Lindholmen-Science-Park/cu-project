@@ -46,7 +46,8 @@ Run through this **before** writing the code, not after:
 | Nav tour bottom sheet | `NavTourOverlay.tsx` — `useModalAccessibility` only (**never** `useCuModalBackgroundInert` on tour — breaks `#remote-video` drag); overlay `pointer-events: none`; move hotspot 44px; step `aria-live` |
 | Saga welcome disabled CTA | `SagaWelcomeOnboarding.tsx` — visible `takeWelcomeTour`; `aria-label` = `takeWelcomeTourComingSoon` |
 | Bookmarks panel Escape stack | `BookmarksPanel.tsx` — export → edit → sheet → reorder → **`onClose()`** on main view |
-| Venue map + bookmark POI sheets | `VenueMapPoiSheet.tsx`, `BookmarkDetailSheet.tsx` — backdrop dismiss `<button>`, `useModalAccessibility` |
+| Venue map POI sheets | `VenueMapPoiSheet.tsx` — backdrop dismiss `<button>`, `useModalAccessibility` |
+| Bookmark detail sheet | `BookmarkDetailSheet.tsx` — non-modal `role="region"` inside the bookmarks dialog; list stays interactive (no backdrop); close via header X / Escape |
 | Tabbed settings panel (all tabs in Tab order; Arrow Left/Right optional) | `features/cu/controls/SettingsPanel.tsx` |
 | Stacked modal: foreground sheet + `inert` background | `useSeatSheetForeground` + `inert` on Controls menu / Settings / People when Find my seat sheet is open (`SeatNavigateWidget`, `ControlsMenu.tsx`, etc.) |
 | Find my seat sheet Escape | `SeatNavigateWidget.tsx` — capture-phase `keydown` on `Escape` → `requestClose()`; skips when a seat dropdown listbox is open (`aria-expanded="true"`); `stopImmediatePropagation()` so background panels do not also close |
@@ -87,10 +88,11 @@ Use this when adding a new `role="region"`. Prefer `aria-labelledby` pointing at
 | `RestroomWidget.tsx` | route detail sheet | `#cu-restroom-sheet-title` |
 | `QuietZoneWidget.tsx` | route detail sheet | `#cu-quiet-sheet-title` |
 | `MapMarkerPoiSheet.tsx` | bird-eye POI sheet | `#cu-map-marker-sheet-title` |
+| `BookmarkDetailSheet.tsx` | bookmark detail sheet | `#bkm-detail-sheet-title` |
 | `CameraDataTimelineBar.tsx` | dev timeline panel | dynamic `aria-label` (not CU) |
 | `CuBottomSheet.tsx` | Find my seat sheet root | `aria-labelledby` on title (dialog, not region) |
 
-POI/bookmark detail sheets use `role="dialog"` on the sheet root (`BookmarkDetailSheet`, `VenueMapPoiSheet`) — not `region`.
+POI / venue-map detail sheets use `role="dialog"` on the sheet root (`VenueMapPoiSheet`) — not `region`. `BookmarkDetailSheet` is a named `region` inside the bookmarks `dialog` so the card list stays interactive.
 
 ## Foundation in `src/app/index.css`
 

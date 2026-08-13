@@ -12,7 +12,6 @@
 import { defineConfig } from "vite";
 import { resolve } from "path";
 
-const visualTestHtml = resolve(__dirname, "visual-test.html");
 import { viteExternalsPlugin } from 'vite-plugin-externals';
 import cesium from 'vite-plugin-cesium';
 import react from "@vitejs/plugin-react";
@@ -41,12 +40,8 @@ export default defineConfig({
             allow: ['.', '../kit-app-template-main/source/data'],
         },
     },
-    build: {
-        rollupOptions: {
-            input: {
-                main: resolve(__dirname, 'index.html'),
-                visualTest: visualTestHtml,
-            },
-        },
-    },
+    // Default entry is index.html only. Do not add visual-test.html as a second
+    // Rollup input: it is a legacy harness (visual-ui-capture.mdc) and a second
+    // entry splits StreamOnlyWindow into a shared chunk, which makes
+    // contexts/index.ts re-exports warn as circular across chunks.
 });
