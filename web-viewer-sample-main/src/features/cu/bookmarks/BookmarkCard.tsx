@@ -82,6 +82,7 @@ export interface BookmarkCardProps {
     total: number;
     isReorderMode: boolean;
     isDragging: boolean;
+    isSelected: boolean;
     dropSide: ReorderInsertSide | null;
     onOpen: () => void;
     onMoveEarlier: () => void;
@@ -95,6 +96,7 @@ const BookmarkCard: React.FC<BookmarkCardProps> = ({
     total,
     isReorderMode,
     isDragging,
+    isSelected,
     dropSide,
     onOpen,
     onMoveEarlier,
@@ -149,7 +151,7 @@ const BookmarkCard: React.FC<BookmarkCardProps> = ({
     return (
         <button
             type="button"
-            className="bkm-card bkm-card--browse"
+            className={`bkm-card bkm-card--browse${isSelected ? ' bkm-card--selected' : ''}`}
             aria-label={t('bookmarks.cardAria', { name: bookmark.name, location: locationName })}
             onClick={onOpen}
         >

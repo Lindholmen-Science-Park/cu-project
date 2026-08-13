@@ -77,7 +77,7 @@ Namespace `bookmarks.*` and `controls.bookmarksTitle` / `bookmarksSubtitle` / `b
 Follow `wcag-accessibility.mdc`. Panel/sheet/modal use `useModalAccessibility`, `useSeatSheetForeground` (`inert`), focus restore, 44×44 targets, `aria-live` on reorder.
 
 - **Escape (layered):** export modal → close export; edit modal → edit handles Escape; detail sheet → dismiss sheet; reorder mode → exit reorder; **main list / empty state → `onClose()`** (back to controls menu). Same pattern as venue map.
-- **Detail sheet:** backdrop dismiss `<button>` (`cu-restroom-widget__sheet-backdrop`) + header close via `PoiSheetHeaderActions`.
+- **Detail sheet:** non-modal region (list stays interactive). Header close via `PoiSheetHeaderActions`. Another card switches selection in one tap; Reorder closes the sheet and enters reorder; hamburger closes bookmarks and returns to the controls menu.
 - **Export:** footer opens `ExportShareModal` when bookmarks exist; optional “Include settings” (see `cu-settings-share.mdc`).
 
 ## Deferred / out of scope
