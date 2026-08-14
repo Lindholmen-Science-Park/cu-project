@@ -11,7 +11,6 @@ import {
 
 type UseCmsEventSelectionRestoreArgs = {
     streamReady: boolean;
-    sceneLoading: boolean;
     isViewer: boolean;
     deferUntilShareImportResolved: boolean;
     cmsEvents: unknown;
@@ -21,10 +20,12 @@ type UseCmsEventSelectionRestoreArgs = {
 /**
  * On each stream session, apply the user's saved CMS event choice (or venue default
  * on first visit). Re-sends when Kit's selection differs from the resolved target.
+ *
+ * Runs while the scene is still loading so Kit can place rich-media colliders
+ * before the initial NavMesh bake (holes must exist for the first bake).
  */
 export function useCmsEventSelectionRestore({
     streamReady,
-    sceneLoading,
     isViewer,
     deferUntilShareImportResolved,
     cmsEvents,
@@ -45,7 +46,7 @@ export function useCmsEventSelectionRestore({
             restoredRef.current = false;
             return;
         }
-        if (sceneLoading || isViewer || deferUntilShareImportResolved) return;
+        if (isViewer || deferUntilShareImportResolved) return;
 
         const catalog = parseCmsEventListItems(cmsEvents);
         if (catalog.length === 0) return;
@@ -75,7 +76,6 @@ export function useCmsEventSelectionRestore({
         restoredRef.current = true;
     }, [
         streamReady,
-        sceneLoading,
         isViewer,
         deferUntilShareImportResolved,
         cmsEvents,

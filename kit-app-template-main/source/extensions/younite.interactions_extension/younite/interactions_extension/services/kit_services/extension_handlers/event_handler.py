@@ -84,12 +84,16 @@ class _InteractionEventHandler:
         # must not depend on CMS event selection. force=True bypasses early empty load.
         self._coin_cull_scene_ready = True
         try:
-            if self._try_reload_config(force=True):
-                from ..config_loader.cms_api.runtime_manifest import (
-                    clear_config_reload_pending,
-                )
+            from ..config_loader.cms_api.runtime_manifest import (
+                clear_config_reload_pending,
+                peek_config_reload_pending,
+            )
 
+            cms_pending = peek_config_reload_pending()
+            if self._try_reload_config(force=True):
                 clear_config_reload_pending()
+                if cms_pending:
+                    self._after_cms_manifest_applied()
         except Exception:
             pass
         try:

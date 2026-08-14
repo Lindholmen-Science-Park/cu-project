@@ -8,6 +8,7 @@ import { useControl } from '../../streaming/contexts';
 import { parseCmsEventListItems } from '../../streaming/utils/cmsEventCatalog';
 import { resolveCmsLocalizedString } from '../../streaming/utils/cmsLocalizedString';
 import { writeCmsEventSelectionPreference } from '../../../services/userPrefs/userPrefsStorage';
+import { beginViewTransition } from '../../streaming/viewTransition';
 
 export type { CmsEventListItem } from '../../streaming/utils/cmsEventCatalog';
 
@@ -120,14 +121,20 @@ const EventDropdown: React.FC<EventDropdownProps> = ({ labelId }) => {
         if (!opt) return;
         setOpen(false);
         triggerRef.current?.focus();
+        if (opt.id === value) return;
         writeCmsEventSelectionPreference(opt.id || null);
-        try {
-            sendMessage('cmsEventSelect', {
-                cmsEventId: opt.id || null,
-            });
-        } catch {
-            /* stream not ready */
-        }
+        beginViewTransition({
+            message: t('streaming.changingEvent'),
+            onFadeOutComplete: () => {
+                try {
+                    sendMessage('cmsEventSelect', {
+                        cmsEventId: opt.id || null,
+                    });
+                } catch {
+                    /* stream not ready */
+                }
+            },
+        });
     };
 
     const onTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {

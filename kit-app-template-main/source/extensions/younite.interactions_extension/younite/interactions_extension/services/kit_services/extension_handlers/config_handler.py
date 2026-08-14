@@ -101,6 +101,29 @@ class _ConfigHandler:
         except Exception:
             pass
 
+    def _after_cms_manifest_applied(self) -> None:
+        """Sync rich-media NavMesh holes, then let the baker run (initial or rebake)."""
+        try:
+            from ..cms_media_nav_exclusion import (
+                rich_media_prim_paths_from_icon_registry,
+                sync_cms_media_nav_exclusions,
+            )
+
+            paths = rich_media_prim_paths_from_icon_registry(
+                getattr(self, "_icon_registry", None)
+            )
+            sync_cms_media_nav_exclusions(paths)
+        except Exception as exc:
+            print(f"[interactions] cms media nav exclusion after apply failed: {exc}")
+        try:
+            from younite.navmesh_route_extension.navmesh_route_bridge import (
+                notify_cms_rich_media_placed,
+            )
+
+            notify_cms_rich_media_placed(rebake=True)
+        except Exception as exc:
+            print(f"[interactions] cms rich-media bake notify failed: {exc}")
+
     def _sync_to_web(self) -> None:
         try:
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
