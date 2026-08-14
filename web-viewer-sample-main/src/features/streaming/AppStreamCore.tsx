@@ -81,6 +81,8 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     navTourStep = null,
     onNavTourLookDrag,
     onNavTourLookEnd,
+    positionAdjustEnabled = false,
+    positionAdjustHint = '',
     onResolutionReconnect,
     sceneLoading = false,
 }) => {
@@ -471,6 +473,8 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         navTourStep,
         onNavTourLookDrag,
         onNavTourLookEnd,
+        positionAdjustEnabled,
+        positionAdjustHint,
     });
 
     // ui.ready is sent by handleStreamStarted (useStreamConnection) when onStarted()

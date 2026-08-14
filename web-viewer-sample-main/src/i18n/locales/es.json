@@ -4,6 +4,9 @@
     "skipToContent": "Saltar al contenido principal",
     "mainLandmark": "Vista principal"
   },
+  "stream": {
+    "positionAdjustActive": "Ajustar posición — desliza hacia arriba o abajo"
+  },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatares",
     "placingPin": "Colocando pin…",

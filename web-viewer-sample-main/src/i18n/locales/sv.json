@@ -4,6 +4,9 @@
     "skipToContent": "Hoppa till huvudinnehåll",
     "mainLandmark": "Huvudvy"
   },
+  "stream": {
+    "positionAdjustActive": "Justera position — svep upp eller ner"
+  },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatarer",
     "placingPin": "Placerar nål…",
