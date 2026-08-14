@@ -114,7 +114,7 @@ def load_poi_state(ctx: NavmeshWireContext) -> None:
 
 
 def _load_poi_data_file(data_dir: str | None, filename: str) -> dict:
-    """Load source/data/<filename> -> {xform_id: {full entry dict}}."""
+    """Load source/data/<filename> -> {xformId: {full entry dict}}."""
     if not data_dir:
         return {}
     path = os.path.join(data_dir, filename)
@@ -129,7 +129,7 @@ def _load_poi_data_file(data_dir: str | None, filename: str) -> dict:
             return {}
         lookup = {}
         for entry in entries:
-            xid = entry.get("xform_id")
+            xid = entry.get("xformId")
             if xid:
                 lookup[xid] = entry
         print(f"[navmesh_route] Loaded {len(lookup)} POI entries from {filename}")
@@ -167,7 +167,7 @@ def discover_pois(prefix: str, data_lookup: dict | None = None) -> list[str]:
                         f"has no data entry — consider removing from layer"
                     )
                     continue
-                if not entry.get("in_use", True):
+                if not entry.get("enabled", True):
                     continue
             refs.append(child.GetPath().pathString)
         refs.sort()

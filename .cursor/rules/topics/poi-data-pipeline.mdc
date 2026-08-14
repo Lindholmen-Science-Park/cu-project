@@ -17,7 +17,8 @@ status: stable
 All point-of-interest types (quiet zones, exits) follow a single data-driven pattern: USD xForms define **positions**, external JSON files define **properties**, and the Kit backend merges them at request time. **Restrooms** are an exception — CMS-only (`kind: toilet`); see `cms-toilets.mdc`.
 
 ## Invariants
-- List widgets: only xforms **with a JSON row** are discoverable. `in_use: false` keeps the row but marks unavailable.
+- List widgets: only xforms **with a JSON row** are discoverable. Quiet zones use `enabled: false` (legacy exits still `in_use: false`) to mark unavailable rows.
+- **CMS POI metadata** (restrooms today; quiet areas next) stays **camelCase** end-to-end — see `cms-content-pipeline.mdc` / `cms-toilets.mdc`.
 - Client-side filters; structured codes for i18n (not display strings). Orphan xforms log a WARNING.
 - Coins are **not** this pipeline — they render from `coins_registry.json` even without a POI row (`poi-coins.mdc`).
 
@@ -53,20 +54,22 @@ Restrooms: CMS event rows + `backup_data/restrooms_cms_data.json` template — *
 
 ## JSON data schemas
 
-### Quiet zone (`quiet_zone_data.json`)
+### Quiet zone (`quiet_zone_data.json`) — camelCase (CMS-aligned)
 
 ```json
 {
-  "xform_id": "quiet_zone_01",
-  "in_use": true,
-  "display_name": "Restaurant Slottet",
-  "is_accessible": true,
+  "xformId": "quiet_zone_01",
+  "enabled": true,
+  "name": "Restaurant Slottet",
+  "isAccessible": true,
   "fee": 0,
-  "cleaning_schedule": "once_daily"
+  "cleaningSchedule": "once_daily"
 }
 ```
 
-### Exit (`exit_data.json`)
+`name` may be a locale map `{ "en": "…", "sv": "…" }` when authored in CMS (`kind: quietArea`).
+
+### Exit (`exit_data.json`) — legacy snake_case until CMS
 
 ```json
 {
@@ -81,8 +84,8 @@ Restrooms: CMS event rows + `backup_data/restrooms_cms_data.json` template — *
 | Field | Type | Convention |
 |---|---|---|
 | `fee` | `number` | `0` = free; positive = amount in SEK |
-| `cleaning_schedule` | `string` | Code: `"once_daily"`, `"twice_daily"` — mapped to i18n keys |
-| `is_accessible` | `boolean` | Mapped to `toiletInfoAccessibleYes` / `toiletInfoAccessibleNo` |
+| `cleaningSchedule` / `cleaning_schedule` | `string` | Code: `"once_daily"`, `"twice_daily"` — mapped to i18n keys (camelCase on quiet zones + CMS toilets; snake_case on legacy exit JSON) |
+| `isAccessible` / `is_accessible` | `boolean` | Mapped to `toiletInfoAccessibleYes` / `toiletInfoAccessibleNo` |
 
 ## Kit backend (`events/` package)
 
@@ -104,13 +107,13 @@ Restroom discovery uses **`discover_cms_restroom_pois()`** (no `prefix` / `data_
 
 ### Data loading (`_load_poi_data_file` / `load_poi_state`)
 
-For each config, `data_file` is read via **`_load_poi_data_file(data_dir, filename)`** into `cfg["_data_lookup"]` — a `{xform_id: entry_dict}` map. The data directory comes from **`find_data_dir()`**, which walks up from the **`navmesh_route_extension`** package root (the parent of the `events/` folder), using the same anchors as before (`source`, `kit-app-template-main`), with a CWD fallback.
+For each config, `data_file` is read via **`_load_poi_data_file(data_dir, filename)`** into `cfg["_data_lookup"]` — a `{xformId: entry_dict}` map (quiet zones). Legacy exit JSON still keys by `xform_id`. The data directory comes from **`find_data_dir()`**, which walks up from the **`navmesh_route_extension`** package root (the parent of the `events/` folder), using the same anchors as before (`source`, `kit-app-template-main`), with a CWD fallback.
 
 ### Discovery (`discover_pois`)
 
 **`discover_pois(prefix, data_lookup=...)`** in `poi_state.py` iterates direct children of `/World` for USD-backed POI types. Restrooms use **`discover_cms_restroom_pois()`** instead (CMS event registry).
-- Entry exists and `in_use: true` → included
-- Entry exists and `in_use: false` → skipped silently
+- Quiet zones: entry exists and `enabled: true` → included; `enabled: false` → skipped
+- Exits (legacy JSON): `in_use: true` / `in_use: false`
 - No entry → logged as orphan warning, skipped
 
 ### Enrichment (`enrich_results`)
@@ -135,8 +138,8 @@ For each config, `data_file` is read via **`_load_poi_data_file(data_dir, filena
 ### RestroomWidget
 
 - **List cap vs filters**: Kit returns **all** in-use restrooms with route measures (`max_results: null`). The default list shows only the **10 nearest** by walk distance/time. **Filters** run on the **full** result set so a type that ranks 11th+ is still discoverable (e.g. accessible toilets beyond the default top 10).
-- **Filters**: exclusive client-side logic using `metadata` booleans (`for_men`, `for_women`, `is_unisex`, `is_accessible`, `has_changing_table`). Selecting "Women" shows only restrooms where `for_women && !for_men && !is_unisex`.
-- **Detail sheet (FP)**: fee, accessibility, cleaning schedule, toilet seats — all from `metadata`. Action buttons are FP "Take Me There" / "Move to" via `PoiRoutesWidget`.
+- **Filters**: exclusive client-side logic using camelCase `metadata` booleans (`forMen`, `forWomen`, `isUnisex`, `isAccessible`, `hasChangingTable`). Selecting "Women" shows only restrooms where `forWomen && !forMen && !isUnisex`.
+- **Detail sheet (FP)**: fee, accessibility, cleaning schedule, toilet seats — from camelCase `metadata` (`fee`, `isAccessible`, `cleaningSchedule`, `toiletSeats`).
 - **Route-ready + tracking screen (FP):** **“Get directions”** sets **`restroomTrackingScreen`** and shows fullscreen **`QuickLoadingOverlay`** (`search.findingDirections`) over the panel while **`nav.routeReadyByRouteId['poi_nav']`** is false. The widget stays mounted until **`restroomStreamOverlayActive`** (route ready). On **`navmeshRouteError`**, tracking resets so the list returns. See **`bird-eye-directions-panel.mdc` § "FP search widgets"**.
 - **Display name**: localized title from metadata flags via `resolvePoiLocalizedTitle` (not CMS `name`).
 - **Bird-eye click branch**: when `currentCamera === 'bird_eye'`, clicking a list item closes the widget and opens `MapMarkerPoiSheet` with `useNavmeshPoiTeleport: true` instead of running the FP "Take Me There" / "Move to" pair. The sheet's two actions ("Teleport me there" / "Get directions") then route through the unified bird-eye → FP flow described in `poi-teleport.mdc` and `bird-eye-route.mdc`. A flag pin is also shown at the POI's prim location via `birdEyePinShowAtPrim`.
@@ -144,8 +147,8 @@ For each config, `data_file` is read via **`_load_poi_data_file(data_dir, filena
 
 ### QuietZoneWidget
 
-- No filters. Detail sheet shows fee, accessibility, cleaning schedule from `metadata`.
-- Display name: `metadata.display_name` with fallback.
+- No filters. Detail sheet shows fee, accessibility, cleaning schedule from camelCase `metadata` (`fee`, `isAccessible`, `cleaningSchedule`).
+- Display name: `metadata.name` (string or locale map) via `resolvePoiLocalizedTitle` / `pickCmsLocalizedName`.
 - **Route-ready + tracking screen (FP):** same pattern as **`RestroomWidget`**, route id **`quiet_zone_nav`**, overlay copy **`search.findingDirections`**. Tracking reset on error / selection change: **`bird-eye-directions-panel.mdc` § "FP search widgets"**.
 - Bird-eye click branch and prelist: identical to `RestroomWidget` (same `useNavmeshPoiTeleport` flag, same `lastFpPos*` distance computation).
 

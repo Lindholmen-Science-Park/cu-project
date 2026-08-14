@@ -50,6 +50,29 @@ Stadium restrooms load from the selected CMS event (`GET /events/{id}` → `data
 
 ---
 
+## Route / list metadata (camelCase)
+
+Attached to each Find-toilets result via `enrich_results` → `get_cms_toilet_metadata_for_prim()`:
+
+```json
+{
+  "xformId": "<row uuid>",
+  "enabled": true,
+  "forMen": true,
+  "forWomen": false,
+  "isUnisex": false,
+  "isAccessible": false,
+  "hasChangingTable": false,
+  "toiletSeats": 3,
+  "cleaningSchedule": "once_daily",
+  "fee": 0
+}
+```
+
+Same shape as CMS row fields — no snake_case normalization at the Kit/web boundary.
+
+---
+
 ## Kit pipeline
 
 ```text
@@ -72,7 +95,7 @@ enrich_results: get_cms_toilet_metadata_for_prim()
 
 | File | Role |
 |------|------|
-| `toilet_loader.py` | Normalize metadata, build nav registry + coin entries |
+| `toilet_loader.py` | Pass-through camelCase metadata, build nav registry + coin entries |
 | `toilet_registry.py` | In-memory `{ prim_path → metadata }` for active event |
 | `poi_state.py` | `discover_cms_restroom_pois()`; restroom POI config has no `data_file` |
 | `poi_routes.py` | Restroom list uses `discover_cms_restroom_pois()` |
@@ -98,7 +121,7 @@ Coin UX matches other POI coins (`mediaType: coinPoi`, `poiType: restroom`).
 
 ## Web
 
-- **Find toilets** — `RestroomWidget` filters on `metadata` from route results (snake_case fields from `toilet_loader.normalize_toilet_metadata`).
+- **Find toilets** — `RestroomWidget` filters on camelCase `metadata` from route results (`forMen`, `isAccessible`, …).
 - **Icons** — `RestroomIcons.tsx` maps CMS coin types + registry aliases.
 - **Labels** — `resolvePoiLocalizedTitle` / filter chips; not CMS `name`.
 

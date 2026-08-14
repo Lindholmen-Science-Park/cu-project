@@ -54,15 +54,15 @@ function poiMatchesFilter(r: PoiResult, key: RestroomFilterKey): boolean {
     if (!m) return false;
     switch (key) {
         case 'men':
-            return m.for_men === true && m.for_women !== true && m.is_unisex !== true;
+            return m.forMen === true && m.forWomen !== true && m.isUnisex !== true;
         case 'women':
-            return m.for_women === true && m.for_men !== true && m.is_unisex !== true;
+            return m.forWomen === true && m.forMen !== true && m.isUnisex !== true;
         case 'unisex':
-            return m.is_unisex === true;
+            return m.isUnisex === true;
         case 'accessible':
-            return m.is_accessible === true;
+            return m.isAccessible === true;
         case 'baby':
-            return m.has_changing_table === true;
+            return m.hasChangingTable === true;
         default:
             return false;
     }
@@ -197,7 +197,7 @@ const RestroomWidget: React.FC = () => {
         const primPath = typeof activeResult.poiRef === 'string' ? activeResult.poiRef : '';
         const md = activeResult.metadata as Record<string, unknown> | undefined;
         const xformId =
-            typeof md?.xform_id === 'string' ? md.xform_id : activeResult.poiId || undefined;
+            typeof md?.xformId === 'string' ? md.xformId : activeResult.poiId || undefined;
         return {
             defaultName: sheetTitle,
             poiType: 'restroom',
@@ -400,7 +400,7 @@ const RestroomWidget: React.FC = () => {
                                                     title: displayName,
                                                     spawnPoint: '',
                                                     primPath,
-                                                    isAccessible: r.metadata?.is_accessible === true,
+                                                    isAccessible: r.metadata?.isAccessible === true,
                                                     useNavmeshPoiTeleport: true,
                                                 });
                                                 // Show the destination flag immediately so the user knows

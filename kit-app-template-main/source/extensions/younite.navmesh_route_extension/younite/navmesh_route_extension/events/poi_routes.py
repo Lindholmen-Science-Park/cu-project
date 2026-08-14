@@ -65,9 +65,21 @@ def _arrival_label_for_prim_path(prim_path: str) -> Dict[str, str]:
         for entry in rows:
             if not isinstance(entry, dict):
                 continue
-            if str(entry.get("xform_id") or "").strip() == leaf:
+            is_quiet_zone = filename == "quiet_zone_data.json"
+            row_id = str(
+                entry.get("xformId") if is_quiet_zone else entry.get("xform_id") or ""
+            ).strip()
+            if row_id != leaf:
+                continue
+            if is_quiet_zone:
+                name = entry.get("name")
+                if isinstance(name, dict):
+                    label = str(name.get("en") or name.get("sv") or leaf)
+                else:
+                    label = str(name or leaf)
+            else:
                 label = str(entry.get("display_name") or leaf)
-                return {"arrivalLabel": label, "arrivalLabelI18nKey": i18n_key}
+            return {"arrivalLabel": label, "arrivalLabelI18nKey": i18n_key}
 
     return {"arrivalLabel": label, "arrivalLabelI18nKey": i18n_key}
 

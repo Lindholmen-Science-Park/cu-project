@@ -151,7 +151,7 @@ Teleport
 `venue_map_service.collect_venue_map_markers()`:
 
 1. **Origin** — seat-bbox centre XZ via `get_seat_positions_bbox_center_xz()` (fallback in config: `VENUE_MAP_DEFAULT_ORIGIN_XZ`).
-2. **Restrooms** — `discover_cms_restroom_pois()`; pin types: `is_accessible` → accessible, `is_unisex` → unisex, women-only (`for_women && !for_men && !is_unisex`) → `women`. Asset: `venue_map_pin_women.svg` (from `female_toilets.svg`).
+2. **Restrooms** — `discover_cms_restroom_pois()`; pin types: `isAccessible` → accessible, `isUnisex` → unisex, women-only (`forWomen && !forMen && !isUnisex`) → `women`. Asset: `venue_map_pin_women.svg` (from `female_toilets.svg`).
 3. **Quiet zones** — `discover_pois("quiet_zone_", quiet_zone_data.json)` → `pinType: "quiet"`, `poiType: "quiet_zone"` (same POI data as search “Find quiet”).
 4. **Position** — `resolve_position(stage, prim_path, use_ground=False)` → `worldX` / `worldZ`.
 

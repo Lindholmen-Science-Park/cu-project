@@ -25,15 +25,15 @@ export function toiletMatchesFilter(
     if (!metadata) return false;
     switch (key) {
         case 'men':
-            return metadata.for_men === true && metadata.for_women !== true && metadata.is_unisex !== true;
+            return metadata.forMen === true && metadata.forWomen !== true && metadata.isUnisex !== true;
         case 'women':
-            return metadata.for_women === true && metadata.for_men !== true && metadata.is_unisex !== true;
+            return metadata.forWomen === true && metadata.forMen !== true && metadata.isUnisex !== true;
         case 'unisex':
-            return metadata.is_unisex === true;
+            return metadata.isUnisex === true;
         case 'accessible':
-            return metadata.is_accessible === true;
+            return metadata.isAccessible === true;
         case 'baby':
-            return metadata.has_changing_table === true;
+            return metadata.hasChangingTable === true;
         default:
             return false;
     }

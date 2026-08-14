@@ -1,18 +1,43 @@
 /**
- * Localized POI titles from structured metadata (restroom flags, POI type).
- * Restroom labels come from i18n keys — never from optional CMS ``name`` or JSON ``display_name``.
+ * Localized POI titles from CMS camelCase metadata (restroom flags, quiet-area name).
+ * Restroom labels come from i18n keys — never from optional CMS ``name``.
  */
+
+import i18n from 'i18next';
 
 export type PoiTitleTranslate = (key: string, options?: Record<string, unknown>) => string;
 
 export type RestroomDisplayKind = 'women' | 'men' | 'accessible' | 'unisex' | 'unknown';
 
+/** Resolve CMS ``name`` string or locale map for the active UI language. */
+export function pickCmsLocalizedName(name: unknown): string {
+    if (typeof name === 'string') {
+        const trimmed = name.trim();
+        return trimmed;
+    }
+    if (!name || typeof name !== 'object') {
+        return '';
+    }
+    const map = name as Record<string, unknown>;
+    const lang = (i18n.language || 'en').split('-')[0].toLowerCase();
+    const preferred = map[lang] ?? map.en;
+    if (typeof preferred === 'string' && preferred.trim()) {
+        return preferred.trim();
+    }
+    for (const value of Object.values(map)) {
+        if (typeof value === 'string' && value.trim()) {
+            return value.trim();
+        }
+    }
+    return '';
+}
+
 /** Shared restroom classification for localized titles and list-card glyphs. */
 export function resolveRestroomDisplayKind(md: Record<string, unknown>): RestroomDisplayKind {
-    const forMen = md.for_men === true;
-    const forWomen = md.for_women === true;
-    const isUnisex = md.is_unisex === true;
-    const isAccessible = md.is_accessible === true;
+    const forMen = md.forMen === true;
+    const forWomen = md.forWomen === true;
+    const isUnisex = md.isUnisex === true;
+    const isAccessible = md.isAccessible === true;
 
     if (!forMen && forWomen && !isUnisex) {
         return 'women';
@@ -36,11 +61,11 @@ export function resolveRestroomDisplayKind(md: Record<string, unknown>): Restroo
 }
 
 function resolveRestroomTitle(md: Record<string, unknown>, t: PoiTitleTranslate): string {
-    const forMen = md.for_men === true;
-    const forWomen = md.for_women === true;
-    const isUnisex = md.is_unisex === true;
-    const isAccessible = md.is_accessible === true;
-    const seats = typeof md.toilet_seats === 'number' ? md.toilet_seats : 0;
+    const forMen = md.forMen === true;
+    const forWomen = md.forWomen === true;
+    const isUnisex = md.isUnisex === true;
+    const isAccessible = md.isAccessible === true;
+    const seats = typeof md.toiletSeats === 'number' ? md.toiletSeats : 0;
     const kind = resolveRestroomDisplayKind(md);
 
     switch (kind) {
@@ -64,8 +89,8 @@ function resolveRestroomTitle(md: Record<string, unknown>, t: PoiTitleTranslate)
 
 /**
  * Returns a non-empty localized title when the POI type has structured labels;
- * otherwise returns `metadata.display_name` (quiet venues, odd cases) or ''.
- * Restrooms never fall back to ``display_name``.
+ * otherwise returns CMS ``name`` (quiet areas) or ''.
+ * Restrooms never fall back to ``name``.
  */
 export function resolvePoiLocalizedTitle(
     poiType: string,
@@ -86,8 +111,8 @@ export function resolvePoiLocalizedTitle(
         case 'ticket_office':
             return t('search.poiNameTicketOffice');
         case 'quiet_zone':
-            return typeof md.display_name === 'string' ? md.display_name : '';
+            return pickCmsLocalizedName(md.name);
         default:
-            return typeof md.display_name === 'string' ? md.display_name : '';
+            return pickCmsLocalizedName(md.name);
     }
 }

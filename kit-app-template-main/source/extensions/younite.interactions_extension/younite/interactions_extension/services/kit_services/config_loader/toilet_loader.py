@@ -10,22 +10,23 @@ from .cms_normalize import (
 )
 from .toilet_registry import set_cms_toilets
 
-
-_CAMEL_TO_SNAKE = {
-    "forMen": "for_men",
-    "forWomen": "for_women",
-    "isUnisex": "is_unisex",
-    "isAccessible": "is_accessible",
-    "hasChangingTable": "has_changing_table",
-    "toiletSeats": "toilet_seats",
-    "cleaningSchedule": "cleaning_schedule",
-}
-
 # CMS ``icons[].type`` → ``coins_registry.json`` coinTypes key (3D asset + labelIcon).
 _CMS_TOILET_ICON_TYPE_ALIASES: Dict[str, str] = {
     "accessibleToilet": "accessible",
     "changingTable": "changing_table",
 }
+
+# Metadata fields copied from CMS rows onto route/list payloads (camelCase, CMS-native).
+_CMS_TOILET_METADATA_KEYS = (
+    "forMen",
+    "forWomen",
+    "isUnisex",
+    "isAccessible",
+    "hasChangingTable",
+    "toiletSeats",
+    "cleaningSchedule",
+    "fee",
+)
 
 
 def resolve_cms_toilet_icon_type(
@@ -43,22 +44,22 @@ def resolve_cms_toilet_icon_type(
 
 
 def normalize_toilet_metadata(row: dict, *, row_id: str) -> dict:
-    """Map CMS camelCase toilet fields to snake_case metadata for route/list UI."""
-    meta: Dict[str, Any] = {"xform_id": row_id, "in_use": row.get("enabled", True) is not False}
+    """Build camelCase CMS metadata for route/list UI (same shape as CMS ``data[]`` rows)."""
+    meta: Dict[str, Any] = {
+        "xformId": row_id,
+        "enabled": row.get("enabled", True) is not False,
+    }
 
     nested = row.get("metadata")
     if isinstance(nested, dict):
         for key, value in nested.items():
-            if key == "name" or key == "display_name":
+            if key in ("name", "displayName", "display_name"):
                 continue
-            meta[_CAMEL_TO_SNAKE.get(key, key)] = value
+            meta[key] = value
 
-    for camel, snake in _CAMEL_TO_SNAKE.items():
-        if camel in row and snake not in meta:
-            meta[snake] = row[camel]
-
-    if "fee" in row and "fee" not in meta:
-        meta["fee"] = row["fee"]
+    for key in _CMS_TOILET_METADATA_KEYS:
+        if key in row:
+            meta[key] = row[key]
 
     return meta
 

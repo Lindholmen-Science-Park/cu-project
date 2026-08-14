@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { resolvePoiLocalizedTitle } from '../../streaming/utils/poiLocalizedTitle';
+import { pickCmsLocalizedName, resolvePoiLocalizedTitle } from '../../streaming/utils/poiLocalizedTitle';
 import PoiSheetHeaderActions from '../bookmarks/PoiSheetHeaderActions';
 import type { BookmarkSaveInput } from '../bookmarks/bookmarkTypes';
 import { useBookmarkSave } from '../bookmarks/BookmarkSaveContext';
@@ -12,7 +12,7 @@ import './PoiInfoCard.css';
 export interface PoiInfoCardProps {
     /** POI category — 'restroom' | 'quiet_zone' | 'exit' | future types. Drives which info rows render. */
     poiType: string;
-    /** Full metadata entry (POI JSON row or CMS-normalized snake_case dict). */
+    /** Full metadata entry (CMS camelCase dict from Kit). */
     metadata: Record<string, unknown> | null | undefined;
     /** Legacy Kit English label; ignored when a structured localized title exists. */
     displayName?: string;
@@ -76,7 +76,8 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({
         if (localized) return localized;
         if (poiType === 'restroom') return t('search.findToilet');
         if (typeof displayName === 'string' && displayName.trim()) return displayName;
-        if (typeof m.display_name === 'string' && (m.display_name as string).trim()) return m.display_name as string;
+        const cmsName = pickCmsLocalizedName(m.name);
+        if (cmsName) return cmsName;
         if (poiType === 'quiet_zone') return t('search.findQuietArea');
         if (poiType === 'exit') return t('search.poiNameEmergencyExit');
         return t('search.findToilet');

@@ -8,14 +8,14 @@ from typing import Any
 def _restroom_pin_type_from_metadata(metadata: dict | None) -> str | None:
     if not metadata:
         return None
-    if metadata.get("is_accessible") is True:
+    if metadata.get("isAccessible") is True:
         return "accessible"
-    if metadata.get("is_unisex") is True:
+    if metadata.get("isUnisex") is True:
         return "unisex"
     if (
-        metadata.get("for_women") is True
-        and metadata.get("for_men") is not True
-        and metadata.get("is_unisex") is not True
+        metadata.get("forWomen") is True
+        and metadata.get("forMen") is not True
+        and metadata.get("isUnisex") is not True
     ):
         return "women"
     return None

@@ -16,6 +16,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) from the **CM
 
 ## Invariants
 - Web and Kit consume **merged** `interactionPoints`, not raw CMS JSON (except optional inline locale on web).
+- **CMS POI metadata** (toilets, quiet areas, rich-media row fields) stays **camelCase** end-to-end — same shape as `GET /events/{id}` → `data[]`. No snake_case normalization at the Kit/web boundary.
 - Rich media (spatial sound, 360°, videobook) loads **only** from the selected CMS event (`GET /events/{id}` → in-memory `runtime_manifest`). No repo manifests, no USD anchor sublayers.
 - Coins, NPCs, map markers stay on engine. `iconGroup` in production is **coins only** (`coin_*`).
 - `enabled: false` = hard off (omit from merge). No event selected → empty CMS `data[]` → no rich-media pills.

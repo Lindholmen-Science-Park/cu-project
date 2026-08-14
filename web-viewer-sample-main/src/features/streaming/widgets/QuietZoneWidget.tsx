@@ -138,14 +138,14 @@ const QuietZoneWidget: React.FC = () => {
         const primPath = typeof activeResult.poiRef === 'string' ? activeResult.poiRef : '';
         const md = activeResult.metadata as Record<string, unknown> | undefined;
         const xformId =
-            typeof md?.xform_id === 'string' ? md.xform_id : activeResult.poiId || undefined;
+            typeof md?.xformId === 'string' ? md.xformId : activeResult.poiId || undefined;
         return {
             defaultName: sheetTitle,
             poiType: 'quiet_zone',
             primPath: primPath || undefined,
             xformId,
             metadata: md,
-            displayName: typeof md?.display_name === 'string' ? md.display_name : undefined,
+            displayName: sheetTitle,
         };
     }, [activeResult, sheetTitle]);
 
@@ -231,7 +231,7 @@ const QuietZoneWidget: React.FC = () => {
                                                     title: displayName,
                                                     spawnPoint: '',
                                                     primPath,
-                                                    isAccessible: r.metadata?.is_accessible === true,
+                                                    isAccessible: r.metadata?.isAccessible === true,
                                                     useNavmeshPoiTeleport: true,
                                                 });
                                                 // Show the destination flag immediately so the user knows
@@ -365,13 +365,13 @@ const QuietZoneWidget: React.FC = () => {
                                 <RestroomSheetAccessibleIcon className="cu-quiet-widget__sheet-info-icon" aria-hidden />
                                 <span className="cu-quiet-widget__sheet-info-label">{t('search.toiletInfoAccessible')}</span>
                                 <span className="cu-quiet-widget__sheet-info-value">
-                                    {activeResult.metadata?.is_accessible ? t('search.toiletInfoAccessibleYes') : t('search.toiletInfoAccessibleNo')}
+                                    {activeResult.metadata?.isAccessible ? t('search.toiletInfoAccessibleYes') : t('search.toiletInfoAccessibleNo')}
                                 </span>
                             </div>
                             <div className="cu-quiet-widget__sheet-info-row">
                                 <RestroomSheetCleanIcon className="cu-quiet-widget__sheet-info-icon" aria-hidden />
                                 <span className="cu-quiet-widget__sheet-info-label">{t('search.toiletInfoCleaning')}</span>
-                                <span className="cu-quiet-widget__sheet-info-value">{formatCleaning(activeResult.metadata?.cleaning_schedule, t)}</span>
+                                <span className="cu-quiet-widget__sheet-info-value">{formatCleaning(activeResult.metadata?.cleaningSchedule, t)}</span>
                             </div>
                         </div>
                     </div>

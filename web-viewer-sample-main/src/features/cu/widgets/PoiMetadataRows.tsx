@@ -45,10 +45,10 @@ const PoiMetadataRows: React.FC<PoiMetadataRowsProps> = ({
     const { t } = useTranslation();
     const md = metadata || {};
 
-    const isAccessible = md.is_accessible === true;
+    const isAccessible = md.isAccessible === true;
     const fee = md.fee;
-    const cleaning = md.cleaning_schedule;
-    const seats = typeof md.toilet_seats === 'number' ? md.toilet_seats : null;
+    const cleaning = md.cleaningSchedule;
+    const seats = typeof md.toiletSeats === 'number' ? md.toiletSeats : null;
 
     const showAccessibility = poiType === 'restroom' || poiType === 'quiet_zone';
     const showFee = poiType === 'restroom' || poiType === 'quiet_zone';
