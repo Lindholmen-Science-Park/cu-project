@@ -213,30 +213,6 @@
     ]
   },
   "pois": {
-    "quiet_zone_01": {
-      "type": "quiet_zone",
-      "zone": "main_concourse",
-      "section": "G",
-      "ring_index": 13,
-      "ring_waypoint": "nav_waypoint_G",
-      "section_waypoint": "nav_waypoint_G"
-    },
-    "quiet_zone_02": {
-      "type": "quiet_zone",
-      "zone": "main_concourse",
-      "section": "O",
-      "ring_index": 25,
-      "ring_waypoint": "nav_waypoint_O",
-      "section_waypoint": "nav_waypoint_O"
-    },
-    "quiet_zone_03": {
-      "type": "quiet_zone",
-      "zone": "below_concourse",
-      "section": "A",
-      "ring_index": 4,
-      "ring_waypoint": "nav_waypoint_UA",
-      "section_waypoint": "nav_waypoint_A"
-    },
     "exit_point_01": {
       "type": "exit",
       "zone": "main_concourse",
@@ -466,9 +442,6 @@
       ]
     },
     "O": {
-      "quiet_zone": [
-        "quiet_zone_02"
-      ],
       "exit": [
         "exit_point_08"
       ]
@@ -483,9 +456,6 @@
       ]
     },
     "G": {
-      "quiet_zone": [
-        "quiet_zone_01"
-      ],
       "exit": [
         "exit_point_11"
       ],
@@ -515,9 +485,6 @@
       ]
     },
     "A": {
-      "quiet_zone": [
-        "quiet_zone_03"
-      ],
       "kiosk": [
         "kiosk_01",
         "kiosk_06"

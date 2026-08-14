@@ -40,7 +40,6 @@ for _chain in UPPER_SECTION_BRANCH.values():
 MAIN_RING_SECTIONS = frozenset("ABCDEFGJKLMNORTU")
 
 POI_SOURCES: List[Dict[str, Any]] = [
-    {"type": "quiet_zone", "layer": "quiet_zone_layer.usda", "data_file": "quiet_zone_data.json"},
     {"type": "exit", "layer": "exit_points_layer.usda", "data_file": "exit_data.json"},
     {"type": "kiosk", "layer": None, "data_file": "kiosk_data.json", "coin_only": True},
     {"type": "ticket_office", "layer": None, "data_file": "ticket_office_data.json", "coin_only": True},
@@ -147,14 +146,12 @@ def load_in_use_xform_ids(filename: str) -> List[str]:
     raw = json.loads(path.read_text(encoding="utf-8"))
     rows = raw if isinstance(raw, list) else raw.get("entries") or []
     out: List[str] = []
-    is_quiet_zone = filename == "quiet_zone_data.json"
     for row in rows:
         if not isinstance(row, dict):
             continue
-        enabled = row.get("enabled", True) if is_quiet_zone else row.get("in_use", True)
-        if not enabled:
+        if not row.get("in_use", True):
             continue
-        xid = str(row.get("xformId") if is_quiet_zone else row.get("xform_id") or "").strip()
+        xid = str(row.get("xform_id") or "").strip()
         if xid:
             out.append(xid)
     return out

@@ -50,6 +50,21 @@ def discover_cms_restroom_pois() -> list[str]:
     return []
 
 
+def discover_cms_quiet_zone_pois() -> list[str]:
+    """Quiet zones come from CMS ``kind: quietArea`` rows only (selected event)."""
+    try:
+        from younite.interactions_extension.services.kit_services.config_loader.quiet_area_registry import (
+            cms_quiet_areas_active,
+            get_cms_quiet_zone_prim_paths,
+        )
+
+        if cms_quiet_areas_active():
+            return get_cms_quiet_zone_prim_paths()
+    except Exception as exc:
+        print(f"[navmesh_route] CMS quiet-area discovery failed: {exc}")
+    return []
+
+
 def load_poi_state(ctx: NavmeshWireContext) -> None:
     """Populate ``ctx.poi_configs`` and ``ctx.waypoint_route_ids``; wire route-flag root."""
     data_dir = find_data_dir()
@@ -81,11 +96,9 @@ def load_poi_state(ctx: NavmeshWireContext) -> None:
             "use_waypoints": True,
         },
         "quiet_zone": {
-            "prefix": "quiet_zone_",
             "route_id": "quiet_zone_nav",
             "max_results": 10,
             "use_waypoints": True,
-            "data_file": "quiet_zone_data.json",
         },
     }
 
@@ -114,7 +127,7 @@ def load_poi_state(ctx: NavmeshWireContext) -> None:
 
 
 def _load_poi_data_file(data_dir: str | None, filename: str) -> dict:
-    """Load source/data/<filename> -> {xformId: {full entry dict}}."""
+    """Load source/data/<filename> -> {xformId: {full entry dict}} (accepts legacy ``xform_id``)."""
     if not data_dir:
         return {}
     path = os.path.join(data_dir, filename)
@@ -129,9 +142,9 @@ def _load_poi_data_file(data_dir: str | None, filename: str) -> dict:
             return {}
         lookup = {}
         for entry in entries:
-            xid = entry.get("xformId")
+            xid = entry.get("xformId") or entry.get("xform_id")
             if xid:
-                lookup[xid] = entry
+                lookup[str(xid)] = entry
         print(f"[navmesh_route] Loaded {len(lookup)} POI entries from {filename}")
         return lookup
     except Exception as e:
@@ -140,10 +153,7 @@ def _load_poi_data_file(data_dir: str | None, filename: str) -> dict:
 
 
 def discover_pois(prefix: str, data_lookup: dict | None = None) -> list[str]:
-    """Discover POI prim paths — restrooms are CMS-only; other types scan /World xforms."""
-    if prefix == "restroom_":
-        return discover_cms_restroom_pois()
-
+    """Discover USD-backed POI prim paths under ``/World`` (exits today). CMS POIs use dedicated discovery helpers."""
     refs: list[str] = []
     try:
         import omni.usd
@@ -167,7 +177,7 @@ def discover_pois(prefix: str, data_lookup: dict | None = None) -> list[str]:
                         f"has no data entry — consider removing from layer"
                     )
                     continue
-                if not entry.get("enabled", True):
+                if entry.get("in_use") is False or entry.get("enabled") is False:
                     continue
             refs.append(child.GetPath().pathString)
         refs.sort()
@@ -182,11 +192,20 @@ def enrich_results(results: list, data_lookup: dict | None) -> list:
     """Attach metadata from data lookup to route result entries."""
     cms_meta_for_prim = None
     try:
+        from younite.interactions_extension.services.kit_services.config_loader.quiet_area_registry import (
+            get_cms_quiet_area_metadata_for_prim,
+        )
         from younite.interactions_extension.services.kit_services.config_loader.toilet_registry import (
             get_cms_toilet_metadata_for_prim,
         )
 
-        cms_meta_for_prim = get_cms_toilet_metadata_for_prim
+        def _cms_meta_for_prim(prim_path: str):
+            meta = get_cms_toilet_metadata_for_prim(prim_path)
+            if meta is not None:
+                return meta
+            return get_cms_quiet_area_metadata_for_prim(prim_path)
+
+        cms_meta_for_prim = _cms_meta_for_prim
     except Exception:
         cms_meta_for_prim = None
 

@@ -4,7 +4,7 @@ Coin **rendering** is driven entirely by the xForm name in
 ``coins_layer.usda`` plus ``coins_registry.json`` — the POI JSON files
 (``exit_data.json``, ``kiosk_data.json``, …) are **optional metadata**
 for the UI info card and never gate whether a coin appears in the world.
-Restroom coins come from CMS ``kind: toilet`` ``icons[]`` (see ``cms-toilets.mdc``).
+Restroom and quiet-area coins come from CMS ``icons[]`` (see ``cms-toilets.mdc`` / ``cms-quiet-areas.mdc``).
 
 Naming for coin xForms in ``coins_layer.usda`` (see :func:`_resolve_coin_name`):
 
@@ -18,8 +18,8 @@ Naming for coin xForms in ``coins_layer.usda`` (see :func:`_resolve_coin_name`):
    (→ ``kiosk``), ``coin_elevator_02`` (→ ``elevator``),
    ``coin_ticket_office_01`` (→ ``ticket_office``).
 
-   **Restroom coins** are CMS-only — synthesized at runtime under
-   ``/World/CmsPlacements/`` (see ``cms-toilets.mdc``), not from
+   **Restroom / quiet-area coins** are CMS-only — synthesized at runtime under
+   ``/World/CmsPlacements/`` (see ``cms-toilets.mdc`` / ``cms-quiet-areas.mdc``), not from
    ``coins_layer.usda``.
 
    Exit coins use ``coin_exit_point_*`` (paired with floor anchors
@@ -60,7 +60,6 @@ from . import session_authoring as sess
 # **Optional** — coins render with empty metadata when no row matches.
 # Kept local so this loader does not import navmesh_route_extension.
 _POI_DATA_FILES: Dict[str, str] = {
-    "quiet_zone": "quiet_zone_data.json",
     "exit": "exit_data.json",
     "ticket_office": "ticket_office_data.json",
     "kiosk": "kiosk_data.json",

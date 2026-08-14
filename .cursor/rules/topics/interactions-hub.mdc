@@ -6,7 +6,7 @@ alwaysApply: false
 
 # Interactions hub
 
-**Read this first** for spatial interactions, CMS API events, NPCs, coins, POI JSON, and dev IoT overlays.
+**Read this first** for spatial interactions, CMS API events, NPCs, coins, POI data (exits JSON; restrooms/quiet areas CMS), and dev IoT overlays.
 
 ## Entry points
 
@@ -29,8 +29,9 @@ Runtime invariant: web and Kit consume **merged** `interactionPoints` from `Conf
 | Avatar animation (dev) | `avatar-animation.mdc` (roadmap) |
 | AI chat | `ai-agent.mdc`, `text-to-speech.mdc` |
 | POI coins (3D round signs) | `poi-coins.mdc` |
-| CMS toilets (Find toilets, nav, optional coins) | `cms-toilets.mdc` |
-| Exits / quiet zones JSON pipeline | `poi-data-pipeline.mdc` |
+| CMS toilets (Find toilets, nav + optional coins) | `cms-toilets.mdc` |
+| CMS quiet areas (Find quiet areas, nav + optional coins) | `cms-quiet-areas.mdc` |
+| Exits JSON pipeline | `poi-data-pipeline.mdc` |
 | Map markers / spawn pins | `map-markers.mdc` |
 | Spatial sound overlay | `spatial-audio.mdc` |
 | 360° video | `360-video.mdc` |

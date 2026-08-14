@@ -38,11 +38,16 @@ def _append_markers(
         metadata = data_lookup.get(poi_id) if data_lookup else None
         if metadata is None:
             try:
+                from younite.interactions_extension.services.kit_services.config_loader.quiet_area_registry import (
+                    get_cms_quiet_area_metadata_for_prim,
+                )
                 from younite.interactions_extension.services.kit_services.config_loader.toilet_registry import (
                     get_cms_toilet_metadata_for_prim,
                 )
 
                 metadata = get_cms_toilet_metadata_for_prim(prim_path)
+                if metadata is None:
+                    metadata = get_cms_quiet_area_metadata_for_prim(prim_path)
             except Exception:
                 metadata = None
         resolved_pin = pin_type
@@ -69,9 +74,8 @@ def _append_markers(
 def collect_venue_map_markers() -> tuple[dict[str, float] | None, list[dict[str, Any]]]:
     """Collect restroom (accessible/unisex/women) + quiet_zone pins for the CU schematic."""
     from younite.navmesh_route_extension.events.poi_state import (
-        _load_poi_data_file,
+        discover_cms_quiet_zone_pois,
         discover_cms_restroom_pois,
-        discover_pois,
         find_data_dir,
     )
     from younite.navmesh_route_extension.services.kit_services.seat_lookup import (
@@ -104,13 +108,12 @@ def collect_venue_map_markers() -> tuple[dict[str, float] | None, list[dict[str,
         )
     )
 
-    quiet_lookup = _load_poi_data_file(data_dir, "quiet_zone_data.json")
-    quiet_paths = discover_pois("quiet_zone_", quiet_lookup)
+    quiet_paths = discover_cms_quiet_zone_pois()
     markers.extend(
         _append_markers(
             stage,
             quiet_paths,
-            quiet_lookup,
+            None,
             poi_type="quiet_zone",
             pin_type="quiet",
         )

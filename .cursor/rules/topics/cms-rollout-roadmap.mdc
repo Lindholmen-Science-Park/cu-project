@@ -51,6 +51,7 @@ Living plan for **remaining** CMS work. **Current shipped behavior** (rich media
 |-------|--------|---------------------|
 | Spatial sound, 360°, videobook | `kind_defaults.json` only | Placement + media + inline strings |
 | Toilets (`kind: toilet`) | `kind_defaults.json` template | Nav + optional `icons[]` + metadata — see `cms-toilets.mdc` |
+| Quiet areas (`kind: quietArea`) | `kind_defaults.json` template | Nav + optional `icons[]` + metadata — see `cms-quiet-areas.mdc` |
 | `coin_pois` | Template + registry + USD `coin_*` | Per-coin + metadata (future) |
 | `avatar_saga` | Avatar asset, voice | Greeting, quick actions |
 | `avatar_oliv` | Avatar asset, `avatarPayloadMount`, `chatEnabled` | Greeting only |
@@ -84,10 +85,10 @@ Living plan for **remaining** CMS work. **Current shipped behavior** (rich media
 | 2026-06-17 | Split from pipeline doc; phases 0–2, 5 marked done |
 | 2026-08-12 | Phase 6: `cms_api` module, env `CMS_API_BASE_URL`, Quick settings event dropdown |
 | 2026-08-13 | Rich-media legacy Kit paths removed (`legacy_media.py`, anchor/inheritEngineMedia normalize, non-coin iconGroup branch) |
+| 2026-08-14 | CMS toilets + quiet areas: nav-only/event rows; hardcoded `restroom_layer` / `quiet_zone_layer` + JSON removed — see `cms-toilets.mdc`, `cms-quiet-areas.mdc` |
 
 ---
 
 ## Related
 
-- Current behavior: `cms-content-pipeline.mdc`
-- `interactions.mdc`, `poi-coins.mdc`
+- `cms-content-pipeline.mdc`, `cms-toilets.mdc`, `cms-quiet-areas.mdc`

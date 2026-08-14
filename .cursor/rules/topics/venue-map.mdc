@@ -152,7 +152,7 @@ Teleport
 
 1. **Origin** — seat-bbox centre XZ via `get_seat_positions_bbox_center_xz()` (fallback in config: `VENUE_MAP_DEFAULT_ORIGIN_XZ`).
 2. **Restrooms** — `discover_cms_restroom_pois()`; pin types: `isAccessible` → accessible, `isUnisex` → unisex, women-only (`forWomen && !forMen && !isUnisex`) → `women`. Asset: `venue_map_pin_women.svg` (from `female_toilets.svg`).
-3. **Quiet zones** — `discover_pois("quiet_zone_", quiet_zone_data.json)` → `pinType: "quiet"`, `poiType: "quiet_zone"` (same POI data as search “Find quiet”).
+3. **Quiet zones** — `discover_cms_quiet_zone_pois()` → `pinType: "quiet"`, `poiType: "quiet_zone"` (CMS `kind: quietArea` only).
 4. **Position** — `resolve_position(stage, prim_path, use_ground=False)` → `worldX` / `worldZ`.
 
 Reuses navmesh route POI helpers; does **not** duplicate discovery.
@@ -209,7 +209,7 @@ Dialog: `role="dialog"`, `aria-modal`, layered **Escape**, `useModalAccessibilit
 ## Related topics
 
 - `map-markers.mdc` — bird-eye markers (different projection)
-- `poi-data-pipeline.mdc` — quiet zones, exits
+- `poi-data-pipeline.mdc` — exits (USD + JSON)
 - `cms-toilets.mdc` — CMS toilets
 - `poi-coins.mdc` — `PoiMetadataRows` shared with `PoiInfoCard`
 - `bookmarks.mdc` — same `playerPose` / `lastPlayerPose` source

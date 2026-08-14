@@ -72,7 +72,7 @@ This reuses **`shortcuts.json` + `nav_shortcuts_layer.usda`** as the coordinate 
   Concretely:
   - `P-35-5` from basement near `elevator_1` → hop 1 should behave like toilet (B-side ring join + `floor_0→floor_1` when lift wins), **not** `floor_0→floor_3` toward the upper bowl; hop 2 may pick `elevator_2` on the branch if cheaper than stairs.
   - `A-15-1` (lower bowl) → lifts may still win in strict mode only if total hop cost beats the corridor baseline; often walking wins.
-  - `quiet_zone_03` → all groups; close-Y in prefer mode.
+  - CMS quiet area **"Tyst område 01"** (lower bowl, y≈1942 — 20 cm above `floor_0`) → all groups; close-Y in prefer mode.
   - Adding a new upper section: extend `waypoint_router.UPPER_SECTION_BRANCH` + place elevator Xforms; no `servesSections` Python gate.
 
 ---

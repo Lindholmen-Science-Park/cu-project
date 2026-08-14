@@ -23,11 +23,11 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **osm*** — `osm-navigation`, `osm-route-overlay`, `osm-poi-overlay`. Related: `external-wayfinding`, `transit-live-overlay`, `open-data-live-waqi-gbfs`.
 
-**poi*** — `poi-teleport`, `poi-coins`, `poi-data-pipeline`, `cms-toilets` (Find toilets, CMS nav + optional coins).
+**poi*** — `poi-teleport`, `poi-coins`, `poi-data-pipeline`, `cms-toilets`, `cms-quiet-areas`.
 
 ## Interactions & avatars
 
-**interactions*** — `interactions`, `interactions-icongroup`, `interactions-approach`, `interactions-markers`, `interactions-avatars`. Related: `cms-content-pipeline`, `cms-toilets`, `cms-rollout-roadmap` *(roadmap)*, `usd-editing`.
+**interactions*** — `interactions`, `interactions-icongroup`, `interactions-approach`, `interactions-markers`, `interactions-avatars`. Related: `cms-content-pipeline`, `cms-toilets`, `cms-quiet-areas`, `cms-rollout-roadmap` *(roadmap)*, `usd-editing`.
 
 **avatar*** — `avatar-blender-wrapper`, `avatar-saga-asset`, `avatar-oliv-asset` *(reference)*, `avatar-animation` *(roadmap)*. Related: `ai-agent`, `text-to-speech`.
 

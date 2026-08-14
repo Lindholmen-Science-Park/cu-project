@@ -16,6 +16,16 @@ Stadium restrooms load from the selected CMS event (`GET /events/{id}` → `data
 
 **Authoring template:** `source/data/backup_data/restrooms_cms_data.json` (CMS payload shape reference — not loaded by Kit).
 
+## Invariants
+- Toilets appear **only** when a CMS event is selected and the row has `enabled: true`. No fallback from `restroom_data.json`, `restroom_layer.usda`, `coin_restroom_*` in `coins_layer.usda`, or `corridor_map.json`.
+- Metadata stays **camelCase** end-to-end (`forMen`, `forWomen`, `isUnisex`, `isAccessible`, `cleaningSchedule`, …).
+- CU display labels come from **metadata flags**, not CMS `name` / display strings (`poiLocalizedTitle.ts`).
+
+## Do not
+- Re-add `restroom_layer.usda`, `restroom_data.json`, hardcoded `coin_restroom_*` prims, or corridor-map POI entries for restrooms.
+- Use snake_case field names on CMS rows or normalize them in the loader.
+- Drive Find-toilets titles from CMS `name` — use `forMen` / `forWomen` / `isUnisex` / `isAccessible` instead.
+
 ---
 
 ## Row shape
@@ -136,6 +146,6 @@ CMS toilet list estimates use graph fallback / `listEstimateOnly` in `exits.py` 
 ## Related
 
 - `cms-content-pipeline.mdc` — event selection, merge, `/World/CmsPlacements/`
-- `poi-data-pipeline.mdc` — quiet zones, exits (still USD + JSON)
+- `poi-data-pipeline.mdc` — exits (USD + JSON)
 - `poi-coins.mdc` — engine coin naming; restrooms exception (CMS synthesized)
 - `venue-map.mdc` — schematic restroom pins
