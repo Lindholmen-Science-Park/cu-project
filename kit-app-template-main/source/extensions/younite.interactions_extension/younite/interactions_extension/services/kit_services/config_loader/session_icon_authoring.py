@@ -6,6 +6,13 @@ from typing import Optional, Set, Tuple
 from .cms_normalize import CMS_PLACEMENTS_ROOT
 from .session_collider import attach_payload_and_collider
 
+# Default USD Cube spans ±scale on Y after the scale op. translate Y == scale Y
+# bottom-aligns the pick volume on the placement anchor (icon at the bottom of the
+# box); translate Y == 0 centers the hitbox on that anchor.
+_ICON_COLLIDER_SCALE = (20.0, 30.0, 20.0)
+_ICON_COLLIDER_TRANSLATE = (0.0, 0.0, 0.0)
+
+
 def position_offset_tuple(pos_cfg: Optional[dict]) -> Optional[Tuple[float, float, float]]:
     """Parse ``position.positionOffset`` from an interaction point (stage units, typically cm)."""
     if not isinstance(pos_cfg, dict):
@@ -217,8 +224,8 @@ def attach_icon_payload(
         prim_path,
         asset_rel_path,
         data_root=data_root,
-        collider_translate=(0.0, 30.0, 0.0),
-        collider_scale=(20.0, 30.0, 20.0),
+        collider_translate=_ICON_COLLIDER_TRANSLATE,
+        collider_scale=_ICON_COLLIDER_SCALE,
         purpose_label="cmsIcon",
     )
     if model_translate is not None:

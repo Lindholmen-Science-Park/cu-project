@@ -21,6 +21,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) from the **CM
 - Coins, NPCs, map markers stay on engine. `iconGroup` in production is **coins only** (`coin_*`).
 - `enabled: false` = hard off (omit from merge). No event selected → empty CMS `data[]` → no rich-media pills.
 - Without `CMS_API_BASE_URL`, rich media stays off (no local manifest fallback).
+- CMS rich-media pick collider (`session_icon_authoring.attach_icon_payload`): scale `(20, 30, 20)` cm, translate `(0, 0, 0)` — **centered** on the placement anchor. Do not bottom-align like POI coins (`session_coin_authoring`).
 
 ## Key files
 - `kit-app-template-main/source/data/interactions/engine.json` — templates / system entries

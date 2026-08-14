@@ -18,6 +18,7 @@ Unified spatial interaction system: proximity triggers, projectable overlays, cl
 - Data-driven via `interactions/engine.json` (+ selected CMS event); hot-reloaded on engine mtime or event change. New points need no code.
 - Click: web `younite.pick.request` (`intent: "pointClick"`) → PhysX → parent-path traversal of `_click_points_by_path`.
 - Every clickable prim needs a child `Cube "Collider"` (`PhysicsCollisionAPI`, `visibility = "invisible"`) in the **same layer** as the prim.
+- **CMS rich-media icons** (`session_icon_authoring.py`): pick collider is **centered** on the placement anchor (`translate Y = 0`, scale 20×30×20 cm). **POI coins** bottom-align the collider on the anchor and lift the visual via `positionOffset` — see `poi-coins.mdc`.
 - `iconGroup` in production is **coins only** (`coin_*`). Rich media is CMS-only (`cms-content-pipeline.mdc`). Non-coin templates log a warning and are skipped.
 - `"approach"` walks via `younite.navigation.requestPoint`; any new click cancels; 30 s timeout drops the pending approach.
 - `NearestEntityTracker` stays live during auto-move; `interactionPointsSync` NVST fragments must not wipe defs.
@@ -144,6 +145,7 @@ def Cube "Collider" (
 - `visibility = "invisible"` — not rendered, only used for PhysX raycasting
 - Lives in the **same layer** as the interactive prim, not in `collider_layer.usda`
 - The Collider's local-space top `(0, 1, 0)` is also used by `_resolve_prim_top()` to anchor overlays above the prim
+- **Runtime CMS rich-media icons** (`attach_icon_payload`): scale `(20, 30, 20)` cm, translate `(0, 0, 0)` so the box is centered on the placement anchor (USD cube spans ±scale on Y). **POI coins** use bottom-aligned translate `(0, 30×modelScale, 0)` on the floor anchor plus `positionOffset` for the floating sign — do not copy that pattern onto CMS media icons.
 
 **Do NOT use mesh colliders on individual sub-parts.** A single invisible box per interactive prim is the standard pattern. This applies to NPCs, doors, interactive objects — anything clickable.
 
