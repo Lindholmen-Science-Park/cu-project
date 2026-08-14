@@ -14,6 +14,7 @@ import {
 import './CUControls.css';
 import '../streaming/DarkMode.css';
 import { useCuModalBackgroundInert } from './hooks/useCuModalBackgroundInert';
+import { useFitTextFontSize } from './hooks/useFitTextFontSize';
 
 import { useStream, useNavigation, useControl, useAppUI, useEnvironment } from '../streaming/contexts';
 import { useNavTour } from './overlays/onboarding/navTour/NavTourContext';
@@ -186,6 +187,13 @@ const CUControls: React.FC = () => {
         });
     }, [env, nav, ctrl, t, appUI]);
 
+    const viewToggleLabelText =
+        env.currentCamera === 'bird_eye'
+            ? t('controls.explore')
+            : t('controls.viewToggleOverview');
+    const { ref: viewToggleLabelRef, fontSizePx: viewToggleLabelFontSize } =
+        useFitTextFontSize(viewToggleLabelText, { maxLines: 2 });
+
     if (!stream.streamReady || stream.sceneLoading || appUI.isViewer) return null;
 
     const toggleMenu = () => {
@@ -324,10 +332,13 @@ const CUControls: React.FC = () => {
                         ) : (
                             <MainViewOverviewIcon className="cu-view-toggle-icon cu-view-toggle-icon--overview" />
                         )}
-                        <span className="cu-view-toggle-label" aria-hidden="true">
-                            {env.currentCamera === 'bird_eye'
-                                ? t('controls.explore')
-                                : t('controls.viewToggleOverview')}
+                        <span
+                            ref={viewToggleLabelRef}
+                            className="cu-view-toggle-label"
+                            style={{ fontSize: `${viewToggleLabelFontSize}px` }}
+                            aria-hidden="true"
+                        >
+                            {viewToggleLabelText}
                         </span>
                     </button>
                 </nav>

@@ -218,8 +218,8 @@ button.cu-icon-btn:focus-visible {
     flex-direction: column;
     width: 48px;
     height: 48px;
-    padding: 6px 4px 4px;
-    justify-content: center;
+    padding: 5px 4px 3px;
+    justify-content: flex-start;
     align-items: center;
     gap: 2px;
     aspect-ratio: 1 / 1;
@@ -229,6 +229,7 @@ button.cu-icon-btn:focus-visible {
     box-shadow: 0 1px 6px 0 #0000004d;
     box-sizing: border-box;
     cursor: pointer;
+    overflow: hidden;
     transition:
         background 0.15s ease,
         border-color 0.15s ease,
@@ -272,6 +273,11 @@ button.cu-icon-btn:focus-visible {
     align-self: center;
 }
 
+.cu-view-toggle-btn:not(.cu-view-toggle-btn--explore) .cu-view-toggle-label {
+    margin-top: auto;
+    flex-shrink: 0;
+}
+
 .cu-view-toggle-icon--explore {
     position: absolute;
     left: 12px;
@@ -302,15 +308,19 @@ button.cu-icon-btn:focus-visible {
 
 .cu-view-toggle-label {
     display: block;
+    width: 100%;
+    max-width: 100%;
     color: var(--Dark-Purple, #351a84);
     text-align: center;
     font-family: Lexend, sans-serif;
     font-size: 9px;
     font-style: normal;
     font-weight: 600;
-    line-height: 110%;
+    line-height: 1;
     letter-spacing: -0.45px;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: break-word;
+    overflow: hidden;
     pointer-events: none;
 }
 
