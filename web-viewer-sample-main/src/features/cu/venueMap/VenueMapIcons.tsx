@@ -12,6 +12,7 @@ import {
     venueMapPinAccessibleUrl,
     venueMapPinQuietUrl,
     venueMapPinUnisexUrl,
+    venueMapPinWomenUrl,
     venueMapSensoryDataUrl,
     type FigmaIconProps,
 } from '@icons/FigmaIcons';
@@ -51,6 +52,7 @@ export {
     venueMapPinAccessibleUrl,
     venueMapPinQuietUrl,
     venueMapPinUnisexUrl,
+    venueMapPinWomenUrl,
     venueMapSensoryDataUrl,
     venueMapDensityPersonLowUrl,
     venueMapDensityPersonHighUrl,

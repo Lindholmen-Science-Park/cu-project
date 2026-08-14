@@ -61,6 +61,16 @@ def cms_dynamic_prim_path(placement_id: str) -> str:
     return f"{CMS_PLACEMENTS_ROOT}/{safe}"
 
 
+def cms_dynamic_child_prim_path(parent_id: str, child_suffix: str) -> str:
+    """Session-layer child Xform under a CMS placement row (e.g. per-icon coins)."""
+    parent = cms_dynamic_prim_path(parent_id)
+    safe = re.sub(r"[^A-Za-z0-9_]", "_", str(child_suffix or "").strip())
+    safe = safe.strip("_") or "child"
+    if safe[0].isdigit():
+        safe = f"cms_{safe}"
+    return f"{parent}/{safe}"
+
+
 def _parse_euler_deg(placement: dict) -> Optional[Tuple[float, float, float]]:
     rot = placement.get("rotationEulerDeg")
     if rot is None:
@@ -479,14 +489,36 @@ def normalize_manifest_placements(
     content_pack_id: str,
 ) -> List[dict]:
     """Return interaction point dicts from a CMS payload (API JSON or dev file)."""
+    from .toilet_loader import build_toilet_cms_batch
+    from .toilet_registry import clear_cms_toilets
+
     rows, locale_default, scene_id = _parse_manifest_body(
         manifest, content_pack_id=content_pack_id,
     )
     kinds = load_kind_defaults(data_root)
 
+    clear_cms_toilets()
     out: List[dict] = []
+
+    toilet_template = kinds.get("toilet")
+    toilet_rows = [
+        row for row in rows
+        if isinstance(row, dict) and str(row.get("kind") or "").strip() == "toilet"
+    ]
+    if toilet_template and toilet_rows:
+        out.extend(
+            build_toilet_cms_batch(
+                toilet_rows,
+                template_entry=copy.deepcopy(toilet_template),
+                data_root=data_root,
+                scene_id=scene_id,
+            )
+        )
+
     for row in rows:
         if not isinstance(row, dict):
+            continue
+        if str(row.get("kind") or "").strip() == "toilet":
             continue
         pt = normalize_placement(
             row,

@@ -349,7 +349,7 @@ When the new CBO stadium lands:
 2. Confirm **`metersPerUnit = 1`** on delivered `Skandinavium.usda`.
 3. Update `scandinavium_asset.usda` wrapper — drop legacy cm scaling if the asset is metre-native.
 4. Align to city using **SWEREF pipeline** (CBO coordinates) **and** WGS84 anchor — not only legacy cm xform copy-paste.
-5. Rebake NavMesh cutouts, seated crowd instancer, collider layers, restroom markers as needed.
+5. Rebake NavMesh cutouts, seated crowd instancer, collider layers, CMS toilet placements as needed.
 6. Update `runtimeAnchor` in `city_tile_georef.json` only if CBO publishes a revised survey point.
 
 ---

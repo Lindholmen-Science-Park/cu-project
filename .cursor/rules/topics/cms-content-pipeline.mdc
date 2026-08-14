@@ -21,7 +21,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) from the **CM
 | Issue | Detail |
 |-------|--------|
 | **Split config (rich media done)** | Engine templates in `engine.json`; rich media instances from CMS API only (`runtime_manifest.py` in-memory `data[]`). |
-| **Coins still engine + USD** | `coin_pois` `iconGroup` scans `coin_*` prims + `coins_registry.json` / POI JSON — not CMS yet. |
+| **Coins still engine + USD** | Engine `coin_*` in `coins_layer.usda` + `coins_registry.json` / POI JSON — not CMS yet. **Exception:** restroom coins are CMS `kind: toilet` `icons[]` (`cms-toilets.mdc`). |
 | **Fragmented metadata** | POI `*_data.json`, `coins_registry.json`, `sound_emitters.json` — multiple files, no single CMS view for coins/POIs. |
 | **No CMS off switch for coins** | Coins render if USD prim exists; `in_use: false` in POI JSON does **not** hide coins (metadata only). |
 | **`geoCoords` stub** | Schema exists in `engine.json` test entries; `ConfigLoader` skips them (geo math exists via `GeoCoordinateService`). |

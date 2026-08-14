@@ -54,13 +54,11 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
             ? `${videobookBubbleLine1} ${videobookLine2}`
             : undefined;
 
-    /** POI coin proximity pill: localized title from metadata, else Kit label. */
     const coinTitle = useMemo(() => {
         if (!isCoinPoiBubble) return '';
         const md = (cfg.metadata && typeof cfg.metadata === 'object' ? cfg.metadata : {}) as Record<string, unknown>;
-        const localized = resolvePoiLocalizedTitle(String(cfg.poiType || ''), md, t);
-        return localized || String(cfg.title || cfg.displayName || '');
-    }, [isCoinPoiBubble, cfg.metadata, cfg.poiType, cfg.title, cfg.displayName, cfg.mediaType, t]);
+        return resolvePoiLocalizedTitle(String(cfg.poiType || ''), md, t);
+    }, [isCoinPoiBubble, cfg.metadata, cfg.poiType, t]);
     const coinBubbleAriaLabel = isCoinPoiBubble && coinTitle ? coinTitle : undefined;
 
     const isRichMediaBubble = isVideobookBubble || isSpatialSoundBubble || isVr360Bubble;
@@ -109,7 +107,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
                 xformId: String(cfg.xformId || ''),
                 coinType: String(cfg.coinType || ''),
                 primPath: cfg.primPath ? String(cfg.primPath) : undefined,
-                displayName: cfg.displayName ? String(cfg.displayName) : (coinTitle || undefined),
+                displayName: coinTitle || undefined,
                 labelIcon,
                 metadata: (cfg.metadata && typeof cfg.metadata === 'object')
                     ? (cfg.metadata as Record<string, unknown>)

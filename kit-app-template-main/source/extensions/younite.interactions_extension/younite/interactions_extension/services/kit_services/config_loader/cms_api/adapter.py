@@ -4,6 +4,15 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 
+def _adapt_placement_block(placement: dict) -> Dict[str, Any]:
+    return {
+        "mode": "transform",
+        "position": placement.get("position") or [0, 0, 0],
+        "rotationEulerDeg": placement.get("rotation") or placement.get("rotationEulerDeg") or [0, 0, 0],
+        **({"offset": placement["offset"]} if isinstance(placement.get("offset"), list) else {}),
+    }
+
+
 def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
     """Translate a CMS event object toward internal manifest ``{ data: [...] }`` shape."""
     rows = event.get("data") if isinstance(event.get("data"), list) else []
@@ -17,6 +26,48 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
         row_id = str(row.get("id") or "").strip()
         if not row_id:
             print(f"[interactions][cms_api] adapter: skipping data[{idx}] — missing row id")
+            continue
+
+        adapted_placement = _adapt_placement_block(placement)
+
+        if kind == "toilet":
+            icons_out: List[Dict[str, Any]] = []
+            icons_raw = row.get("icons") if isinstance(row.get("icons"), list) else []
+            for icon in icons_raw:
+                if not isinstance(icon, dict):
+                    continue
+                icon_placement = icon.get("placement") if isinstance(icon.get("placement"), dict) else {}
+                icons_out.append(
+                    {
+                        "type": str(icon.get("type") or "").strip(),
+                        "placement": _adapt_placement_block(icon_placement),
+                    }
+                )
+            toilet_row: Dict[str, Any] = {
+                "id": row_id,
+                "kind": kind,
+                "enabled": bool(row.get("enabled", True)),
+                "placement": adapted_placement,
+            }
+            if icons_out:
+                toilet_row["icons"] = icons_out
+            for key in (
+                "name",
+                "forMen",
+                "forWomen",
+                "isUnisex",
+                "isAccessible",
+                "hasChangingTable",
+                "toiletSeats",
+                "cleaningSchedule",
+                "fee",
+            ):
+                if key in row:
+                    toilet_row[key] = row[key]
+            nested = row.get("metadata")
+            if isinstance(nested, dict):
+                toilet_row["metadata"] = nested
+            out_rows.append(toilet_row)
             continue
 
         adapted_media: Dict[str, Any] = {}
@@ -49,14 +100,6 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
             elif kind == "video360":
                 strings["videoTitle"] = title
             presentation["strings"] = strings
-
-        adapted_placement = {
-            "mode": "transform",
-            "position": placement.get("position") or [0, 0, 0],
-            "rotationEulerDeg": placement.get("rotation") or placement.get("rotationEulerDeg") or [0, 0, 0],
-        }
-        if isinstance(placement.get("offset"), list):
-            adapted_placement["offset"] = placement["offset"]
 
         out_rows.append(
             {

@@ -132,7 +132,6 @@
     subLayers = [
         @./sublayers/nav_waypoints_layer.usda@,
         @./sublayers/environmental_sounds_layer.usda@,
-        @./sublayers/restroom_layer.usda@,
         @./sublayers/sensor_layer.usda@,
         @./sublayers/material_edit_layer.usda@,
         @./sublayers/heatmap_layer.usda@,

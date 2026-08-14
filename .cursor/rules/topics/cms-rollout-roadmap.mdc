@@ -40,6 +40,7 @@ Living plan for **remaining** CMS work. **Current shipped behavior** (rich media
 | Entry | Engine | CMS event `data[]` |
 |-------|--------|---------------------|
 | Spatial sound, 360°, videobook | `kind_defaults.json` only | Placement + media + inline strings |
+| Toilets (`kind: toilet`) | `kind_defaults.json` template | Nav + optional `icons[]` + metadata — see `cms-toilets.mdc` |
 | `coin_pois` | Template + registry + USD `coin_*` | Per-coin + metadata (future) |
 | `avatar_saga` | Avatar asset, voice | Greeting, quick actions |
 | `avatar_oliv` | Avatar asset, `avatarPayloadMount`, `chatEnabled` | Greeting only |

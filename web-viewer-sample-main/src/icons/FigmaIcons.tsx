@@ -577,6 +577,7 @@ export { default as sliderTrack254Url } from '@icons/sliders/track-254.svg';
 export { default as eventCalendarUrl } from '@icons/figma/event_calendar.svg';
 export { default as venueMapPinUnisexUrl } from '@icons/figma/venue_map_pin_unisex.svg';
 export { default as venueMapPinAccessibleUrl } from '@icons/figma/venue_map_pin_accessible.svg';
+export { default as venueMapPinWomenUrl } from '@icons/figma/venue_map_pin_women.svg';
 export { default as venueMapPinQuietUrl } from '@icons/figma/venue_map_pin_quiet.svg';
 export { default as venueMapSensoryDataUrl } from '@icons/figma/venue_map_sensory_data.svg';
 export { default as venueMapDensityPersonLowUrl } from '@icons/figma/venue_map_density_person_low.svg';

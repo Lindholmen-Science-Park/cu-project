@@ -7,11 +7,10 @@ import json
 import os
 from typing import Dict
 
-from .poi_state import discover_pois, enrich_results, find_data_dir
+from .poi_state import discover_cms_restroom_pois, discover_pois, enrich_results, find_data_dir
 from .wiring import NavmeshWireContext
 
 _POI_ARRIVAL_DATA_FILES = (
-    "restroom_data.json",
     "quiet_zone_data.json",
     "exit_data.json",
     "elevator_data.json",
@@ -141,7 +140,10 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
                     "poiType": poi_type, "results": [], "error": f"Unknown poiType: {poi_type}"
                 })
                 return
-            refs = discover_pois(cfg["prefix"], data_lookup=cfg.get("_data_lookup"))
+            if poi_type == "restroom":
+                refs = discover_cms_restroom_pois()
+            else:
+                refs = discover_pois(cfg["prefix"], data_lookup=cfg.get("_data_lookup"))
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
             use_wp = cfg.get("use_waypoints", False)

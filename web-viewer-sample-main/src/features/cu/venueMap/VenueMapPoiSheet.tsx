@@ -62,7 +62,7 @@ const VenueMapPoiSheet: React.FC<VenueMapPoiSheetProps> = ({ marker, onClose, on
             primPath: marker.primPath,
             xformId,
             metadata: md,
-            displayName: typeof md?.display_name === 'string' ? md.display_name : undefined,
+            displayName: title,
         };
     }, [marker, title]);
 

@@ -5,7 +5,10 @@ import type { VenueMapMarker, VenueMapOriginXz, VenueMapPinType } from './venueM
 
 function parseVenueMapMarker(raw: Record<string, unknown>): VenueMapMarker | null {
     const pinType: VenueMapPinType | null =
-        raw.pinType === 'accessible' || raw.pinType === 'unisex' || raw.pinType === 'quiet'
+        raw.pinType === 'accessible' ||
+        raw.pinType === 'unisex' ||
+        raw.pinType === 'women' ||
+        raw.pinType === 'quiet'
             ? raw.pinType
             : null;
     if (!pinType) return null;

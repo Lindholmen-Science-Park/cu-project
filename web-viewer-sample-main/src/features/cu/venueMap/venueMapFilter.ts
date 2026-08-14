@@ -47,7 +47,11 @@ export function markerMatchesVenueMapFilter(
     const anyActive = filter.toilets || filter.quietAreas || filter.toiletTypes.length > 0;
     if (!anyActive) return true;
 
-    const isRestroom = marker.poiType === 'restroom' || marker.pinType === 'accessible' || marker.pinType === 'unisex';
+    const isRestroom =
+        marker.poiType === 'restroom' ||
+        marker.pinType === 'accessible' ||
+        marker.pinType === 'unisex' ||
+        marker.pinType === 'women';
     const isQuiet = marker.poiType === 'quiet_zone' || marker.pinType === 'quiet';
 
     if (isQuiet && filter.quietAreas) return true;

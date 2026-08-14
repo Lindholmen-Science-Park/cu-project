@@ -12,8 +12,7 @@ import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
 import PoiMetadataRows from '../../cu/widgets/PoiMetadataRows';
 import {
     RESTROOM_FILTER_ICON,
-    RestroomCardAccessibleIcon,
-    RestroomCardUnisexIcon,
+    resolveRestroomCardIcon,
     RestroomMetaClockIcon,
     RestroomMetaDistanceIcon,
     type RestroomFilterKey,
@@ -47,7 +46,7 @@ const RESTROOM_FILTER_I18N: Record<RestroomFilterKey, string> = {
 };
 
 function cardGlyphIcon(r: PoiResult): React.FC {
-    return r.metadata?.is_accessible ? RestroomCardAccessibleIcon : RestroomCardUnisexIcon;
+    return resolveRestroomCardIcon(r.metadata as Record<string, unknown> | undefined);
 }
 
 function poiMatchesFilter(r: PoiResult, key: RestroomFilterKey): boolean {
@@ -205,7 +204,7 @@ const RestroomWidget: React.FC = () => {
             primPath: primPath || undefined,
             xformId,
             metadata: md,
-            displayName: typeof md?.display_name === 'string' ? md.display_name : undefined,
+            displayName: sheetTitle,
         };
     }, [activeResult, sheetTitle]);
 

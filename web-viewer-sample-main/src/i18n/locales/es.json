@@ -596,6 +596,8 @@
     "pinAccessibleGeneric": "Aseo accesible",
     "pinUnisexAria": "Aseo unisex, {{name}}",
     "pinUnisexGeneric": "Aseo unisex",
+    "pinWomenAria": "Aseo de mujeres, {{name}}",
+    "pinWomenGeneric": "Aseo de mujeres",
     "pinQuietAria": "Zona tranquila, {{name}}",
     "pinQuietGeneric": "Zona tranquila",
     "playerLocationAria": "Tu ubicación en el mapa"

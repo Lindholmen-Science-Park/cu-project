@@ -1,5 +1,5 @@
 {
-    "_comment": "Coin-type registry. Anchor xforms in coins_layer.usda: translate + rotate only (no parent scale). `modelScale`: uniform number or [sx,sy,sz] applied on session `CoinModel` (see attach_coin_payload). `modelRotation`: XYZ degrees on CoinModel. Y-up `coin_toilet_unisex.usd` vs Z-up `other_coins/*.usdc` use different modelRotation (see unisex vs rest). `spinAxis`: CoinModel-local after modelRotation. See .cursor/rules/topics/poi-coins.mdc.",
+    "_comment": "Coin-type registry. Anchor xforms in coins_layer.usda: translate + rotate only (no parent scale). `modelScale`: uniform number or [sx,sy,sz] applied on session `CoinModel` (see attach_coin_payload). `modelRotation`: XYZ degrees on CoinModel. Y-up `coin_toilet_unisex.usd` vs Z-up `other_coins/*.usdc` use different modelRotation (see unisex vs rest). `spinAxis`: CoinModel-local after modelRotation. CMS kind:toilet icons[] types: use registry keys (accessible, changing_table, …) or CMS aliases accessibleToilet→accessible, changingTable→changing_table (see toilet_loader.resolve_cms_toilet_icon_type). See .cursor/rules/topics/poi-coins.mdc.",
     "version": 1,
     "spinEnabled": false,
     "coinTypes": {

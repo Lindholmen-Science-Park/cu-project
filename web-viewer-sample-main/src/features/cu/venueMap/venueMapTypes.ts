@@ -1,4 +1,4 @@
-export type VenueMapPinType = 'accessible' | 'unisex' | 'quiet';
+export type VenueMapPinType = 'accessible' | 'unisex' | 'women' | 'quiet';
 
 export type VenueMapToiletFilterKey = 'unisex' | 'men' | 'accessible' | 'women' | 'baby';
 

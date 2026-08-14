@@ -6,6 +6,7 @@ import {
     venueMapPinAccessibleUrl,
     venueMapPinQuietUrl,
     venueMapPinUnisexUrl,
+    venueMapPinWomenUrl,
     venueMapSensoryDataUrl,
 } from './VenueMapIcons';
 import { SettingsMenuListIcon } from '../controls/settings-icons/SettingsIcons';
@@ -54,6 +55,7 @@ const FloorCaretDown: React.FC = () => (
 const PIN_ICON_URL: Record<VenueMapPinType, string> = {
     accessible: venueMapPinAccessibleUrl,
     unisex: venueMapPinUnisexUrl,
+    women: venueMapPinWomenUrl,
     quiet: venueMapPinQuietUrl,
 };
 
@@ -166,9 +168,17 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                 ? t('venueMap.pinAccessibleAria', { name: title })
                 : t('venueMap.pinAccessibleGeneric');
         }
-        return title
-            ? t('venueMap.pinUnisexAria', { name: title })
-            : t('venueMap.pinUnisexGeneric');
+        if (marker.pinType === 'women') {
+            return title
+                ? t('venueMap.pinWomenAria', { name: title })
+                : t('venueMap.pinWomenGeneric');
+        }
+        if (marker.pinType === 'unisex') {
+            return title
+                ? t('venueMap.pinUnisexAria', { name: title })
+                : t('venueMap.pinUnisexGeneric');
+        }
+        return t('venueMap.pinUnisexGeneric');
     };
 
     const handlePinClick = useCallback((marker: VenueMapMarker, e: React.MouseEvent) => {

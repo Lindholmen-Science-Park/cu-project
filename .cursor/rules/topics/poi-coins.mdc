@@ -16,7 +16,7 @@ status: stable
 
 The whole feature plugs into the existing **`younite.interactions_extension`** as a new `iconGroup` template variant — no extension wiring, no separate Kit code, no new outbound events.
 
-**Rendering is name-driven.** A coin appears whenever its xform name resolves through `coins_registry.json` (see naming below). POI JSON rows (`restroom_data.json`, `kiosk_data.json`, …) are **optional metadata** for the info card and never gate rendering. `in_use: false` is metadata for the toilet/quiet-zone state (e.g. out of order); the coin keeps rendering and the web side decides how to surface the flag.
+**Rendering is name-driven** for engine coins in `coins_layer.usda`. POI JSON rows (`kiosk_data.json`, …) are **optional metadata** for the info card. **`in_use: false`** applies to quiet-zone (and similar) metadata; the coin keeps rendering and the web decides how to surface the flag. **Restroom coins** are CMS-synthesized — see `cms-toilets.mdc`.
 
 ## Naming convention
 
@@ -27,13 +27,10 @@ Coin xForms in `source/data/scenes/sublayers/coins_layer.usda` (already a sublay
 The trailing token must equal a key in `coins_registry.json`. Resolution uses **longest-suffix match** so multi-word coin types (`changing_table`, `emergency_exit`) win over their single-word substrings.
 
 ```
-coin_restroom_02_accessible      → asset: accessible
-coin_restroom_12_changing_table  → asset: changing_table   (beats _table)
-coin_restroom_05_unisex          → asset: unisex
 coin_anywhere_unisex             → asset: unisex (renders even with no 'anywhere' POI row)
 ```
 
-Use this form for any POI category where one location can have multiple coin variants (restrooms = unisex / women / accessible / changing_table; quiet zones similar).
+Use this form for POI categories where one location can have multiple coin variants (quiet zones). **Restrooms** no longer use `coins_layer.usda` — CMS `icons[]` synthesizes coins at runtime (`cms-toilets.mdc`).
 
 ### 2. Simple form — `coin_<category>_<digits>`
 
@@ -53,7 +50,7 @@ coin_ticket_office_01   → asset: ticket_office
 coin_exit_point_05      → asset: emergency_exit  (note: 'exit_point' → 'emergency_exit')
 ```
 
-`restroom` and `quiet_zone` are intentionally **not** in `_CATEGORY_TO_COIN_TYPE` — they always need the explicit variant form because one location can host multiple coin variants.
+`restroom` is intentionally **not** in `_CATEGORY_TO_COIN_TYPE` (CMS-only). `quiet_zone` always needs the explicit variant form because one location can host multiple coin variants.
 
 ### Optional metadata lookup
 
@@ -103,9 +100,11 @@ See **Workflows** at the bottom for step-by-step recipes (add a coin, mark a POI
 
 ```mermaid
 flowchart TD
-  Layer["coins_layer.usda<br/>coin_restroom_05_unisex Xform"] --> Loader[coins_loader.expand_coin_group_entry]
+  Layer["coins_layer.usda<br/>coin_kiosk_01 Xform"] --> Loader[coins_loader.expand_coin_group_entry]
   Registry["coins_registry.json"] --> Loader
-  POIData["restroom_data.json + quiet_zone_data.json + exit_data.json"] --> Loader
+  POIData["quiet_zone_data.json + exit_data.json"] --> Loader
+  CMS["CMS toilet icons[]"] --> ToiletLoader["toilet_loader.build_toilet_cms_batch"]
+  ToiletLoader --> Parse
   Loader -->|"attach_coin_payload"| SessionLayer[Session-layer payload + Cube Collider]
   Loader -->|"synth icon entry (mediaType: coinPoi)"| ExpandIcon["expansion.expand_icon_entry()"]
   ExpandIcon --> Parse[ConfigLoader._parse]
@@ -269,10 +268,11 @@ Registered alongside `videobook.open` / `spatialSound.open` etc. — pure thin s
 Just add the xForm. No JSON edit. Coin renders immediately on hot-reload.
 
 ```
-coin_restroom_03_women      ← uses 'women' asset; metadata pulled from restroom_03 row
 coin_kiosk_04               ← uses 'kiosk' asset; renders even if kiosk_04 row doesn't exist yet
 coin_exit_point_11          ← uses 'emergency_exit' asset; renders without an exit_point_11 row
 ```
+
+Restroom coins are CMS-synthesized (`cms-toilets.mdc`), not `coins_layer.usda` xForms.
 
 ### Same elevator (or POI) on another floor — second coin
 
@@ -319,7 +319,7 @@ Set `"in_use": false` on the JSON row. The coin **keeps rendering** — `in_use`
 3. (Optional) add a `cafe_data.json` file and register it in `_POI_DATA_FILES` for UI metadata; extend `PoiInfoCard.tsx` for any type-specific rows.
 4. Name xForms `coin_cafe_01`, `coin_cafe_02`, …
 
-`restroom` and `quiet_zone` are intentionally **not** in `_CATEGORY_TO_COIN_TYPE` because one location can host multiple coin variants — they always require the explicit variant form `coin_<id>_<type>`.
+`quiet_zone` is intentionally **not** in `_CATEGORY_TO_COIN_TYPE` because one location can host multiple coin variants — it always requires the explicit variant form `coin_<id>_<type>`. Restroom coins are CMS-synthesized — see `cms-toilets.mdc`.
 
 ## Out of scope (current cut)
 
@@ -334,6 +334,7 @@ Set `"in_use": false` on the JSON row. The coin **keeps rendering** — `in_use`
 - **Navigation shortcuts** (NavShortcuts USD + `shortcuts.json`; dev route-hop path via `ShortcutTraversalService` — **not** the coin elevator ride): `shortcuts.mdc`
 - **POI teleport** (`poiTeleport`, spawn rotation, `arrivalLabel` / `arrivalLabelI18nKey`): `poi-teleport.mdc`
 - **Interactions framework** (proximity, click, projectables, action registry, iconGroup template): `interactions.mdc`
-- **POI data pipeline** (where `restroom_data.json` etc. come from, `xform_id` schema, adding new POI types): `poi-data-pipeline.mdc`
+- **POI data pipeline** (quiet zones, exits, adding new POI types): `poi-data-pipeline.mdc`
+- **CMS toilets** (restroom coins + nav): `cms-toilets.mdc`
 - **React contexts** (`ControlContext` panel-payload pattern, where `coinPoiOpen` lives): `react-contexts.mdc`
 - **USD sublayers** (`coins_layer.usda` is referenced from `main_scene.usda`): `sublayers.mdc`

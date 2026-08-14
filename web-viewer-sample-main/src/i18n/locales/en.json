@@ -596,6 +596,8 @@
     "pinAccessibleGeneric": "Accessible toilet",
     "pinUnisexAria": "Unisex toilet, {{name}}",
     "pinUnisexGeneric": "Unisex toilet",
+    "pinWomenAria": "Women's toilet, {{name}}",
+    "pinWomenGeneric": "Women's toilet",
     "pinQuietAria": "Quiet area, {{name}}",
     "pinQuietGeneric": "Quiet area",
     "playerLocationAria": "Your location on the map"

@@ -29,7 +29,8 @@ Runtime invariant: web and Kit consume **merged** `interactionPoints` from `Conf
 | Avatar animation (dev) | `avatar-animation.mdc` (roadmap) |
 | AI chat | `ai-agent.mdc`, `text-to-speech.mdc` |
 | POI coins (3D round signs) | `poi-coins.mdc` |
-| Restrooms / exits / quiet zones JSON | `poi-data-pipeline.mdc` |
+| CMS toilets (Find toilets, nav, optional coins) | `cms-toilets.mdc` |
+| Exits / quiet zones JSON pipeline | `poi-data-pipeline.mdc` |
 | Map markers / spawn pins | `map-markers.mdc` |
 | Spatial sound overlay | `spatial-audio.mdc` |
 | 360° video | `360-video.mdc` |

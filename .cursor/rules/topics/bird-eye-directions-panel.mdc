@@ -179,7 +179,7 @@ When a list-card item from `RestroomWidget` or `QuietZoneWidget` is opened on th
 | Field | Where | Meaning |
 |---|---|---|
 | `useNavmeshPoiTeleport: true` | `MapMarkerSheetData` (web) → `MapMarkerDirectionsPreview.poi` | The destination has no authored spawn point; resolve `start_pose` from the prim's xform instead. Also unlocks the swap arrow on the panel for these POIs. |
-| `endpointPath` | `mapMarkerDirectionsStart` payload (always set for navmesh POIs) | USD prim path of the POI (e.g. `/World/restroom_03`); Kit calls `UsdGeom.Xformable.ComputeLocalToWorldTransform` to derive `end_pos`. |
+| `endpointPath` | `mapMarkerDirectionsStart` payload (always set for navmesh POIs) | USD prim path of the POI (e.g. `/World/CmsPlacements/{toilet-id}`); Kit calls `UsdGeom.Xformable.ComputeLocalToWorldTransform` to derive `end_pos`. |
 | `startEndpointPath` | `mapMarkerDirectionsStart` payload (set on **swap**) | Same prim path used as the **start** when the user pressed swap; Kit derives `start_pos` from it the same way and builds `start_pose` for `_async_first_person_enter`. The "back to last FP" destination is already encoded by `endUseStoredFp`. |
 
 The forward direction (current FP → POI) does not need `start_pose` — the player is already in FP, so the FP-enter path resolves the start from stored state. The swapped direction (POI → last FP) **does** need `start_pose` because we have to teleport into the POI's location and orient toward `lastFpPos` before the polyline appears.

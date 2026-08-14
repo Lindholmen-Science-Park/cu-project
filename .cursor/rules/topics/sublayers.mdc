@@ -70,7 +70,6 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `osm_layer.usda` | OSM road network visualization |
 | `player_spawnpoints_layer.usda` | Player spawn point Xforms (`PlayerSpawnPoint_01`, `_02`, `_Arena`, `_Foyer`, …). CU nav-tour start `tutorial_spawnpoint` is **not** here — runtime child of guide avatar via `session_spawn_authoring.py` (see `onboarding-nav-tour.mdc`). |
 | `quiet_zone_layer.usda` | Quiet zone location Xforms (`quiet_zone_01`–`quiet_zone_03`) |
-| `restroom_layer.usda` | Restroom location Xforms |
 | `sensor_layer.usda` | Sensor placement prims |
 | `sound_location_layer.usda` | Sound NavMesh area location Xforms (`sound_location_01`–`sound_location_04`); inputs to the sound-area NavMesh modifier |
 | `environmental_sounds_layer.usda` | LOS environmental sound anchors (`environmental_sound_node_<group>_<suffix>`) for foyer/arena beds — hand-placed in Composer. See `environmental-sounds.mdc`. |

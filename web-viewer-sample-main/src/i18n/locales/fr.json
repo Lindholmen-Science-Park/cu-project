@@ -596,6 +596,8 @@
     "pinAccessibleGeneric": "Toilettes accessibles",
     "pinUnisexAria": "Toilettes unisexes, {{name}}",
     "pinUnisexGeneric": "Toilettes unisexes",
+    "pinWomenAria": "Toilettes femmes, {{name}}",
+    "pinWomenGeneric": "Toilettes femmes",
     "pinQuietAria": "Zone calme, {{name}}",
     "pinQuietGeneric": "Zone calme",
     "playerLocationAria": "Votre position sur le plan"

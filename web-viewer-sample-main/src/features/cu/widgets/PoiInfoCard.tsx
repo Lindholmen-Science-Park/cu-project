@@ -12,7 +12,7 @@ import './PoiInfoCard.css';
 export interface PoiInfoCardProps {
     /** POI category — 'restroom' | 'quiet_zone' | 'exit' | future types. Drives which info rows render. */
     poiType: string;
-    /** Full metadata entry (mirrors restroom_data / quiet_zone_data / exit_data row). */
+    /** Full metadata entry (POI JSON row or CMS-normalized snake_case dict). */
     metadata: Record<string, unknown> | null | undefined;
     /** Legacy Kit English label; ignored when a structured localized title exists. */
     displayName?: string;
@@ -74,6 +74,7 @@ const PoiInfoCard: React.FC<PoiInfoCardProps> = ({
         const m = metadata || {};
         const localized = resolvePoiLocalizedTitle(poiType, m, t);
         if (localized) return localized;
+        if (poiType === 'restroom') return t('search.findToilet');
         if (typeof displayName === 'string' && displayName.trim()) return displayName;
         if (typeof m.display_name === 'string' && (m.display_name as string).trim()) return m.display_name as string;
         if (poiType === 'quiet_zone') return t('search.findQuietArea');

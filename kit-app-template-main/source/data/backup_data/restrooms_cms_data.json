@@ -1,0 +1,774 @@
+{
+  "_comment": "CMS event data[] template — stadium toilets (14 rows). Replace <generate-uuid> per row before publishing. kind: toilet rows load from the selected CMS event only. CMS name/display_name is ignored; labels come from forMen/forWomen/isUnisex/isAccessible flags.",
+  "rowCount": 14,
+  "rows": [
+    {
+      "id": "<generate-uuid>",
+      "kind": "toilet",
+      "enabled": false,
+      "placement": {
+        "position": [
+          1676.8018897403745,
+          2265.3388923714356,
+          -3521.8355576232407
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "accessibleToilet",
+          "placement": {
+            "position": [
+              1673.369873046875,
+              2401.7998046875,
+              -3529.526611328125
+            ],
+            "rotation": [
+              0.0,
+              170.0,
+              0.0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "forMen": true,
+      "forWomen": true,
+      "isUnisex": true,
+      "isAccessible": true,
+      "hasChangingTable": false,
+      "toiletSeats": 2,
+      "cleaningSchedule": "once_daily",
+      "fee": 0
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "toilet",
+      "enabled": false,
+      "placement": {
+        "position": [
+          -2253.0237083189295,
+          2261.800048828126,
+          -2931.7179435746075
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "accessibleToilet",
+          "placement": {
+            "position": [
+              -2304.455810546875,
+              2431.7998046875,
+              -2963.236328125
+            ],
+            "rotation": [
+              0.0,
+              236.0,
+              0.0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "type": "changingTable",
+          "placement": {
+            "position": [
+              -2304.7,
+              2371.7998046875,
+              -2963.9345703125
+            ],
+            "rotation": [
+              0.0,
+              232.0,
+              0.0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "forMen": true,
+      "forWomen": true,
+      "isUnisex": true,
+      "isAccessible": true,
+      "hasChangingTable": true,
+      "toiletSeats": 1,
+      "cleaningSchedule": "once_daily",
+      "fee": 0
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "toilet",
+      "enabled": false,
+      "placement": {
+        "position": [
+          2852.441650390625,
+          2371.801025390625,
+          -2517.554443359375
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "women",
+          "placement": {
+            "position": [
+              2851.255126953125,
+              2511.801025390625,
+              -2535.181884765625
+            ],
+            "rotation": [
+              0.0,
+              204.0,
+              0.0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "forMen": false,
+      "forWomen": true,
+      "isUnisex": false,
+      "isAccessible": false,
+      "hasChangingTable": false,
+      "toiletSeats": 2,
+      "cleaningSchedule": "once_daily",
+      "fee": 0
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "toilet",
+      "enabled": false,
+      "placement": {
+        "position": [
+          -3608.3180808775287,
+          2371.801025390626,
+          259.09699783177166
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "unisex",
+          "placement": {
+            "position": [
+              -3644.69775390625,
+              2514.064368634931,
+              247.06503295898438
+            ],
+            "rotation": [
+              0.0,
+              -90.0,
+              0.0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "forMen": true,
+      "forWomen": true,
+      "isUnisex": true,
+      "isAccessible": false,
+      "hasChangingTable": false,
+      "toiletSeats": 6,
+      "cleaningSchedule": "once_daily",
+      "fee": 0
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "toilet",
+      "enabled": false,
+      "placement": {
+        "position": [
+          -3514.175991033764,
+          2371.801025390625,
+          1365.5393806443699
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "unisex",
+          "placement": {
+            "position": [
+              -3543.87744140625,
+              2499.9077922399156,
+              1375.2840576171875
+            ],
+            "rotation": [
+              0.0,
+              -85.0,
+              0.0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "forMen": true,
+      "forWomen": true,
+      "isUnisex": true,
+      "isAccessible": false,
+      "hasChangingTable": false,
+      "toiletSeats": 6,
+      "cleaningSchedule": "once_daily",
+      "fee": 0
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "toilet",
+      "enabled": false,
+      "placement": {
+        "position": [
+          -2412.5579053307506,
+          2383.4978366386094,
+          3818.8828532579478
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "women",
+          "placement": {
+            "position": [
+              -2383.684326171875,
+              2501.801025390625,
+              3837.086669921875
+            ],
+            "rotation": [
+              0.0,
+              45.0,
+              0.0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "forMen": false,
+      "forWomen": true,
+      "isUnisex": false,
+      "isAccessible": false,
+      "hasChangingTable": false,
+      "toiletSeats": 5,
+      "cleaningSchedule": "once_daily",
+      "fee": 0
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "toilet",
+      "enabled": false,
+      "placement": {
+        "position": [
+          4095.641845703125,
+          2371.801025390625,
+          1056.7962681577906
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "unisex",
+          "placement": {
+            "position": [
+              4091.401611328125,
+              2514.7758676789285,
+              1070.4921875
+            ],
+            "rotation": [
+              0.0,
+              78.0,
+              0.0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "forMen": true,
+      "forWomen": true,
+      "isUnisex": true,
+      "isAccessible": false,
+      "hasChangingTable": false,
+      "toiletSeats": 6,
+      "cleaningSchedule": "once_daily",
+      "fee": 0
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "toilet",
+      "enabled": false,
+      "placement": {
+        "position": [
+          3971.008056640625,
+          2371.801025390625,
+          -56.26007505168867
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "unisex",
+          "placement": {
+            "position": [
+              3977.0390625,
+              2518.219850442134,
+              -51.84648513793945
+            ],
+            "rotation": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "forMen": true,
+      "forWomen": true,
+      "isUnisex": true,
+      "isAccessible": false,
+      "hasChangingTable": false,
+      "toiletSeats": 6,
+      "cleaningSchedule": "once_daily",
+      "fee": 0
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "toilet",
+      "enabled": false,
+      "placement": {
+        "position": [
+          -3144.9013671875,
+          2374.801025390625,
+          -1751.876220703125
+        ],
+        "rotation": [
+          0.0,
+          180.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "women",
+          "placement": {
+            "position": [
+              -3151.619384765625,
+              2561.801025390625,
+              -1743.177978515625
+            ],
+            "rotation": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "forMen": false,
+      "forWomen": true,
+      "isUnisex": false,
+      "isAccessible": false,
+      "hasChangingTable": false,
+      "toiletSeats": 4,
+      "cleaningSchedule": "once_daily",
+      "fee": 0
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "toilet",
+      "enabled": false,
+      "placement": {
+        "position": [
+          3905.69482421875,
+          2371.801025390625,
+          -699.7007446289062
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "accessibleToilet",
+          "placement": {
+            "position": [
+              3903.433837890625,
+              2501.801025390625,
+              -699.3924560546875
+            ],
+            "rotation": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "forMen": true,
+      "forWomen": true,
+      "isUnisex": false,
+      "isAccessible": true,
+      "hasChangingTable": false,
+      "toiletSeats": 1,
+      "cleaningSchedule": "once_daily",
+      "fee": 0
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "toilet",
+      "enabled": false,
+      "placement": {
+        "position": [
+          3967.193115234375,
+          2371.801025390625,
+          -499.7059631347656
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "women",
+          "placement": {
+            "position": [
+              3933.120849609375,
+              2501.801025390625,
+              -500.3917541503906
+            ],
+            "rotation": [
+              0.0,
+              105.0,
+              0.0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "forMen": false,
+      "forWomen": true,
+      "isUnisex": false,
+      "isAccessible": false,
+      "hasChangingTable": false,
+      "toiletSeats": 3,
+      "cleaningSchedule": "once_daily",
+      "fee": 0
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "toilet",
+      "enabled": false,
+      "placement": {
+        "position": [
+          -2316.49169921875,
+          1923.7999267578125,
+          -4544.5322265625
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "women",
+          "placement": {
+            "position": [
+              -2235.059326171875,
+              2401.7999267578125,
+              -4356.876953125
+            ],
+            "rotation": [
+              0.0,
+              -239.0,
+              0.0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "forMen": false,
+      "forWomen": true,
+      "isUnisex": false,
+      "isAccessible": false,
+      "hasChangingTable": false,
+      "toiletSeats": 3,
+      "cleaningSchedule": "once_daily",
+      "fee": 0
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "toilet",
+      "enabled": false,
+      "placement": {
+        "position": [
+          3487.904541015625,
+          2371.801025390625,
+          3709.955322265625
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "women",
+          "placement": {
+            "position": [
+              3511.86279296875,
+              2511.801025390625,
+              3721.693603515625
+            ],
+            "rotation": [
+              0.0,
+              73.0,
+              0.0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "forMen": false,
+      "forWomen": true,
+      "isUnisex": false,
+      "isAccessible": false,
+      "hasChangingTable": false,
+      "toiletSeats": 6,
+      "cleaningSchedule": "once_daily",
+      "fee": 0
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "toilet",
+      "enabled": false,
+      "placement": {
+        "position": [
+          -1493.80810546875,
+          2371.801025390625,
+          5128.5703125
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "accessibleToilet",
+          "placement": {
+            "position": [
+              -1461.139892578125,
+              2530.801025390625,
+              5093.0869140625
+            ],
+            "rotation": [
+              0.0,
+              -37.0,
+              0.0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "type": "changingTable",
+          "placement": {
+            "position": [
+              -1461.9,
+              2471.801025390625,
+              5093.548828125
+            ],
+            "rotation": [
+              0.0,
+              -45.0,
+              0.0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "forMen": true,
+      "forWomen": true,
+      "isUnisex": true,
+      "isAccessible": true,
+      "hasChangingTable": true,
+      "toiletSeats": 1,
+      "cleaningSchedule": "once_daily",
+      "fee": 0
+    }
+  ]
+}

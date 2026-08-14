@@ -26,6 +26,7 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 | Red crowd / SdrShaderNode materials | `seated-crowd.mdc` |
 | Elevator / lift routing | `navigation-hub.mdc` → `shortcuts.mdc` |
 | CMS event / placement | `interactions-hub.mdc` → `cms-content-pipeline.mdc` |
+| CMS toilets / Find toilets | `cms-toilets.mdc` |
 | Seat DXF / JSON rebuild | `seat-data-pipeline.mdc` |
 | Seat auto-move / highlight | `seat-navigation.mdc` |
 | Bird-eye directions panel / swap | `bird-eye-directions-panel.mdc` |
@@ -115,6 +116,7 @@ All topic files live in `.cursor/rules/topics/`. **For navigation, interactions,
 *(hub: `interactions-hub.mdc`)*
 
 - CMS content pipeline → `cms-content-pipeline.mdc`
+- CMS toilets (Find toilets, nav + optional coins) → `cms-toilets.mdc`
 - CMS rollout roadmap → `cms-rollout-roadmap.mdc` *(roadmap)*
 - Interactions framework → `interactions.mdc`
 - NPC avatar interactions → `interactions-avatars.mdc`

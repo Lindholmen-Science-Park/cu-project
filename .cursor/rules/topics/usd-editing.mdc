@@ -120,14 +120,14 @@ In Vertices mode, once a mesh is selected, the panel shows two side-by-side butt
 
 ### Markers mode
 
-Markers are empty `UsdGeom.Xform` prims used as location/reference points (spawn points, exits, restroom markers, etc.). The Markers tab provides **create**, **show/select/nudge**, and **remove** operations.
+Markers are empty `UsdGeom.Xform` prims used as location/reference points (spawn points, exits, quiet zones, etc.). The Markers tab provides **create**, **show/select/nudge**, and **remove** operations.
 
 #### Leaf marker detection
-`MarkerService.find_leaf_markers()` scans direct children of `/World` that are `UsdGeom.Xform` (but not `Mesh` or `Camera`) and have **no children** — matching the pattern in `restroom_layer.usda`, `player_spawnpoints_layer.usda`, etc.
+`MarkerService.find_leaf_markers()` scans direct children of `/World` that are `UsdGeom.Xform` (but not `Mesh` or `Camera`) and have **no children** — matching the pattern in `player_spawnpoints_layer.usda`, `quiet_zone_layer.usda`, etc.
 
 It also includes **NPC avatar anchors** (`/World/Saga`, `/World/Oliv`, …) listed in `interactions/engine.json` (`npcConfig.avatarAsset`). Those prims gain payload + Collider children at runtime (like iconGroups) and are skipped by the plain leaf scan even though their authored `xformOp:translate` / `xformOp:rotateXYZ` on `avatars_layer.usda` are the editable anchor pose. With **Show Markers** on, avatar meshes are hidden via the Payload Orchestrator so the green dot + direction arrow stay visible.
 
-**Rich media** (spatial sound, 360°, videobook) no longer uses USD anchor sublayers — placements come from the selected CMS event as session-layer Xforms under `/World/CmsPlacements/`. Use **Copy transform JSON** (Copy location tab) or CMS authoring tools for coordinates; do not expect `spatial_sound_*` / `video_360_*` prims in the stage.
+**Rich media** (spatial sound, 360°, videobook) and **CMS toilets** (`kind: toilet`) use session-layer Xforms under `/World/CmsPlacements/` from the selected CMS event — not USD anchor sublayers. Use **Copy transform JSON** (Copy location tab) or CMS authoring tools for coordinates; do not expect `spatial_sound_*`, `video_360_*`, or toilet nav/coin prims as permanent scene markers.
 
 **Direction arrow convention:** spawn/leaf markers use USD default **−Z** as forward. Avatar anchors use **anchor +Z** — the scene xform rotation you author in `avatars_layer.usda`. For standard Saga-style wrappers the runtime mesh faces that same axis (skel **−Y** = anchor **+Z**).
 

@@ -596,6 +596,8 @@
     "pinAccessibleGeneric": "Tillgänglig toalett",
     "pinUnisexAria": "Unisex-toalett, {{name}}",
     "pinUnisexGeneric": "Unisex-toalett",
+    "pinWomenAria": "Damtoalett, {{name}}",
+    "pinWomenGeneric": "Damtoalett",
     "pinQuietAria": "Tyst område, {{name}}",
     "pinQuietGeneric": "Tyst område",
     "playerLocationAria": "Din position på kartan"

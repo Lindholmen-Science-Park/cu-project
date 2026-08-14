@@ -267,7 +267,16 @@ class ConfigLoader:
                         else:
                             model_translate = None
                     if prim_attach:
-                        if asset_rel:
+                        media_type = str(icon_cfg_attach.get("mediaType") or "")
+                        if media_type == "coinPoi":
+                            coin_type = str(icon_cfg_attach.get("coinType") or "").strip()
+                            if coin_type:
+                                coins_loader.attach_registry_coin_at_prim(
+                                    prim_attach,
+                                    coin_type,
+                                    data_root=self._data_root(),
+                                )
+                        elif asset_rel:
                             sess.attach_icon_payload(
                                 prim_attach,
                                 asset_rel,
@@ -275,7 +284,7 @@ class ConfigLoader:
                                 model_translate=model_translate,
                             )
                         elif (
-                            str(icon_cfg_attach.get("mediaType") or "") == "videobook"
+                            media_type == "videobook"
                             and pos_cfg_attach.get("_cmsDynamicPlacement")
                         ):
                             sess.attach_icon_payload(
@@ -462,6 +471,11 @@ class ConfigLoader:
 
     def _ensure_cms_dynamic_xforms(self, raw_points: List[Any]) -> None:
         """Author all CMS transform Xforms before any payload attach (session-layer order)."""
+        from .toilet_registry import get_cms_nav_xform_specs
+
+        for pos_cfg in get_cms_nav_xform_specs():
+            if isinstance(pos_cfg, dict) and pos_cfg.get("_cmsDynamicPlacement"):
+                self._cms_dynamic_xform_ready(pos_cfg)
         for pt in raw_points:
             if not isinstance(pt, dict) or str(pt.get("_source") or "") != "cms":
                 continue
@@ -474,7 +488,15 @@ class ConfigLoader:
 
     @staticmethod
     def _active_cms_dynamic_paths(raw_points: List[Any]) -> Set[str]:
+        from .toilet_registry import get_cms_nav_xform_specs
+
         paths: Set[str] = set()
+        for pos_cfg in get_cms_nav_xform_specs():
+            if not isinstance(pos_cfg, dict) or not pos_cfg.get("_cmsDynamicPlacement"):
+                continue
+            prim_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
+            if prim_path:
+                paths.add(str(prim_path))
         for pt in raw_points:
             if not isinstance(pt, dict) or str(pt.get("_source") or "") != "cms":
                 continue
