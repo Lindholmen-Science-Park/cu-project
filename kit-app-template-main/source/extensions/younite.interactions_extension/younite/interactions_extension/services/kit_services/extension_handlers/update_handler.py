@@ -46,9 +46,13 @@ class _UpdateHandler:
                     )
                 except Exception:
                     ready = False
-                if ready and self._try_reload_config(force=False):
+                if ready and self._try_reload_config(force=True):
                     clear_config_reload_pending()
                     reloaded_this_frame = True
+                    try:
+                        self._after_cms_manifest_applied()
+                    except Exception as exc:
+                        print(f"[interactions] after CMS manifest apply failed: {exc}")
         except Exception:
             pass
         try:
@@ -131,13 +135,16 @@ class _UpdateHandler:
 
         if not reloaded_this_frame:
             try:
-                result = self._config_loader.maybe_reload(
-                    now_ms=now_ms,
-                    stage=stage,
-                    media_content_theme=self._read_media_content_theme(),
-                )
-                if result is not None:
-                    self._apply_loaded_config(result)
+                from ..config_loader.cms_api.runtime_manifest import peek_config_reload_pending as _peek_pending
+
+                if not _peek_pending():
+                    result = self._config_loader.maybe_reload(
+                        now_ms=now_ms,
+                        stage=stage,
+                        media_content_theme=self._read_media_content_theme(),
+                    )
+                    if result is not None:
+                        self._apply_loaded_config(result)
             except Exception as exc:
                 print(f"[interactions] periodic config reload failed: {exc}")
 

@@ -16,7 +16,9 @@ def startup_navmesh_route_services(ext) -> None:
         CameraDepthObstacleProvider,
     )
     from .services.kit_services.navmesh_mode_cache import NavMeshModeCache
-    from .navmesh_route_bridge import set_navmesh_route_dev_hooks
+    from .navmesh_route_bridge import (
+        set_navmesh_route_dev_hooks,
+    )
     from .services.kit_services.bird_eye_route_projector import BirdEyeRouteProjector
     from .services.kit_services.bird_eye_pin_service import BirdEyePinService
     from .services.kit_services.osm_route_overlay import OsmRouteOverlayService
@@ -112,6 +114,8 @@ def startup_navmesh_route_services(ext) -> None:
 
     def _schedule_rebake_if_idle() -> None:
         def _start_rebake() -> None:
+            if not getattr(ext, "_cms_media_ready", True):
+                return
             if ext._initial_bake_task is None or ext._initial_bake_task.done():
                 ext._initial_bake_task = asyncio.ensure_future(
                     ext._orchestrator.request_rebake()
@@ -131,6 +135,13 @@ def startup_navmesh_route_services(ext) -> None:
 
     set_navmesh_route_dev_hooks(ext._mode_cache, _schedule_rebake_if_idle)
 
+    from .cms_rich_media_bake import (
+        install_cms_rich_media_bake_gate,
+        wait_for_cms_rich_media_if_needed,
+    )
+
+    install_cms_rich_media_bake_gate(ext)
+
     try:
         from younite.usd_viewer_stage_core_extension.first_person_navmesh_bridge import (
             set_first_person_navmesh_prepare,
@@ -139,6 +150,7 @@ def startup_navmesh_route_services(ext) -> None:
         async def _ensure_dual_mode_ready() -> bool:
             if ext._mode_cache.is_ready():
                 return True
+            await wait_for_cms_rich_media_if_needed(ext)
             task = ext._initial_bake_task
             if task is not None and not task.done():
                 try:
@@ -162,8 +174,10 @@ def startup_navmesh_route_services(ext) -> None:
 
 def shutdown_navmesh_route_services(ext) -> None:
     try:
+        from .cms_rich_media_bake import uninstall_cms_rich_media_bake_gate
         from .navmesh_route_bridge import clear_navmesh_route_dev_hooks
 
+        uninstall_cms_rich_media_bake_gate()
         clear_navmesh_route_dev_hooks()
     except Exception:
         pass

@@ -33,6 +33,7 @@ class CmsContentApiService:
         self._fetch_thread: Optional[threading.Thread] = None
         self._catalog: List[CatalogEntry] = []
         self._selected_event_id: Optional[str] = None
+        self._select_gen: int = 0
         self._last_event: Optional[Dict[str, Any]] = None
         self._last_error: str = ""
 
@@ -76,19 +77,42 @@ class CmsContentApiService:
         )
 
         with self._lock:
-            if self._fetch_thread and self._fetch_thread.is_alive():
-                print("[interactions][cms_api] fetch already in progress — ignoring selection")
-                return
+            self._select_gen += 1
+            gen = self._select_gen
             self._selected_event_id = event_id
             self._last_error = ""
-            thread = threading.Thread(
-                target=self._fetch_worker,
-                args=(event_id,),
-                name="cms-event-fetch",
-                daemon=True,
+            if self._fetch_thread and self._fetch_thread.is_alive():
+                print(
+                    "[interactions][cms_api] fetch in progress — will apply latest "
+                    f"selection when the current request finishes (gen={gen})"
+                )
+                return
+            self._start_fetch_locked(event_id, gen)
+
+    def _selection_is_stale(self, gen: int) -> bool:
+        with self._lock:
+            return gen != self._select_gen
+
+    def _start_fetch_locked(self, event_id: Optional[str], gen: int) -> None:
+        thread = threading.Thread(
+            target=self._fetch_worker,
+            args=(event_id, gen),
+            name="cms-event-fetch",
+            daemon=True,
+        )
+        self._fetch_thread = thread
+        thread.start()
+
+    @staticmethod
+    def _notify_cms_ready(*, rebake: bool) -> None:
+        try:
+            from younite.navmesh_route_extension.navmesh_route_bridge import (
+                notify_cms_rich_media_placed,
             )
-            self._fetch_thread = thread
-            thread.start()
+
+            notify_cms_rich_media_placed(rebake=rebake)
+        except Exception as exc:
+            print(f"[interactions][cms_api] cms ready notify failed: {exc}")
 
     def _catalog_worker(self) -> None:
         try:
@@ -114,39 +138,62 @@ class CmsContentApiService:
             self._last_error = str(exc)
             print(f"[interactions][cms_api] catalog load failed unexpectedly: {exc}")
 
-    def _fetch_worker(self, cms_event_id: Optional[str]) -> None:
-        if not self._client.enabled:
-            self._last_error = "CMS API disabled"
-            print(f"[interactions][cms_api] {self._last_error}")
-            return
-
-        if not cms_event_id:
-            self._last_event = None
-            self._apply_manifest({"data": []})
-            print("[interactions][cms_api] event selection cleared — rich media unloaded")
-            return
-
+    def _fetch_worker(self, cms_event_id: Optional[str], gen: int) -> None:
+        applied = False
         try:
-            event = self._client.get_event(cms_event_id)
-            self._last_event = event
-            manifest = adapt_api_event_to_manifest(event)
-            manifest = resolve_manifest_media_urls(manifest, self._client)
-            row_count = len(manifest.get("data") or [])
-            event_label = pick_display_name(
-                event.get("name"),
-                fallback=str(event.get("id") or cms_event_id),
-            )
-            print(
-                f"[interactions][cms_api] fetched event '{event_label}' "
-                f"(id={event.get('id')}, rows={row_count})"
-            )
-            self._apply_manifest(manifest)
-        except (CmsHttpError, ValueError) as exc:
-            self._last_error = str(exc)
-            print(f"[interactions][cms_api] fetch failed: {exc}")
-        except Exception as exc:
-            self._last_error = str(exc)
-            print(f"[interactions][cms_api] fetch failed unexpectedly: {exc}")
+            if not self._client.enabled:
+                self._last_error = "CMS API disabled"
+                print(f"[interactions][cms_api] {self._last_error}")
+                return
+
+            if self._selection_is_stale(gen):
+                return
+
+            if not cms_event_id:
+                self._last_event = None
+                self._apply_manifest({"data": []})
+                applied = True
+                print("[interactions][cms_api] event selection cleared — rich media unloaded")
+                return
+
+            try:
+                event = self._client.get_event(cms_event_id)
+                if self._selection_is_stale(gen):
+                    return
+                self._last_event = event
+                manifest = adapt_api_event_to_manifest(event)
+                manifest = resolve_manifest_media_urls(manifest, self._client)
+                row_count = len(manifest.get("data") or [])
+                event_label = pick_display_name(
+                    event.get("name"),
+                    fallback=str(event.get("id") or cms_event_id),
+                )
+                print(
+                    f"[interactions][cms_api] fetched event '{event_label}' "
+                    f"(id={event.get('id')}, rows={row_count})"
+                )
+                self._apply_manifest(manifest)
+                applied = True
+            except (CmsHttpError, ValueError) as exc:
+                self._last_error = str(exc)
+                print(f"[interactions][cms_api] fetch failed: {exc}")
+            except Exception as exc:
+                self._last_error = str(exc)
+                print(f"[interactions][cms_api] fetch failed unexpectedly: {exc}")
+        finally:
+            chain = False
+            with self._lock:
+                if self._select_gen != gen:
+                    chain = True
+                    print(
+                        "[interactions][cms_api] starting fetch for superseded "
+                        f"selection (gen={self._select_gen})"
+                    )
+                    self._start_fetch_locked(self._selected_event_id, self._select_gen)
+                else:
+                    self._fetch_thread = None
+            if not chain and not applied:
+                self._notify_cms_ready(rebake=False)
 
     def _apply_manifest(self, manifest: Dict[str, Any]) -> None:
         set_active_manifest(manifest)

@@ -83,4 +83,5 @@ Because the baker only reads definitions at stage load, adding a new area requir
 - **Sound areas** (radial ground zones): `.cursor/rules/topics/sound-areas.mdc`
 - **Incidents** (NavMesh-blocking obstacles): `.cursor/rules/topics/incidents.mdc`
 - **Avatar NPC cutout** (runtime `NavMeshVolume` Exclude on `navigation_layer.usda`, POI-style box): `.cursor/rules/topics/avatar-saga-asset.mdc` § NavMesh exclusion
+- **CMS rich-media widgets** (same Exclude pattern under `/World/CmsMediaNavExclusions`; spatial / 360 / videobook only): `.cursor/rules/topics/cms-content-pipeline.mdc`
 - **POI coins** (`NavMeshExcludeAPI` mesh exclude only — floor stays walkable under floating coins; no `NavMeshVolume` carve-out): `.cursor/rules/topics/poi-coins.mdc` § NavMesh exclusion

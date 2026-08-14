@@ -131,7 +131,6 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
 
     useCmsEventSelectionRestore({
         streamReady: stream.streamReady,
-        sceneLoading: stream.sceneLoading,
         isViewer: appProps.isViewer,
         deferUntilShareImportResolved:
             appUI.settingsImportBundle != null || appUI.settingsImportResolving,

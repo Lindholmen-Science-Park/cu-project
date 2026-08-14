@@ -1,5 +1,5 @@
 ---
-description: [roadmap] CMS remaining work — coins, enabled policy. Current rich media: cms-content-pipeline.mdc.
+description: [roadmap] CMS remaining work — coins, enabled policy, per-asset NavMesh cut. Current rich media: cms-content-pipeline.mdc.
 status: roadmap
 alwaysApply: false
 ---
@@ -17,6 +17,7 @@ Living plan for **remaining** CMS work. **Current shipped behavior** (rich media
 
 ## Do not
 - Treat phase tables below as implemented APIs, or change `engine.json` merge from this doc alone.
+- Implement a CMS per-row “affects NavMesh” flag, or auto-cut every CMS 3D asset, until that work is asked for.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -66,6 +67,7 @@ Living plan for **remaining** CMS work. **Current shipped behavior** (rich media
 2. **Coin CMS migration:** when/how POI coins move off `coin_*` USD scan?
 3. **API auth / cache / offline** for production streaming profile?
 4. **Coin CMS migration:** when/how POI coins move off `coin_*` USD scan (`coins_loader.build_coin_cms_entry` already supports anchor rows)?
+5. **Per-asset NavMesh cut:** when CMS owns 3D placements (widgets, avatars, later kinds), a per-row boolean chooses whether Kit authors an exclude volume. Field name TBD. **Today:** spatial / 360 / videobook always cut; toilets / quiet do not; avatars stay engine-owned with always-on holes (`avatar_nav_exclusion.py`). Reuse `navmesh_exclude_volume.py` — do not special-case avatars.
 
 ---
 
@@ -86,6 +88,7 @@ Living plan for **remaining** CMS work. **Current shipped behavior** (rich media
 | 2026-08-12 | Phase 6: `cms_api` module, env `CMS_API_BASE_URL`, Quick settings event dropdown |
 | 2026-08-13 | Rich-media legacy Kit paths removed (`legacy_media.py`, anchor/inheritEngineMedia normalize, non-coin iconGroup branch) |
 | 2026-08-14 | CMS toilets + quiet areas: nav-only/event rows; hardcoded `restroom_layer` / `quiet_zone_layer` + JSON removed — see `cms-toilets.mdc`, `cms-quiet-areas.mdc` |
+| 2026-08-14 | Future: per-row NavMesh-cut boolean for all CMS 3D assets including avatars (not shipped) |
 
 ---
 

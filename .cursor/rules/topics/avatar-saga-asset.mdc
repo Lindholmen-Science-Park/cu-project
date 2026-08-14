@@ -50,7 +50,7 @@ Players must not path onto the avatar mesh (especially on mobile, where the came
 
 ### 1. Rectangular cutout — `NavMeshVolume` Exclude (POI / 360° pattern)
 
-**Module**: `younite.interactions_extension` → `services/kit_services/avatar_nav_exclusion.py`
+**Module**: `younite.interactions_extension` → `services/kit_services/avatar_nav_exclusion.py` (USD write helpers in `navmesh_exclude_volume.py`, shared with CMS widget holes — `cms-content-pipeline.mdc`).
 
 Kit only carves **axis-aligned boxes** from the baked navmesh via `NavMeshVolume` + `nav:volume:type = "Exclude"` — the same authored pattern as `NavMeshVolume_01`–`_07` in `navigation_layer.usda` (360° video / spatial-sound POI holes). A **single** scaled box produces a **solid rectangular** grey void in Show NavMesh; do **not** use multiple overlapping boxes (ring layouts leave a jagged star-shaped hole) or a very thin Y scale (e.g. `0.12` — only slices a few triangles and looks tattered in the overlay).
 
