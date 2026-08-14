@@ -1,5 +1,5 @@
 ---
-description: Video playback — pre-rendered video overlay, Kit video catalog, videoTrigger interaction bubble, mobile-first player. Read when working on video, media playback, or video trigger features.
+description: Video playback — pre-rendered overlay, Kit catalog, videoTrigger bubble, mobile-first player.
 status: stable
 ---
 
@@ -10,6 +10,21 @@ Fullscreen HTML5 video overlay on top of the streaming app. The stream continues
 **Extension**: `younite.video_extension`
 **Frontend**: `VideoPlayerOverlay.tsx` + `.css`, state in `useControlHandlers`, events in `useCustomEventHandler`
 **Depends on**: `younite.messaging_core_extension`, `younite.interactions_extension` (for trigger-box integration)
+
+## Invariants
+- Kit catalog is source of truth (`videoListSync`). Frontend plays client-side; stream stays running underneath.
+- `videoTrigger` catalog `source` may still resolve a Nucleus basename under `@nucleus-videos`. CMS videobook / 360 / spatial playback needs signed http(s) via `resolveCmsMediaUrl()` — no basename fallback.
+- Disable movement input while the overlay is open.
+
+## Key files
+- `younite.video_extension/`, `VideoPlayerOverlay.tsx`
+- `useControlHandlers` / `useCustomEventHandler` (`videoList*`, `videoOpen`, `videoPlaybackEvent`)
+
+## Do not
+- Duplicate catalog on the web, or `npm` a second player stack.
+- Point videobook `videoUrl` at machine-local paths — Nucleus basename or https.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture
 

@@ -1,5 +1,5 @@
 ---
-description: USD sublayers — scene composition, file conventions, adding new sublayers, existing sublayers reference
+description: USD sublayers — scene composition, file conventions, adding new sublayers, existing sublayers reference.
 status: stable
 ---
 
@@ -9,6 +9,19 @@ Sublayers are USD's composition mechanism for splitting scene data across multip
 
 **Directory**: `source/data/scenes/sublayers/`
 **Main scene**: `source/data/scenes/main_scene.usda` — the `subLayers` list (in the file header metadata) references all sublayers.
+
+## Invariants
+- Each sublayer uses `over "World"` (or `def` only for new roots). **Relative paths only** in committed USD.
+- Sublayer **order in `main_scene` = opinion strength** (later wins). Do not flatten/export with machine-absolute paths.
+- New scene data → new sublayer file + `subLayers` entry; do not dump large authored sets into `main_scene.usda`.
+
+## Key files
+- `source/data/scenes/main_scene.usda`, `source/data/scenes/sublayers/`
+
+## Do not
+- Author `@D:/...` paths, skip `over "World"`, or edit Nucleus source layers in place for runtime overrides.
+
+## Appendix — skip unless debugging this subsystem
 
 ## File structure
 
@@ -73,7 +86,6 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `sensor_layer.usda` | Sensor placement prims |
 | `sound_location_layer.usda` | Sound NavMesh area location Xforms (`sound_location_01`–`sound_location_04`); inputs to the sound-area NavMesh modifier |
 | `environmental_sounds_layer.usda` | LOS environmental sound anchors (`environmental_sound_node_<group>_<suffix>`) for foyer/arena beds — hand-placed in Composer. See `environmental-sounds.mdc`. |
-
 Rich media (spatial sound, 360°, videobook) no longer uses USD anchor sublayers — CMS events place session-layer Xforms under `/World/CmsPlacements/` at runtime. See `cms-content-pipeline.mdc`.
 
 ## Caveats
@@ -81,4 +93,5 @@ Rich media (spatial sound, 360°, videobook) no longer uses USD anchor sublayers
 - Sublayer order in the `subLayers` list determines opinion strength (first = strongest). For non-overlapping prims this doesn't matter; for overrides, put the stronger opinion first.
 ## Related
 
-- See also: `topic-index.mdc`
+- Scene composition: `sublayers.mdc`
+- Nucleus city assets: `nucleus-integration.mdc`

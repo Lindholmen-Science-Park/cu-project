@@ -1,0 +1,109 @@
+---
+description: Seat navigation arrival — CU celebration, bowl-center yaw, teleport facing, POI arrival race.
+status: stable
+---
+
+# Seat navigation — arrival UX
+
+Parent: `seat-navigation.mdc`. What happens when the player reaches a seat (or a POI that shares the same handlers). Kit arrival thresholds stay in the parent (`_emit_lightweight_measure`).
+
+## Invariants
+- CU seat arrival: `scheduleSeatArrivalCelebration` (confetti + card). Dev: toast. POI CU: `schedulePoiArrival` (no confetti).
+- Capture `seatArrivalLabel` **before** clearing `activeSeatRouteId`. Arrival side-effects must be synchronous — never inside React functional updaters.
+- `playerFaceStadiumCenter` only for seat celebration, not teleport or manual walk (`skipFaceTowardCenter`).
+- POI title must match the in-flight header (`applyPoiRouteDisplayLabel` / `adoptPoiRouteTarget`) — `bird-eye-route.mdc`.
+
+## Key files
+- `hooks/eventHandlers/helpers.ts` (`scheduleSeatArrivalCelebration`, `schedulePoiArrival`)
+- `hooks/eventHandlers/seatHandlers.ts`, `navigationHandlers.ts`
+
+## Do not
+- Put arrival side-effects inside `setState` updaters (`autoMoveStatus` + `navmeshRouteArrival` race).
+- Send `playerFaceStadiumCenter` after seat teleport (Kit already set yaw).
+
+## Appendix — skip unless debugging this subsystem
+
+## Arrival feedback (mode-dependent)
+
+Seat and POI arrival feedback is split by app mode (`appModeRef` on `EventStateSetters`). Kit sends the same events regardless of mode; the frontend event handlers branch:
+
+| Mode | Seat arrival | POI arrival (restroom, quiet zone, map pin, bookmark, map-marker POI) |
+|---|---|---|
+| **CU** | `scheduleSeatArrivalCelebration` — full-screen confetti overlay + arrival card (5 s); label from `seatArrivalLabel` | `schedulePoiArrival` — top-bar arrival overlay (5 s, no confetti); label from `resolveRestroomArrivalLabel` / `resolveQuietZoneArrivalLabel` |
+| **Dev** | `showTriggerNotification` — compact bottom toast (5 s) | `showTriggerNotification` — compact bottom toast (5 s) |
+
+POI arrival title must match the in-flight route header. Use `applyPoiRouteDisplayLabel` (or `adoptPoiRouteTarget` with `displayLabel`) — never set only `poiRouteDisplayLabel` state. Details: `.cursor/rules/topics/bird-eye-route.mdc` § "Two paired state items".
+
+This prevents CU celebration overlays from appearing in dev mode and dev toasts from appearing in CU mode.
+
+**`appModeRef` wiring**: `StreamOnlyWindow.tsx` creates a `useRef<AppMode>` that mirrors the current `useAppMode().mode` value. The ref is passed into the `useCustomEventHandler` setters object as `appModeRef`. Event handlers read `s.appModeRef.current` synchronously at dispatch time (no stale closures).
+
+#### CU celebration overlay
+
+When in CU mode, a 5-second celebration is shown on seat arrival:
+
+1. **Confetti/throne graphic** -- full-screen `stream-seat-arrival-celebration` PNG (pop animation).
+2. **Arrival navigation card** -- the top stream overlay stays visible during celebration with the formatted seat label, speaker/close buttons, and a "You have arrived !" pill (styled like the turn-hint bubble). No metrics or play/pause FAB.
+3. **Find my seat panel** (`SeatNavigateWidget`) is auto-closed.
+
+**Data flow**: Arrival handlers (`navigationHandlers.ts`, `seatHandlers.ts`) store the seat key in `seatArrivalLabel` via `setSeatArrivalLabel(prev)` _before_ clearing `activeSeatRouteId`. `StreamOnlyWindow` passes `seatArrivalLabel` and `onArrivalDismiss` to `AppStream`. The label is auto-cleared when `seatArrivalCelebrationVisible` goes false.
+
+**Dismiss**: The X button on the arrival card calls `dismissArrivalCelebration()` which clears both celebration and label immediately, cancelling the 5 s timer.
+
+#### Dev toast
+
+When in dev mode, seat and POI arrivals show a `TriggerZoneToast` (dark pill at bottom center, 5 s auto-dismiss). Rendered via `SharedOverlayLayer` using `ctrl.triggerZoneNotification` state from `ControlContext`.
+
+### Face toward bowl center (walk / auto-move / manual arrival only)
+
+**Not** used for restroom, exit, or quiet-zone arrival -- only **seat** arrival UX.
+
+When the celebration starts, `scheduleSeatArrivalCelebration()` in `hooks/eventHandlers/helpers.ts` sends **`playerFaceStadiumCenter`** unless **`skipFaceTowardCenter: true`**: set for **seat teleport** (Kit already set yaw) and for **manual walk to seat** (`manualNearDestination` from Kit -- user approached from an arbitrary direction).
+
+**Kit bridge** (`navmesh_route_extension/extension.py`): observes `playerFaceStadiumCenter`, reads `get_seat_positions_bbox_center_xz()`, dispatches **`playerFaceWorldXZ`** `{ x, z }`.
+
+**Player core** (`navigation_orchestrator_service.py`): observes `playerFaceWorldXZ`, calls **`face_toward_world_xz`** → `_start_face_turn(profile="stadium")`.
+
+**Stadium profile motion** (tuned for continuous sweep, no rate×ease cruise plateau):
+
+1. `_capture_face_turn_span` stores `start_yaw`, signed `total_delta`, and `duration_s = clamp(|Δ| / FACE_STADIUM_AVG_DEG_PER_S, FACE_STADIUM_DURATION_MIN_S, FACE_STADIUM_DURATION_MAX_S)`.
+2. Each `GLOBAL_EVENT_UPDATE` frame: `yaw = start_yaw + total_delta × smootherstep01(elapsed_s / duration_s)` (`ease_helpers.smootherstep01`).
+3. Current constants: **`FACE_STADIUM_AVG_DEG_PER_S`** **74**, min duration **0.45 s**, max **1.65 s**, snap within **0.35°**.
+
+Tune stadium speed by lowering/raising **`FACE_STADIUM_AVG_DEG_PER_S`** only (hot-reload). Route-start facing uses a different profile — **`FACE_ROUTE_*`** rate×ease — see `cct-movement.mdc` and `route-measurement.mdc`.
+
+**`stop_face_turn_if_active()`** cancels an in-progress turn when teleport or **`immediateViewAngles`** applies yaw synchronously.
+
+### Seat teleport: view fade + spawn facing (no post-teleport smooth turn)
+
+**Web** (`useSeatNavigation.ts`): `handleSeatTeleport` wraps **`beginViewTransition`** (same pattern as `handlePoiTeleport` in `useNavmeshCore.ts`): fade out -> `onFadeOutComplete` sends `seatTeleport` -> Kit -> `viewTransitionReady` -> fade in.
+
+**Kit** (`_on_seat_teleport`): Computes camera-local yaw toward the seating bbox center via `camera_local_yaw_to_face_world_xz` + `get_seat_positions_bbox_center_xz`. Calls **`TeleportService.teleport_to_coordinates(x, y, z, camera_local_yaw_deg=...)`** when yaw is valid; otherwise position-only. See `.cursor/rules/topics/poi-teleport.mdc` and `.cursor/rules/topics/camera-teleport.mdc`.
+
+**Web** (`seatHandlers.ts`): On successful `seatTeleportResult`, CU mode calls **`scheduleSeatArrivalCelebration(s, { skipFaceTowardCenter: true })`** (no `playerFaceStadiumCenter` -- avoids double-rotation after Kit already set yaw); dev mode calls **`showTriggerNotification`** instead.
+
+## POI arrival race condition (restroom / quiet zone)
+
+For `poi_nav` and `quiet_zone_nav`, Kit sends **both** `autoMoveStatus(arrived)` and `navmeshRouteArrival` when the player reaches the destination during auto-move. The web must handle this without double-processing.
+
+**Critical rule**: All arrival side-effects -- ref reads, `schedulePoiArrival` -- must be **synchronous** (top-level in the handler), never inside deferred React functional updaters. If placed inside a `setState(prev => { ... })` updater, the call is batched and the second event handler can race ahead synchronously.
+
+**`schedulePoiArrival` timer guard**: The helper returns immediately if `poiArrivalTimerRef.current` is already set (first caller wins). This prevents the second event from overwriting the correct display name with a fallback.
+
+**Pattern** (same for both POI types in both `handleAutoMoveStatus` and `handleRouteArrival`):
+1. **Synchronously** capture `lastDisplayNameRef.current` and clear it
+2. **Synchronously** call `schedulePoiArrival(s, capturedName)` -- timer guard blocks duplicates
+3. Queue state cleanup (`setActiveRouteId(null)`, etc.) in functional updaters with `if (!prev) return prev` guards
+
+Violating this pattern (e.g. reading the ref or calling `schedulePoiArrival` inside a `setMovingToRestroomId` updater) causes two bugs: (a) arrival label falls back to generic "restroom", (b) deferred `setActiveRestroomRouteId(null)` clobbers a newly selected route after re-opening the widget.
+
+## POI arrival feedback
+
+`poi_nav`, `quiet_zone_nav`, `poiTeleportResult`, and `geoTeleportResult` arrivals are mode-gated:
+
+- **CU**: `schedulePoiArrival` — top-bar overlay with the POI display name (5 s, timer-guarded against race duplicates).
+- **Dev**: `showTriggerNotification` — bottom toast ("Arrived at ..." / "Teleported to ...", 5 s).
+
+All six arrival paths (restroom auto-move, restroom route-arrival, quiet zone auto-move, quiet zone route-arrival, POI teleport, geo teleport) branch on `s.appModeRef.current`. Branching lives in `navigationHandlers.ts` and `seatHandlers.ts`.
+
+**Future**: To add full-screen celebration for restroom/quiet-zone (matching seat UX): (1) add per-route manual threshold in `_emit_lightweight_measure` (`route_engine/arrival.py`), (2) create `schedulePoiArrivalCelebration` with destination-specific labels/assets, (3) decide per POI whether `skipFaceTowardCenter` applies. Related constants such as `ROUTE_ARRIVAL_THRESHOLD_CM` live in `route_engine/constants.py`.

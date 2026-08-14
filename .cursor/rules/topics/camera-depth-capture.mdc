@@ -1,5 +1,5 @@
 ---
-description: Camera depth capture — point cloud from virtual camera, ghost point detection via overlap, convex-hull NavMesh obstacle areas, bake orchestrator integration
+description: Camera depth capture — point cloud, ghost overlap, convex-hull NavMesh obstacles, bake orchestrator.
 status: stable
 ---
 
@@ -10,6 +10,19 @@ Captures a depth point cloud from a virtual camera, compares it against the mode
 **Extension**: `younite.camera_depth_extension`
 **Depends on**: `omni.physx`, `younite.messaging_core_extension`, `younite.navmesh_route_extension` (bake orchestrator)
 **Frontend**: "Camera Depth Capture" section in hamburger menu (`UIControls.tsx`)
+
+## Invariants
+- PhysX rays from `sensor_camera_01`, not the RTX renderer. Ghost overlap → convex-hull NavMesh obstacles.
+- Rebake via the **Bake Orchestrator** (`bake-orchestrator.mdc`).
+- Designed so the detection step can swap in real sensor data; do not bake obstacles into `main_scene` by hand.
+
+## Key files
+- `younite.camera_depth_extension/`, `depth_capture.py`, `sensor_layer.usda`
+
+## Do not
+- Call `rebake_navmesh()` from this extension, or treat this as camera data-viz overlays (`camera-data-visualization.mdc`).
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture
 
@@ -41,7 +54,7 @@ This step does NOT re-cast from the camera. It operates purely on point position
 
 ### Step 4 — Bake & Hide
 
-`CameraDepthObstacleProvider` (in `navmesh_bake_orchestrator.py`) follows the same lifecycle as `CameraAreaProvider`:
+`CameraDepthObstacleProvider` (in `navmesh_bake_orchestrator/providers.py`) follows the same lifecycle as `CameraAreaProvider`:
 - `prepare_for_bake()` → make obstacle areas visible
 - NavMesh rebake runs (areas are now excluded from walkable mesh)
 - `after_bake()` → hide areas again (unless user toggled "Show Areas" on)
@@ -53,7 +66,7 @@ This step does NOT re-cast from the camera. It operates purely on point position
 | `cameraDepthRequest` | Web → Kit | `{ action: "capture" \| "detect_obstacles" \| "clear" \| "toggle_points", visible?: bool }` |
 | `cameraDepthStatus` | Kit → Web | `{ status, pointCount, obstacleCount, pointsVisible, error }` |
 | `showCameraDepthAreasRequest` | Web → Kit | `{ visible: bool }` — handled by `navmesh_route_extension` |
-| `navmeshRebakeRequest` | Kit → Kit | Dispatched after obstacle creation or clear |
+| `navmeshRebakeRequest` | Kit → Kit | **Legacy** — camera depth still dispatches this after create/clear (`events/routes_and_areas.py` observes it). New work must call `orchestrator.request_rebake()` (`bake-orchestrator.mdc`). |
 
 ## Key constants
 
@@ -66,12 +79,12 @@ This step does NOT re-cast from the camera. It operates purely on point position
 - `CONTACT_RADIUS = 10.0` — overlap sphere radius for ghost detection (cm)
 - `GRID_CELL_SIZE = 25.0` — XZ clustering grid (cm)
 - `AREA_MARGIN = 5.0` — convex hull expansion (cm)
-- `MAX_OBSTACLE_SLOTS = 10`
+- `MAX_OBSTACLE_CLUSTERS = 10` — cluster cap (shared area name, not numbered USD slots)
 - `POINTS_PER_YIELD = 5000` — async yield interval
 
-## NavMesh area slots
+## NavMesh area name
 
-Pre-registered in `main_scene.usda` under `customLayerData.navmeshSettings.areas`: `camera_depth_obstacle_01` through `camera_depth_obstacle_10`, each with `defaultCost = -1` (not walkable).
+Pre-registered in `main_scene.usda` under `customLayerData.navmeshSettings.areas`: a single shared `camera_depth_obstacle` (`defaultCost = -1`, not walkable). All obstacle instances share that name — no `_01`…`_10` slots.
 
 ## Frontend UI
 

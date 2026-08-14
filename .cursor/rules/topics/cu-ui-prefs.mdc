@@ -1,11 +1,24 @@
 ---
-description: CU browser UI preferences — single localStorage blob, CuUiPrefsContext, theme/language/text/audio, two-phase onboarding vs settings persistence
+description: CU UI prefs — single localStorage blob, CuUiPrefsContext, theme/language/text/audio, onboarding.
 status: stable
 ---
 
 # CU UI preferences (browser)
 
 Cross-visit **Control Unit chrome** preferences: theme, language, text size, narration toggles, environment/sfx volume UI, and **first-person camera height** (cm eye height — see `cu-camera-height.mdc`). Other world knobs (time of day, crowd, navmesh mode) stay session-only on Kit via `world-state-sync.mdc` unless imported from a share link.
+
+## Invariants
+- Single blob `goteverse.cu.userPrefs.v1` via `CuUiPrefsContext`. Bookmarks are a **separate** key (`bookmarks.mdc`).
+- Not world truth — time of day / crowd / navmesh mode stay on Kit (`world-state-sync.mdc`) unless a share import applies them (`cu-settings-share.mdc`).
+- Camera height field is persisted here and re-applied on stream connect (`cu-camera-height.mdc`).
+
+## Key files
+- `CuUiPrefsContext.tsx`, `src/services/userPrefs/`
+
+## Do not
+- Split chrome prefs into extra localStorage keys, or persist world-only knobs only in React `useState`.
+
+## Appendix — skip unless debugging this subsystem
 
 ## localStorage keys (CU)
 

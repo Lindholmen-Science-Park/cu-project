@@ -1,5 +1,5 @@
 ---
-description: Baked OSM POI dev overlay — Overpass export script, JSON, Kit markers, web category toggle + list (complements live transit vehicles)
+description: Baked OSM POI overlay (dev) — Overpass export, Kit markers, web category toggle.
 globs:
   - "**/export_osm_pois.py"
   - "**/osm_pois_gbg.json"
@@ -13,6 +13,19 @@ status: stable
 # OSM POI overlay (baked, dev IoT)
 
 **Dev-only** (same extension as WAQI/GBFS: `younite.open_data_live_extension`). Static **OpenStreetMap** point features around the same radius as `generate_roads.py` are exported to **`kit-app-template-main/source/data/osm/osm_pois_gbg.json`** and bundled into the web app. The dev **IoT** drawer opens **`IotOsmPoisPanel`**: a **category** toggle (restaurants, cafés & bars, parks, culture, transit stops) filters the list and the **`iotOsmPoisStations`** payload so only one category’s markers exist in Kit at a time.
+
+## Invariants
+- **Baked JSON**, not live Overpass at runtime. Dev IoT only — parent: `open-data-live-waqi-gbfs.mdc`.
+- Not live Västtrafik vehicles (`transit-live-overlay.mdc`). Category toggle keeps **one** category’s Kit markers at a time.
+- Export script: `export_osm_pois.py` → `osm_pois_gbg.json`.
+
+## Key files
+- `export_osm_pois.py`, `osm_pois_gbg.json`, `osm_poi_markers_service.py`, `iotOsmPois/`
+
+## Do not
+- Poll Overpass from the viewer, or mix stop markers with live transit prims.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Data bake
 

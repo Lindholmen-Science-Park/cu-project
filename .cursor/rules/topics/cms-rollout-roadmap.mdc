@@ -1,5 +1,5 @@
 ---
-description: CMS rollout roadmap — remaining phases (coins, policy), open decisions. Current rich-media behavior is in cms-content-pipeline.mdc.
+description: [roadmap] CMS remaining work — coins, enabled policy. Current rich media: cms-content-pipeline.mdc.
 status: roadmap
 alwaysApply: false
 ---
@@ -8,13 +8,23 @@ alwaysApply: false
 
 Living plan for **remaining** CMS work. **Current shipped behavior** (rich media from CMS API, transform placements, no repo manifests) is in `cms-content-pipeline.mdc`.
 
----
+## Invariants
+- **Roadmap — not current behavior.** Phases 3–6 are open/planned. Implement only if the user asked for this roadmap work.
+- Shipped merge/loader/CRS: `cms-content-pipeline.mdc`.
+
+## Key files
+- `cms-content-pipeline.mdc` (shipped), this file (plan only)
+
+## Do not
+- Treat phase tables below as implemented APIs, or change `engine.json` merge from this doc alone.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Implementation phases
 
 | Phase | Deliverable | Risk | Status |
 |-------|-------------|------|--------|
-| **0** | Plan doc + topic-index entry | — | Done |
+| **0** | Plan doc + topic file | — | Done |
 | **1** | `engine.json` + in-memory CMS runtime manifest merge | Low | Done |
 | **2** | `kind_defaults.json` + `cms_normalize.py` | Low | Done |
 | **3** | `enabled: false` + coin skip/hide policy in merge or `coins_loader` | Medium | Open |
@@ -79,6 +89,5 @@ Living plan for **remaining** CMS work. **Current shipped behavior** (rich media
 
 ## Related
 
-- Hub: `interactions-hub.mdc`
-- `cms-content-pipeline.mdc` — current behavior
+- Current behavior: `cms-content-pipeline.mdc`
 - `interactions.mdc`, `poi-coins.mdc`

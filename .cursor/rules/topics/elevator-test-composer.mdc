@@ -1,5 +1,5 @@
 ---
-description: Composer-only elevator cab/door test rig — experimental local scene under Assets/Elevator, opt-in extension via startcomposer_elevator_test.bat, trip orchestration, door kinematics. Read when working on the elevator test extension or integrating elevator assets into the stadium.
+description: Composer-only elevator test rig — Assets/Elevator scene, startcomposer_elevator_test.bat, door kinematics.
 status: composer-only
 ---
 
@@ -7,10 +7,23 @@ status: composer-only
 
 Experimental **authoring** tool to prototype elevator cab travel and synchronized landing + car doors on a standalone USD payload. **Not** wired to streaming, web messaging, world-state sync, or production **navigation shortcuts** (`shortcuts.mdc`).
 
+## Invariants
+- Composer-only authoring rig. Enable via `startcomposer_elevator_test.bat`, not streaming kits.
+- Assets under `source/data/Assets/Elevator/` are **gitignored** — do not commit. Extension code stays in repo.
+- Not a routing hop and not the CU coin elevator (`shortcuts.mdc`, `poi-coins.mdc`).
+
+## Key files
+- `younite.elevator_test_extension/`, `startcomposer_elevator_test.bat`
+- `source/data/Assets/Elevator/` (local-only)
+
+## Do not
+- Add this extension to streaming `.kit` profiles or `younite.usd_composer.kit` `[dependencies]` without an explicit ask.
+- Commit elevator USD/textures from that gitignored folder.
+
+## Appendix — skip unless debugging this subsystem
+
 **Extension**: `younite.elevator_test_extension`  
 **Kit profile**: Composer only — **not** listed in `younite.usd_composer.kit` `[dependencies]` and **not** in any streaming `.kit` file.
-
----
 
 ## Local-only assets (do not commit)
 

@@ -1,5 +1,5 @@
 ---
-description: CMS content pipeline — engine + manifest merge, kind_defaults, placement modes, normalize_cms_placements. Read before CMS work.
+description: CMS pipeline — rich media from selected CMS event, runtime_manifest, signed URLs. Coins stay engine.
 status: stable
 alwaysApply: false
 ---
@@ -14,7 +14,33 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) from the **CM
 
 **Aligned with:** team base flow (OV placement tool → CMS content → Kit type + placement). USD Edit marker tooling is **existing** — see `usd-editing.mdc`.
 
----
+## Invariants
+- Web and Kit consume **merged** `interactionPoints`, not raw CMS JSON (except optional inline locale on web).
+- Rich media (spatial sound, 360°, videobook) loads **only** from the selected CMS event (`GET /events/{id}` → in-memory `runtime_manifest`). No repo manifests, no USD anchor sublayers.
+- Coins, NPCs, map markers stay on engine. `iconGroup` in production is **coins only** (`coin_*`).
+- `enabled: false` = hard off (omit from merge). No event selected → empty CMS `data[]` → no rich-media pills.
+- Without `CMS_API_BASE_URL`, rich media stays off (no local manifest fallback).
+
+## Key files
+- `kit-app-template-main/source/data/interactions/engine.json` — templates / system entries
+- `kit-app-template-main/source/data/interactions/kind_defaults.json` — per-kind icons, mediaType, defaults
+- `kit-app-template-main/source/data/backup_data/horse_show_data.json` — CMS authoring template (not loaded by Kit)
+- `.../config_loader/cms_api/` — `runtime_manifest.py`, `media_resolver.py`, `adapter.py`, `service.py`
+- `.../config_loader/cms_normalize.py` + `merge.py` + `loader.py`
+- `web-viewer-sample-main/src/features/cu/controls/EventDropdown.tsx` — Quick settings event picker
+
+## Events
+- inbound: `cmsEventSelect` — `{ cmsEventId }` (or `null`) → Kit `GET /events/{id}` → runtime manifest + ConfigLoader reload
+- outbound: `worldStateSync` (`cmsEvents`, `selectedCmsEventId`) — catalog + selection
+- outbound: `interactionPointsSync` — merged catalog after ConfigLoader parse
+
+## Do not
+- Point feature code at raw CMS JSON; consume merged `interactionPoints`.
+- Fall back to nucleus basenames or repo `content/manifests/` for CMS playback — signed http(s) only.
+- Use `metadata.in_use: false` as a hard hide for coins (soft off; coin `enabled` policy still open).
+- Restore Media content admin or USD `spatial_sound_*` / `video_360_*` anchor sublayers.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Remaining gaps (not rich-media placement)
 
@@ -250,8 +276,6 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 - **CMS placement:** flat `crs`, `coordinates`, `axisOrder` on `placement` — EPSG:5845 with 3 coordinates (east, north, RH2000 height)
 - **Height:** 3 coords = use height; 2 coords = `snapToGround: true` default
 
-See `geo-coordinates-hub.mdc` for decision tree.
-
 ---
 
 ## Kind reference (CMS `kind` → runtime)
@@ -314,7 +338,6 @@ See `geo-coordinates-hub.mdc` for decision tree.
 
 ## Related
 
-- Hub: `interactions-hub.mdc`
 - `cms-rollout-roadmap.mdc` — phases 3–6, migration, open decisions
 - `interactions.mdc`, `poi-coins.mdc`, `poi-data-pipeline.mdc`, `usd-editing.mdc`
 - `cesium-geolocation.mdc`, `video-playback.mdc`, `360-video.mdc`, `spatial-audio.mdc`

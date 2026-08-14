@@ -1,0 +1,126 @@
+---
+description: RouteComposer callers — route engine _compute_path, directions commit, bird-eye preview, player click, seat/POI measure.
+status: stable
+---
+
+# RouteComposer — callers
+
+Parent: `route-composer.mdc`. How `_compute_path`, bird-eye preview, and directions commit invoke `compose()`.
+
+## Invariants
+- Engine has no `_compute_via_composer` / `_compute_multi_segment` — everything is `compose()` / `compose_with_measure()`.
+- Directions commit is throwaway preview compose + `navigationStateSet { useComposer: true }`; engine composes again.
+- Player thread passes `allow_osm_bridge` only when bird-eye or OSM overlay is visible.
+
+## Key files
+- `route_engine/compute.py`, `route_engine/player_route.py`
+- `feature_commands_service/map_marker_directions.py`
+- `events/bird_eye_routes.py` (`_on_bird_eye_route_request`)
+
+## Do not
+- Call `calculate_path_points` from the route engine, or add a second Play/Pause event for `poi_nav`.
+
+## Appendix — skip unless debugging this subsystem
+
+## How the route engine uses it
+
+`RouteInstance._compute_path()` is the single sync entry point for every non-player route, and `_player_compute_in_thread()` is the worker-thread variant for point-and-click. Both:
+
+1. Resolve `start_ref` / `end_ref` to world tuples (USD reads on the main thread, even for the threaded player path).
+2. Read the route's `RouteConfig.use_composer` flag (set from the dispatch payload's `useComposer`) and propagate it as `enable_corridor_routing` to the composer.
+3. Read camera + sound area costs from the service callbacks.
+4. For non-player routes: call `compose_with_measure()` if measure is enabled (default), or plain `compose()` otherwise. The measure helper handles base/actual/delta breakdowns.
+5. For the player route: call plain `compose()` with `is_stale=lambda: my_gen != self._player_calc_gen` and `allow_osm_bridge` from the service policy (bird-eye or OSM overlay on — see **`allow_osm_bridge`** under Public API) so a newer click cancels the in-flight compute and FP gap-clicks do not activate OSM.
+6. Smooth pure-NavMesh polylines via `smooth_path_xz` (skipped when the route has any OSM leg or via-points — those vertices must stay where they are).
+7. Draw the curve, cache positions, dispatch waypoints + measure.
+
+There is no `_compute_via_composer` (it merged into `_compute_path`), no `_compute_multi_segment`, no direct `calculate_path_points` call from the engine, and no `set_route_with_preset` glue. Everything goes through the composer.
+
+---
+
+## Callers
+
+### Directions-panel commit (`MapMarkerDirectionsHandler._run`)
+
+Used when the user presses "Start Navigation" on the map-marker directions panel (POI or ad-hoc pin, forward or swap). The handler (in `feature_commands_service/map_marker_directions.py`) drives the route through the standard orchestrator pipeline — same as seat_nav / find-toilets:
+
+```python
+# Preview compose — only used to (a) fail fast with the no-route
+# overlay before teleporting, and (b) derive the body yaw for the
+# start rotation. The route engine composes again internally; this
+# preview compose is throwaway.
+composed = compose_route(start_world, end_world)  # delegates to composer.compose(enable_corridor_routing=True)
+if composed is None or len(composed.polyline) < 2:
+    self._report_no_route(...); return
+
+initial_yaw_deg = yaw_from_polyline([list(p) for p in composed.polyline])
+self._apply_start_rotation(start_pos=start_pos, initial_yaw_deg=initial_yaw_deg)
+
+# Hand off to the orchestrator. ``useComposer: True`` flips the
+# engine's ``enable_corridor_routing`` flag so intra-island routes
+# walk the corridor and cross-island / NavMesh↔OSM routes go through
+# the bridge logic.
+dispatch_to_events2("navigationStateSet", {
+    "movementMode": "pointClick",
+    "autoMove": False,
+    "routeId": "poi_nav",
+    "endPos": [end_world[0], end_world[1], end_world[2]],
+    "useComposer": True,
+    "drawPath": True,
+})
+await svc.await_navmesh_route_settled("poi_nav")
+svc.dispatch_view_transition_ready("firstPerson", True, "")
+```
+
+From here the route lives on the standard pipeline:
+
+```
+navigationStateSet
+  → NavigationOrchestratorService._apply_state
+  → navmeshRouteCalculate (autoMove=False, useComposer=True)
+  → NavMeshRouteService.set_route_for_id(use_composer=True)
+  → RouteInstance._compute_path  → composer.compose(enable_corridor_routing=True)
+  → navmeshRouteWaypoints (faceDirection, segmentSpeeds, measure)
+  → PointClickAutoMover.on_route_waypoints (caches waypoints, awaits Play)
+```
+
+Play / Pause is just another `navigationStateSet { autoMove: true|false }`. The orchestrator's `_apply_state` re-dispatches `navmeshRouteCalculate` with the current state (still `useComposer=True`, still the same `endPos`), the route engine composes a fresh polyline from the player's current position to the destination, and the auto-mover reactivates from the freshly cached waypoints. **This is identical to how seat_nav's pause + free-walk + play flow works** — both routes call `_compute_path()`, both routes go through `composer.compose()`. The only difference is the `via_points` / `enable_corridor_routing` options each route passes.
+
+### Bird-eye preview (`events/bird_eye_routes.py::_on_bird_eye_route_request`)
+
+Used whenever the web asks for a dashed preview polyline on the bird-eye overlay — POI, seat, pin, stored FP, or any combination. After stopping any prior bird_eye route in the engine and resolving start/end world positions:
+
+```python
+composed = composer.compose(
+    start_world,
+    end_world,
+    enable_corridor_routing=True,  # match the engine's poi_nav behaviour
+)
+if composed is None:
+    projector.clear_route(); projector.clear_osm_segment(); return
+
+if composed.navmesh_points: projector.on_route_computed(composed.navmesh_points)
+else:                       projector.clear_route()
+if composed.osm_points:     projector.set_osm_segment(composed.osm_points)
+else:                       projector.clear_osm_segment()
+
+dispatch_to_events2("navmeshRouteMeasure", { ... composed.distance_meters ... })
+```
+
+The dispatched `navmeshRouteMeasure` targets `routeId: "poi_nav"` (not `bird_eye`) because that is the route id the web directions-panel pill listens to.
+
+### Player point-and-click
+
+`RouteInstance._player_compute_in_thread` wraps `composer.compose(...)` in a worker thread (`asyncio.run_in_executor`) with a 1 s safety timeout. The composer receives `is_stale=lambda: my_gen != self._player_calc_gen` and re-checks it before every native NavMesh / OSM call, so a fresh click cancels the in-flight compute mid-flight. The threaded variant also smooths the result via `smooth_path_xz` when the polyline is pure NavMesh.
+
+### Seat / find-toilets / quiet-zone (cost-aware, measured)
+
+`RouteInstance._compute_path` calls `compose_with_measure(composer, start, end, …)` which runs `composer.compose()` 1-3 times:
+
+1. Base (no costs) — always run, used as the baseline for the breakdown.
+2. Camera-only intermediate — only when both crowd and sound costs are active, used to attribute crowd vs sound deltas separately.
+3. Actual (all costs) — drawn and dispatched. Skipped when no costs are active (reuses base).
+
+Returns `(ComposedRoute, measure_dict)`. The engine packs the dict into a `RouteMeasure` and dispatches it as part of `navmeshRouteWaypoints`.
+
+---

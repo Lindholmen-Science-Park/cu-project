@@ -1,5 +1,5 @@
 ---
-description: AI Agent extension — external API chat for avatar NPCs, per-avatar sessions, search view AI bubble, event contract, credentials via .env, error handling, future commands/suggestions
+description: AI Agent — external API chat for avatar NPCs, per-avatar sessions, ai.agent.* events, .env credentials.
 status: stable
 ---
 
@@ -10,6 +10,23 @@ External API-backed AI chat for NPC avatars. Kit handles the API connection; the
 **Extension**: `younite.ai_agent_extension` — loaded in **`younite.usd_viewer_streaming_base.kit`** (production + dev)
 **Frontend components**: `AvatarChatOverlay.tsx` (avatar NPC chat panel), `CUControls.tsx` (search view AI bubble)
 **Depends on**: `younite.messaging_core_extension` (outbound event bridge), `younite.payload_orchestrator_core_extension` (avatar visibility)
+
+## Invariants
+- Kit owns the API connection; web sends/receives `ai.agent.*` over the livestream bridge. One session per `avatarId`.
+- Credentials live in repo-root `.env` — never hardcode. Hide/show NPC prims via payload orchestrator (`avatarPrim.hide` / `show`), only when `chatOpenSource === 'npc'`.
+- `chatEnabled: false` (Oliv, Vera) never opens chat. TTS language follows `ai.agent.response.language`.
+- `switch_language` UI: picker vs Yes/No depends on `action_payload`; do not invent extra success copy.
+
+## Key files
+- `younite.ai_agent_extension/` (`extension.py`, `agent_service.py`)
+- `AvatarChatOverlay.tsx`, `ChatContext.tsx`, `applyCuLanguageChange.ts`
+
+## Do not
+- Call `MakeVisible` / `MakeInvisible` for avatar hide — use orchestrator helpers.
+- Hide all NPC markers when opening one avatar (`npcMarkers.hide` with that `primPath` only).
+- Treat `ai.agent.command` / `suggestion` as implemented.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture overview
 

@@ -1,18 +1,11 @@
 ---
-description: USD editing extension — dev-mode vertex nudging, prim transforms, markers, copy location coordinates (session probe), marker pose clipboard (minimal vs full diagnostic), vertex distance measurement, persistent edit sublayer, session/hard reset
+description: USD editing (dev) — vertex nudge, markers, copy coords, pose clipboard, persistent edit sublayer.
 globs:
   - kit-app-template-main/source/extensions/younite.usd_edit_extension/**
   - web-viewer-sample-main/src/features/dev/controls/UsdEditPanel.tsx
   - web-viewer-sample-main/src/features/dev/controls/CopyLocationCoordinatesPanel.tsx
-  - web-viewer-sample-main/src/features/dev/controls/submenus/ToolsSubmenu.tsx
-  - web-viewer-sample-main/src/features/streaming/AppStream.tsx
-  - web-viewer-sample-main/src/features/streaming/hooks/useControlHandlers.ts
-  - web-viewer-sample-main/src/features/streaming/hooks/useCustomEventHandler.ts
   - web-viewer-sample-main/src/features/streaming/hooks/eventHandlers/usdEditHandlers.ts
   - web-viewer-sample-main/src/features/streaming/hooks/eventHandlers/copyLocationCoordinatesHandlers.ts
-  - web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx
-  - web-viewer-sample-main/src/features/streaming/DevViewLayer.tsx
-  - web-viewer-sample-main/src/features/dev/controls/UIControls.tsx
 status: stable
 ---
 
@@ -21,6 +14,23 @@ status: stable
 Lightweight "super-admin" mode for making small geometry and transform adjustments to the scene through the streaming web UI without opening Composer. Edits are written to a dedicated sublayer (`usd_edits.usda`) so original scene files are never modified.
 
 **Dev-only** — loaded in `younite.usd_viewer_streaming_dev.kit` (order 1200).
+
+## Invariants
+- Writes only `usd_edits.usda` (dedicated sublayer). Never mutate original scene layers.
+- Arm-to-pick: after a selection, scene clicks are navigation until "Pick Prim/Vertex" re-arms (`usdEditIntent`).
+- Marker copy → CMS `placement` clipboard; coordinate probe is session-only (`copyLocationCoordinates`).
+- Dev kit only — not production streaming.
+
+## Key files
+- `younite.usd_edit_extension/` (`edit_layer_manager.py`, vertex / transform / marker services)
+- `UsdEditPanel.tsx`, `CopyLocationCoordinatesPanel.tsx`, `usdEditHandlers.ts`
+
+## Do not
+- Persist probe markers into the edit sublayer (clipboard probe is session-only).
+- Leave `usdEditIntent` armed after a successful pick (auto-disarm on Kit select events).
+- Add this extension to the production `.kit`.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture
 
@@ -310,5 +320,4 @@ To add a new editing capability (e.g. material editing, scale, etc.):
 6. Register any new outbound events in the `register_outbound_events` list (`extension.py`; e.g. `usdEditMarkerWorldTransform` for clipboard).
 ## Related
 
-- Hub: `interactions-hub.mdc`
-- See also: `topic-index.mdc`
+- CMS merge / `placement.crs`: `cms-content-pipeline.mdc`

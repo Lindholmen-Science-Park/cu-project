@@ -1,12 +1,7 @@
 ---
-description: Camera placement extension — runtime camera creation, FPS free-look, lens control, visual markers
+description: Camera placement extension — runtime camera creation, FPS free-look, lens control, visual markers.
 globs:
   - kit-app-template-main/source/extensions/younite.camera_placement_extension/**
-  - web-viewer-sample-main/src/features/dev/controls/UIControls.tsx
-  - web-viewer-sample-main/src/features/streaming/AppStream.tsx
-  - web-viewer-sample-main/src/features/streaming/hooks/useControlHandlers.ts
-  - web-viewer-sample-main/src/features/streaming/hooks/useEnvironmentHandlers.ts
-  - web-viewer-sample-main/src/features/streaming/hooks/useCustomEventHandler.ts
   - web-viewer-sample-main/src/features/streaming/components/PlacementButtons.tsx
 status: stable
 ---
@@ -14,6 +9,19 @@ status: stable
 # Camera Placement Extension
 
 Place, rotate, and manage temporary cameras at any world location via the web UI.
+
+## Invariants
+- **Dev** placement; cameras live on the **session layer only** — they do not survive scene reload.
+- Pick intent `cameraPlacement`. Not POI teleport (`poi-teleport.mdc`) and not view-type switch (`camera-teleport.mdc`).
+- Drag-look on a placed camera uses `placedCameraRotate`, not `touchLookDelta` (`touch-look.mdc`).
+
+## Key files
+- `younite.camera_placement_extension/`, `PlacementButtons.tsx`
+
+## Do not
+- Persist placed cameras into a sublayer, or reuse first-person `touchLookDelta` for placed-cam rotate.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture
 
@@ -86,5 +94,5 @@ Yaw and pitch are tracked as plain Python floats per camera (`_camera_orientatio
 | Mouse sensitivity | 0.15 | `deltaYaw = -dx * 0.15`, `deltaPitch = -dy * 0.15` |
 ## Related
 
-- Hub: `navigation-hub.mdc`
-- See also: `topic-index.mdc`
+- View switch / spawn teleport: `camera-teleport.mdc`
+- Depth capture / frustum scan: `camera-depth-capture.mdc`, `camera-navmesh-areas.mdc`

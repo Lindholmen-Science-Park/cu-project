@@ -1,11 +1,24 @@
 ---
-description: CU first-person camera height — discrete slider steps, eye-height calibration vs 168 cm Saga, Kit USD apply, world state sync, ambient listener height
+description: CU first-person camera height — slider steps, Saga 168 cm calibration, world-state + listener height.
 status: stable
 ---
 
 # CU first-person camera height
 
 The Control Unit **Camera height** control (Quick settings + Settings → 3D world) sets how high the first-person **eye** sits above the player origin on the nav floor. **Browser persistence:** saved in `localStorage` (`goteverse.cu.userPrefs.v1` field `cameraHeight`) and re-applied to Kit on each stream connect. Kit also mirrors the live value in `world-state-sync.mdc` (`cameraHeight` key).
+
+## Invariants
+- Slider labels are nominal standing height; Kit gets **eye cm = label − 45**. Default **1m70 → 125 cm**.
+- Persist in CU prefs **and** publish to `WorldStateSyncService` (`cameraHeight`). Also drives spatial-audio listener height (`spatial-audio.mdc`).
+- Calibration: Saga ~168 cm standing; do not treat the UI label as the USD translate Y.
+
+## Key files
+- Camera height slider in CU controls, `CuUiPrefsContext` (`cameraHeight`), world-state `cameraHeight`
+
+## Do not
+- Send the label metres as eye height, or persist height only in React without prefs + world-state.
+
+## Appendix — skip unless debugging this subsystem
 
 ## What the slider labels mean
 

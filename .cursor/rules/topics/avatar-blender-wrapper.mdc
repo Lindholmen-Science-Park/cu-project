@@ -1,5 +1,5 @@
 ---
-description: How to add a new Blender NPC avatar — copy-paste checklist, wrapper template, engine.json, verify upright/+Z facing; Oliv exception; troubleshooting
+description: Add a Blender NPC avatar — wrapper template, engine.json, upright/+Z facing; Oliv is the exception.
 status: stable
 ---
 
@@ -11,7 +11,20 @@ status: stable
 
 **Oliv** (faces −Z, `180° Y` wrapper): `avatar-oliv-asset.mdc` — only if the mesh faces the wrong way after the standard wrapper.
 
----
+## Invariants
+- Standard wrapper: **−90° X + scale 100**, body forward = anchor **+Z**. Copy the template; do not invent a new orientation.
+- One `engine.json` `npc` entry + `avatars_layer` Xform. Kit auto-mounts payload on `AvatarModel`, collider, NavMesh cutout.
+- Oliv is the exception (baked 180°). New Mixamo facing the camera: `avatarMountRotateYDeg: 180` — not a wrapper Y spin. Clips: `avatar-animation.mdc` (roadmap).
+
+## Key files
+- `Assets/Avatars/<Name>.usda` wrapper, `avatars_layer.usda`, `engine.json`
+- `interactions-avatars.mdc`, `avatar-saga-asset.mdc`
+
+## Do not
+- Ask Blender for a special export (meters Y-up is fine). Do not copy Oliv counter/facing hacks.
+- Author payload or Collider in `avatars_layer.usda`.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Checklist
 

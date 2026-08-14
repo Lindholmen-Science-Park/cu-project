@@ -1,17 +1,48 @@
 ---
-description: Seat navigation runtime — auto-move, highlighting, events, bird-eye directions. Data pipeline in seat-data-pipeline.mdc.
+description: Seat navigation runtime — find my seat, section/row/seat, auto-move, routeId seat_nav. Highlight, labels, arrival, bird-eye are sibling topics. DXF pipeline in seat-data-pipeline.mdc.
 status: stable
 globs:
-  - "**/seat_*.py"
   - "**/SeatNavigate*"
   - "**/seat-navigate/**"
+  - "**/seat_lookup.py"
+  - "**/seat_nav_target_bridge.py"
 ---
 
 # Seat navigation (runtime)
 
 Navigate to any seat by section, row, and seat number. Route via NavMesh; auto-move along polyline; green highlight on target seat.
 
+Siblings (same feature): `seat-navigation-highlight.mdc`, `seat-navigation-labels.mdc`, `seat-navigation-arrival.mdc`, `seat-navigation-bird-eye.mdc`. Offline data: `seat-data-pipeline.mdc`.
+
+## Invariants
+- Navigate by section/row/seat; `routeId` is always `"seat_nav"` (one active seat route).
+- Navigation and teleport are limited to the active variant's `availability_*.json`; `get_seat_position()` can succeed while `is_seat_available()` is false.
+- Auto-move arrival: player core `TeleportService` snap to `seats_lookup` **before** `autoMoveStatus`. Manual walk: endpoint AABB + path guard → `navmeshRouteArrival { manualNearDestination: true }`.
+- Highlight / fold / protoIndices: `seat-navigation-highlight.mdc`. Overlay strings: `seat-navigation-labels.mdc`. Celebration / POI race: `seat-navigation-arrival.mdc`. Bird-eye commit: `seat-navigation-bird-eye.mdc`.
+
+## Key files
+- `events/seat_navigation.py` — `_on_seat_navigate`, teleport, layout, waypoint relay
+- `seat_lookup.py` — position, availability, variants, bowl-center yaw
+- `seat_nav_target_bridge.py` — seat id + snap cache for player-core arrival
+- `SeatNavigateWidget.tsx` / `useSeatNavigation.ts` — cascade, teleport, swap-state API
+
+## Events
+- inbound: `seatNavigate` — directions / stop (`action: "stop"`)
+- inbound: `seatTeleport` — instant teleport (sent on fade-out complete)
+- inbound: `seatLayoutChange` — switch or query seating variant
+- inbound: `navigationStateSet` — auto-move start (`routeId: "seat_nav"`)
+- outbound: `seatNavigateResult` / `seatTeleportResult` — `{ seatNumber, success, position?, error? }`
+- outbound: `navmeshRouteReady` / `navmeshRouteError` / `navmeshRouteArrival` — FAB gate, unreachable, manual AABB
+- outbound: `autoMoveStatus` — arrived / cancelled / interrupted (`routeId: "seat_nav"`)
+
+## Do not
+- Reset orchestrator to `routeId: "player"` without `endPos: null` (ghost path after rebake).
+- Write `protoIndices` outside `seat_proto_override` — `seat-navigation-highlight.mdc`.
+- Put arrival side-effects inside React functional updaters — `seat-navigation-arrival.mdc`.
+
 **Offline data / DXF pipeline:** see `seat-data-pipeline.mdc`.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture overview
 
@@ -51,79 +82,11 @@ Route failure:
 3. `get_seat_position()` always returns a position (seat exists in any variant). `is_seat_available()` checks the active availability set.
 4. Switching variant via `seatLayoutChange` event: unhighlights any active seat, updates USD VariantSet on the SeatInstancer prim, calls `seat_lookup.set_active_variant()` to swap the availability filter, then invalidates the seat highlight cache.
 
-## Seat prototype override service (seat_proto_override.py)
-
-Single owner of the seat instancer's session-layer `protoIndices` opinion. Three callers (`seat_highlight`, `seat_fold_state`, and the unhighlight nav-visited write) need to flip prototype indices on the same PointInstancer attribute — doing it from each module independently means whichever writes last wins, which would lose fold-state every time a highlight is applied (and vice versa). This module is the only place that writes the override; everyone else routes through `set_one` / `clear_one` / `set_overrides` / `set_down_for_seat`.
-
-Internal state is `{instance_idx: (proto_idx, priority)}`; `_flush()` rebuilds the merged array from the variant baseline + every override and writes it once. The variant baseline is read by walking the property stack and skipping the session layer, so our own override never loops back into the merge.
-
-**Priority ladder** (higher wins):
-
-| Constant | Value | Producer | Lifecycle |
-|---|---|---|---|
-| `FOLD_PRIORITY` | 1 | `seat_fold_state.refresh()` (crowd density change) | Bulk-cleared on every density flip via `set_overrides({}, clear_priority=FOLD_PRIORITY)` |
-| `NAV_VISITED_PRIORITY` | 5 | `seat_highlight.unhighlight_seat()` writes one when a route ends | Persists for the rest of the session — survives crowd flips and seating-variant swaps; only cleared by `reset()` (stage close) |
-| `HIGHLIGHT_PRIORITY` | 10 | `seat_highlight.highlight_seat()` writes one for the active nav target | Cleared by `unhighlight_seat()` (then immediately replaced with a NAV_VISITED Down at the same index) |
-
-**Helpers**:
-
-| Function | Use |
-|---|---|
-| `set_one(idx, proto, prio)` | Single-index override |
-| `clear_one(idx, prio)` | Drop one override **only if its priority matches** — guards against highlight clearing fold-state, etc. |
-| `set_overrides(updates, clear_priority=None)` | Bulk write at one priority; `clear_priority` drops every existing override at that level first |
-| `set_down_for_seat(idx, prio)` | Reads variant baseline at idx (0/1), maps via `_UP_TO_DOWN` to the matching Down (2/3), writes the override. Used by both `seat_fold_state` and `unhighlight_seat`. No-op for indices that don't sit on a known Up prototype. |
-| `get_baseline_proto(idx)` | Diagnostic — variant-baseline proto at idx |
-| `reapply()` | Re-flush against the current baseline. Called after `seating` variant change so existing overrides survive the baseline swap. |
-| `reset()` | Drop everything (e.g. stage close) |
-
-**Seating variant interaction**: `_on_seat_layout_change` in `extension.py` calls `seat_proto_override.reapply()` immediately after the USD VariantSet flips, then `seat_fold_state.refresh()`. Variant order is generator-stable, so visited / fold overrides at instance idx N still target the same seat after the flip.
-
-## Seat highlighting (seat_highlight.py)
-
-Runtime per-seat highlight using PointInstancer prototype swapping. Routes through `seat_proto_override` so highlight composes with crowd-driven Down-state and nav-visited Down-state without clobbering them.
-
-**Key design**: All highlight edits are written to the **session layer** so they never pollute the VariantSet data on the root layer. This prevents corruption when switching variants while a seat is highlighted.
-
-| Function | Behavior |
-|---|---|
-| `highlight_seat(seat_number)` | Reads `primvars:seatId` to find the instance index, calls `seat_proto_override.set_one(idx, HIGHLIGHT_INDEX=4, HIGHLIGHT_PRIORITY)`. Auto-unhighlights any previously highlighted seat first. |
-| `unhighlight_seat()` | Clears the highlight override, then **writes a NAV_VISITED Down override** at the same index via `set_down_for_seat` so the seat stays unfolded — the user has effectively sat down (see "Nav-visited Down state" below). Restores the seated-crowd character. |
-| `invalidate_cache()` | Clears the `seatId -> index` mapping (must be called after variant switch since instance arrays change) |
-| `get_highlighted_seat()` | Returns the currently highlighted seat number or `None` |
-
-**Seat ID format**: Full IDs like `"A-4-15"` are used directly for lookup (case-insensitive fallback). No zero-padding.
-
-**Instancer path**: `/World/Skandinavium/seats_instanced/SeatInstancer`
-
-### Nav-visited Down state
-
-When a seat route ends — auto-walk arrival, manual stop, proximity arrival, dismiss, switching to a different seat — `unhighlight_seat()` does **not** clear the seat back to baseline. It writes a `NAV_VISITED_PRIORITY` Down override so the chair stays unfolded for the rest of the session. Rationale: the user has "sat down" there, the chair shouldn't fold up behind them.
-
-| Behaviour | Why |
-|---|---|
-| Survives crowd density flips | Visited (priority 5) > FOLD (priority 1); the bulk-clear in `set_overrides(..., clear_priority=FOLD_PRIORITY)` only touches priority-1 entries. |
-| Survives seating-variant flips | `seat_proto_override.reapply()` re-flushes overrides against the new baseline; instance order is variant-stable in the generator so the visited idx still maps to the right seat. |
-| Loses to a new highlight | `HIGHLIGHT_PRIORITY` (10) > `NAV_VISITED_PRIORITY` (5); when the highlight is cleared, the visited Down on that seat is rewritten (it's the same priority-5 opinion that was already present, plus a fresh one from the new arrival). |
-| Cleared on stage close | `seat_proto_override.reset()` wipes everything; the override map is process-local. |
-
-**Wheelchair / companion seats**: visited Down is a no-op for these. Wheelchair seats live under `/World/WheelchairSpots` (separate Xforms, not in the PointInstancer); companion seats are in the instancer but are not navigable (`is_seat_available` returns False / never gets a `seatNavigate`). For both, no highlight ever writes a HIGHLIGHT override → no `unhighlight_seat()` call → no visited Down. Works as intended.
-
-### Seated-crowd character hide (companion to highlight)
-
-`highlight_seat()` and `unhighlight_seat()` also drive `seated_crowd_highlight.py` so the **sitting character** on the target seat is removed from view while the seat route is active — otherwise the green chair would be mostly occluded by a seated body. The hide rides on the existing seat-highlight lifecycle, so every existing call site (route stop, seat layout switch, seat teleport completion, bird-eye seat-directions teardown, …) restores the character automatically — no per-call-site wiring.
-
-It also re-applies on `seatedCrowdLayoutChanged` (observed by `navmesh_route_extension/extension.py`), so toggling "Display crowd" off/on or switching density via the dev picker mid-route keeps the target uncovered.
-
-The hide is a silent no-op when the seated-crowd payload has not loaded yet, when the seat is wheelchair/companion (no character placed), or when the current `crowd_density` variant already hides that character.
-
-**Mechanism, regen requirement, the `primvars:seatId` lookup, and the session-layer `invisibleIds` union → see `.cursor/rules/topics/seated-crowd.mdc` § "Per-seat character hide".**
-
 ## Kit backend (younite.navmesh_route_extension)
 
 ### `seat_nav_target_bridge.py`
 
-Small process-wide bridge so **player core** can read the same **seat id** and optional **cached snap `[x,y,z]`** that navigation set when the user requested directions. Populated in `extension.py` when a seat route is calculated (`set_seat_nav_target_seat_id(seat_number, pos)`); cleared on seat stop, seat teleport, and other route teardown paths. Player core uses it in `_on_auto_move_complete` to snap via `TeleportService` (fallback: `get_seat_position` if cache empty) **before** dispatching `autoMoveStatus`, so the celebration runs at the exact seat pose.
+Small process-wide bridge so **player core** can read the same **seat id** and optional **cached snap `[x,y,z]`** that navigation set when the user requested directions. Populated in `events/seat_navigation.py` when a seat route is calculated (`set_seat_nav_target_seat_id(seat_number, pos)`); cleared on seat stop, seat teleport, and other route teardown paths. Player core uses it in `_on_auto_move_complete` to snap via `TeleportService` (fallback: `get_seat_position` if cache empty) **before** dispatching `autoMoveStatus`, so the celebration runs at the exact seat pose.
 
 ### Payload parsing: `_resolve_seat_number(payload)`
 
@@ -133,21 +96,21 @@ Shared helper used by both `_on_seat_navigate` and `_on_seat_teleport`. Builds t
 2. Otherwise falls back to `seatNumber` string (legacy)
 
 ### Event: `seatNavigate`
-- **Handler**: `_on_seat_navigate` in `extension.py`
+- **Handler**: `_on_seat_navigate` in `events/seat_navigation.py`
 - **Payload**: `{ section: string, row: string, seat: string, action?: "navigate"|"stop" }` (or legacy `{ seatNumber: string }`)
 - **Navigate flow**: Resolves seat ID via `_resolve_seat_number()`, looks up position via `seat_lookup.get_seat_position()`, checks availability via `is_seat_available()`, highlights the seat via `seat_highlight.highlight_seat()`, then calls `self._svc.set_route_for_id("seat_nav", ..., face_direction=True)`. On the first successful waypoint dispatch, the player's camera instantly turns to face the route direction. Route measure is computed automatically since `routeId != "player"`.
 - **Stop flow**: Stops the route, calls `seat_highlight.unhighlight_seat()`.
 - **Response event**: `seatNavigateResult` with `{ seatNumber, success, position?, error? }` -- `position` is `[x, y, z]` on success.
 
 ### Event: `seatLayoutChange`
-- **Handler**: `_on_seat_layout_change` in `extension.py`
+- **Handler**: `_on_seat_layout_change` in `events/seat_navigation.py`
 - **Payload**: `{ variant: string }` (empty = query current)
 - **Flow**: Unhighlights active seat first, sets USD VariantSet `"seating"` on the SeatInstancer prim, calls `seat_lookup.set_active_variant()`, invalidates highlight cache.
 - **Response event**: `seatLayoutChanged` with `{ variant, success, variants[] }`.
 
 ### Route failure relay: `navmeshRouteError`
 
-When any route calculation fails (the async NavMesh path query returns no result), the internal `navmeshRouteWaypoints` event fires with `success: false`. A listener in `extension.py` relays this as a `navmeshRouteError` outbound event with `{ routeId, error }`. This is generic -- works for `seat_nav`, `exit_nav`, `poi_nav`, `quiet_zone_nav`, and any future route type.
+When any route calculation fails (the async NavMesh path query returns no result), the internal `navmeshRouteWaypoints` event fires with `success: false`. A listener in `events/seat_navigation.py` relays this as a `navmeshRouteError` outbound event with `{ routeId, error }`. This is generic -- works for `seat_nav`, `exit_nav`, `poi_nav`, `quiet_zone_nav`, and any future route type.
 
 ### Key module: `seat_lookup.py`
 - `get_seat_position(seat_number) -> tuple | None`
@@ -245,77 +208,6 @@ The available seating layouts are queried from Kit at two points:
 5. **Interrupted (ground click)**: If the user clicks on the ground during auto-move, the orchestrator's `_ensure_auto_move()` detects the route change from `seat_nav` to `player` and dispatches `autoMoveStatus { routeId: 'seat_nav', reason: 'interrupted' }`. The route extension clears `_auto_move_active` and recalculates; the web re-requests the seat route (highlight stays, route redraws every 5 s, play button shown) but does **not** send `navigationStateSet` back -- the orchestrator already set up the player route for the ground click. The user can press play again to resume auto-move to the seat. This applies to all POI auto-move types (seat, exit, restroom, quiet zone, spots).
 6. **Manual stop**: User clicks "Stop moving" -> `handleSeatMoveStop()` disables auto-move, re-requests seat route, restores orchestrator to default `routeId: 'player'`.
 
-### Seat label formatting (`formatSeatLabel`)
-
-The stream navigation overlay and arrival card display human-readable labels via `formatSeatLabel()` in `AppStream.tsx`. It converts the raw seat key into a structured label:
-
-| Key | Output |
-|---|---|
-| `"O-8-11"` | `"Section O, Row 8, Seat 11"` |
-| `"C-6-1"` | `"Section C, Row 6, Seat 1"` (canonical wheelchair / ticket-style after post-process) |
-| `"C-WC-R1"` | Legacy keys still render as `"Section C, Seat 1"` (row `WC` omitted; `R`+digits collapsed to the number) for overlays and old bookmarks |
-
-For current data, wheelchair keys match the same **section / row / seat** pattern as walking. The **`WC`** + **`R\d+`** branch in `formatSeatLabel` remains for **legacy** seat strings only.
-
-### Arrival feedback (mode-dependent)
-
-Seat and POI arrival feedback is split by app mode (`appModeRef` on `EventStateSetters`). Kit sends the same events regardless of mode; the frontend event handlers branch:
-
-| Mode | Seat arrival | POI arrival (restroom, quiet zone, map pin, bookmark, map-marker POI) |
-|---|---|---|
-| **CU** | `scheduleSeatArrivalCelebration` — full-screen confetti overlay + arrival card (5 s); label from `seatArrivalLabel` | `schedulePoiArrival` — top-bar arrival overlay (5 s, no confetti); label from `resolveRestroomArrivalLabel` / `resolveQuietZoneArrivalLabel` |
-| **Dev** | `showTriggerNotification` — compact bottom toast (5 s) | `showTriggerNotification` — compact bottom toast (5 s) |
-
-POI arrival title must match the in-flight route header. Use `applyPoiRouteDisplayLabel` (or `adoptPoiRouteTarget` with `displayLabel`) — never set only `poiRouteDisplayLabel` state. Details: `.cursor/rules/topics/bird-eye-route.mdc` § "Two paired state items".
-
-This prevents CU celebration overlays from appearing in dev mode and dev toasts from appearing in CU mode.
-
-**`appModeRef` wiring**: `StreamOnlyWindow.tsx` creates a `useRef<AppMode>` that mirrors the current `useAppMode().mode` value. The ref is passed into the `useCustomEventHandler` setters object as `appModeRef`. Event handlers read `s.appModeRef.current` synchronously at dispatch time (no stale closures).
-
-#### CU celebration overlay
-
-When in CU mode, a 5-second celebration is shown on seat arrival:
-
-1. **Confetti/throne graphic** -- full-screen `stream-seat-arrival-celebration` PNG (pop animation).
-2. **Arrival navigation card** -- the top stream overlay stays visible during celebration with the formatted seat label, speaker/close buttons, and a "You have arrived !" pill (styled like the turn-hint bubble). No metrics or play/pause FAB.
-3. **Find my seat panel** (`SeatNavigateWidget`) is auto-closed.
-
-**Data flow**: Arrival handlers (`navigationHandlers.ts`, `seatHandlers.ts`) store the seat key in `seatArrivalLabel` via `setSeatArrivalLabel(prev)` _before_ clearing `activeSeatRouteId`. `StreamOnlyWindow` passes `seatArrivalLabel` and `onArrivalDismiss` to `AppStream`. The label is auto-cleared when `seatArrivalCelebrationVisible` goes false.
-
-**Dismiss**: The X button on the arrival card calls `dismissArrivalCelebration()` which clears both celebration and label immediately, cancelling the 5 s timer.
-
-#### Dev toast
-
-When in dev mode, seat and POI arrivals show a `TriggerZoneToast` (dark pill at bottom center, 5 s auto-dismiss). Rendered via `SharedOverlayLayer` using `ctrl.triggerZoneNotification` state from `ControlContext`.
-
-### Face toward bowl center (walk / auto-move / manual arrival only)
-
-**Not** used for restroom, exit, or quiet-zone arrival -- only **seat** arrival UX.
-
-When the celebration starts, `scheduleSeatArrivalCelebration()` in `hooks/eventHandlers/helpers.ts` sends **`playerFaceStadiumCenter`** unless **`skipFaceTowardCenter: true`**: set for **seat teleport** (Kit already set yaw) and for **manual walk to seat** (`manualNearDestination` from Kit -- user approached from an arbitrary direction).
-
-**Kit bridge** (`navmesh_route_extension/extension.py`): observes `playerFaceStadiumCenter`, reads `get_seat_positions_bbox_center_xz()`, dispatches **`playerFaceWorldXZ`** `{ x, z }`.
-
-**Player core** (`navigation_orchestrator_service.py`): observes `playerFaceWorldXZ`, calls **`face_toward_world_xz`** → `_start_face_turn(profile="stadium")`.
-
-**Stadium profile motion** (tuned for continuous sweep, no rate×ease cruise plateau):
-
-1. `_capture_face_turn_span` stores `start_yaw`, signed `total_delta`, and `duration_s = clamp(|Δ| / FACE_STADIUM_AVG_DEG_PER_S, FACE_STADIUM_DURATION_MIN_S, FACE_STADIUM_DURATION_MAX_S)`.
-2. Each `GLOBAL_EVENT_UPDATE` frame: `yaw = start_yaw + total_delta × smootherstep01(elapsed_s / duration_s)` (`ease_helpers.smootherstep01`).
-3. Current constants: **`FACE_STADIUM_AVG_DEG_PER_S`** **74**, min duration **0.45 s**, max **1.65 s**, snap within **0.35°**.
-
-Tune stadium speed by lowering/raising **`FACE_STADIUM_AVG_DEG_PER_S`** only (hot-reload). Route-start facing uses a different profile — **`FACE_ROUTE_*`** rate×ease — see `cct-movement.mdc` and `route-measurement.mdc`.
-
-**`stop_face_turn_if_active()`** cancels an in-progress turn when teleport or **`immediateViewAngles`** applies yaw synchronously.
-
-### Seat teleport: view fade + spawn facing (no post-teleport smooth turn)
-
-**Web** (`useSeatNavigation.ts`): `handleSeatTeleport` wraps **`beginViewTransition`** (same pattern as `handlePoiTeleport` in `useNavmeshCore.ts`): fade out -> `onFadeOutComplete` sends `seatTeleport` -> Kit -> `viewTransitionReady` -> fade in.
-
-**Kit** (`_on_seat_teleport`): Computes camera-local yaw toward the seating bbox center via `camera_local_yaw_to_face_world_xz` + `get_seat_positions_bbox_center_xz`. Calls **`TeleportService.teleport_to_coordinates(x, y, z, camera_local_yaw_deg=...)`** when yaw is valid; otherwise position-only. See `.cursor/rules/topics/poi-teleport.mdc` and `.cursor/rules/topics/camera-teleport.mdc`.
-
-**Web** (`seatHandlers.ts`): On successful `seatTeleportResult`, CU mode calls **`scheduleSeatArrivalCelebration(s, { skipFaceTowardCenter: true })`** (no `playerFaceStadiumCenter` -- avoids double-rotation after Kit already set yaw); dev mode calls **`showTriggerNotification`** instead.
-
 ### Wheelchair mode auto-revert
 
 When the user navigates in wheelchair mode and reaches the destination (via auto-move, point-and-click, or teleport), the `navmeshMode` is automatically reverted to `'walking'` and a `navmeshModeSet { mode: 'walking' }` message is sent to Kit, triggering a rebake with walking agent settings.
@@ -335,7 +227,7 @@ The `revertWheelchairMode()` helper uses a functional updater on `setNavmeshMode
 
 When a seat route is stopped (arrival, manual stop, or dismiss), full cleanup ensures no stale routes survive a subsequent rebake:
 
-1. **Kit side** (`extension.py`): `seatNavigate { action: 'stop' }` and successful seat teleport both call `self._svc.stop_route("player")` in addition to `stop_route("seat_nav")`. This removes any stale `player` route that the navigation orchestrator may have created.
+1. **Kit side** (`events/seat_navigation.py`): `seatNavigate { action: 'stop' }` and successful seat teleport both call `self._svc.stop_route("player")` in addition to `stop_route("seat_nav")`. This removes any stale `player` route that the navigation orchestrator may have created.
 2. **Web side**: All `navigationStateSet` messages that reset to `routeId: 'player'` include `endPos: null, endpointPath: null` to clear the orchestrator's stale endpoint. Without this, `_apply_state()` would recreate a `player` route with the old seat position, which `recalc_all_routes()` after a rebake would then redraw as a ghost path.
 3. **Web side**: `navmeshRouteStop { routeId: 'player' }` is sent alongside `seatNavigate stop` in arrival handlers as a safety net.
 
@@ -366,193 +258,14 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `playerFaceWorldXZ` | Kit internal | `{ x, z }` | Smooth yaw toward world XZ point (orchestrator) |
 | `younite.player.immediateViewAngles` | Kit internal | `{ yaw, pitch }` | Sync `PlayerInputController` after teleport sets camera yaw (see `poi-teleport.mdc`) |
 
-## Key files
-
-| File | Role |
-|---|---|
-| **Offline generation** (run when source DXF/model changes) | |
-| `data/Assets/Seats/Tools/rebuild_seats.py` | One-command pipeline: extract → instancer → lookup → hierarchy (four steps). Does **not** run `postprocess_wheelchair_wc_to_row6.py` — add Step 1a manually when needed |
-| `data/Assets/Seats/Tools/extract_cad_seats.py` | Step 1: DXF -> `extracted_seats_with_rows.json` (CAD-style wheelchair `WC` / `R*` preserved) |
-| `data/Assets/Seats/Tools/postprocess_wheelchair_wc_to_row6.py` | Step 1a: in-place JSON normalize `WC` -> row `6`, strip `R` prefix, rewrite `id` (see § Step 1a) |
-| `data/Assets/Seats/Tools/extract_event_seats.py` | Step 1b: Event DXF + baseline -> `extracted_event_seats.json` (section removal, color=9 filtering, Parkettstolar floor seats) |
-| `data/Assets/Seats/Tools/generate_instancer.py` | Step 2: seat data + prototype mesh -> `seats_instanced.usda`/`.usdc` with 3 prototypes + VariantSets + per-variant availability |
-| `data/Assets/Seats/Tools/create_lookup.py` | Step 3: seat data (+ event data) + world transform -> `seats_lookup.json` |
-| `data/Assets/Seats/Scan-Arenaseats.usdc` | Source 3D model — 4 chair prototypes (Up/Down × Orange/White) extracted by `generate_instancer.py`. Y-up source with internally Z-up meshes (parent transform deliberately not baked, see § "Source asset orientation pitfall"). |
-| `data/Assets/Seats/Data/extracted_seats_with_rows.json` | Master baseline data: per-seat id, section, row, position, rotation, tier, z-height |
-| `data/Assets/Seats/Data/extracted_event_seats.json` | Event variant data: filtered baseline + Parkettstolar floor seats |
-| `data/Assets/Seats/Data/row_heights.json` | Row Z-heights in mm (persistent, applied during extraction) |
-| `data/Assets/Seats/Data/section_overrides.json` | Per-section row ranges and per-seat corrections |
-| **Runtime config** (generated, committed) | |
-| `navmesh_route_extension/config/seats_lookup.json` | Seat ID -> world `[x,y,z]` |
-| `navmesh_route_extension/config/seating_variants.json` | Variant name -> availability filename |
-| `navmesh_route_extension/config/availability_*.json` | Per-variant availability sets |
-| **Kit extension** | |
-| `navmesh_route_extension/extension.py` | `_on_seat_navigate`, `_on_seat_teleport`, `_on_seat_layout_change`, `_on_route_waypoints` handlers |
-| `navmesh_route_extension/seat_nav_target_bridge.py` | Seat id + snap world cache for player-core arrival snap |
-| `navmesh_route_extension/services/kit_services/route_engine/arrival.py` | `_emit_lightweight_measure` — seat manual/auto thresholds, `lightweight_arrival` stop |
-| `navmesh_route_extension/services/kit_services/seat_lookup.py` | Position lookup, availability, variant management |
-| `navmesh_route_extension/services/kit_services/seat_highlight.py` | Per-seat highlight; routes through `seat_proto_override` (HIGHLIGHT_PRIORITY); writes a NAV_VISITED Down on unhighlight; drives `seated_crowd_highlight` |
-| `navmesh_route_extension/services/kit_services/seat_proto_override.py` | Single owner of the seat instancer's session-layer `protoIndices` opinion; merges fold / nav-visited / highlight overrides at three priority levels |
-| `navmesh_route_extension/services/kit_services/seat_fold_state.py` | Crowd-driven seat fold-state — occupied seats Down, empty seats Up; refreshes on `seatedCrowdLayoutChanged` and after seating-variant flip |
-| `navmesh_route_extension/services/kit_services/seated_crowd_highlight.py` | Hides the seated-crowd character on the highlighted seat by unioning its id into `invisibleIds` on the session layer; re-applies on `seatedCrowdLayoutChanged` |
-| `navmesh_route_extension/services/kit_services/route_measure/` | Distance + estimated time calculation (shared with spot routes); public API via package `__init__` and `route_measure/route_measure_service.py` |
-| **Player extension** | |
-| `usd_viewer_player_core_extension/extension.py` | `_on_auto_move_complete` -- `seat_nav` TeleportService snap before `autoMoveStatus`; gentle ground snap for other routes |
-| `inputs/point_click/auto_mover.py` | `PointClickAutoMover` -- `lightweight_arrival` -> `arrived`; no final translate after `stop(arrived)` |
-| `navigation_orchestrator_service.py` | `_face_route_direction`, `face_toward_world_xz`, observes `playerFaceWorldXZ`; `stop_face_turn_if_active` |
-| **Web frontend** | |
-| `SeatNavigateWidget.tsx` | Section/row/seat state; `availableRows` / `availableSeats` from `seat_hierarchy.json` (walking + wheelchair); `buildQuery()` uppercases section/row; `routeFormKey` matches `activeSeatRouteId`; Get directions + Teleport + bird-eye preflight |
-| `SeatFormBody.tsx` | CU: three `SeatChoiceDropdown`s (section / row / seat) for walking **and** wheelchair; dev: three text inputs (digits-only row/seat) |
-| `SeatChoiceDropdown.tsx` | Generic dropdown used for section/row/seat in CU mode; reuses `cu-seat-panel__section-lang-dropdown` styles; auto-disables when options are empty; supports placeholder, error state. Full native-`<select>`-style keyboard: type-ahead (printable chars, 700 ms idle reset, repeat-key cycles matches), `ArrowUp`/`Down` (wraps), `Home`/`End`, `Enter`/`Space` to commit, `Escape` to close. Active option is communicated via `aria-activedescendant` and `.cu-lang-dropdown-option--active`. |
-| `seat-navigate/data/seat_hierarchy.json` | `{ walking: {section: {row: [seats]}}, wheelchair: {section: {row: [seats]}} }` from `build_seat_hierarchy.py` |
-| `seat-navigate/constants.ts` | `getWalkingRowsForSection`, `getWalkingSeatsForRow`, `getWheelchairRowsForSection`, `getWheelchairSeatsForRow`, plus section letter lists |
-| `data/Assets/Seats/Tools/build_seat_hierarchy.py` | Step 4 — `extracted_seats_with_rows.json` → `seat_hierarchy.json` (drops MEDFOLJARE; strips legacy `R` prefix on wheelchair `seat_number` when present) |
-| `AppStream.tsx` | `formatSeatLabel` — full section/row/seat for canonical keys; legacy `WC` + `R\d+` branch for old keys |
-| `StreamOnlyWindow.tsx` | State, handlers, event routing for seat nav + auto-move + variant query |
-| `UIControls.tsx` | Floating move button, layout variant selector, route measure display |
-| `useNavigationHandlers.ts` / `useSeatNavigation.ts` | `handleSeatNavigate`, `handleSeatMoveStart/Stop` in composed nav hook; **`handleSeatTeleport`** lives in `useSeatNavigation.ts` (view transition + `seatTeleport`) |
-| `hooks/eventHandlers/helpers.ts` | `scheduleSeatArrivalCelebration`, `schedulePoiArrival`, `showTriggerNotification` -- arrival feedback helpers; mode branching is in the callers |
-| `hooks/eventHandlers/seatHandlers.ts` | `seatTeleportResult` -> CU: celebration (`skipFaceTowardCenter`), dev: toast. Also handles `poiTeleportResult` / `geoTeleportResult` with same mode split |
-| `viewTransition/*` | `beginViewTransition`, `useViewTransitionController` -- seat teleport fade (see `camera-teleport.mdc`) |
-| `useCustomEventHandler.ts` | `seatNavigateResult`, `seatTeleportResult`, `viewTransitionReady`, `navmeshRouteError`, `navmeshRouteMeasure`, `navmeshRouteArrival` handlers |
-
-## Bird-eye seat directions (swap-aware preview + first-person commit)
-
-When the user is in **bird-eye view**, the seat widget no longer commits a route directly — it routes through the shared **`MapMarkerDirectionsPanel`** (same panel as POI/Foyer directions) so the user can choose the start/end inputs and swap them before confirming. The full panel mechanics + paired state setters are documented in **`bird-eye-route.mdc` § "Directions panel"** — read that first. This section covers the seat-specific bits.
-
-### Flow
-
-```
-SeatNavigateWidget (bird-eye) — handleGo
-  ├─ requestSeatTeleportFromBirdEyeCheck(query)  ← preflight RPC
-  │       (synchronous validation: avoids stuck-on-black-overlay)
-  ├─ if invalid: surface inline error, abort
-  ├─ sendMessage('birdEyeRouteRequest', { endSeatNumber, useWaypoints, section })
-  │       → draws dashed bird-eye polyline
-  └─ openSeatDirectionsPreview(query, displayLabel)
-          ├─ displayLabel: t('seat.label', { id: seatLabel }) — seatLabel = SECTION-ROW-SEAT (e.g. C-6-1)
-          └─ panel mounts, user can swap inputs
-
-Panel "Start navigation"
-  ├─ setActiveSeatRouteId(seatKey)  (same SECTION-ROW-SEAT string as walking)
-  ├─ setSeatRouteSwapState({ fromSeat: swapped, displayLabel: swapped ? "Current position" : null })
-  ├─ markRouteCalculating('seat_nav')   ← closes ready gate; play FAB stays hidden
-  ├─ beginViewTransition (fade)
-  └─ sendMessage('seatDirectionsStart', { seatKey, startUseStoredFp, endUseStoredFp })
-          ↓ Kit: feature_commands_service/seat_directions.py::SeatDirectionsHandler._run_directions
-            1. read stored FP pos (BEFORE async_first_person_enter clears it)
-            2. await svc.async_first_person_enter("", dispatch_ready=False)
-                  ← LOD + navmesh prep; viewTransitionReady DEFERRED
-            3. if start_is_seat (swap): _dispatch_seat_teleport(seat_id) + 3-frame wait
-                  (lets seatTeleport's auto-unhighlight finish before re-highlight)
-            4. seat_highlight.highlight_seat(seat_id)  (now visible — full LOD active)
-            5. waypoint_router.plan_route(fp_ref, seat_ref, section)  (reversed if swap)
-            6. dispatch_to_events2('navmeshRouteCalculate', { routeId: 'seat_nav', viaPoints })
-            7. dispatch_to_events2('seatDirectionsResolved', { kind: 'seat', seatKey, endPos })
-            8. await svc.await_navmesh_route_settled('seat_nav')
-                  ← holds the black overlay until waypoints exist (or fail)
-            9. svc.dispatch_view_transition_ready('firstPerson', True)  ← fade-in
-          ↓ web: seatDirectionsResolved fills lastSeatPositionRef
-          ↓ web: navmeshRouteReady opens the gate → seat panel hides → overlay + play FAB show
-```
-
-The `viewTransitionReady` deferral and the per-route ready gate are documented in **`bird-eye-route.mdc` § "Route ready gating"** — the same pattern is reused for POI / quiet-zone navigation. The seat panel stays visible during the calculation phase because `appUI.seatStreamOverlayActive` (which hides the panel in `SeatNavigateWidget`) is gated on `nav.routeReadyByRouteId['seat_nav']`.
-
-### Preflight check (`seatTeleportFromBirdEyeCheck`)
-
-Both bird-eye seat actions ("Get directions" and "Teleport me there") run the same synchronous Kit RPC before any view transition. `requestSeatTeleportFromBirdEyeCheck()` in `seatBirdEyeTeleportRpc.ts` uses a `requestId` round-trip. On failure the handler surfaces the inline error in the seat panel; on success the action proceeds. Without this preflight an invalid seat would leave the user stuck on the black "Switching to first person…" overlay (the executor returns silently → `viewTransitionReady` never fires).
-
-### Wheelchair / ticket-style labels
-
-`handleGo` builds **`seatLabel`** from `query` as **`${section}-${row}-${seat}`** (uppercase section/row from `buildQuery()`). That string is sent as **`endSeatNumber`** to Kit and used for **`displayLabel`** via `t('seat.label', { id: seatLabel })` — no separate WC/`R` stripping in the widget once data uses **`C-6-*`** ids. Legacy **`C-WC-R*`** keys are still accepted by Kit lookup if present in old `seats_lookup` snapshots; **`formatSeatLabel`** in `AppStream.tsx` keeps a branch for those for overlays and bookmarks (see § Seat label formatting).
-
-### Swap-mode arrival
-
-When `fromSeat` is true (swap mode) the player teleports *to* the seat as the route's **origin** and walks AWAY from it toward the player's previous FP position. This needs special handling in two places:
-
-1. **Arrival celebration** (`navigationHandlers.ts`, both `handleAutoMoveStatus` and `handleRouteArrival`):
-   - Captured `fromSeat = s.seatRouteFromSeatRef.current` outside the React updater (Strict-Mode safety)
-   - `s.clearSeatRouteSwapState()` clears both the ref and `seatRouteDisplayLabel`
-   - Inside the updater: branch on `fromSeat` — if true call `schedulePoiArrival(s, t('search.directionsCurrentPosition'))` (POI-style overlay reading "Arrived at Current position"); if false call `scheduleSeatArrivalCelebration(s)` (full-screen seat celebration)
-   - The dynamic in-flight pill label is supplied by `seatRouteDisplayLabel` (set to `"Current position"` for swap, `null` otherwise so it falls back to the formatted seat label)
-
-2. **`seatTeleport` auto-unhighlight workaround** (`SeatDirectionsHandler._run_directions`):
-   - The `seatTeleport` handler in `navmesh_route_extension/extension.py` unhighlights the seat after every teleport (correct UX for "I arrived at my seat" — wrong for swap where the seat is the *origin*)
-   - The directions handler waits **3 frames** after `_dispatch_seat_teleport` so the async unhighlight completes, then re-applies `seat_highlight.highlight_seat(seat_id)` so the seat stays green throughout the seat_nav route
-
-### Seat highlight LOD timing
-
-The bird-eye light LOD (`scandinavium_lod_light_overrides.usda`) deactivates `/World/Skandinavium/seats_instanced/SeatInstancer`. Writing `protoIndices` overrides on an inactive prim has no visible effect, so:
-
-- **`extension.py` `_on_bird_eye_route_request`** must NOT call `highlight_seat` for the bird-eye preview path (the seat won't render anyway in light LOD). It used to; now it doesn't.
-- **`SeatDirectionsHandler._run_directions`** calls `highlight_seat(seat_id)` only AFTER `await svc.async_first_person_enter("")`, so the highlight lands on the active full-LOD `SeatInstancer`.
-
-**Wheelchair seats are a known limitation**: they live under `/World/WheelchairSpots` (separate Xform prims, not the PointInstancer), so `seat_highlight.py` doesn't currently highlight them. Acceptable for now since wheelchair seats are visually marked anyway.
-
-### Paired swap state (must move together)
-
-Two state items track swap mode. They MUST be set/cleared together to prevent label drift between the in-flight pill and the suppression logic. Use the paired API on `useSeatNavigation`, never touch the underlying ref/state directly:
-
-| API | When |
-|---|---|
-| `setSeatRouteSwapState({ fromSeat, displayLabel })` | Panel "Start navigation" — sets both to swap-mode values |
-| `clearSeatRouteSwapState()` | Arrival, dismiss, new seat selected, panel close — clears both |
-
-Cleared in 5 places: `handleSeatNavigate` (new seat), `handleSeatRouteDismiss` (route teardown), `MapMarkerDirectionsPanel.dismiss` (panel close), `navigationHandlers.handleAutoMoveStatus` (auto-move arrival), `navigationHandlers.handleRouteArrival` (proximity arrival).
-
-### POI counterpart
-
-`adoptPoiRouteTarget(routeKey, { ..., displayLabel })` plays the same role for POI routes — it sets BOTH `poiRouteDisplayLabel` (state, drives in-flight pill) and `lastPoiDisplayNameRef` (ref, drives arrival overlay) so callers don't need to mutate the ref separately. The directions panel uses this for the POI swap case (passes `t('search.directionsCurrentPosition')` as the label).
-
-### Wheelchair mode in bird-eye
-
-Switching the navmesh mode from the seat widget (or the `MapMarkerDirectionsPanel` foot/wheelchair tabs) is an **instant pointer swap** on the dual-mode NavMesh cache — no rebake, no Skandinavium LOD swap, no busy state. Both meshes are pre-baked at startup and live in memory side by side; `navmeshModeSet` only updates the active-mode string and recalculates routes against the cached handle. See `navmesh-dual-mode.mdc`.
-
-The Skandinavium LOD-swap dance in `NavMeshBakeOrchestrator._ensure_full_lod_for_bake` still runs for *real* rebakes triggered from bird-eye (incidents, camera areas, sound areas, depth obstacles) — those still need the full-LOD interior geometry to bake walkable surfaces — but the user-driven mode toggle no longer goes through that path.
-
-### Files specific to bird-eye seat directions
-
-| File | Role |
-|---|---|
-| `widgets/MapMarkerDirectionsPanel.tsx` | Shared directions sheet — branches on `preview.kind` (`'poi'` vs `'seat'`), handles swap, dispatches `mapMarkerDirectionsStart` or `seatDirectionsStart` |
-| `widgets/seat-navigate/seatBirdEyeTeleportRpc.ts` | Synchronous preflight RPC helper (`requestSeatTeleportFromBirdEyeCheck`) |
-| `hooks/navigationHandlers/useSeatNavigation.ts` | `setSeatRouteSwapState` / `clearSeatRouteSwapState` paired API; `seatRouteFromSeatRef` + `seatRouteDisplayLabel` state |
-| `hooks/navigationHandlers/usePoiNavigation.ts` | `adoptPoiRouteTarget` paired setter (state + ref) |
-| `hooks/eventHandlers/seatHandlers.ts` | `seatTeleportFromBirdEyeCheckResult` handler (RPC response); `seatTeleportResult` reads `seatRouteFromSeatRef` to skip the "arrived at seat" celebration during the swap "hop" |
-| `hooks/eventHandlers/navigationHandlers.ts` | Arrival branching on `fromSeat` (POI-style swap arrival vs full seat celebration) |
-| `feature_commands_service/seat_directions.py:SeatDirectionsHandler._run_directions` (Kit) | Orchestrates: read stored FP → enter FP+LOD → swap teleport + 3-frame wait → re-highlight → waypoint plan → `navmeshRouteCalculate` + `seatDirectionsResolved` |
-| `feature_commands_service/seat_directions.py:SeatDirectionsHandler.on_teleport_from_bird_eye_check` (Kit) | Synchronous preflight handler |
-
-## POI arrival race condition (restroom / quiet zone)
-
-For `poi_nav` and `quiet_zone_nav`, Kit sends **both** `autoMoveStatus(arrived)` and `navmeshRouteArrival` when the player reaches the destination during auto-move. The web must handle this without double-processing.
-
-**Critical rule**: All arrival side-effects -- ref reads, `schedulePoiArrival` -- must be **synchronous** (top-level in the handler), never inside deferred React functional updaters. If placed inside a `setState(prev => { ... })` updater, the call is batched and the second event handler can race ahead synchronously.
-
-**`schedulePoiArrival` timer guard**: The helper returns immediately if `poiArrivalTimerRef.current` is already set (first caller wins). This prevents the second event from overwriting the correct display name with a fallback.
-
-**Pattern** (same for both POI types in both `handleAutoMoveStatus` and `handleRouteArrival`):
-1. **Synchronously** capture `lastDisplayNameRef.current` and clear it
-2. **Synchronously** call `schedulePoiArrival(s, capturedName)` -- timer guard blocks duplicates
-3. Queue state cleanup (`setActiveRouteId(null)`, etc.) in functional updaters with `if (!prev) return prev` guards
-
-Violating this pattern (e.g. reading the ref or calling `schedulePoiArrival` inside a `setMovingToRestroomId` updater) causes two bugs: (a) arrival label falls back to generic "restroom", (b) deferred `setActiveRestroomRouteId(null)` clobbers a newly selected route after re-opening the widget.
-
-## POI arrival feedback
-
-`poi_nav`, `quiet_zone_nav`, `poiTeleportResult`, and `geoTeleportResult` arrivals are mode-gated:
-
-- **CU**: `schedulePoiArrival` — top-bar overlay with the POI display name (5 s, timer-guarded against race duplicates).
-- **Dev**: `showTriggerNotification` — bottom toast ("Arrived at ..." / "Teleported to ...", 5 s).
-
-All six arrival paths (restroom auto-move, restroom route-arrival, quiet zone auto-move, quiet zone route-arrival, POI teleport, geo teleport) branch on `s.appModeRef.current`. Branching lives in `navigationHandlers.ts` and `seatHandlers.ts`.
-
-**Future**: To add full-screen celebration for restroom/quiet-zone (matching seat UX): (1) add per-route manual threshold in `_emit_lightweight_measure` (`route_engine/arrival.py`), (2) create `schedulePoiArrivalCelebration` with destination-specific labels/assets, (3) decide per POI whether `skipFaceTowardCenter` applies. Related constants such as `ROUTE_ARRIVAL_THRESHOLD_CM` live in `route_engine/constants.py`.
-
 ## Related
 
-- **Corridor waypoint graph** (`nav_waypoint_*`, `plan_route`, `useWaypoints`): `.cursor/rules/topics/waypoint-routing.mdc`
-- **NavMesh path straightening / smoothing** (shared with point-and-click): `.cursor/rules/topics/navmesh-path-refinement.mdc`
-- **Instant seat/POI teleport** ("Teleport me there" button, `seatTeleport` / `poiTeleport` events): `.cursor/rules/topics/poi-teleport.mdc`
-- **Route measurement** (distance/time for walk paths): `.cursor/rules/topics/route-measurement.mdc`
-- **Camera view switching and spawnpoint teleport**: `.cursor/rules/topics/camera-teleport.mdc`
+- Highlight / fold / protoIndices: `seat-navigation-highlight.mdc`
+- Overlay / arrival labels: `seat-navigation-labels.mdc`
+- Celebration, bowl yaw, POI arrival race: `seat-navigation-arrival.mdc`
+- Bird-eye directions panel + swap: `seat-navigation-bird-eye.mdc`
+- **Corridor waypoint graph** (`nav_waypoint_*`, `plan_route`, `useWaypoints`): `waypoint-routing.mdc`
+- **NavMesh path straightening / smoothing**: `navmesh-path-refinement.mdc`
+- **Instant seat/POI teleport**: `poi-teleport.mdc`
+- **Route measurement**: `route-measurement.mdc`
+- **Camera view switching**: `camera-teleport.mdc`

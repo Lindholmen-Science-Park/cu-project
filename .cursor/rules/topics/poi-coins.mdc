@@ -1,5 +1,5 @@
 ---
-description: POI coins (round-sign 3D markers) — data-driven floating coin tokens placed near restrooms / kiosks / exits / etc., proximity speech-bubble label, click-to-open info card, dynamic coin-asset registry, NavMeshExcludeAPI mesh exclude (walkable floor under coins). Read when adding new coin types, new coin xForms, changing the click info card, or coin NavMesh bake behaviour.
+description: POI coins — 3D round-sign markers, bubble label, click card, NavMeshExcludeAPI under coins.
 globs:
   - "**/coins_layer.usda"
   - "**/coins_registry.json"
@@ -17,6 +17,23 @@ status: stable
 The whole feature plugs into the existing **`younite.interactions_extension`** as a new `iconGroup` template variant — no extension wiring, no separate Kit code, no new outbound events.
 
 **Rendering is name-driven** for engine coins in `coins_layer.usda`. POI JSON rows (`kiosk_data.json`, …) are **optional metadata** for the info card. **`in_use: false`** applies to quiet-zone (and similar) metadata; the coin keeps rendering and the web decides how to surface the flag. **Restroom coins** are CMS-synthesized — see `cms-toilets.mdc`.
+
+## Invariants
+- Coins are an `iconGroup` variant on `younite.interactions_extension` — no separate Kit extension or outbound events.
+- Rendering is **name-driven** (`coins_registry.json` + xform name). POI JSON is optional card metadata and never gates visibility.
+- `in_use: false` does **not** hide the coin. Restroom / quiet-zone coins **must** use the variant form (`coin_<hint>_<type>`); they are not in `_CATEGORY_TO_COIN_TYPE`.
+- NavMesh exclude volumes sit under the coin prims (`NavMeshExcludeAPI`). CU elevator ride from a coin is `poiTeleport`, not a shortcut hop (`shortcuts.mdc`).
+
+## Key files
+- `scenes/sublayers/coins_layer.usda`, `coins_registry.json`, `coins_loader.py`
+- `PoiInfoCard.tsx`, `CoinPoiOverlay.tsx`
+
+## Do not
+- Gate coin spawn on a POI JSON row, or hide coins because `in_use: false`.
+- Add `restroom` / `quiet_zone` to the simple-form category map.
+- Model CU "Use elevator" as `shortcutTraversalBegin`.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Naming convention
 
@@ -333,8 +350,8 @@ Set `"in_use": false` on the JSON row. The coin **keeps rendering** — `in_use`
 - **Avatar NavMesh exclusion** (floor `NavMeshVolume` carve-out + mesh exclude — **different** from coins): `avatar-saga-asset.mdc` § NavMesh exclusion
 - **Navigation shortcuts** (NavShortcuts USD + `shortcuts.json`; dev route-hop path via `ShortcutTraversalService` — **not** the coin elevator ride): `shortcuts.mdc`
 - **POI teleport** (`poiTeleport`, spawn rotation, `arrivalLabel` / `arrivalLabelI18nKey`): `poi-teleport.mdc`
-- **Interactions framework** (proximity, click, projectables, action registry, iconGroup template): `interactions.mdc`
+- **Interactions framework** (proximity, click, projectables, action registry): `interactions.mdc`. iconGroup: `interactions-icongroup.mdc`.
 - **POI data pipeline** (quiet zones, exits, adding new POI types): `poi-data-pipeline.mdc`
-- **CMS toilets** (restroom coins + nav): `cms-toilets.mdc`
+- **CMS toilets** (Find toilets, nav + optional coins): `cms-toilets.mdc`
 - **React contexts** (`ControlContext` panel-payload pattern, where `coinPoiOpen` lives): `react-contexts.mdc`
 - **USD sublayers** (`coins_layer.usda` is referenced from `main_scene.usda`): `sublayers.mdc`

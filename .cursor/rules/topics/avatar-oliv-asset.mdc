@@ -1,5 +1,5 @@
 ---
-description: Oliv NPC avatar — implementation record vs Saga, v3 collect export, engine.json, Kit code (payload mount, npcSpawnFixedWorldFacing, chatEnabled), web, verification
+description: Oliv NPC (reference only) — counter spawn, greeting-only, payload mount, npcSpawnFixedWorldFacing.
 status: stable
 ---
 
@@ -17,7 +17,20 @@ Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interac
 **NPC framework**: `.cursor/rules/topics/interactions-avatars.mdc`  
 **General interactions**: `.cursor/rules/topics/interactions.mdc`
 
----
+## Invariants
+- **Reference only.** New NPCs: `avatar-blender-wrapper.mdc` + `interactions-avatars.mdc`. Do not copy Oliv counter/facing hacks onto Mixamo rigs.
+- Greeting-only (`chatEnabled: false`), `npcSpawnFixedWorldFacing`, payload on `AvatarModel` mount. 180° facing is **baked in Oliv.usda**, not `avatarMountRotateYDeg`.
+- Vera is greeting-only without fixed world facing.
+
+## Key files
+- `avatar-blender-wrapper.mdc`, `interactions-avatars.mdc`, `Oliv.usda` / `oliv_avatar/`
+- `engine.json` `avatar_oliv`
+
+## Do not
+- Enable Oliv chat or treat this file as the add-NPC checklist.
+- Apply both baked 180° and `avatarMountRotateYDeg`.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Saga vs Oliv at a glance
 
@@ -126,7 +139,7 @@ No Oliv portrait in `@kit-avatars` until chat is enabled (`avatarImage`).
 
 - **`avatar-oliv-asset.mdc`** (this file)
 - **`interactions-avatars.mdc`** — rig conventions table, `chatEnabled`, body-forward
-- **`topic-index.mdc`**, **`sublayers.mdc`**, **`map-markers.mdc`**, **`localization.mdc`**, **`interactions.mdc`** — cross-links
+- **`sublayers.mdc`**, **`map-markers.mdc`**, **`localization.mdc`**, **`interactions.mdc`** — cross-links
 
 ---
 
@@ -221,5 +234,4 @@ web-viewer-sample-main/src/features/streaming/contexts/ChatContext.tsx
 ```
 ## Related
 
-- Hub: `interactions-hub.mdc`
 - `avatar-blender-wrapper.mdc`, `interactions-avatars.mdc`, `avatar-saga-asset.mdc`

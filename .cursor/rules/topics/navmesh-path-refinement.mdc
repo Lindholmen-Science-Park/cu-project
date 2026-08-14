@@ -1,5 +1,5 @@
 ---
-description: NavMesh path refinement — native straighten, validated XZ straightening, Laplacian smoothing; threaded player pipeline; auto-mover ground snap
+description: NavMesh path refinement — XZ straighten, Laplacian smoothing, threaded pipeline, auto-mover snap.
 status: stable
 ---
 
@@ -8,6 +8,21 @@ status: stable
 All runtime NavMesh polylines used for **walking** (point-and-click, seat/exit/NPC routes with `navmeshRouteWaypoints`, multi-segment via corridor waypoints) are produced from **`omni.anim.navigation.core`** and then refined in **`younite.navmesh_route_extension`**.  
 **Python package**: `scripts/navmesh_shortest_path/` (`calculate_path_points`, `smooth_path_xz`, etc. — see § Package layout below).  
 **Route assembly & dispatch**: `services/kit_services/route_engine/` (`compute.py`: `RouteInstance._compute_path` for non-player routes; `player_route.py`: `_player_compute_in_thread` for the threaded point-and-click path). All non-player legs run through `RouteComposer.compose(...)` — see `route-composer.mdc`.
+
+## Invariants
+- Post-process of NavMesh polylines: XZ straighten + Laplacian smooth (`smooth_path_xz`). **Not** corridor `plan_route()` (`waypoint-routing.mdc`).
+- Player clicks run on a background thread with a generation counter / `is_stale` — discard stale results. Timeout `PLAYER_PATH_CALC_TIMEOUT_SEC`.
+- Do not `smooth_path_xz` on polylines that include OSM legs or via-points (`route-composer.mdc`). `seat_nav` arrival snap is `seats_lookup`, not gentle ground snap.
+
+## Key files
+- `scripts/navmesh_shortest_path/` (`calculate_path_points`, `smooth_path_xz`)
+- `route_engine/compute.py`, `route_engine/player_route.py`
+
+## Do not
+- Block the Kit UI on `query_shortest_path` for player clicks.
+- Treat this as the corridor graph or as `RouteComposer` case dispatch.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Player point-and-click pipeline (`routeId` `player`)
 
@@ -150,7 +165,6 @@ See `.cursor/rules/topics/waypoint-routing.mdc`. Each leg is still `calculate_pa
 
 ## Related
 
-- Hub: `navigation-hub.mdc`
 - **Corridor `nav_waypoint_*` graph & `plan_route()`**: `.cursor/rules/topics/waypoint-routing.mdc`
 - **Route distance/time & exits widget**: `.cursor/rules/topics/route-measurement.mdc`
 - **Seat flows**: `.cursor/rules/topics/seat-navigation.mdc`

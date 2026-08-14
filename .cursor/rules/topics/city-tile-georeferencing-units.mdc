@@ -1,0 +1,138 @@
+---
+description: City tile units — cm vs metres hybrid, unitsResolve 100, planned metersPerUnit=1.
+status: stable
+---
+
+# City tile georeferencing — stage units (cm → metres)
+
+Parent: `city-tile-georeferencing.mdc` (EPSG:5845 / SWEREF offsets, pipelines A/B). This file is the **units migration** only.
+
+## Invariants
+- Today: `main_scene` `metersPerUnit = 0.01` (cm); city tiles metres with `xformOp:scale:unitsResolve = (100,100,100)`.
+- Target: whole composed world `metersPerUnit = 1`. Do not assume ÷100 on seat JSON (mm layer — `seat-data-pipeline.mdc`).
+- After migration, re-run Cesium alignment (`cesium-geolocation.mdc`); do not move `/World` via sublayer transforms.
+
+## Key files
+- `main_scene.usda`, `city_tile_georef.json`, `scandinavium_asset.usda`
+
+## Do not
+- Copy old cm translates onto a metre-native stadium.
+- Mix this checklist into live CRS convert bugs — those stay in `city-tile-georeferencing.mdc`.
+
+## Appendix — skip unless debugging this subsystem
+
+## Current vs target stage units
+
+### Today (hybrid — technical debt)
+
+| Layer | `metersPerUnit` | Notes |
+|-------|-----------------|-------|
+| `main_scene.usda` and most Goteverse USD | **0.01** | 1 USD unit = 1 **cm**; code comments say "stage units = cm" |
+| City tile payload (`CU-DT-8km2.Project.Scene.usd`) | **1** | Authored in **metres** |
+| Bridge | `xformOp:scale:unitsResolve = (100,100,100)` on `/World/CU_DT_8km2_Project_Scene` + large translate | See `nearby_trees_service.py`: `WORLD_UNITS_PER_METRE = 100` |
+
+Most **authored mesh** (avatars, bus, tram, interactions) was built in **metres** then scaled ×100 for the cm stage — another source of confusion.
+
+### Target (unified metres)
+
+| Layer | `metersPerUnit` |
+|-------|-----------------|
+| Entire composed world (`main_scene` + payloads + new Skandinavium) | **1** |
+
+**Benefits:** matches CBO city tiles and new stadium export; removes `unitsResolve` 100× bridge; avatar wrappers can drop cm scale hacks; distances in code can be expressed in metres.
+
+**Anchor:** Skandinavium WGS84 `57.699244°, 11.987667°` (`city_tile_georef.json` → `runtimeAnchor`) — re-verify Cesium alignment after migration.
+
+---
+
+## Planned migration checklist (cm → metres)
+
+Work in roughly this order; re-run calibration after each major step.
+
+### 1. Scene & composition
+
+- [ ] Set `metersPerUnit = 1` on `main_scene.usda` and **all** sublayers / referenced roots that currently declare `0.01`.
+- [ ] **New Skandinavium:** pull from Nucleus; confirm `metersPerUnit = 1`; update `scandinavium_asset.usda` wrapper (remove cm scale-100 pattern if stadium is already metre-native).
+- [ ] **City tiles:** remove or identity `xformOp:scale:unitsResolve (100,100,100)` on `CU_DT_8km2_Project_Scene`; **recompute** translate so city + stadium still align (do not assume old cm translate values).
+- [ ] Re-seat `/World/Skandinavium` xform — prefer **geo/SWEREF alignment** over copying old cm numbers.
+- [ ] Audit sibling prims under `/World` (spawn points, interactions, lights, OSM root) — divide positions by **100** where they were authored for cm stage, or re-place from geo.
+
+### 2. Geospatial alignment
+
+- [ ] Re-run Cesium visual alignment (`cesium-geolocation.mdc` § Alignment workflow) — origin stays Skandinavium; adjust `/Cesium_World_Terrain` translate only.
+- [ ] Confirm `GeoCoordinateService.load_from_stage()` — `_scale` becomes **1** when `metersPerUnit = 1` (no code change if it reads metadata).
+- [ ] Regression: WGS84 anchor ↔ SWEREF checkpoint in `city_tile_georef.json` ↔ visible stadium centroid on tiles.
+- [ ] Optional: one CBO-supplied `EPSG:5845` test point → tile-local → USD → `usd_to_latlon` round-trip.
+
+### 3. Rebake / regenerate data keyed to stage units
+
+- [ ] **NavMesh** — rebake all modes (agent radii/heights in stage units).
+- [ ] **OSM** — `generate_roads.py` + `bake_roads.bat` (graph coords must match new world metres).
+- [ ] **Seats** — seat pipeline uses **mm** (`metersPerUnit = 0.001`) on seat layers; plan separate pass (`seat-data-pipeline.mdc`) — do not assume ÷100 on seat JSON.
+- [ ] **Interactions / engine.json** — `positionOffset` values were in cm; rescale or re-mark from USD.
+- [ ] **venueMapConfig** — `svgUnitsPerWorldUnit` and origins (`venue-map.mdc`).
+- [ ] **shortcuts.json / nav_waypoints** — world Y hints and positions.
+
+### 4. Code constants (search `stage units`, `cm`, `metersPerUnit`, `* 100`, `/ 100`)
+
+Scale **÷100** when values were "cm per second" or "cm distance", **or** rewrite constants as metres with clear names. High-impact files:
+
+| Area | Examples |
+|------|----------|
+| Movement | `auto_mover.py` `LOOK_AHEAD_DIST = 800`, `BOT_SPEED = 200`, navmesh agent sizes in `main_scene` navmeshSettings |
+| Route / flags | `route-end-flag.mdc`, `waypoint_router/config.py` |
+| IoT markers | pole heights in `air_quality_stations.py`, transit vehicle scales |
+| Avatar wrappers | `scale (100,100,100)` in `Saga.usda` / `Oliv.usda` — remove if payload is metre-native |
+| OSM / bake scripts | `metersPerUnit = 0.01` in `generate_roads.py`, `bake_terrain_roads.py` |
+| `nearby_trees_service.py` | Remove `WORLD_UNITS_PER_METRE = 100` bridge logic |
+
+Prefer reading `stage.GetMetadata("metersPerUnit")` (see `interactions_extension/usd_helpers.py`) over hardcoding.
+
+### 5. Verification
+
+- [ ] Player spawn, POI teleports, seat navigation, bird-eye pan, transit vehicles on roads.
+- [ ] Picking + NavMesh route end-to-end.
+- [ ] CU venue map arrow vs player position.
+- [ ] No floating/sinking stadium or city seam at cutout tiles.
+
+---
+
+## Scene composition reference (current)
+
+```
+/World
+├── Skandinavium                    ← stadium (payload; cm today, metres target)
+├── CU_DT_8km2_Project_Scene        ← city 8 km² tiles (metres inside; 100× bridge today)
+├── OSM_Roads, interactions, …
+/CesiumGeoreference                 ← WGS84 runtime origin (Skandinavium)
+/Cesium_World_Terrain               ← visual alignment offset (tileset translate)
+```
+
+**Rule:** do not move entire `/World` city geometry via sublayer transforms (breaks overrides) — calibrate Cesium to the city; place stadium and content via geo or measured xforms.
+
+---
+
+## Scandinavium model update (incoming)
+
+When the new CBO stadium lands:
+
+1. Pull via `pullnucleus.bat` (`nucleus_sync.json` → `skandinavium`).
+2. Confirm **`metersPerUnit = 1`** on delivered `Skandinavium.usda`.
+3. Update `scandinavium_asset.usda` wrapper — drop legacy cm scaling if the asset is metre-native.
+4. Align to city using **SWEREF pipeline** (CBO coordinates) **and** WGS84 anchor — not only legacy cm xform copy-paste.
+5. Rebake NavMesh cutouts, seated crowd instancer, collider layers, CMS toilet placements as needed.
+6. Update `runtimeAnchor` in `city_tile_georef.json` only if CBO publishes a revised survey point.
+
+---
+
+## Calibration checkpoint
+
+From `city_tile_georef.json` → `calibrationCheckpoint`:
+
+| | Value |
+|---|--------|
+| WGS84 (lon, lat) | 11.987667°, 57.699244° |
+| SWEREF 99 12 00 (approx.) | E 320488.377 m, N 6399217.027 m |
+| After offset | E 175488 m, N 782 m tile-local |
+
+Use pyproj for authoritative SWEREF numbers during migration QA.

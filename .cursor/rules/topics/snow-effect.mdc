@@ -1,5 +1,5 @@
 ---
-description: Snow effect — PointInstancer flakes, snowflake USD prototype, simple white material, exclusivity with rain, ground linger, circular volume, staged ramp-up, wet ground side-effect, weather presets. Service lives in younite.weather_and_seasons_extension. Read when working on snow, winter weather, or sky presets.
+description: Snow effect — PointInstancer flakes, rain exclusivity, ground linger, wet-ground side-effect.
 status: stable
 ---
 
@@ -8,6 +8,19 @@ status: stable
 ## Overview
 
 3D snow is rendered with a single `UsdGeom.PointInstancer` on the **session layer**. Each instance is real geometry (naturally occluded by RTX). Flakes fall more slowly than rain, with lateral drift and flutter; on hitting a PhysX collider they **linger** on the ground briefly, then **respawn** aloft in the same slot (one instancer, no separate ground copies).
+
+## Invariants
+- Session-layer PointInstancer. **Mutually exclusive with rain** — snow wins if both intensities were set; presets keep them disjoint.
+- Starting snow calls `wet_ground_service.set_wet("weather", True)` (`wet-ground.mdc`). Prototype prefers `snowflake.usd` + session white UsdPreviewSurface.
+- Same extension family as rain / seasons (`younite.weather_and_seasons_extension`).
+
+## Key files
+- `snow_service.py`, `sky_service.py`, `Assets/Snowflake/snowflake.usd`
+
+## Do not
+- Run rain and snow instancers together, or bake flakes into a sublayer.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture
 

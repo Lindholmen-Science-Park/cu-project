@@ -1,5 +1,5 @@
 ---
-description: Camera NavMesh areas — frustum scanning, ground footprint polygons, NavMesh cost areas, frontend camera area UI
+description: Camera NavMesh areas — frustum scan, ground footprint polygons, cost areas, frontend UI.
 status: stable
 ---
 
@@ -8,6 +8,19 @@ status: stable
 Automatically computes the ground coverage area of each fixed camera and creates flat NavMesh area polygons for pathfinding cost modifiers.
 
 **Implementation**: `younite.navmesh_route_extension/.../scripts/camera_navmesh_areas.py`
+
+## Invariants
+- Frustum scan → ground footprint **cost polygons** on the **navigation sublayer**. Area names must exist in `main_scene` at load (`navmesh-areas.mdc`).
+- Not heatmap / point-cloud viz (`camera-data-visualization.mdc`).
+- Rebake via Bake Orchestrator — PhysX rays, not the renderer.
+
+## Key files
+- `camera_navmesh_areas.py`, `navigation_layer.usda`
+
+## Do not
+- Author camera cost meshes on the session layer, or conflate this with depth-capture hull obstacles.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Pipeline
 

@@ -1,12 +1,10 @@
 ---
-description: Bird-eye "Pin Anywhere" — zoom via focalLength, click-anywhere pinning with magnet snap when nearest waypoint/spawn is within MAX_MAGNET_SNAP_XZ_CM else nearest OSM node, placement loading overlay, solo pin-marker channel on the projector, directions panel hand-off to the RouteComposer for unified multi-leg route planning, cached composed polyline replayed for Play/Pause
+description: Bird-eye pin-anywhere — click pin, magnet snap, OSM fallback, zoom. Directions/Play: bird-eye-pin-anywhere-directions.mdc.
 globs:
   - "**/bird_eye_zoom_service*"
   - "**/bird_eye_pin_service*"
   - "**/MapMarkerPoiSheet*"
-  - "**/MapMarkerDirectionsPanel*"
   - "**/BirdEyeRouteOverlay*"
-  - "**/bird_eye_route_projector*"
   - "**/birdEyePinPlacingStore*"
   - "**/BirdEyePinPlacingOverlay*"
   - "**/streamPickAtNdc*"
@@ -24,7 +22,41 @@ Three sub-features that turn the bird-eye overview into an interactive map:
 
 All three phases reuse existing infrastructure: the POI sheet, the bird-eye directions panel, the `PointClickAutoMover`, the bird-eye route projector, the `OsmGraphService` (for the outside-click snap) and the `RouteComposer` (for everything else).
 
----
+## Invariants
+- Zoom mutates the bird-eye camera's `focalLength` on the session layer (not FOV) so world-to-NDC stays aligned; `snap_restore()` on leaving bird-eye.
+- Tap uses pick intent `birdEyePin` (before `pointClick`). Suppressed while `birdEyeRouteActive`. Magnet snap in **XZ** within `MAX_MAGNET_SNAP_XZ_CM` (2500 cm); else nearest OSM node for the active walking/wheelchair mode.
+- Web never knows NavMesh vs OSM vs cross-island — it only ships start/end world positions; `RouteComposer` does the rest.
+- Teleport is inside pins only (`isInsideNavmesh`); outside pins cannot teleport. "Get directions" always sends `birdEyeRouteRequest { endPos: worldPos }`.
+- Play always re-sends `endPos`/`endpointPath` + `useComposer: true` via `navigationStateSet` — the orchestrator is stateless about per-route endpoints.
+- `clear_route()` does **not** wipe the pin marker or OSM segment — clear each projector channel explicitly.
+
+## Key files
+- `bird_eye_zoom_service.py` — `focalLength` mutation on the session layer
+- `bird_eye_pin_service/` — pick / magnets / OSM snap / Nominatim / sheet
+- `route_composer/` — unified NavMesh + OSM planning (`route-composer.mdc`)
+- `feature_commands_service/map_marker_directions.py` — `MapMarkerDirectionsHandler` (FP-enter → `navigationStateSet`)
+- `streamPickAtNdc.ts` — `birdEyePin` pick branch + `beginBirdEyePinPlacing()`
+- `usePoiNavigation.ts` — `forceActivatePinRoute`; Play / Pause via `navigationStateSet`
+- `BirdEyeRouteOverlay.tsx` — NavMesh + OSM polylines + solo pin marker
+
+## Events
+- inbound: `younite.pick.request` (intent `birdEyePin`) — 3D pick from screen NDC
+- inbound: `birdEyeZoomLevel` — wheel / pinch delta
+- inbound: `birdEyeRouteRequest` — composer-driven preview (`endPos`)
+- inbound: `mapMarkerDirectionsStart` — commit route (FP-enter + `navigationStateSet`)
+- inbound: `navigationStateSet` — Play / Pause (`poi_nav`, `useComposer: true`; always re-send endpoint on Play)
+- inbound: `pinTeleport` / `birdEyePinDismiss` — inside-pin teleport; clear pin marker (skipped on "Get directions")
+- outbound: `birdEyePinSheet` / `birdEyePinError` — sheet payload or diagnostic; ends placing overlay
+- outbound: `birdEyeRouteOverlay` — projected `points` / `osmPoints` / `pinMarker`
+- outbound: `navmeshRouteMeasure` / `navmeshRouteReady` — distance/ETA pill; gates Play FAB
+
+## Do not
+- Pre-commit route geometry on pin placement — the sheet is informational; Kit pushes only `set_pin_marker`.
+- Enable teleport for outside pins (would land in dead geometry).
+- Omit the endpoint on Play — a ground click during pause overwrites orchestrator `s.end_pos`.
+- Expect `clear_route()` to wipe the pin marker or OSM segment; do not use a bespoke Play/Pause event.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture overview
 
@@ -56,7 +88,7 @@ MapMarkerPoiSheet — "Teleport" (inside pins only) / "Get directions"
        └─ Get directions → forceActivatePinRoute({ id, title, worldPos })
                          → sendMessage('birdEyeRouteRequest', { endPos: worldPos })
        ▼
-extension.py::_on_bird_eye_route_request
+events/bird_eye_routes.py::_on_bird_eye_route_request
        │  composer.compose(player_world, end_world)
        │  → BirdEyeRouteProjector.on_route_computed(navmesh_points)
        │  → BirdEyeRouteProjector.set_osm_segment(osm_points)
@@ -181,81 +213,10 @@ The pin sheet is purely informational — it does not pre-commit route geometry:
 
 ---
 
-## Phase 3 — Directions via RouteComposer
 
-All route planning — inside-NavMesh only, NavMesh ↔ OSM, OSM ↔ NavMesh, OSM ↔ OSM, and cross-island NavMesh ↔ OSM ↔ NavMesh — is centralised in `RouteComposer` (`younite.navmesh_route_extension/services/kit_services/route_composer/`, see `route-composer.mdc`). The composer produces a `ComposedRoute` with:
+## Directions via RouteComposer
 
-- `polyline: list[Vec3]` — contiguous walkable points from start to end
-- `segment_speeds: list[float]` — per-segment speed multiplier (OSM = 5×, NavMesh = 1×)
-- `navmesh_points` / `osm_points` — separated channels for the bird-eye projector
-- `distance_meters`, `estimated_time_seconds` — for the directions panel pill
-
-### Bird-eye preview (`extension.py::_on_bird_eye_route_request`)
-
-1. Clears any solo pin marker (the overlay provides its own endpoint bubbles).
-2. Stops any prior `bird_eye` route in the route engine (defensive — the engine's periodic recalc would otherwise keep dispatching stale `navmeshRouteWaypoints`).
-3. Resolves `start_ref` and `end_ref` to world coordinates (`_resolve_bird_eye_world`).
-4. If `useWaypoints` is set (seat corridor case), falls through to the legacy route-engine path — the composer does not model the corridor algorithm.
-5. Otherwise `composer.compose(start_world, end_world)` → pushes `navmesh_points` into `BirdEyeRouteProjector.on_route_computed` and `osm_points` into `set_osm_segment`.
-6. Dispatches `navmeshRouteMeasure` for `routeId: 'poi_nav'` so the directions panel pill shows the total distance / ETA before the user commits.
-
-### Start navigation (`MapMarkerDirectionsHandler._run`)
-
-Lives in `feature_commands_service/map_marker_directions.py`. The handler is a thin wrapper — once it has teleported the player and dispatched `navigationStateSet`, the orchestrator-driven pipeline takes over and behaves *identically* to seat_nav / find-toilets / POI search:
-
-1. **Preview compose** via `directions_utils.compose_route(start_world, end_world)` — used **only** to (a) fail fast with the no-route overlay before we teleport the player, and (b) derive the body yaw for the start rotation. The route engine composes again internally; this preview compose is throwaway.
-2. **Resolve end world position** — precedence is `end_pos_explicit` > stored FP (swap) > `endpoint_path`.
-3. **`async_first_person_enter(start_spawn, dispatch_ready=False)`** — LOD + navmesh-bake prep; `viewTransitionReady` is held back so the black overlay stays up until the route is drawable.
-4. **Optional teleport to `start_pos` + yaw** for the swap case (pin is the route origin). `teleport_to_coordinates(..., world_body_yaw_deg=yaw_from_polyline(polyline))` so the player spawns facing along the first segment.
-5. **Hand off to the orchestrator** — dispatch `navigationStateSet { routeId:'poi_nav', endPos, autoMove:false, useComposer:true, drawPath:true }`. `NavigationOrchestratorService._apply_state` reads this and dispatches `navmeshRouteCalculate` (same dispatch seat_nav uses); `useComposer:true` propagates through `_on_calc` → `set_route_for_id(use_composer=True)` → `RouteInstance._compute_path` → `RouteComposer.compose(enable_corridor_routing=True, …)`. Engine then dispatches `navmeshRouteWaypoints` (with `faceDirection`, `segmentSpeeds`, measure), draws the sphere trail, and runs the lightweight arrival loop.
-6. **`await svc.await_navmesh_route_settled('poi_nav')`** — blocks on the next `navmeshRouteWaypoints` event so the black overlay only lifts after the route is actually drawable.
-7. **`svc.dispatch_view_transition_ready('firstPerson', True)`** — lifts the overlay.
-
-The orchestrator drives Play / Pause / pause+free-walk recompose for `poi_nav` via the **exact same** `_apply_state` re-dispatch loop seat_nav uses. There is no preset-injection layer, no `set_route_with_preset`, no recompute closure, no auto-mover special case, and **no separate pathfinder** — `poi_nav` runs through the same `RouteInstance._compute_path` → `RouteComposer.compose` chain as every other route in the engine. The `useComposer` flag just flips `enable_corridor_routing` on the composer call; everything else (pause/play/recalc, smoothing, validated straightening, draw, dispatch, arrival) is unchanged.
-
-### Per-segment speeds + time-budget walking
-
-Auto-move runs on a time budget, not a distance budget. `PointClickAutoMover` consumes `dt` seconds each frame (`dt` from `PlayerUpdateLoop` → `event.payload["dt"]` on `GLOBAL_EVENT_UPDATE`; see `events-api.mdc` § Delta time / `cct-movement.mdc` § Frame delta time); each segment takes `seg_len / (base_speed * seg_mult)` of the budget so the player transitions cleanly between OSM (5× = ~15 m/s) and NavMesh (1× = ~3 m/s) at the boundary. Consumers that omit `segmentSpeeds` (POI search, seat, exit, …) get the default `1.0` everywhere. The mover also interpolates `pos_y` along each segment (rather than snapping to the target waypoint's Y) so the camera glides across bridges instead of popping.
-
-### Play / Pause / pause+free-walk recompose — unified `navigationStateSet`
-
-No bespoke Play/Pause event. The web directions panel dispatches `navigationStateSet { movementMode: 'pointClick', routeId: 'poi_nav', autoMove: true | false, … }` — the same event the seat / restroom / quiet-zone navigation panels use. The payload shape is identical to `handleSeatMoveStart` / `handleSeatMoveStop` in `useSeatNavigation.ts`; poi_nav is not special-cased anywhere in Kit.
-
-**Play always re-sends the endpoint.** `handlePoiMoveStart` (in `usePoiNavigation.ts`, `mapMarker` branch) includes `endPos` / `endpointPath` from `lastPoiEndPosRef` / `lastPoiPrimPathRef`, plus `useComposer: true`. This mirrors `handleSeatMoveStart`'s always-include-endpoint contract and is the critical invariant: a ground click during pause legitimately overwrites the orchestrator's `s.end_pos` (it becomes the player-route click target while `_ensure_auto_move` flips `route_id` to `"player"`), so on resume the web side MUST re-assert the correct poi_nav endpoint or the orchestrator would recompute poi_nav with the click location → start ≈ end → empty polyline → nothing moves. Treat the orchestrator as stateless about per-route endpoints; the web hook owns them.
-
-The complete behaviour is shared with seat_nav:
-
-- **Pause** → `navigationStateSet { routeId:'poi_nav', autoMove:false }` → `PointClickAutoMover.stop()` clears its waypoint cache → orchestrator's `_apply_state` re-dispatches `navmeshRouteCalculate` (autoMove=false, endpoint unchanged). The engine recomputes via the composer (which now starts from the player's *current* position because `start_ref="/World/PlayerCharacter"`), redraws, and emits fresh `navmeshRouteWaypoints`.
-- **Free-walk while paused** → the engine's periodic recalc loop (5 s interval, gated by `position_recalc_threshold`) re-runs `_compute_path` so the polyline tracks the player. Same loop seat_nav uses. A ground click during pause is treated as a new player-route target (standard `_ensure_auto_move` flow) — it does *not* disturb the poi_nav RouteInstance in the engine (still alive, periodic recalc continues), so Play can resume straight onto it.
-- **Play** → `navigationStateSet { routeId:'poi_nav', autoMove:true, endPos|endpointPath, useComposer:true }` → orchestrator re-dispatches `navmeshRouteCalculate` with the correct endpoint → engine emits the latest waypoints → auto-mover reactivates from the cached or freshly arriving waypoints.
-
-There is no `poi_nav`-specific resume path in the auto-mover. The `on_navigation_state` resume branch (cached fast-path reactivate) is shared with every other route type.
-
-### Cleanup lifecycle
-
-Route cleanup also goes through the standard path: `navmeshRouteStop { routeId: 'poi_nav' }` tears down the `RouteEngine` route instance (sphere trail, event observers, cached polyline) and `birdEyeRouteClear` wipes the bird-eye overlay. No bespoke caches to invalidate.
-
----
-
-## Projector channels (`BirdEyeRouteProjector` + `BirdEyeRouteOverlay`)
-
-Three independent overlay channels, projected each frame through the shared world-to-NDC pipeline:
-
-| Channel | Public method | Rendered as |
-|---|---|---|
-| Primary NavMesh polyline | `on_route_computed(points_3d)` / `clear_route()` | Solid dashed line (RDP-simplified) |
-| Auxiliary OSM polyline | `set_osm_segment(points_3d)` / `clear_osm_segment()` | Wider-gap dashed line, slightly paler ("this part will be auto-walked for you") |
-| Solo pin marker | `set_pin_marker(world)` / `clear_pin_marker()` | Standalone flag bubble for the "pin sheet open, no route yet" state |
-
-All three channels have independent lifetimes (the pin sheet may still be open after a navmesh route was cancelled; an OSM preview can live alongside a recalculating NavMesh leg). `clear_route()` does NOT wipe the pin marker or OSM segment — callers must clear each channel explicitly.
-
-`_dispatch_if_empty()` emits one final empty payload when the last active channel clears so the client stops rendering the previous snapshot.
-
-**Endpoint bubble logic (multi-segment):**
-- Start bubble = first NavMesh point if any, else first OSM point.
-- Destination bubble = last OSM point if any, else last NavMesh point.
-
----
+Preview, commit, Play/Pause, projector channels — **`bird-eye-pin-anywhere-directions.mdc`**.
 
 ## Key files
 
@@ -344,3 +305,4 @@ All three channels have independent lifetimes (the pin sheet may still be open a
 - Dual-mode NavMesh (walking / wheelchair cache): `.cursor/rules/topics/navmesh-dual-mode.mdc`
 - POI / spawn-point teleport: `.cursor/rules/topics/camera-teleport.mdc`
 - Map markers (bird-eye marker overlay, projectable style): `.cursor/rules/topics/map-markers.mdc`
+- Directions / Play / projector: `bird-eye-pin-anywhere-directions.mdc`

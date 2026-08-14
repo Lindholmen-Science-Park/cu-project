@@ -1,5 +1,5 @@
 ---
-description: Payload Orchestrator — centralised queue for payload/visibility operations, frame-budgeted execution
+description: Payload orchestrator — never MakeVisible / MakeInvisible / prim.Load / prim.Unload; queued show/hide/load_prim.
 globs:
   - "**/payload_orchestrator_core_extension/**"
   - "**/payload_orchestrator*"
@@ -15,6 +15,20 @@ Centralises all USD payload load/unload and prim visibility mutations
 behind a priority queue with a per-frame time budget.  Extensions
 submit requests instead of calling `MakeVisible()` / `MakeInvisible()`
 / `prim.Load()` / `prim.Unload()` directly.
+
+## Invariants
+- All payload load/unload and prim visibility go through this queue (`show` / `hide` / `load_prim` / `unload_prim`). Never `MakeVisible()` / `prim.Load()` at call sites.
+- Helpers return `True` if accepted, `False` if the orchestrator is not running yet.
+- Frame-budgeted; identify callers with `source=`.
+
+## Key files
+- `younite.payload_orchestrator_core_extension/`
+
+## Do not
+- Call USD visibility/payload APIs directly, or add a second visibility queue.
+- Use this for mute/gain (audio) or session-layer shader swaps (seasons).
+
+## Appendix — skip unless debugging this subsystem
 
 ## Why
 
@@ -132,4 +146,5 @@ culling. See `.cursor/rules/topics/tile-management.mdc`.
 `lod_management_extension` is deprecated and not integrated with the orchestrator.
 ## Related
 
-- See also: `topic-index.mdc`
+- Tile distance load/unload: `tile-management.mdc`
+- LOD Unload/Load (deprecated path): `lod-management.mdc`

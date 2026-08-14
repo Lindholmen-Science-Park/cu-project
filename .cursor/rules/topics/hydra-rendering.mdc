@@ -1,11 +1,24 @@
 ---
-description: Hydra rendering architecture — how Hydra translates USD scene data into GPU draw calls, change processing model, caching behaviour, known issues with PointInstancers. Read when working on rendering, LOD, visibility, scene changes, or investigating ghost geometry.
+description: Hydra rendering — USD→GPU draw, change processing, cache, PointInstancer ghost geometry.
 status: stable
 ---
 
 # Hydra Rendering Architecture
 
 Hydra is the rendering framework in Omniverse Kit. It sits between the USD scene graph (the data model) and the GPU (the actual rendering). Understanding how Hydra processes changes is essential for features that modify the scene at runtime — LOD switching, visibility toggling, prim activation/deactivation, and dynamic scene composition.
+
+## Invariants
+- USD composition ≠ Hydra draw. Visibility / Load / Unload / variants go through Hydra change processing and cache.
+- **PointInstancer ghost geometry** after Load/Unload — use a **frame-gap** (`lod-management.mdc`, `payload-orchestrator.mdc`).
+- Prefer orchestrator helpers over raw `prim.Load()` / `MakeVisible()`.
+
+## Key files
+- `lod-management.mdc`, `payload-orchestrator.mdc` (consumers of this model)
+
+## Do not
+- Assume hiding a prim instantly drops GPU draw, or skip the frame-gap on PointInstancer payloads.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Core architecture
 
@@ -96,4 +109,6 @@ Omniverse's architecture trades single-frame atomicity for the benefits of USD's
 - **PointInstancer** — USD prim type that renders many identical objects as a single batched draw call with per-instance transforms.
 ## Related
 
-- See also: `topic-index.mdc`
+- LOD Unload/Load: `lod-management.mdc`
+- Visibility queue: `payload-orchestrator.mdc`
+- PointInstancer crowd ghosts: `seated-crowd.mdc`

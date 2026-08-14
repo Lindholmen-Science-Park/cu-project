@@ -1,9 +1,22 @@
 ---
-description: Lighting initialization — MDL race condition, session-layer visibility, MakeVisible pattern, DomeLight shadow suppression, DistantLight axis rotation, latitude, outdoor sun intensity tuning. Read when working on lights, sky, DomeLight, shadows, sun direction, loading phases, or visibility toggling.
+description: Lighting init — MDL race, session-layer visibility, DomeLight shadows, DistantLight, sun intensity.
 status: stable
 ---
 
 # Lighting initialization
+
+## Invariants
+- Runtime SoT for authored sun/fill: `dynamic_sky_layer.usda` (loaded by `main_scene`). `dynamic_environment.usda` is **authoring-only**, not referenced by streaming.
+- **DomeLight shadows off** (`ShadowAPI` `inputs:shadow:enable = false`) — IBL sun disc otherwise double-shadows vs DistantLight.
+- **DistantLight** is the sole directional shadow caster / outdoor brightness driver. Session intensity overrides live in `sky_service.py`.
+
+## Key files
+- `scenes/sublayers/dynamic_sky_layer.usda`, `sky_service.py`
+
+## Do not
+- Enable DomeLight shadows, or treat `dynamic_environment.usda` as a streaming sublayer.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Which files matter at runtime
 
@@ -132,4 +145,5 @@ The cycle runs once during loading. It does **not** need repeating because `Make
 
 ## Related
 
-- See also: `topic-index.mdc`
+- Light culling / DomeLight: `light-culling.mdc`, `hydra-rendering.mdc`
+- Payload visibility queue: `payload-orchestrator.mdc`

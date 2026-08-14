@@ -1,5 +1,5 @@
 ---
-description: OSM route overlay (dev) — translucent glass-tinted walk-graph mesh with click-to-walk + Play-to-junction auto-advance, direct-dispatch to PointClickAutoMover bypassing the route composer
+description: OSM walk overlay (dev) — glass mesh, click-to-walk, bypasses RouteComposer via PointClickAutoMover.
 globs:
   - "**/osm_route_overlay/**/*.py"
   - "**/dev/osmRouteOverlay/**"
@@ -13,13 +13,24 @@ A dev-only visual + interaction layer that draws the walkable subset of the OSM 
 
 This is **not** the City Navigate widget (`osm-navigation.mdc`). That widget renders a single calculated route for a chosen POI in bird's-eye view. The overlay here renders the **whole walkable graph** in third/first-person and treats every visible segment as a directly-walkable surface — *"the route IS the path"*.
 
-> **Naming**: The feature was originally prototyped as "ribbon overlay" (after the visual style — wide flat translucent strip). The user asked to rename it to something more descriptive; we standardised on **OSM route overlay**. The token `OsmRoute*` (with the disambiguating `Overlay` suffix on events/components) is consistent with the `osm-navigation` widget's `osmRoute*` events and clear about what the surface represents — the walkable OSM route network.
+## Invariants
+- Dev-only session-layer glass mesh. Click-to-walk uses `PointClickAutoMover` — **bypasses** `RouteComposer`.
+- Opacity must set `opacityThreshold = 0.0` (RTX alpha-cutout otherwise). Do not author mesh `displayColor` (bypasses the translucent material).
+- Distinct from City Navigate (`osm-navigation.mdc`).
+
+## Key files
+- `osm_route_overlay/service.py`, `extension_lifecycle.py`
+- `dev/osmRouteOverlay/`
+
+## Do not
+- Feed overlay clicks through `compose()`, or add this to production streaming.
+- Re-add `displayColor` / raise emissive until the mesh reads matte.
+
+## Appendix — skip unless debugging this subsystem
 
 **Service**: `younite.navmesh_route_extension/services/kit_services/osm_route_overlay/` — `OsmRouteOverlayService` in `service.py` (import from `osm_route_overlay` package root re-exports the class)
-**Wired in**: `younite.navmesh_route_extension/extension.py` (constructed with the shared `NavMeshModeCache` + `NavMeshRouteService`, started/stopped with the extension)
+**Wired in**: `extension_lifecycle.py` (constructed with the shared `NavMeshModeCache` + `NavMeshRouteService`, started/stopped with the extension)
 **Depends on**: `younite.osm_navigation_extension` (graph data), `younite.messaging_core_extension` (event bridge), `younite.usd_viewer_player_core_extension` (auto-mover)
-
----
 
 ## Visual model — translucent glass
 

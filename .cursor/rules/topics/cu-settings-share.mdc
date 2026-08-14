@@ -1,11 +1,24 @@
 ---
-description: CU settings export/import share links — AWS anonymous share API, ?share= id, ExportShareModal, ImportSettingsDialog, bookmark merge on accept
+description: CU settings share links — AWS anonymous API, ?share= id, export/import, bookmark merge.
 status: stable
 ---
 
 # CU settings share (export / import)
 
 Share CU **UI prefs**, optional **3D world** snapshot, and optional **bookmarks** (including preview thumbnails) via **anonymous AWS share links**. Each export creates a new immutable snapshot in DynamoDB; the link contains only `?share=<id>`. Expiry is enforced by the API and DynamoDB TTL (24h / 7d / 30d from the export dropdown).
+
+## Invariants
+- Entry is `?share=` id only (anonymous AWS API). Merge prefs (`cu-ui-prefs.mdc`) and bookmarks (`bookmarks.mdc`) — do not clobber blindly.
+- Optional 3D-world snapshot applies through Kit / world-state — **not** world truth only in React (`world-state-sync.mdc`).
+- Expiry is API + DynamoDB TTL from the export dropdown.
+
+## Key files
+- `src/services/settingsBundle/`, `shareApi.ts`, `ExportShareModal.tsx`, `ImportSettingsDialog.tsx`
+
+## Do not
+- Put secrets in the URL, skip bookmark merge on import, or persist imported world knobs only in `useState`.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Module layout
 

@@ -1,5 +1,5 @@
 ---
-description: WCAG accessibility — required patterns for CU UI (semantic HTML, ARIA, keyboard, focus, touch targets, motion, localization, TTS), checklist for new features, how to escalate design conflicts
+description: WCAG 2.1/2.2 AA for CU UI — semantic HTML, ARIA, keyboard, contrast, 44px targets; escalate conflicts.
 status: stable
 ---
 
@@ -12,6 +12,29 @@ The CU mode is a **mobile-first, public-facing application** used by visitors at
 > **Do not add visible copy that is not in the design** for accessibility alone. Use existing labels/placeholders, ARIA, and `.sr-only` helper text when a programmatic hint helps screen readers. If visible instructions or error copy are needed, escalate to design — do not invent new on-screen sentences in code.
 
 Examples of conflicts worth escalating: contrast ratios under 4.5:1 for body text, touch targets under 44×44 px, keyboard-inaccessible custom widgets, animations without a reduced-motion fallback, color-only state indication, untranslatable hardcoded strings.
+
+## Invariants
+- If a design conflicts with WCAG, **stop and escalate** (criterion + violation + alternatives). Do not silently ship workarounds or invent visible copy — use existing labels, ARIA, and `.sr-only`.
+- Semantic HTML first (`button`/`a`/`nav`/`dialog` before `div role`). ARIA where needed (`aria-label` icon-only, `aria-pressed` toggles, `aria-expanded`/`aria-controls`, `aria-modal`, `aria-live`). Every string via `t()` in en/sv/fr/es; Kit-projected text uses i18n keys in `engine.json`.
+- Keyboard: Tab to every control; arrows for listbox/tablist/carousel; Escape closes modals/panels. Never `outline: none` without `:focus-visible`. Restore focus on overlay unmount.
+- Touch targets ≥ 44×44 px. Don't rely on color alone. Honour `prefers-reduced-motion`. TTS voice language must match text language.
+- Keep skip-to-content (`StreamOnlyWindow` + `<main id="main-content">`). Scope: `features/cu/**`, CU overlays, Kit-projected text — not `features/dev/**`.
+
+## Key files
+- `web-viewer-sample-main/src/app/index.css` — `.skip-to-content`, `.sr-only`, `:focus-visible`, reduced-motion, `.essential-motion`
+- `web-viewer-sample-main/src/features/streaming/hooks/useModalAccessibility.ts` — focus restore + trap
+- `web-viewer-sample-main/src/features/streaming/hooks/useFocusTrap.ts` — Tab wrap when focus already inside
+- `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx` — skip-to-content + main landmark
+- `kit-app-template-main/source/data/WCAG/Checklist.WCAG2.2(WCAG 2.csv` — checklist spreadsheet
+
+## Do not
+- Ship a WCAG-failing workaround just to match a mockup.
+- Invent on-screen instructions or error copy; escalate to design.
+- Use `revert` in the `.essential-motion` exemption (UA default kills the spinner).
+- Call `useCuModalBackgroundInert` on stream-interactive overlays (nav tour) — it `inert`s `#remote-video`.
+- Set `aria-label` to a different phrase than visible text without including those words (2.5.3).
+
+## Appendix — skip unless debugging this subsystem
 
 ## Scope
 
@@ -104,210 +127,11 @@ Don't duplicate; reuse:
 - `@media (prefers-reduced-motion: reduce)` — global animation/transition shutoff, **with an `essential-motion` opt-out** (see pitfall §1 below).
 - `.essential-motion` — opt-out class for indicators that MUST keep animating (loading spinners, recording pulses) even when the user prefers reduced motion. Apply to the animated element directly.
 
+
 ## Pitfalls (lessons from real bugs)
 
-These are real regressions we hit while making the project WCAG-compliant. They share a theme: **WCAG fixes interact with the existing styling stack (Bootstrap reboot, browser UA, Chromium quirks) in non-obvious ways**. Always re-test affected UI after applying any of these patterns.
+Reduced-motion vs spinners, 44px focus halo, Bootstrap reboot, Label in Name — **`wcag-accessibility-pitfalls.mdc`**.
 
-### 1. Reduced-motion blanket rules will freeze your loading spinners
-
-The canonical recipe — `*, *::before, *::after { animation-duration: 0.001ms !important; ... }` — kills *every* animation, including indeterminate progress indicators. WCAG 2.3.3 only requires reducing **non-essential** motion. Loading spinners are essential per WCAG 4.1.3 (Status Messages): without motion the user can't tell the app isn't frozen.
-
-Pattern:
-- Keep the global kill switch in `index.css`.
-- Add an `.essential-motion` exemption in the same `@media` block that re-asserts sane explicit values (`animation-duration: 1s !important; animation-iteration-count: infinite !important;`). **Do NOT use `revert`** — it reverts to the user-agent default (`0s` / `1`), which kills the animation just as effectively as the kill switch.
-- Apply `className="essential-motion"` to the spinning element. Also add `role="progressbar"` + `aria-label` while you're there.
-- Reference: `LoadingOverlay.tsx`, `SceneLoadingOverlay.tsx`.
-
-### 2. Expanding a touch target makes the existing focus halo suddenly visible
-
-The 44×44 touch-target trick (`border: 18px solid transparent` + negative margin + `background-clip: padding-box`) doesn't add a focus halo — it just **enlarges the element**, so the focus ring that was *always* being drawn (Bootstrap reboot's `:focus` `box-shadow`, the browser's `-webkit-focus-ring-color` UA ring) now paints around a 45×45 area instead of the original tiny 9×9, and the previously-invisible halo becomes obvious.
-
-When using the transparent-border touch-target trick on `<button>`, also do all of:
-
-```css
-.your-dot {
-    -webkit-appearance: none;
-    appearance: none;
-    -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation;
-    background-clip: padding-box !important;   /* don't let any state reset this */
-    background-image: none !important;
-    border-color: transparent !important;
-    -webkit-user-select: none;
-    user-select: none;
-}
-
-.your-dot:hover,
-.your-dot:focus,
-.your-dot:active {
-    outline: none !important;
-    box-shadow: none !important;
-    background-image: none !important;
-    border-color: transparent !important;
-    /* IMPORTANT: don't re-set background-color here. Re-asserting the same
-       value retriggers any transition and can flash a paint on Chromium. */
-}
-
-.your-dot:focus-visible {
-    outline: 2px solid <token> !important;
-    outline-offset: 2px;
-    box-shadow: none !important;
-}
-
-/* Touch-primary devices: hide the keyboard ring because some Chromium
-   builds incorrectly match :focus-visible on tap, leaving a stuck halo
-   on the just-tapped element. The state colour change is the indicator. */
-@media (hover: none) and (pointer: coarse) {
-    .your-dot:focus-visible {
-        outline: none !important;
-    }
-}
-```
-
-And in the TSX, suppress focus-on-pointer with:
-
-```tsx
-<button
-    onMouseDown={(e) => e.preventDefault()}   // mousedown is the spec-defined focus-killer
-    onClick={...}
-/>
-```
-
-`mousedown` (not `pointerdown`) is the only spec-defined way to skip focus on click. Touch synthesises `mousedown`, so this covers tap and double-tap. Keyboard activation goes through `keydown`, so Enter/Space + Arrow-key navigation still focus the element correctly.
-
-Reference: `OnboardingOverlay.tsx` + `LanguageDropdown.tsx` (phase 1 CTA uses `ExportShareChannelButton`).
-
-### 3. Bootstrap reboot leaks through
-
-The project imports `bootstrap/dist/css/bootstrap.min.css` globally. Bootstrap reboot adds `:focus` `box-shadow` and other styling to bare `<button>` and form elements. When killing focus visuals, you need `outline: none !important; box-shadow: none !important;` to defeat both the UA default ring and Bootstrap's reboot — author-level styles without `!important` lose to Bootstrap's specificity in some cases.
-
-### 4. Re-asserting the same `background-color` on `:hover` can flash
-
-If your element has `transition: background-color 0.25s ease` and you write a `:hover` rule that sets the same colour the element already has, Chromium can still trigger a transient repaint that — combined with `background-clip` mid-paint — looks like a halo flicker. Don't write hover rules just to "be defensive" if they don't change anything. Only restate properties on `:hover/:focus/:active` if you actually need to override an inherited value.
-
-### 5. CU keyboard vs dev stream focus
-
-**CU production** uses point-and-click / touch — **not** WASD (`controlMode === 'wasd'` is dev-only, `DevViewLayer` / Navigation submenu). When auditing CU Tab order, ignore WASD.
-
-- `#remote-video` stays **`tabIndex={-1}`** (`AppStreamCore`) so the stream canvas is not a tab stop in CU.
-- Dev WASD may set `tabIndex={0}` and refocus the video in `StreamOnlyWindow` only when `controlMode === 'wasd'`; refocus must **not** run when Tab moves to another control (`relatedTarget` must be empty).
-- When a **foreground bottom sheet** stacks over an still-visible modal (Find my seat over Search), mark the background dialog **`inert`** and disable its focus trap — see `useSeatSheetForeground`.
-
-### 6. `useCuModalBackgroundInert` on stream-interactive overlays breaks pointer input
-
-`useCuModalBackgroundInert` sets `inert` on `#main-div`, which **contains `#remote-video`**. Any overlay that must receive **drag-to-look** or stream clicks (nav tour look/move/interact steps) must **not** call this hook on the tour — use `useModalAccessibility` for Tab/focus only. The nav tour overlay already uses `pointer-events: none` on the full-screen wrapper so drags pass through; `inert` on `#main-div` still blocks them. Reference: `NavTourOverlay.tsx`, pitfall discovered 2026-06-22 (`WCAG_POST_AUDIT_REGRESSION.md`).
-
-### 7. Reflow at 320px (1.4.10)
-
-**Checklist status: Yes** (Jun 2026). Verify at **320×568** and **1280px @ 400% zoom**.
-
-**Implemented**
-- Panels use `max-width: var(--page-max-width-gutter)` (`index.css` — `100vw − 32px`).
-- **Settings → General text size slider:** grid middle column `minmax(0, 1fr)`; range `width: 100%; max-width: 238px; min-width: 0` — `SettingsPanel.css`.
-- **Quick settings / Settings → 3D world sliders:** track columns shrink (`min-width: 0`, `max-width: 230px`) — `PeoplePanel.css`, `SettingsPanel.css`; `@media (max-width: 360px)` tightens icon gaps on World 3D slider rows.
-- **Season / weather rows:** label stacks above icon row at `≤360px`; buttons shrink slightly (`min-width: 44px`) — `PeoplePanel.css`.
-- **Quick settings tick alignment:** ticks live in `.cu-time-slider-track-column` (same width as range, excludes end icons) — `CuTimeOfDaySlider.tsx`, `CuCameraHeightSlider.tsx`, `PeoplePanel.css`.
-
-**Accepted (design TBD)**
-- Time-of-day tick strings (`08h00` …) may crowd/overlap on very narrow widths — **do not** reintroduce compact labels (`08h`) without design sign-off (experiment reverted Jun 2026).
-- Camera-height tick labels may overlap in Quick settings at 320px — left as-is.
-
-**Verified no horizontal clip (Jun 2026 QA)**
-- Quick settings, Settings (General + 3D world), Find my seat bottom sheet at 320×568.
-
-**Valid exceptions (not failures)**
-- WebRTC 3D viewport, bird's-eye map, video / 360° / spatial / videobook canvases — two-dimensional scrolling for those surfaces is allowed under 1.4.10.
-
-### 8. Jun 2026 CU pass (landmarks, sequence, keyboard)
-
-**1.3.1 Info and Relationships (Partial — improved)**
-- `CUControls.tsx`: persistent CU chrome wrapped in `<nav class="cu-controls-chrome-nav" aria-label={t('controls.appChromeNav')}>` (hamburger, people, view toggle only; modals stay outside).
-- `PoiInfoCard.tsx`: sheet `role="region"` uses `aria-labelledby="cu-poi-info-card-title"` (matches visible heading).
-
-**1.3.2 Meaningful Sequence (Partial — largely met in audited CU)**
-- Column DOM order matches visual reading order on major panels; notable exception: search suggestion chips use CSS `order` on decorative icon (`aria-hidden`) — acceptable.
-- 3D stream layer remains separate from HTML panel sequence (expected).
-
-**1.3.6 Identify Purpose (AAA — out of AA scope)**
-- No WAI-Adapt purpose tokens; AA roles/labels/landmarks are in place on audited surfaces.
-
-**2.1.1 Keyboard (Partial — improved)**
-- Find my seat CU sheet: `Escape` closes sheet (see patterns table); open section/row/seat listboxes consume `Escape` first.
-- **Dev spike (Jun 2026):** keyboard pointer on stream — see **`accessible-stream-pointer.mdc`** (virtual cursor, Enter/Space pick, Ctrl/L look; dev Navigation toggle; CU rollout TBD).
-- Full CU keyboard pass across all screens still open — see `WCAG_FURTHER_ROUNDS.md`.
-
-**Code / i18n touched (Jun 2026 reflow + landmarks + 2.5.3)**
-- CSS: `PeoplePanel.css`, `SettingsPanel.css`, `CUControls.css`
-- Components: `CuTimeOfDaySlider.tsx`, `CuCameraHeightSlider.tsx`, `RangeTrackWithIcons` consumers, `SeatNavigateWidget.tsx`, `CUControls.tsx`, `PoiInfoCard.tsx`, `SettingsSwitch.tsx`, `EventDropdown.tsx`, `ControlsMenu.tsx`, `VideoBookPlayer.tsx`, `VideoBookOverlay.tsx`
-- i18n: `controls.appChromeNav`, `common.labelInName` (EN/SV/FR/ES)
-
-**Tracking docs:** `WCAG_FURTHER_ROUNDS.md` (Round D completed), `WCAG_POST_AUDIT_REGRESSION.md` (Jun 2026 entry), checklist CSV rows 1.3.1, 1.3.2, 1.4.10, 2.1.1, 2.4.7, 2.4.11, 2.4.12, 2.5.3.
-
-### 9. Focus vs selection + focus not obscured (2.4.7, 2.4.11, 2.4.12, 1.4.1)
-
-**Checklist status:** **2.4.7 Yes**, **2.4.11 Yes** (AA), **2.4.12 Yes** (AAA — enhanced; Jun 2026 team confirmation).
-
-**AA vs AAA ([2.4.11 Minimum](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html) vs [2.4.12 Enhanced](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-enhanced.html))**
-- **2.4.11 (AA):** at least **some** of the focused control must remain visible (not fully hidden by sticky UI).
-- **2.4.12 (AAA):** **no part** of the focused control may be hidden by author-created content.
-- **Project intent:** focused item stays visible — **scroll to focus**, do **not** auto-hide chrome while a control inside it has focus, keep foreground modals/sheets above obscuring layers.
-
-Two layers — do not conflate **focus** vs **selection**:
-
-| Layer | Meaning | Typical CU visual |
-|-------|---------|-------------------|
-| **Focus** | Keyboard position (Tab / arrows) | **Outline / ring only** — global `:focus-visible` in `index.css` + local 2px purple rings on Settings, dropdowns, chips, seat sheet, etc. |
-| **Selection / pressed** | Current value or mode | **Fill, underline, or sliding pill** — not the focus ring |
-
-**Where we use fill for selection**
-- Dropdown list `--selected` (language, seat section/row/seat, event, export expiry)
-- Settings anchor pills `--active` (General / 3D world)
-- Season / weather `.active` + `aria-pressed`; World 3D icon `--active`
-- Search chips `--pressed`; Controls menu action `--pressed` (lemon)
-- Media mute/CC when on; settings switch sliding segment
-
-**Where selection is not full control fill**
-- Find my seat mode tabs — purple **underline** + text weight
-- Sliders — **thumb position**; toggles — **pill slides** inside track
-- Closed dropdown trigger — shows value as **text in field** (selection visible in list)
-
-**Dropdown keyboard pattern (reference)**
-- Focused, not selected → light tint + **inset ring** (`--active` / `:focus-visible:not(--selected)`)
-- Selected → **dark purple fill** (`--selected`)
-- Selected + focused → fill + **white inset ring** (`--selected:focus-visible`)
-
-**2.4.11 / 2.4.12 — keep focused control visible (scroll, don’t hide)**
-
-| Mechanism | Where | What it does |
-|-----------|--------|----------------|
-| **`scroll-margin` on `:focus-visible`** | `index.css` | Browser scrolls focused control into view with safe-area inset padding |
-| **`scrollIntoView`** | `SettingsPanel.tsx` (anchor sections), `SeatChoiceDropdown.tsx` (active list option `block: 'nearest'`) | Explicit scroll when navigating long panels / open lists |
-| **`scroll-margin-top` on anchor sections** | `SettingsPanel.css` | Section headings not flush under sticky Settings header when jumped-to |
-| **Foreground modals / sheets** | `useModalAccessibility`, bottom sheets | Focus trap in topmost layer — focus not behind another panel |
-| **No hide-while-focused** | `useControlsAutoHide` (360° / spatial / videobook) | Media transport chrome stays visible while focus is inside it |
-| **No author focus suppression** | CU panels generally | Do not `visibility:hidden` / `opacity:0` focused controls; auto-hide CU hamburger row is not tied to focus loss |
-
-**Re-check** when adding sticky footers (e.g. Settings export frost), new bottom sheets, or fixed headers — Tab through and confirm the **entire** focused control remains visible (AAA).
-
-**1.4.1:** selection states pair color with icon, border, underline, label, or `aria-pressed` — not hue alone.
-
-### 10. Label in Name (2.5.3)
-
-**Checklist status: Yes** (Jun 2026). [WCAG 2.5.3](https://www.w3.org/WAI/WCAG21/Understanding/label-in-name.html): when a control has **visible text**, the **accessible name** must **contain** that text (normalized). Prefer the visible word(s) **at the start** of the name for speech/voice control.
-
-**Shared i18n pattern:** `common.labelInName` → `"{{visible}}, {{name}}"` — use whenever `aria-label` extends (not replaces) visible button/chip text.
-
-| Control | Visible | Accessible name |
-|---------|---------|-----------------|
-| Controls menu search | Placeholder `searchPlaceholder` | Same string as `aria-label` |
-| View toggle (chrome) | Explore / Overview | `labelInName(visible, enterExploreView \| enterOverview)` |
-| Theme switch | Dark / Light segment | `labelInName(selected segment, themeAppearance)` |
-| Event dropdown trigger | Label + selected value | `aria-labelledby` on label id **and** value span id |
-| Menu action tiles | Title + subtitle | Existing `*Description` keys (title at start) |
-| Video Book floating chips | Chapters / Player | `labelInName(chaptersLabel, openChapters)` etc. |
-| Icon-only (hamburger, close, mic) | — | Criterion N/A (no visible text label) |
-
-**Do not:** set `aria-label` to a **different** phrase than visible text without including the visible words; hide the only visible label with `aria-hidden` while overriding the name.
 
 ## Localization & TTS cross-references
 
@@ -326,6 +150,9 @@ Two layers — do not conflate **focus** vs **selection**:
 - **Spreadsheet:** `kit-app-template-main/source/data/WCAG/Checklist.WCAG2.2(WCAG 2.csv`
 - **Further rounds (open work):** `kit-app-template-main/source/data/WCAG/WCAG_FURTHER_ROUNDS.md`
 - **Post–May 2026 regression (code):** `kit-app-template-main/source/data/WCAG/WCAG_POST_AUDIT_REGRESSION.md`
+
 ## Related
 
-- See also: `topic-index.mdc`
+- CU shell: `frontend-conventions.mdc`
+- i18n / TTS language match: `localization.mdc`, `text-to-speech.mdc`
+- Pitfalls / real regressions: `wcag-accessibility-pitfalls.mdc`

@@ -1,5 +1,5 @@
 ---
-description: NavMesh Bake Orchestrator — centralised rebake lifecycle, provider protocol, registered providers
+description: NavMesh Bake Orchestrator — centralised rebake lifecycle, provider protocol, registered providers.
 status: stable
 ---
 
@@ -7,10 +7,22 @@ status: stable
 
 Centralises the rebake lifecycle so every bake automatically includes all currently-active area providers. Callers only need to call `orchestrator.request_rebake()`.
 
-**File**: `younite.navmesh_route_extension/.../services/kit_services/navmesh_bake_orchestrator.py`
-**Registration**: `younite.navmesh_route_extension/extension.py` — creates providers and registers them on startup.
+## Invariants
+- Register a `NavMeshAreaProvider`; call `orchestrator.request_rebake()`. Never `rebake_navmesh()` or dispatch `navmeshRebakeRequest` from features.
+- Baker reads `customLayerData.navmeshSettings.areas` **once at stage load** — new area names must already be in `main_scene.usda`.
+- Dual-mode fan-out: orchestrator bakes both caches (`navmesh-dual-mode.mdc`).
+
+## Key files
+- `navmesh_bake_orchestrator/` (`orchestrator.py`, `providers.py`, `constants.py`), `extension_lifecycle.py`
+- `main_scene.usda` `customLayerData.navmeshSettings.areas`
+
+## Do not
+- Rebake from incidents/cameras/sound areas directly, or add area names only on the session layer.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Provider protocol
+**Registration**: `extension_lifecycle.py` — creates providers and registers them on startup.
 
 Any object implementing `NavMeshAreaProvider` can be registered:
 
@@ -30,7 +42,7 @@ Any object implementing `NavMeshAreaProvider` can be registered:
 
 **Hard constraint**: `omni.anim.navigation.core` reads `customLayerData.navmeshSettings.areas` **once at stage load**. Runtime modifications are ignored by the baker. All area names must be pre-registered in `main_scene.usda` before the session starts.
 
-1. **All 12 current areas** (4 base + 4 camera + 4 sound) are listed in `main_scene.usda` → `customLayerData.navmeshSettings.areas`. This is the **single source of truth**.
+1. **All 15 current areas** (Walkable, NotWalkable, incident_blocked, camera_depth_obstacle, stairs, arena_stairs, arena_row_floor, 4 camera, 4 sound) are listed in `main_scene.usda` → `customLayerData.navmeshSettings.areas`. This is the **single source of truth**.
 2. The orchestrator's `ensure_areas_registered()` runs before each bake — it checks provider `get_area_definitions()` against existing entries and warns if any are missing. It writes them to `customLayerData` so a save captures them, but they only take effect after **saving and reloading**.
 
 When adding new cameras or sound locations, add their area entries to `main_scene.usda` → `customLayerData.navmeshSettings.areas`.
@@ -41,9 +53,9 @@ The orchestrator manages NavMesh agent parameters for different navigation modes
 
 **Walking mode**: `read_scene_agent_defaults()` reads 7 agent keys from the USD scene on first bake: `agentMaxFloorSlope`, `agentMaxRadius`, `agentMaxStepHeight`, `agentMinHeight`, `agentMinIslandRadius`, `agentMinRadius`, `agentSamplingDistance`. These are cached in `_scene_agent_defaults`.
 
-**Wheelchair mode**: `_WHEELCHAIR_SETTINGS` is a module-level constant with all 7 agent parameters explicitly defined. It **never inherits** from the scene defaults — the two modes evolve independently. To change wheelchair NavMesh parameters, edit `_WHEELCHAIR_SETTINGS` in `navmesh_bake_orchestrator.py`.
+**Wheelchair mode**: `WHEELCHAIR_AGENT_SETTINGS` in `navmesh_bake_orchestrator/constants.py` is an explicit dict with all 7 agent parameters. It **never inherits** from the scene defaults — the two modes evolve independently. To change wheelchair NavMesh parameters, edit that constant.
 
-**`get_agent_settings_for_mode(mode)`**: Returns the full settings dict — `_scene_agent_defaults` for `"walking"`, `_WHEELCHAIR_SETTINGS` for `"wheelchair"`, `None` for unknown modes.
+**`get_agent_settings_for_mode(mode)`**: Returns the full settings dict — `_scene_agent_defaults` for `"walking"`, `WHEELCHAIR_AGENT_SETTINGS` for `"wheelchair"`, `None` for unknown modes.
 
 **Mode switching**: A `navmeshModeSet` event is **not a rebake** — it's an instant swap of the cached `INavMesh` handle in `NavMeshModeCache`. Both walking and wheelchair meshes are pre-baked at startup and live in memory side-by-side. See `navmesh-dual-mode.mdc`.
 
@@ -75,10 +87,10 @@ All handled by the orchestrator, serialised with `asyncio.Lock`:
 
 ## Adding a new area feature
 
-1. Implement `NavMeshAreaProvider` (or add a concrete class in `navmesh_bake_orchestrator.py`).
+1. Implement `NavMeshAreaProvider` (or add a concrete class in `navmesh_bake_orchestrator/providers.py`).
 2. Add area entries to `main_scene.usda` → `customLayerData.navmeshSettings.areas`.
 3. If instances need individual cost control → implement `get_area_definitions()` to return per-instance defs (also serves as runtime validation).
-4. Register with `orchestrator.register_provider(provider)` in `navmesh_route_extension/extension.py`.
+4. Register with `orchestrator.register_provider(provider)` in `extension_lifecycle.py`.
 5. Every rebake will automatically include/exclude it based on `is_active()` and register its areas.
 
 ## Frontend pattern (show areas + affect pathfinding)

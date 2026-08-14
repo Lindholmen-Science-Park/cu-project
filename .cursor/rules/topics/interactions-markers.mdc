@@ -1,0 +1,54 @@
+---
+description: Interactions markers — projectable overlay Collider-top anchor, Kit emissive pyramids, npcMarkers.hide/show.
+status: stable
+---
+
+# Interactions — projectable overlays and 3D markers
+
+Parent: `interactions.mdc`. Coin spin (no pyramid): `poi-coins.mdc`.
+
+## Invariants
+- Speech-bubble projectables anchor at Collider **top**; proximity still uses the prim root.
+- Kit pyramids live on the session layer (`InteractionMarkerService`). Coins use mode `"coin"` (spin only).
+- `npcMarkers.hide` / `show` — omitted `primPath` = all markers.
+
+## Key files
+- `interaction_marker_service.py`, `InteractionBoxesOverlay.tsx`
+
+## Do not
+- Use Collider-top for proximity distance, or add pyramids on coin POIs.
+
+## Appendix — skip unless debugging this subsystem
+
+## Projectable overlay anchoring
+
+For `ui.style == "speechBubble"`, the overlay anchors at the **top of the Collider child**:
+
+1. `_resolve_prim_top()` finds `{primPath}/Collider` on the stage
+2. Gets local-to-world transform via `UsdGeom.XformCache`
+3. Transforms `(0, 1, 0)` to world space → screen projection anchor
+
+**Range gating vs display anchor**: proximity triggers use the prim's **root transform** for distance checking. The Collider-top position is only used for screen projection after range gating passes. This ensures triggers fire at the correct distance while overlays render at the correct height.
+
+## Kit 3D click markers (`InteractionMarkerService`)
+
+In addition to web projectables (`interactivePointer`, etc.), Kit authors **3D emissive pyramids** on the session layer for clickable NPCs and icons:
+
+- **Module**: `interaction_marker_service.py` — creates `/World/InteractionMarkers/<safe_prim_path>` above each NPC Collider top; bobs on the update loop.
+- **NPC mode**: one downward pyramid per registered NPC prim (keyed by anchor path, e.g. `/World/Saga`).
+- **Icon mode**: paired top/bottom pyramids for non-coin icons; coin POIs use mode `"coin"` (spin only, no pyramid — see `poi-coins.mdc`).
+
+**Visibility events** (web → Kit via `event_handler.py`):
+
+| Event | Payload | Effect |
+|-------|---------|--------|
+| `npcMarkers.hide` | optional `primPath` | Per-prim hide when set; otherwise hide **all** markers |
+| `npcMarkers.show` | optional `primPath` | Per-prim show when set; otherwise show **all** |
+
+**Typical callers**:
+- `ChatContext.tsx` — `{ primPath }` when `avatarChatOpen` (Saga chat only today)
+- `ChatContext.tsx` — global `{}` when spatial sound opens (hide all NPC pyramids)
+- `360-video.mdc` — global hide while 360° overlay open
+- `NavTourContext.tsx` — global `npcMarkers.show` after tour teleports
+
+NPC-specific behavior (greeting-only vs chat, click router): **`interactions-avatars.mdc`** § Click indicators.

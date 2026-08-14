@@ -1,11 +1,30 @@
 ---
-description: Static seated crowd in the stadium — UsdGeomPointInstancer of ~11.5k frozen-pose characters bound to the seat instancer, crowd density VariantSet (none/sparse/medium/dense/full), runtime extension wiring, NavMesh exclusion, the three "red characters" pitfalls (GeomSubset/instanceable wrapper under PointInstancer; absolute MDL/texture paths baked into `.usdc`; MDL plugin chain missing from prod kit deps), the per-seat character hide that pairs with seat-navigation highlighting, and the **crowd-driven seat fold-state** that swaps occupied seats from Up to Down via `seat_fold_state` + `seat_proto_override`. Read when changing seated-people placement, density variants, prototypes, the crowd toggle UI/event flow, the seat-navigation crowd-character hide, the occupied-seat fold-state, or triaging "Unable to find SdrShaderNode" / red-material errors on the crowd.
+description: Seated crowd — PointInstancer, density variants, red/SdrShaderNode/MDL path pitfalls, seat fold-state.
 status: stable
 ---
 
 # Seated Crowd
 
 The stadium is populated by ~11.5k static (frozen-pose) sitting characters placed on every non-wheelchair / non-companion seat. They are authored as a **single `UsdGeomPointInstancer`**, not as per-seat scene-graph instances, so the file is small (~1 MB), Hydra renders the whole crowd in 9 instanced draw calls (one per prototype), and density swaps are O(1) in USD ops.
+
+## Invariants
+- Crowd is one PointInstancer (`crowd_density` VariantSet on `/SeatedPeople`). Prototypes must reference baked `.usdc` **directly** — never `instanceable=true` wrappers (those are for drop-in NPCs only).
+- Baked `.usdc` must contain **relative** MDL/texture paths. Flatten embeds `D:/...` and yields red characters + `Unable to find SdrShaderNode`. Relativize via `bake_skinning._relativize_layer_assets` / `relativize_baked_paths.py`; verify with `verify_mdl_refs.py`.
+- Seat fold-state and highlight share `seat_proto_override` (fold 1 / nav-visited 5 / highlight 10). CU "Display crowd" dispatches **both** `peopleToggle` and `seatedCrowdLayoutChange`.
+- Authored default density is `none`. NavMesh exclude is on the seated_people payload prim.
+
+## Key files
+- `Assets/People/PeopleSitting/generate_seated_pointinstancer.py` / `bake_skinning.py` / `verify_mdl_refs.py`
+- `Instances/seated_people.usda` + `scenes/sublayers/seated_people_layer.usda`
+- `younite.people_toggle_extension` — density VariantSet
+- `seat_fold_state.py` / `seated_crowd_highlight.py` / `seat_proto_override.py` — runtime hide + fold
+
+## Do not
+- Point prototypes at `characters/char_NN_*.usda` wrappers (GeomSubset / Fabric errors under PointInstancer).
+- Commit baked `.usdc` with absolute asset paths, or rewrite Unreal `info:unreal:sourceAsset` strings (`/Game/...` is metadata, not a file).
+- Write `protoIndices` from fold/highlight independently — last writer wins.
+
+## Appendix — skip unless debugging this subsystem
 
 ## File map
 
@@ -22,11 +41,11 @@ The stadium is populated by ~11.5k static (frozen-pose) sitting characters place
 | `scenes/main_scene.usda` | Lists `seated_people_layer.usda` in `subLayers`. |
 | `Assets/Seats/seats_instanced.usda` | **Source of truth for seat positions.** The generator opens this file, switches the `seating` variant (default `all_seats`), and reads the PointInstancer's `positions` + `seatId` primvar. |
 | `Assets/Seats/Tools/seat_pivot_offset.py` | Provides `pivot_offset_dxy(rotation_deg, distance_mm)` — the rotated 2D offset used to push characters forward to the seat's backrest. |
-| `Assets/Seats/Data/extracted_seats_with_rows.json` | Per-seat metadata. Generator uses `tier` (to filter) and `rotation` (for orientation + backrest offset direction). Wheelchair tier seats use ticket-style ids (`C-6-*`) after `postprocess_wheelchair_wc_to_row6.py`; see `.cursor/rules/topics/seat-navigation.mdc` § Step 1a. |
+| `Assets/Seats/Data/extracted_seats_with_rows.json` | Per-seat metadata. Generator uses `tier` (to filter) and `rotation` (for orientation + backrest offset direction). Wheelchair tier seats use ticket-style ids (`C-6-*`) after `postprocess_wheelchair_wc_to_row6.py`; see `seat-navigation-labels.mdc`. |
 | `extensions/younite.people_toggle_extension/` | Runtime extension that flips the `crowd_density` VariantSet. |
-| `extensions/younite.navmesh_route_extension/.../services/kit_services/seated_crowd_highlight.py` | Hides the single character sitting on the seat-navigation target while a seat route is active (companion to `seat_highlight`). Reads `primvars:seatId` for the lookup and writes a unioned `invisibleIds` to the session layer; observes `seatedCrowdLayoutChanged` to re-apply across density flips. See `.cursor/rules/topics/seat-navigation.mdc` § "Seated-crowd character hide". |
+| `extensions/younite.navmesh_route_extension/.../services/kit_services/seated_crowd_highlight.py` | Hides the single character sitting on the seat-navigation target while a seat route is active (companion to `seat_highlight`). Reads `primvars:seatId` for the lookup and writes a unioned `invisibleIds` to the session layer; observes `seatedCrowdLayoutChanged` to re-apply across density flips. See `seat-navigation-highlight.mdc`. |
 | `extensions/younite.navmesh_route_extension/.../services/kit_services/seat_fold_state.py` | Crowd-driven seat fold-state: every occupied seat (visible character) is rendered Down (unfolded), every empty seat stays Up (folded). Listens for `seatedCrowdLayoutChanged` and computes the occupied set from the crowd's `seatId` primvar minus the strongest `invisibleIds` opinion, then publishes per-seat Down overrides via `seat_proto_override` at `FOLD_PRIORITY`. Silent no-op until the seated-crowd payload loads — the next density change picks it up. See § "Crowd-driven seat fold-state" below. |
-| `extensions/younite.navmesh_route_extension/.../services/kit_services/seat_proto_override.py` | Single owner of the seat instancer's session-layer `protoIndices` opinion — merges fold / nav-visited / highlight overrides at three priority levels (`FOLD_PRIORITY=1`, `NAV_VISITED_PRIORITY=5`, `HIGHLIGHT_PRIORITY=10`) so callers don't clobber each other. See `.cursor/rules/topics/seat-navigation.mdc` § "Seat prototype override service". |
+| `extensions/younite.navmesh_route_extension/.../services/kit_services/seat_proto_override.py` | Single owner of the seat instancer's session-layer `protoIndices` opinion — merges fold / nav-visited / highlight overrides at three priority levels (`FOLD_PRIORITY=1`, `NAV_VISITED_PRIORITY=5`, `HIGHLIGHT_PRIORITY=10`) so callers don't clobber each other. See `seat-navigation-highlight.mdc`. |
 | `web-viewer-sample-main/src/features/dev/controls/submenus/SceneSubmenu.tsx` | Dev-side UI: per-variant density picker (none / sparse / medium / dense / full). |
 | `web-viewer-sample-main/src/features/cu/controls/PeoplePanel.tsx` and `World3dSettings.tsx` | CU "Display crowd" toggle. Both share the same `useControl()` state (`peopleVisible` + `handlePeopleToggle`) so they always reflect the same on/off state. |
 | `web-viewer-sample-main/src/features/streaming/hooks/useControlHandlers.ts` | Owns the master `handlePeopleToggle`. Dispatches **both** `peopleToggle` (traffic crowd `/World/cctv1_crowd`) **and** `seatedCrowdLayoutChange` (seated PointInstancer crowd) so the single CU toggle drives both. |
@@ -150,7 +169,7 @@ The `peopleToggle` / `peopleDensityUpdate` events on the same extension are **se
 
 ## Per-seat character hide (seat-navigation companion)
 
-When the user starts a seat route, the green `ChairHighlight` prototype is swapped in for the target seat (see `seat-navigation.mdc` § "Seat highlighting"). To stop the seated character from occluding that highlight, the **same** highlight call additionally hides the single crowd character that sits on it.
+When the user starts a seat route, the green `ChairHighlight` prototype is swapped in for the target seat (see `seat-navigation-highlight.mdc`). To stop the seated character from occluding that highlight, the **same** highlight call additionally hides the single crowd character that sits on it.
 
 | Module | Lives in | Role |
 |---|---|---|
@@ -176,7 +195,7 @@ When the user starts a seat route, the green `ChairHighlight` prototype is swapp
 
 ## Crowd-driven seat fold-state
 
-The seat instancer's prototype set (5 prototypes — see `seat-navigation.mdc` § "Seat prototypes") includes both folded-Up and unfolded-Down variants per chair colour. The seated crowd drives a runtime override that flips every **occupied** seat to its Down prototype while leaving **empty** seats Up. A "you arrived here" Down state is also written by the seat-nav unhighlight (see `seat-navigation.mdc` § "Nav-visited Down state").
+The seat instancer's prototype set (5 prototypes — see `seat-navigation-highlight.mdc`) includes both folded-Up and unfolded-Down variants per chair colour. The seated crowd drives a runtime override that flips every **occupied** seat to its Down prototype while leaving **empty** seats Up. A "you arrived here" Down state is also written by the seat-nav unhighlight (see `seat-navigation-highlight.mdc` § "Nav-visited Down state").
 
 | Step | What happens |
 |---|---|
@@ -188,7 +207,7 @@ The seat instancer's prototype set (5 prototypes — see `seat-navigation.mdc` �
 
 **Coupling to crowd density**: every density variant produces a different `invisibleIds`, so flipping `none → sparse → … → full` automatically promotes more empty seats to Down. The single CU "Display crowd" toggle dispatches `seatedCrowdLayoutChange { variant: 'dense' | 'none' }`; the response triggers fold-state refresh exactly as a dev picker pick would.
 
-**Coupling to seating layout**: changing the `seating` variant on the seat instancer rewrites the variant baseline (0/1 per seat). `_on_seat_layout_change` in `extension.py` calls `seat_proto_override.reapply()` (re-flushes existing overrides against the new baseline) followed by `seat_fold_state.refresh()` (re-derives Down for the new instance order). Variant order is generator-stable so visited / fold overrides land on the right seats.
+**Coupling to seating layout**: changing the `seating` variant on the seat instancer rewrites the variant baseline (0/1 per seat). `_on_seat_layout_change` in `events/seat_navigation.py` calls `seat_proto_override.reapply()` (re-flushes existing overrides against the new baseline) followed by `seat_fold_state.refresh()` (re-derives Down for the new instance order). Variant order is generator-stable so visited / fold overrides land on the right seats.
 
 **Silent no-op cases**:
 
@@ -246,5 +265,5 @@ Run `python generate_seated_pointinstancer.py` from the `Assets/People/PeopleSit
 - Adding/removing prototype characters (update `PROTOTYPES` list — IDs in `invisibleIds` stay stable across regens because `next_id` is just the running count, but density assignments will re-shuffle if the character count changes; the seed keeps it deterministic per character count).
 ## Related
 
-- Hub: `navigation-hub.mdc`
-- See also: `topic-index.mdc`
+- Seat runtime / fold-state: `seat-navigation.mdc`, `seat-navigation-highlight.mdc`
+- PointInstancer / Hydra ghosts: `hydra-rendering.mdc`
