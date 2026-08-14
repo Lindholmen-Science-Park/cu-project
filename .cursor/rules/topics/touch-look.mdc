@@ -11,7 +11,7 @@ status: stable
 
 ## Overview
 
-Hold-and-drag on the stream viewport rotates the camera (first-person look-around). Works with both mouse and touch. A quick tap (no drag) is treated as a pick/click request instead.
+Hold-and-drag on the stream viewport rotates the camera (first-person look-around). Works with both mouse and touch. A quick tap (no drag) is treated as a pick/click request instead. **Hold still then swipe up/down** for fine position nudge when idle in point-and-click — see `point-click-position-adjust.mdc` (same pointer hook).
 
 ## Invariants
 - Drag on `#remote-video` → `touchLookDelta` / `touchLookEnd`. Threshold 8 px so taps stay picks. Invert via `invertTouchLook`.
@@ -160,6 +160,7 @@ When `viewType === "birdEye"`, `PlayerInputController.update()` uses **`tick_bir
 ## Related topics
 
 - Auto-move walk ease + frame `dt`: `cct-movement.mdc`
+- Hold-to-nudge fine position (idle point-and-click): `point-click-position-adjust.mdc`
 - Keyboard pointer (WCAG dev spike): `accessible-stream-pointer.mdc`
 - Bird-eye pan + map rotation coast: `bird-eye-map-controls.mdc`
 - Events 2.0 `payload["dt"]`: `events-api.mdc`

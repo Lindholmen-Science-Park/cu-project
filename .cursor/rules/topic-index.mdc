@@ -39,7 +39,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **camera*** — `camera-placement`, `camera-navmesh-areas`, `camera-depth-capture`, `camera-data-visualization`.
 
-**player** — `cct-movement`, `touch-look`, `cu-camera-height`, `accessible-stream-pointer`.
+**player** — `cct-movement`, `touch-look`, `point-click-position-adjust` (hold swipe nudge when idle), `cu-camera-height`, `accessible-stream-pointer`.
 
 **cu / web** — `frontend-conventions`, `frontend-figma-icons`, `react-contexts`, `localization`, `wcag-accessibility`, `wcag-accessibility-pitfalls`, `cu-ui-prefs`, `cu-settings-share`, `bookmarks`, `onboarding-nav-tour`, `venue-map` (CU schematic, not bird-eye pins), `visual-ui-capture`.
 

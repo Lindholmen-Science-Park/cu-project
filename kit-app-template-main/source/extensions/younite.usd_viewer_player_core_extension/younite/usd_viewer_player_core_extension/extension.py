@@ -2,7 +2,12 @@ import omni.ext
 
 from .inputs import PlayerInputController
 from .inputs.mobile import WebInputWiring, WebJoystickInput
-from .inputs.point_click import NavigationOrchestratorService, PointClickAutoMover, TouchLookHandler
+from .inputs.point_click import (
+    NavigationOrchestratorService,
+    PointClickAutoMover,
+    PositionNudgeHandler,
+    TouchLookHandler,
+)
 from .movement_modes import (
     BirdEyeFramer,
     BirdEyeYawService,
@@ -298,6 +303,24 @@ class PlayerCoreExtension(omni.ext.IExt):
             self._nav_orchestrator = None
             print(f"[player_core] nav orchestrator init failed: {e}")
 
+        self._position_nudge_handler = None
+        try:
+            self._position_nudge_handler = PositionNudgeHandler(
+                get_stage=lambda: __import__("omni.usd").usd.get_context().get_stage(),
+                get_player_path=lambda: getattr(self, "_player_character_path", None) or "/World/PlayerCharacter",
+                get_camera_path=lambda: getattr(self, "_camera_path", None)
+                or f"{getattr(self, '_player_character_path', '/World/PlayerCharacter')}/first_person_camera",
+                get_auto_mover=lambda: getattr(self, "_point_click_mover", None),
+                get_view_type=lambda: getattr(self, "_camera_view_type", "firstPerson"),
+                get_movement_mode=lambda: (
+                    getattr(getattr(self, "_nav_orchestrator", None), "_state", None).movement_mode
+                    if getattr(getattr(self, "_nav_orchestrator", None), "_state", None) is not None
+                    else "pointClick"
+                ),
+            )
+        except Exception as e:
+            print(f"[player_core] position nudge handler init failed: {e}")
+
         self._immediate_view_sub = None
         try:
             import carb
@@ -363,6 +386,9 @@ class PlayerCoreExtension(omni.ext.IExt):
 
         if getattr(self, "_touch_look_handler", None):
             self._touch_look_handler.start()
+
+        if getattr(self, "_position_nudge_handler", None):
+            self._position_nudge_handler.start()
 
         self._stage_events = StageEventWiring(self)
         self._stage_events.start()
@@ -773,6 +799,13 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             pass
         self._touch_look_handler = None
+
+        try:
+            if getattr(self, "_position_nudge_handler", None):
+                self._position_nudge_handler.stop()
+        except Exception:
+            pass
+        self._position_nudge_handler = None
 
         try:
             if getattr(self, "_point_click_mover", None):

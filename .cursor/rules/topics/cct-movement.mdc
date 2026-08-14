@@ -22,6 +22,7 @@ The player can move using **point-and-click** (no physics), **WASD keyboard**, o
 - WASD/joystick use PhysX CCT; point-and-click does not. CCT is kit-loaded at startup, not dynamic.
 - WebRTC: the `<video>` element **must** have keyboard focus for WASD. Auto-move is `PointClickAutoMover` along a polyline (`navigation_orchestrator`).
 - Jump is Space → `KeyboardMouseInput`. Do not duplicate CCT in a second extension.
+- Idle FP point-and-click fine steps: hold + vertical swipe → `point-click-position-adjust.mdc` (not CCT, not auto-move polyline).
 
 ## Key files
 - `cct_driver.py`, `update_loop.py`, `auto_mover.py`, `keyboard_mouse_input.py`, `web_input_wiring.py`

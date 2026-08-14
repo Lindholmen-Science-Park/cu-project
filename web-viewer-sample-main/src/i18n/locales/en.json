@@ -4,6 +4,9 @@
     "skipToContent": "Skip to main content",
     "mainLandmark": "Main viewer"
   },
+  "stream": {
+    "positionAdjustActive": "Adjust position — swipe up or down"
+  },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatars",
     "placingPin": "Placing pin…",

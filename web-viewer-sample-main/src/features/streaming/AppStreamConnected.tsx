@@ -216,6 +216,14 @@ export const AppStreamConnected: React.FC<{
             navTourStep={navTour.step}
             onNavTourLookDrag={navTour.notifyLookDrag}
             onNavTourLookEnd={navTour.notifyLookEnd}
+            positionAdjustEnabled={
+                ctrl.controlMode === 'pointClick'
+                && env.currentCamera !== 'bird_eye'
+                && env.currentCamera !== 'space'
+                && !env.activeFixedCamera
+                && !nav.playerAutoMoveActive
+            }
+            positionAdjustHint={t('stream.positionAdjustActive')}
             onResolutionReconnect={() => {
                 ctrl.setUiInteractionBoxes(null);
                 // Resize reconnect clears overlay data; keep projectables live in bird-eye

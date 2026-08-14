@@ -95,6 +95,10 @@ export interface AppStreamCoreProps {
     navTourStep?: import('../cu/overlays/onboarding/navTour/navTourConstants').NavTourStep | null;
     onNavTourLookDrag?: () => void;
     onNavTourLookEnd?: () => void;
+    /** Idle first-person point-and-click — hold then swipe up/down to nudge on NavMesh. */
+    positionAdjustEnabled?: boolean;
+    /** Localized hint while position-adjust mode is active (WCAG status). */
+    positionAdjustHint?: string;
     /** Fired when viewport resolution changes and the stream will reconnect. */
     onResolutionReconnect?: () => void;
     /** True while Kit scene is still loading (initial load or scene switch). */
