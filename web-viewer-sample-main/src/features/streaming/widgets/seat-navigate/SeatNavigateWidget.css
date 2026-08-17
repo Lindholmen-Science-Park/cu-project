@@ -377,7 +377,7 @@
 
 .cu-seat-panel__body {
     padding: 0;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-bottom: var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px));
     box-sizing: border-box;
     text-transform: none;
 }

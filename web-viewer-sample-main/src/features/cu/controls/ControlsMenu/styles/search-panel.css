@@ -5,7 +5,7 @@
     overflow: auto;
     width: 100%;
     /* top 40px matches fixed hamburger; title row is 48px tall → 24px to cards (Figma) */
-    padding: 40px var(--page-edge-right) calc(100px + env(safe-area-inset-bottom, 0px)) var(--page-edge-left);
+    padding: 40px var(--page-edge-right) calc(100px + var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px))) var(--page-edge-left);
     box-sizing: border-box;
     -webkit-overflow-scrolling: touch;
     display: flex;

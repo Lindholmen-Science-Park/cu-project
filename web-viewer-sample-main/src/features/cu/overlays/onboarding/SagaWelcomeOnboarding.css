@@ -36,7 +36,7 @@
     padding:
         0
         16px
-        max(40px, env(safe-area-inset-bottom, 0px) + 40px)
+        max(40px, var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)) + 40px)
         16px;
     pointer-events: none;
 }

@@ -2,7 +2,7 @@
   position: fixed;
   left: var(--page-edge-left);
   right: var(--page-edge-right);
-  bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(40px + var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)));
   z-index: 905;
   display: flex;
   justify-content: center;

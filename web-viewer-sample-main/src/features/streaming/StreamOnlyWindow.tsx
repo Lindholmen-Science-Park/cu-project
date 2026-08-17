@@ -57,6 +57,7 @@ import {
     resetCameraHeightWorldSyncDeferral,
 } from '../../services/userPrefs/cameraHeightWorldSync';
 import SpectatorJoinGate from './components/SpectatorJoinGate';
+import VisualViewportCssVars from './components/VisualViewportCssVars';
 import './StreamOnlyWindow.css';
 /**
  * Outer shell: spectator join gate + provider stack entry.
@@ -75,7 +76,12 @@ const StreamOnlyWindowBody: React.FC<{ appProps: AppProps }> = ({ appProps }) =>
     const { viewerJoined, setViewerJoined } = useStreamShell();
 
     if (isViewer && !viewerJoined) {
-        return <SpectatorJoinGate onJoin={() => setViewerJoined(true)} />;
+        return (
+            <>
+                <VisualViewportCssVars />
+                <SpectatorJoinGate onJoin={() => setViewerJoined(true)} />
+            </>
+        );
     }
 
     return (
@@ -517,6 +523,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
 
     return (
         <div className="stream-only-window">
+            <VisualViewportCssVars />
             <SkipToMainLink />
 
             <BootLoadingOverlay />

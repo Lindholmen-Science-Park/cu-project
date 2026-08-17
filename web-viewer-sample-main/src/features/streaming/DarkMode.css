@@ -2042,7 +2042,7 @@ body[data-theme='dark'] .ibox-speech-bottom-speaker:focus-visible {
     position: fixed !important;
     left: var(--page-edge-left) !important;
     right: auto !important;
-    bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(40px + var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px))) !important;
     transform: none !important;
     display: flex !important;
     flex-direction: row !important;
@@ -2069,7 +2069,7 @@ body[data-theme='dark'] .ibox-speech-bottom-wrap {
   position: fixed !important;
   left: var(--page-edge-left) !important;
   right: auto !important;
-  bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: calc(40px + var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px))) !important;
   transform: none !important;
   display: flex !important;
   flex-direction: row !important;
@@ -2096,7 +2096,7 @@ body[data-theme='dark'] .ibox-speech-bottom-wrap .ibox-speech-bottom-avatar-wrap
   :root:not([data-theme='light']) .npc-bubble-wrap {
     left: var(--page-edge-left) !important;
     right: auto !important;
-    bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(40px + var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px))) !important;
     justify-content: flex-start !important;
     width: min(390px, calc(100vw - var(--page-edge-left) - var(--page-edge-right))) !important;
   }
@@ -2157,7 +2157,7 @@ body[data-theme='dark'] .ibox-speech-bottom-wrap .ibox-speech-bottom-avatar-wrap
 body[data-theme='dark'] .npc-bubble-wrap {
   left: var(--page-edge-left) !important;
   right: auto !important;
-  bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: calc(40px + var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px))) !important;
   justify-content: flex-start !important;
   width: min(390px, calc(100vw - var(--page-edge-left) - var(--page-edge-right))) !important;
 }

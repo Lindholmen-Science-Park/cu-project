@@ -5,13 +5,15 @@ export interface VisualViewportInsets {
     left: number;
     width: number;
     height: number;
+    /** Gap between the visual viewport bottom and the layout viewport bottom (mobile browser chrome). */
+    bottom: number;
     /** True when the visible viewport is much shorter than the layout viewport (mobile keyboard). */
     keyboardLikelyOpen: boolean;
 }
 
 function readInsets(): VisualViewportInsets {
     if (typeof window === 'undefined') {
-        return { top: 0, left: 0, width: 0, height: 0, keyboardLikelyOpen: false };
+        return { top: 0, left: 0, width: 0, height: 0, bottom: 0, keyboardLikelyOpen: false };
     }
     const vv = window.visualViewport;
     if (!vv) {
@@ -20,6 +22,7 @@ function readInsets(): VisualViewportInsets {
             left: 0,
             width: window.innerWidth,
             height: window.innerHeight,
+            bottom: 0,
             keyboardLikelyOpen: false,
         };
     }
@@ -29,13 +32,14 @@ function readInsets(): VisualViewportInsets {
         left: vv.offsetLeft,
         width: vv.width,
         height: vv.height,
+        bottom: Math.max(0, innerH - vv.offsetTop - vv.height),
         keyboardLikelyOpen: vv.height < innerH * 0.85,
     };
 }
 
 /**
  * Tracks `window.visualViewport` so fixed overlays can shrink above the mobile
- * software keyboard instead of staying full layout-viewport height.
+ * software keyboard and clear dynamic browser chrome (address bars, toolbars).
  */
 export function useVisualViewportInsets(): VisualViewportInsets {
     const [insets, setInsets] = useState(readInsets);
