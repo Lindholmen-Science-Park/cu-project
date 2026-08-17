@@ -82,7 +82,7 @@
     align-items: center;
     justify-content: center;
     margin-top: 0;
-    padding: max(24px, env(safe-area-inset-top, 24px)) 24px max(24px, env(safe-area-inset-bottom, 24px));
+    padding: max(24px, var(--cu-screen-top, env(safe-area-inset-top, 0px))) 24px max(24px, var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)));
     box-sizing: border-box;
 }
 
@@ -129,7 +129,7 @@
     flex: 1;
     width: 100%;
     min-height: 0;
-    padding-bottom: max(140px, env(safe-area-inset-bottom, 0px) + 140px);
+    padding-bottom: max(140px, var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)) + 140px);
     box-sizing: border-box;
 }
 
@@ -148,7 +148,7 @@
 .ssp-visualization--intro {
     align-items: stretch;
     justify-content: stretch;
-    padding-bottom: max(24px, env(safe-area-inset-bottom, 24px));
+    padding-bottom: max(24px, var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)));
     cursor: grab;
     touch-action: none;
     user-select: none;
@@ -238,7 +238,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 0 var(--page-edge-right, 16px) max(24px, env(safe-area-inset-bottom, 24px)) var(--page-edge-left, 16px);
+    padding: 0 var(--page-edge-right, 16px) max(24px, var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px))) var(--page-edge-left, 16px);
     background: linear-gradient(0deg, rgba(0, 0, 0, 0.7) 0%, transparent 100%);
     pointer-events: none;
     opacity: 0;
@@ -416,7 +416,7 @@
 .ssp-onboarding-hint {
     position: fixed;
     inset-inline: 0;
-    bottom: max(2px, env(safe-area-inset-bottom, 0px));
+    bottom: max(2px, var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)));
     z-index: 10053;
     box-sizing: border-box;
     display: flex;

@@ -7,7 +7,7 @@
     --nav-tour-panel-radius: 16px;
     --nav-tour-pad-top: 16px;
     --nav-tour-pad-x: 16px;
-    --nav-tour-pad-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    --nav-tour-pad-bottom: calc(80px + var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)));
     --nav-tour-hint-max-w: min(358px, 100%);
     --nav-tour-hint-max-h: 304px;
     --nav-tour-hint-gap: 9px;
@@ -206,7 +206,7 @@
 @media (max-height: 520px) {
     .nav-tour-overlay {
         --nav-tour-panel-h: min(320px, 52dvh);
-        --nav-tour-pad-bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+        --nav-tour-pad-bottom: calc(48px + var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)));
         --nav-tour-hint-max-h: min(304px, calc(var(--nav-tour-panel-h) - var(--nav-tour-pad-top) - 48px));
         --nav-tour-anim-w: min(280px, 56vw);
         --nav-tour-anim-h: min(251px, calc(min(280px, 56vw) * 251 / 280));

@@ -5,6 +5,7 @@
     left: 0;
     width: 100vw;
     height: 100vh;
+    height: 100dvh;
     padding: 0;
     margin: 0;
     overflow: hidden;
@@ -25,6 +26,7 @@
 .stream-only-wrapper {
     width: 100vw;
     height: 100vh;
+    height: 100dvh;
     position: absolute;
     top: 0;
     left: 0;
@@ -43,7 +45,7 @@
 .stream-position-adjust-hint {
     position: absolute;
     left: 50%;
-    bottom: max(72px, env(safe-area-inset-bottom, 0px) + 56px);
+    bottom: max(72px, var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)) + 56px);
     transform: translateX(-50%);
     z-index: 12;
     padding: 8px 14px;

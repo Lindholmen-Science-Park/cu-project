@@ -311,12 +311,12 @@ img.cu-restroom-widget__filter-type-icon {
     overflow-y: auto;
     overflow-x: hidden;
     scrollbar-gutter: stable;
-    padding: 0 0 calc(16px + env(safe-area-inset-bottom, 0px));
+    padding: 0 0 calc(16px + var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)));
     -webkit-overflow-scrolling: touch;
 }
 
 .cu-restroom-widget--sheet-open .cu-restroom-widget__scroll {
-    padding-bottom: calc(340px + env(safe-area-inset-bottom, 0));
+    padding-bottom: calc(340px + var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)));
 }
 
 .cu-restroom-widget__status {

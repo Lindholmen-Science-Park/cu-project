@@ -33,6 +33,11 @@
     --page-gutter-x2: 32px; /* left + right inset for max-width: calc(100vw - 32px) */
     --page-edge-left: max(var(--page-gutter), env(safe-area-inset-left, 0px));
     --page-edge-right: max(var(--page-gutter), env(safe-area-inset-right, 0px));
+    /* Visual viewport chrome — updated live by VisualViewportCssVars (StreamOnlyWindow). */
+    --cu-vv-top-inset: 0px;
+    --cu-vv-bottom-inset: 0px;
+    --cu-screen-top: calc(env(safe-area-inset-top, 0px) + var(--cu-vv-top-inset, 0px));
+    --cu-screen-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--cu-vv-bottom-inset, 0px));
     --page-max-width-gutter: calc(100vw - var(--page-gutter-x2));
     --page-max-width-gutter-safe: calc(
         100vw - var(--page-gutter-x2) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)
@@ -231,7 +236,7 @@ button:is(
     [tabindex]:not([tabindex="-1"])
 ):focus-visible {
     scroll-margin: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
-        max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+        max(16px, var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px))) max(16px, env(safe-area-inset-left, 0px));
 }
 
 /*
