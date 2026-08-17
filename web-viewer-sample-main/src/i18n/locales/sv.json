@@ -634,6 +634,10 @@
     "deleteConfirmTitle": "Är du säker på att du vill ta bort det här bokmärket?",
     "deleteConfirmYes": "Ja, ta bort",
     "deleteConfirmCancel": "Avbryt",
+    "createBookmark": "Skapa bokmärke",
+    "createConfirmTitle": "Vill du spara din nuvarande vy som bokmärke?",
+    "createConfirmYes": "Ja, spara",
+    "createConfirmCancel": "Avbryt",
     "exportLabel": "Exportera bokmärken",
     "export": {
       "title": "Exportera bokmärken",

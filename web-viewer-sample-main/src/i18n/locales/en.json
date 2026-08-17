@@ -634,6 +634,10 @@
     "deleteConfirmTitle": "Are you sure you want to delete this bookmark?",
     "deleteConfirmYes": "Yes, delete",
     "deleteConfirmCancel": "Cancel",
+    "createBookmark": "Create bookmark",
+    "createConfirmTitle": "Save your current view as a bookmark?",
+    "createConfirmYes": "Yes, save",
+    "createConfirmCancel": "Cancel",
     "exportLabel": "Export bookmarks",
     "export": {
       "title": "Export bookmarks",

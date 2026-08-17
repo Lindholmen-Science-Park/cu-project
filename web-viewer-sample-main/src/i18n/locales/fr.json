@@ -634,6 +634,10 @@
     "deleteConfirmTitle": "Voulez-vous vraiment supprimer ce favori ?",
     "deleteConfirmYes": "Oui, supprimer",
     "deleteConfirmCancel": "Annuler",
+    "createBookmark": "Créer un favori",
+    "createConfirmTitle": "Enregistrer votre vue actuelle comme favori ?",
+    "createConfirmYes": "Oui, enregistrer",
+    "createConfirmCancel": "Annuler",
     "exportLabel": "Exporter les favoris",
     "export": {
       "title": "Exporter les favoris",

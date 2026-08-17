@@ -1,5 +1,5 @@
 ---
-description: CU bookmarks — save from POI sheets, localStorage, browse/reorder/edit, directions and teleport.
+description: CU bookmarks — save from POI sheets or dev-gated panel create flow, localStorage, browse/reorder/edit, directions and teleport.
 status: stable
 ---
 
@@ -27,9 +27,9 @@ User-saved places in the Control Unit (CU). **Web-only** — no Kit extension. D
 | Area | Files |
 |------|--------|
 | **Types & storage** | `bookmarkTypes.ts`, `bookmarkStorage.ts`, `useBookmarks.ts`, `useBookmarkReorder.ts` |
-| **Save flow** | `BookmarkSaveContext.tsx`, `SaveBookmarkModal.tsx`, `bookmarkSavePose.ts`, `lastPlayerPose.ts`, `captureStreamThumbnail.ts` |
+| **Save flow** | `BookmarkSaveContext.tsx`, `SaveBookmarkModal.tsx`, `CreateBookmarkConfirmModal.tsx`, `bookmarkSavePose.ts`, `lastPlayerPose.ts`, `captureStreamThumbnail.ts` |
 | **Navigation** | `bookmarkNavigation.ts` (uses shared `pinTeleport.ts`, `poiRouteOverlayReset.ts`) |
-| **Browse / edit** | `BookmarksPanel.tsx`, `BookmarkDetailSheet.tsx`, `EditBookmarkModal.tsx`, … |
+| **Browse / edit** | `BookmarksPanel.tsx`, `BookmarkDetailSheet.tsx`, `EditBookmarkModal.tsx`, `DeleteBookmarkConfirmModal.tsx`, … |
 
 ## What is stored
 
@@ -45,12 +45,37 @@ On load, legacy entries with `bodyYawDeg` migrate to `camRotY` in `bookmarkStora
 
 ## Save flow
 
+### POI / sheet save (name modal)
+
 1. POI sheets pass `BookmarkSaveInput` to `PoiSheetHeaderActions` → `openSave()`.
 2. `confirmSave()` reads `getBookmarkSaveCoords()` (pose cached from `playerPose` in `worldStateHandlers.ts`).
 3. `captureStreamThumbnail()` — one frame from `#remote-video` (no CU chrome); omitted if storage quota fails.
 4. `addBookmark()` prepends entry; toast positioned above active POI sheet (`poiSheetAnchor.ts`).
 
 **Integrations**: `PoiInfoCard`, `RestroomWidget`, `QuietZoneWidget`, `MapMarkerPoiSheet` (ad-hoc pins → `kind: 'location'`; outside OSM pins pass Nominatim street as `locationName` + pin `worldPos` so save works from bird-eye without `playerPose`).
+
+### Create bookmark from panel (dev-gated, FP current view)
+
+Accessible alternative to long-press / hold-to-pin. **No Kit changes** — reuses the same pose + thumbnail pipeline as POI save.
+
+| Piece | Location |
+|-------|----------|
+| Dev toggle | `useControlHandlers.ts` → `cuCreateBookmarkButtonEnabled` / `handleCuCreateBookmarkButtonToggle` |
+| Dev menu | `NavigationSubmenu.tsx` — **CU bookmarks (dev)** section |
+| CU wiring | `CUControls.tsx` → `BookmarksPanel` prop `showCreateBookmarkButton` |
+| Confirm UI | `CreateBookmarkConfirmModal.tsx` — name field + yes/cancel; lighter overlay than delete confirm |
+| Save helper | `BookmarkSaveContext.saveCurrentViewBookmark(name?)` |
+
+**Flow**
+
+1. Dev enables **Create bookmark button** → CU bookmarks panel shows **Create bookmark** above **Export bookmarks** (also in empty state).
+2. Tap **Create bookmark** → panel hides; confirm overlay shows stream with name input (placeholder `bookmarks.unnamed`).
+3. **Yes, save** → `saveCurrentViewBookmark(trimmedName)` → `getBookmarkSaveCoords()` + `captureStreamThumbnail()` → `addBookmark()` → panel reopens with new card.
+4. **Cancel** / Escape / overlay tap → panel reopens without saving.
+
+Requires live `playerPose` (first person). Bird-eye without FP pose shows `bookmarks.saveErrorNoLocation` in the confirm dialog.
+
+**Do not** reintroduce hold-to-pin or stream long-press gestures for bookmark creation — use this explicit button + confirm pattern for WCAG.
 
 ## Kit
 
@@ -69,6 +94,7 @@ On load, legacy entries with `bodyYawDeg` migrate to `camRotY` in `bookmarkStora
 - **Empty state**: large menu bookmark icon, copy, **Start exploring** (closes panel; walk icon from `@icons/seat-navigation/PersonSimpleWalk.svg`).
 - **List**: 2-column grid; card ribbon = `bookmark_flag.svg`; location row uses `Pin_scandinavium.svg` + `locationName`.
 - **Reorder mode**: `useBookmarkReorder` — pill → banner; pointer drag + ghost + before/after drop lines; 6-dot handle + L/R arrows + keyboard (WCAG); persists via `reorderBookmarks`.
+- **Create bookmark** (dev toggle): footer button above export; confirm overlay with name field — see **Create bookmark from panel** above.
 - **Export**: footer opens shared `ExportShareModal` (`variant="bookmarks"`); optional “Include settings”. Settings panel uses the same modal with `variant="settings"` and optional “Include bookmarks” (see `cu-settings-share.mdc`).
 
 ## Card tap → detail sheet
@@ -85,18 +111,22 @@ Closes panel on navigation actions so bird-eye / directions UI is visible.
 
 Namespace `bookmarks.*` and `controls.bookmarksTitle` / `bookmarksSubtitle` / `bookmarksDescription` in `en/sv/fr/es.json`.
 
+Create-flow keys: `createBookmark`, `createConfirmTitle`, `createConfirmYes`, `createConfirmCancel` (reuses `nameLabel`, `unnamed`).
+
 ## WCAG
 
 Follow `wcag-accessibility.mdc`. Panel/sheet/modal use `useModalAccessibility`, `useSeatSheetForeground` (`inert`), focus restore, 44×44 targets, `aria-live` on reorder.
 
-- **Escape (layered):** export modal → close export; edit modal → edit handles Escape; detail sheet → dismiss sheet; reorder mode → exit reorder; **main list / empty state → `onClose()`** (back to controls menu). Same pattern as venue map.
+- **Escape (layered):** export modal → close export; create confirm → cancel create; edit modal → edit handles Escape; detail sheet → dismiss sheet; reorder mode → exit reorder; **main list / empty state → `onClose()`** (back to controls menu). Same pattern as venue map.
 - **Detail sheet:** non-modal region (list stays interactive). Header close via `PoiSheetHeaderActions`. Another card switches selection in one tap; Reorder closes the sheet and enters reorder; hamburger closes bookmarks and returns to the controls menu.
 - **Export:** footer opens `ExportShareModal` when bookmarks exist; optional “Include settings” (see `cu-settings-share.mdc`).
 
 ## Deferred / out of scope
 
-- Bird's-eye bookmark save (save expects FP + live `playerPose`)
+- Ship **Create bookmark** to all CU users without dev toggle (product decision pending)
+- Bird's-eye “save current view” without FP `playerPose` (panel create flow fails; ad-hoc pin sheet save still works with explicit `worldPos`)
 - Kit `viewportCaptureRequest` for HQ thumbnails (optional upgrade; same `thumbnailJpeg` field)
+- Hold-to-pin / long-press stream gestures for bookmark creation (rejected — use dev-gated create button)
 
 ## Adding a new save entry point
 

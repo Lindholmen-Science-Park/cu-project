@@ -12,7 +12,7 @@ import type { BookmarkEntry, BookmarkSaveInput } from './bookmarkTypes';
 import { DEFAULT_BOOKMARK_LOCATION_NAME } from './bookmarkTypes';
 import { addBookmark } from './bookmarkStorage';
 import { captureStreamThumbnail } from './captureStreamThumbnail';
-import { bookmarkKindForInput, resolveBookmarkSaveCoords } from './bookmarkSavePose';
+import { bookmarkKindForInput, getBookmarkSaveCoords, resolveBookmarkSaveCoords } from './bookmarkSavePose';
 import SaveBookmarkModal from './SaveBookmarkModal';
 import BookmarkSavedToast from './BookmarkSavedToast';
 
@@ -29,6 +29,7 @@ export interface BookmarkSaveContextValue {
     openSave: (input: BookmarkSaveInput) => void;
     closeSaveModal: () => void;
     confirmSave: () => void;
+    saveCurrentViewBookmark: (name?: string) => boolean;
     dismissSavedToast: () => void;
 }
 
@@ -147,6 +148,38 @@ export const BookmarkSaveProvider: React.FC<{ children: React.ReactNode }> = ({ 
         }
     }, [saveInProgress, draftName, closeSaveModal, showSavedToast, t]);
 
+    const saveCurrentViewBookmark = useCallback((name?: string): boolean => {
+        const coords = getBookmarkSaveCoords();
+        if (!coords) return false;
+
+        const { worldPos, bodyRotX, bodyRotY, bodyRotZ, camRotX, camRotY } = coords;
+        const thumbnailJpeg = captureStreamThumbnail();
+        const trimmedName = name?.trim() || t('bookmarks.unnamed');
+        const entry: BookmarkEntry = {
+            id:
+                typeof crypto !== 'undefined' && crypto.randomUUID
+                    ? crypto.randomUUID()
+                    : `bkm_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+            name: trimmedName,
+            createdAt: Date.now(),
+            kind: 'location',
+            locationName: DEFAULT_BOOKMARK_LOCATION_NAME,
+            thumbnailJpeg,
+            worldPos,
+            bodyRotX,
+            bodyRotY,
+            bodyRotZ,
+            camRotX,
+            camRotY,
+        };
+
+        let ok = addBookmark(entry);
+        if (!ok && thumbnailJpeg) {
+            ok = addBookmark({ ...entry, thumbnailJpeg: undefined });
+        }
+        return ok;
+    }, [t]);
+
     useEffect(() => () => clearToastTimer(), [clearToastTimer]);
 
     const value = useMemo(
@@ -164,6 +197,7 @@ export const BookmarkSaveProvider: React.FC<{ children: React.ReactNode }> = ({ 
             openSave,
             closeSaveModal,
             confirmSave,
+            saveCurrentViewBookmark,
             dismissSavedToast,
         }),
         [
@@ -176,6 +210,7 @@ export const BookmarkSaveProvider: React.FC<{ children: React.ReactNode }> = ({ 
             openSave,
             closeSaveModal,
             confirmSave,
+            saveCurrentViewBookmark,
             dismissSavedToast,
         ],
     );
