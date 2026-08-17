@@ -634,6 +634,10 @@
     "deleteConfirmTitle": "¿Seguro que quieres eliminar este marcador?",
     "deleteConfirmYes": "Sí, eliminar",
     "deleteConfirmCancel": "Cancelar",
+    "createBookmark": "Crear marcador",
+    "createConfirmTitle": "¿Guardar tu vista actual como marcador?",
+    "createConfirmYes": "Sí, guardar",
+    "createConfirmCancel": "Cancelar",
     "exportLabel": "Exportar marcadores",
     "export": {
       "title": "Exportar marcadores",

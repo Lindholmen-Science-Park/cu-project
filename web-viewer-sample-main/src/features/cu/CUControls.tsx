@@ -364,6 +364,7 @@ const CUControls: React.FC = () => {
                 <BookmarksPanel
                     onClose={closeBookmarksPanel}
                     onBackToMenu={closeBookmarksAndOpenControlsMenu}
+                    showCreateBookmarkButton={ctrl.cuCreateBookmarkButtonEnabled}
                 />
             )}
 

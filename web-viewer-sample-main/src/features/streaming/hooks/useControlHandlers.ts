@@ -80,6 +80,7 @@ export interface NearestIconInfo {
 export function useControlHandlers() {
     const [controlMode, setControlMode] = useState<ControlMode>('pointClick');
     const [accessibleStreamPointerEnabled, setAccessibleStreamPointerEnabled] = useState(false);
+    const [cuCreateBookmarkButtonEnabled, setCuCreateBookmarkButtonEnabled] = useState(false);
     const [markerPlacementEnabled, setMarkerPlacementEnabled] = useState(false);
     const [nextClickPlacesMarker, setNextClickPlacesMarker] = useState(false);
     const [incidentPlacementEnabled, setIncidentPlacementEnabled] = useState(false);
@@ -224,6 +225,10 @@ export function useControlHandlers() {
             return next;
         });
     }, [controlMode]);
+
+    const handleCuCreateBookmarkButtonToggle = useCallback(() => {
+        setCuCreateBookmarkButtonEnabled((prev) => !prev);
+    }, []);
 
     const handleMarkerPlacementToggle = useCallback(() => {
         const newState = !markerPlacementEnabled;
@@ -599,6 +604,8 @@ export function useControlHandlers() {
         accessibleStreamPointerEnabled,
         setAccessibleStreamPointerEnabled,
         handleAccessibleStreamPointerToggle,
+        cuCreateBookmarkButtonEnabled,
+        handleCuCreateBookmarkButtonToggle,
         markerPlacementEnabled, nextClickPlacesMarker,
         incidentPlacementEnabled, nextClickPlacesIncident,
         incidentSizePreset, setIncidentSizePreset,

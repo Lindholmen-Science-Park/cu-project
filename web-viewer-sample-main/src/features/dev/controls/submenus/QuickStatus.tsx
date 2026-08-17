@@ -104,6 +104,12 @@ const QuickStatus: React.FC = () => {
                     <span className="status-text">Keyboard pointer ON</span>
                 </div>
             )}
+            {ctrl.cuCreateBookmarkButtonEnabled && (
+                <div className="status-item">
+                    <span className="status-icon">🔖</span>
+                    <span className="status-text">CU create bookmark ON</span>
+                </div>
+            )}
             <div className="status-item">
                 <span className="status-icon">
                     {controlMode === 'pointClick' ? '🖱️' : controlMode === 'wasd' ? '⌨️' : '🕹️'}
