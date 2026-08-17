@@ -138,6 +138,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
             rotation_service=self._rotation,
             get_player_pos=self._get_player_world_pos,
             get_click_points_by_path=lambda: self._click_points_by_path,
+            get_meters_per_unit=_safe_mpu,
         )
 
         self._all_points: list = []

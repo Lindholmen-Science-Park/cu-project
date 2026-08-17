@@ -7,6 +7,9 @@ from .... import usd_helpers
 from .constants import NPC_KIT_ONLY_KEYS
 from .npc_body_forward import npc_face_player_yaw_offset_deg
 
+# 3D widget clicks for these kinds share the proximity-pill ``radiusMeters``.
+_RICH_MEDIA_CLICK_RADIUS_TYPES = ("spatialSound", "video360", "videobook")
+
 
 def npc_config_for_web(npc_cfg: dict) -> dict:
     return {k: v for k, v in npc_cfg.items() if k not in NPC_KIT_ONLY_KEYS}
@@ -115,6 +118,12 @@ def expand_icon_entry(pt: dict) -> List[dict]:
     if prim_path:
         click_payload["primPath"] = prim_path
 
+    click_trigger = {"type": "click", "activation": "always"}
+    if mt in _RICH_MEDIA_CLICK_RADIUS_TYPES:
+        radius_m = trigger_cfg.get("radiusMeters")
+        if radius_m is not None:
+            click_trigger["radiusMeters"] = radius_m
+
     click_pt = {
         "id": f"{_id}__click",
         "label": f"{icon_cfg.get('iconName', _id)} Click",
@@ -122,7 +131,7 @@ def expand_icon_entry(pt: dict) -> List[dict]:
         "category": "interactive",
         "scene": scene,
         "position": {k: v for k, v in pos_cfg.items() if k != "positionOffset"},
-        "trigger": {"type": "click", "activation": "always"},
+        "trigger": click_trigger,
         "behaviors": [
             {
                 "type": "action",
