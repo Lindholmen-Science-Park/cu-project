@@ -19,6 +19,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) from the **CM
 - **CMS POI metadata** (toilets, quiet areas, rich-media row fields) stays **camelCase** end-to-end — same shape as `GET /events/{id}` → `data[]`. No snake_case normalization at the Kit/web boundary.
 - Rich media (spatial sound, 360°, videobook) loads **only** from the selected CMS event (`GET /events/{id}` → in-memory `runtime_manifest`). No repo manifests, no USD anchor sublayers.
 - Coins, NPCs, map markers stay on engine. `iconGroup` in production is **coins only** (`coin_*`).
+- **Immersive overlay hide (future cleanup):** today coins use a dual path (`/World/coin_*` scan + registry) and NPCs use separate `NpcImmersiveVisibility`; after coin + avatar CMS migration both should hide via `CmsIconVisibility` on `/World/CmsPlacements/*` only — `cms-rollout-roadmap.mdc` § Immersive overlay visibility.
 - `enabled: false` = hard off (omit from merge). No event selected → empty CMS `data[]` → no rich-media pills.
 - Without `CMS_API_BASE_URL`, rich media stays off (no local manifest fallback).
 - CMS rich-media pick collider (`session_icon_authoring.attach_icon_payload`): scale `(20, 30, 20)` cm, translate `(0, 0, 0)` — **centered** on the placement anchor. Do not bottom-align like POI coins (`session_coin_authoring`).

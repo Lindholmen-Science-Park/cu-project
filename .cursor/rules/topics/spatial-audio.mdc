@@ -16,6 +16,7 @@ Everything is free and runs locally in Web Audio. Kit does **not** stream audio 
 
 ## Invariants
 - Overlay enter/exit pose: `spatial-audio-overlay-pose.mdc`. Captions: `spatial-audio-overlay-captions.mdc`. Ambient catalog (Kit only, no web engine): `spatial-audio-ambient-emitters.mdc`. Former `icon_spatial_sound` fan-out: `spatial-audio-icongroup.mdc` (removed).
+- **Immersive overlay peer hide** — while spatial sound (or 360°) is open, web sends `cmsIcons.hideOthers` + global `npcMarkers.hide`. Kit hides peer CMS placements, coins, and **all engine.json NPC meshes** via `NpcImmersiveVisibility` in `interactions_extension` — **not** `avatarPrim.hide` (that path is **chat-only** in `ai_agent_extension`). **Future:** when coins + avatars are CMS placements under `/World/CmsPlacements/*`, consolidate to `CmsIconVisibility` only — see `cms-rollout-roadmap.mdc` § Immersive overlay visibility.
 - Kit does **not** stream audio over WebRTC. Overlay + LOS beds share one browser `AudioContext` (`getSharedAudioContext` / `unlockSharedAudioContext` on first gesture).
 - New ambisonic spots: CMS `kind: spatialSound` row + signed `media.mediaUrl` (select event in Quick settings). No USD anchor sublayer, no `engine.json` iconGroup.
 - Ambient emitters stay dormant until `sound_emitters.json` has entries whose `id` matches an Xform leaf name; `playerPose` is gated on a non-empty list.
@@ -26,17 +27,22 @@ Everything is free and runs locally in Web Audio. Kit does **not** stream audio 
 - `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/useAmbisonicPlayer.ts` — Omnitone FOA + VTT
 - CMS `spatialSound` rows → session `/World/CmsPlacements/<id>` (`cms-content-pipeline.mdc`)
 - `kit-app-template-main/source/data/sound_emitters.json` — ambient emitter catalog
+- `kit-app-template-main/source/extensions/younite.interactions_extension/.../cms_icon_visibility.py` — `CmsIconVisibility` (CMS/coins) + `NpcImmersiveVisibility` (engine.json NPCs)
+- `kit-app-template-main/source/extensions/younite.interactions_extension/.../extension_handlers/event_handler.py` — `cmsIcons.hideOthers` / `cmsIcons.restore`
 - `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../camera_service.py` — `enter_xform_view` / `exit_xform_view`
 
 ## Events
 - inbound: `playerEnterXformView` — overlay open; teleport to authored Xform pose
 - inbound: `playerExitXformView` — overlay close; restore saved pose
+- inbound: `cmsIcons.hideOthers` / `cmsIcons.restore` — hide/restore peer CMS placements, coins, NPC meshes (web → `ChatContext` on overlay open/close)
+- inbound: `npcMarkers.hide` / `npcMarkers.show` — global pyramid hide/restore during overlay (no `primPath`)
 - inbound: `soundEmitters.request` — re-publish emitters without reopening the scene
 - outbound: `xformViewCameraReady` — teleport ack; overlay mounts
 - outbound: `soundEmittersStatus` — resolved emitter list
 - outbound: `playerPose` — throttled listener pose when emitters exist
 
 ## Do not
+- Route immersive overlay NPC hide through `avatarPrim.hide` / `avatarPrim.show` — chat-only (`ai-agent.mdc`); overlay uses `cmsIcons.*` + `NpcImmersiveVisibility`.
 - Use `snap_geo_scene_position_to_ground` for xform-view (outdoor geo only; wrong floor indoors).
 - Author rich-media anchors in USD sublayers — placements come from the CMS event (`cms-content-pipeline.mdc`).
 - Flatten `buildRotationMatrix3` row-major (Omnitone expects column-major world-to-listener).
@@ -205,8 +211,11 @@ Flip the `dx` sign in `SpatialSoundOverlay.applyLookDragDelta` (and the matching
 | `kit-app-template-main/source/extensions/younite.sound_emitter_extension/**` | Loads JSON, resolves world position from matching Xforms, dispatches `soundEmittersStatus` |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../world_state_sync_service.py` | Folds `soundEmitters` into the `worldStateSync` snapshot |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_player_core_extension/.../player_location_service.py` | Throttled `playerPose` dispatch, gated on emitter count |
-| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/kit_services/camera_service.py` | `enter_xform_view()` / `exit_xform_view()` + pose capture/restore; calls `snap_xform_view_position_to_walkable` before teleport; dispatches `xformViewCameraReady` ack (shared with 360° video). |
-| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/geo_teleport_transform.py` | `snap_xform_view_position_to_walkable()` — marker-centered walkable Y for xform-view teleports; `snap_geo_scene_position_to_ground()` is the separate outdoor-geo path — do not confuse them. |
+| `kit-app-template-main/source/extensions/younite.interactions_extension/.../cms_icon_visibility.py` | `CmsIconVisibility` (peer CMS + coins) + `NpcImmersiveVisibility` (all engine.json NPC meshes on `cmsIcons.hideOthers` / `restore`). |
+| `kit-app-template-main/source/extensions/younite.interactions_extension/.../extension_handlers/event_handler.py` | Wires `cmsIcons.*` inbound events to the visibility services above. |
+| `web-viewer-sample-main/src/features/streaming/contexts/ChatContext.tsx` | Overlay open/close side-effects: `cmsIcons.hideOthers` / `restore` + global `npcMarkers.hide` / `show`. |
+| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/kit_services/camera_service.py` | `enter_xform_view()` / `exit_xform_view()` + pose capture/restore; subtracts first-person eye height from authored placement Y before teleport; dispatches `xformViewCameraReady` ack (shared with 360° video). |
+| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/geo_teleport_transform.py` | `snap_xform_view_position_to_walkable()` exists for other callers — **not** used by `enter_xform_view`. `snap_geo_scene_position_to_ground()` is the separate outdoor-geo path — do not confuse them. |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/usd_xform_helpers.py` | `read_authored_world_transform()` — returns `(translate_world, yaw_deg)` from the strongest **non-session** opinions in the property stack, so the session icon-spin loop's rotation overrides don't corrupt the teleport target yaw. |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/feature_commands_service/service.py` | `_on_player_enter_xform_view` / `_on_player_exit_xform_view` — IncomingMessageBridge → CameraService wiring. |
 | `web-viewer-sample-main/src/features/streaming/overlays/xformViewCameraChannel.ts` | Pub/sub channel for the Kit→web `xformViewCameraReady` ack; subscribed by both contexts and by `SpatialSoundOverlay.handleStartExperience` to gate the overlay mount on the teleport landing. |

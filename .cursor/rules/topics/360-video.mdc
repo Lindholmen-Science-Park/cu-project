@@ -11,12 +11,14 @@ Browser-side equirectangular 360° video player. Triggered from interactions (`v
 Parallel to the spatial-sound overlay: same per-session onboarding, same caption pipeline, same drag/orientation conventions. Placements and copy come from **CMS event rows** (session `/World/CmsPlacements/<id>`), not USD anchor sublayers. Render path is Three.js (vs Web Audio FOA for spatial sound).
 
 ## Invariants
-- Kit camera does **not** move while the overlay is open. One clip at a time (`video360.open`).
-- Sphere host `<div>` mounts only after `load()` resolves (`isReady`) — constructing `THREE.VideoTexture` before `src` yields a permanent black sphere.
+- Kit player **teleports** to the CMS placement pose on open (`playerEnterXformView`); restored on close. Pose: `spatial-audio-overlay-pose.mdc`.
+- One clip at a time (`video360.open`). Sphere host `<div>` mounts only after `load()` resolves (`isReady`).
 - Onboarding is per-session on `Video360Context.hasOnboarded` (not world-state). Captions via WebVTT, same pipeline as spatial audio.
+- **Peer hide** — overlay open sends `cmsIcons.hideOthers` + global `npcMarkers.hide`; restore on close. Not `avatarPrim.*` (chat-only).
 
 ## Key files
 - `Video360Overlay.tsx`, `useVideoSphere.ts`, `Video360Context.tsx`
+- `ChatContext.tsx` — overlay side-effects (`cmsIcons.*`, `npcMarkers.*`)
 - CMS `video360` rows → session `/World/CmsPlacements/<id>` (`cms-content-pipeline.mdc`)
 
 ## Do not
@@ -162,7 +164,7 @@ Video360Overlay or Video360Context (skip-onboarding fast path)
   → sendMessage('playerEnterXformView', { primPath })
     → Kit IncomingMessageBridge → Events 2.0 'playerEnterXformView'
       → CameraService.enter_xform_view(primPath)
-          (saves player pose, snap_xform_view_position_to_walkable,
+          (saves player pose, authored Y minus eye height,
            teleports to xform pose, dispatches xformViewCameraReady ack)
 
 Video360Overlay unmount cleanup
@@ -204,25 +206,25 @@ Anything reacting to the overlay being open reads `useVideo360().isOpen` directl
 
 ---
 
-## Hide-the-icon side effect
+## Hide peer content during overlay
 
-When the overlay opens, `ChatContext` sends `avatarPrim.hide` for the bound icon prim and **global** `npcMarkers.hide` (no `primPath` — hides all Kit NPC pyramids):
+When the overlay opens, `ChatContext` sends **`cmsIcons.hideOthers`** (Kit hides peer CMS placements, coins, and all engine.json NPC meshes via `NpcImmersiveVisibility`) and **global** **`npcMarkers.hide`** (no `primPath`):
 
 ```ts
 useEffect(() => {
     if (!stream.streamReady || !video360.isOpen) return;
     const primPath = video360.entry?.primPath;
     if (!primPath) return;
-    sendMessage('avatarPrim.hide', { primPath });
+    sendMessage('cmsIcons.hideOthers', {});
     sendMessage('npcMarkers.hide', {});
     return () => {
-        sendMessage('avatarPrim.show', { primPath });
+        sendMessage('cmsIcons.restore', {});
         sendMessage('npcMarkers.show', {});
     };
 }, [video360.isOpen, video360.entry?.primPath, stream.streamReady]);
 ```
 
-Keeps the VR headset model from poking through the onboarding card and from being visible behind the sphere during playback.
+Same pattern as spatial sound (`spatial-audio.mdc`). Do **not** use `avatarPrim.hide` here — that path is chat-only and caused Saga mesh restore bugs when interleaved with overlay open/close.
 
 ---
 

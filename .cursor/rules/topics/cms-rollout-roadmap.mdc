@@ -61,6 +61,31 @@ Living plan for **remaining** CMS work. **Current shipped behavior** (rich media
 
 ---
 
+## Immersive overlay visibility (post-migration cleanup)
+
+**Today:** spatial sound / 360° peer hide uses **two Kit paths** in `cms_icon_visibility.py`:
+
+| Asset class | Location today | Service |
+|-------------|----------------|---------|
+| Rich media (spatial, 360°, videobook) | `/World/CmsPlacements/*` | `CmsIconVisibility` — orchestrator `hide` / `load_prim` + `show` |
+| POI coins | `/World/coin_*` + engine `coin_pois` registry | `CmsIconVisibility` — extra scan + registry walk |
+| NPC avatars (Saga/Oliv/Vera) | `/World/{Name}` + `AvatarModel` payload | `NpcImmersiveVisibility` — payload path resolution, subtree `MakeVisible`, deferred restore |
+
+**After coins + avatars are CMS placements** under `/World/CmsPlacements/*` with the same payload-orchestrator attach pattern as rich media, overlay hide should collapse to **`CmsIconVisibility` only** (iterate placements, skip active `except_prim_path`, restore tracked paths). Remove:
+
+- `NpcImmersiveVisibility` class and deferred-restore loop (once avatar CMS rows hide/show reliably via orchestrator alone)
+- `/World/coin_*` scan and engine `coinPoi` registry branch in `CmsIconVisibility.hide_others`
+
+**Keep separate:** `avatarPrim.hide` / `show` in `ai_agent_extension` — **chat-only** (single NPC while chat overlay is open). Do not merge chat hide into `cmsIcons.*` even after CMS migration.
+
+**Web side unchanged:** `ChatContext` still sends `cmsIcons.hideOthers` / `restore` + global `npcMarkers.*` on overlay open/close.
+
+**Verify after migration:** open/close spatial sound and 360° repeatedly; mix with Saga chat; confirm all peer CMS rows (including migrated coins/avatars) restore without subtree hacks.
+
+See `spatial-audio.mdc`, `interactions-avatars.mdc`.
+
+---
+
 ## Open decisions (Phase 3+)
 
 1. **`in_use: false` on coins:** hide completely vs show with "unavailable" banner?
@@ -68,6 +93,7 @@ Living plan for **remaining** CMS work. **Current shipped behavior** (rich media
 3. **API auth / cache / offline** for production streaming profile?
 4. **Coin CMS migration:** when/how POI coins move off `coin_*` USD scan (`coins_loader.build_coin_cms_entry` already supports anchor rows)?
 5. **Per-asset NavMesh cut:** when CMS owns 3D placements (widgets, avatars, later kinds), a per-row boolean chooses whether Kit authors an exclude volume. Field name TBD. **Today:** spatial / 360 / videobook always cut; toilets / quiet do not; avatars stay engine-owned with always-on holes (`avatar_nav_exclusion.py`). Reuse `navmesh_exclude_volume.py` — do not special-case avatars.
+6. **Immersive overlay visibility consolidation:** after coin + avatar CMS migration, retire `NpcImmersiveVisibility` and coin scan paths — see § Immersive overlay visibility (post-migration cleanup) above.
 
 ---
 
@@ -89,6 +115,7 @@ Living plan for **remaining** CMS work. **Current shipped behavior** (rich media
 | 2026-08-13 | Rich-media legacy Kit paths removed (`legacy_media.py`, anchor/inheritEngineMedia normalize, non-coin iconGroup branch) |
 | 2026-08-14 | CMS toilets + quiet areas: nav-only/event rows; hardcoded `restroom_layer` / `quiet_zone_layer` + JSON removed — see `cms-toilets.mdc`, `cms-quiet-areas.mdc` |
 | 2026-08-14 | Future: per-row NavMesh-cut boolean for all CMS 3D assets including avatars (not shipped) |
+| 2026-08-17 | Immersive overlay visibility: document post-migration cleanup (`NpcImmersiveVisibility` → `CmsIconVisibility` only) |
 
 ---
 

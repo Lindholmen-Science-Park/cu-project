@@ -47,6 +47,8 @@ class _InteractionEventHandler:
             _observe("uiInteractionBoxesToggle", self._on_interaction_boxes_toggle)
             _observe("npcMarkers.hide", self._on_markers_hide)
             _observe("npcMarkers.show", self._on_markers_show)
+            _observe("cmsIcons.hideOthers", self._on_cms_icons_hide_others)
+            _observe("cmsIcons.restore", self._on_cms_icons_restore)
             _observe("interactionPointActivate", self._on_activate_trigger)
             _observe("interactionPointDeactivate", self._on_deactivate_trigger)
             _observe("navigationStateSet", self._on_navigation_state)
@@ -134,6 +136,79 @@ class _InteractionEventHandler:
                 self._marker_service.show()
         except Exception:
             pass
+
+    def _on_cms_icons_hide_others(self, evt) -> None:
+        payload = self._payload(evt)
+        except_path = str(payload.get("exceptPrimPath") or "").strip()
+        _log = "[interactions:cms_icon_overlay]"
+        try:
+            import carb
+
+            npc_registry = getattr(self, "_npc_registry", None) or {}
+            npc_entries: list[tuple[str, str]] = []
+            for npc_id, entry in npc_registry.items():
+                if not isinstance(entry, dict):
+                    continue
+                prim_path = str(entry.get("prim_path") or "").strip()
+                if not prim_path:
+                    carb.log_warn(f"{_log} hide: npc {npc_id} has no prim_path")
+                    continue
+                cfg = entry.get("npc_config") if isinstance(entry.get("npc_config"), dict) else {}
+                mount = str(cfg.get("avatarPayloadMount") or "AvatarModel").strip() or "AvatarModel"
+                npc_entries.append((prim_path, mount))
+
+            self._immersive_hidden_npcs = list(npc_entries)
+            self._npc_immersive_visibility.hide_npcs(npc_entries)
+
+            self._cms_icon_visibility.hide_others(
+                except_path,
+                icon_registry=getattr(self, "_icon_registry", None) or {},
+            )
+            if self._nearest_icon:
+                self._nearest_icon.set_overlay_suppress(True)
+            carb.log_info(
+                f"{_log} hide_others done: "
+                f"{len(npc_entries)} NPC(s), except={except_path or '(none)'}"
+            )
+        except Exception as exc:
+            import carb
+            carb.log_warn(f"{_log} hide_others failed: {exc}")
+
+    def _on_cms_icons_restore(self, _evt) -> None:
+        _log = "[interactions:cms_icon_overlay]"
+        try:
+            import carb
+
+            npc_entries = list(self._npc_immersive_visibility.peek_hidden())
+            if not npc_entries:
+                npc_entries = list(getattr(self, "_immersive_hidden_npcs", []) or [])
+            if not npc_entries:
+                for _npc_id, entry in (getattr(self, "_npc_registry", None) or {}).items():
+                    if not isinstance(entry, dict):
+                        continue
+                    prim_path = str(entry.get("prim_path") or "").strip()
+                    if not prim_path:
+                        continue
+                    cfg = entry.get("npc_config") if isinstance(entry.get("npc_config"), dict) else {}
+                    mount = str(cfg.get("avatarPayloadMount") or "AvatarModel").strip() or "AvatarModel"
+                    npc_entries.append((prim_path, mount))
+                if npc_entries:
+                    carb.log_warn(
+                        f"{_log} restore: using npc_registry fallback ({len(npc_entries)} NPC(s))"
+                    )
+
+            self._cms_icon_visibility.restore_all()
+            self._npc_immersive_visibility.restore_npcs(npc_entries)
+            self._immersive_hidden_npcs = []
+            try:
+                self._marker_service.show()
+            except Exception:
+                pass
+            if self._nearest_icon:
+                self._nearest_icon.set_overlay_suppress(False)
+        except Exception as exc:
+            import carb
+            carb.log_warn(f"{_log} restore failed: {exc}")
 
     def _on_activate_trigger(self, evt) -> None:
         payload = self._payload(evt)

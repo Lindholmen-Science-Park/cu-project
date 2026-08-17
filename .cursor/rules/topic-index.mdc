@@ -54,3 +54,10 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 **kit / stream** — `events-api`, `streaming-profiles`, `payload-orchestrator`, `world-state-sync`, `stage-init`, `resolution-streaming`, `lod-management`, `hydra-rendering`, `viewport-capture`, `kit-sdk-update`, `platform-restrictions`.
 
 **ops** — `incidents`, `maintenance-bots`.
+
+## Symptom shortcuts
+
+| User phrasing | Read first |
+|---|---|
+| NPC / Saga mesh invisible after spatial sound or 360°, pyramids OK or partial | `spatial-audio.mdc` — overlay uses `cmsIcons.*` + `NpcImmersiveVisibility`, **not** `avatarPrim.*` (`ai-agent.mdc`, `interactions-avatars.mdc`) |
+| Spatial audio landing ~3 m too high | `spatial-audio-overlay-pose.mdc` — authored Y minus eye height; no walkable snap on enter |

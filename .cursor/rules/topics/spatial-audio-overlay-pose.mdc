@@ -1,5 +1,5 @@
 ---
-description: Spatial audio overlay pose — playerEnterXformView teleport, walkable height snap, xformViewCameraReady gate. Not geo snap.
+description: Spatial audio overlay pose — playerEnterXformView teleport, authored Y minus eye height, xformViewCameraReady gate. Not geo snap.
 status: stable
 ---
 
@@ -9,17 +9,19 @@ Parent: `spatial-audio.mdc` (FOA overlay). Shared with 360° video (`enter_xform
 
 ## Invariants
 - Overlay open teleports to the trigger Xform's **authored** pose (`read_authored_world_transform`, skip session spin). Close restores saved pose.
-- `snap_xform_view_position_to_walkable` only — never `snap_geo_scene_position_to_ground`.
+- **Camera height** — authored placement Y is the listen / float spot; `enter_xform_view` subtracts first-person eye height so the **camera** lands there (not feet-at-anchor + eye height). **No** walkable NavMesh snap on enter.
 - Paint overlay only after `xformViewCameraReady` (1.2 s timeout). Keep the player camera bound; do not switch to a per-Xform camera.
+- **Peer hide** — overlay open/close also drives `cmsIcons.hideOthers` / `restore` + global `npcMarkers.*` (see `spatial-audio.mdc`); not `avatarPrim.*`.
 
 ## Key files
-- `camera_service.py` (`enter_xform_view` / `exit_xform_view`)
-- `geo_teleport_transform.py` (`snap_xform_view_position_to_walkable`)
-- `usd_xform_helpers.py` (`read_authored_world_transform`)
+- `camera_service.py` (`enter_xform_view` / `exit_xform_view`, eye-height offset via `read_first_person_camera_height_cm`)
+- `usd_xform_helpers.py` (`read_authored_world_transform`, `read_placement_world_transform` for CMS placements)
 - `xformViewCameraChannel.ts`
+- `ChatContext.tsx` — overlay side-effects (`cmsIcons.*`, `npcMarkers.*`)
 
 ## Do not
-- Use outdoor geo snap for indoor markers.
+- Use outdoor geo snap for indoor markers (`snap_geo_scene_position_to_ground`).
+- Re-add walkable snap on `enter_xform_view` — authored CMS Y is the intended listen height; walkable snap caused ~3 m too-high landings.
 - Read composed `ComputeLocalToWorldTransform` (session icon-spin corrupts yaw).
 
 ## Appendix — skip unless debugging this subsystem
@@ -44,9 +46,9 @@ SpatialSoundOverlay or SpatialSoundContext (skip-onboarding fast path)
           read_authored_world_transform(stage, prim)
               walks PropertyStack, skips session-layer opinions,
               returns (translate_world, world_yaw_deg)
-          snap_xform_view_position_to_walkable(tx, ty, tz)
-              marker-centered navmesh / PhysX — lowers only when a
-              same-deck walkable floor sits 40–150 cm below the anchor
+          ty -= read_first_person_camera_height_cm()
+              authored placement Y is listen / icon float height;
+              subtract eye height so camera (not feet) lands there
           self._xform_view_saved_pose = _capture_player_pose()
               snapshots translate + body yaw + camera local yaw/pitch
           teleport_service.teleport_to_coordinates(tx, ty, tz, world_body_yaw_deg=yaw)
@@ -78,16 +80,15 @@ SpatialSoundOverlay unmount cleanup
 
 If the spatial sound's "front" feels rotated 180° (or another fixed offset) relative to the world after authoring, fix **`placement.rotation`** in the CMS event row (or nudge the session `/World/CmsPlacements/<id>` Xform via USD Edit **Copy transform JSON** on a reference prim) rather than adding offsets in code — the convention is intentionally that what you see in the USD-edit direction arrow is what the player will face when using that rotation.
 
-### Walkable height snap (enter pose)
+### Authored Y minus eye height (enter pose)
 
-Marker Xforms are often authored at icon / mic height above the floor the user walks on in explore mode. `enter_xform_view` calls **`snap_xform_view_position_to_walkable()`** in `geo_teleport_transform.py` after reading the authored translate:
+CMS placement Xforms are authored at icon / mic **float height** — where the ambisonic recording was made. `enter_xform_view` teleports the **player origin** so the first-person **camera** ends up at that Y:
 
-- Probes **around the marker Y** (navmesh ±4.5 m vertical window; PhysX ray down from marker height).
-- Picks the candidate **closest to the marker Y** (same deck), not the lowest mesh below (street grade).
-- Lowers the player only when walkable floor is **40–150 cm** below the anchor; otherwise keeps authored Y.
-- **No** 85 cm geo lift (`snap_geo_scene_position_to_ground` is for outdoor geo / bird-eye pins only — do not use it here; it raycasts from the sky, biases toward spawn height, and can drop indoor markers to the wrong floor).
+- Read authored `(tx, ty, tz)` from the marker (CMS placements use `read_placement_world_transform` for session `rotateXYZ`).
+- Subtract `read_first_person_camera_height_cm()` from `ty` before `teleport_to_coordinates`.
+- Do **not** call `snap_xform_view_position_to_walkable` here — that lowered to walkable floor and felt ~3 m too high when the marker was already at listen height.
 
-Tuning constants live at the top of `geo_teleport_transform.py` (`_XFORM_VIEW_SNAP_*`). The same snap runs for **360° video** (`enter_xform_view` is shared). If a marker is still wrong after snap, adjust CMS placement height/rotation or widen/narrow the snap band — do not switch back to geo snap.
+`snap_xform_view_position_to_walkable` remains in `geo_teleport_transform.py` for other callers; **360° video** shares the same `enter_xform_view` path. If landing height is wrong, adjust CMS `placement` height — not walkable snap in code.
 
 ### Gating the overlay on `xformViewCameraReady`
 

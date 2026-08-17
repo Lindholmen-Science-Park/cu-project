@@ -298,18 +298,32 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         return () => { sendMessage('npcMarkers.show', { primPath }); };
     }, [ctrl.avatarChatOpen, ctrl.avatarChatConfig?.primPath, stream.streamReady]);
 
-    // Hide/show icon prim and markers when spatial sound player opens/closes
+    // Hide peer CMS icons and engine.json NPCs (Kit → NpcImmersiveVisibility), plus markers.
+    // CMS headphones for the active spot are hidden via CmsIconVisibility (not avatarPrim).
     useEffect(() => {
         if (!stream.streamReady || !spatialSound.isOpen) return;
         const primPath = spatialSound.entry?.primPath;
         if (!primPath) return;
-        sendMessage('avatarPrim.hide', { primPath });
+        sendMessage('cmsIcons.hideOthers', {});
         sendMessage('npcMarkers.hide', {});
         return () => {
-            sendMessage('avatarPrim.show', { primPath });
+            sendMessage('cmsIcons.restore', {});
             sendMessage('npcMarkers.show', {});
         };
     }, [spatialSound.isOpen, spatialSound.entry?.primPath, stream.streamReady]);
+
+    // Same peer-icon suppression for 360° video overlay
+    useEffect(() => {
+        if (!stream.streamReady || !video360.isOpen) return;
+        const primPath = video360.entry?.primPath;
+        if (!primPath) return;
+        sendMessage('cmsIcons.hideOthers', {});
+        sendMessage('npcMarkers.hide', {});
+        return () => {
+            sendMessage('cmsIcons.restore', {});
+            sendMessage('npcMarkers.show', {});
+        };
+    }, [video360.isOpen, video360.entry?.primPath, stream.streamReady]);
 
     // AI response tracking for search view
     const welcomeMessages = conversation.getMessages(welcomeAvatarChatConfig.avatarId);

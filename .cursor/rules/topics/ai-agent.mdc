@@ -13,7 +13,7 @@ External API-backed AI chat for NPC avatars. Kit handles the API connection; the
 
 ## Invariants
 - Kit owns the API connection; web sends/receives `ai.agent.*` over the livestream bridge. One session per `avatarId`.
-- Credentials live in repo-root `.env` — never hardcode. Hide/show NPC prims via payload orchestrator (`avatarPrim.hide` / `show`), only when `chatOpenSource === 'npc'`.
+- Credentials live in repo-root `.env` — never hardcode. Hide/show NPC prims via payload orchestrator (`avatarPrim.hide` / `show`) **only when `chatOpenSource === 'npc'`** (chat). Immersive overlay NPC hide is `cmsIcons.hideOthers` / `restore` → `NpcImmersiveVisibility` in `interactions_extension` — not this extension.
 - `chatEnabled: false` (Oliv, Vera) never opens chat. TTS language follows `ai.agent.response.language`.
 - `switch_language` UI: picker vs Yes/No depends on `action_payload`; do not invent extra success copy.
 
@@ -23,6 +23,7 @@ External API-backed AI chat for NPC avatars. Kit handles the API connection; the
 
 ## Do not
 - Call `MakeVisible` / `MakeInvisible` for avatar hide — use orchestrator helpers.
+- Handle immersive overlay NPC hide here — spatial sound / 360° use `cmsIcons.*` in `interactions_extension` (`NpcImmersiveVisibility`).
 - Hide all NPC markers when opening one avatar (`npcMarkers.hide` with that `primPath` only).
 - Treat `ai.agent.command` / `suggestion` as implemented.
 
@@ -56,8 +57,8 @@ All events use Events 2.0 (`carb.eventdispatcher`). Outbound events are register
 | `ai.agent.error` | Kit → Web | `{ avatarId, sessionId, text, errorType }` | API call failed |
 | `ai.agent.done` | Kit → Web | `{ avatarId, sessionId }` | Request complete (always sent, after response or error) |
 
-| `avatarPrim.hide` | Web → Kit | `{ primPath }` | Hide the NPC prim in the scene (chat opened via avatar click) |
-| `avatarPrim.show` | Web → Kit | `{ primPath }` | Show the NPC prim again (chat closed) |
+| `avatarPrim.hide` | Web → Kit | `{ primPath }` | Hide the NPC prim in the scene (**NPC chat only** — not spatial sound / 360° overlay) |
+| `avatarPrim.show` | Web → Kit | `{ primPath }` | Show the NPC prim again (**NPC chat only**) |
 | `npcMarkers.hide` | Web → Kit | `{ primPath? }` | Hide Kit 3D pyramid — per-prim when `primPath` set; all NPC markers when omitted |
 | `npcMarkers.show` | Web → Kit | `{ primPath? }` | Restore Kit 3D pyramid(s) — same semantics as hide |
 
@@ -84,9 +85,11 @@ When the API returns `proposed_action: "switch_language"`, Kit forwards `propose
 - `ai.agent.command` — AI instructs Kit to perform an action (e.g. teleport)
 - `ai.agent.suggestion` — AI offers an interactive option (renders confirmation buttons)
 
-## NPC avatar visibility
+## NPC avatar visibility (chat only)
 
 When the chat is opened by clicking an NPC avatar or its speech bubble (`chatOpenSource === 'npc'`), the 3D avatar prim and its click indicators are hidden so the frontend can display a static avatar image in the chat overlay instead. **Oliv** and **Vera** (`chatEnabled: false`) do not open chat from click/bubble — only **Saga** (and future chat-enabled NPCs) hit this path today; see `interactions-avatars.mdc` / `avatar-oliv-asset.mdc`. Everything is shown again when the chat closes. This does **not** apply when the chat is opened from the search view.
+
+**Spatial sound and 360° overlays** hide peer CMS icons, coins, and all NPC meshes via `cmsIcons.hideOthers` / `restore` (`NpcImmersiveVisibility` in `interactions_extension`) — do not route those through `avatarPrim.*` here.
 
 - **Web side** (`ChatContext.tsx`):
   - `avatarPrim.hide` / `avatarPrim.show` with `{ primPath }` — only when `chatOpenSource === 'npc'`; re-sent on `streamReady` so missed messages self-heal
@@ -98,7 +101,7 @@ When the chat is opened by clicking an NPC avatar or its speech bubble (`chatOpe
 
 ### Restore on browser refresh
 
-If the user refreshes the browser while the chat is open, the frontend cleanup `useEffect` can't send `avatarPrim.show` (page unloads abruptly). The Kit side handles this by subscribing to `ui.ready` — which fires reliably every time a (new) browser client connects. If `_hidden_avatar_path` is set when `ui.ready` arrives, the avatar is restored immediately.
+If the user refreshes the browser while the chat is open, the frontend cleanup `useEffect` can't send `avatarPrim.show` (page unloads abruptly). The Kit side handles this by subscribing to `ui.ready` — which fires reliably every time a (new) browser client connects. If any avatar hide ref is active when `ui.ready` arrives, the avatar is restored immediately.
 
 **Why not `omni.kit.livestream@connected` / `@disconnected`?** These WebRTC lifecycle events do not fire reliably for browser refreshes (the connection may time out rather than cleanly disconnect). The `ui.ready` message sent by the frontend on connect is the reliable signal. The WebRTC events are still subscribed for the session grace timer (`AgentService.on_client_connected/disconnected`) but are not used for avatar restoration.
 

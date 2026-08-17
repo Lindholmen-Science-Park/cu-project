@@ -14,7 +14,9 @@ class AiAgentExtension(omni.ext.IExt):
         self._ext_id = ext_id
         self._subs = []
         self._svc = None
-        self._hidden_avatar_path = None
+        # Per-anchor hide depth — overlay + chat can both hide the same NPC.
+        self._hidden_avatar_refs: dict[str, int] = {}
+        self._resync_sub = None
 
         try:
             import carb
@@ -139,8 +141,10 @@ class AiAgentExtension(omni.ext.IExt):
                 pass
 
             def _on_ui_ready(_evt):
-                if self._hidden_avatar_path:
-                    self._set_avatar_visible(self._hidden_avatar_path, True)
+                # Force-visible any anchor with zero refs (stuck after a missed show).
+                for prim_path, count in list(self._hidden_avatar_refs.items()):
+                    if count <= 0:
+                        self._sync_force_avatar_visible(prim_path)
 
             self._subs.append(
                 ed.observe_event(
@@ -224,6 +228,30 @@ class AiAgentExtension(omni.ext.IExt):
             return candidates[:1]
 
     def _set_avatar_visible(self, prim_path: str, visible: bool):
+        root = str(prim_path or "").strip().rstrip("/")
+        if not root:
+            return
+
+        if visible:
+            count = self._hidden_avatar_refs.get(root, 0)
+            if count <= 0:
+                self._apply_avatar_visible(root, True)
+                return
+            count -= 1
+            if count > 0:
+                self._hidden_avatar_refs[root] = count
+                return
+            self._hidden_avatar_refs.pop(root, None)
+            self._apply_avatar_visible(root, True)
+            return
+
+        count = self._hidden_avatar_refs.get(root, 0) + 1
+        self._hidden_avatar_refs[root] = count
+        if count > 1:
+            return
+        self._apply_avatar_visible(root, False)
+
+    def _apply_avatar_visible(self, prim_path: str, visible: bool):
         try:
             from younite.payload_orchestrator_core_extension import (
                 Priority,
@@ -232,42 +260,103 @@ class AiAgentExtension(omni.ext.IExt):
                 show,
             )
 
-            # Saga's mesh isn't only on /World/<Name>: interactions mounts the
-            # character on the payload child(ren) (/World/<Name>/AvatarModel and
-            # often .../World). Toggling just the root Xform restored the
-            # collider/proximity anchor while the body mesh stayed invisible
-            # (green pointer + bubble, no character). Resolve and toggle every
-            # path that exists on the stage.
-            paths = self._resolve_avatar_visibility_paths(prim_path)
-            if not paths:
+            # Always queue every candidate on SHOW (do not filter by stage validity).
+            # After chat or a prior overlay hide, the mesh root (.../AvatarModel/World)
+            # may exist with an explicit invisible flag while the parent was re-shown.
+            candidates = self._avatar_visibility_path_candidates(prim_path)
+            if not candidates:
                 return
 
-            if visible:
-                # Clear the "needs restore" flag only once the root SHOW
-                # actually executes. The orchestrator is async (ops are just
-                # enqueued): if we cleared eagerly and a show later failed
-                # (e.g. prim not yet resolvable during a payload/LOD reload),
-                # the ui.ready safety-net would never retry and the avatar
-                # would stay invisible forever.
-                def _on_root_show_done(_request_id, success, _p=prim_path):
-                    if success and self._hidden_avatar_path == _p:
-                        self._hidden_avatar_path = None
+            paths = list(candidates)
+            if not visible:
+                # Prefer resolved subset for hide when available (skip missing prims).
+                resolved = self._resolve_avatar_visibility_paths(prim_path)
+                if resolved:
+                    paths = resolved
 
+            if visible:
                 for path in paths:
                     load_prim(path, Priority.HIGH, source="ai_agent_chat")
-                for idx, path in enumerate(paths):
-                    show(path, Priority.HIGH, source="ai_agent_chat",
-                         callback=_on_root_show_done if idx == 0 else None)
+                for path in paths:
+                    show(path, Priority.HIGH, source="ai_agent_chat")
+                self._sync_force_avatar_visible(prim_path)
+                self._schedule_avatar_visible_resync(prim_path)
             else:
                 for path in paths:
                     hide(path, Priority.HIGH, source="ai_agent_chat")
-                self._hidden_avatar_path = prim_path
         except Exception as exc:
             print(f"[ai_agent] avatar visibility failed: {exc}")
 
+    @staticmethod
+    def _sync_force_avatar_visible(prim_path: str, payload_mount: str = "AvatarModel") -> None:
+        """Synchronous MakeVisible on every payload candidate (mesh safety net)."""
+        try:
+            import omni.usd
+            from pxr import UsdGeom
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return
+
+            root = str(prim_path or "").strip().rstrip("/")
+            mount = str(payload_mount or "AvatarModel").strip() or "AvatarModel"
+            mount_path = f"{root}/{mount}"
+            candidates = [root, mount_path, f"{mount_path}/World", f"{mount_path}/root"]
+            seen: set[str] = set()
+            for path in candidates:
+                if path in seen:
+                    continue
+                seen.add(path)
+                prim = stage.GetPrimAtPath(path)
+                if not prim or not prim.IsValid():
+                    continue
+                try:
+                    prim.Load()
+                except Exception:
+                    pass
+                img = UsdGeom.Imageable(prim)
+                if img:
+                    img.MakeVisible()
+        except Exception as exc:
+            print(f"[ai_agent] sync MakeVisible failed for {prim_path}: {exc}")
+
+    def _schedule_avatar_visible_resync(self, prim_path: str) -> None:
+        """Payload roots can appear a frame after parent show — resync once."""
+        pending = getattr(self, "_avatar_resync_pending", None)
+        if pending is None:
+            pending = set()
+            self._avatar_resync_pending = pending
+        pending.add(str(prim_path or "").strip().rstrip("/"))
+        if self._resync_sub is not None:
+            return
+
+        try:
+            import carb.eventdispatcher
+            import omni.kit.app as kit_app
+
+            ed = carb.eventdispatcher.get_eventdispatcher()
+
+            def _on_update(_evt):
+                batch = list(getattr(self, "_avatar_resync_pending", set()) or [])
+                self._avatar_resync_pending = set()
+                self._resync_sub = None
+                for anchor in batch:
+                    self._sync_force_avatar_visible(anchor)
+
+            self._resync_sub = ed.observe_event(
+                observer_name="younite.ai_agent_extension/avatar_resync",
+                event_name=kit_app.GLOBAL_EVENT_UPDATE,
+                on_event=_on_update,
+                order=0,
+            )
+        except Exception as exc:
+            print(f"[ai_agent] avatar resync schedule failed: {exc}")
+
     def on_shutdown(self):
-        if self._hidden_avatar_path:
-            self._set_avatar_visible(self._hidden_avatar_path, True)
+        for prim_path in list(getattr(self, "_hidden_avatar_refs", {}).keys()):
+            self._hidden_avatar_refs.pop(prim_path, None)
+            self._apply_avatar_visible(prim_path, True)
+        self._resync_sub = None
         if self._svc:
             try:
                 self._svc.shutdown()
