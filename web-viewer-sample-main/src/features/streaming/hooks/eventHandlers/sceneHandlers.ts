@@ -95,6 +95,29 @@ export function handleSceneEvents(event: any, s: EventStateSetters): void {
         return;
     }
 
+    if (event.event_type === 'midbrainPeopleStatus') {
+        const p = event.payload || {};
+        s.setMidbrainPeopleActive(p.active === true);
+        if (typeof p.lastReply === 'string' && s.setMidbrainPeopleLastReply) {
+            s.setMidbrainPeopleLastReply(p.lastReply);
+        }
+        if (p.error) {
+            console.warn('[People agents] spawn error:', p.error);
+            s.setMidbrainPeopleLastReply?.(String(p.error));
+        }
+        return;
+    }
+
+    if (event.event_type === 'midbrainPeopleChat') {
+        const p = event.payload || {};
+        const speaker = String(p.speaker || 'Agent');
+        const text = String(p.text || '');
+        if (text && s.setMidbrainPeopleLastReply) {
+            s.setMidbrainPeopleLastReply(`${speaker}: ${text}`);
+        }
+        return;
+    }
+
     if (event.event_type === 'maintenanceBotIncidentUpdate') {
         const p = event.payload || {};
         const eta = p.eta != null ? ` ETA=${p.eta}s` : '';

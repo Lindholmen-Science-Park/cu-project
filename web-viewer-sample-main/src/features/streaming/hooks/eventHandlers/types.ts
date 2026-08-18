@@ -51,6 +51,8 @@ export interface EventStateSetters {
     setUiInteractionBoxes: React.Dispatch<React.SetStateAction<UiInteractionBoxesUpdate | null>>;
     setInteractionPointDefs: React.Dispatch<React.SetStateAction<InteractionPointDef[]>>;
     setNpcTestActive: React.Dispatch<React.SetStateAction<boolean>>;
+    setMidbrainPeopleActive: React.Dispatch<React.SetStateAction<boolean>>;
+    setMidbrainPeopleLastReply?: React.Dispatch<React.SetStateAction<string>>;
     setMaintenanceBotsActive: React.Dispatch<React.SetStateAction<boolean>>;
     setCameraDepthStatus: React.Dispatch<React.SetStateAction<CameraDepthStatus>>;
     setCameraDepthPointCount: React.Dispatch<React.SetStateAction<number>>;

@@ -87,6 +87,9 @@ class MessagingCoreExtension(omni.ext.IExt):
             # Maintenance bots
             "maintenanceBotStatus",
             "maintenanceBotIncidentUpdate",
+            # People agents (dev spawn-near-player)
+            "midbrainPeopleStatus",
+            "midbrainPeopleChat",
             # Sound areas
             "soundLocationsSync",
             "soundDataCalcStatus",

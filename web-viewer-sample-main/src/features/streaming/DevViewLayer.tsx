@@ -8,6 +8,7 @@ import UsdEditPanel from '../dev/controls/UsdEditPanel';
 import CopyLocationCoordinatesPanel from '../dev/controls/CopyLocationCoordinatesPanel';
 import OsmRouteOverlayAutoMoveFab from '../dev/osmRouteOverlay/OsmRouteOverlayAutoMoveFab';
 import ExternalWayfindWidget from '../dev/wayfinding/ExternalWayfindWidget';
+import MidbrainCommandOverlay from '../dev/controls/MidbrainCommandOverlay';
 import { useControl, useStream } from './contexts';
 import { useJoystickHandlers } from './hooks/useJoystickHandlers';
 
@@ -34,6 +35,8 @@ const DevViewLayer: React.FC = () => {
             <OsmRouteOverlayAutoMoveFab />
 
             <ExternalWayfindWidget />
+
+            <MidbrainCommandOverlay />
         </>
     );
 };

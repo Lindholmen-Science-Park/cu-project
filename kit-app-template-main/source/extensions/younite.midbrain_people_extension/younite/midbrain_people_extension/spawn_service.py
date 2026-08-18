@@ -1,0 +1,231 @@
+"""Spawn NVIDIA Isaac People USDs on this Y-up / cm stage.
+
+No AnimGraph, BehaviorScript, or physics. Characters are HTTP references
+from Isaac 6.0; clips can be bound later.
+"""
+from __future__ import annotations
+
+import math
+import random
+from typing import Optional, Tuple
+
+
+LOG_TAG = "[people_agents]"
+MAX_AGENTS = 20
+ROOT_PATH = "/World/PeopleAgents"
+CHARACTERS_PATH = "/World/PeopleAgents/Characters"
+CHARACTER_PREFIX = "Character_"
+SPAWN_RADIUS_M = 4.0
+
+# NVIDIA Isaac Sim 6.0 people (downloaded at runtime; NVIDIA license).
+ISAAC_CHARACTER_USDS = [
+    "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.0/Isaac/People/Characters/male_adult_police_04/male_adult_police_04.usd",
+    "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.0/Isaac/People/Characters/female_adult_police_01_new/female_adult_police_01_new.usd",
+    "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.0/Isaac/People/Characters/male_adult_construction_03/male_adult_construction_03.usd",
+    "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.0/Isaac/People/Characters/F_Business_02/F_Business_02.usd",
+    "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.0/Isaac/People/Characters/F_Medical_01/F_Medical_01.usd",
+]
+
+
+def units_resolve_scale(stage) -> float:
+    from pxr import UsdGeom
+
+    meters_per_unit = UsdGeom.GetStageMetersPerUnit(stage)
+    if not meters_per_unit or meters_per_unit <= 0:
+        return 1.0
+    return 1.0 / meters_per_unit
+
+
+def navmesh_handle():
+    try:
+        import omni.anim.navigation.core as nav_mod
+
+        inav = nav_mod.acquire_interface()
+        return inav.get_navmesh() if inav else None
+    except Exception:
+        return None
+
+
+def _as_point(result):
+    if result is None:
+        return None
+    if isinstance(result, tuple):
+        result = result[0]
+    return result
+
+
+def snap_navmesh(mesh, point):
+    if mesh is None:
+        return None
+    try:
+        return _as_point(mesh.query_closest_point(target=point))
+    except TypeError:
+        try:
+            return _as_point(mesh.query_closest_point(point))
+        except Exception:
+            return None
+    except Exception:
+        return None
+
+
+def shortest_navmesh(mesh, start, end):
+    if mesh is None:
+        return None
+    path = None
+    try:
+        path = mesh.query_shortest_path(start_pos=start, end_pos=end, straighten=True)
+    except TypeError:
+        try:
+            path = mesh.query_shortest_path(start, end)
+        except Exception:
+            path = None
+    except Exception:
+        path = None
+    if not path:
+        return None
+    pts = path.get_points() if hasattr(path, "get_points") else path
+    if not pts or len(pts) < 2:
+        return None
+    return [(float(p.x), float(p.y), float(p.z)) for p in pts]
+
+
+def _xyz(point) -> Tuple[float, float, float]:
+    if hasattr(point, "x"):
+        return float(point.x), float(point.y), float(point.z)
+    return float(point[0]), float(point[1]), float(point[2])
+
+
+def offset_xz(origin, distance: float, angle: Optional[float] = None):
+    import carb
+
+    if angle is None:
+        angle = random.uniform(0.0, 2.0 * math.pi)
+    x, y, z = _xyz(origin)
+    return carb.Float3(
+        x + distance * math.cos(angle),
+        y,
+        z + distance * math.sin(angle),
+    )
+
+
+def _uninstance_tree(prim) -> None:
+    from pxr import Usd
+
+    def _walk(node):
+        if not node or not node.IsValid():
+            return
+        if node.IsInstanceable():
+            node.SetInstanceable(False)
+        for child in node.GetChildren():
+            _walk(child)
+
+    _walk(prim)
+    for node in Usd.PrimRange(prim):
+        if node.IsInstanceable():
+            node.SetInstanceable(False)
+
+
+def _ensure_parents(stage) -> None:
+    if not stage.GetPrimAtPath(ROOT_PATH):
+        stage.DefinePrim(ROOT_PATH, "Xform")
+    if not stage.GetPrimAtPath(CHARACTERS_PATH):
+        stage.DefinePrim(CHARACTERS_PATH, "Xform")
+
+
+def _next_character_index() -> int:
+    highest = 0
+    for path in list_agent_paths():
+        name = path.rsplit("/", 1)[-1]
+        if not name.startswith(CHARACTER_PREFIX):
+            continue
+        try:
+            highest = max(highest, int(name[len(CHARACTER_PREFIX):]))
+        except ValueError:
+            continue
+    return highest + 1
+
+
+def _apply_spawn_xform(prim, translate, facing_deg: float, scale: float) -> None:
+    from pxr import Gf, UsdGeom
+
+    x, y, z = _xyz(translate)
+    xf = UsdGeom.Xformable(prim)
+    xf.ClearXformOpOrder()
+    xf.AddTranslateOp().Set(Gf.Vec3d(x, y, z))
+    xf.AddRotateYOp(opSuffix="facing").Set(float(facing_deg))
+    xf.AddRotateXYZOp(opSuffix="upAxis").Set(Gf.Vec3f(-90.0, 0.0, 0.0))
+    if scale != 1.0:
+        xf.AddScaleOp(opSuffix="unitsResolve").Set(Gf.Vec3f(scale, scale, scale))
+
+
+def spawn_visual_agents(count: int, origin: Optional[Tuple[float, float, float]]) -> int:
+    """Reference Isaac people around origin. Returns spawned count."""
+    import carb
+    import omni.usd
+
+    stage = omni.usd.get_context().get_stage()
+    if not stage:
+        raise RuntimeError("no USD stage")
+
+    count = max(1, min(MAX_AGENTS, int(count)))
+    _ensure_parents(stage)
+    scale = units_resolve_scale(stage)
+    radius = SPAWN_RADIUS_M * scale
+    mesh = navmesh_handle()
+
+    origin_pt = None
+    if origin is not None:
+        origin_pt = carb.Float3(float(origin[0]), float(origin[1]), float(origin[2]))
+        snapped = snap_navmesh(mesh, origin_pt)
+        if snapped is not None:
+            origin_pt = snapped
+
+    start_index = _next_character_index()
+    added = 0
+    for i in range(count):
+        usd_path = random.choice(ISAAC_CHARACTER_USDS)
+        name = f"{CHARACTER_PREFIX}{start_index + i}"
+        prim_path = f"{CHARACTERS_PATH}/{name}"
+        prim = stage.DefinePrim(prim_path, "Xform")
+        prim.GetReferences().AddReference(usd_path)
+
+        if origin_pt is not None:
+            angle = (2.0 * math.pi * i) / max(count, 1)
+            pos = offset_xz(origin_pt, radius, angle)
+            pos = snap_navmesh(mesh, pos) or pos
+        else:
+            pos = carb.Float3(0.0, 0.0, 0.0)
+
+        _apply_spawn_xform(prim, pos, facing_deg=0.0, scale=scale)
+        _uninstance_tree(prim)
+        print(f"{LOG_TAG} spawn {prim_path}")
+        added += 1
+    return added
+
+
+def list_agent_paths() -> list:
+    import omni.usd
+
+    stage = omni.usd.get_context().get_stage()
+    if not stage:
+        return []
+    parent = stage.GetPrimAtPath(CHARACTERS_PATH)
+    if not parent or not parent.IsValid():
+        return []
+    paths = []
+    for prim in parent.GetChildren():
+        if prim.IsValid() and prim.GetName().startswith(CHARACTER_PREFIX):
+            paths.append(str(prim.GetPath()))
+    return paths
+
+
+def despawn_all() -> None:
+    import omni.usd
+
+    stage = omni.usd.get_context().get_stage()
+    if not stage:
+        return
+    for path in (ROOT_PATH, "/Midbrain"):
+        prim = stage.GetPrimAtPath(path)
+        if prim and prim.IsValid():
+            stage.RemovePrim(path)

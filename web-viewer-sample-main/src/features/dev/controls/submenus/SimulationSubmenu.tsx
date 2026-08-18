@@ -25,6 +25,49 @@ const SimulationSubmenu: React.FC<Props> = ({ closeMenu }) => {
             <h3 className="controls-menu-title">Simulation</h3>
 
             <div className="controls-menu-buttons">
+                <div className="controls-menu-subsection">
+                    <h4 className="controls-subtitle">People agents</h4>
+                    <label className="controls-menu-field" htmlFor="midbrain-people-count">
+                        <span>Count</span>
+                        <input
+                            id="midbrain-people-count"
+                            type="number"
+                            min={1}
+                            max={20}
+                            step={1}
+                            value={ctrl.midbrainPeopleCount}
+                            onChange={(e) => {
+                                const next = Number(e.target.value);
+                                ctrl.setMidbrainPeopleCount(Number.isFinite(next) ? next : 1);
+                            }}
+                        />
+                    </label>
+                    <button
+                        type="button"
+                        className={`controls-menu-button ${ctrl.midbrainPeopleActive ? 'active' : ''}`}
+                        onClick={() => {
+                            ctrl.handleMidbrainPeopleSpawn();
+                            closeMenu();
+                        }}
+                    >
+                        <div className="controls-button-icon">🧑‍🤝‍🧑</div>
+                        <span>Spawn near me</span>
+                    </button>
+                    {ctrl.midbrainPeopleActive && (
+                        <button
+                            type="button"
+                            className="controls-menu-button"
+                            onClick={() => {
+                                ctrl.handleMidbrainPeopleDespawn();
+                                closeMenu();
+                            }}
+                        >
+                            <div className="controls-button-icon">⏹️</div>
+                            <span>Remove people agents</span>
+                        </button>
+                    )}
+                    <p className="controls-menu-hint">Spawn opens an overlay (Walk / Animate talk / Say Hello). Those commands call the same primitives an LLM planner would.</p>
+                </div>
                 <button className={`controls-menu-button ${peopleVisible ? 'active' : ''}`} onClick={() => { onPeopleToggle(); closeMenu(); }}>
                     <div className="controls-button-icon">{peopleVisible ? '🚶' : '👥'}</div><span>{peopleVisible ? 'Hide People' : 'Show People'}</span>
                 </button>

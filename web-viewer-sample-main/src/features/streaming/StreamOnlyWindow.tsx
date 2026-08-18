@@ -324,6 +324,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setUiInteractionBoxes: ctrl.setUiInteractionBoxes,
         setInteractionPointDefs: nav.setInteractionPointDefs,
         setNpcTestActive: ctrl.setNpcTestActive,
+        setMidbrainPeopleActive: ctrl.setMidbrainPeopleActive,
+        setMidbrainPeopleLastReply: ctrl.setMidbrainPeopleLastReply,
         setMaintenanceBotsActive: ctrl.setMaintenanceBotsActive,
         setCameraDepthStatus: env.setCameraDepthStatus,
         setCameraDepthPointCount: env.setCameraDepthPointCount,
