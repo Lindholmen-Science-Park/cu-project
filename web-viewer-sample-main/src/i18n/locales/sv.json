@@ -590,8 +590,11 @@
     "searchAmenityPlaceholder": "Sök bekvämlighet eller plats",
     "clearFilter": "Rensa filter",
     "categoryToilets": "Toaletter",
+    "categoryEntranceExits": "Entréer och utgångar",
     "categoryQuietAreas": "Tysta områden",
     "expandToilets": "Visa toalettyper",
+    "expandEntranceExits": "Visa entré- och utgångstyper",
+    "filterEmergencyExits": "Nödutgångar",
     "loadingMarkers": "Laddar kartmarkörer…",
     "markersEmpty": "Inga bekvämligheter på kartan ännu — kontrollera att strömmen är ansluten.",
     "markersError": "Kunde inte ladda kartmarkörer. Starta om strömmen och försök igen.",
@@ -604,6 +607,8 @@
     "pinWomenGeneric": "Damtoalett",
     "pinQuietAria": "Tyst område, {{name}}",
     "pinQuietGeneric": "Tyst område",
+    "pinEmergencyExitAria": "Nödutgång, {{name}}",
+    "pinEmergencyExitGeneric": "Nödutgång",
     "playerLocationAria": "Din position på kartan"
   },
   "bookmarks": {

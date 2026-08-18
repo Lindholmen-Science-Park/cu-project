@@ -84,6 +84,21 @@
       "iconConfig": {
         "mediaType": "coinPoi"
       }
+    },
+    "emergencyExit": {
+      "interactionType": "icon",
+      "scene": ["main_scene", "main_scene_light"],
+      "trigger": {
+        "type": "proximity",
+        "radiusMeters": 3,
+        "maxVerticalMeters": 1.5,
+        "activation": "always"
+      },
+      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "approach": { "distanceMeters": 2.0 },
+      "iconConfig": {
+        "mediaType": "coinPoi"
+      }
     }
   }
 }

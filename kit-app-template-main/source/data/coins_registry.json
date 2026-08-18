@@ -52,7 +52,7 @@
             "modelScale": 0.25,
             "spinAxis": "z"
         },
-        "emergency_exit": {
+        "emergencyExit": {
             "asset": "Assets/Coins/other_coins/coin_emergency_exit.usdc",
             "labelIcon": "emergency_exits.svg",
             "modelRotation": [-90, 270, 0],

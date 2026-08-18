@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-05-25T13:05:39Z",
+  "generated_at": "2026-08-18T08:54:33Z",
   "graph": {
     "ring": {
       "order": [
@@ -213,102 +213,6 @@
     ]
   },
   "pois": {
-    "exit_point_01": {
-      "type": "exit",
-      "zone": "main_concourse",
-      "section": "C",
-      "ring_index": 10,
-      "ring_waypoint": "nav_waypoint_CD",
-      "section_waypoint": "nav_waypoint_C"
-    },
-    "exit_point_02": {
-      "type": "exit",
-      "zone": "main_concourse",
-      "section": "D",
-      "ring_index": 10,
-      "ring_waypoint": "nav_waypoint_CD",
-      "section_waypoint": "nav_waypoint_D"
-    },
-    "exit_point_03": {
-      "type": "exit",
-      "zone": "main_concourse",
-      "section": "D",
-      "ring_index": 11,
-      "ring_waypoint": "nav_waypoint_D",
-      "section_waypoint": "nav_waypoint_D"
-    },
-    "exit_point_04": {
-      "type": "exit",
-      "zone": "main_concourse",
-      "section": "J",
-      "ring_index": 15,
-      "ring_waypoint": "nav_waypoint_J",
-      "section_waypoint": "nav_waypoint_J"
-    },
-    "exit_point_05": {
-      "type": "exit",
-      "zone": "main_concourse",
-      "section": "M",
-      "ring_index": 21,
-      "ring_waypoint": "nav_waypoint_M",
-      "section_waypoint": "nav_waypoint_M"
-    },
-    "exit_point_06": {
-      "type": "exit",
-      "zone": "main_concourse",
-      "section": "N",
-      "ring_index": 23,
-      "ring_waypoint": "nav_waypoint_N",
-      "section_waypoint": "nav_waypoint_N"
-    },
-    "exit_point_07": {
-      "type": "exit",
-      "zone": "main_concourse",
-      "section": "N",
-      "ring_index": 24,
-      "ring_waypoint": "nav_waypoint_NO",
-      "section_waypoint": "nav_waypoint_N"
-    },
-    "exit_point_08": {
-      "type": "exit",
-      "zone": "main_concourse",
-      "section": "O",
-      "ring_index": 24,
-      "ring_waypoint": "nav_waypoint_NO",
-      "section_waypoint": "nav_waypoint_O"
-    },
-    "exit_point_09": {
-      "type": "exit",
-      "zone": "main_concourse",
-      "section": "T",
-      "ring_index": 2,
-      "ring_waypoint": "nav_waypoint_T",
-      "section_waypoint": "nav_waypoint_T"
-    },
-    "exit_point_10": {
-      "type": "exit",
-      "zone": "main_concourse",
-      "section": "U",
-      "ring_index": 4,
-      "ring_waypoint": "nav_waypoint_UA",
-      "section_waypoint": "nav_waypoint_U"
-    },
-    "exit_point_11": {
-      "type": "exit",
-      "zone": "main_concourse",
-      "section": "G",
-      "ring_index": 12,
-      "ring_waypoint": "nav_waypoint_DG",
-      "section_waypoint": "nav_waypoint_G"
-    },
-    "exit_point_12": {
-      "type": "exit",
-      "zone": "main_concourse",
-      "section": "K",
-      "ring_index": 17,
-      "ring_waypoint": "nav_waypoint_K",
-      "section_waypoint": "nav_waypoint_K"
-    },
     "kiosk_01": {
       "type": "kiosk",
       "zone": "main_concourse",
@@ -415,75 +319,6 @@
     }
   },
   "by_section": {
-    "B": {},
-    "U": {
-      "exit": [
-        "exit_point_10"
-      ],
-      "ticket_office": [
-        "ticket_office_01"
-      ]
-    },
-    "C": {
-      "exit": [
-        "exit_point_01"
-      ],
-      "kiosk": [
-        "kiosk_04"
-      ]
-    },
-    "R": {
-      "kiosk": [
-        "kiosk_02"
-      ],
-      "elevator": [
-        "elevator_02",
-        "elevator_02_floor2"
-      ]
-    },
-    "O": {
-      "exit": [
-        "exit_point_08"
-      ]
-    },
-    "N": {
-      "exit": [
-        "exit_point_06",
-        "exit_point_07"
-      ],
-      "kiosk": [
-        "kiosk_03"
-      ]
-    },
-    "G": {
-      "exit": [
-        "exit_point_11"
-      ],
-      "kiosk": [
-        "kiosk_05"
-      ]
-    },
-    "D": {
-      "exit": [
-        "exit_point_02",
-        "exit_point_03"
-      ]
-    },
-    "T": {
-      "exit": [
-        "exit_point_09"
-      ]
-    },
-    "J": {
-      "exit": [
-        "exit_point_04"
-      ]
-    },
-    "M": {
-      "exit": [
-        "exit_point_05"
-      ]
-    },
     "A": {
       "kiosk": [
         "kiosk_01",
@@ -496,9 +331,33 @@
         "elevator_01_floor3"
       ]
     },
-    "K": {
-      "exit": [
-        "exit_point_12"
+    "R": {
+      "kiosk": [
+        "kiosk_02"
+      ],
+      "elevator": [
+        "elevator_02",
+        "elevator_02_floor2"
+      ]
+    },
+    "N": {
+      "kiosk": [
+        "kiosk_03"
+      ]
+    },
+    "C": {
+      "kiosk": [
+        "kiosk_04"
+      ]
+    },
+    "G": {
+      "kiosk": [
+        "kiosk_05"
+      ]
+    },
+    "U": {
+      "ticket_office": [
+        "ticket_office_01"
       ]
     }
   },

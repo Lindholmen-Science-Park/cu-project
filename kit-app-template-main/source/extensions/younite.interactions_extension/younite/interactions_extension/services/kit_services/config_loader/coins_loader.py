@@ -2,29 +2,23 @@
 
 Coin **rendering** is driven entirely by the xForm name in
 ``coins_layer.usda`` plus ``coins_registry.json`` — the POI JSON files
-(``exit_data.json``, ``kiosk_data.json``, …) are **optional metadata**
+(``kiosk_data.json``, …) are **optional metadata**
 for the UI info card and never gate whether a coin appears in the world.
-Restroom and quiet-area coins come from CMS ``icons[]`` (see ``cms-toilets.mdc`` / ``cms-quiet-areas.mdc``).
+Restroom, quiet-area, and emergency-exit coins come from CMS (see topic docs).
 
 Naming for coin xForms in ``coins_layer.usda`` (see :func:`_resolve_coin_name`):
 
 1. **Variant** — ``coin_<poi_id_hint>_<coin_type>`` where ``<coin_type>``
    is a key in ``coins_registry.json``. Longest-suffix match handles
-   multi-word types like ``changing_table`` and ``emergency_exit``.
-   Examples: ``coin_exit_point_05`` (→ ``emergency_exit``).
+   multi-word types like ``changing_table``. Examples: ``coin_kiosk_01`` (→ ``kiosk``).
 
 2. **Simple** — ``coin_<category>_<digits>`` where ``<category>`` is a
    key in :data:`_CATEGORY_TO_COIN_TYPE`. Examples: ``coin_kiosk_01``
    (→ ``kiosk``), ``coin_elevator_02`` (→ ``elevator``),
    ``coin_ticket_office_01`` (→ ``ticket_office``).
 
-   **Restroom / quiet-area coins** are CMS-only — synthesized at runtime under
-   ``/World/CmsPlacements/`` (see ``cms-toilets.mdc`` / ``cms-quiet-areas.mdc``), not from
-   ``coins_layer.usda``.
-
-   Exit coins use ``coin_exit_point_*`` (paired with floor anchors
-   ``exit_point_*`` in ``exit_points_layer.usda``); JSON ``xform_id``
-   remains ``exit_point_*``.
+   **Restroom / quiet-area / emergency-exit coins** are CMS-only — synthesized under
+   ``/World/CmsPlacements/``, not from ``coins_layer.usda``.
 
 The ``<poi_id_hint>`` portion (whatever sits before the registry suffix
 in the variant form, or the full ``<category>_<digits>`` in the simple
@@ -60,7 +54,6 @@ from . import session_authoring as sess
 # **Optional** — coins render with empty metadata when no row matches.
 # Kept local so this loader does not import navmesh_route_extension.
 _POI_DATA_FILES: Dict[str, str] = {
-    "exit": "exit_data.json",
     "ticket_office": "ticket_office_data.json",
     "kiosk": "kiosk_data.json",
     "elevator": "elevator_data.json",
@@ -72,8 +65,7 @@ _COIN_NAME_PREFIX = "coin_"
 #
 # Maps the leading category token (everything before the trailing
 # ``_<digits>``) to its ``coins_registry.json`` coin_type. Lets
-# ``coin_kiosk_01`` / ``coin_exit_point_05`` etc. resolve their asset
-# from the xform name alone — no JSON row required.
+# ``coin_kiosk_01`` etc. resolve their asset from the xform name alone — no JSON row required.
 #
 # ``restroom`` and ``quiet_zone`` are intentionally absent: those POI
 # categories support multiple coin variants per location (unisex /
@@ -83,7 +75,6 @@ _CATEGORY_TO_COIN_TYPE: Dict[str, str] = {
     "kiosk": "kiosk",
     "elevator": "elevator",
     "ticket_office": "ticket_office",
-    "exit_point": "emergency_exit",
 }
 
 
@@ -244,8 +235,8 @@ def _resolve_coin_name(
     Two patterns, tried in order:
 
     1. **Variant** — ``coin_<poi_id_hint>_<coin_type>``: longest-suffix
-       match against ``registry`` keys handles multi-word types like
-       ``changing_table`` and ``emergency_exit``. The leading portion is
+       match against ``registry`` keys handles types like
+       ``changing_table``. The leading portion is
        returned as a hint for optional metadata lookup.
 
     2. **Simple** — ``coin_<category>_<digits>``: leading token must
@@ -527,8 +518,7 @@ def expand_coin_group_entry(
     if not pattern:
         return []
 
-    # Comma-separated globs (e.g. ``coin_*,foo_*``) are merged de-duplicated by
-    # prim path. ``coin_*`` includes ``coin_exit_point_*`` exit emergency prims.
+    # Comma-separated globs (e.g. ``coin_*,foo_*``) are merged de-duplicated by prim path.
     raw_patterns = [p.strip() for p in pattern.split(",") if p.strip()]
     seen_paths: set = set()
     matches: List[Tuple[str, str]] = []

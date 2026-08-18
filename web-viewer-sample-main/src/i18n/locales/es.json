@@ -590,8 +590,11 @@
     "searchAmenityPlaceholder": "Buscar servicio o lugar",
     "clearFilter": "Borrar filtro",
     "categoryToilets": "Aseos",
+    "categoryEntranceExits": "Entradas y salidas",
     "categoryQuietAreas": "Zonas tranquilas",
     "expandToilets": "Mostrar tipos de aseos",
+    "expandEntranceExits": "Mostrar tipos de entradas y salidas",
+    "filterEmergencyExits": "Salidas de emergencia",
     "loadingMarkers": "Cargando marcadores…",
     "markersEmpty": "Aún no hay servicios en el mapa — comprueba que la transmisión está conectada.",
     "markersError": "No se pudieron cargar los marcadores. Reinicia la transmisión e inténtalo de nuevo.",
@@ -604,6 +607,8 @@
     "pinWomenGeneric": "Aseo de mujeres",
     "pinQuietAria": "Zona tranquila, {{name}}",
     "pinQuietGeneric": "Zona tranquila",
+    "pinEmergencyExitAria": "Salida de emergencia, {{name}}",
+    "pinEmergencyExitGeneric": "Salida de emergencia",
     "playerLocationAria": "Tu ubicación en el mapa"
   },
   "bookmarks": {

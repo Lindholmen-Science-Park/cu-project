@@ -471,10 +471,15 @@ class ConfigLoader:
 
     def _ensure_cms_dynamic_xforms(self, raw_points: List[Any]) -> None:
         """Author all CMS transform Xforms before any payload attach (session-layer order)."""
+        from younite.cms_extension.emergency_exit_registry import get_cms_nav_xform_specs as get_exit_nav_specs
         from younite.cms_extension.quiet_area_registry import get_cms_nav_xform_specs as get_quiet_nav_specs
         from younite.cms_extension.toilet_registry import get_cms_nav_xform_specs as get_toilet_nav_specs
 
-        for pos_cfg in list(get_toilet_nav_specs()) + list(get_quiet_nav_specs()):
+        for pos_cfg in (
+            list(get_toilet_nav_specs())
+            + list(get_quiet_nav_specs())
+            + list(get_exit_nav_specs())
+        ):
             if isinstance(pos_cfg, dict) and pos_cfg.get("_cmsDynamicPlacement"):
                 self._cms_dynamic_xform_ready(pos_cfg)
         for pt in raw_points:
@@ -489,11 +494,16 @@ class ConfigLoader:
 
     @staticmethod
     def _active_cms_dynamic_paths(raw_points: List[Any]) -> Set[str]:
+        from younite.cms_extension.emergency_exit_registry import get_cms_nav_xform_specs as get_exit_nav_specs
         from younite.cms_extension.quiet_area_registry import get_cms_nav_xform_specs as get_quiet_nav_specs
         from younite.cms_extension.toilet_registry import get_cms_nav_xform_specs as get_toilet_nav_specs
 
         paths: Set[str] = set()
-        for pos_cfg in list(get_toilet_nav_specs()) + list(get_quiet_nav_specs()):
+        for pos_cfg in (
+            list(get_toilet_nav_specs())
+            + list(get_quiet_nav_specs())
+            + list(get_exit_nav_specs())
+        ):
             if not isinstance(pos_cfg, dict) or not pos_cfg.get("_cmsDynamicPlacement"):
                 continue
             prim_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)

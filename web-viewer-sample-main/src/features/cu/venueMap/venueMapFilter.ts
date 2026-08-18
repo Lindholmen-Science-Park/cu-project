@@ -1,4 +1,5 @@
 import type {
+    VenueMapEntranceExitFilterKey,
     VenueMapFindFilterState,
     VenueMapMarker,
     VenueMapToiletFilterKey,
@@ -12,10 +13,22 @@ export const VENUE_MAP_TOILET_FILTER_KEYS: VenueMapToiletFilterKey[] = [
     'baby',
 ];
 
+export const VENUE_MAP_ENTRANCE_EXIT_FILTER_KEYS: VenueMapEntranceExitFilterKey[] = [
+    'emergencyExit',
+];
+
 export const EMPTY_VENUE_MAP_FIND_FILTER: VenueMapFindFilterState = {
     toiletTypes: [],
     toilets: false,
+    entranceExitTypes: [],
+    entranceExits: false,
     quietAreas: false,
+};
+
+/** Initial map filter — toilets only so the schematic is not overcrowded on open. Ephemeral (not user prefs). */
+export const DEFAULT_VENUE_MAP_FIND_FILTER: VenueMapFindFilterState = {
+    ...EMPTY_VENUE_MAP_FIND_FILTER,
+    toilets: true,
 };
 
 export function toiletMatchesFilter(
@@ -44,7 +57,12 @@ export function markerMatchesVenueMapFilter(
     marker: VenueMapMarker,
     filter: VenueMapFindFilterState,
 ): boolean {
-    const anyActive = filter.toilets || filter.quietAreas || filter.toiletTypes.length > 0;
+    const anyActive =
+        filter.toilets ||
+        filter.entranceExits ||
+        filter.quietAreas ||
+        filter.toiletTypes.length > 0 ||
+        filter.entranceExitTypes.length > 0;
     if (!anyActive) return true;
 
     const isRestroom =
@@ -53,6 +71,7 @@ export function markerMatchesVenueMapFilter(
         marker.pinType === 'unisex' ||
         marker.pinType === 'women';
     const isQuiet = marker.poiType === 'quiet_zone' || marker.pinType === 'quiet';
+    const isExit = marker.poiType === 'exit' || marker.pinType === 'emergencyExit';
 
     if (isQuiet && filter.quietAreas) return true;
 
@@ -61,6 +80,13 @@ export function markerMatchesVenueMapFilter(
             return filter.toiletTypes.some((key) => toiletMatchesFilter(marker.metadata, key));
         }
         if (filter.toilets) return true;
+    }
+
+    if (isExit) {
+        if (filter.entranceExitTypes.length > 0) {
+            return filter.entranceExitTypes.includes('emergencyExit');
+        }
+        if (filter.entranceExits) return true;
     }
 
     return false;

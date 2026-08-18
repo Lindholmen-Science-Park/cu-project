@@ -7,7 +7,7 @@ import os
 
 from .wiring import NavmeshWireContext
 
-_MARKER_FILE = "exit_data.json"
+_MARKER_FILE = "kiosk_data.json"
 
 
 def find_data_dir() -> str | None:
@@ -65,6 +65,21 @@ def discover_cms_quiet_zone_pois() -> list[str]:
     return []
 
 
+def discover_cms_emergency_exit_pois() -> list[str]:
+    """Emergency exits come from CMS ``kind: emergencyExit`` rows only (selected event)."""
+    try:
+        from younite.cms_extension.emergency_exit_registry import (
+            cms_emergency_exits_active,
+            get_cms_emergency_exit_prim_paths,
+        )
+
+        if cms_emergency_exits_active():
+            return get_cms_emergency_exit_prim_paths()
+    except Exception as exc:
+        print(f"[navmesh_route] CMS emergency-exit discovery failed: {exc}")
+    return []
+
+
 def load_poi_state(ctx: NavmeshWireContext) -> None:
     """Populate ``ctx.poi_configs`` and ``ctx.waypoint_route_ids``; wire route-flag root."""
     data_dir = find_data_dir()
@@ -85,10 +100,8 @@ def load_poi_state(ctx: NavmeshWireContext) -> None:
 
     poi_configs = {
         "exit": {
-            "prefix": "exit_point_",
             "route_id": "exit_nav",
             "max_results": 10,
-            "data_file": "exit_data.json",
         },
         "restroom": {
             "route_id": "poi_nav",
@@ -152,46 +165,13 @@ def _load_poi_data_file(data_dir: str | None, filename: str) -> dict:
         return {}
 
 
-def discover_pois(prefix: str, data_lookup: dict | None = None) -> list[str]:
-    """Discover USD-backed POI prim paths under ``/World`` (exits today). CMS POIs use dedicated discovery helpers."""
-    refs: list[str] = []
-    try:
-        import omni.usd
-
-        ctx = omni.usd.get_context()
-        stage = ctx.get_stage() if ctx else None
-        if not stage:
-            return refs
-        world_prim = stage.GetPrimAtPath("/World")
-        if not world_prim or not world_prim.IsValid():
-            return refs
-        for child in world_prim.GetChildren():
-            name = child.GetName()
-            if not name.startswith(prefix) or not child.IsValid():
-                continue
-            if data_lookup is not None:
-                entry = data_lookup.get(name)
-                if entry is None:
-                    print(
-                        f"[navmesh_route] WARNING: orphan xForm '/World/{name}' "
-                        f"has no data entry — consider removing from layer"
-                    )
-                    continue
-                if entry.get("in_use") is False or entry.get("enabled") is False:
-                    continue
-            refs.append(child.GetPath().pathString)
-        refs.sort()
-    except Exception as e:
-        print(f"[navmesh_route] _discover_pois error: {e}")
-        refs = []
-
-    return refs
-
-
 def enrich_results(results: list, data_lookup: dict | None) -> list:
     """Attach metadata from data lookup to route result entries."""
     cms_meta_for_prim = None
     try:
+        from younite.cms_extension.emergency_exit_registry import (
+            get_cms_emergency_exit_metadata_for_prim,
+        )
         from younite.cms_extension.quiet_area_registry import (
             get_cms_quiet_area_metadata_for_prim,
         )
@@ -201,6 +181,9 @@ def enrich_results(results: list, data_lookup: dict | None) -> list:
 
         def _cms_meta_for_prim(prim_path: str):
             meta = get_cms_toilet_metadata_for_prim(prim_path)
+            if meta is not None:
+                return meta
+            meta = get_cms_emergency_exit_metadata_for_prim(prim_path)
             if meta is not None:
                 return meta
             return get_cms_quiet_area_metadata_for_prim(prim_path)
