@@ -11,7 +11,8 @@ import { onSharedAudioUnlocked, unlockSharedAudioContext } from '../audio/shared
  * - CU environment-sound toggle + volume slider drive master gain.
  * - Mutes ambient beds while videobook, 360° video, or spatial-sound overlays are open.
  *
- * Zone config is driven by ``worldStateHandlers`` (``environmentalSounds``).
+ * Zone config is driven by ``worldStateHandlers`` (``environmentalSounds`` from Kit).
+ * Loop files are signed CMS https URLs on the selected event (not Nucleus bundle paths).
  * v3 LOS audibility gains arrive via ``environmentalSoundAudibility``.
  */
 export function useEnvironmentalSoundEngine(): void {

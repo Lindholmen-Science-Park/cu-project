@@ -489,6 +489,7 @@ def normalize_manifest_placements(
     content_pack_id: str,
 ) -> List[dict]:
     """Return interaction point dicts from a CMS payload (API JSON or dev file)."""
+    from .cms_environmental_sounds_loader import sync_cms_environmental_sounds_from_rows
     from .quiet_area_loader import build_quiet_area_cms_batch
     from .quiet_area_registry import clear_cms_quiet_areas
     from .toilet_loader import build_toilet_cms_batch
@@ -501,6 +502,7 @@ def normalize_manifest_placements(
 
     clear_cms_toilets()
     clear_cms_quiet_areas()
+    sync_cms_environmental_sounds_from_rows(rows)
     out: List[dict] = []
 
     toilet_template = kinds.get("toilet")
@@ -537,7 +539,7 @@ def normalize_manifest_placements(
         if not isinstance(row, dict):
             continue
         kind = str(row.get("kind") or "").strip()
-        if kind in ("toilet", "quietArea"):
+        if kind in ("toilet", "quietArea", "environmentalSound"):
             continue
         pt = normalize_placement(
             row,

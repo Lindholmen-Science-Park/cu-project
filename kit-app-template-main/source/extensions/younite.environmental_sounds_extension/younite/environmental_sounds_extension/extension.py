@@ -7,9 +7,10 @@ import omni.ext
 class EnvironmentalSoundsExtension(omni.ext.IExt):
     """Publishes anchor catalog (v3) and periodic LOS audibility to the browser.
 
-    Discovers ``environmental_sound_node_<groupId>_<suffix>`` Xforms, loads
-    ``environmental_sounds.json`` by group id, dispatches ``environmentalSoundsStatus``,
-    then raycasts anchor → listener on an interval for ``environmentalSoundAudibility``.
+    Discovers ``environmental_sound_node_<groupId>_<suffix>`` Xforms, loads per-group
+    loop files from CMS ``environmentalSound`` rows on the selected event (LOS tuning from
+    ``environmental_sounds.json``), dispatches ``environmentalSoundsStatus``, then raycasts
+    anchor → listener on an interval for ``environmentalSoundAudibility``.
     """
 
     EVENT_PUBLISH = "environmentalSoundsStatus"
@@ -68,6 +69,7 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
             _observe("ui.ready", self._on_ui_ready)
             _observe("younite.player.teleported", self._on_player_teleported)
             _observe("cameraHeightChange", self._on_camera_height_change, order=1)
+            _observe("cmsEnvironmentalSoundsChanged", self._on_cms_environmental_sounds_changed)
             _observe(self.EVENT_REQUEST, self._on_request)
             _observe(self.EVENT_COVERAGE_VIZ, self._on_coverage_viz_request)
             _observe(kit_app.GLOBAL_EVENT_UPDATE, self._on_update)
@@ -322,6 +324,15 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
         if not self._player_ready:
             return
         self._run_audibility_check()
+
+    def _on_cms_environmental_sounds_changed(self, _event) -> None:
+        """CMS event selection changed — rebuild catalog (CMS-only loop files)."""
+        self._last_audibility = None
+        self._last_audibility_pos = None
+        self._last_publish_signature = None
+        self._publish("cms.event.changed")
+        if self._player_ready:
+            self._run_audibility_check(instant_cutoff=True)
 
     def _on_request(self, _event) -> None:
         if not self._player_ready:

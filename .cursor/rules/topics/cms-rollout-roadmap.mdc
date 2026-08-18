@@ -50,6 +50,8 @@ Living plan for **remaining** CMS work. **Current shipped behavior** (rich media
 
 | Entry | Engine | CMS event `data[]` |
 |-------|--------|---------------------|
+| Environmental LOS beds | USD anchors (`environmental_sounds_layer.usda`) + LOS tuning JSON | `kind: environmentalSound` — group + media + volume — see `environmental-sounds.mdc` |
+| Point sound emitters | — (roadmap) | Future CMS kind with `placement` + media + volume — see `spatial-audio-ambient-emitters.mdc` |
 | Spatial sound, 360°, videobook | `kind_defaults.json` only | Placement + media + inline strings |
 | Toilets (`kind: toilet`) | `kind_defaults.json` template | Nav + optional `icons[]` + metadata — see `cms-toilets.mdc` |
 | Quiet areas (`kind: quietArea`) | `kind_defaults.json` template | Nav + optional `icons[]` + metadata — see `cms-quiet-areas.mdc` |

@@ -36,7 +36,7 @@ function dayOfYearToSeason(day: number): SeasonOption {
 function applyEnvironmentalSoundsCatalogFromKit(raw: unknown, warnContext?: unknown): void {
     const config = parseEnvironmentalSoundsConfig(raw);
     if (!config && warnContext !== undefined) {
-        console.warn('[environmentalSound] catalog disabled or unparsable', warnContext);
+        console.warn('[environmentalSound] catalog disabled — select a CMS event with environmentalSound rows', warnContext);
     }
     getEnvironmentalSoundEngine().setConfig(config);
     if (!config) return;

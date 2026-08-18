@@ -1,32 +1,29 @@
 ---
-description: Spatial audio overlay — Omnitone FOA, CMS spatialSound rows. Pose: spatial-audio-overlay-pose.mdc. Captions: spatial-audio-overlay-captions.mdc. Ambient: spatial-audio-ambient-emitters.mdc.
+description: Spatial audio overlay — Omnitone FOA, CMS spatialSound rows. Pose: spatial-audio-overlay-pose.mdc. Captions: spatial-audio-overlay-captions.mdc. Point emitters (roadmap): spatial-audio-ambient-emitters.mdc.
 alwaysApply: false
 status: stable
 ---
 
 # Spatial Audio
 
-Two related systems. Overlay + LOS beds run in the browser against a single shared `AudioContext`. Ambient emitters are Kit-published only (no web engine):
+Two related systems. Overlay + LOS beds run in the browser against a single shared `AudioContext`. Future CMS point emitters are roadmap-only — **`spatial-audio-ambient-emitters.mdc`**.
 
 1. **Spatial Sound Overlay** — renders "recorded on spot" **ambisonic** (AmbiX FOA, 4-channel) experiences. Triggered from interactions (`spatialSound.open`), fills the screen, plays one ambisonic file at a time, and rotates the sound field with the camera.
-2. **Ambient emitters** — Kit catalog in `sound_emitters.json`; **no web `PannerNode` engine** — **`spatial-audio-ambient-emitters.mdc`**.
-3. **Environmental sound beds** — non-spatial stereo loops per zone (foyer, arena) gated by Kit PhysX LOS from `environmental_sound_node_*` anchors. See **`environmental-sounds.mdc`** (not point emitters, not ambisonic overlay).
+2. **Environmental sound beds** — non-spatial stereo loops per zone (foyer, arena, …) from CMS `environmentalSound` rows; Kit PhysX LOS from `environmental_sound_node_*` USD anchors. See **`environmental-sounds.mdc`** (not point emitters, not ambisonic overlay).
 
 Everything is free and runs locally in Web Audio. Kit does **not** stream audio over WebRTC — keeping overlay + LOS-bed audio browser-side gives us <10 ms latency, full HRTF, and no GPU cost.
 
 ## Invariants
-- Overlay enter/exit pose: `spatial-audio-overlay-pose.mdc`. Captions: `spatial-audio-overlay-captions.mdc`. Ambient catalog (Kit only, no web engine): `spatial-audio-ambient-emitters.mdc`. Former `icon_spatial_sound` fan-out: `spatial-audio-icongroup.mdc` (removed).
+- Overlay enter/exit pose: `spatial-audio-overlay-pose.mdc`. Captions: `spatial-audio-overlay-captions.mdc`. Point emitters (roadmap): `spatial-audio-ambient-emitters.mdc`. Former `icon_spatial_sound` fan-out: `spatial-audio-icongroup.mdc` (removed).
 - **Immersive overlay peer hide** — while spatial sound (or 360°) is open, web sends `cmsIcons.hideOthers` + global `npcMarkers.hide`. Kit hides peer CMS placements, coins, and **all engine.json NPC meshes** via `NpcImmersiveVisibility` in `interactions_extension` — **not** `avatarPrim.hide` (that path is **chat-only** in `ai_agent_extension`). **Future:** when coins + avatars are CMS placements under `/World/CmsPlacements/*`, consolidate to `CmsIconVisibility` only — see `cms-rollout-roadmap.mdc` § Immersive overlay visibility.
 - Kit does **not** stream audio over WebRTC. Overlay + LOS beds share one browser `AudioContext` (`getSharedAudioContext` / `unlockSharedAudioContext` on first gesture).
 - New ambisonic spots: CMS `kind: spatialSound` row + signed `media.mediaUrl` (select event in Quick settings). No USD anchor sublayer, no `engine.json` iconGroup.
-- Ambient emitters stay dormant until `sound_emitters.json` has entries whose `id` matches an Xform leaf name; `playerPose` is gated on a non-empty list.
 
 ## Key files
 - `web-viewer-sample-main/src/features/streaming/audio/sharedAudioContext.ts` — single AudioContext + unlock
 - `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/SpatialSoundOverlay.tsx` — overlay UI + drag/orientation
 - `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/useAmbisonicPlayer.ts` — Omnitone FOA + VTT
 - CMS `spatialSound` rows → session `/World/CmsPlacements/<id>` (`cms-content-pipeline.mdc`)
-- `kit-app-template-main/source/data/sound_emitters.json` — ambient emitter catalog
 - `kit-app-template-main/source/extensions/younite.interactions_extension/.../cms_icon_visibility.py` — `CmsIconVisibility` (CMS/coins) + `NpcImmersiveVisibility` (engine.json NPCs)
 - `kit-app-template-main/source/extensions/younite.interactions_extension/.../extension_handlers/event_handler.py` — `cmsIcons.hideOthers` / `cmsIcons.restore`
 - `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../camera_service.py` — `enter_xform_view` / `exit_xform_view`
@@ -36,10 +33,8 @@ Everything is free and runs locally in Web Audio. Kit does **not** stream audio 
 - inbound: `playerExitXformView` — overlay close; restore saved pose
 - inbound: `cmsIcons.hideOthers` / `cmsIcons.restore` — hide/restore peer CMS placements, coins, NPC meshes (web → `ChatContext` on overlay open/close)
 - inbound: `npcMarkers.hide` / `npcMarkers.show` — global pyramid hide/restore during overlay (no `primPath`)
-- inbound: `soundEmitters.request` — re-publish emitters without reopening the scene
 - outbound: `xformViewCameraReady` — teleport ack; overlay mounts
-- outbound: `soundEmittersStatus` — resolved emitter list
-- outbound: `playerPose` — throttled listener pose when emitters exist
+- outbound: `playerPose` — throttled listener pose (bookmarks, venue map; future point emitters)
 
 ## Do not
 - Route immersive overlay NPC hide through `avatarPrim.hide` / `avatarPrim.show` — chat-only (`ai-agent.mdc`); overlay uses `cmsIcons.*` + `NpcImmersiveVisibility`.
@@ -168,7 +163,7 @@ To derive `placement` numbers from the stadium: place a temporary Xform in Compo
 
 Optional WebVTT (`media.captionUrl`): **`spatial-audio-overlay-captions.mdc`**. Former `icon_spatial_sound` fan-out is **removed** — **`spatial-audio-icongroup.mdc`**. CMS rows → interaction points: **`cms-content-pipeline.mdc`**.
 
-Playback URLs are signed http(s) from the CMS API (`soundUrl` / `captionsUrl`). Zone beds and `sound_emitters.json` still use `@nucleus-sounds` — separate from CMS rich media. Session icons attach via `session_icon_authoring.py` on `/World/CmsPlacements/<id>`.
+Playback URLs are signed http(s) from the CMS API (`soundUrl` / `captionsUrl`). Environmental LOS beds use CMS `environmentalSound` rows — separate from rich-media interaction points. Session icons attach via `session_icon_authoring.py` on `/World/CmsPlacements/<id>`.
 
 ### Performance
 
@@ -176,10 +171,6 @@ Omnitone FOA decoding uses two small HRIR buffers (baked into the library, ~50 K
 
 ---
 
-
-## Ambient emitter pool
-
-Dormant Kit catalog from `sound_emitters.json` — **`spatial-audio-ambient-emitters.mdc`**. There is **no** web `PannerNode` engine (`ambientSoundEngine.ts` was removed). Overlay ducking still uses the shared AudioContext above.
 
 ## Extending
 
@@ -207,10 +198,6 @@ Flip the `dx` sign in `SpatialSoundOverlay.applyLookDragDelta` (and the matching
 | `web-viewer-sample-main/src/types/omnitone.d.ts` | Ambient type declarations for the untyped `omnitone` package |
 | `kit-app-template-main/source/data/backup_data/horse_show_data.json` | CMS authoring template (spatial / 360 / videobook rows; not loaded by Kit) |
 | `kit-app-template-main/source/extensions/younite.interactions_extension/.../cms_api/` | Event fetch, signed URLs, runtime in-memory manifest |
-| `kit-app-template-main/source/data/sound_emitters.json` | Authoring source of truth — defines which emitters exist and how they sound |
-| `kit-app-template-main/source/extensions/younite.sound_emitter_extension/**` | Loads JSON, resolves world position from matching Xforms, dispatches `soundEmittersStatus` |
-| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../world_state_sync_service.py` | Folds `soundEmitters` into the `worldStateSync` snapshot |
-| `kit-app-template-main/source/extensions/younite.usd_viewer_player_core_extension/.../player_location_service.py` | Throttled `playerPose` dispatch, gated on emitter count |
 | `kit-app-template-main/source/extensions/younite.interactions_extension/.../cms_icon_visibility.py` | `CmsIconVisibility` (peer CMS + coins) + `NpcImmersiveVisibility` (all engine.json NPC meshes on `cmsIcons.hideOthers` / `restore`). |
 | `kit-app-template-main/source/extensions/younite.interactions_extension/.../extension_handlers/event_handler.py` | Wires `cmsIcons.*` inbound events to the visibility services above. |
 | `web-viewer-sample-main/src/features/streaming/contexts/ChatContext.tsx` | Overlay open/close side-effects: `cmsIcons.hideOthers` / `restore` + global `npcMarkers.hide` / `show`. |
@@ -219,13 +206,14 @@ Flip the `dx` sign in `SpatialSoundOverlay.applyLookDragDelta` (and the matching
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/usd_xform_helpers.py` | `read_authored_world_transform()` — returns `(translate_world, yaw_deg)` from the strongest **non-session** opinions in the property stack, so the session icon-spin loop's rotation overrides don't corrupt the teleport target yaw. |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/feature_commands_service/service.py` | `_on_player_enter_xform_view` / `_on_player_exit_xform_view` — IncomingMessageBridge → CameraService wiring. |
 | `web-viewer-sample-main/src/features/streaming/overlays/xformViewCameraChannel.ts` | Pub/sub channel for the Kit→web `xformViewCameraReady` ack; subscribed by both contexts and by `SpatialSoundOverlay.handleStartExperience` to gate the overlay mount on the teleport landing. |
-| `kit-app-template-main/source/extensions/younite.messaging_core_extension/.../extension.py` | Registers `soundEmittersStatus` + `playerPose` + `xformViewCameraReady` outbound |
-| `kit-app-template-main/source/apps/younite.usd_viewer_streaming_base.kit` | Loads both `younite.interactions_extension` (spatial sound overlay trigger) and `younite.sound_emitter_extension` (ambient emitters) — both ship in production |
+| `kit-app-template-main/source/extensions/younite.messaging_core_extension/.../extension.py` | Registers `playerPose` + `xformViewCameraReady` outbound |
+| `kit-app-template-main/source/apps/younite.usd_viewer_streaming_base.kit` | Loads `younite.interactions_extension` (spatial sound overlay trigger) + `younite.environmental_sounds_extension` (LOS beds) |
 
-Overlay is live in production; ambient emitters are Kit-side only:
+Overlay and environmental beds are live in production:
 
 - **Spatial Sound Overlay** — CMS event rows merge into `interactionPoints`; session `/World/CmsPlacements/<id>` Xforms get headphones + Collider; `spatialSound.open` on click. Requires a selected CMS event with `spatialSound` rows.
-- **Ambient emitters** — `sound_emitter_extension` is active but dormant: `sound_emitters.json` starts empty, so no `playerPose` dispatch fires. Adding the first JSON entry plus its matching Xform publishes `soundEmittersStatus` on the next scene load. There is **no** web `PannerNode` consumer (`ambientSoundEngine.ts` was removed).
+- **Environmental beds** — CMS `environmentalSound` rows + USD anchors; see `environmental-sounds.mdc`.
+- **Point emitters** — not shipped; roadmap in `spatial-audio-ambient-emitters.mdc`.
 
 ---
 
@@ -237,5 +225,5 @@ Overlay is live in production; ambient emitters are Kit-side only:
 - **Interactions framework** (merge loader, coins-only iconGroup, projectable overlays) → `interactions.mdc`, `interactions-icongroup.mdc`
 - **Localization** (fixed overlay chrome keys) → `localization.mdc`
 - **World state sync** (why `hasOnboarded` is **not** synced through Kit) → `world-state-sync.mdc`
-- **Ambient emitter pool** (JSON + Xform + `playerPose`) → `spatial-audio-ambient-emitters.mdc`
+- **Point emitters (roadmap)** → `spatial-audio-ambient-emitters.mdc`
 - Overlay pose / captions / removed iconGroup: `spatial-audio-overlay-pose.mdc`, `spatial-audio-overlay-captions.mdc`, `spatial-audio-icongroup.mdc`

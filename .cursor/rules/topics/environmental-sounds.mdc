@@ -1,5 +1,5 @@
 ---
-description: LOS environmental sound beds — foyer/arena loops, bleed/silence, environmental_sound_node_* raycasts. Not 3D emitters (spatial-audio) or NavMesh sound costs (sound-areas).
+description: LOS environmental sound beds — CMS event loops, USD anchors, environmental_sound_node_* raycasts. Not 3D emitters (spatial-audio) or NavMesh sound costs (sound-areas).
 status: stable
 ---
 
@@ -8,45 +8,56 @@ status: stable
 Non-spatial stereo loop beds (foyer, arena, …) whose **volume** is driven by Kit **line-of-sight** from authored USD anchors to the player. Distinct from:
 
 - **Spatial Sound Overlay** — CMS event rows; ambisonic at session `/World/CmsPlacements/<id>`. See `spatial-audio.mdc`.
-- **Sound emitters** — Kit catalog `sound_emitters.json` (no web PannerNode). See `spatial-audio-ambient-emitters.mdc`.
+- **Point sound emitters (roadmap)** — future CMS stereo sources at placement; see `spatial-audio-ambient-emitters.mdc`.
 - **Sound NavMesh areas** — pathfinding cost modifiers (`sound_location_*`). See `sound-areas.mdc`.
 
-Naming aligns with CU **environmental** sound settings and wav paths under `nucleus/sounds/environmental/`.
-
 ## Invariants
-- Stereo **beds**, LOS volume from `environmental_sound_node_*` raycasts. Kit does **not** stream audio — web decodes `@nucleus-sounds`.
+- Stereo **beds**, LOS volume from `environmental_sound_node_*` raycasts. Kit does **not** stream audio — web decodes **signed CMS https** loop URLs from the selected event.
+- **CMS-only playback:** `kind: environmentalSound` rows on the selected event supply per-group `mediaUrl` + `volume`. No event, no rows, or `CMS_API_BASE_URL` unset → **silent** (catalog disabled).
+- **Anchors stay in Kit USD** (`environmental_sounds_layer.usda`). CMS rows have **no placement** — `group` must match anchor group id (`foyer`, `arena`, `entre`, `outside-scandinavium`, …).
+- **`environmental_sounds.json`** holds **LOS tuning only** (`los`, `listenerHeightCm`) — not loop files.
 - Distinct from Omnitone emitters (`spatial-audio.mdc`) and NavMesh cost zones (`sound-areas.mdc`).
 - Catalog via `environmentalSoundAudibility`; world-state key `environmentalSounds`.
 
 ## Key files
-- `younite.environmental_sounds_extension/`, `environmental_sounds_layer.usda`, `environmental_sounds.json`
+- `younite.environmental_sounds_extension/` — `anchor_catalog.py`, `extension.py`, `zone_audibility.py`
+- `environmental_sounds_layer.usda`, `environmental_sounds.json` (LOS tuning)
+- `config_loader/cms_environmental_sounds_registry.py`, `cms_environmental_sounds_loader.py`
+- `config_loader/cms_api/adapter.py` — `environmentalSound` rows
 - `environmentalSoundEngine.ts`
 
+## Events
+- Kit → web: `environmentalSoundsStatus`, `environmentalSoundAudibility`
+- web → Kit: `environmentalSounds.request`
+- internal Kit: `cmsEnvironmentalSoundsChanged` — manifest sync → rebuild catalog
+
 ## Do not
+- Fall back to Nucleus paths or repo `sounds` block for environmental beds.
 - Drive bed gain with Omnitone FOA, or put anchors in `usd_edits.usda`.
 - Use payload orchestrator to hide sound nodes for mute — this is a gain engine.
+- Treat `environmentalSound` as an interaction point — `cms_normalize` syncs to registry only.
 
 ## Appendix — skip unless debugging this subsystem
 
 ## Architecture
 
 ```
-environmental_sounds_layer.usda     environmental_sounds.json
-  environmental_sound_node_<g>_<s>      sounds.foyer / sounds.arena
-           │                              │
-           └──────────┬───────────────────┘
+environmental_sounds_layer.usda          CMS event environmentalSound rows
+  environmental_sound_node_<g>_<s>         group + signed mediaUrl + volume
+           │                                      │
+           └──────────┬───────────────────────────┘
                       ▼
          younite.environmental_sounds_extension (Kit, streaming base)
-           • discover anchors, publish catalog (v3)
+           • discover anchors + CMS registry → v3 catalog
            • periodic LOS + distance gain → environmentalSoundAudibility
                       │
                       ▼
          web environmentalSoundEngine.ts
-           • stereo loop per group
+           • fetch + decode signed https loops per group
            • attack / follow / release gain smoothing
 ```
 
-Kit does **not** stream audio. Browser decodes wavs from `@nucleus-sounds/**` (same bundle as other ambient audio).
+Kit does **not** stream audio. Browser **fetches** signed CMS wav URLs (same pattern as spatial sound media).
 
 ---
 
@@ -55,14 +66,26 @@ Kit does **not** stream audio. Browser decodes wavs from `@nucleus-sounds/**` (s
 | File | Role |
 |------|------|
 | `kit-app-template-main/source/data/scenes/sublayers/environmental_sounds_layer.usda` | Empty `Xform` anchors under `/World` — **author in Composer** |
-| `kit-app-template-main/source/data/environmental_sounds.json` | Group → wav path, volume, LOS tuning (`los` block) |
+| `kit-app-template-main/source/data/environmental_sounds.json` | LOS tuning (`los`, `listenerHeightCm`) only |
+| CMS event `data[]` `kind: environmentalSound` | Per-group loop URL + volume (see `cms-content-pipeline.mdc`) |
 | `main_scene.usda` | Sublayer reference: `@./sublayers/environmental_sounds_layer.usda@` |
+
+### CMS row shape (`environmentalSound`)
+
+| Field | Meaning |
+|-------|---------|
+| `group` | Anchor group id — must match `environmental_sound_node_<groupId>_*` prefix |
+| `media.mediaUrl` | S3 key → signed https at runtime |
+| `volume` | Per-group base gain (multiplied by LOS audibility) |
+| `enabled` | `false` = omit group |
+
+No `placement`. Example groups: `foyer`, `arena`, `entre`, `outside-scandinavium`. Authoring template: `backup_data/horse_show_data.json`.
 
 ### Anchor naming
 
 Prim pattern: `environmental_sound_node_<groupId>_<suffix>`
 
-- `groupId` must match a key under `sounds` in JSON (`foyer`, `arena`, …). Hyphens in JSON become underscores in the prim segment (`outside-scandinavium` → `outside_scandinavium`).
+- `groupId` must match a CMS `environmentalSound` **`group`** (and anchor prefix). Hyphens become underscores in prim names (`outside-scandinavium` → `outside_scandinavium`).
 - `suffix` is a label only (e.g. `R`, `U_lower`, `06`) — appears in Kit logs as `via anchor 'R_lower'`.
 
 **Y position:** author at **ear height** for the default camera step (nav floor + **~125 cm** at 1m70). Runtime listener height **follows live `cameraHeight`** (world state / camera prim), not a fixed JSON value — see `cu-camera-height.mdc` and `zone_audibility.resolve_listener_height_cm`.
@@ -87,7 +110,7 @@ Anchors are invisible (no mesh). Use `nav_waypoints_layer.usda` as a visual refe
 
 | Module | Role |
 |--------|------|
-| `anchor_catalog.py` | Discover anchors, load JSON, build v3 catalog |
+| `anchor_catalog.py` | Discover anchors + CMS registry → v3 catalog |
 | `zone_audibility.py` | Floor filter → rank by XZ distance → LOS → linear distance falloff; **`resolve_listener_height_cm`** follows CU `cameraHeight` |
 | `physx_query.py` | PhysX `raycast_closest`, bidirectional segment + optional lateral rays |
 | `extension.py` | Publish catalog; audibility every `checkIntervalSec` + on 200 cm move + on **`cameraHeightChange`**; **`showEnvironmentalSoundCoverageRequest`** → coverage overlay |
@@ -169,7 +192,7 @@ Gain is Kit target; browser may ramp (see web below).
 
 ## Config (`environmental_sounds.json`)
 
-Current Scandinavium defaults (tune in `los` block):
+**LOS tuning only** — loop files are not authored here.
 
 | Key | Typical | Meaning |
 |-----|---------|---------|
@@ -222,15 +245,16 @@ Master gain follows CU env sound toggle × duck when Spatial Sound Overlay is op
 
 ## Maintenance
 
-- **Hand-authored anchors:** edit `environmental_sounds_layer.usda` in Composer only. There is **no** required regen script.
-- **New group:** add `sounds.<id>` in JSON + prims `environmental_sound_node_<id>_*` in sublayer.
-- **New wav:** place under `kit-app-template-main/source/data/nucleus/sounds/`, reference relative path in JSON (typically under `environmental/…`).
+- **Hand-authored anchors:** edit `environmental_sounds_layer.usda` in Composer only.
+- **New group:** add CMS `environmentalSound` row with matching `group` + author `environmental_sound_node_<groupId>_*` prims in sublayer.
+- **New loop:** upload to CMS; reference in event `environmentalSound` row (not Nucleus).
 - **Hot-reload:** Python + Vite reload on save; reopen stage if USD sublayer changed on disk while Kit was running.
 
 ---
 
 ## Related
 
+- `cms-content-pipeline.mdc` — `environmentalSound` adapter + manifest sync
 - `spatial-audio.mdc` — ambisonic overlay + point emitters (different systems)
 - `sound-areas.mdc` — NavMesh sound **areas** (pathfinding, not beds)
 - `sublayers.mdc` — `environmental_sounds_layer.usda` in sublayer table

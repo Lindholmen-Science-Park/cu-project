@@ -1,9 +1,9 @@
 /**
  * Environmental sound engine — non-spatial loop beds; v3 Kit LOS audibility drives per-zone gain.
+ * Loop files are signed CMS https URLs from the selected event (not Nucleus bundle paths).
  */
 
 import { getSharedAudioContext, onSharedAudioUnlocked } from './sharedAudioContext';
-import { resolveNucleusSoundUrl } from './nucleusSoundResolve';
 import {
     type EnvironmentalSoundDef,
     type EnvironmentalSoundsConfig,
@@ -11,6 +11,17 @@ import {
     isLosZonesConfig,
     zoneVoiceDefs,
 } from './environmentalSoundGain';
+
+/** CMS signed URLs only — environmental beds do not use Nucleus bundle paths. */
+function resolveEnvironmentalSoundUrl(file: string): string {
+    const trimmed = file.trim();
+    if (!trimmed) return '';
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    console.warn(
+        `[environmentalSoundEngine] expected CMS signed URL for zone file, got: ${trimmed}`,
+    );
+    return '';
+}
 
 /** Fast rise when entering / Kit gain increases. */
 const GAIN_ATTACK_S = 0.15;
@@ -189,13 +200,7 @@ class EnvironmentalSoundEngine {
 
     private _prefetchZoneBuffers(config: EnvironmentalSoundsConfig): void {
         for (const zone of zoneVoiceDefs(config)) {
-            const url = resolveNucleusSoundUrl(zone.file);
-            if (!url || url === zone.file) {
-                console.warn(
-                    `[environmentalSoundEngine] zone ${zone.id}: sound not in Vite bundle — ` +
-                        `expected nucleus/sounds/${zone.file} (restart dev server after adding assets)`,
-                );
-            }
+            const url = resolveEnvironmentalSoundUrl(zone.file);
             if (url) void this._decode(url);
         }
     }
@@ -223,7 +228,7 @@ class EnvironmentalSoundEngine {
     private async _startVoice(voice: ZoneVoice): Promise<void> {
         if (voice.source || voice.loading || voice.failed) return;
         voice.loading = true;
-        const url = resolveNucleusSoundUrl(voice.zone.file);
+        const url = resolveEnvironmentalSoundUrl(voice.zone.file);
         if (!url) {
             console.warn(`[environmentalSoundEngine] zone ${voice.id} has empty file; skipping`);
             voice.failed = true;

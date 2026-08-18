@@ -100,6 +100,24 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
             out_rows.append(quiet_row)
             continue
 
+        if kind == "environmentalSound":
+            adapted_media: Dict[str, Any] = {}
+            media_url = str(media.get("mediaUrl") or "").strip()
+            if media_url:
+                adapted_media["soundUrl"] = media_url
+            env_row: Dict[str, Any] = {
+                "id": row_id,
+                "kind": kind,
+                "enabled": bool(row.get("enabled", True)),
+                "group": str(row.get("group") or "").strip(),
+            }
+            if row.get("volume") is not None:
+                env_row["volume"] = row.get("volume")
+            if adapted_media:
+                env_row["media"] = adapted_media
+            out_rows.append(env_row)
+            continue
+
         adapted_media: Dict[str, Any] = {}
         media_url = str(media.get("mediaUrl") or "").strip()
         caption_url = media.get("captionUrl")
