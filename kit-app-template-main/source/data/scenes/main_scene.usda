@@ -156,7 +156,8 @@
         @./sublayers/coins_layer.usda@,
         @./sublayers/city_tile_edits_layer.usda@,
         @./sublayers/cesium_layer.usda@,
-        @./sublayers/user_edits_layer.usda@
+        @./sublayers/user_edits_layer.usda@,
+        @./sublayers/event_gothenburg_horseshow.usda@
     ]
     timeCodesPerSecond = 60
     upAxis = "Y"

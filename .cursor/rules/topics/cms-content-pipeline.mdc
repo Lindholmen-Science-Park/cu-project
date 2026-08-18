@@ -1,12 +1,12 @@
 ---
-description: CMS pipeline — rich media from selected CMS event, runtime_manifest, NavMesh holes + bake-after-place. POI nav coins (toilet, quiet, emergency exit) CMS-synthesized; engine coins (kiosk, elevator, ticket office) stay in coins_layer.
+description: CMS pipeline — rich media from selected CMS event, runtime_manifest, NavMesh holes + bake-after-place, event scene layers (3D Nucleus assets). POI nav coins (toilet, quiet, emergency exit) CMS-synthesized; engine coins (kiosk, elevator, ticket office) stay in coins_layer.
 status: stable
 alwaysApply: false
 ---
 
 # CMS content pipeline
 
-**Shipped:** merge loader, `kind_defaults.json`, `cms_normalize.py`, CRS placement, USD Edit marker clipboard; **HTTP CMS event catalog + Quick settings dropdown + runtime in-memory manifest**; **NavMesh exclude volumes under widgets + bake after place**; **CMS environmental LOS beds** (`environmentalSound` → registry + `environmental_sounds_extension`). Rich media loads **only** from the selected CMS event (`GET /events/{id}`). No repo manifest files, no USD anchor sublayers, no Media content admin panel. **Open:** coin `enabled` policy, signed-URL hardening — see `cms-rollout-roadmap.mdc`.
+**Shipped:** merge loader, `kind_defaults.json`, `cms_normalize.py`, CRS placement, USD Edit marker clipboard; **HTTP CMS event catalog + Quick settings dropdown + runtime in-memory manifest**; **NavMesh exclude volumes under widgets + bake after place**; **CMS environmental LOS beds** (`environmentalSound` → registry + `environmental_sounds_extension`); **event scene layers** (large 3D Nucleus assets toggled by CMS event — e.g. Gothenburg Horse Show arena props). Rich media loads **only** from the selected CMS event (`GET /events/{id}`). No repo manifest files, no USD anchor sublayers, no Media content admin panel. **Open:** coin `enabled` policy, signed-URL hardening — see `cms-rollout-roadmap.mdc`.
 
 CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **environmental LOS beds** (`environmentalSound`) from the **CMS API** (`GET /events/{id}` → `data[]`, adapted in Kit). Coins, NPCs, map markers, test scenes stay on **engine** (`engine.json`, POI JSON, `coins_loader`).
 
@@ -31,11 +31,14 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - Hole XZ half-extent is at least **75 cm** (agent radius 35 cm; pick cube is ~40 cm and would still trap the capsule).
 - Web restores the saved/default event **during scene load** (`useCmsEventSelectionRestore`) so the first bake includes holes. Event change: `beginViewTransition` copy `streaming.changingEvent`; overlay stays until `viewTransitionReady` after `orchestrator.request_rebake()`.
 - **Today only:** those three rich-media kinds **always** cut. A future CMS per-row boolean will let authors opt any 3D asset (widgets, avatars, later kinds) in or out of NavMesh exclusion — **not shipped**; see `cms-rollout-roadmap.mdc`.
+- **Event scene layers:** large pre-authored 3D assets (Nucleus payloads) mapped in `event_scene_layers.json` — show/load when the matching CMS event is selected, hide/unload otherwise. Separate from rich-media `CmsPlacements` and environmental beds. Optional `payloadAsset` mounts at runtime only when the Nucleus file exists (stage open must not fail if not pulled). Root xform carries `NavMeshExcludeAPI` — see `nucleus-integration.mdc`.
 
 ## Key files
 - `kit-app-template-main/source/data/interactions/engine.json` — templates / system entries
 - `kit-app-template-main/source/data/interactions/kind_defaults.json` — per-kind icons, mediaType, defaults
 - `kit-app-template-main/source/data/backup_data/horse_show_data.json` — CMS authoring template (not loaded by Kit)
+- `kit-app-template-main/source/data/event_scene_layers.json` — CMS event → scene prim + optional Nucleus payload
+- `.../younite.cms_extension/event_scene_layers.py` — runtime payload mount + payload orchestrator show/hide
 - `.../younite.cms_extension/` — `cms_api/` (`runtime_manifest.py`, `media_resolver.py`, `adapter.py`, `service.py`), environmental/toilet/quiet registries
 - `.../younite.interactions_extension/.../config_loader/cms_normalize.py` + `merge.py` + `loader.py` — rich-media → `interactionPoints`
 - `.../cms_media_nav_exclusion.py` + `navmesh_exclude_volume.py` — widget holes on the nav layer (interactions)
@@ -45,7 +48,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - `.../useCmsEventSelectionRestore.ts` — restore selection during scene load (not after)
 
 ## Events
-- inbound: `cmsEventSelect` — `{ cmsEventId }` (or `null`) → **`younite.cms_extension`** `GET /events/{id}` → runtime manifest + ConfigLoader reload + holes + rebake
+- inbound: `cmsEventSelect` — `{ cmsEventId }` (or `null`) → **`younite.cms_extension`** `GET /events/{id}` → runtime manifest + ConfigLoader reload + holes + rebake + **event scene layer sync**
 - outbound: `worldStateSync` (`cmsEvents`, `selectedCmsEventId`) — catalog + selection
 - outbound: `interactionPointsSync` — merged catalog after ConfigLoader parse
 - outbound: `viewTransitionReady` — after CMS place + bake (or fail/timeout); dismisses “Changing event” overlay
@@ -64,8 +67,22 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - `MakeVisible()` / `prim.Load()` for exclusion prims — payload orchestrator `show()`.
 - Bake the initial dual mesh while `CMS_API_BASE_URL` is set and widgets are not yet placed.
 - Invent or honor a CMS “affects NavMesh” boolean, or auto-cut CMS avatars / other 3D assets — that flag is future (`cms-rollout-roadmap.mdc`).
+- Put a **required** Nucleus payload arc in a committed event sublayer — use empty Xform shell + `event_scene_layers.json` `payloadAsset` so colleagues without `pullnucleus.bat` can open the stage.
 
 ## Appendix — skip unless debugging this subsystem
+
+## Event scene layers (3D Nucleus assets)
+
+Distinct from rich-media widgets (`/World/CmsPlacements/*`) and environmental beds. Used when an event needs a large pre-authored USD set (e.g. horse-show arena props).
+
+| Piece | Role |
+|-------|------|
+| `event_scene_layers.json` | Maps layer key → `primPaths`, optional `payloadAsset` + `payloadPrimPath`, `matchEventIds` / `matchNameContains` |
+| `scenes/sublayers/event_*.usda` | Git-tracked Xform shell (placement + `NavMeshExcludeAPI`); **no payload arc** in the sublayer |
+| `nucleus/<event>/` | Pulled asset tree (gitignored) — see `nucleus-integration.mdc` |
+| `event_scene_layers.py` | On sync: mount payload if file exists → `load_prim` / `show` or `hide` / `unload_prim` via payload orchestrator |
+
+**Gothenburg Horse Show:** `/World/HorseShowEvent` ← `event_gothenburg_horseshow.usda`; payload `nucleus/horseshow_event/HorseShowEvent_Main01.usd` prim `/HorseShow_Main`. Missing Nucleus copy logs once and skips — app still starts.
 
 ## NavMesh holes + bake order
 
@@ -389,12 +406,15 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 - [ ] Clearing event selection (`None`) unloads CMS rich media **and** silences environmental beds
 - [ ] Walking into a spatial / 360 / videobook widget does not trap the player (hole in baked mesh)
 - [ ] Changing event shows “Changing event…” until bake finishes; toilets / quiet are unchanged
+- [ ] Gothenburg Horse Show selected → `/World/HorseShowEvent` visible when `nucleus/horseshow_event/` is pulled; hidden when event cleared
+- [ ] Stage opens without Horse Show Nucleus content (no crash; one `[cms:event_scene] optional asset not pulled` log)
 
 ---
 
 ## Related
 
 - `cms-rollout-roadmap.mdc` — phases 3–6, migration, open decisions
+- `nucleus-integration.mdc` — `horseshow_event/` pull + optional runtime payload mount
 - `interactions.mdc`, `poi-coins.mdc`, `poi-data-pipeline.mdc`, `usd-editing.mdc`
 - `cesium-geolocation.mdc`, `video-playback.mdc`, `360-video.mdc`, `spatial-audio.mdc`
 - `localization.mdc`, `world-state-sync.mdc`

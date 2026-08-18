@@ -75,6 +75,7 @@ class CmsContentApiService:
             cms_events=cms_events_for_world_state(self._catalog),
             selected_cms_event_id=event_id,
         )
+        self._sync_event_scene_layers(event_id)
 
         with self._lock:
             self._select_gen += 1
@@ -123,6 +124,8 @@ class CmsContentApiService:
                 cms_events=cms_events_for_world_state(catalog),
                 selected_cms_event_id=self._selected_event_id,
             )
+            if self._selected_event_id:
+                self._sync_event_scene_layers(self._selected_event_id)
             labels = [
                 pick_display_name(row.get("name"), fallback=str(row.get("id") or ""))
                 for row in catalog
@@ -222,3 +225,11 @@ class CmsContentApiService:
             )
         except Exception as exc:
             print(f"[cms] world state publish failed: {exc}")
+
+    def _sync_event_scene_layers(self, selected_event_id: Optional[str], *, force: bool = False) -> None:
+        try:
+            from ..event_scene_layers import sync_event_scene_layers
+
+            sync_event_scene_layers(selected_event_id, self._catalog, force=force)
+        except Exception as exc:
+            print(f"[cms] event scene layer sync failed: {exc}")

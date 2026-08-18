@@ -82,8 +82,42 @@ class CmsExtension(omni.ext.IExt):
                 )
 
             _observe("cmsEventSelect", self._on_cms_event_select)
+            self._subscribe_stage_events()
         except Exception as exc:
             print(f"[cms] subscribe failed: {exc}")
+
+    def _subscribe_stage_events(self) -> None:
+        try:
+            import carb.eventdispatcher
+
+            ed = carb.eventdispatcher.get_eventdispatcher()
+
+            def _on_stage_event(e):
+                try:
+                    from omni.usd import StageEventType
+
+                    if int(getattr(e, "type", 0)) != int(StageEventType.OPENED):
+                        return
+                    from .event_scene_layers import reset_event_scene_layer_cache
+
+                    reset_event_scene_layer_cache()
+                    svc = self._cms_api_service
+                    if svc is None:
+                        return
+                    svc._sync_event_scene_layers(svc._selected_event_id, force=True)
+                except Exception as exc:
+                    print(f"[cms] stage opened scene-layer sync failed: {exc}")
+
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.cms_extension/stage_event",
+                    event_name="omni.usd@stage_event",
+                    on_event=_on_stage_event,
+                    order=0,
+                )
+            )
+        except Exception as exc:
+            print(f"[cms] stage event subscribe failed: {exc}")
 
     def _on_cms_event_select(self, evt) -> None:
         try:
