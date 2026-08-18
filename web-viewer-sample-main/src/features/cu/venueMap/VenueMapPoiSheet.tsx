@@ -50,6 +50,7 @@ const VenueMapPoiSheet: React.FC<VenueMapPoiSheetProps> = ({ marker, onClose, on
         const localized = resolvePoiLocalizedTitle(marker.poiType, marker.metadata, t);
         if (localized) return localized;
         if (marker.poiType === 'quiet_zone') return t('search.findQuietArea');
+        if (marker.poiType === 'exit') return t('search.poiNameEmergencyExit');
         return t('search.findToilet');
     }, [marker.poiType, marker.metadata, t]);
 

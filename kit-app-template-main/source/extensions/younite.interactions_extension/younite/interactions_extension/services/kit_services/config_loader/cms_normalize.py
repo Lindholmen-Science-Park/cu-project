@@ -489,10 +489,13 @@ def normalize_manifest_placements(
     content_pack_id: str,
 ) -> List[dict]:
     """Return interaction point dicts from a CMS payload (API JSON or dev file)."""
+    from younite.cms_extension.cms_environmental_sounds_loader import sync_cms_environmental_sounds_from_rows
+    from younite.cms_extension.emergency_exit_registry import clear_cms_emergency_exits
+    from younite.cms_extension.quiet_area_registry import clear_cms_quiet_areas
+    from younite.cms_extension.toilet_registry import clear_cms_toilets
+    from .emergency_exit_loader import build_emergency_exit_cms_batch
     from .quiet_area_loader import build_quiet_area_cms_batch
-    from .quiet_area_registry import clear_cms_quiet_areas
     from .toilet_loader import build_toilet_cms_batch
-    from .toilet_registry import clear_cms_toilets
 
     rows, locale_default, scene_id = _parse_manifest_body(
         manifest, content_pack_id=content_pack_id,
@@ -501,6 +504,8 @@ def normalize_manifest_placements(
 
     clear_cms_toilets()
     clear_cms_quiet_areas()
+    clear_cms_emergency_exits()
+    sync_cms_environmental_sounds_from_rows(rows)
     out: List[dict] = []
 
     toilet_template = kinds.get("toilet")
@@ -533,11 +538,26 @@ def normalize_manifest_placements(
             )
         )
 
+    emergency_exit_template = kinds.get("emergencyExit")
+    emergency_exit_rows = [
+        row for row in rows
+        if isinstance(row, dict) and str(row.get("kind") or "").strip() == "emergencyExit"
+    ]
+    if emergency_exit_template and emergency_exit_rows:
+        out.extend(
+            build_emergency_exit_cms_batch(
+                emergency_exit_rows,
+                template_entry=copy.deepcopy(emergency_exit_template),
+                data_root=data_root,
+                scene_id=scene_id,
+            )
+        )
+
     for row in rows:
         if not isinstance(row, dict):
             continue
         kind = str(row.get("kind") or "").strip()
-        if kind in ("toilet", "quietArea"):
+        if kind in ("toilet", "quietArea", "emergencyExit", "environmentalSound"):
             continue
         pt = normalize_placement(
             row,

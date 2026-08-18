@@ -32,11 +32,8 @@ _DEFAULTS = {
     "navmeshMode": "walking",
     "navmeshBaking": False,
     "season": "summer",
-    # Environmental sound beds — populated by younite.environmental_sounds_extension from
-    # environmental_sound_node_* anchors + environmental_sounds.json.  Null when disabled.
+    # Environmental sound beds — CMS event groups + USD anchors; null when no event/rows.
     "environmentalSounds": None,
-    # Legacy point emitters (sound_emitter_extension) — unused; kept for compat.
-    "soundEmitters": [],
     # Media packs: ``iconGroup`` templates may set ``contentThemes`` so only
     # the active pack's 360° / spatial-sound icons expand (see interactions).
     "mediaContentTheme": "horseshow",
@@ -111,7 +108,6 @@ class WorldStateSyncService:
             _observe("peopleToggleStatus", self._on_people_toggle_status)
             _observe("navmeshModeStatus", self._on_navmesh_mode_status)
             _observe("seasonStatus", self._on_season_status)
-            _observe("soundEmittersStatus", self._on_sound_emitters_status)
             _observe("environmentalSoundsStatus", self._on_environmental_sounds_status)
 
         except Exception:
@@ -177,22 +173,6 @@ class WorldStateSyncService:
             config = payload.get("config")
             self._state["environmentalSounds"] = config
             self._dispatch()
-        except Exception:
-            pass
-
-    def _on_sound_emitters_status(self, event) -> None:
-        try:
-            from younite.messaging_core_extension.message_utils import (
-                normalize_event_payload,
-            )
-
-            payload = normalize_event_payload(
-                getattr(event, "payload", None) or {}
-            )
-            emitters = payload.get("emitters")
-            if isinstance(emitters, list):
-                self._state["soundEmitters"] = emitters
-                self._dispatch()
         except Exception:
             pass
 

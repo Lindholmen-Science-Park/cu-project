@@ -62,10 +62,10 @@ Stadium quiet zones load from the selected CMS event (`GET /events/{id}` → `da
 ```text
 CMS event data[] (kind: quietArea)
         ↓
-cms_api/adapter.py
+younite.cms_extension/cms_api/adapter.py
         ↓
-build_quiet_area_cms_batch()  (quiet_area_loader.py)
-        ├─ set_cms_quiet_areas() → quiet_area_registry (nav prim paths + metadata)
+build_quiet_area_cms_batch()  (interactions: quiet_area_loader.py)
+        ├─ set_cms_quiet_areas() → younite.cms_extension/quiet_area_registry (nav prim paths + metadata)
         └─ optional coin interactionPoints (icons[] only)
         ↓
 cms_normalize → /World/CmsPlacements/ session xforms
@@ -79,8 +79,8 @@ enrich_results: get_cms_quiet_area_metadata_for_prim()
 
 | File | Role |
 |------|------|
-| `quiet_area_loader.py` | Pass-through camelCase metadata, build nav registry + coin entries |
-| `quiet_area_registry.py` | In-memory `{ prim_path → metadata }` for active event |
+| `interactions_extension/.../quiet_area_loader.py` | Pass-through camelCase metadata, build nav registry + coin entries |
+| `younite.cms_extension/quiet_area_registry.py` | In-memory `{ prim_path → metadata }` for active event |
 | `poi_state.py` | `discover_cms_quiet_zone_pois()`; quiet_zone POI config has no `data_file` |
 | `poi_routes.py` | Quiet-zone list uses `discover_cms_quiet_zone_pois()` |
 | `venue_map_service.py` | Quiet pins from CMS registry |

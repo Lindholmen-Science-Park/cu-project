@@ -1,175 +1,53 @@
 ---
-description: Spatial audio ambient emitters — sound_emitters.json Kit publish, playerPose gated on non-empty list. No web PannerNode engine in tree. Not FOA overlay or foyer/arena LOS beds.
-globs:
-  - "**/sound_emitters.json"
-  - "**/sound_emitter_extension/**"
-status: stable
+description: [roadmap] CMS point sound emitters — stereo PannerNode at placement, signed media URL. Not FOA overlay or foyer/arena LOS beds.
+status: roadmap
+alwaysApply: false
 ---
 
-# Spatial audio — ambient emitter pool
+# Spatial audio — point emitters (roadmap)
 
-Parent: `spatial-audio.mdc` (Omnitone FOA overlay + shared AudioContext). Foyer/arena LOS beds: `environmental-sounds.mdc`. NavMesh sound costs: `sound-areas.mdc`.
+**Not implemented.** Legacy `sound_emitters.json` + `younite.sound_emitter_extension` + `@nucleus-sounds` were removed. Future point sources will come from the **CMS event**, same pattern as `environmentalSound` but **per-placement stereo** (single source, not area LOS).
 
-## Invariants
-- Dormant until `sound_emitters.json` has entries whose `id` matches an Xform leaf name. `playerPose` is gated on a non-empty list.
-- Kit publishes `soundEmittersStatus`; there is **no** web `PannerNode` engine in tree (`ambientSoundEngine.ts` was removed). Overlay + LOS beds share `getSharedAudioContext()`.
-- JSON `id` **must** equal the prim leaf name.
+Parent: `spatial-audio.mdc`. Foyer/arena LOS beds: `environmental-sounds.mdc`. NavMesh sound costs: `sound-areas.mdc`.
 
-## Key files
-- `sound_emitters.json`, `younite.sound_emitter_extension/`
+## Invariants (planned)
+- **CMS-only playback** — signed `https` media URLs from the selected event; no repo JSON catalog, no Nucleus basename resolve on web.
+- **Placement in CMS** — each row has `placement` (like `spatialSound` / toilets); Kit merges into session `/World/CmsPlacements/<id>` or a dedicated registry (TBD).
+- **Stereo point source** — web `PannerNode` voice pool panned from `playerPose`; not ambisonic FOA overlay, not non-spatial LOS beds.
+- **No event / no rows** → silent for that feature (same policy as environmental beds).
+
+## Planned CMS shape (TBD)
+
+Kind name not fixed yet (`pointSound`, `ambientEmitter`, …). Expected fields:
+
+| Field | Notes |
+|-------|--------|
+| `kind` | New CMS kind (TBD) |
+| `placement` | WGS84 or scene CRS → runtime world position |
+| `media.mediaUrl` | Signed loop or one-shot stereo wav/mp3 |
+| `volume` | 0–1 gain |
+| `enabled` | Optional skip when false |
+
+Distinct from:
+
+| System | Spatial | Audio |
+|--------|---------|-------|
+| **Spatial overlay** | Full-screen FOA | AmbiX 4-ch, camera-locked |
+| **Environmental beds** | USD anchor groups | Stereo loops, Kit LOS raycast |
+| **Point emitters (this)** | World-fixed point | Stereo `PannerNode`, distance attenuation |
+
+## Key files (when built)
+- CMS adapter branch in `younite.cms_extension/cms_api/adapter.py`
+- Web voice pool (new module — former `ambientSoundEngine.ts` was removed)
+- `playerPose` — already dispatched ~20 Hz from `player_location_service.py`
 
 ## Do not
-- Confuse this pool with ambisonic overlay (`spatial-audio.mdc`) or LOS beds (`environmental-sounds.mdc`).
-- Dispatch `playerPose` when the emitter list is empty.
+- Reintroduce `sound_emitters.json` or `@nucleus-sounds` for runtime playback.
+- Confuse with ambisonic overlay (`spatial-audio.mdc`) or LOS beds (`environmental-sounds.mdc`).
+- Implement from this doc alone — roadmap only; see `cms-rollout-roadmap.mdc`.
 
 ## Appendix — skip unless debugging this subsystem
 
-## 2 — Ambient Sound Engine (emitter pool)
+### Removed legacy stack (Aug 2026)
 
-**Engine**: Kit `younite.sound_emitter_extension` publishes emitters; **no web PannerNode module** (`ambientSoundEngine.ts` was removed). LOS beds use `environmentalSoundEngine.ts` — see `environmental-sounds.mdc`. Re-adding a browser voice pool is new work, not a file to restore by name.
-**Hook**: LOS beds use `useEnvironmentalSoundEngine` (see `environmental-sounds.mdc`); emitter list stays unpublished-to-audio with empty JSON
-**Kit extension**: `younite.sound_emitter_extension`
-
-### Dormant by default
-
-With no entries in `source/data/sound_emitters.json` (or the file missing entirely), the system:
-
-- publishes `worldStateSync.soundEmitters: []`
-- dispatches no `playerPose` events (gated on non-empty emitter list inside `PlayerLocationService`)
-- builds no `PannerNode` voices
-- does not touch the `AudioContext` beyond the shared singleton
-
-Adding the first JSON entry **plus its matching Xform** activates the whole pipeline on the next scene reload.
-
-### Data flow
-
-```
-Kit                                              Web
-────                                             ────
-sound_emitters.json (config)                     (no PannerNode consumer)
-  + matching Xforms in /World
-sound_emitter_extension on stage.opened
-  / player.ready / soundEmitters.request:
-  loads JSON, looks up each Xform by name,
-  reads world transform + positionOffset
-  → soundEmittersStatus(emitters: [...])
-WorldStateSyncService observes
-  → worldStateSync.soundEmitters
-PlayerLocationService.update (~every frame)
-  if has emitters and throttle + threshold pass:
-  → playerPose({ pos, forward, up })
-```
-
-### Authoring — JSON entry + matching empty Xform
-
-The JSON file at `kit-app-template-main/source/data/sound_emitters.json` is the source of truth for **which** emitters exist and **how** they sound. The USD scene only owns **where** they are — every JSON entry must have a matching empty Xform whose **leaf name equals the entry's `id`** (recursive search under `/World`, so the Xform can be parented anywhere).
-
-JSON schema:
-
-| Field            | Required | Default | Meaning |
-|------------------|----------|---------|---------|
-| `id`             | yes      | —       | Unique id; **also the Xform name** the loader searches for under `/World`. Any name works — pick something descriptive (`fountain_main`, `npc_radio_guard_walking`, etc.). Xforms with no matching JSON entry are simply ignored, the same as every other JSON-referenced Xform feature in the project. |
-| `file`           | yes      | —       | Filename inside `source/data/nucleus/sounds/` (resolved via Vite's `@nucleus-sounds` glob). |
-| `scene`          | no       | all     | Array of scene stems where this emitter is active (matches the same shape as `interactions/engine.json`). Omit or set `null` for "all scenes". |
-| `radius`         | no       | 2000    | Max audible distance (scene units = cm). |
-| `refDistance`    | no       | 200     | Distance where attenuation starts. |
-| `volume`         | no       | 1.0     | Per-emitter gain (clamped 0..1 web-side). |
-| `loop`           | no       | true    | Loop the clip. |
-| `startDelaySec`  | no       | 0.0     | Stagger multiple emitters so they don't all start in phase. |
-| `positionOffset` | no       | [0,0,0] | Optional `[x, y, z]` cm offset added to the prim's world transform — handy when the Xform is parented to a tall NPC and you want the source at chest height. |
-
-Example `sound_emitters.json`:
-
-```json
-{
-  "version": 1,
-  "emitters": [
-    {
-      "id": "fountain_main",
-      "file": "fountain_loop.wav",
-      "scene": ["main_scene", "main_scene_light"],
-      "radius": 1500,
-      "refDistance": 300,
-      "volume": 0.8
-    },
-    {
-      "id": "npc_radio_guard_walking",
-      "file": "radio_chatter_loop.wav",
-      "radius": 600,
-      "refDistance": 100,
-      "volume": 0.5,
-      "positionOffset": [0, 100, 0]
-    }
-  ]
-}
-```
-
-Matching Xforms (in any sublayer, anywhere under `/World`):
-
-```usda
-# Static fountain — sits in /World/Foyer/fountain_main
-def Xform "fountain_main"
-{
-    double3 xformOp:translate = (-1200, 150, -3400)
-    uniform token[] xformOpOrder = ["xformOp:translate"]
-}
-
-# Walking-guard radio — parented under the NPC so it follows automatically:
-# /World/NPCs/Guard_01/npc_radio_guard_walking
-over "Guard_01"
-{
-    def Xform "npc_radio_guard_walking"
-    {
-        double3 xformOp:translate = (0, 0, 0)
-        uniform token[] xformOpOrder = ["xformOp:translate"]
-    }
-}
-```
-
-**Lookup direction is one-way:** the loader walks JSON entries and looks for a matching Xform — Xforms not mentioned in JSON are silently ignored (same convention as every other JSON-referenced Xform feature in the project). The reverse is warned: a JSON entry whose `id` matches no Xform logs `[sound_emitter] no Xform named '<id>' found under /World — skipping`, so authoring typos surface immediately.
-
-### Ducking
-
-When the Spatial Sound Overlay opens (`useSpatialSound().isOpen === true`), `useEnvironmentalSoundEngine` calls `setMasterGain(0.15)` to get out of the way of the ambisonic experience, and restores `1.0` on close. `setMasterGain` uses `setTargetAtTime` for a short smooth ramp.
-
-### `playerPose` dispatch — rate limiting
-
-`PlayerLocationService` dispatches `playerPose` at most every 50 ms (20 Hz) and only when either:
-
-- position moved ≥ 2 cm, or
-- forward vector rotated ≥ 0.5° (dot-product threshold)
-
-The gate is **off by default** and flips on when `PlayerLocationService` observes a non-empty `soundEmittersStatus` payload. This keeps the data channel quiet on scenes without emitters.
-
-### Voice lifecycle (if a web engine is re-added)
-
-A browser pool would diff the incoming emitter list by `id`:
-
-- new id → `PannerNode` + `GainNode` created, buffer fetched/decoded (cached), `AudioBufferSourceNode.start()` when the shared context is unlocked
-- updated id → position / radius / volume applied with `setTargetAtTime` (no buffer reload)
-- removed id → `source.stop()`, all nodes disconnected
-
-Failed decodes should mark the voice `failed = true` so we don't spam the console every `worldStateSync`. There is currently no such module in `web-viewer-sample-main`.
-
-### New ambient emitter
-
-Two steps:
-
-1. Add a JSON entry to `kit-app-template-main/source/data/sound_emitters.json` with the chosen `id`, `file`, and any tuning.
-2. Add a matching empty `Xform` in any sublayer (or parented under an NPC) whose **leaf name equals the JSON `id`**. A dedicated `sounds_layer.usda` sublayer works well for static emitters; for dynamic emitters parent under whatever should drive their position. The Xform name is free-form — only the match between JSON `id` and prim leaf name matters.
-
-Reload the scene. The extension logs `[sound_emitter] published N emitter(s)`. If you see `no Xform named '<id>' found under /World — skipping`, the JSON id and the Xform name don't match.
-
-To re-trigger a publish without reopening the scene, dispatch the `soundEmitters.request` event (handy after editing the JSON).
-
-### Adjust ambisonic rotation axes
-
-Flip the `dx` sign in `SpatialSoundOverlay.applyLookDragDelta` (and the matching device-orientation yaw path in `useDeviceOrientation`). Treat `buildRotationMatrix3` as fixed — it's the canonical Three.js world-to-listener matrix and changing it almost always means re-deriving the column-major flatten too. Pitch stays locked at 0.
-
-### Different attenuation model
-
-If a web `PannerNode` pool is re-added, set all six `PannerNode` parameters (`panningModel`, `distanceModel`, `refDistance`, `maxDistance`, `rolloffFactor`, cone angles) in one place.
-
-### Make ambient emitters orient-aware
-
-`PannerNode` supports directional cones (`orientationX/Y/Z`, `coneInnerAngle`, `coneOuterAngle`). Read the emitter prim's rotation from the local-to-world matrix in `emitter_service._world_position` (split into a position+forward helper), thread it through the JSON schema (e.g. `coneInnerAngle`, `coneOuterAngle`) and the browser engine.
+Previously: Kit loaded `source/data/sound_emitters.json`, matched Xform leaf names, published `soundEmittersStatus`; web had no consumer after `ambientSoundEngine.ts` removal. All of that is gone — do not restore by filename.

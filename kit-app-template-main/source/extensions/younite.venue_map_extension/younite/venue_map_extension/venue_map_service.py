@@ -38,14 +38,19 @@ def _append_markers(
         metadata = data_lookup.get(poi_id) if data_lookup else None
         if metadata is None:
             try:
-                from younite.interactions_extension.services.kit_services.config_loader.quiet_area_registry import (
+                from younite.cms_extension.emergency_exit_registry import (
+                    get_cms_emergency_exit_metadata_for_prim,
+                )
+                from younite.cms_extension.quiet_area_registry import (
                     get_cms_quiet_area_metadata_for_prim,
                 )
-                from younite.interactions_extension.services.kit_services.config_loader.toilet_registry import (
+                from younite.cms_extension.toilet_registry import (
                     get_cms_toilet_metadata_for_prim,
                 )
 
                 metadata = get_cms_toilet_metadata_for_prim(prim_path)
+                if metadata is None:
+                    metadata = get_cms_emergency_exit_metadata_for_prim(prim_path)
                 if metadata is None:
                     metadata = get_cms_quiet_area_metadata_for_prim(prim_path)
             except Exception:
@@ -72,8 +77,9 @@ def _append_markers(
 
 
 def collect_venue_map_markers() -> tuple[dict[str, float] | None, list[dict[str, Any]]]:
-    """Collect restroom (accessible/unisex/women) + quiet_zone pins for the CU schematic."""
+    """Collect restroom, emergency exit, and quiet_zone pins for the CU schematic."""
     from younite.navmesh_route_extension.events.poi_state import (
+        discover_cms_emergency_exit_pois,
         discover_cms_quiet_zone_pois,
         discover_cms_restroom_pois,
         find_data_dir,
@@ -116,6 +122,17 @@ def collect_venue_map_markers() -> tuple[dict[str, float] | None, list[dict[str,
             None,
             poi_type="quiet_zone",
             pin_type="quiet",
+        )
+    )
+
+    exit_paths = discover_cms_emergency_exit_pois()
+    markers.extend(
+        _append_markers(
+            stage,
+            exit_paths,
+            None,
+            poi_type="exit",
+            pin_type="emergencyExit",
         )
     )
 

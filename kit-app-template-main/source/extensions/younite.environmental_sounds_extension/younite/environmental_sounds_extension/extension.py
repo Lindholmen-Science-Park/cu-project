@@ -7,9 +7,10 @@ import omni.ext
 class EnvironmentalSoundsExtension(omni.ext.IExt):
     """Publishes anchor catalog (v3) and periodic LOS audibility to the browser.
 
-    Discovers ``environmental_sound_node_<groupId>_<suffix>`` Xforms, loads
-    ``environmental_sounds.json`` by group id, dispatches ``environmentalSoundsStatus``,
-    then raycasts anchor → listener on an interval for ``environmentalSoundAudibility``.
+    Discovers ``environmental_sound_node_<groupId>_<suffix>`` Xforms, loads per-group
+    loop files from CMS ``environmentalSound`` rows on the selected event (LOS tuning from
+    ``environmental_sounds.json``), dispatches ``environmentalSoundsStatus``, then raycasts
+    anchor → listener on an interval for ``environmentalSoundAudibility``.
     """
 
     EVENT_PUBLISH = "environmentalSoundsStatus"
@@ -18,7 +19,6 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
     EVENT_COVERAGE_VIZ = "showEnvironmentalSoundCoverageRequest"
 
     _CATALOG_RETRY_SEC = 2.0
-    _STATUS_LOG_SEC = 10.0
     _MOVE_RECHECK_CM = 200.0
 
     def on_startup(self, ext_id: str):
@@ -29,9 +29,9 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
         self._last_publish_signature: Optional[str] = None
         self._audibility_accum_s = 0.0
         self._catalog_retry_accum_s = 0.0
-        self._status_log_accum_s = 0.0
         self._check_interval_s = 5.0
         self._last_audibility_pos: Optional[tuple] = None
+        self._last_now_playing_log_sig: Optional[tuple] = None
         self._player_ready = False
         self._coverage_viz_visible = False
 
@@ -68,6 +68,7 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
             _observe("ui.ready", self._on_ui_ready)
             _observe("younite.player.teleported", self._on_player_teleported)
             _observe("cameraHeightChange", self._on_camera_height_change, order=1)
+            _observe("cmsEnvironmentalSoundsChanged", self._on_cms_environmental_sounds_changed)
             _observe(self.EVENT_REQUEST, self._on_request)
             _observe(self.EVENT_COVERAGE_VIZ, self._on_coverage_viz_request)
             _observe(kit_app.GLOBAL_EVENT_UPDATE, self._on_update)
@@ -178,7 +179,7 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
 
         try:
             from .zone_audibility import evaluate_zone_audibility
-            from .zone_presence import log_now_playing
+            from .zone_presence import log_now_playing, now_playing_log_signature
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
             groups = evaluate_zone_audibility(config, pos)
@@ -195,7 +196,9 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
                 )
 
             self._last_audibility_pos = pos
-            if log or changed:
+            sig = now_playing_log_signature(groups, player_pos=pos)
+            if sig != self._last_now_playing_log_sig:
+                self._last_now_playing_log_sig = sig
                 log_now_playing(groups, player_pos=pos)
         except Exception as e:
             print(f"[environmental_sounds] audibility check failed: {e}")
@@ -231,17 +234,6 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
             self._audibility_accum_s = 0.0
             self._run_audibility_check()
 
-        self._status_log_accum_s += dt
-        if self._status_log_accum_s >= self._STATUS_LOG_SEC:
-            self._status_log_accum_s = 0.0
-            pos = self._get_player_position()
-            if pos:
-                from .zone_presence import log_now_playing
-
-                log_now_playing(self._last_audibility, player_pos=pos)
-            else:
-                print("[environmental_sounds] heartbeat — waiting for player position")
-
     @staticmethod
     def _read_dt(event) -> float:
         try:
@@ -265,6 +257,7 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
                 self._player_ready = False
                 self._last_audibility = None
                 self._last_audibility_pos = None
+                self._last_now_playing_log_sig = None
                 self._last_publish_signature = None
                 self._coverage_viz_visible = False
                 try:
@@ -322,6 +315,16 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
         if not self._player_ready:
             return
         self._run_audibility_check()
+
+    def _on_cms_environmental_sounds_changed(self, _event) -> None:
+        """CMS event selection changed — rebuild catalog (CMS-only loop files)."""
+        self._last_audibility = None
+        self._last_audibility_pos = None
+        self._last_now_playing_log_sig = None
+        self._last_publish_signature = None
+        self._publish("cms.event.changed")
+        if self._player_ready:
+            self._run_audibility_check(instant_cutoff=True)
 
     def _on_request(self, _event) -> None:
         if not self._player_ready:

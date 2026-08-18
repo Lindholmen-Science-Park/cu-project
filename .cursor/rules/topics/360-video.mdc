@@ -281,7 +281,7 @@ Replace the `SphereGeometry` + `MeshBasicMaterial` block in `useVideoSphere.moun
 | `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx` | Nests `Video360Provider` between `ControlProvider` and `ChatProvider`. |
 | `web-viewer-sample-main/src/features/streaming/utils/cmsLocalizedString.ts` | `resolveCmsMediaUrl()` — http(s) only for rich media playback. |
 | `kit-app-template-main/source/data/backup_data/horse_show_data.json` | CMS authoring template (360° rows + spatial + videobook). |
-| `kit-app-template-main/source/extensions/younite.interactions_extension/.../cms_api/` | Event fetch, adapter, signed URLs, runtime manifest. |
+| `kit-app-template-main/source/extensions/younite.cms_extension/` | Event fetch, adapter, signed URLs, runtime manifest. |
 | `kit-app-template-main/source/extensions/younite.interactions_extension/.../cms_normalize.py` | CMS `video360` row → interaction point. |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/kit_services/camera_service.py` | `enter_xform_view()` / `exit_xform_view()` (shared with spatial sound). See `spatial-audio-overlay-pose.mdc`. |
 | `web-viewer-sample-main/src/features/streaming/overlays/xformViewCameraChannel.ts` | Kit→web ack for `xformViewCameraReady`. |

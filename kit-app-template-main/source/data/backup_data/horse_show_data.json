@@ -1,6 +1,6 @@
 {
-  "_comment": "CMS event data[] template — Gothenburg Horse Show rich media (14 rows). Replace <generate-uuid> and media/<upload-id>/ with CMS values.",
-  "rowCount": 14,
+  "_comment": "CMS event data[] template — Gothenburg Horse Show rich media + environmental beds. Replace <generate-uuid> and media/<upload-id>/ with CMS values.",
+  "rowCount": 18,
   "rows": [
     {
       "id": "<generate-uuid>",
@@ -402,6 +402,46 @@
           "fr": "",
           "es": ""
         }
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "environmentalSound",
+      "group": "foyer",
+      "enabled": true,
+      "volume": 0.4,
+      "media": {
+        "mediaUrl": "media/<upload-id>/260430_003_foaje.wav"
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "environmentalSound",
+      "group": "arena",
+      "enabled": true,
+      "volume": 0.4,
+      "media": {
+        "mediaUrl": "media/<upload-id>/260430_006_arena.wav"
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "environmentalSound",
+      "group": "entre",
+      "enabled": true,
+      "volume": 0.4,
+      "media": {
+        "mediaUrl": "media/<upload-id>/260430_002_entre.wav"
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "environmentalSound",
+      "group": "outside-scandinavium",
+      "enabled": true,
+      "volume": 0.4,
+      "media": {
+        "mediaUrl": "media/<upload-id>/260430_009_outside_scandinavium.wav"
       }
     }
   ]

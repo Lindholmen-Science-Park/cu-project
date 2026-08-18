@@ -133,7 +133,7 @@ In Vertices mode, once a mesh is selected, the panel shows two side-by-side butt
 Markers are empty `UsdGeom.Xform` prims used as location/reference points (spawn points, exits, etc.). The Markers tab provides **create**, **show/select/nudge**, and **remove** operations.
 
 #### Leaf marker detection
-`MarkerService.find_leaf_markers()` scans direct children of `/World` that are `UsdGeom.Xform` (but not `Mesh` or `Camera`) and have **no children** — matching the pattern in `player_spawnpoints_layer.usda`, `exit_points_layer.usda`, etc.
+`MarkerService.find_leaf_markers()` scans direct children of `/World` that are `UsdGeom.Xform` (but not `Mesh` or `Camera`) and have **no children** — matching the pattern in `player_spawnpoints_layer.usda`, `nav_waypoints_layer.usda`, etc.
 
 It also includes **NPC avatar anchors** (`/World/Saga`, `/World/Oliv`, …) listed in `interactions/engine.json` (`npcConfig.avatarAsset`). Those prims gain payload + Collider children at runtime (like iconGroups) and are skipped by the plain leaf scan even though their authored `xformOp:translate` / `xformOp:rotateXYZ` on `avatars_layer.usda` are the editable anchor pose. With **Show Markers** on, avatar meshes are hidden via the Payload Orchestrator so the green dot + direction arrow stay visible.
 

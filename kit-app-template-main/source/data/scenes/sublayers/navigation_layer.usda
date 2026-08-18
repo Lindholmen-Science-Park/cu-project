@@ -805,97 +805,6 @@ over "World"
         }
     }
 
-    def NavMeshVolume "NavMeshVolume_01" (
-        prepend apiSchemas = ["NavMeshAreaAPI"]
-    )
-    {
-        float3[] extent = [(-50, -50, -50), (50, 50, 50)]
-        string nav:area = "Walkable"
-        token nav:volume:type = "Exclude"
-        float3 xformOp:rotateXYZ = (0, -0, 0)
-        float3 xformOp:scale = (2, 2, 2)
-        double3 xformOp:translate = (534.6562771351491, 2261.8000488281673, -5060.4910463091655)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def NavMeshVolume "NavMeshVolume_02" (
-        prepend apiSchemas = ["NavMeshAreaAPI"]
-    )
-    {
-        float3[] extent = [(-50, -50, -50), (50, 50, 50)]
-        string nav:area = "Walkable"
-        token nav:volume:type = "Exclude"
-        float3 xformOp:rotateXYZ = (0, -0, 0)
-        float3 xformOp:scale = (5.406052, 2, 2)
-        double3 xformOp:translate = (-912.5147425686828, 2329.738166143667, -6542.363589914061)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def NavMeshVolume "NavMeshVolume_03" (
-        prepend apiSchemas = ["NavMeshAreaAPI"]
-    )
-    {
-        float3[] extent = [(-50, -50, -50), (50, 50, 50)]
-        string nav:area = "Walkable"
-        token nav:volume:type = "Exclude"
-        float3 xformOp:rotateXYZ = (0, -0, 0)
-        float3 xformOp:scale = (5.406052, 0.86466146, -1.9198294)
-        double3 xformOp:translate = (-1381.0740204408976, 2298.3218969666723, -6428.200587976635)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def NavMeshVolume "NavMeshVolume_04" (
-        prepend apiSchemas = ["NavMeshAreaAPI"]
-    )
-    {
-        float3[] extent = [(-50, -50, -50), (50, 50, 50)]
-        string nav:area = "Walkable"
-        token nav:volume:type = "Exclude"
-        float3 xformOp:rotateXYZ = (0, -0, 0)
-        float3 xformOp:scale = (5.406052, 0.86466146, -1.9198294)
-        double3 xformOp:translate = (-1921.3909567494884, 2298.321896966674, -6278.052092883007)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def NavMeshVolume "NavMeshVolume_05" (
-        prepend apiSchemas = ["NavMeshAreaAPI"]
-    )
-    {
-        float3[] extent = [(-50, -50, -50), (50, 50, 50)]
-        string nav:area = "Walkable"
-        token nav:volume:type = "Exclude"
-        float3 xformOp:rotateXYZ = (0, -0, 0)
-        float3 xformOp:scale = (3.3741634, 2, 2)
-        double3 xformOp:translate = (1161.0103701226162, 2261.800048828169, -6577.343657339992)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def NavMeshVolume "NavMeshVolume_06" (
-        prepend apiSchemas = ["NavMeshAreaAPI"]
-    )
-    {
-        float3[] extent = [(-50, -50, -50), (50, 50, 50)]
-        string nav:area = "Walkable"
-        token nav:volume:type = "Exclude"
-        float3 xformOp:rotateXYZ = (0, -0, 0)
-        float3 xformOp:scale = (2, 2, 2)
-        double3 xformOp:translate = (1541.3891204642696, 2261.800048828171, -6465.203391262952)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def NavMeshVolume "NavMeshVolume_07" (
-        prepend apiSchemas = ["NavMeshAreaAPI"]
-    )
-    {
-        float3[] extent = [(-50, -50, -50), (50, 50, 50)]
-        string nav:area = "Walkable"
-        token nav:volume:type = "Exclude"
-        float3 xformOp:rotateXYZ = (0, -0, 0)
-        float3 xformOp:scale = (2, 2, 2)
-        double3 xformOp:translate = (2521.6602996898127, 2261.800048828197, -6293.454783264969)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
     def Xform "npc"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
@@ -950,6 +859,18 @@ over "World"
             double3 xformOp:translate = (4576.21875, 120.29349905868003, 8660.84375)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
         }
+    }
+
+    def NavMeshVolume "manual_exclusion_zone__lobby_door" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-50, -50, -50), (50, 50, 50)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (0.8, 0.8, 1.4604981)
+        double3 xformOp:translate = (553.9177881622107, 2261.800048828125, -5038.530297237431)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }
 

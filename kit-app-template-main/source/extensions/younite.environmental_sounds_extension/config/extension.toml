@@ -1,6 +1,6 @@
 [package]
 title = "Younite Environmental Sounds Extension"
-description = "LOS-driven environmental sound beds for browser-side group-mixed background audio"
+description = "CMS-driven LOS environmental sound beds (USD anchors + signed event loops)"
 version = "0.2.0"
 authors = ["Younite"]
 keywords = ["sound", "environmental", "zone"]
@@ -9,6 +9,7 @@ category = "Feature"
 [dependencies]
 "younite.messaging_core_extension" = {}
 "younite.usd_viewer_stage_core_extension" = {}
+"younite.cms_extension" = {}
 "omni.usd" = {}
 "omni.physx" = {}
 

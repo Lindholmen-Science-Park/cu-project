@@ -30,8 +30,6 @@ export default defineConfig({
         alias: {
             '@icons': resolve(__dirname, 'src/icons'),
             '@kit-avatars': resolve(__dirname, '../kit-app-template-main/source/data/Assets/Avatars'),
-            // Environmental zone beds + sound_emitters.json (not CMS rich media).
-            '@nucleus-sounds': resolve(__dirname, '../kit-app-template-main/source/data/nucleus/sounds'),
         },
     },
     server: {

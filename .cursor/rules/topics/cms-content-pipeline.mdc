@@ -1,14 +1,16 @@
 ---
-description: CMS pipeline — rich media from selected CMS event, runtime_manifest, NavMesh holes + bake-after-place. Coins stay engine.
+description: CMS pipeline — rich media from selected CMS event, runtime_manifest, NavMesh holes + bake-after-place, event scene layers (3D Nucleus assets). POI nav coins (toilet, quiet, emergency exit) CMS-synthesized; engine coins (kiosk, elevator, ticket office) stay in coins_layer.
 status: stable
 alwaysApply: false
 ---
 
 # CMS content pipeline
 
-**Shipped:** merge loader, `kind_defaults.json`, `cms_normalize.py`, CRS placement, USD Edit marker clipboard; **HTTP CMS event catalog + Quick settings dropdown + runtime in-memory manifest**; **NavMesh exclude volumes under widgets + bake after place**. Rich media loads **only** from the selected CMS event (`GET /events/{id}`). No repo manifest files, no USD anchor sublayers, no Media content admin panel. **Open:** coin `enabled` policy, signed-URL hardening — see `cms-rollout-roadmap.mdc`.
+**Shipped:** merge loader, `kind_defaults.json`, `cms_normalize.py`, CRS placement, USD Edit marker clipboard; **HTTP CMS event catalog + Quick settings dropdown + runtime in-memory manifest**; **NavMesh exclude volumes under widgets + bake after place**; **CMS environmental LOS beds** (`environmentalSound` → registry + `environmental_sounds_extension`); **event scene layers** (large 3D Nucleus assets toggled by CMS event — e.g. Gothenburg Horse Show arena props). Rich media loads **only** from the selected CMS event (`GET /events/{id}`). No repo manifest files, no USD anchor sublayers, no Media content admin panel. **Open:** coin `enabled` policy, signed-URL hardening — see `cms-rollout-roadmap.mdc`.
 
-CMS scope = **rich media** (spatial sound, 360° video, videobook) from the **CMS API** (`GET /events/{id}` → `data[]`, adapted in Kit). Coins, NPCs, map markers, test scenes stay on **engine** (`engine.json`, POI JSON, `coins_loader`).
+CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **environmental LOS beds** (`environmentalSound`) from the **CMS API** (`GET /events/{id}` → `data[]`, adapted in Kit). Coins, NPCs, map markers, test scenes stay on **engine** (`engine.json`, POI JSON, `coins_loader`).
+
+**CMS is broader than interactions.** Rich media and POI rows (toilets, quiet areas, emergency exits) merge into `interactionPoints`; **environmental beds** do not — they sync to a registry + `environmental_sounds_extension` (`environmental-sounds.mdc`). **Planned** when the CMS API is ready: remaining engine POI coins (ticket office, kiosks, elevators) and avatars — `cms-rollout-roadmap.mdc`; engine-owned today.
 
 **Goal:** Third parties maintain interaction locations, copy, media URLs, and on/off state in a CMS **without** developer edits to `interactions/engine.json`, USD sublayers, or locale files for every change. Kit and web keep the **same runtime pipeline** (`interactionPoints` → `ConfigLoader` → overlays / actions).
 
@@ -18,6 +20,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) from the **CM
 - Web and Kit consume **merged** `interactionPoints`, not raw CMS JSON (except optional inline locale on web).
 - **CMS POI metadata** (toilets, quiet areas, rich-media row fields) stays **camelCase** end-to-end — same shape as `GET /events/{id}` → `data[]`. No snake_case normalization at the Kit/web boundary.
 - Rich media (spatial sound, 360°, videobook) loads **only** from the selected CMS event (`GET /events/{id}` → in-memory `runtime_manifest`). No repo manifests, no USD anchor sublayers.
+- **Environmental beds** (`kind: environmentalSound`): loop URL + volume per **group** from selected event; USD anchors stay in `environmental_sounds_layer.usda`. No event / no rows → silent — see `environmental-sounds.mdc`. No Nucleus fallback.
 - Coins, NPCs, map markers stay on engine. `iconGroup` in production is **coins only** (`coin_*`).
 - **Immersive overlay hide (future cleanup):** today coins use a dual path (`/World/coin_*` scan + registry) and NPCs use separate `NpcImmersiveVisibility`; after coin + avatar CMS migration both should hide via `CmsIconVisibility` on `/World/CmsPlacements/*` only — `cms-rollout-roadmap.mdc` § Immersive overlay visibility.
 - `enabled: false` = hard off (omit from merge). No event selected → empty CMS `data[]` → no rich-media pills.
@@ -28,28 +31,35 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) from the **CM
 - Hole XZ half-extent is at least **75 cm** (agent radius 35 cm; pick cube is ~40 cm and would still trap the capsule).
 - Web restores the saved/default event **during scene load** (`useCmsEventSelectionRestore`) so the first bake includes holes. Event change: `beginViewTransition` copy `streaming.changingEvent`; overlay stays until `viewTransitionReady` after `orchestrator.request_rebake()`.
 - **Today only:** those three rich-media kinds **always** cut. A future CMS per-row boolean will let authors opt any 3D asset (widgets, avatars, later kinds) in or out of NavMesh exclusion — **not shipped**; see `cms-rollout-roadmap.mdc`.
+- **Event scene layers:** large pre-authored 3D assets (Nucleus payloads) mapped in `event_scene_layers.json` — show/load when the matching CMS event is selected, hide/unload otherwise. Separate from rich-media `CmsPlacements` and environmental beds. Optional `payloadAsset` mounts at runtime only when the Nucleus file exists (stage open must not fail if not pulled). Root xform carries `NavMeshExcludeAPI` — see `nucleus-integration.mdc`.
 
 ## Key files
 - `kit-app-template-main/source/data/interactions/engine.json` — templates / system entries
 - `kit-app-template-main/source/data/interactions/kind_defaults.json` — per-kind icons, mediaType, defaults
 - `kit-app-template-main/source/data/backup_data/horse_show_data.json` — CMS authoring template (not loaded by Kit)
-- `.../config_loader/cms_api/` — `runtime_manifest.py`, `media_resolver.py`, `adapter.py`, `service.py`
-- `.../config_loader/cms_normalize.py` + `merge.py` + `loader.py`
-- `.../cms_media_nav_exclusion.py` + `navmesh_exclude_volume.py` — widget holes on the nav layer
+- `kit-app-template-main/source/data/event_scene_layers.json` — CMS event → scene prim + optional Nucleus payload
+- `.../younite.cms_extension/event_scene_layers.py` — runtime payload mount + payload orchestrator show/hide
+- `.../younite.cms_extension/` — `cms_api/` (`runtime_manifest.py`, `media_resolver.py`, `adapter.py`, `service.py`), environmental/toilet/quiet registries
+- `.../younite.interactions_extension/.../config_loader/cms_normalize.py` + `merge.py` + `loader.py` — rich-media → `interactionPoints`
+- `.../cms_media_nav_exclusion.py` + `navmesh_exclude_volume.py` — widget holes on the nav layer (interactions)
+- `younite.environmental_sounds_extension/` — anchor discovery + LOS catalog (consumes registry)
 - `younite.navmesh_route_extension/.../cms_rich_media_bake.py` — bake gate + event-change rebake
 - `web-viewer-sample-main/src/features/cu/controls/EventDropdown.tsx` — Quick settings event picker
 - `.../useCmsEventSelectionRestore.ts` — restore selection during scene load (not after)
 
 ## Events
-- inbound: `cmsEventSelect` — `{ cmsEventId }` (or `null`) → Kit `GET /events/{id}` → runtime manifest + ConfigLoader reload + holes + rebake
+- inbound: `cmsEventSelect` — `{ cmsEventId }` (or `null`) → **`younite.cms_extension`** `GET /events/{id}` → runtime manifest + ConfigLoader reload + holes + rebake + **event scene layer sync**
 - outbound: `worldStateSync` (`cmsEvents`, `selectedCmsEventId`) — catalog + selection
 - outbound: `interactionPointsSync` — merged catalog after ConfigLoader parse
 - outbound: `viewTransitionReady` — after CMS place + bake (or fail/timeout); dismisses “Changing event” overlay
 - internal: `notify_cms_rich_media_placed(rebake=)` — interactions → navmesh bake gate
+- internal: `cmsEnvironmentalSoundsChanged` — **`younite.cms_extension`** manifest sync → `younite.environmental_sounds_extension` catalog rebuild
 
 ## Do not
+- Put HTTP fetch / runtime manifest / registries back in `younite.interactions_extension` — they live in `younite.cms_extension`.
+- Ship `younite.cms_extension` without exporting `CmsExtension` from `__init__.py` (`from .extension import CmsExtension`) — Kit will load the package but never run `on_startup` (empty event dropdown).
 - Point feature code at raw CMS JSON; consume merged `interactionPoints`.
-- Fall back to nucleus basenames or repo `content/manifests/` for CMS playback — signed http(s) only.
+- Fall back to nucleus basenames or repo `content/manifests/` for CMS playback — signed http(s) only. **Environmental beds:** no `environmental_sounds.json` `sounds` block.
 - Use `metadata.in_use: false` as a hard hide for coins (soft off; coin `enabled` policy still open).
 - Restore Media content admin or USD `spatial_sound_*` / `video_360_*` anchor sublayers.
 - Author CMS exclude volumes on the **session** layer, or cut holes for toilets / quiet.
@@ -57,8 +67,22 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) from the **CM
 - `MakeVisible()` / `prim.Load()` for exclusion prims — payload orchestrator `show()`.
 - Bake the initial dual mesh while `CMS_API_BASE_URL` is set and widgets are not yet placed.
 - Invent or honor a CMS “affects NavMesh” boolean, or auto-cut CMS avatars / other 3D assets — that flag is future (`cms-rollout-roadmap.mdc`).
+- Put a **required** Nucleus payload arc in a committed event sublayer — use empty Xform shell + `event_scene_layers.json` `payloadAsset` so colleagues without `pullnucleus.bat` can open the stage.
 
 ## Appendix — skip unless debugging this subsystem
+
+## Event scene layers (3D Nucleus assets)
+
+Distinct from rich-media widgets (`/World/CmsPlacements/*`) and environmental beds. Used when an event needs a large pre-authored USD set (e.g. horse-show arena props).
+
+| Piece | Role |
+|-------|------|
+| `event_scene_layers.json` | Maps layer key → `primPaths`, optional `payloadAsset` + `payloadPrimPath`, `matchEventIds` / `matchNameContains` |
+| `scenes/sublayers/event_*.usda` | Git-tracked Xform shell (placement + `NavMeshExcludeAPI`); **no payload arc** in the sublayer |
+| `nucleus/events/<event>/` | Pulled asset tree (gitignored) — see `nucleus-integration.mdc` |
+| `event_scene_layers.py` | On sync: mount payload if file exists → `load_prim` / `show` or `hide` / `unload_prim` via payload orchestrator |
+
+**Gothenburg Horse Show:** `/World/HorseShowEvent` ← `event_gothenburg_horseshow.usda`; payload `nucleus/events/horseshow_event/HorseShowEvent_Main01.usd` prim `/HorseShow_Main`. Missing Nucleus copy logs once and skips — app still starts.
 
 ## NavMesh holes + bake order
 
@@ -77,7 +101,7 @@ Parent prim: `/World/CmsMediaNavExclusions/<leaf>/ExcludeVolume`. Stale children
 |-------|--------|
 | **Split config (rich media done)** | Engine templates in `engine.json`; rich media instances from CMS API only (`runtime_manifest.py` in-memory `data[]`). |
 | **Coins still engine + USD** | Engine `coin_*` in `coins_layer.usda` + `coins_registry.json` / POI JSON — not CMS yet. **Exception:** restroom coins are CMS `kind: toilet` `icons[]` (`cms-toilets.mdc`). |
-| **Fragmented metadata** | POI `*_data.json`, `coins_registry.json`, `sound_emitters.json` — multiple files, no single CMS view for coins/POIs. |
+| **Fragmented metadata** | POI `*_data.json`, `coins_registry.json` — multiple files, no single CMS view for coins/POIs. Environmental beds are CMS-only (`environmental-sounds.mdc`). Point emitters: roadmap (`spatial-audio-ambient-emitters.mdc`). |
 | **No CMS off switch for coins** | Coins render if USD prim exists; `in_use: false` in POI JSON does **not** hide coins (metadata only). |
 | **`geoCoords` stub** | Schema exists in `engine.json` test entries; `ConfigLoader` skips them (geo math exists via `GeoCoordinateService`). |
 | **Per-asset NavMesh cut (future)** | CMS will own 3D assets including avatars; a boolean chooses whether each row cuts the mesh. Not implemented — today only spatial / 360 / videobook always cut. |
@@ -128,7 +152,8 @@ kit-app-template-main/source/data/
 | Key | Purpose |
 |-----|---------|
 | `/exts/younite.interactions_extension/data_file` | `interactions/engine.json` |
-| `/exts/younite.interactions_extension/cms_api_base_url` | Optional override for `CMS_API_BASE_URL` |
+| `/exts/younite.cms_extension/cms_api_base_url` | Optional override for `CMS_API_BASE_URL` |
+| `/exts/younite.cms_extension/cms_api_timeout_sec` | Optional override for `CMS_API_TIMEOUT_SEC` |
 
 **Content pack (theme id):** `mediaContentTheme` in world state (default `horseshow`) still filters `iconGroup` templates via optional `contentThemes` in `engine.json`. Rich media rows themselves come from the **selected CMS event**, not from repo files.
 
@@ -138,11 +163,11 @@ kit-app-template-main/source/data/
 
 | Artifact | Purpose |
 |------|---------|
-| **`backup_data/horse_show_data.json`** | Human/CMS authoring template matching live API shape (`mediaUrl`, flat `placement`, UUID row ids) |
+| **`backup_data/horse_show_data.json`** | Human/CMS authoring template matching live API shape (`mediaUrl`, flat `placement`, UUID row ids, `environmentalSound` group rows) |
 | **`interactions/kind_defaults.json`** | Engine-owned icons, `mediaType`, default trigger (not per CMS row) |
 | **`cms_api/adapter.py`** | API event → internal `{ data: [...] }` rows (`mode: transform`, `soundUrl`/`videoUrl`, `presentation.strings`) |
 
-**Add a new item:** author in CMS (or copy from `horse_show_data.json`) → select event in Quick settings. USD Edit **Copy transform JSON** still useful for deriving `placement.position` / `rotation` values to paste into CMS — see `usd-editing.mdc`.
+**Add a new item:** author in CMS (or copy from `horse_show_data.json`) → select event in Quick settings. Rich-media rows need `placement`; `environmentalSound` rows need `group` + `media.mediaUrl` only. USD Edit **Copy transform JSON** still useful for deriving `placement.position` / `rotation` values to paste into CMS — see `usd-editing.mdc`.
 
 ---
 
@@ -184,11 +209,11 @@ Kit `adapter.py` maps `mediaUrl` → internal `soundUrl`/`videoUrl`, flat `place
 
 ## HTTP CMS API (Phase 6 — shipped)
 
-Kit-side module: `younite.interactions_extension/.../config_loader/cms_api/`.
+Kit-side module: `younite.cms_extension/cms_api/`.
 
 | Piece | Role |
 |-------|------|
-| `settings.py` | `CMS_API_BASE_URL` (+ optional `CMS_API_TIMEOUT_SEC`) from repo-root `.env`; Carb override `/exts/younite.interactions_extension/cms_api_base_url` |
+| `settings.py` | `CMS_API_BASE_URL` (+ optional `CMS_API_TIMEOUT_SEC`) from repo-root `.env`; Carb override `/exts/younite.cms_extension/cms_api_base_url` |
 | `client.py` | `GET /events`, `GET /events/{id}`, `GET /uploads/signed-url?key=` |
 | `catalog.py` | List response → `[{ id, name }, …]` for world state |
 | `adapter.py` | API event → manifest rows (`mode: transform` from `placement.position`) |
@@ -214,7 +239,7 @@ Kit-side module: `younite.interactions_extension/.../config_loader/cms_api/`.
 
 - List: `{ "items": [ { id, name, venueId, data[], … } ], limit, offset }`
 - Detail: `{ id, name, venueId, data[], createdAt, updatedAt }`
-- Rows: `id` (stable UUID per item), `kind`, `enabled`, `placement` (`position` / `rotation` / `offset` — no `mode`; adapter adds `transform`), `media`
+- Rows: `id` (stable UUID per item), `kind` (`spatialSound` | `video360` | `videobook` | `environmentalSound` | `toilet` | `quietArea` | …), `enabled`, optional `placement` / `group` / `volume`, `media`
 - Media keys are S3 object keys; `media_resolver.py` resolves via signed-url endpoint before playback
 
 **World state keys:** `cmsEvents`, `selectedCmsEventId` — see `world-state-sync.mdc`.
@@ -234,6 +259,17 @@ Kit-side module: `younite.interactions_extension/.../config_loader/cms_api/`.
 | **`title`** (API) | all three | Inline locale map `{ en, sv, fr, es, … }` — bubble + overlay strings (not frontend locale keys) |
 | **`captionUrl`** (API) | all three | Per-locale WebVTT keys or single string |
 | **`chapters`** | videobook | `[{ id, timestampSeconds, label: { en, sv, … } }]` |
+
+### `environmentalSound` (LOS beds — not interaction points)
+
+| Field | Meaning |
+|-------|---------|
+| **`group`** | Anchor group id (`foyer`, `arena`, …) — matches `environmental_sound_node_<group>_*` in USD |
+| **`media.mediaUrl`** | S3 key → signed https loop wav |
+| **`volume`** | Per-group base gain |
+| **`enabled`** | Hard off when `false` |
+
+No `placement`. Synced via `cms_environmental_sounds_loader.py` — not merged into `interactionPoints`. See `environmental-sounds.mdc`.
 
 Rich-media rows require resolvable signed `soundUrl` / `videoUrl` from the CMS adapter — no local nucleus filename fallback in Kit.
 
@@ -332,7 +368,7 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 | NavMesh holes | `cms_media_nav_exclusion.py`, `navmesh_exclude_volume.py`; bake gate `cms_rich_media_bake.py` |
 | Nav-tour guide spawn pose | `config_loader/tutorial_spawn_config.py` + `session_spawn_authoring.py` |
 | Geo placement | `geo_coordinate_service.py`, `geo_teleport_transform.py` |
-| HTTP CMS API | `config_loader/cms_api/` (`service.py`, `client.py`, `adapter.py`); `extension.py`, `event_handler.py` (`cmsEventSelect`) |
+| HTTP CMS API | `younite.cms_extension/` — `cms_api/` (`service.py`, `client.py`, `adapter.py`, `runtime_manifest.py`); `extension.py` (`cmsEventSelect`, catalog → world state) |
 | Quick settings event UI | `EventDropdown.tsx`; `useControlHandlers.ts` (`cmsEvents`, `selectedCmsEventId`); `worldStateHandlers.ts` |
 | Web strings | `IconBubbleOverlay.tsx`, `VideoBookOverlay.tsx`, `PoiInfoCard.tsx` |
 
@@ -343,6 +379,9 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 | Entry | Engine | CMS event `data[]` |
 |-------|--------|---------------------|
 | Spatial sound, 360°, videobook | `kind_defaults.json` templates only | Per-row placement + media + inline locale strings |
+| Environmental LOS beds | USD anchors (`environmental_sounds_layer.usda`) + LOS tuning JSON | `kind: environmentalSound` — group + media + volume — see `environmental-sounds.mdc` |
+| Toilets, quiet areas | `kind_defaults.json` templates | Nav + optional `icons[]` + metadata — see `cms-toilets.mdc` / `cms-quiet-areas.mdc` |
+| Emergency exits | `kind_defaults.json` template | Nav + optional `icons[]` — CMS `kind: emergencyExit` only; no engine layer — see `backup_data/emergency_exits_cms_data.json` |
 | `coin_pois` | Template + registry + USD `coin_*` | Per-coin + metadata (future) |
 | `avatar_saga` | Avatar asset, voice, root `navTour` guide id | Greeting, quick actions |
 | `avatar_oliv` | Avatar asset, `avatarPayloadMount`, `chatEnabled` | Greeting only (no chat until enabled) |
@@ -360,18 +399,22 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 - [ ] Mock CMS spatial sound: pill + overlay at correct place
 - [ ] `mediaContentTheme` still filters engine `iconGroup` entries with `contentThemes` (coins only today)
 - [ ] USD Edit Copy transform JSON values paste cleanly into CMS `placement.position` / `rotation`
-- [ ] With `CMS_API_BASE_URL` in `.env`: Kit logs `[interactions][cms_api] catalog loaded — N event(s): …`
+- [ ] With `CMS_API_BASE_URL` in `.env`: Kit logs `[cms] ready — base URL …`, `[cms] extension started`, then `[cms] catalog loaded — N event(s): …`
 - [ ] Quick settings event dropdown lists CMS `name` values from `worldStateSync.cmsEvents`
 - [ ] Selecting an event loads spatial/360/videobook pills from CMS data (not repo manifest files)
-- [ ] Clearing event selection (`None`) unloads CMS rich media
+- [ ] Selecting an event with `environmentalSound` rows plays foyer/arena LOS beds (signed CMS wav URLs)
+- [ ] Clearing event selection (`None`) unloads CMS rich media **and** silences environmental beds
 - [ ] Walking into a spatial / 360 / videobook widget does not trap the player (hole in baked mesh)
 - [ ] Changing event shows “Changing event…” until bake finishes; toilets / quiet are unchanged
+- [ ] Gothenburg Horse Show selected → `/World/HorseShowEvent` visible when `nucleus/events/horseshow_event/` is pulled; hidden when event cleared
+- [ ] Stage opens without Horse Show Nucleus content (no crash; one `[cms:event_scene] optional asset not pulled` log)
 
 ---
 
 ## Related
 
 - `cms-rollout-roadmap.mdc` — phases 3–6, migration, open decisions
+- `nucleus-integration.mdc` — `events/horseshow_event/` pull + optional runtime payload mount
 - `interactions.mdc`, `poi-coins.mdc`, `poi-data-pipeline.mdc`, `usd-editing.mdc`
 - `cesium-geolocation.mdc`, `video-playback.mdc`, `360-video.mdc`, `spatial-audio.mdc`
 - `localization.mdc`, `world-state-sync.mdc`

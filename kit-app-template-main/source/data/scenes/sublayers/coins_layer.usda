@@ -1,16 +1,12 @@
 #usda 1.0
 (
     customLayerData = {
-        string comment = "POI coin anchors (coin_*): translate + rotate only — model size is registry modelScale on session CoinModel (not parent scale). Per-anchor rotateXYZ = sign facing. Exit: coin_exit_point_* XZ + Y+150. Restroom coins are CMS-only. Other coins unchanged. Runtime: coins_loader.py + coins_registry.json."
+        string comment = "POI coin anchors (coin_*): translate + rotate only — model size is registry modelScale on session CoinModel (not parent scale). Per-anchor rotateXYZ = sign facing. Emergency exits are CMS-only (kind: emergencyExit). Restroom/quiet coins are CMS-only. Runtime: coins_loader.py + coins_registry.json."
     }
 )
 
 over "World"
 {
-
-
-
-
     def Xform "coin_ticket_office_01"
     {
         float3 xformOp:rotateXYZ = (0, 212, 0)
@@ -32,77 +28,6 @@ over "World"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
     }
 
-    def Xform "coin_exit_point_01"
-    {
-        float3 xformOp:rotateXYZ = (0, -54, 0)
-        double3 xformOp:translate = (4320.474216485803, 2505.6822271824617, -2729.991686250394)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
-    }
-
-    def Xform "coin_exit_point_02"
-    {
-        float3 xformOp:rotateXYZ = (0, -90, 0)
-        double3 xformOp:translate = (4702.6382789858135, 2501.801025390627, -2122.158068086308)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
-    }
-
-    def Xform "coin_exit_point_03"
-    {
-        float3 xformOp:rotateXYZ = (0, -65, 0)
-        double3 xformOp:translate = (5360.611911798323, 2535.7660167578333, -742.5011466994783)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
-    }
-
-    def Xform "coin_exit_point_04"
-    {
-        float3 xformOp:rotateXYZ = (0, 251, 0)
-        double3 xformOp:translate = (4592.854587579558, 2504.3635704502326, 3539.460279082039)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
-    }
-
-    def Xform "coin_exit_point_05"
-    {
-        float3 xformOp:rotateXYZ = (0, 156, 0)
-        double3 xformOp:translate = (-1150.987453436117, 2502.9016992388824, 5842.428052519686)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
-    }
-
-    def Xform "coin_exit_point_06"
-    {
-        float3 xformOp:rotateXYZ = (0, 135, 0)
-        double3 xformOp:translate = (-3260.370815252525, 2522.6428930377147, 4680.923657988329)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
-    }
-
-    def Xform "coin_exit_point_07"
-    {
-        float3 xformOp:rotateXYZ = (0, 135, 0)
-        double3 xformOp:translate = (-3908.0783958189313, 2503.2448537760265, 3970.0774665820627)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
-    }
-
-    def Xform "coin_exit_point_08"
-    {
-        float3 xformOp:rotateXYZ = (0, 135, 0)
-        double3 xformOp:translate = (-4364.574733709553, 2503.546682770345, 3332.787915800747)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
-    }
-
-    def Xform "coin_exit_point_09"
-    {
-        float3 xformOp:rotateXYZ = (0, 45, 0)
-        double3 xformOp:translate = (-4244.6410178892365, 2503.849486191965, -2218.787599946637)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
-    }
-
-    def Xform "coin_exit_point_10"
-    {
-        float3 xformOp:rotateXYZ = (0, 45, 0)
-        double3 xformOp:translate = (-2478.551967596255, 2395.8359010740814, -5975.25749435601)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
-    }
-
-
     def Xform "coin_kiosk_02"
     {
         float3 xformOp:rotateXYZ = (0, 264, 0)
@@ -123,8 +48,6 @@ over "World"
         double3 xformOp:translate = (-3038.594970703125, 2511.801025390625, 3361.052490234375)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
     }
-
-
 
     def Xform "coin_kiosk_04"
     {
@@ -149,31 +72,6 @@ over "World"
         double3 xformOp:translate = (207.6009521484375, 2401.7998046875, -4110.6689453125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
-
-
-
-
-
-
-    def Xform "coin_exit_point_11"
-    {
-        float3 xformOp:rotateXYZ = (0, -82, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (5481.28271484375, 2541.801025390625, 714.732421875)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-
-    def Xform "coin_exit_point_12"
-    {
-        float3 xformOp:rotateXYZ = (0, 214, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (3101.956298828125, 2511.801025390625, 5158.4384765625)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-
-
 
     def Xform "coin_elevator_01_floor0_elevator"
     {
@@ -207,4 +105,3 @@ over "World"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }
-

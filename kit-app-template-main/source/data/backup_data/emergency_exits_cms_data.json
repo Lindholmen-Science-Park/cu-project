@@ -1,0 +1,606 @@
+{
+  "_comment": "CMS event data[] template — stadium emergency exits (12 rows). Replace <generate-uuid> per row before publishing. kind: emergencyExit rows load from the selected CMS event only. icons[].type emergencyExit maps to coins_registry emergencyExit. CMS name is ignored — CU uses search.poiNameEmergencyExit.",
+  "rowCount": 12,
+  "rows": [
+    {
+      "id": "<generate-uuid>",
+      "kind": "emergencyExit",
+      "enabled": false,
+      "placement": {
+        "position": [
+          4340.474216485803,
+          2385.6822271824617,
+          -2749.991686250394
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "emergencyExit",
+          "placement": {
+            "position": [
+              4320.474216485803,
+              2505.6822271824617,
+              -2729.991686250394
+            ],
+            "rotation": [
+              0,
+              -54,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "name": {
+        "en": "Emergency exit",
+        "sv": "Nödutgång",
+        "fr": "Sortie de secours",
+        "es": "Salida de emergencia"
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "emergencyExit",
+      "enabled": false,
+      "placement": {
+        "position": [
+          4782.6382789858135,
+          2371.801025390627,
+          -2122.158068086308
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "emergencyExit",
+          "placement": {
+            "position": [
+              4702.6382789858135,
+              2501.801025390627,
+              -2122.158068086308
+            ],
+            "rotation": [
+              0,
+              -90,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "name": {
+        "en": "Emergency exit",
+        "sv": "Nödutgång",
+        "fr": "Sortie de secours",
+        "es": "Salida de emergencia"
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "emergencyExit",
+      "enabled": false,
+      "placement": {
+        "position": [
+          5420.611911798323,
+          2385.7660167578333,
+          -773.5011466994783
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "emergencyExit",
+          "placement": {
+            "position": [
+              5360.611911798323,
+              2535.7660167578333,
+              -742.5011466994783
+            ],
+            "rotation": [
+              0,
+              -65,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "name": {
+        "en": "Emergency exit",
+        "sv": "Nödutgång",
+        "fr": "Sortie de secours",
+        "es": "Salida de emergencia"
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "emergencyExit",
+      "enabled": false,
+      "placement": {
+        "position": [
+          4722.854587579558,
+          2374.3635704502326,
+          3583.460279082039
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "emergencyExit",
+          "placement": {
+            "position": [
+              4592.854587579558,
+              2504.3635704502326,
+              3539.460279082039
+            ],
+            "rotation": [
+              0,
+              251,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "name": {
+        "en": "Emergency exit",
+        "sv": "Nödutgång",
+        "fr": "Sortie de secours",
+        "es": "Salida de emergencia"
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "emergencyExit",
+      "enabled": false,
+      "placement": {
+        "position": [
+          -1150.987453436117,
+          2372.9016992388824,
+          5842.428052519686
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "emergencyExit",
+          "placement": {
+            "position": [
+              -1150.987453436117,
+              2502.9016992388824,
+              5842.428052519686
+            ],
+            "rotation": [
+              0,
+              156,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "name": {
+        "en": "Emergency exit",
+        "sv": "Nödutgång",
+        "fr": "Sortie de secours",
+        "es": "Salida de emergencia"
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "emergencyExit",
+      "enabled": false,
+      "placement": {
+        "position": [
+          -3290.370815252525,
+          2372.6428930377147,
+          4710.923657988329
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "emergencyExit",
+          "placement": {
+            "position": [
+              -3260.370815252525,
+              2522.6428930377147,
+              4680.923657988329
+            ],
+            "rotation": [
+              0,
+              135,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "name": {
+        "en": "Emergency exit",
+        "sv": "Nödutgång",
+        "fr": "Sortie de secours",
+        "es": "Salida de emergencia"
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "emergencyExit",
+      "enabled": false,
+      "placement": {
+        "position": [
+          -3938.0783958189313,
+          2373.2448537760265,
+          4000.0774665820627
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "emergencyExit",
+          "placement": {
+            "position": [
+              -3908.0783958189313,
+              2503.2448537760265,
+              3970.0774665820627
+            ],
+            "rotation": [
+              0,
+              135,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "name": {
+        "en": "Emergency exit",
+        "sv": "Nödutgång",
+        "fr": "Sortie de secours",
+        "es": "Salida de emergencia"
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "emergencyExit",
+      "enabled": false,
+      "placement": {
+        "position": [
+          -4394.574733709553,
+          2373.546682770345,
+          3362.787915800747
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "emergencyExit",
+          "placement": {
+            "position": [
+              -4364.574733709553,
+              2503.546682770345,
+              3332.787915800747
+            ],
+            "rotation": [
+              0,
+              135,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "name": {
+        "en": "Emergency exit",
+        "sv": "Nödutgång",
+        "fr": "Sortie de secours",
+        "es": "Salida de emergencia"
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "emergencyExit",
+      "enabled": false,
+      "placement": {
+        "position": [
+          -4244.6410178892365,
+          2373.849486191965,
+          -2198.787599946637
+        ],
+        "rotation": [
+          0,
+          -315,
+          0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "emergencyExit",
+          "placement": {
+            "position": [
+              -4244.6410178892365,
+              2503.849486191965,
+              -2218.787599946637
+            ],
+            "rotation": [
+              0,
+              45,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "name": {
+        "en": "Emergency exit",
+        "sv": "Nödutgång",
+        "fr": "Sortie de secours",
+        "es": "Salida de emergencia"
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "emergencyExit",
+      "enabled": false,
+      "placement": {
+        "position": [
+          -2528.551967596255,
+          2265.8359010740814,
+          -6015.25749435601
+        ],
+        "rotation": [
+          0,
+          36,
+          0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "emergencyExit",
+          "placement": {
+            "position": [
+              -2478.551967596255,
+              2395.8359010740814,
+              -5975.25749435601
+            ],
+            "rotation": [
+              0,
+              45,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "name": {
+        "en": "Emergency exit",
+        "sv": "Nödutgång",
+        "fr": "Sortie de secours",
+        "es": "Salida de emergencia"
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "emergencyExit",
+      "enabled": false,
+      "placement": {
+        "position": [
+          5485.22802734375,
+          2371.801025390625,
+          701.8230590820312
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "emergencyExit",
+          "placement": {
+            "position": [
+              5481.28271484375,
+              2541.801025390625,
+              714.732421875
+            ],
+            "rotation": [
+              0,
+              -82,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "name": {
+        "en": "Emergency exit",
+        "sv": "Nödutgång",
+        "fr": "Sortie de secours",
+        "es": "Salida de emergencia"
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "emergencyExit",
+      "enabled": false,
+      "placement": {
+        "position": [
+          3112.149658203125,
+          2371.801025390625,
+          5176.5615234375
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [
+        {
+          "type": "emergencyExit",
+          "placement": {
+            "position": [
+              3101.956298828125,
+              2511.801025390625,
+              5158.4384765625
+            ],
+            "rotation": [
+              0,
+              214,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "name": {
+        "en": "Emergency exit",
+        "sv": "Nödutgång",
+        "fr": "Sortie de secours",
+        "es": "Salida de emergencia"
+      }
+    }
+  ]
+}

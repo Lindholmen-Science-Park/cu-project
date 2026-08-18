@@ -11,7 +11,7 @@ import os
 
 CMS_RICH_MEDIA_WAIT_SEC = 45.0
 STREAM_SETTLE_FRAMES = 4
-CMS_API_BASE_URL_SETTING = "/exts/younite.interactions_extension/cms_api_base_url"
+CMS_API_BASE_URL_SETTING = "/exts/younite.cms_extension/cms_api_base_url"
 
 
 def cms_api_enabled() -> bool:

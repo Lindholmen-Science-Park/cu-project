@@ -7,6 +7,7 @@ import { MainViewSearchIcon } from '../controls/main-icons/MainViewIcons';
 import {
     VenueMapFilterAccessibleIcon,
     VenueMapFilterChangingTableIcon,
+    VenueMapFilterEmergencyExitIcon,
     VenueMapFilterFemaleIcon,
     VenueMapFilterMaleIcon,
     VenueMapFilterQuietAreaIcon,
@@ -19,9 +20,14 @@ import { useSheetDismissSwipe } from '../../streaming/hooks/useSheetDismissSwipe
 import '../../streaming/hooks/sheetDismissSwipe.css';
 import {
     EMPTY_VENUE_MAP_FIND_FILTER,
+    VENUE_MAP_ENTRANCE_EXIT_FILTER_KEYS,
     VENUE_MAP_TOILET_FILTER_KEYS,
 } from './venueMapFilter';
-import type { VenueMapFindFilterState, VenueMapToiletFilterKey } from './venueMapTypes';
+import type {
+    VenueMapEntranceExitFilterKey,
+    VenueMapFindFilterState,
+    VenueMapToiletFilterKey,
+} from './venueMapTypes';
 import './VenueMapFindOnMapPanel.css';
 
 const TOILET_FILTER_I18N: Record<VenueMapToiletFilterKey, string> = {
@@ -40,6 +46,14 @@ const TOILET_FILTER_ICON: Record<VenueMapToiletFilterKey, React.FC<FigmaIconProp
     baby: VenueMapFilterChangingTableIcon,
 };
 
+const ENTRANCE_EXIT_FILTER_I18N: Record<VenueMapEntranceExitFilterKey, string> = {
+    emergencyExit: 'venueMap.filterEmergencyExits',
+};
+
+const ENTRANCE_EXIT_FILTER_ICON: Record<VenueMapEntranceExitFilterKey, React.FC<FigmaIconProps>> = {
+    emergencyExit: VenueMapFilterEmergencyExitIcon,
+};
+
 interface VenueMapFindOnMapPanelProps {
     filter: VenueMapFindFilterState;
     onFilterChange: (next: VenueMapFindFilterState) => void;
@@ -54,6 +68,7 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
     const { t } = useTranslation();
     const titleId = useId();
     const [toiletsExpanded, setToiletsExpanded] = useState(true);
+    const [entranceExitsExpanded, setEntranceExitsExpanded] = useState(true);
     const [searchText, setSearchText] = useState('');
 
     const {
@@ -90,6 +105,7 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
     );
 
     const toiletsChecked = filter.toilets || filter.toiletTypes.length > 0;
+    const entranceExitsChecked = filter.entranceExits || filter.entranceExitTypes.length > 0;
 
     const toggleToiletsParent = () => {
         if (toiletsChecked) {
@@ -107,6 +123,25 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
         setFilter({
             toiletTypes: nextTypes,
             toilets: nextTypes.length > 0 ? true : filter.toilets,
+        });
+    };
+
+    const toggleEntranceExitsParent = () => {
+        if (entranceExitsChecked) {
+            setFilter({ entranceExits: false, entranceExitTypes: [] });
+        } else {
+            setFilter({ entranceExits: true, entranceExitTypes: [] });
+        }
+    };
+
+    const toggleEntranceExitType = (key: VenueMapEntranceExitFilterKey) => {
+        const has = filter.entranceExitTypes.includes(key);
+        const nextTypes = has
+            ? filter.entranceExitTypes.filter((k) => k !== key)
+            : [...filter.entranceExitTypes, key];
+        setFilter({
+            entranceExitTypes: nextTypes,
+            entranceExits: nextTypes.length > 0 ? true : filter.entranceExits,
         });
     };
 
@@ -195,6 +230,67 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                                                         onChange={() => toggleToiletType(key)}
                                                     />
                                                     <span className="vm-find-subtype-text">{t(TOILET_FILTER_I18N[key])}</span>
+                                                    <FilterIcon
+                                                        className="vm-find-subtype-icon"
+                                                        width={24}
+                                                        height={24}
+                                                        aria-hidden
+                                                    />
+                                                </label>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            )}
+                        </li>
+
+                        <li
+                            className={`vm-find-category${entranceExitsChecked ? ' vm-find-category--selected' : ''}`}
+                        >
+                            <div className="vm-find-category-row">
+                                <label className="vm-find-category-label">
+                                    <FigmaCheckbox
+                                        size="compact"
+                                        checked={entranceExitsChecked}
+                                        onChange={toggleEntranceExitsParent}
+                                    />
+                                    <span>{t('venueMap.categoryEntranceExits')}</span>
+                                </label>
+                                <button
+                                    type="button"
+                                    className="vm-find-expand"
+                                    aria-expanded={entranceExitsExpanded}
+                                    aria-label={t('venueMap.expandEntranceExits')}
+                                    onClick={() => setEntranceExitsExpanded((v) => !v)}
+                                >
+                                    <img
+                                        src={entranceExitsExpanded ? caretUpUrl : caretDownUrl}
+                                        alt=""
+                                        width={16}
+                                        height={12}
+                                        aria-hidden
+                                    />
+                                </button>
+                            </div>
+                            {entranceExitsExpanded && (
+                                <ul className="vm-find-subtype-list">
+                                    {VENUE_MAP_ENTRANCE_EXIT_FILTER_KEYS.map((key) => {
+                                        const checked = filter.entranceExitTypes.includes(key);
+                                        const FilterIcon = ENTRANCE_EXIT_FILTER_ICON[key];
+                                        return (
+                                            <li
+                                                key={key}
+                                                className={`vm-find-subtype${checked ? ' vm-find-subtype--selected' : ''}`}
+                                            >
+                                                <label className="vm-find-subtype-label">
+                                                    <FigmaCheckbox
+                                                        size="compact"
+                                                        checked={checked}
+                                                        onChange={() => toggleEntranceExitType(key)}
+                                                    />
+                                                    <span className="vm-find-subtype-text">
+                                                        {t(ENTRANCE_EXIT_FILTER_I18N[key])}
+                                                    </span>
                                                     <FilterIcon
                                                         className="vm-find-subtype-icon"
                                                         width={24}

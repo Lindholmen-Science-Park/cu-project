@@ -40,6 +40,13 @@
       "name": "Sounds (CU)",
       "remote_path": "/Projects/CU/Sounds/",
       "local_path": "source/data/nucleus/sounds/",
+      "recursive": true,
+      "_comment": "Optional legacy assets — runtime audio (environmental beds, spatial overlay, future point emitters) uses CMS signed URLs"
+    },
+    {
+      "name": "Horse Show Event",
+      "remote_path": "/Projects/CU/Events/horseshow_event/",
+      "local_path": "source/data/nucleus/events/horseshow_event/",
       "recursive": true
     }
   ]

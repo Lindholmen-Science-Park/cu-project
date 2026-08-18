@@ -30,12 +30,12 @@ class PlayerLocationService:
 
     Additionally dispatches ``playerPose`` events (~20 Hz) containing both the
     player's world position and an orientation basis (forward + up vectors).
-    These are consumed by the browser-side ambient sound engine so
-    ``PannerNode``s can pan individual emitters around the listener.
+    Consumed on the web for CU bookmark save and venue-map live arrow; future
+    CMS point emitters would also use ``playerPose`` for ``PannerNode`` panning.
 
-    ``playerPose`` is dispatched whenever the player moves (throttled ~20 Hz)
-    for ambient audio and CU bookmark save on the web. View angles ride on the
-    same event; ``_last_fp_snapshot`` is for Kit-only consumers (bird-eye return).
+    ``playerPose`` is dispatched whenever the player moves (throttled ~20 Hz).
+    View angles ride on the same event; ``_last_fp_snapshot`` is for Kit-only
+    consumers (bird-eye return).
     """
 
     def __init__(

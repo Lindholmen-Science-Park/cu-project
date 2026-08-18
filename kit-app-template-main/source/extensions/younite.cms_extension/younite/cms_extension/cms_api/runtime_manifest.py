@@ -32,7 +32,7 @@ def get_manifest_revision() -> int:
 
 
 def request_config_reload_on_main() -> None:
-    """Ask InteractionsExtension to reload on the next Kit update (main thread)."""
+    """Ask interactions extension to reload on the next Kit update (main thread)."""
     global _reload_pending
     _reload_pending = True
 

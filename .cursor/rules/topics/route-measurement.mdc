@@ -9,16 +9,16 @@ Distance and estimated time for navmesh paths: base (no crowd costs) and actual 
 
 ## Invariants
 - Drawn routes: `compose_with_measure()`. Legacy `compute_route_measure` is **only** the bulk exits widget (`compute_routes_to_exits`); shortcut retry when the dev toggle is on (`shortcuts.mdc`).
-- Exits are data-gated (`exit_data.json` `in_use: true`); top results by ETA. Click-to-route uses `routeId: "exit_nav"`.
+- Emergency exits come from CMS ``kind: emergencyExit`` on the selected event only (`discover_cms_emergency_exit_pois()`); top results by ETA. Click-to-route uses `routeId: "exit_nav"`.
 - Not a separate extension — lives in `navmesh_route_extension` / `route_measure/`.
 
 ## Key files
 - `route_measure/` (`compute_single.py`, `exits.py`, `shortcut_fallback.py`)
-- `exit_points_layer.usda`, `exit_data.json`
+- CMS exits: `emergency_exit_registry.py`, `backup_data/emergency_exits_cms_data.json`
 
 ## Do not
 - Add a third measure path beside `compose_with_measure()` / the exits one-shot.
-- Include `in_use: false` exits in the widget.
+- Re-add engine `exit_data.json` / `exit_points_layer.usda` for stadium exits.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -34,7 +34,7 @@ The **navmesh_route_extension** that hosts it uses **younite.messaging_core_exte
 
 ## Exit points
 
-Exit points are defined as `/World/exit_point_XX` Xform prims in the sublayer `sublayers/exit_points_layer.usda` (referenced from `main_scene.usda`). Discovery is **data-gated**: only exits with a matching entry in `source/data/exit_data.json` (and `in_use: true`) are included. Results are sorted by shortest estimated time and **the top 10** are returned. Each result includes a `metadata` dict with the JSON entry's properties. See `poi-data-pipeline.mdc` for full details on the data-driven POI pipeline.
+Emergency exits load from CMS ``kind: emergencyExit`` on the selected event (`discover_cms_emergency_exit_pois()` → `/World/CmsPlacements/{uuid}`). No engine `exit_points_layer.usda` or `exit_data.json`. Results are sorted by shortest estimated time; **top 10** returned. Labels use i18n `search.poiNameEmergencyExit` (not CMS `name`). See `poi-data-pipeline.mdc` and `backup_data/emergency_exits_cms_data.json`.
 
 ### Exit route navigation (click-to-route with spheres + automove)
 
@@ -43,7 +43,7 @@ Uses `routeId = "exit_nav"` (same pattern as seat navigation with `"seat_nav"`).
 **Flow:**
 1. Web requests `navmeshRoutesToExitsRequest` (empty payload) → Kit discovers exits, returns top 5 sorted.
 2. User **hovers** exit in widget → visual highlight (CSS).
-3. User **clicks** exit → web sends `navmeshRouteCalculate` with `routeId: 'exit_nav'`, `endpointPath: '/World/exit_point_XX'`, `drawPath: true`. Since the route ID is not `player`/`default`, `face_direction=True` is set automatically.
+3. User **clicks** exit → web sends `navmeshRouteCalculate` with `routeId: 'exit_nav'`, `endpointPath: '/World/CmsPlacements/{uuid}'`, `drawPath: true`.
 4. On the first successful waypoint dispatch, the player's camera smoothly turns to face the route direction (`faceDirection` in `navmeshRouteWaypoints` → `NavigationOrchestratorService._face_route_direction()`). Periodic recalculations do not trigger this. Path spheres appear.
 5. User clicks **"Move to ..."** button → web sends `navigationStateSet` with `autoMove: true`, `routeId: 'exit_nav'`. Auto-mover follows waypoints.
 6. Kit sends `autoMoveStatus { routeId: 'exit_nav', reason: 'arrived'|'cancelled' }` → web clears state.

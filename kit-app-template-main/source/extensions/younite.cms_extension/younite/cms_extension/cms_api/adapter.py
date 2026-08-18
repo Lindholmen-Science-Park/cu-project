@@ -25,7 +25,7 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
         placement = row.get("placement") if isinstance(row.get("placement"), dict) else {}
         row_id = str(row.get("id") or "").strip()
         if not row_id:
-            print(f"[interactions][cms_api] adapter: skipping data[{idx}] — missing row id")
+            print(f"[cms] adapter: skipping data[{idx}] — missing row id")
             continue
 
         adapted_placement = _adapt_placement_block(placement)
@@ -70,6 +70,33 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
             out_rows.append(toilet_row)
             continue
 
+        if kind == "emergencyExit":
+            icons_out: List[Dict[str, Any]] = []
+            icons_raw = row.get("icons") if isinstance(row.get("icons"), list) else []
+            for icon in icons_raw:
+                if not isinstance(icon, dict):
+                    continue
+                icon_placement = icon.get("placement") if isinstance(icon.get("placement"), dict) else {}
+                icons_out.append(
+                    {
+                        "type": str(icon.get("type") or "").strip(),
+                        "placement": _adapt_placement_block(icon_placement),
+                    }
+                )
+            exit_row: Dict[str, Any] = {
+                "id": row_id,
+                "kind": kind,
+                "enabled": bool(row.get("enabled", True)),
+                "placement": adapted_placement,
+            }
+            if icons_out:
+                exit_row["icons"] = icons_out
+            nested = row.get("metadata")
+            if isinstance(nested, dict):
+                exit_row["metadata"] = nested
+            out_rows.append(exit_row)
+            continue
+
         if kind == "quietArea":
             icons_out: List[Dict[str, Any]] = []
             icons_raw = row.get("icons") if isinstance(row.get("icons"), list) else []
@@ -98,6 +125,24 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
             if isinstance(nested, dict):
                 quiet_row["metadata"] = nested
             out_rows.append(quiet_row)
+            continue
+
+        if kind == "environmentalSound":
+            adapted_media: Dict[str, Any] = {}
+            media_url = str(media.get("mediaUrl") or "").strip()
+            if media_url:
+                adapted_media["soundUrl"] = media_url
+            env_row: Dict[str, Any] = {
+                "id": row_id,
+                "kind": kind,
+                "enabled": bool(row.get("enabled", True)),
+                "group": str(row.get("group") or "").strip(),
+            }
+            if row.get("volume") is not None:
+                env_row["volume"] = row.get("volume")
+            if adapted_media:
+                env_row["media"] = adapted_media
+            out_rows.append(env_row)
             continue
 
         adapted_media: Dict[str, Any] = {}

@@ -8,16 +8,15 @@ import os
 from typing import Any, Dict
 
 from .poi_state import (
+    discover_cms_emergency_exit_pois,
     discover_cms_quiet_zone_pois,
     discover_cms_restroom_pois,
-    discover_pois,
     enrich_results,
     find_data_dir,
 )
 from .wiring import NavmeshWireContext
 
 _POI_ARRIVAL_DATA_FILES = (
-    "exit_data.json",
     "elevator_data.json",
     "kiosk_data.json",
     "ticket_office_data.json",
@@ -46,9 +45,15 @@ def _cms_arrival_label_for_prim_path(prim_path: str) -> Dict[str, str] | None:
     if "/CmsPlacements/" not in str(prim_path or ""):
         return None
     try:
-        from younite.interactions_extension.services.kit_services.config_loader.quiet_area_registry import (
+        from younite.cms_extension.emergency_exit_registry import (
+            get_cms_emergency_exit_metadata_for_prim,
+        )
+        from younite.cms_extension.quiet_area_registry import (
             get_cms_quiet_area_metadata_for_prim,
         )
+
+        if get_cms_emergency_exit_metadata_for_prim(prim_path) is not None:
+            return {"arrivalLabel": "", "arrivalLabelI18nKey": "search.poiNameEmergencyExit"}
 
         meta = get_cms_quiet_area_metadata_for_prim(prim_path)
         if isinstance(meta, dict):
@@ -150,8 +155,7 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
             if not isinstance(exit_refs, (list, tuple)):
                 exit_refs = [exit_refs]
             if not exit_refs:
-                cfg = POI_CONFIGS["exit"]
-                exit_refs = discover_pois(cfg["prefix"], data_lookup=cfg.get("_data_lookup"))
+                exit_refs = discover_cms_emergency_exit_pois()
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
             use_wp = POI_CONFIGS["exit"].get("use_waypoints", False)
@@ -184,8 +188,10 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
                 refs = discover_cms_restroom_pois()
             elif poi_type == "quiet_zone":
                 refs = discover_cms_quiet_zone_pois()
+            elif poi_type == "exit":
+                refs = discover_cms_emergency_exit_pois()
             else:
-                refs = discover_pois(cfg["prefix"], data_lookup=cfg.get("_data_lookup"))
+                refs = []
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
             use_wp = cfg.get("use_waypoints", False)

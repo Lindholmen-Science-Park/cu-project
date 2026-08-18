@@ -1,15 +1,15 @@
 ---
-description: CU venue map — schematic overlay, Find on map, toilet/quiet pins, live player arrow, XZ→SVG. Not bird-eye 3D pins (map-markers).
+description: CU venue map — schematic overlay, Find on map, toilet/quiet/emergency exit pins, live player arrow, XZ→SVG. Not bird-eye 3D pins (map-markers).
 status: stable
 ---
 
 # CU Venue Map
 
-Full-screen **2D schematic** (not bird-eye projection) opened from the CU controls menu. Shows `venue_map.svg` with **accessible / unisex toilet pins** and **quiet-zone pins** from Kit POI xforms, plus a **live player arrow** (`location_arrow.svg`) while the panel is open.
+Full-screen **2D schematic** (not bird-eye projection) opened from the CU controls menu. Shows `venue_map.svg` with **accessible / unisex toilet pins**, **emergency exit pins**, and **quiet-zone pins** from Kit POI xforms, plus a **live player arrow** (`location_arrow.svg`) while the panel is open.
 
 ## Invariants
 - Schematic overlay, not bird-eye 3D pins (`map-markers.mdc`). World XZ → SVG via `worldToVenueMap.ts` / `VENUE_MAP_CONFIG`.
-- Live player arrow from `lastPlayerPose` while the panel is open. Find on map is a filter sheet, not a new Kit projector.
+- Live player arrow from `lastPlayerPose` while the panel is open. Find on map is a filter sheet, not a new Kit projector. Default filter: toilets only (`DEFAULT_VENUE_MAP_FIND_FILTER` — ephemeral React state, not user prefs).
 - Sensory toggle hides amenity pins and streams crowd heatmap on the schematic (`camera-data-visualization.mdc`).
 
 ## Key files
@@ -36,7 +36,7 @@ Full-screen **2D schematic** (not bird-eye projection) opened from the CU contro
 | File | Role |
 |------|------|
 | `VenueMapPanel.tsx` / `.css` | Full-screen dialog, pins, GF stub, footer actions |
-| `VenueMapFindOnMapPanel.tsx` / `.css` | Find on map sheet (toilets + quiet filters, clear, search dock) |
+| `VenueMapFindOnMapPanel.tsx` / `.css` | Find on map sheet (toilets + entrance/exits + quiet filters, clear, search dock) |
 | `venueMapFilter.ts` | Client-side pin visibility from filter state |
 | `VenueMapPoiSheet.tsx` | Inline bottom POI sheet (bookmark, directions, teleport, metadata rows) |
 | `venueMapPoiNavigation.ts` | Camera-mode branches → `NavigationContext` + Kit events |
@@ -70,7 +70,7 @@ Full-screen **2D schematic** (not bird-eye projection) opened from the CU contro
 
 **Menu:** `CUControls.tsx` → `VenueMapPanel`; entry in `ControlsMenu.tsx`.
 
-**Icons:** map pins and sensory assets `@icons/figma/venue_map_pin_*`, `venue_map_sensory_data`, `venue_map_density_person_*`; filter glyphs via `VenueMapIcons.tsx` → `FigmaIcons`; footer “Find on map” uses `LocationPinIcon`; player arrow `@icons/figma/location_arrow.svg`.
+**Icons:** map pins and sensory assets `@icons/figma/venue_map_pin_*` (including `venue_map_pin_emergency_exit`), `venue_map_sensory_data`, `venue_map_density_person_*`; filter glyphs via `VenueMapIcons.tsx` → `FigmaIcons` (`EmergencyExitsIcon` for exit filter); footer “Find on map” uses `LocationPinIcon`; player arrow `@icons/figma/location_arrow.svg`.
 
 ## Event flow
 
@@ -116,9 +116,10 @@ Subscribe **before** `sendMessage` in `useVenueMapMarkers` (race on fast Kit res
 Swipeable bottom sheet (`useSheetDismissSwipe`, 48px top inset). Categories:
 
 - **Toilets** — parent checkbox + expandable subtypes (`unisex` / `men` / `accessible` / `women` / `baby`); reuses RestroomWidget icons + `search.toiletFilter*` i18n. Selected row fill `#d8cfff`.
+- **Entrance & exits** — parent checkbox + expandable **Emergency exits** subtype (`EmergencyExitsIcon`); i18n `venueMap.categoryEntranceExits`, `venueMap.filterEmergencyExits`.
 - **Quiet areas** — flat checkbox only (no subtypes); hush icon trailing where toilets show chevron.
 
-**Filter semantics** (`venueMapFilter.ts`): no filters checked → show all loaded pins; otherwise union of selected categories / toilet subtypes.
+**Filter semantics** (`venueMapFilter.ts`): **default on open** — toilets only (`DEFAULT_VENUE_MAP_FIND_FILTER`, ephemeral React state — not user prefs). **Clear filter** → show all loaded pins. With any filter active, union of selected categories / subtypes.
 
 Search dock at sheet bottom mirrors CU search chrome (placeholder + mic); text is local-only for now (no amenity search results yet).
 
@@ -153,7 +154,8 @@ Teleport
 1. **Origin** — seat-bbox centre XZ via `get_seat_positions_bbox_center_xz()` (fallback in config: `VENUE_MAP_DEFAULT_ORIGIN_XZ`).
 2. **Restrooms** — `discover_cms_restroom_pois()`; pin types: `isAccessible` → accessible, `isUnisex` → unisex, women-only (`forWomen && !forMen && !isUnisex`) → `women`. Asset: `venue_map_pin_women.svg` (from `female_toilets.svg`).
 3. **Quiet zones** — `discover_cms_quiet_zone_pois()` → `pinType: "quiet"`, `poiType: "quiet_zone"` (CMS `kind: quietArea` only).
-4. **Position** — `resolve_position(stage, prim_path, use_ground=False)` → `worldX` / `worldZ`.
+4. **Emergency exits** — `discover_cms_emergency_exit_pois()` → `pinType: "emergencyExit"`, `poiType: "exit"` (CMS `kind: emergencyExit` only). Asset: `venue_map_pin_emergency_exit.svg` (same glyph as exit pills).
+5. **Position** — `resolve_position(stage, prim_path, use_ground=False)` → `worldX` / `worldZ`.
 
 Reuses navmesh route POI helpers; does **not** duplicate discovery.
 

@@ -590,8 +590,11 @@
     "searchAmenityPlaceholder": "Rechercher un équipement ou un lieu",
     "clearFilter": "Effacer le filtre",
     "categoryToilets": "Toilettes",
+    "categoryEntranceExits": "Entrées et sorties",
     "categoryQuietAreas": "Zones calmes",
     "expandToilets": "Afficher les types de toilettes",
+    "expandEntranceExits": "Afficher les types d'entrées et sorties",
+    "filterEmergencyExits": "Sorties de secours",
     "loadingMarkers": "Chargement des repères…",
     "markersEmpty": "Aucun équipement sur la carte — vérifiez que le flux est connecté.",
     "markersError": "Impossible de charger les repères. Redémarrez le flux et réessayez.",
@@ -604,6 +607,8 @@
     "pinWomenGeneric": "Toilettes femmes",
     "pinQuietAria": "Zone calme, {{name}}",
     "pinQuietGeneric": "Zone calme",
+    "pinEmergencyExitAria": "Sortie de secours, {{name}}",
+    "pinEmergencyExitGeneric": "Sortie de secours",
     "playerLocationAria": "Votre position sur le plan"
   },
   "bookmarks": {

@@ -1,6 +1,6 @@
 /**
  * Localized POI titles from CMS camelCase metadata (restroom flags, quiet-area name).
- * Restroom labels come from i18n keys — never from optional CMS ``name``.
+ * Restroom and emergency-exit labels come from i18n keys — never from optional CMS ``name``.
  */
 
 import i18n from 'i18next';
@@ -90,7 +90,7 @@ function resolveRestroomTitle(md: Record<string, unknown>, t: PoiTitleTranslate)
 /**
  * Returns a non-empty localized title when the POI type has structured labels;
  * otherwise returns CMS ``name`` (quiet areas) or ''.
- * Restrooms never fall back to ``name``.
+ * Restrooms never fall back to ``name``. Emergency exits always use i18n ``search.poiNameEmergencyExit``.
  */
 export function resolvePoiLocalizedTitle(
     poiType: string,
