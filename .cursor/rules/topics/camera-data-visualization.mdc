@@ -1,5 +1,5 @@
 ---
-description: Camera data visualization — heatmap, point cloud, and sphere tracker overlays on camera ground footprint, web UI toggles
+description: Camera data viz — heatmap, point cloud, sphere tracker on camera footprint, web UI toggles.
 status: stable
 ---
 
@@ -9,6 +9,19 @@ Visual overlays (heatmap density map, point cloud, sphere tracker) projected ont
 
 **Extension**: `younite.camera_data_visualization_extension` (production base + dev kit)
 **Target camera**: `camera_main_entrance_exit` (hardcoded; prim path `/World/camera_main_entrance_exit`)
+
+## Invariants
+- Visualization only — independent of camera NavMesh cost areas (`camera-navmesh-areas.mdc`). Heatmap and density cloud are mutually exclusive; sphere tracker can run with either.
+- Venue-map overlay streams a density grid over WebRTC — no USD prims (`venue-map.mdc` sensory).
+
+## Key files
+- `younite.camera_data_visualization_extension/` (`heatmap_runner.py`, `density_cloud_runner.py`, `playback_runner.py`, `map_overlay_runner.py`)
+- `camera_footprint.py`
+
+## Do not
+- Feed viz meshes into the bake orchestrator, or hardcode a second camera without a product ask.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture
 

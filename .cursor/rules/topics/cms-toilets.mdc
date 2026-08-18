@@ -1,0 +1,151 @@
+---
+description: CMS toilets (kind toilet) — nav targets, optional coin icons, Find toilets list, venue map pins. CMS event rows only.
+globs:
+  - "**/toilet_loader.py"
+  - "**/toilet_registry.py"
+  - "**/restrooms_cms_data.json"
+  - "**/RestroomWidget*"
+  - "**/navmesh_route_extension/events/poi_state.py"
+alwaysApply: false
+status: stable
+---
+
+# CMS toilets (`kind: "toilet"`)
+
+Stadium restrooms load from the selected CMS event (`GET /events/{id}` → `data[]`) when `kind: "toilet"`. Nav targets and optional coin icons are synthesized under `/World/CmsPlacements/` at runtime.
+
+**Authoring template:** `source/data/backup_data/restrooms_cms_data.json` (CMS payload shape reference — not loaded by Kit).
+
+## Invariants
+- Toilets appear **only** when a CMS event is selected and the row has `enabled: true`. No fallback from `restroom_data.json`, `restroom_layer.usda`, `coin_restroom_*` in `coins_layer.usda`, or `corridor_map.json`.
+- Metadata stays **camelCase** end-to-end (`forMen`, `forWomen`, `isUnisex`, `isAccessible`, `cleaningSchedule`, …).
+- CU display labels come from **metadata flags**, not CMS `name` / display strings (`poiLocalizedTitle.ts`).
+
+## Do not
+- Re-add `restroom_layer.usda`, `restroom_data.json`, hardcoded `coin_restroom_*` prims, or corridor-map POI entries for restrooms.
+- Use snake_case field names on CMS rows or normalize them in the loader.
+- Drive Find-toilets titles from CMS `name` — use `forMen` / `forWomen` / `isUnisex` / `isAccessible` instead.
+
+---
+
+## Row shape
+
+```json
+{
+  "id": "<uuid>",
+  "kind": "toilet",
+  "enabled": true,
+  "placement": { "position": [x, y, z], "rotation": [0, 0, 0], "offset": [0, 0, 0] },
+  "icons": [
+    { "type": "accessibleToilet", "placement": { "position": [...], "rotation": [...], "offset": [...] } }
+  ],
+  "forMen": false,
+  "forWomen": true,
+  "isUnisex": false,
+  "isAccessible": true,
+  "hasChangingTable": false,
+  "toiletSeats": 2,
+  "cleaningSchedule": "once_daily",
+  "fee": 0
+}
+```
+
+| Field | Notes |
+|-------|--------|
+| `placement` | **Required.** Nav/teleport target; session xform under `/World/CmsPlacements/{id}`. |
+| `icons` | **Optional.** Omit or `[]` for **nav-only** (Find toilets list + route, no proximity coin pill). |
+| `icons[].type` | `women`, `men`, `unisex`, `accessibleToilet` → registry `accessible`, `changingTable` → `changing_table`. |
+| `enabled: false` | Row skipped entirely. |
+| `name` / display strings | **Ignored** — CU labels from `forMen` / `forWomen` / `isUnisex` / `isAccessible` flags (see `poiLocalizedTitle.ts`). |
+
+---
+
+## Route / list metadata (camelCase)
+
+Attached to each Find-toilets result via `enrich_results` → `get_cms_toilet_metadata_for_prim()`:
+
+```json
+{
+  "xformId": "<row uuid>",
+  "enabled": true,
+  "forMen": true,
+  "forWomen": false,
+  "isUnisex": false,
+  "isAccessible": false,
+  "hasChangingTable": false,
+  "toiletSeats": 3,
+  "cleaningSchedule": "once_daily",
+  "fee": 0
+}
+```
+
+Same shape as CMS row fields — no snake_case normalization at the Kit/web boundary.
+
+---
+
+## Kit pipeline
+
+```text
+CMS event data[] (kind: toilet)
+        ↓
+younite.cms_extension/cms_api/adapter.py
+        ↓
+build_toilet_cms_batch()  (interactions: toilet_loader.py)
+        ├─ set_cms_toilets() → younite.cms_extension/toilet_registry (nav prim paths + metadata)
+        └─ optional coin interactionPoints (icons[] only)
+        ↓
+cms_normalize → /World/CmsPlacements/ session xforms
+        ↓
+navmesh_route: discover_cms_restroom_pois() → Find toilets routes
+venue_map: same discovery → schematic pins (accessible/unisex only)
+enrich_results: get_cms_toilet_metadata_for_prim()
+```
+
+**Key files**
+
+| File | Role |
+|------|------|
+| `interactions_extension/.../toilet_loader.py` | Pass-through camelCase metadata, build nav registry + coin entries |
+| `younite.cms_extension/toilet_registry.py` | In-memory `{ prim_path → metadata }` for active event |
+| `poi_state.py` | `discover_cms_restroom_pois()`; restroom POI config has no `data_file` |
+| `poi_routes.py` | Restroom list uses `discover_cms_restroom_pois()` |
+| `exits.py` | List distance estimates for CMS paths (`listEstimateOnly` when needed) |
+| `venue_map_service.py` | Restroom pins from CMS registry |
+
+**Logging:** `toilet_loader` prints errors only (invalid placement, unknown icon type). No success-count spam.
+
+---
+
+## Nav-only vs coin rows
+
+| Mode | Find toilets | Route + sheet | Proximity coin pill |
+|------|--------------|---------------|---------------------|
+| Nav-only (no `icons`) | ✓ | ✓ | ✗ |
+| With `icons[]` | ✓ | ✓ | ✓ (`CoinPoiOverlay` / detail pill) |
+
+**Venue map:** accessible / unisex / women-only metadata → schematic pins — see `venue-map.mdc`.
+
+Coin UX matches other POI coins (`mediaType: coinPoi`, `poiType: restroom`).
+
+---
+
+## Web
+
+- **Find toilets** — `RestroomWidget` filters on camelCase `metadata` from route results (`forMen`, `isAccessible`, …).
+- **Icons** — `RestroomIcons.tsx` maps CMS coin types + registry aliases.
+- **Labels** — `resolvePoiLocalizedTitle` / filter chips; not CMS `name`.
+
+---
+
+## corridor_map.json
+
+CMS toilet list estimates use graph fallback / `listEstimateOnly` in `exits.py` + `poiListEstimate.ts` — not `corridor_map.json` section lookup (toilets are not in the corridor POI graph).
+
+---
+
+## Related
+
+- `cms-content-pipeline.mdc` — event selection, merge, `/World/CmsPlacements/`
+- `poi-data-pipeline.mdc` — exits (USD + JSON)
+- `poi-coins.mdc` — engine coin naming; restrooms exception (CMS synthesized)
+- `venue-map.mdc` — schematic restroom pins

@@ -21,6 +21,7 @@ import {
     settingsLanguageIdForAiLang,
 } from '../../services/applyCuLanguageChange';
 import { useCustomEventHandler } from './hooks/useCustomEventHandler';
+import { useCmsEventSelectionRestore } from './hooks/useCmsEventSelectionRestore';
 import { useEnvironmentalSoundEngine } from './hooks/useEnvironmentalSoundEngine';
 import { useReleaseFocusOnStreamSurface } from './hooks/useReleaseFocusOnStreamSurface';
 import {
@@ -56,6 +57,7 @@ import {
     resetCameraHeightWorldSyncDeferral,
 } from '../../services/userPrefs/cameraHeightWorldSync';
 import SpectatorJoinGate from './components/SpectatorJoinGate';
+import VisualViewportCssVars from './components/VisualViewportCssVars';
 import './StreamOnlyWindow.css';
 /**
  * Outer shell: spectator join gate + provider stack entry.
@@ -74,7 +76,12 @@ const StreamOnlyWindowBody: React.FC<{ appProps: AppProps }> = ({ appProps }) =>
     const { viewerJoined, setViewerJoined } = useStreamShell();
 
     if (isViewer && !viewerJoined) {
-        return <SpectatorJoinGate onJoin={() => setViewerJoined(true)} />;
+        return (
+            <>
+                <VisualViewportCssVars />
+                <SpectatorJoinGate onJoin={() => setViewerJoined(true)} />
+            </>
+        );
     }
 
     return (
@@ -127,6 +134,15 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
 
     useEnvironmentalSoundEngine();
     useReleaseFocusOnStreamSurface(stream.streamReady);
+
+    useCmsEventSelectionRestore({
+        streamReady: stream.streamReady,
+        isViewer: appProps.isViewer,
+        deferUntilShareImportResolved:
+            appUI.settingsImportBundle != null || appUI.settingsImportResolving,
+        cmsEvents: ctrl.cmsEvents,
+        selectedCmsEventId: ctrl.selectedCmsEventId,
+    });
 
     useEffect(() => {
         registerViewTransitionBegin(viewTransitionCtrl.begin);
@@ -405,9 +421,9 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setFirstPersonLocation: env.setFirstPersonLocation,
         setBirdEyeRoutePoints: ctrl.setBirdEyeRoutePoints,
         openMapMarkerSheet: nav.openMapMarkerSheet,
-        setMediaAdminKitRegistry: ctrl.setMediaAdminKitRegistry,
         setMediaContentTheme: ctrl.setMediaContentTheme,
-        setDevLocaleWriteStatus: ctrl.setDevLocaleWriteStatus,
+        setCmsEvents: ctrl.setCmsEvents,
+        setSelectedCmsEventId: ctrl.setSelectedCmsEventId,
         setAccessibilityDiffVisible: nav.setAccessibilityDiffVisible,
         setNavmeshDebugOverlayVisible: nav.setNavmeshDebugOverlayVisible,
         setNavmeshEdgeGuardianVisible: nav.setNavmeshEdgeGuardianVisible,
@@ -507,6 +523,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
 
     return (
         <div className="stream-only-window">
+            <VisualViewportCssVars />
             <SkipToMainLink />
 
             <BootLoadingOverlay />

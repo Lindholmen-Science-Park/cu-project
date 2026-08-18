@@ -2,7 +2,7 @@
 Marker service: create, visualise, select and nudge leaf Xform marker prims.
 
 Markers are empty UsdGeom.Xform prims used as location/reference points
-(e.g. spawn points, exit points, restroom markers).  New markers are written
+(e.g. spawn points, exit points, quiet zones).  New markers are written
 directly to a chosen sublayer; position nudges go either to the shared edit
 sublayer (usd_edits.usda) or back to the marker's original/defining layer.
 """

@@ -1,5 +1,5 @@
 ---
-description: Interactions extension — spatial triggers, click detection, Collider convention, projectable overlays, web action registry, approach-before-action, engine.json schema; `services/kit_services/` + `config_loader` + `extension_handlers`
+description: Interactions framework — engine.json triggers, Colliders, click flow, web action registry. iconGroup: interactions-icongroup.mdc. Approach: interactions-approach.mdc. Markers: interactions-markers.mdc.
 status: stable
 globs:
   - "**/younite.interactions_extension/**"
@@ -7,12 +7,44 @@ globs:
 
 # Interactions Extension
 
-Unified spatial interaction system: proximity triggers, projectable overlays, click detection with parent-path traversal, and web-side action dispatch. Data-driven via `interactions/engine.json` (+ CMS manifests) — new interaction points require no code changes.
+Unified spatial interaction system: proximity triggers, projectable overlays, click detection with parent-path traversal, and web-side action dispatch. Data-driven via `interactions/engine.json` (+ CMS event merge) — new interaction points require no code changes.
 
 **Extension**: `younite.interactions_extension`
-**Config**: `source/data/interactions/engine.json` (+ CMS `source/data/content/manifests/<pack>.json`, merged at load). Hot-reloaded every ~1s when engine or manifest mtime changes. See `cms-content-pipeline.mdc`.
+**Config**: `source/data/interactions/engine.json` (+ CMS API event `data[]` merged at runtime via `runtime_manifest.py`). Hot-reloaded when engine mtime or CMS event selection changes. See `cms-content-pipeline.mdc`.
 **Depends on**: `younite.picking_extension`, `younite.messaging_core_extension`, `younite.usd_viewer_player_core_extension`
 **Frontend**: `InteractionBoxesOverlay.tsx` (projectable overlays), `useInteractionActions.ts` (action registry)
+
+## Invariants
+- Data-driven via `interactions/engine.json` (+ selected CMS event); hot-reloaded on engine mtime or event change. New points need no code.
+- Click: web `younite.pick.request` (`intent: "pointClick"`) → PhysX → parent-path traversal of `_click_points_by_path`.
+- Every clickable prim needs a child `Cube "Collider"` (`PhysicsCollisionAPI`, `visibility = "invisible"`) in the **same layer** as the prim.
+- **CMS rich-media icons** (`session_icon_authoring.py`): pick collider is **centered** on the placement anchor (`translate Y = 0`, scale 20×30×20 cm). **POI coins** bottom-align the collider on the anchor and lift the visual via `positionOffset` — see `poi-coins.mdc`.
+- `iconGroup` in production is **coins only** (`coin_*`). Rich media is CMS-only (`cms-content-pipeline.mdc`). Non-coin templates log a warning and are skipped.
+- `"approach"` walks via `younite.navigation.requestPoint`; any new click cancels; 30 s timeout drops the pending approach.
+- `NearestEntityTracker` stays live during auto-move; `interactionPointsSync` NVST fragments must not wipe defs.
+
+## Key files
+- `kit-app-template-main/source/data/interactions/engine.json` — interaction points + optional `navTour`
+- `kit-app-template-main/source/extensions/younite.interactions_extension/extension.py` — IExt wiring
+- `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/loader.py` — ConfigLoader, coins-only iconGroup, `maybe_reload`
+- `web-viewer-sample-main/src/features/streaming/overlays/interactionBoxes/InteractionBoxesOverlay.tsx` — projectable overlays
+- `web-viewer-sample-main/src/features/streaming/hooks/useInteractionActions.ts` — web action registry
+
+## Events
+- inbound: `younite.pick.request` — viewport click (`intent: "pointClick"`)
+- inbound: `npcMarkers.hide` / `npcMarkers.show` — optional `primPath`; omitted = all markers
+- inbound: `npcProximityRefreshRequest` — force nearest-entity resync
+- outbound: `interactionTriggered` — web action registry (`useInteractionActions`)
+- outbound: `interactionPointsSync` — catalog after config apply (may arrive as NVST chunks)
+- outbound: `npcNearestUpdate` / `iconNearestUpdate` — nearest-id change (or explicit `null`)
+
+## Do not
+- Use mesh colliders on individual sub-parts — one invisible box per interactive prim.
+- Put Colliders in `collider_layer.usda` — they live in the same layer as the prim.
+- Import `session_*_authoring` submodules from call sites; use the `session_authoring` facade.
+- Call `setInteractionPointDefs([])` on `interactionPointsSync` string fragments.
+
+## Appendix — skip unless debugging this subsystem
 
 ## engine.json schema
 
@@ -64,21 +96,31 @@ Key fields:
 - **`position.positionOffset`**: optional `[x, y, z]` added after resolving world position
 - **`interactionType`**: semantic tag — `"npc"`, `"icon"`, `"iconGroup"`, `"area"`, `"object"`. Drives type-specific behavior (e.g. NPCs face player on click, icons open videobook, iconGroup fans out across many prims). See topic guides for type-specific details.
 - **`trigger.type`**: `"proximity"` (range-gated per frame), `"click"` (PhysX raycast hit), `"volume"` (AABB overlap)
-- **`approach`**: optional object — if present, player walks to the target before actions fire. See § Approach before action.
+- **`approach`**: optional object — if present, player walks to the target before actions fire. See `interactions-approach.mdc`.
 - **`behaviors[].type`**: `"projectable"` (screen-projected overlay), `"action"` (dispatch to web/Kit)
 - **`ui.style`**: selects renderer from `STYLE_RENDERERS` map — `"speechBubble"`, `"infoCard"`, etc.
 
 ### Localization of interaction strings
 
-User-facing text in `npcConfig` and `iconConfig` entries (greetings, titles, subtitles, quick action labels, chapter labels) are stored as **i18n key references**, not literal text:
+**NPCs (engine):** `npcConfig` strings remain **i18n key references** in `engine.json`:
 
 ```json
-"greeting": "interactions.avatar_saga.greeting",
-"title": "interactions.icon_ipad.title",
-"chapters": [{ "id": "queues", "label": "interactions.icon_ipad.chapter_queues", ... }]
+"greeting": "interactions.avatar_saga.greeting"
 ```
 
-Translations live in the `"interactions"` section of each locale file (`en.json`, `sv.json`, etc.). Frontend components resolve them via `t(key)`. See `.cursor/rules/topics/localization.mdc` § Interaction locale keys.
+Translations live in the `"interactions"` section of each locale file (`en.json`, `sv.json`, …). Frontend resolves via `t(key)`. See `localization.mdc` § Interaction locale keys.
+
+**Rich media (CMS):** spatial sound, 360°, and videobook **titles and chapter labels** arrive as **inline locale maps** on the CMS row (`media.title`, `media.chapters[].label`). Kit passes them through `iconConfig`; web resolves via `resolveInteractionConfigString()` — **not** `interactions.icon_spatial_sound_NN.*` or `interactions.icon_ipad.*` keys.
+
+**Proximity pill line 1 (frontend only):** shared CTA prefixes in locale files — same pattern for all three kinds:
+
+| Kind | Locale key |
+|------|------------|
+| Spatial sound | `interactions.icon_headphones.bubbleLine1` |
+| 360° video | `interactions.icon_vr.bubbleLine1` |
+| Videobook | `interactions.icon_ipad.bubbleLine1` |
+
+Line 2 of each pill = CMS `title` (or kind-specific `soundTitle` / `videoTitle` when present). Implemented in `IconBubbleOverlay.tsx`.
 
 Area/object interactions still use the `title_{lang}` inline pattern with `resolveLocalized()` on the frontend.
 
@@ -103,6 +145,7 @@ def Cube "Collider" (
 - `visibility = "invisible"` — not rendered, only used for PhysX raycasting
 - Lives in the **same layer** as the interactive prim, not in `collider_layer.usda`
 - The Collider's local-space top `(0, 1, 0)` is also used by `_resolve_prim_top()` to anchor overlays above the prim
+- **Runtime CMS rich-media icons** (`attach_icon_payload`): scale `(20, 30, 20)` cm, translate `(0, 0, 0)` so the box is centered on the placement anchor (USD cube spans ±scale on Y). **POI coins** use bottom-aligned translate `(0, 30×modelScale, 0)` on the floor anchor plus `positionOffset` for the floating sign — do not copy that pattern onto CMS media icons.
 
 **Do NOT use mesh colliders on individual sub-parts.** A single invisible box per interactive prim is the standard pattern. This applies to NPCs, doors, interactive objects — anything clickable.
 
@@ -115,110 +158,14 @@ def Cube "Collider" (
 5. **Parent-path traversal** walks up the path hierarchy checking `_click_points_by_path`:
    - `/World/Saga/Collider` → not registered
    - `/World/Saga` → matched to `avatar_saga__chat` entry (`avatar_oliv` → `avatar_oliv__click` when `chatEnabled: false` — face-player only, no chat)
-6. If the entry has `"approach"` config and the player is far: walk the player first, defer actions (see § Approach before action)
+6. If the entry has `"approach"` config and the player is far: walk the player first, defer actions (see `interactions-approach.mdc`)
 7. Otherwise `ActionHandlerService.execute_onclick()` dispatches the configured actions immediately
 
 PhysX raycast meta keys checked: `primPath`, `collider`, `rigidBody`, `colliderPrimPath`, `bodyPrimPath`, `rigidBodyPrimPath` (handles multiple naming conventions across Kit versions).
 
-## iconGroup template (one entry → many icons)
+## iconGroup, approach, markers
 
-`interactionType: "iconGroup"` is a template entry that fans out across every Xform under `/World` whose name matches a glob, producing one fully-formed icon interaction per match. Use this when several locations share the same icon, range, onboarding, and behavior but bind to different media files.
-
-```json
-{
-  "id": "icon_spatial_sound",
-  "interactionType": "iconGroup",
-  "scene": ["main_scene", "main_scene_light"],
-  "primNamePattern": "spatial_sound_*",
-  "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
-  "position": { "type": "xform", "positionOffset": [0, 50, 0] },
-  "iconConfig": {
-    "iconId": "headphones",
-    "iconImage": "headphones.svg",
-    "mediaType": "spatialSound",
-    "iconAsset": "interaction_icons/headphones.usd",
-    "soundsDir": "${NUCLEUS_SPATIAL_SOUNDS_FOLDER}",
-    "i18nKeyPattern": "interactions.{id}"
-  }
-}
-```
-
-Expansion (`ConfigLoader._expand_icon_group_entry` in `services/kit_services/config_loader/loader.py`; NPC/icon synthetic points in `expansion.py`):
-
-1. **Discover** matching Xforms via `fnmatch.fnmatch` against `primNamePattern` (recursive walk under `/World`).
-2. **Resolve media** from `soundsDir` / `videosDir` (relative to `source/data/`) — files indexed by leading numeric prefix (`02_*.wav` → key `"02"`). The trailing digits of each prim name (`spatial_sound_02` → `"02"`) select the file. Missing prefix → warning, skip.
-3. **Attach payload + Collider** at runtime via session-layer override: `iconAsset` is added as a payload on the Xform, and a standard invisible `Cube "Collider"` child is defined. Idempotent on hot-reload (skips re-add if payload/Collider already present). This means the source sublayer can keep bare Xforms — no per-location boilerplate.
-4. **Synthesise** a normal icon entry per match with `id = "icon_<primName>"`, the resolved media URL, and i18n keys derived from `i18nKeyPattern` (the `{id}` placeholder is replaced with the synthesised id; e.g. `interactions.icon_spatial_sound_02.title`). The synth entry then passes through the regular `_expand_icon_entry` flow, producing pointer + click points just like a hand-authored icon.
-
-The `mediaType` field on `iconConfig` selects the click action (`spatialSound.open` vs `videobook.open`) and the media field name (`soundUrl` vs `videoUrl`). To use the same template for videobooks, swap `mediaType` to `"videobook"` and provide `videosDir` instead of `soundsDir`.
-
-## Approach before action
-
-The `"approach"` key on an interaction entry makes the player walk to the target before actions fire. Works with any `interactionType` — not limited to NPCs.
-
-```json
-"approach": { "distanceMeters": 3.0 }
-```
-
-- **`distanceMeters`**: how far from the target the player should stop (approach position is computed along the player→target direction)
-
-### How it works
-
-1. `_on_pick_response` finds a clickable with an `"approach"` config
-2. `ApproachService.request()` checks XZ distance — if the player is already within `distanceMeters + 1.0m` buffer, returns `False` → actions fire immediately
-3. Otherwise, computes an approach position (target + offset toward player) and dispatches `younite.navigation.requestPoint` — reusing the existing navmesh auto-move pipeline
-4. Per-frame `ApproachService.update()` checks XZ distance from player to target
-5. On arrival: fires the `on_arrival` callback which (for NPCs) re-rotates the NPC toward the player's final position, then calls `execute_onclick` to dispatch the deferred actions
-6. 30-second timeout safeguard — if the player never arrives, the pending approach is silently dropped
-
-### Cancellation
-
-A pending approach is cancelled when:
-- The player clicks **anywhere** (any new `pointClick` cancels the current approach)
-- This includes clicking the ground (navigation), another NPC, or the same NPC again
-
-### NPC-specific behavior with approach
-
-When `interactionType == "npc"` and `approach` is set:
-1. **Initial click**: NPC rotates toward the player (immediate), player starts walking
-2. **On arrival**: NPC re-rotates toward the player's new (closer) position, then actions fire (e.g. chat opens)
-
-### Adding approach to an interaction
-
-Data-driven — add `"approach": { "distanceMeters": X }` to any click-triggered entry in `interactions/engine.json`. No code changes needed.
-
-## Projectable overlay anchoring
-
-For `ui.style == "speechBubble"`, the overlay anchors at the **top of the Collider child**:
-
-1. `_resolve_prim_top()` finds `{primPath}/Collider` on the stage
-2. Gets local-to-world transform via `UsdGeom.XformCache`
-3. Transforms `(0, 1, 0)` to world space → screen projection anchor
-
-**Range gating vs display anchor**: proximity triggers use the prim's **root transform** for distance checking. The Collider-top position is only used for screen projection after range gating passes. This ensures triggers fire at the correct distance while overlays render at the correct height.
-
-## Kit 3D click markers (`InteractionMarkerService`)
-
-In addition to web projectables (`interactivePointer`, etc.), Kit authors **3D emissive pyramids** on the session layer for clickable NPCs and icons:
-
-- **Module**: `interaction_marker_service.py` — creates `/World/InteractionMarkers/<safe_prim_path>` above each NPC Collider top; bobs on the update loop.
-- **NPC mode**: one downward pyramid per registered NPC prim (keyed by anchor path, e.g. `/World/Saga`).
-- **Icon mode**: paired top/bottom pyramids for non-coin icons; coin POIs use mode `"coin"` (spin only, no pyramid — see `poi-coins.mdc`).
-
-**Visibility events** (web → Kit via `event_handler.py`):
-
-| Event | Payload | Effect |
-|-------|---------|--------|
-| `npcMarkers.hide` | optional `primPath` | Per-prim hide when set; otherwise hide **all** markers |
-| `npcMarkers.show` | optional `primPath` | Per-prim show when set; otherwise show **all** |
-
-**Typical callers**:
-- `ChatContext.tsx` — `{ primPath }` when `avatarChatOpen` (Saga chat only today)
-- `ChatContext.tsx` — global `{}` when spatial sound opens (hide all NPC pyramids)
-- `360-video.mdc` — global hide while 360° overlay open
-- `NavTourContext.tsx` — global `npcMarkers.show` after tour teleports
-
-NPC-specific behavior (greeting-only vs chat, click router): **`interactions-avatars.mdc`** § Click indicators.
+Fan-out template (**coins only** in production): **`interactions-icongroup.mdc`**. Walk-before-onclick: **`interactions-approach.mdc`**. Projectables + Kit pyramids: **`interactions-markers.mdc`**. Rich media (spatial / 360 / videobook) is CMS-only — **`cms-content-pipeline.mdc`**. Non-coin `iconGroup` templates log a warning and are skipped.
 
 ## Web-side action registry
 
@@ -278,7 +225,6 @@ The extension uses a **thin** `extension.py` (`IExt` entrypoint only: `on_startu
 younite/interactions_extension/
 ├── extension.py                 # IExt: startup/shutdown, compose services, subscribe
 ├── usd_helpers.py
-├── dev_locale_io.py
 └── services/
     └── kit_services/
         ├── action_handler_service.py
@@ -356,7 +302,9 @@ The event type is in `SILENT_EVENT_TYPES` (`messaging.ts`); the handler's one-li
 
 - NPC avatars (face-player, chat overlay, avatar images): `.cursor/rules/topics/interactions-avatars.mdc`
 - POI coins (round-sign 3D markers using a coin-flavored `iconGroup` template and the `coinPoi.open` action): `.cursor/rules/topics/poi-coins.mdc`
+- CMS rich media (spatial / 360 / videobook from selected event): `.cursor/rules/topics/cms-content-pipeline.mdc`
 - Video playback (videoTrigger overlay, video player, Kit catalog): `.cursor/rules/topics/video-playback.mdc`
 - Picking extension: `younite.picking_extension` — PhysX + RTX raycasting
 - Messaging: `younite.messaging_core_extension` — `interactionTriggered` event dispatch to web
 - Player location: `younite.usd_viewer_player_core_extension` — `PlayerLocationService.get_player_world_position()`
+- iconGroup / approach / markers: `interactions-icongroup.mdc`, `interactions-approach.mdc`, `interactions-markers.mdc`

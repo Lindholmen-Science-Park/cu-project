@@ -1,11 +1,24 @@
 ---
-description: Saga player avatar USD asset — Blender export, Y-up wrapper, SkelAnimation clips, scene length alignment, runtime NavMesh Exclude volume (POI-style rectangular cutout)
+description: Saga player avatar — Blender export, Y-up wrapper, SkelAnimation clips, NavMesh exclude volume.
 status: stable
 ---
 
 # Saga player avatar (`Saga.usda`)
 
 **Adding another character:** use **`avatar-blender-wrapper.mdc`** (checklist + wrapper template). This file is Saga-specific: clips, NavMesh, runtime paths.
+
+## Invariants
+- **Saga-only.** New characters → `avatar-blender-wrapper.mdc`. Body forward = scene **+Z**; no wrapper 180°, no `avatarMountRotateYDeg` on Saga.
+- Wrapper: −90° X + scale 100 (`metersPerUnit = 0.01`). Payload mount at runtime (`avatarPayloadMount`) — do not rotate the spawn Xform for facing.
+- NavMesh exclude volume as documented below. Runtime NPC behavior: `interactions-avatars.mdc`.
+
+## Key files
+- `Assets/Avatars/Saga.usda`, `sublayers/avatars_layer.usda`, `engine.json` (`avatar_saga`)
+
+## Do not
+- Copy Saga clip/NavMesh details onto a new character, or yaw the `avatars_layer` Xform to fix export facing.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Where it lives
 
@@ -37,7 +50,7 @@ Players must not path onto the avatar mesh (especially on mobile, where the came
 
 ### 1. Rectangular cutout — `NavMeshVolume` Exclude (POI / 360° pattern)
 
-**Module**: `younite.interactions_extension` → `services/kit_services/avatar_nav_exclusion.py`
+**Module**: `younite.interactions_extension` → `services/kit_services/avatar_nav_exclusion.py` (USD write helpers in `navmesh_exclude_volume.py`, shared with CMS widget holes — `cms-content-pipeline.mdc`).
 
 Kit only carves **axis-aligned boxes** from the baked navmesh via `NavMeshVolume` + `nav:volume:type = "Exclude"` — the same authored pattern as `NavMeshVolume_01`–`_07` in `navigation_layer.usda` (360° video / spatial-sound POI holes). A **single** scaled box produces a **solid rectangular** grey void in Show NavMesh; do **not** use multiple overlapping boxes (ring layouts leave a jagged star-shaped hole) or a very thin Y scale (e.g. `0.12` — only slices a few triangles and looks tattered in the overlay).
 
@@ -72,6 +85,5 @@ The approach ring (`approach.distanceMeters` = 3 m in `avatar_saga`) and default
 The second guide NPC **Oliv** (greeting-only `chatEnabled`, counter `npcSpawnFixedWorldFacing`) and **Vera** (greeting-only) are documented in **`interactions-avatars.mdc`** / **`avatar-oliv-asset.mdc`**.
 ## Related
 
-- Hub: `interactions-hub.mdc`
 - First-person eye height vs Saga (default 1m70 → 125 cm): `cu-camera-height.mdc`
-- See also: `topic-index.mdc`
+- NPC runtime / Oliv exceptions: `interactions-avatars.mdc`, `avatar-oliv-asset.mdc`

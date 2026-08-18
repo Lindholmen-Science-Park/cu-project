@@ -105,6 +105,13 @@ class PlayerUpdateLoop:
             except Exception:
                 pass
 
+            try:
+                nudge = getattr(h, "_position_nudge_handler", None)
+                if nudge and hasattr(nudge, "tick"):
+                    nudge.tick(dt)
+            except Exception:
+                pass
+
             # Player location tracking (diagnostics + reuse by other features)
             try:
                 pls = getattr(h, "_player_location_service", None)

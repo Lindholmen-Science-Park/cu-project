@@ -10,6 +10,7 @@ import {
 import {
     shouldDeferCameraHeightWorldSync,
 } from '../../../../services/userPrefs/cameraHeightWorldSync';
+import { parseCmsEventListItems } from '../../utils/cmsEventCatalog';
 
 const PRESET_TO_WEATHER: Record<string, WeatherOption> = {
     partlyCloudy: 'sun',
@@ -35,7 +36,7 @@ function dayOfYearToSeason(day: number): SeasonOption {
 function applyEnvironmentalSoundsCatalogFromKit(raw: unknown, warnContext?: unknown): void {
     const config = parseEnvironmentalSoundsConfig(raw);
     if (!config && warnContext !== undefined) {
-        console.warn('[environmentalSound] catalog disabled or unparsable', warnContext);
+        console.warn('[environmentalSound] catalog disabled — select a CMS event with environmentalSound rows', warnContext);
     }
     getEnvironmentalSoundEngine().setConfig(config);
     if (!config) return;
@@ -132,6 +133,14 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
 
     if (p.mediaContentTheme != null && s.setMediaContentTheme) {
         s.setMediaContentTheme(String(p.mediaContentTheme));
+    }
+
+    if ('cmsEvents' in p && s.setCmsEvents) {
+        s.setCmsEvents(parseCmsEventListItems(p.cmsEvents));
+    }
+    if ('selectedCmsEventId' in p && s.setSelectedCmsEventId) {
+        const raw = p.selectedCmsEventId;
+        s.setSelectedCmsEventId(raw == null || raw === '' ? null : String(raw));
     }
 
     if (p.accessibilityDiffOverlayVisible !== undefined && p.accessibilityDiffOverlayVisible !== null && s.setAccessibilityDiffVisible) {

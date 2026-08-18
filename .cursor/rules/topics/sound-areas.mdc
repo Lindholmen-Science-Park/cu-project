@@ -1,5 +1,5 @@
 ---
-description: Sound NavMesh areas — fixed-size radial zones, raycasting, cost sliders, bake orchestrator integration
+description: Sound NavMesh areas — radial cost zones, raycasting, cost sliders, bake orchestrator. Not 3D emitters (spatial-audio) or foyer/arena beds (environmental-sounds).
 status: stable
 ---
 
@@ -9,8 +9,21 @@ Fixed-size radial ground-following zones around `sound_location_*` prims. Slider
 
 **Extension**: `younite.sound_area_extension` (order 1200)
 **Area script**: `younite.sound_area_extension/.../scripts/sound_navmesh_areas.py`
-**Orchestrator provider**: `SoundAreaProvider` in `navmesh_bake_orchestrator.py`
-**Scene data**: `sound_location_01`–`sound_location_04` Xforms in `sublayers/sound_location_layer.usda`; area defs (27–30) in `main_scene.usda` → `customLayerData.navmeshSettings.areas`
+**Orchestrator provider**: `SoundAreaProvider` in `navmesh_bake_orchestrator/providers.py`
+**Scene data**: `sound_location_01`–`sound_location_04` Xforms in `sublayers/sound_location_layer.usda`; area names `sound_location_01_area`–`sound_location_04_area` in `main_scene.usda` → `customLayerData.navmeshSettings.areas`
+
+## Invariants
+- **NavMesh cost only** — not 3D emitters (`spatial-audio.mdc`) and not foyer/arena beds (`environmental-sounds.mdc`).
+- Area names must exist in `main_scene` at load (`navmesh-areas.mdc`). `SoundAreaProvider` + Bake Orchestrator — no direct rebake.
+- Sliders change **cost**, not zone radius. Meshes on the navigation sublayer.
+
+## Key files
+- `sound_navmesh_areas.py`, `sound_location_layer.usda`, `SoundAreaProvider`
+
+## Do not
+- Confuse these zones with spatial emitters, or edit area defs only on the session layer.
+
+## Appendix — skip unless debugging this subsystem
 
 ## How it works
 

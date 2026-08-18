@@ -317,7 +317,7 @@
         width: 100%;
         max-height: min(52vh, 520px);
         border-radius: 18px 18px 0 0;
-        padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: calc(14px + var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)));
         margin: 0;
     }
 

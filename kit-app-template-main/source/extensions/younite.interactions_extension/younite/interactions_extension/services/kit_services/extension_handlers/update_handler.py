@@ -28,6 +28,33 @@ class _UpdateHandler:
             print(f"[interactions] update loop start failed: {e}")
 
     def _on_update(self, _e=None):
+        reloaded_this_frame = False
+        try:
+            from younite.cms_extension.cms_api.runtime_manifest import (
+                clear_config_reload_pending,
+                peek_config_reload_pending,
+            )
+
+            if peek_config_reload_pending():
+                try:
+                    import omni.usd
+
+                    stage = omni.usd.get_context().get_stage()
+                    ready = bool(
+                        stage
+                        and self._config_loader._stage_ready_for_config_reload(stage)
+                    )
+                except Exception:
+                    ready = False
+                if ready and self._try_reload_config(force=True):
+                    clear_config_reload_pending()
+                    reloaded_this_frame = True
+                    try:
+                        self._after_cms_manifest_applied()
+                    except Exception as exc:
+                        print(f"[interactions] after CMS manifest apply failed: {exc}")
+        except Exception:
+            pass
         try:
             self._rotation.tick()
         except Exception:
@@ -106,16 +133,20 @@ class _UpdateHandler:
 
         now_ms = self._now_ms()
 
-        try:
-            result = self._config_loader.maybe_reload(
-                now_ms=now_ms,
-                stage=stage,
-                media_content_theme=self._read_media_content_theme(),
-            )
-            if result is not None:
-                self._apply_loaded_config(result)
-        except Exception:
-            pass
+        if not reloaded_this_frame:
+            try:
+                from younite.cms_extension.cms_api.runtime_manifest import peek_config_reload_pending as _peek_pending
+
+                if not _peek_pending():
+                    result = self._config_loader.maybe_reload(
+                        now_ms=now_ms,
+                        stage=stage,
+                        media_content_theme=self._read_media_content_theme(),
+                    )
+                    if result is not None:
+                        self._apply_loaded_config(result)
+            except Exception as exc:
+                print(f"[interactions] periodic config reload failed: {exc}")
 
         try:
             self._projectables_loop.tick(

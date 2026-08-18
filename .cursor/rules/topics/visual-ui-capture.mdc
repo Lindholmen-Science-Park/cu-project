@@ -1,5 +1,5 @@
 ---
-description: Visual UI capture — agent-run Playwright screenshots of CU panels (real SPA, no Kit) for Figma/design comparison; visual-ui.bat, visualCapture mode, adding new views
+description: Visual UI capture — Playwright CU screenshots (no Kit) for Figma QA; visual-ui.bat, visualCapture mode.
 status: stable
 ---
 
@@ -17,7 +17,29 @@ Automated **screenshot capture** of CU web UI for design review. Replaces the ma
 
 The five built-in `--view` ids (`settings`, `controls-menu`, `bookmarks`, `people-panel`, `venue-map`) are a **starter set for Figma QA**, not an exhaustive list of CU UI. Many other panels exist; each new one needs a small wiring step (documented below). **`capture.mjs` itself rarely changes.**
 
----
+## Invariants
+- Captures CU web UI only (no Kit). The agent compares screenshots visually — there is **no pixel-diff script**.
+- Playwright opens the real SPA with `?visualCapture=1`; skips WebRTC; mocks `streamReady`. Normal `startstream.bat` does not include this param.
+- Five built-in `--view` ids are a starter set. `capture.mjs` is data-driven from `harness-views.json` and rarely changes.
+- New panels need wiring in `harness-views.json` + `visualCapture.ts` `VIEW_IDS` + `CUControls.tsx` auto-open — Playwright does not click the UI.
+- Theme / lang seed in `index.html` into `goteverse.cu.userPrefs.v1` **before** React hydrates. Output under `scripts/visual-ui/output/` is gitignored and ephemeral.
+
+## Key files
+- `visual-ui.bat` — repo-root entry (`capture`, `list-views`, `clean`)
+- `scripts/visual-ui/capture.mjs` — Playwright capture (generic; reads JSON)
+- `scripts/visual-ui/harness-views.json` — view ids, `--region` selectors, anchors
+- `web-viewer-sample-main/src/services/visualCapture.ts` — URL whitelist, ready marker, anchor actions
+- `web-viewer-sample-main/index.html` — pref seed when `visualCapture=1`
+- `web-viewer-sample-main/src/features/cu/CUControls.tsx` — auto-open panel in capture mode
+- `useStreamConnection.ts` / `AppStreamCore.tsx` — mock stream ready / skip WebRTC
+
+## Do not
+- Add or use pixelmatch-style tooling for this workflow.
+- Ask the user to manually screenshot the running app for “current state”.
+- Edit `capture.mjs` for a new panel — it is data-driven from `harness-views.json`.
+- Use legacy `visual-test.html` / `src/visual-test/*` for Figma QA (spacing/tokens diverge from production).
+
+## Appendix — skip unless debugging this subsystem
 
 ## Agent workflow (copy this pattern)
 

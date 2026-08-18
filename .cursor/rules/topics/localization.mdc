@@ -1,5 +1,9 @@
 ---
-description: Localization (i18n) — i18next setup, translation files, language selector wiring, AI API language fallback, Kit-side localized strings, adding new languages
+description: Localization (i18n) — i18next, EN/SV/FR/ES, language selector, Kit strings, AI language fallback.
+globs:
+  - web-viewer-sample-main/src/i18n/**
+  - web-viewer-sample-main/src/features/cu/**
+alwaysApply: false
 status: stable
 ---
 
@@ -10,7 +14,20 @@ CU frontend localization via **i18next** + **react-i18next**. All CU UI strings 
 **Supported languages**: English (`en`), Swedish (`sv`), French (`fr`), Spanish (`es`).
 **AI API languages**: Only `en` and `sv` — others fall back to `en` via the shared `aiLanguageFor()` helper in `services/aiLanguage.ts` (never duplicate this list elsewhere).
 
+## Invariants
+- `t()` every CU string (`en` / `sv` / `fr` / `es`). Dev UI stays English. WCAG: `wcag-accessibility.mdc`.
+- AI API langs are **only** `en`/`sv` via `aiLanguageFor()` — do not duplicate that allow-list.
+- TTS voice language follows the **text** language (`text-to-speech.mdc`), not necessarily the UI language.
+
 ## Key files
+- `src/i18n/index.ts`, `src/i18n/locales/{en,sv,fr,es}.json`, `services/aiLanguage.ts`
+
+## Do not
+- Hardcode CU copy, add a fifth locale without `t()` coverage, or re-list AI languages beside `aiLanguageFor`.
+
+## Appendix — skip unless debugging this subsystem
+
+## File map
 
 | File | Purpose |
 |------|---------|
@@ -56,16 +73,22 @@ Example keys for the NPC `avatar_saga`:
 Example keys for the NPC `avatar_oliv` (greeting-only; no quick actions until chat is enabled):
 - `interactions.avatar_oliv.greeting` — proximity bubble + TTS (not a chat opener while `chatEnabled: false`)
 
-Example keys for icon `icon_ipad` (videobook):
-- `videobook.bubbleLine1` — shared proximity-bubble CTA (frontend only; not in `engine.json`)
-- `videobook.chapterMenuHint` — shared chapter-menu hint under the title (frontend only)
-- `interactions.icon_ipad.title` — videobook title
-- `interactions.icon_ipad.chapter_queues` — chapter label
+Example keys for rich-media proximity pills (frontend only — **not** per CMS row):
+
+| Kind | Locale key |
+|------|------------|
+| Spatial sound | `interactions.icon_headphones.bubbleLine1` |
+| 360° video | `interactions.icon_vr.bubbleLine1` |
+| Videobook | `interactions.icon_ipad.bubbleLine1` |
+
+CMS row titles and videobook chapter labels are **inline locale maps** on the API payload — resolved by `resolveInteractionConfigString()`, not `interactions.icon_*` keys.
+
+Shared videobook player UI (not CMS): `videobook.chapterMenuHint`, `videobook.chaptersLabel`, `videobook.videoSettings.*`, etc.
 
 Frontend resolution:
-- `NpcBubbleOverlay.tsx` — `t(cfg.greeting)`
-- `IconBubbleOverlay.tsx` — `videobook.bubbleLine1` + per-entry `title` for videobook; `cfg.greeting` only for generic single-line icons
-- `VideoBookOverlay.tsx` — `t(entry.title)`, `videobook.chapterMenuHint`, `t(ch.label)` via a `localizedEntry` memo
+- `NpcBubbleOverlay.tsx` — `t(cfg.greeting)` or CMS-resolved strings
+- `IconBubbleOverlay.tsx` — bubble line 1 from table above + line 2 from `resolveInteractionConfigString(cfg.title | soundTitle | videoTitle)`
+- `VideoBookOverlay.tsx` — `resolveInteractionConfigString(entry.title)`, chapter labels via `resolveInteractionConfigString(ch.label)`
 - `ChatContext.tsx` — `t('interactions.avatar_saga.greeting')` for the welcome chat config
 
 The `videobook` section in locale files holds UI labels for the videobook player (`videobook.autoplay`, `videobook.settings`).
@@ -79,4 +102,5 @@ The `videobook` section in locale files holds UI labels for the videobook player
 5. If the AI API supports the language, extend `AI_SUPPORTED_LANGS` / `aiLanguageFor()` in `services/aiLanguage.ts` (single source of truth)
 ## Related
 
-- See also: `topic-index.mdc`
+- CU strings / WCAG: `frontend-conventions.mdc`, `wcag-accessibility.mdc`
+- TTS voice language: `text-to-speech.mdc`

@@ -50,6 +50,12 @@ def register(ctx: NavmeshWireContext) -> None:
                         "first FP spawn will bake via stage_core"
                     )
                 return
+            if not getattr(ext, "_cms_media_ready", True):
+                print(
+                    f"[navmesh_route] {trigger} -> waiting for CMS rich-media "
+                    "placements before initial bake"
+                )
+                return
             if ext._mode_cache.is_ready():
                 if trigger == "younite.player.ready":
                     print("[navmesh_route] Player ready -> dual-mode cache already ready, skipping")

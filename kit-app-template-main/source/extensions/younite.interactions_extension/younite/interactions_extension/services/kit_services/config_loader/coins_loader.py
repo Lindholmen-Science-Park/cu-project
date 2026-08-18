@@ -2,31 +2,23 @@
 
 Coin **rendering** is driven entirely by the xForm name in
 ``coins_layer.usda`` plus ``coins_registry.json`` — the POI JSON files
-(``restroom_data.json``, ``kiosk_data.json``, …) are **optional metadata**
+(``kiosk_data.json``, …) are **optional metadata**
 for the UI info card and never gate whether a coin appears in the world.
-A coin with no matching JSON row still renders (same UX as a bare exit
-coin); it just opens an info card with the leaf name as title and no
-extra rows. ``in_use: false`` likewise no longer hides the coin — it is
-metadata for the toilet/quiet-zone state, not a render gate.
+Restroom, quiet-area, and emergency-exit coins come from CMS (see topic docs).
 
 Naming for coin xForms in ``coins_layer.usda`` (see :func:`_resolve_coin_name`):
 
 1. **Variant** — ``coin_<poi_id_hint>_<coin_type>`` where ``<coin_type>``
    is a key in ``coins_registry.json``. Longest-suffix match handles
-   multi-word types like ``changing_table`` and ``emergency_exit``.
-   Examples: ``coin_restroom_02_accessible``,
-   ``coin_restroom_12_changing_table``, ``coin_anywhere_unisex``.
+   multi-word types like ``changing_table``. Examples: ``coin_kiosk_01`` (→ ``kiosk``).
 
 2. **Simple** — ``coin_<category>_<digits>`` where ``<category>`` is a
-   key in :data:`_CATEGORY_TO_COIN_TYPE`. The leading category token
-   maps directly to a registry coin_type. Examples: ``coin_kiosk_01``
+   key in :data:`_CATEGORY_TO_COIN_TYPE`. Examples: ``coin_kiosk_01``
    (→ ``kiosk``), ``coin_elevator_02`` (→ ``elevator``),
-   ``coin_ticket_office_01`` (→ ``ticket_office``), ``coin_exit_point_05``
-   (→ ``emergency_exit``).
+   ``coin_ticket_office_01`` (→ ``ticket_office``).
 
-   Exit coins use ``coin_exit_point_*`` (paired with floor anchors
-   ``exit_point_*`` in ``exit_points_layer.usda``); JSON ``xform_id``
-   remains ``exit_point_*``.
+   **Restroom / quiet-area / emergency-exit coins** are CMS-only — synthesized under
+   ``/World/CmsPlacements/``, not from ``coins_layer.usda``.
 
 The ``<poi_id_hint>`` portion (whatever sits before the registry suffix
 in the variant form, or the full ``<category>_<digits>`` in the simple
@@ -62,9 +54,6 @@ from . import session_authoring as sess
 # **Optional** — coins render with empty metadata when no row matches.
 # Kept local so this loader does not import navmesh_route_extension.
 _POI_DATA_FILES: Dict[str, str] = {
-    "restroom": "restroom_data.json",
-    "quiet_zone": "quiet_zone_data.json",
-    "exit": "exit_data.json",
     "ticket_office": "ticket_office_data.json",
     "kiosk": "kiosk_data.json",
     "elevator": "elevator_data.json",
@@ -76,8 +65,7 @@ _COIN_NAME_PREFIX = "coin_"
 #
 # Maps the leading category token (everything before the trailing
 # ``_<digits>``) to its ``coins_registry.json`` coin_type. Lets
-# ``coin_kiosk_01`` / ``coin_exit_point_05`` etc. resolve their asset
-# from the xform name alone — no JSON row required.
+# ``coin_kiosk_01`` etc. resolve their asset from the xform name alone — no JSON row required.
 #
 # ``restroom`` and ``quiet_zone`` are intentionally absent: those POI
 # categories support multiple coin variants per location (unisex /
@@ -87,7 +75,6 @@ _CATEGORY_TO_COIN_TYPE: Dict[str, str] = {
     "kiosk": "kiosk",
     "elevator": "elevator",
     "ticket_office": "ticket_office",
-    "exit_point": "emergency_exit",
 }
 
 
@@ -248,8 +235,8 @@ def _resolve_coin_name(
     Two patterns, tried in order:
 
     1. **Variant** — ``coin_<poi_id_hint>_<coin_type>``: longest-suffix
-       match against ``registry`` keys handles multi-word types like
-       ``changing_table`` and ``emergency_exit``. The leading portion is
+       match against ``registry`` keys handles types like
+       ``changing_table``. The leading portion is
        returned as a hint for optional metadata lookup.
 
     2. **Simple** — ``coin_<category>_<digits>``: leading token must
@@ -401,6 +388,56 @@ def _build_coin_icon_entry(
     return icon_entry
 
 
+def attach_registry_coin_at_prim(
+    prim_path: str,
+    coin_type: str,
+    *,
+    data_root,
+) -> bool:
+    """Attach a registry coin asset on a session-layer anchor (CMS dynamic coins)."""
+    registry, registry_spin_default = _load_coin_registry(data_root)
+    coin_def = registry.get(str(coin_type or "").strip())
+    if not coin_def:
+        return False
+
+    asset_rel = str(coin_def.get("asset") or "").strip()
+    if not asset_rel or not data_root:
+        return False
+
+    spin_axis_raw = str(coin_def.get("spinAxis") or "z").lower().strip()
+    spin_enabled = _coerce_spin_enabled(
+        coin_def.get("spinEnabled"), default=registry_spin_default
+    )
+    if spin_axis_raw in ("none", "off"):
+        spin_enabled = False
+    spin_axis = spin_axis_raw if spin_axis_raw in ("x", "y", "z") else "z"
+
+    mr = coin_def.get("modelRotation")
+    if isinstance(mr, (list, tuple)) and len(mr) >= 3:
+        model_rotation = (float(mr[0]), float(mr[1]), float(mr[2]))
+    else:
+        model_rotation = (0.0, 90.0, 0.0)
+    ms = coin_def.get("modelScale")
+    if isinstance(ms, (int, float)):
+        s = float(ms)
+        model_scale = (s, s, s)
+    elif isinstance(ms, (list, tuple)) and len(ms) >= 3:
+        model_scale = (float(ms[0]), float(ms[1]), float(ms[2]))
+    else:
+        model_scale = (0.25, 0.25, 0.25)
+
+    sess.attach_coin_payload(
+        prim_path,
+        asset_rel,
+        data_root=data_root,
+        model_rotation_xyz=model_rotation,
+        model_scale_xyz=model_scale,
+        spin_axis=spin_axis,
+        spin_enabled=spin_enabled,
+    )
+    return True
+
+
 def build_coin_cms_entry(
     placement_row: dict,
     *,
@@ -481,8 +518,7 @@ def expand_coin_group_entry(
     if not pattern:
         return []
 
-    # Comma-separated globs (e.g. ``coin_*,foo_*``) are merged de-duplicated by
-    # prim path. ``coin_*`` includes ``coin_exit_point_*`` exit emergency prims.
+    # Comma-separated globs (e.g. ``coin_*,foo_*``) are merged de-duplicated by prim path.
     raw_patterns = [p.strip() for p in pattern.split(",") if p.strip()]
     seen_paths: set = set()
     matches: List[Tuple[str, str]] = []

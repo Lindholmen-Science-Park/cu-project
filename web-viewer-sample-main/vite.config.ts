@@ -12,7 +12,6 @@
 import { defineConfig } from "vite";
 import { resolve } from "path";
 
-const visualTestHtml = resolve(__dirname, "visual-test.html");
 import { viteExternalsPlugin } from 'vite-plugin-externals';
 import cesium from 'vite-plugin-cesium';
 import react from "@vitejs/plugin-react";
@@ -31,14 +30,6 @@ export default defineConfig({
         alias: {
             '@icons': resolve(__dirname, 'src/icons'),
             '@kit-avatars': resolve(__dirname, '../kit-app-template-main/source/data/Assets/Avatars'),
-            '@nucleus-videos': resolve(__dirname, '../kit-app-template-main/source/data/nucleus/videos'),
-            // Audio root — globbed RECURSIVELY by SpatialSoundOverlay,
-            // Zone beds (EnvironmentalSoundEngine) and mediaRegistryUtils via `@nucleus-sounds/**`.
-            // Filenames are looked up by basename, so subfolder layout
-            // (spatial/, ambient/, ui/, …) is purely organisational and must
-            // stay unique across subfolders. Mirror the Kit indexer with
-            // `iconConfig.soundsDir` in `kit-app-template-main/source/data/interactions/engine.json`.
-            '@nucleus-sounds': resolve(__dirname, '../kit-app-template-main/source/data/nucleus/sounds'),
         },
     },
     server: {
@@ -47,12 +38,8 @@ export default defineConfig({
             allow: ['.', '../kit-app-template-main/source/data'],
         },
     },
-    build: {
-        rollupOptions: {
-            input: {
-                main: resolve(__dirname, 'index.html'),
-                visualTest: visualTestHtml,
-            },
-        },
-    },
+    // Default entry is index.html only. Do not add visual-test.html as a second
+    // Rollup input: it is a legacy harness (visual-ui-capture.mdc) and a second
+    // entry splits StreamOnlyWindow into a shared chunk, which makes
+    // contexts/index.ts re-exports warn as circular across chunks.
 });

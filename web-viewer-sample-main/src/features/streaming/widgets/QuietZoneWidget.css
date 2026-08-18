@@ -175,12 +175,12 @@
     overflow-y: auto;
     overflow-x: hidden;
     scrollbar-gutter: stable;
-    padding: 0 0 calc(16px + env(safe-area-inset-bottom, 0px));
+    padding: 0 0 calc(16px + var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)));
     -webkit-overflow-scrolling: touch;
 }
 
 .cu-quiet-widget--sheet-open .cu-quiet-widget__scroll {
-    padding-bottom: calc(340px + env(safe-area-inset-bottom, 0));
+    padding-bottom: calc(340px + var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)));
 }
 
 .cu-quiet-widget__status {
@@ -429,7 +429,7 @@
     flex-direction: column;
     align-items: center;
     gap: 16px;
-    padding: 12px 16px calc(32px + env(safe-area-inset-bottom, 0)) 16px;
+    padding: 12px 16px calc(32px + var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px))) 16px;
     border-radius: 32px 32px 0 0;
     background: rgba(234, 231, 229, 0.9);
     box-shadow: 0 -3px 15px 0 rgba(0, 0, 0, 0.15);

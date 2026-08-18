@@ -4,11 +4,14 @@
     "skipToContent": "Saltar al contenido principal",
     "mainLandmark": "Vista principal"
   },
+  "stream": {
+    "positionAdjustActive": "Ajustar posición — desliza hacia arriba o abajo"
+  },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatares",
-    "placingPin": "Colocando pin\u2026",
+    "placingPin": "Colocando pin…",
     "droppedPinAt": "Chincheta en {{location}}",
-    "pinnedLocation": "Ubicaci\u00f3n marcada"
+    "pinnedLocation": "Ubicación marcada"
   },
   "common": {
     "back": "Atrás",
@@ -208,7 +211,7 @@
     "findSeat": "Encontrar mi asiento",
     "findToilet": "Encontrar el baño más cercano",
     "findQuietArea": "Encontrar la zona tranquila más cercana",
-    "quietFinding": "Buscando las zonas tranquilas más cercanas\u2026",
+    "quietFinding": "Buscando las zonas tranquilas más cercanas…",
     "quietEmpty": "No se encontraron zonas tranquilas.",
     "quietDismissSheet": "Volver a la lista",
     "quietAreaPlaceholder": "Zona tranquila {{n}}",
@@ -225,7 +228,7 @@
     "toiletFilterReset": "Restablecer",
     "toiletFilterClear": "Borrar filtro",
     "toiletFilterNoMatch": "Ningún baño coincide con estos filtros.",
-    "toiletEmpty": "No se encontraron baños. Calculando\u2026",
+    "toiletEmpty": "No se encontraron baños. Calculando…",
     "toiletUnreachable": "No hay ruta a este baño.",
     "poiRouteUnreachable": "No se encontró una ruta a pie a este lugar.",
     "poiRouteErrorSuggestion": "Prueba otro lugar, cambia entre modo a pie y silla de ruedas, o elige uno más cerca de una entrada.",
@@ -237,8 +240,8 @@
     "toiletSecAway": "A {{count}} seg",
     "toiletGo": "Ir",
     "toiletGetDirections": "Cómo llegar",
-    "poiWaitForRoute": "Calculando la ruta a pie\u2026",
-    "findingDirections": "Buscando direcciones\u2026",
+    "poiWaitForRoute": "Calculando la ruta a pie…",
+    "findingDirections": "Buscando direcciones…",
     "directionsTitle": "Indicaciones",
     "directionsBack": "Atrás",
     "directionsByFoot": "A pie",
@@ -257,11 +260,11 @@
     "toiletInfoSeats": "Asientos de baño",
     "toiletRouteOptions": "Opciones de ruta",
     "toiletRefresh": "Actualizar lista",
-    "toiletFinding": "Buscando los ba\u00f1os m\u00e1s cercanos\u2026",
+    "toiletFinding": "Buscando los baños más cercanos…",
     "poiFeeFree": "Gratis",
     "poiFeeAmount": "{{amount}} SEK",
-    "poiCleaningOnceDaily": "Una vez al d\u00eda",
-    "poiCleaningTwiceDaily": "Dos veces al d\u00eda",
+    "poiCleaningOnceDaily": "Una vez al día",
+    "poiCleaningTwiceDaily": "Dos veces al día",
     "poiNameRestroomWomen": "Baño de mujeres",
     "poiNameRestroomMen": "Baño de hombres",
     "poiNameRestroomUnisex": "Baño unisex",
@@ -318,32 +321,33 @@
   },
   "streaming": {
     "endStream": "Terminar la transmisión",
-    "connecting": "Conectando a la transmisión\u2026",
+    "connecting": "Conectando a la transmisión…",
     "spectatorMode": "Modo espectador",
     "readyToJoin": "Listo para unirse a la sesión",
     "joinSession": "Unirse a la sesión",
     "viewOnlyDescription": "Se conectará como espectador sin control",
-    "switchingFirstPerson": "Cambiando a primera persona\u2026",
-    "shortcutTraversal": "Tomando el ascensor\u2026",
-    "switchingOverview": "Cambiando a vista general\u2026",
-    "goingToEntrance": "Dirigiéndose a la entrada del estadio\u2026",
+    "switchingFirstPerson": "Cambiando a primera persona…",
+    "changingEvent": "Cambiando de evento…",
+    "shortcutTraversal": "Tomando el ascensor…",
+    "switchingOverview": "Cambiando a vista general…",
+    "goingToEntrance": "Dirigiéndose a la entrada del estadio…",
     "closeChat": "Cerrar chat",
     "chatTourGuideTitle": "Guía turística virtual",
     "chatConfirm": "Confirmar",
     "chatCancel": "Cancelar",
     "chatInputLabel": "Mensaje al guía turístico",
-    "chatInputPlaceholder": "Pídeme que te guíe\u2026 (Enter para enviar)",
+    "chatInputPlaceholder": "Pídeme que te guíe… (Enter para enviar)",
     "chatTyping": "El guía turístico está escribiendo",
     "viewOnly": "Solo lectura",
-    "resolutionAdjusting": "Ajustando la resolución de pantalla\u2026",
-    "resolutionSyncing": "Sincronizando resolución a {{width}}\u00d7{{height}}\u2026",
-    "resolutionReconnecting": "Resolución cambiada a {{width}}\u00d7{{height}}, reconectando\u2026",
+    "resolutionAdjusting": "Ajustando la resolución de pantalla…",
+    "resolutionSyncing": "Sincronizando resolución a {{width}}×{{height}}…",
+    "resolutionReconnecting": "Resolución cambiada a {{width}}×{{height}}, reconectando…",
     "defaultAvatarName": "Avatar",
     "defaultGreeting": "¡Hola!",
     "defaultVideoTitle": "Vídeo",
-    "genericError": "Algo sali\u00f3 mal. Por favor, int\u00e9ntalo de nuevo.",
-    "enteringSpace": "Entrando en vista espacial\u2026",
-    "enteringGothenburg": "Entrando en Gotemburgo\u2026"
+    "genericError": "Algo salió mal. Por favor, inténtalo de nuevo.",
+    "enteringSpace": "Entrando en vista espacial…",
+    "enteringGothenburg": "Entrando en Gotemburgo…"
   },
   "globe": {
     "gothenburg": "Gotemburgo",
@@ -358,9 +362,9 @@
     "waitingForStreamBegin": "Esperando a que comience la transmisión",
     "loadingAsset": "Cargando recurso...",
     "assetLoaded": "Recurso cargado",
-    "changingSeason": "Cambiando de estación\u2026",
-    "changingWeather": "Cambiando el clima\u2026",
-    "readjustingResolution": "Reajustando la resolución de la pantalla\u2026",
+    "changingSeason": "Cambiando de estación…",
+    "changingWeather": "Cambiando el clima…",
+    "readjustingResolution": "Reajustando la resolución de la pantalla…",
     "euCofunded": "Cofinanciado por la Unión Europea",
     "euDisclaimer": "Cofinanciado por la Unión Europea. Las opiniones y los puntos de vista expresados solo comprometen a su(s) autor(es) y no reflejan necesariamente los de la Unión Europea ni los de la autoridad otorgante. Ni la Unión Europea ni la autoridad otorgante pueden ser consideradas responsables de los mismos."
   },
@@ -392,7 +396,7 @@
     "formInstructions": "Elige sección, fila y asiento en las listas, luego pulsa Cómo llegar.",
     "doesNotExist": "El asiento {{id}} no existe",
     "notAvailable": "El asiento {{id}} no está disponible",
-    "unreachable": "El asiento {{id}} es inaccesible \u2014 no se encontró un camino transitable",
+    "unreachable": "El asiento {{id}} es inaccesible — no se encontró un camino transitable",
     "genericNotAvailable": "El asiento no está disponible",
     "errorSuggestionNotFound": "No se pudo cargar este asiento en el estadio. Elige otro asiento de las listas.",
     "errorSuggestionNotAvailable": "La navegación a este asiento no está disponible ahora. Prueba otro asiento o cambia entre modo a pie y silla de ruedas.",
@@ -419,13 +423,13 @@
     "disableCrowdAvoidance": "Desactivar la evasión de multitudes (restablecer costes de zona de cámara a 1)",
     "enableCrowdAvoidance": "Activar la evasión de multitudes (establecer costes de zona de cámara a {{value}})",
     "avoidCrowds": "Evitar multitudes",
-    "avoidCrowdsActive": "\u2713 Evitar multitudes",
+    "avoidCrowdsActive": "✓ Evitar multitudes",
     "disableNoiseAvoidance": "Desactivar la evasión de ruido (restablecer costes de zona de sonido a 1)",
     "enableNoiseAvoidance": "Activar la evasión de ruido (establecer costes de zona de sonido a {{value}})",
     "avoidNoise": "Evitar ruido",
-    "avoidNoiseActive": "\u2713 Evitar ruido",
-    "stopMoving": "\u23f9 Dejar de moverse",
-    "moveToSeat": "\ud83d\udeb6 Ir al asiento {{id}}",
+    "avoidNoiseActive": "✓ Evitar ruido",
+    "stopMoving": "⏹ Dejar de moverse",
+    "moveToSeat": "🚶 Ir al asiento {{id}}",
     "recalculate": "Recalcular",
     "crowdDelta": "multitud: +{{dist}} m, +{{time}} s",
     "soundDelta": "sonido: +{{dist}} m, +{{time}} s",
@@ -439,7 +443,6 @@
     "navApproachGeneric": "{{meters}} m hasta el destino"
   },
   "videobook": {
-    "bubbleLine1": "Mira el Videobook:",
     "chapterMenuHint": "Elige un capítulo de la lista. O selecciona reproducción automática para ver el vídeo completo.",
     "chaptersLabel": "Capítulos",
     "openChapters": "Abrir capítulos",
@@ -488,119 +491,13 @@
       "greeting": "¡Hola! Qué alegría verte por aquí."
     },
     "icon_ipad": {
-      "title": "Llegada y Seguridad",
-      "chapter_queues": "Colas",
-      "chapter_what_can_i_bring": "¿Qué puedo llevar?",
-      "chapter_tickets": "Entradas",
-      "chapter_cloakroom": "Guardarropa",
-      "chapter_find_your_seat": "Encuentra tu asiento"
-    },
-    "icon_spatial_sound_01": {
-      "greeting": "Escucha fuera del Scandinavium",
-      "title": "En la cola",
-      "subtitle": "Ambiente previo al espectáculo fuera del recinto",
-      "soundTitle": "En la cola"
-    },
-    "icon_spatial_sound_02": {
-      "greeting": "Escucha en la entrada",
-      "title": "Entrada del Scandinavium",
-      "subtitle": "El público se agolpa en las puertas",
-      "soundTitle": "Entrada del Scandinavium"
-    },
-    "icon_spatial_sound_03": {
-      "greeting": "Escucha en el vestíbulo",
-      "title": "Vestíbulo del Scandinavium",
-      "subtitle": "Dentro del salón principal",
-      "soundTitle": "Vestíbulo del Scandinavium"
-    },
-    "icon_spatial_sound_05": {
-      "greeting": "Escucha en Espresso House",
-      "title": "Sección R — Espresso House",
-      "subtitle": "Cafetería antes del espectáculo (09:47)",
-      "soundTitle": "Sección R — Espresso House"
-    },
-    "icon_spatial_sound_06": {
-      "greeting": "Escucha desde la Sección R",
-      "title": "Sección R durante Sverigeponnyn",
-      "subtitle": "Desde los asientos durante el espectáculo",
-      "soundTitle": "Sección R durante Sverigeponnyn"
-    },
-    "icon_spatial_sound_07": {
-      "greeting": "Escucha desde la Sección R, fila 1",
-      "title": "Sección R — primera fila",
-      "subtitle": "Fila 1, asiento S (10:06)",
-      "soundTitle": "Sección R — primera fila"
-    },
-    "icon_spatial_sound_08": {
-      "greeting": "Escucha desde la Sección R, fila 26",
-      "title": "Sección R — última fila",
-      "subtitle": "Fila 26 (10:16)",
-      "soundTitle": "Sección R — última fila"
-    },
-    "icon_spatial_sound_09": {
-      "greeting": "Escucha desde la Sección L",
-      "title": "Sección L durante la entrada",
-      "subtitle": "Jinetes entrando al ruedo (10:28)",
-      "soundTitle": "Sección L durante la entrada"
-    },
-    "icon_spatial_sound_11": {
-      "greeting": "Escucha en el espacio tranquilo",
-      "title": "Espacio tranquilo",
-      "subtitle": "Un rincón calmado lejos del espectáculo (11:47)",
-      "soundTitle": "Espacio tranquilo"
-    },
-    "icon_spatial_sound_12": {
-      "greeting": "Escucha entre espectáculos",
-      "title": "Limpieza con tractor",
-      "subtitle": "Sección R entre espectáculos (11:57)",
-      "soundTitle": "Limpieza con tractor"
-    },
-    "icon_video_360_1": {
-      "greeting": "Mira el tour 360° de la entrada",
-      "title": "Entrada del espectáculo ecuestre",
-      "subtitle": "Una vista 360° de la entrada del recinto antes del espectáculo.",
-      "soundTitle": "Entrada del espectáculo ecuestre",
-      "videoTitle": "Entrada del espectáculo ecuestre"
-    },
-    "icon_video_360_2": {
-      "greeting": "Mira el tour 360° del exterior",
-      "title": "Exterior del espectáculo ecuestre",
-      "subtitle": "Una vista 360° alrededor del recinto.",
-      "soundTitle": "Exterior del espectáculo ecuestre",
-      "videoTitle": "Exterior del espectáculo ecuestre"
-    },
-    "icon_video_360_3": {
-      "greeting": "Mira la pista del espectáculo en 360°",
-      "title": "Pista del espectáculo ecuestre",
-      "subtitle": "Una vista 360° dentro del ruedo.",
-      "soundTitle": "Pista del espectáculo ecuestre",
-      "videoTitle": "Pista del espectáculo ecuestre"
-    },
-    "icon_video_360_4": {
-      "greeting": "Mira el tour 360° de salto",
-      "title": "Salto ecuestre",
-      "subtitle": "Una vista 360° de la prueba de salto.",
-      "soundTitle": "Salto ecuestre",
-      "videoTitle": "Salto ecuestre"
-    },
-    "icon_video_360_5": {
-      "greeting": "Mira el tour 360° de juegos montados",
-      "title": "Juegos montados",
-      "subtitle": "Una vista 360° de los juegos montados.",
-      "soundTitle": "Juegos montados",
-      "videoTitle": "Juegos montados"
+      "bubbleLine1": "Mira el Videobook:"
     },
     "icon_headphones": {
       "bubbleLine1": "Escuchar sonido espacial:"
     },
     "icon_vr": {
-      "bubbleLine1": "Ver vídeo 360°:",
-      "greeting": "Experimenta el tour VR",
-      "title": "Experiencia VR",
-      "subtitle": "Explora contenido inmersivo de realidad virtual del recinto.",
-      "chapter_intro": "Introducción",
-      "chapter_tour_360": "Tour 360°",
-      "chapter_highlights": "Destacados"
+      "bubbleLine1": "Ver vídeo 360°:"
     },
     "map_marker_stadium_entrance": {
       "title": "Entrada"
@@ -720,8 +617,11 @@
     "searchAmenityPlaceholder": "Buscar servicio o lugar",
     "clearFilter": "Borrar filtro",
     "categoryToilets": "Aseos",
+    "categoryEntranceExits": "Entradas y salidas",
     "categoryQuietAreas": "Zonas tranquilas",
     "expandToilets": "Mostrar tipos de aseos",
+    "expandEntranceExits": "Mostrar tipos de entradas y salidas",
+    "filterEmergencyExits": "Salidas de emergencia",
     "loadingMarkers": "Cargando marcadores…",
     "markersEmpty": "Aún no hay servicios en el mapa — comprueba que la transmisión está conectada.",
     "markersError": "No se pudieron cargar los marcadores. Reinicia la transmisión e inténtalo de nuevo.",
@@ -730,8 +630,12 @@
     "pinAccessibleGeneric": "Aseo accesible",
     "pinUnisexAria": "Aseo unisex, {{name}}",
     "pinUnisexGeneric": "Aseo unisex",
+    "pinWomenAria": "Aseo de mujeres, {{name}}",
+    "pinWomenGeneric": "Aseo de mujeres",
     "pinQuietAria": "Zona tranquila, {{name}}",
     "pinQuietGeneric": "Zona tranquila",
+    "pinEmergencyExitAria": "Salida de emergencia, {{name}}",
+    "pinEmergencyExitGeneric": "Salida de emergencia",
     "playerLocationAria": "Tu ubicación en el mapa"
   },
   "bookmarks": {
@@ -762,6 +666,10 @@
     "deleteConfirmTitle": "¿Seguro que quieres eliminar este marcador?",
     "deleteConfirmYes": "Sí, eliminar",
     "deleteConfirmCancel": "Cancelar",
+    "createBookmark": "Crear marcador",
+    "createConfirmTitle": "¿Guardar tu vista actual como marcador?",
+    "createConfirmYes": "Sí, guardar",
+    "createConfirmCancel": "Cancelar",
     "exportLabel": "Exportar marcadores",
     "export": {
       "title": "Exportar marcadores",

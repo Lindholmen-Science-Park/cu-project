@@ -1,5 +1,5 @@
 ---
-description: Seat offline data pipeline — DXF extraction, instancer, lookup, seat_hierarchy.json. Read when regenerating seat data.
+description: Seat data pipeline (offline) — DXF extraction, instancer, lookup, seat_hierarchy.json rebuild.
 status: stable
 globs:
   - "**/Assets/Seats/Tools/**"
@@ -11,6 +11,21 @@ globs:
 # Seat data pipeline
 
 Scripts in `data/Assets/Seats/Tools/`, data in `data/Assets/Seats/Data/`, USD under `data/Assets/Seats/`. **Runtime navigation** (auto-move, highlight, events): see `seat-navigation.mdc`.
+
+## Invariants
+- Offline DXF → instancer / lookup / `seat_hierarchy.json`. Runtime nav is `seat-navigation.mdc` — do not mix the two.
+- CU cascading dropdowns read **`seat_hierarchy.json`**. Wheelchair uses the `wheelchair` branch (ticket-style row `6` after post-process), not a `"WC"` row on the wire.
+- Structured `SeatQuery` `{ section, row, seat }` — Kit `_resolve_seat_number` also accepts legacy `seatNumber` strings.
+
+## Key files
+- `data/Assets/Seats/Tools/`, `seat_hierarchy.json`, `seats_lookup.json`
+- `SeatChoiceDropdown.tsx` (CU), `SeatNavigateWidget` (runtime)
+
+## Do not
+- Rebuild lookup from live USD at runtime, or send wheelchair seats as `row: "WC"`.
+- Put auto-move / highlight logic in the Tools scripts.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Structured seat input (SeatQuery)
 
@@ -210,6 +225,7 @@ python create_lookup.py
 
 ## Related
 
-- Hub: `navigation-hub.mdc`
 - `seat-navigation.mdc` — runtime auto-move, events
+- `seat-navigation-highlight.mdc` — protoIndices / green chair
+- `seat-navigation-labels.mdc` — `formatSeatLabel` / ticket-style ids
 - `seated-crowd.mdc`, `waypoint-routing.mdc`

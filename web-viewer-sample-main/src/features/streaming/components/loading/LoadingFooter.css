@@ -1,7 +1,7 @@
 /*
  * Shared bottom credits used by both loading screens.
  * Disclaimer is intentionally rendered at the Figma-spec 7px — small, but the
- * required EU funding-attribution copy. We honor `safe-area-inset-bottom` so
+ * required EU funding-attribution copy. We honor `--cu-screen-bottom` so
  * the lockup never sits under the iOS home-indicator.
  */
 /*
@@ -17,7 +17,7 @@
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    padding: 0 16px max(16px, env(safe-area-inset-bottom, 0px));
+    padding: 0 16px max(16px, var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)));
     color: #FFFFFF;
     pointer-events: none;
     user-select: none;

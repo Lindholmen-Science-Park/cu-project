@@ -222,15 +222,20 @@
 .bkm-panel-export-wrap {
     flex-shrink: 0;
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
     width: 100%;
-    padding: 8px var(--page-edge-right) max(24px, env(safe-area-inset-bottom)) var(--page-edge-left);
+    padding: 8px var(--page-edge-right) max(24px, var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px))) var(--page-edge-left);
     box-sizing: border-box;
 }
 
 .bkm-panel-export {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     gap: 10px;
-    flex: 0 1 min(390px, var(--page-max-width-gutter));
+    flex: none;
     width: 100%;
     max-width: min(390px, var(--page-max-width-gutter));
     min-height: 52px;
@@ -272,6 +277,11 @@
     text-align: left;
     font-family: inherit;
     color: inherit;
+    transition:
+        opacity 0.22s ease,
+        background-color 0.22s ease,
+        border-color 0.22s ease,
+        box-shadow 0.22s ease;
 }
 
 .bkm-card--browse {
@@ -282,6 +292,22 @@
 .bkm-card--browse:focus-visible {
     outline: 4px auto -webkit-focus-ring-color;
     outline-offset: 2px;
+}
+
+/* Sheet open: shared stroke/fill; peers wash out, selected card stays raised */
+.bkm-panel-frost--detail-open .bkm-card {
+    background: var(--Off-white, #f6f6f6);
+    border-color: #2117404d;
+}
+
+.bkm-panel-frost--detail-open .bkm-card:not(.bkm-card--selected) {
+    opacity: 0.6;
+}
+
+.bkm-panel-frost--detail-open .bkm-card--selected {
+    position: relative;
+    z-index: 1;
+    box-shadow: 0 4px 4px 0 #00000040;
 }
 
 .bkm-card--reorder {
@@ -314,6 +340,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .bkm-card {
+        transition: none;
+    }
+
     .bkm-drag-ghost .bkm-card--ghost {
         transform: none;
     }
@@ -485,12 +515,4 @@
 .bkm-card__location .cu-settings-fa-icon.bkm-icon--location {
     flex-shrink: 0;
     color: var(--Medium-Purple, #5421cc);
-}
-
-.bkm-panel-backdrop-dim {
-    position: fixed;
-    inset: 0;
-    z-index: 10053;
-    background: rgba(0, 0, 0, 0.25);
-    pointer-events: none;
 }

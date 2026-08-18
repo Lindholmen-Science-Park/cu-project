@@ -1,18 +1,11 @@
 ---
-description: USD editing extension — dev-mode vertex nudging, prim transforms, markers, copy location coordinates (session probe), marker pose clipboard (minimal vs full diagnostic), vertex distance measurement, persistent edit sublayer, session/hard reset
+description: USD editing (dev) — vertex nudge, markers, copy coords, pose clipboard, persistent edit sublayer.
 globs:
   - kit-app-template-main/source/extensions/younite.usd_edit_extension/**
   - web-viewer-sample-main/src/features/dev/controls/UsdEditPanel.tsx
   - web-viewer-sample-main/src/features/dev/controls/CopyLocationCoordinatesPanel.tsx
-  - web-viewer-sample-main/src/features/dev/controls/submenus/ToolsSubmenu.tsx
-  - web-viewer-sample-main/src/features/streaming/AppStream.tsx
-  - web-viewer-sample-main/src/features/streaming/hooks/useControlHandlers.ts
-  - web-viewer-sample-main/src/features/streaming/hooks/useCustomEventHandler.ts
   - web-viewer-sample-main/src/features/streaming/hooks/eventHandlers/usdEditHandlers.ts
   - web-viewer-sample-main/src/features/streaming/hooks/eventHandlers/copyLocationCoordinatesHandlers.ts
-  - web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx
-  - web-viewer-sample-main/src/features/streaming/DevViewLayer.tsx
-  - web-viewer-sample-main/src/features/dev/controls/UIControls.tsx
 status: stable
 ---
 
@@ -21,6 +14,23 @@ status: stable
 Lightweight "super-admin" mode for making small geometry and transform adjustments to the scene through the streaming web UI without opening Composer. Edits are written to a dedicated sublayer (`usd_edits.usda`) so original scene files are never modified.
 
 **Dev-only** — loaded in `younite.usd_viewer_streaming_dev.kit` (order 1200).
+
+## Invariants
+- Writes only `usd_edits.usda` (dedicated sublayer). Never mutate original scene layers.
+- Arm-to-pick: after a selection, scene clicks are navigation until "Pick Prim/Vertex" re-arms (`usdEditIntent`).
+- Marker copy → CMS `placement` clipboard; coordinate probe is session-only (`copyLocationCoordinates`).
+- Dev kit only — not production streaming.
+
+## Key files
+- `younite.usd_edit_extension/` (`edit_layer_manager.py`, vertex / transform / marker services)
+- `UsdEditPanel.tsx`, `CopyLocationCoordinatesPanel.tsx`, `usdEditHandlers.ts`
+
+## Do not
+- Persist probe markers into the edit sublayer (clipboard probe is session-only).
+- Leave `usdEditIntent` armed after a successful pick (auto-disarm on Kit select events).
+- Add this extension to the production `.kit`.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture
 
@@ -120,14 +130,14 @@ In Vertices mode, once a mesh is selected, the panel shows two side-by-side butt
 
 ### Markers mode
 
-Markers are empty `UsdGeom.Xform` prims used as location/reference points (spawn points, exits, restroom markers, etc.). The Markers tab provides **create**, **show/select/nudge**, and **remove** operations.
+Markers are empty `UsdGeom.Xform` prims used as location/reference points (spawn points, exits, etc.). The Markers tab provides **create**, **show/select/nudge**, and **remove** operations.
 
 #### Leaf marker detection
-`MarkerService.find_leaf_markers()` scans direct children of `/World` that are `UsdGeom.Xform` (but not `Mesh` or `Camera`) and have **no children** — matching the pattern in `restroom_layer.usda`, `player_spawnpoints_layer.usda`, etc.
+`MarkerService.find_leaf_markers()` scans direct children of `/World` that are `UsdGeom.Xform` (but not `Mesh` or `Camera`) and have **no children** — matching the pattern in `player_spawnpoints_layer.usda`, `nav_waypoints_layer.usda`, etc.
 
 It also includes **NPC avatar anchors** (`/World/Saga`, `/World/Oliv`, …) listed in `interactions/engine.json` (`npcConfig.avatarAsset`). Those prims gain payload + Collider children at runtime (like iconGroups) and are skipped by the plain leaf scan even though their authored `xformOp:translate` / `xformOp:rotateXYZ` on `avatars_layer.usda` are the editable anchor pose. With **Show Markers** on, avatar meshes are hidden via the Payload Orchestrator so the green dot + direction arrow stay visible.
 
-**Rich media anchors** (`spatial_sound_*`, `video_360_*`, videobook `ipad`) follow the same iconGroup path: patterns live in `marker_service/constants.py` (`RICH_MEDIA_ANCHOR_PATTERNS`) because CMS manifests replaced the old engine `iconGroup` templates. Runtime icon payloads (headphones, VR headset, iPad mesh) are hidden the same way as coins while dots are visible.
+**Rich media** (spatial sound, 360°, videobook) and **CMS nav POIs** (toilets `kind: toilet`, quiet areas `kind: quietArea`) use session-layer Xforms under `/World/CmsPlacements/` from the selected CMS event — not USD anchor sublayers. Use **Copy transform JSON** (Copy location tab) or CMS authoring tools for coordinates; do not expect `spatial_sound_*`, `video_360_*`, toilet/quiet-area nav prims, or coin pills as permanent scene markers.
 
 **Direction arrow convention:** spawn/leaf markers use USD default **−Z** as forward. Avatar anchors use **anchor +Z** — the scene xform rotation you author in `avatars_layer.usda`. For standard Saga-style wrappers the runtime mesh faces that same axis (skel **−Y** = anchor **+Z**).
 
@@ -171,7 +181,7 @@ Avatar anchors were migrated from `orient` to `rotateXYZ` (see `interactions-ava
 #### Copy transform JSON (clipboard)
 When a marker is selected and **Show Markers** is on, **Copy transform JSON** asks Kit for a JSON string the browser copies to the system clipboard.
 
-1. **Default (checkbox off)** — CMS **`placement`** for manifest **`mode: "transform"`**: `mode`, `position` (OV `xformOp:translate`), `rotationEulerDeg`, `offset`. When geo resolves, a sibling **`geo`** object adds `crs` + `coordinates` + `axisOrder` (EPSG:5845) for CRS-based manifest rows — paste either block into manifest `placement`, not both at once.
+1. **Default (checkbox off)** — CMS **`placement`** block for API paste: `position` (OV `xformOp:translate`), `rotation` / `rotationEulerDeg`, optional `offset`. When geo resolves, a sibling **`geo`** object adds `crs` + `coordinates` + `axisOrder` (EPSG:5845) for CRS-based rows — paste the transform block or the geo block into CMS `placement`, not both at once.
 2. **Include full diagnostic (checkbox on)** — nested bundle: `placement`, `geo`, `essential`, `full` (OV matrix, quaternions, panel vs world Euler). Debug only.
 3. **Web state** — `markerCopyIncludeFullDiagnostic` in `useControlHandlers` (default `false`); reset to `false` when exiting USD edit mode.
 4. **Kit details** — `MarkerService.get_selected_marker_world_transform_json()` delegates to `placement_helpers.build_placement_clipboard_json()`. Geo resolution via `crs_coordinate_service.world_xyz_to_geo_clipboard()`. World Euler uses `ExtractRotationMatrix` → quaternion (Shepperd/trace) → `Gf.Rotation(Quatd).Decompose` for X,Y,Z. Near-zero floats normalized via `jf()` for clean JSON. `clipKind`: `transform` (default) or `full`.
@@ -310,5 +320,4 @@ To add a new editing capability (e.g. material editing, scale, etc.):
 6. Register any new outbound events in the `register_outbound_events` list (`extension.py`; e.g. `usdEditMarkerWorldTransform` for clipboard).
 ## Related
 
-- Hub: `interactions-hub.mdc`
-- See also: `topic-index.mdc`
+- CMS merge / `placement.crs`: `cms-content-pipeline.mdc`

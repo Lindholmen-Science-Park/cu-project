@@ -6,7 +6,6 @@ import EnvironmentalLightWidget from '../dev/environment/EnvironmentalLightWidge
 import DevWeatherSeasonPicker from '../dev/environment/DevWeatherSeasonPicker';
 import UsdEditPanel from '../dev/controls/UsdEditPanel';
 import CopyLocationCoordinatesPanel from '../dev/controls/CopyLocationCoordinatesPanel';
-import MediaAdminPanel from '../dev/mediaAdmin/MediaAdminPanel';
 import OsmRouteOverlayAutoMoveFab from '../dev/osmRouteOverlay/OsmRouteOverlayAutoMoveFab';
 import ExternalWayfindWidget from '../dev/wayfinding/ExternalWayfindWidget';
 import { useControl, useStream } from './contexts';
@@ -31,8 +30,6 @@ const DevViewLayer: React.FC = () => {
             {ctrl.usdEditMode && <UsdEditPanel />}
 
             {ctrl.copyLocationCoordinatesMode && <CopyLocationCoordinatesPanel />}
-
-            {ctrl.mediaAdminOpen && <MediaAdminPanel />}
 
             <OsmRouteOverlayAutoMoveFab />
 

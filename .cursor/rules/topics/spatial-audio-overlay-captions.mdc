@@ -1,0 +1,46 @@
+---
+description: Spatial audio overlay captions — optional CMS media.captionUrl WebVTT, CC button, parseVtt.
+status: stable
+---
+
+# Spatial audio — overlay captions
+
+Parent: `spatial-audio.mdc`. CMS `media.captionUrl` (signed http(s)). 360° video uses the same parser pattern.
+
+## Invariants
+- Captions are optional; missing VTT disables the CC button. Overlay drives audio via Web Audio so native `<track>` is unused.
+- Author `media.captionUrl` on the CMS `spatialSound` row. Kit `media_resolver.py` resolves storage keys before merge.
+
+## Key files
+- `useAmbisonicPlayer.ts`, `parseVtt.ts`, `SpatialSoundOverlay.tsx`, `cms_api/media_resolver.py`
+
+## Do not
+- Rely on HTML `<track>` for overlay captions.
+- Index Nucleus `NN_` sidecars for CMS overlays — that iconGroup path is removed (`spatial-audio-icongroup.mdc`).
+
+## Appendix — skip unless debugging this subsystem
+
+### Captions (optional)
+
+Spatial-sound experiences can ship with optional **WebVTT** captions. Captions are entirely optional — most ambisonic recordings have none, and rows without `captionUrl` render the overlay with the CC button disabled.
+
+**Authoring (CMS)** — set `media.captionUrl` to a signed WebVTT URL per locale. Kit `media_resolver.py` resolves storage keys before merge.
+
+The `spatialSound.open` payload carries `captionsUrl` → `SpatialSoundEntry.captionsUrl` → `useAmbisonicPlayer.load(url, captionsUrl?)`.
+
+**Frontend pipeline** — `useAmbisonicPlayer` fetches the VTT in parallel with the audio decode, parses it once with `parseVtt()` (a small in-house parser; see "Why a hand-rolled parser?" below), and exposes `hasCaptions` + `activeCueText` on the hook API. The existing rAF tick that updates `currentTime` also runs `findActiveCue()` (binary search) to update the active cue text — no extra timers, and the cue is re-evaluated on pause / seek so the readout matches the visible playhead even with the rAF loop stopped.
+
+**UI behaviour** — `SpatialSoundOverlay` renders captions only while `phase === 'player' && hasCaptions && captionsOn && activeCueText`. The CC button:
+- **No `.vtt`** → button is rendered but `disabled` (greyed out, like the videobook player's CC button). No caption row appears.
+- **VTT present, captions on (default)** → button shows the active "lit" state (`ssp-ctrl-btn--active`); a black-on-white caption strip sits between the rings and the bottom controls.
+- **VTT present, captions off** → button reverts to its outline state, caption strip hidden. State is overlay-local and resets on each open.
+
+Caption strip styling lives in `SpatialSoundOverlay.css` (`.ssp-captions` / `.ssp-caption-line`) and uses `pointer-events: none` so the drag-to-look gesture passes straight through.
+
+**VTT format** — the parser supports the subset we need: `HH:MM:SS.mmm --> HH:MM:SS.mmm` (hours optional), one or more text lines per cue, blank line separator, optional cue identifiers, and inline tag stripping (`<v Speaker>`, `<i>`, etc.). Cue settings (positioning) and STYLE/REGION blocks are ignored — the overlay owns layout. Multi-line cue text is split on `\n` and each line rendered as a separate strip element. NOTE blocks and the `WEBVTT` header are skipped automatically.
+
+**Why a hand-rolled parser?** The overlay drives the audio graph directly via Web Audio (no `<audio>` / `<video>` element), so we cannot lean on the browser's native `<track>` machinery for cue scheduling. A 90-line parser + binary-search active-cue lookup (`parseVtt.ts`) is cheaper than pulling in `vtt.js` and gives us exact control over what tags are stripped vs. preserved.
+
+**Adjusting placement / styling** — edit `.ssp-captions` (position) and `.ssp-caption-line` (typography) in `SpatialSoundOverlay.css`. Caption **font size** is shared with the videobook and 360° player: `VideoBookSettingsContext.captionSizeIndex` → `data-caption-size` on the caption strip, implementing the Figma steps in `video-playback.mdc` § Caption size. The short-viewport media query adjusts padding and strip position only, not a separate type scale.
+
+**Translated captions** — ship one VTT per locale via CMS `media.captionUrl` maps. Do not restore `_expand_icon_group_entry` Nucleus sidecar indexing for this overlay.

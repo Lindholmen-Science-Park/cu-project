@@ -1,0 +1,113 @@
+---
+description: CMS quiet areas (kind quietArea) — nav targets, optional coin icons, Find quiet areas list, venue map pins. CMS event rows only.
+globs:
+  - "**/quiet_area_loader.py"
+  - "**/quiet_area_registry.py"
+  - "**/quiet_zones_cms_data.json"
+  - "**/QuietZoneWidget*"
+  - "**/navmesh_route_extension/events/poi_state.py"
+alwaysApply: false
+status: stable
+---
+
+# CMS quiet areas (`kind: "quietArea"`)
+
+Stadium quiet zones load from the selected CMS event (`GET /events/{id}` → `data[]`) when `kind: "quietArea"`. Nav targets and optional coin icons are synthesized under `/World/CmsPlacements/` at runtime.
+
+**Authoring template:** `source/data/backup_data/quiet_zones_cms_data.json` (CMS payload shape reference — not loaded by Kit).
+
+## Invariants
+- Quiet areas appear **only** when a CMS event is selected and the row has `enabled: true`. No fallback from `quiet_zone_data.json`, `quiet_zone_layer.usda`, or `corridor_map.json`.
+- Metadata stays **camelCase** end-to-end (`name`, `isAccessible`, `cleaningSchedule`, …).
+
+## Do not
+- Re-add `quiet_zone_layer.usda`, `quiet_zone_data.json`, or corridor-map POI entries for quiet zones.
+- Use snake_case field names on CMS rows or normalize them in the loader.
+
+---
+
+## Row shape
+
+```json
+{
+  "id": "<uuid>",
+  "kind": "quietArea",
+  "enabled": true,
+  "placement": { "position": [x, y, z], "rotation": [0, 0, 0], "offset": [0, 0, 0] },
+  "icons": [],
+  "name": {
+    "en": "Quiet area 01",
+    "sv": "Tyst område 01",
+    "fr": "Zone calme 01",
+    "es": "Zona tranquila 01"
+  },
+  "isAccessible": true,
+  "cleaningSchedule": "once_daily",
+  "fee": 0
+}
+```
+
+| Field | Notes |
+|-------|--------|
+| `placement` | **Required.** Nav/teleport target; session xform under `/World/CmsPlacements/{id}`. |
+| `icons` | **Optional.** Omit or `[]` for **nav-only** (Find quiet areas list + route, no proximity coin pill). |
+| `icons[].type` | CMS sends `quietArea` — maps to registry `quiet_area` when a coin type is added. |
+| `enabled: false` | Row skipped entirely. |
+| `name` | **Required for labels** — locale map or string; CU uses `pickCmsLocalizedName()` / `resolvePoiLocalizedTitle('quiet_zone', …)`. |
+
+---
+
+## Kit pipeline
+
+```text
+CMS event data[] (kind: quietArea)
+        ↓
+younite.cms_extension/cms_api/adapter.py
+        ↓
+build_quiet_area_cms_batch()  (interactions: quiet_area_loader.py)
+        ├─ set_cms_quiet_areas() → younite.cms_extension/quiet_area_registry (nav prim paths + metadata)
+        └─ optional coin interactionPoints (icons[] only)
+        ↓
+cms_normalize → /World/CmsPlacements/ session xforms
+        ↓
+navmesh_route: discover_cms_quiet_zone_pois() → Find quiet areas routes
+venue_map: same discovery → schematic pins (pinType quiet)
+enrich_results: get_cms_quiet_area_metadata_for_prim()
+```
+
+**Key files**
+
+| File | Role |
+|------|------|
+| `interactions_extension/.../quiet_area_loader.py` | Pass-through camelCase metadata, build nav registry + coin entries |
+| `younite.cms_extension/quiet_area_registry.py` | In-memory `{ prim_path → metadata }` for active event |
+| `poi_state.py` | `discover_cms_quiet_zone_pois()`; quiet_zone POI config has no `data_file` |
+| `poi_routes.py` | Quiet-zone list uses `discover_cms_quiet_zone_pois()` |
+| `venue_map_service.py` | Quiet pins from CMS registry |
+
+---
+
+## Nav-only vs coin rows
+
+| Mode | Find quiet areas | Route + sheet | Proximity coin pill |
+|------|------------------|---------------|---------------------|
+| Nav-only (no `icons`) | ✓ | ✓ | ✗ |
+| With `icons[]` | ✓ | ✓ | ✓ (when registry coin type exists) |
+
+---
+
+## Web
+
+- **Find quiet areas** — `QuietZoneWidget`; titles from `metadata.name` (camelCase).
+- **Venue map** — all CMS quiet rows → `pinType: quiet` (`venue-map.mdc`).
+
+List distance estimates use NavMesh / XZ fallback for `/World/CmsPlacements/` paths (same as CMS restrooms) — not `corridor_map.json`.
+
+---
+
+## Related
+
+- `cms-toilets.mdc` — parallel CMS POI pattern
+- `cms-content-pipeline.mdc` — event selection, merge
+- `poi-data-pipeline.mdc` — exits (USD + JSON)
+- `venue-map.mdc` — schematic quiet pins

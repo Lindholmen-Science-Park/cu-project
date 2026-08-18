@@ -999,5 +999,5 @@ p.avatar-chat-bubble-text {
 }
 
 .avatar-chat--keyboard-open .avatar-chat-input-dock {
-  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  padding-bottom: max(12px, var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)));
 }

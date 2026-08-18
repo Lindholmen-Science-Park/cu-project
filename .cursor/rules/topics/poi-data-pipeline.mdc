@@ -1,9 +1,7 @@
 ---
-description: Data-driven POI pipeline — JSON data files, Kit discovery/enrichment, web metadata filtering, i18n for structured values, adding new POI types. Read when working on restrooms, quiet zones, exits, or adding a new POI type.
+description: POI data pipeline — JSON files, Kit discovery, web filters, i18n. Emergency exits → CMS emergencyExit; restrooms → cms-toilets.mdc; quiet areas → cms-quiet-areas.mdc.
 globs:
-  - "**/restroom_data.json"
-  - "**/quiet_zone_data.json"
-  - "**/exit_data.json"
+  - "**/emergency_exits_cms_data.json"
   - "**/RestroomWidget*"
   - "**/QuietZoneWidget*"
   - "**/ExitsWidget*"
@@ -15,7 +13,25 @@ status: stable
 
 # Data-Driven POI Pipeline
 
-All point-of-interest types (restrooms, quiet zones, exits) follow a single data-driven pattern: USD xForms define **positions**, external JSON files define **properties**, and the Kit backend merges them at request time. The web frontend receives enriched results and filters/formats entirely client-side.
+All point-of-interest types follow a single pattern: **positions + properties** merged at request time. **Emergency exits**, **restrooms**, and **quiet areas** are CMS-only when a CMS event is selected — see `cms-content-pipeline.mdc`, `backup_data/emergency_exits_cms_data.json`, `cms-toilets.mdc`, `cms-quiet-areas.mdc`.
+
+## Invariants
+- CMS POI types (exits, restrooms, quiet areas) load from the selected event only — no engine USD/JSON fallback.
+- **CMS POI metadata** stays **camelCase** end-to-end — see `cms-content-pipeline.mdc`.
+- Client-side filters; structured codes for i18n (not display strings).
+- Engine coins (kiosk, elevator, ticket office) render from `coins_layer.usda` + `coins_registry.json` (`poi-coins.mdc`).
+
+## Key files
+- Emergency exits: `backup_data/emergency_exits_cms_data.json`, `emergency_exit_registry.py`, `emergency_exit_loader.py`
+- `poi_state.py`, `poi_routes.py`, `ExitsWidget` / `RestroomWidget` / `QuietZoneWidget`
+- Restrooms: `cms-toilets.mdc` · Quiet areas: `cms-quiet-areas.mdc`
+
+## Do not
+- Re-request Kit when toggling filters, or store localised sentences in CMS rows (use i18n keys for exits/restrooms).
+- Re-add `exit_data.json`, `exit_points_layer.usda`, or `coin_exit_point_*` for stadium exits.
+- Re-add `quiet_zone_data.json` / `quiet_zone_layer.usda` for stadium quiet areas — CMS-only (`cms-quiet-areas.mdc`).
+
+## Appendix — skip unless debugging this subsystem
 
 ## Design principles
 
@@ -29,64 +45,23 @@ All point-of-interest types (restrooms, quiet zones, exits) follow a single data
 
 | File | Purpose |
 |---|---|
-| `source/data/restroom_data.json` | Restroom properties (7 entries) |
-| `source/data/quiet_zone_data.json` | Quiet zone properties (3 entries) |
-| `source/data/exit_data.json` | Exit properties (10 entries) |
-| `source/data/scenes/sublayers/restroom_layer.usda` | Restroom xForm positions (`restroom_01`…`restroom_07`) |
-| `source/data/scenes/sublayers/quiet_zone_layer.usda` | Quiet zone xForm positions (`quiet_zone_01`…`quiet_zone_03`) |
-| `source/data/scenes/sublayers/exit_points_layer.usda` | Exit xForm positions (`exit_point_01`…`exit_point_10`) |
+| `source/data/backup_data/emergency_exits_cms_data.json` | CMS authoring template for `kind: emergencyExit` |
+
+Restrooms / quiet areas / emergency exits: CMS event rows only — **`cms-toilets.mdc`**, **`cms-quiet-areas.mdc`**, **`backup_data/emergency_exits_cms_data.json`**.
 
 ## JSON data schemas
 
-### Restroom (`restroom_data.json`)
+### Emergency exit (CMS `kind: emergencyExit`)
 
-```json
-{
-  "xform_id": "restroom_01",
-  "in_use": true,
-  "display_name": "Accessible toilets Section N",
-  "section": "N",
-  "for_men": true,
-  "for_women": true,
-  "is_unisex": true,
-  "is_accessible": true,
-  "has_changing_table": false,
-  "fee": 0,
-  "toilet_seats": 2,
-  "cleaning_schedule": "once_daily"
-}
-```
-
-### Quiet zone (`quiet_zone_data.json`)
-
-```json
-{
-  "xform_id": "quiet_zone_01",
-  "in_use": true,
-  "display_name": "Restaurant Slottet",
-  "is_accessible": true,
-  "fee": 0,
-  "cleaning_schedule": "once_daily"
-}
-```
-
-### Exit (`exit_data.json`)
-
-```json
-{
-  "xform_id": "exit_point_01",
-  "in_use": true,
-  "display_name": "Main entrance"
-}
-```
+See `backup_data/emergency_exits_cms_data.json` — nav `placement` + optional `icons[]`; CU label from i18n, not CMS `name`.
 
 ### Structured value conventions
 
 | Field | Type | Convention |
 |---|---|---|
 | `fee` | `number` | `0` = free; positive = amount in SEK |
-| `cleaning_schedule` | `string` | Code: `"once_daily"`, `"twice_daily"` — mapped to i18n keys |
-| `is_accessible` | `boolean` | Mapped to `toiletInfoAccessibleYes` / `toiletInfoAccessibleNo` |
+| `cleaningSchedule` | `string` | Code: `"once_daily"`, `"twice_daily"` — mapped to i18n keys |
+| `isAccessible` / `is_accessible` | `boolean` | Mapped to `toiletInfoAccessibleYes` / `toiletInfoAccessibleNo` |
 
 ## Kit backend (`events/` package)
 
@@ -98,26 +73,33 @@ The registry dict is defined inside **`load_poi_state()`** in `poi_state.py` (th
 
 ```python
 poi_configs = {
-    "exit":       { "prefix": "exit_point_",  "route_id": "exit_nav",       "max_results": 10, "data_file": "exit_data.json" },
-    "restroom":   { "prefix": "restroom_",    "route_id": "poi_nav",        "max_results": null, "use_waypoints": True, "data_file": "restroom_data.json" },
-    "quiet_zone": { "prefix": "quiet_zone_",  "route_id": "quiet_zone_nav", "max_results": 10, "use_waypoints": True, "data_file": "quiet_zone_data.json" },
+    "exit":       { "route_id": "exit_nav", "max_results": 10 },
+    "restroom":   { "route_id": "poi_nav", "max_results": null, "use_waypoints": True },
+    "quiet_zone": { "route_id": "quiet_zone_nav", "max_results": 10, "use_waypoints": True },
 }
 ```
 
+Exit discovery uses **`discover_cms_emergency_exit_pois()`**; restrooms use **`discover_cms_restroom_pois()`**; quiet zones use **`discover_cms_quiet_zone_pois()`** (no `prefix` / `data_file`). Metadata from CMS registries via **`enrich_results`**.
+
 ### Data loading (`_load_poi_data_file` / `load_poi_state`)
 
-For each config, `data_file` is read via **`_load_poi_data_file(data_dir, filename)`** into `cfg["_data_lookup"]` — a `{xform_id: entry_dict}` map. The data directory comes from **`find_data_dir()`**, which walks up from the **`navmesh_route_extension`** package root (the parent of the `events/` folder), using the same anchors as before (`source`, `kit-app-template-main`), with a CWD fallback.
+For each config, `data_file` is read via **`_load_poi_data_file(data_dir, filename)`** into `cfg["_data_lookup"]` when present — a `{xformId: entry_dict}` map (accepts legacy `xform_id` keys). CMS POI configs have no `data_file`. The data directory comes from **`find_data_dir()`**, which walks up from the **`navmesh_route_extension`** package root (the parent of the `events/` folder), using the same anchors as before (`source`, `kit-app-template-main`), with a CWD fallback.
 
-### Discovery (`discover_pois`)
+### Discovery
 
-**`discover_pois(prefix, data_lookup=...)`** in `poi_state.py` iterates direct children of `/World`, matches by `prefix`, then gates on `data_lookup`:
-- Entry exists and `in_use: true` → included
-- Entry exists and `in_use: false` → skipped silently
-- No entry → logged as orphan warning, skipped
+All three routed POI types use CMS registries when an event is selected:
+
+| Type | Helper |
+|---|---|
+| Emergency exits | **`discover_cms_emergency_exit_pois()`** |
+| Restrooms | **`discover_cms_restroom_pois()`** |
+| Quiet areas | **`discover_cms_quiet_zone_pois()`** |
+
+No event / no enabled rows → empty list. No USD `prefix` / `*_data.json` fallback for stadium exits, restrooms, or quiet areas.
 
 ### Enrichment (`enrich_results`)
 
-**`enrich_results(results, data_lookup)`** in `poi_state.py` attaches the full JSON entry as a `metadata` dict to each result after route computation. The web receives `metadata` on both `PoiResult` and `ExitResult` types.
+**`enrich_results(results, data_lookup)`** attaches JSON or CMS registry metadata to each result via **`get_cms_toilet_metadata_for_prim`** / **`get_cms_emergency_exit_metadata_for_prim`** / **`get_cms_quiet_area_metadata_for_prim`** when `data_lookup` is empty.
 
 ### Events
 
@@ -137,24 +119,24 @@ For each config, `data_file` is read via **`_load_poi_data_file(data_dir, filena
 ### RestroomWidget
 
 - **List cap vs filters**: Kit returns **all** in-use restrooms with route measures (`max_results: null`). The default list shows only the **10 nearest** by walk distance/time. **Filters** run on the **full** result set so a type that ranks 11th+ is still discoverable (e.g. accessible toilets beyond the default top 10).
-- **Filters**: exclusive client-side logic using `metadata` booleans (`for_men`, `for_women`, `is_unisex`, `is_accessible`, `has_changing_table`). Selecting "Women" shows only restrooms where `for_women && !for_men && !is_unisex`.
-- **Detail sheet (FP)**: fee, accessibility, cleaning schedule, toilet seats — all from `metadata`. Action buttons are FP "Take Me There" / "Move to" via `PoiRoutesWidget`.
+- **Filters**: exclusive client-side logic using camelCase `metadata` booleans (`forMen`, `forWomen`, `isUnisex`, `isAccessible`, `hasChangingTable`). Selecting "Women" shows only restrooms where `forWomen && !forMen && !isUnisex`.
+- **Detail sheet (FP)**: fee, accessibility, cleaning schedule, toilet seats — from camelCase `metadata` (`fee`, `isAccessible`, `cleaningSchedule`, `toiletSeats`).
 - **Route-ready + tracking screen (FP):** **“Get directions”** sets **`restroomTrackingScreen`** and shows fullscreen **`QuickLoadingOverlay`** (`search.findingDirections`) over the panel while **`nav.routeReadyByRouteId['poi_nav']`** is false. The widget stays mounted until **`restroomStreamOverlayActive`** (route ready). On **`navmeshRouteError`**, tracking resets so the list returns. See **`bird-eye-directions-panel.mdc` § "FP search widgets"**.
-- **Display name**: `metadata.display_name` with fallback to `t('search.toiletSection', { n })`.
+- **Display name**: localized title from metadata flags via `resolvePoiLocalizedTitle` (not CMS `name`).
 - **Bird-eye click branch**: when `currentCamera === 'bird_eye'`, clicking a list item closes the widget and opens `MapMarkerPoiSheet` with `useNavmeshPoiTeleport: true` instead of running the FP "Take Me There" / "Move to" pair. The sheet's two actions ("Teleport me there" / "Get directions") then route through the unified bird-eye → FP flow described in `poi-teleport.mdc` and `bird-eye-route.mdc`. A flag pin is also shown at the POI's prim location via `birdEyePinShowAtPrim`.
 - **Distance/time prelist in bird-eye**: the per-item time / distance uses **`_resolve_player_ref_for_poi_lists()`** in **`events/poi_routes.py`**, which falls back to `lastFpPos*` when the active view is bird-eye. See `route-measurement.mdc` → "Bird-eye player ref".
 
 ### QuietZoneWidget
 
-- No filters. Detail sheet shows fee, accessibility, cleaning schedule from `metadata`.
-- Display name: `metadata.display_name` with fallback.
+- No filters. Detail sheet shows fee, accessibility, cleaning schedule from camelCase `metadata` (`fee`, `isAccessible`, `cleaningSchedule`).
+- Display name: `metadata.name` (string or locale map) via `resolvePoiLocalizedTitle` / `pickCmsLocalizedName`.
 - **Route-ready + tracking screen (FP):** same pattern as **`RestroomWidget`**, route id **`quiet_zone_nav`**, overlay copy **`search.findingDirections`**. Tracking reset on error / selection change: **`bird-eye-directions-panel.mdc` § "FP search widgets"**.
 - Bird-eye click branch and prelist: identical to `RestroomWidget` (same `useNavmeshPoiTeleport` flag, same `lastFpPos*` distance computation).
 
 ### ExitsWidget
 
 - Forwards `metadata` from `ExitResult` to `PoiResult` via `exitToPoiResult()`.
-- Display name: `metadata.display_name`.
+- Display name: i18n `search.poiNameEmergencyExit` via `resolvePoiLocalizedTitle('exit', …)` (not CMS `name`).
 
 ### i18n value formatting
 
@@ -175,6 +157,10 @@ i18n keys (in all 4 locales — EN/SV/FR/ES):
 
 ## Adding a new POI type
 
+**CMS nav POIs** (toilets, quiet areas, emergency exits): add `kind` + `kind_defaults.json` template, loader/registry batch, and `discover_cms_*` — see `cms-toilets.mdc`, `cms-quiet-areas.mdc`, `backup_data/emergency_exits_cms_data.json`. No USD sublayer or `*_data.json`.
+
+**USD + JSON POIs** (engine coins with optional metadata, e.g. kiosk / elevator):
+
 1. **USD sublayer** — create `source/data/scenes/sublayers/<type>_layer.usda` with xForms named `<prefix>_01`, `<prefix>_02`, etc. Reference it from `main_scene.usda`.
 2. **JSON data file** — create `source/data/<type>_data.json` with entries matching the xForm IDs. Include at minimum `xform_id`, `in_use`, `display_name`.
 3. **Register in `poi_configs` inside `load_poi_state()`** (`events/poi_state.py`) — add an entry with `prefix`, `route_id`, `max_results`, `data_file`, and optionally `use_waypoints: True`.
@@ -182,10 +168,12 @@ i18n keys (in all 4 locales — EN/SV/FR/ES):
 5. **Navigation hook** — add state + open/close handlers following the `usePoiNavigation.ts` or `useQuietZoneNavigation.ts` pattern.
 6. **Bird-eye flow (free)** — if the widget appears in the search overlay in bird-eye, mirror `RestroomWidget` / `QuietZoneWidget`: on click in `currentCamera === 'bird_eye'` close the list and call `nav.openMapMarkerSheet({ useNavmeshPoiTeleport: true, primPath, … })` plus `sendMessage('birdEyePinShowAtPrim', { primPath })`. Both teleport ("Teleport me there" → `poiTeleport`) and directions ("Get directions" → `mapMarkerDirectionsStart` with `endpointPath` + optional `startEndpointPath` on swap) work without any Kit-side change — the unified `start_pose` path in `_async_first_person_enter` handles the body-yaw alignment.
 
-No Kit-side code changes are needed beyond that registry entry — discovery, enrichment, routing, **bird-eye sheet, navmesh-POI teleport and directions** are all generic across POI types.
+For USD + JSON types, no Kit-side code changes are needed beyond the registry entry — discovery, enrichment, routing, **bird-eye sheet, navmesh-POI teleport and directions** are all generic across POI types.
 
 ## Related
 
+- **CMS toilets** (Find toilets, nav + optional coins): `cms-toilets.mdc`
+- **CMS quiet areas** (Find quiet areas, nav + optional coins): `cms-quiet-areas.mdc`
 - **POI coins** (3D round-sign markers placed near POIs via `coin_<xform_id>_<coin_type>` xForms, dynamic `coins_registry.json` for assets, info-only click card): `poi-coins.mdc`
 - **Route measurement** (distance/time, exit routing, bird-eye `lastFpPos*` fallback for POI lists): `route-measurement.mdc`
 - **POI teleportation** (instant jump to any POI; the three teleport APIs and which one each flow uses): `poi-teleport.mdc`

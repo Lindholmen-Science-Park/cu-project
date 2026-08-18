@@ -54,6 +54,7 @@
         "avatarName": "Saga",
         "avatarAsset": "Assets/Avatars/Saga.usda",
         "avatarPayloadMount": "AvatarModel",
+        "npcSpawnMeters": 2.5,
         "avatarImage": "image_avatar_saga.svg",
         "chatBackgroundImage": "saga_static.svg",
         "greeting": "interactions.avatar_saga.greeting",
@@ -94,7 +95,7 @@
         "avatarAsset": "Assets/Avatars/Vera.usda",
         "avatarPayloadMount": "AvatarModel",
         "chatEnabled": false,
-        "npcSpawnMeters": 2.0,
+        "npcSpawnMeters": 3.0,
         "greeting": "interactions.avatar_vera.greeting",
         "quickActions": []
       }

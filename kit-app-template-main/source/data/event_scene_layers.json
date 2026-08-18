@@ -1,0 +1,12 @@
+{
+  "_comment": "Maps CMS events to composed scene prims (usually payload roots under /World). matchEventIds: exact CMS UUIDs. matchNameContains: case-insensitive substring on English display name (fallback until IDs are pinned).",
+  "layers": {
+    "gothenburg_horseshow": {
+      "primPaths": ["/World/HorseShowEvent"],
+      "payloadAsset": "nucleus/horseshow_event/HorseShowEvent_Main01.usd",
+      "payloadPrimPath": "/HorseShow_Main",
+      "matchEventIds": ["a4be4bcf-4d15-4afa-b20d-70787ee300ba"],
+      "matchNameContains": ["horse show", "horseshow"]
+    }
+  }
+}

@@ -4,11 +4,14 @@
     "skipToContent": "Hoppa till huvudinnehåll",
     "mainLandmark": "Huvudvy"
   },
+  "stream": {
+    "positionAdjustActive": "Justera position — svep upp eller ner"
+  },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatarer",
-    "placingPin": "Placerar n\u00e5l\u2026",
-    "droppedPinAt": "N\u00e5l vid {{location}}",
-    "pinnedLocation": "N\u00e5lplats"
+    "placingPin": "Placerar nål…",
+    "droppedPinAt": "Nål vid {{location}}",
+    "pinnedLocation": "Nålplats"
   },
   "common": {
     "back": "Tillbaka",
@@ -208,7 +211,7 @@
     "findSeat": "Hitta min plats",
     "findToilet": "Hitta närmaste toalett",
     "findQuietArea": "Hitta närmaste lugna zon",
-    "quietFinding": "Söker närmaste lugna zoner\u2026",
+    "quietFinding": "Söker närmaste lugna zoner…",
     "quietEmpty": "Inga lugna zoner hittades.",
     "quietDismissSheet": "Tillbaka till listan",
     "quietAreaPlaceholder": "Lugn zon {{n}}",
@@ -225,7 +228,7 @@
     "toiletFilterReset": "Återställ",
     "toiletFilterClear": "Rensa filter",
     "toiletFilterNoMatch": "Inga toaletter matchar filtren.",
-    "toiletEmpty": "Inga toaletter hittades. Beräknar\u2026",
+    "toiletEmpty": "Inga toaletter hittades. Beräknar…",
     "toiletUnreachable": "Ingen väg till denna toalett.",
     "poiRouteUnreachable": "Ingen gångväg kunde hittas till denna plats.",
     "poiRouteErrorSuggestion": "Prova en annan plats, byt mellan gång och rullstol, eller välj en närmare entré.",
@@ -237,8 +240,8 @@
     "toiletSecAway": "{{count}} sek bort",
     "toiletGo": "Gå",
     "toiletGetDirections": "Vägbeskrivning",
-    "poiWaitForRoute": "Beräknar gångrutt\u2026",
-    "findingDirections": "Hittar vägbeskrivning\u2026",
+    "poiWaitForRoute": "Beräknar gångrutt…",
+    "findingDirections": "Hittar vägbeskrivning…",
     "directionsTitle": "Vägbeskrivning",
     "directionsBack": "Tillbaka",
     "directionsByFoot": "Till fots",
@@ -257,17 +260,17 @@
     "toiletInfoSeats": "Toalettstolar",
     "toiletRouteOptions": "Ruttalternativ",
     "toiletRefresh": "Uppdatera listan",
-    "toiletFinding": "S\u00f6ker n\u00e4rmaste toaletter\u2026",
+    "toiletFinding": "Söker närmaste toaletter…",
     "poiFeeFree": "Gratis",
     "poiFeeAmount": "{{amount}} SEK",
-    "poiCleaningOnceDaily": "En g\u00e5ng per dag",
-    "poiCleaningTwiceDaily": "Tv\u00e5 g\u00e5nger per dag",
+    "poiCleaningOnceDaily": "En gång per dag",
+    "poiCleaningTwiceDaily": "Två gånger per dag",
     "poiNameRestroomWomen": "Damtoalett",
     "poiNameRestroomMen": "Herrtoalett",
     "poiNameRestroomUnisex": "Unisextoalett",
-    "poiNameRestroomAccessibleSingular": "tillg\u00e4nglig toalett",
-    "poiNameRestroomAccessiblePlural": "tillg\u00e4ngliga toaletter",
-    "poiNameEmergencyExit": "n\u00f6dutg\u00e5ng",
+    "poiNameRestroomAccessibleSingular": "tillgänglig toalett",
+    "poiNameRestroomAccessiblePlural": "tillgängliga toaletter",
+    "poiNameEmergencyExit": "nödutgång",
     "poiNameKiosk": "Kiosk",
     "poiNameElevator": "Hiss",
     "poiNameTicketOffice": "Biljettkontor"
@@ -318,36 +321,37 @@
   },
   "streaming": {
     "endStream": "Avsluta ström",
-    "connecting": "Ansluter till ström\u2026",
+    "connecting": "Ansluter till ström…",
     "spectatorMode": "Åskådarläge",
     "readyToJoin": "Redo att gå med i sessionen",
     "joinSession": "Gå med i session",
     "viewOnlyDescription": "Du kommer att anslutas som en åskådare utan kontroll",
-    "switchingFirstPerson": "Byter till förstapersonvy\u2026",
-    "shortcutTraversal": "Tar hissen\u2026",
-    "switchingOverview": "Byter till översikt\u2026",
-    "goingToEntrance": "Går till arenans entré\u2026",
+    "switchingFirstPerson": "Byter till förstapersonvy…",
+    "changingEvent": "Byter evenemang…",
+    "shortcutTraversal": "Tar hissen…",
+    "switchingOverview": "Byter till översikt…",
+    "goingToEntrance": "Går till arenans entré…",
     "closeChat": "Stäng chatt",
     "chatTourGuideTitle": "Virtuell reseguide",
     "chatConfirm": "Bekräfta",
     "chatCancel": "Avbryt",
     "chatInputLabel": "Meddelande till reseledaren",
-    "chatInputPlaceholder": "Be mig visa dig runt\u2026 (Tryck Enter för att skicka)",
+    "chatInputPlaceholder": "Be mig visa dig runt… (Tryck Enter för att skicka)",
     "chatTyping": "Reseledaren skriver",
     "viewOnly": "Endast visning",
-    "resolutionAdjusting": "Justerar skärmupplösning\u2026",
-    "resolutionSyncing": "Synkroniserar upplösning till {{width}}\u00d7{{height}}\u2026",
-    "resolutionReconnecting": "Upplösning ändrad till {{width}}\u00d7{{height}}, återansluter\u2026",
+    "resolutionAdjusting": "Justerar skärmupplösning…",
+    "resolutionSyncing": "Synkroniserar upplösning till {{width}}×{{height}}…",
+    "resolutionReconnecting": "Upplösning ändrad till {{width}}×{{height}}, återansluter…",
     "defaultAvatarName": "Avatar",
     "defaultGreeting": "Hej!",
     "defaultVideoTitle": "Video",
     "genericError": "Något gick fel. Försök igen.",
-    "enteringSpace": "G\u00e5r till rymdvy\u2026",
-    "enteringGothenburg": "G\u00e5r till G\u00f6teborg\u2026"
+    "enteringSpace": "Går till rymdvy…",
+    "enteringGothenburg": "Går till Göteborg…"
   },
   "globe": {
-    "gothenburg": "G\u00f6teborg",
-    "clickPinHint": "Klicka p\u00e5 en platsmarkering f\u00f6r att g\u00e5 in"
+    "gothenburg": "Göteborg",
+    "clickPinHint": "Klicka på en platsmarkering för att gå in"
   },
   "loading": {
     "retryConnection": "Försök ansluta igen",
@@ -358,9 +362,9 @@
     "waitingForStreamBegin": "Väntar på att strömmen ska börja",
     "loadingAsset": "Laddar tillgång...",
     "assetLoaded": "Tillgång laddad",
-    "changingSeason": "Byter årstid\u2026",
-    "changingWeather": "Byter väder\u2026",
-    "readjustingResolution": "Justerar skärmupplösningen\u2026",
+    "changingSeason": "Byter årstid…",
+    "changingWeather": "Byter väder…",
+    "readjustingResolution": "Justerar skärmupplösningen…",
     "euCofunded": "Medfinansierad av Europeiska unionen",
     "euDisclaimer": "Medfinansierad av Europeiska unionen. De åsikter och synpunkter som uttrycks är dock endast författarnas och återspeglar inte nödvändigtvis Europeiska unionens åsikter. Varken Europeiska unionen eller den beviljande myndigheten kan hållas ansvariga för dem."
   },
@@ -392,7 +396,7 @@
     "formInstructions": "Välj sektion, rad och plats i listorna, tryck sedan Hitta vägen.",
     "doesNotExist": "Plats {{id}} finns inte",
     "notAvailable": "Plats {{id}} är inte tillgänglig",
-    "unreachable": "Plats {{id}} går inte att nå \u2014 ingen framkomlig väg hittades",
+    "unreachable": "Plats {{id}} går inte att nå — ingen framkomlig väg hittades",
     "genericNotAvailable": "Platsen är inte tillgänglig",
     "errorSuggestionNotFound": "Platsen kunde inte laddas i arenan. Välj en annan plats i listorna.",
     "errorSuggestionNotAvailable": "Navigation till denna plats är inte tillgänglig just nu. Prova en annan plats eller byt mellan gång och rullstol.",
@@ -419,13 +423,13 @@
     "disableCrowdAvoidance": "Inaktivera folkmasseundvikande (återställ kameraområdeskostnader till 1)",
     "enableCrowdAvoidance": "Aktivera folkmasseundvikande (sätt kameraområdeskostnader till {{value}})",
     "avoidCrowds": "Undvik folkmassor",
-    "avoidCrowdsActive": "\u2713 Undvik folkmassor",
+    "avoidCrowdsActive": "✓ Undvik folkmassor",
     "disableNoiseAvoidance": "Inaktivera bullerundvikande (återställ ljudområdeskostnader till 1)",
     "enableNoiseAvoidance": "Aktivera bullerundvikande (sätt ljudområdeskostnader till {{value}})",
     "avoidNoise": "Undvik buller",
-    "avoidNoiseActive": "\u2713 Undvik buller",
-    "stopMoving": "\u23f9 Sluta gå",
-    "moveToSeat": "\ud83d\udeb6 Gå till plats {{id}}",
+    "avoidNoiseActive": "✓ Undvik buller",
+    "stopMoving": "⏹ Sluta gå",
+    "moveToSeat": "🚶 Gå till plats {{id}}",
     "recalculate": "Beräkna om",
     "crowdDelta": "folkmassor: +{{dist}} m, +{{time}} s",
     "soundDelta": "ljud: +{{dist}} m, +{{time}} s",
@@ -439,7 +443,6 @@
     "navApproachGeneric": "{{meters}} m kvar till målet"
   },
   "videobook": {
-    "bubbleLine1": "Titta på videoboken:",
     "chapterMenuHint": "Välj ett kapitel från listan. Eller välj autoplay för att se hela videon.",
     "chaptersLabel": "Kapitel",
     "openChapters": "Öppna kapitel",
@@ -488,119 +491,13 @@
       "greeting": "Hej! Kul att se dig här."
     },
     "icon_ipad": {
-      "title": "Ankomst & Säkerhet",
-      "chapter_queues": "Köer",
-      "chapter_what_can_i_bring": "Vad kan jag ta med?",
-      "chapter_tickets": "Biljetter",
-      "chapter_cloakroom": "Garderob",
-      "chapter_find_your_seat": "Hitta din plats"
-    },
-    "icon_spatial_sound_01": {
-      "greeting": "Lyssna utanför Scandinavium",
-      "title": "I kön",
-      "subtitle": "Stämning före showen utanför arenan",
-      "soundTitle": "I kön"
-    },
-    "icon_spatial_sound_02": {
-      "greeting": "Lyssna vid entrén",
-      "title": "Scandinaviums entré",
-      "subtitle": "Folksamlingen vid dörrarna",
-      "soundTitle": "Scandinaviums entré"
-    },
-    "icon_spatial_sound_03": {
-      "greeting": "Lyssna i foajén",
-      "title": "Scandinaviums foajé",
-      "subtitle": "Inne i huvudhallen",
-      "soundTitle": "Scandinaviums foajé"
-    },
-    "icon_spatial_sound_05": {
-      "greeting": "Lyssna vid Espresso House",
-      "title": "Sektion R — Espresso House",
-      "subtitle": "Kaffebaren före showen (09:47)",
-      "soundTitle": "Sektion R — Espresso House"
-    },
-    "icon_spatial_sound_06": {
-      "greeting": "Lyssna från Sektion R",
-      "title": "Sektion R under Sverigeponnyn",
-      "subtitle": "Från läktaren under showen",
-      "soundTitle": "Sektion R under Sverigeponnyn"
-    },
-    "icon_spatial_sound_07": {
-      "greeting": "Lyssna från Sektion R, rad 1",
-      "title": "Sektion R — främsta raden",
-      "subtitle": "Rad 1, plats S (10:06)",
-      "soundTitle": "Sektion R — främsta raden"
-    },
-    "icon_spatial_sound_08": {
-      "greeting": "Lyssna från Sektion R, rad 26",
-      "title": "Sektion R — bakre raden",
-      "subtitle": "Rad 26 (10:16)",
-      "soundTitle": "Sektion R — bakre raden"
-    },
-    "icon_spatial_sound_09": {
-      "greeting": "Lyssna från Sektion L",
-      "title": "Sektion L under inridning",
-      "subtitle": "Ryttarna kommer in i arenan (10:28)",
-      "soundTitle": "Sektion L under inridning"
-    },
-    "icon_spatial_sound_11": {
-      "greeting": "Lyssna i den tysta zonen",
-      "title": "Tyst zon",
-      "subtitle": "En lugn vrå borta från showen (11:47)",
-      "soundTitle": "Tyst zon"
-    },
-    "icon_spatial_sound_12": {
-      "greeting": "Lyssna mellan föreställningarna",
-      "title": "Traktorrengöring",
-      "subtitle": "Sektion R mellan shower (11:57)",
-      "soundTitle": "Traktorrengöring"
-    },
-    "icon_video_360_1": {
-      "greeting": "Se 360°-turen vid entrén",
-      "title": "Hästshow entré",
-      "subtitle": "En 360°-vy av arenans entré före showen.",
-      "soundTitle": "Hästshow entré",
-      "videoTitle": "Hästshow entré"
-    },
-    "icon_video_360_2": {
-      "greeting": "Se 360°-turen utanför",
-      "title": "Hästshow utomhus",
-      "subtitle": "En 360°-vy runt arenans utsida.",
-      "soundTitle": "Hästshow utomhus",
-      "videoTitle": "Hästshow utomhus"
-    },
-    "icon_video_360_3": {
-      "greeting": "Se showgolvet i 360°",
-      "title": "Hästshow arena",
-      "subtitle": "En 360°-vy inne i showringen.",
-      "soundTitle": "Hästshow arena",
-      "videoTitle": "Hästshow arena"
-    },
-    "icon_video_360_4": {
-      "greeting": "Se 360°-turen från hopptävlingen",
-      "title": "Hästhoppning",
-      "subtitle": "En 360°-vy av hopptävlingen.",
-      "soundTitle": "Hästhoppning",
-      "videoTitle": "Hästhoppning"
-    },
-    "icon_video_360_5": {
-      "greeting": "Se 360°-turen från hästlekar",
-      "title": "Hästlekar",
-      "subtitle": "En 360°-vy av hästlekarna.",
-      "soundTitle": "Hästlekar",
-      "videoTitle": "Hästlekar"
+      "bubbleLine1": "Titta på videoboken:"
     },
     "icon_headphones": {
       "bubbleLine1": "Lyssna på rumsligt ljud:"
     },
     "icon_vr": {
-      "bubbleLine1": "Se 360°-video:",
-      "greeting": "Upplev VR-turen",
-      "title": "VR-upplevelse",
-      "subtitle": "Utforska immersivt virtuellt innehåll för arenan.",
-      "chapter_intro": "Introduktion",
-      "chapter_tour_360": "360°-tur",
-      "chapter_highlights": "Höjdpunkter"
+      "bubbleLine1": "Se 360°-video:"
     },
     "map_marker_stadium_entrance": {
       "title": "Entré"
@@ -720,8 +617,11 @@
     "searchAmenityPlaceholder": "Sök bekvämlighet eller plats",
     "clearFilter": "Rensa filter",
     "categoryToilets": "Toaletter",
+    "categoryEntranceExits": "Entréer och utgångar",
     "categoryQuietAreas": "Tysta områden",
     "expandToilets": "Visa toalettyper",
+    "expandEntranceExits": "Visa entré- och utgångstyper",
+    "filterEmergencyExits": "Nödutgångar",
     "loadingMarkers": "Laddar kartmarkörer…",
     "markersEmpty": "Inga bekvämligheter på kartan ännu — kontrollera att strömmen är ansluten.",
     "markersError": "Kunde inte ladda kartmarkörer. Starta om strömmen och försök igen.",
@@ -730,8 +630,12 @@
     "pinAccessibleGeneric": "Tillgänglig toalett",
     "pinUnisexAria": "Unisex-toalett, {{name}}",
     "pinUnisexGeneric": "Unisex-toalett",
+    "pinWomenAria": "Damtoalett, {{name}}",
+    "pinWomenGeneric": "Damtoalett",
     "pinQuietAria": "Tyst område, {{name}}",
     "pinQuietGeneric": "Tyst område",
+    "pinEmergencyExitAria": "Nödutgång, {{name}}",
+    "pinEmergencyExitGeneric": "Nödutgång",
     "playerLocationAria": "Din position på kartan"
   },
   "bookmarks": {
@@ -762,6 +666,10 @@
     "deleteConfirmTitle": "Är du säker på att du vill ta bort det här bokmärket?",
     "deleteConfirmYes": "Ja, ta bort",
     "deleteConfirmCancel": "Avbryt",
+    "createBookmark": "Skapa bokmärke",
+    "createConfirmTitle": "Vill du spara din nuvarande vy som bokmärke?",
+    "createConfirmYes": "Ja, spara",
+    "createConfirmCancel": "Avbryt",
     "exportLabel": "Exportera bokmärken",
     "export": {
       "title": "Exportera bokmärken",

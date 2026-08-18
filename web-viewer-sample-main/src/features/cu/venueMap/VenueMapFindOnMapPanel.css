@@ -224,7 +224,7 @@
 
 .vm-find-search-dock {
     flex-shrink: 0;
-    padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 16px calc(16px + var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)));
     box-sizing: border-box;
     background: transparent;
 }

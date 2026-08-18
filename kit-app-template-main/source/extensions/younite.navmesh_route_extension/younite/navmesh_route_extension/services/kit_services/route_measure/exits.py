@@ -17,6 +17,78 @@ from .resolve import resolve_ref_to_vec3
 from .types import Vec3Ref
 
 
+_CMS_PLACEMENTS_PATH_TOKEN = "/CmsPlacements/"
+
+
+def _is_cms_dynamic_poi_ref(end_ref: Union[str, Tuple[float, float, float]]) -> bool:
+    return isinstance(end_ref, str) and _CMS_PLACEMENTS_PATH_TOKEN in end_ref
+
+
+def _apply_navmesh_list_estimate(
+    entry: Dict[str, Any],
+    *,
+    player_ref: Vec3Ref,
+    end_ref: str,
+    stage,
+    player_pos_t: Tuple[float, float, float],
+    speed_m_per_s: float,
+) -> bool:
+    """NavMesh measure for CMS session POIs (no corridor_map entry).
+
+    Populates graph + actual fields so the web list can show ``~`` estimates
+    (``listEstimateOnly`` reads ``distanceMetersGraph`` / ``estimatedTimeSecondsGraph``).
+    """
+    from .compute_single import compute_route_measure
+    from ..waypoint_router.geom import dist_xz
+
+    success, _path_points, measure, err = compute_route_measure(
+        player_ref,
+        end_ref,
+        start_use_ground=True,
+        include_base=True,
+        speed_m_per_s=speed_m_per_s,
+    )
+
+    dist_m = 0.0
+    time_s = 0.0
+    source = "navmesh_cms_poi"
+
+    if success and measure is not None:
+        dist_m = float(measure.distance_meters_actual or measure.distance_meters_base or 0.0)
+        time_s = float(
+            measure.estimated_time_seconds_actual or measure.estimated_time_seconds_base or 0.0
+        )
+        entry["distanceMetersBase"] = measure.distance_meters_base
+        entry["estimatedTimeSecondsBase"] = measure.estimated_time_seconds_base
+        entry["distanceMetersActual"] = measure.distance_meters_actual or 0.0
+        entry["estimatedTimeSecondsActual"] = measure.estimated_time_seconds_actual or 0.0
+    else:
+        dest_pos = resolve_ref_to_vec3(stage, end_ref, use_ground=False)
+        if dest_pos is None:
+            if err:
+                entry["error"] = str(err)
+            return False
+        dist_cm = dist_xz(player_pos_t, dest_pos)
+        dist_m = dist_cm / 100.0
+        time_s = dist_m / max(speed_m_per_s, 0.1)
+        entry["distanceMetersBase"] = round(dist_m, 1)
+        entry["estimatedTimeSecondsBase"] = round(time_s, 1)
+        source = "navmesh_cms_poi_xz_fallback"
+        if err:
+            entry["error"] = str(err)
+
+    if dist_m <= 0.0:
+        return False
+
+    entry["success"] = True
+    entry["distanceMetersGraph"] = round(dist_m, 1)
+    entry["estimatedTimeSecondsGraph"] = round(time_s, 1)
+    entry["hasGraphEstimate"] = True
+    entry["listEstimateOnly"] = True
+    entry["estimateSource"] = source
+    return True
+
+
 def _sort_key(r: Dict[str, Any]) -> Tuple[float, float, float]:
     t_graph = r.get("estimatedTimeSecondsGraph")
     if t_graph is not None and float(t_graph) > 0:
@@ -50,6 +122,7 @@ def _build_graph_only_poi_list(
     exit_refs: List[Union[str, Tuple[float, float, float]]],
     *,
     stage,
+    player_ref: Vec3Ref,
     player_pos_t: Tuple[float, float, float],
     speed_m_per_s: float,
 ) -> List[Dict[str, Any]]:
@@ -57,6 +130,17 @@ def _build_graph_only_poi_list(
     results: List[Dict[str, Any]] = []
     for i, end_ref in enumerate(exit_refs):
         entry = _new_result_entry(end_ref, i)
+        if isinstance(end_ref, str) and _is_cms_dynamic_poi_ref(end_ref):
+            _apply_navmesh_list_estimate(
+                entry,
+                player_ref=player_ref,
+                end_ref=end_ref,
+                stage=stage,
+                player_pos_t=player_pos_t,
+                speed_m_per_s=speed_m_per_s,
+            )
+            results.append(entry)
+            continue
         if graph_ctx is not None and isinstance(end_ref, str):
             dest_pos = resolve_ref_to_vec3(stage, end_ref, use_ground=False)
             if dest_pos is not None and apply_graph_estimate_to_entry(
@@ -115,6 +199,7 @@ def compute_routes_to_exits(
             results = _build_graph_only_poi_list(
                 exit_refs,
                 stage=stage,
+                player_ref=player_ref,
                 player_pos_t=player_pos_t,
                 speed_m_per_s=speed_m_per_s,
             )

@@ -1,5 +1,5 @@
 ---
-description: Map marker overlays — bird's eye view markers, spawn point teleport, avatar pin clustering, pin hide during map motion, ad-hoc pin placement loader, mapMarker projectable style, adding new markers
+description: Map markers — bird-eye 3D pins, spawn teleport, clustering, motion fade. Not the CU venue schematic (venue-map).
 status: stable
 ---
 
@@ -7,7 +7,20 @@ status: stable
 
 Clickable map markers projected onto spawn point positions in the bird's eye view. Uses the interactions extension projectable overlay system with a custom `mapMarker` style renderer. Clicking a marker teleports the player to that spawn point.
 
-**Bird's eye only**: Map markers are filtered out when not in bird's eye camera mode. `InteractionBoxesOverlay.tsx` builds an internal `hiddenStyles` list that includes `mapMarker` and `userLocation` when `currentCamera !== 'bird_eye'` (or while a map-marker directions preview is active).
+## Invariants
+- Bird-eye only (`hiddenStyles` includes `mapMarker` when not `bird_eye`). Click → `teleportToSpawnpoint` → `CameraService.switch_camera_view` (`camera-teleport.mdc`).
+- Every bird-eye entry must `navigationStateSet { autoMove: false, … }` via `handleCameraChange` or projectables freeze (`_auto_move_active`).
+- First `scene.loaded` may send `autoMove: true`; reconnect in bird-eye must not re-arm it (`resolution-streaming.mdc`). Not the CU venue schematic (`venue-map.mdc`).
+
+## Key files
+- `InteractionBoxesOverlay.tsx`, `interactions/engine.json` (`style: mapMarker`)
+- `player_spawnpoints_layer.usda`, `kitMarkersRegistry.ts`
+
+## Do not
+- Send `autoMove: true` on every `scene.loaded` after a resize reconnect.
+- Duplicate spawn teleport beside `switch_camera_view`.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Visibility gotcha — `_auto_move_active` gating
 

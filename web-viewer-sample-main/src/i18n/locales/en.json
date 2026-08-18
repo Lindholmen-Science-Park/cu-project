@@ -4,9 +4,12 @@
     "skipToContent": "Skip to main content",
     "mainLandmark": "Main viewer"
   },
+  "stream": {
+    "positionAdjustActive": "Adjust position — swipe up or down"
+  },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatars",
-    "placingPin": "Placing pin\u2026",
+    "placingPin": "Placing pin…",
     "droppedPinAt": "Dropped pin at {{location}}",
     "pinnedLocation": "Pinned location"
   },
@@ -208,7 +211,7 @@
     "findSeat": "Find my seat",
     "findToilet": "Find toilets",
     "findQuietArea": "Find nearest quiet area",
-    "quietFinding": "Finding nearest quiet areas\u2026",
+    "quietFinding": "Finding nearest quiet areas…",
     "quietEmpty": "No quiet areas found.",
     "quietDismissSheet": "Back to list",
     "quietAreaPlaceholder": "Quiet area {{n}}",
@@ -225,7 +228,7 @@
     "toiletFilterReset": "Reset",
     "toiletFilterClear": "Clear filter",
     "toiletFilterNoMatch": "No toilets match these filters.",
-    "toiletEmpty": "No toilets found. Calculating\u2026",
+    "toiletEmpty": "No toilets found. Calculating…",
     "toiletUnreachable": "No route to this toilet.",
     "poiRouteUnreachable": "No walking route could be found to this location.",
     "poiRouteErrorSuggestion": "Try another location, switch between walking and wheelchair mode, or choose one closer to an entrance.",
@@ -237,8 +240,8 @@
     "toiletSecAway": "{{count}} sec away",
     "toiletGo": "Go",
     "toiletGetDirections": "Get directions",
-    "poiWaitForRoute": "Calculating walking route\u2026",
-    "findingDirections": "Finding directions\u2026",
+    "poiWaitForRoute": "Calculating walking route…",
+    "findingDirections": "Finding directions…",
     "directionsTitle": "Directions",
     "directionsBack": "Back",
     "directionsByFoot": "By foot",
@@ -257,7 +260,7 @@
     "toiletInfoSeats": "Toilet seats",
     "toiletRouteOptions": "Route options",
     "toiletRefresh": "Refresh list",
-    "toiletFinding": "Finding nearest toilets\u2026",
+    "toiletFinding": "Finding nearest toilets…",
     "poiFeeFree": "Free",
     "poiFeeAmount": "{{amount}} SEK",
     "poiCleaningOnceDaily": "Once daily",
@@ -318,32 +321,33 @@
   },
   "streaming": {
     "endStream": "End Stream",
-    "connecting": "Connecting to stream\u2026",
+    "connecting": "Connecting to stream…",
     "spectatorMode": "Spectator Mode",
     "readyToJoin": "Ready to join the session",
     "joinSession": "Join Session",
     "viewOnlyDescription": "You will be connected as a view-only spectator",
-    "switchingFirstPerson": "Switching to first person\u2026",
-    "shortcutTraversal": "Taking the elevator\u2026",
-    "switchingOverview": "Switching to overview\u2026",
-    "goingToEntrance": "Going to stadium entrance\u2026",
+    "switchingFirstPerson": "Switching to first person…",
+    "changingEvent": "Changing event…",
+    "shortcutTraversal": "Taking the elevator…",
+    "switchingOverview": "Switching to overview…",
+    "goingToEntrance": "Going to stadium entrance…",
     "closeChat": "Close chat",
     "chatTourGuideTitle": "Virtual tour guide",
     "chatConfirm": "Confirm",
     "chatCancel": "Cancel",
     "chatInputLabel": "Message to tour guide",
-    "chatInputPlaceholder": "Ask me to guide you\u2026 (Press Enter to send)",
+    "chatInputPlaceholder": "Ask me to guide you… (Press Enter to send)",
     "chatTyping": "Tour guide is typing",
     "viewOnly": "View Only",
-    "resolutionAdjusting": "Readjusting screen resolution\u2026",
-    "resolutionSyncing": "Syncing resolution to {{width}}\u00d7{{height}}\u2026",
-    "resolutionReconnecting": "Resolution changed to {{width}}\u00d7{{height}}, reconnecting\u2026",
+    "resolutionAdjusting": "Readjusting screen resolution…",
+    "resolutionSyncing": "Syncing resolution to {{width}}×{{height}}…",
+    "resolutionReconnecting": "Resolution changed to {{width}}×{{height}}, reconnecting…",
     "defaultAvatarName": "Avatar",
     "defaultGreeting": "Hello!",
     "defaultVideoTitle": "Video",
     "genericError": "Something went wrong. Please try again.",
-    "enteringSpace": "Entering space view\u2026",
-    "enteringGothenburg": "Entering Gothenburg\u2026"
+    "enteringSpace": "Entering space view…",
+    "enteringGothenburg": "Entering Gothenburg…"
   },
   "globe": {
     "gothenburg": "Gothenburg",
@@ -358,9 +362,9 @@
     "waitingForStreamBegin": "Waiting for stream to begin",
     "loadingAsset": "Loading Asset...",
     "assetLoaded": "Asset loaded",
-    "changingSeason": "Changing season\u2026",
-    "changingWeather": "Changing weather\u2026",
-    "readjustingResolution": "Readjusting screen resolution\u2026",
+    "changingSeason": "Changing season…",
+    "changingWeather": "Changing weather…",
+    "readjustingResolution": "Readjusting screen resolution…",
     "euCofunded": "Co-funded by the European Union",
     "euDisclaimer": "Co-funded by the European Union. Views and opinions expressed are however those of the author(s) only and do not necessarily reflect those of the European Union. Neither the European Union nor the granting authority can be held responsible for them."
   },
@@ -392,7 +396,7 @@
     "formInstructions": "Pick section, row, and seat from the lists, then tap Get directions.",
     "doesNotExist": "Seat {{id}} does not exist",
     "notAvailable": "Seat {{id}} is not available",
-    "unreachable": "Seat {{id}} is unreachable \u2014 no walkable path found",
+    "unreachable": "Seat {{id}} is unreachable — no walkable path found",
     "genericNotAvailable": "Seat is not available",
     "errorSuggestionNotFound": "This seat could not be loaded in the stadium. Try another seat from the lists.",
     "errorSuggestionNotAvailable": "Navigation to this seat is not available right now. Try another seat or switch between walking and wheelchair mode.",
@@ -419,13 +423,13 @@
     "disableCrowdAvoidance": "Disable crowd avoidance (reset camera area costs to 1)",
     "enableCrowdAvoidance": "Enable crowd avoidance (set camera area costs to {{value}})",
     "avoidCrowds": "Avoid crowds",
-    "avoidCrowdsActive": "\u2713 Avoid crowds",
+    "avoidCrowdsActive": "✓ Avoid crowds",
     "disableNoiseAvoidance": "Disable noise avoidance (reset sound area costs to 1)",
     "enableNoiseAvoidance": "Enable noise avoidance (set sound area costs to {{value}})",
     "avoidNoise": "Avoid noise",
-    "avoidNoiseActive": "\u2713 Avoid noise",
-    "stopMoving": "\u23f9 Stop moving",
-    "moveToSeat": "\ud83d\udeb6 Move to seat {{id}}",
+    "avoidNoiseActive": "✓ Avoid noise",
+    "stopMoving": "⏹ Stop moving",
+    "moveToSeat": "🚶 Move to seat {{id}}",
     "recalculate": "Recalculate",
     "crowdDelta": "crowd: +{{dist}} m, +{{time}} s",
     "soundDelta": "sound: +{{dist}} m, +{{time}} s",
@@ -439,7 +443,6 @@
     "navApproachGeneric": "{{meters}} m to destination"
   },
   "videobook": {
-    "bubbleLine1": "Watch Video Book:",
     "chapterMenuHint": "Choose a chapter from the list. Or select autoplay to watch the whole video.",
     "chaptersLabel": "Chapters",
     "openChapters": "Open chapters",
@@ -488,119 +491,13 @@
       "greeting": "Hello! Nice to see you here."
     },
     "icon_ipad": {
-      "title": "Arrival & Security",
-      "chapter_queues": "Queues",
-      "chapter_what_can_i_bring": "What can I bring?",
-      "chapter_tickets": "Tickets",
-      "chapter_cloakroom": "Cloakroom",
-      "chapter_find_your_seat": "Find your seat"
-    },
-    "icon_spatial_sound_01": {
-      "greeting": "Listen outside Scandinavium",
-      "title": "Standing in line",
-      "subtitle": "Pre-show ambience outside the arena",
-      "soundTitle": "Standing in line"
-    },
-    "icon_spatial_sound_02": {
-      "greeting": "Listen at the entrance",
-      "title": "Scandinavium entrance",
-      "subtitle": "Crowd gathering at the doors",
-      "soundTitle": "Scandinavium entrance"
-    },
-    "icon_spatial_sound_03": {
-      "greeting": "Listen in the foyer",
-      "title": "Scandinavium foyer",
-      "subtitle": "Inside the main hall",
-      "soundTitle": "Scandinavium foyer"
-    },
-    "icon_spatial_sound_05": {
-      "greeting": "Listen at Espresso House",
-      "title": "Section R — Espresso House",
-      "subtitle": "Pre-show coffee bar (09:47)",
-      "soundTitle": "Section R — Espresso House"
-    },
-    "icon_spatial_sound_06": {
-      "greeting": "Listen from Section R",
-      "title": "Section R during Sverigeponnyn",
-      "subtitle": "From the seats during the show",
-      "soundTitle": "Section R during Sverigeponnyn"
-    },
-    "icon_spatial_sound_07": {
-      "greeting": "Listen from Section R, row 1",
-      "title": "Section R — front row",
-      "subtitle": "Row 1, seat S (10:06)",
-      "soundTitle": "Section R — front row"
-    },
-    "icon_spatial_sound_08": {
-      "greeting": "Listen from Section R, row 26",
-      "title": "Section R — back row",
-      "subtitle": "Row 26 (10:16)",
-      "soundTitle": "Section R — back row"
-    },
-    "icon_spatial_sound_09": {
-      "greeting": "Listen from Section L",
-      "title": "Section L during ride-in",
-      "subtitle": "Riders entering the arena (10:28)",
-      "soundTitle": "Section L during ride-in"
-    },
-    "icon_spatial_sound_11": {
-      "greeting": "Listen in the quiet space",
-      "title": "Quiet space",
-      "subtitle": "A calm corner away from the show (11:47)",
-      "soundTitle": "Quiet space"
-    },
-    "icon_spatial_sound_12": {
-      "greeting": "Listen between shows",
-      "title": "Tractor cleaning",
-      "subtitle": "Section R between shows (11:57)",
-      "soundTitle": "Tractor cleaning"
-    },
-    "icon_video_360_1": {
-      "greeting": "Watch the 360° entrance tour",
-      "title": "Horseshow entrance",
-      "subtitle": "A 360° look at the arena entrance before the show.",
-      "soundTitle": "Horseshow entrance",
-      "videoTitle": "Horseshow entrance"
-    },
-    "icon_video_360_2": {
-      "greeting": "Watch the 360° outside tour",
-      "title": "Horseshow outside",
-      "subtitle": "A 360° view around the arena exterior.",
-      "soundTitle": "Horseshow outside",
-      "videoTitle": "Horseshow outside"
-    },
-    "icon_video_360_3": {
-      "greeting": "Watch the 360° show floor",
-      "title": "Horseshow arena",
-      "subtitle": "A 360° look inside the show ring.",
-      "soundTitle": "Horseshow arena",
-      "videoTitle": "Horseshow arena"
-    },
-    "icon_video_360_4": {
-      "greeting": "Watch the 360° jumping tour",
-      "title": "Horse jumping",
-      "subtitle": "A 360° view of the jumping event.",
-      "soundTitle": "Horse jumping",
-      "videoTitle": "Horse jumping"
-    },
-    "icon_video_360_5": {
-      "greeting": "Watch the 360° mounted games tour",
-      "title": "Mounted games",
-      "subtitle": "A 360° view of the mounted games.",
-      "soundTitle": "Mounted games",
-      "videoTitle": "Mounted games"
+      "bubbleLine1": "Watch Video Book:"
     },
     "icon_headphones": {
       "bubbleLine1": "Listen to spatial sound:"
     },
     "icon_vr": {
-      "bubbleLine1": "View 360° video:",
-      "greeting": "Experience the VR tour",
-      "title": "VR Experience",
-      "subtitle": "Explore immersive virtual reality content for the venue.",
-      "chapter_intro": "Introduction",
-      "chapter_tour_360": "360° Tour",
-      "chapter_highlights": "Highlights"
+      "bubbleLine1": "View 360° video:"
     },
     "map_marker_stadium_entrance": {
       "title": "Entrance"
@@ -720,8 +617,11 @@
     "searchAmenityPlaceholder": "Search amenity or places",
     "clearFilter": "Clear filter",
     "categoryToilets": "Toilets",
+    "categoryEntranceExits": "Entrance & exits",
     "categoryQuietAreas": "Quiet areas",
     "expandToilets": "Expand toilet types",
+    "expandEntranceExits": "Expand entrance and exit types",
+    "filterEmergencyExits": "Emergency exits",
     "loadingMarkers": "Loading map markers…",
     "markersEmpty": "No amenities on map yet — check that the stream is connected.",
     "markersError": "Could not load map markers. Restart the stream and try again.",
@@ -730,8 +630,12 @@
     "pinAccessibleGeneric": "Accessible toilet",
     "pinUnisexAria": "Unisex toilet, {{name}}",
     "pinUnisexGeneric": "Unisex toilet",
+    "pinWomenAria": "Women's toilet, {{name}}",
+    "pinWomenGeneric": "Women's toilet",
     "pinQuietAria": "Quiet area, {{name}}",
     "pinQuietGeneric": "Quiet area",
+    "pinEmergencyExitAria": "Emergency exit, {{name}}",
+    "pinEmergencyExitGeneric": "Emergency exit",
     "playerLocationAria": "Your location on the map"
   },
   "bookmarks": {
@@ -762,6 +666,10 @@
     "deleteConfirmTitle": "Are you sure you want to delete this bookmark?",
     "deleteConfirmYes": "Yes, delete",
     "deleteConfirmCancel": "Cancel",
+    "createBookmark": "Create bookmark",
+    "createConfirmTitle": "Save your current view as a bookmark?",
+    "createConfirmYes": "Yes, save",
+    "createConfirmCancel": "Cancel",
     "exportLabel": "Export bookmarks",
     "export": {
       "title": "Export bookmarks",

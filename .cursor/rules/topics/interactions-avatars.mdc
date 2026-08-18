@@ -1,5 +1,5 @@
 ---
-description: NPC avatar interactions — single-entry config, auto-expansion, nearest-NPC bubble, collider-box visibility, face-player rotation, chat overlay, chatEnabled, avatarPayloadMount, Saga, Oliv, Vera, adding new NPCs
+description: NPC avatars — engine.json entry, nearest bubble, face-player, chatEnabled, payload mount; Saga/Oliv/Vera.
 status: stable
 ---
 
@@ -13,6 +13,42 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 **Frontend components**: `AvatarChatOverlay.tsx` + `.css` (chat panel), `NpcBubbleOverlay.tsx` + `.css` (proximity bubble)  
 **Avatar assets**: `source/data/Assets/Avatars/` (portrait images, `.usda` payloads)  
 **Config file**: `source/data/interactions/engine.json` (merged into runtime `interactions/engine.json`)
+
+## Invariants
+- One `engine.json` entry (`interactionType: "npc"` + `npcConfig`) expands into pointer, click (`{id}__chat` unless `chatEnabled: false`), and nearest-NPC registry.
+- Prefer `avatarMountRotateYDeg` on the session `AvatarModel` mount; spawn and face-player keep using the anchor **+Z**. Never both that and a baked 180° on the asset.
+- `NearestEntityTracker` dispatches `npcNearestUpdate` only on nearest-id change; always push `nearest: null` when none in range. Proximity runs **before** the auto-move early return.
+- `interactions/engine.json` is not reloaded mid-session (`maybe_reload` is a no-op after first parse). Composition retry is `scene.loaded` → `_force_reload_config()`.
+- `avatars_layer.usda` is placement Xform only (`translate` + `rotateXYZ` + `scale`); payload + Collider are session-layer at runtime.
+- Greeting-only NPCs (Oliv, Vera: `chatEnabled: false`) never open chat — no `avatarPrim.hide`, no per-prim `npcMarkers` toggle.
+- **Immersive overlay** (spatial sound, 360°) hides **all** engine.json NPC meshes via `NpcImmersiveVisibility` (`cmsIcons.hideOthers` / `restore`) — **not** `avatarPrim.*` (chat-only). See `spatial-audio.mdc`. **Temporary split:** exists because NPCs live under `/World/{Name}`, not `/World/CmsPlacements/*`; retire after avatar CMS migration (`cms-rollout-roadmap.mdc`).
+
+## Key files
+- `kit-app-template-main/source/data/interactions/engine.json` — NPC entries
+- `kit-app-template-main/source/data/scenes/sublayers/avatars_layer.usda` — placement Xforms
+- `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/expansion.py` — `expand_npc_entry`
+- `kit-app-template-main/source/extensions/younite.interactions_extension/.../nearest_entity_tracker.py` — `npcNearestUpdate` / `iconNearestUpdate`
+- `web-viewer-sample-main/src/features/streaming/overlays/npcBubble/NpcBubbleOverlay.tsx` — nearest greeting bubble
+- `web-viewer-sample-main/src/features/streaming/overlays/avatarChat/AvatarChatOverlay.tsx` — chat panel
+- `web-viewer-sample-main/src/features/streaming/contexts/ChatContext.tsx` — chat `avatarPrim` + per-NPC `npcMarkers`; overlay `cmsIcons.*` + global `npcMarkers`
+- `kit-app-template-main/source/extensions/younite.interactions_extension/.../cms_icon_visibility.py` — `NpcImmersiveVisibility` (overlay NPC hide/restore)
+
+## Events
+- inbound: `npcMarkers.hide` / `npcMarkers.show` — optional `primPath`; omitted = global (immersive overlay uses global; chat uses per-prim)
+- inbound: `npcProximityRefreshRequest` — phase 2 / scene-ready resync
+- inbound: `avatarPrim.hide` / `avatarPrim.show` — **NPC chat only** (`chatOpenSource === 'npc'`); not spatial sound / 360°
+- inbound: `cmsIcons.hideOthers` / `cmsIcons.restore` — immersive overlay peer hide (CMS placements, coins, all NPC meshes)
+- outbound: `npcNearestUpdate` — closest in-range NPC config, or `nearest: null`
+- outbound: `avatarChat.open` — click when `chatEnabled` is not false
+
+## Do not
+- Route immersive overlay NPC hide through `avatarPrim.hide` / `avatarPrim.show` — ref-count/orchestrator conflicts with chat; use `cmsIcons.*` + `NpcImmersiveVisibility`.
+- Use `ComputeWorldBound` or mesh colliders on skeletal avatars — use the invisible `Cube "Collider"`.
+- Copy portrait images into the web app; serve from `source/data/Assets/Avatars/` via `@kit-avatars`.
+- Gate `nearest_npc.update` behind the auto-move early return (onboarding welcome sticks after walk-away).
+- Author payload or Collider in `avatars_layer.usda`.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Rig conventions (dynamic, not Oliv hacks)
 
@@ -50,7 +86,7 @@ Setting `"interactionType": "npc"` in `interactions/engine.json` enables NPC-spe
 
 - **Auto-expansion**: entries with `npcConfig` are expanded into pointer + click synthetic points at config load time (`expand_npc_entry` in `services/kit_services/config_loader/expansion.py`)
 - **Face-player on click**: when clicked, the prim smoothly rotates to face the player
-- **Approach before action**: when `"approach"` is set, the player walks to the NPC first; the NPC re-rotates on arrival, then actions fire (see general topic § Approach before action)
+- **Approach before action**: when `"approach"` is set, the player walks to the NPC first; the NPC re-rotates on arrival, then actions fire (see `interactions-approach.mdc`)
 - **Collider-box visibility**: the pointer overlay uses `is_collider_visible()` — projects 8 corners of the `Collider` child to NDC, shows the overlay if **any** corner is in the camera frustum (short-circuits on first visible corner)
 - **Nearest-NPC proximity**: Kit computes distance from player to all registered NPCs each frame, dispatches `npcNearestUpdate` event with the closest NPC's config (only on change)
 - **Skeletal animation (Phase 1)**: Saga **idle loop** by default (wave/looking when SubUSDs exported); **idle loop** in greeting range (`npcNearestUpdate` / same radius as bubble); dev `devAvatarAnimationPlay` — see **`avatar-animation.mdc`**
@@ -67,6 +103,7 @@ The bottom-sheet speech bubble (greeting + TTS) is driven by the **nearest-NPC p
 - **Phase 2 onboarding**: `NpcBubbleOverlay` uses `onboarding.sagaGreeting` when `sagaWelcomeOnboardingVisible && npc.id === 'avatar_saga'`; positions via `.npc-bubble-wrap--saga-welcome` (z-index above `SagaWelcomeOnboarding` panel). Bubble-slot spacer in `SagaWelcomeOnboarding` must stay `pointer-events: none` so greeting clicks open chat.
 - **Dual greeting**: normal play + chat → `interactions.avatar_saga.greeting` (`"Welcome to Scandinavium\nHow can I help?"`); onboarding phase 2 → `onboarding.sagaGreeting`. See `localization.mdc`.
 - **Chat open/close**: web sends `avatarPrim.hide` / `avatarPrim.show` for NPC chat (`ChatContext`, `chatOpenSource === 'npc'`). Explicit restore on `handleChatClose` + effect cleanup. **Greeting-only NPCs** (Oliv, Vera) never open chat — no hide path.
+- **Immersive overlay** (spatial sound, 360°): `cmsIcons.hideOthers` / `restore` + global `npcMarkers.*` — Kit `NpcImmersiveVisibility` hides all engine.json NPC meshes (`avatarPayloadMount`, e.g. `/World/Saga/AvatarModel`); not `avatarPrim.*`.
 - **Phase 2 proximity resync**: web → Kit `npcProximityRefreshRequest` when phase 2 starts (`AppUIContext`, immediate + 500 ms retry) and when the scene becomes ready (`useStreamConnection.ts` on `scene.loaded` / `loading.phase: ready`). Kit handlers: `ui.ready`, `younite.player.ready`, `scene.loaded`, config apply — all call `_sync_proximity_after_world_ready()` (`event_handler.py` / `config_handler.py`).
 
 ### Nearest-NPC proximity lifecycle (Kit)
@@ -160,7 +197,7 @@ Authors `/World/<Avatar>/tutorial_spawnpoint` (default leaf `tutorial_spawnpoint
 
 **Composition timing — `scene.loaded` retry**: NPC spawn authoring requires the avatar prim to exist on the composed stage. The interactions extension subscribes to `scene.loaded` and runs a one-shot `_on_scene_loaded_retry_config` that calls `ConfigLoader.reset()` + `_force_reload_config()` — re-parsing `interactions/engine.json` after composition guarantees `/World/Saga` etc. are present when spawn authoring runs. This is the only path that bypasses the loader's "same file/scene" guard.
 
-**Runtime invariant — `interactions/engine.json` is never reloaded mid-session.** The per-tick `ConfigLoader.maybe_reload(...)` mtime check is effectively a no-op after the first parse, and the click router does **not** trigger a reload on pick — that path was removed because forcing a re-parse on every click caused multi-second freezes (full session-layer re-author of all NPC spawns + payloads). If you ever need a hot-reload dev tool, gate it explicitly behind a debug command, not behind user input.
+**Runtime invariant — do not force-reload `engine.json` on pick.** `ConfigLoader.maybe_reload(...)` still checks mtime about once a second and will re-parse if the engine or manifest file actually changed (`interactions.mdc`). The click router does **not** trigger a reload on pick — that path was removed because forcing a re-parse on every click caused multi-second freezes (full session-layer re-author of all NPC spawns + payloads). If you ever need a hot-reload dev tool, gate it explicitly behind a debug command, not behind user input.
 
 ## Skeletal mesh gotchas
 
@@ -318,7 +355,7 @@ When a click entry has `"approach"`, the full NPC click sequence becomes:
 4. On arrival: NPC **re-rotates** to face the player's new (closer) position, then actions fire (e.g. chat overlay opens)
 5. If the player is already close enough, the walk is skipped and actions fire immediately
 
-This is handled by `ApproachService` in the interactions extension — see `.cursor/rules/topics/interactions.mdc` § Approach before action.
+This is handled by `ApproachService` in the interactions extension — see `interactions-approach.mdc`.
 
 ## Key files (NPC-specific)
 

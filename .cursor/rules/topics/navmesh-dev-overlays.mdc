@@ -1,5 +1,5 @@
 ---
-description: Dev-only NavMesh Kit viewport overlays — full active mesh triangulation + walking/wheelchair stair diff; Tools menu, events, world state, payload orchestrator. Read when working on NavMesh debug visuals, accessibility diff, or streaming dev tooling.
+description: Dev NavMesh overlays — full mesh triangulation, walking/wheelchair stair diff, Tools menu.
 status: stable
 ---
 
@@ -15,7 +15,18 @@ Composer can show navigation mesh debug geometry; streaming viewer Kit profiles 
 
 **Internal Kit event** (after dual bake succeeds): `navmeshDualBakeComplete` `{ success: true }` — dispatched from `NavMeshRouteExtension` so the dev overlay extension can refresh enabled overlays without living inside route `extension.py`.
 
----
+## Invariants
+- **Dev kit only** — not in production base. Rebuilds USD debug geometry from cached `INavMesh` handles (streaming has no `omni.anim.navigation.ui`).
+- Visibility / payload via **Payload Orchestrator**. Refresh on `navmeshDualBakeComplete` — do not hook overlay code into route `extension.py`.
+- Depends on dual-mode cache (`navmesh-dual-mode.mdc`) and bake orchestrator.
+
+## Key files
+- `younite.navmesh_dev_overlays_extension/`, `navmesh_route_bridge`
+
+## Do not
+- Ship overlays in production streaming, or call `rebake_navmesh()` from overlay UI.
+
+## Appendix — skip unless debugging this subsystem
 
 ## 1. Full active NavMesh (`Show NavMesh`)
 

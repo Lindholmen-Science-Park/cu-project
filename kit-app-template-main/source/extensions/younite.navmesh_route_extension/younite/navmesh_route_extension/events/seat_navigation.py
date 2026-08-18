@@ -180,7 +180,7 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
                     print(f"[ready_dbg] navmeshRouteReady dispatch failed: {exc}")
             return
         error_msg = str(payload.get("error") or "Route calculation failed")
-        if error_msg in ("stopped", "recalculating"):
+        if error_msg in ("stopped", "recalculating") or error_msg.startswith("ignored_click"):
             return
         try:
             from younite.messaging_core_extension.message_utils import dispatch_to_events2

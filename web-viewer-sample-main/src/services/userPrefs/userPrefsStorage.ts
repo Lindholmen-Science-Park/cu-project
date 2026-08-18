@@ -36,7 +36,18 @@ export type CuUserPrefsV1 = {
     videobookAutoplayEnabled: boolean;
     /** First-person eye height above player feet (cm). See `cu-camera-height.mdc`. */
     cameraHeight: number;
+    /**
+     * Quick settings CMS event selection. Present only after the user picks once:
+     * `null` = explicit "No event"; string = CMS event id.
+     */
+    selectedCmsEventId?: string | null;
 };
+
+/** How the last CMS event choice was stored in `goteverse.cu.userPrefs.v1`. */
+export type CmsEventSelectionPreference =
+    | { mode: 'default' }
+    | { mode: 'none' }
+    | { mode: 'event'; eventId: string };
 
 export const DEFAULT_CU_USER_PREFS: CuUserPrefsV1 = {
     v: USER_PREFS_SCHEMA_VERSION,
@@ -157,6 +168,14 @@ function parseUserPrefs(raw: string): CuUserPrefsV1 | null {
                     ? parsed.videobookAutoplayEnabled
                     : DEFAULT_CU_USER_PREFS.videobookAutoplayEnabled,
             cameraHeight: normalizeCameraHeightCm(parsed.cameraHeight),
+            ...(Object.prototype.hasOwnProperty.call(parsed, 'selectedCmsEventId')
+                ? {
+                      selectedCmsEventId:
+                          parsed.selectedCmsEventId == null || parsed.selectedCmsEventId === ''
+                              ? null
+                              : String(parsed.selectedCmsEventId).trim() || null,
+                  }
+                : {}),
         };
     } catch {
         return null;
@@ -202,4 +221,30 @@ export function readStoredCameraHeightCm(): number {
 export function writeStoredCameraHeightCm(cameraHeightCm: number): void {
     const cameraHeight = normalizeCameraHeightCm(cameraHeightCm);
     writeUserPrefs({ ...readUserPrefs(), cameraHeight });
+}
+
+/** Read CMS event preference from raw storage (`default` = first visit, key absent). */
+export function readCmsEventSelectionPreference(): CmsEventSelectionPreference {
+    const raw = readStorageString(USER_PREFS_STORAGE_KEY);
+    if (!raw) return { mode: 'default' };
+    try {
+        const parsed = JSON.parse(raw) as Partial<CuUserPrefsV1>;
+        if (!parsed || parsed.v !== USER_PREFS_SCHEMA_VERSION) return { mode: 'default' };
+        if (!Object.prototype.hasOwnProperty.call(parsed, 'selectedCmsEventId')) {
+            return { mode: 'default' };
+        }
+        const eventId = parsed.selectedCmsEventId;
+        if (eventId == null || eventId === '') return { mode: 'none' };
+        return { mode: 'event', eventId: String(eventId).trim() };
+    } catch {
+        return { mode: 'default' };
+    }
+}
+
+/** Persist Quick settings event choice (`null` = explicit no event). */
+export function writeCmsEventSelectionPreference(cmsEventId: string | null): void {
+    writeUserPrefs({
+        ...readUserPrefs(),
+        selectedCmsEventId: cmsEventId == null || cmsEventId === '' ? null : String(cmsEventId).trim(),
+    });
 }

@@ -2,8 +2,14 @@ import type { PoiResult } from '../types';
 
 /** NavMesh-measured distance when available; otherwise corridor graph estimate. */
 export function poiListDistanceMeters(r: PoiResult): number {
-    if (r.listEstimateOnly && Number.isFinite(r.distanceMetersGraph) && (r.distanceMetersGraph ?? 0) > 0) {
-        return r.distanceMetersGraph as number;
+    if (r.listEstimateOnly) {
+        if (Number.isFinite(r.distanceMetersGraph) && (r.distanceMetersGraph ?? 0) > 0) {
+            return r.distanceMetersGraph as number;
+        }
+        if (r.success) {
+            const measured = r.distanceMetersActual ?? r.distanceMetersBase;
+            if (Number.isFinite(measured) && measured > 0) return measured;
+        }
     }
     if (r.success) {
         const measured = r.distanceMetersActual ?? r.distanceMetersBase;
@@ -17,8 +23,14 @@ export function poiListDistanceMeters(r: PoiResult): number {
 
 /** NavMesh-measured time when available; otherwise corridor graph estimate (seconds). */
 export function poiListTimeSeconds(r: PoiResult): number {
-    if (r.listEstimateOnly && Number.isFinite(r.estimatedTimeSecondsGraph) && (r.estimatedTimeSecondsGraph ?? 0) > 0) {
-        return r.estimatedTimeSecondsGraph as number;
+    if (r.listEstimateOnly) {
+        if (Number.isFinite(r.estimatedTimeSecondsGraph) && (r.estimatedTimeSecondsGraph ?? 0) > 0) {
+            return r.estimatedTimeSecondsGraph as number;
+        }
+        if (r.success) {
+            const measured = r.estimatedTimeSecondsActual ?? r.estimatedTimeSecondsBase;
+            if (Number.isFinite(measured) && measured > 0) return measured;
+        }
     }
     if (r.success) {
         const measured = r.estimatedTimeSecondsActual ?? r.estimatedTimeSecondsBase;

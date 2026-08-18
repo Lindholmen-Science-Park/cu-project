@@ -40,9 +40,6 @@ for _chain in UPPER_SECTION_BRANCH.values():
 MAIN_RING_SECTIONS = frozenset("ABCDEFGJKLMNORTU")
 
 POI_SOURCES: List[Dict[str, Any]] = [
-    {"type": "restroom", "layer": "restroom_layer.usda", "data_file": "restroom_data.json"},
-    {"type": "quiet_zone", "layer": "quiet_zone_layer.usda", "data_file": "quiet_zone_data.json"},
-    {"type": "exit", "layer": "exit_points_layer.usda", "data_file": "exit_data.json"},
     {"type": "kiosk", "layer": None, "data_file": "kiosk_data.json", "coin_only": True},
     {"type": "ticket_office", "layer": None, "data_file": "ticket_office_data.json", "coin_only": True},
     {"type": "elevator", "layer": None, "data_file": "elevator_data.json", "nav_shortcuts": True},
@@ -178,10 +175,7 @@ def strip_nav_fields_from_data_files() -> int:
                     removed += 1
                     changed = True
         if changed:
-            if src["data_file"] == "restroom_data.json":
-                text = json.dumps(rows, indent="\t", ensure_ascii=False) + "\n"
-            else:
-                text = json.dumps(rows, indent=4, ensure_ascii=False) + "\n"
+            text = json.dumps(rows, indent=4, ensure_ascii=False) + "\n"
             path.write_text(text, encoding="utf-8")
     return removed
 
@@ -199,7 +193,7 @@ def coin_to_poi_xform_id(coin_name: str) -> Optional[str]:
     if not coin_name.startswith("coin_"):
         return None
     body = coin_name[len("coin_") :]
-    if body.startswith("exit_point_") or body.startswith("kiosk_") or body.startswith("ticket_office_"):
+    if body.startswith("kiosk_") or body.startswith("ticket_office_"):
         return body
     m = re.match(r"^elevator_(\d+)_floor(\d+)_elevator$", body)
     if m:
@@ -207,9 +201,6 @@ def coin_to_poi_xform_id(coin_name: str) -> Optional[str]:
     m = re.match(r"^elevator_(\d+)$", body)
     if m:
         return f"elevator_{int(m.group(1)):02d}"
-    m = re.match(r"^restroom_(\d+)_(.+)$", body)
-    if m:
-        return f"restroom_{m.group(1)}"
     return None
 
 

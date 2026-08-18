@@ -38,6 +38,10 @@ export interface RemoteVideoPointerGesturesParams {
     navTourStep?: NavTourStep | null;
     onNavTourLookDrag?: () => void;
     onNavTourLookEnd?: () => void;
+    /** Idle first-person point-and-click — hold then swipe up/down to nudge on NavMesh. */
+    positionAdjustEnabled?: boolean;
+    /** Localized hint while position-adjust mode is active (WCAG status). */
+    positionAdjustHint?: string;
 }
 
 /**
@@ -72,6 +76,8 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         navTourStep,
         onNavTourLookDrag,
         onNavTourLookEnd,
+        positionAdjustEnabled = false,
+        positionAdjustHint = '',
     } = p;
 
     const pulseBirdEyeMotion = () => {
@@ -85,6 +91,8 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         if (!video) return;
 
         const DRAG_THRESHOLD_PX = 8;
+        const POSITION_ADJUST_HOLD_MS = 450;
+        const POSITION_NUDGE_STEP_PX = 52;
         const ZOOM_MIN = 1.0;
         const ZOOM_MAX = 4.0;
         const ZOOM_WHEEL_STEP = 0.12;
@@ -97,6 +105,10 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         let lastY = 0;
         let isDragging = false;
         let isRotateDrag = false;
+        let holdTimer: ReturnType<typeof setTimeout> | null = null;
+        let isPositionAdjustMode = false;
+        let nudgeAccumDy = 0;
+        let adjustHintEl: HTMLDivElement | null = null;
 
         const pinchPointers = new Map<number, { x: number; y: number; startX: number; startY: number }>();
         let pinchActive = false;
@@ -106,7 +118,83 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         let twistLastAngleRad: number | null = null;
         let twistActiveInPinch = false;
 
+        const clearHoldTimer = () => {
+            if (holdTimer !== null) {
+                clearTimeout(holdTimer);
+                holdTimer = null;
+            }
+        };
+
+        const hidePositionAdjustHint = () => {
+            if (adjustHintEl) adjustHintEl.hidden = true;
+            try { delete video.dataset.positionAdjust; } catch {}
+        };
+
+        const showPositionAdjustHint = () => {
+            if (!positionAdjustHint) return;
+            if (!adjustHintEl) {
+                adjustHintEl = document.createElement('div');
+                adjustHintEl.className = 'stream-position-adjust-hint';
+                adjustHintEl.setAttribute('role', 'status');
+                adjustHintEl.setAttribute('aria-live', 'polite');
+                video.parentElement?.appendChild(adjustHintEl);
+            }
+            adjustHintEl.textContent = positionAdjustHint;
+            adjustHintEl.hidden = false;
+            video.dataset.positionAdjust = 'true';
+            try { navigator.vibrate?.(12); } catch {}
+        };
+
+        const exitPositionAdjustMode = () => {
+            if (!isPositionAdjustMode) return;
+            isPositionAdjustMode = false;
+            nudgeAccumDy = 0;
+            hidePositionAdjustHint();
+        };
+
+        const enterPositionAdjustMode = () => {
+            if (isPositionAdjustMode) return;
+            isPositionAdjustMode = true;
+            nudgeAccumDy = 0;
+            showPositionAdjustHint();
+        };
+
+        const sendPositionNudge = (direction: 1 | -1) => {
+            try {
+                sendCustomMessage('playerPositionNudge', { direction });
+            } catch (error) {
+                console.warn('Failed to send position nudge:', error);
+            }
+        };
+
+        const consumeNudgeAccum = (dy: number) => {
+            nudgeAccumDy += dy;
+            while (nudgeAccumDy <= -POSITION_NUDGE_STEP_PX) {
+                sendPositionNudge(1);
+                nudgeAccumDy += POSITION_NUDGE_STEP_PX;
+            }
+            while (nudgeAccumDy >= POSITION_NUDGE_STEP_PX) {
+                sendPositionNudge(-1);
+                nudgeAccumDy -= POSITION_NUDGE_STEP_PX;
+            }
+        };
+
+        const maybeStartHoldTimer = () => {
+            clearHoldTimer();
+            if (!positionAdjustEnabled || navTourStep) return;
+            holdTimer = setTimeout(() => {
+                holdTimer = null;
+                if (activePointerId === null || isDragging || isRotateDrag || pinchActive) return;
+                const moved = Math.hypot(lastX - startX, lastY - startY);
+                if (moved <= DRAG_THRESHOLD_PX) {
+                    enterPositionAdjustMode();
+                }
+            }, POSITION_ADJUST_HOLD_MS);
+        };
+
         const beginPinchGesture = () => {
+            clearHoldTimer();
+            exitPositionAdjustMode();
             if (activePointerId !== null) {
                 try { video.releasePointerCapture(activePointerId); } catch {}
                 if (isDragging) {
@@ -235,6 +323,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             isDragging = false;
             isRotateDrag = false;
             video.setPointerCapture(evt.pointerId);
+            maybeStartHoldTimer();
         };
 
         const handlePointerMove = (evt: PointerEvent) => {
@@ -305,10 +394,17 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 return;
             }
 
+            if (isPositionAdjustMode) {
+                consumeNudgeAccum(dy);
+                return;
+            }
+
             if (!isDragging) {
                 const totalDx = evt.clientX - startX;
                 const totalDy = evt.clientY - startY;
                 if (Math.sqrt(totalDx * totalDx + totalDy * totalDy) > DRAG_THRESHOLD_PX) {
+                    clearHoldTimer();
+                    exitPositionAdjustMode();
                     isDragging = true;
                 } else {
                     return;
@@ -378,6 +474,16 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 return;
             }
             if (evt.pointerId !== activePointerId) return;
+            clearHoldTimer();
+            const wasPositionAdjust = isPositionAdjustMode;
+            if (wasPositionAdjust) {
+                exitPositionAdjustMode();
+                activePointerId = null;
+                isDragging = false;
+                isRotateDrag = false;
+                try { video.releasePointerCapture(evt.pointerId); } catch {}
+                return;
+            }
             const wasDragging = isDragging;
             const wasRotateDrag = isRotateDrag;
             activePointerId = null;
@@ -453,6 +559,8 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 twistLastAngleRad = null;
             }
             if (evt.pointerId !== activePointerId) return;
+            clearHoldTimer();
+            exitPositionAdjustMode();
             activePointerId = null;
             isDragging = false;
             isRotateDrag = false;
@@ -474,6 +582,10 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         video.addEventListener('wheel', handleWheel, { passive: false });
 
         return () => {
+            clearHoldTimer();
+            exitPositionAdjustMode();
+            adjustHintEl?.remove();
+            adjustHintEl = null;
             video.removeEventListener('pointerdown', handlePointerDown);
             video.removeEventListener('pointermove', handlePointerMove);
             video.removeEventListener('pointerup', handlePointerUp);
@@ -507,5 +619,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         onNavTourLookEnd,
         immersiveMediaOverlayOpen,
         pointerGesturesDisabled,
+        positionAdjustEnabled,
+        positionAdjustHint,
     ]);
 }

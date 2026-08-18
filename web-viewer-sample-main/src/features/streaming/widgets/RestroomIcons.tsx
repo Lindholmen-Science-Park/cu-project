@@ -1,4 +1,5 @@
 import React from 'react';
+import { resolveRestroomDisplayKind } from '../utils/poiLocalizedTitle';
 import {
     AccessibleToiletsIcon,
     ChangingTableIcon,
@@ -34,6 +35,32 @@ export function RestroomCardUnisexIcon(props: RestroomIconProps) {
 export function RestroomCardAccessibleIcon(props: RestroomIconProps) {
     return (
         <AccessibleToiletsIcon
+            className="cu-restroom-card__glyph-icon"
+            width={32}
+            height={32}
+            {...ICON_CONTAIN}
+            {...props}
+        />
+    );
+}
+
+/** List card — men's restroom glyph (teal circle, white icon). */
+export function RestroomCardMaleIcon(props: RestroomIconProps) {
+    return (
+        <MaleToiletsIcon
+            className="cu-restroom-card__glyph-icon"
+            width={32}
+            height={32}
+            {...ICON_CONTAIN}
+            {...props}
+        />
+    );
+}
+
+/** List card — women's restroom glyph (teal circle, white icon). */
+export function RestroomCardFemaleIcon(props: RestroomIconProps) {
+    return (
+        <FemaleToiletsIcon
             className="cu-restroom-card__glyph-icon"
             width={32}
             height={32}
@@ -144,10 +171,32 @@ export const RESTROOM_FILTER_ICON: Record<RestroomFilterKey, React.FC<FigmaIconP
     baby: RestroomFilterChangingTableIcon,
 };
 
+const RESTROOM_CARD_ICON = {
+    women: RestroomCardFemaleIcon,
+    men: RestroomCardMaleIcon,
+    accessible: RestroomCardAccessibleIcon,
+    unisex: RestroomCardUnisexIcon,
+    unknown: RestroomCardUnisexIcon,
+} as const;
+
+/** List row glyph — matches ``resolvePoiLocalizedTitle`` / metadata flags. */
+export function resolveRestroomCardIcon(
+    metadata?: Record<string, unknown> | null,
+): React.FC<FigmaIconProps> {
+    const kind = resolveRestroomDisplayKind(metadata || {});
+    return RESTROOM_CARD_ICON[kind];
+}
+
 /** Kit `coins_registry.json` coin types that represent restroom POIs. */
 export type RestroomCoinType = 'unisex' | 'men' | 'women' | 'accessible' | 'changing_table';
 
 const RESTROOM_COIN_TYPE_SET = new Set<string>(['unisex', 'men', 'women', 'accessible', 'changing_table']);
+
+/** CMS ``icons[].type`` values → internal registry / pill glyph keys. */
+const CMS_RESTROOM_COIN_TYPE_ALIASES: Record<string, RestroomCoinType> = {
+    accessibleToilet: 'accessible',
+    changingTable: 'changing_table',
+};
 
 const LEGACY_COIN_LABEL_TO_TYPE: Record<string, RestroomCoinType> = {
     'icon_unisex.svg': 'unisex',
@@ -159,6 +208,8 @@ const LEGACY_COIN_LABEL_TO_TYPE: Record<string, RestroomCoinType> = {
 
 export function resolveRestroomCoinType(coinType: string, labelIcon?: string): RestroomCoinType | null {
     if (RESTROOM_COIN_TYPE_SET.has(coinType)) return coinType as RestroomCoinType;
+    const cmsAlias = CMS_RESTROOM_COIN_TYPE_ALIASES[coinType];
+    if (cmsAlias) return cmsAlias;
     const legacy = labelIcon ? LEGACY_COIN_LABEL_TO_TYPE[labelIcon] : undefined;
     return legacy ?? null;
 }

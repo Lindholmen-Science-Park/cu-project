@@ -1,5 +1,5 @@
 ---
-description: Dual-mode NavMesh cache — walking + wheelchair meshes baked side-by-side, instant mode switch via cached INavMesh handles, navmesh_override threading, orchestrator fan-out. Read when working on mode switching, multi-mesh caching, or any feature that queries a NavMesh.
+description: Dual-mode NavMesh — walking + wheelchair caches, instant switch, navmesh_override, orchestrator fan-out.
 status: stable
 ---
 
@@ -7,8 +7,22 @@ status: stable
 
 Goteverse keeps **two fully-baked NavMeshes in memory at the same time** (walking + wheelchair) so the user can toggle accessibility mode instantly — no 10–20 s rebake. A mode switch is a pointer swap, not a pipeline operation.
 
-**File**: `younite.navmesh_route_extension/.../services/kit_services/navmesh_mode_cache.py`
-**Orchestrator fan-out**: `younite.navmesh_route_extension/extension.py` (wraps `do_rebake` / `do_settings_rebake`).
+## Invariants
+- Two baked meshes in memory (walking + wheelchair). Switch = `navmesh_override` handle, **not** a rebake.
+- Bake order **wheelchair → walking** so `inav.get_navmesh()` stays walking (safe default for snap/bots/waypoints).
+- Fan-out through Bake Orchestrator — do not call `rebake_navmesh()` from feature code.
+
+## Key files
+- `navmesh_mode_cache.py`, `navmesh_bake_orchestrator/`
+- `events/routes_and_areas.py`, `extension_lifecycle.py`
+
+## Do not
+- Rebake to switch accessibility mode, or bake walking first (leaves `get_navmesh()` on wheelchair).
+- Query the active mesh for wheelchair paths — pass `navmesh_override`.
+
+## Appendix — skip unless debugging this subsystem
+
+**Orchestrator fan-out**: `extension_lifecycle.py` wraps `do_rebake` / `do_settings_rebake`.
 
 ## Why we can hold both in memory
 
@@ -27,7 +41,7 @@ Route queries pass the selected handle as `navmesh_override` into `calculate_pat
 ## Startup flow
 
 1. `younite.player.ready` fires.
-2. Unless starting in bird's-eye, `navmesh_route_extension._on_player_ready` kicks off `self._orchestrator.request_rebake()` and stores the task on `self._initial_bake_task` (fire-and-forget, but tracked).
+2. Unless starting in bird's-eye, `events/routes_and_areas.py` `_on_player_ready` kicks off `self._orchestrator.request_rebake()` and stores the task on `self._initial_bake_task` (fire-and-forget, but tracked).
 3. Stage core's `_finalize_scene_load` dispatches loading phase `preparing_navmesh` and awaits `await_first_person_navmesh_prepare()` via the first-person navmesh bridge.
 4. The bridge calls `NavMeshRouteExtension._ensure_dual_mode_ready()`, which:
    - Returns immediately if `mode_cache.is_ready()`.
@@ -37,7 +51,7 @@ Route queries pass the selected handle as `navmesh_override` into `calculate_pat
 
 ## Mode switch flow (`navmeshModeSet`)
 
-Handled in `navmesh_route_extension/extension.py::_on_mode_set`:
+Handled in `events/routes_and_areas.py` `_on_mode_set`:
 
 1. Validate mode (`walking` / `wheelchair`).
 2. Reject with `navmeshModeStatus: error` if `mode_cache.is_ready()` is false.
@@ -49,7 +63,7 @@ Handled in `navmesh_route_extension/extension.py::_on_mode_set`:
 
 ## Orchestrator-driven rebakes fan out to both modes
 
-Incidents, camera areas, sound areas, camera depth obstacles — all go through `NavMeshBakeOrchestrator.request_rebake`. The orchestrator's `do_rebake` / `do_settings_rebake` callbacks are **both** wrapped to call `mode_cache.bake_both_modes()` (see `extension.py`):
+Incidents, camera areas, sound areas, camera depth obstacles — all go through `NavMeshBakeOrchestrator.request_rebake`. The orchestrator's `do_rebake` / `do_settings_rebake` callbacks are **both** wrapped to call `mode_cache.bake_both_modes()` (see `extension_lifecycle.py`):
 
 ```python
 async def _orchestrator_dual_bake(*_args, **_kwargs) -> bool:
@@ -112,7 +126,7 @@ These are mode-agnostic or use walking-as-fallback (since walking is last baked)
 
 - `geo_teleport_transform._navmesh_ground_y_*` — ground-height sampling for lat/lon teleport.
 - `physx_bootstrap._navmesh_ground_y` — player ground snap.
-- `navmesh_bake_orchestrator.log_baked_navmesh_areas` — diagnostic log of baked area names.
+- `navmesh_bake_orchestrator/diagnostics.py` `log_baked_navmesh_areas` — diagnostic log of baked area names.
 - `maintenance_bot_extension._estimate_travel_time` — bots use walking estimates (semantically correct — bots aren't wheelchair users).
 - `waypoint_router._navmesh_distance` — stadium entrance / ring-join picking. Minor gap: wheelchair users may pick a "walking-optimal" entrance. Route *legs* are still computed on the wheelchair mesh.
 
@@ -125,7 +139,7 @@ These are mode-agnostic or use walking-as-fallback (since walking is last baked)
 
 ## Agent settings: single source of truth
 
-The mode cache relies on the orchestrator's `get_agent_settings_for_mode(mode)` to resolve per-mode bake parameters. Walking parameters come from `main_scene.usda` → `customLayerData.navmeshSettings` (scene defaults). Wheelchair parameters are the module-level `_WHEELCHAIR_SETTINGS` constant in `navmesh_bake_orchestrator.py`. See `bake-orchestrator.mdc`.
+The mode cache relies on the orchestrator's `get_agent_settings_for_mode(mode)` to resolve per-mode bake parameters. Walking parameters come from `main_scene.usda` → `customLayerData.navmeshSettings` (scene defaults). Wheelchair parameters are `WHEELCHAIR_AGENT_SETTINGS` in `navmesh_bake_orchestrator/constants.py`. See `bake-orchestrator.mdc`.
 
 ## Adding a new feature that queries the NavMesh
 
@@ -136,7 +150,7 @@ The mode cache relies on the orchestrator's `get_agent_settings_for_mode(mode)` 
 
 ## Related
 
-- **Seat navigation** (wheelchair vs walking `seat_nav` payloads, ticket-style seat ids, `extract_cad_seats.py` → optional `postprocess_wheelchair_wc_to_row6.py` → instancer / lookup / `build_seat_hierarchy.py`): `seat-navigation.mdc`
+- **Seat navigation** (wheelchair vs walking `seat_nav` payloads): `seat-navigation.mdc`. Ticket-style ids / DXF: `seat-navigation-labels.mdc`, `seat-data-pipeline.mdc`.
 - **NavMesh dev overlays** (full mesh + stair diff in Kit viewport, dev Tools menu): `navmesh-dev-overlays.mdc`
 - **Bake orchestrator** (provider protocol, rebake lifecycle, agent-settings source of truth): `bake-orchestrator.mdc`
 - **NavMesh areas** (cost modifiers, area registration): `navmesh-areas.mdc`

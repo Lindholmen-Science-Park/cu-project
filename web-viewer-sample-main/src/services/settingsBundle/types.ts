@@ -26,6 +26,8 @@ export type SettingsBundleV1 = {
     videobookAutoplayEnabled?: boolean;
     /** True after saga welcome onboarding (phase 2) is dismissed. */
     onboardingCompleted?: boolean;
+    /** Quick settings CMS event id; `null` = explicit no event. Omitted in older share links. */
+    selectedCmsEventId?: string | null;
     world?: SettingsBundleWorldV1;
     /** `goteverse.cu.bookmarks.v1` document (`version` + `bookmarks[]`) when included */
     bookmarks?: BookmarkStorageFile;
@@ -45,6 +47,8 @@ export type CollectSettingsBundleOptions = {
     language: string;
     /** Runtime UI prefs; falls back to `goteverse.cu.userPrefs.v1` when omitted. */
     uiPrefs?: CuUserPrefsV1;
+    /** Current Quick settings event from Kit world state (`null` = no event). */
+    selectedCmsEventId?: string | null;
     world: SettingsBundleWorldV1;
     shareExpiry: SettingsShareExpiryId;
 };

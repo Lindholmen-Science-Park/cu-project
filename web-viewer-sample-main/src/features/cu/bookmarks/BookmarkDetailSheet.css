@@ -1,4 +1,5 @@
-/* Layout overrides — z-index / pointer-events live in RestroomWidget.css `.cu-poi-sheet-host`. */
+/* Host is pointer-events: none (RestroomWidget.css `.cu-poi-sheet-host`) so the
+   list, reorder pill, and hamburger stay clickable; only the sheet captures input. */
 
 .bkm-detail-host .cu-restroom-widget__sheet {
     background: var(--Beige, #eae7e5);

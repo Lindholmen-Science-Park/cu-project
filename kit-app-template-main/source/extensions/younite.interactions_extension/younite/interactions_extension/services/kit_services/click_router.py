@@ -5,6 +5,10 @@ hierarchy (``/World/Saga/Collider`` → ``/World/Saga``) to find a registered
 click entry, and then dispatches either a deferred approach (walk first,
 act on arrival) or the configured onClick actions immediately.
 
+A click trigger with ``radiusMeters`` (copied from the proximity pill for
+rich media) is ignored when the player is outside that XZ range; the
+pick is consumed and does not start a walk.
+
 Side-effects the router coordinates:
 
 * NPC face-player rotation on initial click and again on arrival.
@@ -15,7 +19,8 @@ Side-effects the router coordinates:
 """
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, List, Optional
+import math
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ... import usd_helpers
 
@@ -46,6 +51,7 @@ class ClickRouter:
         rotation_service,
         get_player_pos: Callable[[], Optional[tuple]],
         get_click_points_by_path: Callable[[], dict],
+        get_meters_per_unit: Callable[[], float],
     ):
         self._actions = action_handler
         self._approach = approach_service
@@ -53,6 +59,7 @@ class ClickRouter:
         self._rotation = rotation_service
         self._get_player_pos = get_player_pos
         self._get_click_points_by_path = get_click_points_by_path
+        self._get_mpu = get_meters_per_unit
 
     # ------------------------------------------------------------------
     # Pick-response handler
@@ -232,7 +239,40 @@ class ClickRouter:
                 ):
                     return
 
+        if self._out_of_click_range(clickable, click_prim, player_pos):
+            return
+
         self._actions.execute_onclick(interactable_id=interactable_id, actions=actions)
+
+    def _out_of_click_range(
+        self,
+        clickable: dict,
+        click_prim: str,
+        player_pos: Optional[Tuple[float, float, float]],
+    ) -> bool:
+        """True when the click trigger has ``radiusMeters`` and the player is outside it.
+
+        Matches the proximity pill: horizontal XZ distance in meters (rich media
+        icon mesh height is ignored). No radius on the click trigger → unlimited.
+        """
+        trigger = clickable.get("trigger") or {}
+        radius_m = trigger.get("radiusMeters")
+        if radius_m is None:
+            return False
+        try:
+            radius_m = float(radius_m)
+        except (TypeError, ValueError):
+            return False
+        if radius_m <= 0 or not click_prim or not player_pos:
+            return False
+        target_world = usd_helpers.resolve_prim_position(click_prim)
+        if not target_world:
+            return False
+        mpu = float(self._get_mpu() or 0.01)
+        dx = float(player_pos[0]) - float(target_world[0])
+        dz = float(player_pos[2]) - float(target_world[2])
+        dist_m = math.sqrt(dx * dx + dz * dz) * mpu
+        return dist_m > radius_m
 
     # ------------------------------------------------------------------
     # Navigation forwarding

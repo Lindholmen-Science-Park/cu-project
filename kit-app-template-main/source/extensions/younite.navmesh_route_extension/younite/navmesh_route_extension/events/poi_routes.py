@@ -5,15 +5,18 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-from typing import Dict
+from typing import Any, Dict
 
-from .poi_state import discover_pois, enrich_results, find_data_dir
+from .poi_state import (
+    discover_cms_emergency_exit_pois,
+    discover_cms_quiet_zone_pois,
+    discover_cms_restroom_pois,
+    enrich_results,
+    find_data_dir,
+)
 from .wiring import NavmeshWireContext
 
 _POI_ARRIVAL_DATA_FILES = (
-    "restroom_data.json",
-    "quiet_zone_data.json",
-    "exit_data.json",
     "elevator_data.json",
     "kiosk_data.json",
     "ticket_office_data.json",
@@ -24,11 +27,52 @@ def _prim_leaf(prim_path: str) -> str:
     return prim_path.rsplit("/", 1)[-1] if prim_path else ""
 
 
+def _pick_cms_name_label(name: Any) -> str:
+    if isinstance(name, str) and name.strip():
+        return name.strip()
+    if isinstance(name, dict):
+        for key in ("en", "sv", "fr", "es"):
+            raw = name.get(key)
+            if isinstance(raw, str) and raw.strip():
+                return raw.strip()
+        for raw in name.values():
+            if isinstance(raw, str) and raw.strip():
+                return raw.strip()
+    return ""
+
+
+def _cms_arrival_label_for_prim_path(prim_path: str) -> Dict[str, str] | None:
+    if "/CmsPlacements/" not in str(prim_path or ""):
+        return None
+    try:
+        from younite.cms_extension.emergency_exit_registry import (
+            get_cms_emergency_exit_metadata_for_prim,
+        )
+        from younite.cms_extension.quiet_area_registry import (
+            get_cms_quiet_area_metadata_for_prim,
+        )
+
+        if get_cms_emergency_exit_metadata_for_prim(prim_path) is not None:
+            return {"arrivalLabel": "", "arrivalLabelI18nKey": "search.poiNameEmergencyExit"}
+
+        meta = get_cms_quiet_area_metadata_for_prim(prim_path)
+        if isinstance(meta, dict):
+            label = _pick_cms_name_label(meta.get("name"))
+            if label:
+                return {"arrivalLabel": label, "arrivalLabelI18nKey": ""}
+    except Exception:
+        pass
+    return None
+
+
 def _arrival_label_for_prim_path(prim_path: str) -> Dict[str, str]:
     """Human-readable CU arrival label (and optional i18n key) for ``poiTeleportResult``."""
     leaf = _prim_leaf(prim_path)
     label = leaf or "location"
     i18n_key = ""
+    cms_label = _cms_arrival_label_for_prim_path(prim_path)
+    if cms_label is not None:
+        return cms_label
     data_dir = find_data_dir()
     if not data_dir:
         return {"arrivalLabel": label, "arrivalLabelI18nKey": i18n_key}
@@ -111,8 +155,7 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
             if not isinstance(exit_refs, (list, tuple)):
                 exit_refs = [exit_refs]
             if not exit_refs:
-                cfg = POI_CONFIGS["exit"]
-                exit_refs = discover_pois(cfg["prefix"], data_lookup=cfg.get("_data_lookup"))
+                exit_refs = discover_cms_emergency_exit_pois()
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
             use_wp = POI_CONFIGS["exit"].get("use_waypoints", False)
@@ -141,7 +184,14 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
                     "poiType": poi_type, "results": [], "error": f"Unknown poiType: {poi_type}"
                 })
                 return
-            refs = discover_pois(cfg["prefix"], data_lookup=cfg.get("_data_lookup"))
+            if poi_type == "restroom":
+                refs = discover_cms_restroom_pois()
+            elif poi_type == "quiet_zone":
+                refs = discover_cms_quiet_zone_pois()
+            elif poi_type == "exit":
+                refs = discover_cms_emergency_exit_pois()
+            else:
+                refs = []
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
             use_wp = cfg.get("use_waypoints", False)

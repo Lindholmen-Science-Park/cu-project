@@ -7,14 +7,13 @@ import os
 
 from .wiring import NavmeshWireContext
 
-_MARKER_FILE = "restroom_data.json"
+_MARKER_FILE = "kiosk_data.json"
 
 
 def find_data_dir() -> str | None:
     """Locate source/data/ using the same anchor strategy as interactions_extension."""
     from pathlib import Path
 
-    # Same walk as extension.py (``__file__`` here lives under ``events/``).
     probe = Path(__file__).resolve().parent.parent
     for _ in range(12):
         if probe.name.lower() == "source" and (probe / "data" / _MARKER_FILE).exists():
@@ -34,6 +33,51 @@ def find_data_dir() -> str | None:
     if os.path.isfile(os.path.join(cwd_candidate, _MARKER_FILE)):
         return cwd_candidate
     return None
+
+
+def discover_cms_restroom_pois() -> list[str]:
+    """Restrooms come from CMS ``kind: toilet`` rows only (selected event)."""
+    try:
+        from younite.cms_extension.toilet_registry import (
+            cms_toilets_active,
+            get_cms_restroom_prim_paths,
+        )
+
+        if cms_toilets_active():
+            return get_cms_restroom_prim_paths()
+    except Exception as exc:
+        print(f"[navmesh_route] CMS restroom discovery failed: {exc}")
+    return []
+
+
+def discover_cms_quiet_zone_pois() -> list[str]:
+    """Quiet zones come from CMS ``kind: quietArea`` rows only (selected event)."""
+    try:
+        from younite.cms_extension.quiet_area_registry import (
+            cms_quiet_areas_active,
+            get_cms_quiet_zone_prim_paths,
+        )
+
+        if cms_quiet_areas_active():
+            return get_cms_quiet_zone_prim_paths()
+    except Exception as exc:
+        print(f"[navmesh_route] CMS quiet-area discovery failed: {exc}")
+    return []
+
+
+def discover_cms_emergency_exit_pois() -> list[str]:
+    """Emergency exits come from CMS ``kind: emergencyExit`` rows only (selected event)."""
+    try:
+        from younite.cms_extension.emergency_exit_registry import (
+            cms_emergency_exits_active,
+            get_cms_emergency_exit_prim_paths,
+        )
+
+        if cms_emergency_exits_active():
+            return get_cms_emergency_exit_prim_paths()
+    except Exception as exc:
+        print(f"[navmesh_route] CMS emergency-exit discovery failed: {exc}")
+    return []
 
 
 def load_poi_state(ctx: NavmeshWireContext) -> None:
@@ -56,26 +100,18 @@ def load_poi_state(ctx: NavmeshWireContext) -> None:
 
     poi_configs = {
         "exit": {
-            "prefix": "exit_point_",
             "route_id": "exit_nav",
             "max_results": 10,
-            "data_file": "exit_data.json",
         },
         "restroom": {
-            "prefix": "restroom_",
             "route_id": "poi_nav",
-            # None — return every in-use restroom so the web filter is not limited
-            # to the nearest N; RestroomWidget caps the unfiltered list at 10.
             "max_results": None,
             "use_waypoints": True,
-            "data_file": "restroom_data.json",
         },
         "quiet_zone": {
-            "prefix": "quiet_zone_",
             "route_id": "quiet_zone_nav",
             "max_results": 10,
             "use_waypoints": True,
-            "data_file": "quiet_zone_data.json",
         },
     }
 
@@ -83,6 +119,8 @@ def load_poi_state(ctx: NavmeshWireContext) -> None:
         df = cfg.get("data_file")
         if df:
             cfg["_data_lookup"] = _load_poi_data_file(data_dir, df)
+        else:
+            cfg["_data_lookup"] = {}
 
     ctx.poi_configs = poi_configs
     ctx.waypoint_route_ids = frozenset(
@@ -102,7 +140,7 @@ def load_poi_state(ctx: NavmeshWireContext) -> None:
 
 
 def _load_poi_data_file(data_dir: str | None, filename: str) -> dict:
-    """Load source/data/<filename> -> {xform_id: {full entry dict}}."""
+    """Load source/data/<filename> -> {xformId: {full entry dict}} (accepts legacy ``xform_id``)."""
     if not data_dir:
         return {}
     path = os.path.join(data_dir, filename)
@@ -117,9 +155,9 @@ def _load_poi_data_file(data_dir: str | None, filename: str) -> dict:
             return {}
         lookup = {}
         for entry in entries:
-            xid = entry.get("xform_id")
+            xid = entry.get("xformId") or entry.get("xform_id")
             if xid:
-                lookup[xid] = entry
+                lookup[str(xid)] = entry
         print(f"[navmesh_route] Loaded {len(lookup)} POI entries from {filename}")
         return lookup
     except Exception as e:
@@ -127,49 +165,39 @@ def _load_poi_data_file(data_dir: str | None, filename: str) -> dict:
         return {}
 
 
-def discover_pois(prefix: str, data_lookup: dict | None = None) -> list[str]:
-    """Discover /World prims by name prefix, gated by data lookup."""
-    try:
-        import omni.usd
-
-        ctx = omni.usd.get_context()
-        stage = ctx.get_stage() if ctx else None
-        if not stage:
-            return []
-        world_prim = stage.GetPrimAtPath("/World")
-        if not world_prim or not world_prim.IsValid():
-            return []
-        refs = []
-        for child in world_prim.GetChildren():
-            name = child.GetName()
-            if not name.startswith(prefix) or not child.IsValid():
-                continue
-            if data_lookup is not None:
-                entry = data_lookup.get(name)
-                if entry is None:
-                    print(
-                        f"[navmesh_route] WARNING: orphan xForm '/World/{name}' "
-                        f"has no data entry — consider removing from layer"
-                    )
-                    continue
-                if not entry.get("in_use", True):
-                    continue
-            refs.append(child.GetPath().pathString)
-        refs.sort()
-        return refs
-    except Exception as e:
-        print(f"[navmesh_route] _discover_pois error: {e}")
-        return []
-
-
 def enrich_results(results: list, data_lookup: dict | None) -> list:
     """Attach metadata from data lookup to route result entries."""
-    if not data_lookup:
-        return results
+    cms_meta_for_prim = None
+    try:
+        from younite.cms_extension.emergency_exit_registry import (
+            get_cms_emergency_exit_metadata_for_prim,
+        )
+        from younite.cms_extension.quiet_area_registry import (
+            get_cms_quiet_area_metadata_for_prim,
+        )
+        from younite.cms_extension.toilet_registry import (
+            get_cms_toilet_metadata_for_prim,
+        )
+
+        def _cms_meta_for_prim(prim_path: str):
+            meta = get_cms_toilet_metadata_for_prim(prim_path)
+            if meta is not None:
+                return meta
+            meta = get_cms_emergency_exit_metadata_for_prim(prim_path)
+            if meta is not None:
+                return meta
+            return get_cms_quiet_area_metadata_for_prim(prim_path)
+
+        cms_meta_for_prim = _cms_meta_for_prim
+    except Exception:
+        cms_meta_for_prim = None
+
     for entry in results:
         prim_path = entry.get("exitRef", "")
         prim_name = prim_path.rsplit("/", 1)[-1] if isinstance(prim_path, str) else ""
-        meta = data_lookup.get(prim_name)
+        meta = data_lookup.get(prim_name) if data_lookup else None
+        if meta is None and cms_meta_for_prim is not None and isinstance(prim_path, str):
+            meta = cms_meta_for_prim(prim_path)
         if meta:
             entry["metadata"] = dict(meta)
     return results

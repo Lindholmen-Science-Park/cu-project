@@ -1,5 +1,5 @@
 ---
-description: Viewport capture — two-mode screenshot (web snapshot vs Kit-rendered), HTTP server image transfer, camera bar popup, Tools menu integration
+description: Viewport capture — web snapshot vs Kit-rendered screenshot, HTTP transfer, camera bar, Tools menu.
 status: stable
 ---
 
@@ -10,6 +10,19 @@ Two capture modes for downloading a screenshot of the current viewport. **Snapsh
 **Kit extension**: `younite.viewport_capture_extension`
 **Depends on**: `omni.kit.viewport.utility`, `younite.messaging_core_extension`, `PIL` (Pillow, bundled with Kit Python)
 **Frontend**: Tools menu "Viewport Capture" section + camera lens bar popup button (`UIControls.tsx`)
+
+## Invariants
+- **Snapshot** = web `<video>` frame (no Kit). **Rendered** = Kit GPU buffer + HTTP download. Not Playwright CU panels (`visual-ui-capture.mdc`).
+- Pillow is already in Kit — never `pip install`.
+- Dev Tools + camera bar; do not add a production CU capture without design.
+
+## Key files
+- `younite.viewport_capture_extension/`, `UIControls.tsx` (`doSnapshotCapture`)
+
+## Do not
+- Conflate with visual-ui-capture, or install PIL into the system Python.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Quality & Size Difference
 

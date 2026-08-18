@@ -12,12 +12,9 @@ from typing import Tuple
 class RotationService:
     """Queue and tick smooth Y-axis rotations on USD prims.
 
-    Operates on whichever Y-rotation op the anchor actually carries:
-    ``xformOp:rotateXYZ`` (the standard scene-anchor form, shared with spawn
-    points / CMS placements) is preferred, with ``xformOp:orient`` as a fallback
-    for any legacy anchor still authored as a quaternion. Either way the rotation
-    is a pure yaw about +Y, so the queued angle math is identical — only the
-    read/write of the op differs.
+    Operates on whichever Y-rotation op the prim carries:
+    ``xformOp:rotateXYZ`` (spawn points / CMS placements) is preferred, with
+    ``xformOp:orient`` as a fallback when the prim was authored with a quaternion.
     """
 
     def __init__(self) -> None:

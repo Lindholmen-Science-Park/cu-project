@@ -1,12 +1,10 @@
 ---
-description: Cesium for Omniverse in Kit — extension setup, Ion token from .env, tile streaming, known startup race, recovery checklist
+description: Cesium for Omniverse in Kit — Ion token from .env, tile streaming, startup race, recovery checklist.
 globs:
   - "**/cesium.omniverse/**"
   - "**/cesium.usd.plugins/**"
   - "**/cesium_ion_token*"
   - "**/cesium_tile_orchestrator*"
-  - "**/younite.usd_viewer_streaming_dev.kit"
-  - "**/younite.usd_composer.kit"
 alwaysApply: false
 status: stable
 ---
@@ -17,7 +15,19 @@ status: stable
 
 This doc is the **recovery checkpoint** for Cesium terrain tiles in Composer and streaming dev. If a token/race refactor breaks tiles again, restore the patterns below before trying anything more elaborate.
 
----
+## Invariants
+- Token from repo-root `.env` (`CESIUM_ION_TOKEN`); USD token fields stay **empty**. Runtime injects. Never commit the token.
+- **Never edit** vendored `cesium.omniverse/` / `cesium.usd.plugins/` except a whole upstream drop. Goteverse behaviour lives in Younite extensions + launch scripts.
+- Not the web globe overlay (`globe-space-view.mdc`). Dev kit + Composer only — not production streaming base.
+
+## Key files
+- `cesium_ion_token*`, `cesium_tile_orchestrator*`, `main_scene.usda` (`/CesiumGeoreference`)
+- `younite.usd_viewer_streaming_dev.kit`, `younite.usd_composer.kit`
+
+## Do not
+- Patch upstream Cesium sources in-tree, or conflate Kit tilesets with CesiumJS.
+
+## Appendix — skip unless debugging this subsystem
 
 ## What works today
 

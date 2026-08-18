@@ -159,6 +159,29 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 </button>
             </div>
 
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>CU bookmarks (dev)</h4>
+            <p className="controls-menu-hint">
+                When enabled, CU bookmarks panel shows a Create bookmark button that saves the current
+                view (location, camera, thumbnail) after confirmation.
+            </p>
+            <div className="controls-menu-buttons">
+                <button
+                    type="button"
+                    className={`controls-menu-button ${ctrl.cuCreateBookmarkButtonEnabled ? 'active' : ''}`}
+                    onClick={() => {
+                        ctrl.handleCuCreateBookmarkButtonToggle();
+                        closeMenu();
+                    }}
+                >
+                    <div className="controls-button-icon">{ctrl.cuCreateBookmarkButtonEnabled ? '🔖' : '📑'}</div>
+                    <span>
+                        {ctrl.cuCreateBookmarkButtonEnabled
+                            ? 'Create bookmark button ON'
+                            : 'Create bookmark button OFF'}
+                    </span>
+                </button>
+            </div>
+
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Control Mode</h4>
             <div className="control-mode-toggle">
                 <button className={`control-mode-btn ${controlMode === 'pointClick' ? 'active' : ''}`} onClick={() => { onControlModeChange('pointClick'); closeMenu(); }}>🖱️ Point & Click</button>

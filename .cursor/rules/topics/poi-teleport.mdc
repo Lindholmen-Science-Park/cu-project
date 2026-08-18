@@ -1,10 +1,9 @@
 ---
-description: POI teleportation — instant teleport to seats, exits, restrooms, and any future Xform-based POI. Read when working on teleport, "Take Me There", or adding new POI types.
+description: POI teleport (Take Me There) — instant teleport to seats/exits/restrooms via TeleportService.
 globs:
   - "**/teleport_service*"
   - "**/teleport_registry*"
   - "**/PoiRoutesWidget*"
-  - "**/SeatNavigateWidget*"
   - "**/ExitsWidget*"
   - "**/RestroomWidget*"
   - "**/QuietZoneWidget*"
@@ -21,12 +20,27 @@ Instant teleport to any point of interest — seats, exits, restrooms, or future
 
 | Flavour | Event | Lookup | Used by |
 |---|---|---|---|
-| **Seat teleport** | `seatTeleport` | `seat_lookup.json` (seat ID → world coords) | `SeatNavigateWidget`, `SeatNavigateWidget` (FP "Take Me There") |
+| **Seat teleport** | `seatTeleport` | `seats_lookup.json` (seat ID → world coords) | `SeatNavigateWidget` (FP "Take Me There") |
 | **POI teleport** | `poiTeleport` | USD stage prim transform (`ComputeLocalToWorldTransform`) | `PoiRoutesWidget` (exits, restrooms, quiet zones, any Xform-based POI), `MapMarkerPoiSheet` (bird-eye restroom / quiet-zone sheets) |
 
 Both call `TeleportService.teleport_to_coordinates(...)`. **Seat** teleports may pass **`camera_local_yaw_deg=`** so the player spawns already facing the bowl center; **POI** teleports pass **`world_body_yaw_deg=`** from the target prim’s authored/world rotation so the player faces the same way as that spawn Xform (elevator floors, restrooms, exits).
 
 > "Take Me There" (these two events) is the **stay-in-FP, just-move-position** path. The visually-similar bird-eye → FP "Teleport me there" button on `MapMarkerPoiSheet` for restrooms / quiet zones also dispatches `poiTeleport`, but the surrounding view-transition flow does an FP-enter via `_async_first_person_enter(start_pose=…)` first — that path uses `TeleportService.teleport_to_pose` (camera reset + body rotation toward route endpoint) and is documented in `camera-teleport.mdc`. Do not conflate the two: `teleport_to_coordinates` preserves the camera rotation the user was looking around with; `teleport_to_pose` resets it deliberately because we just left bird-eye.
+
+## Invariants
+- Take Me There is **stay-in-FP** `TeleportService` — not NavMesh routing and not bird-eye→FP view switch (`camera-teleport.mdc`).
+- Seats: `seatTeleport` + `seat_lookup` (+ optional `camera_local_yaw_deg`). Other POI: `poiTeleport` + prim xform (`world_body_yaw_deg`).
+- Bird-eye restroom/quiet "Teleport me there" still sends `poiTeleport` but the **surrounding** flow is `_async_first_person_enter` / `teleport_to_pose`.
+
+## Key files
+- `teleport_service.py`, `teleport_registry.py`, `poi_routes.py`
+- `PoiRoutesWidget`, `ExitsWidget`, `RestroomWidget`, `QuietZoneWidget`
+
+## Do not
+- Use `teleport_to_coordinates` for bird-eye→FP landings (leaves bird-eye body rotation).
+- Duplicate `TeleportService` in a widget.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture overview
 
@@ -127,7 +141,7 @@ This handler is type-agnostic — works for any Xform prim (exits, restrooms, ki
 
 "Take Me There" appears below the seat inputs. It uses the same **`SeatQuery`** as Get directions (`buildQuery()`): structured `{ section, row, seat }` with **uppercase** `section`/`row` and **plain numeric** `seat` (same as walking; canonical wheelchair ids look like `C-6-14` after the JSON post-process). No route calculation needed. Sends `seatTeleport` after the view-transition fade-out. Independent from Get directions (NavMesh route).
 
-**Props**: `onSeatTeleport?: (query: SeatQuery) => void` — see `.cursor/rules/topics/seat-navigation.mdc` for the pipeline, hierarchy, and legacy `WC`/`R*` data notes.
+**Props**: `onSeatTeleport?: (query: SeatQuery) => void` — see `seat-navigation.mdc` for the pipeline and `seat-navigation-labels.mdc` for legacy `WC`/`R*` notes.
 
 ### PoiRoutesWidget (shared list component, in-FP "Take Me There")
 
@@ -171,7 +185,7 @@ Both wrap the Kit command in **`beginViewTransition({ onFadeOutComplete })`** �
 
 The overlay label for every teleport flow (seat, POI, MapMarkerPoiSheet, geo) is **`i18n.t('streaming.switchingFirstPerson')`** — the convention is to name the overlay by the destination view, never by the action. See `camera-teleport.mdc` → "Overlay message convention" for the rationale and the historic bugs this avoids (e.g. the Foyer map-marker briefly showing the *button label* "Teleport me there" as the overlay text).
 
-**Seat arrival celebration** (`helpers.ts`): **`scheduleSeatArrivalCelebration(ctx, { skipFaceTowardCenter: true })`** on **`seatTeleportResult`** so Kit-applied spawn yaw is not followed by a second smooth turn from **`playerFaceStadiumCenter`**. Walk arrivals omit the flag → **`playerFaceStadiumCenter`** → navmesh bridge → **`playerFaceWorldXZ`**. Details: `.cursor/rules/topics/seat-navigation.mdc`.
+**Seat arrival celebration** (`helpers.ts`): **`scheduleSeatArrivalCelebration(ctx, { skipFaceTowardCenter: true })`** on **`seatTeleportResult`** so Kit-applied spawn yaw is not followed by a second smooth turn from **`playerFaceStadiumCenter`**. Walk arrivals omit the flag → **`playerFaceStadiumCenter`** → navmesh bridge → **`playerFaceWorldXZ`**. Details: `seat-navigation-arrival.mdc`.
 
 ### useCustomEventHandler
 
@@ -214,7 +228,7 @@ For a non-prim-based POI (like seats, which use a lookup JSON), add a dedicated 
 | `player_core/extension.py` | Subscribes to `younite.player.immediateViewAngles` |
 | `navigation_orchestrator_service.py` | `face_toward_world_xz`, `playerFaceWorldXZ`, `stop_face_turn_if_active` |
 | `teleport_registry.py` | Singleton access for other extensions |
-| `navmesh_route_extension/extension.py` | `_on_seat_teleport`, `_on_poi_teleport` handlers |
+| `events/seat_navigation.py` / `events/poi_routes.py` | `_on_seat_teleport`, `_on_poi_teleport` handlers |
 | `SeatNavigateWidget.tsx` | "Take Me There" button for seats |
 | `PoiRoutesWidget.tsx` | "Take Me There" button for generic POIs (shared component) |
 | `ExitsWidget.tsx` | Passes `onTeleport` through to `PoiRoutesWidget` |
@@ -227,5 +241,5 @@ For a non-prim-based POI (like seats, which use a lookup JSON), add a dedicated 
 ## Related
 
 - Camera view switching and spawnpoint teleport: `.cursor/rules/topics/camera-teleport.mdc`
-- Seat navigation, auto-move, highlighting: `.cursor/rules/topics/seat-navigation.mdc`
+- Seat navigation, auto-move: `seat-navigation.mdc`; highlighting: `seat-navigation-highlight.mdc`; arrival: `seat-navigation-arrival.mdc`
 - Route measurement (distance/time for walk paths): `.cursor/rules/topics/route-measurement.mdc`

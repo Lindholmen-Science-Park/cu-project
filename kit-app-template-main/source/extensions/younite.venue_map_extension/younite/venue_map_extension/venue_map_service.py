@@ -8,10 +8,16 @@ from typing import Any
 def _restroom_pin_type_from_metadata(metadata: dict | None) -> str | None:
     if not metadata:
         return None
-    if metadata.get("is_accessible") is True:
+    if metadata.get("isAccessible") is True:
         return "accessible"
-    if metadata.get("is_unisex") is True:
+    if metadata.get("isUnisex") is True:
         return "unisex"
+    if (
+        metadata.get("forWomen") is True
+        and metadata.get("forMen") is not True
+        and metadata.get("isUnisex") is not True
+    ):
+        return "women"
     return None
 
 
@@ -30,6 +36,25 @@ def _append_markers(
     for prim_path in prim_paths:
         poi_id = prim_path.rsplit("/", 1)[-1]
         metadata = data_lookup.get(poi_id) if data_lookup else None
+        if metadata is None:
+            try:
+                from younite.cms_extension.emergency_exit_registry import (
+                    get_cms_emergency_exit_metadata_for_prim,
+                )
+                from younite.cms_extension.quiet_area_registry import (
+                    get_cms_quiet_area_metadata_for_prim,
+                )
+                from younite.cms_extension.toilet_registry import (
+                    get_cms_toilet_metadata_for_prim,
+                )
+
+                metadata = get_cms_toilet_metadata_for_prim(prim_path)
+                if metadata is None:
+                    metadata = get_cms_emergency_exit_metadata_for_prim(prim_path)
+                if metadata is None:
+                    metadata = get_cms_quiet_area_metadata_for_prim(prim_path)
+            except Exception:
+                metadata = None
         resolved_pin = pin_type
         if pin_type_from_metadata is not None:
             resolved_pin = pin_type_from_metadata(metadata)
@@ -52,10 +77,11 @@ def _append_markers(
 
 
 def collect_venue_map_markers() -> tuple[dict[str, float] | None, list[dict[str, Any]]]:
-    """Collect restroom (accessible/unisex) + quiet_zone pins for the CU schematic."""
+    """Collect restroom, emergency exit, and quiet_zone pins for the CU schematic."""
     from younite.navmesh_route_extension.events.poi_state import (
-        _load_poi_data_file,
-        discover_pois,
+        discover_cms_emergency_exit_pois,
+        discover_cms_quiet_zone_pois,
+        discover_cms_restroom_pois,
         find_data_dir,
     )
     from younite.navmesh_route_extension.services.kit_services.seat_lookup import (
@@ -77,27 +103,36 @@ def collect_venue_map_markers() -> tuple[dict[str, float] | None, list[dict[str,
     data_dir = find_data_dir()
     markers: list[dict[str, Any]] = []
 
-    restroom_lookup = _load_poi_data_file(data_dir, "restroom_data.json")
-    restroom_paths = discover_pois("restroom_", restroom_lookup)
+    restroom_paths = discover_cms_restroom_pois()
     markers.extend(
         _append_markers(
             stage,
             restroom_paths,
-            restroom_lookup,
+            None,
             poi_type="restroom",
             pin_type_from_metadata=_restroom_pin_type_from_metadata,
         )
     )
 
-    quiet_lookup = _load_poi_data_file(data_dir, "quiet_zone_data.json")
-    quiet_paths = discover_pois("quiet_zone_", quiet_lookup)
+    quiet_paths = discover_cms_quiet_zone_pois()
     markers.extend(
         _append_markers(
             stage,
             quiet_paths,
-            quiet_lookup,
+            None,
             poi_type="quiet_zone",
             pin_type="quiet",
+        )
+    )
+
+    exit_paths = discover_cms_emergency_exit_pois()
+    markers.extend(
+        _append_markers(
+            stage,
+            exit_paths,
+            None,
+            poi_type="exit",
+            pin_type="emergencyExit",
         )
     )
 

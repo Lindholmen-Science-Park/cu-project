@@ -1,5 +1,5 @@
 ---
-description: Open data live (dev) — WAQI air quality + GBFS bike share + baked OSM POIs, Kit USD markers, web panels (list → camera + detail), messaging, geo + payload orchestrator
+description: Open data live (dev) — WAQI air, GBFS bikes, baked OSM POIs, Kit markers, web list panels.
 globs:
   - "**/younite.open_data_live_extension/**/air_quality_stations.py"
   - "**/younite.open_data_live_extension/**/bike_share_service.py"
@@ -19,6 +19,19 @@ status: stable
 **Dev-only.** Open-data overlays: **WAQI** air stations and **GBFS** bike-share docks (Styr & Ställ / nextbike_zg) are fetched in the browser on demand; **OSM places** use a **baked JSON** file produced by `source/data/osm/export_osm_pois.py`. All are shown in dev overlay panels and mirrored as runtime USD geometry in Kit. Production streaming does **not** load this extension.
 
 The **dev IoT drawer (`IotSubmenu.tsx`) hosts air quality, bike share, baked OSM places, and live transit (Västtrafik)** — using the same shape where applicable: a primary action, an "Open list" entry-point, and a status/error line. List panels (`IotAirStationsPanel`, `IotBikeSharePanel`, `IotOsmPoisPanel`, `IotTransitLivePanel`) let the user select a row to pan the bird-eye camera (or ground teleport) and show details. See `transit-live-overlay.mdc` for live vehicles; see **`osm-poi-overlay.mdc`** for OSM stops vs live buses.
+
+## Invariants
+- **Dev kit only** — production streaming does not load `younite.open_data_live_extension`. Parent of OSM POI overlay + live transit.
+- WAQI air and GBFS bikes are **fetched in the browser**. OSM places use **baked JSON** (`export_osm_pois.py`), not a live Overpass query at runtime.
+- IoT list panels pan bird-eye / teleport; they are not CU venue-map pins (`venue-map.mdc`).
+
+## Key files
+- `air_quality_stations.py`, `bike_share_service.py`, `osm_poi_markers_service.py`, `IotSubmenu.tsx`
+
+## Do not
+- Add this extension to the production `.kit`, or fetch OSM POIs live in the viewer.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Kit extension
 

@@ -1,8 +1,7 @@
 ---
-description: Live transit overlay — Västtrafik Planera Resa v4 journey positions as pooled USD vehicles (bus + tram USD models with cube fallback), smooth EMA-driven blends along OSM road graph, streaming dev status/events, web overlay panel (list → bird-eye pan focus + selected-vehicle details, mirrors AIQ/Bike pattern)
+description: Live transit overlay (dev) — Västtrafik vehicles on OSM graph, USD bus/tram, web list+focus.
 globs:
   - "**/younite.open_data_live_extension/**"
-  - "**/younite.usd_viewer_player_core_extension/**/extension.py"
   - "**/TransitLiveDevSection.tsx"
   - "**/IotTransitLivePanel.tsx"
   - "**/IotSubmenu.tsx"
@@ -21,6 +20,19 @@ Kit extension **`younite.open_data_live_extension`** (service: `services/transit
 **Tram classification** (`_classify_is_tram_from`): if the Västtrafik `line` object on a `/positions` row carries a transport-mode hint (`transportMode` / `productCategory` / `mode`, any case), it wins absolutely — the row is a tram iff the hint matches one of `tram` / `spårvagn` / `sparvagn` / `light_rail` / `lightrail` / `streetcar` (case-insensitive substring). When the feed gives no mode (older v4 payloads sometimes omit it), classification falls back to a route-id allow-list (`TRANSIT_LIVE_TRAM_ROUTE_IDS`), defaulting to Göteborg's Spårvagn lines `1,2,3,4,5,6,7,8,9,10,11,13`. Setting the env to an explicit empty string (`TRANSIT_LIVE_TRAM_ROUTE_IDS=`) disables the route-id heuristic; mode-based detection still runs. The raw mode hint is surfaced in the dev panel under `vehicles[i].dev.transportMode` so it's obvious which path classified each row.
 
 Requires **GeoCoordinateService** (Cesium georeference) on stage.
+
+## Invariants
+- **Dev-only** (`younite.open_data_live_extension`). Live Västtrafik positions → USD bus/tram under `/World/TransitLiveOverlay`.
+- Needs **GeoCoordinateService**. Not baked OSM POIs (`osm-poi-overlay.mdc`) and not WAQI/GBFS fetch (`open-data-live-waqi-gbfs.mdc`).
+- Cube fallback when bus/tram USD is missing or env path is `off`.
+
+## Key files
+- `services/transit_overlay.py`, `IotTransitLivePanel.tsx`, `TransitLiveDevSection.tsx`
+
+## Do not
+- Load this in production streaming, or treat OSM stop markers as live vehicles.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Credentials and API
 
@@ -117,7 +129,7 @@ Re-bake: `python generate_roads.py --force` from `source/data/osm/`, or terrain-
 | `TRANSIT_LIVE_BUS_USD_PATH` | Override bus model USD (abs path or stage-relative). `0` / `off` / `cube` forces the cube fallback. Default: `Assets/Bus/bus_edited.usd` resolved relative to stage. |
 | `TRANSIT_LIVE_TRAM_USD_PATH` | Override tram model USD (abs path or stage-relative). `0` / `off` / `cube` forces the cube fallback. Default: `Assets/Tram/tram.usd` resolved relative to stage. |
 
-## Key files
+## File map
 
 | Path | Role |
 |---|---|

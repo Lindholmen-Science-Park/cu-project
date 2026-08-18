@@ -21,8 +21,6 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const onUsdEditToggle = ctrl.handleUsdEditToggle;
     const copyLocationCoordinatesMode = ctrl.copyLocationCoordinatesMode;
     const onCopyLocationCoordinatesToggle = ctrl.handleCopyLocationCoordinatesToggle;
-    const mediaAdminOpen = ctrl.mediaAdminOpen;
-    const setMediaAdminOpen = ctrl.setMediaAdminOpen;
     const cameraDepthStatus = env.cameraDepthStatus;
     const cameraDepthPointCount = env.cameraDepthPointCount;
     const cameraDepthObstacleCount = env.cameraDepthObstacleCount;
@@ -80,18 +78,6 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 {onCopyLocationCoordinatesToggle && (
                     <button className={`controls-menu-button ${copyLocationCoordinatesMode ? 'active' : ''}`} onClick={() => { onCopyLocationCoordinatesToggle(); closeMenu(); }}>
                         <div className="controls-button-icon">{copyLocationCoordinatesMode ? '📌' : '📋'}</div><span>{copyLocationCoordinatesMode ? 'Exit' : 'Copy location coordinates'}</span>
-                    </button>
-                )}
-                {setMediaAdminOpen && (
-                    <button
-                        className={`controls-menu-button ${mediaAdminOpen ? 'active' : ''}`}
-                        onClick={() => {
-                            setMediaAdminOpen((o) => !o);
-                            closeMenu();
-                        }}
-                    >
-                        <div className="controls-button-icon">{mediaAdminOpen ? '📋' : '🎞️'}</div>
-                        <span>{mediaAdminOpen ? 'Close media admin' : 'Media content admin'}</span>
                     </button>
                 )}
                 <button

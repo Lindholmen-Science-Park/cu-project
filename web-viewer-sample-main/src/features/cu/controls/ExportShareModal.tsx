@@ -62,6 +62,7 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
             shareExpiry: expiryOption,
             language: languageCode,
             uiPrefs: uiPrefs.prefs,
+            selectedCmsEventId: ctrl.selectedCmsEventId,
             world: {
                 timeOfDayMinutes: env.timeOfDayMinutes,
                 cameraHeight: env.cameraHeight,
@@ -76,6 +77,7 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
         expiryOption,
         languageCode,
         uiPrefs.prefs,
+        ctrl.selectedCmsEventId,
         env.timeOfDayMinutes,
         env.cameraHeight,
         nav.navmeshMode,
@@ -104,8 +106,10 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
             try {
                 const url = await resolveShareUrl();
                 await action(url);
-            } catch {
-                setShareError(t('settings.export.shareFailed'));
+            } catch (err) {
+                const fallback = t('settings.export.shareFailed');
+                const detail = err instanceof Error && err.message.trim() ? err.message.trim() : fallback;
+                setShareError(detail);
             } finally {
                 setShareBusy(false);
             }

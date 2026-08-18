@@ -1,5 +1,5 @@
 ---
-description: OSM city navigation — Dijkstra over OpenStreetMap roads + railway (schema v3), terrain bake, mode-aware costs (walking/car/tram/train), route visualization
+description: OSM city navigation — Dijkstra roads+railway, mode costs, OsmGraphService, RouteComposer legs.
 globs:
   - "**/osm_navigation_extension/**"
   - "**/osm/**"
@@ -14,6 +14,39 @@ City-scale macro navigation using a pre-baked OpenStreetMap graph (**highways + 
 
 **Extension**: `younite.osm_navigation_extension` (order 1210)
 **Depends on**: `younite.messaging_core_extension`, `younite.picking_extension`, `younite.geo_poi_extension`, `younite.usd_viewer_stage_core_extension`
+
+## Invariants
+- Separate from NavMesh: Dijkstra on a pre-baked OSM graph (highways + selected `railway=*`). City Navigate UI is walking / wheelchair / car on **road** edges; `tram` / `train` exist on `OsmGraphService` for Kit (e.g. transit overlay).
+- Graph is Cesium-aligned world cm. `/World/OSM_Roads` starts `active = false`; the extension toggles `prim.SetActive` (not the payload orchestrator).
+- Edge weight is `dist_cm × MODE_COSTS[mode][class] × MODE_ACCESS_RULES[mode][tag]`; `None` hard-excludes. `shortest_path` returns **unweighted** metric cm.
+- `nearest_node` snaps only to **mode-reachable** nodes (car cannot land on a footway-only node).
+- Composer OSM legs read `NavMeshModeCache.get_active_mode()`. Dev `osmNavigateSetMode` does **not** override production CU.
+- Identifiers `walking` / `wheelchair` / `car` are shared with dual-mode NavMesh — do not rename.
+
+## Key files
+- `osm_navigation_extension/extension.py` — events, lazy graph load, `/World/OSM_Roads` SetActive
+- `osm_graph_service.py` — `load`, `nearest_node`, `shortest_path`, `path_to_edge_classes`
+- `osm_route_drawer.py` — session-layer `/World/OSM_Route` BasisCurves
+- `source/data/osm/generate_roads.py` / `bake_terrain_roads.py` / `bake_roads.bat` — Overpass → terrain Y
+- `source/data/osm/gothenburg_graph.json` — schema v3 adjacency + `terrain_baked`
+- `scenes/sublayers/osm_layer.usda` — deactivated `/World/OSM_Roads`
+- `OsmNavigateWidget.tsx` / `useOsmNavigation.ts` — City Navigate panel
+
+## Events
+- inbound: `osmNavigateSetPoi` — destination POI (lazy-loads graph)
+- inbound: `osmNavigateSetMode` — dev widget mode; recomputes if a route is drawn
+- inbound: `osmNavigateClear` / `osmNavigateToggleMap` — clear + reset walking; roads SetActive
+- inbound: `younite.pick.request` (intent `osmNavigate`) — map-click start
+- outbound: `osmRouteResult` — `{ success, distanceMeters, estimatedTimeSeconds, poiId }`
+- outbound: `playerPathClassChange` — auto-mover class transitions (pre-wired, currently unsubscribed)
+
+## Do not
+- Run Kit `--exec bake_terrain_roads.py` from the repo parent — cwd must be the Kit app root (`bake_roads.bat`).
+- Skip `generate_roads.py --force` when Overpass filters change, or skip `bake_roads.bat` after generate (ellipsoid Y / floating routes).
+- Hide `/World/OSM_Roads` via the payload orchestrator — `prim.SetActive` only.
+- Let `osmNavigateSetMode` drive production CU OSM legs, or rename `walking` / `wheelchair` / `car`.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Data pipeline (offline)
 

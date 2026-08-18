@@ -105,7 +105,7 @@
     flex: 1;
     min-height: 0;
     padding-bottom: calc(
-        var(--cu-settings-export-footer-reserve) + env(safe-area-inset-bottom, 0px)
+        var(--cu-settings-export-footer-reserve) + var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px))
     );
 }
 

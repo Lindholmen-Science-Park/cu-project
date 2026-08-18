@@ -1,5 +1,5 @@
 ---
-description: World state sync — Kit-side central registry, reconnect snapshot, worldStateSync event, web handler
+description: World state sync — Kit-side central registry, reconnect snapshot, worldStateSync event, web handler.
 globs:
   - kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/younite/usd_viewer_stage_core_extension/services/core_services/world_state_sync_service.py
   - web-viewer-sample-main/src/features/streaming/hooks/eventHandlers/worldStateHandlers.ts
@@ -9,6 +9,20 @@ status: stable
 # World State Sync Service
 
 Centralised Kit-side registry that tracks resolved world settings and pushes the full snapshot to web clients on connect/reconnect via a single `worldStateSync` outbound event.
+
+## Invariants
+- Kit is authoritative for world knobs. Push via `WorldStateSyncService.set` / `set_many`; web applies `worldStateSync` on connect/reconnect.
+- Never persist world truth in React `useState` or `localStorage`. CU browser prefs (`cu-ui-prefs.mdc`) are **not** world state.
+- Snapshot on `ui.ready`. One outbound event, not per-knob reconnect floods.
+
+## Key files
+- `world_state_sync_service.py`, `worldStateHandlers.ts`
+
+## Do not
+- Mirror a Kit-backed setting in a second `useState` in CU and again in dev.
+- Put theme/language/text size on this service.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Why it exists
 
@@ -47,6 +61,7 @@ The service observes these events to keep in-memory state correct for snapshots.
 
 - `peopleToggleStatus` → stores `peopleVisible`
 - `navmeshModeStatus` → stores `navmeshMode` and `navmeshBaking`
+- `environmentalSoundsStatus` → stores `environmentalSounds` (v3 zone catalog snapshot; `null` when no CMS `environmentalSound` rows — see `environmental-sounds.mdc`)
 
 ### Writers (stage_core services)
 
@@ -54,11 +69,12 @@ These services receive a `world_state` reference in their constructor and call `
 
 - **`SkyControlService`**: after successful `_apply_with_retry`, publishes **resolved** state including preset-expanded values (cloudCoverage, cumulusEnabled, fog from weather presets)
 - **`FeatureCommandsService`**: publishes `fogEnabled`/`fogIntensity`, `cameraViewType`, `movementSpeed`, `cameraHeight`, `physicsState`
+- **`CmsContentApiService`** (`younite.cms_extension`): publishes `cmsEvents`, `selectedCmsEventId` via `get_world_state_sync_service().set_many()` after catalog load / event selection
 - **`UiStageService`**: calls `push_snapshot()` after dispatching `scene.loaded` on `ui.ready`
 
 ### State keys
 
-**CU-facing:** `weatherPreset`, `timeOfDay` (float hours), `dayOfYear` (int 1–365), `cameraHeight` (int cm eye height above player feet; default **125** = 1m70 tick, calibrated to 168 cm Saga — see `cu-camera-height.mdc`), `navmeshMode`, `navmeshBaking`, `peopleVisible`
+**CU-facing:** `weatherPreset`, `timeOfDay` (float hours), `dayOfYear` (int 1–365), `cameraHeight` (int cm eye height above player feet; default **125** = 1m70 tick, calibrated to 168 cm Saga — see `cu-camera-height.mdc`), `navmeshMode`, `navmeshBaking`, `peopleVisible`, `cmsEvents` (array of `{ id, name }` from CMS `GET /events`), `selectedCmsEventId` (nullable UUID; Quick settings event selection), `environmentalSounds` (nullable v3 LOS bed catalog from selected event — not live gains)
 
 **Dev/env-facing:** `fogEnabled`, `fogIntensity`, `movementSpeed`, `cameraViewType`, `cloudCoverage`, `cumulusEnabled`, `physicsState`
 
@@ -76,7 +92,8 @@ Handles `event_type === 'worldStateSync'` in the central event handler chain. Ma
 - `dayOfYear` → `SeasonOption` via `dayOfYearToSeason()` (spring 60–151, summer 152–243, autumn 244–334, winter rest)
 - `timeOfDay` (hours) → `timeOfDayMinutes` (`Math.round(hours * 60)`)
 - `cameraViewType` → `CameraType` (`firstPerson→first_person`, `birdEye→bird_eye`)
-- Direct passthrough for: `cameraHeight`, `fogIntensity`, `cloudCoverage`, `cumulusEnabled`, `physicsState`, `navmeshMode`, `navmeshBaking`, `peopleVisible`
+- Direct passthrough for: `cameraHeight`, `fogIntensity`, `cloudCoverage`, `cumulusEnabled`, `physicsState`, `navmeshMode`, `navmeshBaking`, `peopleVisible`, `cmsEvents`, `selectedCmsEventId`
+- `environmentalSounds` → `applyEnvironmentalSoundsCatalogFromKit` (CMS signed URLs; null/disabled when no event beds)
 
 Those handlers update **`Environment`** / **`Control`** / **`Navigation`** context
 setters so CU **World 3D** settings, dev environment widgets, and
@@ -114,4 +131,5 @@ World state is **never** persisted in browser storage. Kit is the single source 
 ## Related
 
 - `cu-camera-height.mdc` — slider steps, Kit apply, default 125 cm
-- See also: `topic-index.mdc`
+- Browser prefs (not world state): `cu-ui-prefs.mdc`
+- React providers: `react-contexts.mdc`

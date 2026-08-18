@@ -1,0 +1,133 @@
+---
+description: Seat navigation bird-eye — MapMarkerDirectionsPanel, seatDirectionsStart, swap, preflight, LOD highlight timing.
+globs:
+  - "**/seat_directions.py"
+  - "**/seatBirdEyeTeleportRpc.ts"
+status: stable
+---
+
+# Seat navigation — bird-eye directions
+
+Parent: `seat-navigation.mdc`. Bird-eye "Get directions" goes through `MapMarkerDirectionsPanel` (same sheet as POI). Shared panel mechanics: `bird-eye-directions-panel.mdc` / `bird-eye-route.mdc`.
+
+## Invariants
+- Commit via `seatDirectionsStart` after preflight `seatTeleportFromBirdEyeCheck`. Highlight only after full-LOD `async_first_person_enter`.
+- Swap state: `setSeatRouteSwapState` / `clearSeatRouteSwapState` must move together (`fromSeat` + `displayLabel`).
+- Do not `highlight_seat` on the bird-eye preview path (light LOD deactivates `SeatInstancer`).
+
+## Key files
+- `feature_commands_service/seat_directions.py`
+- `seatBirdEyeTeleportRpc.ts`, `useSeatNavigation.ts`, `MapMarkerDirectionsPanel.tsx`
+
+## Do not
+- Skip the preflight RPC (invalid seat leaves the user on the black overlay).
+- Touch swap ref/state separately (label drift).
+
+## Appendix — skip unless debugging this subsystem
+
+## Bird-eye seat directions (swap-aware preview + first-person commit)
+
+When the user is in **bird-eye view**, the seat widget no longer commits a route directly — it routes through the shared **`MapMarkerDirectionsPanel`** (same panel as POI/Foyer directions) so the user can choose the start/end inputs and swap them before confirming. The full panel mechanics + paired state setters are documented in **`bird-eye-route.mdc` § "Directions panel"** — read that first. This section covers the seat-specific bits.
+
+### Flow
+
+```
+SeatNavigateWidget (bird-eye) — handleGo
+  ├─ requestSeatTeleportFromBirdEyeCheck(query)  ← preflight RPC
+  │       (synchronous validation: avoids stuck-on-black-overlay)
+  ├─ if invalid: surface inline error, abort
+  ├─ sendMessage('birdEyeRouteRequest', { endSeatNumber, useWaypoints, section })
+  │       → draws dashed bird-eye polyline
+  └─ openSeatDirectionsPreview(query, displayLabel)
+          ├─ displayLabel: t('seat.label', { id: seatLabel }) — seatLabel = SECTION-ROW-SEAT (e.g. C-6-1)
+          └─ panel mounts, user can swap inputs
+
+Panel "Start navigation"
+  ├─ setActiveSeatRouteId(seatKey)  (same SECTION-ROW-SEAT string as walking)
+  ├─ setSeatRouteSwapState({ fromSeat: swapped, displayLabel: swapped ? "Current position" : null })
+  ├─ markRouteCalculating('seat_nav')   ← closes ready gate; play FAB stays hidden
+  ├─ beginViewTransition (fade)
+  └─ sendMessage('seatDirectionsStart', { seatKey, startUseStoredFp, endUseStoredFp })
+          ↓ Kit: feature_commands_service/seat_directions.py::SeatDirectionsHandler._run_directions
+            1. read stored FP pos (BEFORE async_first_person_enter clears it)
+            2. await svc.async_first_person_enter("", dispatch_ready=False)
+                  ← LOD + navmesh prep; viewTransitionReady DEFERRED
+            3. if start_is_seat (swap): _dispatch_seat_teleport(seat_id) + 3-frame wait
+                  (lets seatTeleport's auto-unhighlight finish before re-highlight)
+            4. seat_highlight.highlight_seat(seat_id)  (now visible — full LOD active)
+            5. waypoint_router.plan_route(fp_ref, seat_ref, section)  (reversed if swap)
+            6. dispatch_to_events2('navmeshRouteCalculate', { routeId: 'seat_nav', viaPoints })
+            7. dispatch_to_events2('seatDirectionsResolved', { kind: 'seat', seatKey, endPos })
+            8. await svc.await_navmesh_route_settled('seat_nav')
+                  ← holds the black overlay until waypoints exist (or fail)
+            9. svc.dispatch_view_transition_ready('firstPerson', True)  ← fade-in
+          ↓ web: seatDirectionsResolved fills lastSeatPositionRef
+          ↓ web: navmeshRouteReady opens the gate → seat panel hides → overlay + play FAB show
+```
+
+The `viewTransitionReady` deferral and the per-route ready gate are documented in **`bird-eye-route.mdc` § "Route ready gating"** — the same pattern is reused for POI / quiet-zone navigation. The seat panel stays visible during the calculation phase because `appUI.seatStreamOverlayActive` (which hides the panel in `SeatNavigateWidget`) is gated on `nav.routeReadyByRouteId['seat_nav']`.
+
+### Preflight check (`seatTeleportFromBirdEyeCheck`)
+
+Both bird-eye seat actions ("Get directions" and "Teleport me there") run the same synchronous Kit RPC before any view transition. `requestSeatTeleportFromBirdEyeCheck()` in `seatBirdEyeTeleportRpc.ts` uses a `requestId` round-trip. On failure the handler surfaces the inline error in the seat panel; on success the action proceeds. Without this preflight an invalid seat would leave the user stuck on the black "Switching to first person…" overlay (the executor returns silently → `viewTransitionReady` never fires).
+
+### Wheelchair / ticket-style labels
+
+`handleGo` builds **`seatLabel`** from `query` as **`${section}-${row}-${seat}`** (uppercase section/row from `buildQuery()`). That string is sent as **`endSeatNumber`** to Kit and used for **`displayLabel`** via `t('seat.label', { id: seatLabel })` — no separate WC/`R` stripping in the widget once data uses **`C-6-*`** ids. Legacy **`C-WC-R*`** keys are still accepted by Kit lookup if present in old `seats_lookup` snapshots; **`formatSeatLabel`** in `AppStream.tsx` keeps a branch for those for overlays and bookmarks (see § Seat label formatting).
+
+### Swap-mode arrival
+
+When `fromSeat` is true (swap mode) the player teleports *to* the seat as the route's **origin** and walks AWAY from it toward the player's previous FP position. This needs special handling in two places:
+
+1. **Arrival celebration** (`navigationHandlers.ts`, both `handleAutoMoveStatus` and `handleRouteArrival`):
+   - Captured `fromSeat = s.seatRouteFromSeatRef.current` outside the React updater (Strict-Mode safety)
+   - `s.clearSeatRouteSwapState()` clears both the ref and `seatRouteDisplayLabel`
+   - Inside the updater: branch on `fromSeat` — if true call `schedulePoiArrival(s, t('search.directionsCurrentPosition'))` (POI-style overlay reading "Arrived at Current position"); if false call `scheduleSeatArrivalCelebration(s)` (full-screen seat celebration)
+   - The dynamic in-flight pill label is supplied by `seatRouteDisplayLabel` (set to `"Current position"` for swap, `null` otherwise so it falls back to the formatted seat label)
+
+2. **`seatTeleport` auto-unhighlight workaround** (`SeatDirectionsHandler._run_directions`):
+   - The `seatTeleport` handler in `events/seat_navigation.py` unhighlights the seat after every teleport (correct UX for "I arrived at my seat" — wrong for swap where the seat is the *origin*)
+   - The directions handler waits **3 frames** after `_dispatch_seat_teleport` so the async unhighlight completes, then re-applies `seat_highlight.highlight_seat(seat_id)` so the seat stays green throughout the seat_nav route
+
+### Seat highlight LOD timing
+
+The bird-eye light LOD (`scandinavium_lod_light_overrides.usda`) deactivates `/World/Skandinavium/seats_instanced/SeatInstancer`. Writing `protoIndices` overrides on an inactive prim has no visible effect, so:
+
+- **`events/bird_eye_routes.py` `_on_bird_eye_route_request`** must NOT call `highlight_seat` for the bird-eye preview path (the seat won't render anyway in light LOD). It used to; now it doesn't.
+- **`SeatDirectionsHandler._run_directions`** calls `highlight_seat(seat_id)` only AFTER `await svc.async_first_person_enter("")`, so the highlight lands on the active full-LOD `SeatInstancer`.
+
+**Wheelchair seats are a known limitation**: they live under `/World/WheelchairSpots` (separate Xform prims, not the PointInstancer), so `seat_highlight.py` doesn't currently highlight them. Acceptable for now since wheelchair seats are visually marked anyway.
+
+### Paired swap state (must move together)
+
+Two state items track swap mode. They MUST be set/cleared together to prevent label drift between the in-flight pill and the suppression logic. Use the paired API on `useSeatNavigation`, never touch the underlying ref/state directly:
+
+| API | When |
+|---|---|
+| `setSeatRouteSwapState({ fromSeat, displayLabel })` | Panel "Start navigation" — sets both to swap-mode values |
+| `clearSeatRouteSwapState()` | Arrival, dismiss, new seat selected, panel close — clears both |
+
+Cleared in 5 places: `handleSeatNavigate` (new seat), `handleSeatRouteDismiss` (route teardown), `MapMarkerDirectionsPanel.dismiss` (panel close), `navigationHandlers.handleAutoMoveStatus` (auto-move arrival), `navigationHandlers.handleRouteArrival` (proximity arrival).
+
+### POI counterpart
+
+`adoptPoiRouteTarget(routeKey, { ..., displayLabel })` plays the same role for POI routes — it sets BOTH `poiRouteDisplayLabel` (state, drives in-flight pill) and `lastPoiDisplayNameRef` (ref, drives arrival overlay) so callers don't need to mutate the ref separately. The directions panel uses this for the POI swap case (passes `t('search.directionsCurrentPosition')` as the label).
+
+### Wheelchair mode in bird-eye
+
+Switching the navmesh mode from the seat widget (or the `MapMarkerDirectionsPanel` foot/wheelchair tabs) is an **instant pointer swap** on the dual-mode NavMesh cache — no rebake, no Skandinavium LOD swap, no busy state. Both meshes are pre-baked at startup and live in memory side by side; `navmeshModeSet` only updates the active-mode string and recalculates routes against the cached handle. See `navmesh-dual-mode.mdc`.
+
+The Skandinavium LOD-swap dance in `NavMeshBakeOrchestrator._ensure_full_lod_for_bake` still runs for *real* rebakes triggered from bird-eye (incidents, camera areas, sound areas, depth obstacles) — those still need the full-LOD interior geometry to bake walkable surfaces — but the user-driven mode toggle no longer goes through that path.
+
+### Files specific to bird-eye seat directions
+
+| File | Role |
+|---|---|
+| `widgets/MapMarkerDirectionsPanel.tsx` | Shared directions sheet — branches on `preview.kind` (`'poi'` vs `'seat'`), handles swap, dispatches `mapMarkerDirectionsStart` or `seatDirectionsStart` |
+| `widgets/seat-navigate/seatBirdEyeTeleportRpc.ts` | Synchronous preflight RPC helper (`requestSeatTeleportFromBirdEyeCheck`) |
+| `hooks/navigationHandlers/useSeatNavigation.ts` | `setSeatRouteSwapState` / `clearSeatRouteSwapState` paired API; `seatRouteFromSeatRef` + `seatRouteDisplayLabel` state |
+| `hooks/navigationHandlers/usePoiNavigation.ts` | `adoptPoiRouteTarget` paired setter (state + ref) |
+| `hooks/eventHandlers/seatHandlers.ts` | `seatTeleportFromBirdEyeCheckResult` handler (RPC response); `seatTeleportResult` reads `seatRouteFromSeatRef` to skip the "arrived at seat" celebration during the swap "hop" |
+| `hooks/eventHandlers/navigationHandlers.ts` | Arrival branching on `fromSeat` (POI-style swap arrival vs full seat celebration) |
+| `feature_commands_service/seat_directions.py:SeatDirectionsHandler._run_directions` (Kit) | Orchestrates: read stored FP → enter FP+LOD → swap teleport + 3-frame wait → re-highlight → waypoint plan → `navmeshRouteCalculate` + `seatDirectionsResolved` |
+| `feature_commands_service/seat_directions.py:SeatDirectionsHandler.on_teleport_from_bird_eye_check` (Kit) | Synchronous preflight handler |

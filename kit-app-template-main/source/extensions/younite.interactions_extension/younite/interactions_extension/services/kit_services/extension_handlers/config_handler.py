@@ -5,13 +5,14 @@ from __future__ import annotations
 class _ConfigHandler:
     """Base supplying config reload / apply / sync methods on InteractionsExtension."""
 
-    def _try_reload_config(self, *, force: bool = False) -> None:
+    def _try_reload_config(self, *, force: bool = False) -> bool:
         try:
             import omni.usd
 
             stage = omni.usd.get_context().get_stage()
         except Exception:
             stage = None
+        result = None
         try:
             result = self._config_loader.maybe_reload(
                 now_ms=self._now_ms(),
@@ -19,10 +20,15 @@ class _ConfigHandler:
                 media_content_theme=self._read_media_content_theme(),
                 force=force,
             )
-        except Exception:
+        except Exception as exc:
+            print(f"[interactions] config reload failed: {exc}")
             result = None
         if result is not None:
+            if len(result.all_points) == 0 and not force:
+                return False
             self._apply_loaded_config(result)
+            return True
+        return False
 
     def _force_reload_config(self) -> None:
         self._try_reload_config(force=True)
@@ -94,6 +100,29 @@ class _ConfigHandler:
             self._sync_proximity_after_world_ready()
         except Exception:
             pass
+
+    def _after_cms_manifest_applied(self) -> None:
+        """Sync rich-media NavMesh holes, then let the baker run (initial or rebake)."""
+        try:
+            from ..cms_media_nav_exclusion import (
+                rich_media_prim_paths_from_icon_registry,
+                sync_cms_media_nav_exclusions,
+            )
+
+            paths = rich_media_prim_paths_from_icon_registry(
+                getattr(self, "_icon_registry", None)
+            )
+            sync_cms_media_nav_exclusions(paths)
+        except Exception as exc:
+            print(f"[interactions] cms media nav exclusion after apply failed: {exc}")
+        try:
+            from younite.navmesh_route_extension.navmesh_route_bridge import (
+                notify_cms_rich_media_placed,
+            )
+
+            notify_cms_rich_media_placed(rebake=True)
+        except Exception as exc:
+            print(f"[interactions] cms rich-media bake notify failed: {exc}")
 
     def _sync_to_web(self) -> None:
         try:

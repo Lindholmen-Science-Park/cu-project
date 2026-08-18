@@ -1,11 +1,26 @@
 ---
-description: Streaming resolution sync — resizeAppWindow-driven, small Kit default, reconnect on resize, safeTerminateStream, object-fit cover NDC mapping. Read when working on streaming, resolution, resize, reconnection, or loading overlays.
+description: Streaming resolution — resizeAppWindow, reconnect on resize, object-fit cover NDC, safeTerminateStream.
 status: stable
 ---
 
 # Streaming resolution sync
 
 How the web app matches the Kit renderer resolution to the browser viewport, and the constraints involved.
+
+## Invariants
+- Primary control is livestream `resizeAppWindow` — do not fight it. Connect at encoder-aligned dims (`getAlignedResolution`).
+- `object-fit: cover` for NDC / overlay mapping (`computeVideoContentRect`). Resize reconnects; `safeTerminateStream` before a new connect.
+- Bird-eye pins: `autoMove: true` only on the **first** `scene.loaded`; reconnect in bird-eye must send `autoMove: false` (`map-markers.mdc`).
+
+## Key files
+- `AppStream.tsx`, `AppStreamCore.tsx`, `streamUtils.ts` (`safeTerminateStream`)
+- `overlayUtils.ts`, `resolution_service.py`, `younite.usd_viewer_streaming_base.kit`
+
+## Do not
+- Set `livestream.allowResize = 0`, or start Kit default above 640×360.
+- Dispatch high-frequency events before `/younite/client/connected`.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture overview
 
@@ -18,11 +33,7 @@ Browser viewport (e.g. 375×812)
   → dynamicResize adapts from Kit default (640×360) during transition
 ```
 
-## Key files
-
-| File | Role |
-|------|------|
-| `web-viewer-sample-main/src/features/streaming/AppStream.tsx` | Connect, resize listener, NDC click mapping |
+## File map
 | `web-viewer-sample-main/src/features/streaming/streamUtils.ts` | `safeTerminateStream()` — force-clears library state |
 | `web-viewer-sample-main/src/features/streaming/hooks/useStreamConnection.ts` | Loading text, stream lifecycle, scene events |
 | `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx` | Wires `onLoadingStatus` to `setLoadingText` |
@@ -145,10 +156,10 @@ If a resize occurs during the cooldown period, it is **deferred** (via `deferred
 
 ### Resolution-adjusting overlay
 
-`AppStreamCore.tsx` renders a "Readjusting screen resolution…" overlay (spinner + message, matching `LoadingOverlay` styling) when `!showStream && resizeReconnectingRef.current`. This covers the gap where:
+`AppStreamCore.tsx` renders a "Readjusting screen resolution…" overlay (spinner + message, matching `BootLoadingOverlay` / `QuickLoadingOverlay` styling) when `!showStream && resizeReconnectingRef.current`. This covers the gap where:
 - AppStream's internal `streamReady` is false (connect effect re-running)
 - The parent's `stream.streamReady` (from `useStreamConnection`) is still true (no failure callback fires during a normal reconnect)
-- Neither the parent's `LoadingOverlay` nor the stream div is visible
+- Neither the parent's boot overlay nor the stream div is visible
 
 The ref is cleared in three places: `applyResize` (no-change fallback), the resolution sync effect (successful sync), ensuring the overlay always disappears when the stream becomes visible.
 
@@ -212,7 +223,7 @@ While viewport and stream pixels disagree, bird-eye pins are withheld and `reset
 
 ## Gotchas
 
-- **Two `streamReady` states**: `AppStreamCore` has its own internal `streamReady` (reset immediately when the connect effect re-runs) and `useStreamConnection` exposes `stream.streamReady` (only set to false on explicit failure). During a resize reconnect, the internal one goes false while the hook's stays true — neither the parent `LoadingOverlay` (needs `!stream.streamReady`) nor the stream div (needs internal `streamReady && resolutionSynced`) is visible. The `resizeReconnectingRef` overlay bridges this gap.
+- **Two `streamReady` states**: `AppStreamCore` has its own internal `streamReady` (reset immediately when the connect effect re-runs) and `useStreamConnection` exposes `stream.streamReady` (only set to false on explicit failure). During a resize reconnect, the internal one goes false while the hook's stays true — neither the parent `BootLoadingOverlay` (needs `!stream.streamReady`) nor the stream div (needs internal `streamReady && resolutionSynced`) is visible. The `resizeReconnectingRef` overlay bridges this gap.
 - **Kit-side streaming watchdog**: `ui_stage_service.py` tracks `ui.ready` arrivals — if 5+ arrive within 30 seconds, it resets all livestream extensions. Each WebRTC reconnection sends one `ui.ready`. Duplicate `ui.ready` effects or aggressive reconnection loops can trip this threshold. The `RESIZE_RECONNECT_COOLDOWN_MS` and duplicate-prevention measures keep us safely under the limit.
 - React StrictMode double-invokes effects in dev — `connectionIdRef` guards against stale callbacks
 - The `connectWithDelay` uses exponential backoff (1s, 2s, 4s, max 5s) to give Kit time to accept the new connection
@@ -225,4 +236,5 @@ While viewport and stream pixels disagree, bird-eye pins are withheld and `reset
 - High-frequency outbound events (e.g. `uiInteractionBoxesUpdate`) must check `/younite/client/connected` before dispatching — see `stage-init.mdc` → "Client connectivity gate"
 ## Related
 
-- See also: `topic-index.mdc`
+- Client connectivity gate: `stage-init.mdc`
+- Kit profiles: `streaming-profiles.mdc`

@@ -1,0 +1,61 @@
+---
+description: CU frontend conventions — where to mount UI (cu/dev/streaming layers), react-bootstrap, contexts, CSS, icons. Globbed on web src.
+globs:
+  - web-viewer-sample-main/src/**/*.tsx
+  - web-viewer-sample-main/src/**/*.ts
+  - web-viewer-sample-main/src/**/*.css
+alwaysApply: false
+status: stable
+---
+
+# Frontend conventions
+
+React 18 + react-bootstrap + Vite. Do not install other UI frameworks.
+
+## Invariants
+
+- Mount new UI through the correct view layer — never in `AppStream.tsx` or `StreamOnlyWindow.tsx`.
+- Shared state goes in `features/streaming/contexts/` (or `src/context/` for app-wide). Local `useState` only for ephemeral UI.
+- Every CU string via `t()`. Icons via `@icons/FigmaIcons` — see `frontend-figma-icons.mdc`.
+- No inline `style={{ ... }}` except inherently dynamic values (geometry, measurements).
+
+## Key files
+
+- `features/cu/CuViewLayer.tsx` — production CU (`appMode === 'cu'`)
+- `features/dev/DevViewLayer.tsx` — dev tools (`appMode === 'dev'`)
+- `features/streaming/widgets/` → `SharedWidgetLayer.tsx` — always
+- `features/streaming/overlays/` → `SharedOverlayLayer.tsx` — always
+- `StreamOnlyWindow.tsx` — composition root (providers + view layers)
+- `features/streaming/contexts/` — shared React state; see `react-contexts.mdc`
+
+## Do not
+
+- Reimplement the same control in CU and dev — extract to streaming widgets/overlays.
+- Scatter Figma glyphs under deleted trees (`settings/`, `navigation/`, `bookmarks/`, …).
+- Wide-search the repo for “a similar button”; use matching topics and `@` files; ask before extending a shared component.
+
+## Appendix — skip unless debugging this subsystem
+
+## View layers
+
+| Folder | Purpose | When |
+|---|---|---|
+| `features/cu/` | Production CU UI | `appMode === 'cu'` |
+| `features/dev/` | Dev-only tools | `appMode === 'dev'` |
+| `features/streaming/widgets/` | Shared widgets | Always |
+| `features/streaming/overlays/` | Shared overlays | Always |
+
+## React state
+
+Prefer existing providers (`StreamContext`, `NavigationContext`, `AppUIContext`, `ControlContext`, `EnvironmentContext`, `ChatContext`, … — `contexts/index.ts`). Add a new context in that folder and register it from `StreamOnlyWindow.tsx` when none fits. Kit world truth still flows through `WorldStateSyncService` (`world-state-sync.mdc`).
+
+## Icons (short)
+
+Canonical glyphs: `src/icons/figma/` + `@icons/FigmaIcons` / `cuSvgFromRaw.tsx`. Kit-driven basenames (`engine.json` `ui.icon`, bird-eye markers, coin badges, `*_avatar`) stay in `icons/figma/` — never rename without updating Kit config. Sliders → `icons/sliders/`. Menu tiles → `icons/main_menu/`. Checklist: `frontend-figma-icons.mdc`.
+
+## Related
+
+- Icons: `frontend-figma-icons.mdc`
+- Shared React state: `react-contexts.mdc`
+- WCAG / i18n: `wcag-accessibility.mdc`, `localization.mdc`
+- Kit world truth: `world-state-sync.mdc`

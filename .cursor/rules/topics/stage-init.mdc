@@ -1,11 +1,24 @@
 ---
-description: Stage initialization flow, loading phases, readyForPlayer, scene.loaded, default view type, USD stage time range — read when working on stage load, UI loading states, or timeline length
+description: Stage init — loading phases, readyForPlayer, scene.loaded, default view type, USD time range.
 status: stable
 ---
 
 # Stage initialization flow
 
 Single source of truth for how the stage becomes "ready". Coordinator: **StageWatcher** (`stage_watcher.py`). All steps notify the client via **loading.phase** so the UI can show "Opening scene...", "Loading assets...", etc.
+
+## Invariants
+- **StageWatcher** is the sole Events 1.0 → 2.0 bridge — never add `get_stage_event_stream()` elsewhere (`events-api.mdc`).
+- `defaultViewType` (`firstPerson` / `birdEye`) drives spawn, stadium LOD, NavMesh pre-bake, and `scene.loaded.viewType`.
+- Client readiness is `readyForPlayer` / `scene.loaded` + `loading.phase` — do not invent a parallel ready event.
+
+## Key files
+- `stage_watcher.py`, `world_conventions.py` (`get_default_view_type()`)
+
+## Do not
+- Subscribe to Events 1.0 stage/update streams outside StageWatcher, or skip `loading.phase` for new init steps.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Default view type
 
@@ -84,4 +97,5 @@ For the **Saga** player avatar clip length vs `endTimeCode`, see **`avatar-saga-
 - **services/core_services/ui_stage_service.py** — On ui.ready, sets `/younite/client/connected`, sends current phase + scene.loaded if ready. Logs receipt with `[ui_stage]` tag. Also runs a streaming watchdog: if 5+ `ui.ready` messages arrive within 30 seconds (`_WD_THRESHOLD` / `_WD_WINDOW_SEC`), it resets all livestream extensions to recover poisoned sessions. See `resolution-streaming.mdc` → "Reconnection cooldown" for how the web side stays under this threshold.
 ## Related
 
-- See also: `topic-index.mdc`
+- Client connectivity / resize reconnect: `resolution-streaming.mdc`
+- Events 2.0: `events-api.mdc`

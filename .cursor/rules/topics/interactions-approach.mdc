@@ -1,0 +1,56 @@
+---
+description: Interactions approach — walk to target before onclick, younite.navigation.requestPoint, cancel on any new click.
+status: stable
+---
+
+# Interactions — approach before action
+
+Parent: `interactions.mdc`. Works with any `interactionType`, not only NPCs.
+
+## Invariants
+- `"approach": { "distanceMeters" }` → `ApproachService` + `younite.navigation.requestPoint`. Already in range → actions fire immediately.
+- Any new `pointClick` cancels the pending approach. 30 s timeout drops it.
+- NPC: rotate on click, re-rotate on arrival, then `execute_onclick`.
+
+## Key files
+- Approach service in `younite.interactions_extension`, `engine.json` `approach` key
+
+## Do not
+- Add a second auto-move path; reuse `younite.navigation.requestPoint`.
+
+## Appendix — skip unless debugging this subsystem
+
+## Approach before action
+
+The `"approach"` key on an interaction entry makes the player walk to the target before actions fire. Works with any `interactionType` — not limited to NPCs.
+
+```json
+"approach": { "distanceMeters": 3.0 }
+```
+
+- **`distanceMeters`**: how far from the target the player should stop (approach position is computed along the player→target direction)
+
+### How it works
+
+1. `_on_pick_response` finds a clickable with an `"approach"` config
+2. `ApproachService.request()` checks XZ distance — if the player is already within `distanceMeters + 1.0m` buffer, returns `False` → actions fire immediately
+3. Otherwise, computes an approach position (target + offset toward player) and dispatches `younite.navigation.requestPoint` — reusing the existing navmesh auto-move pipeline
+4. Per-frame `ApproachService.update()` checks XZ distance from player to target
+5. On arrival: fires the `on_arrival` callback which (for NPCs) re-rotates the NPC toward the player's final position, then calls `execute_onclick` to dispatch the deferred actions
+6. 30-second timeout safeguard — if the player never arrives, the pending approach is silently dropped
+
+### Cancellation
+
+A pending approach is cancelled when:
+- The player clicks **anywhere** (any new `pointClick` cancels the current approach)
+- This includes clicking the ground (navigation), another NPC, or the same NPC again
+
+### NPC-specific behavior with approach
+
+When `interactionType == "npc"` and `approach` is set:
+1. **Initial click**: NPC rotates toward the player (immediate), player starts walking
+2. **On arrival**: NPC re-rotates toward the player's new (closer) position, then actions fire (e.g. chat opens)
+
+### Adding approach to an interaction
+
+Data-driven — add `"approach": { "distanceMeters": X }` to any click-triggered entry in `interactions/engine.json`. No code changes needed.

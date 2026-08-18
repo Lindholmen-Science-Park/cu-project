@@ -47,6 +47,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         from .services.kit_services.approach_service import ApproachService
         from .services.kit_services.click_router import ClickRouter
         from .services.kit_services.config_loader import ConfigLoader
+        from .services.kit_services.cms_icon_visibility import CmsIconVisibility, NpcImmersiveVisibility
         from .services.kit_services.interaction_marker_service import InteractionMarkerService
         from .services.kit_services.nearest_entity_tracker import NearestEntityTracker
         from .services.kit_services.projectables_loop import ProjectablesLoop
@@ -63,7 +64,10 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         self._rotation = RotationService()
         self._avatar_animation = AvatarAnimationService()
         self._config_loader = ConfigLoader(settings=self._settings)
+
         self._marker_service = InteractionMarkerService()
+        self._cms_icon_visibility = CmsIconVisibility()
+        self._npc_immersive_visibility = NpcImmersiveVisibility()
 
         def _dispatch(name: str, payload: dict) -> None:
             try:
@@ -131,6 +135,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
             rotation_service=self._rotation,
             get_player_pos=self._get_player_world_pos,
             get_click_points_by_path=lambda: self._click_points_by_path,
+            get_meters_per_unit=_safe_mpu,
         )
 
         self._all_points: list = []
@@ -146,6 +151,8 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         self._coin_cull_armed: bool = False
         self._coin_cull_loaded_since_ms: int = 0
         self._coin_cull_scene_ready: bool = False
+        # NPC anchors hidden during immersive overlay (spatial sound / 360°).
+        self._immersive_hidden_npcs: list = []  # legacy; NpcImmersiveVisibility owns state
 
         try:
             register_outbound_events([
@@ -186,6 +193,14 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
                 fn()
             except Exception as e:
                 print(f"[interactions] shutdown {label}: {e}")
+
+        if getattr(self, "_npc_immersive_visibility", None):
+            _safe("immersive_npc", self._npc_immersive_visibility.shutdown)
+        self._npc_immersive_visibility = None
+
+        if getattr(self, "_cms_icon_visibility", None):
+            _safe("cms_icons", self._cms_icon_visibility.restore_all)
+        self._cms_icon_visibility = None
 
         if getattr(self, "_marker_service", None):
             _safe("markers", self._marker_service.destroy)

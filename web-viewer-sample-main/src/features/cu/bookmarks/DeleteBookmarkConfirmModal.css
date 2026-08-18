@@ -34,6 +34,15 @@
     color: var(--Dark-Purple, #351a84);
 }
 
+.bkm-delete-confirm-panel__error {
+    margin: 0;
+    width: 100%;
+    font-size: 14px;
+    line-height: 140%;
+    text-align: center;
+    color: #8b1a1a;
+}
+
 .bkm-delete-confirm-panel__actions {
     width: 100%;
     display: flex;

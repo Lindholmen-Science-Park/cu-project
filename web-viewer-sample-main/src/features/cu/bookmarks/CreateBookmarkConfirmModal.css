@@ -1,0 +1,34 @@
+/* Lighter than save/delete overlays — player should still see their surroundings. */
+.bkm-create-confirm-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10065;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.06);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    animation: bkm-create-confirm-overlay-in 0.18s ease;
+}
+
+@keyframes bkm-create-confirm-overlay-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bkm-create-confirm-overlay {
+        animation: none;
+    }
+}
+
+.bkm-create-confirm-panel {
+    min-height: auto;
+    align-items: stretch;
+}
+
+.bkm-create-confirm-panel__field {
+    width: 100%;
+}

@@ -1,12 +1,18 @@
-export type VenueMapPinType = 'accessible' | 'unisex' | 'quiet';
+export type VenueMapPinType = 'accessible' | 'unisex' | 'women' | 'quiet' | 'emergencyExit';
 
 export type VenueMapToiletFilterKey = 'unisex' | 'men' | 'accessible' | 'women' | 'baby';
+
+export type VenueMapEntranceExitFilterKey = 'emergencyExit';
 
 export interface VenueMapFindFilterState {
     /** Checked toilet subtypes; empty = no toilet-type filter active. */
     toiletTypes: VenueMapToiletFilterKey[];
     /** Parent toilets category selected (all restroom pins when no subtypes). */
     toilets: boolean;
+    /** Checked entrance/exit subtypes; empty = no subtype filter active. */
+    entranceExitTypes: VenueMapEntranceExitFilterKey[];
+    /** Parent entrance & exits category selected (all exit pins when no subtypes). */
+    entranceExits: boolean;
     /** Quiet areas category — flat toggle, no subtypes. */
     quietAreas: boolean;
 }
@@ -14,7 +20,7 @@ export interface VenueMapFindFilterState {
 export interface VenueMapMarker {
     primPath: string;
     poiId: string;
-    /** POI category for sheet info rows — `restroom` | `quiet_zone`. */
+    /** POI category for sheet info rows — `restroom` | `quiet_zone` | `exit`. */
     poiType: string;
     pinType: VenueMapPinType;
     worldX: number;

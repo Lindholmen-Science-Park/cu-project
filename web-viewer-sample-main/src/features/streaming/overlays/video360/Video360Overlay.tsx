@@ -22,23 +22,6 @@ import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 import { useVideoSphere } from './useVideoSphere';
 import './Video360Overlay.css';
 
-/** Resolves a filename to its Vite-bundled URL via `@nucleus-videos`. */
-const nucleusVideoModules: Record<string, string> = {};
-const rawNucleusVideos = import.meta.glob(
-    '@nucleus-videos/*.{mp4,webm,mov,vtt}',
-    { eager: true, import: 'default' },
-);
-for (const [path, url] of Object.entries(rawNucleusVideos)) {
-    const filename = path.split('/').pop();
-    if (filename) nucleusVideoModules[filename] = url as string;
-}
-
-function resolveVideoSource(source: string): string {
-    if (!source) return source;
-    if (source.startsWith('http://') || source.startsWith('https://')) return source;
-    return nucleusVideoModules[source] || source;
-}
-
 function formatTime(seconds: number): string {
     const m = Math.floor(seconds / 60);
     const s = Math.floor(seconds % 60);
@@ -92,8 +75,8 @@ const Video360OverlayInner: React.FC = () => {
     const seekBarRef = useRef<HTMLDivElement>(null);
     const sphereContainerRef = useRef<HTMLDivElement | null>(null);
 
-    const resolvedSource = resolveVideoSource(entry.videoUrl);
-    const resolvedCaptions = entry.captionsUrl ? resolveVideoSource(entry.captionsUrl) : undefined;
+    const resolvedSource = entry.videoUrl;
+    const resolvedCaptions = entry.captionsUrl;
 
     const {
         muted, setMuted,

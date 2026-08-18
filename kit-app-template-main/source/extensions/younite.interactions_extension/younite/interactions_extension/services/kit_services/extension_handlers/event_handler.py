@@ -47,13 +47,13 @@ class _InteractionEventHandler:
             _observe("uiInteractionBoxesToggle", self._on_interaction_boxes_toggle)
             _observe("npcMarkers.hide", self._on_markers_hide)
             _observe("npcMarkers.show", self._on_markers_show)
+            _observe("cmsIcons.hideOthers", self._on_cms_icons_hide_others)
+            _observe("cmsIcons.restore", self._on_cms_icons_restore)
             _observe("interactionPointActivate", self._on_activate_trigger)
             _observe("interactionPointDeactivate", self._on_deactivate_trigger)
             _observe("navigationStateSet", self._on_navigation_state)
             _observe("autoMoveStatus", self._on_auto_move_status)
             _observe("navmeshRouteWaypoints", self._on_waypoints, order=10)
-            _observe("devMediaRegistryRequest", self._on_dev_media_registry_request)
-            _observe("devLocaleJsonWrite", self._on_dev_locale_json_write)
             _observe("devAvatarAnimationPlay", self._on_dev_avatar_animation_play)
             _observe("scene.loaded", self._on_scene_loaded_retry_config)
             _observe("younite.player.ready", self._on_proximity_resync)
@@ -81,13 +81,20 @@ class _InteractionEventHandler:
         return normalize_event_payload(getattr(evt, "payload", None) or {})
 
     def _on_scene_loaded_retry_config(self, _evt=None) -> None:
-        # Late-connect / scene-ready retry only — skip if config already applied
-        # (stage_core and ui.ready both dispatch scene.loaded more than once).
-        # scene.loaded is the milestone Hydra has populated the scene, so it
-        # also releases the coin distance cull (armed after a short settle).
+        # Authoritative reload after Hydra/instancers settle — engine.json NPCs/coins
+        # must not depend on CMS event selection. force=True bypasses early empty load.
         self._coin_cull_scene_ready = True
         try:
-            self._try_reload_config(force=False)
+            from younite.cms_extension.cms_api.runtime_manifest import (
+                clear_config_reload_pending,
+                peek_config_reload_pending,
+            )
+
+            cms_pending = peek_config_reload_pending()
+            if self._try_reload_config(force=True):
+                clear_config_reload_pending()
+                if cms_pending:
+                    self._after_cms_manifest_applied()
         except Exception:
             pass
         try:
@@ -128,6 +135,79 @@ class _InteractionEventHandler:
                 self._marker_service.show()
         except Exception:
             pass
+
+    def _on_cms_icons_hide_others(self, evt) -> None:
+        payload = self._payload(evt)
+        except_path = str(payload.get("exceptPrimPath") or "").strip()
+        _log = "[interactions:cms_icon_overlay]"
+        try:
+            import carb
+
+            npc_registry = getattr(self, "_npc_registry", None) or {}
+            npc_entries: list[tuple[str, str]] = []
+            for npc_id, entry in npc_registry.items():
+                if not isinstance(entry, dict):
+                    continue
+                prim_path = str(entry.get("prim_path") or "").strip()
+                if not prim_path:
+                    carb.log_warn(f"{_log} hide: npc {npc_id} has no prim_path")
+                    continue
+                cfg = entry.get("npc_config") if isinstance(entry.get("npc_config"), dict) else {}
+                mount = str(cfg.get("avatarPayloadMount") or "AvatarModel").strip() or "AvatarModel"
+                npc_entries.append((prim_path, mount))
+
+            self._immersive_hidden_npcs = list(npc_entries)
+            self._npc_immersive_visibility.hide_npcs(npc_entries)
+
+            self._cms_icon_visibility.hide_others(
+                except_path,
+                icon_registry=getattr(self, "_icon_registry", None) or {},
+            )
+            if self._nearest_icon:
+                self._nearest_icon.set_overlay_suppress(True)
+            carb.log_info(
+                f"{_log} hide_others done: "
+                f"{len(npc_entries)} NPC(s), except={except_path or '(none)'}"
+            )
+        except Exception as exc:
+            import carb
+            carb.log_warn(f"{_log} hide_others failed: {exc}")
+
+    def _on_cms_icons_restore(self, _evt) -> None:
+        _log = "[interactions:cms_icon_overlay]"
+        try:
+            import carb
+
+            npc_entries = list(self._npc_immersive_visibility.peek_hidden())
+            if not npc_entries:
+                npc_entries = list(getattr(self, "_immersive_hidden_npcs", []) or [])
+            if not npc_entries:
+                for _npc_id, entry in (getattr(self, "_npc_registry", None) or {}).items():
+                    if not isinstance(entry, dict):
+                        continue
+                    prim_path = str(entry.get("prim_path") or "").strip()
+                    if not prim_path:
+                        continue
+                    cfg = entry.get("npc_config") if isinstance(entry.get("npc_config"), dict) else {}
+                    mount = str(cfg.get("avatarPayloadMount") or "AvatarModel").strip() or "AvatarModel"
+                    npc_entries.append((prim_path, mount))
+                if npc_entries:
+                    carb.log_warn(
+                        f"{_log} restore: using npc_registry fallback ({len(npc_entries)} NPC(s))"
+                    )
+
+            self._cms_icon_visibility.restore_all()
+            self._npc_immersive_visibility.restore_npcs(npc_entries)
+            self._immersive_hidden_npcs = []
+            try:
+                self._marker_service.show()
+            except Exception:
+                pass
+            if self._nearest_icon:
+                self._nearest_icon.set_overlay_suppress(False)
+        except Exception as exc:
+            import carb
+            carb.log_warn(f"{_log} restore failed: {exc}")
 
     def _on_activate_trigger(self, evt) -> None:
         payload = self._payload(evt)
@@ -224,94 +304,6 @@ class _InteractionEventHandler:
         self._projectables_loop.reset()
         self._config_loader.reset()
         print("[interactions] Stage opened - all state cleared, config will reload")
-
-    def _on_dev_media_registry_request(self, evt) -> None:
-        try:
-            from younite.messaging_core_extension.message_utils import (
-                dispatch_to_events2,
-            )
-
-            payload = self._payload(evt)
-            patterns = payload.get("patterns")
-            if not isinstance(patterns, list) or not patterns:
-                patterns = ["video_360_*", "spatial_sound_*"]
-            items: list = []
-            for pat in patterns:
-                pstr = str(pat or "").strip()
-                if not pstr:
-                    continue
-                for prim_path, leaf in self._usd_helpers.find_xforms_by_glob(pstr):
-                    pos = self._usd_helpers.resolve_prim_position(prim_path)
-                    items.append(
-                        {
-                            "pattern": pstr,
-                            "primPath": prim_path,
-                            "primName": leaf,
-                            "worldTranslate": [pos[0], pos[1], pos[2]] if pos else None,
-                        }
-                    )
-            dispatch_to_events2("devMediaRegistryResponse", {"items": items})
-        except Exception as e:
-            try:
-                from younite.messaging_core_extension.message_utils import (
-                    dispatch_to_events2,
-                )
-
-                dispatch_to_events2(
-                    "devMediaRegistryResponse",
-                    {"items": [], "error": str(e)},
-                )
-            except Exception:
-                pass
-
-    def _on_dev_locale_json_write(self, evt) -> None:
-        try:
-            from younite.messaging_core_extension.message_utils import (
-                dispatch_to_events2,
-            )
-
-            payload = self._payload(evt)
-            locale = str(payload.get("locale") or "").strip().lower()
-            patch = payload.get("patch") or {}
-            inter = patch.get("interactions") if isinstance(patch, dict) else None
-            if not locale or not isinstance(inter, dict):
-                dispatch_to_events2(
-                    "devLocaleJsonWriteResult",
-                    {"ok": False, "error": "locale and patch.interactions required"},
-                )
-                return
-
-            from ....dev_locale_io import resolve_interactions_config_path, write_locale_patch
-
-            cfg_path = resolve_interactions_config_path(self._settings)
-            if not cfg_path:
-                dispatch_to_events2(
-                    "devLocaleJsonWriteResult",
-                    {"ok": False, "error": "interactions/engine.json path not resolved"},
-                )
-                return
-
-            ok, msg = write_locale_patch(
-                interactions_path=cfg_path,
-                locale=locale,
-                patch_interactions=inter,
-            )
-            dispatch_to_events2(
-                "devLocaleJsonWriteResult",
-                {"ok": ok, "message": msg},
-            )
-        except Exception as e:
-            try:
-                from younite.messaging_core_extension.message_utils import (
-                    dispatch_to_events2,
-                )
-
-                dispatch_to_events2(
-                    "devLocaleJsonWriteResult",
-                    {"ok": False, "error": str(e)},
-                )
-            except Exception:
-                pass
 
     def _on_dev_avatar_animation_play(self, evt) -> None:
         try:

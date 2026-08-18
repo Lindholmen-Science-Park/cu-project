@@ -101,12 +101,10 @@ class MessagingCoreExtension(omni.ext.IExt):
             "stadiumLodResponse",
             # World state sync (full snapshot on connect + incremental on change)
             "worldStateSync",
-            # Environmental sound beds + LOS audibility (environmental_sounds_extension).
+            # CMS environmental LOS beds (catalog + audibility).
             "environmentalSoundsStatus",
             "environmentalSoundAudibility",
-            # Legacy point emitters (sound_emitter_extension).
-            "soundEmittersStatus",
-            # Player pose for ambient audio + CU bookmarks (position, basis, view angles, ~20 Hz).
+            # Player pose for CU bookmarks / venue map (position, basis, view angles, ~20 Hz).
             "playerPose",
             # Walking vs wheelchair NavMesh diff visibility ack (dev Scene menu)
             "accessibilityDiffStatus",
@@ -125,9 +123,6 @@ class MessagingCoreExtension(omni.ext.IExt):
             "poiSpawnPositionResult",
             "sceneGroundSnapResult",
             "crsToUsdResult",
-            # Dev-only media CMS (web admin panel)
-            "devMediaRegistryResponse",
-            "devLocaleJsonWriteResult",
             # Live GTFS-RT transit overlay (dev kit)
             "transitLiveOverlayStatus",
             # Gate AI external wayfinding debug (dev kit)

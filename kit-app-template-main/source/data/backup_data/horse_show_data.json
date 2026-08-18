@@ -1,0 +1,448 @@
+{
+  "_comment": "CMS event data[] template — Gothenburg Horse Show rich media + environmental beds. Replace <generate-uuid> and media/<upload-id>/ with CMS values.",
+  "rowCount": 18,
+  "rows": [
+    {
+      "id": "<generate-uuid>",
+      "kind": "videobook",
+      "enabled": true,
+      "placement": {
+        "position": [2568.2810000402915, 2460.0306797947032, -824.7920836704492],
+        "rotation": [0, 0, 0],
+        "offset": [0, 0, 0]
+      },
+      "media": {
+        "title": {
+          "en": "Arrival & Security",
+          "sv": "Ankomst & Säkerhet",
+          "fr": "Arrivée & Sécurité",
+          "es": "Llegada y Seguridad"
+        },
+        "mediaUrl": "media/<upload-id>/security_4.mp4",
+        "captionUrl": {
+          "en": "caption/<upload-id>/en/security_4.vtt",
+          "sv": "caption/<upload-id>/sv/security_4.vtt",
+          "fr": "caption/<upload-id>/fr/security_4.vtt",
+          "es": "caption/<upload-id>/es/security_4.vtt"
+        },
+        "chapters": [
+          {
+            "id": "queues",
+            "timestampSeconds": 0.0,
+            "label": {
+              "en": "Queues",
+              "sv": "Köer",
+              "fr": "Files d'attente",
+              "es": "Colas"
+            }
+          },
+          {
+            "id": "what_can_i_bring",
+            "timestampSeconds": 16.21,
+            "label": {
+              "en": "What can I bring?",
+              "sv": "Vad kan jag ta med?",
+              "fr": "Que puis-je apporter ?",
+              "es": "¿Qué puedo llevar?"
+            }
+          },
+          {
+            "id": "tickets",
+            "timestampSeconds": 31.16,
+            "label": {
+              "en": "Tickets",
+              "sv": "Biljetter",
+              "fr": "Billets",
+              "es": "Entradas"
+            }
+          },
+          {
+            "id": "cloakroom",
+            "timestampSeconds": 42.16,
+            "label": {
+              "en": "Cloakroom",
+              "sv": "Garderob",
+              "fr": "Vestiaire",
+              "es": "Guardarropa"
+            }
+          },
+          {
+            "id": "find_your_seat",
+            "timestampSeconds": 55.2,
+            "label": {
+              "en": "Find your seat",
+              "sv": "Hitta din plats",
+              "fr": "Trouver votre place",
+              "es": "Encuentra tu asiento"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "spatialSound",
+      "enabled": true,
+      "placement": {
+        "position": [-5069.21630859375, 2332.102294921875, -5424.994140625],
+        "rotation": [0, 298.93588, 0],
+        "offset": [0, 0, 0]
+      },
+      "media": {
+        "title": {
+          "en": "Standing in line",
+          "sv": "I kön",
+          "fr": "Dans la file d'attente",
+          "es": "En la cola"
+        },
+        "mediaUrl": "media/<upload-id>/01_oustide_scandinavium_standing_in_the_line.wav",
+        "captionUrl": {
+          "en": "",
+          "sv": "",
+          "fr": "",
+          "es": ""
+        }
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "spatialSound",
+      "enabled": true,
+      "placement": {
+        "position": [-1215.3990478515625, 2369.800048828125, -4821.9970703125],
+        "rotation": [0, 189, 0],
+        "offset": [0, 0, 0]
+      },
+      "media": {
+        "title": {
+          "en": "Scandinavium entrance",
+          "sv": "Scandinaviums entré",
+          "fr": "Entrée du Scandinavium",
+          "es": "Entrada del Scandinavium"
+        },
+        "mediaUrl": "media/<upload-id>/02_scandinavium_entrance.wav",
+        "captionUrl": {
+          "en": "",
+          "sv": "",
+          "fr": "",
+          "es": ""
+        }
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "spatialSound",
+      "enabled": true,
+      "placement": {
+        "position": [-3766.523193359375, 2467.801025390625, 118.50434112548828],
+        "rotation": [0, 0, 0],
+        "offset": [0, 0, 0]
+      },
+      "media": {
+        "title": {
+          "en": "Section R — Espresso House",
+          "sv": "Sektion R — Espresso House",
+          "fr": "Section R — Espresso House",
+          "es": "Sección R — Espresso House"
+        },
+        "mediaUrl": "media/<upload-id>/05_section_r_espresso_house_0947.wav",
+        "captionUrl": {
+          "en": "",
+          "sv": "",
+          "fr": "",
+          "es": ""
+        }
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "spatialSound",
+      "enabled": true,
+      "placement": {
+        "position": [-2429.49560546875, 2467.801025390625, 739.9688720703125],
+        "rotation": [0, -83, 0],
+        "offset": [0, 0, 0]
+      },
+      "media": {
+        "title": {
+          "en": "Section R — front row",
+          "sv": "Sektion R — främsta raden",
+          "fr": "Section R — premier rang",
+          "es": "Sección R — primera fila"
+        },
+        "mediaUrl": "media/<upload-id>/07_section_r_row_1_s_1006.wav",
+        "captionUrl": {
+          "en": "",
+          "sv": "",
+          "fr": "",
+          "es": ""
+        }
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "spatialSound",
+      "enabled": true,
+      "placement": {
+        "position": [-4172.1005859375, 3448.89990234375, 960.3067626953125],
+        "rotation": [0, -75, 0],
+        "offset": [0, 0, 0]
+      },
+      "media": {
+        "title": {
+          "en": "Section R — back row",
+          "sv": "Sektion R — bakre raden",
+          "fr": "Section R — dernier rang",
+          "es": "Sección R — última fila"
+        },
+        "mediaUrl": "media/<upload-id>/08_section_r_row_26_1016.wav",
+        "captionUrl": {
+          "en": "",
+          "sv": "",
+          "fr": "",
+          "es": ""
+        }
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "spatialSound",
+      "enabled": true,
+      "placement": {
+        "position": [782.261474609375, 2471.801025390625, 4802.42041015625],
+        "rotation": [0, 3, 0],
+        "offset": [0, 0, 0]
+      },
+      "media": {
+        "title": {
+          "en": "Section L during ride-in",
+          "sv": "Sektion L under inridning",
+          "fr": "Section L pendant l'entrée",
+          "es": "Sección L durante la entrada"
+        },
+        "mediaUrl": "media/<upload-id>/09_section_l_ride_in_1028.wav",
+        "captionUrl": {
+          "en": "",
+          "sv": "",
+          "fr": "",
+          "es": ""
+        }
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "spatialSound",
+      "enabled": true,
+      "placement": {
+        "position": [-3389.1552734375, 2956.7998046875, 3539.3447265625],
+        "rotation": [0, -67, 0],
+        "offset": [0, 0, 0]
+      },
+      "media": {
+        "title": {
+          "en": "Quiet space",
+          "sv": "Tyst zon",
+          "fr": "Espace calme",
+          "es": "Espacio tranquilo"
+        },
+        "mediaUrl": "media/<upload-id>/11_quiet_space_1147.wav",
+        "captionUrl": {
+          "en": "",
+          "sv": "",
+          "fr": "",
+          "es": ""
+        }
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "spatialSound",
+      "enabled": true,
+      "placement": {
+        "position": [-1896.423095703125, 2301.801025390625, 603.6911926269531],
+        "rotation": [0, -82, 0],
+        "offset": [0, 0, 0]
+      },
+      "media": {
+        "title": {
+          "en": "Tractor cleaning",
+          "sv": "Traktorrengöring",
+          "fr": "Nettoyage au tracteur",
+          "es": "Limpieza con tractor"
+        },
+        "mediaUrl": "media/<upload-id>/12_section_r_tractor_cleaning_1157.wav",
+        "captionUrl": {
+          "en": "",
+          "sv": "",
+          "fr": "",
+          "es": ""
+        }
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "video360",
+      "enabled": true,
+      "placement": {
+        "position": [-5121.273767369036, 2330.486572265625, -5895.703556735977],
+        "rotation": [0, 0, 0],
+        "offset": [0, 0, 0]
+      },
+      "media": {
+        "title": {
+          "en": "Horseshow outside",
+          "sv": "Hästshow utomhus",
+          "fr": "Extérieur du spectacle équestre",
+          "es": "Exterior del espectáculo ecuestre"
+        },
+        "mediaUrl": "media/<upload-id>/2_horseshow360_outside.mp4",
+        "captionUrl": {
+          "en": "",
+          "sv": "",
+          "fr": "",
+          "es": ""
+        }
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "video360",
+      "enabled": true,
+      "placement": {
+        "position": [-1546.157407121112, 2371.7998046875, -4281.421250256303],
+        "rotation": [0, 0, 0],
+        "offset": [0, 0, 0]
+      },
+      "media": {
+        "title": {
+          "en": "Horseshow entrance",
+          "sv": "Hästshow entré",
+          "fr": "Entrée du spectacle équestre",
+          "es": "Entrada del espectáculo ecuestre"
+        },
+        "mediaUrl": "media/<upload-id>/1_horseshow360_entre.mp4",
+        "captionUrl": {
+          "en": "",
+          "sv": "",
+          "fr": "",
+          "es": ""
+        }
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "video360",
+      "enabled": true,
+      "placement": {
+        "position": [-2429.56103515625, 2471.7998046875, -242.53727260103906],
+        "rotation": [0, 0, 0],
+        "offset": [0, 0, 0]
+      },
+      "media": {
+        "title": {
+          "en": "Horseshow arena",
+          "sv": "Hästshow arena",
+          "fr": "Arène du spectacle équestre",
+          "es": "Pista del espectáculo ecuestre"
+        },
+        "mediaUrl": "media/<upload-id>/3_horseshow360_show.mp4",
+        "captionUrl": {
+          "en": "",
+          "sv": "",
+          "fr": "",
+          "es": ""
+        }
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "video360",
+      "enabled": true,
+      "placement": {
+        "position": [2885.64599609375, 2451.801025390625, 1375.1763916015625],
+        "rotation": [0, 0, 0],
+        "offset": [0, 0, 0]
+      },
+      "media": {
+        "title": {
+          "en": "Horse jumping",
+          "sv": "Hästhoppning",
+          "fr": "Saut d'obstacles",
+          "es": "Salto ecuestre"
+        },
+        "mediaUrl": "media/<upload-id>/4_horseshow360_horsejumping.mp4",
+        "captionUrl": {
+          "en": "",
+          "sv": "",
+          "fr": "",
+          "es": ""
+        }
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "video360",
+      "enabled": true,
+      "placement": {
+        "position": [-1895.5583397823873, 2300.7705208425946, -357.1116968804116],
+        "rotation": [0, 0, 0],
+        "offset": [0, 0, 0]
+      },
+      "media": {
+        "title": {
+          "en": "Mounted games",
+          "sv": "Hästlekar",
+          "fr": "Jeux équestres montés",
+          "es": "Juegos montados"
+        },
+        "mediaUrl": "media/<upload-id>/5_horseshow360_mounted_games.mp4",
+        "captionUrl": {
+          "en": "",
+          "sv": "",
+          "fr": "",
+          "es": ""
+        }
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "environmentalSound",
+      "group": "foyer",
+      "enabled": true,
+      "volume": 0.4,
+      "media": {
+        "mediaUrl": "media/<upload-id>/260430_003_foaje.wav"
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "environmentalSound",
+      "group": "arena",
+      "enabled": true,
+      "volume": 0.4,
+      "media": {
+        "mediaUrl": "media/<upload-id>/260430_006_arena.wav"
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "environmentalSound",
+      "group": "entre",
+      "enabled": true,
+      "volume": 0.4,
+      "media": {
+        "mediaUrl": "media/<upload-id>/260430_002_entre.wav"
+      }
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "environmentalSound",
+      "group": "outside-scandinavium",
+      "enabled": true,
+      "volume": 0.4,
+      "media": {
+        "mediaUrl": "media/<upload-id>/260430_009_outside_scandinavium.wav"
+      }
+    }
+  ]
+}

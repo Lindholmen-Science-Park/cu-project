@@ -1,0 +1,53 @@
+---
+description: [roadmap] CMS point sound emitters — stereo PannerNode at placement, signed media URL. Not FOA overlay or foyer/arena LOS beds.
+status: roadmap
+alwaysApply: false
+---
+
+# Spatial audio — point emitters (roadmap)
+
+**Not implemented.** Legacy `sound_emitters.json` + `younite.sound_emitter_extension` + `@nucleus-sounds` were removed. Future point sources will come from the **CMS event**, same pattern as `environmentalSound` but **per-placement stereo** (single source, not area LOS).
+
+Parent: `spatial-audio.mdc`. Foyer/arena LOS beds: `environmental-sounds.mdc`. NavMesh sound costs: `sound-areas.mdc`.
+
+## Invariants (planned)
+- **CMS-only playback** — signed `https` media URLs from the selected event; no repo JSON catalog, no Nucleus basename resolve on web.
+- **Placement in CMS** — each row has `placement` (like `spatialSound` / toilets); Kit merges into session `/World/CmsPlacements/<id>` or a dedicated registry (TBD).
+- **Stereo point source** — web `PannerNode` voice pool panned from `playerPose`; not ambisonic FOA overlay, not non-spatial LOS beds.
+- **No event / no rows** → silent for that feature (same policy as environmental beds).
+
+## Planned CMS shape (TBD)
+
+Kind name not fixed yet (`pointSound`, `ambientEmitter`, …). Expected fields:
+
+| Field | Notes |
+|-------|--------|
+| `kind` | New CMS kind (TBD) |
+| `placement` | WGS84 or scene CRS → runtime world position |
+| `media.mediaUrl` | Signed loop or one-shot stereo wav/mp3 |
+| `volume` | 0–1 gain |
+| `enabled` | Optional skip when false |
+
+Distinct from:
+
+| System | Spatial | Audio |
+|--------|---------|-------|
+| **Spatial overlay** | Full-screen FOA | AmbiX 4-ch, camera-locked |
+| **Environmental beds** | USD anchor groups | Stereo loops, Kit LOS raycast |
+| **Point emitters (this)** | World-fixed point | Stereo `PannerNode`, distance attenuation |
+
+## Key files (when built)
+- CMS adapter branch in `younite.cms_extension/cms_api/adapter.py`
+- Web voice pool (new module — former `ambientSoundEngine.ts` was removed)
+- `playerPose` — already dispatched ~20 Hz from `player_location_service.py`
+
+## Do not
+- Reintroduce `sound_emitters.json` or `@nucleus-sounds` for runtime playback.
+- Confuse with ambisonic overlay (`spatial-audio.mdc`) or LOS beds (`environmental-sounds.mdc`).
+- Implement from this doc alone — roadmap only; see `cms-rollout-roadmap.mdc`.
+
+## Appendix — skip unless debugging this subsystem
+
+### Removed legacy stack (Aug 2026)
+
+Previously: Kit loaded `source/data/sound_emitters.json`, matched Xform leaf names, published `soundEmittersStatus`; web had no consumer after `ambientSoundEngine.ts` removal. All of that is gone — do not restore by filename.

@@ -1,5 +1,5 @@
 ---
-description: Incident creator extension — placing NavMesh-blocking obstacles from web UI, shape selection, size presets, area slots
+description: Incident creator — NavMesh-blocking obstacles from web UI, shapes, size presets, area slots.
 status: stable
 ---
 
@@ -11,6 +11,19 @@ Place incident obstacles from the web UI that block NavMesh pathfinding after re
 **Depends on**: `younite.picking_extension` (raycasts click → 3D position), `younite.messaging_core_extension`
 **Placement service**: `younite.incident_extension/.../incident_placement_service.py`
 **Frontend**: floating "Add incident" button + shape/size selectors in `PlacementButtons.tsx`
+
+## Invariants
+- Shape + `NavMeshAreaAPI` mesh on the **navigation sublayer** (`navigation_layer.usda`), area name `incident_blocked`.
+- Rebake via the **Bake Orchestrator** — do not call `rebake_navmesh()` (`bake-orchestrator.mdc`).
+- Placement uses picking (`younite.pick.*`); order 1210 after picking 1200.
+
+## Key files
+- `younite.incident_extension/` (`incident_placement_service.py`), `PlacementButtons.tsx`
+
+## Do not
+- Write incident areas on the session layer, or rebake NavMesh directly from incident code.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture
 

@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-SOUNDS_CONFIG_RELATIVE = ("source", "data", "environmental_sounds.json")
+SOUNDS_TUNING_RELATIVE = ("source", "data", "environmental_sounds.json")
 ANCHOR_PREFIX = "environmental_sound_node_"
 
 
@@ -38,17 +38,17 @@ DEFAULT_LATERAL_SKIP_DIST_CM = 2000.0
 DEFAULT_CHECK_INTERVAL_SEC = 2.0
 
 
-def get_sounds_config_path() -> str:
+def get_tuning_config_path() -> str:
     try:
         here = Path(__file__).resolve()
         probe = here
         for _ in range(12):
             if probe.name.lower() == "kit-app-template-main":
-                candidate = probe.joinpath(*SOUNDS_CONFIG_RELATIVE)
+                candidate = probe.joinpath(*SOUNDS_TUNING_RELATIVE)
                 if candidate.exists():
                     return str(candidate)
             if probe.name.lower() == "source":
-                candidate = probe.joinpath(*SOUNDS_CONFIG_RELATIVE[1:])
+                candidate = probe.joinpath(*SOUNDS_TUNING_RELATIVE[1:])
                 if candidate.exists():
                     return str(candidate)
             if probe.parent == probe:
@@ -144,8 +144,9 @@ def _world_position(stage, prim_path: str) -> Optional[Tuple[float, float, float
     return float(pos[0]), float(pos[1]), float(pos[2])
 
 
-def _load_sounds_config(stage) -> Optional[Dict[str, Any]]:
-    path = get_sounds_config_path()
+def _load_tuning_config(stage) -> Optional[Dict[str, Any]]:
+    """Load LOS tuning + listener height from ``environmental_sounds.json`` (no loop files)."""
+    path = get_tuning_config_path()
     if not path:
         print("[environmental_sounds] environmental_sounds.json not found — disabled")
         return None
@@ -156,11 +157,18 @@ def _load_sounds_config(stage) -> Optional[Dict[str, Any]]:
     if not _matches_scene(raw.get("scene"), candidates):
         print(f"[environmental_sounds] sound config scene filter mismatch (candidates={candidates!r})")
         return None
-    sounds = raw.get("sounds")
-    if not isinstance(sounds, dict) or not sounds:
-        print("[environmental_sounds] environmental_sounds.json has no sounds — disabled")
-        return None
     return raw
+
+
+def _cms_sound_groups() -> Dict[str, Any]:
+    try:
+        from younite.cms_extension.cms_environmental_sounds_registry import (
+            get_cms_environmental_sound_groups,
+        )
+
+        return get_cms_environmental_sound_groups()
+    except Exception:
+        return {}
 
 
 def _float_setting(raw: Dict[str, Any], key: str, default: float) -> float:
@@ -171,12 +179,16 @@ def _float_setting(raw: Dict[str, Any], key: str, default: float) -> float:
 
 
 def build_zone_catalog(stage) -> Optional[Dict[str, Any]]:
-    """Build enabled v3 catalog from stage anchors + environmental_sounds.json."""
-    raw = _load_sounds_config(stage)
+    """Build enabled v3 catalog from stage anchors + CMS event environmentalSound rows."""
+    raw = _load_tuning_config(stage)
     if not raw:
         return None
 
-    sounds: Dict[str, Any] = raw.get("sounds") or {}
+    sounds: Dict[str, Any] = _cms_sound_groups()
+    if not sounds:
+        print("[environmental_sounds] no CMS environmentalSound groups — disabled")
+        return None
+
     known_group_ids = list(sounds.keys())
     anchors = _discover_anchors(stage, known_group_ids) if stage else []
     if not anchors:

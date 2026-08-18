@@ -1,5 +1,5 @@
 ---
-description: Accessible keyboard pointer on the stream — virtual cursor, arrow-key move, Enter/Space pick, Ctrl/L look mode; WCAG alternative to tap + swipe. Dev-only today; CU rollout via cu-ui-prefs TBD. Read when working on keyboard stream interaction, 2.1.1/2.5.1, or dispatchStreamPickAtNdc.
+description: Dev keyboard stream pointer — virtual cursor, arrow-key pick, WCAG 2.1.1/2.5.1 vs tap+swipe.
 globs:
   - "**/AccessibleStreamPointerOverlay*"
   - "**/streamPickAtNdc*"
@@ -27,6 +27,19 @@ Reuses the **existing Kit messages** (`younite.pick.request`, `touchLookDelta`, 
 **WCAG criteria addressed:** 2.1.1 Keyboard, 2.5.1 Pointer gestures, 2.5.7 Dragging movements (look-drag replaced by stepped deltas).
 
 See also `wcag-accessibility.mdc` §2.1.1 and `touch-look.mdc` for drag-look pipeline details.
+
+## Invariants
+- Dev-only keyboard virtual cursor. Reuses `younite.pick.request` + `touchLookDelta` — no new Kit extension.
+- Toggle forces `movementMode: pointClick` and detaches pointer gestures. CU settings hook is planned (`cu-ui-prefs.mdc`).
+- Overlay `role="application"`; object-fit cover clamp for the cursor.
+
+## Key files
+- `AccessibleStreamPointerOverlay.tsx`, `streamPickAtNdc.ts`
+
+## Do not
+- Ship this in CU without a design + WCAG pass, or add a parallel pick event.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Pipeline
 
@@ -91,7 +104,7 @@ On-screen hint bar (bottom-left) + `aria-live="polite"` status for mode changes.
 - Switching control mode to **WASD** or **joystick** auto-disables keyboard pointer.
 - Immersive overlays (`spatialSound`, `video360`, videobook, video player) suppress overlay render; pointer gestures on video follow `immersiveMediaOverlayOpen` as before.
 
-## Key files
+## File map
 
 | File | Role |
 |------|------|

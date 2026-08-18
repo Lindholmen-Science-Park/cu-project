@@ -1,0 +1,102 @@
+{
+  "_comment": "CMS event data[] template — stadium quiet areas (3 legacy rows). Replace <generate-uuid> per row before publishing. kind: quietArea rows load from the selected CMS event only. Omit icons[] for nav-only (Find quiet areas list + route, no proximity coin).",
+  "rowCount": 3,
+  "rows": [
+    {
+      "id": "<generate-uuid>",
+      "kind": "quietArea",
+      "enabled": true,
+      "placement": {
+        "position": [
+          4958.4208984375,
+          2392.801025390625,
+          2017.44091796875
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [],
+      "name": {
+        "en": "Restaurant Slottet",
+        "sv": "Restaurang Slottet",
+        "fr": "Restaurant Slottet",
+        "es": "Restaurant Slottet"
+      },
+      "isAccessible": true,
+      "cleaningSchedule": "once_daily",
+      "fee": 0
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "quietArea",
+      "enabled": true,
+      "placement": {
+        "position": [
+          -4060.567138671875,
+          2391.801025390625,
+          2377.60205078125
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [],
+      "name": {
+        "en": "Resting room",
+        "sv": "Vilorum",
+        "fr": "Salle de repos",
+        "es": "Sala de descanso"
+      },
+      "isAccessible": true,
+      "cleaningSchedule": "once_daily",
+      "fee": 0
+    },
+    {
+      "id": "<generate-uuid>",
+      "kind": "quietArea",
+      "enabled": true,
+      "placement": {
+        "position": [
+          -1236.5283203125,
+          1942.7998046875,
+          -4410.193359375
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "icons": [],
+      "name": {
+        "en": "Quiet area 01",
+        "sv": "Tyst område 01",
+        "fr": "Zone calme 01",
+        "es": "Zona tranquila 01"
+      },
+      "isAccessible": true,
+      "cleaningSchedule": "once_daily",
+      "fee": 0
+    }
+  ]
+}

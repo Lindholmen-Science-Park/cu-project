@@ -81,7 +81,7 @@ def euler_xyz_deg_from_quat(qw, qx, qy, qz) -> list:
 
 
 def read_cms_placement_from_prim(prim) -> dict:
-    """Build horseshow ``placement`` fields from local xform ops (not world matrix)."""
+    """Build CMS ``placement`` fields from local xform ops (not world matrix)."""
     from pxr import UsdGeom
 
     position = None

@@ -1,5 +1,5 @@
 ---
-description: USD sublayers — scene composition, file conventions, adding new sublayers, existing sublayers reference
+description: USD sublayers — scene composition, file conventions, adding new sublayers, existing sublayers reference.
 status: stable
 ---
 
@@ -9,6 +9,19 @@ Sublayers are USD's composition mechanism for splitting scene data across multip
 
 **Directory**: `source/data/scenes/sublayers/`
 **Main scene**: `source/data/scenes/main_scene.usda` — the `subLayers` list (in the file header metadata) references all sublayers.
+
+## Invariants
+- Each sublayer uses `over "World"` (or `def` only for new roots). **Relative paths only** in committed USD.
+- Sublayer **order in `main_scene` = opinion strength** (later wins). Do not flatten/export with machine-absolute paths.
+- New scene data → new sublayer file + `subLayers` entry; do not dump large authored sets into `main_scene.usda`.
+
+## Key files
+- `source/data/scenes/main_scene.usda`, `source/data/scenes/sublayers/`
+
+## Do not
+- Author `@D:/...` paths, skip `over "World"`, or edit Nucleus source layers in place for runtime overrides.
+
+## Appendix — skip unless debugging this subsystem
 
 ## File structure
 
@@ -58,7 +71,6 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `cesium_layer.usda` | City terrain clip polygon (`CesiumCartographicPolygons/cartographic_polygon` + `City_Terrain_Clip` on `Cesium_World_Terrain`), tile-load limits. Ion token left empty — runtime injects from `.env`. Edit this layer in Composer (not `user_edits_layer`). |
 | `deactivation_layer.usda` | Deactivated/hidden prims |
 | `dynamic_sky_layer.usda` | DomeLight (shadow disabled, intensity 1.5), DistantLight, CumulusLight sky, axis hierarchy for sun positioning |
-| `exit_points_layer.usda` | Exit point Xforms for route-to-exit |
 | `heatmap_layer.usda` | Heatmap visualization prims |
 | `iot_air_quality_layer.usda` | `/World/IoT_AirQuality/Stations` scope for runtime WAQI station markers (Kit `younite.open_data_live_extension`) |
 | `iot_bike_share_layer.usda` | `/World/IoT_BikeShare/Stations` scope for runtime GBFS bike-dock markers (same extension) |
@@ -69,16 +81,16 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `navigation_layer.usda` | NavMesh area prims (camera, sound, incident areas) |
 | `osm_layer.usda` | OSM road network visualization |
 | `player_spawnpoints_layer.usda` | Player spawn point Xforms (`PlayerSpawnPoint_01`, `_02`, `_Arena`, `_Foyer`, …). CU nav-tour start `tutorial_spawnpoint` is **not** here — runtime child of guide avatar via `session_spawn_authoring.py` (see `onboarding-nav-tour.mdc`). |
-| `quiet_zone_layer.usda` | Quiet zone location Xforms (`quiet_zone_01`–`quiet_zone_03`) |
-| `restroom_layer.usda` | Restroom location Xforms |
 | `sensor_layer.usda` | Sensor placement prims |
 | `sound_location_layer.usda` | Sound NavMesh area location Xforms (`sound_location_01`–`sound_location_04`); inputs to the sound-area NavMesh modifier |
-| `environmental_sounds_layer.usda` | LOS environmental sound anchors (`environmental_sound_node_<group>_<suffix>`) for foyer/arena beds — hand-placed in Composer. See `environmental-sounds.mdc`. |
-| `spatial_sound_locations_layer.usda` | Spatial Sound Overlay trigger locations (`spatial_sound_NN` bare Xforms). The `icon_spatial_sound` iconGroup template in `interactions/engine.json` auto-discovers them and runtime-attaches the headphones payload + Collider via session-layer override; wav file binds by matching `NN` prefix in `nucleus/sounds/`. See `topics/interactions.mdc` § iconGroup template. |
+| `environmental_sounds_layer.usda` | LOS environmental sound **anchors** (`environmental_sound_node_<group>_<suffix>`) — hand-placed in Composer; loop files from CMS `environmentalSound` rows. See `environmental-sounds.mdc`. |
+| `event_gothenburg_horseshow.usda` | Gothenburg Horse Show **Xform shell** at `/World/HorseShowEvent` (placement + `NavMeshExcludeAPI`). Nucleus payload mounted at runtime when pulled — `event_scene_layers.json` + `cms-content-pipeline.mdc`. |
+Rich media (spatial sound, 360°, videobook) no longer uses USD anchor sublayers — CMS events place session-layer Xforms under `/World/CmsPlacements/` at runtime. See `cms-content-pipeline.mdc`. Large 3D event sets (horse show) use `event_*` sublayer shells + Nucleus payloads instead.
 
 ## Caveats
 
 - Sublayer order in the `subLayers` list determines opinion strength (first = strongest). For non-overlapping prims this doesn't matter; for overrides, put the stronger opinion first.
 ## Related
 
-- See also: `topic-index.mdc`
+- Scene composition: `sublayers.mdc`
+- Nucleus city assets: `nucleus-integration.mdc`

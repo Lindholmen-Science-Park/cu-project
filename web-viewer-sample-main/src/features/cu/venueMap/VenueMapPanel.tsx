@@ -4,8 +4,10 @@ import venueMapImgUrl from './assets/venue_map.svg';
 import {
     VenueMapFindOnMapIcon,
     venueMapPinAccessibleUrl,
+    venueMapPinEmergencyExitUrl,
     venueMapPinQuietUrl,
     venueMapPinUnisexUrl,
+    venueMapPinWomenUrl,
     venueMapSensoryDataUrl,
 } from './VenueMapIcons';
 import { SettingsMenuListIcon } from '../controls/settings-icons/SettingsIcons';
@@ -17,7 +19,7 @@ import { mapHeadingToCssRotation, poseToMapHeadingDeg } from './playerMapHeading
 import { placeVenueMapMarkers, placeVenueMapPlayer } from './worldToVenueMap';
 import { useVenueMapMarkers } from './useVenueMapMarkers';
 import { useVenueMapPlayerLocation } from './useVenueMapPlayerLocation';
-import { EMPTY_VENUE_MAP_FIND_FILTER, filterVenueMapMarkers } from './venueMapFilter';
+import { DEFAULT_VENUE_MAP_FIND_FILTER, filterVenueMapMarkers } from './venueMapFilter';
 import VenueMapFindOnMapPanel from './VenueMapFindOnMapPanel';
 import VenueMapPoiSheet from './VenueMapPoiSheet';
 import {
@@ -54,7 +56,9 @@ const FloorCaretDown: React.FC = () => (
 const PIN_ICON_URL: Record<VenueMapPinType, string> = {
     accessible: venueMapPinAccessibleUrl,
     unisex: venueMapPinUnisexUrl,
+    women: venueMapPinWomenUrl,
     quiet: venueMapPinQuietUrl,
+    emergencyExit: venueMapPinEmergencyExitUrl,
 };
 
 const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) => {
@@ -64,7 +68,7 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
     const playerPose = useVenueMapPlayerLocation(true);
     const [selectedPrimPath, setSelectedPrimPath] = useState<string | null>(null);
     const [findOnMapOpen, setFindOnMapOpen] = useState(false);
-    const [findFilter, setFindFilter] = useState<VenueMapFindFilterState>(EMPTY_VENUE_MAP_FIND_FILTER);
+    const [findFilter, setFindFilter] = useState<VenueMapFindFilterState>(DEFAULT_VENUE_MAP_FIND_FILTER);
     const [sensoryActive, setSensoryActive] = useState(false);
     const { sensoryState } = useVenueMapSensoryOverlay(sensoryActive);
 
@@ -166,9 +170,22 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                 ? t('venueMap.pinAccessibleAria', { name: title })
                 : t('venueMap.pinAccessibleGeneric');
         }
-        return title
-            ? t('venueMap.pinUnisexAria', { name: title })
-            : t('venueMap.pinUnisexGeneric');
+        if (marker.pinType === 'women') {
+            return title
+                ? t('venueMap.pinWomenAria', { name: title })
+                : t('venueMap.pinWomenGeneric');
+        }
+        if (marker.pinType === 'unisex') {
+            return title
+                ? t('venueMap.pinUnisexAria', { name: title })
+                : t('venueMap.pinUnisexGeneric');
+        }
+        if (marker.pinType === 'emergencyExit') {
+            return title
+                ? t('venueMap.pinEmergencyExitAria', { name: title })
+                : t('venueMap.pinEmergencyExitGeneric');
+        }
+        return t('venueMap.pinUnisexGeneric');
     };
 
     const handlePinClick = useCallback((marker: VenueMapMarker, e: React.MouseEvent) => {

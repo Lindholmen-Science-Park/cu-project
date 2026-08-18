@@ -2,7 +2,43 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
+
+
+def now_playing_log_signature(
+    audibility: Optional[Dict[str, Dict[str, Any]]],
+    *,
+    player_pos: Optional[tuple] = None,
+) -> Tuple[tuple, Optional[tuple]]:
+    """Stable key for deduping console ``now playing`` lines."""
+    if not audibility:
+        active_sig: tuple = ()
+    else:
+        active = []
+        for gid, entry in sorted(audibility.items()):
+            if not isinstance(entry, dict):
+                continue
+            gain = float(entry.get("gain", 0.0))
+            if gain <= 0.001:
+                continue
+            anchor = str(entry.get("anchorId", "")).strip()
+            dist_cm = entry.get("distanceCm")
+            dist_round = (
+                round(float(dist_cm) / 100.0, 1)
+                if isinstance(dist_cm, (int, float)) and float(dist_cm) > 0
+                else None
+            )
+            active.append((gid, round(gain, 3), anchor, dist_round))
+        active_sig = tuple(active)
+
+    pos_sig = None
+    if player_pos and len(player_pos) >= 3:
+        pos_sig = (
+            round(float(player_pos[0])),
+            round(float(player_pos[1])),
+            round(float(player_pos[2])),
+        )
+    return active_sig, pos_sig
 
 
 def log_now_playing(

@@ -1,11 +1,24 @@
 ---
-description: Nucleus integration — pull-to-local sync, local wrappers, defaultPrim fix, folder structure, adding new Nucleus sources
+description: Nucleus integration — pull-to-local, wrappers, defaultPrim fix, adding sources, Cursor ignore.
 status: stable
 ---
 
 # Nucleus Integration (Pull-to-Local)
 
 Heavy 3D assets (city tiles, Skandinavium model) live on an NVIDIA Nucleus server. Code, scene wrappers, and overrides live in Git. A **pull-to-local** strategy syncs Nucleus content to local disk on demand, keeping the project functional even if Nucleus is unreachable.
+
+## Invariants
+- Heavy assets pull to **gitignored** `data/nucleus/`. Git holds wrappers + `nucleus_sync.json`. Credentials in `.env` only.
+- Relativize after pull (`defaultPrim`, MDL paths). Cursor ignore Nucleus trees except as documented.
+- Do not commit pulled tiles / Skandinavium binaries.
+
+## Key files
+- `pullnucleus.bat`, `pullnucleus.py`, `nucleus_sync.json`, `.env.example`
+
+## Do not
+- Author `@omniverse://…` in committed USD, or put Nucleus passwords in topic files / scripts.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture
 
@@ -23,6 +36,7 @@ Pulled content (gitignored)
   └─ nucleus/city_tiles/Tiles/       ← *_CU_8km2_with_hole_v3* tile folders + Scene.usd
   └─ nucleus/city_tiles/References/  ← materials, assets (shared by all tiles)
   └─ nucleus/skandinavium/           ← Skandinavium.usda + Assets/
+  └─ nucleus/horseshow_event/        ← Gothenburg Horse Show event asset (CMS event layer)
 ```
 
 ## Key Files
@@ -63,6 +77,12 @@ Pulled content (gitignored)
 - Sets `defaultPrim = "Root"`, references `../../nucleus/skandinavium/Skandinavium.usda`
 - Applies project overrides and LOD variant set locally
 
+**Horse Show event** (`scenes/sublayers/event_gothenburg_horseshow.usda`):
+- Empty `/World/HorseShowEvent` Xform shell in Git (xform + `NavMeshExcludeAPI`); **no payload in the sublayer** so stage open succeeds when Nucleus content is not pulled yet
+- Runtime mount via `event_scene_layers.json` (`payloadAsset` / `payloadPrimPath`) in `younite.cms_extension.event_scene_layers.ensure_event_scene_payloads` — logs once and skips when the file is missing
+- Visibility toggled by CMS event selection (`event_scene_layers.json`)
+- Pulled via `pullnucleus.bat` from `/Projects/CU/HorseShowEvent/`
+
 ## Folder Structure
 
 ```
@@ -80,6 +100,9 @@ source/data/nucleus/                    ← .gitkeep tracked; contents gitignore
 └── skandinavium/
     ├── Skandinavium.usda               ← pulled from Nucleus
     └── Assets/                         ← pulled from Nucleus
+└── horseshow_event/                    ← pulled from Nucleus (gitignored)
+    ├── HorseShowEvent_Main01.usd
+    └── Assets/
 ```
 
 ## Sync Config (`nucleus_sync.json`)
@@ -155,5 +178,5 @@ Pulled Nucleus trees (`source/data/nucleus/skandinavium/`, `.../city_tiles/Tiles
 **Quick Open (Ctrl+P) still missing `nucleus/**/*.usda`:** those trees are **`.gitignored`**. VS Code / Cursor **omit gitignored paths from Quick Open** by default (independent of `.cursorignore`). This repo sets **`.vscode/settings.json`** → `"search.useIgnoreFiles": false` plus an explicit **`search.exclude`** list so `node_modules`, `dist`, `extscache`, `.env`, etc. stay excluded while **pulled Nucleus files remain pickable**. Reload the window after changing settings.
 ## Related
 
-- Hub: `geo-coordinates-hub.mdc`
-- See also: `topic-index.mdc`
+- City tile wrappers / defaultPrim: `city-tile-georeferencing.mdc`, `sublayers.mdc`
+- Event scene layers (Horse Show): `cms-content-pipeline.mdc` § Event scene layers

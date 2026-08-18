@@ -50,6 +50,7 @@ const VenueMapPoiSheet: React.FC<VenueMapPoiSheetProps> = ({ marker, onClose, on
         const localized = resolvePoiLocalizedTitle(marker.poiType, marker.metadata, t);
         if (localized) return localized;
         if (marker.poiType === 'quiet_zone') return t('search.findQuietArea');
+        if (marker.poiType === 'exit') return t('search.poiNameEmergencyExit');
         return t('search.findToilet');
     }, [marker.poiType, marker.metadata, t]);
 
@@ -62,7 +63,7 @@ const VenueMapPoiSheet: React.FC<VenueMapPoiSheetProps> = ({ marker, onClose, on
             primPath: marker.primPath,
             xformId,
             metadata: md,
-            displayName: typeof md?.display_name === 'string' ? md.display_name : undefined,
+            displayName: title,
         };
     }, [marker, title]);
 

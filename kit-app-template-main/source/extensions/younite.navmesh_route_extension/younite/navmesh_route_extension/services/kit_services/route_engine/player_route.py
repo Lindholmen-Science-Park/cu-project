@@ -8,11 +8,40 @@ from typing import Dict, List, Optional, Tuple
 
 import omni.kit.app as kit_app
 
-from ....scripts.navmesh_shortest_path import draw_path_curve, smooth_path_xz
+from ....scripts.navmesh_shortest_path import draw_path_curve, path_length_cm, smooth_path_xz
 from ..route_composer import get_route_composer
 from ..route_measure import RouteMeasure
-from .constants import PLAYER_PATH_CALC_TIMEOUT_SEC
+from .constants import (
+    PLAYER_CLICK_IGNORE_PREFIX,
+    PLAYER_CLICK_MAX_PATH_CM,
+    PLAYER_CLICK_MAX_PATH_TO_CLICK_RATIO,
+    PLAYER_CLICK_RATIO_MIN_DIST_CM,
+    PLAYER_PATH_CALC_TIMEOUT_SEC,
+)
 from .types import Vec3
+
+
+def _player_click_reject_reason(
+    start_pos: Vec3,
+    end_pos: Vec3,
+    points: List[Vec3],
+) -> Optional[str]:
+    """Return a short reason if this casual click should not start a walk."""
+    path_cm = float(path_length_cm(points) or 0.0)
+    dx = float(end_pos[0]) - float(start_pos[0])
+    dy = float(end_pos[1]) - float(start_pos[1])
+    dz = float(end_pos[2]) - float(start_pos[2])
+    click_cm = (dx * dx + dy * dy + dz * dz) ** 0.5
+    if path_cm > PLAYER_CLICK_MAX_PATH_CM:
+        return f"{PLAYER_CLICK_IGNORE_PREFIX}:path_too_long ({path_cm:.0f}cm)"
+    denom = max(click_cm, PLAYER_CLICK_RATIO_MIN_DIST_CM)
+    ratio = path_cm / denom
+    if ratio > PLAYER_CLICK_MAX_PATH_TO_CLICK_RATIO:
+        return (
+            f"{PLAYER_CLICK_IGNORE_PREFIX}:path_vs_click "
+            f"(path={path_cm:.0f}cm click={click_cm:.0f}cm ratio={ratio:.1f})"
+        )
+    return None
 
 
 class RouteInstancePlayerMixin:
@@ -46,6 +75,12 @@ class RouteInstancePlayerMixin:
             if composed is None or len(composed.polyline) < 2:
                 return False, [], "no walkable route", None
             points = [(float(p[0]), float(p[1]), float(p[2])) for p in composed.polyline]
+            # Indoor FP hops only — OSM overlay / bird-eye may legitimately
+            # walk much farther than a local look-click.
+            if not allow_osm_bridge and not composed.has_osm:
+                reject = _player_click_reject_reason(start_pos, end_pos, points)
+                if reject:
+                    return False, [], reject, None
             if not composed.has_osm:
                 points = smooth_path_xz(points)
             self._last_segment_speeds = (
@@ -70,7 +105,16 @@ class RouteInstancePlayerMixin:
         if not ok:
             self._dirty = False
             self._dispatch_waypoints(self._cfg.route_id, False, [], err or "Path calculation failed", measure)
-            print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Initial calc failed: {err}{self._mode_log_tag()}")
+            if err and str(err).startswith(PLAYER_CLICK_IGNORE_PREFIX):
+                print(
+                    f"[NAVMESH_ROUTE:{self._cfg.route_id}] Ignored implausible point-click: "
+                    f"{err}{self._mode_log_tag()}"
+                )
+            else:
+                print(
+                    f"[NAVMESH_ROUTE:{self._cfg.route_id}] Initial calc failed: "
+                    f"{err}{self._mode_log_tag()}"
+                )
             return
         if self._cfg.draw_path and points:
             from pxr import Gf

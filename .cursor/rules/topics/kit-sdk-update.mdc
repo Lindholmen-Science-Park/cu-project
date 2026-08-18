@@ -1,5 +1,5 @@
 ---
-description: Kit SDK update procedure — version pins, repo tool deps, generated block lifecycle, clean build, upstream diff checklist. Read when upgrading the Kit SDK version.
+description: Kit SDK update — version pins, repo deps, generated block lifecycle, clean build, upstream diff.
 alwaysApply: false
 status: stable
 ---
@@ -8,7 +8,18 @@ status: stable
 
 How to update the Kit SDK to a new version (e.g. 110.0 → 110.1).
 
----
+## Invariants
+- Version pins live in packman XML + `tools/VERSION.md`. Match **NVIDIA-Omniverse/kit-app-template** `main`.
+- Generated blocks in `.kit` files have a lifecycle — do not casually rewrite them.
+- After bump: clean build; other developers follow the after-pull workflow below.
+
+## Key files
+- `tools/deps/kit-sdk.packman.xml`, `tools/VERSION.md`, `tools/deps/repo-deps.packman.xml`, `repo.toml`
+
+## Do not
+- Hand-edit generated Kit blocks without following this procedure, or mix kernel vs repo-deps versions.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Upstream Reference
 
@@ -129,4 +140,5 @@ Kit 110.1 requires:
 | 110.0.0 | 2026-03-05 | Initial Kit 110 adoption, Events 2.0 requirement |
 ## Related
 
-- See also: `topic-index.mdc`
+- Streaming profiles / clean build: `streaming-profiles.mdc`
+- Events 2.0 requirement: `events-api.mdc`

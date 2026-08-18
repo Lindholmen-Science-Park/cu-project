@@ -1,5 +1,5 @@
 ---
-description: Turn-by-turn navigation guide from NavMesh polylines — RDP, turn detection, Kit events, CU seat pill
+description: Turn-by-turn navigation from NavMesh polylines — RDP, turn detection, Kit events, CU seat pill.
 status: stable
 ---
 
@@ -12,6 +12,19 @@ Interprets the **same** walked-route polyline that `NavMeshRouteService` already
 **Wiring**: `navmesh_route_service/waypoint_dispatch.py` (`dispatch_navmesh_route_waypoints`), `route_engine/arrival.py` (`_emit_lightweight_measure`), `RouteInstance` navigation runtime (`route_engine/`)
 
 Uses **younite.messaging_core_extension** for outbound events (`navmeshRouteGuide`, extra fields on `navmeshRouteMeasure`).
+
+## Invariants
+- **UI only** on the **same** NavMesh polyline — does not change pathfinding, auto-mover, or corridor waypoints.
+- Only `NAV_GUIDE_ROUTE_IDS` (`seat_nav`, etc.). Lives in `navigation_guide.py` inside `navmesh_route_extension`.
+- CU seat pill consumes `navmeshRouteGuide`; do not invent a second guide event.
+
+## Key files
+- `navigation_guide.py`, `navmesh_route_service/constants.py` (`NAV_GUIDE_ROUTE_IDS`)
+
+## Do not
+- Alter the pathfinder from this module, or emit a guide for `player` / `default` click-to-move.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Which routes get a guide
 

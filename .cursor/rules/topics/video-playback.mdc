@@ -1,5 +1,5 @@
 ---
-description: Video playback — pre-rendered video overlay, Kit video catalog, videoTrigger interaction bubble, mobile-first player. Read when working on video, media playback, or video trigger features.
+description: Video playback — pre-rendered overlay, Kit catalog, videoTrigger bubble, mobile-first player.
 status: stable
 ---
 
@@ -10,6 +10,21 @@ Fullscreen HTML5 video overlay on top of the streaming app. The stream continues
 **Extension**: `younite.video_extension`
 **Frontend**: `VideoPlayerOverlay.tsx` + `.css`, state in `useControlHandlers`, events in `useCustomEventHandler`
 **Depends on**: `younite.messaging_core_extension`, `younite.interactions_extension` (for trigger-box integration)
+
+## Invariants
+- Kit catalog is source of truth (`videoListSync`). Frontend plays client-side; stream stays running underneath.
+- `videoTrigger` catalog `source` may still resolve a Nucleus basename under `@nucleus-videos`. CMS videobook / 360 / spatial playback needs signed http(s) via `resolveCmsMediaUrl()` — no basename fallback.
+- Disable movement input while the overlay is open.
+
+## Key files
+- `younite.video_extension/`, `VideoPlayerOverlay.tsx`
+- `useControlHandlers` / `useCustomEventHandler` (`videoList*`, `videoOpen`, `videoPlaybackEvent`)
+
+## Do not
+- Duplicate catalog on the web, or `npm` a second player stack.
+- Point videobook `videoUrl` at machine-local paths — Nucleus basename or https.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Architecture
 
@@ -27,12 +42,7 @@ Kit (video catalog)  ──videoListSync──▶  Frontend (video list state)
 
 ## Video source resolution
 
-`VideoPlayerOverlay`, `VideoBookPlayer`, and `Video360Overlay` resolve `source` strings in this order:
-
-1. **Full URL** (`http://` / `https://`) — used as-is (CDN / CMS)
-2. **Filename** — resolved from `source/data/nucleus/videos/` via build-time `import.meta.glob` (Vite alias `@nucleus-videos` in `vite.config.ts`; `server.fs.allow` includes the Kit data path)
-
-Videobook chapter `videoUrl` values and `videoTrigger` `actionPayload.source` use the same basename lookup against pulled Nucleus clips (`NN_<name>.mp4`, etc.).
+CMS rich media and `videoTrigger` payloads must use **full http(s) URLs** (`VideoConfig.source`, videobook `videoUrl`, 360° `videoUrl`, spatial `soundUrl`). The web player overlays pass URLs through `resolveCmsMediaUrl()` — no basename lookup under `nucleus/videos/`.
 
 ## Messaging contracts
 
@@ -59,7 +69,7 @@ interface VideoConfig {
     id: string;
     title: string;
     description?: string;
-    source: string;            // filename or full URL
+    source: string;            // full http(s) URL
     durationSeconds?: number;
     onCompleteAction?: {       // post-video action (teleport, chain video, etc.)
         type: string;
@@ -178,13 +188,13 @@ Hamburger menu → **Media** → **Play Video**. The Media category is a top-lev
 
 ## Adding a new video trigger
 
-1. Place the video in `source/data/nucleus/videos/` (sync via `pullnucleus.bat`) or use a full `https://` URL in `actionPayload.source`
-2. Optionally add an entry to `_DEFAULT_VIDEOS` in `younite.video_extension/extension.py` for the hamburger **Media → Play Video** menu (`videoListSync`)
+1. Host the clip at an **https://** URL (CMS or CDN) and set `actionPayload.source` to that URL
+2. Optionally add an entry to `_DEFAULT_VIDEOS` in `younite.video_extension/extension.py` for the hamburger **Media → Play Video** menu (`videoListSync`) — `source` must be a full URL
 3. Create an Xform with a Collider child in a scene sublayer (or use an existing prim)
-4. Add a `videoTrigger` interaction entry to `interactions/engine.json` (`style: "videoTrigger"`, `action: "video.open"`, `actionPayload` with `source` basename or URL)
+4. Add a `videoTrigger` interaction entry to `interactions/engine.json` (`style: "videoTrigger"`, `action: "video.open"`, `actionPayload` with `source` URL)
 5. The bubble appears when the player is near; clicking "Watch" opens `VideoPlayerOverlay`
 
-For **videobook** and **360°** icons, use `iconConfig` / CMS manifest rows instead — see sections below and `360-video.mdc`.
+For **videobook** and **360°**, use CMS event rows — see `360-video.mdc` and `cms-content-pipeline.mdc`.
 
 ## Post-video actions (onCompleteAction)
 
@@ -200,18 +210,15 @@ Possible action types: `teleport`, `video.open` (chain), `avatarChat.open`, `sen
 
 ## Videobook (chapter-based video for icon interactions)
 
-Icon interactions (`interactionType: "icon"`) open the `VideoBookOverlay` — a chapter-based video player with a menu of chapters, autoplay, and settings buttons. Data is defined in `iconConfig` within `interactions/engine.json`.
+Icon interactions (`interactionType: "icon"`) open the `VideoBookOverlay` — a chapter-based video player with a menu of chapters, autoplay, and settings buttons. **Videobook instances come from CMS event rows** (`kind: videobook`) merged into `iconConfig` — not hand-authored per-entry blocks in `engine.json`.
 
 ### Localization
 
-Per-entry videobook copy in `interactions/engine.json` uses i18n key references; the proximity-bubble CTA line is **not** in data — it is `videobook.bubbleLine1` in locale files (same for every `mediaType: "videobook"` icon).
+**CMS rows:** `iconConfig.title` and `iconConfig.chapters[n].label` are **inline locale maps** (or resolved strings) from the event payload — not `interactions.icon_ipad.*` keys. Web resolves via `resolveInteractionConfigString()` in `VideoBookOverlay.tsx`.
 
-- `iconConfig.title` — videobook title (e.g. `"interactions.icon_ipad.title"`)
-- `iconConfig.chapters[n].label` — chapter button labels (e.g. `"interactions.icon_ipad.chapter_queues"`)
+**Proximity pill:** line 1 = `interactions.icon_ipad.bubbleLine1` (locale); line 2 = CMS title — same pattern as spatial sound and 360° (`IconBubbleOverlay.tsx`).
 
-Shared videobook UI copy (not in `interactions/engine.json`): `videobook.bubbleLine1` (proximity pill), `videobook.chapterMenuHint` (hint under the title on the chapter menu).
-
-`VideoBookOverlay.tsx` creates a `localizedEntry` via `useMemo` that resolves title and chapter labels through `t()`. The "Autoplay" and "Settings" UI labels use the `videobook` section of each locale file.
+Shared videobook player UI (not per-event): `videobook.chapterMenuHint` (hint under the title on the chapter menu), settings labels, transport chrome.
 
 ### Chapter autoplay (settings)
 
@@ -223,27 +230,11 @@ See `.cursor/rules/topics/localization.mdc` § Interaction locale keys for the f
 
 Chapter timestamps (`timestampSeconds`) support fractional seconds (hundredths). The `formatTime()` function in `VideoBookPlayer.tsx` displays time as `MM:SS:FF` where FF is hundredths of a second.
 
-### Captions (sidecar WebVTT, locale-aware)
+### Captions (WebVTT, locale-aware)
 
-Videobook captions follow a **convention-over-configuration** pattern: drop a sidecar `.vtt` next to the video, in a per-locale subfolder named after the i18n base language code:
-
-```
-source/data/nucleus/videos/
-  security_4.mp4
-  captions/
-    en/security_4.vtt   ← shown when i18n.language is en/en-GB/...
-    sv/security_4.vtt
-    fr/security_4.vtt
-    es/security_4.vtt
-```
-
-The basename must match the video filename (sans extension). `interactions/engine.json` does **not** need a `captionsUrl` field for this to work — `VideoBookPlayer.tsx` runs a build-time `import.meta.glob` over `nucleus/videos/captions/*/*.vtt`, and `resolveCaptionSource(videoUrl, lang)` looks up the URL using the active locale (with `en-GB → en` fallback). If no VTT exists for the active language the CC button stays disabled (greyed out), matching the spatial-sound pattern.
-
-Explicit `iconConfig.captionsUrl` (used by spatialSound / video360 plumbing — see `topics/spatial-audio.mdc` and `topics/360-video.mdc`) still wins, so a Kit-side payload can override the convention if needed.
+**CMS (production):** `media.captionUrl` on the videobook row — per-locale map of signed WebVTT URLs. Flows through `iconConfig.captionsUrl` → `VideoBookPlayer` via `resolveMediaUrl()` / `resolveCmsMediaUrl()`.
 
 Native HTML5 `<track kind="subtitles">` loads the VTT for cue timing, but **on-screen** copy is drawn in a custom strip (`VideoBookPlayer.css`, `.vbp-caption-line`) so Lexend and the chip frame match design; native `::cue` styling is not used. The `<track>` element is **re-keyed** on locale change so the browser reloads the new VTT, and a `useEffect` re-applies `TextTrack.mode = 'showing' | 'hidden'` to preserve the user's CC on/off choice across that remount (otherwise the track resets to `'disabled'`).
-
-The `nucleus/videos/captions/` subtree is allow-listed in `.gitignore` (the rest of `nucleus/videos/` is excluded), so lightweight VTT sidecars travel with the repo while the heavy MP4s stay on the Nucleus server.
 
 #### Caption size (Figma; shared with 360° and spatial sound)
 
@@ -268,9 +259,8 @@ See `react-contexts.mdc` for where `VideoBookSettingsProvider` sits in the tree.
 | `useCustomEventHandler.ts` | `videoListSync` / `videoOpen` event handling |
 | `UIControls.tsx` | Media → Play Video menu entry |
 | `StreamOnlyWindow.tsx` | Wiring: overlay render, `video.open` action, `onAction` callback, catalog request |
-| `interactions/engine.json` / CMS manifests | Video trigger + icon interaction definitions (hot-reloaded) |
-| `vite.config.ts` | `@nucleus-videos` alias |
-| `source/data/nucleus/videos/` | Video file storage (pulled from Nucleus; captions under `captions/<lang>/`) |
+| `interactions/engine.json` / CMS event rows | Video trigger + icon interaction definitions (hot-reloaded) |
+| `cmsLocalizedString.ts` | `resolveCmsMediaUrl()` for rich media playback URLs |
 
 ## Related topics
 

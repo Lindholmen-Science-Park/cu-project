@@ -50,6 +50,7 @@ class NearestEntityTracker:
         # removes the cold-start race where a ``MakeInvisible`` issued before
         # population left a coin that a later show could never bring back.
         self._coin_cull_armed: bool = False
+        self._overlay_suppress: bool = False
 
     # ------------------------------------------------------------------
     # Public API
@@ -68,6 +69,12 @@ class NearestEntityTracker:
         """
         self._last_nearest_id = ""
         self._coin_visibility_last.clear()
+
+    def set_overlay_suppress(self, suppress: bool) -> None:
+        """While true, skip coin distance-cull show/hide (immersive overlay active)."""
+        self._overlay_suppress = bool(suppress)
+        if suppress:
+            self._coin_visibility_last.clear()
 
     def set_coin_cull_armed(self, armed: bool) -> None:
         """Enable/disable the coin distance cull.
@@ -166,7 +173,8 @@ class NearestEntityTracker:
             r_cfg = entry.get(self._registry_cfg_field)
             cfg_dict = r_cfg if isinstance(r_cfg, dict) else {}
             if (
-                self._coin_cull_armed
+                not self._overlay_suppress
+                and self._coin_cull_armed
                 and self._coin_poi_max_visible_m is not None
                 and self._registry_cfg_field == "icon_config"
                 and cfg_dict.get("mediaType") == "coinPoi"

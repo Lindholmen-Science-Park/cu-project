@@ -1,5 +1,5 @@
 ---
-description: Seasonal tree textures — spring/fall/winter texture swap via session-layer overrides, block-grid texture generation, fallen leaves animation, ground leaf litter, maple leaf 3D model, nearby trees service, view-transition loading screen, localized label, adapting to different tree prototypes. Read when working on seasons, tree appearance, seasonal effects, fallen leaves, ground litter, or changing the tree model.
+description: Seasonal trees — spring/fall/winter textures, fallen leaves, ground litter, nearby-trees service.
 status: stable
 ---
 
@@ -15,6 +15,21 @@ City tile trees change appearance by season. A Kit extension swaps the tree mate
 | Spring | spring | `Maple_Red_Field_Color_dark_spring.png` | Green with ~25 % leaf gaps |
 | Autumn | autumn → fall | `Maple_Red_Field_Color_dark_fall.png` | Yellow/orange/green mix, ~25 % leaf gaps |
 | Winter | winter | `Maple_Red_Field_Color_dark_winter.png` | No leaves (trunk only) |
+
+## Invariants
+- Texture swap is **session-layer** only (`inputs:file` on tree shaders). Discovery is suffix-based — do not hardcode tile folder names.
+- Send `seasonChangeRequest` **before** `skyControlRequest` (stale season race). Fade uses `beginViewTransition`; Kit signals `seasonChangeCompleted`.
+- Autumn UI maps to Kit `fall`. Nearby-trees / ground litter are the same extension family (`nearby_trees_service`).
+
+## Key files
+- `younite.weather_and_seasons_extension/` (`extension.py`, `nearby_trees_service`)
+- `useEnvironmentHandlers.ts` (`applySeason`)
+
+## Do not
+- Edit authored USDZ textures in place, or send sky control before season change.
+- Hardcode `CU_DT_…` tile prim paths for discovery.
+
+## Appendix — skip unless debugging this subsystem
 
 ## Tree model structure
 

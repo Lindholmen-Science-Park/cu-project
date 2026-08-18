@@ -1,0 +1,34 @@
+---
+description: Interactions iconGroup — coins-only fan-out via primNamePattern. Rich media is CMS, not iconGroup.
+status: stable
+---
+
+# Interactions — iconGroup template
+
+Parent: `interactions.mdc`. Coins: `poi-coins.mdc`. Rich media (spatial / 360 / videobook): `cms-content-pipeline.mdc`. Removed spatial template: `spatial-audio-icongroup.mdc`.
+
+## Invariants
+- Production `iconGroup` is **coins only** (`primNamePattern: "coin_*"`). Non-coin templates log a warning and are skipped.
+- Payload + Collider attach on the **session layer**; source Xforms stay bare.
+- Do not add `iconGroup` templates for spatial sound, 360°, or videobook.
+
+## Key files
+- `config_loader/loader.py` (`_expand_icon_group_entry`), `expansion.py`, `engine.json`, `coins_loader.py`
+
+## Do not
+- Hand-author per-location Colliders for iconGroup prims, or put them on `collider_layer.usda`.
+- Restore Nucleus `soundsDir` / `videosDir` prefix indexing for CMS rich media.
+
+## Appendix — skip unless debugging this subsystem
+
+## iconGroup template (coins only)
+
+`interactionType: "iconGroup"` fans out across every Xform under `/World` whose name matches a glob. **`engine.json` today** uses this **only for POI coins** (`primNamePattern: "coin_*"`).
+
+Expansion (`ConfigLoader._expand_icon_group_entry` in `services/kit_services/config_loader/loader.py`; NPC/icon synthetic points in `expansion.py`):
+
+1. **Discover** matching Xforms via `fnmatch.fnmatch` against `primNamePattern` (recursive walk under `/World`).
+2. **Attach payload + Collider** at runtime via session-layer override. Idempotent on hot-reload.
+3. **Synthesise** a normal icon entry per match (`id = "icon_<primName>"`) that then passes through `_expand_icon_entry`.
+
+**Rich media** is CMS-only: `cms_normalize.py` + `kind_defaults.json` → session `/World/CmsPlacements/<rowId>`. See `cms-content-pipeline.mdc`.

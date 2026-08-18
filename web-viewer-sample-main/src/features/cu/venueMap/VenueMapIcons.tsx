@@ -2,6 +2,7 @@ import React from 'react';
 import {
     AccessibleToiletsIcon,
     ChangingTableIcon,
+    EmergencyExitsIcon,
     FemaleToiletsIcon,
     LocationPinIcon,
     MaleToiletsIcon,
@@ -10,8 +11,10 @@ import {
     venueMapDensityPersonHighUrl,
     venueMapDensityPersonLowUrl,
     venueMapPinAccessibleUrl,
+    venueMapPinEmergencyExitUrl,
     venueMapPinQuietUrl,
     venueMapPinUnisexUrl,
+    venueMapPinWomenUrl,
     venueMapSensoryDataUrl,
     type FigmaIconProps,
 } from '@icons/FigmaIcons';
@@ -47,10 +50,16 @@ export function VenueMapFilterQuietAreaIcon(props: VenueMapIconProps) {
     return <QuietAreaIcon {...props} />;
 }
 
+export function VenueMapFilterEmergencyExitIcon(props: VenueMapIconProps) {
+    return <EmergencyExitsIcon {...props} />;
+}
+
 export {
     venueMapPinAccessibleUrl,
+    venueMapPinEmergencyExitUrl,
     venueMapPinQuietUrl,
     venueMapPinUnisexUrl,
+    venueMapPinWomenUrl,
     venueMapSensoryDataUrl,
     venueMapDensityPersonLowUrl,
     venueMapDensityPersonHighUrl,
