@@ -153,10 +153,10 @@ yet provide a hosted speech path:
   speech services and preloaded model runtime required by this plan.
 - The frontend defaults to the correct hosted base URL, but speech requests and
   returned TTS audio fetches do not yet send the existing session lease.
-- Whisper has an exact model revision and download script. The Chatterbox Python
-  package is pinned, but its current `from_pretrained()` path downloads the model
-  repository's mutable `main` revision. The AMI build therefore cannot yet
-  reproduce an exact Chatterbox model snapshot from repository instructions.
+- Whisper and Chatterbox now have exact model revisions and repository download
+  scripts. Chatterbox also supports a validated local model directory while
+  retaining `from_pretrained()` for local development. The AMI build does not
+  yet invoke these scripts or configure the baked Chatterbox directory.
 
 The remaining sections define the work needed to close these gaps.
 
@@ -517,8 +517,8 @@ and container images are not part of the first deployment. This is modest
 operational plumbing for an EC2 service, not a full hardening project. Detailed
 systemd sandboxing can wait.
 
-Before baking the AMI, add a small Chatterbox model-prefetch/local-load path to
-the speech service:
+The repository now provides a small Chatterbox model-prefetch/local-load path.
+Use it during AMI creation as follows:
 
 - use Hugging Face snapshot
   `5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18` for the initial deployment,
@@ -529,8 +529,9 @@ the speech service:
   the mutable `main` reference at worker boot
 - ensure the baked model directory is self-contained and has no links to a
   temporary builder account's Hugging Face cache
-- expose the model snapshot revision separately from the existing Chatterbox
-  package revision and include both in status/release metadata
+- preserve the separately configured model snapshot and Chatterbox package
+  revisions in the AMI release metadata; the sidecar reports the configured
+  model revision and package revision separately
 - verify that a reboot with network model downloads disabled reaches readiness
 
 This is required for reproducible AMI creation; it is not a model-serving or
@@ -764,8 +765,8 @@ Use the following order as the implementation checklist:
    - Add the TLS proxy configuration, native systemd units, the speech
      user/environment, writable paths, and loopback bindings.
    - Verify CUDA access as the unprivileged speech account.
-   - Add the exact Chatterbox model pin/prefetch path, then bake both pinned
-     model snapshots and frozen runtime environments into the AMI.
+   - Use the exact Chatterbox model pin/prefetch path to bake both pinned model
+     snapshots and frozen runtime environments into the AMI.
    - Add the worker-local smoke and session-cleanup scripts and CloudWatch log
      files.
 6. **Add Terraform, CloudFront, and access configuration**
@@ -806,8 +807,19 @@ enough to reproduce manually:
    Whisper, and Chatterbox environments on the same OS/architecture used by the
    final worker, and install `ffmpeg`.
 3. Run the repository's prefetch scripts to place the exact Whisper and
-   Chatterbox snapshots under `/opt/goteverse/speech-models`. Do not download
-   either model from a mutable branch during normal worker startup.
+   Chatterbox snapshots under `/opt/goteverse/speech-models`. For Chatterbox,
+   run from `/opt/goteverse/speech-services`:
+
+   ```bash
+   .venv-tts-chatterbox-py314/bin/python scripts/download_chatterbox_model.py \
+     --output-dir /opt/goteverse/speech-models/chatterbox
+   ```
+
+   This download command establishes the pinned model provenance. A later
+   `--verify-only` run checks that the required local files remain present; it
+   does not independently identify arbitrary pre-existing files. Record the
+   configured revision in the AMI release notes. Do not download either model
+   from a mutable branch during normal worker startup.
 4. Install the reconciled TLS proxy configuration, certificate bootstrap,
    systemd units, speech user, read-only runtime/model ownership, writable
    paths, environment file, cleanup hook, and smoke scripts.

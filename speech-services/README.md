@@ -47,11 +47,34 @@ Download the pinned Faster Whisper model into ignored `model-cache/`:
 .venv-asr-whisper/bin/python scripts/download_whisper_models.py
 ```
 
-Chatterbox v3 model artifacts are handled by the installed Chatterbox runtime
-and local cache. Optional voice reference clips can be configured with
+For an AMI or another deterministic offline runtime, download the pinned
+Chatterbox v3 snapshot into an ignored local directory, then check that the
+required local files are present:
+
+```bash
+.venv-tts-chatterbox-py314/bin/python scripts/download_chatterbox_model.py \
+  --output-dir model-cache/chatterbox
+export SPEECH_TTS_CHATTERBOX_MODEL_DIR="$PWD/model-cache/chatterbox"
+.venv-tts-chatterbox-py314/bin/python scripts/download_chatterbox_model.py \
+  --output-dir "$SPEECH_TTS_CHATTERBOX_MODEL_DIR" \
+  --verify-only
+```
+
+The download command requests the exact configured Hugging Face revision. The
+offline `--verify-only` command checks file completeness; it does not
+independently prove where arbitrary pre-existing files came from. Preserve the
+downloaded revision in the AMI build record.
+
+When `SPEECH_TTS_CHATTERBOX_MODEL_DIR` is set, startup validates the expected
+files and loads Chatterbox through its local-model API; an incomplete snapshot
+makes the sidecar unavailable. When it is unset, Chatterbox retains its normal
+`from_pretrained()` cache/download behavior for local development.
+
+Optional voice reference clips can be configured with
 `voice-assets/voices.local.json`; if that file is absent, the service exposes
-the built-in Chatterbox guide voices. Keep voice assets, generated audio, model
-caches, uploads, and local reports out of git.
+the built-in Chatterbox guide voices. Model snapshots and voice files are not
+committed. Keep voice assets, generated audio, model caches, uploads, and local
+reports out of git.
 
 ## Run The Local Stack
 

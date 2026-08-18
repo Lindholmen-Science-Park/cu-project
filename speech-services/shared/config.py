@@ -6,6 +6,8 @@ from functools import lru_cache
 
 WHISPER_MODEL_ID = "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
 WHISPER_MODEL_REVISION = "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf"
+CHATTERBOX_MODEL_ID = "ResembleAI/chatterbox"
+CHATTERBOX_MODEL_REVISION = "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18"
 CHATTERBOX_REVISION = "github-65b18437192794391a0308a8f705b1e33e633948"
 CHATTERBOX_PACKAGE_SHA256 = "83782500e3ad4e7c919132e9d7eb8755f29f57c5bde5ec48c655ca23a4eb113c"
 
@@ -128,6 +130,15 @@ class Settings:
     )
     tts_chatterbox_device: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_CHATTERBOX_DEVICE", "cuda"))
     tts_chatterbox_t3_model: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_CHATTERBOX_T3_MODEL", "v3"))
+    tts_chatterbox_model_id: str = field(
+        default_factory=lambda: _env("SPEECH_TTS_CHATTERBOX_MODEL_ID", CHATTERBOX_MODEL_ID)
+    )
+    tts_chatterbox_model_revision: str = field(
+        default_factory=lambda: _env("SPEECH_TTS_CHATTERBOX_MODEL_REVISION", CHATTERBOX_MODEL_REVISION)
+    )
+    tts_chatterbox_model_dir: str = field(
+        default_factory=lambda: os.getenv("SPEECH_TTS_CHATTERBOX_MODEL_DIR", "").strip()
+    )
     tts_chatterbox_revision: str = field(
         default_factory=lambda: _env("SPEECH_TTS_CHATTERBOX_REVISION", CHATTERBOX_REVISION)
     )

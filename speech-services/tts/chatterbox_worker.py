@@ -12,6 +12,7 @@ from shared.models import ComponentStatus
 
 from .audio import convert_wav, probe_duration_ms, write_wav
 from .cache import cache_filename, normalize_tts_format, normalize_tts_text, safe_cache_path
+from .chatterbox_models import missing_chatterbox_model_files, validate_chatterbox_model_dir
 from .engines import CHATTERBOX_TTS_ENGINE
 from .languages import normalize_tts_language, to_model_language
 from .voices import VoiceCatalog, VoiceSpec
@@ -52,7 +53,12 @@ class ChatterboxTTSWorker:
             if voice.reference_audio_path is not None and not voice.reference_audio_path.exists()
         ]
         dependency_available = importlib.util.find_spec("chatterbox") is not None
-        artifacts_ready = dependency_available and bool(voices) and not missing_references
+        model_dir = self._settings.tts_chatterbox_model_dir
+        missing_model_files = (
+            missing_chatterbox_model_files(model_dir, self._settings.tts_chatterbox_t3_model) if model_dir else []
+        )
+        model_artifacts_ready = not model_dir or not missing_model_files
+        artifacts_ready = dependency_available and model_artifacts_ready and bool(voices) and not missing_references
         ready = artifacts_ready and (self._model is not None or not self._settings.tts_load_model_on_startup)
         return ComponentStatus(
             name="tts",
@@ -65,6 +71,14 @@ class ChatterboxTTSWorker:
                 "active_requests": active_requests,
                 "device": self._settings.tts_chatterbox_device,
                 "t3_model": self._settings.tts_chatterbox_t3_model,
+                "model_id": self._settings.tts_chatterbox_model_id,
+                "configured_model_revision": self._settings.tts_chatterbox_model_revision,
+                "package_revision": self._settings.tts_chatterbox_revision,
+                "package_sha256": self._settings.tts_chatterbox_package_sha256,
+                "model_source": "local" if model_dir else "pretrained",
+                "model_dir": model_dir or None,
+                "model_artifacts_ready": model_artifacts_ready,
+                "missing_model_files": missing_model_files,
                 "dependency_available": dependency_available,
                 "voice_manifest": str(self._catalog.manifest_path or self._settings.tts_voice_manifest),
                 "voice_count": len(voices),
@@ -85,13 +99,16 @@ class ChatterboxTTSWorker:
             from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 
             device = torch.device(self._settings.tts_chatterbox_device)
+            model_dir = self._settings.tts_chatterbox_model_dir
+            loader = ChatterboxMultilingualTTS.from_local if model_dir else ChatterboxMultilingualTTS.from_pretrained
             model_kwargs = {"device": device}
-            if (
-                self._settings.tts_chatterbox_t3_model
-                and "t3_model" in inspect.signature(ChatterboxMultilingualTTS.from_pretrained).parameters
-            ):
+            if model_dir:
+                model_kwargs["ckpt_dir"] = validate_chatterbox_model_dir(
+                    model_dir, self._settings.tts_chatterbox_t3_model
+                )
+            if self._settings.tts_chatterbox_t3_model and "t3_model" in inspect.signature(loader).parameters:
                 model_kwargs["t3_model"] = self._settings.tts_chatterbox_t3_model
-            model = ChatterboxMultilingualTTS.from_pretrained(**model_kwargs)
+            model = loader(**model_kwargs)
         except Exception as exc:
             self._load_error = f"{type(exc).__name__}: {exc}"
             self._model = None
@@ -178,7 +195,13 @@ class ChatterboxTTSWorker:
             raise SpeechServiceError(503, "model_unavailable", "Chatterbox reference voice audio is not available.")
 
     def _cache_key_parts(self, voice: VoiceSpec) -> tuple[str | None, ...]:
+        local_model_revision = (
+            self._settings.tts_chatterbox_model_revision if self._settings.tts_chatterbox_model_dir else None
+        )
         return (
+            self._settings.tts_chatterbox_model_id,
+            "local" if self._settings.tts_chatterbox_model_dir else "pretrained",
+            local_model_revision,
             self._settings.tts_chatterbox_revision,
             self._settings.tts_chatterbox_t3_model,
             self._settings.tts_chatterbox_package_sha256,

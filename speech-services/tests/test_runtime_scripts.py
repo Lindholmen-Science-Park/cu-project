@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import json
+import sys
+import types
 from pathlib import Path
 from typing import Any
 
-from scripts import run_local_stack, speech_roundtrip_smoke
+from scripts import download_chatterbox_model, run_local_stack, speech_roundtrip_smoke
+from shared.config import CHATTERBOX_MODEL_ID, CHATTERBOX_MODEL_REVISION
+from tts.chatterbox_models import required_chatterbox_model_files
 
 
 def test_chatterbox_runtime_uses_pinned_github_v3_source() -> None:
@@ -11,8 +16,7 @@ def test_chatterbox_runtime_uses_pinned_github_v3_source() -> None:
     text = requirements.read_text(encoding="utf-8")
 
     assert (
-        "chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git"
-        "@65b18437192794391a0308a8f705b1e33e633948"
+        "chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git@65b18437192794391a0308a8f705b1e33e633948"
     ) in text
     assert "chatterbox-tts==0.1.7" not in text
 
@@ -25,6 +29,62 @@ def test_default_local_stack_uses_whisper_chatterbox_and_gateway() -> None:
     assert "scripts/run_asr_whisper.sh" in commands[0]
     assert "scripts/run_tts_chatterbox.sh" in commands[1]
     assert "scripts/run_gateway.sh" in commands[2]
+
+
+def test_chatterbox_download_uses_pinned_snapshot_and_verifies_files(monkeypatch, tmp_path, capsys) -> None:
+    calls: list[dict[str, Any]] = []
+    huggingface_module = types.ModuleType("huggingface_hub")
+
+    def fake_snapshot_download(**kwargs):
+        calls.append(kwargs)
+        output_dir = Path(kwargs["local_dir"])
+        for filename in kwargs["allow_patterns"]:
+            destination = output_dir / filename
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(b"model-data")
+        return str(output_dir)
+
+    huggingface_module.snapshot_download = fake_snapshot_download
+    monkeypatch.setitem(sys.modules, "huggingface_hub", huggingface_module)
+    output_dir = tmp_path / "chatterbox-model"
+    monkeypatch.setattr(sys, "argv", ["download_chatterbox_model.py", "--output-dir", str(output_dir)])
+
+    result = download_chatterbox_model.main()
+    payload = json.loads(capsys.readouterr().out)
+
+    assert result == 0
+    assert calls == [
+        {
+            "repo_id": CHATTERBOX_MODEL_ID,
+            "revision": CHATTERBOX_MODEL_REVISION,
+            "local_dir": output_dir,
+            "allow_patterns": required_chatterbox_model_files("v3"),
+        }
+    ]
+    assert payload["ok"] is True
+    assert payload["operation"] == "pinned-download"
+    assert payload["configured_revision"] == CHATTERBOX_MODEL_REVISION
+    assert Path(payload["path"]) == output_dir.resolve()
+
+
+def test_chatterbox_verify_only_checks_existing_artifacts_without_download(monkeypatch, tmp_path, capsys) -> None:
+    output_dir = tmp_path / "existing-chatterbox-model"
+    output_dir.mkdir()
+    for filename in required_chatterbox_model_files("v3"):
+        (output_dir / filename).write_bytes(b"model-data")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["download_chatterbox_model.py", "--output-dir", str(output_dir), "--verify-only"],
+    )
+
+    result = download_chatterbox_model.main()
+    payload = json.loads(capsys.readouterr().out)
+
+    assert result == 0
+    assert payload["operation"] == "artifact-check"
+    assert payload["configured_revision"] == CHATTERBOX_MODEL_REVISION
+    assert Path(payload["path"]) == output_dir.resolve()
 
 
 def test_local_stack_readiness_url_normalization() -> None:
