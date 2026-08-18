@@ -39,9 +39,9 @@ class CmsContentApiService:
 
         enable_api_manifest_mode(empty=True)
         if self._client.enabled:
-            print(f"[interactions][cms_api] ready — base URL {self._client.base_url}")
+            print(f"[cms] ready — base URL {self._client.base_url}")
         else:
-            print("[interactions][cms_api] disabled — set CMS_API_BASE_URL in repo-root .env")
+            print("[cms] disabled — set CMS_API_BASE_URL in repo-root .env")
 
     @property
     def catalog(self) -> List[CatalogEntry]:
@@ -83,7 +83,7 @@ class CmsContentApiService:
             self._last_error = ""
             if self._fetch_thread and self._fetch_thread.is_alive():
                 print(
-                    "[interactions][cms_api] fetch in progress — will apply latest "
+                    "[cms] fetch in progress — will apply latest "
                     f"selection when the current request finishes (gen={gen})"
                 )
                 return
@@ -112,7 +112,7 @@ class CmsContentApiService:
 
             notify_cms_rich_media_placed(rebake=rebake)
         except Exception as exc:
-            print(f"[interactions][cms_api] cms ready notify failed: {exc}")
+            print(f"[cms] cms ready notify failed: {exc}")
 
     def _catalog_worker(self) -> None:
         try:
@@ -128,22 +128,22 @@ class CmsContentApiService:
                 for row in catalog
             ]
             print(
-                f"[interactions][cms_api] catalog loaded — {len(catalog)} event(s): "
+                f"[cms] catalog loaded — {len(catalog)} event(s): "
                 + ", ".join(f"'{label}'" for label in labels)
             )
         except (CmsHttpError, ValueError) as exc:
             self._last_error = str(exc)
-            print(f"[interactions][cms_api] catalog load failed: {exc}")
+            print(f"[cms] catalog load failed: {exc}")
         except Exception as exc:
             self._last_error = str(exc)
-            print(f"[interactions][cms_api] catalog load failed unexpectedly: {exc}")
+            print(f"[cms] catalog load failed unexpectedly: {exc}")
 
     def _fetch_worker(self, cms_event_id: Optional[str], gen: int) -> None:
         applied = False
         try:
             if not self._client.enabled:
                 self._last_error = "CMS API disabled"
-                print(f"[interactions][cms_api] {self._last_error}")
+                print(f"[cms] {self._last_error}")
                 return
 
             if self._selection_is_stale(gen):
@@ -153,7 +153,7 @@ class CmsContentApiService:
                 self._last_event = None
                 self._apply_manifest({"data": []})
                 applied = True
-                print("[interactions][cms_api] event selection cleared — rich media unloaded")
+                print("[cms] event selection cleared — rich media unloaded")
                 return
 
             try:
@@ -169,24 +169,24 @@ class CmsContentApiService:
                     fallback=str(event.get("id") or cms_event_id),
                 )
                 print(
-                    f"[interactions][cms_api] fetched event '{event_label}' "
+                    f"[cms] fetched event '{event_label}' "
                     f"(id={event.get('id')}, rows={row_count})"
                 )
                 self._apply_manifest(manifest)
                 applied = True
             except (CmsHttpError, ValueError) as exc:
                 self._last_error = str(exc)
-                print(f"[interactions][cms_api] fetch failed: {exc}")
+                print(f"[cms] fetch failed: {exc}")
             except Exception as exc:
                 self._last_error = str(exc)
-                print(f"[interactions][cms_api] fetch failed unexpectedly: {exc}")
+                print(f"[cms] fetch failed unexpectedly: {exc}")
         finally:
             chain = False
             with self._lock:
                 if self._select_gen != gen:
                     chain = True
                     print(
-                        "[interactions][cms_api] starting fetch for superseded "
+                        "[cms] starting fetch for superseded "
                         f"selection (gen={self._select_gen})"
                     )
                     self._start_fetch_locked(self._selected_event_id, self._select_gen)
@@ -221,4 +221,4 @@ class CmsContentApiService:
                 }
             )
         except Exception as exc:
-            print(f"[interactions][cms_api] world state publish failed: {exc}")
+            print(f"[cms] world state publish failed: {exc}")

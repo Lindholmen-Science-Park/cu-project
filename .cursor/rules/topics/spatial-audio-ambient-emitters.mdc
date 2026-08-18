@@ -37,7 +37,7 @@ Distinct from:
 | **Point emitters (this)** | World-fixed point | Stereo `PannerNode`, distance attenuation |
 
 ## Key files (when built)
-- CMS adapter branch in `younite.interactions_extension/.../cms_api/adapter.py`
+- CMS adapter branch in `younite.cms_extension/cms_api/adapter.py`
 - Web voice pool (new module — former `ambientSoundEngine.ts` was removed)
 - `playerPose` — already dispatched ~20 Hz from `player_location_service.py`
 

@@ -8,7 +8,7 @@ from .cms_normalize import (
     _resolve_position,
     cms_dynamic_prim_path,
 )
-from .quiet_area_registry import set_cms_quiet_areas
+from younite.cms_extension.quiet_area_registry import set_cms_quiet_areas
 
 _CMS_QUIET_AREA_METADATA_KEYS = (
     "name",

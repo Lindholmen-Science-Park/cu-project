@@ -69,7 +69,7 @@ These services receive a `world_state` reference in their constructor and call `
 
 - **`SkyControlService`**: after successful `_apply_with_retry`, publishes **resolved** state including preset-expanded values (cloudCoverage, cumulusEnabled, fog from weather presets)
 - **`FeatureCommandsService`**: publishes `fogEnabled`/`fogIntensity`, `cameraViewType`, `movementSpeed`, `cameraHeight`, `physicsState`
-- **`CmsContentApiService`** (`younite.interactions_extension`): publishes `cmsEvents`, `selectedCmsEventId` via `get_world_state_sync_service().set_many()` after catalog load / event selection
+- **`CmsContentApiService`** (`younite.cms_extension`): publishes `cmsEvents`, `selectedCmsEventId` via `get_world_state_sync_service().set_many()` after catalog load / event selection
 - **`UiStageService`**: calls `push_snapshot()` after dispatching `scene.loaded` on `ui.ready`
 
 ### State keys

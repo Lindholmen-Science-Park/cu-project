@@ -38,7 +38,7 @@ def find_data_dir() -> str | None:
 def discover_cms_restroom_pois() -> list[str]:
     """Restrooms come from CMS ``kind: toilet`` rows only (selected event)."""
     try:
-        from younite.interactions_extension.services.kit_services.config_loader.toilet_registry import (
+        from younite.cms_extension.toilet_registry import (
             cms_toilets_active,
             get_cms_restroom_prim_paths,
         )
@@ -53,7 +53,7 @@ def discover_cms_restroom_pois() -> list[str]:
 def discover_cms_quiet_zone_pois() -> list[str]:
     """Quiet zones come from CMS ``kind: quietArea`` rows only (selected event)."""
     try:
-        from younite.interactions_extension.services.kit_services.config_loader.quiet_area_registry import (
+        from younite.cms_extension.quiet_area_registry import (
             cms_quiet_areas_active,
             get_cms_quiet_zone_prim_paths,
         )
@@ -192,10 +192,10 @@ def enrich_results(results: list, data_lookup: dict | None) -> list:
     """Attach metadata from data lookup to route result entries."""
     cms_meta_for_prim = None
     try:
-        from younite.interactions_extension.services.kit_services.config_loader.quiet_area_registry import (
+        from younite.cms_extension.quiet_area_registry import (
             get_cms_quiet_area_metadata_for_prim,
         )
-        from younite.interactions_extension.services.kit_services.config_loader.toilet_registry import (
+        from younite.cms_extension.toilet_registry import (
             get_cms_toilet_metadata_for_prim,
         )
 

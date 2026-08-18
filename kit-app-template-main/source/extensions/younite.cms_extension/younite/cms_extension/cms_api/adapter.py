@@ -25,7 +25,7 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
         placement = row.get("placement") if isinstance(row.get("placement"), dict) else {}
         row_id = str(row.get("id") or "").strip()
         if not row_id:
-            print(f"[interactions][cms_api] adapter: skipping data[{idx}] — missing row id")
+            print(f"[cms] adapter: skipping data[{idx}] — missing row id")
             continue
 
         adapted_placement = _adapt_placement_block(placement)

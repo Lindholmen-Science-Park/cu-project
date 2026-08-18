@@ -46,9 +46,9 @@ def _resolve_keys(client: CmsApiClient, keys: Set[str]) -> Dict[str, str]:
             if url:
                 resolved[key] = url
             else:
-                print(f"[interactions][cms_api] signed-url empty for key '{key}'")
+                print(f"[cms] signed-url empty for key '{key}'")
         except Exception as exc:
-            print(f"[interactions][cms_api] signed-url failed for '{key}': {exc}")
+            print(f"[cms] signed-url failed for '{key}': {exc}")
     return resolved
 
 

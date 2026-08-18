@@ -8,7 +8,7 @@ from .cms_normalize import (
     _resolve_position,
     cms_dynamic_prim_path,
 )
-from .toilet_registry import set_cms_toilets
+from younite.cms_extension.toilet_registry import set_cms_toilets
 
 # CMS ``icons[].type`` → ``coins_registry.json`` coinTypes key (3D asset + labelIcon).
 _CMS_TOILET_ICON_TYPE_ALIASES: Dict[str, str] = {

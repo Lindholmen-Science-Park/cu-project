@@ -22,8 +22,8 @@ Non-spatial stereo loop beds (foyer, arena, …) whose **volume** is driven by K
 ## Key files
 - `younite.environmental_sounds_extension/` — `anchor_catalog.py`, `extension.py`, `zone_audibility.py`
 - `environmental_sounds_layer.usda`, `environmental_sounds.json` (LOS tuning)
-- `config_loader/cms_environmental_sounds_registry.py`, `cms_environmental_sounds_loader.py`
-- `config_loader/cms_api/adapter.py` — `environmentalSound` rows
+- `younite.cms_extension/cms_environmental_sounds_registry.py`, `cms_environmental_sounds_loader.py`
+- `younite.cms_extension/cms_api/adapter.py` + `cms_environmental_sounds_loader.py` — `environmentalSound` rows → registry
 - `environmentalSoundEngine.ts`
 
 ## Events

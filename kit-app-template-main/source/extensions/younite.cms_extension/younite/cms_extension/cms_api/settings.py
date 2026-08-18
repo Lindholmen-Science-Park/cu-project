@@ -5,8 +5,8 @@ import os
 from dataclasses import dataclass
 
 
-SETTINGS_BASE_URL_KEY = "/exts/younite.interactions_extension/cms_api_base_url"
-SETTINGS_TIMEOUT_KEY = "/exts/younite.interactions_extension/cms_api_timeout_sec"
+SETTINGS_BASE_URL_KEY = "/exts/younite.cms_extension/cms_api_base_url"
+SETTINGS_TIMEOUT_KEY = "/exts/younite.cms_extension/cms_api_timeout_sec"
 ENV_BASE_URL_KEY = "CMS_API_BASE_URL"
 ENV_TIMEOUT_KEY = "CMS_API_TIMEOUT_SEC"
 

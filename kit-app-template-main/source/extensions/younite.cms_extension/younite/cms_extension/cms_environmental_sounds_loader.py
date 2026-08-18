@@ -32,14 +32,14 @@ def sync_cms_environmental_sounds_from_rows(rows: List[dict]) -> None:
         group_id = str(row.get("group") or "").strip()
         if not group_id:
             print(
-                f"[interactions] cms environmentalSound: skipping id={row.get('id')} — missing group"
+                f"[cms] cms environmentalSound: skipping id={row.get('id')} — missing group"
             )
             continue
         media = row.get("media") if isinstance(row.get("media"), dict) else {}
         file_val = _resolve_media_file(media)
         if not file_val:
             print(
-                f"[interactions] cms environmentalSound: skipping group={group_id!r} "
+                f"[cms] cms environmentalSound: skipping group={group_id!r} "
                 f"id={row.get('id')} — missing media URL"
             )
             continue
@@ -52,12 +52,12 @@ def sync_cms_environmental_sounds_from_rows(rows: List[dict]) -> None:
     if groups:
         set_cms_environmental_sounds(groups)
         print(
-            f"[interactions] cms environmentalSound: {len(groups)} group(s) — "
+            f"[cms] cms environmentalSound: {len(groups)} group(s) — "
             + ", ".join(sorted(groups.keys()))
         )
     else:
         clear_cms_environmental_sounds()
-        print("[interactions] cms environmentalSound: none — beds disabled")
+        print("[cms] cms environmentalSound: none — beds disabled")
 
     _notify_environmental_sounds_changed()
 
@@ -68,4 +68,4 @@ def _notify_environmental_sounds_changed() -> None:
 
         dispatch_to_events2("cmsEnvironmentalSoundsChanged", {})
     except Exception as exc:
-        print(f"[interactions] cms environmentalSound notify failed: {exc}")
+        print(f"[cms] cms environmentalSound notify failed: {exc}")

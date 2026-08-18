@@ -88,10 +88,10 @@ Same shape as CMS row fields — no snake_case normalization at the Kit/web boun
 ```text
 CMS event data[] (kind: toilet)
         ↓
-cms_api/adapter.py
+younite.cms_extension/cms_api/adapter.py
         ↓
-build_toilet_cms_batch()  (toilet_loader.py)
-        ├─ set_cms_toilets() → toilet_registry (nav prim paths + metadata)
+build_toilet_cms_batch()  (interactions: toilet_loader.py)
+        ├─ set_cms_toilets() → younite.cms_extension/toilet_registry (nav prim paths + metadata)
         └─ optional coin interactionPoints (icons[] only)
         ↓
 cms_normalize → /World/CmsPlacements/ session xforms
@@ -105,8 +105,8 @@ enrich_results: get_cms_toilet_metadata_for_prim()
 
 | File | Role |
 |------|------|
-| `toilet_loader.py` | Pass-through camelCase metadata, build nav registry + coin entries |
-| `toilet_registry.py` | In-memory `{ prim_path → metadata }` for active event |
+| `interactions_extension/.../toilet_loader.py` | Pass-through camelCase metadata, build nav registry + coin entries |
+| `younite.cms_extension/toilet_registry.py` | In-memory `{ prim_path → metadata }` for active event |
 | `poi_state.py` | `discover_cms_restroom_pois()`; restroom POI config has no `data_file` |
 | `poi_routes.py` | Restroom list uses `discover_cms_restroom_pois()` |
 | `exits.py` | List distance estimates for CMS paths (`listEstimateOnly` when needed) |

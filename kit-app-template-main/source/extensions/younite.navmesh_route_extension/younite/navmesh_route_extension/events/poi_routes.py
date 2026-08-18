@@ -46,7 +46,7 @@ def _cms_arrival_label_for_prim_path(prim_path: str) -> Dict[str, str] | None:
     if "/CmsPlacements/" not in str(prim_path or ""):
         return None
     try:
-        from younite.interactions_extension.services.kit_services.config_loader.quiet_area_registry import (
+        from younite.cms_extension.quiet_area_registry import (
             get_cms_quiet_area_metadata_for_prim,
         )
 

@@ -38,10 +38,10 @@ def _append_markers(
         metadata = data_lookup.get(poi_id) if data_lookup else None
         if metadata is None:
             try:
-                from younite.interactions_extension.services.kit_services.config_loader.quiet_area_registry import (
+                from younite.cms_extension.quiet_area_registry import (
                     get_cms_quiet_area_metadata_for_prim,
                 )
-                from younite.interactions_extension.services.kit_services.config_loader.toilet_registry import (
+                from younite.cms_extension.toilet_registry import (
                     get_cms_toilet_metadata_for_prim,
                 )
 

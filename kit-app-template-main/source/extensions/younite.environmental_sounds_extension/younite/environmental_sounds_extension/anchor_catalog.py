@@ -162,7 +162,7 @@ def _load_tuning_config(stage) -> Optional[Dict[str, Any]]:
 
 def _cms_sound_groups() -> Dict[str, Any]:
     try:
-        from younite.interactions_extension.services.kit_services.config_loader.cms_environmental_sounds_registry import (
+        from younite.cms_extension.cms_environmental_sounds_registry import (
             get_cms_environmental_sound_groups,
         )
 

@@ -489,11 +489,11 @@ def normalize_manifest_placements(
     content_pack_id: str,
 ) -> List[dict]:
     """Return interaction point dicts from a CMS payload (API JSON or dev file)."""
-    from .cms_environmental_sounds_loader import sync_cms_environmental_sounds_from_rows
+    from younite.cms_extension.cms_environmental_sounds_loader import sync_cms_environmental_sounds_from_rows
+    from younite.cms_extension.quiet_area_registry import clear_cms_quiet_areas
+    from younite.cms_extension.toilet_registry import clear_cms_toilets
     from .quiet_area_loader import build_quiet_area_cms_batch
-    from .quiet_area_registry import clear_cms_quiet_areas
     from .toilet_loader import build_toilet_cms_batch
-    from .toilet_registry import clear_cms_toilets
 
     rows, locale_default, scene_id = _parse_manifest_body(
         manifest, content_pack_id=content_pack_id,

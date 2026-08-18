@@ -86,7 +86,7 @@ def find_default_event_id(catalog: List[CatalogEntry]) -> Optional[str]:
     ]
     if len(defaults) > 1:
         print(
-            f"[interactions][cms_api] multiple default events — using '{defaults[0]}' "
+            f"[cms] multiple default events — using '{defaults[0]}' "
             f"({len(defaults)} marked default)"
         )
     return defaults[0] if defaults else None

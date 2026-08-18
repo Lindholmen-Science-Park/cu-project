@@ -54,7 +54,6 @@ class _InteractionEventHandler:
             _observe("navigationStateSet", self._on_navigation_state)
             _observe("autoMoveStatus", self._on_auto_move_status)
             _observe("navmeshRouteWaypoints", self._on_waypoints, order=10)
-            _observe("cmsEventSelect", self._on_cms_event_select)
             _observe("devAvatarAnimationPlay", self._on_dev_avatar_animation_play)
             _observe("scene.loaded", self._on_scene_loaded_retry_config)
             _observe("younite.player.ready", self._on_proximity_resync)
@@ -86,7 +85,7 @@ class _InteractionEventHandler:
         # must not depend on CMS event selection. force=True bypasses early empty load.
         self._coin_cull_scene_ready = True
         try:
-            from ..config_loader.cms_api.runtime_manifest import (
+            from younite.cms_extension.cms_api.runtime_manifest import (
                 clear_config_reload_pending,
                 peek_config_reload_pending,
             )
@@ -305,25 +304,6 @@ class _InteractionEventHandler:
         self._projectables_loop.reset()
         self._config_loader.reset()
         print("[interactions] Stage opened - all state cleared, config will reload")
-
-    def _on_cms_event_select(self, evt) -> None:
-        """Fetch CMS event data for Quick settings selection and apply to runtime."""
-        try:
-            payload = self._payload(evt)
-            cms_event_id = payload.get("cmsEventId")
-            if cms_event_id is None and payload.get("quickEventId") == "none":
-                cms_event_id = None
-            elif cms_event_id is not None:
-                cms_event_id = str(cms_event_id).strip() or None
-            else:
-                cms_event_id = str(payload.get("eventId") or "").strip() or None
-            svc = getattr(self, "_cms_api_service", None)
-            if svc is None:
-                print("[interactions][cms_api] service unavailable")
-                return
-            svc.select_event(cms_event_id)
-        except Exception as exc:
-            print(f"[interactions][cms_api] cmsEventSelect handler failed: {exc}")
 
     def _on_dev_avatar_animation_play(self, evt) -> None:
         try:

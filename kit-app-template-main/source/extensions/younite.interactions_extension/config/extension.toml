@@ -8,6 +8,7 @@ category = "Feature"
 
 [dependencies]
 "younite.messaging_core_extension" = {}
+"younite.cms_extension" = {}
 "younite.payload_orchestrator_core_extension" = {}
 "younite.picking_extension" = {}
 "younite.usd_viewer_player_core_extension" = {}
@@ -26,7 +27,5 @@ include = [
 
 [settings.exts."younite.interactions_extension"]
 data_file = ""
-cms_api_base_url = ""
-cms_api_timeout_sec = 30
 range_overlays_enabled = true
 update_interval_ms = 100

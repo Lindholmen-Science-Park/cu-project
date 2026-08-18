@@ -43,7 +43,7 @@ class ConfigLoader:
         self._last_scene_key = ""
         self._parse_in_progress = False
         try:
-            from .cms_api.runtime_manifest import get_manifest_revision
+            from younite.cms_extension.cms_api.runtime_manifest import get_manifest_revision
 
             self._cms_manifest_revision = int(get_manifest_revision())
         except Exception:
@@ -65,7 +65,7 @@ class ConfigLoader:
         theme = str(media_content_theme or "horseshow").strip() or "horseshow"
         theme_changed = theme != str(self._last_applied_theme or "")
 
-        from .cms_api.runtime_manifest import get_active_manifest, get_manifest_revision
+        from younite.cms_extension.cms_api.runtime_manifest import get_active_manifest, get_manifest_revision
 
         cms_revision = int(get_manifest_revision())
         cms_revision_changed = int(self._cms_manifest_revision or -1) != cms_revision
@@ -471,8 +471,8 @@ class ConfigLoader:
 
     def _ensure_cms_dynamic_xforms(self, raw_points: List[Any]) -> None:
         """Author all CMS transform Xforms before any payload attach (session-layer order)."""
-        from .quiet_area_registry import get_cms_nav_xform_specs as get_quiet_nav_specs
-        from .toilet_registry import get_cms_nav_xform_specs as get_toilet_nav_specs
+        from younite.cms_extension.quiet_area_registry import get_cms_nav_xform_specs as get_quiet_nav_specs
+        from younite.cms_extension.toilet_registry import get_cms_nav_xform_specs as get_toilet_nav_specs
 
         for pos_cfg in list(get_toilet_nav_specs()) + list(get_quiet_nav_specs()):
             if isinstance(pos_cfg, dict) and pos_cfg.get("_cmsDynamicPlacement"):
@@ -489,8 +489,8 @@ class ConfigLoader:
 
     @staticmethod
     def _active_cms_dynamic_paths(raw_points: List[Any]) -> Set[str]:
-        from .quiet_area_registry import get_cms_nav_xform_specs as get_quiet_nav_specs
-        from .toilet_registry import get_cms_nav_xform_specs as get_toilet_nav_specs
+        from younite.cms_extension.quiet_area_registry import get_cms_nav_xform_specs as get_quiet_nav_specs
+        from younite.cms_extension.toilet_registry import get_cms_nav_xform_specs as get_toilet_nav_specs
 
         paths: Set[str] = set()
         for pos_cfg in list(get_toilet_nav_specs()) + list(get_quiet_nav_specs()):

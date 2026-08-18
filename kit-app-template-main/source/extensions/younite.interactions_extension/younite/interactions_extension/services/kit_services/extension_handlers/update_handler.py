@@ -30,7 +30,7 @@ class _UpdateHandler:
     def _on_update(self, _e=None):
         reloaded_this_frame = False
         try:
-            from ..config_loader.cms_api.runtime_manifest import (
+            from younite.cms_extension.cms_api.runtime_manifest import (
                 clear_config_reload_pending,
                 peek_config_reload_pending,
             )
@@ -135,7 +135,7 @@ class _UpdateHandler:
 
         if not reloaded_this_frame:
             try:
-                from ..config_loader.cms_api.runtime_manifest import peek_config_reload_pending as _peek_pending
+                from younite.cms_extension.cms_api.runtime_manifest import peek_config_reload_pending as _peek_pending
 
                 if not _peek_pending():
                     result = self._config_loader.maybe_reload(

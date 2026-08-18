@@ -197,7 +197,7 @@ Flip the `dx` sign in `SpatialSoundOverlay.applyLookDragDelta` (and the matching
 | `web-viewer-sample-main/src/features/streaming/hooks/eventHandlers/worldStateHandlers.ts` | `playerPose` → last-known pose store; `worldStateSync` snapshot |
 | `web-viewer-sample-main/src/types/omnitone.d.ts` | Ambient type declarations for the untyped `omnitone` package |
 | `kit-app-template-main/source/data/backup_data/horse_show_data.json` | CMS authoring template (spatial / 360 / videobook rows; not loaded by Kit) |
-| `kit-app-template-main/source/extensions/younite.interactions_extension/.../cms_api/` | Event fetch, signed URLs, runtime in-memory manifest |
+| `kit-app-template-main/source/extensions/younite.cms_extension/` | Event fetch, adapter, signed URLs, runtime manifest, registries |
 | `kit-app-template-main/source/extensions/younite.interactions_extension/.../cms_icon_visibility.py` | `CmsIconVisibility` (peer CMS + coins) + `NpcImmersiveVisibility` (all engine.json NPC meshes on `cmsIcons.hideOthers` / `restore`). |
 | `kit-app-template-main/source/extensions/younite.interactions_extension/.../extension_handlers/event_handler.py` | Wires `cmsIcons.*` inbound events to the visibility services above. |
 | `web-viewer-sample-main/src/features/streaming/contexts/ChatContext.tsx` | Overlay open/close side-effects: `cmsIcons.hideOthers` / `restore` + global `npcMarkers.hide` / `show`. |
