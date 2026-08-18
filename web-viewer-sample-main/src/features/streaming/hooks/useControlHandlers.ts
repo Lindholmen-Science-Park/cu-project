@@ -103,6 +103,9 @@ export function useControlHandlers() {
     const [iotTransitLiveSelectedVehicleToken, setIotTransitLiveSelectedVehicleToken] = useState<string | null>(null);
     const [peopleVisible, setPeopleVisible] = useState(false);
     const [npcTestActive, setNpcTestActive] = useState(false);
+    const [midbrainPeopleCount, setMidbrainPeopleCount] = useState(3);
+    const [midbrainPeopleActive, setMidbrainPeopleActive] = useState(false);
+    const [midbrainPeopleLastReply, setMidbrainPeopleLastReply] = useState('');
     const [maintenanceBotsActive, setMaintenanceBotsActive] = useState(false);
     const [lightCullingEnabled, setLightCullingEnabled] = useState(false);
     const [stadiumLodLight, setStadiumLodLight] = useState(false);
@@ -323,6 +326,24 @@ export function useControlHandlers() {
             sendMessage('npcStartAll', {});
         }
     }, [npcTestActive]);
+
+    const handleMidbrainPeopleSpawn = useCallback(() => {
+        const count = Math.max(1, Math.min(20, Math.round(Number(midbrainPeopleCount)) || 3));
+        setMidbrainPeopleCount(count);
+        setMidbrainPeopleActive(true);
+        setMidbrainPeopleLastReply('');
+        sendMessage('midbrainPeopleSpawn', { count });
+    }, [midbrainPeopleCount]);
+
+    const handleMidbrainPeopleDespawn = useCallback(() => {
+        setMidbrainPeopleActive(false);
+        setMidbrainPeopleLastReply('');
+        sendMessage('midbrainPeopleDespawn', {});
+    }, []);
+
+    const handleMidbrainPeopleCommand = useCallback((text: string) => {
+        sendMessage('midbrainPeopleCommand', { text });
+    }, []);
 
     const handleLightCullingToggle = useCallback(() => {
         const newState = !lightCullingEnabled;
@@ -632,6 +653,9 @@ export function useControlHandlers() {
         iotTransitLiveSelectedVehicleToken, setIotTransitLiveSelectedVehicleToken,
         dismissIotTransitLivePanel,
         npcTestActive, setNpcTestActive,
+        midbrainPeopleCount, setMidbrainPeopleCount,
+        midbrainPeopleActive, setMidbrainPeopleActive,
+        midbrainPeopleLastReply, setMidbrainPeopleLastReply,
         lightCullingEnabled, setLightCullingEnabled,
         stadiumLodLight, setStadiumLodLight,
         maintenanceBotsActive, setMaintenanceBotsActive,
@@ -690,7 +714,7 @@ export function useControlHandlers() {
         handlePeopleToggle,
         handleLightCullingToggle,
         handleStadiumLodToggle,
-        handleNpcTestToggle, handleMaintenanceBotsToggle,
+        handleNpcTestToggle, handleMidbrainPeopleSpawn, handleMidbrainPeopleDespawn, handleMidbrainPeopleCommand, handleMaintenanceBotsToggle,
         handlePlayVideo, handleVideoClose, handleVideoComplete,
         handleUsdEditToggle, handleUsdEditSubModeChange,
         handleSelectVertexClick, handleVertexSelectConsumed, handleMeasureDistanceClick,

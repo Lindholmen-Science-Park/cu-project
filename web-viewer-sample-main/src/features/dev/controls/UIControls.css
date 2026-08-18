@@ -282,6 +282,38 @@
     line-height: 1.4;
 }
 
+.controls-menu-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 12px;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 500;
+    min-height: 44px;
+}
+
+.controls-menu-field input[type="number"] {
+    width: 72px;
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 14px;
+    color: #fff;
+    text-align: center;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 8px;
+}
+
+.controls-menu-field input[type="number"]:focus-visible {
+    outline: 2px solid #8fe000;
+    outline-offset: 2px;
+}
+
 .controls-menu-button {
     display: flex;
     align-items: center;
