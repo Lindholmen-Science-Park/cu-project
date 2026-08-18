@@ -36,7 +36,7 @@ Pulled content (gitignored)
   └─ nucleus/city_tiles/Tiles/       ← *_CU_8km2_with_hole_v3* tile folders + Scene.usd
   └─ nucleus/city_tiles/References/  ← materials, assets (shared by all tiles)
   └─ nucleus/skandinavium/           ← Skandinavium.usda + Assets/
-  └─ nucleus/horseshow_event/        ← Gothenburg Horse Show event asset (CMS event layer)
+  └─ nucleus/events/horseshow_event/ ← Gothenburg Horse Show event asset (CMS event layer)
 ```
 
 ## Key Files
@@ -81,7 +81,7 @@ Pulled content (gitignored)
 - Empty `/World/HorseShowEvent` Xform shell in Git (xform + `NavMeshExcludeAPI`); **no payload in the sublayer** so stage open succeeds when Nucleus content is not pulled yet
 - Runtime mount via `event_scene_layers.json` (`payloadAsset` / `payloadPrimPath`) in `younite.cms_extension.event_scene_layers.ensure_event_scene_payloads` — logs once and skips when the file is missing
 - Visibility toggled by CMS event selection (`event_scene_layers.json`)
-- Pulled via `pullnucleus.bat` from `/Projects/CU/HorseShowEvent/`
+- Pulled via `pullnucleus.bat` from `/Projects/CU/Events/horseshow_event/`
 
 ## Folder Structure
 
@@ -100,9 +100,10 @@ source/data/nucleus/                    ← .gitkeep tracked; contents gitignore
 └── skandinavium/
     ├── Skandinavium.usda               ← pulled from Nucleus
     └── Assets/                         ← pulled from Nucleus
-└── horseshow_event/                    ← pulled from Nucleus (gitignored)
-    ├── HorseShowEvent_Main01.usd
-    └── Assets/
+└── events/                             ← event USD trees (gitignored)
+    └── horseshow_event/                ← pulled from Nucleus
+        ├── HorseShowEvent_Main01.usd
+        └── Assets/
 ```
 
 ## Sync Config (`nucleus_sync.json`)

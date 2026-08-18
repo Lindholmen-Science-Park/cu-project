@@ -45,8 +45,8 @@
     },
     {
       "name": "Horse Show Event",
-      "remote_path": "/Projects/CU/HorseShowEvent/",
-      "local_path": "source/data/nucleus/horseshow_event/",
+      "remote_path": "/Projects/CU/Events/horseshow_event/",
+      "local_path": "source/data/nucleus/events/horseshow_event/",
       "recursive": true
     }
   ]

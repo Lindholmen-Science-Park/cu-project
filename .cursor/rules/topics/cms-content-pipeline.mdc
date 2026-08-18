@@ -79,10 +79,10 @@ Distinct from rich-media widgets (`/World/CmsPlacements/*`) and environmental be
 |-------|------|
 | `event_scene_layers.json` | Maps layer key → `primPaths`, optional `payloadAsset` + `payloadPrimPath`, `matchEventIds` / `matchNameContains` |
 | `scenes/sublayers/event_*.usda` | Git-tracked Xform shell (placement + `NavMeshExcludeAPI`); **no payload arc** in the sublayer |
-| `nucleus/<event>/` | Pulled asset tree (gitignored) — see `nucleus-integration.mdc` |
+| `nucleus/events/<event>/` | Pulled asset tree (gitignored) — see `nucleus-integration.mdc` |
 | `event_scene_layers.py` | On sync: mount payload if file exists → `load_prim` / `show` or `hide` / `unload_prim` via payload orchestrator |
 
-**Gothenburg Horse Show:** `/World/HorseShowEvent` ← `event_gothenburg_horseshow.usda`; payload `nucleus/horseshow_event/HorseShowEvent_Main01.usd` prim `/HorseShow_Main`. Missing Nucleus copy logs once and skips — app still starts.
+**Gothenburg Horse Show:** `/World/HorseShowEvent` ← `event_gothenburg_horseshow.usda`; payload `nucleus/events/horseshow_event/HorseShowEvent_Main01.usd` prim `/HorseShow_Main`. Missing Nucleus copy logs once and skips — app still starts.
 
 ## NavMesh holes + bake order
 
@@ -406,7 +406,7 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 - [ ] Clearing event selection (`None`) unloads CMS rich media **and** silences environmental beds
 - [ ] Walking into a spatial / 360 / videobook widget does not trap the player (hole in baked mesh)
 - [ ] Changing event shows “Changing event…” until bake finishes; toilets / quiet are unchanged
-- [ ] Gothenburg Horse Show selected → `/World/HorseShowEvent` visible when `nucleus/horseshow_event/` is pulled; hidden when event cleared
+- [ ] Gothenburg Horse Show selected → `/World/HorseShowEvent` visible when `nucleus/events/horseshow_event/` is pulled; hidden when event cleared
 - [ ] Stage opens without Horse Show Nucleus content (no crash; one `[cms:event_scene] optional asset not pulled` log)
 
 ---
@@ -414,7 +414,7 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 ## Related
 
 - `cms-rollout-roadmap.mdc` — phases 3–6, migration, open decisions
-- `nucleus-integration.mdc` — `horseshow_event/` pull + optional runtime payload mount
+- `nucleus-integration.mdc` — `events/horseshow_event/` pull + optional runtime payload mount
 - `interactions.mdc`, `poi-coins.mdc`, `poi-data-pipeline.mdc`, `usd-editing.mdc`
 - `cesium-geolocation.mdc`, `video-playback.mdc`, `360-video.mdc`, `spatial-audio.mdc`
 - `localization.mdc`, `world-state-sync.mdc`

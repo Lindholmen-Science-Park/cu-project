@@ -1,7 +1,7 @@
 #usda 1.0
 (
     customLayerData = {
-        string comment = "Gothenburg Horse Show — empty Xform shell; payload mounted at runtime when nucleus/horseshow_event is pulled (see event_scene_layers.json). Tune xform on /World/HorseShowEvent in Composer."
+        string comment = "Gothenburg Horse Show — empty Xform shell; payload mounted at runtime when nucleus/events/horseshow_event is pulled (see event_scene_layers.json). Tune xform on /World/HorseShowEvent in Composer."
     }
     defaultPrim = "World"
 )
