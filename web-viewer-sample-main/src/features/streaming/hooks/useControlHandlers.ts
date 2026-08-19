@@ -10,6 +10,7 @@ import { ControlMode, type TransitLiveOverlayStatusState } from '../types';
 const SEATED_CROWD_ON_VARIANT = 'dense';
 const SEATED_CROWD_OFF_VARIANT = 'none';
 import { UiInteractionBoxesUpdate } from '../overlays/interactionBoxes/InteractionBoxesOverlay';
+import type { PeopleAgentBubblesUpdate } from '../../dev/controls/PeopleAgentBubblesOverlay';
 import { AvatarChatConfig } from '../overlays/avatarChat/AvatarChatOverlay';
 import { VideoConfig } from '../overlays/videoPlayer/VideoPlayerOverlay';
 import type { VideoBookEntry } from '../../cu/videobook/VideoBookOverlay';
@@ -106,6 +107,9 @@ export function useControlHandlers() {
     const [midbrainPeopleCount, setMidbrainPeopleCount] = useState(3);
     const [midbrainPeopleActive, setMidbrainPeopleActive] = useState(false);
     const [midbrainPeopleLastReply, setMidbrainPeopleLastReply] = useState('');
+    const [midbrainPeopleAgents, setMidbrainPeopleAgents] = useState<string[]>([]);
+    const [midbrainPeopleTargets, setMidbrainPeopleTargets] = useState<string[]>([]);
+    const [midbrainPeopleBubbles, setMidbrainPeopleBubbles] = useState<PeopleAgentBubblesUpdate | null>(null);
     const [maintenanceBotsActive, setMaintenanceBotsActive] = useState(false);
     const [lightCullingEnabled, setLightCullingEnabled] = useState(false);
     const [stadiumLodLight, setStadiumLodLight] = useState(false);
@@ -328,21 +332,28 @@ export function useControlHandlers() {
     }, [npcTestActive]);
 
     const handleMidbrainPeopleSpawn = useCallback(() => {
-        const count = Math.max(1, Math.min(20, Math.round(Number(midbrainPeopleCount)) || 3));
+        const count = Math.max(1, Math.min(100, Math.round(Number(midbrainPeopleCount)) || 3));
         setMidbrainPeopleCount(count);
         setMidbrainPeopleActive(true);
         setMidbrainPeopleLastReply('');
+        setMidbrainPeopleAgents([]);
+        setMidbrainPeopleBubbles(null);
         sendMessage('midbrainPeopleSpawn', { count });
     }, [midbrainPeopleCount]);
 
     const handleMidbrainPeopleDespawn = useCallback(() => {
         setMidbrainPeopleActive(false);
         setMidbrainPeopleLastReply('');
+        setMidbrainPeopleAgents([]);
+        setMidbrainPeopleBubbles(null);
         sendMessage('midbrainPeopleDespawn', {});
     }, []);
 
-    const handleMidbrainPeopleCommand = useCallback((text: string) => {
-        sendMessage('midbrainPeopleCommand', { text });
+    const handleMidbrainPeopleCommand = useCallback((text: string, agents?: string[]) => {
+        sendMessage('midbrainPeopleCommand', {
+            text,
+            agents: Array.isArray(agents) ? agents : [],
+        });
     }, []);
 
     const handleLightCullingToggle = useCallback(() => {
@@ -656,6 +667,9 @@ export function useControlHandlers() {
         midbrainPeopleCount, setMidbrainPeopleCount,
         midbrainPeopleActive, setMidbrainPeopleActive,
         midbrainPeopleLastReply, setMidbrainPeopleLastReply,
+        midbrainPeopleAgents, setMidbrainPeopleAgents,
+        midbrainPeopleTargets, setMidbrainPeopleTargets,
+        midbrainPeopleBubbles, setMidbrainPeopleBubbles,
         lightCullingEnabled, setLightCullingEnabled,
         stadiumLodLight, setStadiumLodLight,
         maintenanceBotsActive, setMaintenanceBotsActive,

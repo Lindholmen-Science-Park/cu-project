@@ -1,6 +1,7 @@
 import type { RouteMeasure, ExitResult, PoiResult, CameraDataStats, CameraDepthStatus, CameraDataTimelineMeta, CameraDataPlaybackMode, CameraDataVizMode, OsmRouteInfo, TransitLiveOverlayStatusState } from '../../types';
 import type { InteractionPointDef, NavigationSpot, CameraType } from '../../types';
 import type { UiInteractionBoxesUpdate } from '../../overlays/interactionBoxes/InteractionBoxesOverlay';
+import type { PeopleAgentBubblesUpdate } from '../../../dev/controls/PeopleAgentBubblesOverlay';
 import type { VideoConfig } from '../../overlays/videoPlayer/VideoPlayerOverlay';
 import type { NearestNpcInfo, NearestIconInfo, BirdEyeRouteData } from '../useControlHandlers';
 import type { WeatherOption, SeasonOption } from '../../../cu/types';
@@ -53,6 +54,9 @@ export interface EventStateSetters {
     setNpcTestActive: React.Dispatch<React.SetStateAction<boolean>>;
     setMidbrainPeopleActive: React.Dispatch<React.SetStateAction<boolean>>;
     setMidbrainPeopleLastReply?: React.Dispatch<React.SetStateAction<string>>;
+    setMidbrainPeopleAgents?: React.Dispatch<React.SetStateAction<string[]>>;
+    setMidbrainPeopleTargets?: React.Dispatch<React.SetStateAction<string[]>>;
+    setMidbrainPeopleBubbles?: React.Dispatch<React.SetStateAction<PeopleAgentBubblesUpdate | null>>;
     setMaintenanceBotsActive: React.Dispatch<React.SetStateAction<boolean>>;
     setCameraDepthStatus: React.Dispatch<React.SetStateAction<CameraDepthStatus>>;
     setCameraDepthPointCount: React.Dispatch<React.SetStateAction<number>>;

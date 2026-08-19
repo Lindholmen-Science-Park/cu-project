@@ -12,8 +12,9 @@ from typing import Callable, List, Optional
 
 
 HELP_MESSAGE = (
-    "Commands: help, walk, walk to <character>, "
-    "animate <talk|phone|look|perform|guard>, or say <message>."
+    "Commands: help, walk, walk to <saga|oliv|vera|kiosk|toilet|Character_N>, "
+    "crowd, find seat, animate <talk|phone|look|perform|guard>, say <message>, "
+    "or tell <name> <message>."
 )
 
 ANIMATIONS = {
@@ -45,6 +46,12 @@ def parse_offline_command(message: str) -> tuple[Optional[str], List[str], str]:
     if lowered == "walk":
         return "WalkTo", [], "Walking to a random point."
 
+    if lowered in ("crowd", "crowd behavior", "wander"):
+        return "CrowdWander", [], "Wandering around the player."
+
+    if lowered in ("find seat", "findseat", "find-seat"):
+        return "FindSeat", [], "Walking to a seat in section A or U."
+
     if lowered.startswith("walk to ") or lowered.startswith("walk "):
         destination = text[8:].strip() if lowered.startswith("walk to ") else text[5:].strip()
         if destination and destination.lower() not in ("to",):
@@ -57,8 +64,23 @@ def parse_offline_command(message: str) -> tuple[Optional[str], List[str], str]:
             return "PlayAnimation", [animation], f"Playing the {requested} animation."
         return None, [], HELP_MESSAGE
 
+    if lowered.startswith("tell "):
+        directed = text[5:].strip()
+    elif lowered.startswith("say to "):
+        directed = text[7:].strip()
+    elif lowered.startswith("chat to "):
+        directed = text[8:].strip()
+    else:
+        directed = ""
+    if directed:
+        person, _, spoken = directed.partition(" ")
+        person = person.strip()
+        spoken = spoken.strip()
+        if person and spoken:
+            return "ChatTo", [person, spoken], f"Saying to {person}: {spoken}"
+
     if lowered.startswith("say ") and (reply := text[4:].strip()):
-        return None, [], reply
+        return "ChatTo", ["User", reply], f'Saying "{reply}".'
 
     return None, [], HELP_MESSAGE
 

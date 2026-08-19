@@ -11,11 +11,33 @@ from typing import Optional, Tuple
 
 
 LOG_TAG = "[people_agents]"
-MAX_AGENTS = 20
+MAX_AGENTS = 100
 ROOT_PATH = "/World/PeopleAgents"
 CHARACTERS_PATH = "/World/PeopleAgents/Characters"
 CHARACTER_PREFIX = "Character_"
 SPAWN_RADIUS_M = 4.0
+SPAWN_RING_GAP_M = 3.0
+SPAWN_INNER_RING_COUNT = 8
+
+
+def _ring_slots(ring_index: int) -> int:
+    return SPAWN_INNER_RING_COUNT * (ring_index + 1)
+
+
+def _spawn_ring_layout(count: int) -> list[tuple[int, int, int]]:
+    """Return (ring_index, slot, slots_on_ring) for each agent."""
+    layout: list[tuple[int, int, int]] = []
+    remaining = count
+    ring = 0
+    while remaining > 0:
+        slots = _ring_slots(ring)
+        take = min(slots, remaining)
+        for slot in range(take):
+            layout.append((ring, slot, take))
+        remaining -= take
+        ring += 1
+    return layout
+
 
 # NVIDIA Isaac Sim 6.0 people (downloaded at runtime; NVIDIA license).
 ISAAC_CHARACTER_USDS = [
@@ -167,10 +189,13 @@ def spawn_visual_agents(count: int, origin: Optional[Tuple[float, float, float]]
     if not stage:
         raise RuntimeError("no USD stage")
 
-    count = max(1, min(MAX_AGENTS, int(count)))
+    existing = len(list_agent_paths())
+    room = max(0, MAX_AGENTS - existing)
+    count = max(0, min(room, int(count)))
+    if count <= 0:
+        return 0
     _ensure_parents(stage)
     scale = units_resolve_scale(stage)
-    radius = SPAWN_RADIUS_M * scale
     mesh = navmesh_handle()
 
     origin_pt = None
@@ -181,8 +206,9 @@ def spawn_visual_agents(count: int, origin: Optional[Tuple[float, float, float]]
             origin_pt = snapped
 
     start_index = _next_character_index()
+    rings = _spawn_ring_layout(count)
     added = 0
-    for i in range(count):
+    for i, (ring, slot, slots_on_ring) in enumerate(rings):
         usd_path = random.choice(ISAAC_CHARACTER_USDS)
         name = f"{CHARACTER_PREFIX}{start_index + i}"
         prim_path = f"{CHARACTERS_PATH}/{name}"
@@ -190,7 +216,9 @@ def spawn_visual_agents(count: int, origin: Optional[Tuple[float, float, float]]
         prim.GetReferences().AddReference(usd_path)
 
         if origin_pt is not None:
-            angle = (2.0 * math.pi * i) / max(count, 1)
+            radius = (SPAWN_RADIUS_M + ring * SPAWN_RING_GAP_M) * scale
+            angle = (2.0 * math.pi * slot) / max(slots_on_ring, 1)
+            angle += ring * (math.pi / max(slots_on_ring, 1))
             pos = offset_xz(origin_pt, radius, angle)
             pos = snap_navmesh(mesh, pos) or pos
         else:

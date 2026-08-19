@@ -54,6 +54,7 @@ class MidbrainPeopleExtension(omni.ext.IExt):
                 })
 
             self._actions.set_chat_handler(_on_agent_chat)
+            self._actions.set_player_locator(self._get_player_position)
 
             def _on_spawn(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
@@ -68,29 +69,28 @@ class MidbrainPeopleExtension(omni.ext.IExt):
                     self._spawned += added
                     self._actions.prepare_agents()
                     print(f"{LOG_TAG} spawned {added} (total {self._spawned})")
-                    dispatch_to_events2("midbrainPeopleStatus", {
-                        "active": self._spawned > 0,
-                        "count": self._spawned,
-                    })
+                    dispatch_to_events2(
+                        "midbrainPeopleStatus",
+                        self._actions.status_payload(self._spawned),
+                    )
                 except Exception as exc:
                     print(f"{LOG_TAG} spawn failed: {exc}")
                     import traceback
                     traceback.print_exc()
-                    dispatch_to_events2("midbrainPeopleStatus", {
-                        "active": self._spawned > 0,
-                        "count": self._spawned,
-                        "error": str(exc),
-                    })
+                    dispatch_to_events2(
+                        "midbrainPeopleStatus",
+                        self._actions.status_payload(self._spawned, error=str(exc)),
+                    )
 
             def _on_despawn(evt):
                 try:
                     self._actions.stop_all()
                     despawn_all()
                     self._spawned = 0
-                    dispatch_to_events2("midbrainPeopleStatus", {
-                        "active": False,
-                        "count": 0,
-                    })
+                    dispatch_to_events2(
+                        "midbrainPeopleStatus",
+                        self._actions.status_payload(0),
+                    )
                     print(f"{LOG_TAG} despawned agents")
                 except Exception as ext_exc:
                     print(f"{LOG_TAG} despawn failed: {ext_exc}")
@@ -106,23 +106,27 @@ class MidbrainPeopleExtension(omni.ext.IExt):
                     text = f"say {extra}"
                 if not text:
                     return
+                raw_names = payload.get("agents")
+                if raw_names is None:
+                    raw_names = payload.get("characters")
+                names = None
+                if isinstance(raw_names, list):
+                    names = [str(n).strip() for n in raw_names if str(n).strip()]
                 try:
-                    self._actions.dispatch_user_chat("Stream", text)
+                    self._actions.dispatch_user_chat("Stream", text, names)
                     print(f"{LOG_TAG} command: {text}")
-                    dispatch_to_events2("midbrainPeopleStatus", {
-                        "active": self._spawned > 0,
-                        "count": self._spawned,
-                        "lastReply": text,
-                    })
+                    dispatch_to_events2(
+                        "midbrainPeopleStatus",
+                        self._actions.status_payload(self._spawned, last_reply=text),
+                    )
                 except Exception as exc:
                     print(f"{LOG_TAG} command failed: {exc}")
                     import traceback
                     traceback.print_exc()
-                    dispatch_to_events2("midbrainPeopleStatus", {
-                        "active": self._spawned > 0,
-                        "count": self._spawned,
-                        "error": str(exc),
-                    })
+                    dispatch_to_events2(
+                        "midbrainPeopleStatus",
+                        self._actions.status_payload(self._spawned, error=str(exc)),
+                    )
 
             _observe("midbrainPeopleSpawn", _on_spawn)
             _observe("midbrainPeopleDespawn", _on_despawn)
