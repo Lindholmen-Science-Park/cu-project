@@ -15,7 +15,8 @@ ParsedCommand = Tuple[Optional[str], List[str], str]
 
 HELP_MESSAGE = (
     "Commands: help, walk, walk to <saga|oliv|vera|kiosk|Character_N>, "
-    "crowd, find seat, find toilet, animate <talk|phone|look|perform|guard>, "
+    "crowd, find seat, find toilet, find emergency exit, "
+    "animate <talk|phone|look|perform|guard>, "
     "say <message>, or tell <name> <message>."
 )
 
@@ -36,6 +37,14 @@ FIND_TOILET_COMMANDS = frozenset({
     "find toilets",
     "walk to toilet",
     "walk to toilets",
+})
+FIND_EXIT_COMMANDS = frozenset({
+    "find emergency exit",
+    "find emergency exits",
+    "find exit",
+    "find exits",
+    "find-exit",
+    "findexit",
 })
 CHAT_PREFIXES = (("tell ", 5), ("say to ", 7), ("chat to ", 8))
 
@@ -64,6 +73,8 @@ def parse_offline_command(message: str) -> ParsedCommand:
         return "FindSeat", [], "Walking to a seat in section A or U."
     if lowered in FIND_TOILET_COMMANDS:
         return "FindToilet", [], "Walking to a toilet."
+    if lowered in FIND_EXIT_COMMANDS:
+        return "FindEmergencyExit", [], "Walking to a nearby emergency exit."
 
     if lowered.startswith("walk to ") or lowered.startswith("walk "):
         destination = text[8:].strip() if lowered.startswith("walk to ") else text[5:].strip()

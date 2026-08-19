@@ -48,6 +48,18 @@ def list_toilet_paths() -> List[str]:
     return [p for p in paths if _valid_path(stage, p)]
 
 
+def list_exit_paths() -> List[str]:
+    """Valid CMS emergency-exit prims currently on the stage."""
+    try:
+        from younite.cms_extension.emergency_exit_registry import get_cms_emergency_exit_prim_paths
+
+        paths = [p for p in get_cms_emergency_exit_prim_paths() if p]
+    except Exception:
+        return []
+    stage = _stage()
+    return [p for p in paths if _valid_path(stage, p)]
+
+
 def list_named_targets() -> List[str]:
     """Stable alias ids the overlay can show as buttons / suggestions."""
     stage = _stage()
@@ -58,6 +70,8 @@ def list_named_targets() -> List[str]:
         names.append("kiosk")
     if list_toilet_paths():
         names.append("toilet")
+    if list_exit_paths():
+        names.append("exit")
     return names
 
 

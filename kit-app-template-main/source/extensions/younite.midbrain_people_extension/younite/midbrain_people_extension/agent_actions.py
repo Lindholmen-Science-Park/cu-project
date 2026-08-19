@@ -1,6 +1,7 @@
 """NavMesh walk + LLM-shaped primitives. No AnimGraph."""
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional
@@ -10,6 +11,7 @@ from .constants import (
     BUBBLE_INTERVAL_MS,
     BUBBLE_Y_OFFSET_CM,
     CLIP_HOLD_S,
+    CORRIDOR_JITTER_M,
     CROWD_FALLBACK_IDLE_S,
     CROWD_IDLE_MAX_S,
     CROWD_IDLE_MIN_S,
@@ -17,12 +19,13 @@ from .constants import (
     CROWD_RADIUS_MAX_M,
     CROWD_RADIUS_MIN_M,
     CROWD_SNAP_TRIES,
+    FIND_EXIT_NEARBY,
     FIND_SEAT_SECTIONS,
     FIND_SEAT_STAGGER_S,
     LOG_TAG,
     WALK_DISTANCE_M,
 )
-from .destinations import list_named_targets, list_toilet_paths, resolve_walk_target
+from .destinations import list_exit_paths, list_named_targets, list_toilet_paths, resolve_walk_target
 from .planner import OfflinePlanner, parse_offline_command, primitive
 from .spawn_service import (
     list_agent_paths,
@@ -180,6 +183,13 @@ class StreamingAgent:
         """Walk to a random CMS restroom (unique first, then wrap)."""
         if not self.host.start_find_toilet(self.prim_path, on_done=self._complete):
             self._fail("No toilet in the scene (select a CMS event that has restrooms).")
+            return
+
+    @primitive
+    def FindEmergencyExit(self) -> None:
+        """Walk to one of the nearest CMS emergency exits."""
+        if not self.host.start_find_exit(self.prim_path, on_done=self._complete):
+            self._fail("No emergency exit in the scene (select a CMS event that has exits).")
             return
 
     @primitive
@@ -385,6 +395,41 @@ class AgentActionService:
         print(f"{LOG_TAG} find toilet {prim_path} -> {dest}")
         return self.start_walk(prim_path, dest, on_done=on_done)
 
+    def start_find_exit(self, prim_path: str, on_done=None) -> bool:
+        dest = self._pick_nearby_exit(prim_path)
+        if not dest:
+            return False
+        print(f"{LOG_TAG} find exit {prim_path} -> {dest}")
+        return self.start_walk(prim_path, dest, on_done=on_done)
+
+    def _pick_nearby_exit(self, prim_path: str) -> Optional[str]:
+        import omni.usd
+
+        paths = list_exit_paths()
+        if not paths:
+            return None
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return random.choice(paths)
+        agent = stage.GetPrimAtPath(prim_path)
+        origin = self._world_pos(agent) if agent and agent.IsValid() else None
+        if origin is None:
+            return random.choice(paths)
+        scored: List[tuple[float, str]] = []
+        for path in paths:
+            prim = stage.GetPrimAtPath(path)
+            pos = self._world_pos(prim) if prim and prim.IsValid() else None
+            if pos is None:
+                continue
+            dx = pos[0] - origin[0]
+            dz = pos[2] - origin[2]
+            scored.append((dx * dx + dz * dz, path))
+        if not scored:
+            return None
+        scored.sort()
+        nearby = [path for _, path in scored[:FIND_EXIT_NEARBY]]
+        return random.choice(nearby)
+
     def start_walk(
         self,
         prim_path: str,
@@ -492,14 +537,25 @@ class AgentActionService:
         return self._apply_walk(prim_path, waypoints)
 
     @staticmethod
+    def _jitter_corridor_via(mesh, point, scale: float):
+        radius = CORRIDOR_JITTER_M * scale * math.sqrt(random.random())
+        return snap_or_keep(mesh, offset_xz(point, radius))
+
+    @staticmethod
     def _stitch_navmesh_chain(mesh, origin, dest, vias: List[Vec3]) -> List[Vec3]:
         import carb
+        import omni.usd
 
+        stage = omni.usd.get_context().get_stage()
+        scale = units_resolve_scale(stage) if stage else 1.0
         waypoints: List[Vec3] = []
         prev = origin
+        via_count = len(vias)
         chain = list(vias) + [(float(dest.x), float(dest.y), float(dest.z))]
-        for nxt in chain:
+        for i, nxt in enumerate(chain):
             nxt_pt = snap_or_keep(mesh, carb.Float3(nxt[0], nxt[1], nxt[2]))
+            if i < via_count:
+                nxt_pt = AgentActionService._jitter_corridor_via(mesh, nxt_pt, scale)
             leg = shortest_navmesh(mesh, prev, nxt_pt) or [
                 (float(prev.x), float(prev.y), float(prev.z)),
                 (float(nxt_pt.x), float(nxt_pt.y), float(nxt_pt.z)),

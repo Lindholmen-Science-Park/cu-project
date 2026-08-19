@@ -30,6 +30,9 @@ function peopleAgentCommands(targets: string[], agents: string[]): CommandOption
     if (has('toilet')) {
         options.push({ id: 'find-toilet', label: 'Find toilet', text: 'find toilet' });
     }
+    if (has('exit')) {
+        options.push({ id: 'find-exit', label: 'Find emergency exit', text: 'find emergency exit' });
+    }
     options.push({ id: 'walk', label: 'Walk (random)', text: 'walk' });
     for (const id of DEST_ORDER) {
         if (!has(id)) continue;
