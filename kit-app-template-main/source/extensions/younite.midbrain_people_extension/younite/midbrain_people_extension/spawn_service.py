@@ -9,8 +9,8 @@ import math
 import random
 from typing import Optional, Tuple
 
+from .constants import LOG_TAG
 
-LOG_TAG = "[people_agents]"
 MAX_AGENTS = 100
 ROOT_PATH = "/World/PeopleAgents"
 CHARACTERS_PATH = "/World/PeopleAgents/Characters"
@@ -37,6 +37,13 @@ def _spawn_ring_layout(count: int) -> list[tuple[int, int, int]]:
         remaining -= take
         ring += 1
     return layout
+
+
+def _ring_world_pos(origin, ring: int, slot: int, slots_on_ring: int, scale: float):
+    radius = (SPAWN_RADIUS_M + ring * SPAWN_RING_GAP_M) * scale
+    angle = (2.0 * math.pi * slot) / max(slots_on_ring, 1)
+    angle += ring * (math.pi / max(slots_on_ring, 1))
+    return offset_xz(origin, radius, angle)
 
 
 # NVIDIA Isaac Sim 6.0 people (downloaded at runtime; NVIDIA license).
@@ -90,6 +97,11 @@ def snap_navmesh(mesh, point):
         return None
 
 
+def snap_or_keep(mesh, point):
+    snapped = snap_navmesh(mesh, point)
+    return snapped if snapped is not None else point
+
+
 def shortest_navmesh(mesh, start, end):
     if mesh is None:
         return None
@@ -133,15 +145,6 @@ def offset_xz(origin, distance: float, angle: Optional[float] = None):
 def _uninstance_tree(prim) -> None:
     from pxr import Usd
 
-    def _walk(node):
-        if not node or not node.IsValid():
-            return
-        if node.IsInstanceable():
-            node.SetInstanceable(False)
-        for child in node.GetChildren():
-            _walk(child)
-
-    _walk(prim)
     for node in Usd.PrimRange(prim):
         if node.IsInstanceable():
             node.SetInstanceable(False)
@@ -201,9 +204,7 @@ def spawn_visual_agents(count: int, origin: Optional[Tuple[float, float, float]]
     origin_pt = None
     if origin is not None:
         origin_pt = carb.Float3(float(origin[0]), float(origin[1]), float(origin[2]))
-        snapped = snap_navmesh(mesh, origin_pt)
-        if snapped is not None:
-            origin_pt = snapped
+        origin_pt = snap_or_keep(mesh, origin_pt)
 
     start_index = _next_character_index()
     rings = _spawn_ring_layout(count)
@@ -216,11 +217,7 @@ def spawn_visual_agents(count: int, origin: Optional[Tuple[float, float, float]]
         prim.GetReferences().AddReference(usd_path)
 
         if origin_pt is not None:
-            radius = (SPAWN_RADIUS_M + ring * SPAWN_RING_GAP_M) * scale
-            angle = (2.0 * math.pi * slot) / max(slots_on_ring, 1)
-            angle += ring * (math.pi / max(slots_on_ring, 1))
-            pos = offset_xz(origin_pt, radius, angle)
-            pos = snap_navmesh(mesh, pos) or pos
+            pos = snap_or_keep(mesh, _ring_world_pos(origin_pt, ring, slot, slots_on_ring, scale))
         else:
             pos = carb.Float3(0.0, 0.0, 0.0)
 

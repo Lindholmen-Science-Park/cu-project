@@ -4,162 +4,75 @@ from __future__ import annotations
 import math
 import random
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional
 
-from .planner import OfflinePlanner, primitive
-from .destinations import list_named_targets, resolve_walk_target
+from .constants import (
+    BUBBLE_HOLD_S,
+    BUBBLE_INTERVAL_MS,
+    BUBBLE_Y_OFFSET_CM,
+    CLIP_HOLD_S,
+    CORRIDOR_JITTER_M,
+    CROWD_FALLBACK_IDLE_S,
+    CROWD_IDLE_MAX_S,
+    CROWD_IDLE_MIN_S,
+    CROWD_MIN_STEP_CM,
+    CROWD_RADIUS_MAX_M,
+    CROWD_RADIUS_MIN_M,
+    CROWD_SNAP_TRIES,
+    FIND_EXIT_NEARBY,
+    FIND_SEAT_SECTIONS,
+    FIND_SEAT_STAGGER_S,
+    LOG_TAG,
+    WALK_DISTANCE_M,
+)
+from .destinations import list_exit_paths, list_named_targets, list_toilet_paths, resolve_walk_target
+from .planner import OfflinePlanner, parse_offline_command, primitive
 from .spawn_service import (
     list_agent_paths,
     navmesh_handle,
     offset_xz,
     shortest_navmesh,
-    snap_navmesh,
+    snap_or_keep,
     units_resolve_scale,
 )
+from .walk_mover import Vec3, WalkMover
 
 
-LOG_TAG = "[people_agents]"
-WALK_DISTANCE_M = 10.0
-WALK_SPEED_CM_S = 150.0
-ARRIVE_THRESHOLD_CM = 30.0
-TURN_RATE_DEG_S = 360.0
-CLIP_HOLD_S = 2.0
-BUBBLE_HOLD_S = 4.0
-BUBBLE_Y_OFFSET_CM = 190.0
-BUBBLE_INTERVAL_MS = 100
-CROWD_RADIUS_MIN_M = 2.0
-CROWD_RADIUS_MAX_M = 7.0
-CROWD_IDLE_MIN_S = 0.6
-CROWD_IDLE_MAX_S = 2.8
-CROWD_MIN_STEP_CM = 80.0
-CROWD_SNAP_TRIES = 8
-FIND_SEAT_SECTIONS = ("A", "U")
-FIND_SEAT_STAGGER_S = 0.12
+@dataclass
+class _ShuffledPool:
+    """Shuffled assignment list: pop unique items, or cycle when extras remain."""
 
-Vec3 = Tuple[float, float, float]
+    items: List[str] = field(default_factory=list)
+    index: int = 0
 
+    def load(self, items: List[str]) -> None:
+        self.items = list(items)
+        random.shuffle(self.items)
+        self.index = 0
 
-class _WalkMover:
-    """XZ polyline walker. Returns (translate, yaw_deg) or None when idle."""
+    def clear(self) -> None:
+        self.items.clear()
+        self.index = 0
 
-    def __init__(self) -> None:
-        self._waypoints: List[Vec3] = []
-        self._wp_idx = 0
-        self._active = False
-        self._initialized = False
-        self._pos_x = 0.0
-        self._pos_z = 0.0
-        self._height_offset = 0.0
-        self._yaw = 0.0
+    def pop_unique(self) -> Optional[str]:
+        return self.items.pop() if self.items else None
 
-    @property
-    def is_active(self) -> bool:
-        return self._active
-
-    @property
-    def yaw(self) -> float:
-        return self._yaw
-
-    def set_waypoints(self, waypoints: List[Vec3], yaw: float) -> None:
-        if len(waypoints) < 2:
-            self._active = False
-            return
-        self._waypoints = list(waypoints)
-        self._wp_idx = 0
-        self._initialized = False
-        self._active = True
-        self._yaw = yaw
-
-    def stop(self) -> None:
-        self._active = False
-        self._waypoints = []
-        self._initialized = False
-
-    @staticmethod
-    def _dist_xz(a: Vec3, b: Vec3) -> float:
-        dx = a[0] - b[0]
-        dz = a[2] - b[2]
-        return math.sqrt(dx * dx + dz * dz)
-
-    def update(self, dt: float, current: Vec3) -> Optional[Tuple[Vec3, float]]:
-        if not self._active or not self._waypoints:
+    def next_cycle(self) -> Optional[str]:
+        if not self.items:
             return None
-
-        if not self._initialized:
-            self._pos_x = current[0]
-            self._pos_z = current[2]
-            self._height_offset = current[1] - self._waypoints[0][1]
-            self._initialized = True
-
-        idx = self._wp_idx
-        pos_x = self._pos_x
-        pos_z = self._pos_z
-
-        if idx < len(self._waypoints) and self._dist_xz(
-            (pos_x, 0.0, pos_z), self._waypoints[idx]
-        ) <= ARRIVE_THRESHOLD_CM:
-            pos_x = self._waypoints[idx][0]
-            pos_z = self._waypoints[idx][2]
-            idx += 1
-
-        if idx >= len(self._waypoints):
-            self._active = False
-            last = self._waypoints[-1]
-            return (last[0], last[1] + self._height_offset, last[2]), self._yaw
-
-        budget = WALK_SPEED_CM_S * dt
-        while budget > 1e-6 and idx < len(self._waypoints):
-            tgt = self._waypoints[idx]
-            seg_dx = tgt[0] - pos_x
-            seg_dz = tgt[2] - pos_z
-            seg_len = math.sqrt(seg_dx * seg_dx + seg_dz * seg_dz)
-            if seg_len < 1e-6:
-                idx += 1
-                continue
-            if budget >= seg_len:
-                pos_x = tgt[0]
-                pos_z = tgt[2]
-                budget -= seg_len
-                idx += 1
-            else:
-                t = budget / seg_len
-                pos_x += seg_dx * t
-                pos_z += seg_dz * t
-                budget = 0.0
-
-        self._wp_idx = idx
-        self._pos_x = pos_x
-        self._pos_z = pos_z
-
-        h_idx = min(idx, len(self._waypoints) - 1)
-        new_y = self._waypoints[h_idx][1] + self._height_offset
-
-        look = self._waypoints[min(idx, len(self._waypoints) - 1)]
-        la_x = look[0] - pos_x
-        la_z = look[2] - pos_z
-        if abs(la_x) > 1e-4 or abs(la_z) > 1e-4:
-            # Isaac people face local +Z after the -90° X up-axis op.
-            target_yaw = math.degrees(math.atan2(la_x, la_z))
-            delta = (target_yaw - self._yaw + 180.0) % 360.0 - 180.0
-            max_step = TURN_RATE_DEG_S * dt
-            if abs(delta) > max_step:
-                delta = max_step if delta > 0.0 else -max_step
-            self._yaw += delta
-
-        if idx >= len(self._waypoints):
-            self._active = False
-
-        return (pos_x, new_y, pos_z), self._yaw
+        item = self.items[self.index % len(self.items)]
+        self.index += 1
+        return item
 
 
 @dataclass
 class _AgentState:
     prim_path: str
-    mover: _WalkMover = field(default_factory=_WalkMover)
+    mover: WalkMover = field(default_factory=WalkMover)
     facing_yaw: float = 0.0
     clip_id: str = "idle"
     clip_hold_s: float = 0.0
-    crowd_idle_s: float = 0.0
+    delay_s: float = 0.0
     pending_dest: Optional[Vec3] = None
     pending_section: str = ""
     on_action_done: Optional[Callable[[], None]] = None
@@ -195,10 +108,8 @@ class StreamingAgent:
             self.planner.send_chat_to_agent(from_, message)
 
     def on_chat(self, from_: str, to: str, message: str) -> None:
+        # Status replies must not play Talk — play_clip() stops the walker.
         self.host.emit_chat(from_, message)
-        busy = bool(self.planner and self.planner.is_ongoing_primitive)
-        if not busy:
-            self.host.play_clip(self.prim_path, "Talk")
 
     def tick_planner(self, dt: float) -> None:
         if self.planner:
@@ -237,9 +148,8 @@ class StreamingAgent:
         """Walk to a specified destination.
 
         Args:
-            destination: Name of a character, alias (saga, oliv, vera, kiosk,
-                toilet), or prim path. If None, walks a short NavMesh path
-                from the current position.
+            destination: Name of a character, alias (saga, oliv, vera, kiosk),
+                or prim path. If None, walks a short NavMesh path from here.
         """
         dest = destination
         if dest:
@@ -267,6 +177,20 @@ class StreamingAgent:
             self._fail("No available A/U seats left.")
             return
         self._complete()
+
+    @primitive
+    def FindToilet(self) -> None:
+        """Walk to a random CMS restroom (unique first, then wrap)."""
+        if not self.host.start_find_toilet(self.prim_path, on_done=self._complete):
+            self._fail("No toilet in the scene (select a CMS event that has restrooms).")
+            return
+
+    @primitive
+    def FindEmergencyExit(self) -> None:
+        """Walk to one of the nearest CMS emergency exits."""
+        if not self.host.start_find_exit(self.prim_path, on_done=self._complete):
+            self._fail("No emergency exit in the scene (select a CMS event that has exits).")
+            return
 
     @primitive
     def PlayAnimation(self, animation: str = "Talk") -> None:
@@ -304,8 +228,9 @@ class AgentActionService:
         self._brains: Dict[str, StreamingAgent] = {}
         self._bubbles: Dict[str, _ChatBubble] = {}
         self._crowd: set[str] = set()
-        self._find_seat_pool: List[str] = []
-        self._find_seat_index = 0
+        self._seat_pool = _ShuffledPool()
+        self._toilet_pool = _ShuffledPool()
+        self._seat_stagger = 0
         self._get_player_pos: Optional[Callable[[], Optional[Vec3]]] = None
         self._update_sub = None
         self._on_chat: Optional[Callable[[str, str], None]] = None
@@ -363,8 +288,9 @@ class AgentActionService:
             state.mover.stop()
         self._state.clear()
         self._crowd.clear()
-        self._find_seat_pool.clear()
-        self._find_seat_index = 0
+        self._seat_pool.clear()
+        self._toilet_pool.clear()
+        self._seat_stagger = 0
         self._bubbles.clear()
         self._publish_bubbles(force=True)
 
@@ -392,8 +318,11 @@ class AgentActionService:
             brain for brain in list(self._brains.values())
             if wanted is None or brain.character_name.lower() in wanted
         ]
-        if (message or "").strip().lower() in ("find seat", "findseat", "find-seat"):
+        primitive_name, _, _ = parse_offline_command(message)
+        if primitive_name == "FindSeat":
             self.prepare_find_seats(len(brains))
+        elif primitive_name == "FindToilet":
+            self.prepare_find_toilets(len(brains))
         for brain in brains:
             try:
                 self.interrupt_agent(brain.prim_path)
@@ -407,7 +336,7 @@ class AgentActionService:
         if state:
             state.mover.stop()
             state.clip_hold_s = 0.0
-            state.crowd_idle_s = 0.0
+            state.delay_s = 0.0
             state.pending_dest = None
             state.pending_section = ""
             state.on_action_done = None
@@ -420,39 +349,151 @@ class AgentActionService:
         self._crowd.add(prim_path)
         self._ensure_ticking()
         if not self._begin_crowd_leg(prim_path):
-            state = self._state_for(prim_path)
-            state.crowd_idle_s = 0.8
+            self._state_for(prim_path).delay_s = CROWD_FALLBACK_IDLE_S
         print(f"{LOG_TAG} crowd wander {prim_path}")
 
     def prepare_find_seats(self, count: int) -> None:
         from younite.navmesh_route_extension.services.kit_services.seat_lookup import list_seat_ids
 
         ids = list_seat_ids(list(FIND_SEAT_SECTIONS), available_only=True)
-        random.shuffle(ids)
-        self._find_seat_pool = ids
-        self._find_seat_index = 0
-        print(f"{LOG_TAG} find-seat pool {len(ids)} (need {count})")
+        self._seat_pool.load(ids)
+        self._seat_stagger = 0
+        print(f"{LOG_TAG} find-seat pool {len(self._seat_pool.items)} (need {count})")
 
     def start_find_seat(self, prim_path: str) -> bool:
         from younite.navmesh_route_extension.services.kit_services.seat_lookup import get_seat_position
 
-        if not self._find_seat_pool:
+        if not self._seat_pool.items:
             self.prepare_find_seats(1)
-        if not self._find_seat_pool:
+        seat_id = self._seat_pool.pop_unique()
+        if not seat_id:
             return False
-        seat_id = self._find_seat_pool.pop()
         pos = get_seat_position(seat_id)
         if pos is None:
             return False
         state = self._state_for(prim_path)
         state.pending_dest = pos
         state.pending_section = str(seat_id).split("-", 1)[0].upper()
-        state.crowd_idle_s = self._find_seat_index * FIND_SEAT_STAGGER_S
-        self._find_seat_index += 1
+        state.delay_s = self._seat_stagger * FIND_SEAT_STAGGER_S
+        self._seat_stagger += 1
         self._ensure_ticking()
         print(f"{LOG_TAG} find seat {prim_path} -> {seat_id}")
-        if state.crowd_idle_s <= 0.0:
+        if state.delay_s <= 0.0:
             return self._begin_seat_walk(prim_path)
+        return True
+
+    def prepare_find_toilets(self, count: int) -> None:
+        self._toilet_pool.load(list_toilet_paths())
+        print(f"{LOG_TAG} find-toilet pool {len(self._toilet_pool.items)} (need {count})")
+
+    def start_find_toilet(self, prim_path: str, on_done=None) -> bool:
+        if not self._toilet_pool.items:
+            self.prepare_find_toilets(1)
+        dest = self._toilet_pool.next_cycle()
+        if not dest:
+            return False
+        print(f"{LOG_TAG} find toilet {prim_path} -> {dest}")
+        return self.start_walk(prim_path, dest, on_done=on_done)
+
+    def start_find_exit(self, prim_path: str, on_done=None) -> bool:
+        dest = self._pick_nearby_exit(prim_path)
+        if not dest:
+            return False
+        print(f"{LOG_TAG} find exit {prim_path} -> {dest}")
+        return self.start_walk(prim_path, dest, on_done=on_done)
+
+    def _pick_nearby_exit(self, prim_path: str) -> Optional[str]:
+        import omni.usd
+
+        paths = list_exit_paths()
+        if not paths:
+            return None
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return random.choice(paths)
+        agent = stage.GetPrimAtPath(prim_path)
+        origin = self._world_pos(agent) if agent and agent.IsValid() else None
+        if origin is None:
+            return random.choice(paths)
+        scored: List[tuple[float, str]] = []
+        for path in paths:
+            prim = stage.GetPrimAtPath(path)
+            pos = self._world_pos(prim) if prim and prim.IsValid() else None
+            if pos is None:
+                continue
+            dx = pos[0] - origin[0]
+            dz = pos[2] - origin[2]
+            scored.append((dx * dx + dz * dz, path))
+        if not scored:
+            return None
+        scored.sort()
+        nearby = [path for _, path in scored[:FIND_EXIT_NEARBY]]
+        return random.choice(nearby)
+
+    def start_walk(
+        self,
+        prim_path: str,
+        destination: Optional[str],
+        on_done=None,
+        world_dest: Optional[Vec3] = None,
+    ) -> bool:
+        import carb
+        import omni.usd
+
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return False
+        prim = stage.GetPrimAtPath(prim_path)
+        if not prim or not prim.IsValid():
+            return False
+        current = self._world_pos(prim)
+        if current is None:
+            return False
+
+        mesh = navmesh_handle()
+        origin = carb.Float3(current[0], current[1], current[2])
+        dest = None
+        if world_dest is not None:
+            dest = snap_or_keep(mesh, carb.Float3(world_dest[0], world_dest[1], world_dest[2]))
+        elif destination:
+            dest_prim = stage.GetPrimAtPath(destination)
+            if dest_prim and dest_prim.IsValid():
+                pos = self._world_pos(dest_prim)
+                if pos is not None:
+                    dest = snap_or_keep(mesh, carb.Float3(pos[0], pos[1], pos[2]))
+        if dest is None:
+            scale = units_resolve_scale(stage)
+            dest = snap_or_keep(mesh, offset_xz(origin, WALK_DISTANCE_M * scale))
+        origin_snap = snap_or_keep(mesh, origin)
+        waypoints = shortest_navmesh(mesh, origin_snap, dest) or [
+            (float(origin.x), float(origin.y), float(origin.z)),
+            (float(dest.x), float(dest.y), float(dest.z)),
+        ]
+        return self._apply_walk(prim_path, waypoints, on_done)
+
+    def play_clip(self, prim_path: str, clip_id: str, on_done=None) -> float:
+        state = self._state_for(prim_path)
+        state.mover.stop()
+        state.clip_id = clip_id or "Talk"
+        state.clip_hold_s = CLIP_HOLD_S
+        state.on_action_done = on_done
+        self._ensure_ticking()
+        print(
+            f"{LOG_TAG} PlayAnimation {prim_path} clip={state.clip_id} "
+            f"(no skeletal clip yet, {CLIP_HOLD_S:.1f}s hold)"
+        )
+        return CLIP_HOLD_S
+
+    def _apply_walk(self, prim_path: str, waypoints: List[Vec3], on_done=None) -> bool:
+        if len(waypoints) < 2:
+            return False
+        state = self._state_for(prim_path)
+        state.clip_hold_s = 0.0
+        state.clip_id = "walk"
+        state.on_action_done = on_done
+        state.mover.set_waypoints(waypoints, state.facing_yaw)
+        self._ensure_ticking()
+        print(f"{LOG_TAG} WalkTo {prim_path} ({len(waypoints)} pts)")
         return True
 
     def _begin_seat_walk(self, prim_path: str) -> bool:
@@ -477,12 +518,8 @@ class AgentActionService:
         if current is None:
             return False
         mesh = navmesh_handle()
-        origin = snap_navmesh(mesh, carb.Float3(current[0], current[1], current[2])) or carb.Float3(
-            current[0], current[1], current[2]
-        )
-        dest = snap_navmesh(mesh, carb.Float3(dest_xyz[0], dest_xyz[1], dest_xyz[2]))
-        if dest is None:
-            dest = carb.Float3(dest_xyz[0], dest_xyz[1], dest_xyz[2])
+        origin = snap_or_keep(mesh, carb.Float3(current[0], current[1], current[2]))
+        dest = snap_or_keep(mesh, carb.Float3(dest_xyz[0], dest_xyz[1], dest_xyz[2]))
 
         vias: List[Vec3] = []
         try:
@@ -496,39 +533,36 @@ class AgentActionService:
         except Exception as exc:
             print(f"{LOG_TAG} seat corridor plan failed: {exc}")
 
-        waypoints: List[Vec3] = []
-        prev = origin
-        chain = list(vias) + [(float(dest.x), float(dest.y), float(dest.z))]
-        for nxt in chain:
-            nxt_pt = snap_navmesh(mesh, carb.Float3(nxt[0], nxt[1], nxt[2]))
-            if nxt_pt is None:
-                nxt_pt = carb.Float3(nxt[0], nxt[1], nxt[2])
-            leg = shortest_navmesh(mesh, prev, nxt_pt)
-            if not leg:
-                leg = [
-                    (float(prev.x), float(prev.y), float(prev.z)),
-                    (float(nxt_pt.x), float(nxt_pt.y), float(nxt_pt.z)),
-                ]
-            if waypoints:
-                waypoints.extend(leg[1:])
-            else:
-                waypoints.extend(leg)
-            prev = nxt_pt
-        if len(waypoints) < 2:
-            return False
+        waypoints = self._stitch_navmesh_chain(mesh, origin, dest, vias)
         return self._apply_walk(prim_path, waypoints)
 
-    def _apply_walk(self, prim_path: str, waypoints: List[Vec3], on_done=None) -> bool:
-        if len(waypoints) < 2:
-            return False
-        state = self._state_for(prim_path)
-        state.clip_hold_s = 0.0
-        state.clip_id = "walk"
-        state.on_action_done = on_done
-        state.mover.set_waypoints(waypoints, state.facing_yaw)
-        self._ensure_ticking()
-        print(f"{LOG_TAG} WalkTo {prim_path} ({len(waypoints)} pts)")
-        return True
+    @staticmethod
+    def _jitter_corridor_via(mesh, point, scale: float):
+        radius = CORRIDOR_JITTER_M * scale * math.sqrt(random.random())
+        return snap_or_keep(mesh, offset_xz(point, radius))
+
+    @staticmethod
+    def _stitch_navmesh_chain(mesh, origin, dest, vias: List[Vec3]) -> List[Vec3]:
+        import carb
+        import omni.usd
+
+        stage = omni.usd.get_context().get_stage()
+        scale = units_resolve_scale(stage) if stage else 1.0
+        waypoints: List[Vec3] = []
+        prev = origin
+        via_count = len(vias)
+        chain = list(vias) + [(float(dest.x), float(dest.y), float(dest.z))]
+        for i, nxt in enumerate(chain):
+            nxt_pt = snap_or_keep(mesh, carb.Float3(nxt[0], nxt[1], nxt[2]))
+            if i < via_count:
+                nxt_pt = AgentActionService._jitter_corridor_via(mesh, nxt_pt, scale)
+            leg = shortest_navmesh(mesh, prev, nxt_pt) or [
+                (float(prev.x), float(prev.y), float(prev.z)),
+                (float(nxt_pt.x), float(nxt_pt.y), float(nxt_pt.z)),
+            ]
+            waypoints.extend(leg[1:] if waypoints else leg)
+            prev = nxt_pt
+        return waypoints
 
     def _crowd_anchor(self, fallback: Vec3) -> Vec3:
         if self._get_player_pos:
@@ -558,14 +592,15 @@ class AgentActionService:
         scale = units_resolve_scale(stage)
         mesh = navmesh_handle()
         anchor = self._crowd_anchor(current)
-        origin = carb.Float3(float(anchor[0]), float(anchor[1]), float(anchor[2]))
-        origin = snap_navmesh(mesh, origin) or origin
+        origin = snap_or_keep(
+            mesh,
+            carb.Float3(float(anchor[0]), float(anchor[1]), float(anchor[2])),
+        )
         dest = None
         min_step_sq = CROWD_MIN_STEP_CM * CROWD_MIN_STEP_CM
         for _ in range(CROWD_SNAP_TRIES):
             radius = random.uniform(CROWD_RADIUS_MIN_M, CROWD_RADIUS_MAX_M) * scale
-            candidate = offset_xz(origin, radius)
-            snapped = snap_navmesh(mesh, candidate) or candidate
+            snapped = snap_or_keep(mesh, offset_xz(origin, radius))
             dx = float(snapped.x) - current[0]
             dz = float(snapped.z) - current[2]
             if (dx * dx + dz * dz) < min_step_sq:
@@ -584,78 +619,7 @@ class AgentActionService:
     def _on_crowd_arrived(self, prim_path: str) -> None:
         if prim_path not in self._crowd:
             return
-        state = self._state_for(prim_path)
-        state.crowd_idle_s = random.uniform(CROWD_IDLE_MIN_S, CROWD_IDLE_MAX_S)
-
-    def start_walk(
-        self,
-        prim_path: str,
-        destination: Optional[str],
-        on_done=None,
-        world_dest: Optional[Vec3] = None,
-    ) -> bool:
-        import carb
-        import omni.usd
-
-        stage = omni.usd.get_context().get_stage()
-        if not stage:
-            return False
-        scale = units_resolve_scale(stage)
-        prim = stage.GetPrimAtPath(prim_path)
-        if not prim or not prim.IsValid():
-            return False
-        current = self._world_pos(prim)
-        if current is None:
-            return False
-
-        origin = carb.Float3(current[0], current[1], current[2])
-        mesh = navmesh_handle()
-        dest = None
-        if world_dest is not None:
-            dest = snap_navmesh(mesh, carb.Float3(world_dest[0], world_dest[1], world_dest[2]))
-            if dest is None:
-                dest = carb.Float3(world_dest[0], world_dest[1], world_dest[2])
-        elif destination:
-            dest_prim = stage.GetPrimAtPath(destination)
-            if dest_prim and dest_prim.IsValid():
-                pos = self._world_pos(dest_prim)
-                if pos is not None:
-                    dest = snap_navmesh(mesh, carb.Float3(pos[0], pos[1], pos[2]))
-                    if dest is None:
-                        dest = carb.Float3(pos[0], pos[1], pos[2])
-        if dest is None:
-            offset = offset_xz(origin, WALK_DISTANCE_M * scale)
-            dest = snap_navmesh(mesh, offset) or offset
-        origin_snap = snap_navmesh(mesh, origin) or origin
-        waypoints = shortest_navmesh(mesh, origin_snap, dest)
-        if not waypoints:
-            waypoints = [
-                (float(origin.x), float(origin.y), float(origin.z)),
-                (float(dest.x), float(dest.y), float(dest.z)),
-            ]
-        if len(waypoints) < 2:
-            return False
-        state = self._state_for(prim_path)
-        state.clip_hold_s = 0.0
-        state.clip_id = "walk"
-        state.on_action_done = on_done
-        state.mover.set_waypoints(waypoints, state.facing_yaw)
-        self._ensure_ticking()
-        print(f"{LOG_TAG} WalkTo {prim_path} ({len(waypoints)} pts)")
-        return True
-
-    def play_clip(self, prim_path: str, clip_id: str, on_done=None) -> float:
-        state = self._state_for(prim_path)
-        state.mover.stop()
-        state.clip_id = clip_id or "Talk"
-        state.clip_hold_s = CLIP_HOLD_S
-        state.on_action_done = on_done
-        self._ensure_ticking()
-        print(
-            f"{LOG_TAG} PlayAnimation {prim_path} clip={state.clip_id} "
-            f"(no skeletal clip yet, {CLIP_HOLD_S:.1f}s hold)"
-        )
-        return CLIP_HOLD_S
+        self._state_for(prim_path).delay_s = random.uniform(CROWD_IDLE_MIN_S, CROWD_IDLE_MAX_S)
 
     def _state_for(self, prim_path: str) -> _AgentState:
         state = self._state.get(prim_path)
@@ -719,6 +683,14 @@ class AgentActionService:
             self._crowd.discard(path)
         self._publish_bubbles()
 
+    def _tick_delay(self, state: _AgentState, dt: float) -> bool:
+        if state.delay_s > 0.0:
+            state.delay_s = max(0.0, state.delay_s - dt)
+        return state.delay_s <= 0.0
+
+    def _is_idle(self, state: _AgentState) -> bool:
+        return not state.mover.is_active and state.clip_hold_s <= 0.0
+
     def _tick_agent(self, prim, state: _AgentState, dt: float) -> None:
         current = self._world_pos(prim)
         if current is None:
@@ -748,25 +720,13 @@ class AgentActionService:
             except Exception as exc:
                 print(f"{LOG_TAG} primitive complete error: {exc}")
 
-        if (
-            state.prim_path in self._crowd
-            and not state.mover.is_active
-            and state.clip_hold_s <= 0.0
-        ):
-            if state.crowd_idle_s > 0.0:
-                state.crowd_idle_s = max(0.0, state.crowd_idle_s - dt)
-            if state.crowd_idle_s <= 0.0 and not state.mover.is_active:
+        if state.prim_path in self._crowd and self._is_idle(state):
+            if self._tick_delay(state, dt) and not state.mover.is_active:
                 if not self._begin_crowd_leg(state.prim_path):
-                    state.crowd_idle_s = 0.8
+                    state.delay_s = CROWD_FALLBACK_IDLE_S
 
-        if (
-            state.pending_dest is not None
-            and not state.mover.is_active
-            and state.clip_hold_s <= 0.0
-        ):
-            if state.crowd_idle_s > 0.0:
-                state.crowd_idle_s = max(0.0, state.crowd_idle_s - dt)
-            if state.crowd_idle_s <= 0.0 and state.pending_dest is not None:
+        if state.pending_dest is not None and self._is_idle(state):
+            if self._tick_delay(state, dt) and state.pending_dest is not None:
                 if not self._begin_seat_walk(state.prim_path):
                     state.pending_dest = None
                     state.pending_section = ""
@@ -882,7 +842,7 @@ class AgentActionService:
             return None
 
     @staticmethod
-    def _viewport_resolution(viewport_api) -> Optional[Tuple[int, int]]:
+    def _viewport_resolution(viewport_api) -> Optional[tuple[int, int]]:
         try:
             import carb.settings
 
@@ -900,7 +860,7 @@ class AgentActionService:
         return None
 
     @staticmethod
-    def _world_to_screen(world: Vec3, viewport_api, usd_context) -> Tuple[Optional[Tuple[int, int]], bool]:
+    def _world_to_screen(world: Vec3, viewport_api, usd_context) -> tuple[Optional[tuple[int, int]], bool]:
         if not viewport_api:
             return None, False
         res = AgentActionService._viewport_resolution(viewport_api)
@@ -933,4 +893,3 @@ class AgentActionService:
             return (x_px, y_px), in_view
         except Exception:
             return None, False
-

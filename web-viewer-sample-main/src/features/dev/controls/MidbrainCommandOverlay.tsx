@@ -9,18 +9,54 @@ const DEST_LABELS: Record<string, string> = {
     oliv: 'Oliv',
     vera: 'Vera',
     kiosk: 'kiosk',
-    toilet: 'toilet',
 };
 
-const DEST_ORDER = ['saga', 'oliv', 'vera', 'kiosk', 'toilet'];
+const DEST_ORDER = ['saga', 'oliv', 'vera', 'kiosk'] as const;
 
 function selectedSummary(selected: string[], total: number): string {
-    if (total <= 0) return 'Select characters';
-    if (selected.length === 0) return 'Select characters';
+    if (total <= 0 || selected.length === 0) return 'Select characters';
     if (selected.length === total) return `All characters (${total})`;
     if (selected.length === 1) return selected[0];
     if (selected.length <= 3) return selected.join(', ');
     return `${selected.length} of ${total} characters`;
+}
+
+function peopleAgentCommands(targets: string[], agents: string[]): CommandOption[] {
+    const has = (id: string) => targets.includes(id);
+    const options: CommandOption[] = [
+        { id: 'crowd', label: 'Crowd behavior', text: 'crowd' },
+        { id: 'find-seat', label: 'Find seat', text: 'find seat' },
+    ];
+    if (has('toilet')) {
+        options.push({ id: 'find-toilet', label: 'Find toilet', text: 'find toilet' });
+    }
+    if (has('exit')) {
+        options.push({ id: 'find-exit', label: 'Find emergency exit', text: 'find emergency exit' });
+    }
+    options.push({ id: 'walk', label: 'Walk (random)', text: 'walk' });
+    for (const id of DEST_ORDER) {
+        if (!has(id)) continue;
+        options.push({
+            id: `walk-${id}`,
+            label: `Walk to ${DEST_LABELS[id] || id}`,
+            text: `walk to ${id}`,
+        });
+    }
+    for (const name of agents) {
+        options.push({
+            id: `walk-${name}`,
+            label: `Walk to ${name}`,
+            text: `walk to ${name}`,
+        });
+    }
+    options.push(
+        { id: 'animate', label: 'Animate talk', text: 'animate talk' },
+        { id: 'say', label: 'Say Hello', text: 'say Hello' },
+    );
+    if (has('saga')) {
+        options.push({ id: 'tell-saga', label: 'Talk to Saga', text: 'tell saga Hello!' });
+    }
+    return options;
 }
 
 const MidbrainCommandOverlay: React.FC = () => {
@@ -68,36 +104,10 @@ const MidbrainCommandOverlay: React.FC = () => {
         };
     }, [pickerOpen]);
 
-    const commands = useMemo<CommandOption[]>(() => {
-        const options: CommandOption[] = [
-            { id: 'crowd', label: 'Crowd behavior', text: 'crowd' },
-            { id: 'find-seat', label: 'Find seat', text: 'find seat' },
-            { id: 'walk', label: 'Walk (random)', text: 'walk' },
-        ];
-        for (const id of DEST_ORDER) {
-            if (!targets.includes(id)) continue;
-            options.push({
-                id: `walk-${id}`,
-                label: `Walk to ${DEST_LABELS[id] || id}`,
-                text: `walk to ${id}`,
-            });
-        }
-        for (const name of agents) {
-            options.push({
-                id: `walk-${name}`,
-                label: `Walk to ${name}`,
-                text: `walk to ${name}`,
-            });
-        }
-        options.push(
-            { id: 'animate', label: 'Animate talk', text: 'animate talk' },
-            { id: 'say', label: 'Say Hello', text: 'say Hello' },
-        );
-        if (targets.includes('saga')) {
-            options.push({ id: 'tell-saga', label: 'Talk to Saga', text: 'tell saga Hello!' });
-        }
-        return options;
-    }, [agents, targets]);
+    const commands = useMemo(
+        () => peopleAgentCommands(targets, agents),
+        [agents, targets],
+    );
 
     if (appUI.isViewer || appUI.seatArrivalCelebrationVisible || appUI.poiArrivalVisible) {
         return null;

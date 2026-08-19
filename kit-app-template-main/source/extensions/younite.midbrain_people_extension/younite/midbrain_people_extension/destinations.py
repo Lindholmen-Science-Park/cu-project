@@ -1,10 +1,9 @@
 """Resolve walk-to names to USD prims for the people-agents showcase."""
 from __future__ import annotations
 
+import random
 from typing import List, Optional, Tuple
 
-
-LOG_TAG = "[people_agents]"
 
 NPC_ALIASES = {
     "saga": "/World/Saga",
@@ -13,6 +12,8 @@ NPC_ALIASES = {
 }
 
 KIOSK_PATHS = [f"/World/coin_kiosk_{i:02d}" for i in range(1, 7)]
+TOILET_ALIASES = frozenset({"toilet", "toilets", "restroom", "restrooms"})
+KIOSK_ALIASES = frozenset({"kiosk", "kiosks"})
 
 
 def _stage():
@@ -28,24 +29,35 @@ def _valid_path(stage, path: str) -> bool:
     return bool(prim and prim.IsValid())
 
 
-def _kiosk_paths(stage) -> List[str]:
+def list_kiosk_paths() -> List[str]:
+    stage = _stage()
+    if not stage:
+        return []
     return [p for p in KIOSK_PATHS if _valid_path(stage, p)]
 
 
-def _toilet_paths() -> List[str]:
+def list_toilet_paths() -> List[str]:
+    """Valid CMS restroom prims currently on the stage."""
     try:
         from younite.cms_extension.toilet_registry import get_cms_restroom_prim_paths
 
-        return [p for p in get_cms_restroom_prim_paths() if p]
+        paths = [p for p in get_cms_restroom_prim_paths() if p]
     except Exception:
         return []
+    stage = _stage()
+    return [p for p in paths if _valid_path(stage, p)]
 
 
-def _first_valid(stage, paths: List[str]) -> Optional[str]:
-    for path in paths:
-        if _valid_path(stage, path):
-            return path
-    return None
+def list_exit_paths() -> List[str]:
+    """Valid CMS emergency-exit prims currently on the stage."""
+    try:
+        from younite.cms_extension.emergency_exit_registry import get_cms_emergency_exit_prim_paths
+
+        paths = [p for p in get_cms_emergency_exit_prim_paths() if p]
+    except Exception:
+        return []
+    stage = _stage()
+    return [p for p in paths if _valid_path(stage, p)]
 
 
 def list_named_targets() -> List[str]:
@@ -53,14 +65,13 @@ def list_named_targets() -> List[str]:
     stage = _stage()
     if not stage:
         return []
-    names = []
-    for alias, path in NPC_ALIASES.items():
-        if _valid_path(stage, path):
-            names.append(alias)
-    if _kiosk_paths(stage):
+    names = [alias for alias, path in NPC_ALIASES.items() if _valid_path(stage, path)]
+    if list_kiosk_paths():
         names.append("kiosk")
-    if _first_valid(stage, _toilet_paths()):
+    if list_toilet_paths():
         names.append("toilet")
+    if list_exit_paths():
+        names.append("exit")
     return names
 
 
@@ -94,16 +105,16 @@ def resolve_walk_target(token: str) -> Tuple[Optional[str], str]:
             return path, ""
         return None, f"{raw} is not in the scene."
 
-    if key in ("kiosk", "kiosks"):
-        path = _first_valid(stage, _kiosk_paths(stage))
-        if path:
-            return path, ""
+    if key in KIOSK_ALIASES:
+        paths = list_kiosk_paths()
+        if paths:
+            return paths[0], ""
         return None, "No kiosk coin in the scene."
 
-    if key in ("toilet", "toilets", "restroom", "restrooms"):
-        path = _first_valid(stage, _toilet_paths())
-        if path:
-            return path, ""
+    if key in TOILET_ALIASES:
+        paths = list_toilet_paths()
+        if paths:
+            return random.choice(paths), ""
         return None, "No toilet in the scene (select a CMS event that has restrooms)."
 
     return None, f"Unknown destination '{raw}'."
