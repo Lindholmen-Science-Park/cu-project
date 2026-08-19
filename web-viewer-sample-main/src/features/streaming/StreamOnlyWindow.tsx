@@ -143,10 +143,17 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         isViewer: appProps.isViewer,
         deferUntilShareImportResolved:
             appUI.settingsImportBundle != null || appUI.settingsImportResolving,
+        cmsCatalogSynced: ctrl.cmsCatalogSynced,
         cmsEvents: ctrl.cmsEvents,
         selectedCmsEventId: ctrl.selectedCmsEventId,
         showDisabledCmsEvents,
     });
+
+    useEffect(() => {
+        if (!stream.streamReady) {
+            ctrl.setCmsCatalogSynced(false);
+        }
+    }, [stream.streamReady, ctrl.setCmsCatalogSynced]);
 
     useEffect(() => {
         registerViewTransitionBegin(viewTransitionCtrl.begin);
@@ -432,6 +439,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         openMapMarkerSheet: nav.openMapMarkerSheet,
         setMediaContentTheme: ctrl.setMediaContentTheme,
         setCmsEvents: ctrl.setCmsEvents,
+        setCmsCatalogSynced: ctrl.setCmsCatalogSynced,
         setSelectedCmsEventId: ctrl.setSelectedCmsEventId,
         setAccessibilityDiffVisible: nav.setAccessibilityDiffVisible,
         setNavmeshDebugOverlayVisible: nav.setNavmeshDebugOverlayVisible,

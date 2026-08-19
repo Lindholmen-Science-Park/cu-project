@@ -137,6 +137,7 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
 
     if ('cmsEvents' in p && s.setCmsEvents) {
         s.setCmsEvents(parseCmsEventListItems(p.cmsEvents));
+        s.setCmsCatalogSynced?.(true);
     }
     if ('selectedCmsEventId' in p && s.setSelectedCmsEventId) {
         const raw = p.selectedCmsEventId;

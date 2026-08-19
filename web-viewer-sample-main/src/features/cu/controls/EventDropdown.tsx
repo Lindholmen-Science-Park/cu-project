@@ -6,9 +6,9 @@ import { SettingsEventCalendarIcon, SettingsLangCaretIcon } from './settings-ico
 import { sendMessage } from '../../streaming/messaging';
 import { useControl } from '../../streaming/contexts';
 import {
-    findDefaultCmsEventId,
     getSelectableCmsEvents,
     isCmsEventEnabled,
+    resolveFallbackEnabledCmsEventId,
 } from '../../streaming/utils/cmsEventCatalog';
 import { useShowDisabledCmsEvents } from '../../../services/devPrefs/showDisabledCmsEvents';
 import { resolveCmsLocalizedString } from '../../streaming/utils/cmsLocalizedString';
@@ -74,7 +74,7 @@ const EventDropdown: React.FC<EventDropdownProps> = ({ labelId }) => {
     }, [events, resolveEventLabel, showDisabledCmsEvents, t]);
 
     const fallbackEventId = useMemo(
-        () => findDefaultCmsEventId(events) ?? events[0]?.id ?? NONE_EVENT_ID,
+        () => resolveFallbackEnabledCmsEventId(events) ?? NONE_EVENT_ID,
         [events],
     );
     const value = useMemo(() => {

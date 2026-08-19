@@ -70,6 +70,15 @@ export function findDefaultCmsEventId(events: CmsEventListItem[]): string | null
     return match?.id ?? null;
 }
 
+/** Enabled catalog fallback: CMS `default` event, else first enabled row, else null. */
+export function resolveFallbackEnabledCmsEventId(events: CmsEventListItem[]): string | null {
+    const enabled = filterCmsEventsForCuSelection(events);
+    if (enabled.length === 0) {
+        return null;
+    }
+    return findDefaultCmsEventId(enabled) ?? enabled[0]?.id ?? null;
+}
+
 export function findCmsEventById(
     raw: unknown,
     eventId: string,
@@ -94,25 +103,20 @@ export function isPersistableCmsEventSelection(
     return isCmsEventEnabled(row);
 }
 
-/** Resolve startup/restore selection from stored pref + current catalog. */
+/** Resolve startup/restore selection from stored pref + enabled catalog. */
 export function resolveEffectiveCmsEventId(
     events: CmsEventListItem[],
     preference: CmsEventSelectionPreference,
-    options?: { includeDisabled?: boolean },
 ): string | null {
-    const catalog = options?.includeDisabled ? events : filterCmsEventsForCuSelection(events);
-    if (catalog.length === 0) {
+    const enabled = filterCmsEventsForCuSelection(events);
+    if (enabled.length === 0) {
         return null;
     }
-    if (preference.mode === 'default') {
-        return findDefaultCmsEventId(catalog);
+    if (preference.mode === 'event') {
+        const exists = enabled.some((event) => event.id === preference.eventId);
+        if (exists) {
+            return preference.eventId;
+        }
     }
-    if (preference.mode === 'none') {
-        return null;
-    }
-    const exists = catalog.some((event) => event.id === preference.eventId);
-    if (exists) {
-        return preference.eventId;
-    }
-    return findDefaultCmsEventId(catalog);
+    return resolveFallbackEnabledCmsEventId(events);
 }

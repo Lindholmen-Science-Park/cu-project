@@ -146,6 +146,7 @@ export function useControlHandlers() {
     const [cmsEvents, setCmsEvents] = useState<
         Array<{ id: string; name: string | Record<string, string> }>
     >([]);
+    const [cmsCatalogSynced, setCmsCatalogSynced] = useState(false);
     const [selectedCmsEventId, setSelectedCmsEventId] = useState<string | null>(null);
     const [transformInfo, setTransformInfo] = useState<{ primPath: string; primName: string; x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number } | null>(null);
     const [nextClickSelectsVertex, setNextClickSelectsVertex] = useState(false);
@@ -743,6 +744,7 @@ export function useControlHandlers() {
         handleTransitLiveOverlayToggle,
         mediaContentTheme, setMediaContentTheme,
         cmsEvents, setCmsEvents,
+        cmsCatalogSynced, setCmsCatalogSynced,
         selectedCmsEventId, setSelectedCmsEventId,
         cleanupTimers,
     };
