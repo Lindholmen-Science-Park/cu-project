@@ -9,7 +9,8 @@ function parseVenueMapMarker(raw: Record<string, unknown>): VenueMapMarker | nul
         raw.pinType === 'unisex' ||
         raw.pinType === 'women' ||
         raw.pinType === 'quiet' ||
-        raw.pinType === 'emergencyExit'
+        raw.pinType === 'emergencyExit' ||
+        raw.pinType === 'kiosk'
             ? raw.pinType
             : null;
     if (!pinType) return null;
@@ -21,7 +22,9 @@ function parseVenueMapMarker(raw: Record<string, unknown>): VenueMapMarker | nul
               ? 'quiet_zone'
               : pinType === 'emergencyExit'
                 ? 'exit'
-                : 'restroom';
+                : pinType === 'kiosk'
+                  ? 'kiosk'
+                  : 'restroom';
 
     const marker: VenueMapMarker = {
         primPath: String(raw.primPath ?? ''),

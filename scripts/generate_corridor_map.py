@@ -40,7 +40,6 @@ for _chain in UPPER_SECTION_BRANCH.values():
 MAIN_RING_SECTIONS = frozenset("ABCDEFGJKLMNORTU")
 
 POI_SOURCES: List[Dict[str, Any]] = [
-    {"type": "kiosk", "layer": None, "data_file": "kiosk_data.json", "coin_only": True},
     {"type": "ticket_office", "layer": None, "data_file": "ticket_office_data.json", "coin_only": True},
     {"type": "elevator", "layer": None, "data_file": "elevator_data.json", "nav_shortcuts": True},
 ]
@@ -193,7 +192,7 @@ def coin_to_poi_xform_id(coin_name: str) -> Optional[str]:
     if not coin_name.startswith("coin_"):
         return None
     body = coin_name[len("coin_") :]
-    if body.startswith("kiosk_") or body.startswith("ticket_office_"):
+    if body.startswith("ticket_office_"):
         return body
     m = re.match(r"^elevator_(\d+)_floor(\d+)_elevator$", body)
     if m:

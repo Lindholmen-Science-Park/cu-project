@@ -1,6 +1,7 @@
 import type {
     VenueMapEntranceExitFilterKey,
     VenueMapFindFilterState,
+    VenueMapFoodDrinksFilterKey,
     VenueMapMarker,
     VenueMapToiletFilterKey,
 } from './venueMapTypes';
@@ -17,11 +18,17 @@ export const VENUE_MAP_ENTRANCE_EXIT_FILTER_KEYS: VenueMapEntranceExitFilterKey[
     'emergencyExit',
 ];
 
+export const VENUE_MAP_FOOD_DRINKS_FILTER_KEYS: VenueMapFoodDrinksFilterKey[] = [
+    'kiosk',
+];
+
 export const EMPTY_VENUE_MAP_FIND_FILTER: VenueMapFindFilterState = {
     toiletTypes: [],
     toilets: false,
     entranceExitTypes: [],
     entranceExits: false,
+    foodDrinksTypes: [],
+    foodDrinks: false,
     quietAreas: false,
 };
 
@@ -60,9 +67,11 @@ export function markerMatchesVenueMapFilter(
     const anyActive =
         filter.toilets ||
         filter.entranceExits ||
+        filter.foodDrinks ||
         filter.quietAreas ||
         filter.toiletTypes.length > 0 ||
-        filter.entranceExitTypes.length > 0;
+        filter.entranceExitTypes.length > 0 ||
+        filter.foodDrinksTypes.length > 0;
     if (!anyActive) return true;
 
     const isRestroom =
@@ -72,6 +81,7 @@ export function markerMatchesVenueMapFilter(
         marker.pinType === 'women';
     const isQuiet = marker.poiType === 'quiet_zone' || marker.pinType === 'quiet';
     const isExit = marker.poiType === 'exit' || marker.pinType === 'emergencyExit';
+    const isKiosk = marker.poiType === 'kiosk' || marker.pinType === 'kiosk';
 
     if (isQuiet && filter.quietAreas) return true;
 
@@ -87,6 +97,13 @@ export function markerMatchesVenueMapFilter(
             return filter.entranceExitTypes.includes('emergencyExit');
         }
         if (filter.entranceExits) return true;
+    }
+
+    if (isKiosk) {
+        if (filter.foodDrinksTypes.length > 0) {
+            return filter.foodDrinksTypes.includes('kiosk');
+        }
+        if (filter.foodDrinks) return true;
     }
 
     return false;

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-08-18T08:54:33Z",
+  "generated_at": "2026-08-19T05:54:58Z",
   "graph": {
     "ring": {
       "order": [
@@ -213,54 +213,6 @@
     ]
   },
   "pois": {
-    "kiosk_01": {
-      "type": "kiosk",
-      "zone": "main_concourse",
-      "section": "A",
-      "ring_index": 4,
-      "ring_waypoint": "nav_waypoint_UA",
-      "section_waypoint": "nav_waypoint_A"
-    },
-    "kiosk_02": {
-      "type": "kiosk",
-      "zone": "main_concourse",
-      "section": "R",
-      "ring_index": 1,
-      "ring_waypoint": "nav_waypoint_RT",
-      "section_waypoint": "nav_waypoint_R"
-    },
-    "kiosk_03": {
-      "type": "kiosk",
-      "zone": "main_concourse",
-      "section": "N",
-      "ring_index": 24,
-      "ring_waypoint": "nav_waypoint_NO",
-      "section_waypoint": "nav_waypoint_N"
-    },
-    "kiosk_04": {
-      "type": "kiosk",
-      "zone": "main_concourse",
-      "section": "C",
-      "ring_index": 10,
-      "ring_waypoint": "nav_waypoint_CD",
-      "section_waypoint": "nav_waypoint_C"
-    },
-    "kiosk_05": {
-      "type": "kiosk",
-      "zone": "main_concourse",
-      "section": "G",
-      "ring_index": 14,
-      "ring_waypoint": "nav_waypoint_GJ",
-      "section_waypoint": "nav_waypoint_G"
-    },
-    "kiosk_06": {
-      "type": "kiosk",
-      "zone": "main_concourse",
-      "section": "A",
-      "ring_index": 6,
-      "ring_waypoint": "nav_waypoint_AB",
-      "section_waypoint": "nav_waypoint_A"
-    },
     "ticket_office_01": {
       "type": "ticket_office",
       "zone": "main_concourse",
@@ -319,11 +271,12 @@
     }
   },
   "by_section": {
+    "U": {
+      "ticket_office": [
+        "ticket_office_01"
+      ]
+    },
     "A": {
-      "kiosk": [
-        "kiosk_01",
-        "kiosk_06"
-      ],
       "elevator": [
         "elevator_01",
         "elevator_01_floor0",
@@ -332,32 +285,9 @@
       ]
     },
     "R": {
-      "kiosk": [
-        "kiosk_02"
-      ],
       "elevator": [
         "elevator_02",
         "elevator_02_floor2"
-      ]
-    },
-    "N": {
-      "kiosk": [
-        "kiosk_03"
-      ]
-    },
-    "C": {
-      "kiosk": [
-        "kiosk_04"
-      ]
-    },
-    "G": {
-      "kiosk": [
-        "kiosk_05"
-      ]
-    },
-    "U": {
-      "ticket_office": [
-        "ticket_office_01"
       ]
     }
   },

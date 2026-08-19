@@ -7,7 +7,7 @@ import os
 
 from .wiring import NavmeshWireContext
 
-_MARKER_FILE = "kiosk_data.json"
+_MARKER_FILE = "ticket_office_data.json"
 
 
 def find_data_dir() -> str | None:
@@ -77,6 +77,21 @@ def discover_cms_emergency_exit_pois() -> list[str]:
             return get_cms_emergency_exit_prim_paths()
     except Exception as exc:
         print(f"[navmesh_route] CMS emergency-exit discovery failed: {exc}")
+    return []
+
+
+def discover_cms_kiosk_pois() -> list[str]:
+    """Kiosks come from CMS ``kind: kiosk`` rows only (selected event)."""
+    try:
+        from younite.cms_extension.kiosk_registry import (
+            cms_kiosks_active,
+            get_cms_kiosk_prim_paths,
+        )
+
+        if cms_kiosks_active():
+            return get_cms_kiosk_prim_paths()
+    except Exception as exc:
+        print(f"[navmesh_route] CMS kiosk discovery failed: {exc}")
     return []
 
 
@@ -172,6 +187,9 @@ def enrich_results(results: list, data_lookup: dict | None) -> list:
         from younite.cms_extension.emergency_exit_registry import (
             get_cms_emergency_exit_metadata_for_prim,
         )
+        from younite.cms_extension.kiosk_registry import (
+            get_cms_kiosk_metadata_for_prim,
+        )
         from younite.cms_extension.quiet_area_registry import (
             get_cms_quiet_area_metadata_for_prim,
         )
@@ -184,6 +202,9 @@ def enrich_results(results: list, data_lookup: dict | None) -> list:
             if meta is not None:
                 return meta
             meta = get_cms_emergency_exit_metadata_for_prim(prim_path)
+            if meta is not None:
+                return meta
+            meta = get_cms_kiosk_metadata_for_prim(prim_path)
             if meta is not None:
                 return meta
             return get_cms_quiet_area_metadata_for_prim(prim_path)

@@ -2,22 +2,21 @@
 
 Coin **rendering** is driven entirely by the xForm name in
 ``coins_layer.usda`` plus ``coins_registry.json`` — the POI JSON files
-(``kiosk_data.json``, …) are **optional metadata**
+(``elevator_data.json``, ``ticket_office_data.json``, …) are **optional metadata**
 for the UI info card and never gate whether a coin appears in the world.
-Restroom, quiet-area, and emergency-exit coins come from CMS (see topic docs).
+Restroom, quiet-area, emergency-exit, and kiosk coins come from CMS (see topic docs).
 
 Naming for coin xForms in ``coins_layer.usda`` (see :func:`_resolve_coin_name`):
 
 1. **Variant** — ``coin_<poi_id_hint>_<coin_type>`` where ``<coin_type>``
    is a key in ``coins_registry.json``. Longest-suffix match handles
-   multi-word types like ``changing_table``. Examples: ``coin_kiosk_01`` (→ ``kiosk``).
+   multi-word types like ``changing_table``. Examples: ``coin_ticket_office_01`` (→ ``ticket_office``).
 
 2. **Simple** — ``coin_<category>_<digits>`` where ``<category>`` is a
-   key in :data:`_CATEGORY_TO_COIN_TYPE`. Examples: ``coin_kiosk_01``
-   (→ ``kiosk``), ``coin_elevator_02`` (→ ``elevator``),
-   ``coin_ticket_office_01`` (→ ``ticket_office``).
+   key in :data:`_CATEGORY_TO_COIN_TYPE`. Examples: ``coin_elevator_02``
+   (→ ``elevator``), ``coin_ticket_office_01`` (→ ``ticket_office``).
 
-   **Restroom / quiet-area / emergency-exit coins** are CMS-only — synthesized under
+   **Restroom / quiet-area / emergency-exit / kiosk coins** are CMS-only — synthesized under
    ``/World/CmsPlacements/``, not from ``coins_layer.usda``.
 
 The ``<poi_id_hint>`` portion (whatever sits before the registry suffix
@@ -55,7 +54,6 @@ from . import session_authoring as sess
 # Kept local so this loader does not import navmesh_route_extension.
 _POI_DATA_FILES: Dict[str, str] = {
     "ticket_office": "ticket_office_data.json",
-    "kiosk": "kiosk_data.json",
     "elevator": "elevator_data.json",
 }
 
@@ -65,14 +63,10 @@ _COIN_NAME_PREFIX = "coin_"
 #
 # Maps the leading category token (everything before the trailing
 # ``_<digits>``) to its ``coins_registry.json`` coin_type. Lets
-# ``coin_kiosk_01`` etc. resolve their asset from the xform name alone — no JSON row required.
+# ``coin_elevator_01`` etc. resolve their asset from the xform name alone — no JSON row required.
 #
-# ``restroom`` and ``quiet_zone`` are intentionally absent: those POI
-# categories support multiple coin variants per location (unisex /
-# women / accessible / changing_table) and **must** use the explicit
-# variant form ``coin_<poi_id>_<coin_type>``.
+# ``restroom``, ``quiet_zone``, ``exit``, and ``kiosk`` are intentionally absent: CMS-only.
 _CATEGORY_TO_COIN_TYPE: Dict[str, str] = {
-    "kiosk": "kiosk",
     "elevator": "elevator",
     "ticket_office": "ticket_office",
 }

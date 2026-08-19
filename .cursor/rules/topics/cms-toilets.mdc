@@ -146,6 +146,7 @@ CMS toilet list estimates use graph fallback / `listEstimateOnly` in `exits.py` 
 ## Related
 
 - `cms-content-pipeline.mdc` — event selection, merge, `/World/CmsPlacements/`
+- `cms-kiosks.mdc` — CMS kiosks (same pipeline pattern)
 - `poi-data-pipeline.mdc` — exits (USD + JSON)
 - `poi-coins.mdc` — engine coin naming; restrooms exception (CMS synthesized)
 - `venue-map.mdc` — schematic restroom pins

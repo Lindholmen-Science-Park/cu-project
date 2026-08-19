@@ -491,9 +491,11 @@ def normalize_manifest_placements(
     """Return interaction point dicts from a CMS payload (API JSON or dev file)."""
     from younite.cms_extension.cms_environmental_sounds_loader import sync_cms_environmental_sounds_from_rows
     from younite.cms_extension.emergency_exit_registry import clear_cms_emergency_exits
+    from younite.cms_extension.kiosk_registry import clear_cms_kiosks
     from younite.cms_extension.quiet_area_registry import clear_cms_quiet_areas
     from younite.cms_extension.toilet_registry import clear_cms_toilets
     from .emergency_exit_loader import build_emergency_exit_cms_batch
+    from .kiosk_loader import build_kiosk_cms_batch
     from .quiet_area_loader import build_quiet_area_cms_batch
     from .toilet_loader import build_toilet_cms_batch
 
@@ -505,6 +507,7 @@ def normalize_manifest_placements(
     clear_cms_toilets()
     clear_cms_quiet_areas()
     clear_cms_emergency_exits()
+    clear_cms_kiosks()
     sync_cms_environmental_sounds_from_rows(rows)
     out: List[dict] = []
 
@@ -553,11 +556,26 @@ def normalize_manifest_placements(
             )
         )
 
+    kiosk_template = kinds.get("kiosk")
+    kiosk_rows = [
+        row for row in rows
+        if isinstance(row, dict) and str(row.get("kind") or "").strip() == "kiosk"
+    ]
+    if kiosk_template and kiosk_rows:
+        out.extend(
+            build_kiosk_cms_batch(
+                kiosk_rows,
+                template_entry=copy.deepcopy(kiosk_template),
+                data_root=data_root,
+                scene_id=scene_id,
+            )
+        )
+
     for row in rows:
         if not isinstance(row, dict):
             continue
         kind = str(row.get("kind") or "").strip()
-        if kind in ("toilet", "quietArea", "emergencyExit", "environmentalSound"):
+        if kind in ("toilet", "quietArea", "emergencyExit", "kiosk", "environmentalSound"):
             continue
         pt = normalize_placement(
             row,
