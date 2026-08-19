@@ -580,6 +580,7 @@ export { default as venueMapPinAccessibleUrl } from '@icons/figma/venue_map_pin_
 export { default as venueMapPinWomenUrl } from '@icons/figma/venue_map_pin_women.svg';
 export { default as venueMapPinQuietUrl } from '@icons/figma/venue_map_pin_quiet.svg';
 export { default as venueMapPinEmergencyExitUrl } from '@icons/figma/venue_map_pin_emergency_exit.svg';
+export { default as venueMapPinKioskUrl } from '@icons/figma/venue_map_pin_kiosk.svg';
 export { default as venueMapSensoryDataUrl } from '@icons/figma/venue_map_sensory_data.svg';
 export { default as venueMapDensityPersonLowUrl } from '@icons/figma/venue_map_density_person_low.svg';
 export { default as venueMapDensityPersonHighUrl } from '@icons/figma/venue_map_density_person_high.svg';

@@ -591,9 +591,11 @@
     "clearFilter": "Rensa filter",
     "categoryToilets": "Toaletter",
     "categoryEntranceExits": "Entréer och utgångar",
+    "categoryFoodDrinks": "Mat och dryck",
     "categoryQuietAreas": "Tysta områden",
     "expandToilets": "Visa toalettyper",
     "expandEntranceExits": "Visa entré- och utgångstyper",
+    "expandFoodDrinks": "Visa mat- och dryckestyper",
     "filterEmergencyExits": "Nödutgångar",
     "loadingMarkers": "Laddar kartmarkörer…",
     "markersEmpty": "Inga bekvämligheter på kartan ännu — kontrollera att strömmen är ansluten.",
@@ -609,6 +611,8 @@
     "pinQuietGeneric": "Tyst område",
     "pinEmergencyExitAria": "Nödutgång, {{name}}",
     "pinEmergencyExitGeneric": "Nödutgång",
+    "pinKioskAria": "Kiosk, {{name}}",
+    "pinKioskGeneric": "Kiosk",
     "playerLocationAria": "Din position på kartan"
   },
   "bookmarks": {

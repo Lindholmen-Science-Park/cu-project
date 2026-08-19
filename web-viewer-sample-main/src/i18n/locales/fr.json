@@ -591,9 +591,11 @@
     "clearFilter": "Effacer le filtre",
     "categoryToilets": "Toilettes",
     "categoryEntranceExits": "Entrées et sorties",
+    "categoryFoodDrinks": "Nourriture et boissons",
     "categoryQuietAreas": "Zones calmes",
     "expandToilets": "Afficher les types de toilettes",
     "expandEntranceExits": "Afficher les types d'entrées et sorties",
+    "expandFoodDrinks": "Afficher les types de nourriture et boissons",
     "filterEmergencyExits": "Sorties de secours",
     "loadingMarkers": "Chargement des repères…",
     "markersEmpty": "Aucun équipement sur la carte — vérifiez que le flux est connecté.",
@@ -609,6 +611,8 @@
     "pinQuietGeneric": "Zone calme",
     "pinEmergencyExitAria": "Sortie de secours, {{name}}",
     "pinEmergencyExitGeneric": "Sortie de secours",
+    "pinKioskAria": "Kiosque, {{name}}",
+    "pinKioskGeneric": "Kiosque",
     "playerLocationAria": "Votre position sur le plan"
   },
   "bookmarks": {

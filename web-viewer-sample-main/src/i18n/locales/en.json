@@ -591,9 +591,11 @@
     "clearFilter": "Clear filter",
     "categoryToilets": "Toilets",
     "categoryEntranceExits": "Entrance & exits",
+    "categoryFoodDrinks": "Food & drinks",
     "categoryQuietAreas": "Quiet areas",
     "expandToilets": "Expand toilet types",
     "expandEntranceExits": "Expand entrance and exit types",
+    "expandFoodDrinks": "Expand food and drink types",
     "filterEmergencyExits": "Emergency exits",
     "loadingMarkers": "Loading map markers…",
     "markersEmpty": "No amenities on map yet — check that the stream is connected.",
@@ -609,6 +611,8 @@
     "pinQuietGeneric": "Quiet area",
     "pinEmergencyExitAria": "Emergency exit, {{name}}",
     "pinEmergencyExitGeneric": "Emergency exit",
+    "pinKioskAria": "Kiosk, {{name}}",
+    "pinKioskGeneric": "Kiosk",
     "playerLocationAria": "Your location on the map"
   },
   "bookmarks": {

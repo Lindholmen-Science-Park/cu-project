@@ -1,0 +1,124 @@
+---
+description: CMS kiosks (kind kiosk) — nav targets, optional coin icons, venue map pins (Food & drinks). CMS event rows only; CMS name ignored.
+globs:
+  - "**/kiosk_loader.py"
+  - "**/kiosk_registry.py"
+  - "**/kiosks_cms_data.json"
+  - "**/navmesh_route_extension/events/poi_state.py"
+  - "**/venue_map_extension/**"
+  - "**/VenueMap*.tsx"
+  - "**/venueMap/**"
+alwaysApply: false
+status: stable
+---
+
+# CMS kiosks (`kind: "kiosk"`)
+
+Stadium kiosks load from the selected CMS event (`GET /events/{id}` → `data[]`) when `kind: "kiosk"`. Nav targets and optional coin icons are synthesized under `/World/CmsPlacements/` at runtime.
+
+**Authoring template:** `source/data/backup_data/kiosks_cms_data.json` (CMS payload shape reference — not loaded by Kit).
+
+## Invariants
+- Kiosks appear **only** when a CMS event is selected and the row has `enabled: true`. No fallback from `kiosk_data.json`, hardcoded `coin_kiosk_*` in `coins_layer.usda`, or `corridor_map.json`.
+- **CMS `name` is ignored** — CU pill, POI sheet, and venue map use localized `search.poiNameKiosk` (`poiLocalizedTitle.ts`).
+- Optional `metadata` nested object merges into route metadata (camelCase); `name` / display strings inside metadata are stripped.
+- 3D coin asset comes from `coins_registry.json` → `kiosk` → `Assets/Coins/other_coins/coin_kiosk.usdc` (registry only — not engine USD anchors).
+
+## Do not
+- Re-add `kiosk_data.json`, hardcoded `coin_kiosk_*` prims in `coins_layer.usda`, or corridor-map POI entries for kiosks.
+- Drive CU labels from CMS `name` — use `search.poiNameKiosk`.
+- Register kiosks in `coins_loader._POI_DATA_FILES` or `_CATEGORY_TO_COIN_TYPE` — CMS-only via `kiosk_loader.py`.
+
+---
+
+## Row shape
+
+```json
+{
+  "id": "<uuid>",
+  "kind": "kiosk",
+  "enabled": true,
+  "placement": { "position": [x, y, z], "rotation": [0, 0, 0], "offset": [0, 0, 0] },
+  "icons": [
+    { "type": "kiosk", "placement": { "position": [...], "rotation": [...], "offset": [...] } }
+  ],
+  "name": { "en": "Kiosk", "sv": "Kiosk" }
+}
+```
+
+| Field | Notes |
+|-------|--------|
+| `placement` | **Required.** Nav/teleport target; session xform under `/World/CmsPlacements/{id}`. Floor height — lower Y to walkable nav height. |
+| `icons` | **Optional.** Omit or `[]` for **nav-only** (venue map pin + teleport, no proximity coin pill). |
+| `icons[].type` | Must match a `coins_registry.json` key — today `kiosk` only. |
+| `icons[].placement` | Sign height for the 3D coin (typically higher Y than nav `placement`). |
+| `enabled: false` | Row skipped entirely. |
+| `name` | **Ignored** — CU uses `search.poiNameKiosk`. |
+
+---
+
+## Kit pipeline
+
+```text
+CMS event data[] (kind: kiosk)
+        ↓
+younite.cms_extension/cms_api/adapter.py
+        ↓
+build_kiosk_cms_batch()  (interactions: kiosk_loader.py)
+        ├─ set_cms_kiosks() → younite.cms_extension/kiosk_registry (nav prim paths + metadata)
+        └─ optional coin interactionPoints (icons[] only)
+        ↓
+cms_normalize → /World/CmsPlacements/ session xforms
+        ↓
+venue_map: discover_cms_kiosk_pois() → schematic pins (Food & drinks → Kiosk)
+poi_routes: get_cms_kiosk_metadata_for_prim() → poiTeleport arrival label (search.poiNameKiosk)
+```
+
+**Key files**
+
+| File | Role |
+|------|------|
+| `interactions_extension/.../kiosk_loader.py` | Nav registry + optional coin synthesis |
+| `younite.cms_extension/kiosk_registry.py` | In-memory `{ prim_path → metadata }` for active event |
+| `poi_state.py` | `discover_cms_kiosk_pois()` |
+| `poi_routes.py` | Teleport arrival label for CMS kiosk prims |
+| `venue_map_service.py` | Kiosk pins from CMS registry |
+| `coins_registry.json` | `kiosk` coin type → `coin_kiosk.usdc` + `labelIcon: kiosk.svg` |
+
+**Logging:** `kiosk_loader` prints errors only (invalid placement, unknown icon type). No success-count spam.
+
+---
+
+## Nav-only vs coin rows
+
+| Mode | Venue map pin | Teleport / directions | Proximity coin pill |
+|------|---------------|----------------------|---------------------|
+| Nav-only (no `icons`) | ✓ | ✓ | ✗ |
+| With `icons[]` | ✓ | ✓ | ✓ (`CoinPoiOverlay` / `GeneralCoinPillIcon`) |
+
+**Venue map:** Food & drinks → Kiosk filter — see `venue-map.mdc`.
+
+Coin UX matches other POI coins (`mediaType: coinPoi`, `poiType: kiosk`).
+
+---
+
+## Web
+
+- **Venue map** — `VenueMapFindOnMapPanel` Food & drinks parent + Kiosk subtype; pin `venue_map_pin_kiosk.svg`; sheet title `search.poiNameKiosk`.
+- **Coin pill** — `GeneralCoinPillIcon` + `kiosk.svg`; label from `resolvePoiLocalizedTitle('kiosk')`.
+- **No Find-kiosks list widget** — discovery is venue map + proximity coin only (unlike Find toilets).
+
+---
+
+## corridor_map.json
+
+Kiosks are **not** in the corridor POI graph — no `kiosk_data.json` section lookup.
+
+---
+
+## Related
+
+- `cms-content-pipeline.mdc` — event selection, merge, `/World/CmsPlacements/`
+- `poi-coins.mdc` — CMS-synthesized kiosk coins; engine coins = elevator + ticket office
+- `venue-map.mdc` — schematic kiosk pins + Food & drinks filter
+- `poi-teleport.mdc` — instant jump to CMS nav prim

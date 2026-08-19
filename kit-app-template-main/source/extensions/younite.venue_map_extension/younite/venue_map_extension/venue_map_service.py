@@ -41,6 +41,9 @@ def _append_markers(
                 from younite.cms_extension.emergency_exit_registry import (
                     get_cms_emergency_exit_metadata_for_prim,
                 )
+                from younite.cms_extension.kiosk_registry import (
+                    get_cms_kiosk_metadata_for_prim,
+                )
                 from younite.cms_extension.quiet_area_registry import (
                     get_cms_quiet_area_metadata_for_prim,
                 )
@@ -51,6 +54,8 @@ def _append_markers(
                 metadata = get_cms_toilet_metadata_for_prim(prim_path)
                 if metadata is None:
                     metadata = get_cms_emergency_exit_metadata_for_prim(prim_path)
+                if metadata is None:
+                    metadata = get_cms_kiosk_metadata_for_prim(prim_path)
                 if metadata is None:
                     metadata = get_cms_quiet_area_metadata_for_prim(prim_path)
             except Exception:
@@ -77,9 +82,10 @@ def _append_markers(
 
 
 def collect_venue_map_markers() -> tuple[dict[str, float] | None, list[dict[str, Any]]]:
-    """Collect restroom, emergency exit, and quiet_zone pins for the CU schematic."""
+    """Collect restroom, emergency exit, kiosk, and quiet_zone pins for the CU schematic."""
     from younite.navmesh_route_extension.events.poi_state import (
         discover_cms_emergency_exit_pois,
+        discover_cms_kiosk_pois,
         discover_cms_quiet_zone_pois,
         discover_cms_restroom_pois,
         find_data_dir,
@@ -133,6 +139,17 @@ def collect_venue_map_markers() -> tuple[dict[str, float] | None, list[dict[str,
             None,
             poi_type="exit",
             pin_type="emergencyExit",
+        )
+    )
+
+    kiosk_paths = discover_cms_kiosk_pois()
+    markers.extend(
+        _append_markers(
+            stage,
+            kiosk_paths,
+            None,
+            poi_type="kiosk",
+            pin_type="kiosk",
         )
     )
 

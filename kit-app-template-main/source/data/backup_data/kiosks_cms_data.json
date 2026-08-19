@@ -1,5 +1,5 @@
 {
-  "_comment": "CMS event data[] template — stadium kiosks (6 rows). Replace <generate-uuid> per row before publishing. kind: kiosk rows load from the selected CMS event only. icons[].type kiosk maps to coins_registry kiosk. placement and icons[].placement seeded from coins_layer coin_kiosk_01..06 (legacy kiosk_01..06). Same XYZ/rotation on both blocks initially — lower placement.position Y to floor nav height before enable; keep icons[].placement at sign height. CMS name is ignored — CU uses search.poiNameKiosk.",
+  "_comment": "CMS event data[] template — stadium kiosks (6 rows). Replace <generate-uuid> per row before publishing. kind: kiosk rows load from the selected CMS event only. icons[].type kiosk maps to coins_registry kiosk. placement and icons[].placement seeded from legacy engine positions. Same XYZ/rotation on both blocks initially — lower placement.position Y to floor nav height before enable; keep icons[].placement at sign height. CMS name is ignored — CU uses search.poiNameKiosk.",
   "rowCount": 6,
   "rows": [
     {

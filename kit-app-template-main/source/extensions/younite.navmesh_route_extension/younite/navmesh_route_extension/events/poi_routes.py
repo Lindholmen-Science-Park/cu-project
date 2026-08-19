@@ -18,7 +18,6 @@ from .wiring import NavmeshWireContext
 
 _POI_ARRIVAL_DATA_FILES = (
     "elevator_data.json",
-    "kiosk_data.json",
     "ticket_office_data.json",
 )
 
@@ -48,12 +47,18 @@ def _cms_arrival_label_for_prim_path(prim_path: str) -> Dict[str, str] | None:
         from younite.cms_extension.emergency_exit_registry import (
             get_cms_emergency_exit_metadata_for_prim,
         )
+        from younite.cms_extension.kiosk_registry import (
+            get_cms_kiosk_metadata_for_prim,
+        )
         from younite.cms_extension.quiet_area_registry import (
             get_cms_quiet_area_metadata_for_prim,
         )
 
         if get_cms_emergency_exit_metadata_for_prim(prim_path) is not None:
             return {"arrivalLabel": "", "arrivalLabelI18nKey": "search.poiNameEmergencyExit"}
+
+        if get_cms_kiosk_metadata_for_prim(prim_path) is not None:
+            return {"arrivalLabel": "", "arrivalLabelI18nKey": "search.poiNameKiosk"}
 
         meta = get_cms_quiet_area_metadata_for_prim(prim_path)
         if isinstance(meta, dict):

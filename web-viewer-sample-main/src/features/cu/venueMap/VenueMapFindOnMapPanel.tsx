@@ -8,6 +8,7 @@ import {
     VenueMapFilterAccessibleIcon,
     VenueMapFilterChangingTableIcon,
     VenueMapFilterEmergencyExitIcon,
+    VenueMapFilterKioskIcon,
     VenueMapFilterFemaleIcon,
     VenueMapFilterMaleIcon,
     VenueMapFilterQuietAreaIcon,
@@ -21,11 +22,13 @@ import '../../streaming/hooks/sheetDismissSwipe.css';
 import {
     EMPTY_VENUE_MAP_FIND_FILTER,
     VENUE_MAP_ENTRANCE_EXIT_FILTER_KEYS,
+    VENUE_MAP_FOOD_DRINKS_FILTER_KEYS,
     VENUE_MAP_TOILET_FILTER_KEYS,
 } from './venueMapFilter';
 import type {
     VenueMapEntranceExitFilterKey,
     VenueMapFindFilterState,
+    VenueMapFoodDrinksFilterKey,
     VenueMapToiletFilterKey,
 } from './venueMapTypes';
 import './VenueMapFindOnMapPanel.css';
@@ -54,6 +57,14 @@ const ENTRANCE_EXIT_FILTER_ICON: Record<VenueMapEntranceExitFilterKey, React.FC<
     emergencyExit: VenueMapFilterEmergencyExitIcon,
 };
 
+const FOOD_DRINKS_FILTER_I18N: Record<VenueMapFoodDrinksFilterKey, string> = {
+    kiosk: 'search.poiNameKiosk',
+};
+
+const FOOD_DRINKS_FILTER_ICON: Record<VenueMapFoodDrinksFilterKey, React.FC<FigmaIconProps>> = {
+    kiosk: VenueMapFilterKioskIcon,
+};
+
 interface VenueMapFindOnMapPanelProps {
     filter: VenueMapFindFilterState;
     onFilterChange: (next: VenueMapFindFilterState) => void;
@@ -69,6 +80,7 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
     const titleId = useId();
     const [toiletsExpanded, setToiletsExpanded] = useState(true);
     const [entranceExitsExpanded, setEntranceExitsExpanded] = useState(true);
+    const [foodDrinksExpanded, setFoodDrinksExpanded] = useState(true);
     const [searchText, setSearchText] = useState('');
 
     const {
@@ -106,6 +118,7 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
 
     const toiletsChecked = filter.toilets || filter.toiletTypes.length > 0;
     const entranceExitsChecked = filter.entranceExits || filter.entranceExitTypes.length > 0;
+    const foodDrinksChecked = filter.foodDrinks || filter.foodDrinksTypes.length > 0;
 
     const toggleToiletsParent = () => {
         if (toiletsChecked) {
@@ -142,6 +155,25 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
         setFilter({
             entranceExitTypes: nextTypes,
             entranceExits: nextTypes.length > 0 ? true : filter.entranceExits,
+        });
+    };
+
+    const toggleFoodDrinksParent = () => {
+        if (foodDrinksChecked) {
+            setFilter({ foodDrinks: false, foodDrinksTypes: [] });
+        } else {
+            setFilter({ foodDrinks: true, foodDrinksTypes: [] });
+        }
+    };
+
+    const toggleFoodDrinksType = (key: VenueMapFoodDrinksFilterKey) => {
+        const has = filter.foodDrinksTypes.includes(key);
+        const nextTypes = has
+            ? filter.foodDrinksTypes.filter((k) => k !== key)
+            : [...filter.foodDrinksTypes, key];
+        setFilter({
+            foodDrinksTypes: nextTypes,
+            foodDrinks: nextTypes.length > 0 ? true : filter.foodDrinks,
         });
     };
 
@@ -290,6 +322,67 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                                                     />
                                                     <span className="vm-find-subtype-text">
                                                         {t(ENTRANCE_EXIT_FILTER_I18N[key])}
+                                                    </span>
+                                                    <FilterIcon
+                                                        className="vm-find-subtype-icon"
+                                                        width={24}
+                                                        height={24}
+                                                        aria-hidden
+                                                    />
+                                                </label>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            )}
+                        </li>
+
+                        <li
+                            className={`vm-find-category${foodDrinksChecked ? ' vm-find-category--selected' : ''}`}
+                        >
+                            <div className="vm-find-category-row">
+                                <label className="vm-find-category-label">
+                                    <FigmaCheckbox
+                                        size="compact"
+                                        checked={foodDrinksChecked}
+                                        onChange={toggleFoodDrinksParent}
+                                    />
+                                    <span>{t('venueMap.categoryFoodDrinks')}</span>
+                                </label>
+                                <button
+                                    type="button"
+                                    className="vm-find-expand"
+                                    aria-expanded={foodDrinksExpanded}
+                                    aria-label={t('venueMap.expandFoodDrinks')}
+                                    onClick={() => setFoodDrinksExpanded((v) => !v)}
+                                >
+                                    <img
+                                        src={foodDrinksExpanded ? caretUpUrl : caretDownUrl}
+                                        alt=""
+                                        width={16}
+                                        height={12}
+                                        aria-hidden
+                                    />
+                                </button>
+                            </div>
+                            {foodDrinksExpanded && (
+                                <ul className="vm-find-subtype-list">
+                                    {VENUE_MAP_FOOD_DRINKS_FILTER_KEYS.map((key) => {
+                                        const checked = filter.foodDrinksTypes.includes(key);
+                                        const FilterIcon = FOOD_DRINKS_FILTER_ICON[key];
+                                        return (
+                                            <li
+                                                key={key}
+                                                className={`vm-find-subtype${checked ? ' vm-find-subtype--selected' : ''}`}
+                                            >
+                                                <label className="vm-find-subtype-label">
+                                                    <FigmaCheckbox
+                                                        size="compact"
+                                                        checked={checked}
+                                                        onChange={() => toggleFoodDrinksType(key)}
+                                                    />
+                                                    <span className="vm-find-subtype-text">
+                                                        {t(FOOD_DRINKS_FILTER_I18N[key])}
                                                     </span>
                                                     <FilterIcon
                                                         className="vm-find-subtype-icon"

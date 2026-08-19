@@ -591,9 +591,11 @@
     "clearFilter": "Borrar filtro",
     "categoryToilets": "Aseos",
     "categoryEntranceExits": "Entradas y salidas",
+    "categoryFoodDrinks": "Comida y bebida",
     "categoryQuietAreas": "Zonas tranquilas",
     "expandToilets": "Mostrar tipos de aseos",
     "expandEntranceExits": "Mostrar tipos de entradas y salidas",
+    "expandFoodDrinks": "Mostrar tipos de comida y bebida",
     "filterEmergencyExits": "Salidas de emergencia",
     "loadingMarkers": "Cargando marcadores…",
     "markersEmpty": "Aún no hay servicios en el mapa — comprueba que la transmisión está conectada.",
@@ -609,6 +611,8 @@
     "pinQuietGeneric": "Zona tranquila",
     "pinEmergencyExitAria": "Salida de emergencia, {{name}}",
     "pinEmergencyExitGeneric": "Salida de emergencia",
+    "pinKioskAria": "Quiosco, {{name}}",
+    "pinKioskGeneric": "Quiosco",
     "playerLocationAria": "Tu ubicación en el mapa"
   },
   "bookmarks": {

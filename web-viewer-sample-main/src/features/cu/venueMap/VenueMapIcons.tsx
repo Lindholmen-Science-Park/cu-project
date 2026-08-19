@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+    KioskIcon,
     AccessibleToiletsIcon,
     ChangingTableIcon,
     EmergencyExitsIcon,
@@ -12,6 +13,7 @@ import {
     venueMapDensityPersonLowUrl,
     venueMapPinAccessibleUrl,
     venueMapPinEmergencyExitUrl,
+    venueMapPinKioskUrl,
     venueMapPinQuietUrl,
     venueMapPinUnisexUrl,
     venueMapPinWomenUrl,
@@ -54,9 +56,14 @@ export function VenueMapFilterEmergencyExitIcon(props: VenueMapIconProps) {
     return <EmergencyExitsIcon {...props} />;
 }
 
+export function VenueMapFilterKioskIcon(props: VenueMapIconProps) {
+    return <KioskIcon {...props} />;
+}
+
 export {
     venueMapPinAccessibleUrl,
     venueMapPinEmergencyExitUrl,
+    venueMapPinKioskUrl,
     venueMapPinQuietUrl,
     venueMapPinUnisexUrl,
     venueMapPinWomenUrl,
