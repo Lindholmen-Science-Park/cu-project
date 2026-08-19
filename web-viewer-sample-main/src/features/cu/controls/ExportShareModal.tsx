@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { collectSettingsBundle, createAnonymousShare } from '../../../services/settingsBundle';
+import { isPersistableCmsEventSelection } from '../../streaming/utils/cmsEventCatalog';
 import { useControl, useCuUiPrefs, useEnvironment, useNavigation } from '../../streaming/contexts';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import PanelCloseButton from './PanelCloseButton';
@@ -56,13 +57,22 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
             : true;
         const includeSettings = isSettingsPrimary ? true : includeOptional;
 
+        const persistableCmsEventId = isPersistableCmsEventSelection(
+            ctrl.selectedCmsEventId,
+            ctrl.cmsEvents,
+        )
+            ? ctrl.selectedCmsEventId
+            : undefined;
+
         return collectSettingsBundle({
             includeBookmarks,
             includeSettings,
             shareExpiry: expiryOption,
             language: languageCode,
             uiPrefs: uiPrefs.prefs,
-            selectedCmsEventId: ctrl.selectedCmsEventId,
+            ...(persistableCmsEventId !== undefined
+                ? { selectedCmsEventId: persistableCmsEventId }
+                : {}),
             world: {
                 timeOfDayMinutes: env.timeOfDayMinutes,
                 cameraHeight: env.cameraHeight,
@@ -78,6 +88,7 @@ const ExportShareModal: React.FC<ExportShareModalProps> = ({ variant, languageCo
         languageCode,
         uiPrefs.prefs,
         ctrl.selectedCmsEventId,
+        ctrl.cmsEvents,
         env.timeOfDayMinutes,
         env.cameraHeight,
         nav.navmeshMode,

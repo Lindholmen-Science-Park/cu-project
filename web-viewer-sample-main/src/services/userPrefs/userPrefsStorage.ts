@@ -1,3 +1,5 @@
+import { isPersistableCmsEventSelection } from '../../features/streaming/utils/cmsEventCatalog';
+
 export const USER_PREFS_STORAGE_KEY = 'goteverse.cu.userPrefs.v1';
 export const USER_PREFS_CHANGED_EVENT = 'goteverse.cu.userPrefs.changed' as const;
 export const USER_PREFS_SCHEMA_VERSION = 1 as const;
@@ -224,7 +226,7 @@ export function writeStoredCameraHeightCm(cameraHeightCm: number): void {
 }
 
 /** Read CMS event preference from raw storage (`default` = first visit, key absent). */
-export function readCmsEventSelectionPreference(): CmsEventSelectionPreference {
+export function readCmsEventSelectionPreference(cmsEvents?: unknown): CmsEventSelectionPreference {
     const raw = readStorageString(USER_PREFS_STORAGE_KEY);
     if (!raw) return { mode: 'default' };
     try {
@@ -235,16 +237,43 @@ export function readCmsEventSelectionPreference(): CmsEventSelectionPreference {
         }
         const eventId = parsed.selectedCmsEventId;
         if (eventId == null || eventId === '') return { mode: 'none' };
-        return { mode: 'event', eventId: String(eventId).trim() };
+        const trimmed = String(eventId).trim();
+        if (cmsEvents !== undefined && !isPersistableCmsEventSelection(trimmed, cmsEvents)) {
+            clearPersistedCmsEventSelection();
+            return { mode: 'default' };
+        }
+        return { mode: 'event', eventId: trimmed };
     } catch {
         return { mode: 'default' };
     }
 }
 
-/** Persist Quick settings event choice (`null` = explicit no event). */
-export function writeCmsEventSelectionPreference(cmsEventId: string | null): void {
+/** Drop stored CMS event choice (revert to venue default on next restore). */
+export function clearPersistedCmsEventSelection(): void {
+    const prefs = readUserPrefs();
+    if (!Object.prototype.hasOwnProperty.call(prefs, 'selectedCmsEventId')) {
+        return;
+    }
+    const next = { ...prefs };
+    delete next.selectedCmsEventId;
+    writeUserPrefs(next);
+}
+
+/** Persist Quick settings event choice (`null` = explicit no event). Skips disabled CMS test events. */
+export function writeCmsEventSelectionPreference(
+    cmsEventId: string | null,
+    cmsEvents?: unknown,
+    options?: { persist?: boolean },
+): void {
+    if (options?.persist === false) {
+        return;
+    }
+    const id = cmsEventId == null || cmsEventId === '' ? null : String(cmsEventId).trim();
+    if (id && cmsEvents !== undefined && !isPersistableCmsEventSelection(id, cmsEvents)) {
+        return;
+    }
     writeUserPrefs({
         ...readUserPrefs(),
-        selectedCmsEventId: cmsEventId == null || cmsEventId === '' ? null : String(cmsEventId).trim(),
+        selectedCmsEventId: id,
     });
 }

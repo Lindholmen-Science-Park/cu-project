@@ -3,8 +3,10 @@ import { sendMessage } from '../messaging';
 import {
     parseCmsEventListItems,
     resolveEffectiveCmsEventId,
+    filterCmsEventsForCuSelection,
 } from '../utils/cmsEventCatalog';
 import {
+    clearPersistedCmsEventSelection,
     readCmsEventSelectionPreference,
     writeCmsEventSelectionPreference,
 } from '../../../services/userPrefs/userPrefsStorage';
@@ -13,26 +15,37 @@ type UseCmsEventSelectionRestoreArgs = {
     streamReady: boolean;
     isViewer: boolean;
     deferUntilShareImportResolved: boolean;
+    cmsCatalogSynced: boolean;
     cmsEvents: unknown;
     selectedCmsEventId: string | null;
+    /** When true, keep Kit's current selection — no pref restore and no auto-default. */
+    showDisabledCmsEvents?: boolean;
 };
 
 /**
  * On each stream session, apply the user's saved CMS event choice (or venue default
  * on first visit). Re-sends when Kit's selection differs from the resolved target.
  *
- * Runs while the scene is still loading so Kit can place rich-media colliders
- * before the initial NavMesh bake (holes must exist for the first bake).
+ * Production fallback (enabled events only): saved pref → CMS `default` flag →
+ * first enabled row → null when none enabled.
+ *
+ * Dev toggle on: skip entirely — dropdown changes are session-only.
  */
 export function useCmsEventSelectionRestore({
     streamReady,
     isViewer,
     deferUntilShareImportResolved,
+    cmsCatalogSynced,
     cmsEvents,
     selectedCmsEventId,
+    showDisabledCmsEvents = false,
 }: UseCmsEventSelectionRestoreArgs): void {
     const restoredRef = useRef(false);
     const prevDeferRef = useRef(deferUntilShareImportResolved);
+
+    useEffect(() => {
+        restoredRef.current = false;
+    }, [showDisabledCmsEvents]);
 
     useEffect(() => {
         if (prevDeferRef.current && !deferUntilShareImportResolved) {
@@ -48,17 +61,40 @@ export function useCmsEventSelectionRestore({
         }
         if (isViewer || deferUntilShareImportResolved) return;
 
-        const catalog = parseCmsEventListItems(cmsEvents);
-        if (catalog.length === 0) return;
+        if (showDisabledCmsEvents) {
+            restoredRef.current = true;
+            return;
+        }
 
-        const preference = readCmsEventSelectionPreference();
+        if (!cmsCatalogSynced) {
+            return;
+        }
+
+        const catalog = parseCmsEventListItems(cmsEvents);
+        const selectableCatalog = filterCmsEventsForCuSelection(catalog);
+        const preference = readCmsEventSelectionPreference(cmsEvents);
         const targetId = resolveEffectiveCmsEventId(catalog, preference);
 
-        if (
-            preference.mode === 'event' &&
-            !catalog.some((event) => event.id === preference.eventId)
-        ) {
-            writeCmsEventSelectionPreference(targetId);
+        const prefEventId = preference.mode === 'event' ? preference.eventId : null;
+        if (targetId !== prefEventId) {
+            if (targetId) {
+                writeCmsEventSelectionPreference(targetId, cmsEvents);
+            } else {
+                clearPersistedCmsEventSelection();
+            }
+        }
+
+        if (selectableCatalog.length === 0) {
+            const currentId = selectedCmsEventId ? String(selectedCmsEventId) : null;
+            if (currentId !== null || !restoredRef.current) {
+                try {
+                    sendMessage('cmsEventSelect', { cmsEventId: null });
+                } catch {
+                    /* stream not ready */
+                }
+            }
+            restoredRef.current = true;
+            return;
         }
 
         const currentId = selectedCmsEventId ? String(selectedCmsEventId) : null;
@@ -78,7 +114,9 @@ export function useCmsEventSelectionRestore({
         streamReady,
         isViewer,
         deferUntilShareImportResolved,
+        cmsCatalogSynced,
         cmsEvents,
         selectedCmsEventId,
+        showDisabledCmsEvents,
     ]);
 }

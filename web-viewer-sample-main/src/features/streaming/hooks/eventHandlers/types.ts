@@ -160,6 +160,7 @@ export interface EventStateSetters {
     setCmsEvents?: React.Dispatch<
         React.SetStateAction<Array<{ id: string; name: string | Record<string, string> }>>
     >;
+    setCmsCatalogSynced?: React.Dispatch<React.SetStateAction<boolean>>;
     setSelectedCmsEventId?: React.Dispatch<React.SetStateAction<string | null>>;
     setAccessibilityDiffVisible?: React.Dispatch<React.SetStateAction<boolean>>;
     setNavmeshDebugOverlayVisible?: React.Dispatch<React.SetStateAction<boolean>>;
