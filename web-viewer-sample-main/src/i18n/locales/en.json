@@ -593,6 +593,7 @@
     "categoryEntranceExits": "Entrance & exits",
     "categoryFoodDrinks": "Food & drinks",
     "categoryQuietAreas": "Quiet areas",
+    "categoryTicketOffice": "Ticket office",
     "expandToilets": "Expand toilet types",
     "expandEntranceExits": "Expand entrance and exit types",
     "expandFoodDrinks": "Expand food and drink types",
@@ -613,6 +614,8 @@
     "pinEmergencyExitGeneric": "Emergency exit",
     "pinKioskAria": "Kiosk, {{name}}",
     "pinKioskGeneric": "Kiosk",
+    "pinTicketOfficeAria": "Ticket office, {{name}}",
+    "pinTicketOfficeGeneric": "Ticket office",
     "playerLocationAria": "Your location on the map"
   },
   "bookmarks": {

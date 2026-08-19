@@ -119,6 +119,6 @@ Kiosks are **not** in the corridor POI graph — no `kiosk_data.json` section lo
 ## Related
 
 - `cms-content-pipeline.mdc` — event selection, merge, `/World/CmsPlacements/`
-- `poi-coins.mdc` — CMS-synthesized kiosk coins; engine coins = elevator + ticket office
+- `poi-coins.mdc` — CMS-synthesized kiosk coins; engine coins = elevator only
 - `venue-map.mdc` — schematic kiosk pins + Food & drinks filter
 - `poi-teleport.mdc` — instant jump to CMS nav prim

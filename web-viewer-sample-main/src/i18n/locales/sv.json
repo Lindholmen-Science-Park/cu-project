@@ -593,6 +593,7 @@
     "categoryEntranceExits": "Entréer och utgångar",
     "categoryFoodDrinks": "Mat och dryck",
     "categoryQuietAreas": "Tysta områden",
+    "categoryTicketOffice": "Biljettkontor",
     "expandToilets": "Visa toalettyper",
     "expandEntranceExits": "Visa entré- och utgångstyper",
     "expandFoodDrinks": "Visa mat- och dryckestyper",
@@ -613,6 +614,8 @@
     "pinEmergencyExitGeneric": "Nödutgång",
     "pinKioskAria": "Kiosk, {{name}}",
     "pinKioskGeneric": "Kiosk",
+    "pinTicketOfficeAria": "Biljettkontor, {{name}}",
+    "pinTicketOfficeGeneric": "Biljettkontor",
     "playerLocationAria": "Din position på kartan"
   },
   "bookmarks": {

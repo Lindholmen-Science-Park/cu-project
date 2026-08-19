@@ -30,6 +30,7 @@ export const EMPTY_VENUE_MAP_FIND_FILTER: VenueMapFindFilterState = {
     foodDrinksTypes: [],
     foodDrinks: false,
     quietAreas: false,
+    ticketOffice: false,
 };
 
 /** Initial map filter — toilets only so the schematic is not overcrowded on open. Ephemeral (not user prefs). */
@@ -69,6 +70,7 @@ export function markerMatchesVenueMapFilter(
         filter.entranceExits ||
         filter.foodDrinks ||
         filter.quietAreas ||
+        filter.ticketOffice ||
         filter.toiletTypes.length > 0 ||
         filter.entranceExitTypes.length > 0 ||
         filter.foodDrinksTypes.length > 0;
@@ -82,8 +84,10 @@ export function markerMatchesVenueMapFilter(
     const isQuiet = marker.poiType === 'quiet_zone' || marker.pinType === 'quiet';
     const isExit = marker.poiType === 'exit' || marker.pinType === 'emergencyExit';
     const isKiosk = marker.poiType === 'kiosk' || marker.pinType === 'kiosk';
+    const isTicketOffice = marker.poiType === 'ticket_office' || marker.pinType === 'ticketOffice';
 
     if (isQuiet && filter.quietAreas) return true;
+    if (isTicketOffice && filter.ticketOffice) return true;
 
     if (isRestroom) {
         if (filter.toiletTypes.length > 0) {

@@ -493,10 +493,12 @@ def normalize_manifest_placements(
     from younite.cms_extension.emergency_exit_registry import clear_cms_emergency_exits
     from younite.cms_extension.kiosk_registry import clear_cms_kiosks
     from younite.cms_extension.quiet_area_registry import clear_cms_quiet_areas
+    from younite.cms_extension.ticket_office_registry import clear_cms_ticket_offices
     from younite.cms_extension.toilet_registry import clear_cms_toilets
     from .emergency_exit_loader import build_emergency_exit_cms_batch
     from .kiosk_loader import build_kiosk_cms_batch
     from .quiet_area_loader import build_quiet_area_cms_batch
+    from .ticket_office_loader import build_ticket_office_cms_batch
     from .toilet_loader import build_toilet_cms_batch
 
     rows, locale_default, scene_id = _parse_manifest_body(
@@ -508,6 +510,7 @@ def normalize_manifest_placements(
     clear_cms_quiet_areas()
     clear_cms_emergency_exits()
     clear_cms_kiosks()
+    clear_cms_ticket_offices()
     sync_cms_environmental_sounds_from_rows(rows)
     out: List[dict] = []
 
@@ -571,11 +574,26 @@ def normalize_manifest_placements(
             )
         )
 
+    ticket_office_template = kinds.get("ticketOffice")
+    ticket_office_rows = [
+        row for row in rows
+        if isinstance(row, dict) and str(row.get("kind") or "").strip() == "ticketOffice"
+    ]
+    if ticket_office_template and ticket_office_rows:
+        out.extend(
+            build_ticket_office_cms_batch(
+                ticket_office_rows,
+                template_entry=copy.deepcopy(ticket_office_template),
+                data_root=data_root,
+                scene_id=scene_id,
+            )
+        )
+
     for row in rows:
         if not isinstance(row, dict):
             continue
         kind = str(row.get("kind") or "").strip()
-        if kind in ("toilet", "quietArea", "emergencyExit", "kiosk", "environmentalSound"):
+        if kind in ("toilet", "quietArea", "emergencyExit", "kiosk", "ticketOffice", "environmentalSound"):
             continue
         pt = normalize_placement(
             row,

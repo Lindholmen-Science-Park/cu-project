@@ -8,6 +8,7 @@ import {
     LocationPinIcon,
     MaleToiletsIcon,
     QuietAreaIcon,
+    TicketIcon,
     UnisexToiletsIcon,
     venueMapDensityPersonHighUrl,
     venueMapDensityPersonLowUrl,
@@ -15,6 +16,7 @@ import {
     venueMapPinEmergencyExitUrl,
     venueMapPinKioskUrl,
     venueMapPinQuietUrl,
+    venueMapPinTicketOfficeUrl,
     venueMapPinUnisexUrl,
     venueMapPinWomenUrl,
     venueMapSensoryDataUrl,
@@ -60,10 +62,15 @@ export function VenueMapFilterKioskIcon(props: VenueMapIconProps) {
     return <KioskIcon {...props} />;
 }
 
+export function VenueMapFilterTicketOfficeIcon(props: VenueMapIconProps) {
+    return <TicketIcon {...props} />;
+}
+
 export {
     venueMapPinAccessibleUrl,
     venueMapPinEmergencyExitUrl,
     venueMapPinKioskUrl,
+    venueMapPinTicketOfficeUrl,
     venueMapPinQuietUrl,
     venueMapPinUnisexUrl,
     venueMapPinWomenUrl,

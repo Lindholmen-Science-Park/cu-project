@@ -12,6 +12,7 @@ import {
     VenueMapFilterFemaleIcon,
     VenueMapFilterMaleIcon,
     VenueMapFilterQuietAreaIcon,
+    VenueMapFilterTicketOfficeIcon,
     VenueMapFilterUnisexIcon,
 } from './VenueMapIcons';
 import { MicButton } from '../../../components/mic/MicButton';
@@ -414,6 +415,28 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                                     <VenueMapFilterQuietAreaIcon
                                         className="vm-find-trailing-icon"
                                         width={22}
+                                        height={24}
+                                    />
+                                </span>
+                            </div>
+                        </li>
+
+                        <li
+                            className={`vm-find-category${filter.ticketOffice ? ' vm-find-category--selected' : ''}`}
+                        >
+                            <div className="vm-find-category-row">
+                                <label className="vm-find-category-label">
+                                    <FigmaCheckbox
+                                        size="compact"
+                                        checked={filter.ticketOffice}
+                                        onChange={() => setFilter({ ticketOffice: !filter.ticketOffice })}
+                                    />
+                                    <span>{t('venueMap.categoryTicketOffice')}</span>
+                                </label>
+                                <span className="vm-find-trailing" aria-hidden>
+                                    <VenueMapFilterTicketOfficeIcon
+                                        className="vm-find-trailing-icon"
+                                        width={24}
                                         height={24}
                                     />
                                 </span>

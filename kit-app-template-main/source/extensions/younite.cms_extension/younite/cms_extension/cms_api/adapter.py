@@ -97,6 +97,33 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
             out_rows.append(kiosk_row)
             continue
 
+        if kind == "ticketOffice":
+            icons_out: List[Dict[str, Any]] = []
+            icons_raw = row.get("icons") if isinstance(row.get("icons"), list) else []
+            for icon in icons_raw:
+                if not isinstance(icon, dict):
+                    continue
+                icon_placement = icon.get("placement") if isinstance(icon.get("placement"), dict) else {}
+                icons_out.append(
+                    {
+                        "type": str(icon.get("type") or "").strip(),
+                        "placement": _adapt_placement_block(icon_placement),
+                    }
+                )
+            ticket_office_row: Dict[str, Any] = {
+                "id": row_id,
+                "kind": kind,
+                "enabled": bool(row.get("enabled", True)),
+                "placement": adapted_placement,
+            }
+            if icons_out:
+                ticket_office_row["icons"] = icons_out
+            nested = row.get("metadata")
+            if isinstance(nested, dict):
+                ticket_office_row["metadata"] = nested
+            out_rows.append(ticket_office_row)
+            continue
+
         if kind == "emergencyExit":
             icons_out: List[Dict[str, Any]] = []
             icons_raw = row.get("icons") if isinstance(row.get("icons"), list) else []

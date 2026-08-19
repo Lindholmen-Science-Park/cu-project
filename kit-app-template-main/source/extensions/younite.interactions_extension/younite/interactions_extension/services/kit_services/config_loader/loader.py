@@ -474,6 +474,7 @@ class ConfigLoader:
         from younite.cms_extension.emergency_exit_registry import get_cms_nav_xform_specs as get_exit_nav_specs
         from younite.cms_extension.kiosk_registry import get_cms_nav_xform_specs as get_kiosk_nav_specs
         from younite.cms_extension.quiet_area_registry import get_cms_nav_xform_specs as get_quiet_nav_specs
+        from younite.cms_extension.ticket_office_registry import get_cms_nav_xform_specs as get_ticket_office_nav_specs
         from younite.cms_extension.toilet_registry import get_cms_nav_xform_specs as get_toilet_nav_specs
 
         for pos_cfg in (
@@ -481,6 +482,7 @@ class ConfigLoader:
             + list(get_quiet_nav_specs())
             + list(get_exit_nav_specs())
             + list(get_kiosk_nav_specs())
+            + list(get_ticket_office_nav_specs())
         ):
             if isinstance(pos_cfg, dict) and pos_cfg.get("_cmsDynamicPlacement"):
                 self._cms_dynamic_xform_ready(pos_cfg)
@@ -499,6 +501,7 @@ class ConfigLoader:
         from younite.cms_extension.emergency_exit_registry import get_cms_nav_xform_specs as get_exit_nav_specs
         from younite.cms_extension.kiosk_registry import get_cms_nav_xform_specs as get_kiosk_nav_specs
         from younite.cms_extension.quiet_area_registry import get_cms_nav_xform_specs as get_quiet_nav_specs
+        from younite.cms_extension.ticket_office_registry import get_cms_nav_xform_specs as get_ticket_office_nav_specs
         from younite.cms_extension.toilet_registry import get_cms_nav_xform_specs as get_toilet_nav_specs
 
         paths: Set[str] = set()
@@ -507,6 +510,7 @@ class ConfigLoader:
             + list(get_quiet_nav_specs())
             + list(get_exit_nav_specs())
             + list(get_kiosk_nav_specs())
+            + list(get_ticket_office_nav_specs())
         ):
             if not isinstance(pos_cfg, dict) or not pos_cfg.get("_cmsDynamicPlacement"):
                 continue
