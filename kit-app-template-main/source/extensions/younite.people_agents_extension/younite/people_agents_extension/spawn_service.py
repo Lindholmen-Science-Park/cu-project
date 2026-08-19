@@ -9,7 +9,7 @@ import math
 import random
 from typing import Optional, Tuple
 
-from .constants import LOG_TAG
+from .constants import LOG_TAG, SIM_FLOOR_Y_MAX_M, SIM_SNAP_XZ_MAX_M
 
 MAX_AGENTS = 100
 ROOT_PATH = "/World/PeopleAgents"
@@ -18,6 +18,7 @@ CHARACTER_PREFIX = "Character_"
 SPAWN_RADIUS_M = 4.0
 SPAWN_RING_GAP_M = 3.0
 SPAWN_INNER_RING_COUNT = 8
+SPAWN_CLUSTER_JITTER_CM = 30.0
 
 
 def _ring_slots(ring_index: int) -> int:
@@ -56,6 +57,12 @@ ISAAC_CHARACTER_USDS = [
 ]
 
 
+def _stage():
+    import omni.usd
+
+    return omni.usd.get_context().get_stage()
+
+
 def units_resolve_scale(stage) -> float:
     from pxr import UsdGeom
 
@@ -66,6 +73,18 @@ def units_resolve_scale(stage) -> float:
 
 
 def navmesh_handle():
+    try:
+        from younite.navmesh_route_extension.navmesh_route_bridge import (
+            get_navmesh_mode_cache_for_dev,
+        )
+
+        cache = get_navmesh_mode_cache_for_dev()
+        if cache is not None:
+            nm = cache.get_active_navmesh()
+            if nm is not None:
+                return nm
+    except Exception:
+        pass
     try:
         import omni.anim.navigation.core as nav_mod
 
@@ -83,18 +102,41 @@ def _as_point(result):
     return result
 
 
-def snap_navmesh(mesh, point):
+def _xyz(point) -> Tuple[float, float, float]:
+    if hasattr(point, "x"):
+        return float(point.x), float(point.y), float(point.z)
+    return float(point[0]), float(point[1]), float(point[2])
+
+
+def snap_navmesh(mesh, point, *, floor_y: Optional[float] = None, max_dy: Optional[float] = None, max_xz: Optional[float] = None):
+    """Snap to NavMesh. Optionally reject other floors / distant sideways snaps."""
+    import carb
+
     if mesh is None:
         return None
     try:
-        return _as_point(mesh.query_closest_point(target=point))
+        raw = mesh.query_closest_point(target=point)
     except TypeError:
         try:
-            return _as_point(mesh.query_closest_point(point))
+            raw = mesh.query_closest_point(point)
         except Exception:
             return None
     except Exception:
         return None
+    snapped = _as_point(raw)
+    if snapped is None:
+        return None
+    sx, sy, sz = _xyz(snapped)
+    px, py, pz = _xyz(point)
+    if max_xz is not None:
+        dx = sx - px
+        dz = sz - pz
+        if (dx * dx + dz * dz) > (max_xz * max_xz):
+            return None
+    ref_y = py if floor_y is None else float(floor_y)
+    if max_dy is not None and abs(sy - ref_y) > max_dy:
+        return None
+    return carb.Float3(sx, sy, sz)
 
 
 def snap_or_keep(mesh, point):
@@ -121,12 +163,6 @@ def shortest_navmesh(mesh, start, end):
     if not pts or len(pts) < 2:
         return None
     return [(float(p.x), float(p.y), float(p.z)) for p in pts]
-
-
-def _xyz(point) -> Tuple[float, float, float]:
-    if hasattr(point, "x"):
-        return float(point.x), float(point.y), float(point.z)
-    return float(point[0]), float(point[1]), float(point[2])
 
 
 def offset_xz(origin, distance: float, angle: Optional[float] = None):
@@ -183,10 +219,17 @@ def _apply_spawn_xform(prim, translate, facing_deg: float, scale: float) -> None
         xf.AddScaleOp(opSuffix="unitsResolve").Set(Gf.Vec3f(scale, scale, scale))
 
 
-def spawn_visual_agents(count: int, origin: Optional[Tuple[float, float, float]]) -> int:
-    """Reference Isaac people around origin. Returns spawned count."""
+def spawn_visual_agents(
+    count: int,
+    origin: Optional[Tuple[float, float, float]],
+    *,
+    clustered: bool = False,
+) -> int:
+    """Reference Isaac people on the origin's NavMesh floor. Returns spawned count."""
     import carb
     import omni.usd
+
+    from .constants import SIM_FLOOR_Y_MAX_M, SIM_SNAP_XZ_MAX_M
 
     stage = omni.usd.get_context().get_stage()
     if not stage:
@@ -200,11 +243,16 @@ def spawn_visual_agents(count: int, origin: Optional[Tuple[float, float, float]]
     _ensure_parents(stage)
     scale = units_resolve_scale(stage)
     mesh = navmesh_handle()
+    max_dy = SIM_FLOOR_Y_MAX_M * scale
+    max_xz = SIM_SNAP_XZ_MAX_M * scale
 
     origin_pt = None
+    floor_y = None
     if origin is not None:
-        origin_pt = carb.Float3(float(origin[0]), float(origin[1]), float(origin[2]))
-        origin_pt = snap_or_keep(mesh, origin_pt)
+        probe = carb.Float3(float(origin[0]), float(origin[1]), float(origin[2]))
+        origin_pt = snap_navmesh(mesh, probe, max_dy=max_dy, max_xz=max_xz) or snap_navmesh(mesh, probe)
+        if origin_pt is not None:
+            floor_y = float(origin_pt.y)
 
     start_index = _next_character_index()
     rings = _spawn_ring_layout(count)
@@ -216,8 +264,24 @@ def spawn_visual_agents(count: int, origin: Optional[Tuple[float, float, float]]
         prim = stage.DefinePrim(prim_path, "Xform")
         prim.GetReferences().AddReference(usd_path)
 
-        if origin_pt is not None:
-            pos = snap_or_keep(mesh, _ring_world_pos(origin_pt, ring, slot, slots_on_ring, scale))
+        if origin_pt is not None and clustered:
+            jitter = 30.0
+            pos = snap_navmesh(
+                mesh,
+                carb.Float3(
+                    float(origin_pt.x) + random.uniform(-jitter, jitter),
+                    float(origin_pt.y),
+                    float(origin_pt.z) + random.uniform(-jitter, jitter),
+                ),
+                floor_y=floor_y,
+                max_dy=max_dy,
+                max_xz=max_xz,
+            ) or origin_pt
+        elif origin_pt is not None:
+            probe = _ring_world_pos(origin_pt, ring, slot, slots_on_ring, scale)
+            pos = snap_navmesh(
+                mesh, probe, floor_y=floor_y, max_dy=max_dy,
+            ) or origin_pt
         else:
             pos = carb.Float3(0.0, 0.0, 0.0)
 
@@ -226,6 +290,30 @@ def spawn_visual_agents(count: int, origin: Optional[Tuple[float, float, float]]
         print(f"{LOG_TAG} spawn {prim_path}")
         added += 1
     return added
+
+
+def relocate_agent(
+    prim_path: str,
+    translate,
+    facing_deg: float,
+    *,
+    swap_usd: bool = False,
+) -> bool:
+    """Move an existing agent. Optionally swap the Isaac USD for variety."""
+    import omni.usd
+
+    stage = omni.usd.get_context().get_stage()
+    if not stage:
+        return False
+    prim = stage.GetPrimAtPath(prim_path)
+    if not prim or not prim.IsValid():
+        return False
+    if swap_usd:
+        prim.GetReferences().ClearReferences()
+        prim.GetReferences().AddReference(random.choice(ISAAC_CHARACTER_USDS))
+        _uninstance_tree(prim)
+    _apply_spawn_xform(prim, translate, facing_deg, units_resolve_scale(stage))
+    return True
 
 
 def list_agent_paths() -> list:
@@ -250,7 +338,18 @@ def despawn_all() -> None:
     stage = omni.usd.get_context().get_stage()
     if not stage:
         return
-    for path in (ROOT_PATH, "/Midbrain"):
+    prim = stage.GetPrimAtPath(ROOT_PATH)
+    if prim and prim.IsValid():
+        stage.RemovePrim(ROOT_PATH)
+
+
+def remove_agents(paths: list) -> None:
+    import omni.usd
+
+    stage = omni.usd.get_context().get_stage()
+    if not stage:
+        return
+    for path in paths:
         prim = stage.GetPrimAtPath(path)
         if prim and prim.IsValid():
             stage.RemovePrim(path)

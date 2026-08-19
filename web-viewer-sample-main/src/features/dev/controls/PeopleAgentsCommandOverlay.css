@@ -1,4 +1,4 @@
-.midbrain-command-overlay {
+.people-agents-overlay {
     position: fixed;
     top: 20px;
     right: 20px;
@@ -11,7 +11,7 @@
     pointer-events: auto;
 }
 
-.midbrain-command-overlay__title {
+.people-agents-overlay__title {
     margin: 0;
     padding: 0 4px;
     color: #fff;
@@ -21,7 +21,7 @@
     text-align: left;
 }
 
-.midbrain-command-overlay__btn {
+.people-agents-overlay__btn {
     min-height: 44px;
     padding: 10px 18px;
     font-size: 14px;
@@ -35,28 +35,28 @@
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
 }
 
-.midbrain-command-overlay__btn:hover,
-.midbrain-command-overlay__select--trigger:hover {
+.people-agents-overlay__btn:hover,
+.people-agents-overlay__select--trigger:hover {
     border-color: rgba(118, 185, 0, 0.7);
 }
 
-.midbrain-command-overlay__btn:focus-visible,
-.midbrain-command-overlay__select:focus-visible,
-.midbrain-command-overlay__check input:focus-visible {
+.people-agents-overlay__btn:focus-visible,
+.people-agents-overlay__select:focus-visible,
+.people-agents-overlay__check input:focus-visible {
     outline: 2px solid #8fe000;
     outline-offset: 2px;
 }
 
-.midbrain-command-overlay__select:disabled {
+.people-agents-overlay__select:disabled {
     opacity: 0.45;
     cursor: not-allowed;
 }
 
-.midbrain-command-overlay__btn--remove {
+.people-agents-overlay__btn--remove {
     border-color: rgba(255, 200, 100, 0.5);
 }
 
-.midbrain-command-overlay__field {
+.people-agents-overlay__field {
     position: relative;
     display: flex;
     flex-direction: column;
@@ -66,7 +66,7 @@
     font-weight: 600;
 }
 
-.midbrain-command-overlay__select {
+.people-agents-overlay__select {
     min-height: 44px;
     width: 100%;
     padding: 8px 12px;
@@ -79,7 +79,7 @@
     border-radius: 10px;
 }
 
-.midbrain-command-overlay__select--trigger {
+.people-agents-overlay__select--trigger {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -87,12 +87,12 @@
     cursor: pointer;
 }
 
-.midbrain-command-overlay__caret {
+.people-agents-overlay__caret {
     font-size: 12px;
     opacity: 0.7;
 }
 
-.midbrain-command-overlay__menu {
+.people-agents-overlay__menu {
     list-style: none;
     margin: 4px 0 0;
     padding: 4px;
@@ -108,7 +108,7 @@
     border-radius: 10px;
 }
 
-.midbrain-command-overlay__check {
+.people-agents-overlay__check {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -120,17 +120,17 @@
     border-radius: 8px;
 }
 
-.midbrain-command-overlay__check:hover {
+.people-agents-overlay__check:hover {
     background: rgba(118, 185, 0, 0.25);
 }
 
-.midbrain-command-overlay__check input {
+.people-agents-overlay__check input {
     width: 18px;
     height: 18px;
     flex-shrink: 0;
 }
 
-.midbrain-command-overlay__status {
+.people-agents-overlay__status {
     margin: 0;
     padding: 8px 10px;
     color: rgba(255, 255, 255, 0.85);
@@ -142,7 +142,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .midbrain-command-overlay__btn {
+    .people-agents-overlay__btn {
         transition: none;
     }
 }

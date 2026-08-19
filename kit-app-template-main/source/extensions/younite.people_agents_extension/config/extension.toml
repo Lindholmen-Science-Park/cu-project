@@ -13,7 +13,7 @@ category = "Feature"
 "younite.navmesh_route_extension" = {}
 
 [[python.module]]
-name = "younite.midbrain_people_extension"
+name = "younite.people_agents_extension"
 
 [build]
 include = ["younite/**/*.py", "*.toml"]

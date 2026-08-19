@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 import random
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 from .constants import (
     BUBBLE_HOLD_S,
@@ -23,16 +23,26 @@ from .constants import (
     FIND_SEAT_SECTIONS,
     FIND_SEAT_STAGGER_S,
     LOG_TAG,
+    SIM_FALLBACK_IDLE_S,
+    SIM_RECYCLE_MAX_S,
+    SIM_RECYCLE_MIN_S,
+    SIM_STAGGER_S,
     WALK_DISTANCE_M,
 )
 from .destinations import list_exit_paths, list_named_targets, list_toilet_paths, resolve_walk_target
+from .passers import floor_snap_limits, sample_near_player_path
 from .planner import OfflinePlanner, parse_offline_command, primitive
 from .spawn_service import (
+    MAX_AGENTS,
     list_agent_paths,
     navmesh_handle,
     offset_xz,
+    relocate_agent,
+    remove_agents,
     shortest_navmesh,
+    snap_navmesh,
     snap_or_keep,
+    spawn_visual_agents,
     units_resolve_scale,
 )
 from .walk_mover import Vec3, WalkMover
@@ -75,6 +85,7 @@ class _AgentState:
     delay_s: float = 0.0
     pending_dest: Optional[Vec3] = None
     pending_section: str = ""
+    passer_recycle: bool = False
     on_action_done: Optional[Callable[[], None]] = None
 
 
@@ -228,10 +239,12 @@ class AgentActionService:
         self._brains: Dict[str, StreamingAgent] = {}
         self._bubbles: Dict[str, _ChatBubble] = {}
         self._crowd: set[str] = set()
+        self._passers: set[str] = set()
         self._seat_pool = _ShuffledPool()
         self._toilet_pool = _ShuffledPool()
         self._seat_stagger = 0
         self._get_player_pos: Optional[Callable[[], Optional[Vec3]]] = None
+        self._get_player_forward: Optional[Callable[[], Optional[Tuple[float, float]]]] = None
         self._update_sub = None
         self._on_chat: Optional[Callable[[str, str], None]] = None
         self._bubble_last_ms = 0
@@ -243,6 +256,7 @@ class AgentActionService:
             "count": spawned,
             "agents": [p.rsplit("/", 1)[-1] for p in list_agent_paths()],
             "targets": list_named_targets(),
+            "simulate": bool(self._passers),
         }
         if last_reply:
             payload["lastReply"] = last_reply
@@ -250,11 +264,18 @@ class AgentActionService:
             payload["error"] = error
         return payload
 
+    @property
+    def is_simulating(self) -> bool:
+        return bool(self._passers)
+
     def set_chat_handler(self, handler: Optional[Callable[[str, str], None]]) -> None:
         self._on_chat = handler
 
     def set_player_locator(self, handler: Optional[Callable[[], Optional[Vec3]]]) -> None:
         self._get_player_pos = handler
+
+    def set_player_forward(self, handler: Optional[Callable[[], Optional[Tuple[float, float]]]]) -> None:
+        self._get_player_forward = handler
 
     def emit_chat(self, speaker: str, text: str) -> None:
         if self._on_chat:
@@ -288,6 +309,7 @@ class AgentActionService:
             state.mover.stop()
         self._state.clear()
         self._crowd.clear()
+        self._passers.clear()
         self._seat_pool.clear()
         self._toilet_pool.clear()
         self._seat_stagger = 0
@@ -332,6 +354,7 @@ class AgentActionService:
 
     def interrupt_agent(self, prim_path: str) -> None:
         self._crowd.discard(prim_path)
+        self._passers.discard(prim_path)
         state = self._state.get(prim_path)
         if state:
             state.mover.stop()
@@ -339,6 +362,7 @@ class AgentActionService:
             state.delay_s = 0.0
             state.pending_dest = None
             state.pending_section = ""
+            state.passer_recycle = False
             state.on_action_done = None
             state.clip_id = "idle"
         brain = self._brains.get(prim_path)
@@ -351,6 +375,134 @@ class AgentActionService:
         if not self._begin_crowd_leg(prim_path):
             self._state_for(prim_path).delay_s = CROWD_FALLBACK_IDLE_S
         print(f"{LOG_TAG} crowd wander {prim_path}")
+
+    def start_passersby(self) -> None:
+        """Walk each agent past the player, then recycle from a new approach."""
+        self._crowd.clear()
+        self._passers.clear()
+        for i, path in enumerate(list_agent_paths()):
+            self._enroll_passer(path, i)
+        self._ensure_ticking()
+        print(f"{LOG_TAG} simulate crowd {len(self._passers)} passersby")
+
+    def resize_passersby(self, count: int, origin) -> int:
+        """Grow or shrink the passerby pool while the sim is running."""
+        count = max(0, min(MAX_AGENTS, int(count)))
+        existing = list_agent_paths()
+        current = len(existing)
+        if count == current:
+            if count > 0 and not self._passers:
+                self.start_passersby()
+            return current
+        if count > current:
+            spawn_visual_agents(count - current, origin, clustered=True)
+            self.prepare_agents()
+            old = set(existing)
+            added = 0
+            for path in list_agent_paths():
+                if path in old:
+                    continue
+                self._enroll_passer(path, added)
+                added += 1
+            self._ensure_ticking()
+            print(f"{LOG_TAG} simulate crowd grow +{added} (now {len(self._passers)})")
+            return len(list_agent_paths())
+        extra = existing[count:]
+        for path in extra:
+            self._forget_agent(path)
+        remove_agents(extra)
+        self._ensure_ticking()
+        print(f"{LOG_TAG} simulate crowd shrink -{len(extra)} (now {len(self._passers)})")
+        return len(list_agent_paths())
+
+    def _enroll_passer(self, prim_path: str, index: int) -> None:
+        state = self._state_for(prim_path)
+        state.mover.stop()
+        state.on_action_done = None
+        state.clip_hold_s = 0.0
+        state.passer_recycle = False
+        self._passers.add(prim_path)
+        state.delay_s = index * SIM_STAGGER_S
+        if state.delay_s <= 0.0 and not self._begin_passer_leg(prim_path):
+            state.delay_s = SIM_FALLBACK_IDLE_S
+
+    def _forget_agent(self, prim_path: str) -> None:
+        self.interrupt_agent(prim_path)
+        brain = self._brains.pop(prim_path, None)
+        if brain:
+            brain.stop()
+        self._state.pop(prim_path, None)
+        self._bubbles.pop(prim_path, None)
+
+    def _player_origin(self) -> Optional[Vec3]:
+        if not self._get_player_pos:
+            return None
+        try:
+            return self._get_player_pos()
+        except Exception:
+            return None
+
+    def _on_passer_arrived(self, prim_path: str) -> None:
+        if prim_path not in self._passers:
+            return
+        self._state_for(prim_path).delay_s = random.uniform(SIM_RECYCLE_MIN_S, SIM_RECYCLE_MAX_S)
+
+    def _player_forward_xz(self) -> Tuple[float, float]:
+        if self._get_player_forward:
+            try:
+                fwd = self._get_player_forward()
+                if fwd:
+                    return fwd
+            except Exception:
+                pass
+        heading = random.uniform(0.0, 2.0 * math.pi)
+        return (math.cos(heading), math.sin(heading))
+
+    def _begin_passer_leg(self, prim_path: str) -> bool:
+        import omni.usd
+
+        if prim_path not in self._passers:
+            return False
+        origin = self._player_origin()
+        if not origin:
+            return False
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return False
+        scale = units_resolve_scale(stage)
+        mesh = navmesh_handle()
+        path = sample_near_player_path(origin, self._player_forward_xz(), scale, mesh)
+        if not path:
+            self._park_on_floor(prim_path, origin, mesh, scale)
+            return False
+        start = path[0]
+        end = path[-1]
+        yaw = math.degrees(math.atan2(end[0] - start[0], end[2] - start[2]))
+        state = self._state_for(prim_path)
+        if not relocate_agent(prim_path, start, yaw, swap_usd=state.passer_recycle):
+            return False
+        state.facing_yaw = yaw
+        state.passer_recycle = True
+        return self._apply_walk(
+            prim_path,
+            path,
+            on_done=lambda p=prim_path: self._on_passer_arrived(p),
+            lock_ground=True,
+        )
+
+    def _park_on_floor(self, prim_path: str, origin: Vec3, mesh, scale: float) -> None:
+        import carb
+
+        max_dy, max_xz = floor_snap_limits(scale)
+        floor = snap_navmesh(
+            mesh,
+            carb.Float3(float(origin[0]), float(origin[1]), float(origin[2])),
+            max_dy=max_dy,
+            max_xz=max_xz,
+        )
+        if floor is None:
+            return
+        relocate_agent(prim_path, floor, 0.0, swap_usd=False)
 
     def prepare_find_seats(self, count: int) -> None:
         from younite.navmesh_route_extension.services.kit_services.seat_lookup import list_seat_ids
@@ -484,14 +636,14 @@ class AgentActionService:
         )
         return CLIP_HOLD_S
 
-    def _apply_walk(self, prim_path: str, waypoints: List[Vec3], on_done=None) -> bool:
+    def _apply_walk(self, prim_path: str, waypoints: List[Vec3], on_done=None, *, lock_ground: bool = False) -> bool:
         if len(waypoints) < 2:
             return False
         state = self._state_for(prim_path)
         state.clip_hold_s = 0.0
         state.clip_id = "walk"
         state.on_action_done = on_done
-        state.mover.set_waypoints(waypoints, state.facing_yaw)
+        state.mover.set_waypoints(waypoints, state.facing_yaw, lock_ground=lock_ground)
         self._ensure_ticking()
         print(f"{LOG_TAG} WalkTo {prim_path} ({len(waypoints)} pts)")
         return True
@@ -565,14 +717,7 @@ class AgentActionService:
         return waypoints
 
     def _crowd_anchor(self, fallback: Vec3) -> Vec3:
-        if self._get_player_pos:
-            try:
-                pos = self._get_player_pos()
-                if pos:
-                    return pos
-            except Exception:
-                pass
-        return fallback
+        return self._player_origin() or fallback
 
     def _begin_crowd_leg(self, prim_path: str) -> bool:
         import carb
@@ -637,7 +782,7 @@ class AgentActionService:
 
             ed = carb.eventdispatcher.get_eventdispatcher()
             self._update_sub = ed.observe_event(
-                observer_name="younite.midbrain_people_extension/update",
+                observer_name="younite.people_agents_extension/update",
                 event_name=kit_app.GLOBAL_EVENT_UPDATE,
                 on_event=self._on_update,
                 order=0,
@@ -675,12 +820,7 @@ class AgentActionService:
             except Exception as exc:
                 print(f"{LOG_TAG} tick error {path}: {exc}")
         for path in stale:
-            brain = self._brains.pop(path, None)
-            if brain:
-                brain.stop()
-            self._state.pop(path, None)
-            self._bubbles.pop(path, None)
-            self._crowd.discard(path)
+            self._forget_agent(path)
         self._publish_bubbles()
 
     def _tick_delay(self, state: _AgentState, dt: float) -> bool:
@@ -724,6 +864,11 @@ class AgentActionService:
             if self._tick_delay(state, dt) and not state.mover.is_active:
                 if not self._begin_crowd_leg(state.prim_path):
                     state.delay_s = CROWD_FALLBACK_IDLE_S
+
+        if state.prim_path in self._passers and self._is_idle(state):
+            if self._tick_delay(state, dt) and not state.mover.is_active:
+                if not self._begin_passer_leg(state.prim_path):
+                    state.delay_s = SIM_FALLBACK_IDLE_S
 
         if state.pending_dest is not None and self._is_idle(state):
             if self._tick_delay(state, dt) and state.pending_dest is not None:
@@ -824,7 +969,7 @@ class AgentActionService:
         try:
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
-            dispatch_to_events2("midbrainPeopleBubbles", {
+            dispatch_to_events2("peopleAgentsBubbles", {
                 "timestampMs": now_ms,
                 "viewport": viewport,
                 "items": items,

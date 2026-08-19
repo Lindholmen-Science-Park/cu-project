@@ -43,7 +43,7 @@ const PeopleAgentBubblesOverlay: React.FC = () => {
     const ctrl = useControl();
     const rootRef = useRef<HTMLDivElement | null>(null);
     const [contentRect, setContentRect] = useState<ContentRect | null>(null);
-    const update = ctrl.midbrainPeopleBubbles;
+    const update = ctrl.peopleAgentsBubbles;
 
     useEffect(() => {
         const video = document.getElementById('remote-video') as HTMLVideoElement | null;
@@ -83,7 +83,7 @@ const PeopleAgentBubblesOverlay: React.FC = () => {
     }, [update, contentRect]);
 
     if (appUI.isViewer) return null;
-    if (!ctrl.midbrainPeopleActive || !update?.viewport || cards.length === 0) {
+    if (!ctrl.peopleAgentsActive || ctrl.peopleAgentsSimulate || !update?.viewport || cards.length === 0) {
         return null;
     }
 

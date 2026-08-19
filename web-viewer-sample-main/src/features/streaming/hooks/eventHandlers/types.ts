@@ -52,11 +52,12 @@ export interface EventStateSetters {
     setUiInteractionBoxes: React.Dispatch<React.SetStateAction<UiInteractionBoxesUpdate | null>>;
     setInteractionPointDefs: React.Dispatch<React.SetStateAction<InteractionPointDef[]>>;
     setNpcTestActive: React.Dispatch<React.SetStateAction<boolean>>;
-    setMidbrainPeopleActive: React.Dispatch<React.SetStateAction<boolean>>;
-    setMidbrainPeopleLastReply?: React.Dispatch<React.SetStateAction<string>>;
-    setMidbrainPeopleAgents?: React.Dispatch<React.SetStateAction<string[]>>;
-    setMidbrainPeopleTargets?: React.Dispatch<React.SetStateAction<string[]>>;
-    setMidbrainPeopleBubbles?: React.Dispatch<React.SetStateAction<PeopleAgentBubblesUpdate | null>>;
+    setPeopleAgentsActive: React.Dispatch<React.SetStateAction<boolean>>;
+    setPeopleAgentsSimulate?: React.Dispatch<React.SetStateAction<boolean>>;
+    setPeopleAgentsLastReply?: React.Dispatch<React.SetStateAction<string>>;
+    setPeopleAgentsAgents?: React.Dispatch<React.SetStateAction<string[]>>;
+    setPeopleAgentsTargets?: React.Dispatch<React.SetStateAction<string[]>>;
+    setPeopleAgentsBubbles?: React.Dispatch<React.SetStateAction<PeopleAgentBubblesUpdate | null>>;
     setMaintenanceBotsActive: React.Dispatch<React.SetStateAction<boolean>>;
     setCameraDepthStatus: React.Dispatch<React.SetStateAction<CameraDepthStatus>>;
     setCameraDepthPointCount: React.Dispatch<React.SetStateAction<number>>;
