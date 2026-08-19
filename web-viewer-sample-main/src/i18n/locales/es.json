@@ -593,6 +593,7 @@
     "categoryEntranceExits": "Entradas y salidas",
     "categoryFoodDrinks": "Comida y bebida",
     "categoryQuietAreas": "Zonas tranquilas",
+    "categoryTicketOffice": "Taquilla",
     "expandToilets": "Mostrar tipos de aseos",
     "expandEntranceExits": "Mostrar tipos de entradas y salidas",
     "expandFoodDrinks": "Mostrar tipos de comida y bebida",
@@ -613,6 +614,8 @@
     "pinEmergencyExitGeneric": "Salida de emergencia",
     "pinKioskAria": "Quiosco, {{name}}",
     "pinKioskGeneric": "Quiosco",
+    "pinTicketOfficeAria": "Taquilla, {{name}}",
+    "pinTicketOfficeGeneric": "Taquilla",
     "playerLocationAria": "Tu ubicación en el mapa"
   },
   "bookmarks": {

@@ -1,5 +1,5 @@
 ---
-description: CMS pipeline — rich media from selected CMS event, runtime_manifest, NavMesh holes + bake-after-place, event scene layers (3D Nucleus assets). POI nav coins (toilet, quiet, emergency exit, kiosk) CMS-synthesized; engine coins (elevator, ticket office) stay in coins_layer.
+description: CMS pipeline — rich media from selected CMS event, runtime_manifest, NavMesh holes + bake-after-place, event scene layers (3D Nucleus assets). POI nav coins (toilet, quiet, emergency exit, kiosk, ticket office) CMS-synthesized; engine coins (elevator) stay in coins_layer.
 status: stable
 alwaysApply: false
 ---
@@ -10,7 +10,7 @@ alwaysApply: false
 
 CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **environmental LOS beds** (`environmentalSound`) from the **CMS API** (`GET /events/{id}` → `data[]`, adapted in Kit). Coins, NPCs, map markers, test scenes stay on **engine** (`engine.json`, POI JSON, `coins_loader`).
 
-**CMS is broader than interactions.** Rich media and POI rows (toilets, quiet areas, emergency exits, kiosks) merge into `interactionPoints`; **environmental beds** do not — they sync to a registry + `environmental_sounds_extension` (`environmental-sounds.mdc`). **Planned** when the CMS API is ready: remaining engine POI coins (ticket office, elevators) and avatars — `cms-rollout-roadmap.mdc`; engine-owned today. **Kiosks** are CMS-only — see `cms-kiosks.mdc`.
+**CMS is broader than interactions.** Rich media and POI rows (toilets, quiet areas, emergency exits, kiosks) merge into `interactionPoints`; **environmental beds** do not — they sync to a registry + `environmental_sounds_extension` (`environmental-sounds.mdc`). **Planned** when the CMS API is ready: remaining engine POI coins (elevators) and avatars — `cms-rollout-roadmap.mdc`; engine-owned today. **Kiosks** and **ticket office** are CMS-only — see `cms-kiosks.mdc`, `cms-ticket-office.mdc`.
 
 **Goal:** Third parties maintain interaction locations, copy, media URLs, and on/off state in a CMS **without** developer edits to `interactions/engine.json`, USD sublayers, or locale files for every change. Kit and web keep the **same runtime pipeline** (`interactionPoints` → `ConfigLoader` → overlays / actions).
 
@@ -100,7 +100,7 @@ Parent prim: `/World/CmsMediaNavExclusions/<leaf>/ExcludeVolume`. Stale children
 | Issue | Detail |
 |-------|--------|
 | **Split config (rich media done)** | Engine templates in `engine.json`; rich media instances from CMS API only (`runtime_manifest.py` in-memory `data[]`). |
-| **Coins still engine + USD** | Engine `coin_*` in `coins_layer.usda` + `coins_registry.json` / POI JSON — elevator + ticket office today. **CMS-only POI coins:** restrooms, quiet areas, emergency exits, kiosks — see `cms-toilets.mdc`, `cms-quiet-areas.mdc`, `cms-kiosks.mdc`. |
+| **Coins still engine + USD** | Engine `coin_*` in `coins_layer.usda` + `coins_registry.json` / POI JSON — **elevator only** today. **CMS-only POI coins:** restrooms, quiet areas, emergency exits, kiosks, ticket office — see `cms-toilets.mdc`, `cms-quiet-areas.mdc`, `cms-kiosks.mdc`, `cms-ticket-office.mdc`. |
 | **Fragmented metadata** | POI `*_data.json`, `coins_registry.json` — multiple files, no single CMS view for coins/POIs. Environmental beds are CMS-only (`environmental-sounds.mdc`). Point emitters: roadmap (`spatial-audio-ambient-emitters.mdc`). |
 | **No CMS off switch for coins** | Coins render if USD prim exists; `in_use: false` in POI JSON does **not** hide coins (metadata only). |
 | **`geoCoords` stub** | Schema exists in `engine.json` test entries; `ConfigLoader` skips them (geo math exists via `GeoCoordinateService`). |
@@ -380,7 +380,7 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 |-------|--------|---------------------|
 | Spatial sound, 360°, videobook | `kind_defaults.json` templates only | Per-row placement + media + inline locale strings |
 | Environmental LOS beds | USD anchors (`environmental_sounds_layer.usda`) + LOS tuning JSON | `kind: environmentalSound` — group + media + volume — see `environmental-sounds.mdc` |
-| Toilets, quiet areas, kiosks | `kind_defaults.json` templates | Nav + optional `icons[]` + metadata — see `cms-toilets.mdc` / `cms-quiet-areas.mdc` / `cms-kiosks.mdc` |
+| Toilets, quiet areas, kiosks, ticket office | `kind_defaults.json` templates | Nav + optional `icons[]` — see `cms-toilets.mdc` / `cms-quiet-areas.mdc` / `cms-kiosks.mdc` / `cms-ticket-office.mdc` |
 | Emergency exits | `kind_defaults.json` template | Nav + optional `icons[]` — CMS `kind: emergencyExit` only; no engine layer — see `backup_data/emergency_exits_cms_data.json` |
 | `coin_pois` | Template + registry + USD `coin_*` | Per-coin + metadata (future) |
 | `avatar_saga` | Avatar asset, voice, root `navTour` guide id | Greeting, quick actions |

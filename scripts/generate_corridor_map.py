@@ -40,7 +40,6 @@ for _chain in UPPER_SECTION_BRANCH.values():
 MAIN_RING_SECTIONS = frozenset("ABCDEFGJKLMNORTU")
 
 POI_SOURCES: List[Dict[str, Any]] = [
-    {"type": "ticket_office", "layer": None, "data_file": "ticket_office_data.json", "coin_only": True},
     {"type": "elevator", "layer": None, "data_file": "elevator_data.json", "nav_shortcuts": True},
 ]
 

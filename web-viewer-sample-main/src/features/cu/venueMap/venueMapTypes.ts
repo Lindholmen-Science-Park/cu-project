@@ -1,4 +1,4 @@
-export type VenueMapPinType = 'accessible' | 'unisex' | 'women' | 'quiet' | 'emergencyExit' | 'kiosk';
+export type VenueMapPinType = 'accessible' | 'unisex' | 'women' | 'quiet' | 'emergencyExit' | 'kiosk' | 'ticketOffice';
 
 export type VenueMapToiletFilterKey = 'unisex' | 'men' | 'accessible' | 'women' | 'baby';
 
@@ -21,12 +21,14 @@ export interface VenueMapFindFilterState {
     foodDrinks: boolean;
     /** Quiet areas category — flat toggle, no subtypes. */
     quietAreas: boolean;
+    /** Ticket office category — flat toggle, no subtypes. */
+    ticketOffice: boolean;
 }
 
 export interface VenueMapMarker {
     primPath: string;
     poiId: string;
-    /** POI category for sheet info rows — `restroom` | `quiet_zone` | `exit` | `kiosk`. */
+    /** POI category for sheet info rows — `restroom` | `quiet_zone` | `exit` | `kiosk` | `ticket_office`. */
     poiType: string;
     pinType: VenueMapPinType;
     worldX: number;

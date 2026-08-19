@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-08-19T05:54:58Z",
+  "generated_at": "2026-08-19T07:33:50Z",
   "graph": {
     "ring": {
       "order": [
@@ -213,14 +213,6 @@
     ]
   },
   "pois": {
-    "ticket_office_01": {
-      "type": "ticket_office",
-      "zone": "main_concourse",
-      "section": "U",
-      "ring_index": 3,
-      "ring_waypoint": "nav_waypoint_U",
-      "section_waypoint": "nav_waypoint_U"
-    },
     "elevator_01": {
       "type": "elevator",
       "zone": "main_concourse",
@@ -271,11 +263,6 @@
     }
   },
   "by_section": {
-    "U": {
-      "ticket_office": [
-        "ticket_office_01"
-      ]
-    },
     "A": {
       "elevator": [
         "elevator_01",

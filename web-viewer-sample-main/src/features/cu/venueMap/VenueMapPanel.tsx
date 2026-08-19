@@ -7,6 +7,7 @@ import {
     venueMapPinEmergencyExitUrl,
     venueMapPinKioskUrl,
     venueMapPinQuietUrl,
+    venueMapPinTicketOfficeUrl,
     venueMapPinUnisexUrl,
     venueMapPinWomenUrl,
     venueMapSensoryDataUrl,
@@ -61,6 +62,7 @@ const PIN_ICON_URL: Record<VenueMapPinType, string> = {
     quiet: venueMapPinQuietUrl,
     emergencyExit: venueMapPinEmergencyExitUrl,
     kiosk: venueMapPinKioskUrl,
+    ticketOffice: venueMapPinTicketOfficeUrl,
 };
 
 const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) => {
@@ -191,6 +193,11 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
             return title
                 ? t('venueMap.pinKioskAria', { name: title })
                 : t('venueMap.pinKioskGeneric');
+        }
+        if (marker.pinType === 'ticketOffice') {
+            return title
+                ? t('venueMap.pinTicketOfficeAria', { name: title })
+                : t('venueMap.pinTicketOfficeGeneric');
         }
         return t('venueMap.pinUnisexGeneric');
     };

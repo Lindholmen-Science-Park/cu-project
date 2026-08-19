@@ -5,7 +5,7 @@ status: stable
 
 # CU Venue Map
 
-Full-screen **2D schematic** (not bird-eye projection) opened from the CU controls menu. Shows `venue_map.svg` with **accessible / unisex toilet pins**, **emergency exit pins**, **kiosk pins**, and **quiet-zone pins** from Kit POI xforms, plus a **live player arrow** (`location_arrow.svg`) while the panel is open.
+Full-screen **2D schematic** (not bird-eye projection) opened from the CU controls menu. Shows `venue_map.svg` with **accessible / unisex toilet pins**, **emergency exit pins**, **kiosk pins**, **ticket office pins**, and **quiet-zone pins** from Kit POI xforms, plus a **live player arrow** (`location_arrow.svg`) while the panel is open.
 
 ## Invariants
 - Schematic overlay, not bird-eye 3D pins (`map-markers.mdc`). World XZ → SVG via `worldToVenueMap.ts` / `VENUE_MAP_CONFIG`.
@@ -119,6 +119,7 @@ Swipeable bottom sheet (`useSheetDismissSwipe`, 48px top inset). Categories:
 - **Entrance & exits** — parent checkbox + expandable **Emergency exits** subtype (`EmergencyExitsIcon`); i18n `venueMap.categoryEntranceExits`, `venueMap.filterEmergencyExits`.
 - **Food & drinks** — parent checkbox + expandable **Kiosk** subtype (`KioskIcon`); i18n `venueMap.categoryFoodDrinks`, localized `search.poiNameKiosk`.
 - **Quiet areas** — flat checkbox only (no subtypes); hush icon trailing where toilets show chevron.
+- **Ticket office** — flat checkbox only (no subtypes); `TicketIcon` + `search.poiNameTicketOffice`.
 
 **Filter semantics** (`venueMapFilter.ts`): **default on open** — toilets only (`DEFAULT_VENUE_MAP_FIND_FILTER`, ephemeral React state — not user prefs). **Clear filter** → show all loaded pins. With any filter active, union of selected categories / subtypes.
 
@@ -215,6 +216,7 @@ Dialog: `role="dialog"`, `aria-modal`, layered **Escape**, `useModalAccessibilit
 - `poi-data-pipeline.mdc` — exits (USD + JSON)
 - `cms-toilets.mdc` — CMS toilets
 - `cms-kiosks.mdc` — CMS kiosks (Food & drinks venue map filter)
+- `cms-ticket-office.mdc` — CMS ticket office (flat venue map filter)
 - `poi-coins.mdc` — `PoiMetadataRows` shared with `PoiInfoCard`
 - `bookmarks.mdc` — same `playerPose` / `lastPlayerPose` source
 - `wcag-accessibility.mdc` — CU overlay patterns

@@ -1,0 +1,82 @@
+---
+description: CMS ticket office (kind ticketOffice) — nav target, optional coin icon, proximity pill. CMS event rows only; CMS name ignored.
+globs:
+  - "**/ticket_office_loader.py"
+  - "**/ticket_office_registry.py"
+  - "**/ticket_office_cms_data.json"
+alwaysApply: false
+status: stable
+---
+
+# CMS ticket office (`kind: "ticketOffice"`)
+
+Stadium ticket office loads from the selected CMS event (`GET /events/{id}` → `data[]`) when `kind: "ticketOffice"`. Nav target and optional coin icon are synthesized under `/World/CmsPlacements/` at runtime.
+
+**Authoring template:** `source/data/backup_data/ticket_office_cms_data.json` (CMS payload shape reference — not loaded by Kit).
+
+## Invariants
+- Ticket office appears **only** when a CMS event is selected and the row has `enabled: true`. No fallback from `ticket_office_data.json`, hardcoded `coin_ticket_office_*` in `coins_layer.usda`, or `corridor_map.json`.
+- **CMS `name` is ignored** — CU pill and info card use localized `search.poiNameTicketOffice` (`poiLocalizedTitle.ts`).
+- 3D coin asset comes from `coins_registry.json` → `ticket_office` → `coin_ticket_office.usdc` (registry only — not engine USD anchors).
+
+## Do not
+- Re-add `ticket_office_data.json`, hardcoded `coin_ticket_office_*` prims in `coins_layer.usda`, or corridor-map POI entries.
+- Register ticket office in `coins_loader._POI_DATA_FILES` or `_CATEGORY_TO_COIN_TYPE` — CMS-only via `ticket_office_loader.py`.
+
+---
+
+## Row shape
+
+```json
+{
+  "id": "<uuid>",
+  "kind": "ticketOffice",
+  "enabled": true,
+  "placement": { "position": [x, y, z], "rotation": [0, 0, 0], "offset": [0, 0, 0] },
+  "icons": [
+    { "type": "ticket_office", "placement": { "position": [...], "rotation": [...], "offset": [...] } }
+  ],
+  "name": { "en": "Ticket office", "sv": "Biljettkontor" }
+}
+```
+
+| Field | Notes |
+|-------|--------|
+| `placement` | **Required.** Nav/teleport target; session xform under `/World/CmsPlacements/{id}`. |
+| `icons` | **Optional.** Omit or `[]` for nav-only (teleport, no proximity coin pill). |
+| `icons[].type` | `ticket_office` (or alias `ticketOffice`) → registry `ticket_office`. |
+| `enabled: false` | Row skipped entirely. |
+| `name` | **Ignored** — CU uses `search.poiNameTicketOffice`. |
+
+---
+
+## Kit pipeline
+
+```text
+CMS event data[] (kind: ticketOffice)
+        ↓
+adapter.py → build_ticket_office_cms_batch() → ticket_office_registry
+        ↓
+cms_normalize → /World/CmsPlacements/ session xforms + optional coinPoi icons
+        ↓
+poi_routes: poiTeleport arrival label → search.poiNameTicketOffice
+venue_map: discover_cms_ticket_office_pois() → schematic pin (flat Ticket office filter)
+```
+
+**Key files:** `ticket_office_loader.py`, `ticket_office_registry.py`, `kind_defaults.json` (`ticketOffice` template), `venue_map_service.py`.
+
+---
+
+## Web
+
+- **Venue map** — flat **Ticket office** filter in Find on map (`venueMap.categoryTicketOffice`); pin `venue_map_pin_ticket_office.svg`; sheet title `search.poiNameTicketOffice`.
+- **Coin pill** — `GeneralCoinPillIcon` + `ticket.svg`; label from `resolvePoiLocalizedTitle('ticket_office')`.
+
+---
+
+## Related
+
+- `cms-kiosks.mdc` — same CMS coin pattern
+- `poi-coins.mdc` — engine coins = elevator only
+- `venue-map.mdc` — schematic ticket office pin + filter
+- `cms-content-pipeline.mdc` — event selection + merge

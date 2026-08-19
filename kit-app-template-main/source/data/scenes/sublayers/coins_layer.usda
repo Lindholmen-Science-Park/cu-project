@@ -1,19 +1,12 @@
 #usda 1.0
 (
     customLayerData = {
-        string comment = "POI coin anchors (coin_*): translate + rotate only — model size is registry modelScale on session CoinModel (not parent scale). Per-anchor rotateXYZ = sign facing. Emergency exits and kiosks are CMS-only. Restroom/quiet coins are CMS-only. Runtime: coins_loader.py + coins_registry.json."
+        string comment = "POI coin anchors (coin_*): translate + rotate only — model size is registry modelScale on session CoinModel (not parent scale). Per-anchor rotateXYZ = sign facing. Emergency exits, kiosks, and ticket office are CMS-only. Restroom/quiet coins are CMS-only. Runtime: coins_loader.py + coins_registry.json."
     }
 )
 
 over "World"
 {
-    def Xform "coin_ticket_office_01"
-    {
-        float3 xformOp:rotateXYZ = (0, 212, 0)
-        double3 xformOp:translate = (-4337.03515625, 2379.453369140625, -5467.833984375)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
-    }
-
     def Xform "coin_elevator_01"
     {
         float3 xformOp:rotateXYZ = (0, -90, 0)

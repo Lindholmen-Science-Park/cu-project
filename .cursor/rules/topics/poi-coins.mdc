@@ -16,7 +16,7 @@ status: stable
 
 The whole feature plugs into the existing **`younite.interactions_extension`** as a new `iconGroup` template variant — no extension wiring, no separate Kit code, no new outbound events.
 
-**Rendering is name-driven** for engine coins in `coins_layer.usda`. POI JSON rows (`elevator_data.json`, `ticket_office_data.json`, …) are **optional metadata** for the info card. **Restroom / quiet-area / emergency-exit / kiosk coins** are CMS-synthesized — see `cms-toilets.mdc`, `cms-quiet-areas.mdc`, `cms-kiosks.mdc`, `emergency_exit_loader.py`.
+**Rendering is name-driven** for engine coins in `coins_layer.usda`. POI JSON rows (`elevator_data.json`, …) are **optional metadata** for the info card. **Restroom / quiet-area / emergency-exit / kiosk / ticket office coins** are CMS-synthesized — see `cms-toilets.mdc`, `cms-quiet-areas.mdc`, `cms-kiosks.mdc`, `cms-ticket-office.mdc`, `emergency_exit_loader.py`.
 
 ## Invariants
 - Coins are an `iconGroup` variant on `younite.interactions_extension` — no separate Kit extension or outbound events.
@@ -56,9 +56,8 @@ Trailing token is digits; the leading category token must be a key in `_CATEGORY
 | Category prefix | Registry coin_type |
 |---|---|
 | `elevator` | `elevator` |
-| `ticket_office` | `ticket_office` |
 
-`restroom`, `quiet_zone`, **emergency exits**, and **kiosks** are CMS-only — synthesized from CMS rows (`cms-toilets.mdc`, `cms-quiet-areas.mdc`, `cms-kiosks.mdc`, `kind: emergencyExit`).
+`restroom`, `quiet_zone`, **emergency exits**, **kiosks**, and **ticket office** are CMS-only — synthesized from CMS rows (`cms-toilets.mdc`, `cms-quiet-areas.mdc`, `cms-kiosks.mdc`, `cms-ticket-office.mdc`, `kind: emergencyExit`). `_CATEGORY_TO_COIN_TYPE` intentionally has **no** `ticket_office` entry.
 
 ### Optional metadata lookup
 
@@ -110,7 +109,7 @@ flowchart TD
   Layer["coins_layer.usda<br/>coin_elevator_01 Xform"] --> Loader[coins_loader.expand_coin_group_entry]
   Registry["coins_registry.json"] --> Loader
   POIData["elevator_data.json + …"] --> Loader
-  CMS["CMS toilet / quiet / emergencyExit / kiosk icons[]"] --> CmsLoader["*_loader.build_*_cms_batch"]
+  CMS["CMS toilet / quiet / emergencyExit / kiosk / ticketOffice icons[]"] --> CmsLoader["*_loader.build_*_cms_batch"]
   CmsLoader --> Parse
   Loader -->|"attach_coin_payload"| SessionLayer[Session-layer payload + Cube Collider]
   Loader -->|"synth icon entry (mediaType: coinPoi)"| ExpandIcon["expansion.expand_icon_entry()"]
@@ -275,10 +274,10 @@ Registered alongside `videobook.open` / `spatialSound.open` etc. — pure thin s
 Just add the xForm. No JSON edit. Coin renders immediately on hot-reload.
 
 ```
-coin_ticket_office_01       ← uses 'ticket_office' asset; renders even if no JSON row yet
+coin_elevator_01       ← engine coin; uses 'elevator' asset from coins_layer.usda
 ```
 
-Restroom, quiet-area, emergency-exit, and kiosk coins are CMS-synthesized, not `coins_layer.usda` xForms.
+Restroom, quiet-area, emergency-exit, kiosk, and ticket office coins are CMS-synthesized, not `coins_layer.usda` xForms.
 
 ### Same elevator (or POI) on another floor — second coin
 
@@ -344,5 +343,6 @@ Set `"in_use": false` on the JSON row. The coin **keeps rendering** — `in_use`
 - **CMS toilets** (Find toilets, nav + optional coins): `cms-toilets.mdc`
 - **CMS quiet areas** (Find quiet areas, nav + optional coins): `cms-quiet-areas.mdc`
 - **CMS kiosks** (venue map + optional coins): `cms-kiosks.mdc`
+- **CMS ticket office** (proximity coin + teleport): `cms-ticket-office.mdc`
 - **React contexts** (`ControlContext` panel-payload pattern, where `coinPoiOpen` lives): `react-contexts.mdc`
 - **USD sublayers** (`coins_layer.usda` is referenced from `main_scene.usda`): `sublayers.mdc`

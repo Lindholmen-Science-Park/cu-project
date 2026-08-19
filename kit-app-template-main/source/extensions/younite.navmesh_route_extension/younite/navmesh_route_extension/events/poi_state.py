@@ -7,7 +7,7 @@ import os
 
 from .wiring import NavmeshWireContext
 
-_MARKER_FILE = "ticket_office_data.json"
+_MARKER_FILE = "elevator_data.json"
 
 
 def find_data_dir() -> str | None:
@@ -92,6 +92,21 @@ def discover_cms_kiosk_pois() -> list[str]:
             return get_cms_kiosk_prim_paths()
     except Exception as exc:
         print(f"[navmesh_route] CMS kiosk discovery failed: {exc}")
+    return []
+
+
+def discover_cms_ticket_office_pois() -> list[str]:
+    """Ticket office comes from CMS ``kind: ticketOffice`` rows only (selected event)."""
+    try:
+        from younite.cms_extension.ticket_office_registry import (
+            cms_ticket_offices_active,
+            get_cms_ticket_office_prim_paths,
+        )
+
+        if cms_ticket_offices_active():
+            return get_cms_ticket_office_prim_paths()
+    except Exception as exc:
+        print(f"[navmesh_route] CMS ticket office discovery failed: {exc}")
     return []
 
 
@@ -193,6 +208,9 @@ def enrich_results(results: list, data_lookup: dict | None) -> list:
         from younite.cms_extension.quiet_area_registry import (
             get_cms_quiet_area_metadata_for_prim,
         )
+        from younite.cms_extension.ticket_office_registry import (
+            get_cms_ticket_office_metadata_for_prim,
+        )
         from younite.cms_extension.toilet_registry import (
             get_cms_toilet_metadata_for_prim,
         )
@@ -205,6 +223,9 @@ def enrich_results(results: list, data_lookup: dict | None) -> list:
             if meta is not None:
                 return meta
             meta = get_cms_kiosk_metadata_for_prim(prim_path)
+            if meta is not None:
+                return meta
+            meta = get_cms_ticket_office_metadata_for_prim(prim_path)
             if meta is not None:
                 return meta
             return get_cms_quiet_area_metadata_for_prim(prim_path)
