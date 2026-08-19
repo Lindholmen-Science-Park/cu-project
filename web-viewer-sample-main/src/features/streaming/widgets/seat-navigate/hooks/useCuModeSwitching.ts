@@ -3,7 +3,6 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 const CU_SEAT_ACTION_COOLDOWN_MS = 700;
 
 interface UseCuModeSwitchingOptions {
-    isCu: boolean;
     accessibilityMode: 'wheelchair' | 'walking';
     navmeshBaking: boolean;
     onNavmeshModeChange?: (mode: 'walking' | 'wheelchair') => void;
@@ -14,7 +13,6 @@ interface UseCuModeSwitchingOptions {
 }
 
 export function useCuModeSwitching({
-    isCu,
     accessibilityMode,
     navmeshBaking,
     onNavmeshModeChange,
@@ -36,7 +34,6 @@ export function useCuModeSwitching({
     // fires, so `accessibilityMode === cuTabMode` is the ack signal. The
     // baking-pulse path is still handled in case a future change reintroduces it.
     useEffect(() => {
-        if (!isCu) return;
         if (!cuModeSwitchBusy) return;
         if (navmeshBaking) cuModeSwitchSawBakingRef.current = true;
         if (cuModeSwitchSawBakingRef.current && !navmeshBaking) {
@@ -48,7 +45,7 @@ export function useCuModeSwitching({
             setCuModeSwitchBusy(false);
             cuModeSwitchSawBakingRef.current = false;
         }
-    }, [isCu, navmeshBaking, cuModeSwitchBusy, accessibilityMode, cuTabMode]);
+    }, [navmeshBaking, cuModeSwitchBusy, accessibilityMode, cuTabMode]);
 
     // Timeout fallback for mode switch busy state
     useEffect(() => {
@@ -71,7 +68,6 @@ export function useCuModeSwitching({
     }, []);
 
     const armCooldown = useCallback(() => {
-        if (!isCu) return;
         if (cuSeatBtnCooldownTimerRef.current != null) {
             window.clearTimeout(cuSeatBtnCooldownTimerRef.current);
         }
@@ -80,7 +76,7 @@ export function useCuModeSwitching({
             setCuSeatBtnCooldown(false);
             cuSeatBtnCooldownTimerRef.current = null;
         }, CU_SEAT_ACTION_COOLDOWN_MS);
-    }, [isCu]);
+    }, []);
 
     const selectNavmeshTab = useCallback(
         (mode: 'walking' | 'wheelchair') => {
@@ -97,8 +93,8 @@ export function useCuModeSwitching({
         [onNavmeshModeChange, navmeshBaking, cuModeSwitchBusy, cuTabMode, clearFormFields, onDraftChange, onSeatRouteDismiss]
     );
 
-    const cuInteractLocked = isCu && !!onNavmeshModeChange && (navmeshBaking || cuModeSwitchBusy);
-    const cuSeatActionsBusy = isCu && cuSeatBtnCooldown;
+    const cuInteractLocked = !!onNavmeshModeChange && (navmeshBaking || cuModeSwitchBusy);
+    const cuSeatActionsBusy = cuSeatBtnCooldown;
 
     return {
         cuTabMode,

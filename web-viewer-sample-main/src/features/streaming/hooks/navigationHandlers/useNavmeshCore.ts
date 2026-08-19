@@ -85,13 +85,13 @@ export function useNavmeshCore(
     /**
      * Shortcut routing toggle (dev-only entry point for now).
      *
-     * When `true`, guided routes (seat_nav / exit_nav / poi_nav /
+     * When `true`, guided routes (seat_nav / poi_nav /
      * quiet_zone_nav) ask Kit's `RouteComposer` to consider elevator
      * (and future bus-stop / tunnel / stairs) hops in pathfinding. The
      * Kit-side `ShortcutTraversalService` then handles the fade +
      * teleport + resume on the entrance vertex.
      *
-     * Elevators in guided routes (seat / toilet / quiet zone / exit).
+     * Elevators in guided routes (seat / toilet / quiet zone).
      * ON by default in CU and dev; dev menu can turn OFF for testing.
      */
     const [shortcutsActive, setShortcutsActive] = useState(true);

@@ -72,11 +72,6 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
         if (event.payload.active === false) {
             s.setActiveSpotRouteId((prev) => (prev === rid ? null : prev));
             s.setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next[rid]; return next; });
-            if (rid === 'exit_nav') {
-                s.setActiveExitRouteId(null);
-                s.setMovingToExitId(null);
-                s.lastExitPrimPathRef.current = null;
-            }
             // poi_nav / quiet_zone_nav: do NOT clear state here.
             // Kit sends navmeshRouteStatus(active:false) when a route is stopped,
             // but handlePoiClick re-uses the same routeId ('poi_nav') when
@@ -183,12 +178,6 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
         return;
     }
 
-    if (event.event_type === 'navmeshRoutesToExitsResult') {
-        const p = event.payload || {};
-        s.setExitsResults(Array.isArray(p.results) ? p.results : []);
-        return;
-    }
-
     if (event.event_type === 'navmeshRoutesToPoisResult') {
         const p = event.payload || {};
         const poiType = String(p.poiType || '');
@@ -229,8 +218,8 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
 
     if (event.event_type === 'navmeshRouteReady') {
         // Kit relays this from `navmeshRouteWaypoints` (success) for the
-        // user-facing named routes (seat_nav, poi_nav, quiet_zone_nav,
-        // exit_nav). It's the signal that the route is actually drawable —
+        // user-facing named routes (seat_nav, poi_nav, quiet_zone_nav).
+        // It's the signal that the route is actually drawable —
         // `AppUIContext` gates the navigation overlays / play FAB on this
         // flag so they don't activate optimistically before Kit confirms.
         const routeId = String(event.payload?.routeId || '');
@@ -264,7 +253,6 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
             s.setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['seat_nav']; return next; });
             s.lastSeatPositionRef.current = null;
         }
-        if (routeId === 'exit_nav') { s.setActiveExitRouteId(null); s.lastExitPrimPathRef.current = null; }
         if (routeId === 'poi_nav') {
             s.setActivePoiRouteId(null);
             s.lastPoiPrimPathRef.current = null;
@@ -438,36 +426,6 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                 const pos = s.lastSeatPositionRef.current;
                 if (pos && pos.length >= 3) {
                     try { sendMessage('seatNavigate', { seatNumber: prev }); } catch {}
-                }
-            }
-            if (reason !== 'interrupted') {
-                try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
-            }
-            return null;
-        });
-    }
-
-    // Exit auto-move
-    if (rid === 'exit_nav') {
-        s.setMovingToExitId((prev) => {
-            if (!prev) return prev;
-            if (reason === 'arrived') {
-                try { sendMessage('navmeshRouteStop', { routeId: 'exit_nav' }); } catch {}
-                s.setActiveExitRouteId(null);
-                s.lastExitPrimPathRef.current = null;
-            } else {
-                const primPath = s.lastExitPrimPathRef.current;
-                if (primPath) {
-                    try {
-                        sendMessage('navmeshRouteCalculate', {
-                            routeId: 'exit_nav',
-                            startpointPath: '/World/PlayerCharacter',
-                            endpointPath: primPath,
-                            drawPath: true,
-                            enablePeriodicRecalc: true,
-                            startUseGround: true,
-                        });
-                    } catch {}
                 }
             }
             if (reason !== 'interrupted') {
@@ -652,14 +610,6 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
             delete next.seat_nav;
             return next;
         });
-        syncNavigationAutoMoveOff();
-    }
-
-    if (rid === 'exit_nav') {
-        s.setActiveExitRouteId(null);
-        s.setMovingToExitId(null);
-        s.lastExitPrimPathRef.current = null;
-        s.setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['exit_nav']; return next; });
         syncNavigationAutoMoveOff();
     }
 

@@ -13,7 +13,6 @@ export function buildNavRouteErrorAnnouncement(
 ): RouteErrorAnnouncement | null {
     switch (routeId) {
         case 'poi_nav':
-        case 'exit_nav':
             return {
                 title: t('search.poiRouteUnreachable'),
                 suggestion: t('search.poiRouteErrorSuggestion'),

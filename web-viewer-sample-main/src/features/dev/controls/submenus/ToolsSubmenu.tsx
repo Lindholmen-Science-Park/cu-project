@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useCallback } from 'react';
 import { sendMessage } from '../../../streaming/messaging';
 import { useEnvironment, useControl, useAppUI, useNavigation } from '../../../streaming/contexts';
 
@@ -31,8 +31,6 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const onCameraDepthClear = env.handleCameraDepthClear;
     const onCameraDepthTogglePoints = env.handleCameraDepthTogglePoints;
     const onCameraDepthToggleAreas = env.handleCameraDepthToggleAreas;
-
-    const [isChatOpen, setIsChatOpen] = useState(false);
 
     const doSnapshotCapture = useCallback((filePrefix = 'snapshot') => {
         const video = document.getElementById('remote-video') as HTMLVideoElement | null;
@@ -67,9 +65,6 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                         <div className="controls-button-icon">{incidentPlacementEnabled ? '⚠️' : '🚧'}</div><span>{incidentPlacementEnabled ? 'Disable incidents' : 'Create incident'}</span>
                     </button>
                 )}
-                <button className={`controls-menu-button ${isChatOpen ? 'active' : ''}`} onClick={() => { try { window.dispatchEvent(new CustomEvent('toggleChat')); } catch {} setIsChatOpen(prev => !prev); closeMenu(); }}>
-                    <div className="controls-button-icon">💬</div><span>{isChatOpen ? 'Close AI Chat' : 'Open AI Chat'}</span>
-                </button>
                 {onUsdEditToggle && (
                     <button className={`controls-menu-button ${usdEditMode ? 'active' : ''}`} onClick={() => { onUsdEditToggle(); closeMenu(); }}>
                         <div className="controls-button-icon">{usdEditMode ? '🔴' : '🔵'}</div><span>{usdEditMode ? 'Exit USD Edit' : 'USD Editing'}</span>

@@ -1,4 +1,4 @@
-import type { RouteMeasure, ExitResult, PoiResult, CameraDataStats, CameraDepthStatus, CameraDataTimelineMeta, CameraDataPlaybackMode, CameraDataVizMode, OsmRouteInfo, TransitLiveOverlayStatusState } from '../../types';
+import type { RouteMeasure, PoiResult, CameraDataStats, CameraDepthStatus, CameraDataTimelineMeta, CameraDataPlaybackMode, CameraDataVizMode, OsmRouteInfo, TransitLiveOverlayStatusState } from '../../types';
 import type { InteractionPointDef, NavigationSpot, CameraType } from '../../types';
 import type { UiInteractionBoxesUpdate } from '../../overlays/interactionBoxes/InteractionBoxesOverlay';
 import type { PeopleAgentBubblesUpdate } from '../../../dev/controls/PeopleAgentBubblesOverlay';
@@ -26,7 +26,6 @@ export interface EventStateSetters {
     markRouteReady: (routeId: string, ready: boolean) => void;
     setRouteError: (routeId: string, error: RouteErrorAnnouncement) => void;
     clearRouteError: (routeId: string) => void;
-    setExitsResults: React.Dispatch<React.SetStateAction<ExitResult[]>>;
     setActiveSeatRouteId: React.Dispatch<React.SetStateAction<string | null>>;
     setSeatRouteCalculating: React.Dispatch<React.SetStateAction<boolean>>;
     setMovingToSeatId: React.Dispatch<React.SetStateAction<string | null>>;
@@ -69,9 +68,6 @@ export interface EventStateSetters {
     setCameraDataCalcBaking: React.Dispatch<React.SetStateAction<boolean>>;
     setSoundDataCalcActive: React.Dispatch<React.SetStateAction<boolean>>;
     setSoundDataCalcBaking: React.Dispatch<React.SetStateAction<boolean>>;
-    setActiveExitRouteId: React.Dispatch<React.SetStateAction<string | null>>;
-    setMovingToExitId: React.Dispatch<React.SetStateAction<string | null>>;
-    lastExitPrimPathRef: React.MutableRefObject<string | null>;
     setRestroomResults: React.Dispatch<React.SetStateAction<PoiResult[]>>;
     restroomResultsRef: React.MutableRefObject<PoiResult[]>;
     setRestroomPoiListLoading: React.Dispatch<React.SetStateAction<boolean>>;
@@ -100,7 +96,6 @@ export interface EventStateSetters {
     navigationSpotsRef: React.MutableRefObject<NavigationSpot[]>;
     setOsmRouteInfo: React.Dispatch<React.SetStateAction<OsmRouteInfo | null>>;
     applyExternalWayfindResult: (payload: Record<string, unknown>) => void;
-    setVideoList: React.Dispatch<React.SetStateAction<VideoConfig[]>>;
     setVideoPlayerOpen: React.Dispatch<React.SetStateAction<boolean>>;
     setVideoPlayerConfig: React.Dispatch<React.SetStateAction<VideoConfig | null>>;
     dispatchInteractionAction?: (interactableId: string, action: string, payload: any) => boolean;

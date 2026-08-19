@@ -23,9 +23,6 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const onShortcutsToggle = nav.handleShortcutsToggle;
     const preferShortcutsActive = nav.preferShortcutsActive;
     const onPreferShortcutsToggle = nav.handlePreferShortcutsToggle;
-    const onCalculateRoutesToExits = nav.handleCalculateRoutesToExits;
-    const onOpenRestroomWidget = nav.handleOpenRestroomWidget;
-    const onOpenQuietZoneWidget = nav.handleOpenQuietZoneWidget;
     const onOpenOsmNavigateWidget = useCallback(() => nav.setOsmNavigateOpen(true), [nav.setOsmNavigateOpen]);
     const onOpenExternalWayfindWidget = useCallback(
         () => nav.setExternalWayfindOpen(true),
@@ -81,24 +78,6 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                         <span>{preferShortcutsActive ? 'Prefer shortcuts ON' : 'Prefer shortcuts OFF'}</span>
                     </button>
                 )}
-                {onCalculateRoutesToExits != null && (
-                    <button className="controls-menu-button" onClick={() => { onCalculateRoutesToExits(); closeMenu(); }}>
-                        <div className="controls-button-icon">🚪</div><span>Calculate routes to exits</span>
-                    </button>
-                )}
-                {onOpenRestroomWidget != null && (
-                    <button className="controls-menu-button" onClick={() => { onOpenRestroomWidget(); closeMenu(); }}>
-                        <div className="controls-button-icon">🚻</div><span>Find restrooms</span>
-                    </button>
-                )}
-                {onOpenQuietZoneWidget != null && (
-                    <button className="controls-menu-button" onClick={() => { onOpenQuietZoneWidget(); closeMenu(); }}>
-                        <div className="controls-button-icon">🧘</div><span>Find quiet zones</span>
-                    </button>
-                )}
-                <button className="controls-menu-button" onClick={() => { appUI.setSeatPanelStickyOpen(true); nav.setSeatWidgetOpen(true); closeMenu(); }}>
-                    <div className="controls-button-icon">💺</div><span>Navigate to seat</span>
-                </button>
                 {onOpenOsmNavigateWidget != null && (
                     <button className="controls-menu-button" onClick={() => { onOpenOsmNavigateWidget(); closeMenu(); }}>
                         <div className="controls-button-icon">🗺️</div><span>City navigate</span>

@@ -89,18 +89,6 @@ export interface RouteMeasure {
     navigationNextAction?: string;
 }
 
-export interface ExitResult {
-    exitRef: string | number[];
-    exitId: string;
-    success: boolean;
-    error?: string;
-    distanceMetersBase: number;
-    estimatedTimeSecondsBase: number;
-    distanceMetersActual: number;
-    estimatedTimeSecondsActual: number;
-    metadata?: Record<string, any>;
-}
-
 export interface PoiResult {
     poiRef: string | number[];
     poiId: string;

@@ -1,5 +1,4 @@
 import React from 'react';
-import { useControl } from '../../../streaming/contexts';
 import { useShowDisabledCmsEvents } from '../../../../services/devPrefs/showDisabledCmsEvents';
 
 interface Props {
@@ -7,8 +6,6 @@ interface Props {
 }
 
 const MediaSubmenu: React.FC<Props> = ({ closeMenu }) => {
-    const ctrl = useControl();
-    const onPlayVideo = ctrl.handlePlayVideo;
     const [showDisabledCmsEvents, setShowDisabledCmsEvents] = useShowDisabledCmsEvents();
 
     return (
@@ -32,16 +29,6 @@ const MediaSubmenu: React.FC<Props> = ({ closeMenu }) => {
                         option appear in the CU event dropdown. Event picks are session-only
                         and are not saved to user preferences.
                     </p>
-
-            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Video</h4>
-            <div className="controls-menu-buttons">
-                {onPlayVideo && (
-                    <button className="controls-menu-button" onClick={() => { onPlayVideo(); closeMenu(); }}>
-                        <div className="controls-button-icon">▶️</div><span>Play Video</span>
-                    </button>
-                )}
-            </div>
-            <p className="controls-menu-hint">Play pre-rendered video content on top of the scene.</p>
         </div>
     );
 };

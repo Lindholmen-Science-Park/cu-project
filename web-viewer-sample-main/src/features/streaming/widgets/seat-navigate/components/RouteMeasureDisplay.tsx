@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import type { RouteMeasure } from '../../../types';
 
 interface RouteMeasureDisplayProps {
-    isCu: boolean;
     routeMeasure: RouteMeasure;
     onRefresh?: () => void;
     refreshDisabled: boolean;
@@ -13,7 +12,6 @@ interface RouteMeasureDisplayProps {
 const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
 
 const RouteMeasureDisplay: React.FC<RouteMeasureDisplayProps> = ({
-    isCu,
     routeMeasure,
     onRefresh,
     refreshDisabled,
@@ -25,10 +23,8 @@ const RouteMeasureDisplay: React.FC<RouteMeasureDisplayProps> = ({
     const hasAnyDelta = hasCrowdDelta || hasSoundDelta;
 
     return (
-        <div
-            className={isCu ? 'cu-seat-panel__measure' : 'seat-panel-default__measure'}
-        >
-            <div className={isCu ? 'cu-seat-panel__measure-row' : 'seat-panel-default__measure-row'}>
+        <div className="cu-seat-panel__measure">
+            <div className="cu-seat-panel__measure-row">
                 <span>
                     {fmt(routeMeasure.distanceMetersBase)} m {'\u00B7'} ~{fmt(routeMeasure.estimatedTimeSecondsBase)} s
                 </span>
@@ -36,11 +32,11 @@ const RouteMeasureDisplay: React.FC<RouteMeasureDisplayProps> = ({
                     <button
                         type="button"
                         onClick={() => {
-                            if (isCu) onArmCooldown();
+                            onArmCooldown();
                             onRefresh();
                         }}
                         disabled={refreshDisabled}
-                        className={isCu ? 'cu-seat-panel__icon-btn' : 'seat-panel-default__icon-btn'}
+                        className="cu-seat-panel__icon-btn"
                         title={t('seat.recalculate')}
                         aria-label={t('seat.recalculate')}
                     >
@@ -49,7 +45,7 @@ const RouteMeasureDisplay: React.FC<RouteMeasureDisplayProps> = ({
                 )}
             </div>
             {hasAnyDelta && (
-                <div className={isCu ? 'cu-seat-panel__measure-delta' : 'seat-panel-default__measure-delta'}>
+                <div className="cu-seat-panel__measure-delta">
                     (
                     {[
                         hasCrowdDelta

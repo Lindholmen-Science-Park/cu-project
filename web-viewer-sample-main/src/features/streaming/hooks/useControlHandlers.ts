@@ -122,7 +122,6 @@ export function useControlHandlers() {
     const [avatarChatConfig, setAvatarChatConfig] = useState<AvatarChatConfig | null>(null);
     const [videoPlayerOpen, setVideoPlayerOpen] = useState(false);
     const [videoPlayerConfig, setVideoPlayerConfig] = useState<VideoConfig | null>(null);
-    const [videoList, setVideoList] = useState<VideoConfig[]>([]);
     const [cameraPlacementEnabled, setCameraPlacementEnabled] = useState(false);
     const [nextClickPlacesCamera, setNextClickPlacesCamera] = useState(false);
     const [nearestNpc, setNearestNpc] = useState<NearestNpcInfo | null>(null);
@@ -645,18 +644,14 @@ export function useControlHandlers() {
         clearMeasureState();
     }, [clearMeasureState]);
 
-    const handlePlayVideo = useCallback((video?: VideoConfig) => {
-        const target = video || videoList[0];
-        if (!target) {
-            sendMessage('videoListRequest', {});
-            return;
-        }
+    const handlePlayVideo = useCallback((video: VideoConfig) => {
+        if (!video?.source) return;
         setVideoPlayerConfig({
-            ...target,
-            source: resolveCmsMediaUrl(target.source),
+            ...video,
+            source: resolveCmsMediaUrl(video.source),
         });
         setVideoPlayerOpen(true);
-    }, [videoList]);
+    }, []);
 
     const handleVideoClose = useCallback(() => {
         setVideoPlayerOpen(false);
@@ -730,7 +725,6 @@ export function useControlHandlers() {
         avatarChatConfig, setAvatarChatConfig,
         videoPlayerOpen, setVideoPlayerOpen,
         videoPlayerConfig, setVideoPlayerConfig,
-        videoList, setVideoList,
         cameraPlacementEnabled, nextClickPlacesCamera,
         nearestNpc, setNearestNpc,
         nearestIcon, setNearestIcon,

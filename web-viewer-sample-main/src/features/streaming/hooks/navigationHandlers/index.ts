@@ -2,7 +2,6 @@ import type { CameraType } from '../../types';
 import { useNavmeshCore } from './useNavmeshCore';
 import { useSpotNavigation } from './useSpotNavigation';
 import { useSeatNavigation } from './useSeatNavigation';
-import { useExitNavigation } from './useExitNavigation';
 import { usePoiNavigation } from './usePoiNavigation';
 import { useQuietZoneNavigation } from './useQuietZoneNavigation';
 import { useOsmNavigation } from './useOsmNavigation';
@@ -21,7 +20,6 @@ export function useNavigationHandlers(
         core.revertWheelchairMode,
         core.markRouteCalculating,
     );
-    const exits = useExitNavigation();
     const pois = usePoiNavigation(core.markRouteCalculating);
     const quietZones = useQuietZoneNavigation(core.markRouteCalculating);
     const osm = useOsmNavigation();
@@ -32,7 +30,6 @@ export function useNavigationHandlers(
         ...core,
         ...spots,
         ...seats,
-        ...exits,
         ...pois,
         ...quietZones,
         ...osm,
