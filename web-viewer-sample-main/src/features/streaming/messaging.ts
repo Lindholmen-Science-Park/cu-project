@@ -34,6 +34,7 @@ const SILENT_EVENT_TYPES = new Set([
     'environmentalSoundsStatus',
     'changeResolutionConfirmation',
     'uiInteractionBoxesUpdate',
+    'midbrainPeopleBubbles',
     'birdEyeRouteOverlay',
     'soundLocationsSync',
     'interactionPointsSync',

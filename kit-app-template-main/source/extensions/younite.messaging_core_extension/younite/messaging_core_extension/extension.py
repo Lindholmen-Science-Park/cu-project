@@ -90,6 +90,7 @@ class MessagingCoreExtension(omni.ext.IExt):
             # People agents (dev spawn-near-player)
             "midbrainPeopleStatus",
             "midbrainPeopleChat",
+            "midbrainPeopleBubbles",
             # Sound areas
             "soundLocationsSync",
             "soundDataCalcStatus",

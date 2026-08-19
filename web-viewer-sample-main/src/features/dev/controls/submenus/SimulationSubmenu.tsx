@@ -33,7 +33,7 @@ const SimulationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                             id="midbrain-people-count"
                             type="number"
                             min={1}
-                            max={20}
+                            max={100}
                             step={1}
                             value={ctrl.midbrainPeopleCount}
                             onChange={(e) => {

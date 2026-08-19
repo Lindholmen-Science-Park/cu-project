@@ -6,7 +6,8 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    min-width: 200px;
+    min-width: 240px;
+    max-width: 280px;
     pointer-events: auto;
 }
 
@@ -34,17 +35,99 @@
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
 }
 
-.midbrain-command-overlay__btn:hover {
+.midbrain-command-overlay__btn:hover,
+.midbrain-command-overlay__select--trigger:hover {
     border-color: rgba(118, 185, 0, 0.7);
 }
 
-.midbrain-command-overlay__btn:focus-visible {
+.midbrain-command-overlay__btn:focus-visible,
+.midbrain-command-overlay__select:focus-visible,
+.midbrain-command-overlay__check input:focus-visible {
     outline: 2px solid #8fe000;
     outline-offset: 2px;
 }
 
+.midbrain-command-overlay__select:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 .midbrain-command-overlay__btn--remove {
     border-color: rgba(255, 200, 100, 0.5);
+}
+
+.midbrain-command-overlay__field {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.midbrain-command-overlay__select {
+    min-height: 44px;
+    width: 100%;
+    padding: 8px 12px;
+    font-size: 14px;
+    font-weight: 500;
+    color: #fff;
+    text-align: left;
+    background: rgba(0, 0, 0, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 10px;
+}
+
+.midbrain-command-overlay__select--trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.midbrain-command-overlay__caret {
+    font-size: 12px;
+    opacity: 0.7;
+}
+
+.midbrain-command-overlay__menu {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 4px;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    z-index: 2;
+    max-height: 220px;
+    overflow-y: auto;
+    background: rgba(0, 0, 0, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 10px;
+}
+
+.midbrain-command-overlay__check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    border-radius: 8px;
+}
+
+.midbrain-command-overlay__check:hover {
+    background: rgba(118, 185, 0, 0.25);
+}
+
+.midbrain-command-overlay__check input {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
 }
 
 .midbrain-command-overlay__status {

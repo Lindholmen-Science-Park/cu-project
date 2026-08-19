@@ -240,3 +240,20 @@ def get_available_count() -> int:
     if _available is None:
         return len(_lookup or {})
     return len(_available)
+
+
+def list_seat_ids(
+    sections: Optional[List[str]] = None,
+    available_only: bool = True,
+) -> List[str]:
+    """Return lookup keys, optionally filtered by section letter(s) (A, U, …)."""
+    lookup = _ensure_loaded()
+    keys = list(lookup.keys())
+    if sections:
+        prefixes = tuple(f"{str(s).strip().upper()}-" for s in sections if str(s).strip())
+        if prefixes:
+            keys = [k for k in keys if str(k).upper().startswith(prefixes)]
+    if available_only and _available is not None:
+        keys = [k for k in keys if k in _available]
+    return keys
+

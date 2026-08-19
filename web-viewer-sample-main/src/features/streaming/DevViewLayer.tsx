@@ -9,6 +9,7 @@ import CopyLocationCoordinatesPanel from '../dev/controls/CopyLocationCoordinate
 import OsmRouteOverlayAutoMoveFab from '../dev/osmRouteOverlay/OsmRouteOverlayAutoMoveFab';
 import ExternalWayfindWidget from '../dev/wayfinding/ExternalWayfindWidget';
 import MidbrainCommandOverlay from '../dev/controls/MidbrainCommandOverlay';
+import PeopleAgentBubblesOverlay from '../dev/controls/PeopleAgentBubblesOverlay';
 import { useControl, useStream } from './contexts';
 import { useJoystickHandlers } from './hooks/useJoystickHandlers';
 
@@ -37,6 +38,7 @@ const DevViewLayer: React.FC = () => {
             <ExternalWayfindWidget />
 
             <MidbrainCommandOverlay />
+            <PeopleAgentBubblesOverlay />
         </>
     );
 };

@@ -98,6 +98,12 @@ export function handleSceneEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'midbrainPeopleStatus') {
         const p = event.payload || {};
         s.setMidbrainPeopleActive(p.active === true);
+        if (Array.isArray(p.agents) && s.setMidbrainPeopleAgents) {
+            s.setMidbrainPeopleAgents(p.agents.map((n: unknown) => String(n)));
+        }
+        if (Array.isArray(p.targets) && s.setMidbrainPeopleTargets) {
+            s.setMidbrainPeopleTargets(p.targets.map((n: unknown) => String(n)));
+        }
         if (typeof p.lastReply === 'string' && s.setMidbrainPeopleLastReply) {
             s.setMidbrainPeopleLastReply(p.lastReply);
         }
@@ -115,6 +121,19 @@ export function handleSceneEvents(event: any, s: EventStateSetters): void {
         if (text && s.setMidbrainPeopleLastReply) {
             s.setMidbrainPeopleLastReply(`${speaker}: ${text}`);
         }
+        return;
+    }
+
+    if (event.event_type === 'midbrainPeopleBubbles') {
+        if (!s.setMidbrainPeopleBubbles) return;
+        const p = event.payload || {};
+        s.setMidbrainPeopleBubbles({
+            timestampMs: Number(p.timestampMs || Date.now()),
+            viewport: p.viewport && p.viewport.width && p.viewport.height
+                ? { width: Number(p.viewport.width), height: Number(p.viewport.height) }
+                : null,
+            items: Array.isArray(p.items) ? p.items : [],
+        });
         return;
     }
 
