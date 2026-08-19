@@ -103,7 +103,6 @@ export function useControlHandlers() {
     const [iotTransitLivePanelOpen, setIotTransitLivePanelOpen] = useState(false);
     const [iotTransitLiveSelectedVehicleToken, setIotTransitLiveSelectedVehicleToken] = useState<string | null>(null);
     const [peopleVisible, setPeopleVisible] = useState(false);
-    const [npcTestActive, setNpcTestActive] = useState(false);
     const [peopleAgentsCount, setPeopleAgentsCount] = useState(3);
     const [peopleAgentsSimulateCount, setPeopleAgentsSimulateCount] = useState(12);
     const [peopleAgentsActive, setPeopleAgentsActive] = useState(false);
@@ -324,16 +323,6 @@ export function useControlHandlers() {
             });
         } catch {}
     }, [peopleVisible]);
-
-    const handleNpcTestToggle = useCallback(() => {
-        if (npcTestActive) {
-            setNpcTestActive(false);
-            sendMessage('npcStopAll', {});
-        } else {
-            setNpcTestActive(true);
-            sendMessage('npcStartAll', {});
-        }
-    }, [npcTestActive]);
 
     const handlePeopleAgentsSpawn = useCallback(() => {
         const count = Math.max(1, Math.min(100, Math.round(Number(peopleAgentsCount)) || 3));
@@ -723,7 +712,6 @@ export function useControlHandlers() {
         iotTransitLivePanelOpen, setIotTransitLivePanelOpen,
         iotTransitLiveSelectedVehicleToken, setIotTransitLiveSelectedVehicleToken,
         dismissIotTransitLivePanel,
-        npcTestActive, setNpcTestActive,
         peopleAgentsCount, setPeopleAgentsCount,
         peopleAgentsSimulateCount, setPeopleAgentsSimulateCount,
         peopleAgentsActive, setPeopleAgentsActive,
@@ -790,7 +778,7 @@ export function useControlHandlers() {
         handlePeopleToggle,
         handleLightCullingToggle,
         handleStadiumLodToggle,
-        handleNpcTestToggle, handlePeopleAgentsSpawn, handlePeopleAgentsDespawn, handlePeopleAgentsSimulateToggle, handlePeopleAgentsSimulateClose, handlePeopleAgentsSimulateCountChange, handlePeopleAgentsCommand, handleMaintenanceBotsToggle,
+        handlePeopleAgentsSpawn, handlePeopleAgentsDespawn, handlePeopleAgentsSimulateToggle, handlePeopleAgentsSimulateClose, handlePeopleAgentsSimulateCountChange, handlePeopleAgentsCommand, handleMaintenanceBotsToggle,
         handlePlayVideo, handleVideoClose, handleVideoComplete,
         handleUsdEditToggle, handleUsdEditSubModeChange,
         handleSelectVertexClick, handleVertexSelectConsumed, handleMeasureDistanceClick,

@@ -51,7 +51,6 @@ export interface EventStateSetters {
     setPlacedCameras: React.Dispatch<React.SetStateAction<{ id: string; label: string; primPath?: string }[]>>;
     setUiInteractionBoxes: React.Dispatch<React.SetStateAction<UiInteractionBoxesUpdate | null>>;
     setInteractionPointDefs: React.Dispatch<React.SetStateAction<InteractionPointDef[]>>;
-    setNpcTestActive: React.Dispatch<React.SetStateAction<boolean>>;
     setPeopleAgentsActive: React.Dispatch<React.SetStateAction<boolean>>;
     setPeopleAgentsSimulate?: React.Dispatch<React.SetStateAction<boolean>>;
     setPeopleAgentsLastReply?: React.Dispatch<React.SetStateAction<string>>;

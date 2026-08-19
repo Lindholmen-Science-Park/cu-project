@@ -76,20 +76,6 @@ export function handleSceneEvents(event: any, s: EventStateSetters): void {
         return;
     }
 
-    if (event.event_type === 'npcStatus') {
-        const p = event.payload || {};
-        const id = String(p.npcId || '');
-        if (id.startsWith('test_npc_')) s.setNpcTestActive(p.active === true);
-        return;
-    }
-
-    if (event.event_type === 'npcArrived') {
-        const p = event.payload || {};
-        const id = String(p.npcId || '');
-        if (id.startsWith('test_npc_')) s.setNpcTestActive(false);
-        return;
-    }
-
     if (event.event_type === 'maintenanceBotStatus') {
         s.setMaintenanceBotsActive((event.payload || {}).active === true);
         return;

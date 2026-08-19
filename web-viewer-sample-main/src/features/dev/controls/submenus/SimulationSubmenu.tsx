@@ -14,8 +14,6 @@ const SimulationSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const onLightCullingToggle = ctrl.handleLightCullingToggle;
     const stadiumLodLight = ctrl.stadiumLodLight;
     const onStadiumLodToggle = ctrl.handleStadiumLodToggle;
-    const npcTestActive = ctrl.npcTestActive;
-    const onNpcTestToggle = ctrl.handleNpcTestToggle;
     const maintenanceBotsActive = ctrl.maintenanceBotsActive;
     const onMaintenanceBotsToggle = ctrl.handleMaintenanceBotsToggle;
 
@@ -93,9 +91,6 @@ const SimulationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 </button>
                 <button className={`controls-menu-button ${stadiumLodLight ? 'active' : ''}`} onClick={() => { onStadiumLodToggle(); closeMenu(); }}>
                     <div className="controls-button-icon">{stadiumLodLight ? '🏟️' : '🏠'}</div><span>{stadiumLodLight ? 'Stadium: Full Detail' : 'Stadium: Light LOD'}</span>
-                </button>
-                <button className={`controls-menu-button ${npcTestActive ? 'active' : ''}`} onClick={() => { onNpcTestToggle(); closeMenu(); }}>
-                    <div className="controls-button-icon">{npcTestActive ? '⏹️' : '🚶'}</div><span>{npcTestActive ? 'Stop NPC' : 'Start NPC Walk'}</span>
                 </button>
                 {onMaintenanceBotsToggle && (
                     <button className={`controls-menu-button ${maintenanceBotsActive ? 'active' : ''}`} onClick={() => { onMaintenanceBotsToggle(); closeMenu(); }}>
