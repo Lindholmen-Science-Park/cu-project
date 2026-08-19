@@ -1,12 +1,12 @@
 ---
-description: CMS pipeline — rich media from selected CMS event, runtime_manifest, NavMesh holes + bake-after-place, event scene layers (3D Nucleus assets). POI nav coins (toilet, quiet, emergency exit, kiosk, ticket office) CMS-synthesized; engine coins (elevator) stay in coins_layer.
+description: CMS pipeline — rich media from selected CMS event, event catalog enabled flag + dev disabled-event toggle, runtime_manifest, NavMesh holes + bake-after-place, event scene layers (3D Nucleus assets). POI nav coins (toilet, quiet, emergency exit, kiosk, ticket office) CMS-synthesized; engine coins (elevator) stay in coins_layer.
 status: stable
 alwaysApply: false
 ---
 
 # CMS content pipeline
 
-**Shipped:** merge loader, `kind_defaults.json`, `cms_normalize.py`, CRS placement, USD Edit marker clipboard; **HTTP CMS event catalog + Quick settings dropdown + runtime in-memory manifest**; **NavMesh exclude volumes under widgets + bake after place**; **CMS environmental LOS beds** (`environmentalSound` → registry + `environmental_sounds_extension`); **event scene layers** (large 3D Nucleus assets toggled by CMS event — e.g. Gothenburg Horse Show arena props). Rich media loads **only** from the selected CMS event (`GET /events/{id}`). No repo manifest files, no USD anchor sublayers, no Media content admin panel. **Open:** coin `enabled` policy, signed-URL hardening — see `cms-rollout-roadmap.mdc`.
+**Shipped:** merge loader, `kind_defaults.json`, `cms_normalize.py`, CRS placement, USD Edit marker clipboard; **HTTP CMS event catalog + Quick settings dropdown + runtime in-memory manifest**; **event catalog `enabled` flag** (CU lists enabled events only; dropdown hidden when none); **dev session toggle** for disabled test events + hardcoded empty selection (`cmsEventSelect` null); **NavMesh exclude volumes under widgets + bake after place**; **CMS environmental LOS beds** (`environmentalSound` → registry + `environmental_sounds_extension`); **event scene layers** (large 3D Nucleus assets toggled by CMS event — e.g. Gothenburg Horse Show arena props). Rich media loads **only** from the selected CMS event (`GET /events/{id}`). No repo manifest files, no USD anchor sublayers, no Media content admin panel. **Open:** coin `enabled` policy, signed-URL hardening — see `cms-rollout-roadmap.mdc`.
 
 CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **environmental LOS beds** (`environmentalSound`) from the **CMS API** (`GET /events/{id}` → `data[]`, adapted in Kit). Coins, NPCs, map markers, test scenes stay on **engine** (`engine.json`, POI JSON, `coins_loader`).
 
@@ -23,13 +23,16 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - **Environmental beds** (`kind: environmentalSound`): loop URL + volume per **group** from selected event; USD anchors stay in `environmental_sounds_layer.usda`. No event / no rows → silent — see `environmental-sounds.mdc`. No Nucleus fallback.
 - Coins, NPCs, map markers stay on engine. `iconGroup` in production is **coins only** (`coin_*`).
 - **Immersive overlay hide (future cleanup):** today coins use a dual path (`/World/coin_*` scan + registry) and NPCs use separate `NpcImmersiveVisibility`; after coin + avatar CMS migration both should hide via `CmsIconVisibility` on `/World/CmsPlacements/*` only — `cms-rollout-roadmap.mdc` § Immersive overlay visibility.
-- `enabled: false` = hard off (omit from merge). No event selected → empty CMS `data[]` → no rich-media pills.
+- `enabled: false` on a **row** in `data[]` = hard off (omit from merge). No event selected → empty CMS `data[]` → no rich-media pills.
+- **Event catalog `enabled`:** each list item from `GET /events` carries `enabled` (default true). CU Quick settings lists **enabled events only**. Zero enabled events → `selectedCmsEventId` stays `null`, dropdown **hidden**, restore does not pick a CMS default. Authors may add a CMS **“No event”** row (enabled) as the empty-state choice in production; dev toggle adds a separate hardcoded empty option — see below.
+- **Dev “Show disabled events”** (Media submenu): session-only in `AppModeContext` — not localStorage. When on: CU `EventDropdown` also lists disabled events (suffix `(disabled)`) plus hardcoded **No event** (`cmsEventId: null`); **no pref restore**, **no localStorage writes** for any pick while toggle is on. Toggle off re-runs production restore (enabled catalog + saved pref / venue default).
+- **Persist policy:** `writeCmsEventSelectionPreference` skips disabled event ids; share export omits them. Stale disabled ids cleared on read when catalog is known.
 - Without `CMS_API_BASE_URL`, rich media stays off (no local manifest fallback).
 - CMS rich-media pick collider (`session_icon_authoring.attach_icon_payload`): scale `(20, 30, 20)` cm, translate `(0, 0, 0)` — **centered** on the placement anchor. Do not bottom-align like POI coins (`session_coin_authoring`).
 - **Order:** CMS fetch → place widgets + pick colliders → author exclude volumes → **then** initial dual bake. `cms_rich_media_bake.py` waits on `notify_cms_rich_media_placed`. Fetch fail or **45 s** timeout still unblocks bake (`rebake=False` on fail).
 - Exclude volumes live on **`navigation_layer.usda`** under `/World/CmsMediaNavExclusions` (baker ignores session-only prims). Shared authoring with avatar holes: `navmesh_exclude_volume.py`. Kinds: `spatialSound`, `video360`, `videobook` only — **not** toilets / quiet (`coinPoi`).
 - Hole XZ half-extent is at least **75 cm** (agent radius 35 cm; pick cube is ~40 cm and would still trap the capsule).
-- Web restores the saved/default event **during scene load** (`useCmsEventSelectionRestore`) so the first bake includes holes. Event change: `beginViewTransition` copy `streaming.changingEvent`; overlay stays until `viewTransitionReady` after `orchestrator.request_rebake()`.
+- Web restores the saved/default **enabled** event during scene load (`useCmsEventSelectionRestore`) so the first bake includes holes — **skipped while dev toggle is on**. Event change: `beginViewTransition` copy `streaming.changingEvent`; overlay stays until `viewTransitionReady` after `orchestrator.request_rebake()`.
 - **Today only:** those three rich-media kinds **always** cut. A future CMS per-row boolean will let authors opt any 3D asset (widgets, avatars, later kinds) in or out of NavMesh exclusion — **not shipped**; see `cms-rollout-roadmap.mdc`.
 - **Event scene layers:** large pre-authored 3D assets (Nucleus payloads) mapped in `event_scene_layers.json` — show/load when the matching CMS event is selected, hide/unload otherwise. Separate from rich-media `CmsPlacements` and environmental beds. Optional `payloadAsset` mounts at runtime only when the Nucleus file exists (stage open must not fail if not pulled). Root xform carries `NavMeshExcludeAPI` — see `nucleus-integration.mdc`.
 
@@ -44,8 +47,14 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - `.../cms_media_nav_exclusion.py` + `navmesh_exclude_volume.py` — widget holes on the nav layer (interactions)
 - `younite.environmental_sounds_extension/` — anchor discovery + LOS catalog (consumes registry)
 - `younite.navmesh_route_extension/.../cms_rich_media_bake.py` — bake gate + event-change rebake
-- `web-viewer-sample-main/src/features/cu/controls/EventDropdown.tsx` — Quick settings event picker
-- `.../useCmsEventSelectionRestore.ts` — restore selection during scene load (not after)
+- `.../younite.cms_extension/cms_api/catalog.py` — list → `{ id, name, default, enabled }` for world state
+- `web-viewer-sample-main/src/features/streaming/utils/cmsEventCatalog.ts` — parse/filter/restore helpers
+- `web-viewer-sample-main/src/features/cu/controls/EventDropdown.tsx` — Quick settings event picker (enabled-only in CU)
+- `web-viewer-sample-main/src/features/dev/controls/submenus/MediaSubmenu.tsx` — dev “Show disabled events” toggle
+- `web-viewer-sample-main/src/context/AppModeContext.tsx` — dev session `showDisabledCmsEvents` state
+- `web-viewer-sample-main/src/services/devPrefs/showDisabledCmsEvents.ts` — hook wrapper
+- `.../useCmsEventSelectionRestore.ts` — restore selection during scene load (production only)
+- `web-viewer-sample-main/src/services/userPrefs/userPrefsStorage.ts` — `selectedCmsEventId` persist + disabled guard
 
 ## Events
 - inbound: `cmsEventSelect` — `{ cmsEventId }` (or `null`) → **`younite.cms_extension`** `GET /events/{id}` → runtime manifest + ConfigLoader reload + holes + rebake + **event scene layer sync**
@@ -66,6 +75,8 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - Call `rebake_navmesh()` or dispatch `navmeshRebakeRequest` for CMS place/change — use the bake orchestrator / `notify_cms_rich_media_placed`.
 - `MakeVisible()` / `prim.Load()` for exclusion prims — payload orchestrator `show()`.
 - Bake the initial dual mesh while `CMS_API_BASE_URL` is set and widgets are not yet placed.
+- Auto-restore or auto-default CMS events while **dev “Show disabled events”** is on — keep Kit’s current selection.
+- Persist disabled event ids or any dev-toggle picks to `localStorage` / share bundles.
 - Invent or honor a CMS “affects NavMesh” boolean, or auto-cut CMS avatars / other 3D assets — that flag is future (`cms-rollout-roadmap.mdc`).
 - Put a **required** Nucleus payload arc in a committed event sublayer — use empty Xform shell + `event_scene_layers.json` `payloadAsset` so colleagues without `pullnucleus.bat` can open the stage.
 
@@ -215,7 +226,7 @@ Kit-side module: `younite.cms_extension/cms_api/`.
 |-------|------|
 | `settings.py` | `CMS_API_BASE_URL` (+ optional `CMS_API_TIMEOUT_SEC`) from repo-root `.env`; Carb override `/exts/younite.cms_extension/cms_api_base_url` |
 | `client.py` | `GET /events`, `GET /events/{id}`, `GET /uploads/signed-url?key=` |
-| `catalog.py` | List response → `[{ id, name }, …]` for world state |
+| `catalog.py` | List response → `[{ id, name, default, enabled }, …]` for world state |
 | `adapter.py` | API event → manifest rows (`mode: transform` from `placement.position`) |
 | `media_resolver.py` | Resolve S3 keys to signed playback URLs |
 | `runtime_manifest.py` | In-memory `{ data: [...] }` — sole rich-media source for `ConfigLoader` |
@@ -230,16 +241,17 @@ Kit-side module: `younite.cms_extension/cms_api/`.
 
 **Runtime flow:**
 
-1. **Kit startup** — background `GET /events?limit=20&offset=0` → normalize to `cmsEvents` → `worldStateSync`. Runtime manifest starts empty (`data: []`).
-2. **CU Quick settings** — `EventDropdown.tsx` builds options from `cmsEvents` (`name` label; English until CMS localizes `name`).
-3. **User selects event** — web `cmsEventSelect` `{ cmsEventId }` (or `null` for None) → Kit `GET /events/{id}` → adapt + signed URLs → `runtime_manifest` → `ConfigLoader` merge → overlays.
-4. **No CMS API** — without `CMS_API_BASE_URL`, rich media stays off (engine-only); no local manifest fallback.
+1. **Kit startup** — background `GET /events?limit=20&offset=0` → normalize to `cmsEvents` (with `enabled`, `default`) → `worldStateSync`. Runtime manifest starts empty (`data: []`).
+2. **CU Quick settings** — `EventDropdown.tsx` lists **enabled** `cmsEvents` only (`name` label via active UI language). Hidden when zero enabled events; Kit stays on `null` (no rich media). Optional CMS “No event” row is a normal enabled list item in production.
+3. **User selects event** — web `cmsEventSelect` `{ cmsEventId }` (or `null` for empty / dev hardcoded No event) → Kit `GET /events/{id}` when id set → adapt + signed URLs → `runtime_manifest` → `ConfigLoader` merge → overlays.
+4. **Dev toggle on** — Media → **Show disabled events**: same CU dropdown also shows disabled rows + hardcoded No event; picks are session-only (no restore, no prefs).
+5. **No CMS API** — without `CMS_API_BASE_URL`, rich media stays off (engine-only); no local manifest fallback.
 
 **External API shape (events service):**
 
-- List: `{ "items": [ { id, name, venueId, data[], … } ], limit, offset }`
+- List: `{ "items": [ { id, name, enabled?, default?, venueId, … } ], limit, offset }` — **`enabled: false`** omits event from CU dropdown; omitted/`true` = selectable when enabled filter passes
 - Detail: `{ id, name, venueId, data[], createdAt, updatedAt }`
-- Rows: `id` (stable UUID per item), `kind` (`spatialSound` | `video360` | `videobook` | `environmentalSound` | `toilet` | `quietArea` | …), `enabled`, optional `placement` / `group` / `volume`, `media`
+- **`data[]` rows:** `id`, `kind`, **`enabled`**, optional `placement` / `group` / `volume`, `media` — row-level `enabled: false` omits from merge (separate from event catalog flag)
 - Media keys are S3 object keys; `media_resolver.py` resolves via signed-url endpoint before playback
 
 **World state keys:** `cmsEvents`, `selectedCmsEventId` — see `world-state-sync.mdc`.
@@ -368,8 +380,8 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 | NavMesh holes | `cms_media_nav_exclusion.py`, `navmesh_exclude_volume.py`; bake gate `cms_rich_media_bake.py` |
 | Nav-tour guide spawn pose | `config_loader/tutorial_spawn_config.py` + `session_spawn_authoring.py` |
 | Geo placement | `geo_coordinate_service.py`, `geo_teleport_transform.py` |
-| HTTP CMS API | `younite.cms_extension/` — `cms_api/` (`service.py`, `client.py`, `adapter.py`, `runtime_manifest.py`); `extension.py` (`cmsEventSelect`, catalog → world state) |
-| Quick settings event UI | `EventDropdown.tsx`; `useControlHandlers.ts` (`cmsEvents`, `selectedCmsEventId`); `worldStateHandlers.ts` |
+| HTTP CMS API | `younite.cms_extension/` — `cms_api/` (`service.py`, `client.py`, `catalog.py`, `adapter.py`, `runtime_manifest.py`); `extension.py` (`cmsEventSelect`, catalog → world state) |
+| Quick settings event UI | `EventDropdown.tsx`, `cmsEventCatalog.ts`, `useCmsEventSelectionRestore.ts`; `useControlHandlers.ts` (`cmsEvents`, `selectedCmsEventId`); `worldStateHandlers.ts`; dev toggle `MediaSubmenu.tsx` + `AppModeContext.tsx` |
 | Web strings | `IconBubbleOverlay.tsx`, `VideoBookOverlay.tsx`, `PoiInfoCard.tsx` |
 
 ---
@@ -400,10 +412,12 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 - [ ] `mediaContentTheme` still filters engine `iconGroup` entries with `contentThemes` (coins only today)
 - [ ] USD Edit Copy transform JSON values paste cleanly into CMS `placement.position` / `rotation`
 - [ ] With `CMS_API_BASE_URL` in `.env`: Kit logs `[cms] ready — base URL …`, `[cms] extension started`, then `[cms] catalog loaded — N event(s): …`
-- [ ] Quick settings event dropdown lists CMS `name` values from `worldStateSync.cmsEvents`
+- [ ] Quick settings event dropdown lists **enabled** CMS events only (`worldStateSync.cmsEvents`); hidden when none enabled
+- [ ] All CMS events `enabled: false` → no dropdown, Kit on `null`, no rich media (silent default)
+- [ ] Dev Media → **Show disabled events**: disabled rows + hardcoded No event in CU dropdown; picks not saved to prefs; no auto-default on toggle
 - [ ] Selecting an event loads spatial/360/videobook pills from CMS data (not repo manifest files)
 - [ ] Selecting an event with `environmentalSound` rows plays foyer/arena LOS beds (signed CMS wav URLs)
-- [ ] Clearing event selection (`None`) unloads CMS rich media **and** silences environmental beds
+- [ ] Clearing selection (`null` / CMS “No event” / dev No event) unloads CMS rich media **and** silences environmental beds
 - [ ] Walking into a spatial / 360 / videobook widget does not trap the player (hole in baked mesh)
 - [ ] Changing event shows “Changing event…” until bake finishes; toilets / quiet / kiosks follow selected event (no engine fallback)
 - [ ] CMS event with `kind: kiosk` rows (`enabled: true`) → venue map Food & drinks → Kiosk pins + optional proximity coin pills — see `cms-kiosks.mdc`

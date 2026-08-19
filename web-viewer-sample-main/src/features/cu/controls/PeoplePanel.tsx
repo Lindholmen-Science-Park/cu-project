@@ -103,11 +103,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
                         </div>
                     )}
 
-                    {!overviewTimeOnly && (
-                        <div className="cu-quick-settings-event">
-                            <EventDropdown />
-                        </div>
-                    )}
+                    {!overviewTimeOnly && <EventDropdown />}
 
                     {!overviewTimeOnly && SHOW_DISPLAY_CROWD_IN_QUICK_SETTINGS && (
                     <div

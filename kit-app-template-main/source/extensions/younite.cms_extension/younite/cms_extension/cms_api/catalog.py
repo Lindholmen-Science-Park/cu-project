@@ -45,7 +45,7 @@ def pick_display_name(name: Any, *, locale: str = "en", fallback: str = "") -> s
 
 
 def normalize_event_catalog(events: List[Dict[str, Any]]) -> List[CatalogEntry]:
-    """Return ``[{ id, name, default }, ...]`` from ``GET /events`` items."""
+    """Return ``[{ id, name, default, enabled }, ...]`` from ``GET /events`` items."""
     out: List[CatalogEntry] = []
     seen: set[str] = set()
     for event in events:
@@ -55,11 +55,14 @@ def normalize_event_catalog(events: List[Dict[str, Any]]) -> List[CatalogEntry]:
         if not event_id or event_id in seen:
             continue
         name = normalize_event_name(event.get("name"), fallback=event_id)
+        enabled_raw = event.get("enabled")
+        enabled = enabled_raw is not False
         out.append(
             {
                 "id": event_id,
                 "name": name,
                 "default": bool(event.get("default")),
+                "enabled": enabled,
             }
         )
         seen.add(event_id)
@@ -73,7 +76,14 @@ def cms_events_for_world_state(catalog: List[CatalogEntry]) -> List[Dict[str, An
         event_id = str(entry.get("id") or "").strip()
         if not event_id:
             continue
-        rows.append({"id": event_id, "name": entry.get("name") or event_id, "default": bool(entry.get("default"))})
+        rows.append(
+            {
+                "id": event_id,
+                "name": entry.get("name") or event_id,
+                "default": bool(entry.get("default")),
+                "enabled": entry.get("enabled") is not False,
+            }
+        )
     return rows
 
 

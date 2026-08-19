@@ -7,6 +7,8 @@ export type CmsEventListItem = {
     name: string | Record<string, string>;
     /** True when CMS marks this event as the venue default. */
     default?: boolean;
+    /** False when CMS marks the event disabled (test / draft). Omitted or true = selectable in CU. */
+    enabled?: boolean;
 };
 
 function parseCmsEventName(raw: unknown, fallbackId: string): string | Record<string, string> {
@@ -39,9 +41,28 @@ export function parseCmsEventListItems(raw: unknown): CmsEventListItem[] {
             id,
             name: parseCmsEventName((row as CmsEventListItem).name, id),
             default: (row as { default?: unknown }).default === true,
+            enabled: (row as { enabled?: unknown }).enabled !== false,
         });
     }
     return out;
+}
+
+export function isCmsEventEnabled(event: CmsEventListItem): boolean {
+    return event.enabled !== false;
+}
+
+/** CU Quick settings — omit CMS events marked disabled. */
+export function filterCmsEventsForCuSelection(events: CmsEventListItem[]): CmsEventListItem[] {
+    return events.filter(isCmsEventEnabled);
+}
+
+/** Enabled-only rows for CU Quick settings (unless dev toggle includes disabled). */
+export function getSelectableCmsEvents(
+    raw: unknown,
+    options?: { includeDisabled?: boolean },
+): CmsEventListItem[] {
+    const all = parseCmsEventListItems(raw);
+    return options?.includeDisabled ? all : filterCmsEventsForCuSelection(all);
 }
 
 export function findDefaultCmsEventId(events: CmsEventListItem[]): string | null {
@@ -49,20 +70,49 @@ export function findDefaultCmsEventId(events: CmsEventListItem[]): string | null
     return match?.id ?? null;
 }
 
+export function findCmsEventById(
+    raw: unknown,
+    eventId: string,
+): CmsEventListItem | undefined {
+    const id = String(eventId || '').trim();
+    if (!id) return undefined;
+    return parseCmsEventListItems(raw).find((event) => event.id === id);
+}
+
+/** Disabled CMS test events are session-only — never persist to user prefs / share bundles. */
+export function isPersistableCmsEventSelection(
+    cmsEventId: string | null | undefined,
+    cmsEvents: unknown,
+): boolean {
+    if (cmsEventId == null || cmsEventId === '') {
+        return true;
+    }
+    const row = findCmsEventById(cmsEvents, cmsEventId);
+    if (!row) {
+        return true;
+    }
+    return isCmsEventEnabled(row);
+}
+
 /** Resolve startup/restore selection from stored pref + current catalog. */
 export function resolveEffectiveCmsEventId(
     events: CmsEventListItem[],
     preference: CmsEventSelectionPreference,
+    options?: { includeDisabled?: boolean },
 ): string | null {
+    const catalog = options?.includeDisabled ? events : filterCmsEventsForCuSelection(events);
+    if (catalog.length === 0) {
+        return null;
+    }
     if (preference.mode === 'default') {
-        return findDefaultCmsEventId(events);
+        return findDefaultCmsEventId(catalog);
     }
     if (preference.mode === 'none') {
         return null;
     }
-    const exists = events.some((event) => event.id === preference.eventId);
+    const exists = catalog.some((event) => event.id === preference.eventId);
     if (exists) {
         return preference.eventId;
     }
-    return findDefaultCmsEventId(events);
+    return findDefaultCmsEventId(catalog);
 }

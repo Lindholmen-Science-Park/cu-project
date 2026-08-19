@@ -22,6 +22,7 @@ import {
 } from '../../services/applyCuLanguageChange';
 import { useCustomEventHandler } from './hooks/useCustomEventHandler';
 import { useCmsEventSelectionRestore } from './hooks/useCmsEventSelectionRestore';
+import { useShowDisabledCmsEvents } from '../../services/devPrefs/showDisabledCmsEvents';
 import { useEnvironmentalSoundEngine } from './hooks/useEnvironmentalSoundEngine';
 import { useReleaseFocusOnStreamSurface } from './hooks/useReleaseFocusOnStreamSurface';
 import {
@@ -135,6 +136,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
     useEnvironmentalSoundEngine();
     useReleaseFocusOnStreamSurface(stream.streamReady);
 
+    const [showDisabledCmsEvents] = useShowDisabledCmsEvents();
+
     useCmsEventSelectionRestore({
         streamReady: stream.streamReady,
         isViewer: appProps.isViewer,
@@ -142,6 +145,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
             appUI.settingsImportBundle != null || appUI.settingsImportResolving,
         cmsEvents: ctrl.cmsEvents,
         selectedCmsEventId: ctrl.selectedCmsEventId,
+        showDisabledCmsEvents,
     });
 
     useEffect(() => {

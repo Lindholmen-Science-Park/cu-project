@@ -60,6 +60,8 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | User phrasing | Read first |
 |---|---|
 | Walking into a spatial / 360 / videobook widget does not trap the player (hole in baked mesh) | `cms-content-pipeline.mdc` |
+| CU event dropdown missing / all events disabled | `cms-content-pipeline.mdc` — zero **enabled** catalog events → hidden picker, `selectedCmsEventId` null; use dev **Show disabled events** to test draft rows |
+| Dev toggle picks wrong event / stuck on CMS default | `cms-content-pipeline.mdc` — dev toggle skips restore; must not auto-default when enabling toggle; session-only (no localStorage) |
 | Horse show / event 3D props missing or stage crash on pull | `cms-content-pipeline.mdc` § Event scene layers + `nucleus-integration.mdc` (`events/horseshow_event/`, optional runtime payload) |
 | No foyer/arena environmental beds / silent after refresh | `environmental-sounds.mdc` — selected CMS event must include `environmentalSound` rows; send `environmentalSounds.request` after catalog apply |
 | NPC / Saga mesh invisible after spatial sound or 360°, pyramids OK or partial | `spatial-audio.mdc` — overlay uses `cmsIcons.*` + `NpcImmersiveVisibility`, **not** `avatarPrim.*` (`ai-agent.mdc`, `interactions-avatars.mdc`) |
