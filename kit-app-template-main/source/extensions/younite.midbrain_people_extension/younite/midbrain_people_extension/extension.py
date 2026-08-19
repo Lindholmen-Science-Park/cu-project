@@ -1,15 +1,38 @@
 """Dev people agents: Isaac meshes, NavMesh walk, LLM-shaped primitives."""
 from __future__ import annotations
 
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 import omni.ext
 
 from .agent_actions import AgentActionService
+from .constants import LOG_TAG
 from .spawn_service import MAX_AGENTS, despawn_all, spawn_visual_agents
 
 
-LOG_TAG = "[people_agents]"
+def _spawn_count(payload: dict) -> int:
+    try:
+        count = int(payload.get("count", payload.get("agents", 3)))
+    except (TypeError, ValueError):
+        count = 3
+    return max(1, min(MAX_AGENTS, count))
+
+
+def _command_from_payload(payload: dict) -> tuple[str, Optional[List[str]]]:
+    text = str(payload.get("text") or payload.get("command") or "").strip()
+    alias = text.lower()
+    if alias in ("talk", "animate"):
+        text = "animate talk"
+    elif alias == "say":
+        extra = str(payload.get("message") or "Hello").strip() or "Hello"
+        text = f"say {extra}"
+    raw_names = payload.get("agents")
+    if raw_names is None:
+        raw_names = payload.get("characters")
+    names = None
+    if isinstance(raw_names, list):
+        names = [str(n).strip() for n in raw_names if str(n).strip()]
+    return text, names
 
 
 class MidbrainPeopleExtension(omni.ext.IExt):
@@ -58,11 +81,7 @@ class MidbrainPeopleExtension(omni.ext.IExt):
 
             def _on_spawn(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                try:
-                    count = int(payload.get("count", payload.get("agents", 3)))
-                except (TypeError, ValueError):
-                    count = 3
-                count = max(1, min(MAX_AGENTS, count))
+                count = _spawn_count(payload)
                 origin = self._get_player_position()
                 try:
                     added = spawn_visual_agents(count, origin)
@@ -97,21 +116,9 @@ class MidbrainPeopleExtension(omni.ext.IExt):
 
             def _on_command(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                text = str(payload.get("text") or payload.get("command") or "").strip()
-                alias = text.lower()
-                if alias in ("talk", "animate"):
-                    text = "animate talk"
-                elif alias == "say":
-                    extra = str(payload.get("message") or "Hello").strip() or "Hello"
-                    text = f"say {extra}"
+                text, names = _command_from_payload(payload)
                 if not text:
                     return
-                raw_names = payload.get("agents")
-                if raw_names is None:
-                    raw_names = payload.get("characters")
-                names = None
-                if isinstance(raw_names, list):
-                    names = [str(n).strip() for n in raw_names if str(n).strip()]
                 try:
                     self._actions.dispatch_user_chat("Stream", text, names)
                     print(f"{LOG_TAG} command: {text}")

@@ -8,13 +8,15 @@ from __future__ import annotations
 
 import functools
 import inspect
-from typing import Callable, List, Optional
+from typing import Callable, List, Optional, Tuple
 
+
+ParsedCommand = Tuple[Optional[str], List[str], str]
 
 HELP_MESSAGE = (
-    "Commands: help, walk, walk to <saga|oliv|vera|kiosk|toilet|Character_N>, "
-    "crowd, find seat, animate <talk|phone|look|perform|guard>, say <message>, "
-    "or tell <name> <message>."
+    "Commands: help, walk, walk to <saga|oliv|vera|kiosk|Character_N>, "
+    "crowd, find seat, find toilet, animate <talk|phone|look|perform|guard>, "
+    "say <message>, or tell <name> <message>."
 )
 
 ANIMATIONS = {
@@ -24,6 +26,18 @@ ANIMATIONS = {
     "perform": "StreetPerformerM",
     "guard": "TrafficGuardM",
 }
+
+CROWD_COMMANDS = frozenset({"crowd", "crowd behavior", "wander"})
+FIND_SEAT_COMMANDS = frozenset({"find seat", "findseat", "find-seat"})
+FIND_TOILET_COMMANDS = frozenset({
+    "find toilet",
+    "findtoilet",
+    "find-toilet",
+    "find toilets",
+    "walk to toilet",
+    "walk to toilets",
+})
+CHAT_PREFIXES = (("tell ", 5), ("say to ", 7), ("chat to ", 8))
 
 
 def primitive(func):
@@ -36,21 +50,20 @@ def primitive(func):
     return wrapper
 
 
-def parse_offline_command(message: str) -> tuple[Optional[str], List[str], str]:
+def parse_offline_command(message: str) -> ParsedCommand:
     text = (message or "").strip()
     lowered = text.lower()
 
     if lowered in ("help", "?"):
         return None, [], HELP_MESSAGE
-
     if lowered == "walk":
         return "WalkTo", [], "Walking to a random point."
-
-    if lowered in ("crowd", "crowd behavior", "wander"):
+    if lowered in CROWD_COMMANDS:
         return "CrowdWander", [], "Wandering around the player."
-
-    if lowered in ("find seat", "findseat", "find-seat"):
+    if lowered in FIND_SEAT_COMMANDS:
         return "FindSeat", [], "Walking to a seat in section A or U."
+    if lowered in FIND_TOILET_COMMANDS:
+        return "FindToilet", [], "Walking to a toilet."
 
     if lowered.startswith("walk to ") or lowered.startswith("walk "):
         destination = text[8:].strip() if lowered.startswith("walk to ") else text[5:].strip()
@@ -64,14 +77,11 @@ def parse_offline_command(message: str) -> tuple[Optional[str], List[str], str]:
             return "PlayAnimation", [animation], f"Playing the {requested} animation."
         return None, [], HELP_MESSAGE
 
-    if lowered.startswith("tell "):
-        directed = text[5:].strip()
-    elif lowered.startswith("say to "):
-        directed = text[7:].strip()
-    elif lowered.startswith("chat to "):
-        directed = text[8:].strip()
-    else:
-        directed = ""
+    directed = ""
+    for prefix, skip in CHAT_PREFIXES:
+        if lowered.startswith(prefix):
+            directed = text[skip:].strip()
+            break
     if directed:
         person, _, spoken = directed.partition(" ")
         person = person.strip()
