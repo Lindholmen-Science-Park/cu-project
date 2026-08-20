@@ -1,0 +1,71 @@
+---
+description: Proximity near-cull — binary hide of CMS rich media, POI coins, and NPC avatars when player is within 1.2 m XZ; pills unchanged.
+globs:
+  - "**/proximity_near_cull.py"
+  - "**/nearest_entity_tracker.py"
+  - "**/update_handler.py"
+  - "**/projectables_loop.py"
+alwaysApply: false
+status: stable
+---
+
+# Proximity near-cull
+
+When the player is **too close** to interactive 3D content, hide the mesh and pick collider so the camera does not clip through geometry. **Proximity pills** (web `IconBubbleOverlay` / `NpcBubbleOverlay`) keep working — they are driven by `iconNearestUpdate` / `npcNearestUpdate`, not mesh visibility.
+
+**Binary hide only** at **1.2 m horizontal XZ** (`DEFAULT_HIDE_M`). No opacity fade — session-layer `displayOpacity` / material opacity edits break RTX `MakeInvisible` and were removed.
+
+## Invariants
+
+- Targets: CMS rich media (`spatialSound`, `video360`, `videobook`), `coinPoi` icons, engine + CMS NPC avatars (Saga/Oliv/Vera).
+- **≤ 1.2 m XZ:** hide visual payload (`batch_show_hide` + `_make_subtree_invisible`), disable `{anchor}/Collider` collision, hide dev pyramid markers, suppress Kit `interactivePointer` overlays for that anchor.
+- **> 1.2 m:** restore visibility, collider, markers (respecting 50 m coin far-cull and chat hide refs).
+- **Armed** on the same gate as coin far-cull: `scene.loaded` → all `coinPoi` payloads settled → `_coin_cull_armed` (`poi-coins.mdc`). Near-cull runs **after** `NearestEntityTracker.update()` each frame.
+- Immersive overlay (`cmsIcons.hideOthers`): `set_overlay_suppress(True)` pauses near-cull without clearing state; on `cmsIcons.restore`, `resync(force_rehide=True)` + deferred frame resync re-applies near hide.
+- Chat: `avatarPrim.hide` / `show` ref-count on `_avatar_chat_hide_refs`; NPCs stay hidden while chat holds them even if player walks away from the 1.2 m zone. `_maintain_near_hidden` runs every frame for anchors in the hidden set (beats deferred `MakeVisible` from ai_agent).
+
+## Key files
+
+- `proximity_near_cull.py` — `ProximityNearCullService`
+- `extension.py` — constructs service, registers stage-teardown restore
+- `update_handler.py` — per-frame `update()`, `_resync_proximity_near_cull()`, `_schedule_near_cull_resync()`
+- `event_handler.py` — overlay suppress, `avatarPrim.*` chat refs
+- `config_handler.py` — `reset()` on config reload
+- `projectables_loop.py` — skips 3D pointer overlays when `near_hidden_paths` contains anchor
+- `cms_icon_visibility.py` — `_make_subtree_invisible` / `_make_subtree_visible`
+
+## Events
+
+| Event / hook | Role |
+|---|---|
+| Per-frame `GLOBAL_EVENT_UPDATE` (order after coin cull) | Distance check + hide/show |
+| `cmsIcons.hideOthers` / `cmsIcons.restore` | Overlay suppress + resync |
+| `avatarPrim.hide` / `avatarPrim.show` | Chat ref-count; show triggers resync |
+| Config reload / stage teardown | `reset()` / `restore_all()` |
+
+## Do not
+
+- Add opacity fade via `displayOpacity` or shader opacity on anchor subtrees — breaks binary hide in RTX.
+- Call `marker_service.show()` globally on overlay restore — re-shows pyramids for near-hidden prims; use per-prim hide via near-cull resync.
+- Re-show coins beyond 50 m when leaving the near zone — coordinate with `NearestEntityTracker` far cull (`coin_poi_max_visible_m=50`).
+- Touch NavMesh bake — near-cull is visibility only (`cms-content-pipeline.mdc` bake path is separate).
+
+## Appendix — skip unless debugging this subsystem
+
+### Distance
+
+Horizontal XZ from player to anchor `prim_path` (same basis as proximity pills). `coinPoi` also skips hide when vertical separation exceeds `max_vertical_meters` (default 1.5 m).
+
+### Coin far vs near
+
+| Band | Service | Effect |
+|---|---|---|
+| > 50 m | `NearestEntityTracker` | Hide coin (far cull) |
+| 1.2 m – 50 m | Both off | Visible |
+| ≤ 1.2 m | `ProximityNearCullService` | Hide coin (near cull) |
+
+Near-cull runs after far-cull in the update loop so hide wins when both apply.
+
+### NPC visual paths
+
+Orchestrator paths from `_resolve_npc_orchestrator_paths(root, avatarPayloadMount)` — typically `{root}/AvatarModel`.

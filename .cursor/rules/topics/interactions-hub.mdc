@@ -29,6 +29,7 @@ Runtime invariant: web and Kit consume **merged** `interactionPoints` from `Conf
 | Avatar animation (dev) | `avatar-animation.mdc` (roadmap) |
 | AI chat | `ai-agent.mdc`, `text-to-speech.mdc` |
 | POI coins (3D round signs) | `poi-coins.mdc` |
+| Proximity near-cull (hide mesh when too close) | `proximity-near-cull.mdc` |
 | CMS toilets (Find toilets, nav + optional coins) | `cms-toilets.mdc` |
 | CMS quiet areas (Find quiet areas, nav + optional coins) | `cms-quiet-areas.mdc` |
 | Exits JSON pipeline | `poi-data-pipeline.mdc` |

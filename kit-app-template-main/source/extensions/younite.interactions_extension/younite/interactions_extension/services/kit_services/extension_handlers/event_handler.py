@@ -49,6 +49,8 @@ class _InteractionEventHandler:
             _observe("npcMarkers.show", self._on_markers_show)
             _observe("cmsIcons.hideOthers", self._on_cms_icons_hide_others)
             _observe("cmsIcons.restore", self._on_cms_icons_restore)
+            _observe("avatarPrim.hide", self._on_avatar_prim_hide_near_cull, order=0)
+            _observe("avatarPrim.show", self._on_avatar_prim_show_near_cull, order=50)
             _observe("interactionPointActivate", self._on_activate_trigger)
             _observe("interactionPointDeactivate", self._on_deactivate_trigger)
             _observe("navigationStateSet", self._on_navigation_state)
@@ -173,6 +175,10 @@ class _InteractionEventHandler:
             )
             if self._nearest_icon:
                 self._nearest_icon.set_overlay_suppress(True)
+            if getattr(self, "_proximity_near_cull", None):
+                self._proximity_near_cull.set_overlay_suppress(
+                    True, marker_service=self._marker_service
+                )
             carb.log_info(
                 f"{_log} hide_others done: "
                 f"{len(npc_entries)} NPC(s), except={except_path or '(none)'}"
@@ -207,15 +213,38 @@ class _InteractionEventHandler:
             self._cms_icon_visibility.restore_all()
             self._npc_immersive_visibility.restore_npcs(npc_entries)
             self._immersive_hidden_npcs = []
-            try:
-                self._marker_service.show()
-            except Exception:
-                pass
             if self._nearest_icon:
                 self._nearest_icon.set_overlay_suppress(False)
+            if getattr(self, "_proximity_near_cull", None):
+                self._proximity_near_cull.set_overlay_suppress(False)
+            self._resync_proximity_near_cull()
+            self._schedule_near_cull_resync(frames=3)
         except Exception as exc:
             import carb
             carb.log_warn(f"{_log} restore failed: {exc}")
+
+    def _on_avatar_prim_hide_near_cull(self, evt) -> None:
+        payload = self._payload(evt)
+        path = str(payload.get("primPath") or "").strip().rstrip("/")
+        if not path:
+            return
+        refs = getattr(self, "_avatar_chat_hide_refs", None) or {}
+        refs[path] = int(refs.get(path, 0)) + 1
+        self._avatar_chat_hide_refs = refs
+
+    def _on_avatar_prim_show_near_cull(self, _evt) -> None:
+        payload = self._payload(_evt)
+        path = str(payload.get("primPath") or "").strip().rstrip("/")
+        if path:
+            refs = getattr(self, "_avatar_chat_hide_refs", None) or {}
+            count = int(refs.get(path, 0))
+            if count > 1:
+                refs[path] = count - 1
+            else:
+                refs.pop(path, None)
+            self._avatar_chat_hide_refs = refs
+        self._resync_proximity_near_cull()
+        self._schedule_near_cull_resync(frames=4)
 
     def _on_activate_trigger(self, evt) -> None:
         payload = self._payload(evt)

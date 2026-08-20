@@ -50,6 +50,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         from .services.kit_services.cms_icon_visibility import CmsIconVisibility, NpcImmersiveVisibility
         from .services.kit_services.interaction_marker_service import InteractionMarkerService
         from .services.kit_services.nearest_entity_tracker import NearestEntityTracker
+        from .services.kit_services.proximity_near_cull import ProximityNearCullService
         from .services.kit_services.projectables_loop import ProjectablesLoop
         from .services.kit_services.projection_service import ProjectionService
         from .services.kit_services.avatar_animation_service import AvatarAnimationService
@@ -120,6 +121,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
             get_player_pos=self._get_player_world_pos,
             coin_poi_max_visible_m=50.0,
         )
+        self._proximity_near_cull = ProximityNearCullService()
 
         self._projectables_loop = ProjectablesLoop(
             projection_service=self._projection,
@@ -146,6 +148,9 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
 
         self._auto_move_active: bool = False
         self._auto_move_preserve_overlays: bool = False
+        self._avatar_chat_hide_refs: dict[str, int] = {}
+        self._near_cull_resync_frames: int = 0
+        self._near_cull_resync_sub = None
 
         # Coin distance-cull gate (see _UpdateHandler._maybe_arm_coin_cull).
         self._coin_cull_armed: bool = False
@@ -202,6 +207,15 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
             _safe("cms_icons", self._cms_icon_visibility.restore_all)
         self._cms_icon_visibility = None
 
+        if getattr(self, "_proximity_near_cull", None):
+            _safe(
+                "proximity_near_cull",
+                lambda: self._proximity_near_cull.restore_all(
+                    marker_service=getattr(self, "_marker_service", None)
+                ),
+            )
+        self._proximity_near_cull = None
+
         if getattr(self, "_marker_service", None):
             _safe("markers", self._marker_service.destroy)
         self._marker_service = None
@@ -229,5 +243,6 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         self._projectables_loop = None
         self._nearest_npc = None
         self._nearest_icon = None
+        self._proximity_near_cull = None
         self._config_loader = None
         self._settings = None

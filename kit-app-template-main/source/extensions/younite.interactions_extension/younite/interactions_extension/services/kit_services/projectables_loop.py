@@ -58,6 +58,7 @@ class ProjectablesLoop:
         viewport_api,
         usd_context,
         projectable_points: list,
+        near_hidden_paths: Optional[set] = None,
     ) -> None:
         """Bypass throttle and publish projectables immediately."""
         self._last_sent_ms = 0
@@ -67,6 +68,7 @@ class ProjectablesLoop:
             viewport_api=viewport_api,
             usd_context=usd_context,
             projectable_points=projectable_points,
+            near_hidden_paths=near_hidden_paths,
         )
 
     def clear_sent(self) -> None:
@@ -103,6 +105,7 @@ class ProjectablesLoop:
         viewport_api,
         usd_context,
         projectable_points: list,
+        near_hidden_paths: Optional[set] = None,
     ) -> None:
         if not projectable_points:
             return
@@ -117,6 +120,7 @@ class ProjectablesLoop:
         player_pos = self._get_player_pos()
 
         items: list = []
+        hidden = near_hidden_paths or set()
         for pt in projectable_points:
             item = self._project_point(
                 pt=pt,
@@ -125,6 +129,7 @@ class ProjectablesLoop:
                 usd_context=usd_context,
                 meters_per_unit=meters_per_unit,
                 player_pos=player_pos,
+                near_hidden_paths=hidden,
             )
             if item is not None:
                 items.append(item)
@@ -162,6 +167,7 @@ class ProjectablesLoop:
         usd_context,
         meters_per_unit: float,
         player_pos,
+        near_hidden_paths: Optional[set] = None,
     ) -> Optional[dict]:
         try:
             _id = str(pt.get("id") or "").strip()
@@ -176,6 +182,8 @@ class ProjectablesLoop:
             if pos_type == "xform":
                 prim_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
                 if prim_path:
+                    if near_hidden_paths and prim_path in near_hidden_paths:
+                        return None
                     world = self._projection.get_anchor_world(stage, prim_path)
             elif pos_type == "coordinates":
                 coords = pos_cfg.get("coordinates")

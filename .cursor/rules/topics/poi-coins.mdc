@@ -23,6 +23,7 @@ The whole feature plugs into the existing **`younite.interactions_extension`** a
 - Rendering is **name-driven** (`coins_registry.json` + xform name). POI JSON is optional card metadata and never gates visibility.
 - `in_use: false` does **not** hide the coin. Restroom / quiet-zone coins **must** use the variant form (`coin_<hint>_<type>`); they are not in `_CATEGORY_TO_COIN_TYPE`.
 - NavMesh exclude volumes sit under the coin prims (`NavMeshExcludeAPI`). CU elevator ride from a coin is `poiTeleport`, not a shortcut hop (`shortcuts.mdc`).
+- **Near-cull:** coins also hide when player is within **1.2 m XZ** (`proximity-near-cull.mdc`) — separate from the 50 m far cull below.
 
 ## Key files
 - `scenes/sublayers/coins_layer.usda`, `coins_registry.json`, `coins_loader.py`
@@ -142,7 +143,7 @@ To remove the race, `NearestEntityTracker` carries a `_coin_cull_armed` flag (`s
 2. **All coin payloads loaded** — `_coin_payload_load_status()` counts `coinPoi` `CoinModel` prims that are `IsValid()` + `IsLoaded()` (defensive; trivially true once `scene.loaded` fired).
 3. **Settle** — `_COIN_CULL_SETTLE_MS` (750 ms) margin after the above, then arm. A single `[interactions] coin cull armed (N coins loaded)` log line marks the transition — on a healthy launch it prints **after** `[stage_core] scene.loaded dispatched`.
 
-**Disarm / re-settle:** `_disarm_coin_cull()` is called on config (re)load (`config_handler._apply_loaded_config`, since coins are re-attached) and on stage open (`event_handler._on_stage_opened`, which also clears `_coin_cull_scene_ready` so a new stage waits for its own `scene.loaded`). State lives on the extension instance (`extension.py on_startup`): `_coin_cull_armed`, `_coin_cull_loaded_since_ms`, `_coin_cull_scene_ready`.
+**Disarm / re-settle:** `_disarm_coin_cull()` is called on config (re)load (`config_handler._apply_loaded_config`, since coins are re-attached) and on stage open (`event_handler._on_stage_opened`, which also clears `_coin_cull_scene_ready` so a new stage waits for its own `scene.loaded`). State lives on the extension instance (`extension.py on_startup`): `_coin_cull_armed`, `_coin_cull_loaded_since_ms`, `_coin_cull_scene_ready`. The same arming flag gates **proximity near-cull** (`proximity-near-cull.mdc`).
 
 **No payload load/unload** is used for the cull — only visibility toggling — to avoid the Hydra scene-rebuild stutter that load/unload would cause. **Validate only on a fresh launch**, not hot-reload: if the extension reloads after `scene.loaded` already fired, the flag starts `False` and won't re-arm until the next `scene.loaded`.
 

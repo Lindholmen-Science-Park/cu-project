@@ -187,6 +187,26 @@ def _make_subtree_visible(anchor_prim) -> int:
     return restored
 
 
+def _make_subtree_invisible(anchor_prim) -> int:
+    """``MakeInvisible`` on anchor and every descendant (matches chat hide resync)."""
+    from pxr import UsdGeom
+
+    if not anchor_prim or not anchor_prim.IsValid():
+        return 0
+
+    hidden = 0
+    stack = [anchor_prim]
+    while stack:
+        prim = stack.pop()
+        for child in prim.GetChildren():
+            stack.append(child)
+        img = UsdGeom.Imageable(prim)
+        if img:
+            img.MakeInvisible()
+            hidden += 1
+    return hidden
+
+
 def restore_npc_avatar_subtree(
     prim_path: str,
     payload_mount: str = "AvatarModel",

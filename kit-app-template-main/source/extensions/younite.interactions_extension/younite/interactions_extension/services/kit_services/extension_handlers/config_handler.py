@@ -42,6 +42,8 @@ class _ConfigHandler:
 
         self._nearest_npc.reset()
         self._nearest_icon.reset()
+        if getattr(self, "_proximity_near_cull", None):
+            self._proximity_near_cull.reset(marker_service=self._marker_service)
         # Coins are (re)attached by this load — re-defer the distance cull so it
         # waits for the fresh payloads to populate before hiding far coins.
         try:

@@ -21,7 +21,7 @@ class _UpdateHandler:
                 observer_name="younite.interactions_extension/update",
                 event_name=omni.kit.app.GLOBAL_EVENT_UPDATE,
                 on_event=self._on_update,
-                order=0,
+                order=100,
             )
         except Exception as e:
             self._update_sub = None
@@ -100,6 +100,30 @@ class _UpdateHandler:
             self._nearest_icon.update(self._icon_registry)
         except Exception:
             pass
+        try:
+            import omni.usd
+
+            _ctx = omni.usd.get_context()
+            _stage = _ctx.get_stage() if _ctx else None
+            _mpu = self._usd_helpers.get_stage_meters_per_unit(_stage) if _stage else 0.01
+            _near_cull = getattr(self, "_proximity_near_cull", None)
+            if _near_cull is not None:
+                _near_cull.set_armed(
+                    getattr(self, "_coin_cull_armed", False),
+                    marker_service=self._marker_service,
+                )
+                _near_cull.update(
+                    icon_registry=self._icon_registry,
+                    npc_registry=self._npc_registry,
+                    player_pos=self._get_player_world_pos(),
+                    stage=_stage,
+                    meters_per_unit=_mpu,
+                    marker_service=self._marker_service,
+                    coin_poi_max_visible_m=50.0,
+                    is_avatar_chat_hidden=self._is_avatar_chat_hidden,
+                )
+        except Exception:
+            pass
 
         if self._auto_move_active and not getattr(self, "_auto_move_preserve_overlays", False):
             return
@@ -155,6 +179,11 @@ class _UpdateHandler:
                 viewport_api=viewport_api,
                 usd_context=usd_context,
                 projectable_points=self._projectable_points,
+                near_hidden_paths=(
+                    getattr(self._proximity_near_cull, "near_hidden_paths", None)
+                    if getattr(self, "_proximity_near_cull", None) is not None
+                    else None
+                ),
             )
         except Exception:
             pass
@@ -259,6 +288,70 @@ class _UpdateHandler:
         except Exception:
             pass
 
+    def _resync_proximity_near_cull(self) -> None:
+        """Re-apply near hide after chat/overlay restore showed prims."""
+        near_cull = getattr(self, "_proximity_near_cull", None)
+        if near_cull is None:
+            return
+        try:
+            import omni.usd
+
+            ctx = omni.usd.get_context()
+            stage = ctx.get_stage() if ctx else None
+            if not stage:
+                return
+            mpu = self._usd_helpers.get_stage_meters_per_unit(stage)
+            near_cull.resync(
+                icon_registry=self._icon_registry,
+                npc_registry=self._npc_registry,
+                player_pos=self._get_player_world_pos(),
+                stage=stage,
+                meters_per_unit=mpu,
+                marker_service=self._marker_service,
+                coin_poi_max_visible_m=50.0,
+                is_avatar_chat_hidden=self._is_avatar_chat_hidden,
+            )
+        except Exception:
+            pass
+
+    def _is_avatar_chat_hidden(self, anchor_path: str) -> bool:
+        path = str(anchor_path or "").strip().rstrip("/")
+        if not path:
+            return False
+        refs = getattr(self, "_avatar_chat_hide_refs", None) or {}
+        return int(refs.get(path, 0)) > 0
+
+    def _schedule_near_cull_resync(self, *, frames: int = 3) -> None:
+        """Beat deferred chat ``MakeVisible`` resyncs with a short follow-up pass."""
+        self._near_cull_resync_frames = max(int(frames), 1)
+        if getattr(self, "_near_cull_resync_sub", None) is not None:
+            return
+        try:
+            import carb.eventdispatcher
+            import omni.kit.app as kit_app
+
+            ed = carb.eventdispatcher.get_eventdispatcher()
+
+            def _on_follow_up(_evt) -> None:
+                remaining = int(getattr(self, "_near_cull_resync_frames", 0) or 0)
+                if remaining <= 0:
+                    self._near_cull_resync_sub = None
+                    return
+                remaining -= 1
+                self._near_cull_resync_frames = remaining
+                self._resync_proximity_near_cull()
+                if remaining <= 0:
+                    self._near_cull_resync_sub = None
+
+            self._near_cull_resync_sub = ed.observe_event(
+                observer_name="younite.interactions_extension/near_cull_resync",
+                event_name=kit_app.GLOBAL_EVENT_UPDATE,
+                on_event=_on_follow_up,
+                order=150,
+            )
+        except Exception:
+            self._near_cull_resync_sub = None
+
     def _flush_projectables_now(self) -> None:
         """Republish projectable overlays immediately (e.g. after auto-move ends)."""
         try:
@@ -279,6 +372,11 @@ class _UpdateHandler:
                 viewport_api=viewport_api,
                 usd_context=usd_context,
                 projectable_points=self._projectable_points,
+                near_hidden_paths=(
+                    getattr(self._proximity_near_cull, "near_hidden_paths", None)
+                    if getattr(self, "_proximity_near_cull", None) is not None
+                    else None
+                ),
             )
         except Exception:
             pass
