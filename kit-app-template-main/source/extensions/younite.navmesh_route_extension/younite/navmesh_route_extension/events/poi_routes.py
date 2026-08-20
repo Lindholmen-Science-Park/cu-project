@@ -157,30 +157,6 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
             pass
         return "/World/PlayerCharacter"
 
-    def _on_routes_to_exits_request(evt):
-        """Exit route handler with data-gating."""
-        try:
-            payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-            exit_refs = payload.get("exitRefs") or payload.get("exit_refs") or []
-            if not isinstance(exit_refs, (list, tuple)):
-                exit_refs = [exit_refs]
-            if not exit_refs:
-                exit_refs = discover_cms_emergency_exit_pois()
-            from younite.messaging_core_extension.message_utils import dispatch_to_events2
-
-            use_wp = POI_CONFIGS["exit"].get("use_waypoints", False)
-            results = ext._svc.compute_routes_to_exits(list(exit_refs), use_waypoints=use_wp)
-            enrich_results(results, POI_CONFIGS["exit"].get("_data_lookup"))
-            dispatch_to_events2("navmeshRoutesToExitsResult", {"results": results[: POI_CONFIGS["exit"]["max_results"]]})
-        except Exception as e:
-            print(f"[navmesh_route] navmeshRoutesToExitsRequest failed: {e}")
-            try:
-                from younite.messaging_core_extension.message_utils import dispatch_to_events2
-
-                dispatch_to_events2("navmeshRoutesToExitsResult", {"results": [], "error": str(e)})
-            except Exception:
-                pass
-
     def _on_routes_to_pois_request(evt):
         """Generic POI route handler. Payload: { poiType }"""
         try:
@@ -247,7 +223,6 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
                 pass
 
     observe("routeMeasureSet", _on_route_measure_set)
-    observe("navmeshRoutesToExitsRequest", _on_routes_to_exits_request)
     observe("navmeshRoutesToPoisRequest", _on_routes_to_pois_request)
 
     def _on_poi_teleport(evt):

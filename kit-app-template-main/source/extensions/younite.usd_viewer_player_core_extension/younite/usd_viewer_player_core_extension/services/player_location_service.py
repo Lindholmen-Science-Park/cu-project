@@ -79,6 +79,10 @@ class PlayerLocationService:
         loc = self._last_location
         return loc.pos if loc else None
 
+    def get_player_forward(self) -> Optional[Tuple[float, float, float]]:
+        """Latest world forward from the player prim, or None before the first pose."""
+        return self._last_pose_forward
+
     def get_fp_pose_snapshot(self) -> Optional[dict]:
         """Latest FP pose from the per-frame ``update()`` cache (bird-eye return, etc.)."""
         return self._last_fp_snapshot

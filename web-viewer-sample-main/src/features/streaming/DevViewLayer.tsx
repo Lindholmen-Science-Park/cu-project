@@ -8,7 +8,8 @@ import UsdEditPanel from '../dev/controls/UsdEditPanel';
 import CopyLocationCoordinatesPanel from '../dev/controls/CopyLocationCoordinatesPanel';
 import OsmRouteOverlayAutoMoveFab from '../dev/osmRouteOverlay/OsmRouteOverlayAutoMoveFab';
 import ExternalWayfindWidget from '../dev/wayfinding/ExternalWayfindWidget';
-import MidbrainCommandOverlay from '../dev/controls/MidbrainCommandOverlay';
+import PeopleAgentsCommandOverlay from '../dev/controls/PeopleAgentsCommandOverlay';
+import CrowdSimWidget from '../dev/controls/CrowdSimWidget';
 import PeopleAgentBubblesOverlay from '../dev/controls/PeopleAgentBubblesOverlay';
 import { useControl, useStream } from './contexts';
 import { useJoystickHandlers } from './hooks/useJoystickHandlers';
@@ -37,7 +38,8 @@ const DevViewLayer: React.FC = () => {
 
             <ExternalWayfindWidget />
 
-            <MidbrainCommandOverlay />
+            <PeopleAgentsCommandOverlay />
+            <CrowdSimWidget />
             <PeopleAgentBubblesOverlay />
         </>
     );

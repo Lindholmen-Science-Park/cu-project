@@ -9,7 +9,6 @@ const HANDLE_EXPAND_PEEK_UP_PX = 48;
 
 interface UseBottomSheetOptions {
     onClose: () => void;
-    isCu: boolean;
     forceExpandSignal: number;
     /** Auto-collapse when route is confirmed */
     shouldAutoCollapse: boolean;
@@ -17,7 +16,6 @@ interface UseBottomSheetOptions {
 
 export function useBottomSheet({
     onClose,
-    isCu,
     forceExpandSignal,
     shouldAutoCollapse,
 }: UseBottomSheetOptions) {
@@ -98,16 +96,14 @@ export function useBottomSheet({
 
     // Reduced motion: skip enter animation
     useEffect(() => {
-        if (!isCu) return;
         if (typeof window === 'undefined') return;
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             setSheetEnterDone(true);
         }
-    }, [isCu]);
+    }, []);
 
     // Fallback if animationEnd doesn't fire
     useEffect(() => {
-        if (!isCu) return;
         if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             return;
         }
@@ -115,19 +111,19 @@ export function useBottomSheet({
             setSheetEnterDone((prev) => prev || true);
         }, 520);
         return () => window.clearTimeout(t);
-    }, [isCu]);
+    }, []);
 
     // Force expand from parent signal
     useEffect(() => {
-        if (!isCu || forceExpandSignal <= 0 || sheetExiting) return;
+        if (forceExpandSignal <= 0 || sheetExiting) return;
         expandFromPeek();
-    }, [isCu, forceExpandSignal, sheetExiting, expandFromPeek]);
+    }, [forceExpandSignal, sheetExiting, expandFromPeek]);
 
     // Auto-collapse when route is confirmed
     useEffect(() => {
-        if (!isCu || !shouldAutoCollapse) return;
+        if (!shouldAutoCollapse) return;
         collapseToPeek();
-    }, [isCu, shouldAutoCollapse, collapseToPeek]);
+    }, [shouldAutoCollapse, collapseToPeek]);
 
     const onSheetShellAnimationEnd = useCallback(
         (e: React.AnimationEvent<HTMLDivElement>) => {

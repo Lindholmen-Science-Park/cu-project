@@ -54,8 +54,6 @@ class MessagingCoreExtension(omni.ext.IExt):
             "navmeshRouteGuide",
             # NavMesh route arrival (player walked to destination without auto-move)
             "navmeshRouteArrival",
-            # Routes from player to exits (for exit widget)
-            "navmeshRoutesToExitsResult",
             # Routes from player to generic POIs (restrooms, etc.)
             "navmeshRoutesToPoisResult",
             # NavMesh mode change status (wheelchair / walking rebake progress)
@@ -88,16 +86,15 @@ class MessagingCoreExtension(omni.ext.IExt):
             "maintenanceBotStatus",
             "maintenanceBotIncidentUpdate",
             # People agents (dev spawn-near-player)
-            "midbrainPeopleStatus",
-            "midbrainPeopleChat",
-            "midbrainPeopleBubbles",
+            "peopleAgentsStatus",
+            "peopleAgentsChat",
+            "peopleAgentsBubbles",
             # Sound areas
             "soundLocationsSync",
             "soundDataCalcStatus",
             # Camera depth capture
             "cameraDepthStatus",
             # Video playback
-            "videoListSync",
             "videoOpen",
             # Viewport capture
             "viewportCaptureResult",

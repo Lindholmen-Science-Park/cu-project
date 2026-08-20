@@ -10,7 +10,6 @@ import RouteMeasureDisplay from './RouteMeasureDisplay';
 import SeatChoiceDropdown from './SeatChoiceDropdown';
 
 interface SeatFormBodyProps {
-    isCu: boolean;
     isWheelchair: boolean;
     section: string;
     row: string;
@@ -45,7 +44,6 @@ interface SeatFormBodyProps {
 }
 
 const SeatFormBody: React.FC<SeatFormBodyProps> = ({
-    isCu,
     isWheelchair,
     section,
     row,
@@ -73,9 +71,6 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
     onArmCooldown,
 }) => {
     const { t } = useTranslation();
-    const bodyClass = isCu ? 'cu-seat-panel__body' : 'seat-panel-default__body';
-    const fieldsRowClass = 'seat-panel-default__row';
-    const fieldWrapClass = isCu ? 'cu-seat-panel__field' : 'seat-panel-default__field';
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === 'Enter') onEnterSubmit();
@@ -88,7 +83,6 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
     /** Keep stale drafts visible in the trigger so the user can see what to clear. */
     const sectionValue = sectionGlyph && sectionList.includes(sectionGlyph) ? sectionGlyph : '';
     const showCuStatusAsTwoRows =
-        isCu &&
         hasValidRoute &&
         !!sectionGlyph &&
         !!row.trim() &&
@@ -98,156 +92,89 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
     const cuStatusBottomRow = `${t('seat.seatLabel')} ${seat.trim()}`;
 
     return (
-        <div className={bodyClass}>
-            {isCu ? (
-                <div className="cu-seat-panel__fields">
-                    <p id="cu-seat-form-hint" className="sr-only">
-                        {t('seat.formInstructions')}
-                    </p>
-                    <div className="cu-seat-panel__field-row">
-                        <label
-                            id="cu-seat-section-label"
-                            className="cu-seat-panel__field-label"
-                            htmlFor="cu-seat-section"
-                        >
-                            {t('seat.section')}
-                        </label>
-                        <div className="cu-seat-panel__field-control">
-                            <SeatChoiceDropdown
-                                id="cu-seat-section"
-                                labelId="cu-seat-section-label"
-                                inputName="stadium-section"
-                                autoComplete="off"
-                                describedBy="cu-seat-form-hint"
-                                value={sectionValue}
-                                options={sectionList}
-                                placeholder={t('seat.sectionSelectPlaceholder')}
-                                ariaLabel={t('seat.section')}
-                                onChange={onSectionChange}
-                                onKeyDown={handleKeyDown}
-                                disabled={disabled}
-                            />
-                        </div>
-                    </div>
-                    <div className="cu-seat-panel__field-row">
-                        <label
-                            id="cu-seat-row-label"
-                            className="cu-seat-panel__field-label"
-                            htmlFor="cu-seat-row"
-                        >
-                            {t('seat.row')}
-                        </label>
-                        <div className="cu-seat-panel__field-control">
-                            <SeatChoiceDropdown
-                                id="cu-seat-row"
-                                labelId="cu-seat-row-label"
-                                inputName="stadium-row"
-                                autoComplete="off"
-                                describedBy="cu-seat-form-hint"
-                                value={row.trim()}
-                                options={availableRows}
-                                placeholder={t('seat.rowSelectPlaceholder')}
-                                ariaLabel={t('seat.row')}
-                                onChange={onRowChange}
-                                onKeyDown={handleKeyDown}
-                                disabled={disabled || availableRows.length === 0}
-                            />
-                        </div>
-                    </div>
-                    <div className="cu-seat-panel__field-row">
-                        <label
-                            id="cu-seat-number-label"
-                            className="cu-seat-panel__field-label"
-                            htmlFor="cu-seat-number"
-                        >
-                            {t('seat.seatLabel')}
-                        </label>
-                        <div className="cu-seat-panel__field-control">
-                            <SeatChoiceDropdown
-                                id="cu-seat-number"
-                                labelId="cu-seat-number-label"
-                                inputName="stadium-seat"
-                                autoComplete="off"
-                                describedBy="cu-seat-form-hint"
-                                value={seat.trim()}
-                                options={availableSeats}
-                                placeholder={t('seat.seatSelectPlaceholder')}
-                                ariaLabel={t('seat.seatLabel')}
-                                onChange={onSeatChange}
-                                onKeyDown={handleKeyDown}
-                                disabled={disabled || availableSeats.length === 0}
-                            />
-                        </div>
-                    </div>
-                </div>
-            ) : (
-                <div className={fieldsRowClass}>
-                    <div className={fieldWrapClass}>
-                        <label className="seat-panel-default__field-label" htmlFor="cu-seat-section-default">
-                            {t('seat.section')}
-                        </label>
-                        <input
-                            type="text"
-                            inputMode="text"
-                            maxLength={1}
-                            autoCapitalize="characters"
-                            autoCorrect="off"
-                            spellCheck={false}
+        <div className="cu-seat-panel__body">
+            <div className="cu-seat-panel__fields">
+                <p id="cu-seat-form-hint" className="sr-only">
+                    {t('seat.formInstructions')}
+                </p>
+                <div className="cu-seat-panel__field-row">
+                    <label
+                        id="cu-seat-section-label"
+                        className="cu-seat-panel__field-label"
+                        htmlFor="cu-seat-section"
+                    >
+                        {t('seat.section')}
+                    </label>
+                    <div className="cu-seat-panel__field-control">
+                        <SeatChoiceDropdown
+                            id="cu-seat-section"
+                            labelId="cu-seat-section-label"
+                            inputName="stadium-section"
                             autoComplete="off"
-                            id="cu-seat-section-default"
-                            name="stadium-section"
-                            placeholder={t('seat.sectionPlaceholder')}
-                            value={section}
-                            onChange={(e) => onSectionChange(e.target.value)}
+                            describedBy="cu-seat-form-hint"
+                            value={sectionValue}
+                            options={sectionList}
+                            placeholder={t('seat.sectionSelectPlaceholder')}
+                            ariaLabel={t('seat.section')}
+                            onChange={onSectionChange}
                             onKeyDown={handleKeyDown}
                             disabled={disabled}
-                            className="seat-panel-default__input"
-                        />
-                    </div>
-                    <div className={fieldWrapClass}>
-                        <label className="seat-panel-default__field-label" htmlFor="cu-seat-row-default">
-                            {t('seat.row')}
-                        </label>
-                        <input
-                            type="text"
-                            inputMode="numeric"
-                            pattern="[0-9]*"
-                            id="cu-seat-row-default"
-                            name="stadium-row"
-                            autoComplete="off"
-                            placeholder={t('seat.rowPlaceholder')}
-                            value={row}
-                            onChange={(e) => onRowChange(e.target.value.replace(/\D/g, ''))}
-                            onKeyDown={handleKeyDown}
-                            disabled={disabled}
-                            className="seat-panel-default__input"
-                        />
-                    </div>
-                    <div className={fieldWrapClass}>
-                        <label className="seat-panel-default__field-label" htmlFor="cu-seat-number-default">
-                            {t('seat.seatLabel')}
-                        </label>
-                        <input
-                            type="text"
-                            inputMode="numeric"
-                            pattern="[0-9]*"
-                            id="cu-seat-number-default"
-                            name="stadium-seat"
-                            autoComplete="off"
-                            placeholder={
-                                isWheelchair ? t('seat.seatPlaceholderWheelchair') : t('seat.seatPlaceholder')
-                            }
-                            value={seat}
-                            onChange={(e) => onSeatChange(e.target.value.replace(/\D/g, ''))}
-                            onKeyDown={handleKeyDown}
-                            disabled={disabled}
-                            className="seat-panel-default__input"
                         />
                     </div>
                 </div>
-            )}
+                <div className="cu-seat-panel__field-row">
+                    <label
+                        id="cu-seat-row-label"
+                        className="cu-seat-panel__field-label"
+                        htmlFor="cu-seat-row"
+                    >
+                        {t('seat.row')}
+                    </label>
+                    <div className="cu-seat-panel__field-control">
+                        <SeatChoiceDropdown
+                            id="cu-seat-row"
+                            labelId="cu-seat-row-label"
+                            inputName="stadium-row"
+                            autoComplete="off"
+                            describedBy="cu-seat-form-hint"
+                            value={row.trim()}
+                            options={availableRows}
+                            placeholder={t('seat.rowSelectPlaceholder')}
+                            ariaLabel={t('seat.row')}
+                            onChange={onRowChange}
+                            onKeyDown={handleKeyDown}
+                            disabled={disabled || availableRows.length === 0}
+                        />
+                    </div>
+                </div>
+                <div className="cu-seat-panel__field-row">
+                    <label
+                        id="cu-seat-number-label"
+                        className="cu-seat-panel__field-label"
+                        htmlFor="cu-seat-number"
+                    >
+                        {t('seat.seatLabel')}
+                    </label>
+                    <div className="cu-seat-panel__field-control">
+                        <SeatChoiceDropdown
+                            id="cu-seat-number"
+                            labelId="cu-seat-number-label"
+                            inputName="stadium-seat"
+                            autoComplete="off"
+                            describedBy="cu-seat-form-hint"
+                            value={seat.trim()}
+                            options={availableSeats}
+                            placeholder={t('seat.seatSelectPlaceholder')}
+                            ariaLabel={t('seat.seatLabel')}
+                            onChange={onSeatChange}
+                            onKeyDown={handleKeyDown}
+                            disabled={disabled || availableSeats.length === 0}
+                        />
+                    </div>
+                </div>
+            </div>
 
-            {isCu && seatRouteError && (
+            {seatRouteError && (
                 <div
                     id="cu-seat-form-error"
                     className="cu-seat-panel__status cu-seat-panel__status--error cu-seat-panel__status--inline"
@@ -266,19 +193,15 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                 </div>
             )}
 
-            <div className={isCu ? 'cu-seat-panel__btn-row' : 'seat-panel-default__btn-row'}>
+            <div className="cu-seat-panel__btn-row">
                 <button
                     type="button"
                     onClick={onGetDirectionsOrStop}
                     disabled={(!hasValidRoute && !isComplete) || actionsBusy}
-                    className={
-                        isCu
-                            ? `cu-primary-pill-btn cu-seat-panel__btn ${hasValidRoute ? 'cu-seat-panel__btn--stop' : 'cu-seat-panel__btn--primary'}`
-                            : `seat-panel-default__btn ${hasValidRoute ? 'seat-panel-default__btn--stop' : 'seat-panel-default__btn--go'}`
-                    }
+                    className={`cu-primary-pill-btn cu-seat-panel__btn ${hasValidRoute ? 'cu-seat-panel__btn--stop' : 'cu-seat-panel__btn--primary'}`}
                 >
-                    {isCu && !hasValidRoute ? <GetDirectionsButtonIcon aria-hidden /> : null}
-                    <span className={isCu ? 'cu-seat-panel__btn-label' : undefined}>
+                    {!hasValidRoute ? <GetDirectionsButtonIcon aria-hidden /> : null}
+                    <span className="cu-seat-panel__btn-label">
                         {hasValidRoute ? t('common.stop') : t('seat.getDirections')}
                     </span>
                 </button>
@@ -287,62 +210,35 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                         type="button"
                         onClick={onTeleport}
                         disabled={!isComplete || actionsBusy}
-                        className={
-                            isCu
-                                ? 'cu-outlined-pill-btn cu-seat-panel__btn cu-seat-panel__btn--teleport'
-                                : 'seat-panel-default__btn seat-panel-default__btn--teleport'
-                        }
+                        className="cu-outlined-pill-btn cu-seat-panel__btn cu-seat-panel__btn--teleport"
                         title={t('seat.teleportTitle')}
                         aria-label={t('seat.teleportMe')}
                     >
-                        {isCu ? (
-                            <span className="cu-seat-panel__btn-label">{t('seat.teleportMe')}</span>
-                        ) : (
-                            t('seat.teleportMe')
-                        )}
+                        <span className="cu-seat-panel__btn-label">{t('seat.teleportMe')}</span>
                     </button>
                 )}
             </div>
 
-            {activeSeatRouteId && (!isCu || !seatRouteError) && (
+            {activeSeatRouteId && !seatRouteError && (
                 <div
-                    className={
-                        isCu
-                            ? `cu-seat-panel__status${activeSeatRouteId.includes(':') ? ' cu-seat-panel__status--error' : ''}`
-                            : `seat-panel-default__status${activeSeatRouteId.includes(':') ? ' seat-panel-default__status--error' : ''}`
-                    }
+                    className={`cu-seat-panel__status${activeSeatRouteId.includes(':') ? ' cu-seat-panel__status--error' : ''}`}
                     role={activeSeatRouteId.includes(':') ? 'alert' : 'status'}
                     aria-live={activeSeatRouteId.includes(':') ? 'assertive' : 'polite'}
                 >
-                    {isCu ? (
-                        <>
-                            <NavigationDestinationIcon className="cu-seat-panel__status-flag" aria-hidden />
-                            {showCuStatusAsTwoRows ? (
-                                <span className="cu-seat-panel__status-text cu-seat-panel__status-text--stacked">
-                                    <span className="cu-seat-panel__status-line">{cuStatusTopRow}</span>
-                                    <span className="cu-seat-panel__status-line">{cuStatusBottomRow}</span>
-                                </span>
-                            ) : (
-                                <span className="cu-seat-panel__status-text">{seatStatusText}</span>
-                            )}
-                        </>
+                    <NavigationDestinationIcon className="cu-seat-panel__status-flag" aria-hidden />
+                    {showCuStatusAsTwoRows ? (
+                        <span className="cu-seat-panel__status-text cu-seat-panel__status-text--stacked">
+                            <span className="cu-seat-panel__status-line">{cuStatusTopRow}</span>
+                            <span className="cu-seat-panel__status-line">{cuStatusBottomRow}</span>
+                        </span>
                     ) : (
-                        <>
-                            {seatStatusText}
-                            {seatRouteError && seatErrorSuggestion ? (
-                                <span className="seat-panel-default__status-suggestion">
-                                    {' '}
-                                    {seatErrorSuggestion}
-                                </span>
-                            ) : null}
-                        </>
+                        <span className="cu-seat-panel__status-text">{seatStatusText}</span>
                     )}
                 </div>
             )}
 
             {hasMeasure && !hideRouteMeasureInPanel && routeMeasure && (
                 <RouteMeasureDisplay
-                    isCu={isCu}
                     routeMeasure={routeMeasure}
                     onRefresh={onRefreshRouteMeasure}
                     refreshDisabled={actionsBusy}

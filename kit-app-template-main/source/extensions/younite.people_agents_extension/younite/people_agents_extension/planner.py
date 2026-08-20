@@ -1,4 +1,4 @@
-"""Offline command planner with Midbrain-compatible primitive names.
+"""Offline command planner with LLM-shaped primitive names.
 
 An LLM planner can call the same methods on each agent (WalkTo, PlayAnimation,
 ChatTo, Sit, PushButton, PickUp, Drop). Offline mode maps tester chat to those

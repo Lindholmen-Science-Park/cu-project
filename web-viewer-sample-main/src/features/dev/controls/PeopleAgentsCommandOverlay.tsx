@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppUI, useControl } from '../../streaming/contexts';
-import './MidbrainCommandOverlay.css';
+import './PeopleAgentsCommandOverlay.css';
 
 type CommandOption = { id: string; label: string; text: string };
 
@@ -59,7 +59,7 @@ function peopleAgentCommands(targets: string[], agents: string[]): CommandOption
     return options;
 }
 
-const MidbrainCommandOverlay: React.FC = () => {
+const PeopleAgentsCommandOverlay: React.FC = () => {
     const appUI = useAppUI();
     const ctrl = useControl();
     const [selected, setSelected] = useState<string[]>([]);
@@ -67,8 +67,8 @@ const MidbrainCommandOverlay: React.FC = () => {
     const knownAgentsRef = useRef<Set<string>>(new Set());
     const pickerRef = useRef<HTMLDivElement>(null);
 
-    const targets = Array.isArray(ctrl.midbrainPeopleTargets) ? ctrl.midbrainPeopleTargets : [];
-    const agents = Array.isArray(ctrl.midbrainPeopleAgents) ? ctrl.midbrainPeopleAgents : [];
+    const targets = Array.isArray(ctrl.peopleAgentsTargets) ? ctrl.peopleAgentsTargets : [];
+    const agents = Array.isArray(ctrl.peopleAgentsAgents) ? ctrl.peopleAgentsAgents : [];
 
     useEffect(() => {
         setSelected((prev) => {
@@ -112,7 +112,7 @@ const MidbrainCommandOverlay: React.FC = () => {
     if (appUI.isViewer || appUI.seatArrivalCelebrationVisible || appUI.poiArrivalVisible) {
         return null;
     }
-    if (!ctrl.midbrainPeopleActive) {
+    if (!ctrl.peopleAgentsActive || ctrl.peopleAgentsSimulate) {
         return null;
     }
 
@@ -132,17 +132,17 @@ const MidbrainCommandOverlay: React.FC = () => {
     const send = (text: string) => {
         const next = text.trim();
         if (!next || !canCommand) return;
-        ctrl.handleMidbrainPeopleCommand(next, selected);
+        ctrl.handlePeopleAgentsCommand(next, selected);
     };
 
     return (
-        <div className="midbrain-command-overlay" role="region" aria-label="People agent commands">
-            <p className="midbrain-command-overlay__title">People agents</p>
-            <div className="midbrain-command-overlay__field" ref={pickerRef}>
+        <div className="people-agents-overlay" role="region" aria-label="People agent commands">
+            <p className="people-agents-overlay__title">People agents</p>
+            <div className="people-agents-overlay__field" ref={pickerRef}>
                 <span id="people-agents-select-label">Select characters</span>
                 <button
                     type="button"
-                    className="midbrain-command-overlay__select midbrain-command-overlay__select--trigger"
+                    className="people-agents-overlay__select people-agents-overlay__select--trigger"
                     aria-labelledby="people-agents-select-label"
                     aria-haspopup="listbox"
                     aria-expanded={pickerOpen}
@@ -150,18 +150,18 @@ const MidbrainCommandOverlay: React.FC = () => {
                     onClick={() => setPickerOpen((open) => !open)}
                 >
                     {selectedSummary(selected, agents.length)}
-                    <span className="midbrain-command-overlay__caret" aria-hidden>▾</span>
+                    <span className="people-agents-overlay__caret" aria-hidden>▾</span>
                 </button>
                 {pickerOpen ? (
                     <ul
                         id="people-agents-picker"
-                        className="midbrain-command-overlay__menu"
+                        className="people-agents-overlay__menu"
                         role="listbox"
                         aria-multiselectable="true"
                         aria-label="Characters"
                     >
                         <li role="none">
-                            <label className="midbrain-command-overlay__check">
+                            <label className="people-agents-overlay__check">
                                 <input
                                     type="checkbox"
                                     checked={allSelected}
@@ -172,7 +172,7 @@ const MidbrainCommandOverlay: React.FC = () => {
                         </li>
                         {agents.map((name) => (
                             <li key={name} role="none">
-                                <label className="midbrain-command-overlay__check">
+                                <label className="people-agents-overlay__check">
                                     <input
                                         type="checkbox"
                                         checked={selected.includes(name)}
@@ -185,11 +185,11 @@ const MidbrainCommandOverlay: React.FC = () => {
                     </ul>
                 ) : null}
             </div>
-            <label className="midbrain-command-overlay__field" htmlFor="people-agents-command">
+            <label className="people-agents-overlay__field" htmlFor="people-agents-command">
                 <span>Select command</span>
                 <select
                     id="people-agents-command"
-                    className="midbrain-command-overlay__select"
+                    className="people-agents-overlay__select"
                     defaultValue=""
                     disabled={!canCommand}
                     onChange={(event) => {
@@ -206,16 +206,16 @@ const MidbrainCommandOverlay: React.FC = () => {
             </label>
             <button
                 type="button"
-                className="midbrain-command-overlay__btn midbrain-command-overlay__btn--remove"
-                onClick={() => ctrl.handleMidbrainPeopleDespawn()}
+                className="people-agents-overlay__btn people-agents-overlay__btn--remove"
+                onClick={() => ctrl.handlePeopleAgentsDespawn()}
             >
                 Remove agents
             </button>
-            {ctrl.midbrainPeopleLastReply ? (
-                <p className="midbrain-command-overlay__status" role="status">{ctrl.midbrainPeopleLastReply}</p>
+            {ctrl.peopleAgentsLastReply ? (
+                <p className="people-agents-overlay__status" role="status">{ctrl.peopleAgentsLastReply}</p>
             ) : null}
         </div>
     );
 };
 
-export default MidbrainCommandOverlay;
+export default PeopleAgentsCommandOverlay;

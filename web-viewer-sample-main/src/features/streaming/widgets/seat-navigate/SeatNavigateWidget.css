@@ -409,11 +409,6 @@
     opacity: 0.92;
 }
 
-.seat-panel-default__status-suggestion {
-    display: block;
-    margin-top: 4px;
-}
-
 /* Medium-Default / H4 — 17; fixed label column (Figma) */
 .cu-seat-panel__field-row .cu-seat-panel__field-label {
     flex: 0 0 72px;

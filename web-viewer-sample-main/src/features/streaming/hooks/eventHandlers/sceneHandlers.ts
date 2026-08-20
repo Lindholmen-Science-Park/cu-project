@@ -76,58 +76,47 @@ export function handleSceneEvents(event: any, s: EventStateSetters): void {
         return;
     }
 
-    if (event.event_type === 'npcStatus') {
-        const p = event.payload || {};
-        const id = String(p.npcId || '');
-        if (id.startsWith('test_npc_')) s.setNpcTestActive(p.active === true);
-        return;
-    }
-
-    if (event.event_type === 'npcArrived') {
-        const p = event.payload || {};
-        const id = String(p.npcId || '');
-        if (id.startsWith('test_npc_')) s.setNpcTestActive(false);
-        return;
-    }
-
     if (event.event_type === 'maintenanceBotStatus') {
         s.setMaintenanceBotsActive((event.payload || {}).active === true);
         return;
     }
 
-    if (event.event_type === 'midbrainPeopleStatus') {
+    if (event.event_type === 'peopleAgentsStatus') {
         const p = event.payload || {};
-        s.setMidbrainPeopleActive(p.active === true);
-        if (Array.isArray(p.agents) && s.setMidbrainPeopleAgents) {
-            s.setMidbrainPeopleAgents(p.agents.map((n: unknown) => String(n)));
+        s.setPeopleAgentsActive(p.active === true);
+        if (typeof p.simulate === 'boolean' && s.setPeopleAgentsSimulate) {
+            s.setPeopleAgentsSimulate(p.simulate);
         }
-        if (Array.isArray(p.targets) && s.setMidbrainPeopleTargets) {
-            s.setMidbrainPeopleTargets(p.targets.map((n: unknown) => String(n)));
+        if (Array.isArray(p.agents) && s.setPeopleAgentsAgents) {
+            s.setPeopleAgentsAgents(p.agents.map((n: unknown) => String(n)));
         }
-        if (typeof p.lastReply === 'string' && s.setMidbrainPeopleLastReply) {
-            s.setMidbrainPeopleLastReply(p.lastReply);
+        if (Array.isArray(p.targets) && s.setPeopleAgentsTargets) {
+            s.setPeopleAgentsTargets(p.targets.map((n: unknown) => String(n)));
+        }
+        if (typeof p.lastReply === 'string' && s.setPeopleAgentsLastReply) {
+            s.setPeopleAgentsLastReply(p.lastReply);
         }
         if (p.error) {
             console.warn('[People agents] spawn error:', p.error);
-            s.setMidbrainPeopleLastReply?.(String(p.error));
+            s.setPeopleAgentsLastReply?.(String(p.error));
         }
         return;
     }
 
-    if (event.event_type === 'midbrainPeopleChat') {
+    if (event.event_type === 'peopleAgentsChat') {
         const p = event.payload || {};
         const speaker = String(p.speaker || 'Agent');
         const text = String(p.text || '');
-        if (text && s.setMidbrainPeopleLastReply) {
-            s.setMidbrainPeopleLastReply(`${speaker}: ${text}`);
+        if (text && s.setPeopleAgentsLastReply) {
+            s.setPeopleAgentsLastReply(`${speaker}: ${text}`);
         }
         return;
     }
 
-    if (event.event_type === 'midbrainPeopleBubbles') {
-        if (!s.setMidbrainPeopleBubbles) return;
+    if (event.event_type === 'peopleAgentsBubbles') {
+        if (!s.setPeopleAgentsBubbles) return;
         const p = event.payload || {};
-        s.setMidbrainPeopleBubbles({
+        s.setPeopleAgentsBubbles({
             timestampMs: Number(p.timestampMs || Date.now()),
             viewport: p.viewport && p.viewport.width && p.viewport.height
                 ? { width: Number(p.viewport.width), height: Number(p.viewport.height) }

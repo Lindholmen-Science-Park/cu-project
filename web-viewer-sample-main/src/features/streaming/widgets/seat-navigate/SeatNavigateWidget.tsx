@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAppMode } from '../../../../context/AppModeContext';
 import { useNavigation, useAppUI, useEnvironment } from '../../contexts';
 import { sendMessage } from '../../messaging';
 import { beginViewTransition } from '../../viewTransition';
@@ -21,8 +20,6 @@ import { useSeatSheetForeground } from '../../hooks/useSeatSheetForeground';
 import { useCuModeSwitching } from './hooks/useCuModeSwitching';
 import SeatFormBody from './components/SeatFormBody';
 import CuBottomSheet from './components/CuBottomSheet';
-import DefaultSeatPanel from './components/DefaultSeatPanel';
-import AvoidanceToggles from './components/AvoidanceToggles';
 import './SeatNavigateWidget.css';
 import '../GetDirectionsButton.css';
 
@@ -32,37 +29,27 @@ const SeatNavigateWidget: React.FC = () => {
     const nav = useNavigation();
     const appUI = useAppUI();
     const env = useEnvironment();
-    const { mode: appMode } = useAppMode();
 
-    const variant = appMode === 'cu' ? 'cu' : 'default';
-    const isCu = variant === 'cu';
     const onClose = appUI.closeSeatPanel;
     const onSeatNavigate = nav.handleSeatNavigate;
     const onSeatRouteDismiss = nav.handleSeatRouteDismiss;
     const activeSeatRouteId = nav.activeSeatRouteId;
     const movingToSeatId = nav.movingToSeatId;
-    const onSeatMoveStart = nav.handleSeatMoveStart;
-    const onSeatMoveStop = nav.handleSeatMoveStop;
     const onSeatTeleport = nav.handleSeatTeleport;
     const accessibilityMode = nav.navmeshMode;
     const routeMeasure = nav.routeMeasureByRouteId['seat_nav'];
     const routeMeasureEnabled = nav.routeMeasureEnabled;
     const onRefreshRouteMeasure = nav.handleRefreshSeatRouteMeasure;
-    const avoidCrowds = nav.avoidCrowds;
-    const avoidNoise = nav.avoidNoise;
-    const onAvoidCrowdsToggle = nav.handleAvoidCrowdsToggle;
-    const onAvoidNoiseToggle = nav.handleAvoidNoiseToggle;
-    const onNavmeshModeChange = appMode === 'cu' ? nav.handleNavmeshModeChange : undefined;
+    const onNavmeshModeChange = nav.handleNavmeshModeChange;
     const navmeshBaking = nav.navmeshBaking;
     const hideRouteMeasureInPanel = appUI.seatStreamOverlayActive;
     const hideBottomSheetHandlebar =
         appUI.seatStreamOverlayActive || appUI.restroomStreamOverlayActive || appUI.quietStreamOverlayActive;
-    const forceExpandSignal = appMode === 'cu' ? appUI.seatForceExpandSignal : 0;
+    const forceExpandSignal = appUI.seatForceExpandSignal;
     const initialDraft = appUI.seatPanelDraft;
     const onDraftChange = appUI.setSeatPanelDraft;
 
     const { t } = useTranslation();
-    const isBirdEye = env.currentCamera === 'bird_eye';
 
     // Form field state (section is one letter; WC seat draft may be legacy "R1")
     const [section, setSection] = useState(
@@ -75,7 +62,6 @@ const SeatNavigateWidget: React.FC = () => {
         if (/^[rR]\d+$/.test(t)) return t.slice(1);
         return s;
     });
-    const [useWaypoints, setUseWaypoints] = useState(true);
 
     const clearFormFields = useCallback(() => {
         setSection('');
@@ -83,9 +69,7 @@ const SeatNavigateWidget: React.FC = () => {
         setSeat('');
     }, []);
 
-    // CU mode switching hook
     const cuMode = useCuModeSwitching({
-        isCu,
         accessibilityMode,
         navmeshBaking,
         onNavmeshModeChange,
@@ -94,22 +78,19 @@ const SeatNavigateWidget: React.FC = () => {
         clearFormFields,
     });
 
-    const meshModeForForm = isCu && onNavmeshModeChange ? cuMode.cuTabMode : accessibilityMode;
-    const isWheelchair = meshModeForForm === 'wheelchair';
+    const isWheelchair = cuMode.cuTabMode === 'wheelchair';
 
     const isComplete =
         section.trim() !== '' &&
         row.trim() !== '' &&
         seat.trim() !== '' &&
         /^\d+$/.test(seat.trim());
-    const isMoving = !!movingToSeatId;
     const hasValidRoute = !!activeSeatRouteId && !activeSeatRouteId.includes(':');
 
-    // Bottom sheet hook (CU variant)
     const routeConfirmed = Boolean(routeMeasure?.success) || Boolean(movingToSeatId);
     /** Peek-collapse uses handlebar height; hiding the bar would leave a useless sliver — skip collapse while stream overlay is up */
     const shouldAutoCollapseSheet =
-        isCu && hasValidRoute && routeConfirmed && !hideBottomSheetHandlebar;
+        hasValidRoute && routeConfirmed && !hideBottomSheetHandlebar;
     const {
         sheetShellRef,
         handlebarHitRef,
@@ -127,14 +108,13 @@ const SeatNavigateWidget: React.FC = () => {
         onHandleKeyDown,
     } = useBottomSheet({
         onClose,
-        isCu,
         forceExpandSignal,
         shouldAutoCollapse: shouldAutoCollapseSheet,
     });
 
     const seatDockRef = useRef<HTMLDivElement>(null);
     const seatSheetForeground = useSeatSheetForeground();
-    const cuSeatPanelVisible = isCu && seatSheetForeground;
+    const cuSeatPanelVisible = seatSheetForeground;
     useModalAccessibility(seatDockRef, { enabled: cuSeatPanelVisible });
 
     // WCAG 2.1.1 — Escape closes the dialog; defer to open seat dropdowns first.
@@ -171,9 +151,9 @@ const SeatNavigateWidget: React.FC = () => {
     }, [cuSeatPanelVisible, forceExpandSignal]);
 
     useEffect(() => {
-        if (!isCu || !hideBottomSheetHandlebar) return;
+        if (!hideBottomSheetHandlebar) return;
         expandFromPeek();
-    }, [isCu, hideBottomSheetHandlebar, expandFromPeek]);
+    }, [hideBottomSheetHandlebar, expandFromPeek]);
 
     /**
      * Cascading option lists for the dropdowns. The Section list itself comes
@@ -308,12 +288,12 @@ const SeatNavigateWidget: React.FC = () => {
         section: section.trim().toUpperCase(),
         row: row.trim().toUpperCase(),
         seat: seat.trim(),
-        useWaypoints,
+        useWaypoints: true,
     });
 
     const handleGo = () => {
         if (!isComplete) return;
-        if (isCu) cuMode.armCooldown();
+        cuMode.armCooldown();
         const query = buildQuery();
         // Bird-eye seat navigation reuses the same `MapMarkerDirectionsPanel`
         // UX as map-marker POIs (Foyer/Entrance/Arena): draw the dashed SVG
@@ -349,7 +329,7 @@ const SeatNavigateWidget: React.FC = () => {
 
     const handleGetDirectionsOrStop = () => {
         if (hasValidRoute) {
-            if (isCu) cuMode.armCooldown();
+            cuMode.armCooldown();
             onSeatNavigate(buildQuery());
         } else {
             handleGo();
@@ -359,7 +339,7 @@ const SeatNavigateWidget: React.FC = () => {
     const handleTeleport = onSeatTeleport
         ? () => {
               if (!isComplete) return;
-              if (isCu) cuMode.armCooldown();
+              cuMode.armCooldown();
               const query = buildQuery();
               // From bird-eye we need the view + LOD switch before the
               // teleport, otherwise the player ends up at the seat with the
@@ -446,7 +426,6 @@ const SeatNavigateWidget: React.FC = () => {
     // Shared form body
     const formBody = (
         <SeatFormBody
-            isCu={isCu}
             isWheelchair={isWheelchair}
             section={section}
             row={row}
@@ -481,66 +460,32 @@ const SeatNavigateWidget: React.FC = () => {
     if (appUI.seatStreamOverlayActive) return null;
     if (!nav.seatWidgetOpen && !appUI.seatPanelStickyOpen) return null;
 
-    if (isCu) {
-        return (
-            <>
-                <CuBottomSheet
-                    rootRef={seatDockRef}
-                    sheetShellRef={sheetShellRef}
-                    handlebarHitRef={handlebarHitRef}
-                    sheetExiting={sheetExiting}
-                    sheetEnterDone={sheetEnterDone}
-                    sheetCollapsed={sheetCollapsed}
-                    cuSheetShellStyle={cuSheetShellStyle}
-                    requestClose={requestClose}
-                    onSheetShellAnimationEnd={onSheetShellAnimationEnd}
-                    onHandlePointerDown={onHandlePointerDown}
-                    onHandlePointerMove={onHandlePointerMove}
-                    finishHandlePull={finishHandlePull}
-                    onHandlePointerCancel={onHandlePointerCancel}
-                    onHandleKeyDown={onHandleKeyDown}
-                    onNavmeshModeChange={onNavmeshModeChange}
-                    cuTabMode={cuMode.cuTabMode}
-                    navmeshBaking={navmeshBaking}
-                    cuModeSwitchBusy={cuMode.cuModeSwitchBusy}
-                    selectNavmeshTab={cuMode.selectNavmeshTab}
-                    cuInteractLocked={cuMode.cuInteractLocked}
-                    hideHandlebar={hideBottomSheetHandlebar}
-                >
-                    {formBody}
-                </CuBottomSheet>
-            </>
-        );
-    }
-
     return (
-        <>
-            <DefaultSeatPanel onClose={onClose}>
+        <CuBottomSheet
+            rootRef={seatDockRef}
+            sheetShellRef={sheetShellRef}
+            handlebarHitRef={handlebarHitRef}
+            sheetExiting={sheetExiting}
+            sheetEnterDone={sheetEnterDone}
+            sheetCollapsed={sheetCollapsed}
+            cuSheetShellStyle={cuSheetShellStyle}
+            requestClose={requestClose}
+            onSheetShellAnimationEnd={onSheetShellAnimationEnd}
+            onHandlePointerDown={onHandlePointerDown}
+            onHandlePointerMove={onHandlePointerMove}
+            finishHandlePull={finishHandlePull}
+            onHandlePointerCancel={onHandlePointerCancel}
+            onHandleKeyDown={onHandleKeyDown}
+            onNavmeshModeChange={onNavmeshModeChange}
+            cuTabMode={cuMode.cuTabMode}
+            navmeshBaking={navmeshBaking}
+            cuModeSwitchBusy={cuMode.cuModeSwitchBusy}
+            selectNavmeshTab={cuMode.selectNavmeshTab}
+            cuInteractLocked={cuMode.cuInteractLocked}
+            hideHandlebar={hideBottomSheetHandlebar}
+        >
             {formBody}
-            <div style={{ padding: '0 12px 12px' }}>
-                <AvoidanceToggles
-                    avoidCrowds={avoidCrowds}
-                    avoidNoise={avoidNoise}
-                    onAvoidCrowdsToggle={onAvoidCrowdsToggle}
-                    onAvoidNoiseToggle={onAvoidNoiseToggle}
-                    useWaypoints={useWaypoints}
-                    onUseWaypointsToggle={() => setUseWaypoints(!useWaypoints)}
-                    hasValidRoute={hasValidRoute}
-                    isMoving={isMoving}
-                    activeSeatRouteId={activeSeatRouteId}
-                    onMoveStart={() => {
-                        if (isCu) cuMode.armCooldown();
-                        onSeatMoveStart();
-                    }}
-                    onMoveStop={() => {
-                        if (isCu) cuMode.armCooldown();
-                        onSeatMoveStop();
-                    }}
-                    moveDisabled={actionsBusy}
-                />
-            </div>
-            </DefaultSeatPanel>
-        </>
+        </CuBottomSheet>
     );
 };
 

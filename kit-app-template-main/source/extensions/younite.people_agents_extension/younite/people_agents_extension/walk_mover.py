@@ -18,6 +18,7 @@ class WalkMover:
         self._wp_idx = 0
         self._active = False
         self._initialized = False
+        self._lock_ground = False
         self._pos_x = 0.0
         self._pos_z = 0.0
         self._height_offset = 0.0
@@ -31,13 +32,14 @@ class WalkMover:
     def yaw(self) -> float:
         return self._yaw
 
-    def set_waypoints(self, waypoints: List[Vec3], yaw: float) -> None:
+    def set_waypoints(self, waypoints: List[Vec3], yaw: float, *, lock_ground: bool = False) -> None:
         if len(waypoints) < 2:
             self._active = False
             return
         self._waypoints = list(waypoints)
         self._wp_idx = 0
         self._initialized = False
+        self._lock_ground = bool(lock_ground)
         self._active = True
         self._yaw = yaw
 
@@ -45,6 +47,7 @@ class WalkMover:
         self._active = False
         self._waypoints = []
         self._initialized = False
+        self._lock_ground = False
 
     @staticmethod
     def _dist_xz(a: Vec3, b: Vec3) -> float:
@@ -59,7 +62,12 @@ class WalkMover:
         if not self._initialized:
             self._pos_x = current[0]
             self._pos_z = current[2]
-            self._height_offset = current[1] - self._waypoints[0][1]
+            if self._lock_ground:
+                self._height_offset = 0.0
+                self._pos_x = self._waypoints[0][0]
+                self._pos_z = self._waypoints[0][2]
+            else:
+                self._height_offset = current[1] - self._waypoints[0][1]
             self._initialized = True
 
         idx = self._wp_idx

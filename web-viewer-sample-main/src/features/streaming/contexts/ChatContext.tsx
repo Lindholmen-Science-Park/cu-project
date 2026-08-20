@@ -242,12 +242,6 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         return () => { interactionActions.unregister('video360.open'); };
     }, [interactionActions, video360.open, i18n.language, t]);
 
-    // Request video catalog from Kit on scene ready
-    useEffect(() => {
-        if (!stream.streamReady || stream.sceneLoading) return;
-        sendMessage('videoListRequest', {});
-    }, [stream.streamReady, stream.sceneLoading]);
-
     useEffect(() => {
         interactionActions.register('video.open', (_interactableId: string, payload: any) => {
             ctrl.handlePlayVideo({

@@ -35,7 +35,7 @@ def _command_from_payload(payload: dict) -> tuple[str, Optional[List[str]]]:
     return text, names
 
 
-class MidbrainPeopleExtension(omni.ext.IExt):
+class PeopleAgentsExtension(omni.ext.IExt):
 
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
@@ -63,7 +63,7 @@ class MidbrainPeopleExtension(omni.ext.IExt):
                     pass
                 self._subs.append(
                     ed.observe_event(
-                        observer_name=f"younite.midbrain_people_extension/{event_name}",
+                        observer_name=f"younite.people_agents_extension/{event_name}",
                         event_name=event_name,
                         on_event=handler,
                         order=0,
@@ -71,25 +71,30 @@ class MidbrainPeopleExtension(omni.ext.IExt):
                 )
 
             def _on_agent_chat(speaker: str, text: str) -> None:
-                dispatch_to_events2("midbrainPeopleChat", {
+                dispatch_to_events2("peopleAgentsChat", {
                     "speaker": speaker or "Agent",
                     "text": text or "",
                 })
 
             self._actions.set_chat_handler(_on_agent_chat)
             self._actions.set_player_locator(self._get_player_position)
+            self._actions.set_player_forward(self._get_player_forward_xz)
 
             def _on_spawn(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 count = _spawn_count(payload)
                 origin = self._get_player_position()
                 try:
+                    if self._actions.is_simulating:
+                        self._actions.stop_all()
+                        despawn_all()
+                        self._spawned = 0
                     added = spawn_visual_agents(count, origin)
                     self._spawned += added
                     self._actions.prepare_agents()
                     print(f"{LOG_TAG} spawned {added} (total {self._spawned})")
                     dispatch_to_events2(
-                        "midbrainPeopleStatus",
+                        "peopleAgentsStatus",
                         self._actions.status_payload(self._spawned),
                     )
                 except Exception as exc:
@@ -97,7 +102,7 @@ class MidbrainPeopleExtension(omni.ext.IExt):
                     import traceback
                     traceback.print_exc()
                     dispatch_to_events2(
-                        "midbrainPeopleStatus",
+                        "peopleAgentsStatus",
                         self._actions.status_payload(self._spawned, error=str(exc)),
                     )
 
@@ -107,12 +112,61 @@ class MidbrainPeopleExtension(omni.ext.IExt):
                     despawn_all()
                     self._spawned = 0
                     dispatch_to_events2(
-                        "midbrainPeopleStatus",
+                        "peopleAgentsStatus",
                         self._actions.status_payload(0),
                     )
                     print(f"{LOG_TAG} despawned agents")
                 except Exception as ext_exc:
                     print(f"{LOG_TAG} despawn failed: {ext_exc}")
+
+            def _on_simulate(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                enabled = payload.get("enabled")
+                if enabled is None:
+                    enabled = payload.get("active", True)
+                if not bool(enabled):
+                    try:
+                        self._actions.stop_all()
+                        despawn_all()
+                        self._spawned = 0
+                        dispatch_to_events2(
+                            "peopleAgentsStatus",
+                            self._actions.status_payload(0),
+                        )
+                        print(f"{LOG_TAG} simulate crowd off")
+                    except Exception as exc:
+                        print(f"{LOG_TAG} simulate off failed: {exc}")
+                    return
+                count = _spawn_count(payload)
+                origin = self._get_player_position()
+                try:
+                    if self._actions.is_simulating:
+                        self._spawned = self._actions.resize_passersby(count, origin)
+                        print(f"{LOG_TAG} simulate crowd resize ({self._spawned})")
+                        dispatch_to_events2(
+                            "peopleAgentsStatus",
+                            self._actions.status_payload(self._spawned, last_reply="simulate crowd"),
+                        )
+                        return
+                    self._actions.stop_all()
+                    despawn_all()
+                    added = spawn_visual_agents(count, origin, clustered=True)
+                    self._spawned = added
+                    self._actions.prepare_agents()
+                    self._actions.start_passersby()
+                    print(f"{LOG_TAG} simulate crowd on ({added})")
+                    dispatch_to_events2(
+                        "peopleAgentsStatus",
+                        self._actions.status_payload(self._spawned, last_reply="simulate crowd"),
+                    )
+                except Exception as exc:
+                    print(f"{LOG_TAG} simulate crowd failed: {exc}")
+                    import traceback
+                    traceback.print_exc()
+                    dispatch_to_events2(
+                        "peopleAgentsStatus",
+                        self._actions.status_payload(self._spawned, error=str(exc)),
+                    )
 
             def _on_command(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
@@ -123,7 +177,7 @@ class MidbrainPeopleExtension(omni.ext.IExt):
                     self._actions.dispatch_user_chat("Stream", text, names)
                     print(f"{LOG_TAG} command: {text}")
                     dispatch_to_events2(
-                        "midbrainPeopleStatus",
+                        "peopleAgentsStatus",
                         self._actions.status_payload(self._spawned, last_reply=text),
                     )
                 except Exception as exc:
@@ -131,13 +185,14 @@ class MidbrainPeopleExtension(omni.ext.IExt):
                     import traceback
                     traceback.print_exc()
                     dispatch_to_events2(
-                        "midbrainPeopleStatus",
+                        "peopleAgentsStatus",
                         self._actions.status_payload(self._spawned, error=str(exc)),
                     )
 
-            _observe("midbrainPeopleSpawn", _on_spawn)
-            _observe("midbrainPeopleDespawn", _on_despawn)
-            _observe("midbrainPeopleCommand", _on_command)
+            _observe("peopleAgentsSpawn", _on_spawn)
+            _observe("peopleAgentsDespawn", _on_despawn)
+            _observe("peopleAgentsSimulate", _on_simulate)
+            _observe("peopleAgentsCommand", _on_command)
             print(f"{LOG_TAG} extension started ({ext_id})")
         except Exception as exc:
             print(f"{LOG_TAG} subscribe failed: {exc}")
@@ -152,6 +207,26 @@ class MidbrainPeopleExtension(omni.ext.IExt):
         except Exception:
             pass
         self._subs.clear()
+
+    @staticmethod
+    def _get_player_forward_xz() -> Optional[Tuple[float, float]]:
+        try:
+            from younite.usd_viewer_player_core_extension import extension as _pc
+
+            inst = getattr(_pc, "_instance", None)
+            if not inst:
+                return None
+            pls = inst.get_player_location_service()
+            if pls:
+                fwd = pls.get_player_forward()
+                if fwd and len(fwd) >= 3:
+                    fx, fz = float(fwd[0]), float(fwd[2])
+                    length = (fx * fx + fz * fz) ** 0.5
+                    if length > 1e-4:
+                        return (fx / length, fz / length)
+        except Exception:
+            pass
+        return None
 
     @staticmethod
     def _get_player_position() -> Optional[Tuple[float, float, float]]:

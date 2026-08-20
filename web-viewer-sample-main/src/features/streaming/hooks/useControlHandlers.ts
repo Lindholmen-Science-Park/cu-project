@@ -103,24 +103,25 @@ export function useControlHandlers() {
     const [iotTransitLivePanelOpen, setIotTransitLivePanelOpen] = useState(false);
     const [iotTransitLiveSelectedVehicleToken, setIotTransitLiveSelectedVehicleToken] = useState<string | null>(null);
     const [peopleVisible, setPeopleVisible] = useState(false);
-    const [npcTestActive, setNpcTestActive] = useState(false);
-    const [midbrainPeopleCount, setMidbrainPeopleCount] = useState(3);
-    const [midbrainPeopleActive, setMidbrainPeopleActive] = useState(false);
-    const [midbrainPeopleLastReply, setMidbrainPeopleLastReply] = useState('');
-    const [midbrainPeopleAgents, setMidbrainPeopleAgents] = useState<string[]>([]);
-    const [midbrainPeopleTargets, setMidbrainPeopleTargets] = useState<string[]>([]);
-    const [midbrainPeopleBubbles, setMidbrainPeopleBubbles] = useState<PeopleAgentBubblesUpdate | null>(null);
+    const [peopleAgentsCount, setPeopleAgentsCount] = useState(3);
+    const [peopleAgentsSimulateCount, setPeopleAgentsSimulateCount] = useState(12);
+    const [peopleAgentsActive, setPeopleAgentsActive] = useState(false);
+    const [peopleAgentsLastReply, setPeopleAgentsLastReply] = useState('');
+    const [peopleAgentsAgents, setPeopleAgentsAgents] = useState<string[]>([]);
+    const [peopleAgentsTargets, setPeopleAgentsTargets] = useState<string[]>([]);
+    const [peopleAgentsBubbles, setPeopleAgentsBubbles] = useState<PeopleAgentBubblesUpdate | null>(null);
+    const [peopleAgentsSimulate, setPeopleAgentsSimulate] = useState(false);
     const [maintenanceBotsActive, setMaintenanceBotsActive] = useState(false);
     const [lightCullingEnabled, setLightCullingEnabled] = useState(false);
     const [stadiumLodLight, setStadiumLodLight] = useState(false);
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     const [triggerZoneNotification, setTriggerZoneNotification] = useState<{ message: string; zoneType: string } | null>(null);
     const triggerZoneTimerRef = useRef<number | null>(null);
+    const peopleAgentsSimulateCountTimerRef = useRef<number | null>(null);
     const [avatarChatOpen, setAvatarChatOpen] = useState(false);
     const [avatarChatConfig, setAvatarChatConfig] = useState<AvatarChatConfig | null>(null);
     const [videoPlayerOpen, setVideoPlayerOpen] = useState(false);
     const [videoPlayerConfig, setVideoPlayerConfig] = useState<VideoConfig | null>(null);
-    const [videoList, setVideoList] = useState<VideoConfig[]>([]);
     const [cameraPlacementEnabled, setCameraPlacementEnabled] = useState(false);
     const [nextClickPlacesCamera, setNextClickPlacesCamera] = useState(false);
     const [nearestNpc, setNearestNpc] = useState<NearestNpcInfo | null>(null);
@@ -322,36 +323,78 @@ export function useControlHandlers() {
         } catch {}
     }, [peopleVisible]);
 
-    const handleNpcTestToggle = useCallback(() => {
-        if (npcTestActive) {
-            setNpcTestActive(false);
-            sendMessage('npcStopAll', {});
-        } else {
-            setNpcTestActive(true);
-            sendMessage('npcStartAll', {});
+    const handlePeopleAgentsSpawn = useCallback(() => {
+        const count = Math.max(1, Math.min(100, Math.round(Number(peopleAgentsCount)) || 3));
+        setPeopleAgentsCount(count);
+        setPeopleAgentsActive(true);
+        setPeopleAgentsSimulate(false);
+        setPeopleAgentsLastReply('');
+        setPeopleAgentsAgents([]);
+        setPeopleAgentsBubbles(null);
+        sendMessage('peopleAgentsSpawn', { count });
+    }, [peopleAgentsCount]);
+
+    const handlePeopleAgentsDespawn = useCallback(() => {
+        if (peopleAgentsSimulateCountTimerRef.current != null) {
+            window.clearTimeout(peopleAgentsSimulateCountTimerRef.current);
+            peopleAgentsSimulateCountTimerRef.current = null;
         }
-    }, [npcTestActive]);
-
-    const handleMidbrainPeopleSpawn = useCallback(() => {
-        const count = Math.max(1, Math.min(100, Math.round(Number(midbrainPeopleCount)) || 3));
-        setMidbrainPeopleCount(count);
-        setMidbrainPeopleActive(true);
-        setMidbrainPeopleLastReply('');
-        setMidbrainPeopleAgents([]);
-        setMidbrainPeopleBubbles(null);
-        sendMessage('midbrainPeopleSpawn', { count });
-    }, [midbrainPeopleCount]);
-
-    const handleMidbrainPeopleDespawn = useCallback(() => {
-        setMidbrainPeopleActive(false);
-        setMidbrainPeopleLastReply('');
-        setMidbrainPeopleAgents([]);
-        setMidbrainPeopleBubbles(null);
-        sendMessage('midbrainPeopleDespawn', {});
+        setPeopleAgentsActive(false);
+        setPeopleAgentsSimulate(false);
+        setPeopleAgentsLastReply('');
+        setPeopleAgentsAgents([]);
+        setPeopleAgentsBubbles(null);
+        sendMessage('peopleAgentsDespawn', {});
     }, []);
 
-    const handleMidbrainPeopleCommand = useCallback((text: string, agents?: string[]) => {
-        sendMessage('midbrainPeopleCommand', {
+    const handlePeopleAgentsSimulateToggle = useCallback(() => {
+        const count = Math.max(1, Math.min(100, Math.round(Number(peopleAgentsSimulateCount)) || 12));
+        setPeopleAgentsSimulateCount(count);
+        if (peopleAgentsSimulateCountTimerRef.current != null) {
+            window.clearTimeout(peopleAgentsSimulateCountTimerRef.current);
+            peopleAgentsSimulateCountTimerRef.current = null;
+        }
+        if (peopleAgentsSimulate) {
+            return;
+        }
+        setPeopleAgentsSimulate(true);
+        setPeopleAgentsActive(true);
+        setPeopleAgentsLastReply('');
+        setPeopleAgentsAgents([]);
+        setPeopleAgentsBubbles(null);
+        sendMessage('peopleAgentsSimulate', { enabled: true, count });
+    }, [peopleAgentsSimulateCount, peopleAgentsSimulate]);
+
+    const handlePeopleAgentsSimulateClose = useCallback(() => {
+        if (peopleAgentsSimulateCountTimerRef.current != null) {
+            window.clearTimeout(peopleAgentsSimulateCountTimerRef.current);
+            peopleAgentsSimulateCountTimerRef.current = null;
+        }
+        setPeopleAgentsSimulate(false);
+        setPeopleAgentsActive(false);
+        setPeopleAgentsLastReply('');
+        setPeopleAgentsAgents([]);
+        setPeopleAgentsBubbles(null);
+        sendMessage('peopleAgentsSimulate', { enabled: false });
+    }, []);
+
+    const handlePeopleAgentsSimulateCountChange = useCallback((raw: number) => {
+        const count = Math.max(1, Math.min(100, Math.round(Number(raw)) || 12));
+        setPeopleAgentsSimulateCount(count);
+        if (!peopleAgentsSimulate) {
+            return;
+        }
+        if (peopleAgentsSimulateCountTimerRef.current != null) {
+            window.clearTimeout(peopleAgentsSimulateCountTimerRef.current);
+        }
+        peopleAgentsSimulateCountTimerRef.current = window.setTimeout(() => {
+            sendMessage('peopleAgentsSimulate', { enabled: true, count });
+            peopleAgentsSimulateCountTimerRef.current = null;
+        }, 280);
+    }, [peopleAgentsSimulate]);
+
+    const handlePeopleAgentsCommand = useCallback((text: string, agents?: string[]) => {
+        sendMessage('peopleAgentsCommand', {
             text,
             agents: Array.isArray(agents) ? agents : [],
         });
@@ -601,18 +644,14 @@ export function useControlHandlers() {
         clearMeasureState();
     }, [clearMeasureState]);
 
-    const handlePlayVideo = useCallback((video?: VideoConfig) => {
-        const target = video || videoList[0];
-        if (!target) {
-            sendMessage('videoListRequest', {});
-            return;
-        }
+    const handlePlayVideo = useCallback((video: VideoConfig) => {
+        if (!video?.source) return;
         setVideoPlayerConfig({
-            ...target,
-            source: resolveCmsMediaUrl(target.source),
+            ...video,
+            source: resolveCmsMediaUrl(video.source),
         });
         setVideoPlayerOpen(true);
-    }, [videoList]);
+    }, []);
 
     const handleVideoClose = useCallback(() => {
         setVideoPlayerOpen(false);
@@ -628,6 +667,10 @@ export function useControlHandlers() {
         if (triggerZoneTimerRef.current) {
             window.clearTimeout(triggerZoneTimerRef.current);
             triggerZoneTimerRef.current = null;
+        }
+        if (peopleAgentsSimulateCountTimerRef.current != null) {
+            window.clearTimeout(peopleAgentsSimulateCountTimerRef.current);
+            peopleAgentsSimulateCountTimerRef.current = null;
         }
     }, []);
 
@@ -664,13 +707,14 @@ export function useControlHandlers() {
         iotTransitLivePanelOpen, setIotTransitLivePanelOpen,
         iotTransitLiveSelectedVehicleToken, setIotTransitLiveSelectedVehicleToken,
         dismissIotTransitLivePanel,
-        npcTestActive, setNpcTestActive,
-        midbrainPeopleCount, setMidbrainPeopleCount,
-        midbrainPeopleActive, setMidbrainPeopleActive,
-        midbrainPeopleLastReply, setMidbrainPeopleLastReply,
-        midbrainPeopleAgents, setMidbrainPeopleAgents,
-        midbrainPeopleTargets, setMidbrainPeopleTargets,
-        midbrainPeopleBubbles, setMidbrainPeopleBubbles,
+        peopleAgentsCount, setPeopleAgentsCount,
+        peopleAgentsSimulateCount, setPeopleAgentsSimulateCount,
+        peopleAgentsActive, setPeopleAgentsActive,
+        peopleAgentsLastReply, setPeopleAgentsLastReply,
+        peopleAgentsAgents, setPeopleAgentsAgents,
+        peopleAgentsTargets, setPeopleAgentsTargets,
+        peopleAgentsBubbles, setPeopleAgentsBubbles,
+        peopleAgentsSimulate, setPeopleAgentsSimulate,
         lightCullingEnabled, setLightCullingEnabled,
         stadiumLodLight, setStadiumLodLight,
         maintenanceBotsActive, setMaintenanceBotsActive,
@@ -681,7 +725,6 @@ export function useControlHandlers() {
         avatarChatConfig, setAvatarChatConfig,
         videoPlayerOpen, setVideoPlayerOpen,
         videoPlayerConfig, setVideoPlayerConfig,
-        videoList, setVideoList,
         cameraPlacementEnabled, nextClickPlacesCamera,
         nearestNpc, setNearestNpc,
         nearestIcon, setNearestIcon,
@@ -729,7 +772,7 @@ export function useControlHandlers() {
         handlePeopleToggle,
         handleLightCullingToggle,
         handleStadiumLodToggle,
-        handleNpcTestToggle, handleMidbrainPeopleSpawn, handleMidbrainPeopleDespawn, handleMidbrainPeopleCommand, handleMaintenanceBotsToggle,
+        handlePeopleAgentsSpawn, handlePeopleAgentsDespawn, handlePeopleAgentsSimulateToggle, handlePeopleAgentsSimulateClose, handlePeopleAgentsSimulateCountChange, handlePeopleAgentsCommand, handleMaintenanceBotsToggle,
         handlePlayVideo, handleVideoClose, handleVideoComplete,
         handleUsdEditToggle, handleUsdEditSubModeChange,
         handleSelectVertexClick, handleVertexSelectConsumed, handleMeasureDistanceClick,

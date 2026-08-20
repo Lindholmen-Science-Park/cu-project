@@ -1,55 +1,40 @@
 """
-Video playback extension — manages a catalog of pre-rendered videos
-and serves metadata to the web frontend via messaging.
+Video playback extension — Kit-side lifecycle for the CU video overlay.
 
-The extension holds the video registry (hardcoded for now, JSON-driven later)
-and responds to frontend requests with video metadata including source URLs.
-Videos are played client-side; the stream continues running underneath.
-
-Videobook data is managed via interactions/engine.json (iconConfig) and flows
-through the interactions extension — no separate catalog needed here.
+Videos play client-side (`VideoPlayerOverlay`); the stream stays running.
+Videobook / 360° / spatial media go through interactions iconConfig + CMS, not this catalog.
 """
 
 import omni.ext
 
 
-# Kit-side catalog for menu / videoListSync (videoTrigger, future CMS).
-# Videobook, 360°, and icon media resolve sources via interactions iconConfig.
-_DEFAULT_VIDEOS: list[dict] = []
-
-
 class VideoExtension(omni.ext.IExt):
     """
-    Manages pre-rendered video catalog and messaging contracts.
+    Observes playback lifecycle from the web overlay.
 
     Inbound events (web -> Kit):
-      - videoListRequest  — frontend asks for the available video list
       - videoPlaybackEvent — frontend notifies Kit about playback state
-                             (started, paused, ended) for analytics / future actions
+                             (opened, ended, closed) for analytics / future actions
 
     Outbound events (Kit -> web):
-      - videoListSync  — sends the full video catalog to the frontend
-      - videoOpen      — tells the frontend to open a specific video
-                         (used by trigger boxes / interactions in the future)
+      - videoOpen — tells the frontend to open a specific video
+                    (trigger boxes / interactions)
     """
 
     OUTBOUND_EVENTS = [
-        "videoListSync",
         "videoOpen",
     ]
 
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
         self._subs = []
-        self._videos = list(_DEFAULT_VIDEOS)
 
         try:
+            import carb
             import carb.eventdispatcher
             import omni.kit.app as kit_app
-            import carb
             from younite.messaging_core_extension.message_utils import (
                 normalize_event_payload,
-                dispatch_to_events2,
                 register_outbound_events,
             )
 
@@ -57,16 +42,12 @@ class VideoExtension(omni.ext.IExt):
 
             ed = carb.eventdispatcher.get_eventdispatcher()
 
-            for evt_name in ("videoListRequest", "videoPlaybackEvent"):
-                try:
-                    kit_app.register_event_alias(
-                        carb.events.type_from_string(evt_name), evt_name,
-                    )
-                except Exception:
-                    pass
-
-            def _on_list_request(evt):
-                dispatch_to_events2("videoListSync", {"videos": self._videos})
+            try:
+                kit_app.register_event_alias(
+                    carb.events.type_from_string("videoPlaybackEvent"), "videoPlaybackEvent",
+                )
+            except Exception:
+                pass
 
             def _on_playback_event(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
@@ -76,14 +57,6 @@ class VideoExtension(omni.ext.IExt):
 
             self._subs.append(
                 ed.observe_event(
-                    observer_name="younite.video_extension/videoListRequest",
-                    event_name="videoListRequest",
-                    on_event=_on_list_request,
-                    order=0,
-                )
-            )
-            self._subs.append(
-                ed.observe_event(
                     observer_name="younite.video_extension/videoPlaybackEvent",
                     event_name="videoPlaybackEvent",
                     on_event=_on_playback_event,
@@ -91,7 +64,7 @@ class VideoExtension(omni.ext.IExt):
                 )
             )
 
-            print(f"[video] extension started — {len(self._videos)} video(s) in catalog")
+            print("[video] extension started")
         except Exception as e:
             print(f"[video] startup failed: {e}")
 
