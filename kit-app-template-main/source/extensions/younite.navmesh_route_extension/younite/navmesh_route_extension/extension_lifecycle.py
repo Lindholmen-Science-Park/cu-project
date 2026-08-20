@@ -17,6 +17,8 @@ def startup_navmesh_route_services(ext) -> None:
     )
     from .services.kit_services.navmesh_mode_cache import NavMeshModeCache
     from .navmesh_route_bridge import (
+        set_cms_rich_media_placed_handler,
+        set_bake_orchestrator,
         set_navmesh_route_dev_hooks,
     )
     from .services.kit_services.bird_eye_route_projector import BirdEyeRouteProjector
@@ -134,6 +136,7 @@ def startup_navmesh_route_services(ext) -> None:
             print(f"[navmesh_route] schedule rebake if idle failed: {exc}")
 
     set_navmesh_route_dev_hooks(ext._mode_cache, _schedule_rebake_if_idle)
+    set_bake_orchestrator(ext._orchestrator)
 
     from .cms_rich_media_bake import (
         install_cms_rich_media_bake_gate,

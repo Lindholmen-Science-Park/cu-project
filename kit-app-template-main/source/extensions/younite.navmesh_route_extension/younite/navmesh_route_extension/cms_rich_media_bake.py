@@ -117,7 +117,7 @@ def _on_cms_rich_media_placed(ext, rebake: bool) -> None:
         gen = ext._cms_update_gen
         if not rebake and ext._mode_cache.is_ready():
             ext._cms_media_ready_event.set()
-            asyncio.ensure_future(_signal_view_transition(ext, gen, success=False))
+            asyncio.ensure_future(_signal_view_transition(ext, gen, success=True))
             return
         print(
             "[navmesh_route] CMS rich-media placements ready — "

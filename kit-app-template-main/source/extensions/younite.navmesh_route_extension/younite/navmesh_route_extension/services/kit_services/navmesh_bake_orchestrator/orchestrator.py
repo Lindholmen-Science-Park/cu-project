@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Awaitable, Callable, Dict, List, Optional
+from typing import Awaitable, Callable, Dict, Iterable, List, Optional
 
 from .agent_defaults import read_walking_agent_defaults_from_stage
 from .area_registration import sync_provider_areas_to_custom_layer
@@ -36,6 +36,9 @@ class NavMeshBakeOrchestrator:
         self._providers: Dict[str, NavMeshAreaProvider] = {}
         self._bake_lock = asyncio.Lock()
         self._scene_agent_defaults: Dict[str, float] = {}
+        # CMS rows with ``requestBake: true`` (missing/false = ignore). Heal rebake
+        # only when this set changes and at least one side is non-empty.
+        self._request_bake_row_ids: frozenset[str] = frozenset()
 
     # -- Provider registry --------------------------------------------------
 
@@ -50,6 +53,23 @@ class NavMeshBakeOrchestrator:
 
     def get_provider(self, name: str) -> Optional[NavMeshAreaProvider]:
         return self._providers.get(name)
+
+    # -- CMS requestBake pool (event-change heal rebake gate) ---------------
+
+    def sync_request_bake_pool(self, row_ids: Iterable[str]) -> bool:
+        """Update ``requestBake`` row ids; return True when a heal rebake is needed."""
+        new_set = frozenset(
+            str(row_id).strip()
+            for row_id in row_ids
+            if str(row_id or "").strip()
+        )
+        prev = self._request_bake_row_ids
+        if prev == new_set:
+            return False
+        self._request_bake_row_ids = new_set
+        if not prev and not new_set:
+            return False
+        return True
 
     # -- Agent defaults -----------------------------------------------------
 

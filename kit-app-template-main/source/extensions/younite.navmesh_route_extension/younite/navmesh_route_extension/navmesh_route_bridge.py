@@ -2,7 +2,7 @@
 
 Populated by ``NavMeshRouteExtension`` after the bake orchestrator exists; cleared on
 shutdown. Used by ``younite.navmesh_dev_overlays_extension`` (dev streaming only)
-and ``younite.interactions_extension`` (CMS rich-media NavMesh holes).
+and ``younite.interactions_extension`` (CMS NavMesh holes + ``requestBake`` gate).
 """
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from typing import Any, Callable, Optional
 
 _mode_cache: Optional[Any] = None
 _schedule_rebake_if_idle: Optional[Callable[[], None]] = None
+_bake_orchestrator: Optional[Any] = None
 _cms_placed_handler: Optional[Callable[[bool], None]] = None
 _cms_placed_pending: Optional[bool] = None
 
@@ -20,10 +21,20 @@ def set_navmesh_route_dev_hooks(mode_cache: Any, schedule_rebake_if_idle: Callab
     _schedule_rebake_if_idle = schedule_rebake_if_idle
 
 
+def set_bake_orchestrator(orchestrator: Any) -> None:
+    global _bake_orchestrator
+    _bake_orchestrator = orchestrator
+
+
+def get_bake_orchestrator() -> Optional[Any]:
+    return _bake_orchestrator
+
+
 def clear_navmesh_route_dev_hooks() -> None:
-    global _mode_cache, _schedule_rebake_if_idle
+    global _mode_cache, _schedule_rebake_if_idle, _bake_orchestrator
     _mode_cache = None
     _schedule_rebake_if_idle = None
+    _bake_orchestrator = None
 
 
 def get_navmesh_mode_cache_for_dev() -> Optional[Any]:
@@ -56,8 +67,9 @@ def set_cms_rich_media_placed_handler(handler: Optional[Callable[[bool], None]])
 def notify_cms_rich_media_placed(*, rebake: bool = True) -> None:
     """CMS rich-media prims (or an empty selection) are on stage.
 
-    ``rebake=False`` still unblocks the initial bake / overlay, but skips an
-    extra dual-mode bake when the mesh is already current (failed fetch).
+    ``rebake=False`` unblocks the initial bake / view-transition overlay without a
+    heal dual-mode bake when the mesh is already current (ignore-only event swap,
+    or orchestrator not ready yet on first apply).
     """
     global _cms_placed_pending
     handler = _cms_placed_handler
