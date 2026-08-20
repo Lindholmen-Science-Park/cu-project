@@ -46,37 +46,13 @@ Kit evaluates skel animation at the **stage time**. If the scene root has **`end
 
 ## NavMesh exclusion (walk-through prevention)
 
-Players must not path onto the avatar mesh (especially on mobile, where the camera can end up inside the collider with no ground to tap). Two mechanisms work together:
+Players must not path onto the avatar mesh (especially on mobile, where the camera can end up inside the collider with no ground to tap). **No runtime floor carve-out** under engine NPC avatars — legacy `/World/AvatarNavExclusions/*` volumes are purged on config apply (`purge_avatar_nav_exclusions` in `navmesh_exclude_volume.py`). CMS rich-media widgets still use `NavMeshVolume` excludes — `cms-content-pipeline.mdc`.
 
-### 1. Rectangular cutout — `NavMeshVolume` Exclude (POI / 360° pattern)
+### Mesh exclude from bake
 
-**Module**: `younite.interactions_extension` → `services/kit_services/avatar_nav_exclusion.py` (USD write helpers in `navmesh_exclude_volume.py`, shared with CMS widget holes — `cms-content-pipeline.mdc`).
+`session_npc_authoring._apply_navmesh_exclude_on_asset_root` (NavMesh helpers in `session_navmesh_exclude.py`) prepends `NavMeshExcludeAPI` on `{primPath}/World` so SkelRoot geometry does not add stray walkable islands during bake.
 
-Kit only carves **axis-aligned boxes** from the baked navmesh via `NavMeshVolume` + `nav:volume:type = "Exclude"` — the same authored pattern as `NavMeshVolume_01`–`_07` in `navigation_layer.usda` (360° video / spatial-sound POI holes). A **single** scaled box produces a **solid rectangular** grey void in Show NavMesh; do **not** use multiple overlapping boxes (ring layouts leave a jagged star-shaped hole) or a very thin Y scale (e.g. `0.12` — only slices a few triangles and looks tattered in the overlay).
-
-**Runtime prims** (on `navigation_layer.usda`, not session layer — baker ignores session-only prims):
-
-| Path | Role |
-|------|------|
-| `/World/AvatarNavExclusions/<AvatarName>` | Xform at snapped world position |
-| `…/ExcludeVolume` | One `NavMeshVolume` Exclude box |
-
-**Lifecycle**
-
-1. `session_npc_authoring.attach_npc_payload` (facade: `session_authoring`) → `register_avatar_nav_exclusion(primPath)` + `ensure_avatar_nav_exclusion(primPath)` when `npcConfig.avatarAsset` is set.
-2. `ensure` **purges and recreates** the avatar subtree on the nav layer (drops stale `ExcludeRing_*` / `ExcludeFill_*` / disc experiments from earlier sessions).
-3. Scale: XZ = `diameter / 100` from `DEFAULT_RADIUS_CM` (default **75 cm** → ~**1.5 m** square footprint, sized so default `npcSpawnMeters` **1.0 m** stays outside the hole); Y = `POI_VOLUME_Y_SCALE` (**2.0**, matching POI `(2, 2, 2)`).
-4. `payload_orchestrator` `show()` on the exclusion paths so the volume participates in the stage.
-5. **Rebake required** — the hole exists only in the **baked** mesh. On `navmeshDualBakeComplete`, Y is re-snapped with `query_closest_point`, the volume is replaced, and **one** corrective `navmeshRebakeRequest` runs (`_post_snap_rebake_done` guard).
-6. `interactions` extension subscribes to `navmeshDualBakeComplete` via `subscribe_avatar_nav_exclusion_events` (wired from `extension.py`).
-
-**Tuning constants** (`avatar_nav_exclusion.py`): `DEFAULT_RADIUS_CM`, `POI_VOLUME_Y_SCALE`, `GROUND_OFFSET_CM`, `VOLUME_HALF_EXTENT_CM` (±50 cm base extent, same as authored POI volumes).
-
-### 2. Mesh exclude from bake
-
-`session_npc_authoring._apply_navmesh_exclude_on_asset_root` (NavMesh helpers in `session_navmesh_exclude.py`) prepends `NavMeshExcludeAPI` on `{primPath}/World` so SkelRoot geometry does not add stray walkable islands during bake. Complements the floor cutout; does not replace it.
-
-The approach ring (`approach.distanceMeters` = 3 m in `avatar_saga`) and default `PlayerSpawnPoint_*` offset (`npcSpawnMeters` = 1 m) stay outside the exclusion footprint.
+The approach ring (`approach.distanceMeters` = 3 m in `avatar_saga`) and default `PlayerSpawnPoint_*` offset (`npcSpawnMeters` = 1 m) keep spawn/approach outside the avatar footprint.
 
 ## Distinction from other avatar guides
 

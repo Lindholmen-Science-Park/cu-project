@@ -110,7 +110,7 @@ Pick colliders on CMS widgets intercept ground clicks, so players who walk into 
 4. `cms_rich_media_bake.py` → optional `orchestrator.request_rebake()`, then `viewTransitionReady`.
 5. Event change: web sends `cmsEventSelect` only after the view-transition fade-out; Kit supersedes in-flight fetches (`_select_gen`). Same event id is a no-op (no overlay).
 
-Parent prim: `/World/CmsMediaNavExclusions/<leaf>/ExcludeVolume`. Stale children are purged when the event changes. Shared USD helpers live in `navmesh_exclude_volume.py` (also used by `avatar_nav_exclusion.py`). When CMS later owns all 3D placements, reuse that helper behind a per-row opt-in — do not special-case avatars.
+Parent prim: `/World/CmsMediaNavExclusions/<leaf>/ExcludeVolume`. Stale children are purged when the event changes. Shared USD helpers live in `navmesh_exclude_volume.py`. When CMS later owns all 3D placements, reuse that helper behind a per-row opt-in.
 
 ## Remaining gaps (not rich-media placement)
 

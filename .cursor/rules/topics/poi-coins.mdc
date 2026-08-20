@@ -203,7 +203,7 @@ Coins are **decorative for pathfinding** — players must be able to walk **unde
 | Mechanism | Coins | Avatars | CMS rich media (360° / spatial / videobook) |
 |---|---|---|---|
 | `NavMeshExcludeAPI` on payload mesh | **Yes** — first valid among `{prim}/CoinModel`, `…/World`, `…/root` | Yes — avatar payload root | No — uses `NavMeshVolume` holes on `navigation_layer` |
-| `NavMeshVolume` `Exclude` floor carve-out | **No** | Yes — `/World/AvatarNavExclusions/<name>` | Yes — `/World/CmsMediaNavExclusions/…` |
+| `NavMeshVolume` `Exclude` floor carve-out | **No** | **No** | Yes — `/World/CmsMediaNavExclusions/…` |
 
 **Do not** add avatar/CMS-style `NavMeshVolume` excludes for coins — that would block navigation on the floor on purpose. **Do not** re-add `{anchor}/Collider` pick cubes.
 

@@ -182,7 +182,7 @@ Oliv stands behind a counter and **rotates toward the player** on click. A spawn
 
 Same as any NPC with `avatarAsset`:
 
-- Rectangular **`NavMeshVolume` Exclude** under `/World/AvatarNavExclusions/Oliv` (`avatar_nav_exclusion.py`).
+- **No** runtime `NavMeshVolume` floor carve-out (legacy `/World/AvatarNavExclusions/*` purged on config apply).
 - **`NavMeshExcludeAPI`** on payload root (`_apply_navmesh_exclude_on_asset_root` with `avatarPayloadMount`).
 
 Optional: tune `npcConfig.collider` if default humanoid box does not fit Oliv.

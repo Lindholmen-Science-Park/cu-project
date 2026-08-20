@@ -1,12 +1,13 @@
 """Shared NavMeshVolume Exclude authoring (navigation_layer, not session).
 
-Used by avatar holes and CMS rich-media widget holes. The baker ignores
-session-only prims — volumes must live on ``navigation_layer.usda``.
+Used by CMS rich-media widget holes. The baker ignores session-only prims —
+volumes must live on ``navigation_layer.usda``.
 """
 from __future__ import annotations
 
 from typing import Optional, Tuple
 
+AVATAR_EXCLUSIONS_PARENT_PATH = "/World/AvatarNavExclusions"
 NAV_LAYER_FILENAME = "navigation_layer.usda"
 VOLUME_HALF_EXTENT_CM = 50.0
 POI_VOLUME_Y_SCALE = 2.0
@@ -139,3 +140,39 @@ def show_exclusion_paths(
         show(volume_path, Priority.HIGH, source=source)
     except Exception as ex:
         print(f"[interactions] {source}: show() failed: {ex}")
+
+
+def purge_avatar_nav_exclusions(stage) -> int:
+    """Remove legacy runtime avatar exclude volumes from ``navigation_layer``."""
+    try:
+        from pxr import Usd
+
+        nav_layer = find_nav_layer(stage)
+        if nav_layer is None:
+            return 0
+
+        parent = stage.GetPrimAtPath(AVATAR_EXCLUSIONS_PARENT_PATH)
+        if not parent or not parent.IsValid():
+            return 0
+
+        stale = [str(child.GetPath()) for child in parent.GetChildren()]
+        if not stale:
+            return 0
+
+        removed = 0
+        with Usd.EditContext(stage, nav_layer):
+            for path in stale:
+                prim = stage.GetPrimAtPath(path)
+                if prim and prim.IsValid():
+                    stage.RemovePrim(path)
+                    removed += 1
+            parent = stage.GetPrimAtPath(AVATAR_EXCLUSIONS_PARENT_PATH)
+            if parent and parent.IsValid() and not list(parent.GetChildren()):
+                stage.RemovePrim(AVATAR_EXCLUSIONS_PARENT_PATH)
+
+        if removed:
+            print(f"[interactions] Avatar nav exclusions purged: {removed}")
+        return removed
+    except Exception as ex:
+        print(f"[interactions] purge_avatar_nav_exclusions failed: {ex}")
+        return 0

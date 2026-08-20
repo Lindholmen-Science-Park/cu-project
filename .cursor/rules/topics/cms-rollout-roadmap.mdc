@@ -94,7 +94,7 @@ See `spatial-audio.mdc`, `interactions-avatars.mdc`.
 2. **Coin CMS migration:** when/how POI coins move off `coin_*` USD scan?
 3. **API auth / cache / offline** for production streaming profile?
 4. **Coin CMS migration:** when/how POI coins move off `coin_*` USD scan (`coins_loader.build_coin_cms_entry` already supports anchor rows)?
-5. **Per-asset NavMesh cut:** when CMS owns 3D placements (widgets, avatars, later kinds), a per-row boolean chooses whether Kit authors an exclude volume. Field name TBD. **Today:** spatial / 360 / videobook always cut; toilets / quiet do not; avatars stay engine-owned with always-on holes (`avatar_nav_exclusion.py`). Reuse `navmesh_exclude_volume.py` — do not special-case avatars.
+5. **Per-asset NavMesh cut:** when CMS owns 3D placements (widgets, avatars, later kinds), a per-row boolean chooses whether Kit authors an exclude volume. Field name TBD. **Today:** spatial / 360 / videobook always cut; toilets / quiet do not; engine NPC avatars use mesh `NavMeshExcludeAPI` only (no floor carve-out).
 6. **Immersive overlay visibility consolidation:** after coin + avatar CMS migration, retire `NpcImmersiveVisibility` and coin scan paths — see § Immersive overlay visibility (post-migration cleanup) above.
 
 ---

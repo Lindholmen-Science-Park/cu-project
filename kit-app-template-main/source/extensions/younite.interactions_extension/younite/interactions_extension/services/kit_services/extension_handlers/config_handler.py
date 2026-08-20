@@ -97,6 +97,26 @@ class _ConfigHandler:
         except Exception as e:
             print(f"[interactions] avatar idle loop schedule failed: {e}")
 
+        try:
+            import omni.usd
+
+            from ..navmesh_exclude_volume import purge_avatar_nav_exclusions
+
+            stage = omni.usd.get_context().get_stage()
+            if stage:
+                removed = purge_avatar_nav_exclusions(stage)
+                if removed:
+                    try:
+                        from younite.navmesh_route_extension.navmesh_route_bridge import (
+                            schedule_navmesh_rebake_if_idle,
+                        )
+
+                        schedule_navmesh_rebake_if_idle()
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
         self._sync_to_web()
         try:
             self._sync_proximity_after_world_ready()
