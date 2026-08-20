@@ -43,19 +43,13 @@ def attach_coin_payload(
     ``register_coin_spinners``). Set false (or ``spinAxis: none`` in
     ``coins_registry.json`` via ``coins_loader``) for a static coin.
 
-    A standard invisible ``Cube "Collider"`` is added on the **parent**
-    coin xForm (not the wrapper) so the existing click-router parent-walk
-    keeps matching the registered click prim path. Collider size is
-    scaled by ``model_scale_xyz`` so picking stays consistent when the
-    anchor no longer carries a scale op.
-
-    ``NavMeshExcludeAPI`` is applied on the coin asset root and pick
-    collider so the baker ignores floating coin geometry (no floor
-    carve-out — unlike avatar ``NavMeshVolume`` excludes).
+    POI coins are **proximity-only** (bottom pill when in range) — no
+    invisible pick cube and no viewport click. ``NavMeshExcludeAPI`` is
+    applied on the coin asset root so the baker ignores floating geometry.
     """
     try:
         import omni.usd
-        from pxr import Sdf, Usd, UsdGeom, UsdPhysics, Gf
+        from pxr import Sdf, Usd, UsdGeom, Gf
 
         stage = omni.usd.get_context().get_stage()
         if stage is None or not data_root:
@@ -186,32 +180,6 @@ def attach_coin_payload(
                 if new_order:
                     order_attr.Set(new_order)
 
-        collider_path = Sdf.Path(prim_path).AppendChild("Collider")
-        collider_existing = stage.GetPrimAtPath(collider_path)
-        need_collider = not (
-            (collider_existing and collider_existing.IsValid())
-            or session_layer.GetPrimAtPath(collider_path) is not None
-        )
-        if need_collider:
-            Sdf.PrimSpec(parent_spec, "Collider", Sdf.SpecifierDef, "Cube")
-
-            with Usd.EditContext(stage, session_layer):
-                cube_prim = stage.GetPrimAtPath(collider_path)
-                if cube_prim and cube_prim.IsValid():
-                    cube = UsdGeom.Cube(cube_prim)
-                    cube.AddTranslateOp().Set(Gf.Vec3d(0.0, 30.0 * sy, 0.0))
-                    cube.AddScaleOp().Set(Gf.Vec3f(20.0 * sx, 30.0 * sy, 20.0 * sz))
-                    cube.CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
-                    try:
-                        UsdPhysics.CollisionAPI.Apply(cube_prim).CreateCollisionEnabledAttr().Set(True)
-                    except Exception:
-                        pass
-                    try:
-                        from pxr import PhysxSchema
-                        PhysxSchema.PhysxCollisionAPI.Apply(cube_prim)
-                    except Exception:
-                        pass
-
         _apply_navmesh_exclude_on_coin_payload(prim_path)
     except Exception as ex:
         print(f"[interactions] coin: attach_coin_payload failed for {prim_path}: {ex}")
@@ -223,7 +191,7 @@ def _coin_payload_candidate_paths(prim_path: str) -> list[str]:
 
 
 def _apply_navmesh_exclude_on_coin_payload(prim_path: str) -> None:
-    """Exclude coin mesh + pick collider from NavMesh baking (no floor carve-out)."""
+    """Exclude coin mesh from NavMesh baking (no pick collider)."""
     try:
         import omni.usd
 
@@ -237,9 +205,5 @@ def _apply_navmesh_exclude_on_coin_payload(prim_path: str) -> None:
         asset_root = first_valid_prim_path(stage, _coin_payload_candidate_paths(prim_path))
         if asset_root:
             prepend_navmesh_exclude_api(stage, session_layer, asset_root)
-
-        collider_path = f"{prim_path}/Collider"
-        if stage.GetPrimAtPath(collider_path).IsValid():
-            prepend_navmesh_exclude_api(stage, session_layer, collider_path)
     except Exception as ex:
         print(f"[interactions] coin: NavMeshExcludeAPI failed for {prim_path}: {ex}")

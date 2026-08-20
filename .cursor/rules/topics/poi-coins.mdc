@@ -1,9 +1,11 @@
 ---
-description: POI coins — 3D round-sign markers, bubble label, click card, NavMeshExcludeAPI under coins.
+description: POI coins — 3D round-sign markers, proximity pill + info card, NavMeshExcludeAPI on coin mesh (no pick collider).
 globs:
   - "**/coins_layer.usda"
   - "**/coins_registry.json"
   - "**/coins_loader.py"
+  - "**/session_coin_authoring.py"
+  - "**/expansion.py"
   - "**/PoiInfoCard.*"
   - "**/CoinPoiOverlay.*"
 alwaysApply: false
@@ -12,7 +14,7 @@ status: stable
 
 # POI Coins (round signs)
 
-3D coin tokens floating near points of interest (restrooms, kiosks, cafes, exits, ticket office, etc.). Each coin uses a per-type 3D model, surfaces a bottom-screen **IconBubble pill** (same pill UX as spatial-sound and 360° video icons) showing the POI's name + a coin-type icon when the player is within range, and on click opens an **info-only** detail card showing the linked POI's metadata (fee, accessibility, cleaning schedule, seat count, etc.).
+3D coin tokens floating near points of interest (restrooms, kiosks, cafes, exits, ticket office, etc.). Each coin uses a per-type 3D model and is **proximity-only**: when the player is within range, a bottom-screen **IconBubble pill** (same UX as spatial-sound / 360° icons) shows the POI name + coin-type icon; tapping the pill opens an **info-only** detail card (`PoiInfoCard`) with linked POI metadata. **No** invisible pick cube, **no** viewport 3D click, **no** Kit `interactivePointer` overlay on coins.
 
 The whole feature plugs into the existing **`younite.interactions_extension`** as a new `iconGroup` template variant — no extension wiring, no separate Kit code, no new outbound events.
 
@@ -22,7 +24,7 @@ The whole feature plugs into the existing **`younite.interactions_extension`** a
 - Coins are an `iconGroup` variant on `younite.interactions_extension` — no separate Kit extension or outbound events.
 - Rendering is **name-driven** (`coins_registry.json` + xform name). POI JSON is optional card metadata and never gates visibility.
 - `in_use: false` does **not** hide the coin. Restroom / quiet-zone coins **must** use the variant form (`coin_<hint>_<type>`); they are not in `_CATEGORY_TO_COIN_TYPE`.
-- NavMesh exclude volumes sit under the coin prims (`NavMeshExcludeAPI`). CU elevator ride from a coin is `poiTeleport`, not a shortcut hop (`shortcuts.mdc`).
+- `NavMeshExcludeAPI` on session-layer coin mesh (`CoinModel` / payload root) — decorative only; **no** `NavMeshVolume` floor holes, **no** pick collider. CU elevator ride from a coin card is `poiTeleport`, not a shortcut hop (`shortcuts.mdc`).
 - **Near-cull:** coins also hide when player is within **1.2 m XZ** (`proximity-near-cull.mdc`) — separate from the 50 m far cull below.
 
 ## Key files
@@ -33,6 +35,7 @@ The whole feature plugs into the existing **`younite.interactions_extension`** a
 - Gate coin spawn on a POI JSON row, or hide coins because `in_use: false`.
 - Add `restroom` / `quiet_zone` / `exit_point` to the simple-form category map (CMS-only today).
 - Model CU "Use elevator" as `shortcutTraversalBegin`.
+- Re-add invisible `{anchor}/Collider` pick cubes, synthetic `__click` / `coinPoi.open` Kit actions, or `schedule_navmesh_rebake_if_idle()` on coin expand.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -112,16 +115,13 @@ flowchart TD
   POIData["elevator_data.json + …"] --> Loader
   CMS["CMS toilet / quiet / emergencyExit / kiosk / ticketOffice icons[]"] --> CmsLoader["*_loader.build_*_cms_batch"]
   CmsLoader --> Parse
-  Loader -->|"attach_coin_payload"| SessionLayer[Session-layer payload + Cube Collider]
-  Loader -->|"synth icon entry (mediaType: coinPoi)"| ExpandIcon["expansion.expand_icon_entry()"]
+  Loader -->|"attach_coin_payload"| SessionLayer[Session-layer CoinModel payload]
+  Loader -->|"synth icon entry (mediaType: coinPoi)"| ExpandIcon["expansion.expand_icon_entry() → [pt] only"]
   ExpandIcon --> Parse[ConfigLoader._parse]
   Parse --> IconReg["icon_registry → NearestEntityTracker<br/>(one loop: dist_m → coin 50 m visibility + nearest pill)"]
-  Parse --> Click["click_points_by_path (coinPoi.open)"]
   IconReg -->|"iconNearestUpdate"| Bubble[IconBubbleOverlay bottom-pill]
-  Bubble -->|"pill click"| Web2
-  Click -->|"3D click + approach"| Action["interactionTriggered<br/>action: coinPoi.open"]
-  Action --> Web2[ChatContext handler]
-  Web2 -->|"set ctrl.coinPoiPayload + open"| Overlay[CoinPoiOverlay -> PoiInfoCard]
+  Bubble -->|"pill tap (web only)"| Web2[ControlContext coinPoi slice]
+  Web2 --> Overlay[CoinPoiOverlay → PoiInfoCard]
 ```
 
 ### Proximity: one player–icon distance pass
@@ -169,19 +169,19 @@ The `kind: "coin"` flag in `iconConfig` is the dispatch key in `ConfigLoader._ex
 For each xForm matched by `primNamePattern: "coin_*"`:
 
 1. **Resolve name** → `(poi_id_hint, coin_type)` via `_resolve_coin_name(leaf_name, registry)` — variant form (longest-suffix registry key) first, then simple form (`_CATEGORY_TO_COIN_TYPE` + trailing digits). Failure logs and skips. POI JSON is **not** required for the coin to exist.
-2. **Attach asset + Collider + scale + optional spin + NavMesh mesh exclude** via `session_authoring.attach_coin_payload()` (implementation: `session_coin_authoring.py`) — session-layer `CoinModel`, `modelRotation`, suffixed `xformOp:scale:registry` for `modelScale`, optional `xformOp:rotate*:spin` when spin is enabled (`spinAxis` not `none`/`off`). Invisible `Cube "Collider"` on the **parent** anchor for picking. See § NavMesh exclusion.
+2. **Attach asset + scale + optional spin + NavMesh mesh exclude** via `session_authoring.attach_coin_payload()` (`session_coin_authoring.py`) — session-layer `CoinModel`, `modelRotation`, suffixed `xformOp:scale:registry` for `modelScale`, optional `xformOp:rotate*:spin` when spin is enabled (`spinAxis` not `none`/`off`). **No** `{anchor}/Collider`. See § NavMesh exclusion.
 3. **Optional metadata** — `poi_entries.get(poi_id_hint) or {}` → `iconConfig.metadata` for the info card (empty dict if no row).
-4. **Synthesise icon entry** (`interactionType: "icon"`, `iconConfig.mediaType: "coinPoi"`) and run `expansion.expand_icon_entry()` — registers in `icon_registry`, adds `coinPoi.open` click handling, skips green pyramid markers. **`loader.py`** adds `(coin_xform_path, spin_axis)` to `coin_marker_paths` only when `spinEnabled` is true so `InteractionMarkerService` can drive mode `"coin"` (6 s); otherwise no spin registration.
-5. **Idle NavMesh rebake** — when any coins expanded, `schedule_navmesh_rebake_if_idle()` so the baker picks up new `NavMeshExcludeAPI` opinions (see § NavMesh exclusion).
+4. **Synthesise icon entry** (`interactionType: "icon"`, `iconConfig.mediaType: "coinPoi"`) and run `expansion.expand_icon_entry()` — returns **`[pt]` only** (proximity trigger, no synthetic `__pointer` / `__click`). Registers in `icon_registry`; skips green pyramid markers. **`loader.py`** adds `(coin_xform_path, spin_axis)` to `coin_marker_paths` only when `spinEnabled` is true so `InteractionMarkerService` can drive mode `"coin"` (6 s); otherwise no spin registration.
 
-The full POI metadata is **embedded in the iconConfig payload** so both the bottom-pill click handler and the `coinPoi.open` action handler render the info card without an extra Kit round-trip.
+The full POI metadata is **embedded in `iconConfig`** so the web pill tap renders the info card without a Kit round-trip.
 
 ### Files
 
 | File | Role |
 |---|---|
 | `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/config_loader/coins_loader.py` | Coin name parsing, registry + POI data loading, per-coin synthesis + payload attach (`spinEnabled` / `spinAxis` resolution) |
-| `.../config_loader/session_coin_authoring.py` | `attach_coin_payload` — session `CoinModel` + payload + optional spin op + Collider + `NavMeshExcludeAPI` (shared `session_navmesh_exclude.py` with NPC avatars). Import via `session_authoring` facade. |
+| `.../config_loader/session_coin_authoring.py` | `attach_coin_payload` — session `CoinModel` + payload + optional spin op + `NavMeshExcludeAPI` on mesh (`session_navmesh_exclude.py`). Import via `session_authoring` facade. |
+| `.../config_loader/expansion.py` | `expand_icon_entry()` — `coinPoi` returns proximity entry only (no click/pointer synth points) |
 | `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/config_loader/loader.py` | Dispatch for `iconConfig.kind == "coin"`; builds `coin_marker_paths` gated on `spinEnabled` |
 | `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/interaction_marker_service.py` | `register_coin_spinners` / per-frame `"coin"` mode spin driver |
 | `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/extension_handlers/config_handler.py` | Always reapplies `register_coin_spinners` on config load so empty `coin_marker_paths` clears spinners |
@@ -194,46 +194,33 @@ The full POI metadata is **embedded in the iconConfig payload** so both the bott
 | `source/data/shortcuts.json` | NavShortcuts nodes (prim paths, `labelEn`, `i18nKey`) — shared with nav shortcut router |
 | `source/data/Assets/Coins/coin_toilet_unisex.usd` | First coin model (more arrive over time) |
 | `navmesh_route_extension/.../events/poi_routes.py` | `poiTeleport` + `poiTeleportResult` arrival labels from shortcuts / POI JSON |
-| `navmesh_route_extension/.../navmesh_route_bridge.py` | `schedule_navmesh_rebake_if_idle()` after coin group expand |
-
 ## NavMesh exclusion
 
-Coins are **decorative for pathfinding** — players must be able to walk **under and through** floating coin markers. Without mesh exclude, the baker treats coin USD geometry (and the invisible pick cube) as solid obstacle geometry and carves **floor holes** under each coin (visible in dev **Show NavMesh**).
+Coins are **decorative for pathfinding** — players must be able to walk **under and through** floating coin markers. Without mesh exclude, the baker treats coin USD geometry as solid obstacle geometry and carves **floor holes** under each coin (visible in dev **Show NavMesh**).
 
 ### What coins use (mesh exclude only)
 
-| Mechanism | Coins | Avatars | Media POIs (360° / spatial sound) |
+| Mechanism | Coins | Avatars | CMS rich media (360° / spatial / videobook) |
 |---|---|---|---|
-| `NavMeshExcludeAPI` on payload mesh | **Yes** — `CoinModel` / `CoinModel/World` + `Collider` | Yes — avatar payload root | No (headphones etc. use direct anchor payload) |
-| `NavMeshVolume` `Exclude` floor carve-out | **No** | Yes — `/World/AvatarNavExclusions/<name>` | Yes — authored `NavMeshVolume_01`–`_07` on `navigation_layer.usda` |
+| `NavMeshExcludeAPI` on payload mesh | **Yes** — first valid among `{prim}/CoinModel`, `…/World`, `…/root` | Yes — avatar payload root | No — uses `NavMeshVolume` holes on `navigation_layer` |
+| `NavMeshVolume` `Exclude` floor carve-out | **No** | Yes — `/World/AvatarNavExclusions/<name>` | Yes — `/World/CmsMediaNavExclusions/…` |
 
-**Do not** add avatar-style `NavMeshVolume` excludes for coins — that would block navigation on the floor on purpose.
+**Do not** add avatar/CMS-style `NavMeshVolume` excludes for coins — that would block navigation on the floor on purpose. **Do not** re-add `{anchor}/Collider` pick cubes.
 
 ### Lifecycle
 
-1. `attach_coin_payload` → `_apply_navmesh_exclude_on_coin_payload(primPath)` prepends `NavMeshExcludeAPI` on the session layer for the first valid path among `{prim}/CoinModel`, `{prim}/CoinModel/World`, `{prim}/CoinModel/root`, and `{prim}/Collider`.
-2. Runs on **every** attach (including config hot-reload when the collider already exists).
-3. `expand_coin_group_entry` → `schedule_navmesh_rebake_if_idle()` when any coins were expanded so an already-running session rebakes with the exclude opinions.
+1. `attach_coin_payload` → `_apply_navmesh_exclude_on_coin_payload(primPath)` prepends session-layer `NavMeshExcludeAPI` on the first valid path among `{prim}/CoinModel`, `{prim}/CoinModel/World`, `{prim}/CoinModel/root`.
+2. Runs on **every** attach (including config hot-reload).
+3. Initial stadium dual-bake is gated on CMS rich media (`cms_rich_media_bake.py`); coin exclude opinions are picked up on that bake or the next orchestrator rebake — **no** per-coin-expand rebake call.
 4. Verify with dev **Tools → Show NavMesh** — floor under coins should stay cyan/walkable.
-
-The invisible **PhysX pick collider** is excluded from the bake for the same reason as the mesh; it still handles click/pick at runtime and is unrelated to pathfinding (`INavMesh` queries).
 
 ## Web pipeline
 
-Two entry points lead to the same `PoiInfoCard`:
+**Single entry:** bottom-pill `IconBubbleOverlay` tap (web only).
 
-**A. 3D click on the coin** (or its invisible Collider child) — standard interaction action path:
+When the player is within the icon's `radiusMeters`, Kit dispatches `iconNearestUpdate` with the iconConfig and the pill renders the POI name + coin icon (restroom → `RestroomCoinPillIcon`; kiosk/elevator/exit/ticket office → `GeneralCoinPillIcon` with `kiosk.svg` / `elevator.svg` / `emergency_exits.svg` / `ticket.svg`). Tapping the pill writes the iconConfig into `ControlContext`'s coinPoi slice (`mediaType: "coinPoi"` branch in `IconBubbleOverlay.handleClick`) and opens `CoinPoiOverlay` → `PoiInfoCard`.
 
-```
-[click in 3D] -> picking_extension -> interactions click_router
-   -> ActionHandlerService._run_web_action -> dispatch_event("interactionTriggered", { action: "coinPoi.open", payload })
-[useCustomEventHandler -> useInteractionActions registry]
-   -> ChatContext registered handler
-   -> ctrl.setCoinPoiPayload(payload); ctrl.setCoinPoiOpen(true)
-[CuViewLayer mounts CoinPoiOverlay -> renders PoiInfoCard]
-```
-
-**B. Bottom-pill `IconBubbleOverlay` click** — when the player is within the icon's `radiusMeters`, Kit dispatches `iconNearestUpdate` with the iconConfig and the pill renders the POI name + coin icon (restroom → `RestroomCoinPillIcon`; kiosk/elevator/exit/ticket office → `GeneralCoinPillIcon` with `kiosk.svg` / `elevator.svg` / `emergency_exits.svg` / `ticket.svg`). Tapping the pill skips the Kit round-trip and writes the iconConfig directly into `ControlContext`'s coinPoi slice (`mediaType: "coinPoi"` branch in `IconBubbleOverlay.handleClick`). Same overlay opens.
+There is **no** Kit `click_points_by_path` entry, **no** `coinPoi.open` `interactionTriggered` path from viewport pick, and **no** synthetic `__pointer` projectable on coins.
 
 ### State on `ControlContext`
 
@@ -246,10 +233,6 @@ Mirrors the videobook / video player pattern (see `react-contexts.mdc`):
 | `setCoinPoiOpen`, `setCoinPoiPayload` | setters | |
 
 Defined in `web-viewer-sample-main/src/features/streaming/hooks/useControlHandlers.ts` (`CoinPoiPayload` exported from the same file).
-
-### `coinPoi.open` action handler (ChatContext)
-
-Registered alongside `videobook.open` / `spatialSound.open` etc. — pure thin shim that copies the payload onto `ControlContext`. ChatContext sits **outside** AppUIContext but inside ControlContext, so it can read/write the slice via `useControl()` (same pattern videobook uses). See `web-viewer-sample-main/src/features/streaming/contexts/ChatContext.tsx`.
 
 ### `PoiInfoCard.tsx` (info + elevator ride)
 
@@ -291,7 +274,7 @@ coin_elevator_01_floor2_elevator    ← variant → elevator_01_floor2
 coin_elevator_01_floor3_elevator    ← variant → elevator_01_floor3 (add matching row in elevator_data.json)
 ```
 
-Each xForm is its own icon registry entry, proximity pill, and click target; only the optional JSON `xform_id` must be unique per coin.
+Each xForm is its own icon registry entry and proximity pill; only the optional JSON `xform_id` must be unique per coin.
 
 ### Elevator ride (floor teleport from coin card)
 
@@ -302,7 +285,7 @@ Elevator coins (`poiType: elevator` in `elevator_data.json`) can link to a **sho
 | `shortcut_group_id` | `elevator_1` | Matches `groups[].id` in `shortcuts.json` |
 | `shortcut_node_id` | `floor_1` | This coin’s floor node (`groups[].nodes[].id`) |
 
-At load time `coins_loader._elevator_ride_metadata()` embeds `metadata.elevator_ride` on the coin payload: other nodes in the same group as `destinations` (each with `prim_path` = NavShortcuts Xform, `label_en`, `i18n_key`). The web `PoiInfoCard` shows **Use elevator** and one button per destination. Tap → `handlePoiTeleport(prim_path)` → existing `poiTeleport` Kit handler + `TeleportService.teleport_to_coordinates(..., world_body_yaw_deg=…)` with facing taken from the destination NavShortcuts Xform (same pose read as spawn points via `_read_spawn_point_transform`), fade copy `coin.elevatorRiding`. CU arrival toast uses `poiTeleportResult.arrivalLabel` / `arrivalLabelI18nKey` from `shortcuts.json` (e.g. “Section R — Floor 1”, not `floor_1`). No new Kit event; not the dev-only `ShortcutTraversalService` route-hop path.
+At load time `coins_loader._elevator_ride_metadata()` embeds `metadata.elevator_ride` on the coin payload: other nodes in the same group as `destinations` (each with `prim_path` = NavShortcuts Xform, `label_en`, `i18n_key`). The web `PoiInfoCard` shows **Use elevator** and one button per destination. Tap → `handlePoiTeleport(prim_path)` → existing `poiTeleport` Kit handler + `TeleportService.teleport_to_coordinates(..., world_body_yaw_deg=…)` with facing taken from the destination NavShortcuts Xform (same pose read as spawn points via `_read_spawn_point_transform`), fade copy `coin.elevatorRiding`. CU arrival toast uses `poiTeleportResult.arrivalLabel` / `arrivalLabelI18nKey` from `shortcuts.json` (e.g. “Section R — Floor 1”, not `floor_1`). No coin pick-collider suppress step (removed with proximity-only coins); not the dev-only `ShortcutTraversalService` route-hop path.
 
 Add a new lift: (1) nodes in `nav_shortcuts_layer.usda` + `shortcuts.json`, (2) one coin xForm per floor (`coin_<hint>_elevator`), (3) one `elevator_data.json` row per coin with matching `shortcut_group_id` / `shortcut_node_id`.
 
@@ -339,7 +322,8 @@ Set `"in_use": false` on the JSON row. The coin **keeps rendering** — `in_use`
 - **Avatar NavMesh exclusion** (floor `NavMeshVolume` carve-out + mesh exclude — **different** from coins): `avatar-saga-asset.mdc` § NavMesh exclusion
 - **Navigation shortcuts** (NavShortcuts USD + `shortcuts.json`; dev route-hop path via `ShortcutTraversalService` — **not** the coin elevator ride): `shortcuts.mdc`
 - **POI teleport** (`poiTeleport`, spawn rotation, `arrivalLabel` / `arrivalLabelI18nKey`): `poi-teleport.mdc`
-- **Interactions framework** (proximity, click, projectables, action registry): `interactions.mdc`. iconGroup: `interactions-icongroup.mdc`.
+- **Proximity near-cull** (1.2 m mesh hide for coins + widgets + NPCs; pills unchanged): `proximity-near-cull.mdc`
+- **Interactions framework** (proximity, iconGroup expansion): `interactions.mdc`. iconGroup: `interactions-icongroup.mdc`.
 - **POI data pipeline** (exits, adding new POI types): `poi-data-pipeline.mdc`
 - **CMS toilets** (Find toilets, nav + optional coins): `cms-toilets.mdc`
 - **CMS quiet areas** (Find quiet areas, nav + optional coins): `cms-quiet-areas.mdc`

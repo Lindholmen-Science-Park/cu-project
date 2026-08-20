@@ -102,12 +102,14 @@ def expand_icon_entry(pt: dict) -> List[dict]:
     }
 
     mt = icon_cfg.get("mediaType")
+    if mt == "coinPoi":
+        # Proximity pill only — no viewport pointer or click pick.
+        return [pt]
+
     if mt == "spatialSound":
         action_name = "spatialSound.open"
     elif mt == "video360":
         action_name = "video360.open"
-    elif mt == "coinPoi":
-        action_name = "coinPoi.open"
     elif mt == "videobook":
         action_name = "videobook.open"
     else:

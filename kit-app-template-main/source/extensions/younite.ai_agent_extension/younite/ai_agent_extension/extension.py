@@ -251,6 +251,39 @@ class AiAgentExtension(omni.ext.IExt):
             return
         self._apply_avatar_visible(root, False)
 
+    def _show_avatar_visibility_paths(self, prim_path: str) -> list[str]:
+        """Load/show anchor + mount first; only queue composed payload children."""
+        root = str(prim_path or "").strip().rstrip("/")
+        if not root:
+            return []
+        mount = f"{root}/AvatarModel"
+        ordered: list[str] = []
+        seen: set[str] = set()
+
+        def _add(path: str) -> None:
+            if path in seen:
+                return
+            seen.add(path)
+            ordered.append(path)
+
+        _add(root)
+        _add(mount)
+
+        try:
+            import omni.usd
+
+            stage = omni.usd.get_context().get_stage()
+            if stage:
+                for path in self._avatar_visibility_path_candidates(prim_path):
+                    if path in seen:
+                        continue
+                    prim = stage.GetPrimAtPath(path)
+                    if prim and prim.IsValid():
+                        _add(path)
+        except Exception:
+            pass
+        return ordered
+
     def _apply_avatar_visible(self, prim_path: str, visible: bool):
         try:
             from younite.payload_orchestrator_core_extension import (
@@ -260,19 +293,16 @@ class AiAgentExtension(omni.ext.IExt):
                 show,
             )
 
-            # Always queue every candidate on SHOW (do not filter by stage validity).
-            # After chat or a prior overlay hide, the mesh root (.../AvatarModel/World)
-            # may exist with an explicit invisible flag while the parent was re-shown.
-            candidates = self._avatar_visibility_path_candidates(prim_path)
-            if not candidates:
+            # Queue anchor + mount first; skip .../World|root until payload composes
+            # (avoids PayloadOrchestrator "Prim not found" on first chat open/close).
+            paths = (
+                self._show_avatar_visibility_paths(prim_path)
+                if visible
+                else self._resolve_avatar_visibility_paths(prim_path)
+                or self._avatar_visibility_path_candidates(prim_path)[:1]
+            )
+            if not paths:
                 return
-
-            paths = list(candidates)
-            if not visible:
-                # Prefer resolved subset for hide when available (skip missing prims).
-                resolved = self._resolve_avatar_visibility_paths(prim_path)
-                if resolved:
-                    paths = resolved
 
             if visible:
                 for path in paths:

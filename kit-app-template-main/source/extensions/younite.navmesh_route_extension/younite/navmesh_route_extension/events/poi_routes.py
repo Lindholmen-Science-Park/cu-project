@@ -257,17 +257,12 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
             ty = float(spawn_translate[1])
             tz = float(spawn_translate[2])
             # Authored spawn height only — see poi-teleport.mdc (no geo ground snap).
-            from younite.navmesh_route_extension.services.kit_services.coin_teleport_guard import (
-                suppress_coins_for_teleport,
+            ok = tp.teleport_to_coordinates(
+                tx,
+                ty,
+                tz,
+                world_body_yaw_deg=body_yaw_deg,
             )
-
-            with suppress_coins_for_teleport(stage):
-                ok = tp.teleport_to_coordinates(
-                    tx,
-                    ty,
-                    tz,
-                    world_body_yaw_deg=body_yaw_deg,
-                )
             if not ok:
                 raise RuntimeError("teleport_to_coordinates returned False")
 

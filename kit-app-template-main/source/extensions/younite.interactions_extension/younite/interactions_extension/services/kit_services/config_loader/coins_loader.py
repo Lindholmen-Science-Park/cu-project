@@ -27,16 +27,12 @@ its dict is forwarded as ``iconConfig.metadata`` and surfaces in
 the coin still renders.
 
 For each valid coin xForm the loader synthesises a single ``icon``-shaped
-entry with ``iconConfig.mediaType = "coinPoi"``. The standard
-:func:`expansion.expand_icon_entry` then auto-creates the click sub-point
-that dispatches the ``coinPoi.open`` web action, and the entry is
-registered in the icon registry so the existing ``nearestIcon`` tracker
-drives the bottom-pill :file:`IconBubbleOverlay` (same UX as spatial-sound
-and 360° video icons).
+entry with ``iconConfig.mediaType = "coinPoi"``. Proximity-only: the
+bottom-pill :file:`IconBubbleOverlay` when in range (no viewport click or
+3D pointer). Registered in the icon registry so ``nearestIcon`` drives the pill.
 
-Side-effects: attaches the registry coin asset as a payload + invisible
-``Cube "Collider"`` child on the coin xForm via the shared
-:mod:`session_authoring` helpers — same path used by spatial-sound icons.
+Side-effects: attaches the registry coin asset as a payload on a session-layer
+``CoinModel`` child — no pick collider.
 """
 from __future__ import annotations
 
@@ -503,8 +499,8 @@ def expand_coin_group_entry(
     """Expand a coin-flavored ``iconGroup`` template entry into per-coin points.
 
     Returns synthesised entries that flow through the standard parse loop
-    (proximity speechBubble + click action). The coin USD asset is attached
-    on the spot via session-layer payload.
+    (proximity speechBubble only). The coin USD asset is attached on the spot
+    via session-layer payload.
     """
     pattern = str(pt.get("primNamePattern") or "").strip()
     if not pattern:
@@ -560,15 +556,5 @@ def expand_coin_group_entry(
         )
         if icon_entry:
             expanded.extend(exp.expand_icon_entry(icon_entry))
-
-    if expanded:
-        try:
-            from younite.navmesh_route_extension.navmesh_route_bridge import (
-                schedule_navmesh_rebake_if_idle,
-            )
-
-            schedule_navmesh_rebake_if_idle()
-        except Exception:
-            pass
 
     return expanded
