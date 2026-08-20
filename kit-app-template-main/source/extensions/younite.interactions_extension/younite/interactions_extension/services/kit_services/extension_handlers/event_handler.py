@@ -81,8 +81,10 @@ class _InteractionEventHandler:
         return normalize_event_payload(getattr(evt, "payload", None) or {})
 
     def _on_scene_loaded_retry_config(self, _evt=None) -> None:
-        # Authoritative reload after Hydra/instancers settle — engine.json NPCs/coins
-        # must not depend on CMS event selection. force=True bypasses early empty load.
+        # Recover from an early empty engine load after Hydra settles. Do **not**
+        # force-remount CMS placements when the same manifest is already applied —
+        # that re-authors ~50 prims, purges session junk, and slows startup twice
+        # (scene.loaded + 1.5s retry).
         self._coin_cull_scene_ready = True
         try:
             from younite.cms_extension.cms_api.runtime_manifest import (
@@ -95,6 +97,12 @@ class _InteractionEventHandler:
                 clear_config_reload_pending()
                 if cms_pending:
                     self._after_cms_manifest_applied()
+            elif cms_pending:
+                clear_config_reload_pending()
+                try:
+                    self._after_cms_manifest_applied()
+                except Exception:
+                    pass
         except Exception:
             pass
         try:

@@ -35,6 +35,8 @@ class ConfigLoader:
         self._last_applied_theme: str = ""
         self._cms_manifest_revision: int = -1
         self._parse_in_progress: bool = False
+        # True after a nonempty apply — lets scene.loaded skip remounting CMS for nothing.
+        self._applied_nonempty: bool = False
 
     def reset(self) -> None:
         """Clear caches so the next :meth:`maybe_reload` definitely reloads."""
@@ -42,6 +44,7 @@ class ConfigLoader:
         self._cfg_last_check_ms = 0
         self._last_scene_key = ""
         self._parse_in_progress = False
+        self._applied_nonempty = False
         try:
             from younite.cms_extension.cms_api.runtime_manifest import get_manifest_revision
 
@@ -106,13 +109,20 @@ class ConfigLoader:
 
         same_engine = int(self._cfg_mtime or 0) == engine_mtime
         same_manifest = int(self._cms_manifest_revision or -1) == int(cms_revision)
+        # force=True is for recovering from an early *empty* load. Once we have a
+        # nonempty apply with the same engine+CMS revision, remounting CmsPlacements
+        # again (scene.loaded + retry) only burns load time and leaves session junk.
         if (
             same_engine
             and same_manifest
             and scene_key == str(self._last_scene_key or "")
             and not theme_changed
-            and not force
+            and (not force or self._applied_nonempty)
         ):
+            if force and self._applied_nonempty:
+                print(
+                    "[interactions] config reload skipped — same CMS/engine already applied"
+                )
             return None
 
         engine_raw = config_merge.load_json_file(engine_path)
@@ -160,6 +170,7 @@ class ConfigLoader:
         self._cms_manifest_revision = cms_revision
         self._last_scene_key = scene_key
         self._last_applied_theme = theme
+        self._applied_nonempty = len(result.all_points) > 0
         return result
 
     @staticmethod
