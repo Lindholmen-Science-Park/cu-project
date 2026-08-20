@@ -76,6 +76,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             "seatedCrowdLayoutChanged",
             # Light culling toggle
             "lightCullingToggleStatus",
+            # Cesium Ion satellite tiles (dev streaming)
+            "cesiumIonToggleStatus",
             # Unified interaction points
             "interactionPointsSync",
             "interactionPointTriggered",

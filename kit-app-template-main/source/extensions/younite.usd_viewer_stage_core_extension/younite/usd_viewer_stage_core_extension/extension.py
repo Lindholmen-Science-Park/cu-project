@@ -62,9 +62,14 @@ class StageCoreExtension(omni.ext.IExt):
             print(f"[stage_core] runtime config failed: {e}")
 
         try:
-            from .services.core_services.cesium_ion_token import configure_cesium_ion_token_from_env
+            from .services.core_services.cesium_ion_token import (
+                configure_cesium_ion_token_from_env,
+                is_cesium_ion_disabled,
+            )
 
-            if configure_cesium_ion_token_from_env():
+            if is_cesium_ion_disabled():
+                print("[stage_core] Cesium Ion disabled (CESIUM_ION_DISABLED=1)")
+            elif configure_cesium_ion_token_from_env():
                 print("[stage_core] Cesium Ion token configured from env")
             else:
                 print("[stage_core] CESIUM_ION_TOKEN not set in environment")

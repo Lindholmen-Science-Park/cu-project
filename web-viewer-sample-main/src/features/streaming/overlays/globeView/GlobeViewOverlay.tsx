@@ -6,6 +6,7 @@ import {
     Cartesian3,
     Math as CesiumMath,
     Terrain,
+    OpenStreetMapImageryProvider,
     type Viewer as CesiumViewer,
 } from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
@@ -19,23 +20,34 @@ import './GlobeViewOverlay.css';
 import type { CameraType } from '../../types';
 
 const CESIUM_TOKEN = (import.meta.env.CESIUM_ION_TOKEN as string | undefined) ?? '';
-Ion.defaultAccessToken = CESIUM_TOKEN;
-if (!CESIUM_TOKEN) {
-    console.warn(
-        '[GlobeView] CESIUM_ION_TOKEN is not set in .env — globe imagery and terrain will fail to load (you may see a black globe). ' +
-        'Set CESIUM_ION_TOKEN in the repo root .env file.',
-    );
-}
 
 interface Props {
     onExitToView: (targetView: CameraType) => void;
+    /** Dev runtime toggle — when false, Space globe uses OSM instead of Ion. */
+    ionEnabled: boolean;
 }
 
 const locations = globeConfig.locations as GlobeLocation[];
 const initialView = globeConfig.globe.initialView;
 
-const GlobeViewOverlay: React.FC<Props> = ({ onExitToView }) => {
+const GlobeViewOverlay: React.FC<Props> = ({ onExitToView, ionEnabled }) => {
     const { t } = useTranslation();
+    const useIon = ionEnabled && Boolean(CESIUM_TOKEN);
+    const imageryProvider = useMemo(
+        () =>
+            useIon
+                ? undefined
+                : new OpenStreetMapImageryProvider({
+                    url: 'https://tile.openstreetmap.org/',
+                }),
+        [useIon],
+    );
+
+    useEffect(() => {
+        if (useIon) {
+            Ion.defaultAccessToken = CESIUM_TOKEN;
+        }
+    }, [useIon]);
     const viewerRef = useRef<CesiumViewer | null>(null);
     const terrainLoadedRef = useRef(false);
     const [flyingIn, setFlyingIn] = useState(false);
@@ -110,7 +122,7 @@ const GlobeViewOverlay: React.FC<Props> = ({ onExitToView }) => {
             console.warn('[GlobeView] Could not attach imagery/terrain error listeners:', e);
         }
 
-        if (!terrainLoadedRef.current) {
+        if (useIon && !terrainLoadedRef.current) {
             terrainLoadedRef.current = true;
             try {
                 viewer.scene.setTerrain(Terrain.fromWorldTerrain());
@@ -133,7 +145,7 @@ const GlobeViewOverlay: React.FC<Props> = ({ onExitToView }) => {
         });
 
         setTimeout(() => notifyViewTransitionKitReady(), 200);
-    }, []);
+    }, [useIon]);
 
     useEffect(() => {
         return () => {
@@ -183,7 +195,9 @@ const GlobeViewOverlay: React.FC<Props> = ({ onExitToView }) => {
             <div ref={cloudRef} className="globe-cloud-layer" style={{ opacity: 0 }} />
 
             <Viewer
+                key={useIon ? 'ion' : 'osm'}
                 full
+                imageryProvider={imageryProvider}
                 timeline={false}
                 animation={false}
                 baseLayerPicker={false}

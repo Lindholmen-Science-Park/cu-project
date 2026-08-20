@@ -56,6 +56,24 @@ const CamerasSubmenu: React.FC<Props> = ({ onCameraChange: onCameraChangeProp, c
                 </button>
             </div>
 
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Cesium Ion</h4>
+            <div className="controls-menu-buttons">
+                <button
+                    type="button"
+                    className={`controls-menu-button ${ctrl.cesiumIonEnabled ? 'active' : ''}`}
+                    disabled={!ctrl.cesiumIonTokenAvailable && !ctrl.cesiumIonEnabled}
+                    onClick={() => { ctrl.handleCesiumIonToggle(); closeMenu(); }}
+                >
+                    <div className="controls-button-icon">{ctrl.cesiumIonEnabled ? '🛰️' : '🚫'}</div>
+                    <span>{ctrl.cesiumIonEnabled ? 'Disable satellite tiles' : 'Enable satellite tiles'}</span>
+                </button>
+            </div>
+            <p className="controls-menu-hint">
+                {ctrl.cesiumIonTokenAvailable
+                    ? 'Kit bird\u2019s-eye backdrop + Space globe Ion imagery. Turn off to save quota.'
+                    : 'CESIUM_ION_TOKEN is not set in .env — satellite tiles unavailable.'}
+            </p>
+
             {currentCamera === 'first_person' && (
                 <CameraHeightSlider />
             )}

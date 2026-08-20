@@ -5,6 +5,7 @@ echo ========================================
 echo.
 
 REM Load credentials from .env (kept out of version control)
+set "CESIUM_ION_DISABLED="
 if exist "%~dp0.env" (
     for /f "usebackq tokens=1,* delims==" %%A in ("%~dp0.env") do (
         set "%%A=%%B"

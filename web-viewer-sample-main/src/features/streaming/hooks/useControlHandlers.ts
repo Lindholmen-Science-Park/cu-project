@@ -112,7 +112,13 @@ export function useControlHandlers() {
     const [peopleAgentsBubbles, setPeopleAgentsBubbles] = useState<PeopleAgentBubblesUpdate | null>(null);
     const [peopleAgentsSimulate, setPeopleAgentsSimulate] = useState(false);
     const [maintenanceBotsActive, setMaintenanceBotsActive] = useState(false);
+    const envIonDisabled = ['1', 'true', 'yes', 'on'].includes(
+        String(import.meta.env.CESIUM_ION_DISABLED ?? '').trim().toLowerCase(),
+    );
+    const envHasIonToken = Boolean(String(import.meta.env.CESIUM_ION_TOKEN ?? '').trim());
     const [lightCullingEnabled, setLightCullingEnabled] = useState(false);
+    const [cesiumIonEnabled, setCesiumIonEnabled] = useState(!envIonDisabled && envHasIonToken);
+    const [cesiumIonTokenAvailable, setCesiumIonTokenAvailable] = useState(false);
     const [stadiumLodLight, setStadiumLodLight] = useState(false);
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     const [triggerZoneNotification, setTriggerZoneNotification] = useState<{ message: string; zoneType: string } | null>(null);
@@ -405,6 +411,12 @@ export function useControlHandlers() {
         setLightCullingEnabled(newState);
         sendMessage('lightCullingToggle', { enabled: newState });
     }, [lightCullingEnabled]);
+
+    const handleCesiumIonToggle = useCallback(() => {
+        const newState = !cesiumIonEnabled;
+        setCesiumIonEnabled(newState);
+        sendMessage('cesiumIonToggle', { enabled: newState });
+    }, [cesiumIonEnabled]);
 
     const handleStadiumLodToggle = useCallback(() => {
         const newLod = stadiumLodLight ? 'full' : 'light';
@@ -716,6 +728,8 @@ export function useControlHandlers() {
         peopleAgentsBubbles, setPeopleAgentsBubbles,
         peopleAgentsSimulate, setPeopleAgentsSimulate,
         lightCullingEnabled, setLightCullingEnabled,
+        cesiumIonEnabled, setCesiumIonEnabled,
+        cesiumIonTokenAvailable, setCesiumIonTokenAvailable,
         stadiumLodLight, setStadiumLodLight,
         maintenanceBotsActive, setMaintenanceBotsActive,
         uiInteractionBoxes, setUiInteractionBoxes,
@@ -771,6 +785,7 @@ export function useControlHandlers() {
         handleAddCameraClick, handleCameraClickConsumed,
         handlePeopleToggle,
         handleLightCullingToggle,
+        handleCesiumIonToggle,
         handleStadiumLodToggle,
         handlePeopleAgentsSpawn, handlePeopleAgentsDespawn, handlePeopleAgentsSimulateToggle, handlePeopleAgentsSimulateClose, handlePeopleAgentsSimulateCountChange, handlePeopleAgentsCommand, handleMaintenanceBotsToggle,
         handlePlayVideo, handleVideoClose, handleVideoComplete,

@@ -76,6 +76,16 @@ export function handleSceneEvents(event: any, s: EventStateSetters): void {
         return;
     }
 
+    if (event.event_type === 'cesiumIonToggleStatus') {
+        const p = event.payload || {};
+        s.setCesiumIonEnabled(p.enabled === true);
+        if (typeof p.tokenAvailable === 'boolean') {
+            s.setCesiumIonTokenAvailable(p.tokenAvailable);
+        }
+        console.log(`Cesium Ion: enabled=${p.enabled}, tokenAvailable=${p.tokenAvailable}`);
+        return;
+    }
+
     if (event.event_type === 'maintenanceBotStatus') {
         s.setMaintenanceBotsActive((event.payload || {}).active === true);
         return;

@@ -329,6 +329,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setCameraDataStats: env.setCameraDataStats,
         setPeopleVisible: ctrl.setPeopleVisible,
         setLightCullingEnabled: ctrl.setLightCullingEnabled,
+        setCesiumIonEnabled: ctrl.setCesiumIonEnabled,
+        setCesiumIonTokenAvailable: ctrl.setCesiumIonTokenAvailable,
         setActiveFixedCamera: env.setActiveFixedCamera,
         setPlacedCameras: env.setPlacedCameras,
         setUiInteractionBoxes: ctrl.setUiInteractionBoxes,
@@ -579,7 +581,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
             </div></main>
 
             {env.currentCamera === 'space' && (
-                <GlobeViewOverlay onExitToView={handleGlobeExit} />
+                <GlobeViewOverlay onExitToView={handleGlobeExit} ionEnabled={ctrl.cesiumIonEnabled} />
             )}
 
             {appUI.isViewer && stream.streamReady && (

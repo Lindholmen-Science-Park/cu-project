@@ -3,12 +3,12 @@ setlocal enabledelayedexpansion
 echo Starting Younite USD Viewer Streaming...
 echo =============================================================
 
-REM Load .env when this script is run directly (fallback if not launched via startstream.bat)
-if not defined CESIUM_ION_TOKEN (
-    if exist "%~dp0..\.env" (
-        for /f "usebackq tokens=1,* delims==" %%A in ("%~dp0..\.env") do (
-            set "%%A=%%B"
-        )
+REM Always reload repo-root .env when present. When startstream.bat passes
+REM CESIUM_ION_TOKEN into this child, we must still read CESIUM_ION_DISABLED
+REM (do not clear DISABLED then skip .env — that was dropping DISABLED=1).
+if exist "%~dp0..\.env" (
+    for /f "usebackq tokens=1,* delims==" %%A in ("%~dp0..\.env") do (
+        set "%%A=%%B"
     )
 )
 
@@ -50,7 +50,9 @@ echo.
 
 echo Launching USD Viewer Streaming with RTX Geometry Streaming...
 echo UJITSO LOD disabled (full-quality geometry for walkthrough experience).
-if defined CESIUM_ION_TOKEN (
+if /i "%CESIUM_ION_DISABLED%"=="1" (
+    echo Cesium Ion: disabled locally ^(CESIUM_ION_DISABLED=1^) — no imagery sessions
+) else if defined CESIUM_ION_TOKEN (
     echo Cesium Ion token: loaded from environment
 ) else (
     echo WARNING: CESIUM_ION_TOKEN is not set — Cesium terrain will fail to load.

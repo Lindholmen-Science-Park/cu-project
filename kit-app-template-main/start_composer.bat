@@ -3,12 +3,10 @@ setlocal enabledelayedexpansion
 echo Starting Younite USD Composer...
 echo ==================================
 
-REM Load .env when launched directly (fallback if not launched via startcomposer.bat)
-if not defined CESIUM_ION_TOKEN (
-    if exist "%~dp0..\.env" (
-        for /f "usebackq tokens=1,* delims==" %%A in ("%~dp0..\.env") do (
-            set "%%A=%%B"
-        )
+REM Always reload repo-root .env when present (see start_streaming.bat).
+if exist "%~dp0..\.env" (
+    for /f "usebackq tokens=1,* delims==" %%A in ("%~dp0..\.env") do (
+        set "%%A=%%B"
     )
 )
 
@@ -42,7 +40,9 @@ if %ERRORLEVEL% neq 0 (
 echo Build completed successfully!
 echo.
 
-if defined CESIUM_ION_TOKEN (
+if /i "%CESIUM_ION_DISABLED%"=="1" (
+    echo Cesium Ion: disabled locally ^(CESIUM_ION_DISABLED=1^) — no imagery sessions
+) else if defined CESIUM_ION_TOKEN (
     echo Cesium Ion token: loaded from environment
 ) else (
     echo WARNING: CESIUM_ION_TOKEN is not set — Cesium terrain will fail to load.
