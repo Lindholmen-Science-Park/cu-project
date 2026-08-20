@@ -218,10 +218,3 @@ def attach_npc_payload(
         interaction_id=interaction_id,
         nav_tour_cfg=nav_tour_cfg,
     )
-    try:
-        from ..avatar_nav_exclusion import register_avatar_nav_exclusion
-
-        # Place volume before bake; Y may be refined on navmeshDualBakeComplete.
-        register_avatar_nav_exclusion(prim_path)
-    except Exception as ex:
-        print(f"[interactions] npc: avatar nav exclusion skipped for {prim_path}: {ex}")
