@@ -108,8 +108,10 @@ class _UpdateHandler:
             _mpu = self._usd_helpers.get_stage_meters_per_unit(_stage) if _stage else 0.01
             _near_cull = getattr(self, "_proximity_near_cull", None)
             if _near_cull is not None:
+                # Near hide (1.2 m) must not wait for coin distance-cull arming —
+                # rich-media icons need hide as soon as the scene is ready.
                 _near_cull.set_armed(
-                    getattr(self, "_coin_cull_armed", False),
+                    getattr(self, "_coin_cull_scene_ready", False),
                     marker_service=self._marker_service,
                 )
                 _near_cull.update(

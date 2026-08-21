@@ -3,12 +3,19 @@ from __future__ import annotations
 
 from typing import Optional, Set, Tuple
 
-from .cms_normalize import CMS_PLACEMENTS_ROOT
-from .session_collider import attach_payload_and_collider
+from .cms_normalize import (
+    CMS_PICK_COLLIDERS_ROOT,
+    CMS_PLACEMENTS_ROOT,
+    cms_pick_anchor_path,
+)
+from .session_collider import (
+    ensure_pick_collider,
+    mount_interaction_payload_and_collider,
+    replace_pick_collider,
+    show_interaction_payload,
+)
+from .session_navmesh_exclude import prepend_navmesh_exclude_api
 
-# Default USD Cube spans ±scale on Y after the scale op. translate Y == scale Y
-# bottom-aligns the pick volume on the placement anchor (icon at the bottom of the
-# box); translate Y == 0 centers the hitbox on that anchor.
 ICON_COLLIDER_SCALE = (20.0, 30.0, 20.0)
 ICON_COLLIDER_TRANSLATE = (0.0, 0.0, 0.0)
 
@@ -22,6 +29,7 @@ def position_offset_tuple(pos_cfg: Optional[dict]) -> Optional[Tuple[float, floa
         return None
     return (float(offset[0]), float(offset[1]), float(offset[2]))
 
+
 def _set_icon_visual_offset(
     prim_path: str,
     offset: Tuple[float, float, float],
@@ -30,9 +38,9 @@ def _set_icon_visual_offset(
     session_layer,
 ) -> None:
     """Session-layer vertical offset for CMS ``placement.offset`` (mesh + markers)."""
-    from pxr import Usd, UsdGeom, Gf
+    from pxr import Gf, Usd, UsdGeom
 
-    with Usd.EditContext(stage, session_layer):
+    with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
         prim = stage.GetPrimAtPath(prim_path)
         if not prim or not prim.IsValid():
             return
@@ -53,24 +61,77 @@ def _set_icon_visual_offset(
         translate_op.Set(Gf.Vec3d(float(offset[0]), float(offset[1]), float(offset[2])))
 
 
-def _ensure_cms_placements_root(*, stage, session_layer) -> bool:
-    """Session-layer folder for CMS transform rows (must exist before children)."""
+def _ensure_session_root(*, stage, session_layer, root_path: str) -> bool:
     from pxr import Sdf, Usd, UsdGeom
 
-    root_path = Sdf.Path(CMS_PLACEMENTS_ROOT)
-    if not root_path.IsAbsolutePath():
+    path = Sdf.Path(root_path)
+    if not path.IsAbsolutePath():
         return False
-    if session_layer.GetPrimAtPath(root_path) is None:
-        root_spec = Sdf.CreatePrimInLayer(session_layer, root_path)
+    if session_layer.GetPrimAtPath(path) is None:
+        root_spec = Sdf.CreatePrimInLayer(session_layer, path)
         if root_spec is None:
             return False
         root_spec.specifier = Sdf.SpecifierDef
         root_spec.typeName = "Xform"
-    with Usd.EditContext(stage, session_layer):
-        root_prim = stage.GetPrimAtPath(root_path)
+    with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
+        root_prim = stage.GetPrimAtPath(path)
         if root_prim and root_prim.IsValid() and not root_prim.IsA(UsdGeom.Xform):
-            UsdGeom.Xform.Define(stage, str(root_path))
+            UsdGeom.Xform.Define(stage, str(path))
     return True
+
+
+def _ensure_cms_placements_root(*, stage, session_layer) -> bool:
+    return _ensure_session_root(stage=stage, session_layer=session_layer, root_path=CMS_PLACEMENTS_ROOT)
+
+
+def _ensure_cms_pick_colliders_root(*, stage, session_layer) -> bool:
+    return _ensure_session_root(stage=stage, session_layer=session_layer, root_path=CMS_PICK_COLLIDERS_ROOT)
+
+
+def _remove_session_subtree_children(stage, session_layer, root_path: str) -> int:
+    """Remove every child under ``root_path`` from the session layer."""
+    from pxr import Sdf, Usd
+
+    removed = 0
+    root = Sdf.Path(root_path)
+    root_spec = session_layer.GetPrimAtPath(root)
+    if root_spec is None:
+        return 0
+    child_paths = [
+        str(root.AppendChild(name))
+        for name in list(root_spec.nameChildren.keys())
+    ]
+    if not child_paths:
+        return 0
+    with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
+        for path in child_paths:
+            prim = stage.GetPrimAtPath(path)
+            if prim and prim.IsValid():
+                stage.RemovePrim(path)
+                removed += 1
+    return removed
+
+
+def clear_all_cms_session_placements() -> int:
+    """Wipe CMS placement + pick-collider session trees (event change / full remount)."""
+    try:
+        import omni.usd
+
+        stage = omni.usd.get_context().get_stage()
+        if stage is None:
+            return 0
+        session_layer = stage.GetSessionLayer()
+        if session_layer is None:
+            return 0
+        removed = 0
+        removed += _remove_session_subtree_children(stage, session_layer, CMS_PLACEMENTS_ROOT)
+        removed += _remove_session_subtree_children(stage, session_layer, CMS_PICK_COLLIDERS_ROOT)
+        if removed:
+            print(f"[interactions] cms session cleared: {removed} prim(s)")
+        return removed
+    except Exception as ex:
+        print(f"[interactions] cms session clear failed: {ex}")
+        return 0
 
 
 def prune_cms_placements(active_prim_paths: Set[str]) -> None:
@@ -103,11 +164,16 @@ def prune_cms_placements(active_prim_paths: Set[str]) -> None:
         if not stale_paths:
             return
 
-        with Usd.EditContext(stage, session_layer):
+        with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
             for path in stale_paths:
                 prim = stage.GetPrimAtPath(path)
                 if prim and prim.IsValid():
                     stage.RemovePrim(path)
+                pick_anchor = cms_pick_anchor_path(path)
+                if pick_anchor:
+                    pick_prim = stage.GetPrimAtPath(pick_anchor)
+                    if pick_prim and pick_prim.IsValid():
+                        stage.RemovePrim(pick_anchor)
     except Exception as ex:
         print(f"[interactions] cms placement prune failed: {ex}")
 
@@ -119,14 +185,10 @@ def ensure_cms_placement_xform(
     rotation_euler_deg: Optional[Tuple[float, float, float]] = None,
     offset: Optional[Tuple[float, float, float]] = None,
 ) -> bool:
-    """Create or update a session-layer Xform for CMS transform/geo placement.
-
-    Used when there is no pre-authored anchor in scene USD. Pose is re-applied on
-    each config reload so manifest edits hot-update.
-    """
+    """Create or update a session-layer Xform for CMS transform/geo placement."""
     try:
         import omni.usd
-        from pxr import Sdf, Usd, UsdGeom, Gf
+        from pxr import Gf, Sdf, Usd, UsdGeom
 
         stage = omni.usd.get_context().get_stage()
         if stage is None:
@@ -162,7 +224,7 @@ def ensure_cms_placement_xform(
             float(coordinates[2]),
         )
 
-        with Usd.EditContext(stage, session_layer):
+        with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
             prim = stage.GetPrimAtPath(path)
             if not prim or not prim.IsValid():
                 return False
@@ -176,8 +238,6 @@ def ensure_cms_placement_xform(
                 Gf.Vec3f(float(rot[0]), float(rot[1]), float(rot[2]))
             )
             xf.AddScaleOp().Set(Gf.Vec3f(1.0, 1.0, 1.0))
-            # Icon spin drives ``rotateY:spin`` only — never overwrites placement
-            # ``rotateXYZ`` (see InteractionMarkerService + enter_xform_view).
             xf.AddRotateYOp(opSuffix="spin").Set(0.0)
 
         if offset is not None and any(abs(float(v)) > 1e-9 for v in offset):
@@ -188,11 +248,66 @@ def ensure_cms_placement_xform(
         return False
 
 
+def _sync_pick_anchor_pose(placement_path: str, pick_anchor_path: str) -> bool:
+    """Mirror placement local pose onto the pick-collider anchor Xform."""
+    try:
+        import omni.usd
+        from pxr import Gf, Sdf, Usd, UsdGeom
+
+        stage = omni.usd.get_context().get_stage()
+        if stage is None:
+            return False
+        session_layer = stage.GetSessionLayer()
+        if session_layer is None:
+            return False
+        if not _ensure_cms_pick_colliders_root(stage=stage, session_layer=session_layer):
+            return False
+
+        placement = stage.GetPrimAtPath(placement_path)
+        if not placement or not placement.IsValid():
+            return False
+
+        path = Sdf.Path(pick_anchor_path)
+        if session_layer.GetPrimAtPath(path) is None:
+            spec = Sdf.CreatePrimInLayer(session_layer, path)
+            if spec is None:
+                return False
+            spec.specifier = Sdf.SpecifierDef
+            spec.typeName = "Xform"
+
+        placement_xf = UsdGeom.Xformable(placement)
+        translate = Gf.Vec3d(0.0, 0.0, 0.0)
+        rotate = Gf.Vec3f(0.0, 0.0, 0.0)
+        for op in placement_xf.GetOrderedXformOps():
+            if op.GetOpType() == UsdGeom.XformOp.TypeTranslate:
+                val = op.Get()
+                if val is not None:
+                    translate = Gf.Vec3d(float(val[0]), float(val[1]), float(val[2]))
+            elif op.GetOpType() == UsdGeom.XformOp.TypeRotateXYZ:
+                val = op.Get()
+                if val is not None:
+                    rotate = Gf.Vec3f(float(val[0]), float(val[1]), float(val[2]))
+
+        with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
+            pick_prim = stage.GetPrimAtPath(path)
+            if not pick_prim or not pick_prim.IsValid():
+                return False
+            xf = UsdGeom.Xformable(pick_prim)
+            xf.ClearXformOpOrder()
+            xf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(translate)
+            xf.AddRotateXYZOp(UsdGeom.XformOp.PrecisionDouble).Set(rotate)
+            xf.AddScaleOp().Set(Gf.Vec3f(1.0, 1.0, 1.0))
+        return True
+    except Exception as ex:
+        print(f"[interactions] cms pick anchor pose failed for {placement_path}: {ex}")
+        return False
+
+
 def apply_icon_visual_offset(
     prim_path: str,
     offset: Tuple[float, float, float],
 ) -> None:
-    """Session-layer offset on CMS placement Xform — moves payload, Collider, and dev pyramid markers."""
+    """Session-layer offset on CMS placement Xform — moves payload and dev pyramid markers."""
     try:
         import omni.usd
 
@@ -212,21 +327,160 @@ def apply_icon_visual_offset(
         print(f"[interactions] icon visual offset failed for {prim_path}: {ex}")
 
 
-def attach_icon_payload(
+def _apply_navmesh_exclude_on_placement(prim_path: str) -> None:
+    """Exclude decorative mesh from NavMesh baking (pick collider is on a separate prim)."""
+    try:
+        import omni.usd
+
+        stage = omni.usd.get_context().get_stage()
+        if stage is None:
+            return
+        session_layer = stage.GetSessionLayer()
+        if session_layer is None:
+            return
+        prepend_navmesh_exclude_api(stage, session_layer, prim_path)
+    except Exception as ex:
+        print(f"[interactions] cms icon: NavMeshExcludeAPI failed for {prim_path}: {ex}")
+
+
+def mount_cms_rich_media(
     prim_path: str,
     asset_rel_path: str,
     *,
     data_root,
     model_translate: Optional[Tuple[float, float, float]] = None,
-) -> None:
-    """Attach icon payload + collider on a CMS placement Xform."""
-    attach_payload_and_collider(
+    replace_collider: bool = False,
+) -> bool:
+    """Mount CMS rich media: visual payload on placement, PhysX pick cube on pick anchor."""
+    import omni.usd
+
+    stage = omni.usd.get_context().get_stage()
+    if stage is None:
+        return False
+    session_layer = stage.GetSessionLayer()
+    if session_layer is None:
+        return False
+    if not _ensure_cms_placements_root(stage=stage, session_layer=session_layer):
+        return False
+
+    ok = mount_interaction_payload_and_collider(
         prim_path,
         asset_rel_path,
         data_root=data_root,
         collider_translate=ICON_COLLIDER_TRANSLATE,
         collider_scale=ICON_COLLIDER_SCALE,
         purpose_label="cmsIcon",
+        attach_collider=False,
     )
+    if not ok:
+        print(f"[interactions] cms mount failed for {prim_path}")
+        return False
+
+    pick_anchor = cms_pick_anchor_path(prim_path)
+    if not pick_anchor:
+        return False
+    if not _sync_pick_anchor_pose(prim_path, pick_anchor):
+        print(f"[interactions] cms pick anchor failed for {prim_path}")
+        return False
+    collider_fn = replace_pick_collider if replace_collider else ensure_pick_collider
+    if not collider_fn(
+        stage=stage,
+        session_layer=session_layer,
+        prim_path=pick_anchor,
+        collider_translate=ICON_COLLIDER_TRANSLATE,
+        collider_scale=ICON_COLLIDER_SCALE,
+    ):
+        print(f"[interactions] cms pick collider failed for {pick_anchor}")
+        return False
+
+    _apply_navmesh_exclude_on_placement(prim_path)
+    show_interaction_payload(prim_path, source="interactions_cmsIcon")
     if model_translate is not None:
         apply_icon_visual_offset(prim_path, model_translate)
+        _sync_pick_anchor_pose(prim_path, pick_anchor)
+    return True
+
+
+def sync_cms_rich_media_mounts(raw_points, *, data_root, replace_colliders: bool = False) -> None:
+    """Ensure pose + payload + pick collider for every active CMS rich-media row."""
+    from .... import usd_helpers
+
+    mounted = 0
+    failed = 0
+    for pt in raw_points or []:
+        if not isinstance(pt, dict) or str(pt.get("_source") or "") != "cms":
+            continue
+        icon_cfg = pt.get("iconConfig")
+        if not isinstance(icon_cfg, dict):
+            continue
+        media_type = str(icon_cfg.get("mediaType") or "")
+        if media_type == "coinPoi":
+            continue
+
+        pos_cfg = pt.get("position") or {}
+        prim_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
+        if not prim_path:
+            failed += 1
+            continue
+
+        model_translate = position_offset_tuple(pos_cfg)
+        if pos_cfg.get("_cmsDynamicPlacement"):
+            coords = pos_cfg.get("coordinates")
+            if not isinstance(coords, (list, tuple)) or len(coords) < 3:
+                failed += 1
+                continue
+            rot = pos_cfg.get("rotationEulerDeg")
+            rot_tuple = None
+            if isinstance(rot, (list, tuple)) and len(rot) >= 3:
+                rot_tuple = (float(rot[0]), float(rot[1]), float(rot[2]))
+            if not ensure_cms_placement_xform(
+                prim_path,
+                (float(coords[0]), float(coords[1]), float(coords[2])),
+                rotation_euler_deg=rot_tuple,
+                offset=model_translate,
+            ):
+                print(f"[interactions] cms mount: placement xform failed for {prim_path}")
+                failed += 1
+                continue
+            model_translate = None
+
+        asset_rel = str(icon_cfg.get("iconAsset") or "").strip()
+        if not asset_rel and media_type == "videobook":
+            asset_rel = "interaction_icons/ipad.usd"
+        if not asset_rel:
+            failed += 1
+            continue
+
+        if mount_cms_rich_media(
+            prim_path,
+            asset_rel,
+            data_root=data_root,
+            model_translate=model_translate,
+            replace_collider=replace_colliders,
+        ):
+            mounted += 1
+        else:
+            failed += 1
+            print(
+                f"[interactions] cms mount failed: {prim_path} "
+                f"(mediaType={media_type})"
+            )
+
+    if mounted or failed:
+        print(f"[interactions] cms rich-media mount: ok={mounted} failed={failed}")
+
+
+def attach_icon_payload(
+    prim_path: str,
+    asset_rel_path: str,
+    *,
+    data_root,
+    model_translate: Optional[Tuple[float, float, float]] = None,
+) -> bool:
+    """Attach icon payload + pick collider on a CMS placement Xform."""
+    return mount_cms_rich_media(
+        prim_path,
+        asset_rel_path,
+        data_root=data_root,
+        model_translate=model_translate,
+    )

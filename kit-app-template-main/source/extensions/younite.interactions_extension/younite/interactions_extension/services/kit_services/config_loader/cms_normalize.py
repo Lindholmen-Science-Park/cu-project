@@ -49,6 +49,38 @@ def _scene_list(scene_id: str) -> Any:
 
 
 CMS_PLACEMENTS_ROOT = "/World/CmsPlacements"
+# PhysX pick cubes live here — decoupled from payload-orchestrator hide/show on placements.
+CMS_PICK_COLLIDERS_ROOT = "/World/CmsPickColliders"
+
+
+def cms_pick_anchor_path(placement_prim_path: str) -> str:
+    """Session pick anchor for a CMS placement (sibling tree, not under payload)."""
+    name = str(placement_prim_path or "").strip().rstrip("/").rsplit("/", 1)[-1]
+    if not name:
+        return ""
+    return f"{CMS_PICK_COLLIDERS_ROOT}/{name}"
+
+
+def cms_placement_path_from_any(prim_path: str) -> str:
+    """Map placement, pick-anchor, or pick-collider path → ``CmsPlacements/{id}``."""
+    path = str(prim_path or "").strip().rstrip("/")
+    if not path:
+        return ""
+    if path.endswith("/Collider"):
+        path = path[: -len("/Collider")]
+    if path.startswith(CMS_PICK_COLLIDERS_ROOT):
+        name = path.rsplit("/", 1)[-1]
+        if name:
+            return f"{CMS_PLACEMENTS_ROOT}/{name}"
+    return path
+
+
+def cms_pick_collider_path_for_placement(placement_prim_path: str) -> str:
+    """PhysX pick cube for a CMS placement (``CmsPickColliders/{id}/Collider``)."""
+    pick_anchor = cms_pick_anchor_path(placement_prim_path)
+    if not pick_anchor:
+        return ""
+    return f"{pick_anchor}/Collider"
 
 
 def cms_dynamic_prim_path(placement_id: str) -> str:

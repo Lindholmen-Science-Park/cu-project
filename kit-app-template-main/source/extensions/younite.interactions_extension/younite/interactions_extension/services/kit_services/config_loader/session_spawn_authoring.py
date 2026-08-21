@@ -44,8 +44,14 @@ def _remove_session_prim(session_layer, path: str) -> None:
 
     try:
         spec = session_layer.GetPrimAtPath(Sdf.Path(path))
-        if spec is not None:
-            session_layer.RemovePrim(spec)
+        if spec is None:
+            return
+        parent = spec.nameParent
+        if parent is None:
+            return
+        name = spec.name
+        if name in parent.nameChildren:
+            del parent.nameChildren[name]
     except Exception:
         pass
 
@@ -98,7 +104,7 @@ def _create_world_fixed_npc_spawn(
 
         # Position baked on first create — only refresh facing (e.g. convention fix).
         rotate_op = xf.GetRotateXYZOp()
-        if rotate_op and rotate_op.IsValid():
+        if rotate_op:
             cur = rotate_op.Get()
             x_rot = float(cur[0]) if cur is not None else 0.0
             z_rot = float(cur[2]) if cur is not None else 0.0
@@ -212,12 +218,7 @@ def create_or_update_tutorial_spawn_point(
         session_layer = stage.GetSessionLayer()
 
         legacy_path = f"/World/{prim_name}"
-        try:
-            legacy_spec = session_layer.GetPrimAtPath(Sdf.Path(legacy_path))
-            if legacy_spec is not None:
-                session_layer.RemovePrim(legacy_spec)
-        except Exception:
-            pass
+        _remove_session_prim(session_layer, legacy_path)
 
         parent_path = str(avatar_prim_path).rstrip("/")
         nested_path = f"{parent_path}/{prim_name}"

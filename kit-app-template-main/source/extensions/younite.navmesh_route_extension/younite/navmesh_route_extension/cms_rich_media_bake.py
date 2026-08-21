@@ -1,7 +1,7 @@
 """Gate the initial dual-mode bake on CMS rich-media placements.
 
 Interactions notifies via ``notify_cms_rich_media_placed`` after widgets (and
-their NavMesh exclude volumes) are on stage. Event-change overlays wait for
+pick colliders) are on stage. Event-change overlays wait for
 ``viewTransitionReady`` from this path.
 """
 from __future__ import annotations

@@ -3,17 +3,14 @@ from __future__ import annotations
 
 from typing import Dict, FrozenSet, Optional, Set, Tuple
 
-from .config_loader.cms_normalize import CMS_PLACEMENTS_ROOT
+from .config_loader.cms_normalize import CMS_PICK_COLLIDERS_ROOT, cms_placement_path_from_any
 
 _DEBUG_ROOT = "/World/_DevCmsPickColliderDebug"
 _DEBUG_COLOR = (1.0, 0.2, 1.0)
 _LOG = "[interactions:cms_pick_debug]"
 
-# Legacy: icon anchor Xform under each root with a ``Collider`` child cube.
-_PLACEMENT_COLLIDER_ROOTS = (CMS_PLACEMENTS_ROOT,)
-# Split-layer layout: each child prim under these roots *is* the pick collider cube.
-# Extend after CMS icon/collider runtime layers land (colleague fix).
-_FLAT_COLLIDER_ROOTS: tuple[str, ...] = ()
+# Pick cubes: ``CmsPickColliders/{id}/Collider`` (icons stay on ``CmsPlacements``).
+_PICK_COLLIDER_ROOTS = (CMS_PICK_COLLIDERS_ROOT,)
 
 
 def _safe_leaf(path: str) -> str:
@@ -182,16 +179,8 @@ class CmsPickColliderDebugService:
         hidden = {str(p).strip().rstrip("/") for p in (near_hidden or set()) if p}
         out: list[Tuple[str, str]] = []
         seen: set[str] = set()
-        for root_path in _PLACEMENT_COLLIDER_ROOTS:
-            for anchor, collider_path in CmsPickColliderDebugService._scan_placement_colliders(
-                stage, root_path=root_path, near_hidden=hidden
-            ):
-                if collider_path in seen:
-                    continue
-                seen.add(collider_path)
-                out.append((anchor, collider_path))
-        for root_path in _FLAT_COLLIDER_ROOTS:
-            for anchor, collider_path in CmsPickColliderDebugService._scan_flat_collider_root(
+        for root_path in _PICK_COLLIDER_ROOTS:
+            for anchor, collider_path in CmsPickColliderDebugService._scan_pick_collider_roots(
                 stage, root_path=root_path, near_hidden=hidden
             ):
                 if collider_path in seen:
@@ -201,7 +190,7 @@ class CmsPickColliderDebugService:
         return out
 
     @staticmethod
-    def _scan_placement_colliders(
+    def _scan_pick_collider_roots(
         stage,
         *,
         root_path: str,
@@ -215,7 +204,8 @@ class CmsPickColliderDebugService:
             return out
         for child in root.GetChildren():
             anchor = str(child.GetPath()).rstrip("/")
-            if anchor in near_hidden:
+            placement = cms_placement_path_from_any(anchor)
+            if anchor in near_hidden or (placement and placement in near_hidden):
                 continue
             collider_path = str(Sdf.Path(anchor).AppendChild("Collider"))
             collider = stage.GetPrimAtPath(collider_path)
@@ -224,27 +214,4 @@ class CmsPickColliderDebugService:
             if not CmsPickColliderDebugService._collider_pick_enabled(stage, collider_path):
                 continue
             out.append((anchor, collider_path))
-        return out
-
-    @staticmethod
-    def _scan_flat_collider_root(
-        stage,
-        *,
-        root_path: str,
-        near_hidden: Set[str],
-    ) -> list[Tuple[str, str]]:
-        """Each child under ``root_path`` is treated as the pick collider prim."""
-        out: list[Tuple[str, str]] = []
-        root = stage.GetPrimAtPath(root_path)
-        if not root or not root.IsValid():
-            return out
-        for child in root.GetChildren():
-            collider_path = str(child.GetPath()).rstrip("/")
-            if collider_path in near_hidden:
-                continue
-            if not child.IsValid():
-                continue
-            if not CmsPickColliderDebugService._collider_pick_enabled(stage, collider_path):
-                continue
-            out.append((collider_path, collider_path))
         return out

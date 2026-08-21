@@ -3,8 +3,12 @@ from __future__ import annotations
 
 from typing import Optional, Tuple
 
-from .session_collider import attach_payload_and_collider, _ensure_invisible_pick_collider
-from .session_navmesh_exclude import first_valid_prim_path, prepend_navmesh_exclude_api
+from .session_collider import (
+    ensure_pick_collider,
+    mount_interaction_payload_and_collider,
+    show_interaction_payload,
+)
+from .session_navmesh_exclude import prepend_navmesh_exclude_api
 from .session_spawn_authoring import (
     create_or_update_npc_spawn_point,
     create_or_update_tutorial_spawn_point,
@@ -24,8 +28,8 @@ def _npc_payload_candidate_paths(prim_path: str, payload_mount: str = "") -> lis
     return out
 
 
-def _apply_navmesh_exclude_on_asset_root(prim_path: str, payload_mount: str = "") -> None:
-    """Exclude the loaded avatar payload meshes from NavMesh baking."""
+def _apply_navmesh_exclude_on_placement(prim_path: str) -> None:
+    """Exclude the anchor subtree (avatar mesh + Collider) from NavMesh baking."""
     try:
         import omni.usd
 
@@ -35,21 +39,9 @@ def _apply_navmesh_exclude_on_asset_root(prim_path: str, payload_mount: str = ""
         session_layer = stage.GetSessionLayer()
         if session_layer is None:
             return
-
-        mount = str(payload_mount or "").strip()
-        candidates: list[str] = []
-        if mount:
-            candidates.append(f"{prim_path}/{mount}")
-        candidates.extend(_npc_payload_candidate_paths(prim_path, payload_mount))
-        asset_root_path = first_valid_prim_path(stage, candidates)
-        if not asset_root_path:
-            return
-
-        prepend_navmesh_exclude_api(stage, session_layer, asset_root_path)
+        prepend_navmesh_exclude_api(stage, session_layer, prim_path)
     except Exception as ex:
-        print(
-            f"[interactions] npc: NavMeshExcludeAPI on asset root failed for {prim_path}: {ex}"
-        )
+        print(f"[interactions] npc: NavMeshExcludeAPI failed for {prim_path}: {ex}")
 
 def attach_npc_payload_on_mount(
     prim_path: str,
@@ -114,7 +106,7 @@ def attach_npc_payload_on_mount(
         if asset_str not in existing_assets:
             model_spec.payloadList.prependedItems.append(Sdf.Payload(asset_str))
 
-        with Usd.EditContext(stage, session_layer):
+        with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
             model_prim = stage.GetPrimAtPath(model_path)
             if model_prim and model_prim.IsValid():
                 ry = float(mount_rotate_y_deg or 0.0)
@@ -138,14 +130,16 @@ def attach_npc_payload_on_mount(
                             f"[interactions] npc: mount rotate Y skipped for {model_path}: {rot_ex}"
                         )
 
-        _ensure_invisible_pick_collider(
+        if not ensure_pick_collider(
             stage=stage,
             session_layer=session_layer,
-            parent_spec=parent_spec,
             prim_path=prim_path,
             collider_translate=collider_translate,
             collider_scale=collider_scale,
-        )
+        ):
+            print(f"[interactions] npc: pick collider ensure failed for {prim_path}")
+            return
+        show_interaction_payload(prim_path, source="interactions_npc")
     except Exception as ex:
         print(f"[interactions] npc: attach_npc_payload_on_mount failed for {prim_path}: {ex}")
 
@@ -189,7 +183,7 @@ def attach_npc_payload(
             mount_rotate_y_deg=mount_rotate_y,
         )
     else:
-        attach_payload_and_collider(
+        mount_interaction_payload_and_collider(
             prim_path,
             asset_rel,
             data_root=data_root,
@@ -202,8 +196,6 @@ def attach_npc_payload(
         from younite.payload_orchestrator_core_extension import Priority, load_prim, show
 
         stage = omni.usd.get_context().get_stage()
-        load_prim(prim_path, Priority.HIGH, source="interactions_npc")
-        show(prim_path, Priority.HIGH, source="interactions_npc")
         if stage:
             for nested in _npc_payload_candidate_paths(prim_path, payload_mount):
                 if stage.GetPrimAtPath(nested).IsValid():
@@ -211,7 +203,7 @@ def attach_npc_payload(
                     show(nested, Priority.HIGH, source="interactions_npc")
     except Exception as ex:
         print(f"[interactions] npc: load/show payload skipped for {prim_path}: {ex}")
-    _apply_navmesh_exclude_on_asset_root(prim_path, payload_mount)
+    _apply_navmesh_exclude_on_placement(prim_path)
     create_or_update_npc_spawn_point(prim_path, npc_cfg)
     create_or_update_tutorial_spawn_point(
         prim_path,
