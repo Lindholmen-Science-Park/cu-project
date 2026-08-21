@@ -118,8 +118,22 @@ class _ConfigHandler:
             pass
 
         self._sync_to_web()
+        self._sync_cms_pick_collider_debug_overlay()
         try:
             self._sync_proximity_after_world_ready()
+        except Exception:
+            pass
+
+    def _sync_cms_pick_collider_debug_overlay(self) -> None:
+        debug = getattr(self, "_cms_pick_collider_debug", None)
+        if debug is None or not debug.visible:
+            return
+        try:
+            _hidden = frozenset(
+                getattr(self._proximity_near_cull, "near_hidden_paths", None) or set()
+            )
+            self._pick_debug_last_hidden = _hidden
+            debug.sync(near_hidden=set(_hidden))
         except Exception:
             pass
 
@@ -129,6 +143,7 @@ class _ConfigHandler:
             from ..cms_bake_policy import apply_cms_manifest_navmesh_sync
 
             apply_cms_manifest_navmesh_sync(getattr(self, "_icon_registry", None))
+            self._sync_cms_pick_collider_debug_overlay()
         except Exception as exc:
             print(f"[interactions] cms post-apply failed: {exc}")
 

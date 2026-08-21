@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { sendMessage } from '../../../streaming/messaging';
 import { useEnvironment, useControl, useAppUI, useNavigation } from '../../../streaming/contexts';
 
@@ -7,6 +7,7 @@ interface Props {
 }
 
 const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
+    const [cmsPickCollidersVisible, setCmsPickCollidersVisible] = useState(false);
     const appUI = useAppUI();
     const viewportCaptureStatus = appUI.viewportCaptureStatus;
     const env = useEnvironment();
@@ -51,6 +52,12 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
         sendMessage('viewportCaptureRequest', { format: 'jpeg' });
     }, []);
 
+    const handleCmsPickCollidersToggle = useCallback(() => {
+        const next = !cmsPickCollidersVisible;
+        setCmsPickCollidersVisible(next);
+        sendMessage('devCmsPickCollidersShow', { visible: next });
+    }, [cmsPickCollidersVisible]);
+
     return (
         <div className="controls-submenu">
             <button className="controls-submenu-back" onClick={() => closeMenu()}>‹ Back</button>
@@ -75,6 +82,18 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                         <div className="controls-button-icon">{copyLocationCoordinatesMode ? '📌' : '📋'}</div><span>{copyLocationCoordinatesMode ? 'Exit' : 'Copy location coordinates'}</span>
                     </button>
                 )}
+                <button
+                    type="button"
+                    className={`controls-menu-button ${cmsPickCollidersVisible ? 'active' : ''}`}
+                    onClick={() => {
+                        handleCmsPickCollidersToggle();
+                        closeMenu();
+                    }}
+                    aria-pressed={cmsPickCollidersVisible}
+                >
+                    <div className="controls-button-icon">{cmsPickCollidersVisible ? '🟪' : '⬜'}</div>
+                    <span>{cmsPickCollidersVisible ? 'Hide CMS pick boxes' : 'Show CMS pick boxes'}</span>
+                </button>
                 <button
                     type="button"
                     className={`controls-menu-button ${nav.navmeshDebugOverlayVisible ? 'active' : ''}`}

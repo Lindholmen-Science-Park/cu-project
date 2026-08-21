@@ -44,6 +44,7 @@ class _InteractionEventHandler:
                 )
 
             _observe("younite.pick.response", self._on_pick_response)
+            _observe("devCmsPickCollidersShow", self._on_dev_cms_pick_colliders_show)
             _observe("uiInteractionBoxesToggle", self._on_interaction_boxes_toggle)
             _observe("npcMarkers.hide", self._on_markers_hide)
             _observe("npcMarkers.show", self._on_markers_show)
@@ -120,6 +121,14 @@ class _InteractionEventHandler:
 
     def _on_pick_response(self, evt) -> None:
         self._click_router.handle_pick_response(self._payload(evt))
+
+    def _on_dev_cms_pick_colliders_show(self, evt) -> None:
+        visible = bool(self._payload(evt).get("visible", False))
+        debug = getattr(self, "_cms_pick_collider_debug", None)
+        if debug is None:
+            print("[interactions:cms_pick_debug] toggle ignored — service unavailable")
+            return
+        debug.set_visible(visible)
 
     def _on_interaction_boxes_toggle(self, evt) -> None:
         self._enabled_range = bool(self._payload(evt).get("enabled", False))

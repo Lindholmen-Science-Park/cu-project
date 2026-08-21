@@ -122,6 +122,12 @@ class _UpdateHandler:
                     coin_poi_max_visible_m=50.0,
                     is_avatar_chat_hidden=self._is_avatar_chat_hidden,
                 )
+                _pick_debug = getattr(self, "_cms_pick_collider_debug", None)
+                if _pick_debug is not None and _pick_debug.visible:
+                    _hidden = frozenset(_near_cull.near_hidden_paths)
+                    if _hidden != getattr(self, "_pick_debug_last_hidden", None):
+                        self._pick_debug_last_hidden = _hidden
+                        _pick_debug.sync(near_hidden=_hidden)
         except Exception:
             pass
 

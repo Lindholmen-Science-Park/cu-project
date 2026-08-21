@@ -48,6 +48,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         from .services.kit_services.click_router import ClickRouter
         from .services.kit_services.config_loader import ConfigLoader
         from .services.kit_services.cms_icon_visibility import CmsIconVisibility, NpcImmersiveVisibility
+        from .services.kit_services.cms_pick_collider_debug import CmsPickColliderDebugService
         from .services.kit_services.interaction_marker_service import InteractionMarkerService
         from .services.kit_services.nearest_entity_tracker import NearestEntityTracker
         from .services.kit_services.proximity_near_cull import ProximityNearCullService
@@ -67,6 +68,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         self._config_loader = ConfigLoader(settings=self._settings)
 
         self._marker_service = InteractionMarkerService()
+        self._cms_pick_collider_debug = CmsPickColliderDebugService()
         self._cms_icon_visibility = CmsIconVisibility()
         self._npc_immersive_visibility = NpcImmersiveVisibility()
 
@@ -156,6 +158,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         self._coin_cull_armed: bool = False
         self._coin_cull_loaded_since_ms: int = 0
         self._coin_cull_scene_ready: bool = False
+        self._pick_debug_last_hidden = None
         # NPC anchors hidden during immersive overlay (spatial sound / 360°).
         self._immersive_hidden_npcs: list = []  # legacy; NpcImmersiveVisibility owns state
 
@@ -207,6 +210,10 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
                 ),
             )
         self._proximity_near_cull = None
+
+        if getattr(self, "_cms_pick_collider_debug", None):
+            _safe("cms_pick_debug", lambda: self._cms_pick_collider_debug.set_visible(False))
+        self._cms_pick_collider_debug = None
 
         if getattr(self, "_marker_service", None):
             _safe("markers", self._marker_service.destroy)
