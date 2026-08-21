@@ -11,11 +11,12 @@ Centralises the rebake lifecycle so every bake automatically includes all curren
 - Register a `NavMeshAreaProvider`; call `orchestrator.request_rebake()`. Never `rebake_navmesh()` or dispatch `navmeshRebakeRequest` from features.
 - Baker reads `customLayerData.navmeshSettings.areas` **once at stage load** — new area names must already be in `main_scene.usda`.
 - Dual-mode fan-out: orchestrator bakes both caches (`navmesh-dual-mode.mdc`).
-- When the CMS API is on, the **initial** dual bake waits for rich-media placements (`cms_rich_media_bake.py` / `cms-content-pipeline.mdc`). **Event-change heal rebake** runs only when the orchestrator ``requestBake`` row-id set changes and at least one side is non-empty (`cms_bake_policy.py`). Incidents/cameras/sound still rebake via `request_rebake()` directly. CMS widgets use session pick colliders + ``NavMeshExcludeAPI`` — **no** ``NavMeshVolume`` floor holes.
+- When the CMS API is on, the **initial** dual bake waits for CMS session placements (`cms_rich_media_bake.py` / `cms-content-pipeline.mdc`). **Event-change heal rebake** is **CMS-only**: rebake when the **previous or new** event had any row with an event-rebake opt-in; neither side having opt-in rows → no heal rebake (`sync_cms_event_heal_rebake` / `cms_bake_policy.py`). Incidents rebake **immediately** on place/remove via `navmeshRebakeRequest`, not via this gate.
 
 ## Key files
-- `navmesh_bake_orchestrator/` (`orchestrator.py`, `providers.py`, `constants.py`), `extension_lifecycle.py`, `navmesh_route_bridge.py`
-- `interactions_extension/.../cms_bake_policy.py` — ``requestBake`` pool + ``apply_cms_manifest_navmesh_sync()``
+- `navmesh_bake_orchestrator/` (`orchestrator.py`, `heal_rebake_registry.py`, `contributor_ids.py`, `providers.py`, `constants.py`), `navmesh_heal_sync.py`, `extension_lifecycle.py`, `navmesh_route_bridge.py`
+- `interactions_extension/.../cms_bake_policy.py` — contributor sync + ``apply_cms_manifest_navmesh_sync()``
+- `younite.cms_extension/cms_row_navmesh.py` — CMS row event-rebake flag keys
 - `main_scene.usda` `customLayerData.navmeshSettings.areas`
 
 ## Do not

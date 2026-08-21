@@ -1,8 +1,8 @@
-"""Gate the initial dual-mode bake on CMS rich-media placements.
+"""Gate the initial dual-mode bake on CMS session placements.
 
-Interactions notifies via ``notify_cms_rich_media_placed`` after widgets (and
-pick colliders) are on stage. Event-change overlays wait for
-``viewTransitionReady`` from this path.
+Interactions notifies via ``notify_cms_rich_media_placed`` after session-layer
+assets (rich media today; more CMS kinds later) are on stage. Event-change
+overlays wait for ``viewTransitionReady`` from this path.
 """
 from __future__ import annotations
 

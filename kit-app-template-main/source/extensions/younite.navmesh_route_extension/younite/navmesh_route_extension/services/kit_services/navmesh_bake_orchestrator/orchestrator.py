@@ -10,6 +10,8 @@ from .area_registration import sync_provider_areas_to_custom_layer
 from .constants import WHEELCHAIR_AGENT_SETTINGS
 from .diagnostics import log_baked_navmesh_areas as _emit_baked_area_diag
 from .lod import ensure_full_lod_for_bake, restore_lod
+from .contributor_ids import CONTRIBUTOR_CMS_EVENT_REBAKE
+from .heal_rebake_registry import HealRebakeRegistry
 from .protocol import NavMeshAreaProvider
 
 
@@ -36,9 +38,34 @@ class NavMeshBakeOrchestrator:
         self._providers: Dict[str, NavMeshAreaProvider] = {}
         self._bake_lock = asyncio.Lock()
         self._scene_agent_defaults: Dict[str, float] = {}
-        # CMS rows with ``requestBake: true`` (missing/false = ignore). Heal rebake
-        # only when this set changes and at least one side is non-empty.
-        self._request_bake_row_ids: frozenset[str] = frozenset()
+        self._heal_rebake_registry = HealRebakeRegistry()
+
+    # -- Heal-rebake contributor registry -----------------------------------
+
+    def sync_heal_rebake_contributor(self, contributor_id: str, keys: Iterable[str]) -> bool:
+        """Update one contributor fingerprint; return True when heal rebake is needed."""
+        return self._heal_rebake_registry.sync_contributor(contributor_id, keys)
+
+    def sync_cms_event_heal_rebake(self, row_ids: Iterable[str]) -> bool:
+        """CMS manifest apply: rebake when previous or new event had bake-request rows."""
+        return self._heal_rebake_registry.sync_cms_event_rebake(
+            CONTRIBUTOR_CMS_EVENT_REBAKE,
+            row_ids,
+        )
+
+    def heal_rebake_contributor_keys(self, contributor_id: str) -> frozenset[str]:
+        return self._heal_rebake_registry.contributor_keys(contributor_id)
+
+    def heal_rebake_all_keys(self) -> frozenset[str]:
+        return self._heal_rebake_registry.all_keys()
+
+    def sync_event_rebake_pool(self, row_ids: Iterable[str]) -> bool:
+        """Backward-compatible CMS-only alias."""
+        return self.sync_cms_event_heal_rebake(row_ids)
+
+    def sync_request_bake_pool(self, row_ids: Iterable[str]) -> bool:
+        """Backward-compatible alias for :meth:`sync_event_rebake_pool`."""
+        return self.sync_event_rebake_pool(row_ids)
 
     # -- Provider registry --------------------------------------------------
 
@@ -53,23 +80,6 @@ class NavMeshBakeOrchestrator:
 
     def get_provider(self, name: str) -> Optional[NavMeshAreaProvider]:
         return self._providers.get(name)
-
-    # -- CMS requestBake pool (event-change heal rebake gate) ---------------
-
-    def sync_request_bake_pool(self, row_ids: Iterable[str]) -> bool:
-        """Update ``requestBake`` row ids; return True when a heal rebake is needed."""
-        new_set = frozenset(
-            str(row_id).strip()
-            for row_id in row_ids
-            if str(row_id or "").strip()
-        )
-        prev = self._request_bake_row_ids
-        if prev == new_set:
-            return False
-        self._request_bake_row_ids = new_set
-        if not prev and not new_set:
-            return False
-        return True
 
     # -- Agent defaults -----------------------------------------------------
 

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
+from ..cms_row_navmesh import copy_event_rebake_fields
+
 
 def _adapt_placement_block(placement: dict) -> Dict[str, Any]:
     return {
@@ -11,6 +13,16 @@ def _adapt_placement_block(placement: dict) -> Dict[str, Any]:
         "rotationEulerDeg": placement.get("rotation") or placement.get("rotationEulerDeg") or [0, 0, 0],
         **({"offset": placement["offset"]} if isinstance(placement.get("offset"), list) else {}),
     }
+
+
+def _append_adapted_row(
+    out_rows: List[Dict[str, Any]],
+    source_row: dict,
+    adapted: Dict[str, Any],
+) -> None:
+    """Append manifest row, preserving NavMesh event-rebake flags from the API row."""
+    copy_event_rebake_fields(source_row, adapted)
+    out_rows.append(adapted)
 
 
 def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
@@ -67,7 +79,7 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
             nested = row.get("metadata")
             if isinstance(nested, dict):
                 toilet_row["metadata"] = nested
-            out_rows.append(toilet_row)
+            _append_adapted_row(out_rows, row, toilet_row)
             continue
 
         if kind == "kiosk":
@@ -94,7 +106,7 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
             nested = row.get("metadata")
             if isinstance(nested, dict):
                 kiosk_row["metadata"] = nested
-            out_rows.append(kiosk_row)
+            _append_adapted_row(out_rows, row, kiosk_row)
             continue
 
         if kind == "ticketOffice":
@@ -121,7 +133,7 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
             nested = row.get("metadata")
             if isinstance(nested, dict):
                 ticket_office_row["metadata"] = nested
-            out_rows.append(ticket_office_row)
+            _append_adapted_row(out_rows, row, ticket_office_row)
             continue
 
         if kind == "emergencyExit":
@@ -148,7 +160,7 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
             nested = row.get("metadata")
             if isinstance(nested, dict):
                 exit_row["metadata"] = nested
-            out_rows.append(exit_row)
+            _append_adapted_row(out_rows, row, exit_row)
             continue
 
         if kind == "quietArea":
@@ -178,7 +190,7 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
             nested = row.get("metadata")
             if isinstance(nested, dict):
                 quiet_row["metadata"] = nested
-            out_rows.append(quiet_row)
+            _append_adapted_row(out_rows, row, quiet_row)
             continue
 
         if kind == "environmentalSound":
@@ -196,7 +208,7 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
                 env_row["volume"] = row.get("volume")
             if adapted_media:
                 env_row["media"] = adapted_media
-            out_rows.append(env_row)
+            _append_adapted_row(out_rows, row, env_row)
             continue
 
         adapted_media: Dict[str, Any] = {}
@@ -230,7 +242,9 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
                 strings["videoTitle"] = title
             presentation["strings"] = strings
 
-        out_rows.append(
+        _append_adapted_row(
+            out_rows,
+            row,
             {
                 "id": row_id,
                 "kind": kind,
@@ -238,7 +252,7 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
                 "placement": adapted_placement,
                 "media": adapted_media,
                 "presentation": presentation,
-            }
+            },
         )
 
     return {"data": out_rows}
