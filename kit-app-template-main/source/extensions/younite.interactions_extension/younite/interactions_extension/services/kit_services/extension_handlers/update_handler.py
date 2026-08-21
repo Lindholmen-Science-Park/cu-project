@@ -50,7 +50,7 @@ class _UpdateHandler:
                     clear_config_reload_pending()
                     reloaded_this_frame = True
                     try:
-                        self._after_cms_manifest_applied()
+                        self._defer_cms_manifest_notify()
                     except Exception as exc:
                         print(f"[interactions] after CMS manifest apply failed: {exc}")
         except Exception:
@@ -359,6 +359,88 @@ class _UpdateHandler:
             )
         except Exception:
             self._near_cull_resync_sub = None
+
+    def _refresh_pick_collider_bounds_now(self) -> int:
+        paths = list(getattr(self, "_pick_bounds_refresh_paths", None) or [])
+        if not paths:
+            return 0
+        try:
+            import omni.usd
+
+            from ..config_loader.session_collider import (
+                refresh_cms_pick_collider_bounds_for_placements,
+            )
+
+            stage = omni.usd.get_context().get_stage()
+            if stage is None:
+                return 0
+            n = refresh_cms_pick_collider_bounds_for_placements(stage, paths)
+            if n:
+                print(f"[interactions] cms pick collider bounds refreshed: {n}")
+                self._sync_cms_pick_collider_debug_overlay()
+            return n
+        except Exception:
+            return 0
+
+    def _schedule_pick_collider_bounds_refresh(
+        self, placement_paths, *, frames: int = 4, on_complete=None
+    ) -> None:
+        """Re-fit pick cubes after CMS icon payloads finish loading."""
+        paths = [str(p).strip() for p in (placement_paths or []) if str(p).strip()]
+        if not paths:
+            if on_complete is not None:
+                try:
+                    on_complete()
+                except Exception:
+                    pass
+            return
+        self._pick_bounds_refresh_paths = paths
+        self._pick_bounds_refresh_frames = max(int(frames), 1)
+        if on_complete is not None:
+            pending = getattr(self, "_pick_bounds_refresh_on_complete", None)
+            if pending is None:
+                self._pick_bounds_refresh_on_complete = [on_complete]
+            elif on_complete not in pending:
+                pending.append(on_complete)
+        if getattr(self, "_pick_bounds_refresh_sub", None) is not None:
+            return
+        try:
+            import carb.eventdispatcher
+            import omni.kit.app as kit_app
+
+            ed = carb.eventdispatcher.get_eventdispatcher()
+
+            def _on_deferred(_evt) -> None:
+                remaining = int(getattr(self, "_pick_bounds_refresh_frames", 0) or 0)
+                if remaining <= 0:
+                    self._pick_bounds_refresh_sub = None
+                    return
+                remaining -= 1
+                self._pick_bounds_refresh_frames = remaining
+                if remaining <= 0:
+                    self._refresh_pick_collider_bounds_now()
+                    callbacks = getattr(self, "_pick_bounds_refresh_on_complete", None) or []
+                    self._pick_bounds_refresh_on_complete = None
+                    for cb in callbacks:
+                        try:
+                            cb()
+                        except Exception:
+                            pass
+                    self._pick_bounds_refresh_sub = None
+
+            self._pick_bounds_refresh_sub = ed.observe_event(
+                observer_name="younite.interactions_extension/pick_bounds_refresh",
+                event_name=kit_app.GLOBAL_EVENT_UPDATE,
+                on_event=_on_deferred,
+                order=151,
+            )
+        except Exception:
+            self._pick_bounds_refresh_sub = None
+            if on_complete is not None:
+                try:
+                    on_complete()
+                except Exception:
+                    pass
 
     def _flush_projectables_now(self) -> None:
         """Republish projectable overlays immediately (e.g. after auto-move ends)."""

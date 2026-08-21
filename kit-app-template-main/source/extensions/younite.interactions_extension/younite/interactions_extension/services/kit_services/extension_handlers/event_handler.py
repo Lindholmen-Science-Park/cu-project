@@ -99,11 +99,11 @@ class _InteractionEventHandler:
             if self._try_reload_config(force=True):
                 clear_config_reload_pending()
                 if cms_pending:
-                    self._after_cms_manifest_applied()
+                    self._defer_cms_manifest_notify()
             elif cms_pending:
                 clear_config_reload_pending()
                 try:
-                    self._after_cms_manifest_applied()
+                    self._defer_cms_manifest_notify()
                 except Exception:
                     pass
         except Exception:

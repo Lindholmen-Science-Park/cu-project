@@ -1,11 +1,232 @@
 """Session-layer pick colliders and payload visibility."""
 from __future__ import annotations
 
-from typing import Optional, Tuple
+from typing import Iterable, Optional, Tuple
+
+_USD_CUBE_EDGE = 2.0
+_PICK_BOUNDS_PADDING_CM = 2.0
 
 def pick_collider_path(prim_path: str) -> str:
     path = str(prim_path or "").strip().rstrip("/")
     return f"{path}/Collider" if path else ""
+
+
+def _world_aabb_for_prim(stage, prim_path: str) -> Optional[tuple[float, float, float, float, float, float]]:
+    """Return ``(x0, y0, z0, x1, y1, z1)`` world-aligned bounds for a prim."""
+    from pxr import Usd, UsdGeom
+
+    prim = stage.GetPrimAtPath(str(prim_path or "").strip())
+    if not prim or not prim.IsValid():
+        return None
+    for factory in (UsdGeom.Boundable, UsdGeom.Imageable):
+        try:
+            api = factory(prim)
+            if not api:
+                continue
+            wb = api.ComputeWorldBound(Usd.TimeCode.Default(), UsdGeom.Tokens.default_)
+            box = wb.ComputeAlignedBox()
+            if box.IsEmpty():
+                continue
+            mn = box.GetMin()
+            mx = box.GetMax()
+            return (
+                float(mn[0]),
+                float(mn[1]),
+                float(mn[2]),
+                float(mx[0]),
+                float(mx[1]),
+                float(mx[2]),
+            )
+        except Exception:
+            continue
+    return None
+
+
+def _placement_visual_world_aabb(stage, placement_path: str) -> Optional[tuple[float, float, float, float, float, float]]:
+    """World bounds of the icon placement root and loaded payload descendants."""
+    from pxr import Usd
+
+    placement_path = str(placement_path or "").strip()
+    root = stage.GetPrimAtPath(placement_path)
+    if not root or not root.IsValid():
+        return None
+    boxes: list[tuple[float, float, float, float, float, float]] = []
+    root_box = _world_aabb_for_prim(stage, placement_path)
+    if root_box is not None:
+        boxes.append(root_box)
+    try:
+        for desc in Usd.PrimRange(root):
+            if desc.GetPath() == root.GetPath():
+                continue
+            child_box = _world_aabb_for_prim(stage, str(desc.GetPath()))
+            if child_box is not None:
+                boxes.append(child_box)
+    except Exception:
+        pass
+    return _merge_world_aabbs(boxes)
+
+
+def _marker_pyramid_world_boxes(frame) -> list[tuple[float, float, float, float, float, float]]:
+    """World AABBs for top/bottom click pyramids from marker layout constants."""
+    from ..interaction_marker_service import (
+        _BASE_RADIUS,
+        _BOB_AMPLITUDE,
+        _PYRAMID_HEIGHT,
+    )
+
+    cx, y_top, y_bot, cz, _ = frame
+    r = float(_BASE_RADIUS)
+    h = float(_PYRAMID_HEIGHT)
+    bob = float(_BOB_AMPLITUDE)
+    # Down pyramid at y_top (apex at y_top - h); up pyramid at y_bot (apex at y_bot + h).
+    top = (cx - r, y_top - h, cz - r, cx + r, y_top + bob, cz + r)
+    bot = (cx - r, y_bot - bob, cz - r, cx + r, y_bot + h, cz + r)
+    return [top, bot]
+
+
+def _merge_world_aabbs(
+    boxes: Iterable[tuple[float, float, float, float, float, float]],
+) -> Optional[tuple[float, float, float, float, float, float]]:
+    merged = None
+    for box in boxes:
+        if box is None:
+            continue
+        x0, y0, z0, x1, y1, z1 = box
+        if merged is None:
+            merged = (x0, y0, z0, x1, y1, z1)
+            continue
+        merged = (
+            min(merged[0], x0),
+            min(merged[1], y0),
+            min(merged[2], z0),
+            max(merged[3], x1),
+            max(merged[4], y1),
+            max(merged[5], z1),
+        )
+    return merged
+
+
+def _local_aabb_from_world(
+    stage,
+    anchor_path: str,
+    world_box: tuple[float, float, float, float, float, float],
+) -> Optional[tuple[float, float, float, float, float, float]]:
+    """Transform a world AABB into the pick-anchor local frame (axis-aligned)."""
+    from pxr import Gf, Usd, UsdGeom
+
+    anchor = stage.GetPrimAtPath(str(anchor_path or "").strip())
+    if not anchor or not anchor.IsValid():
+        return None
+    x0, y0, z0, x1, y1, z1 = world_box
+    cache = UsdGeom.XformCache(Usd.TimeCode.Default())
+    w2l = cache.GetLocalToWorldTransform(anchor).GetInverse()
+    corners = [
+        Gf.Vec3d(x0, y0, z0),
+        Gf.Vec3d(x1, y0, z0),
+        Gf.Vec3d(x0, y1, z0),
+        Gf.Vec3d(x1, y1, z0),
+        Gf.Vec3d(x0, y0, z1),
+        Gf.Vec3d(x1, y0, z1),
+        Gf.Vec3d(x0, y1, z1),
+        Gf.Vec3d(x1, y1, z1),
+    ]
+    local = [w2l.Transform(c) for c in corners]
+    lx = [float(p[0]) for p in local]
+    ly = [float(p[1]) for p in local]
+    lz = [float(p[2]) for p in local]
+    return (min(lx), min(ly), min(lz), max(lx), max(ly), max(lz))
+
+
+def _collider_ops_from_local_aabb(
+    local_box: tuple[float, float, float, float, float, float],
+    *,
+    padding: float = _PICK_BOUNDS_PADDING_CM,
+) -> Tuple[Tuple[float, float, float], Tuple[float, float, float]]:
+    """``UsdGeom.Cube`` edge length = ``_USD_CUBE_EDGE * scale`` per axis."""
+    x0, y0, z0, x1, y1, z1 = local_box
+    pad = float(padding)
+    x0 -= pad
+    y0 -= pad
+    z0 -= pad
+    x1 += pad
+    y1 += pad
+    z1 += pad
+    cx = (x0 + x1) * 0.5
+    cy = (y0 + y1) * 0.5
+    cz = (z0 + z1) * 0.5
+    ex = max(x1 - x0, 1.0)
+    ey = max(y1 - y0, 1.0)
+    ez = max(z1 - z0, 1.0)
+    translate = (cx, cy, cz)
+    scale = (ex / _USD_CUBE_EDGE, ey / _USD_CUBE_EDGE, ez / _USD_CUBE_EDGE)
+    return translate, scale
+
+
+def compute_icon_pick_collider_bounds(
+    stage,
+    placement_path: str,
+    pick_anchor_path: str,
+) -> Tuple[Tuple[float, float, float], Tuple[float, float, float]]:
+    """Tight pick cube around icon payload + top/bottom click pyramids (world-fit)."""
+    from ..interaction_marker_service import InteractionMarkerService
+
+    placement_path = str(placement_path or "").strip().rstrip("/")
+    pick_anchor_path = str(pick_anchor_path or "").strip().rstrip("/")
+    if not placement_path or not pick_anchor_path:
+        return (0.0, 15.0, 0.0), (10.0, 17.5, 10.0)
+
+    frame = InteractionMarkerService._resolve_icon_marker_frame(stage, placement_path)
+    if frame is None:
+        return (0.0, 15.0, 0.0), (10.0, 17.5, 10.0)
+
+    world_boxes = list(_marker_pyramid_world_boxes(frame))
+    icon_box = _placement_visual_world_aabb(stage, placement_path)
+    if icon_box is not None:
+        world_boxes.append(icon_box)
+
+    world_box = _merge_world_aabbs(world_boxes)
+    if world_box is None:
+        return (0.0, 15.0, 0.0), (10.0, 17.5, 10.0)
+
+    local_box = _local_aabb_from_world(stage, pick_anchor_path, world_box)
+    if local_box is None:
+        return (0.0, 15.0, 0.0), (10.0, 17.5, 10.0)
+    return _collider_ops_from_local_aabb(local_box)
+
+
+def refresh_cms_pick_collider_bounds_for_placements(
+    stage,
+    placement_paths: Iterable[str],
+) -> int:
+    """Re-fit CMS pick cubes after marker meshes are authored."""
+    from .cms_normalize import CMS_PLACEMENTS_ROOT, cms_pick_anchor_path
+
+    if stage is None:
+        return 0
+    session_layer = stage.GetSessionLayer()
+    if session_layer is None:
+        return 0
+
+    updated = 0
+    for placement_path in placement_paths:
+        placement_path = str(placement_path or "").strip().rstrip("/")
+        if not placement_path.startswith(CMS_PLACEMENTS_ROOT):
+            continue
+        pick_anchor = cms_pick_anchor_path(placement_path)
+        if not pick_anchor:
+            continue
+        translate, scale = compute_icon_pick_collider_bounds(
+            stage, placement_path, pick_anchor
+        )
+        if ensure_pick_collider(
+            stage=stage,
+            session_layer=session_layer,
+            prim_path=pick_anchor,
+            collider_translate=translate,
+            collider_scale=scale,
+        ):
+            updated += 1
+    return updated
 
 
 def show_interaction_payload(prim_path: str, *, source: str) -> None:

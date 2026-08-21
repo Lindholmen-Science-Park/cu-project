@@ -253,6 +253,22 @@ class InteractionMarkerService:
 
         cx, y_top, y_bot, cz, visual_path = frame
 
+        try:
+            from pxr import Gf, UsdGeom
+
+            top = stage.GetPrimAtPath(top_path)
+            if top and top.IsValid():
+                ops = UsdGeom.Xformable(top).GetOrderedXformOps()
+                if ops:
+                    ops[0].Set(Gf.Vec3d(cx, y_top, cz))
+            bot = stage.GetPrimAtPath(bot_path)
+            if bot and bot.IsValid():
+                ops = UsdGeom.Xformable(bot).GetOrderedXformOps()
+                if ops:
+                    ops[0].Set(Gf.Vec3d(cx, y_bot, cz))
+        except Exception:
+            pass
+
         self._markers[prim_path] = {
             "mode": "icon",
             "top_path": top_path,

@@ -9,15 +9,13 @@ from .cms_normalize import (
     cms_pick_anchor_path,
 )
 from .session_collider import (
+    compute_icon_pick_collider_bounds,
     ensure_pick_collider,
     mount_interaction_payload_and_collider,
     replace_pick_collider,
     show_interaction_payload,
 )
 from .session_navmesh_exclude import prepend_navmesh_exclude_api
-
-ICON_COLLIDER_SCALE = (20.0, 30.0, 20.0)
-ICON_COLLIDER_TRANSLATE = (0.0, 0.0, 0.0)
 
 
 def position_offset_tuple(pos_cfg: Optional[dict]) -> Optional[Tuple[float, float, float]]:
@@ -367,8 +365,8 @@ def mount_cms_rich_media(
         prim_path,
         asset_rel_path,
         data_root=data_root,
-        collider_translate=ICON_COLLIDER_TRANSLATE,
-        collider_scale=ICON_COLLIDER_SCALE,
+        collider_translate=(0.0, 0.0, 0.0),
+        collider_scale=(1.0, 1.0, 1.0),
         purpose_label="cmsIcon",
         attach_collider=False,
     )
@@ -382,22 +380,26 @@ def mount_cms_rich_media(
     if not _sync_pick_anchor_pose(prim_path, pick_anchor):
         print(f"[interactions] cms pick anchor failed for {prim_path}")
         return False
-    collider_fn = replace_pick_collider if replace_collider else ensure_pick_collider
-    if not collider_fn(
-        stage=stage,
-        session_layer=session_layer,
-        prim_path=pick_anchor,
-        collider_translate=ICON_COLLIDER_TRANSLATE,
-        collider_scale=ICON_COLLIDER_SCALE,
-    ):
-        print(f"[interactions] cms pick collider failed for {pick_anchor}")
-        return False
 
     _apply_navmesh_exclude_on_placement(prim_path)
     show_interaction_payload(prim_path, source="interactions_cmsIcon")
     if model_translate is not None:
         apply_icon_visual_offset(prim_path, model_translate)
         _sync_pick_anchor_pose(prim_path, pick_anchor)
+
+    collider_translate, collider_scale = compute_icon_pick_collider_bounds(
+        stage, prim_path, pick_anchor
+    )
+    collider_fn = replace_pick_collider if replace_collider else ensure_pick_collider
+    if not collider_fn(
+        stage=stage,
+        session_layer=session_layer,
+        prim_path=pick_anchor,
+        collider_translate=collider_translate,
+        collider_scale=collider_scale,
+    ):
+        print(f"[interactions] cms pick collider failed for {pick_anchor}")
+        return False
     return True
 
 

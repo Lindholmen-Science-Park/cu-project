@@ -1,6 +1,10 @@
 """Apply parsed interaction config (LoadedConfig) to live services + web sync."""
 from __future__ import annotations
 
+# Match cms_rich_media_bake.STREAM_SETTLE_FRAMES — enough for icon payload bounds
+# after mount; not a second “placements ready” gate (prims exist immediately).
+_PICK_BOUNDS_SETTLE_FRAMES = 4
+
 
 class _ConfigHandler:
     """Base supplying config reload / apply / sync methods on InteractionsExtension."""
@@ -115,6 +119,7 @@ class _ConfigHandler:
                 self._marker_service.create_markers(cfg.icon_marker_paths, mode="icon")
             except Exception as e:
                 print(f"[interactions] Icon marker error: {e}")
+        self._last_icon_marker_paths = list(cfg.icon_marker_paths or [])
         try:
             self._marker_service.register_coin_spinners(cfg.coin_marker_paths)
         except Exception as e:
@@ -165,6 +170,22 @@ class _ConfigHandler:
             debug.sync(near_hidden=set(_hidden))
         except Exception:
             pass
+
+    def _defer_cms_manifest_notify(self) -> None:
+        """Wait for icon payload bounds, then unblock navmesh / view transition."""
+        paths = [str(p).strip() for p in (getattr(self, "_last_icon_marker_paths", None) or []) if str(p).strip()]
+        if paths:
+            try:
+                # Mount authors colliders immediately; final fit runs before overlay lifts.
+                self._schedule_pick_collider_bounds_refresh(
+                    paths,
+                    frames=_PICK_BOUNDS_SETTLE_FRAMES,
+                    on_complete=self._after_cms_manifest_applied,
+                )
+                return
+            except Exception as ex:
+                print(f"[interactions] cms pick collider bounds refresh failed: {ex}")
+        self._after_cms_manifest_applied()
 
     def _after_cms_manifest_applied(self) -> None:
         """Purge legacy nav holes; heal rebake only when ``requestBake`` set changes."""
