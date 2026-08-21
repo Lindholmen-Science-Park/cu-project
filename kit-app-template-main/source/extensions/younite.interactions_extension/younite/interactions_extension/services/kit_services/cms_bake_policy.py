@@ -10,15 +10,7 @@ from __future__ import annotations
 
 from typing import Optional, Set
 
-from younite.cms_extension.cms_row_navmesh import (
-    classify_event_rebake_row_ids,
-    row_requests_event_rebake,
-)
-
-
-def row_requests_bake(row: dict) -> bool:
-    """Backward-compatible alias for :func:`row_requests_event_rebake`."""
-    return row_requests_event_rebake(row)
+from younite.cms_extension.cms_row_navmesh import classify_event_rebake_row_ids
 
 
 def classify_request_bake_row_ids_from_manifest(
@@ -61,13 +53,8 @@ def sync_cms_event_rebake_pool() -> bool:
         return False
 
 
-def sync_cms_request_bake_pool() -> bool:
-    """Backward-compatible alias for :func:`sync_cms_event_rebake_pool`."""
-    return sync_cms_event_rebake_pool()
-
-
 def apply_cms_manifest_navmesh_sync() -> None:
-    """Purge legacy nav-layer holes, evaluate CMS event heal rebake, notify gate."""
+    """Purge obsolete nav-layer excludes, evaluate CMS event heal rebake, notify gate."""
     try:
         import omni.usd
 
@@ -77,14 +64,17 @@ def apply_cms_manifest_navmesh_sync() -> None:
         )
 
         stage = omni.usd.get_context().get_stage()
-        legacy_purged = 0
+        exclusions_purged = 0
         if stage:
-            legacy_purged = purge_cms_media_nav_exclusions(stage)
+            exclusions_purged = purge_cms_media_nav_exclusions(stage)
 
         rebake_needed = sync_cms_event_rebake_pool()
-        if legacy_purged > 0:
+        if exclusions_purged > 0:
             if not rebake_needed:
-                print("[interactions] cms bake policy: heal rebake=yes (legacy hole purge)")
+                print(
+                    "[interactions] cms bake policy: heal rebake=yes "
+                    "(removed obsolete nav-layer exclusion volumes)"
+                )
             rebake_needed = True
         notify_cms_rich_media_placed(rebake=rebake_needed)
     except Exception as exc:

@@ -48,6 +48,12 @@ def is_dual_mode_navmesh_ready() -> bool:
 
 
 def schedule_navmesh_rebake_if_idle() -> None:
+    """Request a dual-mode NavMesh rebake via the bake orchestrator.
+
+    Sibling extensions (incidents, camera depth, maintenance bots) call this
+    instead of dispatching Kit events. No-op until the CMS rich-media gate has
+    cleared and no initial bake task is in flight.
+    """
     fn = _schedule_rebake_if_idle
     if fn is None:
         return

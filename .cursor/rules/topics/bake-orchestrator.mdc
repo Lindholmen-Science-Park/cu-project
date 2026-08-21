@@ -8,10 +8,10 @@ status: stable
 Centralises the rebake lifecycle so every bake automatically includes all currently-active area providers. Callers only need to call `orchestrator.request_rebake()`.
 
 ## Invariants
-- Register a `NavMeshAreaProvider`; call `orchestrator.request_rebake()`. Never `rebake_navmesh()` or dispatch `navmeshRebakeRequest` from features.
+- Register a `NavMeshAreaProvider`; call `orchestrator.request_rebake()` (in-process) or `navmesh_route_bridge.schedule_navmesh_rebake_if_idle()` from sibling extensions. Do not dispatch ad-hoc rebake events from features.
 - Baker reads `customLayerData.navmeshSettings.areas` **once at stage load** — new area names must already be in `main_scene.usda`.
 - Dual-mode fan-out: orchestrator bakes both caches (`navmesh-dual-mode.mdc`).
-- When the CMS API is on, the **initial** dual bake waits for CMS session placements (`cms_rich_media_bake.py` / `cms-content-pipeline.mdc`). **Event-change heal rebake** is **CMS-only**: rebake when the **previous or new** event had any row with an event-rebake opt-in; neither side having opt-in rows → no heal rebake (`sync_cms_event_heal_rebake` / `cms_bake_policy.py`). Incidents rebake **immediately** on place/remove via `navmeshRebakeRequest`, not via this gate.
+- When the CMS API is on, the **initial** dual bake waits for CMS session placements (`cms_rich_media_bake.py` / `cms-content-pipeline.mdc`). **Event-change heal rebake** is **CMS-only**: rebake when the **previous or new** event had any row with an event-rebake opt-in; neither side having opt-in rows → no heal rebake (`sync_cms_event_heal_rebake` / `cms_bake_policy.py`). Incidents rebake **immediately** on place/remove via `schedule_navmesh_rebake_if_idle()`, not via this gate.
 
 ## Key files
 - `navmesh_bake_orchestrator/` (`orchestrator.py`, `heal_rebake_registry.py`, `contributor_ids.py`, `providers.py`, `constants.py`), `navmesh_heal_sync.py`, `extension_lifecycle.py`, `navmesh_route_bridge.py`
@@ -20,7 +20,7 @@ Centralises the rebake lifecycle so every bake automatically includes all curren
 - `main_scene.usda` `customLayerData.navmeshSettings.areas`
 
 ## Do not
-- Rebake from incidents/cameras/sound areas directly, or add area names only on the session layer.
+- Rebake from incidents/cameras/sound areas via ad-hoc events, or add area names only on the session layer.
 
 ## Appendix — skip unless debugging this subsystem
 

@@ -91,7 +91,7 @@ This handles the scenario of two incidents near one bot's spawn: the nearby bot 
 5. Bot arrives → random resolve timer (5-15 s), status update `"arrived"`
 6. Timer expires → `incidentRemove { incidentPath, skipRebake: true }`, status `"resolved"`
 7. Bot picks next pending incident or returns to spawn
-8. When no bots are resolving → single deferred `navmeshRebakeRequest`
+8. When no bots are resolving → single deferred `schedule_navmesh_rebake_if_idle()`
 
 ### Despawning
 - Web: user clicks "Remove Bots" → `maintenanceBotDespawn {}`
@@ -99,7 +99,7 @@ This handles the scenario of two incidents near one bot's spawn: the nearby bot 
 
 ## Deferred NavMesh rebake
 
-When a bot resolves an incident, `incidentRemove` is dispatched with `skipRebake: true`. The `_rebake_pending` flag is set. A single `navmeshRebakeRequest` is triggered only when **no bots are in the "resolving" state** (`_flush_rebake_if_safe`). This prevents concurrent rebakes from causing route failures.
+When a bot resolves an incident, `incidentRemove` is dispatched with `skipRebake: true`. The `_rebake_pending` flag is set. A single rebake via `schedule_navmesh_rebake_if_idle()` is triggered only when **no bots are in the "resolving" state** (`_flush_rebake_if_safe`). This prevents concurrent rebakes from causing route failures.
 
 ## Stale waypoint protection
 

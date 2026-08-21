@@ -581,9 +581,15 @@ class MaintenanceBotExtension(omni.ext.IExt):
         if any_resolving:
             return
         self._rebake_pending = False
-        if self._dispatch:
-            self._dispatch("navmeshRebakeRequest", {})
+        try:
+            from younite.navmesh_route_extension.navmesh_route_bridge import (
+                schedule_navmesh_rebake_if_idle,
+            )
+
+            schedule_navmesh_rebake_if_idle()
             print(f"{LOG_TAG} Deferred NavMesh rebake triggered")
+        except Exception as exc:
+            print(f"{LOG_TAG} Deferred NavMesh rebake failed: {exc}")
 
     # ------------------------------------------------------------------
     # Spawning / despawning

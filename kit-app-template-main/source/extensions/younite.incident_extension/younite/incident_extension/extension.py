@@ -66,7 +66,11 @@ class IncidentExtension(omni.ext.IExt):
                             "severity": severity,
                             "status": "reported",
                         })
-                        dispatch_to_events2("navmeshRebakeRequest", {})
+                        from younite.navmesh_route_extension.navmesh_route_bridge import (
+                            schedule_navmesh_rebake_if_idle,
+                        )
+
+                        schedule_navmesh_rebake_if_idle()
                     else:
                         print("[incident] place_incident returned None")
                 except Exception as e:
@@ -82,7 +86,11 @@ class IncidentExtension(omni.ext.IExt):
                     count = remove_all_incidents()
                     if count > 0:
                         dispatch_to_events2("incidentsCleared", {"count": count})
-                        dispatch_to_events2("navmeshRebakeRequest", {})
+                        from younite.navmesh_route_extension.navmesh_route_bridge import (
+                            schedule_navmesh_rebake_if_idle,
+                        )
+
+                        schedule_navmesh_rebake_if_idle()
 
             def _on_remove(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
@@ -93,7 +101,11 @@ class IncidentExtension(omni.ext.IExt):
                 if remove_single_incident(str(incident_path)):
                     dispatch_to_events2("incidentRemoved", {"incidentPath": incident_path})
                     if not payload.get("skipRebake", False):
-                        dispatch_to_events2("navmeshRebakeRequest", {})
+                        from younite.navmesh_route_extension.navmesh_route_bridge import (
+                            schedule_navmesh_rebake_if_idle,
+                        )
+
+                        schedule_navmesh_rebake_if_idle()
 
             _observe("younite.pick.result", _on_pick_result)
             _observe("incidentPlacementToggle", _on_placement_toggle)

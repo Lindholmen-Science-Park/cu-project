@@ -59,17 +59,17 @@ A single entry `incident_blocked` is pre-registered in `main_scene.usda` under `
 4. Web: user clicks ground → `younite.pick.request` with `intent: "incident"`, `incidentWidth`, `incidentDepth`, `incidentShape`
 5. Picking extension: raycasts, dispatches `younite.pick.result` (custom fields forwarded via `extra`)
 6. Incident extension: receives pick result, calls `place_incident(pos, width, depth, shape)`
-7. Incident extension: dispatches `incidentAdded` + `navmeshRebakeRequest`
+7. Incident extension: dispatches `incidentAdded` + `schedule_navmesh_rebake_if_idle()`
 8. Orchestrator rebakes NavMesh (includes all active providers)
 
 ### Disabling incidents
 1. Web: user toggles "Disable incidents" → `incidentPlacementToggle { enabled: false }`
 2. Incident extension: calls `remove_all_incidents()` — deletes all prims under `/World/Incidents` from the nav layer
-3. Incident extension: dispatches `incidentsCleared` + `navmeshRebakeRequest`
+3. Incident extension: dispatches `incidentsCleared` + `schedule_navmesh_rebake_if_idle()`
 4. Orchestrator rebakes NavMesh (incident areas no longer present)
 
 ### Removing a single incident
-- `incidentRemove` event with `{ incidentPath }` → `remove_single_incident()` → `incidentRemoved` + `navmeshRebakeRequest`
+- `incidentRemove` event with `{ incidentPath }` → `remove_single_incident()` → `incidentRemoved` + `schedule_navmesh_rebake_if_idle()` (unless `skipRebake`)
 
 ## Size presets (frontend)
 

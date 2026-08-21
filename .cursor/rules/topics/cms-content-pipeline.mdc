@@ -31,7 +31,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - CMS rich-media (`session_icon_authoring.mount_cms_rich_media`): **two session trees** — visual payload on ``/World/CmsPlacements/{id}``; PhysX pick cube on ``/World/CmsPickColliders/{id}/Collider`` (orchestrator hide/show never touches pick tree). Event revision change: clear both trees → remount with ``replace_pick_collider`` + full collision schemas (`CollisionAPI`, `PhysxCollisionAPI`, ``physics:approximation = none``). **Then** re-author nav POI xforms (toilets, quiet areas, exits, …) on ``CmsPlacements`` — ``loader._parse`` order; clearing before xform ensure breaks Find toilets / quiet lists.
 - **Order:** CMS fetch → place widgets + pick colliders → **then** initial dual bake. `cms_rich_media_bake.py` waits on `notify_cms_rich_media_placed`. Fetch fail or **45 s** timeout still unblocks bake (`rebake=False` on fail).
 - **Config remount:** `scene.loaded` (+ 1.5s retry) may `force` ConfigLoader to recover an early *empty* apply. If the same engine+CMS revision already applied nonempty (`ConfigLoader._applied_nonempty`), skip remount — log `config reload skipped — same CMS/engine already applied` (`loader.py`, `event_handler._on_scene_loaded_retry_config`).
-- Legacy ``/World/CmsMediaNavExclusions`` and ``/World/AvatarNavExclusions`` on ``navigation_layer.usda`` are **purged** on config apply (`navmesh_exclude_volume.py`) — never authored for CMS widgets or avatars.
+- Obsolete ``/World/CmsMediaNavExclusions`` and ``/World/AvatarNavExclusions`` on ``navigation_layer.usda`` are **purged** on config apply (`navmesh_exclude_volume.py`) — never authored for CMS widgets or avatars.
 - Web restores during scene load (`useCmsEventSelectionRestore`) **after** Kit publishes `cmsEvents` (`cmsCatalogSynced`) — **skipped while dev toggle is on**. Fallback when pref missing/invalid/disabled: CMS `default` flag → first enabled row → `null` only when zero enabled events. Resolved enabled choice persisted to `selectedCmsEventId`.
 - Event change: `beginViewTransition` copy `streaming.changingEvent`; overlay stays until `viewTransitionReady`. **Heal dual rebake** when **either** the previous or new CMS event had at least one row with event-rebake opt-in (``requestEventRebake`` TBD, or aliases ``requestBake`` / ``requireBake``). **Neither** event having opt-in rows → no heal rebake. Incidents excluded.
 - **Event scene layers:** large pre-authored 3D assets (Nucleus payloads) mapped in `event_scene_layers.json` — show/load when the matching CMS event is selected, hide/unload otherwise. Separate from rich-media `CmsPlacements` and environmental beds. Optional `payloadAsset` mounts at runtime only when the Nucleus file exists (stage open must not fail if not pulled). Root xform carries `NavMeshExcludeAPI` — see `nucleus-integration.mdc`.
@@ -50,8 +50,8 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - `.../younite.interactions_extension/.../config_loader/session_collider.py` — pick cube authoring + payload show
 - `.../younite.interactions_extension/.../proximity_near_cull.py` — ≤1.2 m hide (session ``MakeInvisible`` on placement subtree; markers + collision off; pill stays). **Not** payload orchestrator — that is ``CmsIconVisibility`` for immersive overlay only.
 - `.../younite.interactions_extension/.../subtree_visibility.py` — shared anchor subtree show/hide helpers
-- `.../navmesh_exclude_volume.py` — purge legacy nav-layer hole prims only
-- `.../younite.interactions_extension/.../cms_bake_policy.py` — ``apply_cms_manifest_navmesh_sync()`` (event-rebake pool + legacy hole purge)
+- `.../navmesh_exclude_volume.py` — purge obsolete nav-layer NavMeshVolume excludes
+- `.../younite.interactions_extension/.../cms_bake_policy.py` — ``apply_cms_manifest_navmesh_sync()`` (event-rebake pool + exclusion purge)
 - `younite.environmental_sounds_extension/` — anchor discovery + LOS catalog (consumes registry)
 - `younite.navmesh_route_extension/.../cms_rich_media_bake.py` — initial bake gate + conditional event-change rebake
 - `.../younite.cms_extension/cms_api/catalog.py` — list → `{ id, name, default, enabled }` for world state
@@ -65,7 +65,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - `web-viewer-sample-main/src/services/userPrefs/userPrefsStorage.ts` — `selectedCmsEventId` persist + disabled guard
 
 ## Events
-- inbound: `cmsEventSelect` — `{ cmsEventId }` (or `null`) → **`younite.cms_extension`** `GET /events/{id}` → runtime manifest + ConfigLoader reload + legacy hole purge + **conditional** heal rebake + **event scene layer sync**
+- inbound: `cmsEventSelect` — `{ cmsEventId }` (or `null`) → **`younite.cms_extension`** `GET /events/{id}` → runtime manifest + ConfigLoader reload + obsolete exclusion purge + **conditional** heal rebake + **event scene layer sync**
 - outbound: `worldStateSync` (`cmsEvents`, `selectedCmsEventId`) — catalog + selection
 - outbound: `interactionPointsSync` — merged catalog after ConfigLoader parse
 - outbound: `viewTransitionReady` — after CMS place + bake (or fail/timeout); dismisses “Changing event” overlay
@@ -80,7 +80,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - Use `metadata.in_use: false` as a hard hide for coins (soft off; coin `enabled` policy still open).
 - Restore Media content admin or USD `spatial_sound_*` / `video_360_*` anchor sublayers.
 - Author ``NavMeshVolume`` floor holes under CMS widgets or avatars on ``navigation_layer.usda`` — walk mesh stays solid; use session ``NavMeshExcludeAPI`` on decorative mesh only.
-- Call `rebake_navmesh()` or dispatch `navmeshRebakeRequest` for CMS place/change — use the bake orchestrator / `notify_cms_rich_media_placed`.
+- Call `rebake_navmesh()` for CMS place/change — use the bake orchestrator / `notify_cms_rich_media_placed`.
 - `MakeVisible()` / `prim.Load()` for exclusion prims — payload orchestrator `show()`.
 - Bake the initial dual mesh while `CMS_API_BASE_URL` is set and widgets are not yet placed.
 - Do not run production restore before Kit publishes `cmsEvents` (empty initial catalog ≠ zero enabled events).
@@ -122,7 +122,7 @@ Path helpers: ``cms_normalize.cms_placement_path_from_any``, ``cms_pick_collider
 **Near hide (≤1.2 m XZ):** ``ProximityNearCullService`` — session ``MakeInvisible`` on the placement anchor subtree + marker hide + pick collider ``collisionEnabled=false``. Does **not** use payload orchestrator (orchestrator hide is for immersive overlay via ``CmsIconVisibility`` only).
 
 1. Config apply → place widgets on ``CmsPlacements`` + pick cubes on ``CmsPickColliders`` + ``NavMeshExcludeAPI`` on placement mesh. Event revision change clears both trees then remounts (`replace_collider=True`).
-2. ``apply_cms_manifest_navmesh_sync()`` → purge legacy ``/World/CmsMediaNavExclusions`` / ``AvatarNavExclusions`` on ``navigation_layer``; ``sync_cms_event_rebake_pool()``; ``notify_cms_rich_media_placed(rebake=…)``.
+2. ``apply_cms_manifest_navmesh_sync()`` → purge obsolete ``/World/CmsMediaNavExclusions`` / ``AvatarNavExclusions`` on ``navigation_layer``; ``sync_cms_event_rebake_pool()``; ``notify_cms_rich_media_placed(rebake=…)``.
 3. `cms_rich_media_bake.py` → initial or heal dual rebake when needed, then `viewTransitionReady`.
 4. Event change: web sends `cmsEventSelect` after view-transition fade-out; Kit supersedes in-flight fetches (`_select_gen`).
 

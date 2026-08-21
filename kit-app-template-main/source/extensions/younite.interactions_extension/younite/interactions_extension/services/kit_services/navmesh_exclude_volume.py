@@ -1,7 +1,8 @@
-"""Navigation-layer helpers — purge legacy runtime NavMeshVolume holes only.
+"""Navigation-layer helpers — remove obsolete NavMeshVolume exclusion prims.
 
-CMS rich media and avatars no longer author floor holes. Decorative mesh uses
-session-layer ``NavMeshExcludeAPI`` (see ``session_navmesh_exclude.py``).
+Superseded by session-layer ``NavMeshExcludeAPI`` on CMS placements and avatars
+(see ``session_navmesh_exclude.py``). Purge runs on config apply when old prims
+remain on ``navigation_layer.usda``.
 """
 from __future__ import annotations
 
@@ -56,7 +57,7 @@ def _purge_nav_exclusion_parent(stage, nav_layer, parent_path: str, *, label: st
 
 
 def purge_avatar_nav_exclusions(stage) -> int:
-    """Remove legacy runtime avatar exclude volumes from ``navigation_layer``."""
+    """Remove obsolete avatar NavMeshVolume excludes from ``navigation_layer``."""
     nav_layer = find_nav_layer(stage)
     if nav_layer is None:
         return 0
@@ -66,7 +67,7 @@ def purge_avatar_nav_exclusions(stage) -> int:
 
 
 def purge_cms_media_nav_exclusions(stage) -> int:
-    """Remove legacy CMS widget floor holes from ``navigation_layer``."""
+    """Remove obsolete CMS media NavMeshVolume excludes from ``navigation_layer``."""
     nav_layer = find_nav_layer(stage)
     if nav_layer is None:
         return 0

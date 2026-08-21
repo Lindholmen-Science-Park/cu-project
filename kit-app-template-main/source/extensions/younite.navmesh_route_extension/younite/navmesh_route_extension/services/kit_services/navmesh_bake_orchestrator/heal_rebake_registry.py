@@ -1,9 +1,9 @@
-"""Contributor fingerprints for gated NavMesh heal rebakes.
+"""Contributor fingerprints for gated NavMesh heal rebakes on CMS event change.
 
-Each feature that places bake-affecting content (CMS event rows, incidents,
-future CMS 3D assets) syncs a stable key set under a contributor id. The bake
-orchestrator compares snapshots and decides whether a heal rebake is needed
-(e.g. after CMS event change). Immediate rebakes still use ``request_rebake()``.
+CMS event-rebake opt-in rows sync under ``CONTRIBUTOR_CMS_EVENT_REBAKE``; future
+CMS placement bake assets will use ``CONTRIBUTOR_CMS_PLACEMENTS``. Session features
+(incidents, camera depth, sound/camera areas) rebake immediately via the bake
+orchestrator — they do not use this gate.
 """
 from __future__ import annotations
 

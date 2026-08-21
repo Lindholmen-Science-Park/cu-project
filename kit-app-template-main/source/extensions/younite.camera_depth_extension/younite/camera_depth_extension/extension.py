@@ -112,10 +112,13 @@ class CameraDepthExtension(omni.ext.IExt):
 
     def _dispatch_rebake(self):
         try:
-            from younite.messaging_core_extension.message_utils import dispatch_to_events2
-            dispatch_to_events2("navmeshRebakeRequest", {})
+            from younite.navmesh_route_extension.navmesh_route_bridge import (
+                schedule_navmesh_rebake_if_idle,
+            )
+
+            schedule_navmesh_rebake_if_idle()
         except Exception as e:
-            print(f"{_LOG} rebake dispatch failed: {e}")
+            print(f"{_LOG} rebake request failed: {e}")
 
     # -- Visibility helpers --
 

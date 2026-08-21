@@ -66,7 +66,6 @@ This step does NOT re-cast from the camera. It operates purely on point position
 | `cameraDepthRequest` | Web → Kit | `{ action: "capture" \| "detect_obstacles" \| "clear" \| "toggle_points", visible?: bool }` |
 | `cameraDepthStatus` | Kit → Web | `{ status, pointCount, obstacleCount, pointsVisible, error }` |
 | `showCameraDepthAreasRequest` | Web → Kit | `{ visible: bool }` — handled by `navmesh_route_extension` |
-| `navmeshRebakeRequest` | Kit → Kit | **Legacy** — camera depth still dispatches this after create/clear (`events/routes_and_areas.py` observes it). New work must call `orchestrator.request_rebake()` (`bake-orchestrator.mdc`). |
 
 ## Key constants
 

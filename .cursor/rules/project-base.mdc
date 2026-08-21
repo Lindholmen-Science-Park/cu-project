@@ -23,7 +23,7 @@ Teleport (`teleport_service.py` → `camera-teleport.mdc` / `poi-teleport.mdc`),
 
 **Events 2.0** — `carb.eventdispatcher`; `omni.kit.app.GLOBAL_EVENT_UPDATE`; `"omni.usd@stage_event"`. Never add `get_stage_event_stream()` / `get_update_event_stream()` (`stage_watcher.py` is the sole Events 1.0 bridge). See `events-api.mdc`.
 
-**NavMesh rebakes** — register a `NavMeshAreaProvider` with the Bake Orchestrator. Do not call `rebake_navmesh()` or dispatch `navmeshRebakeRequest`. See `bake-orchestrator.mdc`.
+**NavMesh rebakes** — register a `NavMeshAreaProvider` with the Bake Orchestrator. Sibling extensions call `navmesh_route_bridge.schedule_navmesh_rebake_if_idle()`. See `bake-orchestrator.mdc`.
 
 **Payload / visibility** — never `MakeVisible()` / `MakeInvisible()` / `prim.Load()` / `prim.Unload()`. Use orchestrator helpers. See `payload-orchestrator.mdc`.
 

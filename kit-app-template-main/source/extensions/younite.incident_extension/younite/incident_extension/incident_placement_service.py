@@ -118,26 +118,6 @@ def _circular_area(radius, n_sides=16, area_y=GROUND_OFFSET):
     return pts, fvc, fvi, normals
 
 
-def list_active_incident_paths() -> list[str]:
-    """Return full prim paths for all incident groups under ``/World/Incidents``."""
-    try:
-        import omni.usd
-
-        stage = omni.usd.get_context().get_stage()
-        if not stage:
-            return []
-        parent = stage.GetPrimAtPath(INCIDENTS_PARENT_PATH)
-        if not parent or not parent.IsValid():
-            return []
-        return [
-            str(child.GetPath())
-            for child in parent.GetChildren()
-            if child and child.IsValid()
-        ]
-    except Exception:
-        return []
-
-
 def remove_all_incidents() -> int:
     """Remove all incident prims under /World/Incidents from the nav layer.
 

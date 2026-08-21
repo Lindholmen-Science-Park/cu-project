@@ -454,9 +454,4 @@ def register(ctx: NavmeshWireContext) -> None:
 
     observe("showCameraDepthAreasRequest", _on_show_camera_depth_areas)
 
-    # ── Generic rebake request (from incidents, etc.) ──
-
-    def _on_rebake_request(evt):
-        asyncio.ensure_future(ext._orchestrator.request_rebake())
-
-    observe("navmeshRebakeRequest", _on_rebake_request)
+    # navmesh rebakes: feature extensions call navmesh_route_bridge.schedule_navmesh_rebake_if_idle()
