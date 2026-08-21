@@ -1,9 +1,8 @@
-"""CMS NavMesh heal rebake policy — ``requestBake`` rows only.
+"""CMS NavMesh sync after manifest apply — CMS event heal rebake + placement gate.
 
-All CMS placements default to ignore-bake. Decorative mesh uses session
-``NavMeshExcludeAPI``; the walk mesh stays solid (no NavMeshVolume floor holes).
-A dual-mode heal rebake runs on event change only when the ``requestBake: true``
-row-id set changes and at least one side (old or new event) had such a row.
+Heal rebake on CMS event apply is **CMS-only** (incidents do not participate).
+Rebake when the **previous or new** event had any row with an event-rebake opt-in
+(``requestEventRebake`` / aliases). Neither side having opt-in rows → no heal rebake.
 
 Call :func:`apply_cms_manifest_navmesh_sync` once after each CMS config apply.
 """
@@ -11,19 +10,21 @@ from __future__ import annotations
 
 from typing import Optional, Set
 
+from younite.cms_extension.cms_row_navmesh import (
+    classify_event_rebake_row_ids,
+    row_requests_event_rebake,
+)
+
 
 def row_requests_bake(row: dict) -> bool:
-    """True when a CMS row explicitly opts into NavMesh heal rebake."""
-    if not isinstance(row, dict) or not row.get("enabled", True):
-        return False
-    return row.get("requestBake") is True
+    """Backward-compatible alias for :func:`row_requests_event_rebake`."""
+    return row_requests_event_rebake(row)
 
 
 def classify_request_bake_row_ids_from_manifest(
     manifest: Optional[dict] = None,
 ) -> Set[str]:
-    """CMS row ids with ``requestBake: true`` in the active manifest."""
-    ids: Set[str] = set()
+    """CMS row ids that opt into NavMesh heal rebake on event change."""
     try:
         if manifest is None:
             from younite.cms_extension.cms_api.runtime_manifest import (
@@ -33,35 +34,26 @@ def classify_request_bake_row_ids_from_manifest(
             manifest = get_active_manifest() or {}
         rows = manifest.get("data") or []
         if not isinstance(rows, list):
-            return ids
-        for row in rows:
-            if not isinstance(row, dict) or not row_requests_bake(row):
-                continue
-            row_id = str(row.get("id") or "").strip()
-            if row_id:
-                ids.add(row_id)
+            return set()
+        return classify_event_rebake_row_ids(rows)
     except Exception as exc:
-        print(f"[interactions] cms bake policy: requestBake classify failed: {exc}")
-    return ids
+        print(f"[interactions] cms bake policy: event rebake classify failed: {exc}")
+        return set()
 
 
-def sync_cms_request_bake_pool() -> bool:
-    """Refresh orchestrator pool; return True when an event-change heal rebake is needed."""
+def sync_cms_event_rebake_pool() -> bool:
+    """Refresh CMS event-rebake contributor; rebake if prev or new event had opt-in rows."""
     row_ids = classify_request_bake_row_ids_from_manifest()
     try:
-        from younite.navmesh_route_extension.navmesh_route_bridge import (
-            get_bake_orchestrator,
+        from younite.navmesh_route_extension.navmesh_heal_sync import (
+            sync_cms_event_heal_rebake_contributor,
         )
 
-        orchestrator = get_bake_orchestrator()
-        if orchestrator is None:
-            print("[interactions] cms bake policy: heal rebake=no (orchestrator not ready)")
-            return False
-
-        rebake_needed = orchestrator.sync_request_bake_pool(row_ids)
+        rebake_needed = sync_cms_event_heal_rebake_contributor(row_ids)
         print(
             f"[interactions] cms bake policy: heal rebake="
-            f"{'yes' if rebake_needed else 'no'} (requestBake={len(row_ids)})"
+            f"{'yes' if rebake_needed else 'no'} "
+            f"(cmsEventRebake={len(row_ids)})"
         )
         return rebake_needed
     except Exception as exc:
@@ -69,8 +61,13 @@ def sync_cms_request_bake_pool() -> bool:
         return False
 
 
+def sync_cms_request_bake_pool() -> bool:
+    """Backward-compatible alias for :func:`sync_cms_event_rebake_pool`."""
+    return sync_cms_event_rebake_pool()
+
+
 def apply_cms_manifest_navmesh_sync() -> None:
-    """Purge legacy nav-layer holes, refresh ``requestBake`` pool, notify navmesh gate."""
+    """Purge legacy nav-layer holes, evaluate CMS event heal rebake, notify gate."""
     try:
         import omni.usd
 
@@ -84,7 +81,7 @@ def apply_cms_manifest_navmesh_sync() -> None:
         if stage:
             legacy_purged = purge_cms_media_nav_exclusions(stage)
 
-        rebake_needed = sync_cms_request_bake_pool()
+        rebake_needed = sync_cms_event_rebake_pool()
         if legacy_purged > 0:
             if not rebake_needed:
                 print("[interactions] cms bake policy: heal rebake=yes (legacy hole purge)")

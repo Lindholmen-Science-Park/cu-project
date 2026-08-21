@@ -2,7 +2,7 @@
 
 Populated by ``NavMeshRouteExtension`` after the bake orchestrator exists; cleared on
 shutdown. Used by ``younite.navmesh_dev_overlays_extension`` (dev streaming only)
-and ``younite.interactions_extension`` (CMS NavMesh holes + ``requestBake`` gate).
+and ``younite.interactions_extension`` (CMS session placements + heal-rebake contributors).
 """
 from __future__ import annotations
 

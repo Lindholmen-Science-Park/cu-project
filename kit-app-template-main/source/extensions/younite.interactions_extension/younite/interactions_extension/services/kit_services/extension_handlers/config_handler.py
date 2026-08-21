@@ -167,7 +167,7 @@ class _ConfigHandler:
             pass
 
     def _after_cms_manifest_applied(self) -> None:
-        """Purge legacy nav holes; heal rebake only when ``requestBake`` set changes."""
+        """Purge legacy nav holes; CMS event heal rebake when prev or new had opt-in rows."""
         try:
             from ..cms_bake_policy import apply_cms_manifest_navmesh_sync
 

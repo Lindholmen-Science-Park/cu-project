@@ -254,16 +254,18 @@ class ConfigLoader:
 
         raw_points = list(raw.get("interactionPoints") or [])
         active_cms_paths = self._active_cms_dynamic_paths(raw_points)
-        self._ensure_cms_dynamic_xforms(raw_points)
         if getattr(self, "_cms_reload_fresh", False):
             sess.clear_all_cms_session_placements()
         else:
             sess.prune_cms_placements(active_cms_paths)
-        sess.sync_cms_rich_media_mounts(
+        sess.sync_cms_session_mounts(
             raw_points,
             data_root=self._data_root(),
             replace_colliders=bool(getattr(self, "_cms_reload_fresh", False)),
         )
+        # Nav POI xforms (toilets, quiet areas, exits, …) must be authored *after*
+        # clear/remount — event change clears the whole ``CmsPlacements`` tree.
+        self._ensure_cms_dynamic_xforms(raw_points)
         expanded_points: List[Any] = []
         for pt in raw_points:
             if not isinstance(pt, dict):
