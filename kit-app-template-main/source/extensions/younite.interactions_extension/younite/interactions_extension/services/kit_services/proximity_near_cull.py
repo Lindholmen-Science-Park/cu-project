@@ -3,19 +3,16 @@
 Keeps proximity pills (web) working while removing mesh, indicator pyramids,
 and pick colliders (collision off while hidden).
 Uses horizontal XZ distance; binary hide below hide_m.
+
+Near hide uses session-layer ``MakeInvisible`` on the anchor subtree only —
+not the payload orchestrator (that path is for immersive overlay / coin distance).
 """
 from __future__ import annotations
 
 from typing import Dict, Optional, Set, Tuple
 
 from ... import usd_helpers
-from .cms_icon_visibility import (
-    _make_subtree_invisible,
-    _make_subtree_visible,
-    _resolve_npc_orchestrator_paths,
-)
-
-_SOURCE = "interactions:proximity_near_cull"
+from .subtree_visibility import make_subtree_invisible, make_subtree_visible
 
 DEFAULT_HIDE_M = 1.2
 
@@ -51,6 +48,16 @@ def _set_collision_enabled(prim, enabled: bool) -> None:
         pass
 
 
+def _set_anchor_visual_hidden(stage, anchor_path: str, *, hidden: bool) -> None:
+    anchor = stage.GetPrimAtPath(anchor_path)
+    if not anchor or not anchor.IsValid():
+        return
+    if hidden:
+        make_subtree_invisible(anchor)
+    else:
+        make_subtree_visible(anchor)
+
+
 class ProximityNearCullService:
     """Distance-based near hide for CMS icons, POI coins, and NPC avatars."""
 
@@ -59,7 +66,6 @@ class ProximityNearCullService:
         self._armed = False
         self._overlay_suppress = False
         self._near_hidden: Dict[str, bool] = {}
-        self._anchor_vis_paths: Dict[str, list[str]] = {}
 
     @property
     def near_hidden_paths(self) -> Set[str]:
@@ -90,7 +96,7 @@ class ProximityNearCullService:
         self.restore_all(marker_service=marker_service)
 
     def restore_all(self, *, marker_service=None) -> None:
-        if not self._near_hidden and not self._anchor_vis_paths:
+        if not self._near_hidden:
             return
 
         try:
@@ -104,45 +110,23 @@ class ProximityNearCullService:
         except Exception:
             return
 
-        anchors = sorted(set(self._near_hidden) | set(self._anchor_vis_paths))
-        show_items: list[Tuple[str, bool]] = []
-        for anchor_path in anchors:
-            for vis_path in self._anchor_vis_paths.get(anchor_path, [anchor_path]):
-                show_items.append((vis_path, True))
-
-        if show_items:
-            try:
-                from younite.payload_orchestrator_core_extension import Priority, batch_show_hide
-
-                batch_show_hide(
-                    show_items,
-                    Priority.MEDIUM,
-                    source=_SOURCE,
-                    group="proximity_near_cull_restore",
-                )
-            except Exception:
-                pass
-
-        for anchor_path in anchors:
-            anchor = stage.GetPrimAtPath(anchor_path)
-            if anchor and anchor.IsValid():
-                _make_subtree_visible(anchor)
+        for anchor_path in sorted(self._near_hidden):
+            _set_anchor_visual_hidden(stage, anchor_path, hidden=False)
             coll_path = _pick_collider_path_for_anchor(anchor_path)
             collider = stage.GetPrimAtPath(coll_path)
-            if collider and collider.IsValid():
+            if collider and collider.IsValid() and session_layer:
                 try:
                     with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
                         _set_collision_enabled(collider, True)
                 except Exception:
                     pass
-            if marker_service is not None and self._near_hidden.get(anchor_path):
+            if marker_service is not None:
                 try:
                     marker_service.show_for_prim(anchor_path)
                 except Exception:
                     pass
 
         self._near_hidden.clear()
-        self._anchor_vis_paths.clear()
 
     def update(
         self,
@@ -288,7 +272,6 @@ class ProximityNearCullService:
         is_avatar_chat_hidden=None,
     ) -> None:
         all_anchors = set(self._near_hidden) | desired_hidden
-        vis_pending: list[Tuple[str, bool]] = []
 
         try:
             from pxr import Usd
@@ -307,18 +290,10 @@ class ProximityNearCullService:
             media_type, npc_mount = self._lookup_anchor_meta(
                 anchor_path, icon_registry=icon_registry, npc_registry=npc_registry
             )
-            vis_paths = self._visual_paths_for_anchor(
-                anchor_path, media_type=media_type, npc_mount=npc_mount, stage=stage
-            )
             coll_path = _pick_collider_path_for_anchor(anchor_path)
-            anchor = stage.GetPrimAtPath(anchor_path)
-            self._anchor_vis_paths[anchor_path] = list(vis_paths)
 
             if want_hidden:
-                for vis_path in vis_paths:
-                    vis_pending.append((vis_path, False))
-                if anchor and anchor.IsValid():
-                    _make_subtree_invisible(anchor)
+                _set_anchor_visual_hidden(stage, anchor_path, hidden=True)
                 collider = stage.GetPrimAtPath(coll_path)
                 if collider and collider.IsValid() and session_layer:
                     try:
@@ -359,17 +334,11 @@ class ProximityNearCullService:
 
             if not show_visual:
                 if was_hidden and force_rehide:
-                    for vis_path in vis_paths:
-                        vis_pending.append((vis_path, False))
-                    if anchor and anchor.IsValid():
-                        _make_subtree_invisible(anchor)
+                    _set_anchor_visual_hidden(stage, anchor_path, hidden=True)
                 self._near_hidden.pop(anchor_path, None)
                 continue
 
-            for vis_path in vis_paths:
-                vis_pending.append((vis_path, True))
-            if anchor and anchor.IsValid():
-                _make_subtree_visible(anchor)
+            _set_anchor_visual_hidden(stage, anchor_path, hidden=False)
             collider = stage.GetPrimAtPath(coll_path)
             if collider and collider.IsValid() and session_layer:
                 try:
@@ -384,35 +353,14 @@ class ProximityNearCullService:
                     pass
             self._near_hidden.pop(anchor_path, None)
 
-        if vis_pending:
-            try:
-                from younite.payload_orchestrator_core_extension import Priority, batch_show_hide
-
-                any_hide = any(not visible for _, visible in vis_pending)
-                priority = (
-                    Priority.HIGH
-                    if force_rehide or any_hide
-                    else Priority.MEDIUM
-                )
-                batch_show_hide(
-                    vis_pending,
-                    priority,
-                    source=_SOURCE,
-                    group="proximity_near_cull",
-                )
-            except Exception:
-                pass
-
     def _maintain_near_hidden(self, stage, *, marker_service=None) -> None:
-        """Re-apply sync hide each frame so chat restore cannot flash visible."""
+        """Re-apply hide each frame so chat restore cannot flash visible."""
         if not any(self._near_hidden.values()):
             return
         for anchor_path, hidden in list(self._near_hidden.items()):
             if not hidden:
                 continue
-            anchor = stage.GetPrimAtPath(anchor_path)
-            if anchor and anchor.IsValid():
-                _make_subtree_invisible(anchor)
+            _set_anchor_visual_hidden(stage, anchor_path, hidden=True)
             if marker_service is not None:
                 try:
                     marker_service.hide_for_prim(anchor_path)
@@ -443,23 +391,6 @@ class ProximityNearCullService:
                     mount = str(cfg.get("avatarPayloadMount") or "AvatarModel").strip() or "AvatarModel"
                 return (None, mount)
         return (None, None)
-
-    @staticmethod
-    def _visual_paths_for_anchor(
-        anchor_path: str,
-        *,
-        media_type: Optional[str],
-        npc_mount: Optional[str],
-        stage=None,
-    ) -> list[str]:
-        root = str(anchor_path or "").strip().rstrip("/")
-        if not root:
-            return []
-        if npc_mount is not None:
-            return _resolve_npc_orchestrator_paths(
-                root, npc_mount, require_valid=bool(stage)
-            )
-        return [root]
 
     @staticmethod
     def _dist_m(
