@@ -525,8 +525,10 @@ def normalize_manifest_placements(
     from younite.cms_extension.emergency_exit_registry import clear_cms_emergency_exits
     from younite.cms_extension.kiosk_registry import clear_cms_kiosks
     from younite.cms_extension.quiet_area_registry import clear_cms_quiet_areas
+    from younite.cms_extension.elevator_registry import clear_cms_elevators
     from younite.cms_extension.ticket_office_registry import clear_cms_ticket_offices
     from younite.cms_extension.toilet_registry import clear_cms_toilets
+    from .elevator_loader import build_elevator_cms_batch
     from .emergency_exit_loader import build_emergency_exit_cms_batch
     from .kiosk_loader import build_kiosk_cms_batch
     from .quiet_area_loader import build_quiet_area_cms_batch
@@ -543,6 +545,7 @@ def normalize_manifest_placements(
     clear_cms_emergency_exits()
     clear_cms_kiosks()
     clear_cms_ticket_offices()
+    clear_cms_elevators()
     sync_cms_environmental_sounds_from_rows(rows)
     out: List[dict] = []
 
@@ -621,11 +624,34 @@ def normalize_manifest_placements(
             )
         )
 
+    elevator_template = kinds.get("elevator")
+    elevator_rows = [
+        row for row in rows
+        if isinstance(row, dict) and str(row.get("kind") or "").strip() == "elevator"
+    ]
+    if elevator_template and elevator_rows:
+        out.extend(
+            build_elevator_cms_batch(
+                elevator_rows,
+                template_entry=copy.deepcopy(elevator_template),
+                data_root=data_root,
+                scene_id=scene_id,
+            )
+        )
+
     for row in rows:
         if not isinstance(row, dict):
             continue
         kind = str(row.get("kind") or "").strip()
-        if kind in ("toilet", "quietArea", "emergencyExit", "kiosk", "ticketOffice", "environmentalSound"):
+        if kind in (
+            "toilet",
+            "quietArea",
+            "emergencyExit",
+            "kiosk",
+            "ticketOffice",
+            "elevator",
+            "environmentalSound",
+        ):
             continue
         pt = normalize_placement(
             row,

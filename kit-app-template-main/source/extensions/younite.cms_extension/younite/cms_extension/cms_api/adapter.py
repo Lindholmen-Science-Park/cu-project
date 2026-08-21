@@ -136,6 +136,50 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
             _append_adapted_row(out_rows, row, ticket_office_row)
             continue
 
+        if kind == "elevator":
+            floors_out: List[Dict[str, Any]] = []
+            floors_raw = row.get("floors") if isinstance(row.get("floors"), list) else []
+            for floor_idx, floor in enumerate(floors_raw):
+                if not isinstance(floor, dict):
+                    continue
+                floor_placement = floor.get("placement") if isinstance(floor.get("placement"), dict) else {}
+                icons_out: List[Dict[str, Any]] = []
+                icons_raw = floor.get("icons") if isinstance(floor.get("icons"), list) else []
+                for icon in icons_raw:
+                    if not isinstance(icon, dict):
+                        continue
+                    icon_placement = icon.get("placement") if isinstance(icon.get("placement"), dict) else {}
+                    icons_out.append(
+                        {
+                            "type": str(icon.get("type") or "").strip(),
+                            "placement": _adapt_placement_block(icon_placement),
+                        }
+                    )
+                floor_row: Dict[str, Any] = {
+                    "placement": _adapt_placement_block(floor_placement),
+                }
+                if icons_out:
+                    floor_row["icons"] = icons_out
+                if floor.get("level") is not None:
+                    floor_row["level"] = floor.get("level")
+                if "name" in floor:
+                    floor_row["name"] = floor["name"]
+                floors_out.append(floor_row)
+            elevator_row: Dict[str, Any] = {
+                "id": row_id,
+                "kind": kind,
+                "enabled": bool(row.get("enabled", True)),
+            }
+            if floors_out:
+                elevator_row["floors"] = floors_out
+            if row.get("isAccessible") is True:
+                elevator_row["isAccessible"] = True
+            nested = row.get("metadata")
+            if isinstance(nested, dict):
+                elevator_row["metadata"] = nested
+            _append_adapted_row(out_rows, row, elevator_row)
+            continue
+
         if kind == "emergencyExit":
             icons_out: List[Dict[str, Any]] = []
             icons_raw = row.get("icons") if isinstance(row.get("icons"), list) else []

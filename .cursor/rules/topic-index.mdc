@@ -23,11 +23,11 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **osm*** — `osm-navigation`, `osm-route-overlay`, `osm-poi-overlay`. Related: `external-wayfinding`, `transit-live-overlay`, `open-data-live-waqi-gbfs`.
 
-**poi*** — `poi-teleport`, `poi-coins`, `poi-data-pipeline`, `cms-toilets`, `cms-quiet-areas`, `cms-kiosks`, `cms-ticket-office`.
+**poi*** — `poi-teleport`, `poi-coins`, `poi-data-pipeline`, `cms-toilets`, `cms-quiet-areas`, `cms-kiosks`, `cms-ticket-office`, `cms-elevators`.
 
 ## Interactions & avatars
 
-**interactions*** — `interactions`, `interactions-icongroup`, `interactions-approach`, `interactions-markers`, `interactions-avatars`, `proximity-near-cull`. Related: `cms-content-pipeline`, `cms-toilets`, `cms-quiet-areas`, `cms-kiosks`, `cms-ticket-office`, `cms-rollout-roadmap` *(roadmap)*, `usd-editing`.
+**interactions*** — `interactions`, `interactions-icongroup`, `interactions-approach`, `interactions-markers`, `interactions-avatars`, `proximity-near-cull`. Related: `cms-content-pipeline`, `cms-toilets`, `cms-quiet-areas`, `cms-kiosks`, `cms-ticket-office`, `cms-elevators`, `cms-rollout-roadmap` *(roadmap)*, `usd-editing`.
 
 **avatar*** — `avatar-blender-wrapper`, `avatar-saga-asset`, `avatar-oliv-asset` *(reference)*, `avatar-animation` *(roadmap)*. Related: `ai-agent`, `text-to-speech`.
 
@@ -69,4 +69,5 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Spatial audio landing ~3 m too high | `spatial-audio-overlay-pose.mdc` — authored Y minus eye height; no walkable snap on enter |
 | Icon / NPC / CMS widget still visible when standing on top of it | `proximity-near-cull.mdc` — binary hide at 1.2 m XZ; pills unchanged; check `_coin_cull_armed` and chat/overlay resync |
 | Kiosk coins / venue map pins missing after CMS event select | `cms-kiosks.mdc` — rows need `enabled: true`; no `kiosk_data.json` / `coin_kiosk_*` fallback; venue map Food & drinks → Kiosk |
+| Elevator coins missing / no floor ride buttons | `cms-elevators.mdc` — CMS `kind: elevator` row with `enabled: true`, `floors[]` levels matching `shortcuts.json`; event must be selected |
 | Ticket office missing on venue map | `cms-ticket-office.mdc` — CMS `kind: ticketOffice` row with `enabled: true`; venue map Find on map → **Ticket office** (flat filter, not under Food & drinks) |

@@ -19,7 +19,7 @@ All point-of-interest types follow a single pattern: **positions + properties** 
 - CMS POI types (exits, restrooms, quiet areas) load from the selected event only — no engine USD/JSON fallback.
 - **CMS POI metadata** stays **camelCase** end-to-end — see `cms-content-pipeline.mdc`.
 - Client-side filters; structured codes for i18n (not display strings).
-- Engine coins (**elevator only**) render from `coins_layer.usda` + `coins_registry.json` + optional `elevator_data.json` (`poi-coins.mdc`). Kiosks and ticket office are CMS-only when an event is selected.
+- All POI nav coins (toilet, quiet, emergency exit, kiosk, ticket office, elevator) are **CMS-synthesized** when an event is selected — see `cms-content-pipeline.mdc` and per-kind topic files.
 
 ## Key files
 - Emergency exits: `backup_data/emergency_exits_cms_data.json`, `emergency_exit_registry.py`, `emergency_exit_loader.py`
@@ -157,9 +157,9 @@ i18n keys (in all 4 locales — EN/SV/FR/ES):
 
 ## Adding a new POI type
 
-**CMS nav POIs** (toilets, quiet areas, emergency exits, kiosks): add `kind` + `kind_defaults.json` template, loader/registry batch, and `discover_cms_*` — see `cms-toilets.mdc`, `cms-quiet-areas.mdc`, `cms-kiosks.mdc`, `backup_data/emergency_exits_cms_data.json`. No USD sublayer or `*_data.json`.
+**CMS nav POIs** (toilets, quiet areas, emergency exits, kiosks, ticket office, elevators): add `kind` + `kind_defaults.json` template, loader/registry batch, and `discover_cms_*` — see `cms-toilets.mdc`, `cms-quiet-areas.mdc`, `cms-kiosks.mdc`, `cms-ticket-office.mdc`, `cms-elevators.mdc`. No USD sublayer or `*_data.json`.
 
-**USD + JSON POIs** (engine coins with optional metadata, e.g. elevator):
+**Legacy USD + JSON POIs** (unused for POI coins today):
 
 1. **USD sublayer** — create `source/data/scenes/sublayers/<type>_layer.usda` with xForms named `<prefix>_01`, `<prefix>_02`, etc. Reference it from `main_scene.usda`.
 2. **JSON data file** — create `source/data/<type>_data.json` with entries matching the xForm IDs. Include at minimum `xform_id`, `in_use`, `display_name`.
@@ -175,8 +175,8 @@ For USD + JSON types, no Kit-side code changes are needed beyond the registry en
 - **CMS toilets** (Find toilets, nav + optional coins): `cms-toilets.mdc`
 - **CMS quiet areas** (Find quiet areas, nav + optional coins): `cms-quiet-areas.mdc`
 - **CMS kiosks** (venue map + optional coins): `cms-kiosks.mdc`
-- **CMS ticket office** (proximity coin + teleport): `cms-ticket-office.mdc`
-- **POI coins** (3D round-sign markers placed near POIs via `coin_<xform_id>_<coin_type>` xForms, dynamic `coins_registry.json` for assets, info-only click card): `poi-coins.mdc`
+- **CMS elevators** (per-floor nav + coins): `cms-elevators.mdc`
+- **POI coins** (CMS-synthesized round-sign markers, info card): `poi-coins.mdc`
 - **Route measurement** (distance/time, exit routing, bird-eye `lastFpPos*` fallback for POI lists): `route-measurement.mdc`
 - **POI teleportation** (instant jump to any POI; the three teleport APIs and which one each flow uses): `poi-teleport.mdc`
 - **Bird-eye route overlay** (`MapMarkerDirectionsPanel`, `useNavmeshPoiTeleport`, `startEndpointPath`, `birdEyePinShowAtPrim`): `bird-eye-route.mdc`

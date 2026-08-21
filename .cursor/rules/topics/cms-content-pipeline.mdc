@@ -1,5 +1,5 @@
 ---
-description: CMS pipeline — rich media from selected CMS event, event catalog enabled flag + dev disabled-event toggle, runtime_manifest, solid NavMesh + bake-after-place, event scene layers (3D Nucleus assets). POI nav coins (toilet, quiet, emergency exit, kiosk, ticket office) CMS-synthesized; engine coins (elevator) stay in coins_layer.
+description: CMS pipeline — rich media from selected CMS event, event catalog enabled flag + dev disabled-event toggle, runtime_manifest, solid NavMesh + bake-after-place, event scene layers (3D Nucleus assets). POI nav coins (toilet, quiet, emergency exit, kiosk, ticket office, elevator) CMS-synthesized.
 status: stable
 alwaysApply: false
 ---
@@ -8,9 +8,9 @@ alwaysApply: false
 
 **Shipped:** merge loader, `kind_defaults.json`, `cms_normalize.py`, CRS placement, USD Edit marker clipboard; **HTTP CMS event catalog + Quick settings dropdown + runtime in-memory manifest**; **event catalog `enabled` flag** (CU lists enabled events only; dropdown hidden when none); **startup restore** (saved enabled pref → CMS `default` → first enabled → null); **dev session toggle** for disabled test events + hardcoded empty selection (`cmsEventSelect` null); **solid walk mesh** (no ``NavMeshVolume`` floor holes under widgets/avatars — session ``NavMeshExcludeAPI`` on decorative mesh only); **CMS environmental LOS beds** (`environmentalSound` → registry + `environmental_sounds_extension`); **event scene layers** (large 3D Nucleus assets toggled by CMS event — e.g. Gothenburg Horse Show arena props). Rich media loads **only** from the selected CMS event (`GET /events/{id}`). No repo manifest files, no USD anchor sublayers, no Media content admin panel. **Open:** coin `enabled` policy, signed-URL hardening — see `cms-rollout-roadmap.mdc`.
 
-CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **environmental LOS beds** (`environmentalSound`) from the **CMS API** (`GET /events/{id}` → `data[]`, adapted in Kit). Coins, NPCs, map markers, test scenes stay on **engine** (`engine.json`, POI JSON, `coins_loader`).
+CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **environmental LOS beds** (`environmentalSound`) and **POI nav coins** (toilet, quiet, emergency exit, kiosk, ticket office, elevator) from the **CMS API** (`GET /events/{id}` → `data[]`, adapted in Kit). NPCs, map markers, and test scenes stay on **engine** (`engine.json`).
 
-**CMS is broader than interactions.** Rich media and POI rows (toilets, quiet areas, emergency exits, kiosks) merge into `interactionPoints`; **environmental beds** do not — they sync to a registry + `environmental_sounds_extension` (`environmental-sounds.mdc`). **Planned** when the CMS API is ready: remaining engine POI coins (elevators) and avatars — `cms-rollout-roadmap.mdc`; engine-owned today. **Kiosks** and **ticket office** are CMS-only — see `cms-kiosks.mdc`, `cms-ticket-office.mdc`.
+**CMS is broader than interactions.** Rich media and POI rows (toilets, quiet areas, emergency exits, kiosks, ticket office, elevators) merge into `interactionPoints`; **environmental beds** do not — they sync to a registry + `environmental_sounds_extension` (`environmental-sounds.mdc`). **Planned:** avatars — `cms-rollout-roadmap.mdc`. **Kiosks**, **ticket office**, and **elevators** — see `cms-kiosks.mdc`, `cms-ticket-office.mdc`, `cms-elevators.mdc`.
 
 **Goal:** Third parties maintain interaction locations, copy, media URLs, and on/off state in a CMS **without** developer edits to `interactions/engine.json`, USD sublayers, or locale files for every change. Kit and web keep the **same runtime pipeline** (`interactionPoints` → `ConfigLoader` → overlays / actions).
 
@@ -134,7 +134,7 @@ Path helpers: ``cms_normalize.cms_placement_path_from_any``, ``cms_pick_collider
 | Issue | Detail |
 |-------|--------|
 | **Split config (rich media done)** | Engine templates in `engine.json`; rich media instances from CMS API only (`runtime_manifest.py` in-memory `data[]`). |
-| **Coins still engine + USD** | Engine `coin_*` in `coins_layer.usda` + `coins_registry.json` / POI JSON — **elevator only** today. **CMS-only POI coins:** restrooms, quiet areas, emergency exits, kiosks, ticket office — see `cms-toilets.mdc`, `cms-quiet-areas.mdc`, `cms-kiosks.mdc`, `cms-ticket-office.mdc`. |
+| **Coins still engine + USD** | **None** — all POI coins are CMS-synthesized when an event is selected. See `cms-toilets.mdc`, `cms-quiet-areas.mdc`, `cms-kiosks.mdc`, `cms-ticket-office.mdc`, `cms-elevators.mdc`. `coins_layer.usda` is empty; `coins_registry.json` holds 3D assets only. |
 | **Fragmented metadata** | POI `*_data.json`, `coins_registry.json` — multiple files, no single CMS view for coins/POIs. Environmental beds are CMS-only (`environmental-sounds.mdc`). Point emitters: roadmap (`spatial-audio-ambient-emitters.mdc`). |
 | **No CMS off switch for coins** | Coins render if USD prim exists; `in_use: false` in POI JSON does **not** hide coins (metadata only). |
 | **`geoCoords` stub** | Schema exists in `engine.json` test entries; `ConfigLoader` skips them (geo math exists via `GeoCoordinateService`). |
@@ -416,7 +416,7 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 |-------|--------|---------------------|
 | Spatial sound, 360°, videobook | `kind_defaults.json` templates only | Per-row placement + media + inline locale strings |
 | Environmental LOS beds | USD anchors (`environmental_sounds_layer.usda`) + LOS tuning JSON | `kind: environmentalSound` — group + media + volume — see `environmental-sounds.mdc` |
-| Toilets, quiet areas, kiosks, ticket office | `kind_defaults.json` templates | Nav + optional `icons[]` — see `cms-toilets.mdc` / `cms-quiet-areas.mdc` / `cms-kiosks.mdc` / `cms-ticket-office.mdc` |
+| Toilets, quiet areas, kiosks, ticket office, elevators | `kind_defaults.json` templates | Nav + optional `icons[]` — see `cms-toilets.mdc` / `cms-quiet-areas.mdc` / `cms-kiosks.mdc` / `cms-ticket-office.mdc` / `cms-elevators.mdc` |
 | Emergency exits | `kind_defaults.json` template | Nav + optional `icons[]` — CMS `kind: emergencyExit` only; no engine layer — see `backup_data/emergency_exits_cms_data.json` |
 | `coin_pois` | Template + registry + USD `coin_*` | Per-coin + metadata (future) |
 | `avatar_saga` | Avatar asset, voice, root `navTour` guide id | Greeting, quick actions |
@@ -445,8 +445,9 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 - [ ] Selecting an event with `environmentalSound` rows plays foyer/arena LOS beds (signed CMS wav URLs)
 - [ ] Clearing selection (`null` / CMS “No event” / dev No event) unloads CMS rich media **and** silences environmental beds
 - [ ] Walking into a spatial / 360 / videobook widget does not trap the player (hole in baked mesh)
-- [ ] Changing event shows “Changing event…” until bake finishes; toilets / quiet / kiosks follow selected event (no engine fallback)
+- [ ] Changing event shows “Changing event…” until bake finishes; toilets / quiet / kiosks / elevators follow selected event (no engine fallback)
 - [ ] CMS event with `kind: kiosk` rows (`enabled: true`) → venue map Food & drinks → Kiosk pins + optional proximity coin pills — see `cms-kiosks.mdc`
+- [ ] CMS event with `kind: elevator` rows (`enabled: true`) → per-floor proximity coins + **Use elevator** floor ride; disabled/absent row → no coins and no routing through that lift — see `cms-elevators.mdc`
 - [ ] Gothenburg Horse Show selected → `/World/HorseShowEvent` visible when `nucleus/events/horseshow_event/` is pulled; hidden when event cleared
 - [ ] Stage opens without Horse Show Nucleus content (no crash; one `[cms:event_scene] optional asset not pulled` log)
 
@@ -455,7 +456,7 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 ## Related
 
 - `cms-rollout-roadmap.mdc` — phases 3–6, migration, open decisions
-- `cms-kiosks.mdc` — CMS kiosk nav + coins + venue map
+- `cms-elevators.mdc` — CMS elevator nav + coins + routing gate
 - `nucleus-integration.mdc` — `events/horseshow_event/` pull + optional runtime payload mount
 - `interactions.mdc`, `poi-coins.mdc`, `poi-data-pipeline.mdc`, `usd-editing.mdc`
 - `cesium-geolocation.mdc`, `video-playback.mdc`, `360-video.mdc`, `spatial-audio.mdc`

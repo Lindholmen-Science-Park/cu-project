@@ -1,23 +1,19 @@
 """POI coin (round-sign) iconGroup expansion.
 
-Coin **rendering** is driven entirely by the xForm name in
-``coins_layer.usda`` plus ``coins_registry.json`` — the POI JSON files
-(``elevator_data.json``, …) are **optional metadata**
-for the UI info card and never gate whether a coin appears in the world.
-Restroom, quiet-area, emergency-exit, kiosk, and ticket office coins come from CMS (see topic docs).
+All POI coin types (elevator, restroom, quiet-area, emergency-exit, kiosk, ticket
+office) are **CMS-only** — synthesized under ``/World/CmsPlacements/`` when an event
+is selected (see topic docs).
 
-Naming for coin xForms in ``coins_layer.usda`` (see :func:`_resolve_coin_name`):
+``expand_coin_group_entry`` still scans ``coins_layer.usda`` for legacy ``coin_*``
+xForms (layer is empty today). Naming rules in :func:`_resolve_coin_name` remain for
+any future engine anchors.
 
 1. **Variant** — ``coin_<poi_id_hint>_<coin_type>`` where ``<coin_type>``
    is a key in ``coins_registry.json``. Longest-suffix match handles
-   multi-word types like ``changing_table``. Examples: ``coin_elevator_02`` (→ ``elevator``).
+   multi-word types like ``changing_table``.
 
 2. **Simple** — ``coin_<category>_<digits>`` where ``<category>`` is a
-   key in :data:`_CATEGORY_TO_COIN_TYPE`. Examples: ``coin_elevator_02``
-   (→ ``elevator``). ``ticket_office`` is CMS-only — not in ``coins_layer.usda``.
-
-   **Restroom / quiet-area / emergency-exit / kiosk / ticket office coins** are CMS-only — synthesized under
-   ``/World/CmsPlacements/``, not from ``coins_layer.usda``.
+   key in :data:`_CATEGORY_TO_COIN_TYPE`.
 
 The ``<poi_id_hint>`` portion (whatever sits before the registry suffix
 in the variant form, or the full ``<category>_<digits>`` in the simple
@@ -46,24 +42,18 @@ from . import session_authoring as sess
 
 
 # POI metadata files merged into a single ``xform_id -> entry`` lookup.
-# **Optional** — coins render with empty metadata when no row matches.
-# Kept local so this loader does not import navmesh_route_extension.
-_POI_DATA_FILES: Dict[str, str] = {
-    "elevator": "elevator_data.json",
-}
+# **Optional** — legacy engine coins only. CMS POI coins do not use this table.
+_POI_DATA_FILES: Dict[str, str] = {}
 
 _COIN_NAME_PREFIX = "coin_"
 
 # Simple-form ``coin_<category>_<digits>`` resolution table.
 #
 # Maps the leading category token (everything before the trailing
-# ``_<digits>``) to its ``coins_registry.json`` coin_type. Lets
-# ``coin_elevator_01`` etc. resolve their asset from the xform name alone — no JSON row required.
+# ``_<digits>``) to its ``coins_registry.json`` coin_type.
 #
-# ``restroom``, ``quiet_zone``, ``exit``, ``kiosk``, and ``ticket_office`` are intentionally absent: CMS-only.
-_CATEGORY_TO_COIN_TYPE: Dict[str, str] = {
-    "elevator": "elevator",
-}
+# All POI coin categories are CMS-only — ``coins_layer.usda`` holds no POI anchors.
+_CATEGORY_TO_COIN_TYPE: Dict[str, str] = {}
 
 
 def _load_json(abs_path: str) -> Optional[dict]:
@@ -140,79 +130,6 @@ def _load_poi_index(
     return entries, types
 
 
-def _load_shortcuts_groups(data_root) -> Dict[str, Dict[str, Any]]:
-    """``shortcuts.json`` group id → group dict (nodes, labels, prim paths)."""
-    if not data_root:
-        return {}
-    path = str((data_root / "shortcuts.json").resolve())
-    if not os.path.isfile(path):
-        return {}
-    raw = _load_json(path) or {}
-    groups: Dict[str, Dict[str, Any]] = {}
-    for g in raw.get("groups") or []:
-        if not isinstance(g, dict):
-            continue
-        gid = str(g.get("id") or "").strip()
-        if gid:
-            groups[gid] = g
-    return groups
-
-
-def _elevator_ride_metadata(
-    entry: Dict[str, Any],
-    shortcuts_groups: Dict[str, Dict[str, Any]],
-) -> Optional[Dict[str, Any]]:
-    """Other floors in the same shortcut group → ``elevator_ride`` for the web UI."""
-    group_id = str(entry.get("shortcut_group_id") or "").strip()
-    node_id = str(entry.get("shortcut_node_id") or "").strip()
-    if not group_id or not node_id:
-        return None
-    group = shortcuts_groups.get(group_id)
-    if not group:
-        print(f"[interactions] coins: shortcut group '{group_id}' not in shortcuts.json")
-        return None
-    nodes_raw = group.get("nodes") or []
-    nodes: Dict[str, Dict[str, Any]] = {}
-    for n in nodes_raw:
-        if isinstance(n, dict):
-            nid = str(n.get("id") or "").strip()
-            if nid:
-                nodes[nid] = n
-    destinations: List[Dict[str, Any]] = []
-    for nid, node in nodes.items():
-        if nid == node_id:
-            continue
-        prim_path = str(node.get("primPath") or "").strip()
-        if not prim_path:
-            continue
-        dest: Dict[str, Any] = {
-            "node_id": nid,
-            "prim_path": prim_path,
-            "label_en": str(node.get("labelEn") or nid),
-        }
-        i18n_key = str(node.get("i18nKey") or "").strip()
-        if i18n_key:
-            dest["i18n_key"] = i18n_key
-        level = node.get("level")
-        if isinstance(level, (int, float)):
-            dest["level"] = int(level)
-        destinations.append(dest)
-    destinations.sort(
-        key=lambda d: (
-            d.get("level") is None,
-            d.get("level", 0),
-            str(d.get("label_en") or ""),
-        )
-    )
-    if not destinations:
-        return None
-    return {
-        "group_id": group_id,
-        "current_node_id": node_id,
-        "destinations": destinations,
-    }
-
-
 def _resolve_coin_name(
     leaf_name: str,
     registry: Dict[str, Dict[str, Any]],
@@ -274,7 +191,6 @@ def _build_coin_icon_entry(
     registry_spin_default: bool,
     poi_entries: Dict[str, Dict[str, Any]],
     poi_types: Dict[str, str],
-    shortcuts_groups: Dict[str, Dict[str, Any]],
     entry_id: Optional[str] = None,
     metadata_override: Optional[dict] = None,
 ) -> Optional[dict]:
@@ -299,9 +215,6 @@ def _build_coin_icon_entry(
     metadata = dict(entry)
     if isinstance(metadata_override, dict) and metadata_override:
         metadata.update(metadata_override)
-    ride = _elevator_ride_metadata(entry, shortcuts_groups)
-    if ride:
-        metadata["elevator_ride"] = ride
 
     prim_path = usd_helpers.resolve_prim_path_from_config(
         {"type": "xform", "primName": leaf_name}
@@ -449,7 +362,6 @@ def build_coin_cms_entry(
         return None
 
     poi_entries, poi_types = _load_poi_index(data_root)
-    shortcuts_groups = _load_shortcuts_groups(data_root)
 
     base_trigger = dict(template_entry.get("trigger") or {})
     trigger_override = placement_row.get("trigger")
@@ -480,7 +392,6 @@ def build_coin_cms_entry(
         registry_spin_default=registry_spin_default,
         poi_entries=poi_entries,
         poi_types=poi_types,
-        shortcuts_groups=shortcuts_groups,
         entry_id=pid,
         metadata_override=metadata_override if isinstance(metadata_override, dict) else None,
     )
@@ -529,7 +440,6 @@ def expand_coin_group_entry(
     # POI metadata is OPTIONAL — coins render regardless. The lookups
     # below decorate the UI info card when a JSON row matches.
     poi_entries, poi_types = _load_poi_index(data_root)
-    shortcuts_groups = _load_shortcuts_groups(data_root)
 
     base_trigger = dict(pt.get("trigger") or {})
     if not base_trigger:
@@ -552,7 +462,6 @@ def expand_coin_group_entry(
             registry_spin_default=registry_spin_default,
             poi_entries=poi_entries,
             poi_types=poi_types,
-            shortcuts_groups=shortcuts_groups,
         )
         if icon_entry:
             expanded.extend(exp.expand_icon_entry(icon_entry))

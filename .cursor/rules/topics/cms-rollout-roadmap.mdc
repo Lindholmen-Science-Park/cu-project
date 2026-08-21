@@ -55,7 +55,9 @@ Living plan for **remaining** CMS work. **Current shipped behavior** (rich media
 | Spatial sound, 360°, videobook | `kind_defaults.json` only | Placement + media + inline strings |
 | Toilets (`kind: toilet`) | `kind_defaults.json` template | Nav + optional `icons[]` + metadata — see `cms-toilets.mdc` |
 | Quiet areas (`kind: quietArea`) | `kind_defaults.json` template | Nav + optional `icons[]` + metadata — see `cms-quiet-areas.mdc` |
-| `coin_pois` | Template + registry + USD `coin_*` | Per-coin + metadata (future) |
+| Kiosks, ticket office, elevators | `kind_defaults.json` templates | Nav + optional `icons[]` — see `cms-kiosks.mdc`, `cms-ticket-office.mdc`, `cms-elevators.mdc` |
+| Emergency exits | `kind_defaults.json` template | CMS `kind: emergencyExit` only — see `backup_data/emergency_exits_cms_data.json` |
+| `coin_pois` | Empty `coins_layer.usda` + registry only | **All POI coins CMS-synthesized** — see `cms-content-pipeline.mdc` rollout table |
 | `avatar_saga` | Avatar asset, voice | Greeting, quick actions |
 | `avatar_oliv` | Avatar asset, `avatarPayloadMount`, `chatEnabled` | Greeting only |
 | Map markers | spawnPoint, variant, icon | title strings (future) |

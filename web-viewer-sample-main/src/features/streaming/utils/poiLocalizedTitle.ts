@@ -107,7 +107,7 @@ export function resolvePoiLocalizedTitle(
         case 'kiosk':
             return t('search.poiNameKiosk');
         case 'elevator':
-            return t('search.poiNameElevator');
+            return pickCmsLocalizedName(md.name) || t('search.poiNameElevator');
         case 'ticket_office':
             return t('search.poiNameTicketOffice');
         case 'quiet_zone':

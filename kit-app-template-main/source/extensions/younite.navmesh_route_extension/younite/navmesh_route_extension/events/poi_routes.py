@@ -16,9 +16,7 @@ from .poi_state import (
 )
 from .wiring import NavmeshWireContext
 
-_POI_ARRIVAL_DATA_FILES = (
-    "elevator_data.json",
-)
+_POI_ARRIVAL_DATA_FILES: tuple[str, ...] = ()
 
 
 def _prim_leaf(prim_path: str) -> str:
@@ -43,6 +41,9 @@ def _cms_arrival_label_for_prim_path(prim_path: str) -> Dict[str, str] | None:
     if "/CmsPlacements/" not in str(prim_path or ""):
         return None
     try:
+        from younite.cms_extension.elevator_registry import (
+            get_cms_elevator_metadata_for_prim,
+        )
         from younite.cms_extension.emergency_exit_registry import (
             get_cms_emergency_exit_metadata_for_prim,
         )
@@ -64,6 +65,12 @@ def _cms_arrival_label_for_prim_path(prim_path: str) -> Dict[str, str] | None:
 
         if get_cms_ticket_office_metadata_for_prim(prim_path) is not None:
             return {"arrivalLabel": "", "arrivalLabelI18nKey": "search.poiNameTicketOffice"}
+
+        meta = get_cms_elevator_metadata_for_prim(prim_path)
+        if isinstance(meta, dict):
+            label = _pick_cms_name_label(meta.get("name"))
+            if label:
+                return {"arrivalLabel": label, "arrivalLabelI18nKey": ""}
 
         meta = get_cms_quiet_area_metadata_for_prim(prim_path)
         if isinstance(meta, dict):

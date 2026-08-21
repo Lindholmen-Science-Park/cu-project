@@ -91,21 +91,42 @@ class ShortcutRouter:
                     "NavShortcuts not in stage yet (will retry)"
                 )
 
-    def get_groups(self) -> List[ShortcutGroup]:
+    def _eligible_groups(self) -> Dict[str, ShortcutGroup]:
+        """Shortcut groups allowed for routing — CMS-enabled elevators only."""
         self._ensure_loaded()
-        return list(self._groups.values())
+        try:
+            from younite.cms_extension.elevator_registry import (
+                cms_elevators_active,
+                get_active_shortcut_group_ids,
+            )
+
+            if not cms_elevators_active():
+                return {
+                    gid: grp
+                    for gid, grp in self._groups.items()
+                    if str(getattr(grp, "type_", "") or "").strip() != "elevator"
+                }
+            allowed = get_active_shortcut_group_ids()
+            return {
+                gid: grp
+                for gid, grp in self._groups.items()
+                if str(getattr(grp, "type_", "") or "").strip() != "elevator" or gid in allowed
+            }
+        except Exception:
+            return dict(self._groups)
+
+    def get_groups(self) -> List[ShortcutGroup]:
+        return list(self._eligible_groups().values())
 
     def get_node_by_prim(self, prim_path: str) -> Optional[ShortcutNode]:
-        self._ensure_loaded()
-        for grp in self._groups.values():
+        for grp in self._eligible_groups().values():
             for n in grp.nodes:
                 if n.prim_path == prim_path:
                     return n
         return None
 
     def get_group(self, group_id: str) -> Optional[ShortcutGroup]:
-        self._ensure_loaded()
-        return self._groups.get(group_id)
+        return self._eligible_groups().get(group_id)
 
     def find_best_plan(
         self,
@@ -138,7 +159,8 @@ class ShortcutRouter:
                 })
             return None
         self._ensure_loaded()
-        if not self._groups:
+        groups = self._eligible_groups()
+        if not groups:
             if eval_summary is not None:
                 eval_summary.update({
                     "router_enabled": True,
@@ -197,7 +219,7 @@ class ShortcutRouter:
         groups_evaluated: Set[str] = set()
 
         candidates: List[_Candidate] = []
-        for grp in self._groups.values():
+        for grp in groups.values():
             hop_cost_cm = (
                 grp.traversal_seconds + grp.wait_seconds
             ) * self._walk_cm_per_sec
