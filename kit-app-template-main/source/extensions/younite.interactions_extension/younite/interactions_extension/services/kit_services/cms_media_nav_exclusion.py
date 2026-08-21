@@ -112,8 +112,18 @@ def _ensure_one(stage, nav_layer, prim_path: str) -> Optional[str]:
     return root_path
 
 
-def sync_cms_media_nav_exclusions(active_prim_paths: Iterable[str]) -> None:
-    """Author exclude volumes for active rich-media prims; purge stale ones."""
+def sync_cms_media_nav_exclusions(
+    active_prim_paths: Iterable[str],
+    *,
+    author_volumes: bool = True,
+) -> None:
+    """Author exclude volumes for active rich-media prims; purge stale ones.
+
+    When ``author_volumes`` is False (ignore-only event swap, no heal rebake),
+    only stale children are removed — existing holes are left untouched and
+    navigation_layer is not edited for current widgets (avoids Kit picking up
+    new Exclude volumes without a dual-mode rebake).
+    """
     try:
         import omni.usd
         from pxr import Usd
@@ -128,33 +138,35 @@ def sync_cms_media_nav_exclusions(active_prim_paths: Iterable[str]) -> None:
 
         kept_leaves: Set[str] = set()
         authored = 0
-        for path in wanted:
-            root = _ensure_one(stage, nav_layer, path)
-            if root:
-                kept_leaves.add(leaf_name(root))
-                authored += 1
+        if author_volumes:
+            for path in wanted:
+                root = _ensure_one(stage, nav_layer, path)
+                if root:
+                    kept_leaves.add(leaf_name(root))
+                    authored += 1
+        else:
+            kept_leaves = {leaf_name(path, fallback="Media") for path in wanted}
 
+        stale: list[str] = []
         parent = stage.GetPrimAtPath(EXCLUSIONS_PARENT_PATH)
-        if not parent or not parent.IsValid():
-            if authored:
-                print(f"[interactions] CMS media nav exclusions: {authored} active")
-            return
+        if parent and parent.IsValid():
+            stale = [
+                str(child.GetPath())
+                for child in parent.GetChildren()
+                if child.GetName() not in kept_leaves
+            ]
+            if stale:
+                with Usd.EditContext(stage, nav_layer):
+                    for path in stale:
+                        prim = stage.GetPrimAtPath(path)
+                        if prim and prim.IsValid():
+                            stage.RemovePrim(path)
 
-        stale = [
-            str(child.GetPath())
-            for child in parent.GetChildren()
-            if child.GetName() not in kept_leaves
-        ]
-        if stale:
-            with Usd.EditContext(stage, nav_layer):
-                for path in stale:
-                    prim = stage.GetPrimAtPath(path)
-                    if prim and prim.IsValid():
-                        stage.RemovePrim(path)
-
-        print(
-            f"[interactions] CMS media nav exclusions: {authored} active, "
-            f"{len(stale)} removed"
-        )
+        if authored or stale:
+            suffix = "" if author_volumes else ", purge-only"
+            print(
+                f"[interactions] CMS media nav exclusions: {authored} active, "
+                f"{len(stale)} removed{suffix}"
+            )
     except Exception as ex:
         print(f"[interactions] cms media nav exclusion sync failed: {ex}")

@@ -41,6 +41,12 @@ def get_navmesh_mode_cache_for_dev() -> Optional[Any]:
     return _mode_cache
 
 
+def is_dual_mode_navmesh_ready() -> bool:
+    """True when walking + wheelchair cached handles exist (post-initial dual bake)."""
+    mode_cache = _mode_cache
+    return mode_cache is not None and mode_cache.is_ready()
+
+
 def schedule_navmesh_rebake_if_idle() -> None:
     fn = _schedule_rebake_if_idle
     if fn is None:

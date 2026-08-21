@@ -34,7 +34,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - Exclude volumes live on **`navigation_layer.usda`** under `/World/CmsMediaNavExclusions` (baker ignores session-only prims). Shared authoring with avatar holes: `navmesh_exclude_volume.py`. Kinds: `spatialSound`, `video360`, `videobook` only — **not** toilets / quiet (`coinPoi`).
 - Hole XZ half-extent is at least **75 cm** (agent radius 35 cm; pick cube is ~40 cm and would still trap the capsule).
 - Web restores during scene load (`useCmsEventSelectionRestore`) **after** Kit publishes `cmsEvents` (`cmsCatalogSynced`) — **skipped while dev toggle is on**. Fallback when pref missing/invalid/disabled: CMS `default` flag → first enabled row → `null` only when zero enabled events. Resolved enabled choice persisted to `selectedCmsEventId`.
-- Event change: `beginViewTransition` copy `streaming.changingEvent`; overlay stays until `viewTransitionReady`. **Heal dual rebake** only when the orchestrator ``requestBake`` row-id set changes and at least one side (old or new event) had a row with ``requestBake: true`` (missing = ignore). Ignore-only swaps still sync NavMeshVolume holes and dismiss the overlay without rebake.
+- Event change: `beginViewTransition` copy `streaming.changingEvent`; overlay stays until `viewTransitionReady`. **Heal dual rebake** only when the orchestrator ``requestBake`` row-id set changes and at least one side (old or new event) had a row with ``requestBake: true`` (missing = ignore). Ignore-only swaps **purge** stale exclude volumes but do **not** re-author holes on ``navigation_layer`` (editing that layer without a rebake can cut holes into the cached mesh).
 - **Today only:** those three rich-media kinds **always** cut. A future CMS per-row boolean will let authors opt any 3D asset (widgets, avatars, later kinds) in or out of NavMesh exclusion — **not shipped**; see `cms-rollout-roadmap.mdc`.
 - **Event scene layers:** large pre-authored 3D assets (Nucleus payloads) mapped in `event_scene_layers.json` — show/load when the matching CMS event is selected, hide/unload otherwise. Separate from rich-media `CmsPlacements` and environmental beds. Optional `payloadAsset` mounts at runtime only when the Nucleus file exists (stage open must not fail if not pulled). Root xform carries `NavMeshExcludeAPI` — see `nucleus-integration.mdc`.
 
@@ -48,7 +48,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - `.../younite.interactions_extension/.../config_loader/cms_normalize.py` + `merge.py` + `loader.py` — rich-media → `interactionPoints`
 - `.../cms_media_nav_exclusion.py` + `navmesh_exclude_volume.py` — widget holes on the nav layer (interactions)
 - `younite.environmental_sounds_extension/` — anchor discovery + LOS catalog (consumes registry)
-- `.../younite.interactions_extension/.../cms_bake_policy.py` — classify ``requestBake`` rows; orchestrator pool sync
+- `.../younite.interactions_extension/.../cms_bake_policy.py` — ``apply_cms_manifest_navmesh_sync()`` (requestBake pool + hole author/purge policy)
 - `younite.navmesh_route_extension/.../cms_rich_media_bake.py` — initial bake gate + conditional event-change rebake
 - `.../younite.cms_extension/cms_api/catalog.py` — list → `{ id, name, default, enabled }` for world state
 - `web-viewer-sample-main/src/features/streaming/utils/cmsEventCatalog.ts` — parse/filter; `resolveEffectiveCmsEventId`, `resolveFallbackEnabledCmsEventId`
@@ -104,11 +104,10 @@ Distinct from rich-media widgets (`/World/CmsPlacements/*`) and environmental be
 
 Pick colliders on CMS widgets intercept ground clicks, so players who walk into them get stuck. Same fix as avatars: a `NavMeshVolume` + `nav:volume:type = Exclude` on `navigation_layer.usda`.
 
-1. Config apply (`_after_cms_manifest_applied`) → `sync_cms_media_nav_exclusions` from icon-registry `mediaType` ∈ `{spatialSound, video360, videobook}`.
-2. `cms_bake_policy.sync_cms_request_bake_pool()` → orchestrator ``requestBake`` row-id set; ``rebake=yes`` only when that set changes and at least one side is non-empty.
-3. `notify_cms_rich_media_placed(rebake=…)` — ``False`` on ignore-only event swap (navmesh already current); ``True`` when heal rebake needed; initial startup still bakes when the dual-mode cache is not ready yet.
-4. `cms_rich_media_bake.py` → optional `orchestrator.request_rebake()`, then `viewTransitionReady`.
-5. Event change: web sends `cmsEventSelect` only after the view-transition fade-out; Kit supersedes in-flight fetches (`_select_gen`). Same event id is a no-op (no overlay).
+1. Config apply (`_after_cms_manifest_applied`) → ``sync_cms_request_bake_pool()`` + ``sync_cms_media_nav_exclusions`` (full author before first dual bake; **purge-only** on ignore-only event swap).
+2. `notify_cms_rich_media_placed(rebake=…)` — ``False`` on ignore-only event swap (navmesh already current); ``True`` when heal rebake needed; initial startup still bakes when the dual-mode cache is not ready yet.
+3. `cms_rich_media_bake.py` → optional `orchestrator.request_rebake()`, then `viewTransitionReady`.
+4. Event change: web sends `cmsEventSelect` only after the view-transition fade-out; Kit supersedes in-flight fetches (`_select_gen`). Same event id is a no-op (no overlay).
 
 Parent prim: `/World/CmsMediaNavExclusions/<leaf>/ExcludeVolume`. Stale children are purged when the event changes. Shared USD helpers live in `navmesh_exclude_volume.py`. When CMS later owns all 3D placements, reuse that helper behind a per-row opt-in.
 
