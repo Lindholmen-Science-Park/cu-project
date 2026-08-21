@@ -34,6 +34,7 @@ class ConfigLoader:
         self._last_scene_key: str = ""
         self._last_applied_theme: str = ""
         self._cms_manifest_revision: int = -1
+        self._cms_reload_fresh: bool = False
         self._parse_in_progress: bool = False
         # True after a nonempty apply — lets scene.loaded skip remounting CMS for nothing.
         self._applied_nonempty: bool = False
@@ -117,6 +118,7 @@ class ConfigLoader:
             and same_manifest
             and scene_key == str(self._last_scene_key or "")
             and not theme_changed
+            and not cms_revision_changed
             and (not force or self._applied_nonempty)
         ):
             if force and self._applied_nonempty:
@@ -147,6 +149,7 @@ class ConfigLoader:
 
         try:
             self._parse_in_progress = True
+            self._cms_reload_fresh = cms_revision_changed
             result = self._parse(raw, candidates, stage, theme)
         except Exception as exc:
             print(f"[interactions] config parse failed: {exc}")
@@ -252,7 +255,15 @@ class ConfigLoader:
         raw_points = list(raw.get("interactionPoints") or [])
         active_cms_paths = self._active_cms_dynamic_paths(raw_points)
         self._ensure_cms_dynamic_xforms(raw_points)
-        sess.prune_cms_placements(active_cms_paths)
+        if getattr(self, "_cms_reload_fresh", False):
+            sess.clear_all_cms_session_placements()
+        else:
+            sess.prune_cms_placements(active_cms_paths)
+        sess.sync_cms_rich_media_mounts(
+            raw_points,
+            data_root=self._data_root(),
+            replace_colliders=bool(getattr(self, "_cms_reload_fresh", False)),
+        )
         expanded_points: List[Any] = []
         for pt in raw_points:
             if not isinstance(pt, dict):
@@ -265,18 +276,11 @@ class ConfigLoader:
                 )
             elif isinstance(pt.get("iconConfig"), dict):
                 icon_cfg_attach = pt.get("iconConfig") or {}
-                asset_rel = str(icon_cfg_attach.get("iconAsset") or "").strip()
                 if str(pt.get("_source") or "") == "cms":
                     pos_cfg_attach = pt.get("position") or {}
                     prim_attach = usd_helpers.resolve_prim_path_from_config(
                         pos_cfg_attach
                     )
-                    model_translate = sess.position_offset_tuple(pos_cfg_attach)
-                    if pos_cfg_attach.get("_cmsDynamicPlacement"):
-                        if not self._cms_dynamic_xform_ready(pos_cfg_attach):
-                            prim_attach = ""
-                        else:
-                            model_translate = None
                     if prim_attach:
                         media_type = str(icon_cfg_attach.get("mediaType") or "")
                         if media_type == "coinPoi":
@@ -287,23 +291,6 @@ class ConfigLoader:
                                     coin_type,
                                     data_root=self._data_root(),
                                 )
-                        elif asset_rel:
-                            sess.attach_icon_payload(
-                                prim_attach,
-                                asset_rel,
-                                data_root=self._data_root(),
-                                model_translate=model_translate,
-                            )
-                        elif (
-                            media_type == "videobook"
-                            and pos_cfg_attach.get("_cmsDynamicPlacement")
-                        ):
-                            sess.attach_icon_payload(
-                                prim_attach,
-                                "interaction_icons/ipad.usd",
-                                data_root=self._data_root(),
-                                model_translate=model_translate,
-                            )
                 expanded_points.extend(exp.expand_icon_entry(pt))
             else:
                 expanded_points.append(pt)
@@ -412,6 +399,20 @@ class ConfigLoader:
                 click_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
                 if click_path:
                     result.click_points_by_path[click_path] = pt
+                    if pos_cfg.get("_cmsDynamicPlacement"):
+                        from .cms_normalize import (
+                            CMS_PLACEMENTS_ROOT,
+                            cms_pick_anchor_path,
+                            cms_pick_collider_path_for_placement,
+                        )
+
+                        if click_path.startswith(CMS_PLACEMENTS_ROOT):
+                            pick_anchor = cms_pick_anchor_path(click_path)
+                            if pick_anchor:
+                                result.click_points_by_path[pick_anchor] = pt
+                                collider = cms_pick_collider_path_for_placement(click_path)
+                                if collider:
+                                    result.click_points_by_path[collider] = pt
             elif trigger_type in ("proximity", "volume"):
                 activation = str(trigger_cfg.get("activation") or "always")
                 one_shot = bool(trigger_cfg.get("oneShot", False))
@@ -478,6 +479,7 @@ class ConfigLoader:
         except Exception:
             pass
 
+        result.cms_reload_fresh = bool(getattr(self, "_cms_reload_fresh", False))
         return result
 
     def _ensure_cms_dynamic_xforms(self, raw_points: List[Any]) -> None:

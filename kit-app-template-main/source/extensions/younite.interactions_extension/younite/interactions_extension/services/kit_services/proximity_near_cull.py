@@ -1,7 +1,8 @@
 """Hide interactive 3D visuals when the player is too close.
 
-Keeps proximity pills (web) working while removing mesh + pick collider
-clipping. Uses horizontal XZ distance; binary hide below hide_m.
+Keeps proximity pills (web) working while removing mesh, indicator pyramids,
+and pick colliders (collision off while hidden).
+Uses horizontal XZ distance; binary hide below hide_m.
 """
 from __future__ import annotations
 
@@ -21,19 +22,19 @@ DEFAULT_HIDE_M = 1.2
 _CULL_ICON_MEDIA = frozenset({"spatialSound", "video360", "videobook", "coinPoi"})
 
 
-def _read_collision_enabled(prim) -> bool:
-    try:
-        from pxr import UsdPhysics
+def _pick_collider_path_for_anchor(anchor_path: str) -> str:
+    from .config_loader.cms_normalize import (
+        CMS_PLACEMENTS_ROOT,
+        cms_pick_collider_path_for_placement,
+    )
+    from .config_loader.session_collider import pick_collider_path
 
-        api = UsdPhysics.CollisionAPI(prim)
-        if not api:
-            return True
-        attr = api.GetCollisionEnabledAttr()
-        if not attr or not attr.HasAuthoredOpinion():
-            return True
-        return bool(attr.Get())
-    except Exception:
-        return True
+    root = str(anchor_path or "").strip().rstrip("/")
+    if not root:
+        return ""
+    if root.startswith(CMS_PLACEMENTS_ROOT):
+        return cms_pick_collider_path_for_placement(root)
+    return pick_collider_path(root)
 
 
 def _set_collision_enabled(prim, enabled: bool) -> None:
@@ -59,11 +60,19 @@ class ProximityNearCullService:
         self._overlay_suppress = False
         self._near_hidden: Dict[str, bool] = {}
         self._anchor_vis_paths: Dict[str, list[str]] = {}
-        self._collider_was_enabled: Dict[str, bool] = {}
 
     @property
     def near_hidden_paths(self) -> Set[str]:
         return {path for path, hidden in self._near_hidden.items() if hidden}
+
+    def is_pickable(self, anchor_path: str) -> bool:
+        """False when proximity near-cull has hidden this anchor (too close)."""
+        from .config_loader.cms_normalize import cms_placement_path_from_any
+
+        path = cms_placement_path_from_any(anchor_path)
+        if not path:
+            return False
+        return not bool(self._near_hidden.get(path))
 
     def set_armed(self, armed: bool, *, marker_service=None) -> None:
         armed = bool(armed)
@@ -81,7 +90,7 @@ class ProximityNearCullService:
         self.restore_all(marker_service=marker_service)
 
     def restore_all(self, *, marker_service=None) -> None:
-        if not self._near_hidden and not self._collider_was_enabled:
+        if not self._near_hidden and not self._anchor_vis_paths:
             return
 
         try:
@@ -118,15 +127,12 @@ class ProximityNearCullService:
             anchor = stage.GetPrimAtPath(anchor_path)
             if anchor and anchor.IsValid():
                 _make_subtree_visible(anchor)
-            coll_path = f"{anchor_path.rstrip('/')}/Collider"
-            if coll_path in self._collider_was_enabled:
+            coll_path = _pick_collider_path_for_anchor(anchor_path)
+            collider = stage.GetPrimAtPath(coll_path)
+            if collider and collider.IsValid():
                 try:
-                    with Usd.EditContext(stage, session_layer):
-                        collider = stage.GetPrimAtPath(coll_path)
-                        if collider and collider.IsValid():
-                            _set_collision_enabled(
-                                collider, self._collider_was_enabled[coll_path]
-                            )
+                    with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
+                        _set_collision_enabled(collider, True)
                 except Exception:
                     pass
             if marker_service is not None and self._near_hidden.get(anchor_path):
@@ -137,7 +143,6 @@ class ProximityNearCullService:
 
         self._near_hidden.clear()
         self._anchor_vis_paths.clear()
-        self._collider_was_enabled.clear()
 
     def update(
         self,
@@ -305,7 +310,7 @@ class ProximityNearCullService:
             vis_paths = self._visual_paths_for_anchor(
                 anchor_path, media_type=media_type, npc_mount=npc_mount, stage=stage
             )
-            coll_path = f"{anchor_path.rstrip('/')}/Collider"
+            coll_path = _pick_collider_path_for_anchor(anchor_path)
             anchor = stage.GetPrimAtPath(anchor_path)
             self._anchor_vis_paths[anchor_path] = list(vis_paths)
 
@@ -314,16 +319,10 @@ class ProximityNearCullService:
                     vis_pending.append((vis_path, False))
                 if anchor and anchor.IsValid():
                     _make_subtree_invisible(anchor)
-                if coll_path not in self._collider_was_enabled:
-                    collider = stage.GetPrimAtPath(coll_path)
-                    if collider and collider.IsValid():
-                        self._collider_was_enabled[coll_path] = _read_collision_enabled(
-                            collider
-                        )
                 collider = stage.GetPrimAtPath(coll_path)
                 if collider and collider.IsValid() and session_layer:
                     try:
-                        with Usd.EditContext(stage, session_layer):
+                        with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
                             _set_collision_enabled(collider, False)
                     except Exception:
                         pass
@@ -371,16 +370,13 @@ class ProximityNearCullService:
                 vis_pending.append((vis_path, True))
             if anchor and anchor.IsValid():
                 _make_subtree_visible(anchor)
-            if coll_path in self._collider_was_enabled and session_layer:
+            collider = stage.GetPrimAtPath(coll_path)
+            if collider and collider.IsValid() and session_layer:
                 try:
-                    with Usd.EditContext(stage, session_layer):
-                        collider = stage.GetPrimAtPath(coll_path)
-                        if collider and collider.IsValid():
-                            _set_collision_enabled(
-                                collider, self._collider_was_enabled.pop(coll_path)
-                            )
+                    with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
+                        _set_collision_enabled(collider, True)
                 except Exception:
-                    self._collider_was_enabled.pop(coll_path, None)
+                    pass
             if marker_service is not None and was_hidden:
                 try:
                     marker_service.show_for_prim(anchor_path)
@@ -392,7 +388,12 @@ class ProximityNearCullService:
             try:
                 from younite.payload_orchestrator_core_extension import Priority, batch_show_hide
 
-                priority = Priority.HIGH if force_rehide else Priority.MEDIUM
+                any_hide = any(not visible for _, visible in vis_pending)
+                priority = (
+                    Priority.HIGH
+                    if force_rehide or any_hide
+                    else Priority.MEDIUM
+                )
                 batch_show_hide(
                     vis_pending,
                     priority,

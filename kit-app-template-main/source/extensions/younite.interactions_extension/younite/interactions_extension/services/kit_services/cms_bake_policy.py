@@ -1,9 +1,9 @@
 """CMS NavMesh heal rebake policy — ``requestBake`` rows only.
 
-All CMS placements default to ignore-bake (NavMeshVolume holes + session
-``NavMeshExcludeAPI`` on coins). A dual-mode heal rebake runs on event change
-only when the ``requestBake: true`` row-id set changes and at least one side
-(old or new event) had such a row.
+All CMS placements default to ignore-bake. Decorative mesh uses session
+``NavMeshExcludeAPI``; the walk mesh stays solid (no NavMeshVolume floor holes).
+A dual-mode heal rebake runs on event change only when the ``requestBake: true``
+row-id set changes and at least one side (old or new event) had such a row.
 
 Call :func:`apply_cms_manifest_navmesh_sync` once after each CMS config apply.
 """
@@ -69,32 +69,26 @@ def sync_cms_request_bake_pool() -> bool:
         return False
 
 
-def should_author_cms_nav_exclusions(*, rebake_needed: bool) -> bool:
-    """True when NavMeshVolume holes should be written to ``navigation_layer``."""
-    if rebake_needed:
-        return True
+def apply_cms_manifest_navmesh_sync() -> None:
+    """Purge legacy nav-layer holes, refresh ``requestBake`` pool, notify navmesh gate."""
     try:
+        import omni.usd
+
+        from .navmesh_exclude_volume import purge_cms_media_nav_exclusions
         from younite.navmesh_route_extension.navmesh_route_bridge import (
-            is_dual_mode_navmesh_ready,
+            notify_cms_rich_media_placed,
         )
 
-        return not is_dual_mode_navmesh_ready()
-    except Exception:
-        return True
+        stage = omni.usd.get_context().get_stage()
+        legacy_purged = 0
+        if stage:
+            legacy_purged = purge_cms_media_nav_exclusions(stage)
 
-
-def apply_cms_manifest_navmesh_sync(icon_registry: Optional[dict]) -> None:
-    """Sync CMS widget holes, refresh ``requestBake`` pool, notify navmesh gate."""
-    from .cms_media_nav_exclusion import (
-        rich_media_prim_paths_from_icon_registry,
-        sync_cms_media_nav_exclusions,
-    )
-    from younite.navmesh_route_extension.navmesh_route_bridge import (
-        notify_cms_rich_media_placed,
-    )
-
-    paths = rich_media_prim_paths_from_icon_registry(icon_registry)
-    rebake_needed = sync_cms_request_bake_pool()
-    author_volumes = should_author_cms_nav_exclusions(rebake_needed=rebake_needed)
-    sync_cms_media_nav_exclusions(paths, author_volumes=author_volumes)
-    notify_cms_rich_media_placed(rebake=rebake_needed)
+        rebake_needed = sync_cms_request_bake_pool()
+        if legacy_purged > 0:
+            if not rebake_needed:
+                print("[interactions] cms bake policy: heal rebake=yes (legacy hole purge)")
+            rebake_needed = True
+        notify_cms_rich_media_placed(rebake=rebake_needed)
+    except Exception as exc:
+        print(f"[interactions] cms manifest navmesh sync failed: {exc}")

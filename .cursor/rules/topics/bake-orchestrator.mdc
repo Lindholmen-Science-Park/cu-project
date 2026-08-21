@@ -11,7 +11,7 @@ Centralises the rebake lifecycle so every bake automatically includes all curren
 - Register a `NavMeshAreaProvider`; call `orchestrator.request_rebake()`. Never `rebake_navmesh()` or dispatch `navmeshRebakeRequest` from features.
 - Baker reads `customLayerData.navmeshSettings.areas` **once at stage load** — new area names must already be in `main_scene.usda`.
 - Dual-mode fan-out: orchestrator bakes both caches (`navmesh-dual-mode.mdc`).
-- When the CMS API is on, the **initial** dual bake waits for rich-media widgets + exclude volumes (`cms_rich_media_bake.py` / `cms-content-pipeline.mdc`). **Event-change heal rebake** runs only when the orchestrator ``requestBake`` row-id set changes and at least one side is non-empty (`cms_bake_policy.py`); ignore-only swaps **purge** stale exclude volumes only (no nav-layer re-author). Incidents/cameras/sound still rebake via `request_rebake()` directly. CMS widget walk-through uses NavMeshVolume holes, **not** a `NavMeshAreaProvider`.
+- When the CMS API is on, the **initial** dual bake waits for rich-media placements (`cms_rich_media_bake.py` / `cms-content-pipeline.mdc`). **Event-change heal rebake** runs only when the orchestrator ``requestBake`` row-id set changes and at least one side is non-empty (`cms_bake_policy.py`). Incidents/cameras/sound still rebake via `request_rebake()` directly. CMS widgets use session pick colliders + ``NavMeshExcludeAPI`` — **no** ``NavMeshVolume`` floor holes.
 
 ## Key files
 - `navmesh_bake_orchestrator/` (`orchestrator.py`, `providers.py`, `constants.py`), `extension_lifecycle.py`, `navmesh_route_bridge.py`

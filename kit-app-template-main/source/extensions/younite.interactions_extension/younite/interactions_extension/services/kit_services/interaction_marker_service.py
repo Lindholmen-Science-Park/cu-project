@@ -178,6 +178,14 @@ class InteractionMarkerService:
         if not root or not root.IsValid():
             UsdGeom.Xform.Define(stage, _MARKER_ROOT)
 
+        session = stage.GetSessionLayer()
+        if session is not None:
+            from .config_loader.session_navmesh_exclude import prepend_navmesh_exclude_api
+
+            # Rotating indicator pyramids are decorative — must not carve NavMesh holes
+            # at agent height when the baker voxelizes session-layer mesh geometry.
+            prepend_navmesh_exclude_api(stage, session, _MARKER_ROOT)
+
     def _ensure_material(self, stage):
         from pxr import UsdShade, Sdf, Gf
 

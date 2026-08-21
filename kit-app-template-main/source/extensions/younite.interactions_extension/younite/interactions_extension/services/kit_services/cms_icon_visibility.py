@@ -90,28 +90,55 @@ class CmsIconVisibility:
             f"cms={cms_hidden} coins={coin_hidden} tracked={len(self._hidden_paths)}"
         )
 
+    def reset_tracked(self) -> None:
+        """Drop tracked hide paths without orchestrator show (e.g. after CMS remount)."""
+        if self._hidden_paths:
+            carb.log_info(f"{_LOG} reset_tracked: dropped {len(self._hidden_paths)} stale path(s)")
+        self._hidden_paths.clear()
+
     def restore_all(self) -> None:
-        """Show every CMS/coin prim hidden by ``hide_others``."""
+        """Show every CMS/coin prim hidden by ``hide_others`` (skips prims removed from stage)."""
         if not self._hidden_paths:
             carb.log_info(f"{_LOG} restore_all: nothing tracked — skip")
             return
         try:
+            import omni.usd
             from younite.payload_orchestrator_core_extension import Priority, load_prim, show
         except Exception as exc:
             carb.log_warn(f"{_LOG} restore_all: orchestrator unavailable: {exc}")
             self._hidden_paths.clear()
             return
 
+        stage = omni.usd.get_context().get_stage()
         paths = sorted(self._hidden_paths)
-        carb.log_info(f"{_LOG} restore_all: {len(paths)} path(s) → {paths}")
-        for path in paths:
+        self._hidden_paths.clear()
+        valid_paths = [
+            path
+            for path in paths
+            if stage and stage.GetPrimAtPath(path) and stage.GetPrimAtPath(path).IsValid()
+        ]
+        dropped = len(paths) - len(valid_paths)
+        if dropped:
+            carb.log_info(f"{_LOG} restore_all: dropped {dropped} removed prim(s)")
+        if not valid_paths:
+            carb.log_info(f"{_LOG} restore_all: nothing left on stage — skip")
+            return
+        carb.log_info(f"{_LOG} restore_all: {len(valid_paths)} path(s) → {valid_paths}")
+        for path in valid_paths:
             load_prim(path, Priority.CRITICAL, source="interactions:cms_icon_overlay")
             show(path, Priority.CRITICAL, source="interactions:cms_icon_overlay")
-        self._hidden_paths.clear()
 
     def _hide_path(self, path: str, *, hide_fn, priority) -> bool:
         path = str(path or "").strip()
         if not path or path in self._hidden_paths:
+            return False
+        try:
+            import omni.usd
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage or not stage.GetPrimAtPath(path) or not stage.GetPrimAtPath(path).IsValid():
+                return False
+        except Exception:
             return False
         ok = hide_fn(path, priority, source="interactions:cms_icon_overlay")
         if ok:

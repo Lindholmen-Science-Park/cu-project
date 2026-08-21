@@ -1,21 +1,9 @@
 """Routes viewport pick responses to registered clickables.
 
-Receives ``younite.pick.response`` payloads, walks the hit prim path up the
-hierarchy (``/World/Saga/Collider`` → ``/World/Saga``) to find a registered
-click entry, and then dispatches either a deferred approach (walk first,
-act on arrival) or the configured onClick actions immediately.
-
-A click trigger with ``radiusMeters`` (copied from the proximity pill for
-rich media) is ignored when the player is outside that XZ range; the
-pick is consumed and does not start a walk.
-
-Side-effects the router coordinates:
-
-* NPC face-player rotation on initial click and again on arrival.
-* Showing / hiding the 3D tetrahedron marker above the clicked target.
-* Cancelling any pending approach whenever a new pick arrives.
-* Forwarding free-space ground clicks to the navigation pipeline when
-  ``allowNavigation`` is set.
+``younite.picking_extension`` emits PhysX raycast hits on ``younite.pick.response``.
+This router walks the hit prim path (e.g. ``/World/Saga/Collider`` → ``/World/Saga``)
+and runs approach / onClick actions. Proximity near-cull blocks clicks on anchors
+that are too close.
 """
 from __future__ import annotations
 
@@ -27,15 +15,6 @@ from ... import usd_helpers
 NAV_REQUEST_EVENT = "younite.navigation.requestPoint"
 OSM_ROUTE_OVERLAY_CLICK_EVENT = "younite.osm_route_overlay.click"
 
-# Prim-path prefix of the dev OSM route overlay mesh. Any pick that
-# resolves to a child of this root is intrinsically an OSM route
-# overlay click — we route it through the dedicated OSM channel even
-# when the web sent the generic ``pointClick`` intent (e.g. when the
-# web's ``osmRouteOverlayActive`` flag is out of sync with the
-# Kit-side overlay). Without this, route-overlay hits silently fall
-# through to the NavMesh route engine and the user sees the route
-# composer fight the direct-dispatch polyline produced by
-# ``OsmRouteOverlayService``.
 OSM_ROUTE_OVERLAY_PRIM_PREFIX = "/World/OsmRouteDevOverlay"
 
 
@@ -52,6 +31,7 @@ class ClickRouter:
         get_player_pos: Callable[[], Optional[tuple]],
         get_click_points_by_path: Callable[[], dict],
         get_meters_per_unit: Callable[[], float],
+        is_anchor_pickable: Optional[Callable[[str], bool]] = None,
     ):
         self._actions = action_handler
         self._approach = approach_service
@@ -60,17 +40,13 @@ class ClickRouter:
         self._get_player_pos = get_player_pos
         self._get_click_points_by_path = get_click_points_by_path
         self._get_mpu = get_meters_per_unit
-
-    # ------------------------------------------------------------------
-    # Pick-response handler
-    # ------------------------------------------------------------------
+        self._is_anchor_pickable = is_anchor_pickable or (lambda _path: True)
 
     def handle_pick_response(self, payload: dict) -> None:
         intent = str(payload.get("intent") or "")
         if intent not in ("pointClick", "osmRouteOverlayMarker"):
             return
 
-        # A new click always cancels any pending approach.
         try:
             if self._approach:
                 self._approach.cancel()
@@ -80,6 +56,7 @@ class ClickRouter:
         hit = payload.get("hit") or {}
         if not isinstance(hit, dict):
             hit = {}
+
         prim_path = str(
             hit.get("primPath")
             or hit.get("collider")
@@ -89,14 +66,14 @@ class ClickRouter:
         ).strip()
 
         clickable, matched_path = self._resolve_clickable(prim_path)
-
+        if clickable and matched_path and not self._is_anchor_pickable(matched_path):
+            clickable = None
         world = self._extract_world_coord(hit)
 
         if clickable:
             self._execute_clickable(clickable, matched_path or prim_path)
             return
 
-        # Free-space ground click — optionally forward to navigation.
         try:
             self._marker.show()
         except Exception:
@@ -110,13 +87,6 @@ class ClickRouter:
                 or hit.get("bodyPrimPath")
                 or ""
             ).strip()
-            # OSM route-overlay hits always go through the OSM channel,
-            # regardless of which intent the web actually sent. A click
-            # that landed on the visible overlay must engage the
-            # direct-dispatch route traversal, not the NavMesh route
-            # engine — otherwise the engine's composer-built path will
-            # race with (and clobber) the polyline OsmRouteOverlayService
-            # is feeding the auto-mover.
             on_osm_route_overlay = bool(
                 prim_path and prim_path.startswith(OSM_ROUTE_OVERLAY_PRIM_PREFIX)
             )
@@ -124,10 +94,6 @@ class ClickRouter:
                 self._dispatch_osm_route_overlay_click(world, prim_path)
             else:
                 self._dispatch_nav_request(world, prim_path)
-
-    # ------------------------------------------------------------------
-    # Resolution helpers
-    # ------------------------------------------------------------------
 
     def _resolve_clickable(self, prim_path: str):
         """Walk up the prim path until a registered clickable is found."""
@@ -165,10 +131,6 @@ class ClickRouter:
                 return True
         return False
 
-    # ------------------------------------------------------------------
-    # Clickable execution
-    # ------------------------------------------------------------------
-
     def _execute_clickable(self, clickable: dict, matched_path: str) -> None:
         interactable_id = str(clickable.get("id") or matched_path or "clickable")
 
@@ -182,8 +144,6 @@ class ClickRouter:
 
         is_npc = str(clickable.get("interactionType") or "") == "npc"
 
-        # NPC tetrahedra: hidden per-prim when chat opens (web → npcMarkers.hide).
-        # Non-NPC clicks restore all markers after a prior global hide (icons / overlays).
         try:
             if not is_npc:
                 self._marker.show()
@@ -198,7 +158,6 @@ class ClickRouter:
         except (TypeError, ValueError):
             face_yaw_offset_deg = 0.0
 
-        # NPCs: rotate to face the player on initial click.
         if is_npc and click_prim and player_pos:
             self._rotation.start_rotation_toward(
                 click_prim, player_pos, yaw_offset_deg=face_yaw_offset_deg,
@@ -250,11 +209,6 @@ class ClickRouter:
         click_prim: str,
         player_pos: Optional[Tuple[float, float, float]],
     ) -> bool:
-        """True when the click trigger has ``radiusMeters`` and the player is outside it.
-
-        Matches the proximity pill: horizontal XZ distance in meters (rich media
-        icon mesh height is ignored). No radius on the click trigger → unlimited.
-        """
         trigger = clickable.get("trigger") or {}
         radius_m = trigger.get("radiusMeters")
         if radius_m is None:
@@ -273,10 +227,6 @@ class ClickRouter:
         dz = float(player_pos[2]) - float(target_world[2])
         dist_m = math.sqrt(dx * dx + dz * dz) * mpu
         return dist_m > radius_m
-
-    # ------------------------------------------------------------------
-    # Navigation forwarding
-    # ------------------------------------------------------------------
 
     @staticmethod
     def _dispatch_nav_request(world, pick_prim_path: str = "") -> None:
@@ -297,16 +247,6 @@ class ClickRouter:
 
     @staticmethod
     def _dispatch_osm_route_overlay_click(world, pick_prim_path: str = "") -> None:
-        """Dispatch a dedicated OSM route overlay click event
-        (intercepted by ``OsmRouteOverlayService``).
-
-        We use a separate event channel — instead of dispatching
-        ``younite.navigation.requestPoint`` and mutating the payload in
-        flight — because carb event payloads are read-only views in
-        Kit 110+, so observers cannot reliably edit a request before it
-        reaches the next observer. The OSM service handles the snap
-        itself and re-emits a clean nav request.
-        """
         try:
             import carb.eventdispatcher
 

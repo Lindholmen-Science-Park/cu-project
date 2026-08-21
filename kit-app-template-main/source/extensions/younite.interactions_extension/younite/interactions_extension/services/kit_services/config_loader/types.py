@@ -44,3 +44,4 @@ class LoadedConfig:
     # :func:`session_authoring.attach_coin_payload`. The marker service
     # animates that op per frame in mode ``"coin"``.
     coin_marker_paths: List[Tuple[str, str]] = field(default_factory=list)
+    cms_reload_fresh: bool = False

@@ -42,8 +42,37 @@ class _ConfigHandler:
 
         self._nearest_npc.reset()
         self._nearest_icon.reset()
+        if getattr(self, "_cms_icon_visibility", None):
+            if getattr(cfg, "cms_reload_fresh", False):
+                self._cms_icon_visibility.reset_tracked()
+                self._auto_move_active = False
+                self._auto_move_preserve_overlays = False
+                try:
+                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+                    dispatch_to_events2(
+                        "navigationStateSet",
+                        {
+                            "movementMode": "pointClick",
+                            "autoMove": False,
+                            "routeId": "player",
+                            "endPos": None,
+                            "endpointPath": None,
+                            "drawPath": False,
+                            "useComposer": False,
+                        },
+                    )
+                except Exception:
+                    pass
+            else:
+                self._cms_icon_visibility.restore_all()
         if getattr(self, "_proximity_near_cull", None):
             self._proximity_near_cull.reset(marker_service=self._marker_service)
+        if getattr(cfg, "cms_reload_fresh", False):
+            try:
+                self._schedule_near_cull_resync(frames=4)
+            except Exception:
+                pass
         # Coins are (re)attached by this load — re-defer the distance cull so it
         # waits for the fresh payloads to populate before hiding far coins.
         try:
@@ -124,11 +153,11 @@ class _ConfigHandler:
             pass
 
     def _after_cms_manifest_applied(self) -> None:
-        """Sync rich-media NavMesh holes; heal rebake only when ``requestBake`` set changes."""
+        """Purge legacy nav holes; heal rebake only when ``requestBake`` set changes."""
         try:
             from ..cms_bake_policy import apply_cms_manifest_navmesh_sync
 
-            apply_cms_manifest_navmesh_sync(getattr(self, "_icon_registry", None))
+            apply_cms_manifest_navmesh_sync()
         except Exception as exc:
             print(f"[interactions] cms post-apply failed: {exc}")
 
