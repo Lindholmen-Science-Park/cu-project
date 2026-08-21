@@ -14,6 +14,7 @@ from .cms_normalize import (
     cms_pick_anchor_path,
 )
 from .session_collider import (
+    compute_icon_pick_collider_bounds,
     ensure_pick_collider,
     mount_interaction_payload_and_collider,
     replace_pick_collider,
@@ -391,6 +392,16 @@ def mount_cms_session_asset(
     if not _sync_pick_anchor_pose(prim_path, pick_anchor):
         print(f"[interactions] cms pick anchor failed for {prim_path}")
         return False
+
+    _apply_navmesh_exclude_on_placement(prim_path)
+    show_interaction_payload(prim_path, source=show_source)
+    if model_translate is not None:
+        apply_placement_visual_offset(prim_path, model_translate)
+        _sync_pick_anchor_pose(prim_path, pick_anchor)
+
+    collider_translate, collider_scale = compute_icon_pick_collider_bounds(
+        stage, prim_path, pick_anchor
+    )
     collider_fn = replace_pick_collider if replace_collider else ensure_pick_collider
     if not collider_fn(
         stage=stage,
@@ -401,10 +412,4 @@ def mount_cms_session_asset(
     ):
         print(f"[interactions] cms pick collider failed for {pick_anchor}")
         return False
-
-    _apply_navmesh_exclude_on_placement(prim_path)
-    show_interaction_payload(prim_path, source=show_source)
-    if model_translate is not None:
-        apply_placement_visual_offset(prim_path, model_translate)
-        _sync_pick_anchor_pose(prim_path, pick_anchor)
     return True

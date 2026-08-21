@@ -18,7 +18,7 @@ Unified spatial interaction system: proximity triggers, projectable overlays, cl
 - Data-driven via `interactions/engine.json` (+ selected CMS event); hot-reloaded on engine mtime or event change. New points need no code.
 - Click: web `younite.pick.request` (`intent: "pointClick"`) → PhysX → parent-path traversal of `_click_points_by_path`.
 - Every clickable prim needs a child `Cube "Collider"` (`PhysicsCollisionAPI`, `visibility = "invisible"`) in the **same layer** as the prim.
-- **CMS rich-media icons** (`session_icon_authoring.py`): pick collider is **centered** on the placement anchor (`translate Y = 0`, scale 20×30×20 cm). **POI coins** bottom-align the collider on the anchor and lift the visual via `positionOffset` — see `poi-coins.mdc`.
+- **CMS rich-media icons** (`session_icon_authoring.py`): pick on ``/World/CmsPickColliders/{id}/Collider`` (separate from placement visual); bounds from icon mesh + pyramid layout — see ``cms-content-pipeline.mdc``. **POI coins** are proximity-only (no pick collider) — see `poi-coins.mdc`.
 - `iconGroup` in production is **coins only** (`coin_*`). Rich media is CMS-only (`cms-content-pipeline.mdc`). Non-coin templates log a warning and are skipped.
 - `"approach"` walks via `younite.navigation.requestPoint`; any new click cancels; 30 s timeout drops the pending approach.
 - `NearestEntityTracker` stays live during auto-move; `interactionPointsSync` NVST fragments must not wipe defs.

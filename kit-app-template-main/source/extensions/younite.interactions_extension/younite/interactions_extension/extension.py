@@ -154,6 +154,9 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         self._avatar_chat_hide_refs: dict[str, int] = {}
         self._near_cull_resync_frames: int = 0
         self._near_cull_resync_sub = None
+        self._pick_bounds_refresh_frames: int = 0
+        self._pick_bounds_refresh_paths: list = []
+        self._pick_bounds_refresh_sub = None
 
         # Coin distance-cull gate (see _UpdateHandler._maybe_arm_coin_cull).
         self._coin_cull_armed: bool = False

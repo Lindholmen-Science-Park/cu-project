@@ -51,7 +51,7 @@ class CmsPickColliderDebugService:
         self._visible = False
         self._tracked: Dict[str, str] = {}
         self._last_sync_sig: Optional[
-            Tuple[int, FrozenSet[str], FrozenSet[str]]
+            Tuple[int, FrozenSet[str], FrozenSet[str], Tuple[Tuple[float, ...], ...]]
         ] = None
 
     @property
@@ -87,10 +87,15 @@ class CmsPickColliderDebugService:
 
             hidden = {str(p).strip() for p in (near_hidden or set()) if p}
             colliders = self._scan_cms_colliders(stage, near_hidden=hidden)
+            xform_sig: Tuple[Tuple[float, ...], ...] = tuple(
+                _collider_world_xform(stage, collider_path) or ()
+                for _, collider_path in sorted(colliders, key=lambda row: row[1])
+            )
             sig = (
                 len(colliders),
                 frozenset(collider_path for _, collider_path in colliders),
                 frozenset(hidden),
+                xform_sig,
             )
             if sig == self._last_sync_sig:
                 return

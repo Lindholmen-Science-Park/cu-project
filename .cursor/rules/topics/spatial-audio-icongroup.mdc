@@ -12,7 +12,7 @@ The `icon_spatial_sound` `engine.json` template (`primNamePattern: "spatial_soun
 ## Invariants
 - Do not add a new `iconGroup` template for spatial sound / 360 / videobook — Kit skips non-coin templates with a warning.
 - Author a CMS `kind: spatialSound` row (`media.mediaUrl`, `placement`, `media.title`). See `spatial-audio.mdc` and `backup_data/horse_show_data.json`.
-- Session icon payload + **centered** pick collider on `/World/CmsPlacements/<id>` (`session_icon_authoring.py`; translate Y = 0, not coin-style bottom align).
+- Session icon payload on ``/World/CmsPlacements/<id>``; PhysX pick cube on ``/World/CmsPickColliders/<id>/Collider`` (`session_icon_authoring.py`, ``cms-content-pipeline.mdc``).
 
 ## Key files
 - `cms_normalize.py`, `kind_defaults.json`, `cms_api/runtime_manifest.py`
