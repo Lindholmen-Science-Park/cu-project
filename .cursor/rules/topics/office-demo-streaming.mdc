@@ -1,0 +1,59 @@
+---
+description: Office workstation internet demo streaming — HAProxy/TLS + UDP DNAT for short mobile demos; not Unreal, not AWS G6e
+globs:
+  - infra/office-demo-streaming/**
+  - web-viewer-sample-main/src/config/stream.config*.json
+  - web-viewer-sample-main/src/features/streaming/appStreamResolution.ts
+  - startstream_office_demo.bat
+status: stable
+---
+
+# Office demo streaming (workstation → internet)
+
+Short **manual** demos: Kit + web-viewer on an office GPU PC, reachable from **mobile data**. Ops runbook and templates live in **`infra/office-demo-streaming/`**.
+
+## Do not confuse with
+
+| Path | Role |
+|------|------|
+| `infra/office-demo-streaming/` | This: office public IP + HAProxy + UDP |
+| `infra/aws-pixel-streaming/` | Cloud G6e session broker PoC |
+| `Goteverse/onprem/` (untracked legacy) | Old **Unreal** Pixel Streaming — pattern only, do not revive |
+
+## App behaviour
+
+On HTTPS (non-localhost), `shouldProxySignaling()` makes the viewer use:
+
+- `wss://<page-host>:443` + `signalingPath` `/signaling/<media-host>/<port>`
+- `mediaServer` = page hostname (or `?server=` / local config)
+
+See `AppStreamCore.tsx` + `appStreamResolution.ts`.
+
+## Kit ports
+
+From `younite.usd_viewer_streaming_base.kit`: signaling TCP `49100`, media UDP range `49100–49200`. `webrtc.iceServers` stays empty in repo; demo STUN/TURN overlay documented under `infra/office-demo-streaming/kit/`.
+
+## Known Oulu edge
+
+| | |
+|--|--|
+| Hostname | `oulu.youniteai.com` |
+| Public IP | `80.75.102.162` |
+
+If public DNS returns NXDOMAIN, recreate the A record before demos.
+
+## Launch entry point (internet demos)
+
+**All** workstation-side overrides for mobile / NAT demos (`YOUNITE_STREAM_PUBLIC_IP`,
+`YOUNITE_H264_MAX_PROFILE`, future STUN/TURN env wiring) belong in repo-root
+**`startstream_office_demo.bat`** — not in `startstream.bat` or `start_streaming.bat`.
+Restart Kit via that script after edits.
+
+iOS H.264 experiments: `infra/office-demo-streaming/kit/h264-constrained-baseline.overlay.md`.
+
+## NAT / timeout after page loads
+
+If the phone opens `http://80.75.102.162:5173` but stream times out: TCP `49100` may already
+work while media fails. Launch with `startstream_office_demo.bat` (sets
+`primaryStream.publicIp`) and keep UDP `49100–49200` forwarded. Media UDP is
+`primaryStream.streamPort = 49101` (not NVIDIA’s default 47998).

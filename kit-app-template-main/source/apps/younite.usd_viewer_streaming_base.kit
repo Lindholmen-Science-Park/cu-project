@@ -411,6 +411,13 @@ suppressArchitectureWarnings = true
 [settings.exts."omni.kit.livestream.app"]
 primaryStream.enableEventTracing = true
 primaryStream.allowDynamicResize = true
+# Align UDP media with app.livestream webrtc.mediaPort / office firewall 49100-49200.
+# NVIDIA default streamPort is 47998 — leaving that breaks demos that only forward 491xx.
+primaryStream.streamPort = 49101
+# Behind NAT (office public IP demo): set via launch, do not commit a machine IP here:
+#   set YOUNITE_STREAM_PUBLIC_IP=80.75.102.162
+#   → --/exts/omni.kit.livestream.app/primaryStream/publicIp=...
+# primaryStream.publicIp = ""
 # Spectator stream MUST be disabled for the primary stream's NVST encoder to
 # support static/dynamic resize.  The plugin blocks ALL resize operations when
 # any spectatorStream entry is present, regardless of whether a viewer is

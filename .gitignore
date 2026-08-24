@@ -1,5 +1,8 @@
 .env
 
+# Local office-demo media host overrides (see stream.config.demo.example.json)
+web-viewer-sample-main/src/config/stream.config.demo.json
+
 # Nucleus-pulled content (synced via pullnucleus.bat)
 # Heavy model/mesh/texture files that live on the Nucleus server.
 # Local wrappers and overrides in Assets/ are still tracked.

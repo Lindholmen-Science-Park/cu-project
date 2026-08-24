@@ -23,6 +23,21 @@ if defined YOUNITE_SCENE_NAME (
 set "AUTO_LOAD_ARG=--/app/auto_load_usd=./source/data/scenes/!scene_name!"
 echo.
 
+REM Optional: advertise public IP in WebRTC candidates (office internet demo / NAT).
+set "PUBLIC_IP_ARG="
+if defined YOUNITE_STREAM_PUBLIC_IP (
+    set "PUBLIC_IP_ARG=--/exts/omni.kit.livestream.app/primaryStream/publicIp=!YOUNITE_STREAM_PUBLIC_IP!"
+    echo Stream publicIp override: !YOUNITE_STREAM_PUBLIC_IP!
+)
+
+REM Optional iOS Safari H.264 cap: YOUNITE_H264_MAX_PROFILE=1|2|3 (never 0 — black screen).
+set "H264_PROFILE_ARGS="
+if defined YOUNITE_H264_MAX_PROFILE (
+    set "H264_PROFILE_ARGS=--/video/maxH264Profile=!YOUNITE_H264_MAX_PROFILE!"
+    echo H.264 max profile capped: !YOUNITE_H264_MAX_PROFILE!
+)
+echo.
+
 if not exist "repo.bat" (
     echo ERROR: repo.bat not found. Run from kit-app-template-main.
     pause
@@ -55,6 +70,8 @@ if not exist "%KIT_RELEASE_ROOT%\exts\younite.distance_culling_extension" (
 
 call repo.bat launch younite.usd_viewer_streaming_base.kit -- ^
  !AUTO_LOAD_ARG! ^
+ !PUBLIC_IP_ARG! ^
+ !H264_PROFILE_ARGS! ^
  --ext-folder "%KIT_RELEASE_ROOT%\exts" ^
  --ext-folder "%KIT_RELEASE_ROOT%\apps" ^
  --no-window ^

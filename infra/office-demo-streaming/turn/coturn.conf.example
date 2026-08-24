@@ -1,0 +1,25 @@
+# Coturn example for office-edge TURN (ONLY if mobile data fails after UDP DNAT).
+#
+# Replace credentials before use. Do not commit real passwords.
+# Oulu office public IP: 80.75.102.162 (hostname oulu.youniteai.com)
+
+listening-port=3478
+fingerprint
+lt-cred-mech
+use-auth-secret
+# Or static user (demo only):
+# user=goteverse-demo:REPLACE_ME
+
+realm=oulu.youniteai.com
+server-name=oulu-youniteai-turn
+
+external-ip=80.75.102.162
+listening-ip=0.0.0.0
+relay-ip=80.75.102.162
+
+min-port=50100
+max-port=50200
+
+no-cli
+no-multicast-peers
+verbose
