@@ -67,6 +67,12 @@ export interface AppUIContextType {
     clearPendingWorldAfterImport: () => void;
     invertTouchLook: boolean;
     handleInvertTouchLookToggle: () => void;
+    /**
+     * Dev: first-person swipe look speed (1.0× = current default).
+     * Session `useState` only — not userPrefs, share, or world-state.
+     */
+    touchLookSpeedMultiplier: number;
+    handleTouchLookSpeedChange: (multiplier: number) => void;
     /** Dev: bird-eye drag-pan slider (1.0× = tuned default; Kit runtime multiplier). */
     birdEyePanSpeedMultiplier: number;
     /** Dev: bird-eye map rotation slider value (same mapping). */
@@ -324,6 +330,11 @@ export function AppUIProvider({ isViewer, children }: {
     const [invertTouchLook, setInvertTouchLook] = useState(true);
     const handleInvertTouchLookToggle = useCallback(() => setInvertTouchLook(prev => !prev), []);
 
+    const [touchLookSpeedMultiplier, setTouchLookSpeedMultiplier] = useState(1.0);
+    const handleTouchLookSpeedChange = useCallback((displayMultiplier: number) => {
+        setTouchLookSpeedMultiplier(Math.max(0.1, Math.min(3.0, displayMultiplier)));
+    }, []);
+
     const [birdEyePanSpeedMultiplier, setBirdEyePanSpeedMultiplier] = useState(
         BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT,
     );
@@ -564,6 +575,7 @@ export function AppUIProvider({ isViewer, children }: {
         pendingWorldAfterImport,
         clearPendingWorldAfterImport,
         invertTouchLook, handleInvertTouchLookToggle,
+        touchLookSpeedMultiplier, handleTouchLookSpeedChange,
         birdEyePanSpeedMultiplier, birdEyeRotateSpeedMultiplier,
         handleBirdEyePanSpeedChange, handleBirdEyeRotateSpeedChange,
         availableScenes, setAvailableScenes,
@@ -594,6 +606,7 @@ export function AppUIProvider({ isViewer, children }: {
         pendingWorldAfterImport,
         clearPendingWorldAfterImport,
         invertTouchLook, handleInvertTouchLookToggle,
+        touchLookSpeedMultiplier, handleTouchLookSpeedChange,
         birdEyePanSpeedMultiplier, birdEyeRotateSpeedMultiplier,
         handleBirdEyePanSpeedChange, handleBirdEyeRotateSpeedChange,
         availableScenes, viewportCaptureStatus,

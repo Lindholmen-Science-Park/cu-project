@@ -81,6 +81,8 @@ export interface AppStreamCoreProps {
     onPoiArrivalDismiss?: () => void;
     /** When true, swipe/drag direction is inverted (mobile-natural: swipe right → look left). */
     invertTouchLook?: boolean;
+    /** Session-only first-person swipe look speed (1.0 = current default). */
+    touchLookSpeedMultiplier?: number;
     /** When set, clicks send a pick request with this intent instead of normal navigation. */
     usdEditIntent?: string | null;
     /** Session-only copy-location probe placement. */

@@ -27,6 +27,8 @@ export interface RemoteVideoPointerGesturesParams {
     birdEyeRouteActive: boolean;
     activeFixedCamera: string | null;
     invertTouchLook: boolean;
+    /** Session-only first-person swipe look speed (1.0 = current default). Bird-eye uses its own sliders. */
+    touchLookSpeedMultiplier?: number;
     usdEditIntent: string | null;
     copyLocationCoordinatesIntent?: string | null;
     vertexDragActive: boolean;
@@ -68,6 +70,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         birdEyeRouteActive,
         activeFixedCamera,
         invertTouchLook,
+        touchLookSpeedMultiplier = 1,
         usdEditIntent,
         copyLocationCoordinatesIntent = null,
         vertexDragActive,
@@ -221,8 +224,9 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 return;
             }
 
-            const sx = invertTouchLook ? -dx : dx;
-            const sy = invertTouchLook ? -dy : dy;
+            const lookSpeed = isBirdEye ? 1 : Math.max(0.1, Math.min(3.0, touchLookSpeedMultiplier));
+            const sx = (invertTouchLook ? -dx : dx) * lookSpeed;
+            const sy = (invertTouchLook ? -dy : dy) * lookSpeed;
 
             if (activeFixedCamera && activeFixedCamera.startsWith('placed_cam_')) {
                 sendCustomMessage('placedCameraRotate', { cameraId: activeFixedCamera, deltaYaw: -sx * 0.15, deltaPitch: -sy * 0.15 });
@@ -611,6 +615,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         birdEyeRouteActive,
         activeFixedCamera,
         invertTouchLook,
+        touchLookSpeedMultiplier,
         usdEditIntent,
         copyLocationCoordinatesIntent,
         vertexDragActive,

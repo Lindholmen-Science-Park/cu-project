@@ -267,6 +267,29 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 </div>
             </div>
 
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>First-person swipe speed (dev)</h4>
+            <p className="controls-menu-hint">
+                Camera turn speed when swiping in first person (1.0× = current default). Session only — resets on restart.
+            </p>
+            <div className="speed-control">
+                <label className="controls-menu-hint" htmlFor="touch-look-speed">Swipe look speed</label>
+                <div className="speed-slider-container">
+                    <input
+                        id="touch-look-speed"
+                        type="range"
+                        min="0.1"
+                        max="3.0"
+                        step="0.05"
+                        value={appUI.touchLookSpeedMultiplier}
+                        onChange={(e) => appUI.handleTouchLookSpeedChange(parseFloat(e.target.value))}
+                        className="speed-slider"
+                    />
+                    <div className="speed-display">
+                        <span className="speed-value">{appUI.touchLookSpeedMultiplier.toFixed(2)}×</span>
+                    </div>
+                </div>
+            </div>
+
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Touch Look Direction</h4>
             <div className="control-mode-toggle">
                 <button className={`control-mode-btn ${!appUI.invertTouchLook ? 'active' : ''}`} onClick={() => { if (appUI.invertTouchLook) appUI.handleInvertTouchLookToggle(); }}>Direct</button>
