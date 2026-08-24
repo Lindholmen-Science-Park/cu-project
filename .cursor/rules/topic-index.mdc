@@ -51,7 +51,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **city-tile*** — `city-tile-georeferencing`, `city-tile-georeferencing-units`. Related: `cesium-geolocation` (Kit), `cesium-omniverse-kit`, `globe-space-view` (web overlay), `tile-management`, `nucleus-integration`, `sublayers`.
 
-**kit / stream** — `events-api`, `streaming-profiles`, `payload-orchestrator`, `world-state-sync`, `stage-init`, `resolution-streaming`, `lod-management`, `hydra-rendering`, `viewport-capture`, `kit-sdk-update`, `platform-restrictions`.
+**kit / stream** — `events-api`, `streaming-profiles`, `payload-orchestrator`, `world-state-sync`, `stage-init`, `resolution-streaming`, `office-demo-streaming`, `lod-management`, `hydra-rendering`, `viewport-capture`, `kit-sdk-update`, `platform-restrictions`.
 
 **ops** — `incidents`, `maintenance-bots`.
 
@@ -71,3 +71,5 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Kiosk coins / venue map pins missing after CMS event select | `cms-kiosks.mdc` — rows need `enabled: true`; no `kiosk_data.json` / `coin_kiosk_*` fallback; venue map Food & drinks → Kiosk |
 | Elevator coins missing / no floor ride buttons | `cms-elevators.mdc` — CMS `kind: elevator` row with `enabled: true`, `floors[]` levels matching `shortcuts.json`; event must be selected |
 | Ticket office missing on venue map | `cms-ticket-office.mdc` — CMS `kind: ticketOffice` row with `enabled: true`; venue map Find on map → **Ticket office** (flat filter, not under Food & drinks) |
+| Stream from office PC to mobile / iPad (NAT, H.264, HAProxy) | `office-demo-streaming.mdc` |
+

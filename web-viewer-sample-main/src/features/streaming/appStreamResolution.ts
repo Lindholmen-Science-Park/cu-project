@@ -4,7 +4,9 @@
  */
 
 export const CONNECT_TIMEOUT_MS = 15000;
+export const IOS_CONNECT_TIMEOUT_MS = 45000;
 export const MAX_CONNECT_RETRIES = 3;
+export const IOS_MAX_CONNECT_RETRIES = 5;
 export const ORIENTATION_DEBOUNCE_MS = 500;
 export const RESIZE_RECONNECT_COOLDOWN_MS = 8000;
 
@@ -41,10 +43,66 @@ export function buildSignalingPath(server: string, signalingPort: number): strin
     return `${basePath}/${encodeURIComponent(lease.sessionId)}/${encodeURIComponent(lease.generation)}/${encodeURIComponent(lease.connectionToken)}`;
 }
 
+/** True when the page is on public HTTPS — use WSS :443 + /signaling/... via reverse proxy. */
 export function shouldProxySignaling(): boolean {
     if (typeof window === 'undefined') return false;
     const h = window.location.hostname;
     return window.location.protocol === 'https:' && h !== 'localhost' && h !== '127.0.0.1';
+}
+
+/** iPhone, iPad, iPod, or iPadOS reporting as Mac with touch. */
+export function isIosTouchDevice(): boolean {
+    if (typeof navigator === 'undefined') return false;
+    const ua = navigator.userAgent;
+    if (/iPad|iPhone|iPod/.test(ua)) return true;
+    return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+}
+
+/** Parse major iOS/iPadOS version from Safari UA (null when unknown). */
+export function getIosMajorVersion(): number | null {
+    if (typeof navigator === 'undefined') return null;
+    const ua = navigator.userAgent;
+    const ipadosMatch = ua.match(/iPadOS (\d+)/);
+    if (ipadosMatch) return parseInt(ipadosMatch[1], 10);
+    const osMatch = ua.match(/(?:iPhone OS|iPad OS|CPU OS|OS) (\d+)[_.]/);
+    if (osMatch) return parseInt(osMatch[1], 10);
+    if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) {
+        const ver = ua.match(/Version\/(\d+)/);
+        if (ver) return parseInt(ver[1], 10);
+    }
+    return null;
+}
+
+/**
+ * iOS 18+ Safari rejects many NVST High-profile streams above H.264 Level 3.1
+ * (1280×720 @ 30 fps). Older iOS / desktop / Android tolerate higher connect sizes.
+ */
+export function isNewerIosSafari(): boolean {
+    if (!isIosTouchDevice()) return false;
+    const major = getIosMajorVersion();
+    return major != null && major >= 18;
+}
+
+/** Fixed connect size for iOS 18+ — avoids odd aligned dims that can break NVST on Safari. */
+export const IOS_SAFARI_CONNECT_W = 1280;
+export const IOS_SAFARI_CONNECT_H = 720;
+
+/** NVST connect fps — 30 on iOS 18+ (24 broke NVST connect; 60 exceeds L3.1 decode budget). */
+export function streamConnectFps(): number {
+    return isNewerIosSafari() ? 30 : 60;
+}
+
+/** Mobile Safari WebRTC over internet often needs longer than 15s. */
+export function connectTimeoutMs(): number {
+    return isNewerIosSafari() ? IOS_CONNECT_TIMEOUT_MS : CONNECT_TIMEOUT_MS;
+}
+
+export function maxConnectRetries(): number {
+    return isNewerIosSafari() ? IOS_MAX_CONNECT_RETRIES : MAX_CONNECT_RETRIES;
+}
+
+export function formatIosStreamConnectStatus(res: { width: number; height: number }): string {
+    return `iOS stream ${res.width}x${res.height} @ ${streamConnectFps()}fps`;
 }
 
 // Compute an encoder-safe resolution that preserves the viewport's aspect ratio.
@@ -74,4 +132,16 @@ export function getAlignedResolution(vpWidth: number, vpHeight: number): { width
     w = Math.min(Math.max(w, MIN_W), MAX_W);
 
     return { width: w, height: h };
+}
+
+/** Viewport → encoder connect size; iOS 18+ uses a fixed 1280×720 (H.264 L3.1). */
+export function getStreamConnectResolution(vpWidth: number, vpHeight: number): { width: number; height: number } {
+    if (!isNewerIosSafari()) return getAlignedResolution(vpWidth, vpHeight);
+    const fixed = { width: IOS_SAFARI_CONNECT_W, height: IOS_SAFARI_CONNECT_H };
+    const aligned = getAlignedResolution(vpWidth, vpHeight);
+    console.info(
+        `[stream] iOS Safari compat: ${aligned.width}x${aligned.height} `
+        + `-> ${fixed.width}x${fixed.height} @ ${streamConnectFps()}fps (iPadOS/iOS ${getIosMajorVersion() ?? '?'})`,
+    );
+    return fixed;
 }
