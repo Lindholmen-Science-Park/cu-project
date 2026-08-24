@@ -202,6 +202,12 @@ def remove_path_curve(path_prim: str = PATH_PRIM) -> bool:
         if stage is None:
             return False
 
+        try:
+            from .path_endpoint_ping import stop_path_endpoint_ping
+
+            stop_path_endpoint_ping()
+        except Exception:
+            pass
         prim = stage.GetPrimAtPath(path_prim)
         if prim and prim.IsValid():
             stage.RemovePrim(path_prim)
@@ -274,6 +280,38 @@ def draw_path_curve(
         return True, None
     except Exception as e:
         return False, f"Failed to create path spheres: {e}"
+
+
+def draw_path_endpoint_sphere(
+    points_gf: list,
+    path_prim: str = PATH_PRIM,
+) -> Tuple[bool, Optional[str]]:
+    """Ring ping at the polyline end — no trail, no flag.
+
+    Used by casual first-person point-and-click so a truncated hop (click
+    beyond the local walk cap) still shows where the player will stop.
+    """
+    try:
+        ctx = omni.usd.get_context()
+        stage = ctx.get_stage()
+        if stage is None:
+            return False, "No USD stage loaded. Open a scene first."
+        if not points_gf:
+            return False, "Need a path endpoint"
+        from .path_endpoint_ping import is_path_endpoint_ping_enabled, start_path_endpoint_ping
+
+        if not is_path_endpoint_ping_enabled():
+            return True, None
+        _ensure_path_group(stage, path_prim)
+
+        last = points_gf[-1]
+        start_path_endpoint_ping(
+            path_prim,
+            (float(last[0]), float(last[1]), float(last[2])),
+        )
+        return True, None
+    except Exception as e:
+        return False, f"Failed to create endpoint sphere: {e}"
 
 
 def calculate_path(

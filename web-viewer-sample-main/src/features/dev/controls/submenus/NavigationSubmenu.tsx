@@ -161,6 +161,48 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 </button>
             </div>
 
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Point-and-click ping (dev)</h4>
+            <p className="controls-menu-hint">
+                Lime rings at the walk stop. Always starts OFF (pulse) when Kit connects — not saved.
+            </p>
+            <div className="controls-menu-buttons">
+                <button
+                    type="button"
+                    className={`controls-menu-button ${nav.playerClickPingEnabled ? 'active' : ''}`}
+                    onClick={() => nav.handlePlayerClickPingToggle()}
+                >
+                    <div className="controls-button-icon">{nav.playerClickPingEnabled ? '🟢' : '⚪'}</div>
+                    <span>
+                        {nav.playerClickPingEnabled
+                            ? 'Click destination rings ON'
+                            : 'Click destination rings OFF'}
+                    </span>
+                </button>
+            </div>
+            {nav.playerClickPingEnabled && (
+                <div className="control-mode-toggle">
+                    <button
+                        type="button"
+                        className={`control-mode-btn ${nav.playerClickPingStyle === 'pulse' ? 'active' : ''}`}
+                        onClick={() => nav.handlePlayerClickPingStyleChange('pulse')}
+                    >
+                        Pulse (persist)
+                    </button>
+                    <button
+                        type="button"
+                        className={`control-mode-btn ${nav.playerClickPingStyle === 'burst' ? 'active' : ''}`}
+                        onClick={() => nav.handlePlayerClickPingStyleChange('burst')}
+                    >
+                        Burst (fade)
+                    </button>
+                </div>
+            )}
+            {nav.playerClickPingEnabled && (
+                <p className="controls-menu-hint">
+                    Pulse keeps breathing until you arrive. Burst grows in XZ, lifts the outer rings, then fades away.
+                </p>
+            )}
+
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Control Mode</h4>
             <div className="control-mode-toggle">
                 <button className={`control-mode-btn ${controlMode === 'pointClick' ? 'active' : ''}`} onClick={() => { onControlModeChange('pointClick'); closeMenu(); }}>🖱️ Point & Click</button>

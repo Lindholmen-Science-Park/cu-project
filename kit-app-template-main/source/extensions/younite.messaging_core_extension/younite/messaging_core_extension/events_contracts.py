@@ -19,6 +19,9 @@ class Events:
     OSM_ROUTE_OVERLAY_SET = "osmRouteOverlaySet"
     OSM_ROUTE_OVERLAY_STATUS = "osmRouteOverlayStatus"
 
+    # ---- Dev FP point-and-click destination ping ----
+    PLAYER_CLICK_PING_SET = "playerClickPingSet"
+
     # ---- Stage readiness ----
     STAGE_READY = "stageReady"
     STAGE_CLOSED = "stageClosed"

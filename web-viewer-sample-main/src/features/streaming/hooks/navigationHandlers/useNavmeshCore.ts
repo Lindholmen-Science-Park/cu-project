@@ -18,6 +18,8 @@ export function useNavmeshCore(
     const [navmeshBaking, setNavmeshBaking] = useState(false);
     const [routeMeasureByRouteId, setRouteMeasureByRouteId] = useState<Record<string, RouteMeasure>>({});
     const [routeMeasureEnabled, setRouteMeasureEnabled] = useState(true);
+    const [playerClickPingEnabled, setPlayerClickPingEnabled] = useState(false);
+    const [playerClickPingStyle, setPlayerClickPingStyle] = useState<'pulse' | 'burst'>('pulse');
     /**
      * Per-routeId "waypoints generated" flag, set on Kit's `navmeshRouteReady`
      * event. Used by `AppUIContext` to gate the navigation stream overlays
@@ -161,6 +163,13 @@ export function useNavmeshCore(
 
     useEffect(() => {
         if (!streamReady) return;
+        setPlayerClickPingEnabled(false);
+        setPlayerClickPingStyle('pulse');
+        try { sendMessage('playerClickPingSet', { enabled: false, style: 'pulse' }); } catch {}
+    }, [streamReady]);
+
+    useEffect(() => {
+        if (!streamReady) return;
         try {
             sendMessage('shortcutsToggle', { active: shortcutsActive });
         } catch { /* noop */ }
@@ -210,6 +219,23 @@ export function useNavmeshCore(
             return next;
         });
     }, []);
+
+    const handlePlayerClickPingToggle = useCallback(() => {
+        setPlayerClickPingEnabled((prev) => {
+            const next = !prev;
+            try {
+                sendMessage('playerClickPingSet', { enabled: next, style: playerClickPingStyle });
+            } catch {}
+            return next;
+        });
+    }, [playerClickPingStyle]);
+
+    const handlePlayerClickPingStyleChange = useCallback((style: 'pulse' | 'burst') => {
+        setPlayerClickPingStyle(style);
+        try {
+            sendMessage('playerClickPingSet', { enabled: playerClickPingEnabled, style });
+        } catch {}
+    }, [playerClickPingEnabled]);
 
     const revertWheelchairMode = useCallback(() => {
         if (navmeshMode !== 'wheelchair') return;
@@ -352,6 +378,10 @@ export function useNavmeshCore(
         clearRouteError,
         markRouteCalculating, markRouteReady,
         routeMeasureEnabled,
+        playerClickPingEnabled,
+        playerClickPingStyle,
+        handlePlayerClickPingToggle,
+        handlePlayerClickPingStyleChange,
         avoidCrowds, avoidNoise,
         pointClickCostsActive,
         shortcutsActive, setShortcutsActive,
