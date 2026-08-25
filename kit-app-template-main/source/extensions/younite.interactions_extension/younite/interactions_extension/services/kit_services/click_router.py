@@ -164,6 +164,10 @@ class ClickRouter:
             )
 
         approach_cfg = clickable.get("approach")
+        if isinstance(approach_cfg, dict) and approach_cfg.get("openOnArrival") is False:
+            if self._handle_approach_only_click(clickable, click_prim, player_pos):
+                return
+
         if isinstance(approach_cfg, dict) and click_prim:
             distance_m = float(approach_cfg.get("distanceMeters", 3.0) or 3.0)
             target_world = usd_helpers.resolve_prim_position(click_prim)
@@ -203,6 +207,76 @@ class ClickRouter:
 
         self._actions.execute_onclick(interactable_id=interactable_id, actions=actions)
 
+    @staticmethod
+    def _parse_radius_meters(raw) -> Optional[float]:
+        if raw is None:
+            return None
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            return None
+        return value if value > 0 else None
+
+    def _handle_approach_only_click(
+        self,
+        clickable: dict,
+        click_prim: str,
+        player_pos: Optional[Tuple[float, float, float]],
+    ) -> bool:
+        """Walk toward a rich-media icon in medium range without auto-opening.
+
+        Returns ``True`` when the click is fully handled (ignore or walk started).
+        Returns ``False`` when the player is within pill range and the caller
+        should fire ``onClick``.
+        """
+        approach_cfg = clickable.get("approach") or {}
+        trigger = clickable.get("trigger") or {}
+        radius_m = self._parse_radius_meters(trigger.get("radiusMeters"))
+        if radius_m is None or not click_prim or not player_pos:
+            return True
+
+        target_world = usd_helpers.resolve_prim_position(click_prim)
+        if not target_world:
+            return True
+
+        dist_m = self._dist_xz_meters(player_pos, target_world)
+
+        max_dist = self._parse_radius_meters(approach_cfg.get("maxDistanceMeters"))
+        if max_dist is not None and dist_m > max_dist:
+            return True
+
+        if dist_m <= radius_m:
+            return False
+
+        distance_m = float(approach_cfg.get("distanceMeters", 2.0) or 2.0)
+        buffer_m = (
+            float(self._approach.ARRIVAL_BUFFER_METERS)
+            if self._approach
+            else 1.0
+        )
+        stop_m = distance_m
+        if stop_m + buffer_m > radius_m:
+            stop_m = max(0.5, radius_m - buffer_m)
+
+        if self._approach and self._approach.request(
+            target_pos=target_world,
+            distance_meters=stop_m,
+            on_arrival=lambda: None,
+        ):
+            return True
+
+        return dist_m > radius_m
+
+    def _dist_xz_meters(
+        self,
+        player_pos: Tuple[float, float, float],
+        target_world: Tuple[float, float, float],
+    ) -> float:
+        mpu = float(self._get_mpu() or 0.01)
+        dx = float(player_pos[0]) - float(target_world[0])
+        dz = float(player_pos[2]) - float(target_world[2])
+        return math.sqrt(dx * dx + dz * dz) * mpu
+
     def _out_of_click_range(
         self,
         clickable: dict,
@@ -210,23 +284,13 @@ class ClickRouter:
         player_pos: Optional[Tuple[float, float, float]],
     ) -> bool:
         trigger = clickable.get("trigger") or {}
-        radius_m = trigger.get("radiusMeters")
-        if radius_m is None:
-            return False
-        try:
-            radius_m = float(radius_m)
-        except (TypeError, ValueError):
-            return False
-        if radius_m <= 0 or not click_prim or not player_pos:
+        radius_m = self._parse_radius_meters(trigger.get("radiusMeters"))
+        if radius_m is None or not click_prim or not player_pos:
             return False
         target_world = usd_helpers.resolve_prim_position(click_prim)
         if not target_world:
             return False
-        mpu = float(self._get_mpu() or 0.01)
-        dx = float(player_pos[0]) - float(target_world[0])
-        dz = float(player_pos[2]) - float(target_world[2])
-        dist_m = math.sqrt(dx * dx + dz * dz) * mpu
-        return dist_m > radius_m
+        return self._dist_xz_meters(player_pos, target_world) > radius_m
 
     @staticmethod
     def _dispatch_nav_request(world, pick_prim_path: str = "") -> None:

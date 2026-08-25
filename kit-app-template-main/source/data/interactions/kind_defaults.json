@@ -6,6 +6,11 @@
       "interactionType": "icon",
       "scene": ["main_scene", "main_scene_light"],
       "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
+      "approach": {
+        "distanceMeters": 2.0,
+        "maxDistanceMeters": 20,
+        "openOnArrival": false
+      },
       "position": { "type": "xform", "positionOffset": [0, 0, 0] },
       "iconConfig": {
         "iconId": "headphones",
@@ -19,6 +24,11 @@
       "interactionType": "icon",
       "scene": ["main_scene", "main_scene_light"],
       "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
+      "approach": {
+        "distanceMeters": 2.0,
+        "maxDistanceMeters": 20,
+        "openOnArrival": false
+      },
       "position": { "type": "xform", "positionOffset": [0, 0, 0] },
       "iconConfig": {
         "iconId": "vr",
@@ -32,6 +42,11 @@
       "interactionType": "icon",
       "scene": ["main_scene", "main_scene_light"],
       "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
+      "approach": {
+        "distanceMeters": 2.0,
+        "maxDistanceMeters": 20,
+        "openOnArrival": false
+      },
       "position": { "type": "xform", "positionOffset": [0, 0, 0] },
       "iconConfig": {
         "iconId": "ipad",

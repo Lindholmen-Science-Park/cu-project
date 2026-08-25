@@ -211,7 +211,7 @@ Flip the `dx` sign in `SpatialSoundOverlay.applyLookDragDelta` (and the matching
 
 Overlay and environmental beds are live in production:
 
-- **Spatial Sound Overlay** — CMS event rows merge into `interactionPoints`; session `/World/CmsPlacements/<id>` Xforms get headphones + Collider; `spatialSound.open` on click. Requires a selected CMS event with `spatialSound` rows.
+- **Spatial Sound Overlay** — CMS event rows merge into `interactionPoints`; session `/World/CmsPlacements/<id>` Xforms get headphones + Collider; `spatialSound.open` when in pill range (≤3 m) or on pill tap; medium-range 3D click walks closer without auto-open — `interactions-approach.mdc`. Requires a selected CMS event with `spatialSound` rows.
 - **Environmental beds** — CMS `environmentalSound` rows + USD anchors; see `environmental-sounds.mdc`.
 - **Point emitters** — not shipped; roadmap in `spatial-audio-ambient-emitters.mdc`.
 
@@ -222,7 +222,7 @@ Overlay and environmental beds are live in production:
 - **360° video** (sibling overlay; same CMS placement, onboarding, captions — different render path) → `360-video.mdc`
 - **CMS content pipeline** → `cms-content-pipeline.mdc`
 - **React Contexts** (where `SpatialSoundProvider` sits) → `react-contexts.mdc`
-- **Interactions framework** (merge loader, coins-only iconGroup, projectable overlays) → `interactions.mdc`, `interactions-icongroup.mdc`
+- **Interactions framework** (merge loader, coins-only iconGroup, projectable overlays) → `interactions.mdc`, `interactions-icongroup.mdc`, `interactions-approach.mdc`
 - **Localization** (fixed overlay chrome keys) → `localization.mdc`
 - **World state sync** (why `hasOnboarded` is **not** synced through Kit) → `world-state-sync.mdc`
 - **Point emitters (roadmap)** → `spatial-audio-ambient-emitters.mdc`

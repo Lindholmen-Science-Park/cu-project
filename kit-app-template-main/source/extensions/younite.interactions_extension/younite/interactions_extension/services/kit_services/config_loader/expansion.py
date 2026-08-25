@@ -86,6 +86,7 @@ def expand_icon_entry(pt: dict) -> List[dict]:
     pos_cfg = pt.get("position") or {}
     scene = pt.get("scene")
     trigger_cfg = pt.get("trigger") or {}
+    approach_cfg = pt.get("approach")
 
     pointer_pt = {
         "id": f"{_id}__pointer",
@@ -149,5 +150,7 @@ def expand_icon_entry(pt: dict) -> List[dict]:
             }
         ],
     }
+    if approach_cfg:
+        click_pt["approach"] = dict(approach_cfg)
 
     return [pt, pointer_pt, click_pt]

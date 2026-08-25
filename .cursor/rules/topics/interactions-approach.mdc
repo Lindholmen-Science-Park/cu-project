@@ -1,5 +1,9 @@
 ---
-description: Interactions approach — walk to target before onclick, younite.navigation.requestPoint, cancel on any new click.
+description: Interactions approach — walk to target before onclick (NPC chat) or approach-only (CMS rich media), younite.navigation.requestPoint, cancel on any new click.
+globs:
+  - "**/approach_service.py"
+  - "**/click_router.py"
+  - "**/kind_defaults.json"
 status: stable
 ---
 
@@ -8,15 +12,25 @@ status: stable
 Parent: `interactions.mdc`. Works with any `interactionType`, not only NPCs.
 
 ## Invariants
-- `"approach": { "distanceMeters" }` → `ApproachService` + `younite.navigation.requestPoint`. Already in range → actions fire immediately.
+- `"approach": { "distanceMeters" }` → `ApproachService` + `younite.navigation.requestPoint`. Already in range → actions fire immediately (unless `openOnArrival: false`).
+- `"openOnArrival": false` + `"maxDistanceMeters"` — **CMS rich media only** (`spatialSound`, `video360`, `videobook` in `kind_defaults.json`): medium-range 3D icon click walks toward pill range; **does not** auto-open overlay. User taps icon or pill again. Beyond `maxDistanceMeters` → click ignored.
 - Any new `pointClick` cancels the pending approach. 30 s timeout drops it.
-- NPC: rotate on click, re-rotate on arrival, then `execute_onclick`.
+- NPC (Saga): `openOnArrival` omitted / true — rotate on click, re-rotate on arrival, then `execute_onclick` (chat opens).
 
 ## Key files
-- Approach service in `younite.interactions_extension`, `engine.json` `approach` key
+- `approach_service.py` — walk-to-target geometry + nav dispatch
+- `click_router.py` — pick hit routing; `_handle_approach_only_click()` for rich media
+- `kind_defaults.json` — rich-media defaults (`distanceMeters`, `maxDistanceMeters`, `openOnArrival`)
+- `expansion.py` — copies parent `approach` onto synthetic `__click` points
+- `engine.json` — NPC `approach` (e.g. `avatar_saga`)
+
+## Events
+- inbound: `younite.pick.response` (`pointClick`) → `ClickRouter.handle_pick_response`
+- internal: `younite.navigation.requestPoint` — auto-move toward approach position
 
 ## Do not
 - Add a second auto-move path; reuse `younite.navigation.requestPoint`.
+- Set `openOnArrival: false` on NPCs expecting chat-on-arrival — use Saga's default approach-then-act instead.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -30,20 +44,42 @@ The `"approach"` key on an interaction entry makes the player walk to the target
 
 - **`distanceMeters`**: how far from the target the player should stop (approach position is computed along the player→target direction)
 
-### How it works
+### How it works (NPC — open on arrival)
 
-1. `_on_pick_response` finds a clickable with an `"approach"` config
+1. `_on_pick_response` → `ClickRouter` finds a clickable with an `"approach"` config
 2. `ApproachService.request()` checks XZ distance — if the player is already within `distanceMeters + 1.0m` buffer, returns `False` → actions fire immediately
 3. Otherwise, computes an approach position (target + offset toward player) and dispatches `younite.navigation.requestPoint` — reusing the existing navmesh auto-move pipeline
 4. Per-frame `ApproachService.update()` checks XZ distance from player to target
 5. On arrival: fires the `on_arrival` callback which (for NPCs) re-rotates the NPC toward the player's final position, then calls `execute_onclick` to dispatch the deferred actions
 6. 30-second timeout safeguard — if the player never arrives, the pending approach is silently dropped
 
+### CMS rich media — approach only (no auto-open)
+
+Defaults in `kind_defaults.json` for `spatialSound`, `video360`, `videobook`:
+
+```json
+"approach": {
+  "distanceMeters": 2.0,
+  "maxDistanceMeters": 20,
+  "openOnArrival": false
+}
+```
+
+| Band (XZ) | 3D icon click |
+|---|---|
+| ≤ `trigger.radiusMeters` (3 m) | Opens overlay (`spatialSound.open` / `video360.open` / `videobook.open`) |
+| 3–20 m | Walks toward icon; stops within pill range; **no** auto-open |
+| > 20 m | Ignored |
+
+- Stop distance is clamped so `distanceMeters + ApproachService.ARRIVAL_BUFFER_METERS` (1 m) ≤ pill radius — avoids a dead zone just outside pill range.
+- Pill tap / second icon click in range opens the overlay (unchanged web path).
+- Per-row CMS override: `"approach": { ... }` on the placement row (`cms_normalize.py`).
+
 ### Cancellation
 
 A pending approach is cancelled when:
 - The player clicks **anywhere** (any new `pointClick` cancels the current approach)
-- This includes clicking the ground (navigation), another NPC, or the same NPC again
+- This includes clicking the ground (navigation), another NPC, or the same icon again
 
 ### NPC-specific behavior with approach
 
@@ -53,4 +89,4 @@ When `interactionType == "npc"` and `approach` is set:
 
 ### Adding approach to an interaction
 
-Data-driven — add `"approach": { "distanceMeters": X }` to any click-triggered entry in `interactions/engine.json`. No code changes needed.
+Data-driven — add `"approach": { "distanceMeters": X }` to any click-triggered entry in `interactions/engine.json` or `kind_defaults.json`. Rich media also needs `openOnArrival: false` and `maxDistanceMeters` for walk-only medium range.
