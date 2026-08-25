@@ -2,6 +2,7 @@ data "archive_file" "broker_lambda" {
   type        = "zip"
   source_dir  = "${path.module}/lambda/broker"
   output_path = "${path.module}/broker.zip"
+  excludes    = ["__pycache__", "**/*.pyc"]
 }
 
 data "archive_file" "cleanup_lambda" {
@@ -17,11 +18,13 @@ resource "aws_lambda_function" "broker" {
   runtime          = "python3.12"
   filename         = data.archive_file.broker_lambda.output_path
   source_code_hash = data.archive_file.broker_lambda.output_base64sha256
-  timeout          = 30
+  timeout          = 60
 
   environment {
     variables = merge({
       SESSION_TABLE_NAME        = aws_dynamodb_table.sessions.name
+      SHARE_TABLE_NAME          = aws_dynamodb_table.shares.name
+      SHARE_PUBLIC_BASE_URL     = local.landing_page_public_url
       WORKER_LAUNCH_TEMPLATE_ID = aws_launch_template.worker.id
       WORKER_SUBNET_IDS         = join(",", length(var.worker_subnet_ids_override) > 0 ? var.worker_subnet_ids_override : aws_subnet.public[*].id)
       WORKER_SECURITY_GROUP_IDS = aws_security_group.worker.id
@@ -102,6 +105,18 @@ resource "aws_apigatewayv2_integration" "broker" {
 resource "aws_apigatewayv2_route" "create_session" {
   api_id    = aws_apigatewayv2_api.broker.id
   route_key = "POST /sessions"
+  target    = "integrations/${aws_apigatewayv2_integration.broker.id}"
+}
+
+resource "aws_apigatewayv2_route" "create_share" {
+  api_id    = aws_apigatewayv2_api.broker.id
+  route_key = "POST /shares"
+  target    = "integrations/${aws_apigatewayv2_integration.broker.id}"
+}
+
+resource "aws_apigatewayv2_route" "get_share" {
+  api_id    = aws_apigatewayv2_api.broker.id
+  route_key = "GET /shares/{shareId}"
   target    = "integrations/${aws_apigatewayv2_integration.broker.id}"
 }
 

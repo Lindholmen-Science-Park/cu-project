@@ -31,6 +31,8 @@ WARM_POOL_TIMEZONE = os.environ.get("WARM_POOL_TIMEZONE", "Europe/Stockholm")
 USER_SESSION_STATUSES = {"starting", "ready", "assigned", "active"}
 WARM_SESSION_STATUSES = {"warming", "ready"}
 SESSION_TTL_SECONDS = 24 * 60 * 60
+CAPACITY_STATUS_SESSION_ID = "__capacity_status__"
+CAPACITY_STATUS_TTL_SECONDS = 5 * 60
 CAPACITY_ERROR_CODES = {
     "InsufficientInstanceCapacity",
     "InsufficientHostCapacity",
@@ -113,9 +115,13 @@ def _ensure_warm_pool(now):
             response = _run_worker_instance(warm_session_id, now, worker_role="warm")
         except ClientError as exc:
             error = exc.response.get("Error", {})
+            code = error.get("Code", "")
             print(f"Warm worker launch skipped: {error.get('Message', error.get('Code', exc))}")
+            if code in CAPACITY_ERROR_CODES or code == "CapacityUnavailable":
+                _record_capacity_unavailable(now)
             return launched
 
+        _clear_capacity_unavailable()
         instance = response["Instances"][0]
         TABLE.put_item(
             Item={
@@ -172,10 +178,29 @@ def _run_worker_instance(session_id, now, worker_role):
                 raise
             print(f"Worker capacity unavailable in subnet {subnet_id}: {error.get('Message', code)}")
 
+    _record_capacity_unavailable(now)
     raise ClientError(
         {"Error": {"Code": "CapacityUnavailable", "Message": "No configured worker subnet had GPU capacity."}},
         "RunInstances",
     )
+
+
+def _record_capacity_unavailable(now=None):
+    timestamp = int(now or time.time())
+    TABLE.put_item(
+        Item={
+            "sessionId": CAPACITY_STATUS_SESSION_ID,
+            "sessionType": "meta",
+            "status": "capacity_unavailable",
+            "errorType": "capacity_unavailable",
+            "updatedAt": timestamp,
+            "expiresAt": timestamp + CAPACITY_STATUS_TTL_SECONDS,
+        }
+    )
+
+
+def _clear_capacity_unavailable():
+    TABLE.delete_item(Key={"sessionId": CAPACITY_STATUS_SESSION_ID})
 
 
 def _scan_sessions():

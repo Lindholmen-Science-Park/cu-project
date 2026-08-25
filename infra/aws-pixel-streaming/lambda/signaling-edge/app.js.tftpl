@@ -31,8 +31,9 @@ function isAllowedSignalingPort(value) {
   return [49100, 49200].includes(value);
 }
 
-function toEc2PublicDns(ipv4) {
-  return 'ec2-' + ipv4.replace(/\./g, '-') + '.eu-north-1.compute.amazonaws.com';
+function toEc2PublicDns(ipv4, workerRegion) {
+  const region = workerRegion || 'eu-north-1';
+  return 'ec2-' + ipv4.replace(/\./g, '-') + '.' + region + '.compute.amazonaws.com';
 }
 
 function parseSignalingPath(uri) {
@@ -70,13 +71,31 @@ function authorizeSession(target) {
 
   return new Promise((resolve) => {
     const request = https.get(url, { timeout: 3000 }, (res) => {
-      res.resume();
-      resolve(res.statusCode === 200);
+      let raw = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => {
+        raw += chunk;
+      });
+      res.on('end', () => {
+        if (res.statusCode !== 200) {
+          resolve({ authorized: false });
+          return;
+        }
+        try {
+          const payload = JSON.parse(raw || '{}');
+          resolve({
+            authorized: true,
+            workerRegion: payload.workerRegion || 'eu-north-1',
+          });
+        } catch (_err) {
+          resolve({ authorized: true, workerRegion: 'eu-north-1' });
+        }
+      });
     });
-    request.on('error', () => resolve(false));
+    request.on('error', () => resolve({ authorized: false }));
     request.on('timeout', () => {
       request.destroy();
-      resolve(false);
+      resolve({ authorized: false });
     });
   });
 }
@@ -93,12 +112,12 @@ exports.handler = async (event) => {
     return response(400, 'Invalid signaling target');
   }
 
-  const authorized = await authorizeSession(target);
-  if (!authorized) {
+  const auth = await authorizeSession(target);
+  if (!auth.authorized) {
     return response(403, 'Invalid or expired signaling session lease');
   }
 
-  const upstreamHost = toEc2PublicDns(target.targetServer);
+  const upstreamHost = toEc2PublicDns(target.targetServer, auth.workerRegion);
   request.origin = {
     custom: {
       domainName: upstreamHost,

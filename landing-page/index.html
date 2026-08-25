@@ -4,43 +4,123 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AccessCity Pixel Streaming</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="./styles.css" />
     <script src="./config.js"></script>
   </head>
   <body>
-    <main class="loading-screen">
+    <main class="landing" data-view="logo">
       <img
-        class="loading-screen__arcs"
-        src="./assets/loading/decorativeArcs.svg"
+        class="landing__background"
+        src="./assets/background.svg"
         alt=""
         aria-hidden="true"
+        draggable="false"
       />
-      <section class="loading-screen__center" aria-labelledby="session-title">
-        <img
-          class="loading-spinner"
-          src="./assets/loading/logo-jump-swing.gif"
-          alt=""
-          role="progressbar"
-          aria-label="Cloud pixel streaming connection status"
-          draggable="false"
-        />
 
-        <p class="eyebrow">AccessCity</p>
-        <h1 id="session-title">Cloud Pixel Streaming</h1>
-        <div id="message" class="message" role="status" aria-live="polite">
-          Checking service availability...
+      <section class="landing__center" aria-live="polite">
+        <div class="landing__panel landing__panel--logo" data-panel="logo">
+          <img
+            class="landing__wordmark"
+            src="./assets/logo-animation.gif"
+            alt="AccessCity"
+            draggable="false"
+          />
         </div>
 
-        <div class="availability-card" aria-label="Streaming availability">
-          <span id="status-pill" class="status-pill status-starting">
-            Checking availability
-          </span>
-          <p id="status-copy" class="status-copy">
-            Please wait while we check whether a streaming instance is available.
-          </p>
-          <button id="step-in-button" class="step-in-button" type="button" hidden disabled>
-            Step in
+        <div class="landing__panel landing__panel--warm" data-panel="warm" hidden>
+          <img
+            class="landing__wordmark"
+            src="./assets/logo-wordmark.svg"
+            alt="AccessCity"
+            draggable="false"
+          />
+          <button id="step-in-warm" class="cta-button" type="button" disabled>
+            <span class="cta-button__icon" aria-hidden="true">
+              <svg width="12" height="14" viewBox="0 0 12 14" fill="none">
+                <path d="M1 1.5v11l10-5.5L1 1.5Z" fill="currentColor" />
+              </svg>
+            </span>
+            Step in now
           </button>
+        </div>
+
+        <div class="landing__panel landing__panel--cold" data-panel="cold" hidden>
+          <div class="cold-modal" role="dialog" aria-labelledby="cold-title" aria-describedby="cold-copy">
+            <h1 id="cold-title" class="cold-modal__title">Instance starting</h1>
+            <p id="cold-copy" class="cold-modal__copy">
+              No ready instance is available yet. Press Step in to reserve the next one; startup can take about 10-15 minutes.
+            </p>
+            <button id="step-in-cold" class="cta-button" type="button" disabled>
+              <span class="cta-button__icon" aria-hidden="true">
+                <svg width="12" height="14" viewBox="0 0 12 14" fill="none">
+                  <path d="M1 1.5v11l10-5.5L1 1.5Z" fill="currentColor" />
+                </svg>
+              </span>
+              Step in
+            </button>
+          </div>
+        </div>
+
+        <div class="landing__panel landing__panel--circular" data-panel="circular" hidden>
+          <div
+            class="circular-progress"
+            role="progressbar"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            aria-label="Estimated time remaining"
+          >
+            <svg class="circular-progress__svg" viewBox="0 0 240 240" aria-hidden="true">
+              <circle class="circular-progress__track" cx="120" cy="120" r="108" />
+              <circle class="circular-progress__fill" cx="120" cy="120" r="108" />
+            </svg>
+            <div class="circular-progress__label">
+              <span id="circular-minutes" class="circular-progress__value">15</span>
+              <span class="circular-progress__unit">min</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="landing__panel landing__panel--starting" data-panel="starting" hidden>
+          <img
+            class="landing__mark"
+            src="./assets/logo-mark.svg"
+            alt=""
+            aria-hidden="true"
+            draggable="false"
+          />
+          <p id="starting-label" class="landing__starting-label">Starting...</p>
+          <div
+            class="linear-progress"
+            role="progressbar"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            aria-labelledby="starting-label"
+          >
+            <div id="linear-progress-fill" class="linear-progress__fill"></div>
+          </div>
+        </div>
+
+        <div class="landing__panel landing__panel--error" data-panel="error" hidden>
+          <div class="cold-modal" role="status" aria-live="polite" aria-labelledby="error-title" aria-describedby="error-copy">
+            <h1 id="error-title" class="cold-modal__title"></h1>
+            <p id="error-copy" class="cold-modal__copy"></p>
+            <button id="step-in-error" class="cta-button" type="button" hidden disabled>
+              <span class="cta-button__icon" aria-hidden="true">
+                <svg width="12" height="14" viewBox="0 0 12 14" fill="none">
+                  <path d="M1 1.5v11l10-5.5L1 1.5Z" fill="currentColor" />
+                </svg>
+              </span>
+              Step in
+            </button>
+          </div>
         </div>
       </section>
 
@@ -48,13 +128,13 @@
         <div class="loading-footer__logos" aria-label="Project credits">
           <img
             class="loading-footer__logo loading-footer__logo--citiverses"
-            src="./assets/loading/citiverses-logo.svg"
+            src="./assets/citiverses-lockup.svg"
             alt="European Citiverses - Uniting for Inclusiveness"
             draggable="false"
           />
           <img
             class="loading-footer__logo loading-footer__logo--eu"
-            src="./assets/loading/eu-cofunded.png"
+            src="./assets/eu-cofunded.svg"
             alt="Co-funded by the European Union"
             draggable="false"
           />

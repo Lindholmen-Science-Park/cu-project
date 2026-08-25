@@ -148,28 +148,36 @@ resource "aws_s3_object" "landing_page_config" {
 }
 
 locals {
-  landing_page_loading_assets = {
-    "assets/loading/citiverses-logo.svg" = {
-      source       = "${path.module}/../../web-viewer-sample-main/src/icons/loading/citiverses-logo.svg"
+  landing_page_assets = {
+    "assets/background.svg" = {
+      source       = "${path.module}/../../landing-page/assets/background.svg"
       content_type = "image/svg+xml"
     }
-    "assets/loading/decorativeArcs.svg" = {
-      source       = "${path.module}/../../web-viewer-sample-main/src/icons/loading/decorativeArcs.svg"
-      content_type = "image/svg+xml"
-    }
-    "assets/loading/eu-cofunded.png" = {
-      source       = "${path.module}/../../web-viewer-sample-main/src/icons/loading/eu-cofunded.png"
-      content_type = "image/png"
-    }
-    "assets/loading/spinner.gif" = {
-      source       = "${path.module}/../../web-viewer-sample-main/src/icons/loading/logo-jump-swing.gif"
+    "assets/logo-animation.gif" = {
+      source       = "${path.module}/../../landing-page/assets/logo-animation.gif"
       content_type = "image/gif"
+    }
+    "assets/logo-mark.svg" = {
+      source       = "${path.module}/../../landing-page/assets/logo-mark.svg"
+      content_type = "image/svg+xml"
+    }
+    "assets/logo-wordmark.svg" = {
+      source       = "${path.module}/../../landing-page/assets/logo-wordmark.svg"
+      content_type = "image/svg+xml"
+    }
+    "assets/citiverses-lockup.svg" = {
+      source       = "${path.module}/../../landing-page/assets/citiverses-lockup.svg"
+      content_type = "image/svg+xml"
+    }
+    "assets/eu-cofunded.svg" = {
+      source       = "${path.module}/../../landing-page/assets/eu-cofunded.svg"
+      content_type = "image/svg+xml"
     }
   }
 }
 
-resource "aws_s3_object" "landing_page_loading_assets" {
-  for_each = local.landing_page_loading_assets
+resource "aws_s3_object" "landing_page_assets" {
+  for_each = local.landing_page_assets
 
   bucket       = aws_s3_bucket.landing_page.id
   key          = each.key

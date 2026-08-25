@@ -65,6 +65,14 @@ data "aws_iam_policy_document" "broker_lambda" {
 
   statement {
     actions = [
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+    ]
+    resources = [aws_dynamodb_table.shares.arn]
+  }
+
+  statement {
+    actions = [
       "ec2:CreateTags",
       "ec2:DescribeInstances",
       "ec2:DescribeLaunchTemplates",

@@ -83,6 +83,11 @@ output "session_table_name" {
   value       = aws_dynamodb_table.sessions.name
 }
 
+output "share_table_name" {
+  description = "DynamoDB table storing anonymous expiring share snapshots."
+  value       = aws_dynamodb_table.shares.name
+}
+
 output "worker_launch_template_id" {
   description = "Launch template used by the broker when starting GPU workers."
   value       = aws_launch_template.worker.id
