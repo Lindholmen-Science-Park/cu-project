@@ -1,0 +1,29 @@
+---
+description: RTX mesh opacity — OmniPBR fractional cutout only; UsdPreviewSurface and displayOpacity do not blend.
+alwaysApply: false
+status: stable
+---
+
+# RTX / OmniPBR opacity
+
+RTX Real-Time (including `RealTimePathTracing`) fractional-fades **Kit OmniPBR** only. Author the look as OmniPBR from the start. Do not convert Mixamo UsdPreviewSurface at runtime.
+
+**Working examples:** `interaction_icons/headphones.usda`, marker pyramids in `interaction_marker_service.py`, `Assets/Tram/tram.usda`.
+
+## Invariants
+
+- OmniPBR ports: `enable_opacity = true`, `opacity_constant` 0–1, `opacity_threshold = 0` (`>0` is binary cutout).
+- RTX: `/rtx/pathtracing/fractionalCutoutOpacity` and `/rtx/raytracing/fractionalCutoutOpacity`. Optional Material attr `omni:rtx:enableCutoutOpacity` only if `/rtx/material/omniRtxEnableOpacityOverride` is true (that is the NVIDIA key).
+- Drive opacity on a throwaway session sublayer; **clear those overs before `MakeInvisible`**.
+
+## Do not
+
+- `displayOpacity` / `primvars:displayOpacity` — RTX ignores them.
+- UsdPreviewSurface `opacity` / `opacityThreshold` — cutout, not blend. Mixamo goes **unlit gray**.
+- `UnbindAllBindings` / session unbind — meshes go gray until you **delete** session `material:binding*` (never Unbind to restore).
+- Rebind one OmniPBR on a Mixamo **Mesh** with `strongerThanDescendants` — Saga’s mesh bind is teeth; the whole body goes **white** and subset materials vanish. GeomSubsets hold the real looks.
+- Stamp `omni:rtx:enableCutoutOpacity` on non-OmniPBR materials.
+
+## Appendix — skip unless debugging this subsystem
+
+Kit profile keys live in `younite.usd_viewer_streaming_base.kit` under `[settings.rtx.pathtracing]`, `[settings.rtx.raytracing]`, `[settings.rtx.material]`.

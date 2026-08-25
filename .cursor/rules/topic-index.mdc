@@ -51,7 +51,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **city-tile*** — `city-tile-georeferencing`, `city-tile-georeferencing-units`. Related: `cesium-geolocation` (Kit), `cesium-omniverse-kit`, `globe-space-view` (web overlay), `tile-management`, `nucleus-integration`, `sublayers`.
 
-**kit / stream** — `events-api`, `streaming-profiles`, `payload-orchestrator`, `world-state-sync`, `stage-init`, `resolution-streaming`, `lod-management`, `hydra-rendering`, `viewport-capture`, `kit-sdk-update`, `platform-restrictions`.
+**kit / stream** — `events-api`, `streaming-profiles`, `payload-orchestrator`, `world-state-sync`, `stage-init`, `resolution-streaming`, `lod-management`, `hydra-rendering`, `omnipbr-opacity`, `viewport-capture`, `kit-sdk-update`, `platform-restrictions`.
 
 **ops** — `incidents`, `maintenance-bots`.
 
@@ -68,5 +68,6 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | NPC / Saga mesh invisible after spatial sound or 360°, pyramids OK or partial | `spatial-audio.mdc` — overlay uses `cmsIcons.*` + `NpcImmersiveVisibility`, **not** `avatarPrim.*` (`ai-agent.mdc`, `interactions-avatars.mdc`) |
 | Spatial audio landing ~3 m too high | `spatial-audio-overlay-pose.mdc` — authored Y minus eye height; no walkable snap on enter |
 | Icon / NPC / CMS widget still visible when standing on top of it | `proximity-near-cull.mdc` — binary hide at 1.2 m XZ; pills unchanged; check `_coin_cull_armed` and chat/overlay resync |
+| Mesh opacity / translucency in RTX (gray Mixamo, white body, displayOpacity ignored) | `omnipbr-opacity.mdc` — OmniPBR `opacity_constant` + fractional cutout only |
 | Kiosk coins / venue map pins missing after CMS event select | `cms-kiosks.mdc` — rows need `enabled: true`; no `kiosk_data.json` / `coin_kiosk_*` fallback; venue map Food & drinks → Kiosk |
 | Ticket office missing on venue map | `cms-ticket-office.mdc` — CMS `kind: ticketOffice` row with `enabled: true`; venue map Find on map → **Ticket office** (flat filter, not under Food & drinks) |
