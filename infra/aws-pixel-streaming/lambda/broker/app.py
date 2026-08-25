@@ -1,10 +1,13 @@
 import json
+import math
 import os
+import re
 import secrets
 import time
 import uuid
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import boto3
@@ -15,6 +18,8 @@ dynamodb = boto3.resource("dynamodb")
 ec2_clients = {}
 
 TABLE = dynamodb.Table(os.environ["SESSION_TABLE_NAME"])
+SHARES_TABLE = dynamodb.Table(os.environ["SHARE_TABLE_NAME"])
+SHARE_PUBLIC_BASE_URL = os.environ.get("SHARE_PUBLIC_BASE_URL", "")
 LAUNCH_TEMPLATE_ID = os.environ["WORKER_LAUNCH_TEMPLATE_ID"]
 SUBNET_IDS = [subnet_id for subnet_id in os.environ["WORKER_SUBNET_IDS"].split(",") if subnet_id]
 SECURITY_GROUP_IDS = [sg_id for sg_id in os.environ["WORKER_SECURITY_GROUP_IDS"].split(",") if sg_id]
@@ -33,6 +38,16 @@ WARM_POOL_TIMEZONE = os.environ.get("WARM_POOL_TIMEZONE", "Europe/Stockholm")
 USER_SESSION_STATUSES = {"starting", "ready", "assigned", "active"}
 WARM_SESSION_STATUSES = {"warming", "ready"}
 SESSION_TTL_SECONDS = 24 * 60 * 60
+SHARE_SCHEMA_VERSION = 1
+SHARE_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
+SHARE_MAX_BODY_BYTES = 300 * 1024
+SHARE_EXPIRY_SECONDS = {
+    "24h": 24 * 60 * 60,
+    "7d": 7 * 24 * 60 * 60,
+    "30d": 30 * 24 * 60 * 60,
+}
+CAPACITY_STATUS_SESSION_ID = "__capacity_status__"
+CAPACITY_STATUS_TTL_SECONDS = 5 * 60
 CAPACITY_ERROR_CODES = {
     "InsufficientInstanceCapacity",
     "InsufficientHostCapacity",
@@ -51,6 +66,13 @@ class ServiceUnavailableError(Exception):
         self.error_type = error_type
 
 
+class HttpError(Exception):
+    def __init__(self, status_code, message):
+        super().__init__(message)
+        self.status_code = status_code
+        self.message = message
+
+
 def handler(event, _context):
     method = event.get("requestContext", {}).get("http", {}).get("method", "")
     path = event.get("rawPath", "/")
@@ -60,6 +82,10 @@ def handler(event, _context):
             return _json_response(200, get_availability())
         if method == "POST" and path == "/sessions":
             return _json_response(202, create_session())
+        if method == "POST" and path == "/shares":
+            return _json_response(201, create_share(event))
+        if method == "GET" and path.startswith("/shares/"):
+            return _json_response(200, get_share(path.rsplit("/", 1)[-1]))
         if method == "GET" and path.startswith("/sessions/") and path.endswith("/authorize"):
             session_id = path.split("/")[2]
             return authorize_session(session_id, event.get("queryStringParameters") or {})
@@ -68,6 +94,8 @@ def handler(event, _context):
         if method == "DELETE" and path.startswith("/sessions/"):
             return _json_response(202, delete_session(path.rsplit("/", 1)[-1]))
         return _json_response(404, {"message": "Not found"})
+    except HttpError as exc:
+        return _json_response(exc.status_code, {"message": exc.message})
     except ValueError as exc:
         return _json_response(400, {"message": str(exc)})
     except ServiceUnavailableError as exc:
@@ -88,19 +116,23 @@ def create_session():
     availability = get_availability()
     if not availability["available"]:
         raise ServiceUnavailableError(
-            "The streaming service is currently unavailable. Please try again later."
+            availability.get("message")
+            or "The streaming service is currently unavailable. Please try again later.",
+            error_type=availability.get("errorType", "service_unavailable"),
         )
 
     now = int(time.time())
     connection_token = _new_connection_token()
     warm_session = _claim_warm_worker(now)
     if warm_session:
+        _clear_capacity_unavailable()
         _ensure_warm_pool(now)
         return warm_session
 
     session_id = str(uuid.uuid4())
     response, worker_region = _run_worker_instance(session_id, now, worker_role="user")
     instance = response["Instances"][0]
+    _clear_capacity_unavailable()
 
     TABLE.put_item(
         Item={
@@ -223,6 +255,7 @@ def _run_worker_instance(session_id, now, worker_role):
                     f"subnet {subnet_id}: {error.get('Message', code)}"
                 )
 
+    _record_capacity_unavailable()
     raise ServiceUnavailableError(
         "Cloud streaming capacity is temporarily unavailable in the configured AWS regions. Please try again later.",
         error_type="capacity_unavailable",
@@ -233,17 +266,28 @@ def get_availability():
     counts = _session_counts()
     active_count = counts["activeUserSessions"]
     available_slots = max(MAX_CONCURRENT_SESSIONS - active_count, 0)
+    worker_configured = bool(_worker_regions())
+    capacity_blocked = _capacity_recently_unavailable() and counts["readyWarmWorkers"] == 0
 
-    return {
-        "available": available_slots > 0 and bool(_worker_regions()),
+    payload = {
+        "available": available_slots > 0 and worker_configured and not capacity_blocked,
         "activeSessions": active_count,
         "availableSlots": available_slots,
         "maxConcurrentSessions": MAX_CONCURRENT_SESSIONS,
-        "workerConfigured": bool(_worker_regions()),
+        "workerConfigured": worker_configured,
         "readyWarmWorkers": counts["readyWarmWorkers"],
         "warmPoolEnabled": WARM_POOL_ENABLED,
         "warmPoolInSchedule": _warm_pool_in_schedule(),
     }
+
+    if capacity_blocked:
+        payload["errorType"] = "capacity_unavailable"
+        payload["message"] = (
+            "Cloud streaming capacity is temporarily unavailable in the configured AWS regions. "
+            "Please try again later."
+        )
+
+    return payload
 
 
 def get_session(session_id):
@@ -276,7 +320,15 @@ def authorize_session(session_id, query):
     ):
         return _json_response(403, {"authorized": False, "message": "invalid session lease"})
 
-    return _json_response(200, {"authorized": True})
+    worker_region = item.get("workerRegion") or "eu-north-1"
+    return _json_response(
+        200,
+        {
+            "authorized": True,
+            "workerRegion": worker_region,
+            "publicIp": expected_server,
+        },
+    )
 
 
 def delete_session(session_id):
@@ -305,6 +357,73 @@ def delete_session(session_id):
     return {"sessionId": session_id, "status": "terminating"}
 
 
+def create_share(event):
+    body = _parse_json_body(event)
+    bundle = body.get("bundle")
+    if not isinstance(bundle, dict):
+        raise ValueError("bundle must be an object")
+    if bundle.get("v") != SHARE_SCHEMA_VERSION:
+        raise ValueError("unsupported bundle schema version")
+
+    expires_in = body.get("expiresIn") or body.get("expiry") or "7d"
+    if expires_in not in SHARE_EXPIRY_SECONDS:
+        raise ValueError("expiresIn must be one of: 24h, 7d, 30d")
+
+    now = int(time.time())
+    expires_at = now + SHARE_EXPIRY_SECONDS[expires_in]
+    item_bundle = _to_dynamodb_json(bundle)
+    share_id = ""
+
+    for _ in range(3):
+        share_id = _new_share_id()
+        try:
+            SHARES_TABLE.put_item(
+                Item={
+                    "shareId": share_id,
+                    "schemaVersion": SHARE_SCHEMA_VERSION,
+                    "bundle": item_bundle,
+                    "createdAt": now,
+                    "expiresAt": expires_at,
+                },
+                ConditionExpression="attribute_not_exists(shareId)",
+            )
+            break
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
+                raise
+            share_id = ""
+
+    if not share_id:
+        raise HttpError(500, "could not allocate share id")
+
+    response = {
+        "shareId": share_id,
+        "expiresAt": expires_at,
+    }
+    share_url = _build_share_url(share_id)
+    if share_url:
+        response["url"] = share_url
+    return response
+
+
+def get_share(share_id):
+    normalized_share_id = _normalize_share_id(share_id)
+    response = SHARES_TABLE.get_item(Key={"shareId": normalized_share_id})
+    item = response.get("Item")
+    if not item:
+        raise HttpError(404, "share not found")
+
+    expires_at = int(_to_jsonable(item.get("expiresAt", 0)) or 0)
+    if expires_at and int(time.time()) > expires_at:
+        raise HttpError(410, "share expired")
+
+    return {
+        "shareId": normalized_share_id,
+        "expiresAt": expires_at,
+        "bundle": _to_jsonable(item.get("bundle") or {}),
+    }
+
+
 def _ensure_warm_pool(now):
     if (
         not WARM_POOL_ENABLED
@@ -327,6 +446,7 @@ def _ensure_warm_pool(now):
             print(f"Warm worker launch skipped: {exc}")
             return
 
+        _clear_capacity_unavailable()
         instance = response["Instances"][0]
         TABLE.put_item(
             Item={
@@ -341,6 +461,38 @@ def _ensure_warm_pool(now):
                 "expiresAt": now + SESSION_TTL_SECONDS,
             }
         )
+
+
+def _record_capacity_unavailable():
+    now = int(time.time())
+    TABLE.put_item(
+        Item={
+            "sessionId": CAPACITY_STATUS_SESSION_ID,
+            "sessionType": "meta",
+            "status": "capacity_unavailable",
+            "errorType": "capacity_unavailable",
+            "updatedAt": now,
+            "expiresAt": now + CAPACITY_STATUS_TTL_SECONDS,
+        }
+    )
+
+
+def _clear_capacity_unavailable():
+    TABLE.delete_item(Key={"sessionId": CAPACITY_STATUS_SESSION_ID})
+
+
+def _capacity_recently_unavailable():
+    response = TABLE.get_item(Key={"sessionId": CAPACITY_STATUS_SESSION_ID})
+    item = response.get("Item")
+    if not item or item.get("status") != "capacity_unavailable":
+        return False
+
+    now = int(time.time())
+    expires_at = int(item.get("expiresAt", 0))
+    if expires_at and expires_at <= now:
+        return False
+
+    return True
 
 
 def _warm_pool_in_schedule():
@@ -421,6 +573,41 @@ def _new_connection_token():
     return secrets.token_urlsafe(32)
 
 
+def _new_share_id():
+    return secrets.token_urlsafe(24)
+
+
+def _normalize_share_id(share_id):
+    normalized = str(share_id or "").strip()
+    if not SHARE_ID_PATTERN.fullmatch(normalized):
+        raise ValueError("invalid share id")
+    return normalized
+
+
+def _parse_json_body(event):
+    body_text = event.get("body") or ""
+    if len(body_text.encode("utf-8")) > SHARE_MAX_BODY_BYTES:
+        raise HttpError(413, "share payload too large")
+    try:
+        parsed = json.loads(body_text)
+    except json.JSONDecodeError:
+        raise ValueError("invalid JSON body")
+    if not isinstance(parsed, dict):
+        raise ValueError("request body must be an object")
+    return parsed
+
+
+def _build_share_url(share_id):
+    base = SHARE_PUBLIC_BASE_URL.strip()
+    if not base:
+        return ""
+    parts = urlsplit(base)
+    query = dict(parse_qsl(parts.query, keep_blank_values=True))
+    query["share"] = share_id
+    path = parts.path or "/"
+    return urlunsplit((parts.scheme, parts.netloc, path, urlencode(query), parts.fragment))
+
+
 def _worker_regions():
     global WORKER_REGIONS
     if WORKER_REGIONS is not None:
@@ -482,4 +669,19 @@ def _to_jsonable(value):
         return {key: _to_jsonable(item) for key, item in value.items()}
     if isinstance(value, Decimal):
         return int(value) if value % 1 == 0 else float(value)
+    return value
+
+
+def _to_dynamodb_json(value):
+    if isinstance(value, list):
+        return [_to_dynamodb_json(item) for item in value]
+    if isinstance(value, dict):
+        return {str(key): _to_dynamodb_json(item) for key, item in value.items()}
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("bundle contains an invalid number")
+        try:
+            return Decimal(str(value))
+        except InvalidOperation:
+            raise ValueError("bundle contains an invalid number")
     return value

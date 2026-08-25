@@ -83,3 +83,31 @@ resource "aws_dynamodb_table" "sessions" {
     Name = "${local.name_prefix}-sessions"
   }
 }
+
+resource "aws_dynamodb_table" "shares" {
+  name         = "${local.name_prefix}-shares"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "shareId"
+
+  attribute {
+    name = "shareId"
+    type = "S"
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+
+  ttl {
+    attribute_name = "expiresAt"
+    enabled        = true
+  }
+
+  server_side_encryption {
+    enabled = true
+  }
+
+  tags = {
+    Name = "${local.name_prefix}-shares"
+  }
+}
