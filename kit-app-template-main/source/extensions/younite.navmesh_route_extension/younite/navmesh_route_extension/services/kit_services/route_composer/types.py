@@ -32,11 +32,12 @@ DEFAULT_ISLAND = "scandinavium"
 ENTRANCE_PREFIX = "nav_waypoint_entrance_"
 
 # Per-segment speed multipliers applied to ComposedRoute.segment_speeds.
-# 1.0 is the auto-mover's base speed (~3 m/s). OSM segments cover longer
-# city distances at a brisker but controlled pace (~15 m/s) so crossings
-# do not feel like indoor walking yet stay readable. Indoor NavMesh legs
-# stay at 1.0.
-OSM_SEGMENT_SPEED = 5.0
+# 1.0 is the auto-mover indoor base (`PointClickAutoMover.BASE_WALK_SPEED_CM_PER_S`
+# = 140 cm/s, ~1.4 m/s). OSM city legs stay at 15 m/s (1500 cm/s) so
+# crossings do not feel like indoor walking. Indoor NavMesh legs stay at 1.0.
+OSM_TARGET_SPEED_CM_PER_S = 1500.0
+AUTO_MOVER_BASE_WALK_CM_PER_S = 140.0
+OSM_SEGMENT_SPEED = OSM_TARGET_SPEED_CM_PER_S / AUTO_MOVER_BASE_WALK_CM_PER_S
 NAVMESH_SEGMENT_SPEED = 1.0
 
 # Shortcut segments (entrance → exit) are not walked: the
@@ -44,7 +45,7 @@ NAVMESH_SEGMENT_SPEED = 1.0
 # transition, fades, teleports the player to the exit, and resumes.
 # We still emit a tiny non-zero speed so that — in the unlikely event
 # the traversal service is unavailable — the auto-mover doesn't deadlock
-# on a zero-speed segment; instead it crawls (~30 cm/s) and the user
+# on a zero-speed segment; instead it crawls (~14 cm/s) and the user
 # can cancel the route.
 SHORTCUT_SEGMENT_SPEED = 0.1
 
@@ -169,7 +170,7 @@ class ComposedRoute:
         """Time to walk the whole polyline, honouring ``segment_speeds``.
 
         Base speed is ``DEFAULT_WALK_SPEED_M_PER_S``; each segment
-        scales by its multiplier (OSM = 5×, NavMesh = 1×).
+        scales by its multiplier (OSM city pace, NavMesh = 1×).
         """
         total = 0.0
         base_cm_s = DEFAULT_WALK_SPEED_M_PER_S * 100.0

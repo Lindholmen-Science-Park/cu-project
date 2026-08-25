@@ -74,4 +74,6 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Stream from office PC to mobile / iPad (NAT, H.264, HAProxy) | `office-demo-streaming.mdc` |
 | Click destination rings / ping rings on point-and-click | `navmesh-path-endpoint-ping.mdc` |
 | First-person swipe too sensitive / different speed at top vs bottom | `touch-look.mdc` |
+| Point-and-click / auto-move walk too fast or slow / human walking speed / Movement Speed slider | `cct-movement.mdc` |
+| OSM city crossing slower after indoor walk change | `route-composer.mdc` + `osm-route-overlay.mdc` — retune `OSM_SEGMENT_SPEED`, not the indoor base |
 

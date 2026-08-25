@@ -39,6 +39,8 @@ class PointClickAutoMover:
     # Tighter snap on the last waypoint so ease-out can run the full deceleration ramp
     # (default arrive_threshold would stop ~50 cm early and feel abrupt).
     FINAL_ARRIVE_THRESHOLD_CM: float = 10.0
+    # Comfortable adult walk (~1.4 m/s). Dev Movement Speed slider multiplies this.
+    BASE_WALK_SPEED_CM_PER_S: float = 140.0
 
     def __init__(
         self,
@@ -535,7 +537,9 @@ class PointClickAutoMover:
                 self.stop(_reason="arrived")
                 return True
 
-            base_speed = 300.0 * float(self._get_speed_multiplier() or 1.0)
+            base_speed = self.BASE_WALK_SPEED_CM_PER_S * float(
+                self._get_speed_multiplier() or 1.0
+            )
             # Time-budget walk (instead of distance-budget) so per-segment
             # speed multipliers compose correctly when the budget spans
             # multiple segments — each segment consumes
