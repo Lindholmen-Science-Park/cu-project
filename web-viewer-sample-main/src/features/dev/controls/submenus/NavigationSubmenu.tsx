@@ -161,6 +161,48 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 </button>
             </div>
 
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Point-and-click ping (dev)</h4>
+            <p className="controls-menu-hint">
+                Lime rings at the walk stop. Always starts OFF (pulse) when Kit connects — not saved.
+            </p>
+            <div className="controls-menu-buttons">
+                <button
+                    type="button"
+                    className={`controls-menu-button ${nav.playerClickPingEnabled ? 'active' : ''}`}
+                    onClick={() => nav.handlePlayerClickPingToggle()}
+                >
+                    <div className="controls-button-icon">{nav.playerClickPingEnabled ? '🟢' : '⚪'}</div>
+                    <span>
+                        {nav.playerClickPingEnabled
+                            ? 'Click destination rings ON'
+                            : 'Click destination rings OFF'}
+                    </span>
+                </button>
+            </div>
+            {nav.playerClickPingEnabled && (
+                <div className="control-mode-toggle">
+                    <button
+                        type="button"
+                        className={`control-mode-btn ${nav.playerClickPingStyle === 'pulse' ? 'active' : ''}`}
+                        onClick={() => nav.handlePlayerClickPingStyleChange('pulse')}
+                    >
+                        Pulse (persist)
+                    </button>
+                    <button
+                        type="button"
+                        className={`control-mode-btn ${nav.playerClickPingStyle === 'burst' ? 'active' : ''}`}
+                        onClick={() => nav.handlePlayerClickPingStyleChange('burst')}
+                    >
+                        Burst (fade)
+                    </button>
+                </div>
+            )}
+            {nav.playerClickPingEnabled && (
+                <p className="controls-menu-hint">
+                    Pulse keeps breathing until you arrive. Burst grows in XZ, lifts the outer rings, then fades away.
+                </p>
+            )}
+
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Control Mode</h4>
             <div className="control-mode-toggle">
                 <button className={`control-mode-btn ${controlMode === 'pointClick' ? 'active' : ''}`} onClick={() => { onControlModeChange('pointClick'); closeMenu(); }}>🖱️ Point & Click</button>
@@ -266,6 +308,36 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     </div>
                 </div>
             </div>
+
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>First-person swipe speed (dev)</h4>
+            <p className="controls-menu-hint">
+                Three equal bands of the stream. Speed is taken from where the swipe starts.
+                Session only — resets on restart.
+            </p>
+            {([
+                { id: 'touch-look-speed-top', band: 'top' as const, label: 'Top band' },
+                { id: 'touch-look-speed-mid', band: 'mid' as const, label: 'Middle band' },
+                { id: 'touch-look-speed-bottom', band: 'bottom' as const, label: 'Bottom band' },
+            ]).map(({ id, band, label }) => (
+                <div className="speed-control" key={id}>
+                    <label className="controls-menu-hint" htmlFor={id}>{label}</label>
+                    <div className="speed-slider-container">
+                        <input
+                            id={id}
+                            type="range"
+                            min="0.1"
+                            max="3.0"
+                            step="0.05"
+                            value={appUI.touchLookZoneSpeeds[band]}
+                            onChange={(e) => appUI.handleTouchLookZoneSpeedChange(band, parseFloat(e.target.value))}
+                            className="speed-slider"
+                        />
+                        <div className="speed-display">
+                            <span className="speed-value">{appUI.touchLookZoneSpeeds[band].toFixed(2)}×</span>
+                        </div>
+                    </div>
+                </div>
+            ))}
 
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Touch Look Direction</h4>
             <div className="control-mode-toggle">

@@ -85,7 +85,7 @@ Returns `None` on disconnected sub-graphs or on endpoints that are unreachable i
 
 `finalize_route()` (in `finalize.py`) concatenates leg polylines dropping shared boundary vertices, and builds two parallel arrays:
 
-- **`segment_speeds`** — `OSM_SEGMENT_SPEED = 5.0` for OSM segments, `NAVMESH_SEGMENT_SPEED = 1.0` for NavMesh. Cross-kind handover segments inherit the *outgoing* leg's speed so each transition matches the terrain the player is about to enter. If lengths desync (empty / one-point legs) the array is dropped and the auto-mover defaults to `1.0`.
+- **`segment_speeds`** — `OSM_SEGMENT_SPEED` (`1500 / 140` ≈ 10.71, ~15 m/s) for OSM segments, `NAVMESH_SEGMENT_SPEED = 1.0` for NavMesh. Cross-kind handover segments inherit the *outgoing* leg's speed so each transition matches the terrain the player is about to enter. If lengths desync (empty / one-point legs) the array is dropped and the auto-mover defaults to `1.0`.
 - **`segment_classes`** — `"navmesh"` for NavMesh leg segments, `leg.edge_classes[i]` for OSM leg segments, `"bridge"` for the single cross-kind handover segment where an OSM leg joins a NavMesh leg. The helper `osm_leg_classes()` (in `osm_classes.py`) matches stitched polyline segments back to the original OSM edge classes via `_OSM_CLASS_MATCH_TOL2`; unmatched segments fall back to `"bridge"`. Always stays length-aligned with `segment_speeds`.
 
 ---

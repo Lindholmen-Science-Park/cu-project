@@ -16,7 +16,7 @@ Elevators (and future bus stops / tunnels / portals) plug into the existing rout
 - Two-phase: `plan_guided_route` (graph only, cached) then `compose_from_guided_plan` (NavMesh stitch). Periodic recalc does **not** re-run the shortcut router.
 - Seat routes: up to two hops (ring join, then branch). POI/quiet/exit are single-hop. `ShortcutTraversalService` is the only hop teleport.
 - `prefer_shortcuts` never bypasses vertical filters. `servesSections` is documentation only — not an allow-list.
-- CU elevator coins reuse `shortcuts.json` via `poiTeleport` to NavShortcuts Xforms — not a route-hop (no `shortcutTraversalBegin`).
+- CU elevator coins use CMS nav xforms via `poiTeleport` — not NavShortcuts, not a route-hop (no `shortcutTraversalBegin`). See `cms-elevators.mdc`.
 
 ## Key files
 - `source/data/shortcuts.json` — groups, nodes, `traversalSeconds`, optional `servesSections`
@@ -48,11 +48,11 @@ Elevators (and future bus stops / tunnels / portals) plug into the existing rout
 
 Production **CU** can move between floors at an elevator **without** the dev toggles or `ShortcutTraversalService`:
 
-1. Player opens an elevator **coin** (proximity pill or 3D click) → `PoiInfoCard` **Use elevator** + floor buttons (`metadata.elevator_ride` from `coins_loader` + `elevator_data.json`).
-2. Web sends **`poiTeleport`** to the destination NavShortcuts Xform `prim_path` (same nodes as `shortcuts.json`).
+1. Player opens an elevator **coin** (proximity pill) → `PoiInfoCard` **Use elevator** + floor buttons (`metadata.elevator_ride` from `elevator_loader.py` on CMS `kind: elevator` rows).
+2. Web sends **`poiTeleport`** to the destination CMS nav xform under `/World/CmsPlacements/` (not NavShortcuts).
 3. Kit `poi_routes` teleports via `TeleportService` (spawn rotation + localized `arrivalLabel` from the shortcuts node).
 
-This reuses **`shortcuts.json` + `nav_shortcuts_layer.usda`** as the coordinate source but is **not** a route-hop: no `shortcutTraversalBegin`, no post-hop NavMesh recompose. Full workflow: **`poi-coins.mdc`** § Elevator ride; arrival/rotation: **`poi-teleport.mdc`**.
+This reuses CMS nav placements for CU floor hops but is **not** a route-hop: no `shortcutTraversalBegin`, no post-hop NavMesh recompose. Full workflow: **`cms-elevators.mdc`**; arrival/rotation: **`poi-teleport.mdc`**.
 
 ## Appendix — skip unless debugging this subsystem
 

@@ -1,5 +1,5 @@
 ---
-description: PhysX CCT movement — WASD/joystick, auto-move, jump, PlayerUpdateLoop, WebRTC keyboard focus.
+description: PhysX CCT movement — WASD/joystick, auto-move walk 1.4 m/s, jump, PlayerUpdateLoop, WebRTC keyboard focus.
 globs:
   - "**/physx_bootstrap*"
   - "**/keyboard_mouse_input*"
@@ -23,14 +23,17 @@ The player can move using **point-and-click** (no physics), **WASD keyboard**, o
 - WebRTC: the `<video>` element **must** have keyboard focus for WASD. Auto-move is `PointClickAutoMover` along a polyline (`navigation_orchestrator`).
 - Jump is Space → `KeyboardMouseInput`. Do not duplicate CCT in a second extension.
 - Idle FP point-and-click fine steps: hold + vertical swipe → `point-click-position-adjust.mdc` (not CCT, not auto-move polyline).
+- Indoor auto-move base is `BASE_WALK_SPEED_CM_PER_S = 140` (~1.4 m/s) in `auto_mover.py`. The dev Movement Speed slider is a **multiplier** on that (and on WASD `BASE_CCT_SPEED = 500`). Seat / POI / exit auto-move share the same mover.
+- OSM city legs stay ~15 m/s via `OSM_SEGMENT_SPEED` (`1500 / 140`) — `route-composer.mdc` / `osm-route-overlay.mdc`. Do not raise the indoor base to restore OSM pace.
 
 ## Key files
-- `cct_driver.py`, `update_loop.py`, `auto_mover.py`, `keyboard_mouse_input.py`, `web_input_wiring.py`
+- `cct_driver.py`, `update_loop.py`, `auto_mover.py` (`BASE_WALK_SPEED_CM_PER_S`), `speed_tuner.py` (`BASE_CCT_SPEED`), `keyboard_mouse_input.py`, `web_input_wiring.py`
 - `younite.usd_viewer_player_core_extension`
 
 ## Do not
 - Load CCT on demand after startup, or steal keyboard focus from the stream video.
 - Drive WASD through a parallel mover beside `PlayerUpdateLoop`.
+- Restore OSM ~15 m/s by raising `BASE_WALK_SPEED_CM_PER_S` — retune `OSM_SEGMENT_SPEED` (and keep the overlay alias) instead.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -203,8 +206,8 @@ The UI speed slider affects all movement modes: **WASD**, **joystick** (CCT-base
 
 | Mode | Where speed is read | Mechanism |
 |------|-------------------|-----------|
-| WASD / Joystick | `ControlState.speed` | CCT's built-in `update_movement` reads `state.speed * dt` each **physics** step |
-| Point-and-click | `_movement_speed_multiplier` | `PointClickAutoMover.update(dt)` — time budget `dt` × ease scale × `get_speed_multiplier()` × base **300 cm/s**; **120 cm** ease-in, **450 cm** ease-out (smoothstep, min 5% speed) |
+| WASD / Joystick | `ControlState.speed` | CCT's built-in `update_movement` reads `state.speed * dt` each **physics** step; base **500 cm/s** (`BASE_CCT_SPEED`) × slider |
+| Point-and-click | `_movement_speed_multiplier` | `PointClickAutoMover.update(dt)` — time budget `dt` × ease scale × `get_speed_multiplier()` × base **140 cm/s** (`BASE_WALK_SPEED_CM_PER_S`, ~1.4 m/s); **120 cm** ease-in, **450 cm** ease-out (smoothstep, min 5% speed) |
 | Bird-eye (touch drag-pan) | `_movement_speed_multiplier` + `pan_gesture_multiplier` (default 1.0) | `BirdEyeUsdTranslateMover` — `BIRD_EYE_BASE_SPEED_CM` × `BIRD_EYE_GESTURE_PAN_SPEED_MULT` (4.0) × global speed × runtime tune. Analog forward/right are **normalized** to unit direction — tune applies on `move_speed`, not swipe size (`bird-eye-map-controls.mdc`) |
 | Bird-eye (WASD) | `_movement_speed_multiplier` | Same mover with `BIRD_EYE_SPEED_MULT_LEGACY` (8.0) — no `pan_gesture_multiplier` |
 

@@ -1,0 +1,54 @@
+# Example HAProxy front for Goteverse Omniverse office demos
+#
+# Replace:
+#   DEMO_HOSTNAME          oulu.youniteai.com
+#   OFFICE_PUBLIC_IP       80.75.102.162
+#   WORKSTATION_LAN_IP     e.g. 10.x.x.x (GPU PC running Kit)
+#   WEB_DIST_ROOT          directory containing web-viewer `dist/` (index.html)
+#   HAPROXY_PEM            combined fullchain+privkey for oulu.youniteai.com
+#
+# This is intentionally simpler than the old Unreal Pixel Streaming HAProxy:
+# one fixed Kit backend, no Matchmaker, no Epic SignallingWebServer.
+
+global
+    log /dev/log local0
+    maxconn 256
+    tune.ssl.default-dh-param 2048
+
+defaults
+    log     global
+    mode    http
+    option  httplog
+    option  dontlognull
+    timeout connect 10s
+    timeout client  1h
+    timeout server  1h
+    timeout tunnel  1h
+
+frontend https_front
+    bind *:443 ssl crt /etc/letsencrypt/live/oulu.youniteai.com/haproxy.pem alpn h2,http/1.1
+    http-request set-header X-Forwarded-Proto https
+
+    # Kit WebRTC signaling (browser uses wss://host/signaling/<media-host>/<port>/...)
+    acl is_signaling path_beg /signaling
+    use_backend kit_signaling if is_signaling
+
+    default_backend web_viewer
+
+backend kit_signaling
+    option http-server-close
+    # Strip /signaling/<media-host>/<port>/… — Kit NVST listens on path /
+    # (same rewrite idea as infra/aws-pixel-streaming signaling-edge)
+    http-request set-path /
+    server kit WORKSTATION_LAN_IP:49100
+
+backend web_viewer
+    # Prefer a tiny static file server (e.g. `npx serve -l 8080 dist`) on the edge
+    # or on the workstation, then point HAProxy at it:
+    server static 127.0.0.1:8080
+    # Optional team-only gate:
+    # acl auth_ok http_auth(goteverse_demo_users)
+    # http-request auth realm GoteverseDemo unless auth_ok
+
+# userlist goteverse_demo_users
+#     user demo insecure-password replace-me

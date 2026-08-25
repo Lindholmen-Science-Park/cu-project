@@ -33,7 +33,13 @@ from .constants import (
 )
 from .navmesh_pathfind import calculate_path_points, navmesh_path_length_cm
 from .path_metrics import estimate_walk_time_seconds, path_length_cm, smooth_path_xz
-from .path_visualization import calculate_path, draw_path_curve, main, remove_path_curve
+from .path_visualization import (
+    calculate_path,
+    draw_path_curve,
+    draw_path_endpoint_sphere,
+    main,
+    remove_path_curve,
+)
 from .position_resolve import (
     get_ground_position,
     get_world_translation,
@@ -49,6 +55,7 @@ __all__ = [
     "calculate_path",
     "calculate_path_points",
     "draw_path_curve",
+    "draw_path_endpoint_sphere",
     "estimate_walk_time_seconds",
     "get_ground_position",
     "get_world_translation",

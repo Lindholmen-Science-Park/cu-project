@@ -7,7 +7,7 @@ import os
 
 from .wiring import NavmeshWireContext
 
-_MARKER_FILE = "elevator_data.json"
+_MARKER_FILE = "shortcuts.json"
 
 
 def find_data_dir() -> str | None:

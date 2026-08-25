@@ -28,6 +28,12 @@ def startup_navmesh_route_services(ext) -> None:
     from .services.kit_services.shortcut_router import ShortcutRouter, set_shortcut_router
     from .services.kit_services.shortcut_traversal_service import ShortcutTraversalService
 
+    from .scripts.navmesh_shortest_path.path_endpoint_ping import (
+        set_path_endpoint_ping_enabled,
+    )
+
+    set_path_endpoint_ping_enabled(False, style="pulse")
+
     ext._svc = NavMeshRouteService()
     ext._bird_eye_route = BirdEyeRouteProjector()
     ext._bird_eye_route.start()
@@ -257,6 +263,14 @@ def shutdown_navmesh_route_services(ext) -> None:
     except Exception:
         pass
     ext._osm_route_overlay = None
+    try:
+        from .scripts.navmesh_shortest_path.path_endpoint_ping import (
+            set_path_endpoint_ping_enabled,
+        )
+
+        set_path_endpoint_ping_enabled(False)
+    except Exception:
+        pass
     try:
         if getattr(ext, "_svc", None):
             ext._svc.stop_route_calculation()

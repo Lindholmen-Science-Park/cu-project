@@ -7,6 +7,11 @@ import type { NavTourStep } from '../cu/overlays/onboarding/navTour/navTourConst
 import { pulseBirdEyeOverviewMotion } from './birdEyeOverviewMotionStore';
 import { clientPointToNdc, computeVideoContentRect } from './overlays/overlayUtils';
 import { dispatchStreamPickAtNdc } from './streamPickAtNdc';
+import {
+    TOUCH_LOOK_ZONE_SPEED_DEFAULTS,
+    touchLookZoneSpeedFromClientY,
+    type TouchLookZoneSpeeds,
+} from './touchLookZoneSpeed';
 
 export interface RemoteVideoPointerGesturesParams {
     streamReady: boolean;
@@ -27,6 +32,8 @@ export interface RemoteVideoPointerGesturesParams {
     birdEyeRouteActive: boolean;
     activeFixedCamera: string | null;
     invertTouchLook: boolean;
+    /** Session-only first-person swipe look speed per screen band. Bird-eye uses its own sliders. */
+    touchLookZoneSpeeds?: TouchLookZoneSpeeds;
     usdEditIntent: string | null;
     copyLocationCoordinatesIntent?: string | null;
     vertexDragActive: boolean;
@@ -68,6 +75,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         birdEyeRouteActive,
         activeFixedCamera,
         invertTouchLook,
+        touchLookZoneSpeeds = TOUCH_LOOK_ZONE_SPEED_DEFAULTS,
         usdEditIntent,
         copyLocationCoordinatesIntent = null,
         vertexDragActive,
@@ -103,6 +111,8 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         let startY = 0;
         let lastX = 0;
         let lastY = 0;
+        /** FP look band from pointer-down Y (top fastest, bottom slowest). */
+        let lookZoneSpeed = 1;
         let isDragging = false;
         let isRotateDrag = false;
         let holdTimer: ReturnType<typeof setTimeout> | null = null;
@@ -221,8 +231,9 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 return;
             }
 
-            const sx = invertTouchLook ? -dx : dx;
-            const sy = invertTouchLook ? -dy : dy;
+            const lookSpeed = isBirdEye ? 1 : lookZoneSpeed;
+            const sx = (invertTouchLook ? -dx : dx) * lookSpeed;
+            const sy = (invertTouchLook ? -dy : dy) * lookSpeed;
 
             if (activeFixedCamera && activeFixedCamera.startsWith('placed_cam_')) {
                 sendCustomMessage('placedCameraRotate', { cameraId: activeFixedCamera, deltaYaw: -sx * 0.15, deltaPitch: -sy * 0.15 });
@@ -285,6 +296,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 activePointerId = evt.pointerId;
                 startX = lastX = evt.clientX;
                 startY = lastY = evt.clientY;
+                lookZoneSpeed = 1;
                 isDragging = true;
                 isRotateDrag = true;
                 pulseBirdEyeMotion();
@@ -320,6 +332,9 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             activePointerId = evt.pointerId;
             startX = lastX = evt.clientX;
             startY = lastY = evt.clientY;
+            lookZoneSpeed = isBirdEye
+                ? 1
+                : touchLookZoneSpeedFromClientY(evt.clientY, video, touchLookZoneSpeeds);
             isDragging = false;
             isRotateDrag = false;
             video.setPointerCapture(evt.pointerId);
@@ -611,6 +626,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         birdEyeRouteActive,
         activeFixedCamera,
         invertTouchLook,
+        touchLookZoneSpeeds,
         usdEditIntent,
         copyLocationCoordinatesIntent,
         vertexDragActive,

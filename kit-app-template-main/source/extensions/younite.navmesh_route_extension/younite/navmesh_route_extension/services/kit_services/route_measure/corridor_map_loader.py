@@ -18,26 +18,33 @@ def _find_data_dir() -> Optional[str]:
 
 def load_corridor_map(data_dir: Optional[str] = None) -> Dict[str, Any]:
     global _map_cache
-    if _map_cache is not None:
-        return _map_cache
-    root = data_dir or _find_data_dir()
-    if not root:
-        _map_cache = {}
-        return _map_cache
-    path = os.path.join(root, "corridor_map.json")
-    if not os.path.isfile(path):
-        print(f"[corridor_graph] corridor_map.json not found: {path}")
-        _map_cache = {}
-        return _map_cache
+    if _map_cache is None:
+        root = data_dir or _find_data_dir()
+        if not root:
+            _map_cache = {}
+        else:
+            path = os.path.join(root, "corridor_map.json")
+            if not os.path.isfile(path):
+                print(f"[corridor_graph] corridor_map.json not found: {path}")
+                _map_cache = {}
+            else:
+                try:
+                    with open(path, "r", encoding="utf-8") as f:
+                        raw = json.load(f)
+                    _map_cache = raw if isinstance(raw, dict) else {}
+                    print(
+                        f"[corridor_graph] Loaded corridor_map "
+                        f"({len(_map_cache.get('pois') or {})} POIs)"
+                    )
+                except Exception as exc:
+                    print(f"[corridor_graph] Failed to load corridor_map.json: {exc}")
+                    _map_cache = {}
     try:
-        with open(path, "r", encoding="utf-8") as f:
-            raw = json.load(f)
-        _map_cache = raw if isinstance(raw, dict) else {}
-        print(f"[corridor_graph] Loaded corridor_map ({len(_map_cache.get('pois') or {})} POIs)")
-    except Exception as exc:
-        print(f"[corridor_graph] Failed to load corridor_map.json: {exc}")
-        _map_cache = {}
-    return _map_cache
+        from younite.cms_extension.elevator_registry import filter_corridor_map_for_cms_elevators
+
+        return filter_corridor_map_for_cms_elevators(_map_cache or {})
+    except Exception:
+        return _map_cache or {}
 
 
 def invalidate_corridor_map_cache() -> None:

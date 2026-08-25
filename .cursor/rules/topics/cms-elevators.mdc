@@ -1,0 +1,128 @@
+---
+description: CMS elevators (kind elevator) — per-floor nav + coins, elevator ride UI, CMS-gated routing. CMS event rows only; per-floor localized name.
+globs:
+  - "**/elevator_loader.py"
+  - "**/elevator_registry.py"
+  - "**/elevators_cms_data.json"
+  - "**/elevatorRideTypes.ts"
+  - "**/PoiInfoCard.tsx"
+  - "**/shortcut_router.py"
+  - "**/corridor_map_loader.py"
+alwaysApply: false
+status: stable
+---
+
+# CMS elevators (`kind: "elevator"`)
+
+Stadium elevators load from the selected CMS event (`GET /events/{id}` → `data[]`) when `kind: "elevator"`. One row = one physical lift; each floor landing gets a nav target and optional 3D coin under `/World/CmsPlacements/` at runtime.
+
+**Authoring template:** `source/data/backup_data/elevators_cms_data.json` (CMS payload shape reference — not loaded by Kit).
+
+## Invariants
+- **CMS is the sole source of truth** for whether a lift is “in use”: enabled row in the selected event → nav xforms, coins, CU floor ride, and routing. No event, `enabled: false`, or missing row → that lift does not exist at runtime (no fallback).
+- Elevator floor coins appear **only** when a CMS event is selected and the row has `enabled: true`. No `elevator_data.json`, no `coin_elevator_*` in `coins_layer.usda`, no engine POI JSON.
+- **Per-floor CMS `name` is used** — CU pill and info card title use `floors[].name` via `pickCmsLocalizedName` (`poiLocalizedTitle.ts`); fallback `search.poiNameElevator`.
+- **Do not author `shortcutGroupId` / `shortcutNodeId` in CMS** — Kit matches the row to `shortcuts.json` by exact floor `level` set, then derives internal node ids (`floor_0`, `floor_1`, …) and corridor-map xform ids (`elevator_01`, …).
+- `metadata.elevator_ride` lists **CMS nav** `/World/CmsPlacements/` prim paths for sibling floors in the same enabled row — not NavShortcuts Xforms.
+- **Routing gate:** `elevator_registry` → `ShortcutRouter._eligible_groups()` + `filter_corridor_map_for_cms_elevators()`. Only CMS-enabled groups appear in dev shortcut hops and corridor-graph elevator POIs/transfers.
+- **NavShortcuts remain authoring-only** for hop geometry (`shortcuts.json` + `nav_shortcuts_layer.usda`); they are not CU teleport targets and are ignored for lifts not enabled in CMS.
+- 3D coin asset: `coins_registry.json` → `elevator` → `coin_elevator.usdc` (registry only).
+
+## Do not
+- Re-add `elevator_data.json`, hardcoded `coin_elevator_*` prims, or engine `coin_pois` expansion for elevators.
+- Register elevators in `coins_loader._POI_DATA_FILES` or `_CATEGORY_TO_COIN_TYPE`.
+- Put top-level `placement` on the elevator row — placements live on each `floors[]` entry.
+- Teleport CU floor rides to `/World/NavShortcuts/…` — always CMS nav prims.
+
+---
+
+## Row shape
+
+```json
+{
+  "id": "<uuid>",
+  "kind": "elevator",
+  "enabled": true,
+  "isAccessible": true,
+  "floors": [
+    {
+      "level": 1,
+      "name": { "en": "Section A — Floor 1", "sv": "..." },
+      "placement": { "position": [x, y, z], "rotation": [0, 0, 0], "offset": [0, 0, 0] },
+      "icons": [
+        { "type": "elevator", "placement": { "position": [...], "rotation": [...], "offset": [...] } }
+      ]
+    }
+  ]
+}
+```
+
+| Field | Notes |
+|-------|--------|
+| `floors[]` | **Required.** One entry per stop; `level` must match exactly one `shortcuts.json` elevator group’s node levels. |
+| `floors[].placement` | Nav/teleport target (walkable floor height); session xform under `/World/CmsPlacements/`. |
+| `floors[].icons` | **Optional.** Coin sign height; omit for nav-only floor. |
+| `floors[].name` | Localized pill + info-card title. |
+| `isAccessible` | Optional; forwarded in floor metadata when `true`. |
+| `enabled: false` | Entire lift skipped — no nav, coins, or routing. |
+
+---
+
+## Kit pipeline
+
+```text
+CMS event data[] (kind: elevator)
+        ↓
+adapter.py (preserves floors[])
+        ↓
+build_elevator_cms_batch()  (elevator_loader.py)
+        ├─ match shortcuts.json group by floor levels
+        ├─ set_cms_elevators(active_group_ids=…) → elevator_registry
+        └─ optional coin interactionPoints (floors[].icons)
+        ↓
+cms_normalize → /World/CmsPlacements/ session xforms
+        ↓
+config_handler (cms_reload_fresh) → shortcut router reload + corridor_map cache invalidate
+        ↓
+ShortcutRouter._eligible_groups() + filter_corridor_map_for_cms_elevators()
+        ↓
+poi_routes: poiTeleport → CMS nav prim; arrival label from floor name
+web: parseElevatorRide(metadata) → floor hop buttons
+```
+
+**Key files**
+
+| File | Role |
+|------|------|
+| `elevator_loader.py` | CMS batch, shortcut matching, `elevator_ride` metadata |
+| `elevator_registry.py` | Per-floor nav registry, active group ids, corridor-map filter |
+| `adapter.py` | API → manifest `floors[]` |
+| `kind_defaults.json` | Proximity trigger template for synthesized coins |
+| `shortcut_router.py` | CMS-gated elevator groups for dev route hops |
+| `corridor_map_loader.py` | Applies CMS filter on every read |
+| `shortcuts.json` + `nav_shortcuts_layer.usda` | Routing graph authoring (not runtime gate) |
+
+---
+
+## Adding a new lift
+
+1. **NavShortcuts authoring** — `nav_shortcuts_layer.usda` + `shortcuts.json` group (see `shortcuts-adding.mdc`). One node per floor with matching `level`.
+2. **CMS row** — add `kind: elevator` with `floors[]` matching those levels; set nav `placement` (walkable Y) and optional `icons[].placement` (sign height). Template: `backup_data/elevators_cms_data.json`.
+3. **Regenerate corridor map** (optional, for static graph authoring): `python scripts/generate_corridor_map.py` — runtime filter still applies CMS gate.
+4. **Verify** — select event in CU Quick settings; coins + floor ride on enabled floors only; dev “Use shortcuts” must not hop through lifts absent from CMS.
+
+---
+
+## Web
+
+- **Coin pill** — `GeneralCoinPillIcon` + `elevator.svg`; title from `floors[].name`.
+- **Info card** — **Use elevator** + destination floor buttons from `metadata.elevator_ride` (`elevatorRideTypes.ts`); `poiTeleport` to CMS nav prim.
+
+---
+
+## Related
+
+- `shortcuts.mdc` — dev route hops vs CU coin ride (`poiTeleport`)
+- `shortcuts-adding.mdc` — new NavShortcuts group (step 1 above)
+- `cms-content-pipeline.mdc` — parent CMS hub
+- `poi-coins.mdc` — all POI coins CMS-only

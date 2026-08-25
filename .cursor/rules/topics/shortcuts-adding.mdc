@@ -31,7 +31,8 @@ Parent: `shortcuts.mdc`. Data schema: `shortcuts-data.mdc`. Roadmap hop costing:
    - Set `edges: "all"` for fully-connected groups (lifts) or an explicit list for one-way / skip-stop topologies (bus routes).
    - Optionally set `servesSections` as authoring notes (e.g. `["P","S"]`); routing does not filter on it.
 5. Add i18n strings for `i18nKey` (group-level + per-node) in all four locales (`en/sv/fr/es`). The label naming convention in `nav_shortcuts_layer.usda` doc string is `"Section <X> elevator"` — keep consistent.
-6. Restart the streaming Kit (or toggle Use shortcuts off → on, which calls `reload()`) so the router rescans USD + JSON.
+6. Add a CMS `kind: elevator` row with `floors[]` whose `level` values match the new group’s nodes — see `cms-elevators.mdc` and `backup_data/elevators_cms_data.json`. Until the row is enabled in the selected event, the lift does not appear in CU and is excluded from routing.
+7. Restart the streaming Kit (or toggle Use shortcuts off → on, which calls `reload()`) so the router rescans USD + JSON and applies the CMS routing gate.
 
 No code changes, no NavMesh rebake. Tested by toggling Use shortcuts ON and triggering a guided route across the new group's floors.
 

@@ -3,6 +3,14 @@ import { KIT_BOOT_PHASES } from '../components/loading/loadingProgress';
 import { sendMessage } from '../messaging';
 import StreamConfig from '../../../config/stream.config.json';
 import { isVisualCaptureMode } from '../../../services/visualCapture';
+import { connectTimeoutMs, isNewerIosSafari, maxConnectRetries } from '../appStreamResolution';
+
+function userFacingConnectTimeoutMs(): number {
+    if (isNewerIosSafari()) {
+        return connectTimeoutMs() * maxConnectRetries();
+    }
+    return 10000;
+}
 
 export interface LoadingPhase {
     phase: string;
@@ -94,7 +102,7 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
 
         timeoutRef.current = window.setTimeout(() => {
             setLoadingText(`User ${userId} connection timeout. Please check if the stream server is running.`);
-        }, 10000);
+        }, userFacingConnectTimeoutMs());
     }, [userId, stopUiReadyRetry]);
 
     const handleRerequestSceneStatus = useCallback(() => {
@@ -198,7 +206,7 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
             if (!streamReady) {
                 setLoadingText(`User ${userId} connection timeout. Please check if the stream server is running.`);
             }
-        }, 10000);
+        }, userFacingConnectTimeoutMs());
 
         return () => {
             if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }

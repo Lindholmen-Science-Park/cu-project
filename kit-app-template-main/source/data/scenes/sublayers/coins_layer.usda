@@ -1,55 +1,10 @@
 #usda 1.0
 (
     customLayerData = {
-        string comment = "POI coin anchors (coin_*): translate + rotate only — model size is registry modelScale on session CoinModel (not parent scale). Per-anchor rotateXYZ = sign facing. Emergency exits, kiosks, and ticket office are CMS-only. Restroom/quiet coins are CMS-only. Runtime: coins_loader.py + coins_registry.json."
+        string comment = "POI coin anchors (coin_*): translate + rotate only — model size is registry modelScale on session CoinModel (not parent scale). All POI coins (elevator, restroom, quiet, exit, kiosk, ticket office) are CMS-only under /World/CmsPlacements/. Runtime: coins_loader.py + coins_registry.json."
     }
 )
 
 over "World"
 {
-    def Xform "coin_elevator_01"
-    {
-        float3 xformOp:rotateXYZ = (0, -90, 0)
-        double3 xformOp:translate = (-199.77569580078125, 2401.800048828125, -5107.42578125)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
-    }
-
-    def Xform "coin_elevator_02"
-    {
-        float3 xformOp:rotateXYZ = (0, 92, 0)
-        double3 xformOp:translate = (-4285.39501953125, 2501.801025390625, -665.0339965820312)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
-    }
-
-    def Xform "coin_elevator_01_floor0_elevator"
-    {
-        float3 xformOp:rotateXYZ = (0, -89, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-218.66116333007812, 2072.7998046875, -5113.61572265625)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def Xform "coin_elevator_01_floor2_elevator"
-    {
-        float3 xformOp:rotateXYZ = (0, -90, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-198.97772216796875, 3011.7998046875, -5112.1796875)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def Xform "coin_elevator_02_floor2_elevator"
-    {
-        float3 xformOp:rotateXYZ = (0, 90, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-4296.5693359375, 2966.7998046875, -646.530029296875)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def Xform "coin_elevator_01_floor3_elevator"
-    {
-        float3 xformOp:rotateXYZ = (0, -91, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-183.51934814453125, 3303.5091914216914, -5115.185546875)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
 }

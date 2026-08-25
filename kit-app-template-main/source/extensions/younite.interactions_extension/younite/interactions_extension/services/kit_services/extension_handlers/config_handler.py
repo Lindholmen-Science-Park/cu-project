@@ -74,6 +74,20 @@ class _ConfigHandler:
             self._proximity_near_cull.reset(marker_service=self._marker_service)
         if getattr(cfg, "cms_reload_fresh", False):
             try:
+                from younite.navmesh_route_extension.services.kit_services.route_measure.corridor_map_loader import (
+                    invalidate_corridor_map_cache,
+                )
+                from younite.navmesh_route_extension.services.kit_services.shortcut_router.singleton import (
+                    get_shortcut_router,
+                )
+
+                invalidate_corridor_map_cache()
+                router = get_shortcut_router()
+                if router is not None:
+                    router.reload()
+            except Exception as exc:
+                print(f"[interactions] cms routing refresh failed: {exc}")
+            try:
                 self._schedule_near_cull_resync(frames=4)
             except Exception:
                 pass

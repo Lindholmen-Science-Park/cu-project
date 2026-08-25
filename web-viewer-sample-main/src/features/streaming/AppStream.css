@@ -498,3 +498,11 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-icon {
     padding: 0;
     margin: 0;
 }
+
+/* iOS 18+ Safari — promote video to its own compositor layer (reduces flicker). */
+#remote-video.stream-video--ios-compat {
+    transform: translateZ(0);
+    -webkit-transform: translateZ(0);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}

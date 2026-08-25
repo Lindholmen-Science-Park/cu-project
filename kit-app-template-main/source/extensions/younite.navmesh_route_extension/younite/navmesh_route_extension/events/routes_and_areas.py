@@ -441,6 +441,21 @@ def register(ctx: NavmeshWireContext) -> None:
 
     observe("navmeshCostCategoryToggle", _on_cost_category_toggle)
 
+    def _on_player_click_ping_set(evt):
+        try:
+            payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+            enabled = bool(payload.get("enabled", False))
+            style = payload.get("style")
+            from ..scripts.navmesh_shortest_path.path_endpoint_ping import (
+                set_path_endpoint_ping_enabled,
+            )
+
+            set_path_endpoint_ping_enabled(enabled, style=style)
+        except Exception as e:
+            print(f"[navmesh_route] playerClickPingSet failed: {e}")
+
+    observe("playerClickPingSet", _on_player_click_ping_set)
+
     # ── Camera depth obstacle area visibility ──
 
     def _on_show_camera_depth_areas(evt):

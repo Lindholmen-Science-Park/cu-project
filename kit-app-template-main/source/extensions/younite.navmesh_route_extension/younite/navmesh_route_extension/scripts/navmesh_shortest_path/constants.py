@@ -15,6 +15,35 @@ SPHERE_Y_OFFSET = 30.0
 SPHERE_COLOR = (0.15, 0.95, 0.1)
 SPHERE_EMISSIVE_INTENSITY = 4.0
 
+# Casual point-and-click endpoint ping (three concentric rings, shared scale)
+PING_RING_XFORM = "ping_rings"
+PING_RING_INNER_PRIM = "ping_ring_inner"
+PING_RING_MID_PRIM = "ping_ring_mid"
+PING_RING_OUTER_PRIM = "ping_ring_outer"
+PING_RING_MAT = "PingRingMat"
+PING_APPEAR_S = 0.20
+PING_PULSE_S = 1.65
+PING_BURST_S = 1.85
+PING_BURST_FADE_START = 0.55
+PING_RING_MIN_SCALE = 1.05
+PING_RING_END_SCALE = 2.5
+# Radii as fractions of a shared unit (gaps are unused bands).
+PING_INNER_R0 = 0.22
+PING_INNER_R1 = 0.42
+PING_MID_R0 = 0.70
+PING_MID_R1 = 1.00
+PING_OUTER_R0 = 1.22
+PING_OUTER_R1 = 1.50
+# Height steps (cm) above the ping origin — inner lowest, outer highest.
+PING_INNER_Y_CM = 0.0
+PING_MID_Y_CM = 12.0
+PING_OUTER_Y_CM = 26.0
+PING_RING_HEIGHT_CM = 1
+# Same lime as InteractionMarkerService _GLOW_COLOR. Intensity is OmniEmissive
+# emission_intensity (self-lit; not a UsdPreviewSurface diffuse bake).
+PING_COLOR = (0.3, 1.0, 0.0)
+PING_EMISSIVE_INTENSITY = 8.0
+
 # PreviewSurface fallback when ``flag.usd`` cannot be referenced (no MDL)
 FLAG_FALLBACK_PREVIEW_DIFFUSE = (0.78, 0.82, 0.85)
 

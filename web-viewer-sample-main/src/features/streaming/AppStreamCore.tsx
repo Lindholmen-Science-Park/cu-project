@@ -21,15 +21,18 @@ import { ResolutionAdjustingOverlay } from './components/loading';
 import AppStreamSeatOverlays from './AppStreamSeatOverlays';
 import type { AppStreamCoreProps } from './appStreamTypes';
 import {
-    CONNECT_TIMEOUT_MS,
-    MAX_CONNECT_RETRIES,
     ORIENTATION_DEBOUNCE_MS,
     RESIZE_RECONNECT_COOLDOWN_MS,
     getEffectiveServer,
     getQueryStreamServer,
-    getAlignedResolution,
+    getStreamConnectResolution,
     buildSignalingPath,
     shouldProxySignaling,
+    isNewerIosSafari,
+    streamConnectFps,
+    connectTimeoutMs,
+    maxConnectRetries,
+    formatIosStreamConnectStatus,
 } from './appStreamResolution';
 import { useRemoteVideoPointerGestures } from './useRemoteVideoPointerGestures';
 import AccessibleStreamPointerOverlay from './overlays/accessibleStreamPointer/AccessibleStreamPointerOverlay';
@@ -73,6 +76,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     poiArrivalLabel = null,
     onPoiArrivalDismiss,
     invertTouchLook = false,
+    touchLookZoneSpeeds,
     usdEditIntent = null,
     copyLocationCoordinatesIntent = null,
     vertexDragActive = false,
@@ -90,7 +94,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     const [resolutionSynced, setResolutionSynced] = useState(false);
     const [resolutionAdjusting, setResolutionAdjusting] = useState(false);
     const [desiredResolution, setDesiredResolution] = useState(() =>
-        getAlignedResolution(
+        getStreamConnectResolution(
             typeof window !== 'undefined' ? window.innerWidth : 1280,
             typeof window !== 'undefined' ? window.innerHeight : 720,
         ),
@@ -106,6 +110,8 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     const deferredResizeRef = useRef<number | null>(null);
     const desiredResolutionRef = useRef(desiredResolution);
     desiredResolutionRef.current = desiredResolution;
+    const streamReadyRef = useRef(false);
+    streamReadyRef.current = streamReady;
     const resizeReconnectingRef = useRef(false);
     /** Latest viewport size queued while initialization is in progress (not yet applied). */
     const queuedResolutionRef = useRef<{ width: number; height: number } | null>(null);
@@ -131,6 +137,13 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         if (a) setSeatRouteStreamAudioMuted(a.muted);
     }, [seatNavigationOverlay]);
 
+    // One-time iOS connect hint on the loading overlay (do not reset this on reconnect retries).
+    useEffect(() => {
+        if (!isNewerIosSafari()) return;
+        onLoadingStatus?.(formatIosStreamConnectStatus(desiredResolutionRef.current));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
     useEffect(() => {
         if (isVisualCaptureMode()) {
             startedRef.current = true;
@@ -147,6 +160,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         setStreamReady(false);
         setResolutionSynced(false);
         startedRef.current = false;
+        streamReadyRef.current = false;
 
         safeTerminateStream();
 
@@ -198,7 +212,9 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                 const medPort = isViewer
                     ? (StreamConfig.local as any).spectatorMediaPort ?? 48000
                     : StreamConfig.local.mediaPort;
-                const proxySignaling = queryServer && shouldProxySignaling();
+                // HTTPS public hosts (office demo / CloudFront): WSS on 443 via reverse proxy.
+                // Path embeds media host + Kit signaling port for edge routing.
+                const proxySignaling = shouldProxySignaling();
                 streamSource = StreamType.DIRECT;
                 streamConfig = {
                     videoElementId: 'remote-video',
@@ -213,7 +229,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                     nativeTouchEvents: !isViewer,
                     width: desiredResolution.width,
                     height: desiredResolution.height,
-                    fps: 60,
+                    fps: streamConnectFps(),
                     onUpdate: (message: StreamEvent) => onUpdate(message),
                     onStart: (message: StreamEvent) => onStart(message),
                     onCustomEvent: (message: any) => onCustomEvent(message),
@@ -247,7 +263,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                     nativeTouchEvents: true,
                     width: desiredResolution.width,
                     height: desiredResolution.height,
-                    fps: 60,
+                    fps: streamConnectFps(),
                     onUpdate: (message: StreamEvent) => onUpdate(message),
                     onStart: (message: StreamEvent) => onStart(message),
                     onCustomEvent: (message: any) => onCustomEvent(message),
@@ -278,6 +294,10 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                 .catch((error: StreamEvent) => {
                     if (connectionIdRef.current === currentConnectionId) {
                         console.error('Connection failed:', error);
+                        const detail = String((error as { info?: string; message?: string }).info
+                            ?? (error as { message?: string }).message
+                            ?? JSON.stringify(error));
+                        onLoadingStatus?.(`Stream connect failed: ${detail}`);
                     }
                 });
             }
@@ -290,14 +310,19 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
             if (connectTimeoutRef.current) {
                 window.clearTimeout(connectTimeoutRef.current);
             }
+            const timeoutMs = connectTimeoutMs();
             connectTimeoutRef.current = window.setTimeout(() => {
                 if (connectionIdRef.current !== currentConnectionId) return;
-                if (streamReady) return;
-                if (connectRetryRef.current >= MAX_CONNECT_RETRIES) return;
+                if (streamReadyRef.current) return;
+                if (connectRetryRef.current >= maxConnectRetries()) return;
                 connectRetryRef.current += 1;
+                console.warn(
+                    `[stream] connect timeout (${timeoutMs}ms) — retry `
+                    + `${connectRetryRef.current}/${maxConnectRetries()}`,
+                );
                 safeTerminateStream();
                 setReconnectNonce((value) => value + 1);
-            }, CONNECT_TIMEOUT_MS);
+            }, timeoutMs);
         };
 
         connectWithDelay();
@@ -362,11 +387,18 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
 
     // After resolution sync the <video> becomes visible; some browsers need an explicit play()
     // when tracks attach or when the element was hidden (avoids a stuck black frame).
+    // iOS 18+ Safari: do NOT attach loadeddata/canplay handlers — repeated play() causes flicker.
     useEffect(() => {
         if (StreamConfig.source === 'gfn') return;
         if (!streamReady || !resolutionSynced) return;
         const video = document.getElementById('remote-video') as HTMLVideoElement | null;
         if (!video) return;
+        if (isNewerIosSafari()) {
+            video.setAttribute('playsinline', '');
+            video.setAttribute('webkit-playsinline', '');
+            void video.play().catch((e) => console.warn('[stream] iOS video.play() after sync:', e));
+            return;
+        }
         const tryPlay = () => {
             void video.play().catch((e) => console.warn('[stream] video.play() after sync:', e));
         };
@@ -384,11 +416,14 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     const onStart = (message: any) => {
         if (message.action === 'start' && message.status === 'success') {
             console.info('streamReady');
+            streamReadyRef.current = true;
             setStreamReady(true);
-            // Send ui.ready as soon as the stream session starts — do not wait for the
-            // 450 ms resolution-sync delay. Video often connects before the NVST data
-            // channel accepts custom messages; an early ui.ready lets Kit respond with
-            // loading.phase while the client is still on the loading overlay.
+            // Dismiss the WebRTC loading phase immediately — BootLoadingOverlay reads
+            // streamReady from useStreamConnection, not this local flag.
+            if (!isViewer && !startedRef.current) {
+                startedRef.current = true;
+                onStarted();
+            }
             if (!isViewer) {
                 try {
                     AppStreamer.sendMessage({ event_type: 'ui.ready', payload: {} });
@@ -396,6 +431,12 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                     console.warn('[stream] early ui.ready failed:', error);
                 }
             }
+        }
+
+        if (message.action === 'start' && message.status === 'error') {
+            const info = String(message.info ?? message.message ?? 'unknown error');
+            console.error('[stream] NVST start error:', info);
+            onLoadingStatus?.(`Stream error: ${info}`);
         }
 
         if (message.status === "error" && StreamConfig.source === "stream")
@@ -465,6 +506,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         birdEyeRouteActive,
         activeFixedCamera,
         invertTouchLook,
+        touchLookZoneSpeeds,
         usdEditIntent,
         copyLocationCoordinatesIntent,
         vertexDragActive,
@@ -505,15 +547,13 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
             });
         }, 50);
 
-        // First sync: wait for Kit renderer to apply before showing stream
-        if (!startedRef.current) {
+        // First sync: wait for Kit renderer to apply before showing stream video
+        if (!resolutionSynced) {
             const t2 = window.setTimeout(() => {
                 console.log(`[resolution] synced ${desiredResolution.width}x${desiredResolution.height}`);
-                startedRef.current = true;
                 resizeReconnectingRef.current = false;
                 setResolutionAdjusting(false);
                 setResolutionSynced(true);
-                onStarted();
             }, 400);
             return () => { window.clearTimeout(t1); window.clearTimeout(t2); };
         }
@@ -560,7 +600,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         let debounceTimer: number | null = null;
 
         const applyResize = () => {
-            const next = getAlignedResolution(window.innerWidth, window.innerHeight);
+            const next = getStreamConnectResolution(window.innerWidth, window.innerHeight);
             setDesiredResolution((prev) => {
                 if (prev.width === next.width && prev.height === next.height) {
                     resizeReconnectingRef.current = false;
@@ -577,7 +617,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         };
 
         const handleResize = () => {
-            const next = getAlignedResolution(window.innerWidth, window.innerHeight);
+            const next = getStreamConnectResolution(window.innerWidth, window.innerHeight);
             const cur = desiredResolutionRef.current;
 
             if (isInitializing()) {
@@ -654,6 +694,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                 <video
                     key={'video-canvas'}
                     id={'remote-video'}
+                    className={isNewerIosSafari() ? 'stream-video--ios-compat' : undefined}
                     style={{
                         position: 'absolute',
                         left: 0,
@@ -676,6 +717,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                         enabled={accessibleStreamPointerEnabled}
                         sendCustomMessage={sendCustomMessage}
                         invertTouchLook={invertTouchLook}
+                        touchLookZoneSpeeds={touchLookZoneSpeeds}
                         activeFixedCamera={activeFixedCamera}
                         isBirdEye={isBirdEye}
                         navTourStep={navTourStep}

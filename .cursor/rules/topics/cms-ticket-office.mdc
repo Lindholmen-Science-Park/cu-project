@@ -77,6 +77,6 @@ venue_map: discover_cms_ticket_office_pois() → schematic pin (flat Ticket offi
 ## Related
 
 - `cms-kiosks.mdc` — same CMS coin pattern
-- `poi-coins.mdc` — engine coins = elevator only
+- `poi-coins.mdc` — CMS-synthesized POI coins (all types)
 - `venue-map.mdc` — schematic ticket office pin + filter
 - `cms-content-pipeline.mdc` — event selection + merge

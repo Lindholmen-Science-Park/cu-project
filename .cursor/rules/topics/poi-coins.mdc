@@ -18,11 +18,11 @@ status: stable
 
 The whole feature plugs into the existing **`younite.interactions_extension`** as a new `iconGroup` template variant — no extension wiring, no separate Kit code, no new outbound events.
 
-**Rendering is name-driven** for engine coins in `coins_layer.usda`. POI JSON rows (`elevator_data.json`, …) are **optional metadata** for the info card. **Restroom / quiet-area / emergency-exit / kiosk / ticket office coins** are CMS-synthesized — see `cms-toilets.mdc`, `cms-quiet-areas.mdc`, `cms-kiosks.mdc`, `cms-ticket-office.mdc`, `emergency_exit_loader.py`.
+**Rendering is CMS-only** for all POI coins (restroom, quiet, emergency exit, kiosk, ticket office, elevator) — synthesized under `/World/CmsPlacements/` when an event is selected. `coins_layer.usda` is empty; `coins_registry.json` holds 3D assets only. See `cms-toilets.mdc`, `cms-quiet-areas.mdc`, `cms-kiosks.mdc`, `cms-ticket-office.mdc`, `cms-elevators.mdc`.
 
 ## Invariants
 - Coins are an `iconGroup` variant on `younite.interactions_extension` — no separate Kit extension or outbound events.
-- Rendering is **name-driven** (`coins_registry.json` + xform name). POI JSON is optional card metadata and never gates visibility.
+- All POI coin types are **CMS-synthesized** when an event is selected — no engine `coin_*` anchors.
 - `in_use: false` does **not** hide the coin. Restroom / quiet-zone coins **must** use the variant form (`coin_<hint>_<type>`); they are not in `_CATEGORY_TO_COIN_TYPE`.
 - `NavMeshExcludeAPI` on session-layer coin mesh (`CoinModel` / payload root) — decorative only; **no** `NavMeshVolume` floor holes, **no** pick collider. CU elevator ride from a coin card is `poiTeleport`, not a shortcut hop (`shortcuts.mdc`).
 - **Near-cull:** coins also hide when player is within **1.2 m XZ** (`proximity-near-cull.mdc`) — separate from the 50 m far cull below.
@@ -55,13 +55,7 @@ Use this form for POI categories where one location can have multiple coin varia
 
 ### 2. Simple form — `coin_<category>_<digits>`
 
-Trailing token is digits; the leading category token must be a key in `_CATEGORY_TO_COIN_TYPE` (in `coins_loader.py`). Current map:
-
-| Category prefix | Registry coin_type |
-|---|---|
-| `elevator` | `elevator` |
-
-`restroom`, `quiet_zone`, **emergency exits**, **kiosks**, and **ticket office** are CMS-only — synthesized from CMS rows (`cms-toilets.mdc`, `cms-quiet-areas.mdc`, `cms-kiosks.mdc`, `cms-ticket-office.mdc`, `kind: emergencyExit`). `_CATEGORY_TO_COIN_TYPE` intentionally has **no** `ticket_office` entry.
+**Unused today** — `_CATEGORY_TO_COIN_TYPE` is empty; all POI categories are CMS-only.
 
 ### Optional metadata lookup
 
@@ -110,14 +104,11 @@ See **Workflows** at the bottom for step-by-step recipes (add a coin, mark a POI
 
 ```mermaid
 flowchart TD
-  Layer["coins_layer.usda<br/>coin_elevator_01 Xform"] --> Loader[coins_loader.expand_coin_group_entry]
-  Registry["coins_registry.json"] --> Loader
-  POIData["elevator_data.json + …"] --> Loader
-  CMS["CMS toilet / quiet / emergencyExit / kiosk / ticketOffice icons[]"] --> CmsLoader["*_loader.build_*_cms_batch"]
-  CmsLoader --> Parse
-  Loader -->|"attach_coin_payload"| SessionLayer[Session-layer CoinModel payload]
-  Loader -->|"synth icon entry (mediaType: coinPoi)"| ExpandIcon["expansion.expand_icon_entry() → [pt] only"]
-  ExpandIcon --> Parse[ConfigLoader._parse]
+  CMS["CMS event data[]<br/>toilet / quiet / exit / kiosk / ticketOffice / elevator"] --> CmsLoader["*_loader.build_*_cms_batch"]
+  Registry["coins_registry.json"] --> CmsLoader
+  CmsLoader --> Parse[ConfigLoader._parse]
+  CmsLoader -->|"attach_coin_payload"| SessionLayer[Session-layer CoinModel on /World/CmsPlacements/]
+```
   Parse --> IconReg["icon_registry → NearestEntityTracker<br/>(one loop: dist_m → coin 50 m visibility + nearest pill)"]
   IconReg -->|"iconNearestUpdate"| Bubble[IconBubbleOverlay bottom-pill]
   Bubble -->|"pill tap (web only)"| Web2[ControlContext coinPoi slice]
@@ -189,9 +180,9 @@ The full POI metadata is **embedded in `iconConfig`** so the web pill tap render
 | `.../extension_handlers/update_handler.py` | `_maybe_arm_coin_cull` / `_coin_payload_load_status` / `_disarm_coin_cull` + `_COIN_CULL_SETTLE_MS` — arms the cull after `scene.loaded` + settle |
 | `.../extension_handlers/event_handler.py` | Sets `_coin_cull_scene_ready` on `scene.loaded`; clears it + disarms on stage open |
 | `source/data/coins_registry.json` | Coin type -> asset map |
-| `source/data/scenes/sublayers/coins_layer.usda` | Bare anchor xForms |
-| `source/data/elevator_data.json` | Per-coin metadata + `shortcut_group_id` / `shortcut_node_id` for elevator ride |
-| `source/data/shortcuts.json` | NavShortcuts nodes (prim paths, `labelEn`, `i18nKey`) — shared with nav shortcut router |
+| `source/data/scenes/sublayers/coins_layer.usda` | Empty — legacy anchor sublayer (no `coin_*` prims) |
+| `source/data/backup_data/elevators_cms_data.json` | CMS elevator row template (authoring reference) |
+| `source/data/shortcuts.json` | NavShortcuts nodes for dev route hops — not CU elevator teleport targets |
 | `source/data/Assets/Coins/coin_toilet_unisex.usd` | First coin model (more arrive over time) |
 | `navmesh_route_extension/.../events/poi_routes.py` | `poiTeleport` + `poiTeleportResult` arrival labels from shortcuts / POI JSON |
 ## NavMesh exclusion
@@ -253,41 +244,11 @@ Defined in `web-viewer-sample-main/src/features/streaming/hooks/useControlHandle
 
 ## Workflows
 
-### Add a coin to an existing POI
-
-Just add the xForm. No JSON edit. Coin renders immediately on hot-reload.
-
-```
-coin_elevator_01       ← engine coin; uses 'elevator' asset from coins_layer.usda
-```
-
-Restroom, quiet-area, emergency-exit, kiosk, and ticket office coins are CMS-synthesized, not `coins_layer.usda` xForms.
-
-### Same elevator (or POI) on another floor — second coin
-
-Use the **variant** form with a unique middle token and the registry suffix `_elevator` (or other `coinTypes` key). Do **not** use `coin_2_elevator_01` — the parser expects either `coin_<category>_<digits>` (e.g. `coin_elevator_01`) or `coin_<unique_hint>_<coin_type>`.
-
-```
-coin_elevator_01                    ← simple form → metadata key elevator_01 (floor 1)
-coin_elevator_01_floor0_elevator    ← variant → elevator_01_floor0
-coin_elevator_01_floor2_elevator    ← variant → elevator_01_floor2
-coin_elevator_01_floor3_elevator    ← variant → elevator_01_floor3 (add matching row in elevator_data.json)
-```
-
-Each xForm is its own icon registry entry and proximity pill; only the optional JSON `xform_id` must be unique per coin.
-
 ### Elevator ride (floor teleport from coin card)
 
-Elevator coins (`poiType: elevator` in `elevator_data.json`) can link to a **shortcut group** in `shortcuts.json`:
+CMS `kind: elevator` rows synthesize coins with `metadata.elevator_ride` built in `elevator_loader.py`: sibling floors in the same enabled row as `destinations` (each with `prim_path` = CMS nav xform under `/World/CmsPlacements/`). The web `PoiInfoCard` shows **Use elevator** and one button per destination. Tap → `handlePoiTeleport(prim_path)` → `poiTeleport` + `TeleportService.teleport_to_coordinates(..., world_body_yaw_deg=…)` with facing from the destination CMS nav xform, fade copy `coin.elevatorRiding`. CU arrival toast uses `poiTeleportResult.arrivalLabel` from the floor’s CMS `name`. Not the dev-only `ShortcutTraversalService` route-hop path.
 
-| JSON field | Example | Purpose |
-|---|---|---|
-| `shortcut_group_id` | `elevator_1` | Matches `groups[].id` in `shortcuts.json` |
-| `shortcut_node_id` | `floor_1` | This coin’s floor node (`groups[].nodes[].id`) |
-
-At load time `coins_loader._elevator_ride_metadata()` embeds `metadata.elevator_ride` on the coin payload: other nodes in the same group as `destinations` (each with `prim_path` = NavShortcuts Xform, `label_en`, `i18n_key`). The web `PoiInfoCard` shows **Use elevator** and one button per destination. Tap → `handlePoiTeleport(prim_path)` → existing `poiTeleport` Kit handler + `TeleportService.teleport_to_coordinates(..., world_body_yaw_deg=…)` with facing taken from the destination NavShortcuts Xform (same pose read as spawn points via `_read_spawn_point_transform`), fade copy `coin.elevatorRiding`. CU arrival toast uses `poiTeleportResult.arrivalLabel` / `arrivalLabelI18nKey` from `shortcuts.json` (e.g. “Section R — Floor 1”, not `floor_1`). No coin pick-collider suppress step (removed with proximity-only coins); not the dev-only `ShortcutTraversalService` route-hop path.
-
-Add a new lift: (1) nodes in `nav_shortcuts_layer.usda` + `shortcuts.json`, (2) one coin xForm per floor (`coin_<hint>_elevator`), (3) one `elevator_data.json` row per coin with matching `shortcut_group_id` / `shortcut_node_id`.
+**Add a new lift:** (1) NavShortcuts group in `nav_shortcuts_layer.usda` + `shortcuts.json` (`shortcuts-adding.mdc`); (2) CMS `kind: elevator` row with matching floor `level` values (`cms-elevators.mdc`).
 
 ### Mark a POI as out-of-order
 
@@ -329,5 +290,6 @@ Set `"in_use": false` on the JSON row. The coin **keeps rendering** — `in_use`
 - **CMS quiet areas** (Find quiet areas, nav + optional coins): `cms-quiet-areas.mdc`
 - **CMS kiosks** (venue map + optional coins): `cms-kiosks.mdc`
 - **CMS ticket office** (proximity coin + teleport): `cms-ticket-office.mdc`
+- **CMS elevators** (per-floor nav + coins + ride UI): `cms-elevators.mdc`
 - **React contexts** (`ControlContext` panel-payload pattern, where `coinPoiOpen` lives): `react-contexts.mdc`
 - **USD sublayers** (`coins_layer.usda` is referenced from `main_scene.usda`): `sublayers.mdc`

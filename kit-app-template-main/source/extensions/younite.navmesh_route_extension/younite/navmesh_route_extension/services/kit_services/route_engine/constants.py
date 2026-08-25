@@ -8,7 +8,7 @@ PLAYER_PATH_CALC_TIMEOUT_SEC = 1.0
 # than a local hop. Stops gap-clicks through walls (basement, far bowl)
 # from turning the player around onto a long detour. Wayfinding routes
 # (seat / POI / toilets) and OSM-overlay clicks do not use these caps.
-PLAYER_CLICK_MAX_PATH_CM = 6000.0  # 60 m
+PLAYER_CLICK_MAX_PATH_CM = 3500.0  # 35 m
 PLAYER_CLICK_MAX_PATH_TO_CLICK_RATIO = 5.0
 PLAYER_CLICK_RATIO_MIN_DIST_CM = 200.0  # floor for the ratio denominator
 PLAYER_CLICK_IGNORE_PREFIX = "ignored_click"

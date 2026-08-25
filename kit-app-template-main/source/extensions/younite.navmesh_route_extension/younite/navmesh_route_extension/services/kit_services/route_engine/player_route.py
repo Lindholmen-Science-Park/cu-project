@@ -4,11 +4,17 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import math
 from typing import Dict, List, Optional, Tuple
 
 import omni.kit.app as kit_app
 
-from ....scripts.navmesh_shortest_path import draw_path_curve, path_length_cm, smooth_path_xz
+from ....scripts.navmesh_shortest_path import (
+    draw_path_curve,
+    draw_path_endpoint_sphere,
+    path_length_cm,
+    smooth_path_xz,
+)
 from ..route_composer import get_route_composer
 from ..route_measure import RouteMeasure
 from .constants import (
@@ -21,6 +27,13 @@ from .constants import (
 from .types import Vec3
 
 
+def _click_distance_cm(start_pos: Vec3, end_pos: Vec3) -> float:
+    dx = float(end_pos[0]) - float(start_pos[0])
+    dy = float(end_pos[1]) - float(start_pos[1])
+    dz = float(end_pos[2]) - float(start_pos[2])
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
+
+
 def _player_click_reject_reason(
     start_pos: Vec3,
     end_pos: Vec3,
@@ -28,12 +41,9 @@ def _player_click_reject_reason(
 ) -> Optional[str]:
     """Return a short reason if this casual click should not start a walk."""
     path_cm = float(path_length_cm(points) or 0.0)
-    dx = float(end_pos[0]) - float(start_pos[0])
-    dy = float(end_pos[1]) - float(start_pos[1])
-    dz = float(end_pos[2]) - float(start_pos[2])
-    click_cm = (dx * dx + dy * dy + dz * dz) ** 0.5
     if path_cm > PLAYER_CLICK_MAX_PATH_CM:
         return f"{PLAYER_CLICK_IGNORE_PREFIX}:path_too_long ({path_cm:.0f}cm)"
+    click_cm = _click_distance_cm(start_pos, end_pos)
     denom = max(click_cm, PLAYER_CLICK_RATIO_MIN_DIST_CM)
     ratio = path_cm / denom
     if ratio > PLAYER_CLICK_MAX_PATH_TO_CLICK_RATIO:
@@ -83,12 +93,11 @@ class RouteInstancePlayerMixin:
                     return False, [], reject, None
             if not composed.has_osm:
                 points = smooth_path_xz(points)
-            self._last_segment_speeds = (
-                list(composed.segment_speeds) if composed.segment_speeds else []
-            )
-            self._last_segment_classes = (
-                list(composed.segment_classes) if composed.segment_classes else []
-            )
+            n_seg = max(0, len(points) - 1)
+            speeds = list(composed.segment_speeds) if composed.segment_speeds else []
+            classes = list(composed.segment_classes) if composed.segment_classes else []
+            self._last_segment_speeds = speeds[:n_seg] if speeds else []
+            self._last_segment_classes = classes[:n_seg] if classes else []
             return True, points, None, None
         except Exception as e:
             return False, [], str(e), None
@@ -116,15 +125,21 @@ class RouteInstancePlayerMixin:
                     f"{err}{self._mode_log_tag()}"
                 )
             return
-        if self._cfg.draw_path and points:
+        if points:
             from pxr import Gf
 
             pts_gf = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
-            d_ok, draw_err = draw_path_curve(
-                pts_gf,
-                path_prim=self._cfg.path_prim,
-                curve_width=self._cfg.curve_width,
-            )
+            if self._cfg.draw_path:
+                d_ok, draw_err = draw_path_curve(
+                    pts_gf,
+                    path_prim=self._cfg.path_prim,
+                    curve_width=self._cfg.curve_width,
+                )
+            else:
+                d_ok, draw_err = draw_path_endpoint_sphere(
+                    pts_gf,
+                    path_prim=self._cfg.path_prim,
+                )
             if not d_ok:
                 print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Draw failed: {draw_err}")
         self._last_path_points = points

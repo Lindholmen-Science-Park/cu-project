@@ -19,15 +19,15 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **route-composer*** — `route-composer`, `route-composer-algorithm`, `route-composer-callers`. Related: `route-measurement`, `route-end-flag`, `waypoint-routing`, `navigation-turn-by-turn`.
 
-**navmesh*** — `navmesh-areas`, `navmesh-dual-mode`, `navmesh-dev-overlays`, `navmesh-path-refinement`. Related: `bake-orchestrator`, `sound-areas`, `camera-navmesh-areas`.
+**navmesh*** — `navmesh-areas`, `navmesh-dual-mode`, `navmesh-dev-overlays`, `navmesh-path-refinement`, `navmesh-path-endpoint-ping`. Related: `bake-orchestrator`, `sound-areas`, `camera-navmesh-areas`.
 
 **osm*** — `osm-navigation`, `osm-route-overlay`, `osm-poi-overlay`. Related: `external-wayfinding`, `transit-live-overlay`, `open-data-live-waqi-gbfs`.
 
-**poi*** — `poi-teleport`, `poi-coins`, `poi-data-pipeline`, `cms-toilets`, `cms-quiet-areas`, `cms-kiosks`, `cms-ticket-office`.
+**poi*** — `poi-teleport`, `poi-coins`, `poi-data-pipeline`, `cms-toilets`, `cms-quiet-areas`, `cms-kiosks`, `cms-ticket-office`, `cms-elevators`.
 
 ## Interactions & avatars
 
-**interactions*** — `interactions`, `interactions-icongroup`, `interactions-approach`, `interactions-markers`, `interactions-avatars`, `proximity-near-cull`. Related: `cms-content-pipeline`, `cms-toilets`, `cms-quiet-areas`, `cms-kiosks`, `cms-ticket-office`, `cms-rollout-roadmap` *(roadmap)*, `usd-editing`.
+**interactions*** — `interactions`, `interactions-icongroup`, `interactions-approach`, `interactions-markers`, `interactions-avatars`, `proximity-near-cull`. Related: `cms-content-pipeline`, `cms-toilets`, `cms-quiet-areas`, `cms-kiosks`, `cms-ticket-office`, `cms-elevators`, `cms-rollout-roadmap` *(roadmap)*, `usd-editing`.
 
 **avatar*** — `avatar-blender-wrapper`, `avatar-saga-asset`, `avatar-oliv-asset` *(reference)*, `avatar-animation` *(roadmap)*. Related: `ai-agent`, `text-to-speech`.
 
@@ -51,7 +51,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **city-tile*** — `city-tile-georeferencing`, `city-tile-georeferencing-units`. Related: `cesium-geolocation` (Kit), `cesium-omniverse-kit`, `globe-space-view` (web overlay), `tile-management`, `nucleus-integration`, `sublayers`.
 
-**kit / stream** — `events-api`, `streaming-profiles`, `payload-orchestrator`, `world-state-sync`, `stage-init`, `resolution-streaming`, `lod-management`, `hydra-rendering`, `omnipbr-opacity`, `viewport-capture`, `kit-sdk-update`, `platform-restrictions`.
+**kit / stream** — `events-api`, `streaming-profiles`, `payload-orchestrator`, `world-state-sync`, `stage-init`, `resolution-streaming`, `office-demo-streaming`, `lod-management`, `hydra-rendering`, `omnipbr-opacity`, `viewport-capture`, `kit-sdk-update`, `platform-restrictions`.
 
 **ops** — `incidents`, `maintenance-bots`.
 
@@ -70,4 +70,11 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Icon / NPC / CMS widget still visible when standing on top of it | `proximity-near-cull.mdc` — binary hide at 1.2 m XZ; pills unchanged; check `_coin_cull_armed` and chat/overlay resync |
 | Mesh opacity / translucency in RTX (gray Mixamo, white body, displayOpacity ignored) | `omnipbr-opacity.mdc` — OmniPBR `opacity_constant` + fractional cutout only |
 | Kiosk coins / venue map pins missing after CMS event select | `cms-kiosks.mdc` — rows need `enabled: true`; no `kiosk_data.json` / `coin_kiosk_*` fallback; venue map Food & drinks → Kiosk |
+| Elevator coins missing / no floor ride buttons | `cms-elevators.mdc` — CMS `kind: elevator` row with `enabled: true`, `floors[]` levels matching `shortcuts.json`; event must be selected |
 | Ticket office missing on venue map | `cms-ticket-office.mdc` — CMS `kind: ticketOffice` row with `enabled: true`; venue map Find on map → **Ticket office** (flat filter, not under Food & drinks) |
+| Stream from office PC to mobile / iPad (NAT, H.264, HAProxy) | `office-demo-streaming.mdc` |
+| Click destination rings / ping rings on point-and-click | `navmesh-path-endpoint-ping.mdc` |
+| First-person swipe too sensitive / different speed at top vs bottom | `touch-look.mdc` |
+| Point-and-click / auto-move walk too fast or slow / human walking speed / Movement Speed slider | `cct-movement.mdc` |
+| OSM city crossing slower after indoor walk change | `route-composer.mdc` + `osm-route-overlay.mdc` — retune `OSM_SEGMENT_SPEED`, not the indoor base |
+
