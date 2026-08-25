@@ -1,4 +1,4 @@
-"""FP endpoint ping: three concentric rings pulse until the player route is cleared."""
+"""FP endpoint ping: three OmniEmissive rings (pulse persist or burst fade)."""
 
 from __future__ import annotations
 
@@ -87,7 +87,6 @@ class _EndpointPing:
         self._elapsed = 0.0
         self._group_path = ""
         self._xform_path = ""
-        self._emission = None
         self._ring_y_ops = {}
 
     def start(self, group_path: str, world_pos: Vec3) -> None:
@@ -115,7 +114,6 @@ class _EndpointPing:
     def stop(self) -> None:
         self._sub = None
         self._elapsed = 0.0
-        self._emission = None
         self._ring_y_ops = {}
         if not self._group_path:
             return
@@ -260,7 +258,6 @@ class _EndpointPing:
             float(PING_EMISSIVE_INTENSITY)
         )
         shader.CreateInput("backface_emission", Sdf.ValueTypeNames.Bool).Set(True)
-        self._emission = shader.GetInput("emission_intensity")
         conn = shader.ConnectableAPI()
         mat.CreateSurfaceOutput("mdl").ConnectToSource(conn, "out")
         mat.CreateDisplacementOutput("mdl").ConnectToSource(conn, "out")
@@ -343,11 +340,6 @@ _style: str = "pulse"
 
 def _normalize_ping_style(style) -> str:
     return "burst" if str(style or "").strip().lower() == "burst" else "pulse"
-
-
-def _set_active(ping: Optional[_EndpointPing]) -> None:
-    global _active
-    _active = ping
 
 
 def is_path_endpoint_ping_enabled() -> bool:

@@ -1,0 +1,46 @@
+---
+description: Player click destination ping — OmniEmissive rings, pulse or burst, dev-only playerClickPingSet.
+globs:
+  - "**/path_endpoint_ping*"
+  - "**/path_visualization*"
+status: stable
+---
+
+# Point-and-click destination ping (dev)
+
+Parent: `navmesh-path-refinement.mdc`. End-of-route flag on sphere trails: `route-end-flag.mdc`.
+
+Optional lime rings at the walk stop for casual first-person `routeId` `"player"` when `drawPath` is false. **Off by default** — production CU has no control.
+
+## Invariants
+- **Dev-only.** Web → Kit `playerClickPingSet` `{ enabled, style }`. Kit and the Navigation toggle reset to **off + pulse** on every Kit start / stream connect (not world-state, not prefs).
+- **Never** on `drawPath: true` routes (seat / POI / flag + sphere trail). Player click only, via `draw_path_endpoint_sphere` → `start_path_endpoint_ping`.
+- Material is **OmniEmissive** (`OmniEmissive.mdl`) — same lime as InteractionMarkerService `_GLOW_COLOR` `(0.3, 1.0, 0.0)`. Do not fade by dropping `emission_intensity` (reads green then black). Burst vanishes by **scale**, then prim removal.
+- Pulse persists until arrive / new click / route clear (`remove_path_curve` / `stop_path_endpoint_ping`). Burst is one-shot grow + lift + scale-away.
+
+## Key files
+- `scripts/navmesh_shortest_path/path_endpoint_ping.py`, `constants.py` (`PING_*`)
+- `route_engine/player_route.py`, `events/routes_and_areas.py`
+- `useNavmeshCore.ts`, `NavigationSubmenu.tsx` (Click destination rings)
+
+## Events
+| Event | Direction | Payload |
+|---|---|---|
+| `playerClickPingSet` | Web → Kit | `{ enabled: boolean, style?: "pulse" \| "burst" }` |
+
+## Do not
+- Persist the toggle, ship it in CU, or use black `UsdPreviewSurface` diffuse / intensity fade.
+- Draw this ping on bird-eye SVG or sphere-trail routes.
+
+## Appendix — skip unless debugging this subsystem
+
+## Styles
+
+| Style | Motion | End |
+|---|---|---|
+| `pulse` | Appear, then XZ breathe (`PING_PULSE_S`) at stacked Y | Until route clear / arrive |
+| `burst` | All rings start at Y=0; XZ + Y grow; mid/outer lift to `PING_MID_Y_CM` / `PING_OUTER_Y_CM`; then scale to 0 | Hide after `PING_BURST_S` |
+
+Tune in `scripts/navmesh_shortest_path/constants.py`: `PING_BURST_S`, `PING_BURST_FADE_START`, radii, stacked heights, `PING_EMISSIVE_INTENSITY`.
+
+Update loop: Events 2.0 `GLOBAL_EVENT_UPDATE` with `payload["dt"]` (`events-api.mdc`).

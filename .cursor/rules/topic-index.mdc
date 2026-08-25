@@ -19,7 +19,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **route-composer*** — `route-composer`, `route-composer-algorithm`, `route-composer-callers`. Related: `route-measurement`, `route-end-flag`, `waypoint-routing`, `navigation-turn-by-turn`.
 
-**navmesh*** — `navmesh-areas`, `navmesh-dual-mode`, `navmesh-dev-overlays`, `navmesh-path-refinement`. Related: `bake-orchestrator`, `sound-areas`, `camera-navmesh-areas`.
+**navmesh*** — `navmesh-areas`, `navmesh-dual-mode`, `navmesh-dev-overlays`, `navmesh-path-refinement`, `navmesh-path-endpoint-ping`. Related: `bake-orchestrator`, `sound-areas`, `camera-navmesh-areas`.
 
 **osm*** — `osm-navigation`, `osm-route-overlay`, `osm-poi-overlay`. Related: `external-wayfinding`, `transit-live-overlay`, `open-data-live-waqi-gbfs`.
 
@@ -72,4 +72,6 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Elevator coins missing / no floor ride buttons | `cms-elevators.mdc` — CMS `kind: elevator` row with `enabled: true`, `floors[]` levels matching `shortcuts.json`; event must be selected |
 | Ticket office missing on venue map | `cms-ticket-office.mdc` — CMS `kind: ticketOffice` row with `enabled: true`; venue map Find on map → **Ticket office** (flat filter, not under Food & drinks) |
 | Stream from office PC to mobile / iPad (NAT, H.264, HAProxy) | `office-demo-streaming.mdc` |
+| Click destination rings / ping rings on point-and-click | `navmesh-path-endpoint-ping.mdc` |
+| First-person swipe too sensitive / different speed at top vs bottom | `touch-look.mdc` |
 

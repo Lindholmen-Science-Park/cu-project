@@ -29,7 +29,7 @@ Reuses the **existing Kit messages** (`younite.pick.request`, `touchLookDelta`, 
 See also `wcag-accessibility.mdc` §2.1.1 and `touch-look.mdc` for drag-look pipeline details.
 
 ## Invariants
-- Dev-only keyboard virtual cursor. Reuses `younite.pick.request` + `touchLookDelta` — no new Kit extension.
+- Dev-only keyboard virtual cursor. Reuses `younite.pick.request` + `touchLookDelta` — no new Kit extension. FP look steps use the same three-band zone speeds as swipe (`touch-look.mdc`), from cursor Y.
 - Toggle forces `movementMode: pointClick` and detaches pointer gestures. CU settings hook is planned (`cu-ui-prefs.mdc`).
 - Overlay `role="application"`; object-fit cover clamp for the cursor.
 

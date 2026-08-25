@@ -206,7 +206,7 @@ export const AppStreamConnected: React.FC<{
             poiArrivalLabel={appUI.poiArrivalLabel}
             onPoiArrivalDismiss={appUI.dismissPoiArrival}
             invertTouchLook={appUI.invertTouchLook}
-            touchLookSpeedMultiplier={appUI.touchLookSpeedMultiplier}
+            touchLookZoneSpeeds={appUI.touchLookZoneSpeeds}
             usdEditIntent={usdEditIntent}
             copyLocationCoordinatesIntent={copyLocationCoordinatesIntent}
             vertexDragActive={ctrl.vertexDragEnabled && ctrl.selectedVertexInfo !== null}

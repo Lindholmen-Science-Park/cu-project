@@ -286,11 +286,7 @@ def draw_path_endpoint_sphere(
     points_gf: list,
     path_prim: str = PATH_PRIM,
 ) -> Tuple[bool, Optional[str]]:
-    """Ring ping at the polyline end — no trail, no flag.
-
-    Used by casual first-person point-and-click so a truncated hop (click
-    beyond the local walk cap) still shows where the player will stop.
-    """
+    """Dev-gated ring ping at the polyline end — no trail, no flag."""
     try:
         ctx = omni.usd.get_context()
         stage = ctx.get_stage()
@@ -311,7 +307,7 @@ def draw_path_endpoint_sphere(
         )
         return True, None
     except Exception as e:
-        return False, f"Failed to create endpoint sphere: {e}"
+        return False, f"Failed to create endpoint ping: {e}"
 
 
 def calculate_path(
