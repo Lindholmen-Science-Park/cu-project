@@ -1,0 +1,59 @@
+---
+description: CMS event scene layers — Nucleus 3D packs toggled by CMS event (Horse Show). Local clip playback; never retarget omni.timeline. Not rich-media CmsPlacements.
+globs:
+  - "**/event_scene_layers.json"
+  - "**/event_scene_layers.py"
+  - "**/event_clip_player.py"
+  - "**/event_gothenburg_horseshow.usda"
+alwaysApply: false
+status: stable
+---
+
+# CMS event scene layers
+
+Large pre-authored Nucleus USD packs shown when a matching CMS event is selected (Gothenburg Horse Show arena + animated horse). Separate from rich-media `/World/CmsPlacements` and environmental beds. Parent: `cms-content-pipeline.mdc`. Pull: `nucleus-integration.mdc`.
+
+## Invariants
+- Kit does **not** scan `nucleus/events/`. Mapping is `event_scene_layers.json` (`payloadAsset`, `primPaths`, CMS `matchEventIds` / `matchNameContains`).
+- Git holds an **empty Xform shell** (`event_gothenburg_horseshow.usda` → `/World/HorseShowEvent` + `NavMeshExcludeAPI`). Payload mounts at runtime only if the Nucleus file exists — stage open must not fail when not pulled.
+- Visibility via payload orchestrator `load_prim` / `show` / `hide` / `unload_prim` — never `MakeVisible` / `prim.Load()`.
+- **Never write `omni.timeline` or composed-stage `timeCodesPerSecond` / start / end** for event clips. Stadium clock stays `main_scene` (0–3600 @ 60). `localClipPlayback` drives `EventClipPlayer` (clip-local loop; session stamps at current world time).
+- Current Horse Show pack: `HorseShowEvent_Main01A.usd`. Payload **both** `/HorseShow_Main` and `/ComposerSequences` (`extraPayloadPrimPaths`) — Composer bake lives as a sibling of the show root. Bind `*BakedAnimation` → skeleton path containing `/{name without _BakedAnimation}/`.
+
+## Key files
+- `source/data/event_scene_layers.json` — CMS event → shell prim + payload path(s) + `localClipPlayback`
+- `.../younite.cms_extension/event_scene_layers.py` — mount, orchestrator show/hide, skel bind
+- `.../younite.cms_extension/event_clip_player.py` — local loop; does not touch world timeline
+- `scenes/sublayers/event_gothenburg_horseshow.usda` — placement shell
+
+## Events
+- inbound: `cmsEventSelect` → `sync_event_scene_layers` (same pipeline as CMS manifest)
+
+## Do not
+- Hijack the world timeline / stage tps to match a 24 fps clip (breaks point-and-click heading and walk speed).
+- Payload only `/HorseShow_Main` when bake is under `/ComposerSequences` (T-pose / no skel in the streamer; Composer still looks fine).
+- Put a **required** payload arc in the committed event sublayer.
+- Treat Animation Composer sequences as streamer-native — runtime needs USD time samples + bound `SkelAnimation`.
+
+## Appendix — skip unless debugging this subsystem
+
+### Gothenburg Horse Show wiring
+
+| JSON field | Value |
+|---|---|
+| `primPaths` | `/World/HorseShowEvent` |
+| `payloadAsset` | `nucleus/events/horseshow_event/HorseShowEvent_Main01A.usd` |
+| `payloadPrimPath` | `/HorseShow_Main` |
+| `extraPayloadPrimPaths` | `/ComposerSequences` |
+| `localClipPlayback` | `true` |
+| CMS match | event id `a4be4bcf-4d15-4afa-b20d-70787ee300ba`; name contains `horse show` / `horseshow` |
+
+Clip range is read from the USD layer (`startTimeCode` / `endTimeCode` / `timeCodesPerSecond`) — currently 0–400 @ 24 fps (~16.7 s loop). Same filename drop-in keeps JSON; rename the USD → update `payloadAsset`.
+
+### Artist runtime export (avoids extra JSON prims)
+
+Ideal Nucleus deliverable: one `defaultPrim` with geometry **and** bake under it, `skel:animationSource` already set, USD time samples on horse/rider (not a live Composer graph). Then `extraPayloadPrimPaths` can go. CMS event → file mapping still needs JSON or CMS metadata.
+
+### Logs
+
+`[cms:event_scene] mounted payload…`, `synced event=…`, `bound N baked SkelAnimation(s)` (unmatched extra clips logged once); `[cms:event_clip] local loop …`, `sampling N time-sampled channel(s)`. Missing pull: one `optional asset not pulled` then skip.

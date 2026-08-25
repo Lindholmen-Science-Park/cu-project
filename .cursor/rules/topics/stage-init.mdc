@@ -17,6 +17,7 @@ Single source of truth for how the stage becomes "ready". Coordinator: **StageWa
 
 ## Do not
 - Subscribe to Events 1.0 stage/update streams outside StageWatcher, or skip `loading.phase` for new init steps.
+- Retarget composed-stage / `omni.timeline` range or tps so an event clip can play — Horse Show uses `EventClipPlayer` (`cms-event-scene-layers.mdc`). Stadium clock stays `main_scene` 0–3600 @ 60.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -67,7 +68,7 @@ The **root scene** layer (e.g. `main_scene.usda`) sets **`startTimeCode`**, **`e
 - **Time-sampled** USD (SkelAnimation, many effects, some sky/material clocks) evaluates at **current stage time**. If authored keys **do not cover** the full **[start, end]** range, content **holds** after the last key until time resets or loops.
 - **Streaming viewport** target rate is configured in **`younite.usd_viewer_streaming_base.kit`** (`viewport.defaults.tickRate`, typically **60**); the **web** streamer also requests **60 fps** in `AppStream.tsx`. That is **display/update** rate; **animation phase** still follows **USD time codes** and `timeCodesPerSecond`.
 
-For the **Saga** player avatar clip length vs `endTimeCode`, see **`avatar-saga-asset.mdc`**.
+For the **Saga** player avatar clip length vs `endTimeCode`, see **`avatar-saga-asset.mdc`**. Event-scene packs (Horse Show) must **not** rewrite this range — **`cms-event-scene-layers.mdc`**.
 
 ## Late-connecting or re-requesting client
 

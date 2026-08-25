@@ -14,6 +14,7 @@ alwaysApply: false
 |------|------------|
 | Framework (triggers, overlays, engine.json schema) | `interactions.mdc` |
 | CMS API + merge pipeline | `cms-content-pipeline.mdc` |
+| Event 3D Nucleus packs (Horse Show) | `cms-event-scene-layers.mdc` |
 | CMS remaining phases (coins, policy) | `cms-rollout-roadmap.mdc` (roadmap) |
 | USD Edit Copy transform → CMS placement | `usd-editing.mdc` |
 
@@ -27,6 +28,7 @@ Runtime invariant: web and Kit consume **merged** `interactionPoints` from `Conf
 | Oliv exceptions (reference) | `avatar-oliv-asset.mdc` |
 | Saga asset / clips | `avatar-saga-asset.mdc` |
 | Avatar animation (dev) | `avatar-animation.mdc` (roadmap) |
+| Event 3D packs / Horse Show clip | `cms-event-scene-layers.mdc` |
 | AI chat | `ai-agent.mdc`, `text-to-speech.mdc` |
 | POI coins (3D round signs) | `poi-coins.mdc` |
 | Proximity near-cull (hide mesh when too close) | `proximity-near-cull.mdc` |

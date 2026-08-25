@@ -41,6 +41,12 @@ class CmsExtension(omni.ext.IExt):
 
     def on_shutdown(self):
         global _instance
+        try:
+            from .event_scene_layers import reset_event_scene_layer_cache
+
+            reset_event_scene_layer_cache()
+        except Exception:
+            pass
         for sub in self._subs:
             try:
                 sub = None
