@@ -21,7 +21,7 @@ Unified spatial interaction system: proximity triggers, projectable overlays, cl
 - **CMS rich-media icons** (`session_icon_authoring.py`): pick on ``/World/CmsPickColliders/{id}/Collider`` (separate from placement visual); bounds from icon mesh + pyramid layout — see ``cms-content-pipeline.mdc``. **POI coins** are proximity-only (no pick collider) — see `poi-coins.mdc`.
 - `iconGroup` in production is **coins only** (`coin_*`). Rich media is CMS-only (`cms-content-pipeline.mdc`). Non-coin templates log a warning and are skipped.
 - `"approach"` walks via `younite.navigation.requestPoint`; any new click cancels; 30 s timeout drops the pending approach.
-- `NearestEntityTracker` stays live during auto-move; `interactionPointsSync` NVST fragments must not wipe defs.
+- `NearestEntityTracker` stays live during auto-move (throttled ~10 Hz with near-cull and spatial enter); `interactionPointsSync` NVST fragments must not wipe defs.
 
 ## Key files
 - `kit-app-template-main/source/data/interactions/engine.json` — interaction points + optional `navTour`
@@ -263,14 +263,14 @@ younite/interactions_extension/
 | `extension.py` | Constructs services, registers outbound events, calls `_subscribe_events`, `_subscribe_stage_events`, `_start_update_loop` |
 | `extension_handlers/*.py` | Config apply + web sync, Carb/stage event handlers, per-frame update (base classes for `InteractionsExtension`) |
 | `config_loader/*` | Single source for `interactions/engine.json`: discovery, expansion, session-layer USD side-effects (`session_authoring.py` facade + `session_*_authoring.py` modules, `tutorial_spawn_config.py` for nav-tour poses) |
-| `usd_helpers.py` | Stateless USD helpers — `resolve_prim_position`, `resolve_prim_bounds`, `resolve_prim_top`, `resolve_prim_path_from_config`, `get_stage_meters_per_unit`, `stage_has_world_children`, `find_xforms_by_glob` |
+| `usd_helpers.py` | Stateless USD helpers — `resolve_prim_position`, `cached_prim_position`, `resolve_prim_bounds`, `resolve_prim_top`, `resolve_prim_path_from_config`, `get_stage_meters_per_unit`, `stage_has_world_children`, `find_xforms_by_glob` |
 | `services/kit_services/*.py` | Same classes as pre-refactor (`RotationService`, `ClickRouter`, `SpatialTriggerService`, `ApproachService`, `ProjectionService`, `ActionHandlerService`, `InteractionMarkerService`, `NearestEntityTracker`, `ProjectablesLoop`); paths now live under `services/kit_services/` |
 
 ### Nearest-entity proximity (`NearestEntityTracker`)
 
 Shared by NPC greeting bubble (`npcNearestUpdate`) and icon bubble (`iconNearestUpdate`). Dispatches only on **nearest-id change** during normal `update()`; `refresh_dispatch()` forces a push (used when the web connects or the player was already inside a zone at startup).
 
-**Update loop gate (`update_handler._on_update`):** rotation, markers, approach, then **NPC + icon proximity**, then early return when `auto_move_active && !preserveOverlays` (skips spatial triggers + projectables only). Proximity must stay live during auto-move so leave-zone clears mid-walk.
+**Update loop gate (`update_handler._on_update`):** rotation, markers, approach, then **NPC + icon proximity + near-cull** (~10 Hz, `_PROXIMITY_INTERVAL_MS` 100), then early return when `auto_move_active && !preserveOverlays` (skips spatial triggers + projectables only). Proximity must stay live during auto-move so leave-zone clears mid-walk. Icon/NPC world positions are cached after the first USD lookup (`cached_prim_position`) — CMS placements and coins do not translate.
 
 **Resync:** `_sync_proximity_after_world_ready()` after config apply; subscribed on `scene.loaded`, `younite.player.ready`, `ui.ready`, `npcProximityRefreshRequest`. Player location via lazy-bound `PlayerLocationService`.
 

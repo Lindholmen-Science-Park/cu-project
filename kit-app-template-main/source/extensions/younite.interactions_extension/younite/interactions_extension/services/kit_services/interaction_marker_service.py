@@ -13,6 +13,7 @@ import math
 import time
 
 from .config_loader.cms_normalize import CMS_PLACEMENTS_ROOT
+from ... import usd_helpers
 
 _MARKER_ROOT = "/World/_InteractionMarkers"
 _MARKER_MATERIAL = f"{_MARKER_ROOT}/_MarkerMaterial"
@@ -27,6 +28,9 @@ _ICON_SELF_ROTATION_PERIOD = 12.0
 _COIN_SPIN_PERIOD = 6.0  # seconds per full spin around the arrow axis
 _ICON_MARKER_ABOVE = 50.0
 _ICON_MARKER_BELOW = 20.0
+# Session-layer bob/spin dirties Hydra. Skip far icons/coins (same band as
+# coin far-cull). Nearby markers keep the authored motion.
+_ANIMATE_MAX_M = 50.0
 
 _GLOW_COLOR = (0.3, 1.0, 0.0)
 _EMISSIVE_MULTIPLIER = 2.0
@@ -414,27 +418,38 @@ class InteractionMarkerService:
     # Per-frame animation
     # ------------------------------------------------------------------
 
-    def update(self) -> None:
+    def update(self, player_pos=None, meters_per_unit: float = 0.01) -> None:
         if not self._markers:
             return
         try:
             import omni.usd
-            from pxr import Gf, UsdGeom, Usd
+            from pxr import Usd, UsdGeom
 
             stage = omni.usd.get_context().get_stage()
             if not stage:
                 return
 
+            mpu = float(meters_per_unit or 0.01)
             t = time.time() - self._start_time
             bob_y = _BOB_AMPLITUDE * math.sin(2.0 * math.pi * t / _BOB_PERIOD)
             rot_deg = (t / _ROTATION_PERIOD) * 360.0
             icon_rot_deg = (t / _ICON_SELF_ROTATION_PERIOD) * 360.0
             coin_spin_deg = (t / _COIN_SPIN_PERIOD) * 360.0
+            xform_cache = UsdGeom.XformCache(Usd.TimeCode.Default())
 
             session = stage.GetSessionLayer()
             with Usd.EditContext(stage, session):
-                for info in self._markers.values():
+                for prim_path, info in self._markers.items():
                     mode = info.get("mode", "npc")
+                    if mode != "npc" and not self._in_animate_range(
+                        prim_path,
+                        info,
+                        player_pos,
+                        mpu,
+                        stage=stage,
+                        xform_cache=xform_cache,
+                    ):
+                        continue
                     if mode == "npc":
                         self._update_npc(stage, info, bob_y, rot_deg)
                     elif mode == "icon":
@@ -443,6 +458,34 @@ class InteractionMarkerService:
                         self._update_coin(stage, info, coin_spin_deg)
         except Exception:
             pass
+
+    @staticmethod
+    def _in_animate_range(
+        prim_path,
+        info,
+        player_pos,
+        mpu: float,
+        *,
+        stage=None,
+        xform_cache=None,
+    ) -> bool:
+        if player_pos is None:
+            return True
+        bx = info.get("base_x")
+        bz = info.get("base_z")
+        if bx is None or bz is None:
+            world = usd_helpers.resolve_prim_position(
+                prim_path, stage=stage, xform_cache=xform_cache
+            )
+            if world is None:
+                return False
+            info["base_x"] = world[0]
+            info["base_z"] = world[2]
+            bx, bz = world[0], world[2]
+        dx = float(player_pos[0]) - float(bx)
+        dz = float(player_pos[2]) - float(bz)
+        dist_m = ((dx * dx + dz * dz) ** 0.5) * mpu
+        return dist_m <= _ANIMATE_MAX_M
 
     @staticmethod
     def _update_npc(stage, info, bob_y, rot_deg):
@@ -481,17 +524,6 @@ class InteractionMarkerService:
     @staticmethod
     def _update_icon(stage, info, bob_y, rot_deg, icon_rot_deg):
         from pxr import Gf, UsdGeom
-
-        frame = InteractionMarkerService._resolve_icon_marker_frame(
-            stage, info.get("icon_prim_path", "")
-        )
-        if frame is not None:
-            cx, y_top, y_bot, cz, visual_path = frame
-            info["base_x"] = cx
-            info["base_y_top"] = y_top
-            info["base_y_bot"] = y_bot
-            info["base_z"] = cz
-            info["icon_visual_path"] = visual_path
 
         top = stage.GetPrimAtPath(info["top_path"])
         if top and top.IsValid():

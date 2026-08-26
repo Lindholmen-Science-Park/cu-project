@@ -11,6 +11,7 @@ import {
     shouldDeferCameraHeightWorldSync,
 } from '../../../../services/userPrefs/cameraHeightWorldSync';
 import { parseCmsEventListItems } from '../../utils/cmsEventCatalog';
+import { setKitFpsSample } from '../../overlays/kitFps/kitFpsStore';
 
 const PRESET_TO_WEATHER: Record<string, WeatherOption> = {
     partlyCloudy: 'sun',
@@ -48,6 +49,19 @@ function applyEnvironmentalSoundsCatalogFromKit(raw: unknown, warnContext?: unkn
 }
 
 export function handleWorldStateEvents(event: any, s: EventStateSetters): boolean {
+    if (event.event_type === 'kitFpsSync') {
+        const p = event.payload ?? {};
+        const fps = Number(p.fps);
+        if (Number.isFinite(fps) && fps >= 0) {
+            setKitFpsSample({
+                fps,
+                dtAvgMs: Number(p.dtAvgMs) || 0,
+                dtWall: Number(p.dtWall) || 0,
+            });
+        }
+        return true;
+    }
+
     if (event.event_type === 'seasonChangeStarted') {
         return true;
     }

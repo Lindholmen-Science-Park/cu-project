@@ -20,9 +20,10 @@ When the player is **too close** to interactive 3D content, hide the mesh and pi
 - Targets: CMS rich media (`spatialSound`, `video360`, `videobook`), `coinPoi` icons, engine + CMS NPC avatars (Saga/Oliv/Vera).
 - **≤ 1.2 m XZ:** hide visual payload (`batch_show_hide` + `_make_subtree_invisible`), disable `{anchor}/Collider` collision, hide dev pyramid markers, suppress Kit `interactivePointer` overlays for that anchor.
 - **> 1.2 m:** restore visibility, collider, markers (respecting 50 m coin far-cull and chat hide refs).
-- **Armed** on the same gate as coin far-cull: `scene.loaded` → all `coinPoi` payloads settled → `_coin_cull_armed` (`poi-coins.mdc`). Near-cull runs **after** `NearestEntityTracker.update()` each frame.
+- **Armed** on the same gate as coin far-cull: `scene.loaded` → all `coinPoi` payloads settled → `_coin_cull_armed` (`poi-coins.mdc`). Near-cull runs **after** `NearestEntityTracker.update()` on the same ~10 Hz tick (`update_handler._PROXIMITY_INTERVAL_MS` 100).
+- Anchor world positions are cached (`cached_prim_position`); clear on config `reset()`.
 - Immersive overlay (`cmsIcons.hideOthers`): `set_overlay_suppress(True)` pauses near-cull without clearing state; on `cmsIcons.restore`, `resync(force_rehide=True)` + deferred frame resync re-applies near hide.
-- Chat: `avatarPrim.hide` / `show` ref-count on `_avatar_chat_hide_refs`; NPCs stay hidden while chat holds them even if player walks away from the 1.2 m zone. `_maintain_near_hidden` runs every frame for anchors in the hidden set (beats deferred `MakeVisible` from ai_agent).
+- Chat: `avatarPrim.hide` / `show` ref-count on `_avatar_chat_hide_refs`; NPCs stay hidden while chat holds them even if player walks away from the 1.2 m zone. `_maintain_near_hidden` re-applies hide **for NPC anchors only** (beats deferred `MakeVisible` from ai_agent). CMS / coin near-hide is sticky after `_apply_delta`.
 
 ## Key files
 
@@ -38,7 +39,7 @@ When the player is **too close** to interactive 3D content, hide the mesh and pi
 
 | Event / hook | Role |
 |---|---|
-| Per-frame `GLOBAL_EVENT_UPDATE` (order after coin cull) | Distance check + hide/show |
+| Throttled `GLOBAL_EVENT_UPDATE` (~10 Hz, after coin cull) | Distance check + hide/show |
 | `cmsIcons.hideOthers` / `cmsIcons.restore` | Overlay suppress + resync |
 | `avatarPrim.hide` / `avatarPrim.show` | Chat ref-count; show triggers resync |
 | Config reload / stage teardown | `reset()` / `restore_all()` |
@@ -49,6 +50,7 @@ When the player is **too close** to interactive 3D content, hide the mesh and pi
 - Call `marker_service.show()` globally on overlay restore — re-shows pyramids for near-hidden prims; use per-prim hide via near-cull resync.
 - Re-show coins beyond 50 m when leaving the near zone — coordinate with `NearestEntityTracker` far cull (`coin_poi_max_visible_m=50`).
 - Touch NavMesh bake — near-cull is visibility only (`cms-content-pipeline.mdc` bake path is separate).
+- Re-issue `MakeInvisible` every tick on CMS/coin near-hidden anchors — Hydra churn; NPC-only maintain is enough for the chat flash.
 
 ## Appendix — skip unless debugging this subsystem
 

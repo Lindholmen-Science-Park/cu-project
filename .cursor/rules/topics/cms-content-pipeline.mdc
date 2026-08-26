@@ -452,6 +452,6 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 - `cms-elevators.mdc` — CMS elevator nav + coins + routing gate
 - `cms-event-scene-layers.mdc` — Horse Show / event 3D packs + local clip playback
 - `nucleus-integration.mdc` — `events/horseshow_event/` pull + optional runtime payload mount
-- `interactions.mdc`, `poi-coins.mdc`, `poi-data-pipeline.mdc`, `usd-editing.mdc`
+- `interactions.mdc`, `interactions-markers.mdc` (50 m icon spin), `proximity-near-cull.mdc` (~10 Hz), `poi-coins.mdc`, `poi-data-pipeline.mdc`, `usd-editing.mdc`
 - `cesium-geolocation.mdc`, `video-playback.mdc`, `360-video.mdc`, `spatial-audio.mdc`
 - `localization.mdc`, `world-state-sync.mdc`

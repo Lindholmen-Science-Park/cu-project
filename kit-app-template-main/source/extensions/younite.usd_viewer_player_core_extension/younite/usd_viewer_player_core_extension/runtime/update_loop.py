@@ -1,9 +1,58 @@
 from __future__ import annotations
 
+import time
 from typing import Any, Optional
 
 import carb
 import carb.eventdispatcher
+
+_HUD_INTERVAL_S = 1.0
+# Ignore Kit's huge first-hitch ``dt`` in averages (startup / bake).
+_DT_STAT_CAP_S = 0.5
+
+
+class _FpsWindow:
+    """Periodic Kit-sim FPS from wall clock vs movement ``dt`` (HUD only)."""
+
+    def __init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self._t0 = time.perf_counter()
+        self._frames = 0
+        self._dt_sum = 0.0
+        self._stat_n = 0
+
+    def note(self, payload_dt: float) -> None:
+        self._frames += 1
+        if 0.0 < payload_dt <= _DT_STAT_CAP_S:
+            self._dt_sum += payload_dt
+            self._stat_n += 1
+        elapsed = time.perf_counter() - self._t0
+        if elapsed < _HUD_INTERVAL_S or self._frames <= 0:
+            return
+        fps = self._frames / elapsed
+        n = self._stat_n or 1
+        dt_avg_ms = (self._dt_sum / n) * 1000.0 if self._stat_n else 0.0
+        dt_ratio = (self._dt_sum / elapsed) if elapsed > 1e-6 and self._stat_n else 0.0
+        self._dispatch_hud(fps, dt_avg_ms, dt_ratio)
+        self.reset()
+
+    @staticmethod
+    def _dispatch_hud(fps: float, dt_avg_ms: float, dt_ratio: float) -> None:
+        try:
+            from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+            dispatch_to_events2(
+                "kitFpsSync",
+                {
+                    "fps": round(float(fps), 1),
+                    "dtAvgMs": round(float(dt_avg_ms), 1),
+                    "dtWall": round(float(dt_ratio), 2),
+                },
+            )
+        except Exception:
+            pass
 
 
 class PlayerUpdateLoop:
@@ -12,8 +61,10 @@ class PlayerUpdateLoop:
     def __init__(self, host: Any):
         self._h = host
         self._update_subscription: Optional[Any] = None
+        self._fps = _FpsWindow()
 
     def start(self) -> None:
+        self._fps.reset()
         try:
             import omni.kit.app
             ed = carb.eventdispatcher.get_eventdispatcher()
@@ -29,6 +80,7 @@ class PlayerUpdateLoop:
 
     def stop(self) -> None:
         self._update_subscription = None
+        self._fps.reset()
 
     def _on_update(self, event) -> None:
         h = self._h
@@ -48,8 +100,14 @@ class PlayerUpdateLoop:
                     dt = float(payload.get("dt", 0.0))
             except Exception:
                 dt = 0.0
-            if dt <= 0.0:
+            payload_dt = dt
+            fallback = dt <= 0.0
+            if fallback:
                 dt = 1.0 / 60.0
+            try:
+                self._fps.note(payload_dt)
+            except Exception:
+                pass
 
             pcm = getattr(h, "_point_click_mover", None)
             # Manual input policy:

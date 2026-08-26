@@ -59,3 +59,4 @@ Canonical glyphs: `src/icons/figma/` + `@icons/FigmaIcons` / `cuSvgFromRaw.tsx`.
 - Shared React state: `react-contexts.mdc`
 - WCAG / i18n: `wcag-accessibility.mdc`, `localization.mdc`
 - Kit world truth: `world-state-sync.mdc`
+- Kit FPS HUD (dev Tools): `kit-fps-overlay.mdc`
