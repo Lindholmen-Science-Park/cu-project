@@ -260,10 +260,9 @@ export function AppUIProvider({ isViewer, children }: {
     useEffect(() => {
         if (isViewer || onboardingSpawnTeleportDoneRef.current) return;
         if (settingsImportBundle || settingsImportResolving) return;
-        if (!stream.streamReady || stream.sceneLoading) return;
-        // Wait for scene.loaded so Kit viewType (and web camera) are settled before
-        // choosing the bird-eye LOD transition vs a direct first-person teleport.
-        if (stream.loadingPhase.phase !== 'ready') return;
+        if (!stream.streamReady || !stream.sceneLoading) return;
+        // Run onboarding spawn while Kit finalizes (overlay still up).
+        if (stream.loadingPhase.phase !== 'finalizing_world') return;
 
         const prefs = readUserPrefs();
         if (prefs.onboardingCompleted) {

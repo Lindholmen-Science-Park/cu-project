@@ -2,7 +2,16 @@ import omni.ext
 
 from .runtime_config_service import configure_runtime
 from .stage_loading import LoadingManager
-from .stage_loading_phase import stage_loading_phase, PHASE_PREPARING_LIGHTS, PHASE_PREPARING_NAVMESH, PHASE_READY
+from .stage_loading_phase import (
+    stage_loading_phase,
+    PHASE_FINALIZING_WORLD,
+    PHASE_PREPARING_LIGHTS,
+    PHASE_PREPARING_NAVMESH,
+    PHASE_READY,
+)
+
+PRE_SCENE_LOADED_EVENT = "younite.stage.preSceneLoaded"
+FINALIZE_WORLD_SETTLE_FRAMES = 8
 from .stage_management import StageManager
 from .stage_readiness import stage_readiness
 from .stage_watcher import StageWatcher
@@ -244,6 +253,30 @@ class StageCoreExtension(omni.ext.IExt):
         except Exception:
             pass
 
+    async def _finalize_world_before_scene_loaded(self, app, ed) -> None:
+        """Run extension finalization while the loading overlay is still up.
+
+        Extensions subscribe to ``younite.stage.preSceneLoaded`` for heavy work
+        (light discovery, interaction coin-cull arm, proximity sync).  Late
+        ``scene.loaded`` / ``ui.ready`` must not repeat that work — see
+        ``ui_stage_service`` for reconnect delivery.
+        """
+        stage_loading_phase.set_phase(PHASE_FINALIZING_WORLD, "Finalizing world...")
+        try:
+            import omni.kit.app as _kit_app
+            import carb as _carb
+
+            _kit_app.register_event_alias(
+                _carb.events.type_from_string(PRE_SCENE_LOADED_EVENT),
+                PRE_SCENE_LOADED_EVENT,
+            )
+        except Exception:
+            pass
+        ed.dispatch_event(PRE_SCENE_LOADED_EVENT, {"success": True})
+        print(f"[stage_core] {PRE_SCENE_LOADED_EVENT} dispatched")
+        for _ in range(FINALIZE_WORLD_SETTLE_FRAMES):
+            await app.next_update_async()
+
     async def _finalize_scene_load(self):
         """Wait for MDL compilation, cycle lights off/on, then reveal the scene.
 
@@ -347,6 +380,8 @@ class StageCoreExtension(omni.ext.IExt):
                 except Exception as e:
                     print(f"[stage_core] navmesh wait failed: {e}")
 
+            await self._finalize_world_before_scene_loaded(app, ed)
+
             try:
                 if not stage_readiness.is_initialized():
                     stage_readiness.mark_initialized()
@@ -368,12 +403,6 @@ class StageCoreExtension(omni.ext.IExt):
                     self._settings.set(self.READY_FOR_PLAYER_SETTING, True)
             except Exception:
                 pass
-
-            # Retry for late-connecting clients
-            await asyncio.sleep(1.5)
-            ed.dispatch_event("scene.loaded", scene_loaded_payload)
-            stage_loading_phase.set_phase(PHASE_READY, "Ready")
-            print("[stage_core] scene.loaded re-dispatched (retry)")
 
         except asyncio.CancelledError:
             return

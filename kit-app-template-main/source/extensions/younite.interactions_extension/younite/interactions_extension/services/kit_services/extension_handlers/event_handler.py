@@ -58,6 +58,7 @@ class _InteractionEventHandler:
             _observe("autoMoveStatus", self._on_auto_move_status)
             _observe("navmeshRouteWaypoints", self._on_waypoints, order=10)
             _observe("devAvatarAnimationPlay", self._on_dev_avatar_animation_play)
+            _observe("younite.stage.preSceneLoaded", self._on_pre_scene_loaded)
             _observe("scene.loaded", self._on_scene_loaded_retry_config)
             _observe("younite.player.ready", self._on_proximity_resync)
             _observe("ui.ready", self._on_proximity_resync)
@@ -83,11 +84,19 @@ class _InteractionEventHandler:
         from younite.messaging_core_extension.message_utils import normalize_event_payload
         return normalize_event_payload(getattr(evt, "payload", None) or {})
 
+    def _on_pre_scene_loaded(self, _evt=None) -> None:
+        self._finalize_world_for_scene_loaded()
+
     def _on_scene_loaded_retry_config(self, _evt=None) -> None:
-        # Recover from an early empty engine load after Hydra settles. Do **not**
-        # force-remount CMS placements when the same manifest is already applied —
-        # that re-authors ~50 prims, purges session junk, and slows startup twice
-        # (scene.loaded + 1.5s retry).
+        # Late ui.ready reconnect only — heavy work runs on preSceneLoaded.
+        if getattr(self, "_world_finalized", False):
+            return
+        self._finalize_world_for_scene_loaded()
+
+    def _finalize_world_for_scene_loaded(self) -> None:
+        if getattr(self, "_world_finalized", False):
+            return
+        self._world_finalized = True
         self._coin_cull_scene_ready = True
         try:
             from younite.cms_extension.cms_api.runtime_manifest import (
@@ -106,6 +115,10 @@ class _InteractionEventHandler:
                     self._defer_cms_manifest_notify()
                 except Exception:
                     pass
+        except Exception:
+            pass
+        try:
+            self._try_arm_coin_cull_now()
         except Exception:
             pass
         try:
@@ -341,7 +354,8 @@ class _InteractionEventHandler:
         self._icon_registry = {}
         self._nearest_npc.reset()
         self._nearest_icon.reset()
-        # New stage → wait for its scene.loaded before culling coins again.
+        # New stage → wait for preSceneLoaded before culling coins again.
+        self._world_finalized = False
         self._coin_cull_scene_ready = False
         try:
             self._disarm_coin_cull()

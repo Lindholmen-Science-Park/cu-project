@@ -64,6 +64,7 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
 
             _observe("omni.usd@stage_event", self._on_stage_event)
             _observe("younite.player.ready", self._on_player_ready)
+            _observe("younite.stage.preSceneLoaded", self._on_pre_scene_loaded)
             _observe("scene.loaded", self._on_scene_loaded)
             _observe("ui.ready", self._on_ui_ready)
             _observe("younite.player.teleported", self._on_player_teleported)
@@ -297,6 +298,10 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
         if not config or not config.get("enabled"):
             return
         self._run_audibility_check(force_redispatch=True)
+
+    def _on_pre_scene_loaded(self, _event) -> None:
+        """Initial audibility while the loading overlay is still visible."""
+        self._redispatch_audibility_if_ready()
 
     def _on_ui_ready(self, _event) -> None:
         """Re-push audibility after browser refresh/reconnect (web resets gain state)."""

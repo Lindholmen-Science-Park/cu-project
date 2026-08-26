@@ -251,6 +251,35 @@ class _UpdateHandler:
                 pass
             print(f"[interactions] coin cull armed ({total} coins loaded)")
 
+    def _try_arm_coin_cull_now(self) -> None:
+        """Arm coin distance cull during preSceneLoaded (loading overlay still up)."""
+        tracker = getattr(self, "_nearest_icon", None)
+        if tracker is None or getattr(self, "_coin_cull_armed", False):
+            return
+        try:
+            import omni.usd
+
+            stage = omni.usd.get_context().get_stage()
+        except Exception:
+            stage = None
+        if stage is None:
+            return
+        total, loaded = self._coin_payload_load_status(stage)
+        if total == 0:
+            return
+        if loaded < total:
+            print(
+                f"[interactions] coin cull deferred — payloads {loaded}/{total} "
+                f"(will arm on update loop)"
+            )
+            return
+        self._coin_cull_armed = True
+        try:
+            tracker.set_coin_cull_armed(True)
+        except Exception:
+            pass
+        print(f"[interactions] coin cull armed ({total} coins loaded)")
+
     def _coin_payload_load_status(self, stage):
         """``(total, loaded)`` count of ``coinPoi`` ``CoinModel`` payloads."""
         total = 0
