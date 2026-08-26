@@ -77,6 +77,8 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Click destination rings / ping rings on point-and-click | `navmesh-path-endpoint-ping.mdc` |
 | First-person swipe too sensitive / different speed at top vs bottom | `touch-look.mdc` |
 | Point-and-click / auto-move walk too fast or slow / human walking speed / Movement Speed slider | `cct-movement.mdc` |
+| Click wall / counter / door — player walks to floor at wall or should not move | `navmesh-path-refinement.mdc` — indoor player clicks require 3D on-mesh (`PATHFIND_CLICK_ON_MESH_CM`); `ignored_click:off_navmesh` |
+| Rich media icon (3–20 m) doesn't walk after wall-click guard | `interactions-approach.mdc` — `_snap_approach_y_to_navmesh` before `navigation.requestPoint`; also distance bands / `kind_defaults.json` |
 | OSM city crossing slower after indoor walk change | `route-composer.mdc` + `osm-route-overlay.mdc` — retune `OSM_SEGMENT_SPEED`, not the indoor base |
 | Click spatial / 360 / videobook icon far away does nothing or walks without opening | `interactions-approach.mdc` — ≤3 m opens; 3–20 m walk-only (`openOnArrival: false`); >20 m ignored; tune `kind_defaults.json` |
 | FPS overlay / kit fps in the corner / Show FPS | `kit-fps-overlay.mdc` — Dev → Tools toggle; `kitFpsSync`; not CU copy |

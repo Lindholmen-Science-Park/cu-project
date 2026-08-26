@@ -15,6 +15,7 @@ External API-backed AI chat for NPC avatars. Kit handles the API connection; the
 - Kit owns the API connection; web sends/receives `ai.agent.*` over the livestream bridge. One session per `avatarId`.
 - Credentials live in repo-root `.env` — never hardcode. Hide/show NPC prims via payload orchestrator (`avatarPrim.hide` / `show`) **only when `chatOpenSource === 'npc'`** (chat). Immersive overlay NPC hide is `cmsIcons.hideOthers` / `restore` → `NpcImmersiveVisibility` in `interactions_extension` — not this extension.
 - `chatEnabled: false` (Oliv, Vera) never opens chat. TTS language follows `ai.agent.response.language`.
+- HTTP `POST /chat` sends `app_language` (`en`/`sv`). Web↔Kit events keep `language` (`ai.agent.request`, `ai.agent.setLanguage`, TTS on `ai.agent.response`).
 - `switch_language` UI: picker vs Yes/No depends on `action_payload`; do not invent extra success copy.
 
 ## Key files
@@ -26,6 +27,8 @@ External API-backed AI chat for NPC avatars. Kit handles the API connection; the
 - Handle immersive overlay NPC hide here — spatial sound / 360° use `cmsIcons.*` in `interactions_extension` (`NpcImmersiveVisibility`).
 - Hide all NPC markers when opening one avatar (`npcMarkers.hide` with that `primPath` only).
 - Treat `ai.agent.command` / `suggestion` as implemented.
+- Send HTTP `language` to the agent — the spec field is `app_language` only.
+- Rename web↔Kit `language` to `app_language` — that is our event contract, not the HTTP body.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -51,7 +54,7 @@ All events use Events 2.0 (`carb.eventdispatcher`). Outbound events are register
 
 | Event | Direction | Payload | Description |
 |-------|-----------|---------|-------------|
-| `ai.agent.request` | Web → Kit | `{ text, avatarId, [quickActionId] }` | User sends a message |
+| `ai.agent.request` | Web → Kit | `{ text, avatarId, [language], [quickActionId] }` | User sends a message. Optional `language` (`en`/`sv`) is the UI locale; Kit maps it to HTTP `app_language`. |
 | `ai.agent.typing` | Kit → Web | `{ avatarId, sessionId }` | API call started, show typing indicator |
 | `ai.agent.response` | Kit → Web | `{ avatarId, sessionId, text, language, results[], [proposedAction, actionPayload, meta] }` | Successful API response — `language` is the reply language for TTS (API `response_language` when present, else request language). When `proposedAction` is `"switch_language"`, see § `switch_language` below (picker vs confirm depends on `action_payload`) |
 | `ai.agent.error` | Kit → Web | `{ avatarId, sessionId, text, errorType }` | API call failed |
@@ -107,7 +110,7 @@ If the user refreshes the browser while the chat is open, the frontend cleanup `
 
 ## Session management
 
-The API requires `session_id` and `language` with every request. Kit generates a client-side UUID for each avatar's first message and reuses it for subsequent messages. If the API reassigns a different `session_id` in its response, Kit updates its mapping automatically.
+The API requires `session_id` on every request. Kit generates a client-side UUID for each avatar's first message and reuses it for subsequent messages. If the API reassigns a different `session_id` in its response, Kit updates its mapping automatically. UI locale is sent as `app_language` (`en`/`sv`), not `language`.
 
 - `SessionManager.get_or_create_session(avatar_id)` — returns existing UUID or generates a new one
 - `SessionManager.all_session_ids()` — used on shutdown/grace expiry to close all active sessions
@@ -147,7 +150,7 @@ On each `ai.agent.request`, `_on_request()` resolves the player's current WGS84 
 
 - Endpoint, credentials, timeout configured via environment variables
 - Optional HTTP Basic Auth when `AI_AGENT_USERNAME` and `AI_AGENT_PASSWORD` are both set
-- Sends `{"prompt": "...", "session_id": "...", "language": "en"|"sv"}` (all three fields required by the API)
+- Sends `{"prompt": "...", "session_id": "...", "app_language": "en"|"sv"}`. OpenAPI required field is `session_id`; `app_language` is the frontend-selected UI language. Do not also send `language`.
 - Optionally includes `latitude` and `longitude` (WGS84, 6 decimal places) when the player's geo position is available — resolved in `extension.py` via `PlayerLocationService.get_player_geo_position()`
 - `close_session(session_id)` sends `{"action": "close_session", "session_id": "..."}` (best-effort, errors swallowed)
 - Raises `APIError(message, error_type, cause)` for all failure modes
@@ -187,7 +190,7 @@ Credentials are **never** committed to version control.
 
 Health: `{base}/health`. OpenAPI: `{base}/openapi.json`. No credentials required.
 | `AI_AGENT_TIMEOUT` | `30` | Request timeout in seconds |
-| `AI_AGENT_LANGUAGE` | `en` | Language for API responses (`"en"` or `"sv"`) |
+| `AI_AGENT_LANGUAGE` | `en` | Default `app_language` when the web request omits `language` (`"en"` or `"sv"`) |
 | `AI_AGENT_DISCONNECT_GRACE` | `300` | Seconds to wait after WebRTC disconnect before closing sessions |
 
 **Setup**: copy `.env.example` to `.env` at project root and fill in the values. The `.env` file is gitignored. Both `startstream.bat` and `startstream_prod.bat` load it and forward the variables to the Kit subprocess.

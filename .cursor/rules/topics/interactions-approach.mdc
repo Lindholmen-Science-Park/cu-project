@@ -14,11 +14,12 @@ Parent: `interactions.mdc`. Works with any `interactionType`, not only NPCs.
 ## Invariants
 - `"approach": { "distanceMeters" }` → `ApproachService` + `younite.navigation.requestPoint`. Already in range → actions fire immediately (unless `openOnArrival: false`).
 - `"openOnArrival": false` + `"maxDistanceMeters"` — **CMS rich media only** (`spatialSound`, `video360`, `videobook` in `kind_defaults.json`): medium-range 3D icon click walks toward pill range; **does not** auto-open overlay. User taps icon or pill again. Beyond `maxDistanceMeters` → click ignored.
+- Before nav dispatch, `_snap_approach_y_to_navmesh()` drops floating icon/collider **Y** to walkable NavMesh (3D fallback to full closest point when Y-only is still off-mesh). Required because indoor player point-click rejects off-mesh targets — `navmesh-path-refinement.mdc`.
 - Any new `pointClick` cancels the pending approach. 30 s timeout drops it.
 - NPC (Saga): `openOnArrival` omitted / true — rotate on click, re-rotate on arrival, then `execute_onclick` (chat opens).
 
 ## Key files
-- `approach_service.py` — walk-to-target geometry + nav dispatch
+- `approach_service.py` — walk-to-target geometry, `_snap_approach_y_to_navmesh`, nav dispatch
 - `click_router.py` — pick hit routing; `_handle_approach_only_click()` for rich media
 - `kind_defaults.json` — rich-media defaults (`distanceMeters`, `maxDistanceMeters`, `openOnArrival`)
 - `expansion.py` — copies parent `approach` onto synthetic `__click` points
@@ -26,11 +27,12 @@ Parent: `interactions.mdc`. Works with any `interactionType`, not only NPCs.
 
 ## Events
 - inbound: `younite.pick.response` (`pointClick`) → `ClickRouter.handle_pick_response`
-- internal: `younite.navigation.requestPoint` — auto-move toward approach position
+- internal: `younite.navigation.requestPoint` — auto-move toward approach position (floor-snapped world coords)
 
 ## Do not
 - Add a second auto-move path; reuse `younite.navigation.requestPoint`.
 - Set `openOnArrival: false` on NPCs expecting chat-on-arrival — use Saga's default approach-then-act instead.
+- Dispatch approach nav at floating icon Y without `_snap_approach_y_to_navmesh` — player route `off_navmesh` guard will ignore the walk.
 
 ## Appendix — skip unless debugging this subsystem
 

@@ -241,7 +241,8 @@ class APIClient:
     ) -> AgentResponse:
         """Send a user message and return the parsed ``AgentResponse``.
 
-        ``session_id`` and ``language`` are required by the API.
+        ``session_id`` is required. UI language is sent as ``app_language``
+        (``"en"`` / ``"sv"``).
 
         Raises ``APIError`` on any failure so the caller can emit a
         user-friendly error event.
@@ -291,7 +292,7 @@ class APIClient:
         payload: dict = {
             "prompt": text,
             "session_id": session_id,
-            "language": language,
+            "app_language": language,
         }
         if latitude is not None and longitude is not None:
             payload["latitude"] = latitude
