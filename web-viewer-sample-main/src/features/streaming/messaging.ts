@@ -29,6 +29,7 @@ const SILENT_EVENT_TYPES = new Set([
     'npcNearestUpdate',
     'iconNearestUpdate',
     'playerPose',
+    'kitFpsSync',
     'worldStateSync',
     'environmentalSoundAudibility',
     'environmentalSoundsStatus',

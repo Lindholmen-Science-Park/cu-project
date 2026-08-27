@@ -12,6 +12,7 @@ import VideoBookOverlay from '../cu/videobook/VideoBookOverlay';
 import TriggerZoneToast from './components/TriggerZoneToast';
 import { CuSearchLoadingOverlays } from './components/loading';
 import BirdEyePinPlacingOverlay from './overlays/birdEyePin/BirdEyePinPlacingOverlay';
+import KitFpsOverlay from './overlays/kitFps/KitFpsOverlay';
 import IotAirStationsPanel from './overlays/iotAirQuality/IotAirStationsPanel';
 import IotBikeSharePanel from './overlays/iotBikeShare/IotBikeSharePanel';
 import IotTransitLivePanel from './overlays/iotTransitLive/IotTransitLivePanel';
@@ -29,6 +30,8 @@ const SharedOverlayLayer: React.FC<SharedOverlayLayerProps> = ({ viewTransitionO
     return (
         <>
             <WeatherOverlay />
+
+            <KitFpsOverlay />
 
             <InteractionBoxesOverlay />
 

@@ -7,14 +7,14 @@
 ## Required request fields
 - `prompt` (string)
 - `session_id` (string, required)
-- `language` (`"sv"` or `"en"`)
+- `app_language` (`"sv"` or `"en"`)
 
 ## Non-streaming example (fetch)
 ```js
 const payload = {
   prompt: "Vad heter du?",
   session_id: "your-session-id",
-  language: "sv",
+  app_language: "sv",
 };
 
 const res = await fetch("https://accesscity-agent-002t-da-cu-test.apps.k8st.gbgpaas.se/chat", {
@@ -32,7 +32,7 @@ const data = await res.json();
 const payload = {
   prompt: "Hello!",
   session_id: "your-session-id",
-  language: "en",
+  app_language: "en",
 };
 
 const res = await fetch("https://accesscity-agent-002t-da-cu-test.apps.k8st.gbgpaas.se/chat/stream", {
@@ -79,5 +79,5 @@ while (true) {
 ```
 
 ## Common errors
-- 400: missing `session_id` or `language`
+- 400: missing `session_id`
 - 422: validation errors (invalid types or empty prompt)

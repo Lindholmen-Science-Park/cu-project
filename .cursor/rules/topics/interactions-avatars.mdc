@@ -110,7 +110,7 @@ The bottom-sheet speech bubble (greeting + TTS) is driven by the **nearest-NPC p
 
 | Trigger | What runs |
 |---------|-----------|
-| Every `GLOBAL_EVENT_UPDATE` | `NearestEntityTracker.update()` for NPC + icon registries — **before** the auto-move early return so leave-zone clears while walking |
+| `GLOBAL_EVENT_UPDATE` (~10 Hz, `_PROXIMITY_INTERVAL_MS`) | `NearestEntityTracker.update()` for NPC + icon registries — **before** the auto-move early return so leave-zone clears while walking |
 | Auto-move start (no `preserveOverlays`) | `_clear_interaction_state()` → `clear_and_dispatch()` sends `nearest: null` once |
 | `refresh_dispatch()` / `_sync_proximity_after_world_ready()` | Force re-evaluate; push current nearest or explicit `null` |
 | Player pose | `_get_player_world_pos()` lazy-binds `PlayerLocationService` if interactions started before `player_core` |

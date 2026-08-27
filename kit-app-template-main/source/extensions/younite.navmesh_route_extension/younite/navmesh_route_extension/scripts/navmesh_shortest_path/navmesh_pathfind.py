@@ -11,6 +11,7 @@ import omni.usd
 import omni.anim.navigation.core as nav
 
 from .constants import (
+    PATHFIND_CLICK_ON_MESH_CM,
     PATHFIND_FAST_REJECT_XZ_CM,
     STRAIGHTEN_LENGTH_RATIO,
     STRAIGHTEN_SNAP_TOLERANCE_CM,
@@ -39,6 +40,36 @@ def _build_area_costs(inav, navmesh, camera_area_costs: Optional[Dict[str, float
             except Exception:
                 area_costs.append(1.0)
     return area_costs
+
+
+def distance_to_navmesh_3d_cm(
+    navmesh,
+    pos: Tuple[float, float, float],
+) -> Optional[float]:
+    """Return 3D distance (cm) from ``pos`` to the nearest NavMesh point, or ``None``."""
+    try:
+        target = carb.Float3(float(pos[0]), float(pos[1]), float(pos[2]))
+        result = navmesh.query_closest_point(target=target)
+        if result is None:
+            return None
+        cp, _ = result
+        dx = float(cp.x) - float(pos[0])
+        dy = float(cp.y) - float(pos[1])
+        dz = float(cp.z) - float(pos[2])
+        return math.sqrt(dx * dx + dy * dy + dz * dz)
+    except Exception:
+        return None
+
+
+def is_click_on_navmesh(
+    navmesh,
+    pos: Tuple[float, float, float],
+    *,
+    tolerance_cm: float = PATHFIND_CLICK_ON_MESH_CM,
+) -> bool:
+    """True when a raycast hit lies on walkable NavMesh (not a vertical collider face)."""
+    dist = distance_to_navmesh_3d_cm(navmesh, pos)
+    return dist is not None and dist <= float(tolerance_cm)
 
 
 def _endpoint_snap_errors_navmesh(

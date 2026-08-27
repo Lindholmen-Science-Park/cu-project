@@ -43,6 +43,7 @@ class NearestEntityTracker:
         self._last_nearest_id: str = ""
         self._coin_poi_max_visible_m = coin_poi_max_visible_m
         self._coin_visibility_last: dict = {}
+        self._world_pos_cache: dict = {}
         # The distance cull stays disarmed until every coin payload has loaded
         # and settled (see ``_UpdateHandler._maybe_arm_coin_cull``). Coins are
         # authored visible, so while disarmed they all render; the first hide is
@@ -69,6 +70,7 @@ class NearestEntityTracker:
         """
         self._last_nearest_id = ""
         self._coin_visibility_last.clear()
+        self._world_pos_cache.clear()
 
     def set_overlay_suppress(self, suppress: bool) -> None:
         """While true, skip coin distance-cull show/hide (immersive overlay active)."""
@@ -127,6 +129,7 @@ class NearestEntityTracker:
                 self._dispatch(None)
             if self._coin_poi_max_visible_m is not None:
                 self._coin_visibility_last.clear()
+            self._world_pos_cache.clear()
             return
 
         player_pos = self._get_player_pos()
@@ -158,8 +161,11 @@ class NearestEntityTracker:
             prim_path = entry.get("prim_path")
             if not prim_path:
                 continue
-            world = usd_helpers.resolve_prim_position(
-                prim_path, stage=stage, xform_cache=xform_cache
+            world = usd_helpers.cached_prim_position(
+                self._world_pos_cache,
+                prim_path,
+                stage=stage,
+                xform_cache=xform_cache,
             )
             if world is None:
                 continue

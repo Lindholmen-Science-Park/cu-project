@@ -46,6 +46,7 @@ class _ConfigHandler:
 
         self._nearest_npc.reset()
         self._nearest_icon.reset()
+        self._last_proximity_ms = 0
         if getattr(self, "_cms_icon_visibility", None):
             if getattr(cfg, "cms_reload_fresh", False):
                 self._cms_icon_visibility.reset_tracked()

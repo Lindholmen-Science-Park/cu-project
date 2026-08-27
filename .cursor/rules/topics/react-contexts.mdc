@@ -258,6 +258,8 @@ See `360-video.mdc` for the full pipeline.
 - `availableScenes`, `viewportCaptureStatus`
 - Seat ceremony: `seatArrivalCelebrationVisible`, `seatStreamOverlayActive`,
   `seatRouteCuPortalEl`, `closeSeatPanel`, `dismissArrivalCelebration`
+- Sheet teardown: `dismissOpenSheets` (sheets only; hamburger / people in bird-eye),
+  `dismissSearchFlowForTeleport` (sheets + ControlsMenu; teleport + Explore) — see `camera-teleport.mdc`
 - `seatPanelDraft`, `seatForceExpandSignal`, `seatPanelStickyOpen`
 - `handleSearchChipNavigate` (opens seat/restroom/quiet widgets from CU search)
 

@@ -10,6 +10,9 @@ class _UpdateHandler:
     # at least once so a later show/hide toggles a prim it already knows about —
     # this is what removes the cold-start "coin never appears" race.
     _COIN_CULL_SETTLE_MS = 750
+    # Pills / near-hide / spatial enter do not need Kit-frame rate. ~10 Hz
+    # matches projectables; at walk speed that is ~14 cm between checks.
+    _PROXIMITY_INTERVAL_MS = 100
 
     def _start_update_loop(self) -> None:
         try:
@@ -67,7 +70,20 @@ class _UpdateHandler:
             pass
         try:
             if self._marker_service:
-                self._marker_service.update()
+                _player_pos = self._get_player_world_pos()
+                _mpu = 0.01
+                try:
+                    import omni.usd
+
+                    _ctx = omni.usd.get_context()
+                    _stage = _ctx.get_stage() if _ctx else None
+                    if _stage:
+                        _mpu = self._usd_helpers.get_stage_meters_per_unit(_stage)
+                except Exception:
+                    pass
+                self._marker_service.update(
+                    player_pos=_player_pos, meters_per_unit=_mpu
+                )
         except Exception:
             pass
         try:
@@ -78,69 +94,73 @@ class _UpdateHandler:
 
         # Keep NPC/icon proximity live during auto-move. The early return below
         # skips spatial triggers and projectables, but nearest-entity tracking
-        # must still run so leave-zone clears npcNearestUpdate (greeting bubble
-        # + onboarding welcome dismiss on the web).
-        try:
-            self._nearest_npc.update(self._npc_registry)
-            if getattr(self, "_avatar_animation", None):
-                self._avatar_animation.on_nearest_npc(
-                    self._nearest_npc.nearest_id,
-                    self._npc_registry,
-                )
-        except Exception:
-            pass
-        try:
-            import omni.usd
+        # must still run (throttled) so leave-zone clears npcNearestUpdate
+        # (greeting bubble + onboarding welcome dismiss on the web).
+        now_ms = self._now_ms()
+        prox_due = self._proximity_due(now_ms)
+        if prox_due:
+            try:
+                self._nearest_npc.update(self._npc_registry)
+                if getattr(self, "_avatar_animation", None):
+                    self._avatar_animation.on_nearest_npc(
+                        self._nearest_npc.nearest_id,
+                        self._npc_registry,
+                    )
+            except Exception:
+                pass
+            try:
+                import omni.usd
 
-            _ctx = omni.usd.get_context()
-            self._maybe_arm_coin_cull(self._now_ms(), _ctx.get_stage() if _ctx else None)
-        except Exception:
-            pass
-        try:
-            self._nearest_icon.update(self._icon_registry)
-        except Exception:
-            pass
-        try:
-            import omni.usd
+                _ctx = omni.usd.get_context()
+                self._maybe_arm_coin_cull(now_ms, _ctx.get_stage() if _ctx else None)
+            except Exception:
+                pass
+            try:
+                self._nearest_icon.update(self._icon_registry)
+            except Exception:
+                pass
+            try:
+                import omni.usd
 
-            _ctx = omni.usd.get_context()
-            _stage = _ctx.get_stage() if _ctx else None
-            _mpu = self._usd_helpers.get_stage_meters_per_unit(_stage) if _stage else 0.01
-            _near_cull = getattr(self, "_proximity_near_cull", None)
-            if _near_cull is not None:
-                # Near hide (1.2 m) must not wait for coin distance-cull arming —
-                # rich-media icons need hide as soon as the scene is ready.
-                _near_cull.set_armed(
-                    getattr(self, "_coin_cull_scene_ready", False),
-                    marker_service=self._marker_service,
-                )
-                _near_cull.update(
-                    icon_registry=self._icon_registry,
-                    npc_registry=self._npc_registry,
-                    player_pos=self._get_player_world_pos(),
-                    stage=_stage,
-                    meters_per_unit=_mpu,
-                    marker_service=self._marker_service,
-                    coin_poi_max_visible_m=50.0,
-                    is_avatar_chat_hidden=self._is_avatar_chat_hidden,
-                )
-                _pick_debug = getattr(self, "_cms_pick_collider_debug", None)
-                if _pick_debug is not None and _pick_debug.visible:
-                    _hidden = frozenset(_near_cull.near_hidden_paths)
-                    if _hidden != getattr(self, "_pick_debug_last_hidden", None):
-                        self._pick_debug_last_hidden = _hidden
-                        _pick_debug.sync(near_hidden=_hidden)
-        except Exception:
-            pass
+                _ctx = omni.usd.get_context()
+                _stage = _ctx.get_stage() if _ctx else None
+                _mpu = self._usd_helpers.get_stage_meters_per_unit(_stage) if _stage else 0.01
+                _near_cull = getattr(self, "_proximity_near_cull", None)
+                if _near_cull is not None:
+                    # Near hide (1.2 m) must not wait for coin distance-cull arming —
+                    # rich-media icons need hide as soon as the scene is ready.
+                    _near_cull.set_armed(
+                        getattr(self, "_coin_cull_scene_ready", False),
+                        marker_service=self._marker_service,
+                    )
+                    _near_cull.update(
+                        icon_registry=self._icon_registry,
+                        npc_registry=self._npc_registry,
+                        player_pos=self._get_player_world_pos(),
+                        stage=_stage,
+                        meters_per_unit=_mpu,
+                        marker_service=self._marker_service,
+                        coin_poi_max_visible_m=50.0,
+                        is_avatar_chat_hidden=self._is_avatar_chat_hidden,
+                    )
+                    _pick_debug = getattr(self, "_cms_pick_collider_debug", None)
+                    if _pick_debug is not None and _pick_debug.visible:
+                        _hidden = frozenset(_near_cull.near_hidden_paths)
+                        if _hidden != getattr(self, "_pick_debug_last_hidden", None):
+                            self._pick_debug_last_hidden = _hidden
+                            _pick_debug.sync(near_hidden=_hidden)
+            except Exception:
+                pass
 
         if self._auto_move_active and not getattr(self, "_auto_move_preserve_overlays", False):
             return
 
-        try:
-            if self._spatial_service:
-                self._spatial_service.update()
-        except Exception:
-            pass
+        if prox_due:
+            try:
+                if self._spatial_service:
+                    self._spatial_service.update()
+            except Exception:
+                pass
 
         if not self._enabled_range:
             return
@@ -162,8 +182,6 @@ class _UpdateHandler:
             viewport_api = viewport.viewport_api if viewport and hasattr(viewport, "viewport_api") else viewport
         except Exception:
             return
-
-        now_ms = self._now_ms()
 
         if not reloaded_this_frame:
             try:
@@ -233,6 +251,35 @@ class _UpdateHandler:
                 pass
             print(f"[interactions] coin cull armed ({total} coins loaded)")
 
+    def _try_arm_coin_cull_now(self) -> None:
+        """Arm coin distance cull during preSceneLoaded (loading overlay still up)."""
+        tracker = getattr(self, "_nearest_icon", None)
+        if tracker is None or getattr(self, "_coin_cull_armed", False):
+            return
+        try:
+            import omni.usd
+
+            stage = omni.usd.get_context().get_stage()
+        except Exception:
+            stage = None
+        if stage is None:
+            return
+        total, loaded = self._coin_payload_load_status(stage)
+        if total == 0:
+            return
+        if loaded < total:
+            print(
+                f"[interactions] coin cull deferred — payloads {loaded}/{total} "
+                f"(will arm on update loop)"
+            )
+            return
+        self._coin_cull_armed = True
+        try:
+            tracker.set_coin_cull_armed(True)
+        except Exception:
+            pass
+        print(f"[interactions] coin cull armed ({total} coins loaded)")
+
     def _coin_payload_load_status(self, stage):
         """``(total, loaded)`` count of ``coinPoi`` ``CoinModel`` payloads."""
         total = 0
@@ -272,6 +319,15 @@ class _UpdateHandler:
             self._projectables_loop.clear_sent()
         except Exception:
             pass
+        self._last_proximity_ms = 0
+
+    def _proximity_due(self, now_ms: int) -> bool:
+        """True about every ``_PROXIMITY_INTERVAL_MS``; first call always runs."""
+        last = int(getattr(self, "_last_proximity_ms", 0) or 0)
+        if last and (int(now_ms) - last) < int(self._PROXIMITY_INTERVAL_MS):
+            return False
+        self._last_proximity_ms = int(now_ms)
+        return True
 
     def _refresh_nearest_proximity(self) -> None:
         """Push current NPC/icon proximity to the web (client resync)."""
@@ -280,6 +336,7 @@ class _UpdateHandler:
             self._nearest_icon.refresh_dispatch(self._icon_registry)
         except Exception:
             pass
+        self._last_proximity_ms = self._now_ms()
 
     def _sync_proximity_after_world_ready(self) -> None:
         """Re-evaluate proximity when the player may already be inside a zone.

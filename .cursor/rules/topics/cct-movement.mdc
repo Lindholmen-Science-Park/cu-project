@@ -22,13 +22,15 @@ The player can move using **point-and-click** (no physics), **WASD keyboard**, o
 - WASD/joystick use PhysX CCT; point-and-click does not. CCT is kit-loaded at startup, not dynamic.
 - WebRTC: the `<video>` element **must** have keyboard focus for WASD. Auto-move is `PointClickAutoMover` along a polyline (`navigation_orchestrator`).
 - Jump is Space → `KeyboardMouseInput`. Do not duplicate CCT in a second extension.
-- Idle FP point-and-click fine steps: hold + vertical swipe → `point-click-position-adjust.mdc` (not CCT, not auto-move polyline).
+- Idle FP point-and-click continuous hold-swipe: hold + vertical swipe → `point-click-position-adjust.mdc` (not CCT, not auto-move polyline).
 - Indoor auto-move base is `BASE_WALK_SPEED_CM_PER_S = 140` (~1.4 m/s) in `auto_mover.py`. The dev Movement Speed slider is a **multiplier** on that (and on WASD `BASE_CCT_SPEED = 500`). Seat / POI / exit auto-move share the same mover.
 - OSM city legs stay ~15 m/s via `OSM_SEGMENT_SPEED` (`1500 / 140`) — `route-composer.mdc` / `osm-route-overlay.mdc`. Do not raise the indoor base to restore OSM pace.
+- Casual FP point-click: must hit walkable NavMesh in 3D (`PATHFIND_CLICK_ON_MESH_CM`); wall/counter collider → no walk (`ignored_click:off_navmesh`). Path length cap `PLAYER_CLICK_MAX_PATH_CM` = **2500** cm (25 m) — `navmesh-path-refinement.mdc`. Rich-media medium-range walks use approach floor snap — `interactions-approach.mdc`.
 
 ## Key files
 - `cct_driver.py`, `update_loop.py`, `auto_mover.py` (`BASE_WALK_SPEED_CM_PER_S`), `speed_tuner.py` (`BASE_CCT_SPEED`), `keyboard_mouse_input.py`, `web_input_wiring.py`
 - `younite.usd_viewer_player_core_extension`
+- `younite.navmesh_route_extension` → `route_engine/player_route.py`, `route_engine/constants.py` (click caps + on-mesh guard)
 
 ## Do not
 - Load CCT on demand after startup, or steal keyboard focus from the stream video.

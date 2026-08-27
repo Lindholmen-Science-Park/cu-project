@@ -27,7 +27,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 ## Interactions & avatars
 
-**interactions*** — `interactions`, `interactions-icongroup`, `interactions-approach`, `interactions-markers`, `interactions-avatars`, `proximity-near-cull`. Related: `cms-content-pipeline`, `cms-toilets`, `cms-quiet-areas`, `cms-kiosks`, `cms-ticket-office`, `cms-elevators`, `cms-rollout-roadmap` *(roadmap)*, `usd-editing`.
+**interactions*** — `interactions`, `interactions-icongroup`, `interactions-approach`, `interactions-markers`, `interactions-avatars`, `proximity-near-cull`. Related: `cms-content-pipeline`, `cms-event-scene-layers`, `cms-toilets`, `cms-quiet-areas`, `cms-kiosks`, `cms-ticket-office`, `cms-elevators`, `cms-rollout-roadmap` *(roadmap)*, `usd-editing`.
 
 **avatar*** — `avatar-blender-wrapper`, `avatar-saga-asset`, `avatar-oliv-asset` *(reference)*, `avatar-animation` *(roadmap)*. Related: `ai-agent`, `text-to-speech`.
 
@@ -39,7 +39,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **camera*** — `camera-placement`, `camera-navmesh-areas`, `camera-depth-capture`, `camera-data-visualization`.
 
-**player** — `cct-movement`, `touch-look`, `point-click-position-adjust` (hold swipe nudge when idle), `cu-camera-height`, `accessible-stream-pointer`.
+**player** — `cct-movement`, `touch-look`, `point-click-position-adjust` (hold swipe continuous nudge when idle + status hint), `cu-camera-height`, `accessible-stream-pointer`.
 
 **cu / web** — `frontend-conventions`, `frontend-figma-icons`, `react-contexts`, `localization`, `wcag-accessibility`, `wcag-accessibility-pitfalls`, `cu-ui-prefs`, `cu-settings-share`, `bookmarks`, `onboarding-nav-tour`, `venue-map` (CU schematic, not bird-eye pins), `visual-ui-capture`.
 
@@ -51,7 +51,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **city-tile*** — `city-tile-georeferencing`, `city-tile-georeferencing-units`. Related: `cesium-geolocation` (Kit), `cesium-omniverse-kit`, `globe-space-view` (web overlay), `tile-management`, `nucleus-integration`, `sublayers`.
 
-**kit / stream** — `events-api`, `streaming-profiles`, `payload-orchestrator`, `world-state-sync`, `stage-init`, `resolution-streaming`, `office-demo-streaming`, `lod-management`, `hydra-rendering`, `omnipbr-opacity`, `viewport-capture`, `kit-sdk-update`, `platform-restrictions`.
+**kit / stream** — `events-api`, `streaming-profiles`, `payload-orchestrator`, `world-state-sync`, `stage-init`, `resolution-streaming`, `office-demo-streaming`, `lod-management`, `hydra-rendering`, `omnipbr-opacity`, `viewport-capture`, `kit-fps-overlay`, `kit-sdk-update`, `platform-restrictions`.
 
 **ops** — `incidents`, `maintenance-bots`.
 
@@ -63,7 +63,8 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | CU event dropdown missing / all events disabled | `cms-content-pipeline.mdc` — zero **enabled** catalog events → hidden picker, `selectedCmsEventId` null; use dev **Show disabled events** to test draft rows |
 | Startup always no event despite enabled CMS events | `cms-content-pipeline.mdc` — wait for `cmsCatalogSynced`; restore chain saved pref → `default` → first enabled; do not restore on empty pre-sync catalog |
 | Dev toggle picks wrong event / stuck on CMS default | `cms-content-pipeline.mdc` — dev toggle skips restore; must not auto-default when enabling toggle; session-only (no localStorage) |
-| Horse show / event 3D props missing or stage crash on pull | `cms-content-pipeline.mdc` § Event scene layers + `nucleus-integration.mdc` (`events/horseshow_event/`, optional runtime payload) |
+| Horse show / event 3D props missing or stage crash on pull | `cms-event-scene-layers.mdc` + `nucleus-integration.mdc` (`events/horseshow_event/`, optional runtime payload) |
+| Horse Show T-pose / clip restarts / slow-mo / click-to-walk 180° reverse after event select | `cms-event-scene-layers.mdc` — payload `/ComposerSequences` + `EventClipPlayer`; never retarget `omni.timeline` / stage tps |
 | No foyer/arena environmental beds / silent after refresh | `environmental-sounds.mdc` — selected CMS event must include `environmentalSound` rows; send `environmentalSounds.request` after catalog apply |
 | NPC / Saga mesh invisible after spatial sound or 360°, pyramids OK or partial | `spatial-audio.mdc` — overlay uses `cmsIcons.*` + `NpcImmersiveVisibility`, **not** `avatarPrim.*` (`ai-agent.mdc`, `interactions-avatars.mdc`) |
 | Spatial audio landing ~3 m too high | `spatial-audio-overlay-pose.mdc` — authored Y minus eye height; no walkable snap on enter |
@@ -75,7 +76,12 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Stream from office PC to mobile / iPad (NAT, H.264, HAProxy) | `office-demo-streaming.mdc` |
 | Click destination rings / ping rings on point-and-click | `navmesh-path-endpoint-ping.mdc` |
 | First-person swipe too sensitive / different speed at top vs bottom | `touch-look.mdc` |
+| Hold-swipe position adjust / guidance pill / adjust-position hint | `point-click-position-adjust.mdc` |
 | Point-and-click / auto-move walk too fast or slow / human walking speed / Movement Speed slider | `cct-movement.mdc` |
+| Click wall / counter / door — player walks to floor at wall or should not move | `navmesh-path-refinement.mdc` — indoor player clicks require 3D on-mesh (`PATHFIND_CLICK_ON_MESH_CM`); `ignored_click:off_navmesh` |
+| Rich media icon (3–20 m) doesn't walk after wall-click guard | `interactions-approach.mdc` — `_snap_approach_y_to_navmesh` before `navigation.requestPoint`; also distance bands / `kind_defaults.json` |
 | OSM city crossing slower after indoor walk change | `route-composer.mdc` + `osm-route-overlay.mdc` — retune `OSM_SEGMENT_SPEED`, not the indoor base |
 | Click spatial / 360 / videobook icon far away does nothing or walks without opening | `interactions-approach.mdc` — ≤3 m opens; 3–20 m walk-only (`openOnArrival: false`); >20 m ignored; tune `kind_defaults.json` |
+| FPS overlay / kit fps in the corner / Show FPS | `kit-fps-overlay.mdc` — Dev → Tools toggle; `kitFpsSync`; not CU copy |
+| POI / Find my seat card still open after Explore / first person | `camera-teleport.mdc` — CU Explore + hamburger / people dismiss bird-eye sheets; not teleport / Get directions |
 

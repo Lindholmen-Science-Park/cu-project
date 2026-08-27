@@ -170,6 +170,10 @@ const CUControls: React.FC = () => {
         }
 
         if (isBirdEye) {
+            // Explore is a view toggle only — close bird-eye sheets so they do
+            // not linger in first person. Teleport / Get directions keep their
+            // own dismiss-or-handoff (they never call this handler).
+            appUI.dismissSearchFlowForTeleport();
             resetPoiRouteOverlay({
                 clearPoiRouteState: nav.clearPoiRouteState,
                 setBirdEyeRoutePoints: ctrl.setBirdEyeRoutePoints,
@@ -196,20 +200,33 @@ const CUControls: React.FC = () => {
 
     if (!stream.streamReady || stream.sceneLoading || appUI.isViewer) return null;
 
+    const dismissBirdEyeOverviewSheets = () => {
+        if (env.currentCamera !== 'bird_eye') return;
+        appUI.dismissOpenSheets();
+        resetPoiRouteOverlay({
+            clearPoiRouteState: nav.clearPoiRouteState,
+            setBirdEyeRoutePoints: ctrl.setBirdEyeRoutePoints,
+        });
+    };
+
     const toggleMenu = () => {
+        const opening = !isMenuOpen;
         setIsMenuOpen((prev) => !prev);
         if (isPeopleOpen) setIsPeopleOpen(false);
         setIsSettingsPanelOpen(false);
         setIsBookmarksPanelOpen(false);
         setIsVenueMapPanelOpen(false);
+        if (opening) dismissBirdEyeOverviewSheets();
     };
 
     const togglePeople = () => {
+        const opening = !isPeopleOpen;
         setIsPeopleOpen((prev) => !prev);
         if (isMenuOpen) setIsMenuOpen(false);
         setIsSettingsPanelOpen(false);
         setIsBookmarksPanelOpen(false);
         setIsVenueMapPanelOpen(false);
+        if (opening) dismissBirdEyeOverviewSheets();
     };
 
     const closeMenu = () => setIsMenuOpen(false);

@@ -74,4 +74,9 @@ PATH_SMOOTH_MIN_POINTS = 4
 STRAIGHTEN_LENGTH_RATIO = 1.10
 STRAIGHTEN_TIME_BUDGET_SEC = 0.15
 PATHFIND_FAST_REJECT_XZ_CM = 400.0
+# Casual point-and-click: hit must lie on walkable NavMesh within this 3D
+# distance (cm). Rejects wall/counter collider hits whose closest walkable
+# point is on the floor below (same XZ, large Y delta). Keep aligned with
+# route_composer ``NAVMESH_TOLERANCE_CM``.
+PATHFIND_CLICK_ON_MESH_CM = 50.0
 STRAIGHTEN_SNAP_TOLERANCE_CM = 50.0

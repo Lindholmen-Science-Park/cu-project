@@ -95,7 +95,7 @@ function ControlsMenu({
 
     // Search chips keep the search overlay mounted behind seat / toilet / quiet.
     // When that child UI closes (sheet X / nav overlay X), return to the search card view.
-    // Teleport uses dismissSearchFlowForTeleport (closes this menu) so these effects do not reopen search.
+    // Teleport and Explore use dismissSearchFlowForTeleport (closes this menu) so these effects do not reopen search.
     useEffect(() => {
         const open = nav.seatWidgetOpen;
         if (

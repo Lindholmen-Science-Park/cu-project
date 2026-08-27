@@ -1,0 +1,41 @@
+---
+description: Kit FPS overlay — dev Tools toggle, kitFpsSync HUD upper-left. Not CU copy.
+globs:
+  - "**/kitFps/**"
+  - "**/update_loop.py"
+alwaysApply: false
+status: stable
+---
+
+# Kit FPS overlay
+
+Dev-session HUD of Kit sim FPS (same wall-clock window as movement `dt`). Lives on `SharedOverlayLayer` so it stays visible after switching back to CU. Parent: `frontend-conventions.mdc`.
+
+## Invariants
+
+- Toggle is **Dev → Tools → Show/Hide FPS overlay**. Session-only in `AppModeContext` (`showKitFpsOverlay`) — not `localStorage`.
+- Kit publishes `kitFpsSync` about **1 Hz** from `PlayerUpdateLoop` (`_FpsWindow`). Payload `{ fps, dtAvgMs, dtWall }`. No Kit console `[perf]` log.
+- HUD is upper-left, `aria-hidden`, pointer-events none — numbers only, not CU copy (`t()` not required).
+- `dt` samples for averages are capped at 0.5 s so startup/bake hitches do not poison the HUD.
+
+## Key files
+
+- `younite.usd_viewer_player_core_extension/.../runtime/update_loop.py` — `_FpsWindow`
+- `younite.messaging_core_extension/extension.py` — outbound `kitFpsSync`
+- `web-viewer-sample-main/src/features/streaming/overlays/kitFps/` — store + overlay + CSS
+- `SharedOverlayLayer.tsx` — mount
+- `AppModeContext.tsx`, `ToolsSubmenu.tsx` — session toggle
+
+## Events
+
+- outbound: `kitFpsSync` — `{ fps, dtAvgMs, dtWall }` (silent in `messaging.ts`)
+
+## Do not
+
+- Persist the toggle or treat the HUD as CU chrome (no locale, no 44 px target).
+- Add a Kit terminal `[perf]` dump for the same numbers — use the overlay.
+- Register `kitFpsSync` only on the web; messaging `on_startup` must list it (Kit restart after adding the name).
+
+## Appendix — skip unless debugging this subsystem
+
+`fps` is frames / wall elapsed in the last 1 s window. `dtAvgMs` is the mean of capped movement `dt`. `dt/wall` near 1.0 means sim time matches wall clock.

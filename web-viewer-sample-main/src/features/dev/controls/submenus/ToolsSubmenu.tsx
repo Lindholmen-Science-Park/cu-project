@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { sendMessage } from '../../../streaming/messaging';
-import { useEnvironment, useControl, useAppUI, useNavigation } from '../../../streaming/contexts';
+import { useEnvironment, useControl, useAppUI, useNavigation, useAppMode } from '../../../streaming/contexts';
 
 interface Props {
     closeMenu: () => void;
@@ -13,6 +13,7 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const env = useEnvironment();
     const ctrl = useControl();
     const nav = useNavigation();
+    const { showKitFpsOverlay, setShowKitFpsOverlay } = useAppMode();
 
     const markerPlacementEnabled = ctrl.markerPlacementEnabled;
     const onMarkerPlacementToggle = ctrl.handleMarkerPlacementToggle;
@@ -82,6 +83,18 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                         <div className="controls-button-icon">{copyLocationCoordinatesMode ? '📌' : '📋'}</div><span>{copyLocationCoordinatesMode ? 'Exit' : 'Copy location coordinates'}</span>
                     </button>
                 )}
+                <button
+                    type="button"
+                    className={`controls-menu-button ${showKitFpsOverlay ? 'active' : ''}`}
+                    onClick={() => {
+                        setShowKitFpsOverlay(!showKitFpsOverlay);
+                        closeMenu();
+                    }}
+                    aria-pressed={showKitFpsOverlay}
+                >
+                    <div className="controls-button-icon">{showKitFpsOverlay ? '🔢' : '⬜'}</div>
+                    <span>{showKitFpsOverlay ? 'Hide FPS overlay' : 'Show FPS overlay'}</span>
+                </button>
                 <button
                     type="button"
                     className={`controls-menu-button ${cmsPickCollidersVisible ? 'active' : ''}`}

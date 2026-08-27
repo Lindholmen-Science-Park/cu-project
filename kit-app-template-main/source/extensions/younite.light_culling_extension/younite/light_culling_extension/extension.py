@@ -1,8 +1,8 @@
 """
 Light Culling Extension — entry point.
 
-Listens for ``scene.loaded`` (dispatched by stage_core after the MDL light
-init cycle), discovers all UsdLux lights, then starts a 2 Hz async loop
+Listens for ``younite.stage.preSceneLoaded`` (before the web loading overlay
+is dismissed), discovers all UsdLux lights, then starts a 2 Hz async loop
 that toggles visibility on the session layer based on player distance.
 
 Web UI toggle: send ``lightCullingToggle`` with ``{"enabled": true/false}``
@@ -24,25 +24,25 @@ class LightCullingExtension(omni.ext.IExt):
         self._manager = None
         self._enabled = False
 
-        self._subscribe_scene_loaded()
+        self._subscribe_pre_scene_loaded()
         self._subscribe_toggle()
-        print("[light_culling] extension started — waiting for scene.loaded")
+        print("[light_culling] extension started — waiting for preSceneLoaded")
 
     # ── Event subscriptions ──────────────────────────────────────────
 
-    def _subscribe_scene_loaded(self) -> None:
+    def _subscribe_pre_scene_loaded(self) -> None:
         try:
             import carb.eventdispatcher
 
             ed = carb.eventdispatcher.get_eventdispatcher()
             self._scene_loaded_sub = ed.observe_event(
-                observer_name="younite.light_culling_extension/scene_loaded",
-                event_name="scene.loaded",
+                observer_name="younite.light_culling_extension/pre_scene_loaded",
+                event_name="younite.stage.preSceneLoaded",
                 on_event=self._on_scene_loaded,
                 order=0,
             )
         except Exception as e:
-            print(f"[light_culling] failed to subscribe scene.loaded: {e}")
+            print(f"[light_culling] failed to subscribe preSceneLoaded: {e}")
 
     def _subscribe_toggle(self) -> None:
         try:
@@ -85,7 +85,7 @@ class LightCullingExtension(omni.ext.IExt):
         except Exception as e:
             print(f"[light_culling] toggle subscribe failed: {e}")
 
-    # ── scene.loaded handler ─────────────────────────────────────────
+    # ── preSceneLoaded handler ───────────────────────────────────────
 
     def _on_scene_loaded(self, _event) -> None:
         if self._manager is not None:
