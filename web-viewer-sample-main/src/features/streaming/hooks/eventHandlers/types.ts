@@ -161,4 +161,5 @@ export interface EventStateSetters {
     setAccessibilityDiffVisible?: React.Dispatch<React.SetStateAction<boolean>>;
     setNavmeshDebugOverlayVisible?: React.Dispatch<React.SetStateAction<boolean>>;
     setNavmeshEdgeGuardianVisible?: React.Dispatch<React.SetStateAction<boolean>>;
+    setBowlConnectivityOverlayVisible?: React.Dispatch<React.SetStateAction<boolean>>;
 }

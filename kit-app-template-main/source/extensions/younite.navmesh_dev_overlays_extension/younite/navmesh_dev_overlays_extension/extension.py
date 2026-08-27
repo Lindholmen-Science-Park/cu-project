@@ -21,6 +21,7 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
         )
         from .services.accessibility_diff_service import AccessibilityDiffService
         from .services.active_navmesh_overlay_service import ActiveNavMeshOverlayService
+        from .services.bowl_connectivity_overlay_service import BowlConnectivityOverlayService
         from .services.navmesh_edge_guardian_service import NavMeshEdgeGuardianService
 
         mode_cache = get_navmesh_mode_cache_for_dev()
@@ -32,6 +33,7 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
 
         self._diff_service = AccessibilityDiffService(mode_cache)
         self._navmesh_overlay = ActiveNavMeshOverlayService(mode_cache)
+        self._bowl_connectivity_overlay = BowlConnectivityOverlayService()
         self._edge_guardian = NavMeshEdgeGuardianService()
 
         try:
@@ -40,6 +42,8 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
                     "accessibilityDiffStatus",
                     "navmeshDebugStatus",
                     "navmeshEdgeGuardianStatus",
+                    "bowlConnectivityStatus",
+                    "bowlConnectivityNodeIdentified",
                 ]
             )
         except Exception as exc:
@@ -98,6 +102,38 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
                         _after_enable(self._navmesh_overlay, "NAVMESH_DEBUG")
                 except Exception as exc:
                     print(f"[navmesh_dev_overlays] navmeshDebugShow failed: {exc}")
+
+            def _on_bowl_connectivity_show(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    vis = bool(payload.get("visible", False))
+                    self._bowl_connectivity_overlay.set_feature_enabled(vis)
+                except Exception as exc:
+                    print(f"[navmesh_dev_overlays] bowlConnectivityShow failed: {exc}")
+
+            def _on_bowl_connectivity_labels(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    vis = bool(payload.get("visible", False))
+                    self._bowl_connectivity_overlay.set_labels_enabled(vis)
+                except Exception as exc:
+                    print(f"[navmesh_dev_overlays] bowlConnectivityLabelsShow failed: {exc}")
+
+            def _on_pick_request_for_bowl_node(evt):
+                # Dev identify: only while bowl overlay spheres are visible.
+                if not self._bowl_connectivity_overlay.is_feature_enabled():
+                    return
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    ndc_x = payload.get("ndcX")
+                    ndc_y = payload.get("ndcY")
+                    if ndc_x is None or ndc_y is None:
+                        return
+                    self._bowl_connectivity_overlay.identify_from_ndc(
+                        float(ndc_x), float(ndc_y)
+                    )
+                except Exception as exc:
+                    print(f"[navmesh_dev_overlays] bowl ray identify failed: {exc}")
 
             def _on_edge_guardian_show(evt):
                 try:
@@ -161,6 +197,9 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
 
             _observe("accessibilityDiffShow", _on_accessibility_diff_show)
             _observe("navmeshDebugShow", _on_navmesh_debug_show)
+            _observe("bowlConnectivityShow", _on_bowl_connectivity_show)
+            _observe("bowlConnectivityLabelsShow", _on_bowl_connectivity_labels)
+            _observe("younite.pick.request", _on_pick_request_for_bowl_node)
             _observe("navmeshEdgeGuardianShow", _on_edge_guardian_show)
             _observe("navmeshDualBakeComplete", _on_dual_bake_complete)
             _observe("navmeshModeStatus", _on_navmesh_mode_status)
@@ -184,7 +223,13 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
                 self._edge_guardian.set_feature_enabled(False)
         except Exception:
             pass
+        try:
+            if getattr(self, "_bowl_connectivity_overlay", None):
+                self._bowl_connectivity_overlay.set_feature_enabled(False)
+        except Exception:
+            pass
         self._subs.clear()
         self._diff_service = None
         self._navmesh_overlay = None
+        self._bowl_connectivity_overlay = None
         self._edge_guardian = None
