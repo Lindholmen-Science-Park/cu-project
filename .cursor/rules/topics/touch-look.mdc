@@ -112,7 +112,7 @@ When inverted, `dx` and `dy` are negated in `useRemoteVideoPointerGestures.ts` b
 ```
 AppUIContext
   invertTouchLook (session)
-  touchLookZoneSpeeds { top, mid, bottom } (session; defaults 1.6 / 1.0 / 0.5)
+  touchLookZoneSpeeds { top, mid, bottom } (session; defaults 1.6 / 1.0 / 0.2)
     → NavigationSubmenu (dev) + AppStreamCore
     → useRemoteVideoPointerGestures / AccessibleStreamPointerOverlay
 ```
@@ -127,7 +127,7 @@ The invert toggle and zone sliders are **dev Navigation** only. Zone speeds stil
 |---|---|---|
 | Top | 1.6× | First-person swipe speed → Top band |
 | Middle | 1.0× | Middle band |
-| Bottom | 0.5× | Bottom band |
+| Bottom | 0.2× | Bottom band |
 
 Kit `TouchLookHandler` stays at `0.15°/px`. The web scales deltas only. Not persisted (`cu-ui-prefs` / share / world-state).
 

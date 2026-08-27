@@ -10,7 +10,7 @@ export type TouchLookZoneSpeeds = {
 
 export const TOUCH_LOOK_ZONE_SPEED_TOP = 1.6;
 export const TOUCH_LOOK_ZONE_SPEED_MID = 1.0;
-export const TOUCH_LOOK_ZONE_SPEED_BOTTOM = 0.5;
+export const TOUCH_LOOK_ZONE_SPEED_BOTTOM = 0.2;
 
 export const TOUCH_LOOK_ZONE_SPEED_DEFAULTS: TouchLookZoneSpeeds = {
     top: TOUCH_LOOK_ZONE_SPEED_TOP,
