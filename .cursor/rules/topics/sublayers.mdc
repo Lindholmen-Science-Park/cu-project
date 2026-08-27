@@ -66,7 +66,7 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `avatars_layer.usda` | NPC avatar **anchor** Xforms only (`Saga`, `Oliv`, …) — placement translate/rotate/scale. **No** inline payloads or Colliders; `interactions` extension session-authors payload (via `avatarAsset` / optional `avatarPayloadMount`) + invisible `Collider` at runtime. See `interactions-avatars.mdc`, `avatar-oliv-asset.mdc`. |
 | `camera_layer.usda` | Fixed/CCTV camera prims |
 | `camera_tracker_layer.usda` | Camera tracker sphere prims |
-| `collider_layer.usda` | PhysX collision geometry |
+| `collider_layer.usda` | PhysX collision geometry. Bleacher meshes must use **nested** Unreal paths — `collider-layer.mdc` |
 | `city_tile_edits_layer.usda` | Non-destructive RTX overrides on city-tile `Roadmarkings` meshes (`primvars:doNotCastShadows`, `primvars:invisibleToSecondaryRays`) — fixes z-fight / dark halos on thin pavement decals. **Auto-generated**; re-run after Nucleus tile pulls: `python scripts/generate_city_tile_roadmark_shadow_edits.py`. |
 | `cesium_layer.usda` | City terrain clip polygon (`CesiumCartographicPolygons/cartographic_polygon` + `City_Terrain_Clip` on `Cesium_World_Terrain`), tile-load limits. Ion token left empty — runtime injects from `.env`. Edit this layer in Composer (not `user_edits_layer`). |
 | `deactivation_layer.usda` | Deactivated/hidden prims |

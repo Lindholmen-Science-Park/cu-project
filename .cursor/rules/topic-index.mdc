@@ -19,7 +19,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **route-composer*** — `route-composer`, `route-composer-algorithm`, `route-composer-callers`. Related: `route-measurement`, `route-end-flag`, `waypoint-routing`, `navigation-turn-by-turn`.
 
-**navmesh*** — `navmesh-areas`, `navmesh-dual-mode`, `navmesh-dev-overlays`, `navmesh-path-refinement`, `navmesh-path-endpoint-ping`. Related: `bake-orchestrator`, `sound-areas`, `camera-navmesh-areas`.
+**navmesh*** — `navmesh-areas`, `navmesh-dual-mode`, `navmesh-dev-overlays`, `navmesh-path-refinement`, `navmesh-path-endpoint-ping`. Related: `bake-orchestrator`, `sound-areas`, `camera-navmesh-areas`, `collider-layer` (bleacher PhysX paths).
 
 **osm*** — `osm-navigation`, `osm-route-overlay`, `osm-poi-overlay`. Related: `external-wayfinding`, `transit-live-overlay`, `open-data-live-waqi-gbfs`.
 
@@ -49,7 +49,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **weather** — `rain-effect`, `snow-effect`, `wet-ground`, `seasonal-trees`. Lights: `lighting-init`, `light-culling`.
 
-**city-tile*** — `city-tile-georeferencing`, `city-tile-georeferencing-units`. Related: `cesium-geolocation` (Kit), `cesium-omniverse-kit`, `globe-space-view` (web overlay), `tile-management`, `nucleus-integration`, `sublayers`.
+**city-tile*** — `city-tile-georeferencing`, `city-tile-georeferencing-units`. Related: `cesium-geolocation` (Kit), `cesium-omniverse-kit`, `globe-space-view` (web overlay), `tile-management`, `nucleus-integration`, `sublayers`, `collider-layer`.
 
 **kit / stream** — `events-api`, `streaming-profiles`, `payload-orchestrator`, `world-state-sync`, `stage-init`, `resolution-streaming`, `office-demo-streaming`, `lod-management`, `hydra-rendering`, `omnipbr-opacity`, `viewport-capture`, `kit-fps-overlay`, `kit-sdk-update`, `platform-restrictions`.
 
@@ -79,6 +79,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Hold-swipe position adjust / guidance pill / adjust-position hint | `point-click-position-adjust.mdc` |
 | Point-and-click / auto-move walk too fast or slow / human walking speed / Movement Speed slider | `cct-movement.mdc` |
 | Click wall / counter / door — player walks to floor at wall or should not move | `navmesh-path-refinement.mdc` — indoor player clicks require 3D on-mesh (`PATHFIND_CLICK_ON_MESH_CM`); `ignored_click:off_navmesh` |
+| Click stadium aisle / D-section walkway goes through to pitch; NavMesh overlay looks fine | `collider-layer.mdc` — nested `SC_Linoleum_Arena_Bleachers*` PhysX paths; pick hits `SC_Concrete_Arena_Flooring*` |
 | Rich media icon (3–20 m) doesn't walk after wall-click guard | `interactions-approach.mdc` — `_snap_approach_y_to_navmesh` before `navigation.requestPoint`; also distance bands / `kind_defaults.json` |
 | OSM city crossing slower after indoor walk change | `route-composer.mdc` + `osm-route-overlay.mdc` — retune `OSM_SEGMENT_SPEED`, not the indoor base |
 | Click spatial / 360 / videobook icon far away does nothing or walks without opening | `interactions-approach.mdc` — ≤3 m opens; 3–20 m walk-only (`openOnArrival: false`); >20 m ignored; tune `kind_defaults.json` |
