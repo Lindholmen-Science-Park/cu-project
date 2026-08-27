@@ -803,6 +803,48 @@ over "World"
                 string nav:area = "arena_row_floor"
             }
         }
+
+        over "SC_SVM"
+        {
+            over "SVM_NULL"
+            {
+                over "SVM_Slab007" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SVM_Slab006" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SVM_Frame" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SVM_Slab005" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SVM_Slab004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SVM_Slab001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+            }
+        }
     }
 
     def NavMeshVolume "manual_exclusion_zone__lobby_door" (
@@ -815,6 +857,27 @@ over "World"
         float3 xformOp:scale = (0.8, 0.8, 1.4604981)
         double3 xformOp:translate = (553.9177881622107, 2261.800048828125, -5038.530297237431)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    over "Symbolbyggnader" (
+        prepend apiSchemas = ["NavMeshExcludeAPI"]
+    )
+    {
+    }
+
+    over "CU_DT_8km2_Project_Scene"
+    {
+        over "_00129_CU_8km2_with_hole_v3_cutout"
+        {
+            token visibility = "inherited"
+
+            over "_00129_CU_8km2_with_hole_v3_cutout_Buildings" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+                token visibility = "inherited"
+            }
+        }
     }
 }
 
