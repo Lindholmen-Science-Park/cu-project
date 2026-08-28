@@ -181,9 +181,26 @@ def enrich_guided_vias(
 ) -> List[Point]:
     """Append bowl stair-aisle vias after corridor planning.
 
-    Wheelchair NavMesh stays on the main floor — bowl stair columns are
-    walking-only and are always skipped (corridor + lift routing unchanged).
+    When the unified navigation graph is enabled, returns a single A* path
+    instead of merging corridor vias with the legacy bowl graph.
     """
+    if has_shortcut:
+        return list(corridor_vias or [])
+
+    try:
+        from ..navigation_graph.graph_route import try_plan_unified_vias
+
+        unified = try_plan_unified_vias(
+            player_pos,
+            dest_pos,
+            corridor_section=corridor_section,
+            target_seat_id=target_seat_id,
+        )
+        if unified is not None:
+            return unified
+    except Exception as exc:
+        print(f"[nav_graph] unified enrich failed, using legacy: {exc}")
+
     if not should_use_bowl(
         player_pos,
         dest_pos,

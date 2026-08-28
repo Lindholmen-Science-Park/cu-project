@@ -109,6 +109,22 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 </button>
                 <button
                     type="button"
+                    className={`controls-menu-button ${nav.nodePlannerOpen ? 'active' : ''}`}
+                    onClick={() => {
+                        if (nav.nodePlannerOpen) {
+                            nav.closeNodePlanner();
+                        } else {
+                            nav.openNodePlanner();
+                        }
+                        closeMenu();
+                    }}
+                    aria-pressed={nav.nodePlannerOpen}
+                >
+                    <div className="controls-button-icon">{nav.nodePlannerOpen ? '🟢' : '🕸️'}</div>
+                    <span>{nav.nodePlannerOpen ? 'Close Node Planner' : 'Node Planner'}</span>
+                </button>
+                <button
+                    type="button"
                     className={`controls-menu-button ${nav.navmeshDebugOverlayVisible ? 'active' : ''}`}
                     onClick={() => {
                         nav.handleNavmeshDebugOverlayToggle();

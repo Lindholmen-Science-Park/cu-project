@@ -42,9 +42,61 @@ class ClickRouter:
         self._get_mpu = get_meters_per_unit
         self._is_anchor_pickable = is_anchor_pickable or (lambda _path: True)
 
+    @staticmethod
+    def _extract_world_coord(hit: dict) -> Optional[Tuple[float, float, float]]:
+        w = hit.get("world") if isinstance(hit, dict) else None
+        if isinstance(w, dict):
+            try:
+                return (float(w.get("x", 0)), float(w.get("y", 0)), float(w.get("z", 0)))
+            except Exception:
+                pass
+        return None
+
+    @staticmethod
+    def _try_navigation_graph_pick(payload: dict, hit: dict) -> bool:
+        """Node Planner open — ray hits drawn sphere: select; Create on ground: draft; else walk."""
+        try:
+            from younite.navmesh_dev_overlays_extension.services.navigation_graph_overlay_service import (
+                get_navigation_graph_overlay,
+            )
+            from younite.navmesh_dev_overlays_extension.services.navigation_graph_service import (
+                get_navigation_graph_service,
+            )
+
+            overlay = get_navigation_graph_overlay()
+            if not overlay.is_feature_enabled():
+                return False
+            svc = get_navigation_graph_service()
+
+            ndc_x = payload.get("ndcX")
+            ndc_y = payload.get("ndcY")
+            node_id = None
+            if ndc_x is not None and ndc_y is not None:
+                node_id = overlay.pick_node_on_view_ray(float(ndc_x), float(ndc_y))
+
+            if node_id:
+                svc.handle_node_pick(node_id)
+                return True
+
+            if svc.tool_mode() == "add_node":
+                world = ClickRouter._extract_world_coord(hit)
+                if world is not None:
+                    svc.set_create_draft_pos(world)
+                    return True
+            return False
+        except Exception:
+            return False
+
     def handle_pick_response(self, payload: dict) -> None:
         intent = str(payload.get("intent") or "")
         if intent not in ("pointClick", "osmRouteOverlayMarker"):
+            return
+
+        hit = payload.get("hit") or {}
+        if not isinstance(hit, dict):
+            hit = {}
+
+        if intent == "pointClick" and self._try_navigation_graph_pick(payload, hit):
             return
 
         try:
@@ -52,10 +104,6 @@ class ClickRouter:
                 self._approach.cancel()
         except Exception:
             pass
-
-        hit = payload.get("hit") or {}
-        if not isinstance(hit, dict):
-            hit = {}
 
         prim_path = str(
             hit.get("primPath")
@@ -111,16 +159,6 @@ class ClickRouter:
             else:
                 probe = probe.rsplit("/", 1)[0] or "/"
         return None, ""
-
-    @staticmethod
-    def _extract_world_coord(hit: dict):
-        try:
-            w = hit.get("world") if isinstance(hit, dict) else None
-            if isinstance(w, dict):
-                return (float(w.get("x")), float(w.get("y")), float(w.get("z")))
-        except Exception:
-            pass
-        return None
 
     @staticmethod
     def _actions_include_chat_open(actions: List[Dict[str, Any]]) -> bool:

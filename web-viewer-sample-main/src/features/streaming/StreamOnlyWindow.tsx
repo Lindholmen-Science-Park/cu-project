@@ -442,6 +442,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setNavmeshDebugOverlayVisible: nav.setNavmeshDebugOverlayVisible,
         setNavmeshEdgeGuardianVisible: nav.setNavmeshEdgeGuardianVisible,
         setBowlConnectivityOverlayVisible: nav.setBowlConnectivityOverlayVisible,
+        setNavigationGraphOverlayVisible: nav.setNavigationGraphOverlayVisible,
+        applyNodePlannerState: nav.applyPlannerStateFromKit,
     });
 
     const combinedHandleCustomEvent = useMemo(

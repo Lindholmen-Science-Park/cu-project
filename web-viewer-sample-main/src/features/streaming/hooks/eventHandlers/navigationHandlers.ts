@@ -59,7 +59,7 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
         return;
     }
 
-    if (et === 'accessibilityDiffStatus' || et === 'navmeshDebugStatus' || et === 'navmeshEdgeGuardianStatus' || et === 'bowlConnectivityStatus') {
+    if (et === 'accessibilityDiffStatus' || et === 'navmeshDebugStatus' || et === 'navmeshEdgeGuardianStatus' || et === 'bowlConnectivityStatus' || et === 'navigationGraphStatus') {
         const p = event.payload || {};
         if (p.visible == null) return;
         const vis = !!p.visible;
@@ -70,9 +70,19 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
                 s.setNavmeshDebugOverlayVisible?.(vis);
             } else if (et === 'bowlConnectivityStatus') {
                 s.setBowlConnectivityOverlayVisible?.(vis);
+            } else if (et === 'navigationGraphStatus') {
+                s.setNavigationGraphOverlayVisible?.(vis);
             } else if (et === 'navmeshEdgeGuardianStatus') {
                 s.setNavmeshEdgeGuardianVisible?.(vis);
             }
+        } catch { /* noop */ }
+        return;
+    }
+
+    if (et === 'nodePlannerState') {
+        const p = event.payload || {};
+        try {
+            s.applyNodePlannerState?.(p);
         } catch { /* noop */ }
         return;
     }
