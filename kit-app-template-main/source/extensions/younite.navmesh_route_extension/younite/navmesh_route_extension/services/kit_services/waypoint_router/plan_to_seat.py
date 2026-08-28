@@ -149,6 +149,17 @@ def plan_route(
         dist_to_seat = dist_xz(player_pos, seat_pos)
         dist_to_ring_entry = dist_xz(player_pos, via[0])
         if dist_to_seat < dist_to_ring_entry:
+            try:
+                from ..bowl_connectivity.via_enrichment import is_bowl_proximity_route
+
+                if is_bowl_proximity_route(player_pos, seat_pos, route_id="seat_nav"):
+                    print(
+                        "[waypoint_router] Seat closer than ring entry but inside "
+                        "bowl — keeping empty corridor vias for bowl routing"
+                    )
+                    return []
+            except Exception:
+                pass
             print(
                 f"[waypoint_router] Seat ({dist_to_seat:.0f} cm) closer than "
                 f"ring entry ({dist_to_ring_entry:.0f} cm), skipping waypoints"

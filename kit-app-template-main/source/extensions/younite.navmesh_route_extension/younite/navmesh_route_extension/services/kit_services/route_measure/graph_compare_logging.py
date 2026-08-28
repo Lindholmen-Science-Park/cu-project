@@ -173,6 +173,7 @@ def log_graph_vs_navmesh_comparison(
     shortcuts_enabled: bool = False,
     prefer_shortcuts: bool = False,
     shortcut_eval_always: bool = False,
+    stitch_vias: Optional[List[Point]] = None,
 ) -> None:
     """Testing log: harsh corridor-map estimate vs NavMesh measure (Get directions)."""
     if measure is None:
@@ -247,6 +248,17 @@ def log_graph_vs_navmesh_comparison(
         f"{COMPARE_LOG_PREFIX} ELEVATORS / SHORTCUTS:\n"
     )
     body += "\n".join(shortcut_lines) + "\n"
+    try:
+        from ..bowl_connectivity.via_enrichment import count_vias_on_bowl_graph
+
+        if stitch_vias:
+            bowl_n = count_vias_on_bowl_graph(stitch_vias)
+            body += (
+                f"{COMPARE_LOG_PREFIX}   bowl_graph_vias={bowl_n} "
+                f"(of {len(stitch_vias)} total stitch vias)\n"
+            )
+    except Exception:
+        pass
     body += (
         f"{COMPARE_LOG_PREFIX} NAVMESH (full compose + measure):\n"
         f"{COMPARE_LOG_PREFIX}   distance={nav_dist:.1f} m  time={nav_time:.0f} s "
@@ -272,6 +284,7 @@ def log_seat_shortcut_comparison(
     shortcuts_enabled: bool = False,
     prefer_shortcuts: bool = False,
     shortcut_eval_always: bool = False,
+    stitch_vias: Optional[List[Point]] = None,
 ) -> None:
     """Testing log: seat corridor plan + lift probe vs composed NavMesh route."""
     if measure is None:
@@ -391,6 +404,19 @@ def log_seat_shortcut_comparison(
         f"{COMPARE_LOG_PREFIX}   via_waypoints="
         f"{len(guided_plan.resolved_corridor_vias) if guided_plan else via_waypoint_count} "
         f"(ring + section branch; graph baseline for lift compare)\n"
+    )
+    try:
+        from ..bowl_connectivity.via_enrichment import count_vias_on_bowl_graph
+
+        if stitch_vias:
+            bowl_n = count_vias_on_bowl_graph(stitch_vias)
+            body += (
+                f"{COMPARE_LOG_PREFIX}   bowl_graph_vias={bowl_n} "
+                f"(of {len(stitch_vias)} total stitch vias)\n"
+            )
+    except Exception:
+        pass
+    body += (
         f"{COMPARE_LOG_PREFIX}   navmesh_phase=graph_plan_cached={guided_plan is not None}\n"
         f"{COMPARE_LOG_PREFIX} ELEVATORS / SHORTCUTS:\n"
     )

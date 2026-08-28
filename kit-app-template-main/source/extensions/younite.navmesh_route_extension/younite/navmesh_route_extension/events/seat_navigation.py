@@ -94,13 +94,14 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
         section = str(payload.get("section") or "").strip()
 
         corridor_sec = (
-            section.strip() or None
-            if (use_waypoints and section)
+            section.strip() or seat_number.split("-", 1)[0].strip().upper() or None
+            if use_waypoints
             else None
         )
 
         from .helpers import (
             corridor_section_walk_vias_fallback,
+            enrich_route_vias_with_bowl,
             prepare_guided_route_for_nav,
         )
 
@@ -111,14 +112,33 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
             corridor_section=corridor_sec,
             enable_shortcuts=bool(ext._svc._shortcuts_active),
             prefer_shortcuts=bool(ext._svc._prefer_shortcuts),
+            target_seat_id=seat_number,
         )
         guided_plan = prep.plan
+        has_shortcut = bool(guided_plan is not None and guided_plan.has_shortcut)
         if prep.via_points is not None:
             via_points = prep.via_points
         elif use_waypoints and corridor_sec:
             via_points = corridor_section_walk_vias_fallback(corridor_sec, pos)
+            via_points = enrich_route_vias_with_bowl(
+                "/World/PlayerCharacter",
+                pos,
+                via_points,
+                route_id=route_id,
+                corridor_section=corridor_sec,
+                target_seat_id=seat_number,
+                has_shortcut=has_shortcut,
+            )
         else:
-            via_points = []
+            via_points = enrich_route_vias_with_bowl(
+                "/World/PlayerCharacter",
+                pos,
+                [],
+                route_id=route_id,
+                corridor_section=corridor_sec,
+                target_seat_id=seat_number,
+                has_shortcut=has_shortcut,
+            )
 
         hop_note = ""
         if guided_plan is not None and guided_plan.has_shortcut:

@@ -249,12 +249,14 @@ class NavmeshMixin:
         for i in range(len(anchors) - 1):
             seg = self._navmesh_leg(anchors[i], anchors[i + 1], seg_ctx)
             if seg is None:
-                pts = self._navmesh_leg(start, end, ctx)
-                if pts is None:
-                    return None
-                return finalize_route(
-                    [ComposedLeg("navmesh", island, pts)], island, island,
+                print(
+                    "[route_composer] via leg failed "
+                    f"{i + 1}/{len(anchors) - 1}: "
+                    f"({anchors[i][0]:.0f},{anchors[i][2]:.0f}) -> "
+                    f"({anchors[i + 1][0]:.0f},{anchors[i + 1][2]:.0f}) "
+                    f"— refusing direct seat shortcut"
                 )
+                return None
             leg_points.append(seg)
 
         legs = [ComposedLeg("navmesh", island, pts) for pts in leg_points]
@@ -279,6 +281,24 @@ class NavmeshMixin:
             and abs(float(route_end[2]) - float(end[2])) < 1.0
         ):
             return None
+        # Bowl routing: only allow a short final hop from the last row node.
+        if ctx.via_points:
+            try:
+                from ..bowl_connectivity.via_enrichment import count_vias_on_bowl_graph
+                from ..bowl_connectivity.path_planner import _BOWL_TAIL_MAX_CM
+
+                if count_vias_on_bowl_graph(ctx.via_points) > 0:
+                    dx = float(route_end[0]) - float(end[0])
+                    dy = float(route_end[1]) - float(end[1])
+                    dz = float(route_end[2]) - float(end[2])
+                    if (dx * dx + dy * dy + dz * dz) ** 0.5 > _BOWL_TAIL_MAX_CM:
+                        print(
+                            "[route_composer] bowl tail refused — "
+                            f"last via too far from seat ({_BOWL_TAIL_MAX_CM:.0f}cm max)"
+                        )
+                        return None
+            except Exception:
+                pass
         pts = self._navmesh_leg(route_end, end, ctx)
         if pts is None:
             return None

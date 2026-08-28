@@ -186,7 +186,16 @@ class RouteComposer(
         if ctx.stale():
             return None
 
-        if ctx.enable_shortcuts:
+        bowl_vias_active = False
+        if ctx.via_points:
+            try:
+                from ..bowl_connectivity.via_enrichment import count_vias_on_bowl_graph
+
+                bowl_vias_active = count_vias_on_bowl_graph(ctx.via_points) > 0
+            except Exception:
+                bowl_vias_active = False
+
+        if ctx.enable_shortcuts and not bowl_vias_active:
             shortcut_route = self._try_shortcut_route(start, end, ctx)
             if shortcut_route is not None:
                 print(

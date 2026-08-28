@@ -78,6 +78,10 @@ MIN_STAIR_SEP_XZ_CM = 95.0
 MIN_STAIR_ROW_END_SEP_CM = 110.0
 # Real vomitory landings — ignore ~250 cm section-boundary numbering gaps.
 MIN_VOMITORY_STAIR_GAP_CM = 400.0
+# Centre-aisle vomitory with real stairs — wider gaps are section-boundary voids (no stairs).
+MAX_CENTER_VOMITORY_GAP_CM = MAX_AISLE_GAP_CM
+# Cross-section row-end bridge at the inner bowl gap (e.g. L ↔ M).
+MAX_SECTION_ROW_BRIDGE_CM = 450.0
 MACRO_STAIR_RE = re.compile(
     r"(SC_Linoleum_Arena_Stairs|SC_Linoleum_Arena_Edges|Trappa_nedre_parkett)",
     re.I,
@@ -528,6 +532,13 @@ class GraphBuilder:
         # Radial aisle columns per section
         for section in SECTION_ORDER:
             self._build_section_aisles(section, by_section_row, aisle_spines)
+            # Sections like L have a centre vomitory on tele rows but no small
+            # intra-row gap — upper aisles still exist, so the fallback below
+            # never ran.  Always add tele vomitory wings when missing.
+            if not self._section_has_gap_tele_stairs(section):
+                self._build_section_tele_vomitory_stairs(
+                    section, by_section_row, aisle_spines
+                )
             if self._section_stair_count(section) == 0:
                 if not self._build_section_vomitory_stairs(
                     section, by_section_row, aisle_spines
@@ -547,7 +558,11 @@ class GraphBuilder:
 
         self._prune_partial_row_boundary_filled_stairs(aisle_spines)
 
+        self._anchor_wheelchair_entrance_stair_bases(by_section_row, aisle_spines)
+
         self._prune_disconnected_extrapolated_stairs(aisle_spines)
+
+        self._bridge_adjacent_section_row_ends(by_section_row)
 
         self._connect_spines(aisle_spines)
         self._bridge_split_aisle_columns()
@@ -621,6 +636,75 @@ class GraphBuilder:
             for n in self.nodes.values()
             if n.get("type") == "stair" and n.get("section") == section
         )
+
+    def _section_has_gap_tele_stairs(self, section: str) -> bool:
+        """True when tele rows already have gap-detected centre aisles (e.g. C)."""
+        for n in self.nodes.values():
+            if n.get("type") != "stair" or n.get("section") != section:
+                continue
+            if n.get("band") != "tele" or n.get("vomitory"):
+                continue
+            aisle_id = str(n.get("aisle_id") or "")
+            if aisle_id.endswith("_tele_aisle_0") or "_tele_aisle_" in aisle_id:
+                return True
+        return False
+
+    def _build_section_tele_vomitory_stairs(
+        self,
+        section: str,
+        by_section_row: Dict,
+        aisle_spines: Dict[str, List[Tuple[int, str]]],
+    ) -> bool:
+        """Centre-vomitory tele rows (e.g. L, E) — wings + void landings."""
+        rows = sorted(
+            r for (s, r) in by_section_row if s == section and r <= LOWER_ROW_MAX
+        )
+        if len(rows) < MIN_ROWS_FOR_AISLE:
+            return False
+        vom_rows: List[int] = []
+        for row in rows:
+            seats = sorted(by_section_row.get((section, row), []), key=lambda x: x[1])
+            if len(seats) < 2:
+                continue
+            pitch = _median_pitch(seats)
+            gap_i, gap_dist = self._main_vomitory_gap_i(seats, pitch)
+            if gap_i is None or gap_dist < MIN_VOMITORY_STAIR_GAP_CM:
+                continue
+            # Section-boundary void (e.g. L between inner/outer blocks) — no stair spheres.
+            blocks = _split_blocks(seats, pitch, split_vomitory=True)
+            if gap_i >= len(blocks) - 1:
+                continue
+            left_sn = blocks[gap_i][-1][1]
+            right_sn = blocks[gap_i + 1][0][1]
+            seat_gap = right_sn - left_sn
+            if not _is_aisle_gap(pitch, gap_dist, seat_gap):
+                continue
+            vom_rows.append(row)
+        if len(vom_rows) < MIN_ROWS_FOR_AISLE:
+            return False
+        placed = 0
+        for row in vom_rows:
+            if self._place_vomitory_wing_stairs(
+                section, row, by_section_row, aisle_spines
+            ):
+                placed += 1
+            self._place_vomitory_void_landing(section, row, aisle_spines)
+        for row in vom_rows:
+            row_next = row + 1
+            if row_next not in vom_rows:
+                continue
+            if self._place_vomitory_horizon_corridor(
+                section, row, row_next, by_section_row, aisle_spines
+            ):
+                placed += 1
+        if vom_rows and max(vom_rows) == LOWER_ROW_MAX:
+            row_next = LOWER_ROW_MAX + 1
+            if by_section_row.get((section, row_next)):
+                if self._place_vomitory_horizon_corridor(
+                    section, LOWER_ROW_MAX, row_next, by_section_row, aisle_spines
+                ):
+                    placed += 1
+        return placed >= MIN_ROWS_FOR_AISLE
 
     def _stair_band_for_row(self, row: int) -> str:
         band = _row_band(row)
@@ -1951,6 +2035,93 @@ class GraphBuilder:
             ntype = "vomitory_join" if "Edges" in name else "macro_stair"
             self._add_node(nid, ntype, m["pos"], mesh_path=m["path"], tier=m.get("tier", "upper"))
 
+    def _section_boundary_void_rows(
+        self,
+        section: str,
+        by_section_row: Dict,
+    ) -> Dict[int, Tuple[int, int]]:
+        """Rows whose main vomitory gap is a section-boundary void (no centre stairs)."""
+        out: Dict[int, Tuple[int, int]] = {}
+        for row in range(LOWER_ROW_MAX + 1):
+            seats = sorted(by_section_row.get((section, row), []), key=lambda x: x[1])
+            if len(seats) < 2:
+                continue
+            pitch = _median_pitch(seats)
+            gap_i, gap_dist = self._main_vomitory_gap_i(seats, pitch)
+            if gap_i is None or gap_dist <= MAX_CENTER_VOMITORY_GAP_CM:
+                continue
+            blocks = _split_blocks(seats, pitch, split_vomitory=True)
+            if gap_i >= len(blocks) - 1:
+                continue
+            left_sn = blocks[gap_i][-1][1]
+            right_sn = blocks[gap_i + 1][0][1]
+            seat_gap = right_sn - left_sn
+            if _is_aisle_gap(pitch, gap_dist, seat_gap):
+                continue
+            out[row] = (left_sn, right_sn)
+        return out
+
+    def _bridge_adjacent_section_row_ends(self, by_section_row: Dict) -> None:
+        """Row links across inner-bowl section gaps (e.g. L-4-9-R ↔ M-4-10-L)."""
+        sec_index = {s: i for i, s in enumerate(SECTION_ORDER)}
+        bridged = 0
+        for section in SECTION_ORDER:
+            void_rows = self._section_boundary_void_rows(section, by_section_row)
+            if not void_rows:
+                continue
+            i = sec_index.get(section, -1)
+            if i < 0:
+                continue
+            neighbor_hi = SECTION_ORDER[i + 1] if i < len(SECTION_ORDER) - 1 else None
+            neighbor_lo = SECTION_ORDER[i - 1] if i > 0 else None
+            for row, (inner_sn, outer_sn) in void_rows.items():
+                re_inner = f"row_end:{section}-{row}-{inner_sn}-R"
+                re_outer = f"row_end:{section}-{row}-{outer_sn}-L"
+                if neighbor_hi and re_inner in self.nodes:
+                    bridged += self._bridge_row_end_to_neighbor_section(
+                        re_inner, neighbor_hi, row,
+                    )
+                if neighbor_lo and re_outer in self.nodes:
+                    bridged += self._bridge_row_end_to_neighbor_section(
+                        re_outer, neighbor_lo, row,
+                    )
+        if bridged:
+            print(f"[bowl_connectivity] section row-end bridges: {bridged}")
+
+    def _bridge_row_end_to_neighbor_section(
+        self,
+        re_nid: str,
+        neighbor_sec: str,
+        row: int,
+    ) -> int:
+        node_a = self.nodes.get(re_nid)
+        if not node_a:
+            return 0
+        pos_a = node_a["pos"]
+        best_nid: Optional[str] = None
+        best_d = float("inf")
+        for nid_b, node_b in self.nodes.items():
+            if node_b.get("type") != "row_end":
+                continue
+            if str(node_b.get("section") or "") != neighbor_sec:
+                continue
+            row_b = int(node_b.get("row") or -1)
+            if abs(row_b - row) > 1:
+                continue
+            pos_b = node_b["pos"]
+            dy = abs(float(pos_a[1]) - float(pos_b[1]))
+            if dy > 80.0:
+                continue
+            d = _xz_dist(pos_a, pos_b)
+            if d >= best_d:
+                continue
+            best_d = d
+            best_nid = nid_b
+        if best_nid is None or best_d > MAX_SECTION_ROW_BRIDGE_CM:
+            return 0
+        self._add_edge(re_nid, best_nid, "row")
+        return 1
+
     def _connect_spines(self, aisle_spines: Dict[str, List[Tuple[int, str]]]) -> None:
         for aisle_id, entries in aisle_spines.items():
             if not entries:
@@ -2196,6 +2367,74 @@ class GraphBuilder:
             remove.append(node["id"])
         for stair_nid in remove:
             self._remove_stair_node(stair_nid, aisle_spines)
+
+    def _anchor_wheelchair_entrance_stair_bases(
+        self,
+        by_section_row: Dict,
+        aisle_spines: Dict[str, List[Tuple[int, str]]],
+    ) -> None:
+        """Keep extrapolated row-6 wing stairs at wheelchair entrance voids (e.g. K-6-u1).
+
+        Spine fill places the tread but normal row branching is out of reach (>180 cm).
+        Reposition beside the wing row-end and branch only to that wing + wheelchair pair.
+        """
+        row = TRANSITION_ROW_MIN
+        for section in SECTION_ORDER:
+            seats = sorted(by_section_row.get((section, row), []), key=lambda x: x[1])
+            if len(seats) < 2:
+                continue
+            pitch = _median_pitch(seats)
+            blocks = _split_blocks(seats, pitch, split_vomitory=True)
+            if len(blocks) < 2:
+                continue
+            gap_dist = _xz_dist(blocks[0][-1][2], blocks[1][0][2])
+            if not _is_vomitory_gap(pitch, gap_dist):
+                continue
+            wing_block = blocks[-1]
+            inner_sn = int(blocks[0][-1][1])
+            wing_sn = int(wing_block[-1][1])
+            inner_re = f"row_end:{section}-{row}-{inner_sn}-R"
+            wing_re = f"row_end:{section}-{row}-{wing_sn}-R"
+            if inner_re not in self.nodes or wing_re not in self.nodes:
+                continue
+            row_y = float(statistics.median([s[2][1] for s in seats]))
+            tread = self._vomitory_wing_tread_from_row_end(
+                section, row, "L", blocks[0], blocks[1], row_y,
+            )
+            tread, _snap = _snap_to_mesh_xz(
+                tread,
+                self.row_stair_meshes,
+                self.cx,
+                self.cz,
+                _angle_xz(tread[0], tread[2], self.cx, self.cz),
+            )
+            wing_pos = self.nodes[wing_re]["pos"]
+            inner_pos = self.nodes[inner_re]["pos"]
+            for nid, node in list(self.nodes.items()):
+                if node.get("type") != "stair":
+                    continue
+                if str(node.get("section")) != section or int(node.get("row", -1)) != row:
+                    continue
+                if not node.get("spine_extrapolated"):
+                    continue
+                if self._stair_has_row_graph_anchor(nid):
+                    continue
+                stair_pos = node["pos"]
+                if _xz_dist(stair_pos, wing_pos) >= _xz_dist(stair_pos, inner_pos):
+                    continue
+                node["pos"] = tread
+                node["wheelchair_entrance_base"] = True
+                if _snap:
+                    node["snap_mesh"] = _snap
+                for target in (
+                    wing_re,
+                    f"row_end:{section}-{row}-{int(wing_block[0][1])}-L",
+                ):
+                    if target not in self.nodes:
+                        continue
+                    if _xz_dist(tread, self.nodes[target]["pos"]) > MAX_ROW_END_BRANCH_CM:
+                        continue
+                    self._add_edge(nid, target, "branch")
 
     def _stair_has_row_graph_anchor(self, stair_nid: str) -> bool:
         """True when a stair branches to a row_end/seat or a non-extrapolated stair."""

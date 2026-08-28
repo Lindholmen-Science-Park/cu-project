@@ -182,7 +182,7 @@ def register(ctx: NavmeshWireContext) -> None:
             if prep.via_points is not None:
                 via_points = prep.via_points
             else:
-                via_points = compute_poi_waypoints(start, end)
+                via_points = compute_poi_waypoints(start, end, route_id=route_id)
         elif use_composer and via_points is None:
             via_points = []
 
