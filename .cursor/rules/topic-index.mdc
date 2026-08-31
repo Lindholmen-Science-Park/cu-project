@@ -67,6 +67,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Dev toggle picks wrong event / stuck on CMS default | `cms-content-pipeline.mdc` — dev toggle skips restore; must not auto-default when enabling toggle; session-only (no localStorage) |
 | Horse show / event 3D props missing or stage crash on pull | `cms-event-scene-layers.mdc` + `nucleus-integration.mdc` (`events/horseshow_event/`, optional runtime payload) |
 | Horse Show T-pose / clip restarts / slow-mo / click-to-walk 180° reverse after event select | `cms-event-scene-layers.mdc` — payload `/ComposerSequences` + `EventClipPlayer`; never retarget `omni.timeline` / stage tps |
+| Remove Composer bind / swap Horse Show to streamer-native pack (HorseRun layout) | `cms-event-scene-layers.mdc` — Appendix *Composer bind workaround*; JSON only then delete bind/retry; keep `event_clip_player.py` |
 | No foyer/arena environmental beds / silent after refresh | `environmental-sounds.mdc` — selected CMS event must include `environmentalSound` rows; send `environmentalSounds.request` after catalog apply |
 | NPC / Saga mesh invisible after spatial sound or 360°, pyramids OK or partial | `spatial-audio.mdc` — overlay uses `cmsIcons.*` + `NpcImmersiveVisibility`, **not** `avatarPrim.*` (`ai-agent.mdc`, `interactions-avatars.mdc`) |
 | Spatial audio landing ~3 m too high | `spatial-audio-overlay-pose.mdc` — authored Y minus eye height; no walkable snap on enter |

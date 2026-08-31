@@ -189,6 +189,7 @@ class EventClipPlayer:
             return
         rebuilt: List[Tuple[Any, str, str]] = []
         seen = set()
+        bound_anims = _bound_skel_animation_paths(clip)
         for payload_root in self._payload_roots:
             root = clip.GetPrimAtPath(payload_root)
             if not root or not root.IsValid():
@@ -203,6 +204,8 @@ class EventClipPlayer:
                 dest_prim = str(prim.GetPath().ReplacePrefix(prefix, dest_root))
                 attrs = []
                 if prim.GetTypeName() == "SkelAnimation":
+                    if bound_anims and str(prim.GetPath()) not in bound_anims:
+                        continue
                     anim = UsdSkel.Animation(prim)
                     for getter in (
                         anim.GetTranslationsAttr,
@@ -300,6 +303,27 @@ class EventClipPlayer:
                         dest_attr.ClearAtTime(Usd.TimeCode(prev))
                 except Exception:
                     pass
+
+
+def _bound_skel_animation_paths(clip_stage) -> set:
+    """SkelAnimation prims already targeted by skel:animationSource."""
+    from pxr import Usd, UsdSkel
+
+    paths = set()
+    try:
+        prims = Usd.PrimRange(clip_stage.GetPseudoRoot())
+    except Exception:
+        return paths
+    for prim in prims:
+        if prim.GetTypeName() != "Skeleton":
+            continue
+        try:
+            rel = UsdSkel.Skeleton(prim).GetAnimationSourceRel()
+            for target in rel.GetTargets() if rel and rel.IsValid() else []:
+                paths.add(str(target))
+        except Exception:
+            continue
+    return paths
 
 
 def _current_stage_time_code(stage) -> float:

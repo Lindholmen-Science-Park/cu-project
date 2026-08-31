@@ -18,12 +18,13 @@ Large pre-authored Nucleus USD packs shown when a matching CMS event is selected
 - Git holds an **empty Xform shell** (`event_gothenburg_horseshow.usda` → `/World/HorseShowEvent` + `NavMeshExcludeAPI`). Payload mounts at runtime only if the Nucleus file exists — stage open must not fail when not pulled.
 - Visibility via payload orchestrator `load_prim` / `show` / `hide` / `unload_prim` — never `MakeVisible` / `prim.Load()`.
 - **Never write `omni.timeline` or composed-stage `timeCodesPerSecond` / start / end** for event clips. Stadium clock stays `main_scene` (0–3600 @ 60). `localClipPlayback` drives `EventClipPlayer` (clip-local loop; session stamps at current world time).
-- Current Horse Show pack: `HorseShowEvent_Main01A.usd`. Payload **both** `/HorseShow_Main` and `/ComposerSequences` (`extraPayloadPrimPaths`) — Composer bake lives as a sibling of the show root. Bind `*BakedAnimation` → skeleton path containing `/{name without _BakedAnimation}/`.
+- Current Horse Show pack: `HorseShowEvent_Main01A.usd`. Payload **both** `/HorseShow_Main` and `/ComposerSequences` (`extraPayloadPrimPaths`) — Composer bake lives as a sibling of the show root. Bind `*BakedAnimation` → skeleton path containing `/{name without _BakedAnimation}/`. **Temporary** — see Appendix *Composer bind workaround*.
+- A streamer-native pack (one `defaultPrim`, bake under it, `skel:animationSource` already set) is a **JSON swap only**. Do not add more Kit bind code. `EventClipPlayer` stays for both packs (stadium clock ≠ clip clock).
 
 ## Key files
 - `source/data/event_scene_layers.json` — CMS event → shell prim + payload path(s) + `localClipPlayback`
-- `.../younite.cms_extension/event_scene_layers.py` — mount, orchestrator show/hide, skel bind
-- `.../younite.cms_extension/event_clip_player.py` — local loop; does not touch world timeline
+- `.../younite.cms_extension/event_scene_layers.py` — mount, orchestrator show/hide; **Composer bind/retry lives here** (removable after streamer-native pack)
+- `.../younite.cms_extension/event_clip_player.py` — local loop; **keep** — not a Composer workaround
 - `scenes/sublayers/event_gothenburg_horseshow.usda` — placement shell
 
 ## Events
@@ -34,6 +35,8 @@ Large pre-authored Nucleus USD packs shown when a matching CMS event is selected
 - Payload only `/HorseShow_Main` when bake is under `/ComposerSequences` (T-pose / no skel in the streamer; Composer still looks fine).
 - Put a **required** payload arc in the committed event sublayer.
 - Treat Animation Composer sequences as streamer-native — runtime needs USD time samples + bound `SkelAnimation`.
+- Delete `event_clip_player.py` when stripping Composer helpers — the player is required for any local clip.
+- Drop a new pack into `nucleus/events/horseshow_event/` — `pullnucleus.bat` overwrites that tree. Use a sibling folder + `nucleus_sync.json` rule.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -50,9 +53,24 @@ Large pre-authored Nucleus USD packs shown when a matching CMS event is selected
 
 Clip range is read from the USD layer (`startTimeCode` / `endTimeCode` / `timeCodesPerSecond`) — currently 0–400 @ 24 fps (~16.7 s loop). Same filename drop-in keeps JSON; rename the USD → update `payloadAsset`.
 
+### Composer bind workaround (remove after streamer-native pack)
+
+Main01A is a Composer export: bake is a sibling `/ComposerSequences`, streamer sees T-pose unless Kit binds. That code is **not** in `event_clip_player.py`.
+
+| Temporary (delete after new pack is live + confirmed) | Keep |
+|---|---|
+| JSON `extraPayloadPrimPaths`: `/ComposerSequences` | `localClipPlayback` + `event_clip_player.py` |
+| `_payload_prim_paths` extra-list branch | `ensure_event_scene_payloads`, `_replace_stale_payloads`, orchestrator show/hide |
+| `_bind_baked_skel_animations` (`*BakedAnimation` name-match) | JSON `payloadAsset` / `payloadPrimPath` / CMS match |
+| `_schedule_baked_skel_bind` / `_cancel_bind_task` / `_BIND_RETRY_FRAMES` (90) | |
+
+**Swap (no Python):** new folder under `nucleus/events/<pack>/` (not inside `horseshow_event/`). Point `payloadAsset` + `payloadPrimPath` at the file `defaultPrim`. Drop `extraPayloadPrimPaths`. Re-select the CMS event so stale Main01A arcs are stripped. Wanted logs: `skeletons already bound`, `local loop …` — not a 90-frame bind timeout.
+
+**Then** delete the Temporary column. Trial short clip `horserun_e9137af3` proved the layout; it is **not** the live event (no décor, ~4 s). Same horse mesh — not cheaper to skin.
+
 ### Artist runtime export (avoids extra JSON prims)
 
-Ideal Nucleus deliverable: one `defaultPrim` with geometry **and** bake under it, `skel:animationSource` already set, USD time samples on horse/rider (not a live Composer graph). Then `extraPayloadPrimPaths` can go. CMS event → file mapping still needs JSON or CMS metadata.
+Ideal Nucleus deliverable: one `defaultPrim` with geometry **and** bake under it, `skel:animationSource` already set, USD time samples on horse/rider (not a live Composer graph), relative textures, cm / Y-up, full loop + décor. Then JSON swap above; CMS event → file mapping still needs JSON or CMS metadata.
 
 ### Logs
 

@@ -139,6 +139,31 @@ def _iter_existing_payloads(prim) -> List[Any]:
     return []
 
 
+def _replace_stale_payloads(prim, asset_path: str, wanted_prims: List[str]) -> bool:
+    """Drop leftover event-pack arcs (old show file / ComposerSequences)."""
+    from pxr import Sdf
+
+    want_name = os.path.basename(asset_path.replace("\\", "/")).lower()
+    wanted = {(want_name, str(Sdf.Path(p))) for p in wanted_prims}
+    removed = False
+    for item in list(_iter_existing_payloads(prim)):
+        asset = str(getattr(item, "assetPath", "") or "").replace("\\", "/")
+        path = str(getattr(item, "primPath", "") or "")
+        key = (os.path.basename(asset).lower(), path)
+        if key in wanted:
+            continue
+        try:
+            prim.GetPayloads().RemovePayload(item)
+            removed = True
+            print(
+                f"[cms:event_scene] removed stale payload on {prim.GetPath()} "
+                f"({os.path.basename(asset)} {path})"
+            )
+        except Exception as exc:
+            print(f"[cms:event_scene] stale payload remove failed: {exc}")
+    return removed
+
+
 def _has_payload(prim, asset_path: str, prim_path: str) -> bool:
     from pxr import Sdf
 
@@ -217,7 +242,10 @@ def ensure_event_scene_payloads(
             prim = stage.GetPrimAtPath(path)
             if not prim or not prim.IsValid():
                 continue
-            for payload_prim in _payload_prim_paths(cfg):
+            wanted_prims = _payload_prim_paths(cfg)
+            if _replace_stale_payloads(prim, asset_path, wanted_prims):
+                added = True
+            for payload_prim in wanted_prims:
                 if _has_payload(prim, asset_path, payload_prim):
                     continue
                 try:
@@ -263,6 +291,7 @@ def _bind_baked_skel_animations(stage, mount_path: str) -> bool:
 
     baked: Dict[str, Any] = {}
     skeletons: List[Any] = []
+    already = 0
     for prim in Usd.PrimRange(mount):
         type_name = prim.GetTypeName()
         name = prim.GetName()
@@ -270,6 +299,15 @@ def _bind_baked_skel_animations(stage, mount_path: str) -> bool:
             baked[name] = prim.GetPath()
         elif type_name == "Skeleton":
             skeletons.append(prim)
+            rel = prim.GetRelationship("skel:animationSource")
+            if rel and rel.IsValid() and rel.GetTargets():
+                already += 1
+
+    if skeletons and already == len(skeletons) and not baked:
+        print(
+            f"[cms:event_scene] skeletons already bound on {mount_path} ({already})"
+        )
+        return True
 
     if not baked or not skeletons:
         return False
