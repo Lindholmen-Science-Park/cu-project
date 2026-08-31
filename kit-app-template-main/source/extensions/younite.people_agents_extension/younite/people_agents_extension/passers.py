@@ -52,7 +52,7 @@ def sample_near_player_path(
     scale: float,
     mesh,
 ) -> Optional[List[Vec3]]:
-    """NavMesh lane past the player (beside or in front), never through them."""
+    """NavMesh lane past the player (beside or in front). SFM owns the last metre."""
     import carb
 
     max_dy, max_xz = floor_snap_limits(scale)

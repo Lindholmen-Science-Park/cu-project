@@ -9,7 +9,7 @@ import math
 import random
 from typing import Optional, Tuple
 
-from .constants import LOG_TAG, SIM_FLOOR_Y_MAX_M, SIM_SNAP_XZ_MAX_M
+from .constants import SIM_FLOOR_Y_MAX_M, SIM_SNAP_XZ_MAX_M
 
 MAX_AGENTS = 100
 ROOT_PATH = "/World/PeopleAgents"
@@ -287,7 +287,6 @@ def spawn_visual_agents(
 
         _apply_spawn_xform(prim, pos, facing_deg=0.0, scale=scale)
         _uninstance_tree(prim)
-        print(f"{LOG_TAG} spawn {prim_path}")
         added += 1
     return added
 

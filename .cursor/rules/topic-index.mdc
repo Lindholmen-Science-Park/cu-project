@@ -31,6 +31,8 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **avatar*** — `avatar-blender-wrapper`, `avatar-saga-asset`, `avatar-oliv-asset` *(reference)*, `avatar-animation` *(roadmap)*. Related: `ai-agent`, `text-to-speech`.
 
+**people-agents** — `people-agents` (dev Isaac crowd, NavMesh walk, SFM). Not static NPCs (`interactions-avatars`) or maintenance bots.
+
 **spatial-audio*** — `spatial-audio`, `spatial-audio-overlay-pose`, `spatial-audio-overlay-captions`, `spatial-audio-icongroup` *(removed path)*, `spatial-audio-ambient-emitters`. Related: `environmental-sounds` (CMS LOS beds + USD anchors), `cms-content-pipeline`.
 
 ## Camera, player, CU
@@ -53,7 +55,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **kit / stream** — `events-api`, `streaming-profiles`, `payload-orchestrator`, `world-state-sync`, `stage-init`, `resolution-streaming`, `office-demo-streaming`, `lod-management`, `hydra-rendering`, `omnipbr-opacity`, `viewport-capture`, `kit-fps-overlay`, `kit-sdk-update`, `platform-restrictions`.
 
-**ops** — `incidents`, `maintenance-bots`.
+**ops** — `incidents`, `maintenance-bots`. Related: `people-agents` (dev crowd, not bots).
 
 ## Symptom shortcuts
 
@@ -85,4 +87,6 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Click spatial / 360 / videobook icon far away does nothing or walks without opening | `interactions-approach.mdc` — ≤3 m opens; 3–20 m walk-only (`openOnArrival: false`); >20 m ignored; tune `kind_defaults.json` |
 | FPS overlay / kit fps in the corner / Show FPS | `kit-fps-overlay.mdc` — Dev → Tools toggle; `kitFpsSync`; not CU copy |
 | POI / Find my seat card still open after Explore / first person | `camera-teleport.mdc` — CU Explore + hamburger / people dismiss bird-eye sheets; not teleport / Get directions |
+| People agents walk through each other / crowd overlap / SFM | `people-agents.mdc` — ped–ped + player SFM + NavMesh snap; not PhysX capsules |
+| Simulate crowd walks through the player / Isaac people spawn | `people-agents.mdc` — passer lanes ~0.5–1.8 m; SFM stays on (no polyline bypass); not PhysX |
 
