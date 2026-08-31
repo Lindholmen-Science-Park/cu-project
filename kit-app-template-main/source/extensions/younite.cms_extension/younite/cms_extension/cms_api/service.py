@@ -10,6 +10,7 @@ from .catalog import (
     cms_events_for_world_state,
     normalize_event_catalog,
     pick_display_name,
+    resolve_startup_event_id,
 )
 from .client import CmsApiClient
 from .http_client import CmsHttpError
@@ -20,6 +21,9 @@ from .runtime_manifest import (
     set_active_manifest,
 )
 from .settings import resolve_cms_api_settings
+
+# Allow payload orchestrator + skel bind to settle before declaring event-scene ready.
+_BIND_SETTLE_FRAMES = 90
 
 
 class CmsContentApiService:
@@ -36,6 +40,7 @@ class CmsContentApiService:
         self._select_gen: int = 0
         self._last_event: Optional[Dict[str, Any]] = None
         self._last_error: str = ""
+        self._event_scene_settle_task = None
 
         enable_api_manifest_mode(empty=True)
         if self._client.enabled:
@@ -71,24 +76,166 @@ class CmsContentApiService:
     def select_event(self, cms_event_id: Optional[str]) -> None:
         """Update selected event in world state and fetch its detail for runtime merge."""
         event_id = str(cms_event_id or "").strip() or None
+        with self._lock:
+            fetch_alive = bool(self._fetch_thread and self._fetch_thread.is_alive())
+            if (
+                event_id == self._selected_event_id
+                and self._last_event is not None
+                and not fetch_alive
+            ):
+                self._publish_world_state(
+                    cms_events=cms_events_for_world_state(self._catalog),
+                    selected_cms_event_id=event_id,
+                )
+                if self._event_scene_bootstrap_pending(event_id):
+                    self._schedule_event_scene_sync(force=False, reason="select_event(replay)")
+                return
         self._publish_world_state(
             cms_events=cms_events_for_world_state(self._catalog),
             selected_cms_event_id=event_id,
         )
-        self._sync_event_scene_layers(event_id)
 
         with self._lock:
             self._select_gen += 1
             gen = self._select_gen
             self._selected_event_id = event_id
             self._last_error = ""
+            fetch_deferred = bool(self._fetch_thread and self._fetch_thread.is_alive())
+            if not fetch_deferred:
+                self._start_fetch_locked(event_id, gen)
+
+        self._schedule_event_scene_sync(force=True, reason="select_event", event_id=event_id)
+        if fetch_deferred:
+            print(
+                "[cms] fetch in progress — will apply latest "
+                f"selection when the current request finishes (gen={gen})"
+            )
+
+    def is_bootstrap_pending(self) -> bool:
+        """True while startup/event fetch, config reload, or event-scene mount is in flight."""
+        if not self._client.enabled:
+            return False
+        with self._lock:
             if self._fetch_thread and self._fetch_thread.is_alive():
-                print(
-                    "[cms] fetch in progress — will apply latest "
-                    f"selection when the current request finishes (gen={gen})"
-                )
+                return True
+            event_id = self._selected_event_id
+            catalog = list(self._catalog)
+        try:
+            from .runtime_manifest import peek_config_reload_pending
+
+            if peek_config_reload_pending():
+                return True
+        except Exception:
+            pass
+        if self._event_scene_settle_task is not None:
+            return True
+        return self._event_scene_bootstrap_pending(event_id, catalog)
+
+    def _event_scene_bootstrap_pending(
+        self,
+        selected_event_id: Optional[str],
+        catalog: Optional[List[CatalogEntry]] = None,
+    ) -> bool:
+        try:
+            from ..event_scene_layers import event_scene_bootstrap_pending
+
+            cat = catalog if catalog is not None else self._catalog
+            return event_scene_bootstrap_pending(selected_event_id, cat)
+        except Exception:
+            return False
+
+    def schedule_event_scene_sync_for_current(self, *, force: bool = False, reason: str = "") -> None:
+        """Main-thread event-scene sync for the current CMS selection."""
+        with self._lock:
+            event_id = self._selected_event_id
+        if event_id or force:
+            self._schedule_event_scene_sync(force=force, reason=reason, event_id=event_id)
+
+    def _schedule_event_scene_sync(
+        self,
+        *,
+        force: bool = False,
+        reason: str = "",
+        event_id: Optional[str] = None,
+    ) -> None:
+        def _run() -> None:
+            with self._lock:
+                selected = event_id if event_id is not None else self._selected_event_id
+            if not selected and not force:
                 return
-            self._start_fetch_locked(event_id, gen)
+            self._sync_event_scene_layers(selected, force=force)
+            self._try_schedule_event_scene_settle(reason=reason)
+
+        self._schedule_on_main(_run)
+
+    def _try_schedule_event_scene_settle(self, *, reason: str = "") -> None:
+        """No-op unless called from the running Kit asyncio loop (main thread)."""
+        try:
+            import asyncio
+
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        self._schedule_event_scene_settle(reason=reason)
+
+    def _schedule_event_scene_settle(self, *, reason: str = "") -> None:
+        """Schedule settle coroutine on the Kit main loop (caller must be on main thread)."""
+        prev = self._event_scene_settle_task
+        if prev is not None:
+            try:
+                prev.cancel()
+            except Exception:
+                pass
+
+        async def _settle() -> None:
+            import omni.kit.app
+
+            app = omni.kit.app.get_app()
+            for _ in range(_BIND_SETTLE_FRAMES):
+                await app.next_update_async()
+            self._event_scene_settle_task = None
+            if not self._event_scene_bootstrap_pending(self._selected_event_id):
+                self._dispatch_event_scene_ready(reason=reason)
+
+        try:
+            import asyncio
+
+            self._event_scene_settle_task = asyncio.ensure_future(_settle())
+        except Exception as exc:
+            print(f"[cms] event scene settle schedule failed: {exc}")
+
+    @staticmethod
+    def _dispatch_event_scene_ready(*, reason: str = "") -> None:
+        try:
+            import carb.eventdispatcher as _ed
+            import omni.kit.app as kit_app
+            import carb
+
+            kit_app.register_event_alias(
+                carb.events.type_from_string("younite.cms.eventSceneReady"),
+                "younite.cms.eventSceneReady",
+            )
+            _ed.get_eventdispatcher().dispatch_event(
+                "younite.cms.eventSceneReady",
+                {"success": True, "reason": reason or ""},
+            )
+        except Exception:
+            pass
+
+    @staticmethod
+    def _schedule_on_main(fn) -> None:
+        try:
+            import asyncio
+
+            loop = asyncio.get_event_loop()
+            loop.call_soon_threadsafe(fn)
+            return
+        except Exception:
+            pass
+        try:
+            fn()
+        except Exception:
+            pass
 
     def _selection_is_stale(self, gen: int) -> bool:
         with self._lock:
@@ -125,7 +272,12 @@ class CmsContentApiService:
                 selected_cms_event_id=self._selected_event_id,
             )
             if self._selected_event_id:
-                self._sync_event_scene_layers(self._selected_event_id)
+                event_id = self._selected_event_id
+                self._schedule_event_scene_sync(
+                    force=False,
+                    reason="catalog",
+                    event_id=event_id,
+                )
             labels = [
                 pick_display_name(row.get("name"), fallback=str(row.get("id") or ""))
                 for row in catalog
@@ -134,12 +286,32 @@ class CmsContentApiService:
                 f"[cms] catalog loaded — {len(catalog)} event(s): "
                 + ", ".join(f"'{label}'" for label in labels)
             )
+            if self._selected_event_id is None:
+                self._schedule_startup_auto_select(catalog)
         except (CmsHttpError, ValueError) as exc:
             self._last_error = str(exc)
             print(f"[cms] catalog load failed: {exc}")
         except Exception as exc:
             self._last_error = str(exc)
             print(f"[cms] catalog load failed unexpectedly: {exc}")
+
+    def _schedule_startup_auto_select(self, catalog: List[CatalogEntry]) -> None:
+        """Pick default/first enabled event during Kit-only boot (no web client yet)."""
+
+        def _run() -> None:
+            if self._selected_event_id is not None:
+                return
+            startup_id = resolve_startup_event_id(catalog)
+            if startup_id:
+                print(
+                    f"[cms] startup auto-select '{startup_id}' (no client connected yet)"
+                )
+                self.select_event(startup_id)
+            else:
+                print("[cms] startup auto-select skipped — no enabled CMS events")
+                self._notify_cms_ready(rebake=False)
+
+        self._schedule_on_main(_run)
 
     def _fetch_worker(self, cms_event_id: Optional[str], gen: int) -> None:
         applied = False

@@ -21,6 +21,7 @@ const KIT_PHASE_PROGRESS: Record<string, number> = {
 const MESSAGE_PROGRESS_HINTS: ReadonlyArray<{ pattern: RegExp; progress: number }> = [
     { pattern: /preparing navmesh/i, progress: 94 },
     { pattern: /finalizing world/i, progress: 98 },
+    { pattern: /loading event content/i, progress: 98 },
     { pattern: /preparing lights/i, progress: 82 },
     { pattern: /preparing player/i, progress: 64 },
     { pattern: /initializing simulation/i, progress: 48 },

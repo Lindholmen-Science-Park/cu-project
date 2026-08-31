@@ -31,6 +31,7 @@ class UiStageService:
         self._last_dispatched_loading_phase = ""
         self._logged_pre_init_ui_ready = False
         self._logged_pre_ready_ui_ready = False
+        self._pending_late_connect_scene_loaded = False
 
     def start(self):
         try:
@@ -58,6 +59,8 @@ class UiStageService:
                     pass
 
             _observe("ui.ready", self._on_ui_ready)
+            _observe("younite.cms.bootstrapReady", self._on_cms_bootstrap_ready)
+            _observe("younite.cms.eventSceneReady", self._on_cms_bootstrap_ready)
         except Exception:
             pass
 
@@ -66,6 +69,7 @@ class UiStageService:
         self._track_task = None
         self._stage_manager = None
         self._stage_readiness = None
+        self._pending_late_connect_scene_loaded = False
 
     # ── core handlers ───────────────────────────────────────────────────
 
@@ -126,7 +130,50 @@ class UiStageService:
                     return
             except Exception:
                 pass
+
+            if self._cms_bootstrap_pending():
+                try:
+                    from younite.usd_viewer_stage_core_extension.stage_loading_phase import (
+                        PHASE_FINALIZING_WORLD,
+                        stage_loading_phase,
+                    )
+
+                    stage_loading_phase.set_phase(
+                        PHASE_FINALIZING_WORLD,
+                        "Loading event content...",
+                    )
+                except Exception:
+                    pass
+                self._pending_late_connect_scene_loaded = True
+                print(
+                    "[ui_stage] ui.ready received — CMS bootstrap in progress, "
+                    "deferring scene.loaded"
+                )
+                return
+
+            self._dispatch_scene_loaded(ed)
+        except Exception:
+            pass
+
+    def _on_cms_bootstrap_ready(self, _event=None) -> None:
+        if not self._pending_late_connect_scene_loaded:
+            return
+        if self._cms_bootstrap_pending():
+            return
+        try:
+            import carb.eventdispatcher as _ed
+
+            ed = _ed.get_eventdispatcher()
+            self._pending_late_connect_scene_loaded = False
+            print("[ui_stage] CMS/event-scene bootstrap ready — dispatching deferred scene.loaded")
+            self._dispatch_scene_loaded(ed)
+        except Exception:
+            pass
+
+    def _dispatch_scene_loaded(self, ed) -> None:
+        try:
             import omni.usd as _omni_usd
+            import carb as _carb
 
             stage = _omni_usd.get_context().get_stage()
             scene_path = ""
@@ -145,6 +192,18 @@ class UiStageService:
                     pass
         except Exception:
             pass
+
+    @staticmethod
+    def _cms_bootstrap_pending() -> bool:
+        try:
+            from younite.cms_extension.extension import get_cms_api_service
+
+            svc = get_cms_api_service()
+            if svc is None:
+                return False
+            return bool(svc.is_bootstrap_pending())
+        except Exception:
+            return False
 
     # ── streaming health monitor (diagnostic only) ─────────────────────
     #
@@ -175,4 +234,3 @@ class UiStageService:
                 f"[ui_stage] streaming health: {count} ui.ready in {self._WD_WINDOW_SEC}s "
                 f"— possible poisoned NVST session. Restart Kit to recover."
             )
-
