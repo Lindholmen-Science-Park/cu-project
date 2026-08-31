@@ -89,4 +89,5 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | POI / Find my seat card still open after Explore / first person | `camera-teleport.mdc` — CU Explore + hamburger / people dismiss bird-eye sheets; not teleport / Get directions |
 | People agents walk through each other / crowd overlap / SFM | `people-agents.mdc` — ped–ped + player SFM + NavMesh snap; not PhysX capsules |
 | Simulate crowd walks through the player / Isaac people spawn | `people-agents.mdc` — passer lanes ~0.5–1.8 m; SFM stays on (no polyline bypass); not PhysX |
+| startstream / repo build fails after Kit update: uv-trampoline, Failed to update Windows PE resources, os error -2147024786, charset-normalizer | `kit-sdk-update.mdc` — Windows AV locking uv (repo_man 2.9+); pip preseed in `repoman.py`; retry startstream, do not cleanbuild again |
 
