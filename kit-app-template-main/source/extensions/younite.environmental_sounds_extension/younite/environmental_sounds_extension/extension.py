@@ -1,6 +1,5 @@
 from typing import Optional
 
-import math
 import omni.ext
 
 
@@ -19,7 +18,6 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
     EVENT_COVERAGE_VIZ = "showEnvironmentalSoundCoverageRequest"
 
     _CATALOG_RETRY_SEC = 2.0
-    _MOVE_RECHECK_CM = 200.0
 
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
@@ -30,7 +28,6 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
         self._audibility_accum_s = 0.0
         self._catalog_retry_accum_s = 0.0
         self._check_interval_s = 5.0
-        self._last_audibility_pos: Optional[tuple] = None
         self._last_now_playing_log_sig: Optional[tuple] = None
         self._player_ready = False
         self._coverage_viz_visible = False
@@ -196,7 +193,6 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
                     },
                 )
 
-            self._last_audibility_pos = pos
             sig = now_playing_log_signature(groups, player_pos=pos)
             if sig != self._last_now_playing_log_sig:
                 self._last_now_playing_log_sig = sig
@@ -219,16 +215,6 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
                 except Exception:
                     pass
             return
-
-        pos = self._get_player_position()
-        if pos and len(pos) >= 3 and self._last_audibility_pos:
-            dx = float(pos[0]) - float(self._last_audibility_pos[0])
-            dy = float(pos[1]) - float(self._last_audibility_pos[1])
-            dz = float(pos[2]) - float(self._last_audibility_pos[2])
-            moved = math.sqrt(dx * dx + dy * dy + dz * dz)
-            if moved >= self._MOVE_RECHECK_CM:
-                self._run_audibility_check()
-                self._audibility_accum_s = 0.0
 
         self._audibility_accum_s += dt
         if self._audibility_accum_s >= self._check_interval_s:
@@ -257,7 +243,6 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
             if et == int(StageEventType.OPENED):
                 self._player_ready = False
                 self._last_audibility = None
-                self._last_audibility_pos = None
                 self._last_now_playing_log_sig = None
                 self._last_publish_signature = None
                 self._coverage_viz_visible = False
@@ -324,7 +309,6 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
     def _on_cms_environmental_sounds_changed(self, _event) -> None:
         """CMS event selection changed — rebuild catalog (CMS-only loop files)."""
         self._last_audibility = None
-        self._last_audibility_pos = None
         self._last_now_playing_log_sig = None
         self._last_publish_signature = None
         self._publish("cms.event.changed")
