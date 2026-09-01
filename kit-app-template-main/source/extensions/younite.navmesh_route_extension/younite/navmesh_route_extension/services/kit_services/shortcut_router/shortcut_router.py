@@ -436,9 +436,8 @@ class ShortcutRouter:
         """Up to two hops: ring join lift, then optional branch lift (e.g. elevator_2).
 
         ``end`` is the hop-1 evaluation target (main-ring join — first corridor
-        via; seat uses ``plan_ring_connect_vias``, POI uses
-        ``plan_route_to_position`` to the POI).  ``route_terminal`` is the full
-        corridor end (e.g. ``nav_waypoint_P``) for hop-2 and chain totals on
+        via from ``navigation_graph`` / ``plan_nodemap_route``).  ``route_terminal``
+        is the section entrance or POI graph end for hop-2 and chain totals on
         seats; defaults to ``end`` for single-hop POI / quiet zone / exit.
         """
         plan1 = self.find_best_plan(

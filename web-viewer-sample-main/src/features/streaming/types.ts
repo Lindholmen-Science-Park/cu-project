@@ -107,7 +107,7 @@ export interface PoiResult {
     listEstimateOnly?: boolean;
     corridorSection?: string;
     corridorZone?: string;
-    estimateSource?: 'corridor_map' | 'nearest_section' | string;
+    estimateSource?: 'navigation_graph' | 'nearest_section' | string;
     metadata?: Record<string, any>;
 }
 

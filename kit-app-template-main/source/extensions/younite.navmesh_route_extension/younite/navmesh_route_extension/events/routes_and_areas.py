@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
-from .helpers import compute_poi_waypoints, parse_vec3, prepare_guided_route_for_nav
+from .helpers import parse_vec3, prepare_guided_route_for_nav
 from .wiring import NavmeshWireContext
 
 # ``fromPoiList`` on navmeshRouteCalculate → bulk-list cache (restroom / quiet-zone).
@@ -166,6 +166,7 @@ def register(ctx: NavmeshWireContext) -> None:
         # Map-marker / pin-anywhere flows set ``useComposer`` so the engine
         # runs full ``RouteComposer.compose`` (NavMesh ↔ OSM bridges). The
         # guided corridor graph path is NavMesh-only and breaks outside pins.
+        prep = None
         if (
             via_points is None
             and route_id in ctx.waypoint_route_ids
@@ -182,7 +183,11 @@ def register(ctx: NavmeshWireContext) -> None:
             if prep.via_points is not None:
                 via_points = prep.via_points
             else:
-                via_points = compute_poi_waypoints(start, end, route_id=route_id)
+                print(
+                    f"[navmesh_route] Guided graph plan failed for {route_id}; "
+                    "route will fail or fall back to direct NavMesh compose"
+                )
+                via_points = []
         elif use_composer and via_points is None:
             via_points = []
 
@@ -190,8 +195,8 @@ def register(ctx: NavmeshWireContext) -> None:
 
         if auto_move_toggle_only:
             ext._svc.set_auto_move(route_id, auto_move)
-            # Auto-mover ignores waypoints until ``routeId`` matches; Get
-            # directions often dispatches before Play sets poi_nav.
+            # Pause clears auto-mover waypoints; instant trim/redispatch on Play
+            # avoids the old NavMesh bridge recompose (954→273 pt delay).
             if auto_move:
                 ext._svc.resume_route_from_player(route_id)
             return
@@ -220,6 +225,10 @@ def register(ctx: NavmeshWireContext) -> None:
             if isinstance(raw_sec, str)
             else None
         )
+        if corridor_section_payload is None and prep is not None and prep.plan is not None:
+            plan_sec = getattr(prep.plan, "corridor_section", None)
+            if plan_sec:
+                corridor_section_payload = str(plan_sec).strip() or None
 
         ext._svc.set_route_for_id(
             route_id,
@@ -284,15 +293,26 @@ def register(ctx: NavmeshWireContext) -> None:
                 if active and not was_active:
                     ext._svc.resume_route_from_player(route_id)
                 elif not active:
-                    from ..services.kit_services.route_measure.guided_route_progress import (
-                        GUIDED_REJOIN_ROUTE_IDS,
-                    )
-
-                    if str(route_id) in GUIDED_REJOIN_ROUTE_IDS:
-                        if not ext._svc.reconnect_route_from_player(route_id):
-                            route.recalc_now()
+                    reason = str(payload.get("reason") or "").strip().lower()
+                    # Arrival / manual stop — path is done; never recompose on the toilet.
+                    if reason in (
+                        "arrived",
+                        "lightweight_arrival",
+                        "route_failed",
+                        "stopped",
+                        "interrupted",
+                    ):
+                        pass
                     else:
-                        route.recalc_now()
+                        from ..services.kit_services.route_measure.guided_route_progress import (
+                            GUIDED_REJOIN_ROUTE_IDS,
+                        )
+
+                        if str(route_id) in GUIDED_REJOIN_ROUTE_IDS:
+                            if not ext._svc.reconnect_route_from_player(route_id):
+                                route.recalc_now()
+                        else:
+                            route.recalc_now()
 
     observe("navmeshRouteCalculate", _on_calc)
     observe("navmeshRouteStop", _on_stop)

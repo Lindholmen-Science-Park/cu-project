@@ -152,7 +152,7 @@ class ShortcutsMixin:
             camera_area_costs=dict(camera_area_costs) if camera_area_costs else None,
             sound_area_costs=dict(sound_area_costs) if sound_area_costs else None,
             via_points=None,
-            enable_corridor_routing=False,
+            enable_corridor_routing=True,
             corridor_section=getattr(plan, "corridor_section", None),
             enable_shortcuts=False,
             prefer_shortcuts=False,
@@ -165,11 +165,47 @@ class ShortcutsMixin:
             )
         vias = list(plan.walk_only_vias or [])
         if vias:
+            from ..navigation_graph.via_utils import compact_stitch_vias
+
+            vias = compact_stitch_vias(vias)
             island = self._identify_island(start) or DEFAULT_ISLAND
             corridor_end = ctx.corridor_graph_end if ctx.corridor_graph_end is not None else end
             return self._build_multi_segment_navmesh_route(
                 start, end, island, vias, ctx, corridor_end=corridor_end,
             )
+        try:
+            from ..route_measure.corridor_shortcut_plan import (
+                corridor_graph_end_point,
+                resolve_corridor_vias_for_graph,
+            )
+
+            sec = getattr(plan, "corridor_section", None)
+            graph_end = corridor_graph_end_point(
+                end,
+                corridor_section=sec,
+            )
+            fallback_vias = resolve_corridor_vias_for_graph(
+                start,
+                graph_end,
+                corridor_section=sec,
+                dest_pos=end,
+            )
+            if fallback_vias:
+                print(
+                    f"[guided_route] Late graph vias fallback: {len(fallback_vias)} "
+                    "ring waypoints (avoiding direct NavMesh through bowl)"
+                )
+                island = self._identify_island(start) or DEFAULT_ISLAND
+                return self._build_multi_segment_navmesh_route(
+                    start,
+                    end,
+                    island,
+                    fallback_vias,
+                    ctx,
+                    corridor_end=graph_end,
+                )
+        except Exception:
+            pass
         return self._same_navmesh(start, end, self._identify_island(start) or DEFAULT_ISLAND, ctx)
 
     def _shortcut_leg_meta(self, plan) -> dict:
@@ -322,66 +358,8 @@ class ShortcutsMixin:
         inter_shortcut_walk: bool = False,
     ) -> Optional[List[Vec3]]:
         """Corridor via-points for one NavMesh leg of a shortcut route."""
-        if inter_shortcut_walk:
-            try:
-                from ..waypoint_router import plan_route_to_position
-
-                v = plan_route_to_position(
-                    (float(a[0]), float(a[1]), float(a[2])),
-                    (float(b[0]), float(b[1]), float(b[2])),
-                )
-            except Exception:
-                return None
-            return v if v else None
-
-        if shortcut_walk_to_entrance:
-            return None
-
-        sec = ctx.corridor_section
-        if sec and str(sec).strip():
-            try:
-                from ..waypoint_router import plan_route
-
-                corridor_dest = (
-                    ctx.corridor_graph_end
-                    if ctx.corridor_graph_end is not None
-                    else b
-                )
-                join_xyz: Optional[Tuple[float, float, float]] = None
-                if post_elevator_floor_y is not None:
-                    join_xyz = (
-                        float(a[0]),
-                        float(a[1]),
-                        float(a[2]),
-                    )
-                v = plan_route(
-                    (float(a[0]), float(a[1]), float(a[2])),
-                    (
-                        float(corridor_dest[0]),
-                        float(corridor_dest[1]),
-                        float(corridor_dest[2]),
-                    ),
-                    str(sec).strip(),
-                    floor_hint_y=post_elevator_floor_y,
-                    branch_join_pos=join_xyz,
-                )
-            except Exception:
-                return None
-            return v if v else None
-        if ctx.via_points:
-            try:
-                from ..waypoint_router import plan_route_to_position
-
-                v = plan_route_to_position(
-                    (float(a[0]), float(a[1]), float(a[2])),
-                    (float(b[0]), float(b[1]), float(b[2])),
-                )
-            except Exception:
-                return None
-            return v if v else None
-        if ctx.enable_corridor_routing:
-            v = self._plan_intra_island_via(a, b)
-            return v if v else None
+        _ = a, b, ctx, shortcut_walk_to_entrance, post_elevator_floor_y, inter_shortcut_walk
+        # Graph vias are planned once in phase 1 — never replan A* per stitch leg.
         return None
 
     def _shortcut_navmesh_walk_polyline(

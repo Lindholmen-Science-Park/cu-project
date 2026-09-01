@@ -1,7 +1,6 @@
-"""Fast player→POI distance/time from corridor_map.json + live ring geometry.
+"""Fast player→POI distance/time from navigation_graph.json.
 
 Public API facade — import from this module to preserve existing call sites.
-Implementation is split across corridor_graph_* and graph_* sibling modules.
 """
 
 from __future__ import annotations
@@ -11,11 +10,6 @@ from .corridor_graph_constants import (
     POI_LIST_TYPES,
     POI_NAV_ROUTE_IDS,
     Point,
-)
-from .corridor_map_loader import (
-    invalidate_corridor_map_cache,
-    load_corridor_map,
-    min_shortcut_hop_walk_cm,
 )
 from .corridor_via_utils import (
     corridor_anchor_ys_from_vias,
@@ -48,7 +42,7 @@ from .graph_navmesh_probe import (
     navmesh_walk_len_cm,
     probe_shortcut_evaluation,
 )
-from .shortcut_graph_bundle import ShortcutGraphBundle, build_shortcut_graph_bundle
+from .shortcuts_hop_cost import min_shortcut_hop_walk_cm
 
 # Backward-compatible private aliases used by sibling modules.
 _active_navmesh_override = active_navmesh_override
@@ -62,9 +56,7 @@ __all__ = [
     "POI_LIST_TYPES",
     "POI_NAV_ROUTE_IDS",
     "Point",
-    "ShortcutGraphBundle",
     "apply_graph_estimate_to_entry",
-    "build_shortcut_graph_bundle",
     "corridor_anchor_ys_from_vias",
     "corridor_branch_anchor_ys",
     "corridor_branch_join_dest",
@@ -76,11 +68,10 @@ __all__ = [
     "estimate_graph_to_seat",
     "estimate_graph_walk_leg_cm",
     "estimate_ring_join_baseline_cm",
-    "invalidate_corridor_map_cache",
-    "load_corridor_map",
     "log_graph_vs_navmesh_comparison",
     "log_seat_shortcut_comparison",
     "make_graph_walk_len_fn",
+    "min_shortcut_hop_walk_cm",
     "prepare_graph_context",
     "prim_xform_id",
     "probe_shortcut_evaluation",

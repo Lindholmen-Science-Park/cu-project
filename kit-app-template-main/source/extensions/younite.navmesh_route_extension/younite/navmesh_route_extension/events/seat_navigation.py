@@ -57,9 +57,12 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
                 dispatch_to_events2("seatNavigateResult", {"seatNumber": seat_number, "success": True, "action": "stop"})
             return
 
-        from ..services.kit_services.seat_lookup import get_seat_position, is_seat_available
+        from ..services.kit_services.seat_lookup import (
+            get_seat_navigation_position,
+            is_seat_available,
+        )
 
-        pos = get_seat_position(seat_number)
+        pos = get_seat_navigation_position(seat_number)
         if not pos:
             print(f"[navmesh_route] Seat '{seat_number}' not found in lookup")
             try:
@@ -119,7 +122,11 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
         if prep.via_points is not None:
             via_points = prep.via_points
         elif use_waypoints and corridor_sec:
-            via_points = corridor_section_walk_vias_fallback(corridor_sec, pos)
+            via_points = corridor_section_walk_vias_fallback(
+                corridor_sec,
+                pos,
+                target_seat_id=seat_number,
+            )
             via_points = enrich_route_vias_with_bowl(
                 "/World/PlayerCharacter",
                 pos,

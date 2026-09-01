@@ -33,13 +33,13 @@ def _apply_navmesh_list_estimate(
     player_pos_t: Tuple[float, float, float],
     speed_m_per_s: float,
 ) -> bool:
-    """NavMesh measure for CMS session POIs (no corridor_map entry).
+    """NavMesh measure for CMS session POIs (graph estimate fallback when needed).
 
     Populates graph + actual fields so the web list can show ``~`` estimates
     (``listEstimateOnly`` reads ``distanceMetersGraph`` / ``estimatedTimeSecondsGraph``).
     """
     from .compute_single import compute_route_measure
-    from ..waypoint_router.geom import dist_xz
+    from ..navigation_graph.via_utils import dist_xz
 
     success, _path_points, measure, err = compute_route_measure(
         player_ref,
@@ -173,7 +173,7 @@ def compute_routes_to_exits(
     """
     One-shot path measures for exit / POI panels.
 
-    Restroom and quiet-zone lists use **corridor_map + shortcuts hint only**
+    Restroom and quiet-zone lists use **navigation_graph** estimates only
     (no NavMesh). Full NavMesh runs when the user taps Get directions on a
     single POI (``poi_nav`` / ``quiet_zone_nav``).
     """
@@ -241,12 +241,17 @@ def compute_routes_to_exits(
             via_points: List[Tuple[float, float, float]] = []
             if use_waypoints and player_pos_t is not None and stage:
                 try:
-                    from ..waypoint_router import plan_route_to_position
+                    from ..navigation_graph.graph_route import plan_route_vias
 
                     if isinstance(end_ref, str):
                         end_gf = resolve_position(stage, end_ref, use_ground=False)
                         target_t = (float(end_gf[0]), float(end_gf[1]), float(end_gf[2]))
-                        via_points = plan_route_to_position(player_pos_t, target_t)
+                        via_points = plan_route_vias(
+                            player_pos_t,
+                            target_t,
+                            prune_from=player_pos_t,
+                            prune_to=target_t,
+                        )
                 except Exception:
                     via_points = []
 

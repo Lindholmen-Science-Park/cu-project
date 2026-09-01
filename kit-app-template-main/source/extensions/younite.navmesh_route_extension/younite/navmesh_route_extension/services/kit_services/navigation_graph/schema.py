@@ -6,6 +6,7 @@ from typing import FrozenSet
 
 NODE_KINDS: FrozenSet[str] = frozenset(
     {
+        "outside",
         "main_entrance",
         "section_entrance",
         "corridor",
@@ -20,5 +21,10 @@ CONN_TYPES: FrozenSet[str] = frozenset({"walk", "stair", "transfer"})
 CORRIDOR_KINDS: FrozenSet[str] = frozenset(
     {"main_entrance", "section_entrance", "corridor"}
 )
+
+OUTSIDE_KINDS: FrozenSet[str] = frozenset({"outside"})
+
+# Ring + foyer approach (excludes bowl / outside walkway).
+INDOOR_CORRIDOR_KINDS: FrozenSet[str] = CORRIDOR_KINDS
 
 BOWL_KINDS: FrozenSet[str] = frozenset({"stair", "bowl"})

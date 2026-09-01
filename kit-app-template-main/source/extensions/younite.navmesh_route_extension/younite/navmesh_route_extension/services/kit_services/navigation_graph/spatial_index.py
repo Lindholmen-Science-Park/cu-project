@@ -19,9 +19,14 @@ def nearest_nodes(
     section: Optional[str] = None,
     prefer_section: Optional[str] = None,
     max_dist_cm: float = 8000.0,
+    max_y_delta_cm: Optional[float] = None,
     limit: int = 8,
 ) -> List[Tuple[str, float, Dict[str, Any]]]:
-    """Return up to ``limit`` nearest enabled nodes sorted by biased distance."""
+    """Return up to ``limit`` nearest enabled nodes sorted by biased distance.
+
+    When ``max_y_delta_cm`` is set, nodes farther in Y are excluded so XZ-only
+    search does not snap through roofs / seating tiers above the concourse.
+    """
     g = graph or load_navigation_graph()
     if g is None:
         return []
@@ -38,10 +43,13 @@ def nearest_nodes(
         node_sec = str(node.get("section") or "").strip().upper()
         if sec_filter and node_sec != sec_filter:
             continue
+        dy = abs(float(pos[1]) - float(pt[1]))
+        if max_y_delta_cm is not None and dy > max_y_delta_cm:
+            continue
         d = dist_xz(pos, pt)
         if d > max_dist_cm:
             continue
-        bias = d
+        bias = d + dy * 0.25
         if prefer and node_sec == prefer:
             bias -= _SECTION_ENTRANCE_BONUS_CM
         if prefer and kind == "section_entrance" and node_sec == prefer:
@@ -67,6 +75,35 @@ def nearest_bowl_node(
 ) -> Optional[Tuple[str, float, Dict[str, Any]]]:
     hits = nearest_nodes(pos, graph, kinds=set(BOWL_KINDS), limit=1, **kwargs)
     return hits[0] if hits else None
+
+
+def infer_destination_section(
+    pos: Point,
+    graph: Optional[NavGraph] = None,
+    *,
+    max_dist_cm: float = 5000.0,
+) -> Optional[str]:
+    """Guess section letter (A–U) for a POI world position from nearest graph nodes."""
+    g = graph or load_navigation_graph()
+    if g is None:
+        return None
+    hits = nearest_nodes(
+        pos,
+        g,
+        kinds={"section_entrance"},
+        max_dist_cm=max_dist_cm,
+        limit=5,
+    )
+    for _nid, _d, node in hits:
+        sec = str(node.get("section") or "").strip().upper()
+        if sec:
+            return sec
+    hits = nearest_nodes(pos, g, max_dist_cm=max_dist_cm, limit=10)
+    for _nid, _d, node in hits:
+        sec = str(node.get("section") or "").strip().upper()
+        if sec and len(sec) <= 2:
+            return sec
+    return None
 
 
 def seat_id_to_bowl_node_id(seat_id: str) -> Optional[str]:

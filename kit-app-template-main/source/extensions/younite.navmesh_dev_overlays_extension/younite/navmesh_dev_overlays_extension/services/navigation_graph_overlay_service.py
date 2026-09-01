@@ -19,6 +19,7 @@ _STAIR_EDGE_WIDTH_CM = 0.75
 _OVERLAY_ALG_VERSION = 15
 
 _KIND_COLORS = {
+    "outside": (0.18, 0.82, 0.38),
     "main_entrance": (1.0, 0.38, 0.08),
     "section_entrance": (1.0, 0.72, 0.12),
     "corridor": (0.12, 0.52, 1.0),
@@ -28,6 +29,7 @@ _KIND_COLORS = {
 }
 
 _KIND_RADIUS_CM = {
+    "outside": 20.0,
     "main_entrance": 22.0,
     "section_entrance": 20.0,
     "corridor": 16.0,

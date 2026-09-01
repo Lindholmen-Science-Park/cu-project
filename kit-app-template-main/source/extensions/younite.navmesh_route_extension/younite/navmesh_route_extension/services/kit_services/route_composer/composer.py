@@ -189,9 +189,8 @@ class RouteComposer(
         bowl_vias_active = False
         if ctx.via_points:
             try:
-                from ..bowl_connectivity.via_enrichment import count_vias_on_bowl_graph
-
-                bowl_vias_active = count_vias_on_bowl_graph(ctx.via_points) > 0
+                max_y = max(float(p[1]) for p in ctx.via_points)
+                bowl_vias_active = max_y > 3500.0
             except Exception:
                 bowl_vias_active = False
 

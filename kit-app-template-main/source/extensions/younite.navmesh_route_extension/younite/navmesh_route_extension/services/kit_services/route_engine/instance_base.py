@@ -336,7 +336,7 @@ class RouteInstanceBase:
         via_points: List[Tuple[float, float, float]],
         end_pos: Optional[Tuple[float, float, float]] = None,
     ) -> List[Tuple[float, float, float]]:
-        from ..waypoint_router import (
+        from ..navigation_graph.via_utils import (
             VIA_POINT_REACHED_CM as _SHARED_REACHED_CM,
             prune_passed_via_points as _shared_prune,
         )
@@ -436,6 +436,19 @@ class RouteInstanceBase:
 
                 if full_recalc_elapsed >= self._cfg.recalc_interval:
                     full_recalc_elapsed = 0.0
+                    try:
+                        from ..route_measure.guided_route_progress import (
+                            GUIDED_REJOIN_ROUTE_IDS,
+                        )
+
+                        if self._cfg.route_id in GUIDED_REJOIN_ROUTE_IDS:
+                            if self._periodic_reconnect_needed():
+                                self._refresh_path_from_player()
+                            elif self._emit_lightweight_measure():
+                                break
+                            continue
+                    except Exception:
+                        pass
                     if not self._periodic_reconnect_needed():
                         if self._emit_lightweight_measure():
                             break

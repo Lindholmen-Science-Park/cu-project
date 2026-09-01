@@ -675,12 +675,20 @@ class AgentActionService:
 
         vias: List[Vec3] = []
         try:
-            from younite.navmesh_route_extension.services.kit_services.waypoint_router import plan_route
+            from younite.navmesh_route_extension.services.kit_services.navigation_graph.graph_route import (
+                plan_route_vias,
+            )
 
-            vias = plan_route(
+            vias = plan_route_vias(
                 (float(origin.x), float(origin.y), float(origin.z)),
                 (float(dest.x), float(dest.y), float(dest.z)),
-                section,
+                corridor_section=section or None,
+                prune_from=(
+                    float(origin.x),
+                    float(origin.y),
+                    float(origin.z),
+                ),
+                prune_to=(float(dest.x), float(dest.y), float(dest.z)),
             ) or []
         except Exception as exc:
             print(f"{LOG_TAG} seat corridor plan failed: {exc}")

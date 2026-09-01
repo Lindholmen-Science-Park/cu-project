@@ -7,11 +7,10 @@ import os
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
+from .edge_costs import corridor_heuristic_scale, edge_traversal_cost
 from .loader import NavGraph, Point, dist_xz, graph_json_path, load_navigation_graph
-from .spatial_index import nearest_nodes, seat_id_to_bowl_node_id
-
-_START_CANDIDATES = 6
-_END_CANDIDATES = 8
+from .navmesh_attach import is_outside_arena_bowl
+from .section_routing import is_bowl_zone_node, plan_via_section_entrance
 
 
 @dataclass
@@ -26,7 +25,7 @@ def _heuristic(g: NavGraph, a: str, b: str) -> float:
     pb = g.node_pos(b)
     if pa is None or pb is None:
         return 0.0
-    return dist_xz(pa, pb)
+    return dist_xz(pa, pb) * corridor_heuristic_scale()
 
 
 def _policy_multiplier(conn_type: str, prefs: PlannerPreferences) -> float:
@@ -45,8 +44,20 @@ def _edge_allowed(
     *,
     wheelchair: bool,
     prefs: PlannerPreferences,
+    allow_transfers: bool = True,
+    eligible_transfer_groups: Optional[set] = None,
 ) -> bool:
+    ctype = str(conn.get("type") or "walk")
+    if not allow_transfers and ctype == "transfer":
+        return False
+    target = str(conn.get("id") or "")
+    if eligible_transfer_groups is not None and target.startswith("transfer:"):
+        parts = target.split(":")
+        if len(parts) >= 2 and parts[1] not in eligible_transfer_groups:
+            return False
     if wheelchair and not bool(conn.get("wheelchair_accessible", True)):
+        return False
+    if wheelchair and ctype == "stair":
         return False
     return True
 
@@ -59,19 +70,14 @@ def _edge_cost(
     prefs: PlannerPreferences,
     dest_section: str,
 ) -> float:
-    base = float(conn.get("cost") or 1.0)
     ctype = str(conn.get("type") or "walk")
-    target = str(conn.get("id") or "")
-    target_kind = g.node_kind(target)
-    # Do not penalize bowl walk edges when destination is in that section.
-    if (
-        ctype == "walk"
-        and target_kind == "bowl"
-        and dest_section
-        and g.node_section(target) == dest_section
-    ):
-        base = min(base, 1.0)
-    return base * _policy_multiplier(ctype, prefs)
+    return edge_traversal_cost(
+        g,
+        current,
+        conn,
+        dest_section=dest_section,
+        policy_mult=_policy_multiplier(ctype, prefs),
+    )
 
 
 def astar(
@@ -82,10 +88,13 @@ def astar(
     wheelchair: bool = False,
     preferences: Optional[PlannerPreferences] = None,
     dest_section: str = "",
-) -> Optional[List[str]]:
+    corridor_only: bool = False,
+    allow_transfers: bool = True,
+    eligible_transfer_groups: Optional[set] = None,
+) -> Optional[Tuple[List[str], float]]:
     prefs = preferences or PlannerPreferences()
     if start_id == goal_id:
-        return [start_id]
+        return [start_id], 0.0
     if start_id not in g.nodes or goal_id not in g.nodes:
         return None
     if not g.is_enabled(start_id) or not g.is_enabled(goal_id):
@@ -104,13 +113,21 @@ def astar(
                 current = came_from[current]
                 path.append(current)
             path.reverse()
-            return path
+            return path, g_score[goal_id]
 
         for conn in g.adj.get(current, []):
-            if not _edge_allowed(conn, wheelchair=wheelchair, prefs=prefs):
+            if not _edge_allowed(
+                conn,
+                wheelchair=wheelchair,
+                prefs=prefs,
+                allow_transfers=allow_transfers,
+                eligible_transfer_groups=eligible_transfer_groups,
+            ):
                 continue
             target = str(conn.get("id") or "")
             if not target or not g.is_enabled(target):
+                continue
+            if corridor_only and is_bowl_zone_node(g, target):
                 continue
             step = _edge_cost(
                 g, current, conn, prefs=prefs, dest_section=dest_section,
@@ -131,21 +148,18 @@ def _resolve_goal_node(
     *,
     target_section: str,
     target_seat_id: Optional[str],
+    ring_destination: bool = False,
 ) -> List[Tuple[str, float]]:
-    if target_seat_id:
-        bowl_nid = seat_id_to_bowl_node_id(target_seat_id)
-        if bowl_nid and bowl_nid in g.nodes and g.is_enabled(bowl_nid):
-            pt = g.node_pos(bowl_nid)
-            if pt is not None:
-                return [(bowl_nid, dist_xz(dest_pos, pt))]
-    hits = nearest_nodes(
+    from .nodemap_attach import attach_goal
+
+    seat = None if ring_destination else target_seat_id
+    return attach_goal(
         dest_pos,
         g,
-        prefer_section=target_section or None,
-        max_dist_cm=12000.0,
-        limit=_END_CANDIDATES,
+        target_section=target_section,
+        target_seat_id=seat,
+        ring_only=ring_destination,
     )
-    return [(nid, d) for nid, d, _node in hits]
 
 
 def _resolve_start_nodes(
@@ -154,14 +168,33 @@ def _resolve_start_nodes(
     *,
     target_section: str,
 ) -> List[Tuple[str, float]]:
-    hits = nearest_nodes(
-        player_pos,
-        g,
-        prefer_section=target_section or None,
-        max_dist_cm=12000.0,
-        limit=_START_CANDIDATES,
-    )
-    return [(nid, d) for nid, d, _node in hits]
+    from .nodemap_attach import attach_start
+
+    return attach_start(player_pos, g, dest_section=target_section)
+
+
+def _should_corridor_first(
+    player_pos: Point,
+    dest_section: str,
+    *,
+    target_seat_id: Optional[str] = None,
+) -> bool:
+    """When routing must use the corridor ring before the destination section.
+
+    * Outside the venue → always ring-first (main entrance → ``corridor_{sec}``).
+    * Inside the arena (concourse or seating) → direct A* on the unified graph
+      (ring-to-ring toilet hops, bowl-to-toilet via stairs, etc.).
+    """
+    sec = str(dest_section or "").strip().upper()
+    if not sec:
+        return False
+    if not is_outside_arena_bowl(player_pos):
+        if target_seat_id:
+            # In-bowl same-section seat: direct graph path to the seat node.
+            return str(target_seat_id).split("-")[0].upper() != sec
+        # POI / quiet zone while already inside: nearest graph path, no ring detour.
+        return False
+    return True
 
 
 def plan_graph_path_ids(
@@ -173,37 +206,123 @@ def plan_graph_path_ids(
     wheelchair: bool = False,
     preferences: Optional[PlannerPreferences] = None,
     graph: Optional[NavGraph] = None,
+    allow_transfers: bool = True,
+    eligible_transfer_groups: Optional[set] = None,
+    ring_destination: bool = False,
+    log_plan: bool = True,
 ) -> Optional[List[str]]:
     """Best A* path as ordered node ids."""
     g = graph or load_navigation_graph()
     if g is None:
         return None
     sec = str(target_section or "").strip().upper()
+    seat_goal = None if ring_destination else target_seat_id
+    corridor_first = (
+        bool(sec)
+        and (ring_destination or _should_corridor_first(
+            player_pos, sec, target_seat_id=seat_goal,
+        ))
+    )
     starts = _resolve_start_nodes(g, player_pos, target_section=sec)
     goals = _resolve_goal_node(
-        g, dest_pos, target_section=sec, target_seat_id=target_seat_id,
+        g, dest_pos, target_section=sec, target_seat_id=seat_goal,
+        ring_destination=ring_destination,
     )
     if not starts or not goals:
+        if log_plan:
+            try:
+                from .route_debug import log_graph_plan
+
+                log_graph_plan(
+                    route_id="graph",
+                    player_pos=player_pos,
+                    dest_pos=dest_pos,
+                    target_section=sec,
+                    target_seat_id=seat_goal,
+                    path_ids=None,
+                    starts=starts,
+                    goals=goals,
+                    corridor_first=corridor_first,
+                    two_phase=False,
+                )
+            except Exception:
+                pass
         return None
+
+    used_two_phase = False
+    if corridor_first and sec:
+        two_phase = plan_via_section_entrance(
+            g,
+            starts=starts,
+            goals=goals,
+            section=sec,
+            astar_fn=astar,
+            dest_section=sec,
+            wheelchair=wheelchair,
+            preferences=preferences,
+            allow_transfers=allow_transfers,
+            eligible_transfer_groups=eligible_transfer_groups,
+        )
+        if two_phase:
+            used_two_phase = True
+            if log_plan:
+                try:
+                    from .route_debug import log_graph_plan
+
+                    log_graph_plan(
+                        route_id="graph",
+                        player_pos=player_pos,
+                        dest_pos=dest_pos,
+                        target_section=sec,
+                        target_seat_id=seat_goal,
+                        path_ids=two_phase,
+                        starts=starts,
+                        goals=goals,
+                        corridor_first=corridor_first,
+                        two_phase=True,
+                    )
+                except Exception:
+                    pass
+            return two_phase
 
     best: Optional[List[str]] = None
     best_cost = float("inf")
     for start_id, _sd in starts:
         for goal_id, _gd in goals:
-            path = astar(
+            result = astar(
                 g,
                 start_id,
                 goal_id,
                 wheelchair=wheelchair,
                 preferences=preferences,
                 dest_section=sec,
+                allow_transfers=allow_transfers,
+                eligible_transfer_groups=eligible_transfer_groups,
             )
-            if not path:
+            if not result:
                 continue
-            cost = float(len(path))
+            path, cost = result
             if cost < best_cost:
                 best_cost = cost
                 best = path
+    if log_plan:
+        try:
+            from .route_debug import log_graph_plan
+
+            log_graph_plan(
+                route_id="graph",
+                player_pos=player_pos,
+                dest_pos=dest_pos,
+                target_section=sec,
+                target_seat_id=seat_goal,
+                path_ids=best,
+                starts=starts,
+                goals=goals,
+                corridor_first=corridor_first,
+                two_phase=used_two_phase,
+            )
+        except Exception:
+            pass
     return best
 
 
@@ -232,6 +351,9 @@ def plan_graph_route(
     g = graph or load_navigation_graph()
     if g is None:
         return []
+    from .via_utils import compact_path_ids_for_stitch
+
+    path_ids = compact_path_ids_for_stitch(path_ids, g)
     vias: List[Point] = []
     for nid in path_ids:
         pt = g.node_pos(nid)

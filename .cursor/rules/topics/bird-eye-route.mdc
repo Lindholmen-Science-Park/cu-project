@@ -99,17 +99,17 @@ The only difference is **visualization**: walking routes draw BasisCurves in 3D;
 For destinations reachable via a single NavMesh path (e.g., from player position to Foyer spawn point). `RouteInstance._compute_path()` calls `RouteComposer.compose(...)` which produces a single-leg NavMesh polyline (or a NavMesh ↔ OSM bridge if the destination is outside any island).
 
 ### Auto-corridor pruning parity (preview ↔ engine)
-For intra-island routes, the bird-eye preview path calls `composer.compose(..., enable_corridor_routing=True)` and the composer's `_same_navmesh` branch internally derives via-points via `_plan_intra_island_via` → `waypoint_router.plan_route_to_position`. Those auto-derived via-points are then run through the **same** `waypoint_router.prune_passed_via_points` helper the engine uses on caller-supplied via-points, so the dashed preview cannot diverge from the eventual first-person sphere route. Without this shared pass the preview would re-introduce ring waypoints the engine had pruned, showing as an "extra arm" most visible when the player is already inside the corridor and asks for directions to an outdoor map-marker spawn (e.g. Foyer → "Start"). See `waypoint-routing.mdc` → "waypoint_router/ internals" for the helper. Anti-pattern: adding a new bird-eye-only auto-corridor source that bypasses `prune_passed_via_points` will silently re-introduce the bug.
+For intra-island routes, the bird-eye preview path calls `composer.compose(..., enable_corridor_routing=True)` and the composer's `_same_navmesh` branch internally derives via-points via `_plan_intra_island_via` → `navigation_graph.graph_route.plan_route_vias`. Those auto-derived via-points are then run through the **same** `navigation_graph.via_utils.prune_passed_via_points` helper the engine uses on caller-supplied via-points, so the dashed preview cannot diverge from the eventual first-person sphere route. Without this shared pass the preview would re-introduce ring waypoints the engine had pruned, showing as an "extra arm" most visible when the player is already inside the corridor and asks for directions to an outdoor map-marker spawn (e.g. Foyer → "Start"). Anti-pattern: adding a new bird-eye-only auto-corridor source that bypasses `prune_passed_via_points` will silently re-introduce the bug.
 
 ### Waypoint-guided route
 For destinations requiring corridor routing (e.g., seats in upper sections). When the web request includes `useWaypoints: true`:
 
-1. `_compute_bird_eye_waypoints` calls `waypoint_router.plan_route()` (with `section`) or `plan_route_to_position()` to get corridor waypoints
+1. `_compute_bird_eye_waypoints` calls `plan_route_vias(..., corridor_section=, target_seat_id=)` on the unified graph
 2. `RouteInstance._compute_path()` passes the via-points to `RouteComposer.compose(via_points=…)` which builds the multi-segment NavMesh path
 3. Leg polylines are concatenated (removing duplicate junction points) inside `_finalize`
 4. The projector applies a single RDP pass on the combined polyline
 
-This reuses the same corridor waypoint graph as first-person seat navigation. See `waypoint-routing.mdc` for the graph structure and `route-composer.mdc` for the composer pipeline.
+This reuses the same graph as first-person seat navigation. See `navigation-graph.mdc` for the graph structure and `route-composer.mdc` for the composer pipeline.
 
 ## Kit projector
 
@@ -158,7 +158,7 @@ The navmesh route extension's `services/kit_services/` folder is organized as:
 | `navmesh_bake_orchestrator/` | (package) | Bake orchestrator, area providers (`orchestrator.py`, `providers.py`, `constants.py`) |
 | `route_measure/` | (package) | Route measurement (distance/time): `compute_single`, `compute_multi`, `exits`, `shortcut_fallback`, etc.; import from `route_measure` or `route_measure.route_measure_service` |
 | `navigation_guide.py` | ~253 | Turn-by-turn guide, RDP algorithm |
-| `waypoint_router/` | (package) | Corridor waypoint graph (`plan_route`, `plan_route_to_position`, `config.py`) |
+| `navigation_graph/` | (package) | Unified corridor/bowl/transfer graph (`plan_route_vias`, `nodemap_route`, `via_utils`) |
 | `seat_lookup.py` | ~243 | Seat position lookup |
 | `seat_highlight.py` | ~167 | Seat highlight visualization |
 

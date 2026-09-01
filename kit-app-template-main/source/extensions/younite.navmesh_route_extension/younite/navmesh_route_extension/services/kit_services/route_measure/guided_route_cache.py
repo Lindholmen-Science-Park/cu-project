@@ -2,36 +2,39 @@
 
 from __future__ import annotations
 
-from typing import Dict, Optional
+from typing import Dict, Optional, Tuple
 
 from .guided_route_planner import GuidedRoutePlan
 from .types import Vec3Ref
 
+Point = Tuple[float, float, float]
+
 _CACHE: Dict[str, GuidedRoutePlan] = {}
 
-
-def _player_key(player_ref: Vec3Ref) -> str:
-    if isinstance(player_ref, str):
-        return f"path:{player_ref}"
-    if isinstance(player_ref, (list, tuple)) and len(player_ref) >= 3:
-        return "pos:{:.2f},{:.2f},{:.2f}".format(
-            float(player_ref[0]), float(player_ref[1]), float(player_ref[2]),
-        )
-    return str(player_ref)
+# Match tolerance when comparing cached world positions (cm).
+_KEY_ROUND_CM = 50.0
 
 
-def _endpoint_key(end_ref: Vec3Ref) -> str:
-    if isinstance(end_ref, str):
-        return end_ref
-    if isinstance(end_ref, (list, tuple)) and len(end_ref) >= 3:
-        return "pos:{:.2f},{:.2f},{:.2f}".format(
-            float(end_ref[0]), float(end_ref[1]), float(end_ref[2]),
-        )
-    return str(end_ref)
+def _round_pos(pos: Point) -> Point:
+    q = _KEY_ROUND_CM
+    return (
+        round(float(pos[0]) / q) * q,
+        round(float(pos[1]) / q) * q,
+        round(float(pos[2]) / q) * q,
+    )
 
 
-def cache_key(route_id: str, player_ref: Vec3Ref, end_ref: Vec3Ref) -> str:
-    return f"{route_id}|{_player_key(player_ref)}|{_endpoint_key(end_ref)}"
+def _ref_key(ref: Vec3Ref) -> str:
+    if isinstance(ref, str):
+        return f"path:{ref}"
+    if isinstance(ref, (list, tuple)) and len(ref) >= 3:
+        rp = _round_pos((float(ref[0]), float(ref[1]), float(ref[2])))
+        return "pos:{:.0f},{:.0f},{:.0f}".format(rp[0], rp[1], rp[2])
+    return str(ref)
+
+
+def cache_key(route_id: str, start_ref: Vec3Ref, end_ref: Vec3Ref) -> str:
+    return f"{route_id}|{_ref_key(start_ref)}|{_ref_key(end_ref)}"
 
 
 def clear_route(route_id: str) -> None:
@@ -43,16 +46,17 @@ def clear_route(route_id: str) -> None:
 
 def store(
     route_id: str,
-    player_ref: Vec3Ref,
+    start_ref: Vec3Ref,
     end_ref: Vec3Ref,
     plan: GuidedRoutePlan,
 ) -> None:
-    _CACHE[cache_key(route_id, player_ref, end_ref)] = plan
+    _CACHE[cache_key(route_id, start_ref, end_ref)] = plan
 
 
 def get(
     route_id: str,
-    player_ref: Vec3Ref,
+    start_ref: Vec3Ref,
     end_ref: Vec3Ref,
 ) -> Optional[GuidedRoutePlan]:
-    return _CACHE.get(cache_key(route_id, player_ref, end_ref))
+    """Exact match only — never return a plan for a different destination."""
+    return _CACHE.get(cache_key(route_id, start_ref, end_ref))

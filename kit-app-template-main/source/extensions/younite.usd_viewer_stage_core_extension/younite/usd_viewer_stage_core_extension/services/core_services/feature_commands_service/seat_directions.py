@@ -267,8 +267,9 @@ class SeatDirectionsHandler:
                 )
                 return None
 
-            from younite.navmesh_route_extension.services.kit_services import (
-                waypoint_router,
+            from younite.navmesh_route_extension.services.kit_services.navigation_graph.graph_route import (
+                plan_route_vias,
+                try_plan_unified_vias,
             )
 
             fp_ref = (
@@ -281,7 +282,21 @@ class SeatDirectionsHandler:
                 float(seat_pos[1]),
                 float(seat_pos[2]),
             )
-            forward = waypoint_router.plan_route(fp_ref, seat_ref, section_letter) or []
+            player_ref = fp_ref if not start_is_seat else seat_ref
+            dest_ref = seat_ref if not start_is_seat else fp_ref
+            forward = plan_route_vias(
+                player_ref,
+                dest_ref,
+                corridor_section=section_letter,
+                target_seat_id=seat_id if not start_is_seat else None,
+                prune_from=player_ref,
+                prune_to=dest_ref,
+            ) or try_plan_unified_vias(
+                player_ref,
+                dest_ref,
+                corridor_section=section_letter,
+                target_seat_id=seat_id if not start_is_seat else None,
+            ) or []
             if not forward:
                 print(
                     f"[feature_commands] seat directions: plan_route returned no "

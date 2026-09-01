@@ -178,6 +178,13 @@ def polyline_rejoin_from_player(
     tail, trim_seg = trim_polyline_tail(player_pos, path_points)
     if len(tail) < 2:
         return None
+    # Near the goal on a long committed route — do not collapse to a 2-point shortcut.
+    if len(path_points) >= 80 and len(tail) <= 4:
+        end_pt = path_points[-1]
+        px, pz = float(player_pos[0]), float(player_pos[2])
+        ex, ez = float(end_pt[0]), float(end_pt[2])
+        if math.sqrt((px - ex) ** 2 + (pz - ez) ** 2) < 800.0:
+            return None
 
     rejoin_target = tail[0]
     px, pz = float(player_pos[0]), float(player_pos[2])
@@ -243,7 +250,7 @@ def prune_guided_plan_for_player(
     Does not mutate the cached plan. Shortcut hop skipping still happens in
     :meth:`RouteComposer.compose_from_guided_plan` via ``_should_skip_shortcut_hop``.
     """
-    from ..waypoint_router import prune_passed_via_points
+    from ..navigation_graph.via_utils import prune_passed_via_points
 
     graph_end: Optional[Point] = plan.graph_end
     successor_end: Optional[Point] = graph_end if graph_end is not None else end_pos

@@ -80,7 +80,7 @@ Scale **÷100** when values were "cm per second" or "cm distance", **or** rewrit
 | Area | Examples |
 |------|----------|
 | Movement | `auto_mover.py` `LOOK_AHEAD_DIST = 800`, `BOT_SPEED = 200`, navmesh agent sizes in `main_scene` navmeshSettings |
-| Route / flags | `route-end-flag.mdc`, `waypoint_router/config.py` |
+| Route / flags | `route-end-flag.mdc`, `navigation-graph.mdc` |
 | IoT markers | pole heights in `air_quality_stations.py`, transit vehicle scales |
 | Avatar wrappers | `scale (100,100,100)` in `Saga.usda` / `Oliv.usda` — remove if payload is metre-native |
 | OSM / bake scripts | `metersPerUnit = 0.01` in `generate_roads.py`, `bake_terrain_roads.py` |

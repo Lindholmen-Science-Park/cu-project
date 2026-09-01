@@ -53,13 +53,15 @@ class RouteInstanceComputeMixin:
             plan = guided_route_cache.get(
                 self._cfg.route_id, start_t, end_t,
             )
-            if plan is None:
-                plan = guided_route_cache.get(
+            if plan is not None:
+                return plan
+            if isinstance(self._cfg.start_ref, str):
+                return guided_route_cache.get(
                     self._cfg.route_id,
                     self._cfg.start_ref,
-                    self._cfg.end_ref,
+                    end_t,
                 )
-            return plan
+            return None
         except Exception:
             return None
 
@@ -142,6 +144,15 @@ class RouteInstanceComputeMixin:
 
         sec = getattr(self._cfg, "corridor_section", None)
 
+        target_seat_id = None
+        if route_id == "seat_nav":
+            try:
+                from ....seat_nav_target_bridge import get_seat_nav_target_seat_id
+
+                target_seat_id = get_seat_nav_target_seat_id()
+            except Exception:
+                pass
+
         if (
             sec
             and str(self._cfg.route_id) == "seat_nav"
@@ -150,33 +161,23 @@ class RouteInstanceComputeMixin:
             and self._fetch_cached_guided_plan(start_t, end_t) is None
         ):
             try:
-                import omni.usd
+                from ..navigation_graph.nodemap_route import plan_nodemap_route
 
-                from ..route_measure.corridor_shortcut_plan import (
-                    corridor_graph_end_point,
-                    resolve_corridor_vias_for_graph,
-                )
-
-                ctx_usd = omni.usd.get_context()
-                st = ctx_usd.get_stage() if ctx_usd else None
                 end_pt = (
                     float(end_t[0]),
                     float(end_t[1]),
                     float(end_t[2]),
                 )
-                graph_end = corridor_graph_end_point(
+                route = plan_nodemap_route(
+                    (float(start_t[0]), float(start_t[1]), float(start_t[2])),
                     end_pt,
                     corridor_section=str(sec).strip(),
-                    stage=st,
+                    target_seat_id=target_seat_id,
                 )
-                pr = resolve_corridor_vias_for_graph(
-                    (float(start_t[0]), float(start_t[1]), float(start_t[2])),
-                    graph_end,
-                    corridor_section=str(sec).strip(),
-                    stage=st,
-                )
-                if pr:
-                    via_points = [(float(p[0]), float(p[1]), float(p[2])) for p in pr]
+                if route and route.vias:
+                    via_points = [
+                        (float(p[0]), float(p[1]), float(p[2])) for p in route.vias
+                    ]
             except Exception:
                 pass
 
@@ -192,41 +193,37 @@ class RouteInstanceComputeMixin:
                 end_t,
             )
 
-        if route_id in ("seat_nav", "poi_nav", "quiet_zone_nav") and end_t is not None:
-            try:
-                from ..bowl_connectivity.via_enrichment import enrich_guided_vias
+        if route_id == "seat_nav" and end_t is not None:
+            guided_plan_cached = self._fetch_cached_guided_plan(start_t, end_t)
+            if guided_plan_cached is None and via_points:
+                pass  # already have vias from phase-1 plan
+            elif guided_plan_cached is None:
+                try:
+                    from ..bowl_connectivity.via_enrichment import enrich_guided_vias
 
-                target_seat_id = None
-                has_shortcut = False
-                if route_id == "seat_nav":
-                    try:
-                        from ....seat_nav_target_bridge import (
-                            get_seat_nav_target_seat_id,
-                        )
+                    has_shortcut = False
+                    if route_id == "seat_nav" and target_seat_id is None:
+                        try:
+                            from ....seat_nav_target_bridge import (
+                                get_seat_nav_target_seat_id,
+                            )
 
-                        target_seat_id = get_seat_nav_target_seat_id()
-                    except Exception:
-                        pass
-                guided_plan = self._fetch_cached_guided_plan(start_t, end_t)
-                if guided_plan is not None:
-                    has_shortcut = bool(guided_plan.has_shortcut)
-                via_points = enrich_guided_vias(
-                    (float(start_t[0]), float(start_t[1]), float(start_t[2])),
-                    (float(end_t[0]), float(end_t[1]), float(end_t[2])),
-                    list(via_points or []),
-                    route_id=route_id,
-                    corridor_section=getattr(self._cfg, "corridor_section", None),
-                    target_seat_id=target_seat_id,
-                    has_shortcut=has_shortcut,
-                )
-            except Exception as exc:
-                print(f"[bowl_route] recalc enrich failed: {exc}")
+                            target_seat_id = get_seat_nav_target_seat_id()
+                        except Exception:
+                            pass
+                    via_points = enrich_guided_vias(
+                        (float(start_t[0]), float(start_t[1]), float(start_t[2])),
+                        (float(end_t[0]), float(end_t[1]), float(end_t[2])),
+                        list(via_points or []),
+                        route_id=route_id,
+                        corridor_section=getattr(self._cfg, "corridor_section", None),
+                        target_seat_id=target_seat_id,
+                        has_shortcut=False,
+                    )
+                except Exception as exc:
+                    print(f"[bowl_route] recalc enrich failed: {exc}")
 
-        guided_plan = (
-            None
-            if self._cfg.use_composer
-            else self._guided_plan_for_stitch(start_t, end_t, via_points)
-        )
+        guided_plan = self._guided_plan_for_stitch(start_t, end_t, via_points)
 
         cam_costs = self._get_camera_area_costs() or {}
         snd_costs = self._get_sound_area_costs() or {}
@@ -239,16 +236,7 @@ class RouteInstanceComputeMixin:
             and not bool(via_points)
         )
 
-        has_bowl_vias = False
-        if via_points:
-            try:
-                from ..bowl_connectivity.via_enrichment import count_vias_on_bowl_graph
-
-                has_bowl_vias = count_vias_on_bowl_graph(via_points) > 0
-            except Exception:
-                has_bowl_vias = False
-
-        use_corridor_routing = bool(self._cfg.use_composer) and not has_bowl_vias
+        use_corridor_routing = bool(self._cfg.use_composer)
 
         if guided_plan is not None:
             composed, measure = self._compose_guided_stitch(
@@ -365,8 +353,8 @@ class RouteInstanceComputeMixin:
         try:
             guided_route_cache.store(
                 self._cfg.route_id,
-                self._cfg.start_ref,
-                self._cfg.end_ref,
+                start_t,
+                end_t,
                 alt,
             )
         except Exception:
@@ -550,6 +538,9 @@ class RouteInstanceComputeMixin:
                             (float(p[0]), float(p[1]), float(p[2]))
                             for p in (via_points or [])
                         ],
+                        corridor_section=getattr(
+                            self._cfg, "corridor_section", None,
+                        ),
                         **shortcuts_kw,
                     )
             except Exception as exc:
@@ -641,6 +632,8 @@ class RouteInstanceComputeMixin:
         if self._cfg.route_id not in GUIDED_REJOIN_ROUTE_IDS:
             return False
         if len(self._last_path_points) < 2:
+            return False
+        if self._dist_xz(start_t, end_t) < 600.0:
             return False
         lateral = player_lateral_error_cm(start_t, self._last_path_points)
         if lateral > GUIDED_REJOIN_MAX_LATERAL_CM:

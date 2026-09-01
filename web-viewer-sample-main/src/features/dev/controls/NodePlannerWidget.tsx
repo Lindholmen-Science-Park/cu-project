@@ -8,6 +8,7 @@ const POS_STEP = 1.0;
 const POS_LARGE = 10.0;
 
 const NODE_KINDS = [
+    'outside',
     'corridor',
     'section_entrance',
     'main_entrance',

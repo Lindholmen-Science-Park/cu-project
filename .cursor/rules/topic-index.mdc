@@ -15,9 +15,11 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **bird-eye*** — `bird-eye-route`, `bird-eye-directions-panel`, `bird-eye-map-controls`, `bird-eye-map-controls-tilt-yaw`, `bird-eye-pin-anywhere`, `bird-eye-pin-anywhere-directions`. Related: `map-markers` (bird-eye 3D pins, not the CU schematic).
 
-**shortcuts*** — `shortcuts` (hops), `shortcuts-data`, `shortcuts-adding`, `shortcuts-routing-roadmap` *(roadmap)*. Related: `elevator-test-composer` (Composer cab rig, not routing).
+**shortcuts*** — `shortcuts` (hops), `shortcuts-data`, `shortcuts-adding`, `shortcuts-routing-roadmap` *(roadmap)*. Related: `navigation-graph`, `elevator-test-composer` (Composer cab rig, not routing).
 
-**route-composer*** — `route-composer`, `route-composer-algorithm`, `route-composer-callers`. Related: `route-measurement`, `route-end-flag`, `waypoint-routing`, `navigation-turn-by-turn`.
+**navigation-graph** — unified `navigation_graph.json` A* (corridor, bowl, `transfer:*` elevators). Replaces `waypoint-routing` (deprecated).
+
+**route-composer*** — `route-composer`, `route-composer-algorithm`, `route-composer-callers`. Related: `route-measurement`, `route-end-flag`, `navigation-graph`, `navigation-turn-by-turn`.
 
 **navmesh*** — `navmesh-areas`, `navmesh-dual-mode`, `navmesh-dev-overlays`, `navmesh-path-refinement`, `navmesh-path-endpoint-ping`. Related: `bake-orchestrator`, `sound-areas`, `camera-navmesh-areas`, `collider-layer` (bleacher PhysX paths).
 

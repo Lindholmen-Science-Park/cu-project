@@ -44,8 +44,8 @@ def get_seat_nav_snap_world_position() -> Optional[Tuple[float, float, float]]:
     if not _active_seat_id:
         return None
     try:
-        from .services.kit_services.seat_lookup import get_seat_position
+        from .services.kit_services.seat_lookup import get_seat_navigation_position
 
-        return get_seat_position(_active_seat_id)
+        return get_seat_navigation_position(_active_seat_id)
     except Exception:
         return None

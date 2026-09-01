@@ -46,8 +46,7 @@ ARRIVAL_SEAT_MANUAL_AABB_HALF_Y_CM = 160.0
 #   interior probe sits on the aisle/tier on the other side of the
 #   wall — the rendered polyline then clips through the wall. Most
 #   visible on ``seat_nav``'s final near-seat leg, after
-#   ``_prune_passed_via_points`` (or ``plan_route``'s start-side
-#   shortcut) has emptied the corridor list.
+#   ``_prune_passed_via_points`` has emptied the corridor list.
 #
 # True — restores the legacy behaviour:
 #   * single-leg routes (``via_points`` empty) → straightening ON

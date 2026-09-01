@@ -110,12 +110,6 @@ Coin UX matches other POI coins (`mediaType: coinPoi`, `poiType: kiosk`).
 
 ---
 
-## corridor_map.json
-
-Kiosks are **not** in the corridor POI graph — no `kiosk_data.json` section lookup.
-
----
-
 ## Related
 
 - `cms-content-pipeline.mdc` — event selection, merge, `/World/CmsPlacements/`

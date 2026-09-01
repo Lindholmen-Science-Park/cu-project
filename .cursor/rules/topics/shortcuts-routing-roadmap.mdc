@@ -6,7 +6,7 @@ status: roadmap
 
 # Elevator & transfer routing — roadmap
 
-Living plan for evolving **navigation transfers** (elevators today; buses/tunnels later) inside the existing `RouteComposer` + `waypoint_router` stack. Complements committed **v1** behavior documented in `shortcuts.mdc`.
+Living plan for evolving **navigation transfers** (elevators today; buses/tunnels later) inside the existing `RouteComposer` + `navigation_graph` stack. Complements committed **v1** behavior documented in `shortcuts.mdc`.
 
 **Design stance:** lifts are **not free shortcuts**. They are **edges with a time budget** that must beat walking (corridor + stairs + NavMesh area costs) in normal mode. **No proximity-based rules** — elevators may be placed anywhere; only **total time / distance** decides.
 
@@ -49,7 +49,7 @@ Living plan for evolving **navigation transfers** (elevators today; buses/tunnel
 ```mermaid
 flowchart TB
   subgraph walk [Walking layer]
-    WR[waypoint_router: ring + branches]
+    NG[navigation_graph: A* corridor + transfer]
     NM[NavMesh legs + area costs]
     WR --> NM
   end
@@ -141,15 +141,15 @@ Win lift only if `T_lift < T_walk` (keep `SHORTCUT_SLACK_FRACTION = 0` unless pr
 
 ## Phase 2 — Scoring quality (seat + ring)
 
-**Problem:** `walk_out` for hop selection uses **direct** NavMesh to seat; drawn post-hop leg uses **`plan_route(section)`** on ring/branch. Wrong floor hop can win on paper (e.g. `floor_0→floor_1` + huge `walk_out`).
+**Problem:** `walk_out` for hop selection uses **direct** NavMesh to seat; drawn post-hop leg uses **nodemap graph vias** on ring/branch. Wrong floor hop can win on paper (e.g. `floor_0→floor_1` + huge `walk_out`).
 
 **Approach (no proximity):**
 
-1. **Seat `walk_out` cost** — For `corridor_section` set, score exit→seat with **corridor-aware** length (same `plan_route` + `floor_hint_y` / `branch_join_pos` as compose), or sum NavMesh along branch vias only.
+1. **Seat `walk_out` cost** — For `corridor_section` set, score exit→seat with **corridor-aware** length (`plan_nodemap_route` / cached graph vias), not raw direct NavMesh only.
 2. **Y in lower bound** — Already partial; keep emphasizing exit floor vs seat tier in logs.
-3. **Ring as walking baseline only** — `plan_route` / `plan_route_to_position` defines **stairs path**; transfers do not replace ring graph.
+3. **Ring as walking baseline only** — `plan_route_vias` / nodemap defines **stairs path**; transfers do not replace ring graph.
 
-**Files:** `shortcut_router.py` (optional `WalkLenFn` variant or callback), `composer._try_shortcut_route`, `waypoint_router/plan_to_seat.py`.
+**Files:** `shortcut_router.py` (optional `WalkLenFn` variant or callback), `composer._try_shortcut_route`, `navigation_graph/nodemap_route.py`.
 
 ---
 
@@ -161,7 +161,7 @@ Win lift only if `T_lift < T_walk` (keep `SHORTCUT_SLACK_FRACTION = 0` unless pr
 
 1. **Single compose per list row** — Replace triple `compose_with_measure` with one `compose(..., merged costs)` for sorting; full breakdown on navigation start if needed.
 2. **Shared corridor prefix cache** — Per panel open (player pose + mode + cost generation):
-   - `plan_route_to_position` once per target still needed (different `end_idx` on ring).
+   - `plan_route_vias` once per target still needed (different attach on ring).
    - Cache NavMesh cost for **shared prefix** of via lists (player → common ring nodes) when targets share start ring index; add **tail** cost per POI only.
    - Invalidate on player move, mode change, cost toggle, shortcuts toggle.
 3. **Do not** use ring XZ distance as final ETA — mesh + area costs remain truth for walking legs.
@@ -228,7 +228,7 @@ Win lift only if `T_lift < T_walk` (keep `SHORTCUT_SLACK_FRACTION = 0` unless pr
 |------|--------|
 | Transfer cost | `shortcut_router/constants.py`, `groups.py`, `shortcut_router.py`, `data/shortcuts.json` |
 | Compose / baseline | `route_composer/composer.py`, `measure.py` |
-| Ring / seat | `waypoint_router/plan_to_seat.py`, `plan_to_position.py` |
+| Ring / seat | `navigation_graph/nodemap_route.py`, `graph_route.py` |
 | POI lists | `route_measure/exits.py`, `poi_list_compose.py`, `poi_list_route_cache.py` |
 | Traversal | `shortcut_traversal_service.py`, `route_engine/types.py`, `navmesh_route_service/service.py` |
 | Events / dev UI | `events/geo_and_shortcuts.py`, web `NavigationSubmenu.tsx`, `useNavmeshCore.ts` |

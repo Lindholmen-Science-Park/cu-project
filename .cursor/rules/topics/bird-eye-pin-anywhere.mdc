@@ -168,7 +168,7 @@ Localized label: `mapMarkers.placingPin` (EN / SV / FR / ES). Mounted in `Shared
 
 | Magnet | USD prim | Label source |
 |---|---|---|
-| Corridor waypoint | `nav_waypoint_*` (from `waypoint_router._scan_waypoints`) | `labels.waypoint_label()` — entrance suffix → "Entrance N", single-letter → "Section X", two-letter → "Near X / Y" |
+| Corridor waypoint | `nav_waypoint_*` (baked into `navigation_graph.json` via `build_navigation_graph.py`) | `labels.waypoint_label()` — entrance suffix → "Entrance N", single-letter → "Section X", two-letter → "Near X / Y" |
 | Named spawn point | `/World/PlayerSpawnPoint_<Name>` (digit-suffixed are camera spawns, skipped) | `constants.SPAWN_POINT_LABELS`, else humanized suffix |
 
 `magnets.nearest_magnet_with_xz_dist2()` returns the nearest magnet by **horizontal** distance from the 3D hit (roof clicks use the same plan-view column as ground). If that squared XZ distance is ≤ `MAX_MAGNET_SNAP_XZ_CM`², the pin lands **on** the magnet; otherwise the click is treated as outside (OSM snap). Adding waypoints shrinks dead zones inside that radius without navmesh queries.

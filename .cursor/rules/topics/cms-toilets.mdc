@@ -137,9 +137,9 @@ Coin UX matches other POI coins (`mediaType: coinPoi`, `poiType: restroom`).
 
 ---
 
-## corridor_map.json
+## List estimates
 
-CMS toilet list estimates use graph fallback / `listEstimateOnly` in `exits.py` + `poiListEstimate.ts` — not `corridor_map.json` section lookup (toilets are not in the corridor POI graph).
+CMS toilet list distances use `navigation_graph.json` via `exits.py` + `poiListEstimate.ts` (`listEstimateOnly`).
 
 ---
 
