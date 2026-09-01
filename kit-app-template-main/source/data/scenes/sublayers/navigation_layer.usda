@@ -23,13 +23,6 @@ over "World"
             {
                 over "FLOOR1_NULL"
                 {
-                    over "SC_Black_Extension_Door_2" (
-                        prepend apiSchemas = ["NavMeshExcludeAPI"]
-                    )
-                    {
-                        token visibility = "inherited"
-                    }
-
                     over "SC_Linoleum_Extension_Flooring005"
                     {
                         token visibility = "inherited"
@@ -55,13 +48,6 @@ over "World"
         {
             over "FOYER_NULL"
             {
-                over "SC_Blue_Foyer_Doors" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                    token visibility = "inherited"
-                }
-
                 over "SC_Wood_Foyer_Thresholds" (
                     prepend apiSchemas = ["NavMeshExcludeAPI"]
                 )
@@ -845,18 +831,21 @@ over "World"
                 }
             }
         }
-    }
 
-    def NavMeshVolume "manual_exclusion_zone__lobby_door" (
-        prepend apiSchemas = ["NavMeshAreaAPI"]
-    )
-    {
-        float3[] extent = [(-50, -50, -50), (50, 50, 50)]
-        token nav:volume:type = "Exclude"
-        float3 xformOp:rotateXYZ = (0, -0, 0)
-        float3 xformOp:scale = (0.8, 0.8, 1.4604981)
-        double3 xformOp:translate = (553.9177881622107, 2261.800048828125, -5038.530297237431)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+        over "SC_Props"
+        {
+            over "PROPS_NULL"
+            {
+                over "FOYERPROPS_NULL"
+                {
+                    over "P_White_Entrance_Grate" (
+                        prepend apiSchemas = ["NavMeshExcludeAPI"]
+                    )
+                    {
+                    }
+                }
+            }
+        }
     }
 
     over "Symbolbyggnader" (
