@@ -14,7 +14,7 @@ Elevators (and future bus stops / tunnels / portals) plug into the existing rout
 - Dev-only toggles ("Use shortcuts" / "Prefer elevators") in `NavigationSubmenu.tsx`. CU never sees them; there is no CU Elevators preference wired to `shortcutsPreferToggle`.
 - Guided routes only (`SHORTCUT_ROUTE_IDS`: `seat_nav`, `exit_nav`, `poi_nav`, `quiet_zone_nav`). Point-and-click `player` never uses shortcuts.
 - Two-phase: `plan_guided_route` (graph only, cached) then `compose_from_guided_plan` (NavMesh stitch). Periodic recalc does **not** re-run shortcut planning.
-- Elevator hops are chosen on **`navigation_graph.json`** (`transfer:*` nodes baked from `shortcuts.json`). `transfer_plan.evaluate_graph_shortcut_chain` builds `ShortcutChainPlan` for compose/teleport.
+- Elevator hops are chosen on **`navigation_graph.json`** (`transfer:*` nodes authored in Node Planner from `shortcuts.json`). `transfer_plan.evaluate_graph_shortcut_chain` builds `ShortcutChainPlan` for compose/teleport.
 - `prefer_shortcuts` never bypasses vertical filters on NavMesh stitch legs. `servesSections` is documentation only — not an allow-list.
 - CU elevator coins use CMS nav xforms via `poiTeleport` — not NavShortcuts, not a route-hop (no `shortcutTraversalBegin`). See `cms-elevators.mdc`.
 
@@ -22,7 +22,7 @@ Elevators (and future bus stops / tunnels / portals) plug into the existing rout
 - `source/data/shortcuts.json` — groups, nodes, `traversalSeconds`, optional `servesSections`
 - `scenes/sublayers/nav_shortcuts_layer.usda` — `/World/NavShortcuts/<group>/<node>` Xforms
 - `navigation_graph/transfer_plan.py` — graph A* + `ShortcutChainPlan` from `transfer:*` path
-- `build_navigation_graph.py` — bakes transfer nodes into `navigation_graph.json`
+- Node Planner — `transfer:*` nodes on `navigation_graph.json` (`navigation-graph.mdc`)
 - `shortcut_router/` — USD scan + `ShortcutTraversalService` types; hop **selection** is on unified graph
 - `shortcut_traversal_service.py` — `playerPathClassChange` → fade / teleport / resume
 - `route_composer/composer.py` — `_try_shortcut_route`, post-hop graph vias

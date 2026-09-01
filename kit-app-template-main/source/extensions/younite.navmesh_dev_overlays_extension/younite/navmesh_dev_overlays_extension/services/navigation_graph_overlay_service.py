@@ -69,7 +69,7 @@ def _load_graph_nodes() -> List[dict]:
         print(f"[NAV_GRAPH_OVERLAY] service load failed: {exc}")
     path = _graph_json_path()
     if not os.path.isfile(path):
-        print(f"[NAV_GRAPH_OVERLAY] Missing {path} — run build_navigation_graph.py")
+        print(f"[NAV_GRAPH_OVERLAY] Missing {path} — add navigation_graph.json or Save graph in Node Planner")
         return []
     try:
         with open(path, encoding="utf-8") as f:

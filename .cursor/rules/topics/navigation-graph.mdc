@@ -1,16 +1,17 @@
 ---
-description: Unified navigation graph — navigation_graph.json, A* corridor/bowl/transfer routing, bake + Node Planner.
+description: Unified navigation graph — navigation_graph.json, A* corridor/bowl/transfer routing, Node Planner authoring.
 alwaysApply: false
 status: stable
 globs:
   - "**/navigation_graph/**"
   - "**/navigation_graph.json"
-  - "**/build_navigation_graph.py"
 ---
 
 # Unified navigation graph
 
-All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, people agents) uses **`navigation_graph.json`** — a flat node list with embedded symmetric connections. Corridor waypoints, bowl connectivity, and elevator landings are baked into one graph; A* picks the cheapest path (distance × kind costs, two-phase corridor-first when outside the bowl).
+All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, people agents) uses **`navigation_graph.json`** — a flat node list with embedded symmetric connections. Corridor waypoints, bowl connectivity, and elevator landings live in one graph; A* picks the cheapest path (distance × kind costs, two-phase corridor-first when outside the bowl).
+
+**Source of truth:** `config/navigation_graph.json`, edited in dev via **Node Planner** (Tools → Node Planner). There is **no** rebake script — do not regenerate this file from `bowl_connectivity.json` or USD layers.
 
 ## Invariants
 - Node kinds: `corridor`, `section_entrance`, `main_entrance`, `bowl`, `stair`, `transfer` (elevators from `shortcuts.json`).
@@ -18,18 +19,18 @@ All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, 
 - Two-phase routing when player is outside the bowl and destination has a section: corridor ring → `corridor_{section}` → bowl path.
 - Elevator hops: `transfer_plan.evaluate_graph_shortcut_chain` compares walk-only vs transfer A* paths; builds `ShortcutChainPlan` for `compose_from_guided_plan`.
 - CMS elevator gating: only `transfer:elevator_*` groups in `elevator_registry.get_active_shortcut_group_ids()` when CMS event is active.
-- Re-bake after bowl / waypoint / shortcut authoring changes: `source/data/Assets/Seats/Tools/build_navigation_graph.py`.
 - **Toilet + quiet zone** share one Kit path: `prepare_guided_route_for_nav` → `plan_nodemap_route` (`concourse_only` inside arena) → `compose_from_guided_plan`. Only `route_id` differs (`poi_nav` vs `quiet_zone_nav`).
 - **First-person activation** (`navmeshRouteCalculate`): guided `route_id`s call `prepare_guided_route_for_nav` in `routes_and_areas.py` → cache in `guided_route_cache` → `set_route_for_id` with `via_points` + `corridor_section` → `RouteInstance._compute_path` → `compose_from_guided_plan` (NavMesh stitch). Map-marker / pin-anywhere sets `useComposer=True` and skips the graph (NavMesh ↔ OSM bridge).
 - **Bird-eye preview** (`birdEyeRouteRequest`): default path uses `RouteComposer.compose(..., enable_corridor_routing=True)`; seat/section requests with `useWaypoints=true` call `plan_route_vias` directly. Both share `navigation_graph/via_utils.prune_passed_via_points` with the FP engine.
 - **List estimates** (restroom / quiet-zone sheets): `graph_estimators.estimate_navigation_graph_route` → `estimateSource: "navigation_graph"` on the web payload. No `corridor_map.json`.
+- After bowl / corridor / shortcut / elevator changes: edit graph in **Node Planner** → **Save graph**. Commit `navigation_graph.json` to git.
 
 ## Key files
 - `config/navigation_graph.json` — runtime graph (Kit extension config)
 - `navigation_graph/planner.py` — A*, `PlannerPreferences`, `allow_transfers`
 - `navigation_graph/transfer_plan.py` — elevator chain from `transfer:*` path
 - `navigation_graph/graph_route.py` — `try_plan_unified_vias`, `plan_route_vias`
-- `build_navigation_graph.py` — bowl + corridor + transfer bake
+- `navmesh_dev_overlays_extension/.../navigation_graph_service.py` — Node Planner load/save
 - `route_measure/corridor_shortcut_plan.py` — walk vias + shortcut eval entry
 - `route_measure/guided_route_planner.py` — phase-1 guided plan cache
 - `route_measure/graph_estimators.py` — POI list distance/time (`estimateSource: navigation_graph`)
@@ -42,20 +43,22 @@ All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, 
 ## Do not
 - Route guided corridors through deleted `waypoint_router` or `corridor_map.json` ring geometry.
 - Use `corridor_map.json` for hop ranking or POI list estimates.
-- Add transfer nodes manually without mirroring `shortcuts.json` + `nav_shortcuts_layer.usda` (or re-run bake).
+- Regenerate or overwrite `navigation_graph.json` from `bowl_connectivity.json`, `nav_waypoints_layer.usda`, or a bake script (removed — graph is hand-authored).
+- Run `build_bowl_connectivity.py` expecting it to update routing — that file feeds the **dev bowl overlay** only, not `navigation_graph.json`.
 
 ## Appendix — skip unless debugging this subsystem
 
-### Bake pipeline
-
-1. `_import_bowl` — `bowl_connectivity.json` → `bowl_*` / `stair:*` nodes.
-2. `_import_corridor` — `nav_waypoints_layer.usda` → ring + branches + entrances.
-3. `_import_transfers` — `shortcuts.json` + `nav_shortcuts_layer.usda` → `transfer:<group>:<node>`; intra-group `transfer` edges; walk links to nearest corridor nodes (~1500 cm).
-
 ### Node Planner
 
-Dev UI can edit baked graph (portal links bowl ↔ corridor). Save writes `navigation_graph.json`. Transfer nodes appear when bake has run.
+Dev UI edits the graph: create/connect nodes, portal links bowl ↔ corridor (`arena_inner_*`, etc.), transfer nodes (`transfer:<group>:<node>`). **Save graph** writes `navigation_graph.json`. **Reload** picks up disk changes.
+
+### Adding elevators / shortcuts
+
+1. Author `shortcuts.json` + `nav_shortcuts_layer.usda` (`shortcuts-adding.mdc`).
+2. In Node Planner: create `transfer:*` nodes at floor Xforms; connect **intra-shaft** `transfer` edges only (floor ↔ floor within one group).
+3. **Do not** link `transfer:*` nodes to `corridor_*` (or other main-graph nodes) until a separate manual portal route is authored.
+4. Save graph and commit.
 
 ### Legacy
 
-`waypoint-routing.mdc` documents the old `nav_waypoint_*` + `plan_route()` system — **retired** for routing; waypoints are now corridor nodes on this graph.
+`waypoint-routing.mdc` documents the old `nav_waypoint_*` + `plan_route()` system — **retired** for routing. `build_navigation_graph.py` (bowl + corridor bake) was **removed**; do not restore without explicit approval.

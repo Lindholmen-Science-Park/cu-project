@@ -108,7 +108,7 @@ web: parseElevatorRide(metadata) → floor hop buttons
 
 1. **NavShortcuts authoring** — `nav_shortcuts_layer.usda` + `shortcuts.json` group (see `shortcuts-adding.mdc`). One node per floor with matching `level`.
 2. **CMS row** — add `kind: elevator` with `floors[]` matching those levels; set nav `placement` (walkable Y) and optional `icons[].placement` (sign height). Template: `backup_data/elevators_cms_data.json`.
-3. **Re-bake navigation graph** after shortcut authoring: `source/data/Assets/Seats/Tools/build_navigation_graph.py` (transfer nodes + CMS gate at plan time).
+3. **Node Planner** — add `transfer:*` floor nodes with intra-shaft `transfer` edges only (no `corridor_*` links yet).
 4. **Verify** — select event in CU Quick settings; coins + floor ride on enabled floors only; dev “Use shortcuts” must not hop through lifts absent from CMS.
 
 ---

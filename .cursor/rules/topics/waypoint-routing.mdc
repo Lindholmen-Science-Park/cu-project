@@ -21,4 +21,4 @@ status: deprecated
 
 ## Appendix
 
-Historical `nav_waypoint_*` + `plan_route()` internals were removed from the codebase. USD authoring conventions for new ring nodes: `nav_waypoints_layer.usda` + re-run `build_navigation_graph.py`.
+Historical `nav_waypoint_*` + `plan_route()` internals were removed from the codebase. New corridor ring nodes: add matching `corridor_*` / `section_entrance` nodes in **Node Planner** on `navigation_graph.json` (USD `nav_waypoints_layer.usda` is reference only).
