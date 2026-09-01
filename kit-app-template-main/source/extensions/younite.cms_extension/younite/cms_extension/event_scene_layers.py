@@ -139,6 +139,31 @@ def _iter_existing_payloads(prim) -> List[Any]:
     return []
 
 
+def _replace_stale_payloads(prim, asset_path: str, wanted_prims: List[str]) -> bool:
+    """Drop leftover event-pack arcs (old show file / ComposerSequences)."""
+    from pxr import Sdf
+
+    want_name = os.path.basename(asset_path.replace("\\", "/")).lower()
+    wanted = {(want_name, str(Sdf.Path(p))) for p in wanted_prims}
+    removed = False
+    for item in list(_iter_existing_payloads(prim)):
+        asset = str(getattr(item, "assetPath", "") or "").replace("\\", "/")
+        path = str(getattr(item, "primPath", "") or "")
+        key = (os.path.basename(asset).lower(), path)
+        if key in wanted:
+            continue
+        try:
+            prim.GetPayloads().RemovePayload(item)
+            removed = True
+            print(
+                f"[cms:event_scene] removed stale payload on {prim.GetPath()} "
+                f"({os.path.basename(asset)} {path})"
+            )
+        except Exception as exc:
+            print(f"[cms:event_scene] stale payload remove failed: {exc}")
+    return removed
+
+
 def _has_payload(prim, asset_path: str, prim_path: str) -> bool:
     from pxr import Sdf
 
@@ -217,7 +242,10 @@ def ensure_event_scene_payloads(
             prim = stage.GetPrimAtPath(path)
             if not prim or not prim.IsValid():
                 continue
-            for payload_prim in _payload_prim_paths(cfg):
+            wanted_prims = _payload_prim_paths(cfg)
+            if _replace_stale_payloads(prim, asset_path, wanted_prims):
+                added = True
+            for payload_prim in wanted_prims:
                 if _has_payload(prim, asset_path, payload_prim):
                     continue
                 try:
@@ -263,6 +291,7 @@ def _bind_baked_skel_animations(stage, mount_path: str) -> bool:
 
     baked: Dict[str, Any] = {}
     skeletons: List[Any] = []
+    already = 0
     for prim in Usd.PrimRange(mount):
         type_name = prim.GetTypeName()
         name = prim.GetName()
@@ -270,6 +299,15 @@ def _bind_baked_skel_animations(stage, mount_path: str) -> bool:
             baked[name] = prim.GetPath()
         elif type_name == "Skeleton":
             skeletons.append(prim)
+            rel = prim.GetRelationship("skel:animationSource")
+            if rel and rel.IsValid() and rel.GetTargets():
+                already += 1
+
+    if skeletons and already == len(skeletons) and not baked:
+        print(
+            f"[cms:event_scene] skeletons already bound on {mount_path} ({already})"
+        )
+        return True
 
     if not baked or not skeletons:
         return False
@@ -349,12 +387,27 @@ def _schedule_baked_skel_bind(mount_paths: List[str]) -> None:
                 return
         print(f"[cms:event_scene] baked SkelAnimation bind timed out on {mount_paths}")
 
+    def _start_bind_task() -> None:
+        global _bind_task
+        try:
+            import asyncio
+
+            _bind_task = asyncio.ensure_future(_retry())
+        except Exception as exc:
+            print(f"[cms:event_scene] could not schedule skel bind: {exc}")
+
     try:
         import asyncio
 
-        _bind_task = asyncio.ensure_future(_retry())
-    except Exception as exc:
-        print(f"[cms:event_scene] could not schedule skel bind: {exc}")
+        asyncio.get_running_loop()
+        _start_bind_task()
+    except RuntimeError:
+        try:
+            import asyncio
+
+            asyncio.get_event_loop().call_soon_threadsafe(_start_bind_task)
+        except Exception as exc:
+            print(f"[cms:event_scene] could not schedule skel bind: {exc}")
 
 
 def _active_clip_layer(
@@ -440,23 +493,75 @@ def sync_event_scene_layers(
 
     clip = _active_clip_layer(layers, active_keys, _find_data_dir())
     if clip:
-        from .event_clip_player import start_event_clip
+        from .event_clip_player import prepare_event_clip
 
         asset_path, cfg = clip
         try:
-            start_event_clip(
+            prepare_event_clip(
                 asset_path=asset_path,
                 mount_paths=visible_mounts,
                 payload_prim_paths=_payload_prim_paths(cfg),
             )
         except Exception as exc:
-            print(f"[cms:event_scene] local clip start failed: {exc}")
+            print(f"[cms:event_scene] local clip prepare failed: {exc}")
         _schedule_baked_skel_bind(visible_mounts)
     else:
         from .event_clip_player import stop_event_clip
 
         _cancel_bind_task()
         stop_event_clip()
+
+
+def event_scene_bootstrap_pending(
+    selected_event_id: Optional[str],
+    catalog: Optional[List[CatalogEntry]] = None,
+    *,
+    registry: Optional[Dict[str, Any]] = None,
+) -> bool:
+    """True when the selected event expects local payloads that are not mounted yet."""
+    reg = registry if registry is not None else load_event_scene_layer_registry()
+    layers = reg.get("layers") if isinstance(reg, dict) else None
+    if not isinstance(layers, dict) or not layers:
+        return False
+
+    active_keys = resolve_active_layer_keys(selected_event_id, list(catalog or []), reg)
+    if not active_keys:
+        return False
+
+    try:
+        import omni.usd
+
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return True
+    except Exception:
+        return True
+
+    root = _find_data_dir()
+    for key in active_keys:
+        cfg = layers.get(key)
+        if not isinstance(cfg, dict):
+            continue
+        payload_asset = cfg.get("payloadAsset")
+        if not isinstance(payload_asset, str) or not payload_asset.strip():
+            continue
+        asset_path = _resolve_data_asset(payload_asset.strip(), root)
+        if not asset_path:
+            continue
+        paths = cfg.get("primPaths")
+        if not isinstance(paths, list):
+            continue
+        for raw_path in paths:
+            path = str(raw_path or "").strip()
+            if not path:
+                continue
+            prim = stage.GetPrimAtPath(path)
+            if not prim or not prim.IsValid():
+                continue
+            for payload_prim in _payload_prim_paths(cfg):
+                if not _has_payload(prim, asset_path, payload_prim):
+                    return True
+    return False
 
 
 def reset_event_scene_layer_cache() -> None:

@@ -5,6 +5,48 @@ from typing import Any, List, Optional, Tuple
 
 _DISCOVER_RETRY_FRAMES = 120
 _player: Optional["EventClipPlayer"] = None
+_pending_clip: Optional[Tuple[str, List[str], List[str]]] = None
+
+
+def _client_connected() -> bool:
+    try:
+        import carb.settings
+
+        return bool(carb.settings.get_settings().get("/younite/client/connected"))
+    except Exception:
+        return False
+
+
+def prepare_event_clip(
+    *,
+    asset_path: str,
+    mount_paths: List[str],
+    payload_prim_paths: List[str],
+) -> None:
+    """Remember clip config; start playback only when a web client is connected."""
+    global _pending_clip
+    _pending_clip = (asset_path, list(mount_paths), list(payload_prim_paths))
+    if _client_connected():
+        start_event_clip(
+            asset_path=asset_path,
+            mount_paths=mount_paths,
+            payload_prim_paths=payload_prim_paths,
+        )
+
+
+def start_event_clip_for_client() -> None:
+    """Start deferred clip from the beginning when the stream client connects."""
+    global _pending_clip
+    if _pending_clip is None:
+        return
+    if _player is not None:
+        return
+    asset_path, mount_paths, payload_prim_paths = _pending_clip
+    start_event_clip(
+        asset_path=asset_path,
+        mount_paths=mount_paths,
+        payload_prim_paths=payload_prim_paths,
+    )
 
 
 def start_event_clip(
@@ -21,9 +63,10 @@ def start_event_clip(
 
 
 def stop_event_clip() -> None:
-    global _player
+    global _player, _pending_clip
     player = _player
     _player = None
+    _pending_clip = None
     if player is None:
         return
     player.stop()
@@ -146,6 +189,7 @@ class EventClipPlayer:
             return
         rebuilt: List[Tuple[Any, str, str]] = []
         seen = set()
+        bound_anims = _bound_skel_animation_paths(clip)
         for payload_root in self._payload_roots:
             root = clip.GetPrimAtPath(payload_root)
             if not root or not root.IsValid():
@@ -160,6 +204,8 @@ class EventClipPlayer:
                 dest_prim = str(prim.GetPath().ReplacePrefix(prefix, dest_root))
                 attrs = []
                 if prim.GetTypeName() == "SkelAnimation":
+                    if bound_anims and str(prim.GetPath()) not in bound_anims:
+                        continue
                     anim = UsdSkel.Animation(prim)
                     for getter in (
                         anim.GetTranslationsAttr,
@@ -257,6 +303,27 @@ class EventClipPlayer:
                         dest_attr.ClearAtTime(Usd.TimeCode(prev))
                 except Exception:
                     pass
+
+
+def _bound_skel_animation_paths(clip_stage) -> set:
+    """SkelAnimation prims already targeted by skel:animationSource."""
+    from pxr import Usd, UsdSkel
+
+    paths = set()
+    try:
+        prims = Usd.PrimRange(clip_stage.GetPseudoRoot())
+    except Exception:
+        return paths
+    for prim in prims:
+        if prim.GetTypeName() != "Skeleton":
+            continue
+        try:
+            rel = UsdSkel.Skeleton(prim).GetAnimationSourceRel()
+            for target in rel.GetTargets() if rel and rel.IsValid() else []:
+                paths.add(str(target))
+        except Exception:
+            continue
+    return paths
 
 
 def _current_stage_time_code(stage) -> float:

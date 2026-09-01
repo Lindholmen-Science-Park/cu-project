@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Tuple
 
 from .constants import (
+    ARRIVE_THRESHOLD_CM,
     BUBBLE_HOLD_S,
     BUBBLE_INTERVAL_MS,
     BUBBLE_Y_OFFSET_CM,
@@ -23,15 +24,40 @@ from .constants import (
     FIND_SEAT_SECTIONS,
     FIND_SEAT_STAGGER_S,
     LOG_TAG,
+    SFM_BOTTLENECK_M,
+    SFM_ENABLED,
+    SFM_LOOKAHEAD_CM,
+    SFM_PLAYER_RADIUS_M,
+    SFM_PLAYER_YIELD_M,
+    SFM_ARRIVE_STUCK_CM,
+    SFM_ARRIVE_STUCK_S,
+    SFM_GIVE_UP_CM,
+    SFM_GIVE_UP_S,
+    SFM_POLYLINE_AFTER_S,
+    SFM_POLYLINE_S,
+    SFM_REPLAN_BACKOFF_S,
+    SFM_REPLAN_BUDGET_S,
+    SFM_REPLAN_OFFSET_CM,
+    SFM_REPLAN_S,
+    SFM_REPLAN_SAME_CM,
+    SFM_SLIDE_MIN_CM,
+    SFM_SNAP_MAX_DY_CM,
+    SFM_SNAP_MAX_XZ_CM,
+    SFM_STUCK_PROGRESS_CM,
+    SFM_STUCK_S,
+    SFM_WALL_APPLY_CM,
+    SFM_YIELD_SPEED,
     SIM_FALLBACK_IDLE_S,
     SIM_RECYCLE_MAX_S,
     SIM_RECYCLE_MIN_S,
     SIM_STAGGER_S,
     WALK_DISTANCE_M,
+    WALK_SPEED_CM_S,
 )
 from .destinations import list_exit_paths, list_named_targets, list_toilet_paths, resolve_walk_target
 from .passers import floor_snap_limits, sample_near_player_path
 from .planner import OfflinePlanner, parse_offline_command, primitive
+from .social_force import ObstacleInput, PedInput, compute_velocities
 from .spawn_service import (
     MAX_AGENTS,
     list_agent_paths,
@@ -87,6 +113,18 @@ class _AgentState:
     pending_section: str = ""
     passer_recycle: bool = False
     on_action_done: Optional[Callable[[], None]] = None
+    last_vx: float = 0.0
+    last_vz: float = 0.0
+    stuck_s: float = 0.0
+    best_remain_cm: float = 1e12
+    walk_dest: Optional[Vec3] = None
+    lock_ground: bool = False
+    wall_blocked: bool = False
+    replan_cool_s: float = 0.0
+    sfm_bypass_s: float = 0.0
+    last_replan_x: float = 1e18
+    last_replan_z: float = 1e18
+    last_replan_remain: float = -1.0
 
 
 @dataclass
@@ -107,7 +145,6 @@ class StreamingAgent:
         self.planner = OfflinePlanner(self.character_name, self)
         self.planner.register_on_chat_cb(self.on_chat)
         self.planner.start()
-        print(f"{LOG_TAG} planner OfflinePlanner on {self.character_name}")
 
     def stop(self) -> None:
         if self.planner is not None:
@@ -249,6 +286,8 @@ class AgentActionService:
         self._on_chat: Optional[Callable[[str, str], None]] = None
         self._bubble_last_ms = 0
         self._bubble_last_count = 0
+        self._player_prev: Optional[Vec3] = None
+        self._replan_budget_s = 0.0
 
     def status_payload(self, spawned: int, last_reply: str = "", error: str = "") -> dict:
         payload = {
@@ -314,6 +353,7 @@ class AgentActionService:
         self._toilet_pool.clear()
         self._seat_stagger = 0
         self._bubbles.clear()
+        self._player_prev = None
         self._publish_bubbles(force=True)
 
     def prepare_agents(self) -> None:
@@ -335,7 +375,6 @@ class AgentActionService:
         names: Optional[List[str]] = None,
     ) -> None:
         wanted = {n.lower() for n in names} if names else None
-        print(f"{LOG_TAG} chat from {from_}: {message} agents={names or 'all'}")
         brains = [
             brain for brain in list(self._brains.values())
             if wanted is None or brain.character_name.lower() in wanted
@@ -365,6 +404,18 @@ class AgentActionService:
             state.passer_recycle = False
             state.on_action_done = None
             state.clip_id = "idle"
+            state.last_vx = 0.0
+            state.last_vz = 0.0
+            state.stuck_s = 0.0
+            state.best_remain_cm = 1e12
+            state.walk_dest = None
+            state.lock_ground = False
+            state.wall_blocked = False
+            state.replan_cool_s = 0.0
+            state.sfm_bypass_s = 0.0
+            state.last_replan_x = 1e18
+            state.last_replan_z = 1e18
+            state.last_replan_remain = -1.0
         brain = self._brains.get(prim_path)
         if brain and brain.planner:
             brain.planner.stop()
@@ -374,7 +425,6 @@ class AgentActionService:
         self._ensure_ticking()
         if not self._begin_crowd_leg(prim_path):
             self._state_for(prim_path).delay_s = CROWD_FALLBACK_IDLE_S
-        print(f"{LOG_TAG} crowd wander {prim_path}")
 
     def start_passersby(self) -> None:
         """Walk each agent past the player, then recycle from a new approach."""
@@ -383,7 +433,6 @@ class AgentActionService:
         for i, path in enumerate(list_agent_paths()):
             self._enroll_passer(path, i)
         self._ensure_ticking()
-        print(f"{LOG_TAG} simulate crowd {len(self._passers)} passersby")
 
     def resize_passersby(self, count: int, origin) -> int:
         """Grow or shrink the passerby pool while the sim is running."""
@@ -405,14 +454,12 @@ class AgentActionService:
                 self._enroll_passer(path, added)
                 added += 1
             self._ensure_ticking()
-            print(f"{LOG_TAG} simulate crowd grow +{added} (now {len(self._passers)})")
             return len(list_agent_paths())
         extra = existing[count:]
         for path in extra:
             self._forget_agent(path)
         remove_agents(extra)
         self._ensure_ticking()
-        print(f"{LOG_TAG} simulate crowd shrink -{len(extra)} (now {len(self._passers)})")
         return len(list_agent_paths())
 
     def _enroll_passer(self, prim_path: str, index: int) -> None:
@@ -510,7 +557,6 @@ class AgentActionService:
         ids = list_seat_ids(list(FIND_SEAT_SECTIONS), available_only=True)
         self._seat_pool.load(ids)
         self._seat_stagger = 0
-        print(f"{LOG_TAG} find-seat pool {len(self._seat_pool.items)} (need {count})")
 
     def start_find_seat(self, prim_path: str) -> bool:
         from younite.navmesh_route_extension.services.kit_services.seat_lookup import get_seat_position
@@ -529,14 +575,12 @@ class AgentActionService:
         state.delay_s = self._seat_stagger * FIND_SEAT_STAGGER_S
         self._seat_stagger += 1
         self._ensure_ticking()
-        print(f"{LOG_TAG} find seat {prim_path} -> {seat_id}")
         if state.delay_s <= 0.0:
             return self._begin_seat_walk(prim_path)
         return True
 
     def prepare_find_toilets(self, count: int) -> None:
         self._toilet_pool.load(list_toilet_paths())
-        print(f"{LOG_TAG} find-toilet pool {len(self._toilet_pool.items)} (need {count})")
 
     def start_find_toilet(self, prim_path: str, on_done=None) -> bool:
         if not self._toilet_pool.items:
@@ -544,14 +588,12 @@ class AgentActionService:
         dest = self._toilet_pool.next_cycle()
         if not dest:
             return False
-        print(f"{LOG_TAG} find toilet {prim_path} -> {dest}")
         return self.start_walk(prim_path, dest, on_done=on_done)
 
     def start_find_exit(self, prim_path: str, on_done=None) -> bool:
         dest = self._pick_nearby_exit(prim_path)
         if not dest:
             return False
-        print(f"{LOG_TAG} find exit {prim_path} -> {dest}")
         return self.start_walk(prim_path, dest, on_done=on_done)
 
     def _pick_nearby_exit(self, prim_path: str) -> Optional[str]:
@@ -630,23 +672,79 @@ class AgentActionService:
         state.clip_hold_s = CLIP_HOLD_S
         state.on_action_done = on_done
         self._ensure_ticking()
-        print(
-            f"{LOG_TAG} PlayAnimation {prim_path} clip={state.clip_id} "
-            f"(no skeletal clip yet, {CLIP_HOLD_S:.1f}s hold)"
-        )
         return CLIP_HOLD_S
 
-    def _apply_walk(self, prim_path: str, waypoints: List[Vec3], on_done=None, *, lock_ground: bool = False) -> bool:
+    def _apply_walk(
+        self,
+        prim_path: str,
+        waypoints: List[Vec3],
+        on_done=None,
+        *,
+        lock_ground: bool = False,
+        reason: str = "WalkTo",
+    ) -> bool:
         if len(waypoints) < 2:
             return False
         state = self._state_for(prim_path)
         state.clip_hold_s = 0.0
         state.clip_id = "walk"
         state.on_action_done = on_done
+        state.last_vx = 0.0
+        state.last_vz = 0.0
+        state.stuck_s = 0.0
+        state.best_remain_cm = 1e12
+        state.walk_dest = waypoints[-1]
+        state.lock_ground = bool(lock_ground)
+        state.wall_blocked = False
+        state.sfm_bypass_s = 0.0
         state.mover.set_waypoints(waypoints, state.facing_yaw, lock_ground=lock_ground)
         self._ensure_ticking()
-        print(f"{LOG_TAG} WalkTo {prim_path} ({len(waypoints)} pts)")
         return True
+
+    def _replan_walk(self, prim_path: str, current: Vec3, why: str) -> bool:
+        import carb
+
+        state = self._state.get(prim_path)
+        if state is None or not state.mover.is_active or state.replan_cool_s > 0.0:
+            return False
+        if self._replan_budget_s > 0.0:
+            return False
+        dest = state.walk_dest or state.mover.destination()
+        if dest is None:
+            return False
+        remain = state.mover.remaining_cm()
+        dx = current[0] - state.last_replan_x
+        dz = current[2] - state.last_replan_z
+        if (dx * dx + dz * dz) < (SFM_REPLAN_SAME_CM * SFM_REPLAN_SAME_CM) and abs(
+            remain - state.last_replan_remain
+        ) < 80.0:
+            state.replan_cool_s = SFM_REPLAN_BACKOFF_S
+            return False
+        mesh = navmesh_handle()
+        origin = snap_or_keep(mesh, carb.Float3(current[0], current[1], current[2]))
+        end = snap_or_keep(mesh, carb.Float3(dest[0], dest[1], dest[2]))
+        self._replan_budget_s = SFM_REPLAN_BUDGET_S
+        path = shortest_navmesh(mesh, origin, end)
+        state.last_replan_x = current[0]
+        state.last_replan_z = current[2]
+        state.last_replan_remain = remain
+        if not path or len(path) < 2:
+            print(f"{LOG_TAG} replan fail {prim_path.rsplit('/', 1)[-1]} why={why}")
+            state.replan_cool_s = SFM_REPLAN_BACKOFF_S
+            return False
+        on_done = state.on_action_done
+        lock = state.lock_ground
+        state.replan_cool_s = SFM_REPLAN_S
+        return self._apply_walk(prim_path, path, on_done=on_done, lock_ground=lock, reason=f"replan:{why}")
+
+    def _force_arrive(self, prim, state: _AgentState, pos: Vec3, _why: str) -> None:
+        dest = state.walk_dest or state.mover.destination()
+        if dest is not None:
+            hit = self._try_snap(dest[0], dest[1], dest[2], pos[1])
+            if hit is not None:
+                dest = (float(hit.x), float(hit.y), float(hit.z))
+            self._apply_xform(prim, dest, state.facing_yaw)
+        state.mover.stop()
 
     def _begin_seat_walk(self, prim_path: str) -> bool:
         import carb
@@ -817,19 +915,177 @@ class AgentActionService:
                 brain.tick_planner(dt)
             except Exception as exc:
                 print(f"{LOG_TAG} planner tick error {brain.character_name}: {exc}")
+
+        live: List[tuple] = []
         stale = []
         for path, state in list(self._state.items()):
             prim = stage.GetPrimAtPath(path)
             if not prim or not prim.IsValid():
                 stale.append(path)
                 continue
-            try:
-                self._tick_agent(prim, state, dt)
-            except Exception as exc:
-                print(f"{LOG_TAG} tick error {path}: {exc}")
+            pos = self._world_pos(prim)
+            if pos is None:
+                continue
+            live.append((prim, state, pos))
         for path in stale:
             self._forget_agent(path)
+
+        if self._replan_budget_s > 0.0:
+            self._replan_budget_s = max(0.0, self._replan_budget_s - dt)
+        steered = self._steer_velocities(live, dt) if SFM_ENABLED else {}
+        for prim, state, pos in live:
+            try:
+                self._tick_agent(prim, state, dt, pos, steered.get(state.prim_path))
+            except Exception as exc:
+                print(f"{LOG_TAG} tick error {state.prim_path}: {exc}")
         self._publish_bubbles()
+
+    def _steer_velocities(self, live: List[tuple], dt: float) -> Dict[str, Tuple[float, float]]:
+        if not live:
+            self._player_prev = self._player_origin()
+            return {}
+        peds: List[PedInput] = []
+        walking = 0
+        player = self._player_origin()
+        yield_cm = SFM_PLAYER_YIELD_M * 100.0
+        walkers: List[tuple] = []
+        for _prim, state, pos in live:
+            if not state.mover.is_active:
+                continue
+            state.mover.ensure_initialized(pos)
+            remain = state.mover.remaining_cm()
+            walkers.append((state, pos, remain))
+        yielders = self._bottleneck_yielders(walkers)
+        for _prim, state, pos in live:
+            mobile = bool(state.mover.is_active)
+            goal_x, goal_z = pos[0], pos[2]
+            blocked = False
+            if mobile:
+                state.mover.ensure_initialized(pos)
+                goal = state.mover.peek_lookahead_xz(SFM_LOOKAHEAD_CM) or state.mover.peek_goal_xz()
+                if goal is None:
+                    mobile = False
+                else:
+                    goal_x, goal_z = goal
+                    walking += 1
+            if player and mobile:
+                pdx = player[0] - pos[0]
+                pdz = player[2] - pos[2]
+                pdist = math.hypot(pdx, pdz)
+                if pdist < yield_cm and pdist > 1e-4:
+                    gdx = goal_x - pos[0]
+                    gdz = goal_z - pos[2]
+                    glen = math.hypot(gdx, gdz)
+                    if glen > 1e-4 and (pdx * gdx + pdz * gdz) / (pdist * glen) > 0.15:
+                        blocked = True
+            speed = WALK_SPEED_CM_S if mobile else 0.0
+            if mobile and state.prim_path in yielders and state.prim_path not in self._passers:
+                speed *= SFM_YIELD_SPEED
+            peds.append(PedInput(
+                ped_id=state.prim_path,
+                x=pos[0],
+                z=pos[2],
+                vx=state.last_vx,
+                vz=state.last_vz,
+                goal_x=goal_x,
+                goal_z=goal_z,
+                max_speed=speed,
+                mobile=mobile,
+                pass_sign=1.0 if (hash(state.prim_path) & 1) == 0 else -1.0,
+                stuck=state.stuck_s >= SFM_STUCK_S,
+                blocked_by_player=blocked,
+                blocked_by_wall=state.wall_blocked,
+            ))
+        if walking <= 0:
+            self._player_prev = self._player_origin()
+            return {}
+        try:
+            return compute_velocities(peds, self._player_obstacle(dt), dt)
+        except Exception as exc:
+            print(f"{LOG_TAG} SFM failed, falling back to polyline walk: {exc}")
+            return {}
+
+    @staticmethod
+    def _bottleneck_yielders(walkers: List[tuple]) -> set[str]:
+        """In a tight cluster, only the agent closest to their goal keeps full speed."""
+        if len(walkers) < 2:
+            return set()
+        radius = SFM_BOTTLENECK_M * 100.0
+        radius_sq = radius * radius
+        yielders: set[str] = set()
+        for state, pos, remain in walkers:
+            rivals = []
+            for other, opos, oremain in walkers:
+                if other.prim_path == state.prim_path:
+                    continue
+                dx = pos[0] - opos[0]
+                dz = pos[2] - opos[2]
+                if (dx * dx + dz * dz) < radius_sq:
+                    rivals.append((other.prim_path, oremain))
+            if not rivals:
+                continue
+            if any(oremain < remain - 5.0 for _path, oremain in rivals):
+                yielders.add(state.prim_path)
+            elif any(
+                abs(oremain - remain) < 5.0 and path < state.prim_path
+                for path, oremain in rivals
+            ):
+                yielders.add(state.prim_path)
+        return yielders
+
+    def _player_obstacle(self, dt: float) -> List[ObstacleInput]:
+        player = self._player_origin()
+        vx = vz = 0.0
+        if player and self._player_prev and dt > 1e-6:
+            vx = (player[0] - self._player_prev[0]) / dt
+            vz = (player[2] - self._player_prev[2]) / dt
+        self._player_prev = player
+        if player is None:
+            return []
+        return [ObstacleInput(
+            x=player[0],
+            z=player[2],
+            vx=vx,
+            vz=vz,
+            radius_m=SFM_PLAYER_RADIUS_M,
+        )]
+
+    def _try_snap(self, x: float, y: float, z: float, floor_y: float):
+        import carb
+
+        mesh = navmesh_handle()
+        return snap_navmesh(
+            mesh,
+            carb.Float3(float(x), float(y), float(z)),
+            floor_y=float(floor_y),
+            max_dy=SFM_SNAP_MAX_DY_CM,
+            max_xz=SFM_SNAP_MAX_XZ_CM,
+        )
+
+    def _snap_step(self, previous: Vec3, proposed: Vec3) -> Vec3:
+        """Snap the full step; if that leaves the mesh, keep the on-mesh axis (corridor slide)."""
+        full = self._try_snap(proposed[0], proposed[1], proposed[2], previous[1])
+        if full is not None:
+            return (float(full.x), float(full.y), float(full.z))
+        slide_x = self._try_snap(proposed[0], previous[1], previous[2], previous[1])
+        slide_z = self._try_snap(previous[0], previous[1], proposed[2], previous[1])
+        scored: List[tuple[float, Vec3]] = []
+        min_sq = SFM_SLIDE_MIN_CM * SFM_SLIDE_MIN_CM
+        for hit in (slide_x, slide_z):
+            if hit is None:
+                continue
+            cand = (float(hit.x), float(hit.y), float(hit.z))
+            dx = cand[0] - previous[0]
+            dz = cand[2] - previous[2]
+            if (dx * dx + dz * dz) < min_sq:
+                continue
+            px = cand[0] - proposed[0]
+            pz = cand[2] - proposed[2]
+            scored.append((px * px + pz * pz, cand))
+        if scored:
+            scored.sort()
+            return scored[0][1]
+        return previous
 
     def _tick_delay(self, state: _AgentState, dt: float) -> bool:
         if state.delay_s > 0.0:
@@ -839,20 +1095,77 @@ class AgentActionService:
     def _is_idle(self, state: _AgentState) -> bool:
         return not state.mover.is_active and state.clip_hold_s <= 0.0
 
-    def _tick_agent(self, prim, state: _AgentState, dt: float) -> None:
-        current = self._world_pos(prim)
-        if current is None:
-            return
-
+    def _tick_agent(
+        self,
+        prim,
+        state: _AgentState,
+        dt: float,
+        current: Vec3,
+        steer_xz: Optional[Tuple[float, float]],
+    ) -> None:
         finished = False
         if state.mover.is_active:
-            result = state.mover.update(dt, current)
+            if state.sfm_bypass_s > 0.0:
+                state.sfm_bypass_s = max(0.0, state.sfm_bypass_s - dt)
+            use_sfm = steer_xz is not None and state.sfm_bypass_s <= 0.0
+            if use_sfm:
+                result = state.mover.update_steered(dt, current, steer_xz[0], steer_xz[1])
+            else:
+                result = state.mover.update(dt, current)
             if result is not None:
                 pos, yaw = result
+                requested = math.hypot(pos[0] - current[0], pos[2] - current[2])
+                if use_sfm:
+                    requested = math.hypot(steer_xz[0], steer_xz[1]) * dt
+                pos = self._snap_step(current, pos)
+                state.mover.sync_xz(pos[0], pos[2])
+                state.mover.consume_arrived()
+                applied = math.hypot(pos[0] - current[0], pos[2] - current[2])
+                state.wall_blocked = requested > 8.0 and applied < SFM_WALL_APPLY_CM
+                state.last_vx = (pos[0] - current[0]) / dt if dt > 1e-6 else 0.0
+                state.last_vz = (pos[2] - current[2]) / dt if dt > 1e-6 else 0.0
+                remain = state.mover.remaining_cm()
+                off = state.mover.path_offset_cm()
+                if remain < state.best_remain_cm - SFM_STUCK_PROGRESS_CM:
+                    state.best_remain_cm = remain
+                    state.stuck_s = 0.0
+                else:
+                    state.stuck_s += dt
+                if state.replan_cool_s > 0.0:
+                    state.replan_cool_s = max(0.0, state.replan_cool_s - dt)
+                is_passer = state.prim_path in self._passers
+                if is_passer:
+                    if remain <= ARRIVE_THRESHOLD_CM or (
+                        remain < 80.0 and state.stuck_s >= 1.2
+                    ):
+                        state.mover.stop()
+                elif remain <= ARRIVE_THRESHOLD_CM:
+                    self._force_arrive(prim, state, pos, "threshold")
+                elif remain < SFM_ARRIVE_STUCK_CM and state.stuck_s >= SFM_ARRIVE_STUCK_S:
+                    self._force_arrive(prim, state, pos, "near")
+                elif remain < SFM_GIVE_UP_CM and state.stuck_s >= SFM_GIVE_UP_S:
+                    self._force_arrive(prim, state, pos, "give-up")
+                elif state.stuck_s >= SFM_POLYLINE_AFTER_S and state.sfm_bypass_s <= 0.0:
+                    state.sfm_bypass_s = SFM_POLYLINE_S
+                else:
+                    why = ""
+                    if off > SFM_REPLAN_OFFSET_CM:
+                        why = "offset"
+                    elif state.wall_blocked and state.stuck_s >= SFM_STUCK_S and off > 55.0:
+                        why = "wall"
+                    if why:
+                        self._replan_walk(state.prim_path, pos, why)
                 state.facing_yaw = yaw
-                self._apply_xform(prim, pos, yaw)
+                if state.mover.is_active:
+                    self._apply_xform(prim, pos, yaw)
             if not state.mover.is_active:
                 state.clip_id = "idle"
+                state.last_vx = 0.0
+                state.last_vz = 0.0
+                state.stuck_s = 0.0
+                state.best_remain_cm = 1e12
+                state.walk_dest = None
+                state.wall_blocked = False
                 finished = True
         elif state.clip_hold_s > 0.0:
             state.clip_hold_s = max(0.0, state.clip_hold_s - dt)

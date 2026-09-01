@@ -98,11 +98,12 @@ export function useCmsEventSelectionRestore({
         }
 
         const currentId = selectedCmsEventId ? String(selectedCmsEventId) : null;
-        if (currentId === targetId && restoredRef.current) {
+        if (currentId === targetId) {
+            restoredRef.current = true;
             return;
         }
 
-        if (currentId !== targetId || !restoredRef.current) {
+        if (!restoredRef.current || currentId !== targetId) {
             try {
                 sendMessage('cmsEventSelect', { cmsEventId: targetId });
             } catch {

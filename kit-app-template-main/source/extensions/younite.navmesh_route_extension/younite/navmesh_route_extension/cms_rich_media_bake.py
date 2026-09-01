@@ -36,6 +36,7 @@ def install_cms_rich_media_bake_gate(ext) -> None:
     if ext._cms_media_ready:
         ext._cms_media_ready_event.set()
         print("[navmesh_route] CMS API off — initial bake will not wait for rich media")
+        _dispatch_cms_bootstrap_ready()
     else:
         print("[navmesh_route] CMS API on — initial bake waits for rich-media placements")
 
@@ -96,8 +97,18 @@ async def _signal_view_transition(ext, gen: int, *, success: bool) -> None:
             "viewTransitionReady",
             {"result": "success" if success else "error"},
         )
+        _dispatch_cms_bootstrap_ready()
     except Exception as exc:
         print(f"[navmesh_route] CMS viewTransitionReady failed: {exc}")
+
+
+def _dispatch_cms_bootstrap_ready() -> None:
+    try:
+        import carb.eventdispatcher as _ed
+
+        _ed.get_eventdispatcher().dispatch_event("younite.cms.bootstrapReady", {"success": True})
+    except Exception:
+        pass
 
 
 async def _rebake_then_signal(ext, gen: int) -> bool:

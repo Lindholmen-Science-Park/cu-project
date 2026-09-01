@@ -81,7 +81,7 @@ const SimulationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                         <div className="controls-button-icon">🚶</div>
                         <span>Simulate crowd</span>
                     </button>
-                    <p className="controls-menu-hint">Opens a slider widget. People walk past you on the NavMesh (same floor). Close the widget to stop.</p>
+                    <p className="controls-menu-hint">Opens a slider widget. People walk past you on the NavMesh and steer around you and each other. Close the widget to stop.</p>
                 </div>
                 <button className={`controls-menu-button ${peopleVisible ? 'active' : ''}`} onClick={() => { onPeopleToggle(); closeMenu(); }}>
                     <div className="controls-button-icon">{peopleVisible ? '🚶' : '👥'}</div><span>{peopleVisible ? 'Hide People' : 'Show People'}</span>

@@ -1,0 +1,70 @@
+---
+description: Dev people agents — Isaac crowd spawn, NavMesh walk, SFM ped–ped + player steering. Not static NPCs or maintenance bots.
+alwaysApply: false
+status: stable
+---
+
+# People Agents (dev crowd)
+
+Dev-only showcase: spawn NVIDIA Isaac people near the player, walk them on the stadium NavMesh, and drive Midbrain-shaped primitives from the Simulation menu. Locomotion is **WalkMover + Social Force Model (SFM)**. No AnimGraph, BehaviorScript, or character PhysX.
+
+**Extension**: `younite.people_agents_extension` (dev kit only)
+**Depends on**: `younite.messaging_core_extension`, `younite.usd_viewer_player_core_extension`, `younite.navmesh_route_extension`
+**Frontend**: Simulation submenu + `PeopleAgentsCommandOverlay` / `CrowdSimWidget` / `PeopleAgentBubblesOverlay`
+
+Not static engine.json NPCs (`interactions-avatars.mdc`) and not incident maintenance bots (`maintenance-bots.mdc`).
+
+## Invariants
+- **Dev kit only** — do not add this extension to the production `.kit` without asking.
+- Spawn is **visual USD references only** (`spawn_service.py`: no physics, no AnimGraph). Characters live under `/World/PeopleAgents/Characters/Character_*`.
+- Plan on the **NavMesh**. Steer with **SFM** (`social_force.py`): ped–ped + player as a moving obstacle. After each steered step, **snap XZ back onto the mesh**. No PhysX obstacle sweeps.
+- SFM is **soft**. Close crowds can still graze. It is not hard capsule collision or door queueing.
+- Group coherence / shared gaze need an explicit group membership list. Independent wanderers/passers must not all be one group (they would clump). Leave those forces off until we have parties.
+- Events 2.0 only (`GLOBAL_EVENT_UPDATE`, inbound `peopleAgents*`). Do not copy Midbrain’s Events 1.0 SFM (`midbrain.people` is all-rights-reserved — rewrite, do not vendor).
+- Y-up / cm stage. SFM math runs in **metres** internally, then returns cm/s.
+
+## Key files
+- `younite.people_agents_extension/` — `extension.py`, `spawn_service.py`, `walk_mover.py`, `social_force.py`, `agent_actions.py`, `passers.py`, `planner.py`
+- `web-viewer-sample-main/src/features/dev/controls/PeopleAgentsCommandOverlay.tsx`, `CrowdSimWidget.tsx`, `submenus/SimulationSubmenu.tsx`
+
+## Events
+- inbound: `peopleAgentsSpawn` `{ count }`, `peopleAgentsDespawn`, `peopleAgentsSimulate` `{ enabled, count }`, `peopleAgentsCommand` `{ text, agents? }`
+- outbound: `peopleAgentsStatus`, `peopleAgentsChat`, `peopleAgentsBubbles`
+
+## Do not
+- Copy Midbrain `collision_avoidance/` or add PhysX kinematic mesh colliders on Isaac people.
+- Enable group coherence on the whole crowd.
+- Persist crowd truth only in React `useState` — Kit owns spawn/walk/SFM; web is the control surface.
+- Treat this as CU product NPCs (Saga/Oliv/Vera stay in `interactions-avatars.mdc`).
+
+## Appendix — skip unless debugging this subsystem
+
+## Spawn and commands
+
+Isaac 6.0 character USDs are HTTP-referenced at runtime. Spawn rings around the player (`SPAWN_RADIUS_M` / `SPAWN_RING_GAP_M`), snapped to the player’s NavMesh floor.
+
+Offline planner maps tester chat to primitives: `WalkTo`, `CrowdWander`, `FindSeat`, `FindToilet`, `FindEmergencyExit`, `ChatTo`, `PlayAnimation`. `PickUp` / `Drop` are not wired. Sit/Push are clip holds until skeletal clips bind.
+
+**Simulate crowd** recycles passers on short same-floor lanes near the player (`passers.py`, ~0.5–1.8 m clearance). SFM stays on for the whole leg (no polyline bypass, no doorway yield) so they weave around each other and the player. Path sampling only picks a lane; it does not replace avoidance.
+
+## SFM (Phase 1 + 2)
+
+Each `GLOBAL_EVENT_UPDATE`:
+
+1. Register every agent (walkers **and idle**) plus the player obstacle (velocity from last pose).
+2. Desired velocity aims at a point **~1.8 m along the remaining polyline from the on-path foot** (pulls back onto the path). Do not walk a parallel tangent — that drives offset agents into walls.
+3. Advance `wp_idx` by **projection along the current segment** (`t >= 1`), not only Euclidean 30 cm to a vertex.
+4. Helbing ped–ped is anisotropic. After SFM, clamp lateral. No min-forward into a wall (`blocked_by_wall` when snap applies almost none of the requested step).
+5. In a tight cluster (`SFM_BOTTLENECK_M`), only the agent with the smallest remaining path keeps full speed; others creep.
+6. Snap the full step onto the NavMesh; slide on the on-mesh axis if the full step leaves the mesh.
+7. **Do not replan on generic stuck.** Other agents on a valid path are not a new NavMesh query. Replan only for **offset** (`off > SFM_REPLAN_OFFSET_CM`) or **wall + stuck + offset**. Global budget: at most one `shortest_navmesh` per `SFM_REPLAN_BUDGET_S`. Same-spot replan is skipped for `SFM_REPLAN_BACKOFF_S`. After `SFM_POLYLINE_AFTER_S` with no path progress, **polyline bypass** (`WalkMover.update`, ignore SFM for `SFM_POLYLINE_S`) so doorway clusters walk through each other. Near dest + stuck → force-arrive; farther freeze (`remain < SFM_GIVE_UP_CM` for `SFM_GIVE_UP_S`) also force-arrives.
+
+Detection is **not** PhysX and **not** a start-point wait. Paths are planned first. SFM only steers XZ each frame from current poses. T-pose is unbound skeletal clips, not a planner stall.
+
+Idle sitters/talkers stay in the state with `mobile=False` so walkers go around them. `SFM_ENABLED` in `constants.py` falls back to raw polyline walk.
+
+**Not in v1:** PhysX world-obstacle sweeps (NavMesh already encodes static walkable area), group forces, hard capsules.
+
+## Midbrain delta
+
+Midbrain used Z-up metres, AnimGraph `PathPoints`, kinematic colliders, and a PhysX sweep for furniture. We keep NavMesh + Isaac meshes + primitive names; we rewrite SFM for Y-up/cm and Events 2.0.

@@ -100,3 +100,19 @@ def find_default_event_id(catalog: List[CatalogEntry]) -> Optional[str]:
             f"({len(defaults)} marked default)"
         )
     return defaults[0] if defaults else None
+
+
+def find_first_enabled_event_id(catalog: List[CatalogEntry]) -> Optional[str]:
+    """First catalog row with ``enabled !== false``."""
+    for row in catalog:
+        if row.get("enabled") is False:
+            continue
+        event_id = str(row.get("id") or "").strip()
+        if event_id:
+            return event_id
+    return None
+
+
+def resolve_startup_event_id(catalog: List[CatalogEntry]) -> Optional[str]:
+    """Kit-only boot selection (no web localStorage): default → first enabled → null."""
+    return find_default_event_id(catalog) or find_first_enabled_event_id(catalog)
