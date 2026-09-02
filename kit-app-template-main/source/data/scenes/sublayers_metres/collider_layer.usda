@@ -1,0 +1,12 @@
+#usda 1.0
+#
+# Metre-native PhysX overs. Author CollisionAPI on the real nested meshes
+# (Composer: set this layer as the edit target). Do not copy old SC_* paths
+# from sublayers/collider_layer.usda — new stadium prim names. Do not edit nucleus/.
+
+over "World"
+{
+    over "Skandinavium"
+    {
+    }
+}
