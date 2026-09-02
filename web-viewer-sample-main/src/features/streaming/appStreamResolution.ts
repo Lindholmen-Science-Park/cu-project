@@ -7,8 +7,15 @@ export const CONNECT_TIMEOUT_MS = 15000;
 export const IOS_CONNECT_TIMEOUT_MS = 45000;
 export const MAX_CONNECT_RETRIES = 3;
 export const IOS_MAX_CONNECT_RETRIES = 5;
+/** Extra retries when reconnecting after a prior NVST session (Kit often stays BUSY briefly). */
+export const POST_DISCONNECT_MAX_CONNECT_RETRIES = 8;
 export const ORIENTATION_DEBOUNCE_MS = 500;
 export const RESIZE_RECONNECT_COOLDOWN_MS = 8000;
+/**
+ * Kit livestream is single-client. After stop/disconnect NVST can report NVST_R_BUSY
+ * until the previous slot is released — wait before the first reconnect attempt.
+ */
+export const POST_DISCONNECT_CONNECT_DELAY_MS = 5000;
 
 export function getEffectiveServer(configServer: string): string {
     if (typeof window === 'undefined') return configServer;
@@ -97,8 +104,21 @@ export function connectTimeoutMs(): number {
     return isNewerIosSafari() ? IOS_CONNECT_TIMEOUT_MS : CONNECT_TIMEOUT_MS;
 }
 
-export function maxConnectRetries(): number {
+export function maxConnectRetries(afterDisconnect = false): number {
+    if (afterDisconnect) return POST_DISCONNECT_MAX_CONNECT_RETRIES;
     return isNewerIosSafari() ? IOS_MAX_CONNECT_RETRIES : MAX_CONNECT_RETRIES;
+}
+
+/**
+ * Delay before AppStreamer.connect. After a prior disconnect/reconnectNonce bump,
+ * give Kit time to release the single NVST client slot (avoids ICE fail + NVST_R_BUSY).
+ */
+export function connectBackoffMs(reconnectNonce: number, retryCount: number): number {
+    if (reconnectNonce > 0 || retryCount > 0) {
+        const base = POST_DISCONNECT_CONNECT_DELAY_MS * Math.pow(1.5, retryCount);
+        return Math.min(Math.round(base), 25000);
+    }
+    return Math.min(1000 * Math.pow(2, retryCount), 5000);
 }
 
 export function formatIosStreamConnectStatus(res: { width: number; height: number }): string {

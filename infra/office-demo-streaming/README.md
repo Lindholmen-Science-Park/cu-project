@@ -17,8 +17,9 @@ Kit ports (from `younite.usd_viewer_streaming_base.kit`):
 
 | Role | Ports |
 |------|--------|
-| Signaling (TCP/WebSocket) | `49100` (spectator `49200`) |
-| Media (UDP) | `49101` base, range **`49100–49200`** |
+| Vite UI (TCP) | `5173` |
+| Signaling (TCP/UDP) | `49100` |
+| Media (UDP) | **`49101–49200`** (office demo sets `YOUNITE_STREAM_MEDIA_PORT=49101`) |
 
 Frontend behaviour when the page is served over **HTTPS** (not localhost):
 
@@ -56,26 +57,24 @@ Optional HTTP basic auth on the UI backend is recommended if the URL may leak.
 
 ### 3. Firewall / UDP (required for mobile)
 
-On the office firewall / router, for **demo windows only**:
+On the office firewall / router, for **demo windows only** (Oulu actual rules):
 
 | Proto | Ports | Destination |
 |-------|--------|-------------|
-| TCP | `443` | edge HAProxy (if not already open) |
-| TCP | `49100` | optional direct debug only; prefer WSS via 443 |
-| **UDP** | **`49100–49200`** | **GPU workstation LAN IP** |
+| TCP | `5173` | workstation Vite |
+| TCP/UDP | `49100` | workstation Kit signaling |
+| **UDP** | **`49101–49200`** | **GPU workstation** (Kit media) |
 
 Windows Defender Firewall on the workstation (admin PowerShell), demo window only:
 
 ```powershell
-New-NetFirewallRule -DisplayName "Goteverse Kit WebRTC UDP" -Direction Inbound -Protocol UDP -LocalPort 49100-49200 -Action Allow
-New-NetFirewallRule -DisplayName "Goteverse Kit WebRTC TCP" -Direction Inbound -Protocol TCP -LocalPort 49100 -Action Allow
+.\infra\office-demo-streaming\firewall\open-demo-ports.ps1
 ```
 
 Remove after the demo:
 
 ```powershell
-Remove-NetFirewallRule -DisplayName "Goteverse Kit WebRTC UDP"
-Remove-NetFirewallRule -DisplayName "Goteverse Kit WebRTC TCP"
+.\infra\office-demo-streaming\firewall\close-demo-ports.ps1
 ```
 
 See also [`firewall/README.md`](firewall/README.md).
@@ -102,18 +101,46 @@ Copy or rsync `dist/` to the path HAProxy serves (or run a static server that HA
 
 Default committed [`stream.config.json`](../../web-viewer-sample-main/src/config/stream.config.json) can stay `127.0.0.1` — on HTTPS the viewer uses the **page hostname** for media. Only if media must hit a different host/IP, use [`stream.config.demo.example.json`](../../web-viewer-sample-main/src/config/stream.config.demo.example.json) (copy to a local override; do not commit secrets).
 
-### Start
+### Start (plain)
 
-1. On the workstation: **`startstream_office_demo.bat`** — single entry point for internet demos (`publicIp`, iOS H.264 experiments, etc.). Do not pass demo `YOUNITE_*` flags via plain `startstream.bat`.
-2. Wait until Kit livestream is listening on `49100` (media UDP **`49101`**)
+1. On the workstation: **`startstream_office_demo.bat`** — single entry for internet demos without auto-recycle.
+2. Wait until Kit livestream is listening on TCP `49100` (media UDP **`49101`**)
 3. From a phone on **Wi‑Fi first**: open `http://10.10.176.23:5173` — proves app path
 4. Then **mobile data**: `http://80.75.102.162:5173`
 
-### Stop
+### Start (auto-recycle Kit on `NVST_R_INVALID_STATE`)
 
-1. Quit Kit
-2. Close firewall UDP forwards / remove Windows firewall rules
-3. Optionally disable the HAProxy backend (deny) so the hostname does not hit a dead Kit
+```bat
+startstream_office_demo_supervised.bat
+```
+
+Builds/starts Vite once, then `infra/office-demo-streaming/watch-kit-invalid-state.ps1` restarts **only Kit** when the log shows `NVST_R_INVALID_STATE`. Logs: `infra/office-demo-streaming/logs/`.
+
+### Before leaving Remote Desktop (required)
+
+Plain RDP **Disconnect** breaks GPU encode. Do **one** of:
+
+1. **One-time admin install** (then Disconnect is OK while supervised Kit runs):
+
+```bat
+powershell -ExecutionPolicy Bypass -File infra\office-demo-streaming\install-rdp-console-handoff.ps1
+```
+
+2. **Or** each time, before leaving, elevated:
+
+```bat
+infra\office-demo-streaming\return-session-to-console.bat
+```
+
+### Stop / reconnect
+
+1. Close the phone browser tab (frontend terminates WebRTC on `pagehide`)
+2. Wait a few seconds before opening again — Kit is **single-client**; `NVST_R_BUSY` means the previous slot is still releasing
+3. If a second open still fails ICE: on the workstation re-run **`startstream_office_demo.bat`**, wait for ready, then refresh the phone
+4. Quit Kit when the demo window is over; close firewall UDP forwards / remove Windows firewall rules
+5. Optionally disable the HAProxy backend (deny) so the hostname does not hit a dead Kit
+
+Do not leave a second viewer tab open on the office PC while testing from a phone.
 
 ## Verification checklist
 

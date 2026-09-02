@@ -50,6 +50,14 @@ if defined YOUNITE_H264_MAX_PROFILE (
     echo H.264 max profile capped: !YOUNITE_H264_MAX_PROFILE!
 )
 
+REM Optional NVST UDP media port (NVIDIA default 47998). Office edges that only
+REM DNAT 49100-49200 can set YOUNITE_STREAM_MEDIA_PORT=49101.
+set "STREAM_PORT_ARG="
+if defined YOUNITE_STREAM_MEDIA_PORT (
+    set "STREAM_PORT_ARG=--/exts/omni.kit.livestream.app/primaryStream/streamPort=!YOUNITE_STREAM_MEDIA_PORT!"
+    echo Stream media UDP port override: !YOUNITE_STREAM_MEDIA_PORT!
+)
+
 REM Optional: match Kit viewport tick rate to NVST connect fps (office iOS demo).
 REM Example: set YOUNITE_VIEWPORT_TICK_RATE=30 before launch.
 set "TICK_RATE_ARG="
@@ -65,16 +73,32 @@ if not exist "repo.bat" (
     exit /b 1
 )
 
+REM Corporate WDAC/AppLocker may block unsigned premake5.exe (WinError 4551).
+REM Set YOUNITE_SKIP_BUILD=1 to launch the existing _build without regenerating projects.
+if /i "%YOUNITE_SKIP_BUILD%"=="1" (
+    echo Skipping repo build ^(YOUNITE_SKIP_BUILD=1^) — using existing _build.
+    echo Python extensions and .kit settings still load from source.
+    goto :after_build
+)
+
 echo Building project...
 call repo.bat build
 if %ERRORLEVEL% neq 0 (
     echo Build failed!
+    echo.
+    echo If you saw WinError 4551 / Application Control blocked premake5.exe:
+    echo   1^) Ask IT to allowlist:
+    echo      %CD%\_build\host-deps\premake\bin\premake5.exe
+    echo   2^) Or relaunch with: set YOUNITE_SKIP_BUILD=1
+    echo      ^(uses existing _build — fine for Python / .kit setting changes^)
     pause
     exit /b 1
 )
 echo Build completed successfully!
 echo.
 
+:after_build
+echo.
 echo Launching USD Viewer Streaming with RTX Geometry Streaming...
 echo UJITSO LOD disabled (full-quality geometry for walkthrough experience).
 if /i "%CESIUM_ION_DISABLED%"=="1" (
@@ -90,6 +114,7 @@ call repo.bat launch younite.usd_viewer_streaming_dev.kit -- ^
  !AUTO_LOAD_ARG! ^
  !PUBLIC_IP_ARG! ^
  !H264_PROFILE_ARGS! ^
+ !STREAM_PORT_ARG! ^
  !TICK_RATE_ARG! ^
  --no-window ^
  --enable-crash-reporter ^
