@@ -1,8 +1,4 @@
 #usda 1.0
-#
-# Slim metre nav layer: bake volume + excludes that still exist.
-# Old SC_* stair/row area meshes and foyer excludes are not ported
-# (new stadium prim names). Rebake is Phase 6.
 
 over "World"
 {
@@ -36,4 +32,188 @@ over "World"
             }
         }
     }
+
+    over "Skandinavium"
+    {
+        over "MASTERPARENT_Skandi"
+        {
+            over "Parent_ArenaRoof" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "_ParentFrontSection"
+            {
+                over "LOD597" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "LOD581" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "LOD2592" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "LOD2464" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "LOD61" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+            }
+
+            over "SM_Golv_svenska_massan004" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Golv_svenska_massan005" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Golv_svenska_massan_006" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "Svenska_massa_golv_01" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Beton_Arena_S4" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Beton_Arena_S8" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Beton_Arena_S7" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Beton_Arena_S3" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Beton_Arena_S2" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Beton_Arena_S6" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Beton_Arena_S5" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Beton_Arena_S1" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Takplat_gra_Nya_delen_01" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Takplat_gra_Nya_delen_" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Rum_Nya_delen_" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Tak_Exterior_" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Floor_Bjalklag_200__10493568_" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Rectangle006" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Line012" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Betong_foaje" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_Foajegolv_Plastmatta_007" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Floor_Gallerdurk__10498627_" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+
+            over "SM_Skandi_Arena_SM_Assembled_Stair_Stair__10495160_" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+        }
+    }
 }
+
