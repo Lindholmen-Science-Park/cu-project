@@ -91,6 +91,38 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
         except Exception as e:
             print(f"[navmesh_route] Seat highlight failed: {e}")
 
+        from ..seat_nav_target_bridge import (
+            get_seat_nav_target_seat_id,
+            set_seat_nav_target_seat_id,
+        )
+
+        existing = ext._svc._routes.get(route_id)
+        same_seat_live = (
+            existing is not None
+            and len(existing.get_last_path_points()) >= 2
+            and get_seat_nav_target_seat_id() == seat_number
+        )
+        if same_seat_live:
+            # Pause / ground-click / Play must keep the committed nodemap
+            # polyline and only trim or bridge to its closest remaining point.
+            print(
+                f"[guided_route] seat_nav live-path rejoin for {seat_number} "
+                "(skip nodemap restitch)"
+            )
+            set_seat_nav_target_seat_id(seat_number, pos)
+            if not ext._svc.reconnect_route_from_player(route_id):
+                ext._svc.redispatch_cached_waypoints(route_id)
+            try:
+                from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+                dispatch_to_events2(
+                    "seatNavigateResult",
+                    {"seatNumber": seat_number, "success": True, "position": list(pos)},
+                )
+            except Exception:
+                pass
+            return
+
         use_waypoints = payload.get("useWaypoints", True)
         if isinstance(use_waypoints, str):
             use_waypoints = use_waypoints.lower() not in ("false", "0", "no")
@@ -159,8 +191,6 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
             f"via {len(via_points)} waypoints (useWaypoints={use_waypoints})"
             f"{hop_note}"
         )
-        from ..seat_nav_target_bridge import set_seat_nav_target_seat_id
-
         set_seat_nav_target_seat_id(seat_number, pos)
         ext._svc.set_route_for_id(
             route_id,

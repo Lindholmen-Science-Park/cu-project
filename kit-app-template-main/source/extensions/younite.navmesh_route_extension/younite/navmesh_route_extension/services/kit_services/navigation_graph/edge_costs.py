@@ -32,6 +32,10 @@ _BOWL_DEFAULT_MULT = 18.0
 _STAIR_INTERIOR_MULT = 6.0          # stair ↔ stair / bowl within seating
 _TRANSFER_MULT = 2.5
 
+# ``type: stair`` flights (D↔DEF towers, etc.). Same-kind corridor edges would
+# otherwise get the cheap ring multiplier and look like shortcuts.
+_STAIR_CONN_MULT = 8.0
+
 _MIN_EDGE_COST = 0.5
 
 # Ring section letters (concourse order) — neighbors share stair forks at entrances.
@@ -158,6 +162,11 @@ def describe_edge_cost(
     base = float(conn.get("cost") or 1.0)
     kind_mult = _kind_multiplier(g, current, target, dest_section=dest_section)
     weighted = max(_MIN_EDGE_COST, dist * base * kind_mult)
+    if str(conn.get("type") or "walk") == "stair":
+        weighted *= _STAIR_CONN_MULT
+        label_stair = " [STAIR flight]"
+    else:
+        label_stair = ""
     label = (
         f"xz={dist:.0f}cm × json_cost={base:g} × kind_mult={kind_mult:g} "
         f"= {weighted:.0f}cm weighted"
@@ -170,6 +179,7 @@ def describe_edge_cost(
         label += " [RING<->BOWL - heavily penalized]"
     elif kind_mult >= _BOWL_DEFAULT_MULT:
         label += " [BOWL interior - expensive]"
+    label += label_stair
     return weighted, label
 
 

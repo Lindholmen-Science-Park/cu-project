@@ -368,22 +368,53 @@ class RouteInstanceBase:
         self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
 
     def _refresh_path_from_player(self) -> None:
-        """Guided rejoin or full stitch from the player's current position."""
+        """Trim/rejoin the committed polyline, or nodemap-stitch if that is impossible."""
         if self._cfg.route_id == "player":
             self.recalc_now()
             return
-        if self._periodic_use_guided_rejoin():
+
+        from ..route_measure.guided_route_progress import (
+            GUIDED_REJOIN_MAX_LATERAL_CM,
+            GUIDED_REJOIN_ROUTE_IDS,
+            player_lateral_error_cm,
+        )
+
+        if (
+            self._cfg.route_id in GUIDED_REJOIN_ROUTE_IDS
+            and len(self._last_path_points) >= 2
+        ):
             rejoin = self._try_guided_rejoin_recalc()
             if rejoin is not None:
                 ok, points, err, measure = rejoin
-            else:
-                ok, points, err, measure = self._compute_path()
-        else:
-            ok, points, err, measure = self._compute_path()
+                self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
+                return
+            start_t, _end_t, err = self._resolve_endpoints()
+            if not err and start_t is not None:
+                lateral = player_lateral_error_cm(start_t, self._last_path_points)
+                if lateral <= GUIDED_REJOIN_MAX_LATERAL_CM:
+                    print(
+                        f"[guided_route] Keeping committed polyline for "
+                        f"{self._cfg.route_id} (rejoin skipped, "
+                        f"lateral={lateral:.0f} cm)"
+                    )
+                    self._dispatch_waypoints(
+                        self._cfg.route_id,
+                        True,
+                        list(self._last_path_points),
+                        None,
+                        None,
+                    )
+                    return
+            print(
+                f"[guided_route] Polyline rejoin unavailable for "
+                f"{self._cfg.route_id}; falling back to nodemap stitch"
+            )
+
+        ok, points, err, measure = self._compute_path()
         self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
 
     def reconnect_from_player_now(self) -> None:
-        """Immediate path refresh when auto-move resumes (Play)."""
+        """Play / interrupt: trim the committed polyline or bridge to its tail."""
         if not self._is_active:
             return
         self._refresh_path_from_player()

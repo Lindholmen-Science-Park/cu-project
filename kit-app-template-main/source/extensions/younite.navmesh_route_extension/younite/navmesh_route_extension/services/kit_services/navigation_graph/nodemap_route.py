@@ -99,7 +99,9 @@ def _plan_astar(
     concourse_only: bool = False,
 ) -> Optional[List[str]]:
     seat_goal = None if ring_only else target_seat_id
-    prefs = PlannerPreferences()
+    prefs = PlannerPreferences(
+        prefer_elevators=bool(wheelchair),
+    )
 
     if corridor_first and section:
         two_phase = plan_via_section_entrance(
@@ -145,14 +147,24 @@ def plan_nodemap_route(
     corridor_section: Optional[str] = None,
     target_seat_id: Optional[str] = None,
     ring_only: bool = False,
-    wheelchair: bool = False,
+    wheelchair: Optional[bool] = None,
     log_plan: bool = False,
 ) -> Optional[NodemapRoute]:
     """Attach → A* on navigation graph → via chain for NavMesh stitch.
 
     This is the only planner callers should use for walk routes.
     NavMesh handles obstacle avoidance between consecutive vias.
+    ``wheelchair=None`` follows the active NavMesh mode (non-accessible edges skipped).
     """
+    if wheelchair is None:
+        try:
+            from ..route_measure.graph_navmesh_probe import is_wheelchair_mode
+
+            wheelchair = is_wheelchair_mode()
+        except Exception:
+            wheelchair = False
+    wheelchair = bool(wheelchair)
+
     if not navigation_graph_enabled():
         return None
     g = load_navigation_graph()
@@ -248,6 +260,7 @@ def plan_nodemap_route(
             ring_only_stitch=outside_to_seat,
             seat_stitch=outside_to_seat,
             concourse_only=concourse_poi,
+            wheelchair=wheelchair,
         )
 
     return NodemapRoute(
@@ -289,6 +302,7 @@ def _log_success(
     ring_only_stitch: bool = False,
     seat_stitch: bool = False,
     concourse_only: bool = False,
+    wheelchair: bool = False,
 ) -> None:
     try:
         from .route_debug import log_graph_plan
@@ -331,5 +345,6 @@ def _log_success(
         f"[nodemap] route: {len(path_ids)} nodes{stitch_note} "
         f"bowl_nodes={bowl_n} "
         f"section={section or '-'} seat={seat_goal or '-'} "
+        f"wheelchair={wheelchair} "
         f"({path_ids[0]} -> {path_ids[-1]})"
     )

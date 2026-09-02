@@ -102,11 +102,15 @@ def replan_guided_route_for_wheelchair(
     enable_shortcuts: bool = True,
     speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
     stage=None,
+    target_seat_id: Optional[str] = None,
 ) -> Optional[GuidedRoutePlan]:
-    """Phase-1 replan forcing lift evaluation when walk-only stitch failed."""
+    """Replan when wheelchair NavMesh stitch fails.
+
+    Same nodemap A* (``wheelchair_accessible`` edges only). Lifts stay
+    eligible even if the CU shortcuts toggle is off.
+    ``enable_shortcuts`` is unused; kept for call-site compatibility.
+    """
     if _active_navmesh_mode() != "wheelchair":
-        return None
-    if not enable_shortcuts:
         return None
     print(
         "[guided_route] Wheelchair phase-2 stitch failed — replanning graph phase "
@@ -121,6 +125,7 @@ def replan_guided_route_for_wheelchair(
         force_lift_eval=True,
         speed_m_per_s=speed_m_per_s,
         stage=stage,
+        target_seat_id=target_seat_id,
     )
 
 

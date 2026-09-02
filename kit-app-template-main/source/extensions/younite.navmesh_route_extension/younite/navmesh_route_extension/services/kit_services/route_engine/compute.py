@@ -10,6 +10,7 @@ from ..route_measure import DEFAULT_WALK_SPEED_M_PER_S, RouteMeasure
 from ..route_measure.guided_route_progress import (
     GUIDED_REJOIN_MAX_LATERAL_CM,
     GUIDED_REJOIN_ROUTE_IDS,
+    REJOIN_AT_POINT_CM,
     player_lateral_error_cm,
     polyline_rejoin_from_player,
     walk_only_plan_from_vias,
@@ -333,6 +334,14 @@ class RouteInstanceComputeMixin:
             return None, None, guided_plan
 
         sec = getattr(self._cfg, "corridor_section", None)
+        target_seat_id = None
+        if str(self._cfg.route_id) == "seat_nav":
+            try:
+                from ....seat_nav_target_bridge import get_seat_nav_target_seat_id
+
+                target_seat_id = get_seat_nav_target_seat_id()
+            except Exception:
+                target_seat_id = None
         try:
             import omni.usd
 
@@ -344,11 +353,13 @@ class RouteInstanceComputeMixin:
             start_t,
             end_t,
             corridor_section=sec,
-            enable_shortcuts=bool(self._cfg.use_shortcuts),
+            enable_shortcuts=True,
             stage=stage,
+            target_seat_id=target_seat_id,
         )
-        if alt is None or not alt.has_shortcut:
+        if alt is None:
             return None, None, guided_plan
+        # Accessible walk vias are enough — a lift hop is not required.
 
         try:
             guided_route_cache.store(
@@ -633,8 +644,6 @@ class RouteInstanceComputeMixin:
             return False
         if len(self._last_path_points) < 2:
             return False
-        if self._dist_xz(start_t, end_t) < 600.0:
-            return False
         lateral = player_lateral_error_cm(start_t, self._last_path_points)
         if lateral > GUIDED_REJOIN_MAX_LATERAL_CM:
             print(
@@ -654,6 +663,12 @@ class RouteInstanceComputeMixin:
         if not self._can_guided_rejoin(start_t, end_t):
             return None
 
+        # Always trim passed vertices. Skip the NavMesh bridge when already
+        # on the polyline (polyline_rejoin_from_player); do not skip trim —
+        # that redispatched the original start and auto-move crawled toward
+        # waypoint 0 at ease-in min speed.
+        lateral = player_lateral_error_cm(start_t, self._last_path_points)
+
         cam_costs = self._get_camera_area_costs() or {}
         snd_costs = self._get_sound_area_costs() or {}
 
@@ -670,15 +685,20 @@ class RouteInstanceComputeMixin:
         )
         if stitched is None:
             print(
-                f"[guided_route] Polyline rejoin failed for {self._cfg.route_id} "
-                f"(bridge or tail); falling back to full stitch"
+                f"[guided_route] Polyline rejoin returned no tail for "
+                f"{self._cfg.route_id} (bridge failed or near goal)"
             )
             return None
 
         points, seg_speeds, seg_classes = stitched
+        kind = (
+            "trim, on-path"
+            if lateral <= REJOIN_AT_POINT_CM
+            else "trim + bridge"
+        )
         print(
             f"[guided_route] Polyline rejoin for {self._cfg.route_id}: "
-            f"{before_pts} → {len(points)} pts (trim + bridge, corridor preserved)"
+            f"{before_pts} → {len(points)} pts ({kind}, corridor preserved)"
         )
 
         measure = (

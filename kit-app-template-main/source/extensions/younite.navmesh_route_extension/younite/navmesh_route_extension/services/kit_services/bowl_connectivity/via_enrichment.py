@@ -27,12 +27,9 @@ def bowl_routing_enabled() -> bool:
 
 
 def _is_wheelchair_mode() -> bool:
-    try:
-        from ..route_measure.graph_navmesh_probe import active_navmesh_mode
+    from ..route_measure.graph_navmesh_probe import is_wheelchair_mode
 
-        return active_navmesh_mode() == "wheelchair"
-    except Exception:
-        return False
+    return is_wheelchair_mode()
 
 
 def is_bowl_proximity_route(

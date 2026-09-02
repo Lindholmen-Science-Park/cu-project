@@ -122,6 +122,7 @@ def plan_via_section_entrance(
     if best:
         print(
             f"[nav_graph] two-phase route via {entrance_id} "
-            f"({len(best)} nodes, cost={best_cost:.1f})"
+            f"({len(best)} nodes, cost={best_cost:.1f}, "
+            f"wheelchair={bool(wheelchair)})"
         )
     return best

@@ -9,15 +9,6 @@ from .nodemap_route import plan_nodemap_route
 from .via_utils import prune_passed_via_points
 
 
-def _is_wheelchair_mode() -> bool:
-    try:
-        from ..route_measure.graph_navmesh_probe import active_navmesh_mode
-
-        return active_navmesh_mode() == "wheelchair"
-    except Exception:
-        return False
-
-
 def try_plan_unified_vias(
     player_pos: Point,
     dest_pos: Point,
@@ -40,7 +31,6 @@ def try_plan_unified_vias(
         corridor_section=corridor_section,
         target_seat_id=target_seat_id,
         ring_only=ring_destination,
-        wheelchair=_is_wheelchair_mode(),
         log_plan=log_plan,
     )
     if route is None:

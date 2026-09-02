@@ -284,7 +284,7 @@ class NavMeshRouteService:
         return True
 
     def reconnect_route_from_player(self, route_id: str) -> bool:
-        """Trim/rejoin or full recalc from current player position."""
+        """Trim/rejoin the committed polyline from the current player position."""
         route = self._routes.get(str(route_id or ""))
         if route is None:
             return False

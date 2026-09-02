@@ -134,9 +134,9 @@ def evaluate_corridor_shortcut_chain(
 
     wheelchair = False
     try:
-        from .corridor_graph_estimate import _active_navmesh_mode
+        from ..route_measure.graph_navmesh_probe import is_wheelchair_mode
 
-        wheelchair = _active_navmesh_mode() == "wheelchair"
+        wheelchair = is_wheelchair_mode()
     except Exception:
         pass
 

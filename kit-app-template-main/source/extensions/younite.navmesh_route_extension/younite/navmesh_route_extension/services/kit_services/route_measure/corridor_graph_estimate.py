@@ -39,6 +39,7 @@ from .graph_navmesh_probe import (
     active_navmesh_mode,
     active_navmesh_override,
     composer_same_tier_skip,
+    is_wheelchair_mode,
     navmesh_walk_len_cm,
     probe_shortcut_evaluation,
 )
@@ -68,6 +69,7 @@ __all__ = [
     "estimate_graph_to_seat",
     "estimate_graph_walk_leg_cm",
     "estimate_ring_join_baseline_cm",
+    "is_wheelchair_mode",
     "log_graph_vs_navmesh_comparison",
     "log_seat_shortcut_comparison",
     "make_graph_walk_len_fn",

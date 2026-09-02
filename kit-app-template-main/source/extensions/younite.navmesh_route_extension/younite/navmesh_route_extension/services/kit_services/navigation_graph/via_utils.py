@@ -25,6 +25,8 @@ _STITCH_KEEP_KINDS = frozenset(
         "transfer",
     }
 )
+# Keep altitude changes so compacting cannot skip a stair flight.
+_STITCH_Y_KEEP_CM = 80.0
 
 
 def dist_xz(a: Point, b: Point) -> float:
@@ -87,30 +89,45 @@ def compact_path_ids_for_stitch(
     if not path_ids or len(path_ids) <= max_nodes:
         return list(path_ids)
 
-    keep: set[int] = {0, len(path_ids) - 1}
+    n = len(path_ids)
+    priority: set[int] = {0, n - 1}
     for i, nid in enumerate(path_ids):
         kind = str(g.node_kind(nid) or "")
         if kind in _STITCH_KEEP_KINDS:
-            keep.add(i)
+            priority.add(i)
         if i > 0 and kind != str(g.node_kind(path_ids[i - 1]) or ""):
-            keep.add(i)
-        if i > 0 and i < len(path_ids) - 1:
-            keep.add(i)
+            priority.add(i)
+        if i > 0:
+            pa = g.node_pos(path_ids[i - 1])
+            pb = g.node_pos(nid)
+            if (
+                pa is not None
+                and pb is not None
+                and abs(float(pa[1]) - float(pb[1])) >= _STITCH_Y_KEEP_CM
+            ):
+                priority.add(i - 1)
+                priority.add(i)
 
-    ordered = sorted(keep)
-    if len(ordered) <= max_nodes:
-        return [path_ids[i] for i in ordered]
+    pri_ordered = sorted(priority)
+    if len(pri_ordered) >= max_nodes:
+        out: List[str] = [path_ids[pri_ordered[0]]]
+        interior = pri_ordered[1:-1]
+        slots = max_nodes - 2
+        if slots > 0 and interior:
+            step = len(interior) / slots
+            for j in range(slots):
+                out.append(path_ids[interior[min(int(j * step), len(interior) - 1)]])
+        out.append(path_ids[pri_ordered[-1]])
+        return out
 
-    # Evenly sample interior while preserving endpoints.
-    out: List[str] = [path_ids[ordered[0]]]
-    interior = ordered[1:-1]
-    slots = max_nodes - 2
-    if slots > 0 and interior:
-        step = len(interior) / slots
+    extra = [i for i in range(n) if i not in priority]
+    slots = max_nodes - len(pri_ordered)
+    picked = set(priority)
+    if slots > 0 and extra:
+        step = len(extra) / slots
         for j in range(slots):
-            out.append(path_ids[interior[min(int(j * step), len(interior) - 1)]])
-    out.append(path_ids[ordered[-1]])
-    return out
+            picked.add(extra[min(int(j * step), len(extra) - 1)])
+    return [path_ids[i] for i in sorted(picked)]
 
 
 def path_ids_for_stitch(

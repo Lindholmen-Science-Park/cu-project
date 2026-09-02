@@ -447,10 +447,8 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                     }
                 }
             } else {
-                const pos = s.lastSeatPositionRef.current;
-                if (pos && pos.length >= 3) {
-                    try { sendMessage('seatNavigate', { seatNumber: prev }); } catch {}
-                }
+                // Pause / ground-click: keep the committed seat polyline.
+                // Kit trims or bridges to the closest remaining point on Play.
             }
             if (reason !== 'interrupted') {
                 try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
@@ -485,20 +483,7 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                 s.setActivePoiRouteId(null);
                 s.setRestroomWidgetOpen(false);
             } else {
-                const primPath = s.lastPoiPrimPathRef.current;
-                if (primPath) {
-                    try {
-                        sendMessage('navmeshRouteCalculate', {
-                            routeId: 'poi_nav',
-                            startpointPath: '/World/PlayerCharacter',
-                            endpointPath: primPath,
-                            drawPath: true,
-                            enablePeriodicRecalc: true,
-                            startUseGround: true,
-                            fromPoiList: true,
-                        });
-                    } catch {}
-                }
+                // Pause / ground-click: keep the committed toilet polyline.
             }
             if (reason !== 'interrupted') {
                 try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
@@ -532,20 +517,7 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                 s.setActiveQuietZoneRouteId(null);
                 s.setQuietZoneWidgetOpen(false);
             } else {
-                const primPath = s.lastQuietZonePrimPathRef.current;
-                if (primPath) {
-                    try {
-                        sendMessage('navmeshRouteCalculate', {
-                            routeId: 'quiet_zone_nav',
-                            startpointPath: '/World/PlayerCharacter',
-                            endpointPath: primPath,
-                            drawPath: true,
-                            enablePeriodicRecalc: true,
-                            startUseGround: true,
-                            fromPoiList: true,
-                        });
-                    } catch {}
-                }
+                // Pause / ground-click: keep the committed quiet-zone polyline.
             }
             if (reason !== 'interrupted') {
                 try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}

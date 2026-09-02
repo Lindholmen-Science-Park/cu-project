@@ -43,7 +43,6 @@ def _edge_allowed(
     conn: Dict,
     *,
     wheelchair: bool,
-    prefs: PlannerPreferences,
     allow_transfers: bool = True,
     eligible_transfer_groups: Optional[set] = None,
 ) -> bool:
@@ -56,8 +55,6 @@ def _edge_allowed(
         if len(parts) >= 2 and parts[1] not in eligible_transfer_groups:
             return False
     if wheelchair and not bool(conn.get("wheelchair_accessible", True)):
-        return False
-    if wheelchair and ctype == "stair":
         return False
     return True
 
@@ -119,7 +116,6 @@ def astar(
             if not _edge_allowed(
                 conn,
                 wheelchair=wheelchair,
-                prefs=prefs,
                 allow_transfers=allow_transfers,
                 eligible_transfer_groups=eligible_transfer_groups,
             ):

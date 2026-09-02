@@ -14,8 +14,9 @@ from .schema import BOWL_KINDS, CORRIDOR_KINDS, OUTSIDE_KINDS
 from .spatial_index import nearest_nodes
 
 _ATTACH_LIMIT = 6
-# Concourse / ring band — rejects bowl seats directly above (~1 m+ higher).
-_RING_MAX_Y_DELTA_CM = 280.0
+# Concourse / ring band — same floor only. 280 cm allowed mid-tower
+# nodes (corridor_DEF is 225 cm above D) as "ring" attach.
+_RING_MAX_Y_DELTA_CM = 120.0
 # Bowl seating tier — same row / nearby stairs.
 _BOWL_MAX_Y_DELTA_CM = 400.0
 # Outdoor walkway — player and node should be near same grade.

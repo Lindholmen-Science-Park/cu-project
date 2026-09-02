@@ -261,9 +261,8 @@ def evaluate_graph_shortcut_chain(
     if eligible is not None and not eligible:
         return None, list(walk_vias_preset or [])
 
-    prefs_base = PlannerPreferences(avoid_stairs=wheelchair)
+    prefs_base = PlannerPreferences()
     prefs_lift = PlannerPreferences(
-        avoid_stairs=wheelchair,
         prefer_elevators=prefer_shortcut,
     )
 
