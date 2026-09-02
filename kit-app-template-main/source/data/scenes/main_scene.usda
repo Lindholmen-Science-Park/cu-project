@@ -114,7 +114,7 @@
         }
     }
     defaultPrim = "World"
-    doc = "Metre-native default scene: CBO 8km² tiles are the world anchor (identity). New Scandinavium/lights via Git wrappers (Z-up cm → Y-up m). Do not edit nucleus/. Cm fallback is main_scene_old.usda. Gameplay sublayers live under sublayers_metres/."
+    doc = "Metre-native default scene: CBO 8km² tiles and Scandinavium WIP at identity scale (metersPerUnit=1). Z-up stadium/lights get −90° X only. Do not edit nucleus/. Cm fallback is main_scene_old.usda. Gameplay sublayers live under sublayers_metres/."
     endTimeCode = 3600
     metersPerUnit = 1
     startTimeCode = 0
@@ -197,12 +197,10 @@ def Xform "World"
     )
     {
         token visibility = "inherited"
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:rotateXYZ = (-90, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:scale:unitsResolve = (0.01, 0.01, 0.01)
         double3 xformOp:translate = (0, 0, 0)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve", "xformOp:scale:unitsResolve"]
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
     def "Skandinavium_lights" (
@@ -210,12 +208,10 @@ def Xform "World"
     )
     {
         token visibility = "inherited"
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:rotateXYZ = (-90, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:scale:unitsResolve = (0.01, 0.01, 0.01)
         double3 xformOp:translate = (0, 0, 0)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve", "xformOp:scale:unitsResolve"]
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
     def Xform "spawnpoint_poi_gothia_towers"

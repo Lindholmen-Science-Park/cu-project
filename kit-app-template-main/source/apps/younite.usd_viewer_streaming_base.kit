@@ -102,6 +102,14 @@ navMesh.cache.enabled = false
 navMesh.cache.enableUjitso = false
 navMesh.config.autoRebakeOnChanges = false
 navMesh.useGpu = true
+# Agent lengths in stage units (metres). Overwrite Kit's leftover cm-era factory defaults.
+navMesh.config.agentMaxFloorSlope = 45
+navMesh.config.agentMaxRadius = 0.35
+navMesh.config.agentMaxStepHeight = 0.30
+navMesh.config.agentMinHeight = 1.5
+navMesh.config.agentMinIslandRadius = 2
+navMesh.config.agentMinRadius = 0.15
+navMesh.config.agentSamplingDistance = 0.25
 
 [settings.persistent]
 metricsAssembler.showUnitsOverlay = false
@@ -213,6 +221,14 @@ navMesh.cache.enableUjitso = false
 navMesh.config.autoRebakeOnChanges = false
 # Enable GPU baking for faster performance (GPU baking is now stable)
 navMesh.useGpu = true
+# Agent lengths in stage units (metres). Overwrite Kit's leftover cm-era factory defaults.
+navMesh.config.agentMaxFloorSlope = 45
+navMesh.config.agentMaxRadius = 0.35
+navMesh.config.agentMaxStepHeight = 0.30
+navMesh.config.agentMinHeight = 1.5
+navMesh.config.agentMinIslandRadius = 2
+navMesh.config.agentMinRadius = 0.15
+navMesh.config.agentSamplingDistance = 0.25
 
 # Reduce messaging extension verbosity
 [settings.exts."omni.kit.livestream.messaging"]

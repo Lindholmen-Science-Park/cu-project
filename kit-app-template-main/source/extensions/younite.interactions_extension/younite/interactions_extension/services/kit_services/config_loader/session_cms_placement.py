@@ -415,7 +415,7 @@ def _relocate_parent_payloads_to_icon_model(
 
 
 def repair_cm_icon_payload_scales() -> int:
-    """Shrink already-mounted rich-media icons without a full CMS remount."""
+    """Ensure IconModel exists and leftover payloads sit on it (not the placement prim)."""
     try:
         import omni.usd
 
@@ -428,7 +428,7 @@ def repair_cm_icon_payload_scales() -> int:
         root = stage.GetPrimAtPath(CMS_PLACEMENTS_ROOT)
         if not root or not root.IsValid():
             return 0
-        fixed = 0
+        moved = 0
         for child in root.GetChildren():
             path = str(child.GetPath())
             if stage.GetPrimAtPath(f"{path}/CoinModel").IsValid():
@@ -443,16 +443,20 @@ def repair_cm_icon_payload_scales() -> int:
             icon_path = _icon_model_path(path)
             if not has_payload and not stage.GetPrimAtPath(icon_path).IsValid():
                 continue
+            parent_payloads = 0
+            if spec is not None:
+                parent_payloads = len(list(spec.payloadList.prependedItems)) + len(
+                    list(spec.payloadList.appendedItems)
+                )
             model_path = _ensure_icon_model(path, stage, session_layer)
             if not model_path:
                 continue
             _relocate_parent_payloads_to_icon_model(path, model_path, session_layer)
-            fixed += 1
-        if fixed:
-            print(f"[interactions] cms: repaired {fixed} rich-media icon scale(s)")
-        return fixed
+            if parent_payloads:
+                moved += 1
+        return moved
     except Exception as ex:
-        print(f"[interactions] cms icon scale repair failed: {ex}")
+        print(f"[interactions] cms icon payload repair failed: {ex}")
         return 0
 
 

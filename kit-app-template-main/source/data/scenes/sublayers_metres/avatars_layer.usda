@@ -1,7 +1,7 @@
 #usda 1.0
 (
     customLayerData = {
-        string description = "Avatars layer for main_scene. Placement only — payload + Collider are session-layer. Wrapper scale 100 stays in Assets/Avatars for main_scene_old; metre stages drop that op at mount time."
+        string description = "Avatars layer for main_scene. Placement only — payload + Collider are session-layer. Wrappers in Assets/Avatars are metre-native (scale 1)."
     }
 )
 

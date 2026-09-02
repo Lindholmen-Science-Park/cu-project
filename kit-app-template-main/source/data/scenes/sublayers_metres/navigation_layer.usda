@@ -3,6 +3,13 @@
 # Slim metre nav layer: bake volume + excludes that still exist.
 # Old SC_* stair/row area meshes and foyer excludes are not ported
 # (new stadium prim names). Rebake is Phase 6.
+# Agent radii/heights stay in centimetres on the root layer / carb (Kit API).
+
+over "Cesium_World_Terrain" (
+    prepend apiSchemas = ["NavMeshExcludeAPI"]
+)
+{
+}
 
 over "World"
 {
@@ -27,9 +34,9 @@ over "World"
 
     over "CU_DT_8km2_Project_Scene"
     {
-        over "_00129_CU_8km2_with_hole_v3_cutout"
+        over "_00130_CU_8km2_with_hole_v3_cutout"
         {
-            over "_00129_CU_8km2_with_hole_v3_cutout_Buildings" (
+            over "_00130_CU_8km2_with_hole_v3_cutout_Buildings" (
                 prepend apiSchemas = ["NavMeshExcludeAPI"]
             )
             {

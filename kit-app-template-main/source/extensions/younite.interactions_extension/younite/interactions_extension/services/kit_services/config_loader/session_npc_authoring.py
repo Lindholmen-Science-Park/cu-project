@@ -33,17 +33,12 @@ def _set_scale_op(op, xyz) -> bool:
 
 
 def _session_drop_cm_wrapper_scale(stage, session_layer, model_path: str) -> None:
-    """On mpu≈1, set wrapper scale 100 → 1 (keep −90° X). Do not add a 0.01 bridge.
-
-    Shared wrappers stay at scale 100 for ``main_scene_old``. A second 0.01
-    multiply makes people centimetre-tall.
-    """
-    from pxr import Sdf, Usd, UsdGeom
+    """Rewrite leftover cm-era wrapper scale 100 / unitsResolve. Native scale 1 is a no-op."""
+    from pxr import Usd, UsdGeom
 
     if usd_helpers.get_stage_meters_per_unit(stage) < _METRE_STAGE_MPU:
         return
     root = str(model_path).rstrip("/")
-    found = False
     with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
         for path in (root, f"{root}/World"):
             prim = stage.GetPrimAtPath(path)
@@ -58,26 +53,12 @@ def _session_drop_cm_wrapper_scale(stage, session_layer, model_path: str) -> Non
                 if name.endswith(":unitsResolve"):
                     if _set_scale_op(op, (1.0, 1.0, 1.0)):
                         print(f"[interactions] npc: neutralized {name} on {path}")
-                        found = True
                     continue
                 mag = 0.0
                 if val is not None:
                     mag = max(abs(float(val[0])), abs(float(val[1])), abs(float(val[2])))
                 if mag > 50.0 and _set_scale_op(op, (1.0, 1.0, 1.0)):
                     print(f"[interactions] npc: wrapper scale {mag:.0f} → 1 on {path}")
-                    found = True
-    if found:
-        return
-    world_path = f"{root}/World"
-    spec = Sdf.CreatePrimInLayer(session_layer, Sdf.Path(world_path))
-    if spec is None:
-        return
-    spec.specifier = Sdf.SpecifierOver
-    attr = spec.attributes.get("xformOp:scale")
-    if attr is None:
-        attr = Sdf.AttributeSpec(spec, "xformOp:scale", Sdf.ValueTypeNames.Double3)
-    attr.default = (1.0, 1.0, 1.0)
-    print(f"[interactions] npc: session-over scale 1 on {world_path}")
 
 
 def _npc_payload_candidate_paths(prim_path: str, payload_mount: str = "") -> list[str]:

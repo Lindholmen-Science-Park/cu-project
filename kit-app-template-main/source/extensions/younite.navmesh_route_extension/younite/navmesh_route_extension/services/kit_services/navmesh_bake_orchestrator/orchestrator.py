@@ -84,11 +84,14 @@ class NavMeshBakeOrchestrator:
     # -- Agent defaults -----------------------------------------------------
 
     def read_scene_agent_defaults(self) -> None:
-        """Read walking-mode agent settings from ``customLayerData`` (once per bake)."""
+        """Read walking-mode agent settings from ``customLayerData`` and pin them on carb."""
         defaults = read_walking_agent_defaults_from_stage()
         if defaults:
             self._scene_agent_defaults = defaults
             print(f"[BAKE_ORCH] Walking defaults from scene: {defaults}")
+            from ..navmesh_bake_utils import apply_agent_settings
+
+            apply_agent_settings(defaults, persist=True)
         else:
             print("[BAKE_ORCH] ⚠ No agent settings found in customLayerData")
 

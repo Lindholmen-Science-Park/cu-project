@@ -10,6 +10,7 @@ from __future__ import annotations
 import time
 
 _NAVMESH_BAKE_TIMEOUT_SEC = 30.0
+_CFG = "/exts/omni.anim.navigation.core/navMesh/config"
 
 
 async def wait_for_navmesh_ready(*, timeout_sec: float = _NAVMESH_BAKE_TIMEOUT_SEC, log_prefix: str = "NAVMESH") -> bool:
@@ -88,41 +89,41 @@ def _trigger_bake(inav, log_prefix: str = "NAVMESH") -> None:
         print(f"[{log_prefix}] Bake trigger failed: {e}")
 
 
-async def change_agent_settings_and_rebake(agent_settings: dict) -> bool:
-    """Update navmesh agent settings via carb settings and in stage
-    customLayerData (for persistence), then rebake.
+def apply_agent_settings(agent_settings: dict, *, persist: bool = False) -> None:
+    """Write agent keys to live carb. ``persist`` also overwrites Kit's leftover cm factory store."""
+    import carb.settings
 
-    ``agent_settings`` maps setting names (e.g. "agentMaxStepHeight") to values.
-    Returns True on success.
+    settings = carb.settings.get_settings()
+    changed = []
+    for key, value in agent_settings.items():
+        fv = float(value)
+        path = f"{_CFG}/{key}"
+        old_val = settings.get(path)
+        settings.set(path, fv)
+        if persist:
+            settings.set(f"/persistent{path}", fv)
+        try:
+            old_f = float(old_val) if old_val is not None else None
+        except (TypeError, ValueError):
+            old_f = None
+        if old_f is None or abs(old_f - fv) > 1e-6:
+            changed.append(f"{key}: {old_val} -> {fv}")
+    if changed:
+        dest = "carb+persistent" if persist else "carb"
+        print(f"[NAVMESH_ROUTE] agent settings ({dest}): " + ", ".join(changed))
+
+
+async def change_agent_settings_and_rebake(agent_settings: dict) -> bool:
+    """Update live navmesh agent settings, then rebake.
+
+    Dual-mode swaps must not persist wheelchair values into Kit's settings store
+    or overwrite walking ``customLayerData`` on the root layer.
     """
     try:
-        import carb.settings
-        import omni.usd
         import omni.kit.app as kit_app
         import omni.anim.navigation.core as nav_module
 
-        settings = carb.settings.get_settings()
-        _CFG = "/exts/omni.anim.navigation.core/navMesh/config"
-
-        for key, value in agent_settings.items():
-            old_val = settings.get(f"{_CFG}/{key}")
-            settings.set(f"{_CFG}/{key}", float(value))
-            settings.set(f"/persistent{_CFG}/{key}", float(value))
-            print(f"[NAVMESH_ROUTE] {key}: {old_val} -> {value} (carb settings)")
-
-        ctx = omni.usd.get_context()
-        stage = ctx.get_stage() if ctx else None
-        if stage:
-            try:
-                root_layer = stage.GetRootLayer()
-                custom_data = dict(root_layer.customLayerData)
-                nav_settings = dict(custom_data.get("navmeshSettings", {}))
-                for key, value in agent_settings.items():
-                    nav_settings[key] = float(value)
-                custom_data["navmeshSettings"] = nav_settings
-                root_layer.customLayerData = custom_data
-            except Exception as e:
-                print(f"[NAVMESH_ROUTE] customLayerData update failed (non-fatal): {e}")
+        apply_agent_settings(agent_settings, persist=False)
 
         inav = nav_module.acquire_interface()
         if not inav:
