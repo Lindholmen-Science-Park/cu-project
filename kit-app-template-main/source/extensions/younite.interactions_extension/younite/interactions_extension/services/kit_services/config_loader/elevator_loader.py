@@ -94,7 +94,7 @@ def _node_id_for_level(group: Dict[str, Any], level: int) -> Optional[str]:
 
 
 def _corridor_elevator_xform_id(group_id: str, node_id: str, level: int) -> str:
-    """Stable floor xformId for ``corridor_map.json`` graph POI keys (derived from shortcuts group + level)."""
+    """Stable floor xformId for CMS metadata keys (derived from shortcuts group + level)."""
     match = re.match(r"^elevator_(\d+)$", str(group_id or "").strip())
     base = f"elevator_{int(match.group(1)):02d}" if match else str(group_id or "elevator")
     if node_id == "floor_1" and level == 1:

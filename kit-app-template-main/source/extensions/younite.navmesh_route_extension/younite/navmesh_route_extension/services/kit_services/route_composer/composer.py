@@ -186,7 +186,15 @@ class RouteComposer(
         if ctx.stale():
             return None
 
-        if ctx.enable_shortcuts:
+        bowl_vias_active = False
+        if ctx.via_points:
+            try:
+                max_y = max(float(p[1]) for p in ctx.via_points)
+                bowl_vias_active = max_y > 3500.0
+            except Exception:
+                bowl_vias_active = False
+
+        if ctx.enable_shortcuts and not bowl_vias_active:
             shortcut_route = self._try_shortcut_route(start, end, ctx)
             if shortcut_route is not None:
                 print(

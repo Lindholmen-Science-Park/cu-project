@@ -281,7 +281,12 @@ class PointClickAutoMover:
                 self._arrival_aabb_max = None
 
             if not same_path:
-                self._wp_idx = 0
+                # Pause clears waypoints, so Play always looks like a fresh
+                # path. Seed from the live player pose — starting at 0 walks
+                # back to the original start at ease-in min speed (5%).
+                self._wp_idx = self._first_ahead_wp_idx(
+                    waypoints, self._player_world_pos()
+                )
                 self._smoothed_yaw = None  # re-seed from live yaw on next update
                 self._yaw_turn_initial_remaining = 0.0
                 self._last_class = None  # re-emit initial class on first tick
@@ -325,6 +330,60 @@ class PointClickAutoMover:
         dx = a[0] - b[0]
         dz = a[2] - b[2]
         return math.sqrt(dx * dx + dz * dz)
+
+    def _player_world_pos(self) -> Optional[Tuple[float, float, float]]:
+        try:
+            stage = self._get_stage()
+            if not stage:
+                return None
+            from pxr import UsdGeom
+
+            path = self._get_player_path() or "/World/PlayerCharacter"
+            prim = stage.GetPrimAtPath(str(path))
+            if not (prim and prim.IsValid()):
+                return None
+            xf = UsdGeom.Xformable(prim)
+            m = xf.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+            pos = (
+                m.ExtractTranslation()
+                if hasattr(m, "ExtractTranslation")
+                else (m[3][0], m[3][1], m[3][2])
+            )
+            return (float(pos[0]), float(pos[1]), float(pos[2]))
+        except Exception:
+            return None
+
+    def _first_ahead_wp_idx(
+        self,
+        waypoints: List[Tuple[float, float, float]],
+        pos: Optional[Tuple[float, float, float]],
+    ) -> int:
+        """Index of the first vertex still ahead of the player (XZ).
+
+        Pause resets ``_wp_idx`` to 0. Walking to waypoint 0 from mid-route
+        is a reverse crawl at ease-in min speed. Skip vertices already
+        reached or passed along the segment.
+        """
+        n = len(waypoints)
+        if n < 2 or pos is None:
+            return 0
+        idx = 0
+        arrive = float(self._arrive_threshold)
+        while idx < n - 1:
+            curr = waypoints[idx]
+            nxt = waypoints[idx + 1]
+            if self._dist_xz(pos, curr) <= arrive:
+                idx += 1
+                continue
+            rdx = float(nxt[0]) - float(curr[0])
+            rdz = float(nxt[2]) - float(curr[2])
+            pdx = float(pos[0]) - float(curr[0])
+            pdz = float(pos[2]) - float(curr[2])
+            if rdx * pdx + rdz * pdz > 0:
+                idx += 1
+                continue
+            break
+        return min(idx, n - 1)
 
     def _polyline_length_xz(self, waypoints: List[Tuple[float, float, float]]) -> float:
         total = 0.0

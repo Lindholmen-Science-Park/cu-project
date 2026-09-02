@@ -46,6 +46,8 @@ _DEFAULTS = {
     "navmeshDebugOverlayVisible": False,
     # Dev: VR-style edge guardian near NavMesh volume AABB; default off.
     "navmeshEdgeGuardianVisible": False,
+    # Dev: bowl stair / row-end connectivity graph; default off.
+    "bowlConnectivityOverlayVisible": False,
 }
 
 

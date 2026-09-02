@@ -150,14 +150,46 @@ def _compute_approach_pos(
     )
 
 
+def _snap_approach_y_to_navmesh(
+    pos: Tuple[float, float, float],
+) -> Tuple[float, float, float]:
+    """Drop approach Y to walkable NavMesh height (icons use floating colliders)."""
+    try:
+        from younite.navmesh_route_extension.scripts.navmesh_shortest_path import (
+            is_click_on_navmesh,
+        )
+        from younite.navmesh_route_extension.services.kit_services.route_composer.registry import (
+            get_route_composer,
+        )
+
+        navmesh = get_route_composer()._active_navmesh()
+        if navmesh is None:
+            return pos
+        import carb
+
+        probe = carb.Float3(float(pos[0]), float(pos[1]), float(pos[2]))
+        result = navmesh.query_closest_point(target=probe)
+        if result is None:
+            return pos
+        cp, _ = result
+        y_snapped = (float(pos[0]), float(cp.y), float(pos[2]))
+        if is_click_on_navmesh(navmesh, y_snapped):
+            return y_snapped
+        # Slopes / holes: fall back to the nearest walkable point in 3D.
+        return (float(cp.x), float(cp.y), float(cp.z))
+    except Exception:
+        return pos
+
+
 def _dispatch_nav(pos: Tuple[float, float, float]) -> None:
     """Trigger the existing navigation pipeline via ``younite.navigation.requestPoint``."""
+    walk_pos = _snap_approach_y_to_navmesh(pos)
     try:
         import carb.eventdispatcher
 
         carb.eventdispatcher.get_eventdispatcher().dispatch_event(
             "younite.navigation.requestPoint",
-            {"world": {"x": pos[0], "y": pos[1], "z": pos[2]}},
+            {"world": {"x": walk_pos[0], "y": walk_pos[1], "z": walk_pos[2]}},
         )
     except Exception:
         pass

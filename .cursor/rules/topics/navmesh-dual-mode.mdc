@@ -36,7 +36,7 @@ Route queries pass the selected handle as `navmesh_override` into `calculate_pat
 
 ## Bake ordering: wheelchair → walking
 
-**Walking is always baked last** so `inav.get_navmesh()` ends up pointing at the walking mesh. Several code paths (ground-snap, maintenance bot travel estimates, `waypoint_router._navmesh_distance`, geo-teleport height sampling) still query the active mesh directly — walking-as-default is the safe fallback for those.
+**Walking is always baked last** so `inav.get_navmesh()` ends up pointing at the walking mesh. Several code paths (ground-snap, maintenance bot travel estimates, `navmesh_path_length_cm` distance probes, geo-teleport height sampling) still query the active mesh directly — walking-as-default is the safe fallback for those.
 
 ## Startup flow
 
@@ -128,7 +128,7 @@ These are mode-agnostic or use walking-as-fallback (since walking is last baked)
 - `physx_bootstrap._navmesh_ground_y` — player ground snap.
 - `navmesh_bake_orchestrator/diagnostics.py` `log_baked_navmesh_areas` — diagnostic log of baked area names.
 - `maintenance_bot_extension._estimate_travel_time` — bots use walking estimates (semantically correct — bots aren't wheelchair users).
-- `waypoint_router._navmesh_distance` — stadium entrance / ring-join picking. Minor gap: wheelchair users may pick a "walking-optimal" entrance. Route *legs* are still computed on the wheelchair mesh.
+- `navigation_graph` attach helpers + `navmesh_path_length_cm` — stadium entrance / ring-join picking. Minor gap: wheelchair users may pick a "walking-optimal" entrance. Route *legs* are still computed on the wheelchair mesh.
 
 ## Failure handling
 

@@ -120,12 +120,10 @@ def compose_with_measure(
     snd = dict(sound_area_costs or {})
     has_crowd = _cost_active(cam)
     has_sound = _cost_active(snd)
+    via_list = list(via_points) if via_points else []
+    heavy_vias = len(via_list) > 12
 
-    # Always need the base (no-cost) composition for the breakdown
-    # and to fall back on if the cost-aware compose fails.
-    base_route = composer.compose(
-        start_world,
-        end_world,
+    compose_kw = dict(
         camera_area_costs=None,
         sound_area_costs=None,
         via_points=via_points,
@@ -135,6 +133,48 @@ def compose_with_measure(
         prefer_shortcuts=prefer_shortcuts,
         shortcut_eval_always=shortcut_eval_always,
         apply_navmesh_validated_straighten=apply_navmesh_validated_straighten,
+    )
+
+    # Graph-guided routes with many anchors: one compose only (2–3× full
+    # stitch was blocking seat nav for tens of seconds).
+    if heavy_vias:
+        primary = composer.compose(
+            start_world,
+            end_world,
+            camera_area_costs=cam if (has_crowd or has_sound) else None,
+            sound_area_costs=snd if (has_crowd or has_sound) else None,
+            via_points=via_points,
+            enable_corridor_routing=enable_corridor_routing,
+            corridor_section=corridor_section,
+            enable_shortcuts=enable_shortcuts,
+            prefer_shortcuts=prefer_shortcuts,
+            shortcut_eval_always=shortcut_eval_always,
+            apply_navmesh_validated_straighten=False,
+        )
+        if primary is None:
+            return None, None
+        measure: Dict[str, Optional[float]] = {
+            "distance_meters_base": _route_distance_meters(primary),
+            "estimated_time_seconds_base": _route_time_seconds(
+                primary, speed_m_per_s=speed_m_per_s,
+            ),
+            "distance_meters_actual": None,
+            "estimated_time_seconds_actual": None,
+            "distance_meters_crowd_delta": None,
+            "estimated_time_seconds_crowd_delta": None,
+            "distance_meters_sound_delta": None,
+            "estimated_time_seconds_sound_delta": None,
+        }
+        measure["distance_meters_actual"] = measure["distance_meters_base"]
+        measure["estimated_time_seconds_actual"] = measure["estimated_time_seconds_base"]
+        return primary, measure
+
+    # Always need the base (no-cost) composition for the breakdown
+    # and to fall back on if the cost-aware compose fails.
+    base_route = composer.compose(
+        start_world,
+        end_world,
+        **compose_kw,
     )
 
     # Camera-only intermediate is only needed when both cost sources

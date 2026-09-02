@@ -60,10 +60,10 @@ Returns `None` on any failure (and validates 2-point fallbacks against the navme
 `_same_navmesh` picks via-points using a three-step precedence:
 
 1. **`ctx.via_points` (caller-supplied)** — POI search, bird-eye seat directions, `find_my_seat`, etc. pre-compute corridor via-points and pass them in. Take priority because they encode section-aware logic the composer can't replicate.
-2. **Auto corridor router** — when `ctx.enable_corridor_routing=True` and the caller did **not** supply via-points, the composer asks `waypoint_router.plan_route_to_position` for ring/entrance via-points. Bird-eye / `poi_nav` opts in here so a within-arena pin doesn't cut across the bowl.
+2. **Auto corridor router** — when `ctx.enable_corridor_routing=True` and the caller did **not** supply via-points, the composer calls `_plan_intra_island_via` → `navigation_graph.graph_route.plan_route_vias`. Bird-eye direct preview opts in here so a within-arena pin doesn't cut across the bowl. Guided FP routes (`seat_nav`, `poi_nav`, `quiet_zone_nav`) supply pre-planned vias from `prepare_guided_route_for_nav` instead.
 3. **Direct single leg** — player point-and-click and the `default` route fall through to `_navmesh_leg(start, end)` directly. A click on the floor must produce the closest direct path the user pointed at.
 
-**Shortcut hop outer legs** (elevators, dev toggle): `_shortcut_leg_vias` supplies vias for the NavMesh legs bracketing the zero-length shortcut segment — walk **to** the lift uses `plan_route_to_position` (never seat `plan_route` toward the door); walk **from** the lift toward the seat uses `plan_route(..., section=corridor_section, floor_hint_y=, branch_join_pos=)` when `corridor_section` is set on the route config (`seat_nav`). See `shortcuts.mdc` and `waypoint-routing.mdc`.
+**Shortcut hop outer legs** (elevators, dev toggle): graph vias are planned once in phase 1 (`guided_route_planner` / `plan_nodemap_route`); `_shortcut_leg_vias` returns `None` and stitch legs use the cached graph plan via `compose_from_guided_plan`. See `shortcuts.mdc` and `navigation-graph.mdc`.
 
 All legs run the cheap native string-pull (`navmesh.query_shortest_path(..., straighten=True)`). The validated XZ straightener (Stage 2 in `navmesh-path-refinement.mdc`) is currently OFF for every calculated route — see § "Master switch" in that topic — and was historically off for multi-segment legs anyway because the per-leg O(n²) sub-query cost wasn't worth the visual gain. Player point-and-click is the only route that currently runs the validated straightener.
 

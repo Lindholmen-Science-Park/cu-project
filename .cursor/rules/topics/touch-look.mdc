@@ -12,7 +12,7 @@ status: stable
 
 ## Overview
 
-Hold-and-drag on the stream viewport rotates the camera (first-person look-around). Works with both mouse and touch. A quick tap (no drag) is treated as a pick/click request instead. **Hold still then swipe up/down** for fine position nudge when idle in point-and-click — see `point-click-position-adjust.mdc` (same pointer hook).
+Hold-and-drag on the stream viewport rotates the camera (first-person look-around). Works with both mouse and touch. A quick tap (no drag) is treated as a pick/click request instead. **Hold still then swipe up/down** for continuous fine position nudge when idle in point-and-click — see `point-click-position-adjust.mdc` (same pointer hook).
 
 ## Invariants
 - Drag on `#remote-video` → `touchLookDelta` / `touchLookEnd`. Threshold 8 px so taps stay picks. Invert via `invertTouchLook`.
@@ -112,7 +112,7 @@ When inverted, `dx` and `dy` are negated in `useRemoteVideoPointerGestures.ts` b
 ```
 AppUIContext
   invertTouchLook (session)
-  touchLookZoneSpeeds { top, mid, bottom } (session; defaults 1.6 / 1.0 / 0.5)
+  touchLookZoneSpeeds { top, mid, bottom } (session; defaults 1.6 / 1.0 / 0.2)
     → NavigationSubmenu (dev) + AppStreamCore
     → useRemoteVideoPointerGestures / AccessibleStreamPointerOverlay
 ```
@@ -127,7 +127,7 @@ The invert toggle and zone sliders are **dev Navigation** only. Zone speeds stil
 |---|---|---|
 | Top | 1.6× | First-person swipe speed → Top band |
 | Middle | 1.0× | Middle band |
-| Bottom | 0.5× | Bottom band |
+| Bottom | 0.2× | Bottom band |
 
 Kit `TouchLookHandler` stays at `0.15°/px`. The web scales deltas only. Not persisted (`cu-ui-prefs` / share / world-state).
 

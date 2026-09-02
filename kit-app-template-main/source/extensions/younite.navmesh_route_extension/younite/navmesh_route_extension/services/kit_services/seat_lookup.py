@@ -139,6 +139,38 @@ def get_seat_position(seat_number: str) -> Optional[Tuple[float, float, float]]:
     return None
 
 
+SEAT_NAV_AISLE_OFFSET_CM = 30.0
+
+
+def offset_toward_bowl_center_xz(
+    pos: Tuple[float, float, float],
+    offset_cm: float = SEAT_NAV_AISLE_OFFSET_CM,
+) -> Tuple[float, float, float]:
+    """Nudge a seat world position inward (toward stadium center / aisle)."""
+    import math
+
+    center = get_seat_positions_bbox_center_xz()
+    if not center:
+        return pos
+    sx, sy, sz = pos
+    cx, cz = center
+    dx, dz = sx - cx, sz - cz
+    dist = math.hypot(dx, dz)
+    if dist < 1e-3:
+        return pos
+    nx = sx - (dx / dist) * float(offset_cm)
+    nz = sz - (dz / dist) * float(offset_cm)
+    return (nx, sy, nz)
+
+
+def get_seat_navigation_position(seat_number: str) -> Optional[Tuple[float, float, float]]:
+    """Seat destination for routing/arrival — aisle offset, not on the chair mesh."""
+    pos = get_seat_position(seat_number)
+    if pos is None:
+        return None
+    return offset_toward_bowl_center_xz(pos)
+
+
 def camera_local_yaw_to_face_world_xz(
     player_prim,
     observer_x: float,

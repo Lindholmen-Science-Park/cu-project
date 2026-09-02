@@ -150,6 +150,9 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
                 setLoadingPhase({ phase, message });
                 // Kit responded — data channel is bidirectional; stop periodic ui.ready retries.
                 stopUiReadyRetry();
+                if (phase === 'finalizing_world') {
+                    setSceneLoading(true);
+                }
                 if (phase === 'ready') {
                     sceneLoadedOnceRef.current = true;
                     setSceneLoading(false);

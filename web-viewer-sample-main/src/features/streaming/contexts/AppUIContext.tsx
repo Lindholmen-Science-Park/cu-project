@@ -106,8 +106,15 @@ export interface AppUIContextType {
     seatRouteCuPortalEl: HTMLElement | null;
     closeSeatPanel: () => void;
     /**
-     * Teleport commit: close Find my seat / toilet / quiet / map-marker sheets
-     * and the ControlsMenu search chrome. Sheet X still returns to search.
+     * Close Find my seat / toilet / quiet / map-marker / directions sheets.
+     * Does not close ControlsMenu — hamburger / quick settings use this so
+     * the menu they just opened stays up.
+     */
+    dismissOpenSheets: () => void;
+    /**
+     * Close open sheets and the ControlsMenu search chrome. Used by teleport
+     * commit and by the CU Explore view toggle (bird-eye → first person).
+     * Sheet X still returns to search.
      */
     dismissSearchFlowForTeleport: () => void;
     dismissArrivalCelebration: () => void;
@@ -260,10 +267,9 @@ export function AppUIProvider({ isViewer, children }: {
     useEffect(() => {
         if (isViewer || onboardingSpawnTeleportDoneRef.current) return;
         if (settingsImportBundle || settingsImportResolving) return;
-        if (!stream.streamReady || stream.sceneLoading) return;
-        // Wait for scene.loaded so Kit viewType (and web camera) are settled before
-        // choosing the bird-eye LOD transition vs a direct first-person teleport.
-        if (stream.loadingPhase.phase !== 'ready') return;
+        if (!stream.streamReady || !stream.sceneLoading) return;
+        // Run onboarding spawn while Kit finalizes (overlay still up).
+        if (stream.loadingPhase.phase !== 'finalizing_world') return;
 
         const prefs = readUserPrefs();
         if (prefs.onboardingCompleted) {
@@ -460,10 +466,7 @@ export function AppUIProvider({ isViewer, children }: {
         nav.clearBirdEyeMapMarkerFocus();
     }, [nav.setSeatWidgetOpen, nav.clearBirdEyeMapMarkerFocus]);
 
-    /** Teleport: tear down search children + ControlsMenu so search does not reopen. */
-    const dismissSearchFlowForTeleport = useCallback(() => {
-        // Close menu first so ControlsMenu unmounts and cannot restore search on child close.
-        closeCuControlsMenu();
+    const dismissOpenSheets = useCallback(() => {
         closeSeatPanel();
         if (nav.restroomWidgetOpen) nav.handleRestroomWidgetClose();
         if (nav.quietZoneWidgetOpen) nav.handleQuietZoneWidgetClose();
@@ -478,6 +481,13 @@ export function AppUIProvider({ isViewer, children }: {
         nav.closeMapMarkerSheet,
         nav.clearMapMarkerDirectionsPreview,
     ]);
+
+    /** Tear down search children + ControlsMenu so search does not reopen (teleport + Explore). */
+    const dismissSearchFlowForTeleport = useCallback(() => {
+        // Close menu first so ControlsMenu unmounts and cannot restore search on child close.
+        closeCuControlsMenu();
+        dismissOpenSheets();
+    }, [dismissOpenSheets]);
 
     const dismissArrivalCelebration = useCallback(() => {
         setSeatArrivalCelebrationVisible(false);
@@ -596,7 +606,7 @@ export function AppUIProvider({ isViewer, children }: {
         seatPanelDraft, setSeatPanelDraft,
         seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
-        closeSeatPanel, dismissSearchFlowForTeleport, dismissArrivalCelebration,
+        closeSeatPanel, dismissOpenSheets, dismissSearchFlowForTeleport, dismissArrivalCelebration,
         poiArrivalVisible, setPoiArrivalVisible, poiArrivalVisibleRef, poiArrivalTimerRef,
         poiArrivalLabel, setPoiArrivalLabel, dismissPoiArrival,
         handleSearchChipNavigate,
@@ -622,7 +632,7 @@ export function AppUIProvider({ isViewer, children }: {
         seatForceExpandSignal, seatPanelStickyOpen, seatPanelDraft,
         seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
-        closeSeatPanel, dismissSearchFlowForTeleport, dismissArrivalCelebration,
+        closeSeatPanel, dismissOpenSheets, dismissSearchFlowForTeleport, dismissArrivalCelebration,
         poiArrivalVisible, poiArrivalLabel, dismissPoiArrival,
         handleSearchChipNavigate,
     ]);

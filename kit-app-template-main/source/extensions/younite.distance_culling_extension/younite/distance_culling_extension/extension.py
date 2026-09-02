@@ -1,9 +1,9 @@
 """
 Tile Management Extension — entry point.
 
-Listens for ``scene.loaded``, discovers city tile prims, then (when enabled)
-manages them via distance culling in first-person and show-all in bird's-eye,
-routed through the Payload Orchestrator.
+Listens for ``younite.stage.preSceneLoaded``, discovers city tile prims, then
+(when enabled) manages them via distance culling in first-person and show-all
+in bird's-eye, routed through the Payload Orchestrator.
 
 No web UI toggle. Flip ``CULLING_ENABLED`` in ``tile_manager.py`` to activate.
 """
@@ -20,27 +20,17 @@ class DistanceCullingExtension(omni.ext.IExt):
         self._scene_loaded_sub = None
         self._manager = None
 
-        self._subscribe_scene_loaded()
-        self._try_bootstrap_if_stage_ready()
+        self._subscribe_pre_scene_loaded()
 
-    def _subscribe_scene_loaded(self) -> None:
+    def _subscribe_pre_scene_loaded(self) -> None:
         try:
             import carb.eventdispatcher
             self._scene_loaded_sub = carb.eventdispatcher.get_eventdispatcher().observe_event(
-                observer_name="younite.distance_culling_extension/scene_loaded",
-                event_name="scene.loaded",
+                observer_name="younite.distance_culling_extension/pre_scene_loaded",
+                event_name="younite.stage.preSceneLoaded",
                 on_event=self._on_scene_loaded,
                 order=0,
             )
-        except Exception:
-            pass
-
-    def _try_bootstrap_if_stage_ready(self) -> None:
-        try:
-            import omni.usd
-            stage = omni.usd.get_context().get_stage()
-            if stage is not None:
-                self._on_scene_loaded(None)
         except Exception:
             pass
 

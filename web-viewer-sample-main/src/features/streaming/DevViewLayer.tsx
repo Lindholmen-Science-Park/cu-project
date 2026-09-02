@@ -10,6 +10,7 @@ import OsmRouteOverlayAutoMoveFab from '../dev/osmRouteOverlay/OsmRouteOverlayAu
 import ExternalWayfindWidget from '../dev/wayfinding/ExternalWayfindWidget';
 import PeopleAgentsCommandOverlay from '../dev/controls/PeopleAgentsCommandOverlay';
 import CrowdSimWidget from '../dev/controls/CrowdSimWidget';
+import NodePlannerWidget from '../dev/controls/NodePlannerWidget';
 import PeopleAgentBubblesOverlay from '../dev/controls/PeopleAgentBubblesOverlay';
 import { useControl, useStream } from './contexts';
 import { useJoystickHandlers } from './hooks/useJoystickHandlers';
@@ -40,6 +41,7 @@ const DevViewLayer: React.FC = () => {
 
             <PeopleAgentsCommandOverlay />
             <CrowdSimWidget />
+            <NodePlannerWidget />
             <PeopleAgentBubblesOverlay />
         </>
     );

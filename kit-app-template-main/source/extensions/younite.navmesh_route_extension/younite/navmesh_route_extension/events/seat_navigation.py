@@ -57,9 +57,12 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
                 dispatch_to_events2("seatNavigateResult", {"seatNumber": seat_number, "success": True, "action": "stop"})
             return
 
-        from ..services.kit_services.seat_lookup import get_seat_position, is_seat_available
+        from ..services.kit_services.seat_lookup import (
+            get_seat_navigation_position,
+            is_seat_available,
+        )
 
-        pos = get_seat_position(seat_number)
+        pos = get_seat_navigation_position(seat_number)
         if not pos:
             print(f"[navmesh_route] Seat '{seat_number}' not found in lookup")
             try:
@@ -88,19 +91,52 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
         except Exception as e:
             print(f"[navmesh_route] Seat highlight failed: {e}")
 
+        from ..seat_nav_target_bridge import (
+            get_seat_nav_target_seat_id,
+            set_seat_nav_target_seat_id,
+        )
+
+        existing = ext._svc._routes.get(route_id)
+        same_seat_live = (
+            existing is not None
+            and len(existing.get_last_path_points()) >= 2
+            and get_seat_nav_target_seat_id() == seat_number
+        )
+        if same_seat_live:
+            # Pause / ground-click / Play must keep the committed nodemap
+            # polyline and only trim or bridge to its closest remaining point.
+            print(
+                f"[guided_route] seat_nav live-path rejoin for {seat_number} "
+                "(skip nodemap restitch)"
+            )
+            set_seat_nav_target_seat_id(seat_number, pos)
+            if not ext._svc.reconnect_route_from_player(route_id):
+                ext._svc.redispatch_cached_waypoints(route_id)
+            try:
+                from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+                dispatch_to_events2(
+                    "seatNavigateResult",
+                    {"seatNumber": seat_number, "success": True, "position": list(pos)},
+                )
+            except Exception:
+                pass
+            return
+
         use_waypoints = payload.get("useWaypoints", True)
         if isinstance(use_waypoints, str):
             use_waypoints = use_waypoints.lower() not in ("false", "0", "no")
         section = str(payload.get("section") or "").strip()
 
         corridor_sec = (
-            section.strip() or None
-            if (use_waypoints and section)
+            section.strip() or seat_number.split("-", 1)[0].strip().upper() or None
+            if use_waypoints
             else None
         )
 
         from .helpers import (
             corridor_section_walk_vias_fallback,
+            enrich_route_vias_with_bowl,
             prepare_guided_route_for_nav,
         )
 
@@ -111,14 +147,37 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
             corridor_section=corridor_sec,
             enable_shortcuts=bool(ext._svc._shortcuts_active),
             prefer_shortcuts=bool(ext._svc._prefer_shortcuts),
+            target_seat_id=seat_number,
         )
         guided_plan = prep.plan
+        has_shortcut = bool(guided_plan is not None and guided_plan.has_shortcut)
         if prep.via_points is not None:
             via_points = prep.via_points
         elif use_waypoints and corridor_sec:
-            via_points = corridor_section_walk_vias_fallback(corridor_sec, pos)
+            via_points = corridor_section_walk_vias_fallback(
+                corridor_sec,
+                pos,
+                target_seat_id=seat_number,
+            )
+            via_points = enrich_route_vias_with_bowl(
+                "/World/PlayerCharacter",
+                pos,
+                via_points,
+                route_id=route_id,
+                corridor_section=corridor_sec,
+                target_seat_id=seat_number,
+                has_shortcut=has_shortcut,
+            )
         else:
-            via_points = []
+            via_points = enrich_route_vias_with_bowl(
+                "/World/PlayerCharacter",
+                pos,
+                [],
+                route_id=route_id,
+                corridor_section=corridor_sec,
+                target_seat_id=seat_number,
+                has_shortcut=has_shortcut,
+            )
 
         hop_note = ""
         if guided_plan is not None and guided_plan.has_shortcut:
@@ -132,8 +191,6 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
             f"via {len(via_points)} waypoints (useWaypoints={use_waypoints})"
             f"{hop_note}"
         )
-        from ..seat_nav_target_bridge import set_seat_nav_target_seat_id
-
         set_seat_nav_target_seat_id(seat_number, pos)
         ext._svc.set_route_for_id(
             route_id,

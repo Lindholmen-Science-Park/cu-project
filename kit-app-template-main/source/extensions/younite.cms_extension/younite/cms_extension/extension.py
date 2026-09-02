@@ -41,6 +41,12 @@ class CmsExtension(omni.ext.IExt):
 
     def on_shutdown(self):
         global _instance
+        try:
+            from .event_scene_layers import reset_event_scene_layer_cache
+
+            reset_event_scene_layer_cache()
+        except Exception:
+            pass
         for sub in self._subs:
             try:
                 sub = None
@@ -83,8 +89,73 @@ class CmsExtension(omni.ext.IExt):
 
             _observe("cmsEventSelect", self._on_cms_event_select)
             self._subscribe_stage_events()
+            self._subscribe_pre_scene_loaded()
+            self._subscribe_ui_ready()
         except Exception as exc:
             print(f"[cms] subscribe failed: {exc}")
+
+    def _subscribe_ui_ready(self) -> None:
+        try:
+            import carb.eventdispatcher
+            import omni.kit.app as kit_app
+            import carb
+
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            try:
+                kit_app.register_event_alias(carb.events.type_from_string("ui.ready"), "ui.ready")
+            except Exception:
+                pass
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.cms_extension/ui.ready",
+                    event_name="ui.ready",
+                    on_event=self._on_ui_ready,
+                    order=0,
+                )
+            )
+        except Exception as exc:
+            print(f"[cms] ui.ready subscribe failed: {exc}")
+
+    def _on_ui_ready(self, _event) -> None:
+        """Start deferred event-scene clip from the beginning when the client connects."""
+        try:
+            from .event_clip_player import start_event_clip_for_client
+
+            start_event_clip_for_client()
+        except Exception as exc:
+            print(f"[cms] event clip client start failed: {exc}")
+
+    def _subscribe_pre_scene_loaded(self) -> None:
+        try:
+            import carb.eventdispatcher
+            import omni.kit.app as kit_app
+            import carb
+
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            try:
+                kit_app.register_event_alias(
+                    carb.events.type_from_string("younite.stage.preSceneLoaded"),
+                    "younite.stage.preSceneLoaded",
+                )
+            except Exception:
+                pass
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.cms_extension/preSceneLoaded",
+                    event_name="younite.stage.preSceneLoaded",
+                    on_event=self._on_pre_scene_loaded,
+                    order=0,
+                )
+            )
+        except Exception as exc:
+            print(f"[cms] preSceneLoaded subscribe failed: {exc}")
+
+    def _on_pre_scene_loaded(self, _event) -> None:
+        """Mount event-scene payloads during boot before scene.loaded dismisses the overlay."""
+        svc = self._cms_api_service
+        if svc is None:
+            return
+        svc.schedule_event_scene_sync_for_current(force=True, reason="preSceneLoaded")
 
     def _subscribe_stage_events(self) -> None:
         try:
@@ -104,7 +175,7 @@ class CmsExtension(omni.ext.IExt):
                     svc = self._cms_api_service
                     if svc is None:
                         return
-                    svc._sync_event_scene_layers(svc._selected_event_id, force=True)
+                    svc.schedule_event_scene_sync_for_current(force=True, reason="stage.opened")
                 except Exception as exc:
                     print(f"[cms] stage opened scene-layer sync failed: {exc}")
 

@@ -15,6 +15,7 @@ PHASE_READY_FOR_PLAYER = "ready_for_player"
 PHASE_PLAYER_INITIALIZING = "player_initializing"
 PHASE_PREPARING_LIGHTS = "preparing_lights"
 PHASE_PREPARING_NAVMESH = "preparing_navmesh"
+PHASE_FINALIZING_WORLD = "finalizing_world"
 PHASE_READY = "ready"
 
 

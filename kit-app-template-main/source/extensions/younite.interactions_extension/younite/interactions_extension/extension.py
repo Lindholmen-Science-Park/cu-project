@@ -162,6 +162,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         self._coin_cull_armed: bool = False
         self._coin_cull_loaded_since_ms: int = 0
         self._coin_cull_scene_ready: bool = False
+        self._world_finalized: bool = False
         self._pick_debug_last_hidden = None
         # NPC anchors hidden during immersive overlay (spatial sound / 360°).
         self._immersive_hidden_npcs: list = []  # legacy; NpcImmersiveVisibility owns state

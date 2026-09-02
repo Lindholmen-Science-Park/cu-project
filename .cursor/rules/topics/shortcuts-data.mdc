@@ -13,10 +13,12 @@ Parent: `shortcuts.mdc` (hop runtime). Adding a group: `shortcuts-adding.mdc`.
 ## Invariants
 - Nodes are `/World/NavShortcuts/<group_id>/<node_id>` Xforms; translation is both walk-up target and teleport spawn.
 - `edges: "all"` or an explicit pair list. `servesSections` is documentation only.
-- Hop cost = (`traversalSeconds` + `waitSeconds`) × `DEFAULT_WALK_CM_PER_SEC` (130).
+- Hop cost = (`traversalSeconds` + `waitSeconds`) × `DEFAULT_WALK_CM_PER_SEC` (130) — set as `transfer` edge cost on `navigation_graph.json` (Node Planner).
+- After adding/changing shortcut groups: add `transfer:*` nodes in **Node Planner** with intra-shaft `transfer` edges only — **not** corridor walk links until manual portal routing is ready (`navigation-graph.mdc`).
 
 ## Key files
 - `source/data/shortcuts.json`, `scenes/sublayers/nav_shortcuts_layer.usda`
+- Node Planner — `transfer:*` nodes + corridor links on `navigation_graph.json`
 
 ## Do not
 - Treat `servesSections` as a routing allow-list, or leave Xforms off the NavMesh.

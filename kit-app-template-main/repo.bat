@@ -8,6 +8,19 @@
 SETLOCAL ENABLEDELAYEDEXPANSION
 set OMNI_REPO_ROOT="%~dp0"
 
+:: Windows AV/EDR can lock uv's PE trampoline in %TEMP% while repo_kit_tools
+:: installs charset-normalizer (os error -2147024786). Redirect only for
+:: build/precache; Kit launch keeps the normal temp directory.
+if /i "%~1"=="build" goto :UvTempRedirect
+if /i "%~1"=="precache_exts" goto :UvTempRedirect
+goto :UvTempRedirectEnd
+:UvTempRedirect
+set "TEMP=%~dp0_repo\uv-tmp"
+set "TMP=%TEMP%"
+set "UV_CONCURRENT_INSTALLS=1"
+if not exist "%TEMP%" mkdir "%TEMP%"
+:UvTempRedirectEnd
+
 :: Set Packman cache directory early if repo-cache.json is configured
 :: so that the Packman Python version is not fetched from the web.
 IF NOT EXIST "%~dp0repo-cache.json" goto :RepoCacheEnd

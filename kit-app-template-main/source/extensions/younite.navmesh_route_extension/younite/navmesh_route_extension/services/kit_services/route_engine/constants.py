@@ -6,9 +6,12 @@ PLAYER_PATH_CALC_TIMEOUT_SEC = 1.0
 # Casual first-person point-and-click (routeId "player", no OSM bridge):
 # reject destinations whose walk is far longer than the click, or longer
 # than a local hop. Stops gap-clicks through walls (basement, far bowl)
-# from turning the player around onto a long detour. Wayfinding routes
-# (seat / POI / toilets) and OSM-overlay clicks do not use these caps.
-PLAYER_CLICK_MAX_PATH_CM = 3500.0  # 35 m
+# from turning the player around onto a long detour. Also reject collider
+# hits not on walkable NavMesh (walls/counters) via ``off_navmesh`` in
+# ``player_route`` (3D ``query_closest_point`` tolerance). Wayfinding
+# routes (seat / POI / toilets) and OSM-overlay clicks do not use these
+# caps.
+PLAYER_CLICK_MAX_PATH_CM = 2500.0  # 25 m
 PLAYER_CLICK_MAX_PATH_TO_CLICK_RATIO = 5.0
 PLAYER_CLICK_RATIO_MIN_DIST_CM = 200.0  # floor for the ratio denominator
 PLAYER_CLICK_IGNORE_PREFIX = "ignored_click"
@@ -43,8 +46,7 @@ ARRIVAL_SEAT_MANUAL_AABB_HALF_Y_CM = 160.0
 #   interior probe sits on the aisle/tier on the other side of the
 #   wall — the rendered polyline then clips through the wall. Most
 #   visible on ``seat_nav``'s final near-seat leg, after
-#   ``_prune_passed_via_points`` (or ``plan_route``'s start-side
-#   shortcut) has emptied the corridor list.
+#   ``_prune_passed_via_points`` has emptied the corridor list.
 #
 # True — restores the legacy behaviour:
 #   * single-leg routes (``via_points`` empty) → straightening ON

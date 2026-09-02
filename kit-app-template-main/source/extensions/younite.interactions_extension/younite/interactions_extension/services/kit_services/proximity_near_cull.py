@@ -66,6 +66,7 @@ class ProximityNearCullService:
         self._armed = False
         self._overlay_suppress = False
         self._near_hidden: Dict[str, bool] = {}
+        self._world_pos_cache: Dict[str, Tuple[float, float, float]] = {}
 
     @property
     def near_hidden_paths(self) -> Set[str]:
@@ -94,6 +95,7 @@ class ProximityNearCullService:
 
     def reset(self, *, marker_service=None) -> None:
         self.restore_all(marker_service=marker_service)
+        self._world_pos_cache.clear()
 
     def restore_all(self, *, marker_service=None) -> None:
         if not self._near_hidden:
@@ -173,7 +175,11 @@ class ProximityNearCullService:
             force_rehide=force_rehide,
             is_avatar_chat_hidden=is_avatar_chat_hidden,
         )
-        self._maintain_near_hidden(stage, marker_service=marker_service)
+        self._maintain_near_hidden(
+            stage,
+            marker_service=marker_service,
+            npc_registry=npc_registry,
+        )
 
     def resync(
         self,
@@ -353,12 +359,23 @@ class ProximityNearCullService:
                     pass
             self._near_hidden.pop(anchor_path, None)
 
-    def _maintain_near_hidden(self, stage, *, marker_service=None) -> None:
-        """Re-apply hide each frame so chat restore cannot flash visible."""
+    def _maintain_near_hidden(self, stage, *, marker_service=None, npc_registry=None) -> None:
+        """Re-apply hide for NPC anchors so chat restore cannot flash visible.
+
+        CMS / coin near-hide is sticky after ``_apply_delta``; re-issuing
+        ``MakeInvisible`` on those subtrees every frame is wasted Hydra work.
+        """
         if not any(self._near_hidden.values()):
             return
+        npc_paths = {
+            str(entry.get("prim_path") or "").strip()
+            for entry in (npc_registry or {}).values()
+            if isinstance(entry, dict)
+        }
+        if not npc_paths:
+            return
         for anchor_path, hidden in list(self._near_hidden.items()):
-            if not hidden:
+            if not hidden or anchor_path not in npc_paths:
                 continue
             _set_anchor_visual_hidden(stage, anchor_path, hidden=True)
             if marker_service is not None:
@@ -392,8 +409,22 @@ class ProximityNearCullService:
                 return (None, mount)
         return (None, None)
 
-    @staticmethod
+    def _world(
+        self,
+        prim_path: str,
+        *,
+        stage,
+        xform_cache,
+    ) -> Optional[Tuple[float, float, float]]:
+        return usd_helpers.cached_prim_position(
+            self._world_pos_cache,
+            prim_path,
+            stage=stage,
+            xform_cache=xform_cache,
+        )
+
     def _dist_m(
+        self,
         prim_path: str,
         player_pos: Tuple[float, float, float],
         *,
@@ -401,9 +432,7 @@ class ProximityNearCullService:
         xform_cache,
         mpu: float,
     ) -> Optional[float]:
-        world = usd_helpers.resolve_prim_position(
-            prim_path, stage=stage, xform_cache=xform_cache
-        )
+        world = self._world(prim_path, stage=stage, xform_cache=xform_cache)
         if world is None:
             return None
         dx = float(world[0]) - float(player_pos[0])
@@ -411,8 +440,8 @@ class ProximityNearCullService:
         dz = float(world[2]) - float(player_pos[2])
         return ((dx * dx + dy * dy + dz * dz) ** 0.5) * mpu
 
-    @staticmethod
     def _dist_xz_m(
+        self,
         prim_path: str,
         player_pos: Tuple[float, float, float],
         *,
@@ -420,17 +449,15 @@ class ProximityNearCullService:
         xform_cache,
         mpu: float,
     ) -> Optional[float]:
-        world = usd_helpers.resolve_prim_position(
-            prim_path, stage=stage, xform_cache=xform_cache
-        )
+        world = self._world(prim_path, stage=stage, xform_cache=xform_cache)
         if world is None:
             return None
         dx = float(world[0]) - float(player_pos[0])
         dz = float(world[2]) - float(player_pos[2])
         return ((dx * dx + dz * dz) ** 0.5) * mpu
 
-    @staticmethod
     def _vert_m(
+        self,
         prim_path: str,
         player_pos: Tuple[float, float, float],
         *,
@@ -438,9 +465,7 @@ class ProximityNearCullService:
         xform_cache,
         mpu: float,
     ) -> Optional[float]:
-        world = usd_helpers.resolve_prim_position(
-            prim_path, stage=stage, xform_cache=xform_cache
-        )
+        world = self._world(prim_path, stage=stage, xform_cache=xform_cache)
         if world is None:
             return None
         dy = float(world[1]) - float(player_pos[1])

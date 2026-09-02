@@ -23,7 +23,7 @@ class ComposeContext:
     sound_area_costs: Optional[Dict[str, float]] = None
     via_points: Optional[List[Vec3]] = None
     enable_corridor_routing: bool = False
-    # Seat section letter for ``plan_route`` on shortcut outer legs.
+    # Seat section letter for nodemap graph routing on guided routes.
     corridor_section: Optional[str] = None
     enable_shortcuts: bool = False
     # When True, the shortcut router returns the cheapest **valid** hop

@@ -284,7 +284,7 @@ class NavMeshRouteService:
         return True
 
     def reconnect_route_from_player(self, route_id: str) -> bool:
-        """Trim/rejoin or full recalc from current player position."""
+        """Trim/rejoin the committed polyline from the current player position."""
         route = self._routes.get(str(route_id or ""))
         if route is None:
             return False
@@ -426,7 +426,22 @@ class NavMeshRouteService:
             if len(route.get_last_path_points()) >= 2:
                 route._sync_arrival_aabb_from_path()
             route.update_config(cfg=cfg)
-            if recalc_now_if_active:
+            should_recalc = bool(recalc_now_if_active)
+            if (
+                should_recalc
+                and existing_route is not None
+                and not auto_move
+                and len(route.get_last_path_points()) >= 2
+            ):
+                prev = existing_route._cfg
+                if (
+                    prev.start_ref == new_start
+                    and prev.end_ref == new_end
+                    and getattr(prev, "corridor_section", None) == resolved_section
+                    and list(prev.via_points or []) == resolved_via
+                ):
+                    should_recalc = False
+            if should_recalc:
                 route.recalc_now()
             dispatch_to_events2("navmeshRouteStatus", {"routeId": rid, "active": True})
             return True

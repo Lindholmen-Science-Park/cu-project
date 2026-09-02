@@ -268,6 +268,8 @@ class PickingExtension(omni.ext.IExt):
                 payload = {
                     "requestId": request_id,
                     "intent": intent,
+                    "ndcX": ndc_x,
+                    "ndcY": ndc_y,
                     "hit": hit,
                     "allowNavigation": allow_navigation,
                 }

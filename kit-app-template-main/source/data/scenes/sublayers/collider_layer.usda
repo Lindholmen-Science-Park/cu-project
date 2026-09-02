@@ -60,6 +60,46 @@ over "World"
             {
                 uniform token physics:approximation = "none"
                 bool physics:collisionEnabled = 1
+
+                over "SC_Linoleum_Arena_Bleachers014" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
+
+                    over "SC_Linoleum_Arena_Bleachers013" (
+                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                    )
+                    {
+                        uniform token physics:approximation = "none"
+                        bool physics:collisionEnabled = 1
+
+                        over "SC_Linoleum_Arena_Bleachers004" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+
+                            over "SC_Linoleum_Arena_Bleachers012" (
+                                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                            )
+                            {
+                                uniform token physics:approximation = "none"
+                                bool physics:collisionEnabled = 1
+
+                                over "SC_Linoleum_Arena_Bleachers003" (
+                                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                                )
+                                {
+                                    uniform token physics:approximation = "none"
+                                    bool physics:collisionEnabled = 1
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             over "SC_Linoleum_Arena_Bleachers002" (
@@ -68,22 +108,46 @@ over "World"
             {
                 uniform token physics:approximation = "none"
                 bool physics:collisionEnabled = 1
-            }
 
-            over "SC_Linoleum_Arena_Bleachers003" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                over "SC_Linoleum_Arena_Bleachers084" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers004" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
+                    over "SC_Linoleum_Arena_Bleachers083" (
+                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                    )
+                    {
+                        uniform token physics:approximation = "none"
+                        bool physics:collisionEnabled = 1
+
+                        over "SC_Linoleum_Arena_Bleachers082" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+
+                            over "SC_Linoleum_Arena_Bleachers081" (
+                                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                            )
+                            {
+                                uniform token physics:approximation = "none"
+                                bool physics:collisionEnabled = 1
+
+                                over "SC_Linoleum_Arena_Bleachers080" (
+                                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                                )
+                                {
+                                    uniform token physics:approximation = "none"
+                                    bool physics:collisionEnabled = 1
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             over "SC_Linoleum_Arena_Bleachers005" (
@@ -92,46 +156,46 @@ over "World"
             {
                 uniform token physics:approximation = "none"
                 bool physics:collisionEnabled = 1
-            }
 
-            over "SC_Linoleum_Arena_Bleachers006" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                over "SC_Linoleum_Arena_Bleachers067" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers007" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                    over "SC_Linoleum_Arena_Bleachers066" (
+                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                    )
+                    {
+                        uniform token physics:approximation = "none"
+                        bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers008" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                        over "SC_Linoleum_Arena_Bleachers065" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers009" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                            over "SC_Linoleum_Arena_Bleachers064" (
+                                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                            )
+                            {
+                                uniform token physics:approximation = "none"
+                                bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers010" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
+                                over "SC_Linoleum_Arena_Bleachers063" (
+                                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                                )
+                                {
+                                    uniform token physics:approximation = "none"
+                                    bool physics:collisionEnabled = 1
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             over "SC_Linoleum_Arena_Bleachers011" (
@@ -140,70 +204,46 @@ over "World"
             {
                 uniform token physics:approximation = "none"
                 bool physics:collisionEnabled = 1
-            }
 
-            over "SC_Linoleum_Arena_Bleachers012" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                over "SC_Linoleum_Arena_Bleachers010" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers013" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                    over "SC_Linoleum_Arena_Bleachers009" (
+                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                    )
+                    {
+                        uniform token physics:approximation = "none"
+                        bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers014" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                        over "SC_Linoleum_Arena_Bleachers008" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers015" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                            over "SC_Linoleum_Arena_Bleachers007" (
+                                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                            )
+                            {
+                                uniform token physics:approximation = "none"
+                                bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers016" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers017" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers018" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers019" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
+                                over "SC_Linoleum_Arena_Bleachers006" (
+                                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                                )
+                                {
+                                    uniform token physics:approximation = "none"
+                                    bool physics:collisionEnabled = 1
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             over "SC_Linoleum_Arena_Bleachers020" (
@@ -212,6 +252,46 @@ over "World"
             {
                 uniform token physics:approximation = "none"
                 bool physics:collisionEnabled = 1
+
+                over "SC_Linoleum_Arena_Bleachers019" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
+
+                    over "SC_Linoleum_Arena_Bleachers018" (
+                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                    )
+                    {
+                        uniform token physics:approximation = "none"
+                        bool physics:collisionEnabled = 1
+
+                        over "SC_Linoleum_Arena_Bleachers017" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+
+                            over "SC_Linoleum_Arena_Bleachers016" (
+                                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                            )
+                            {
+                                uniform token physics:approximation = "none"
+                                bool physics:collisionEnabled = 1
+
+                                over "SC_Linoleum_Arena_Bleachers015" (
+                                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                                )
+                                {
+                                    uniform token physics:approximation = "none"
+                                    bool physics:collisionEnabled = 1
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             over "SC_Linoleum_Arena_Bleachers021" (
@@ -220,70 +300,46 @@ over "World"
             {
                 uniform token physics:approximation = "none"
                 bool physics:collisionEnabled = 1
-            }
 
-            over "SC_Linoleum_Arena_Bleachers022" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                over "SC_Linoleum_Arena_Bleachers026" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers023" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                    over "SC_Linoleum_Arena_Bleachers025" (
+                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                    )
+                    {
+                        uniform token physics:approximation = "none"
+                        bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers024" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                        over "SC_Linoleum_Arena_Bleachers022" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers025" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                            over "SC_Linoleum_Arena_Bleachers024" (
+                                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                            )
+                            {
+                                uniform token physics:approximation = "none"
+                                bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers026" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers027" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers028" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers029" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
+                                over "SC_Linoleum_Arena_Bleachers023" (
+                                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                                )
+                                {
+                                    uniform token physics:approximation = "none"
+                                    bool physics:collisionEnabled = 1
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             over "SC_Linoleum_Arena_Bleachers030" (
@@ -292,22 +348,46 @@ over "World"
             {
                 uniform token physics:approximation = "none"
                 bool physics:collisionEnabled = 1
-            }
 
-            over "SC_Linoleum_Arena_Bleachers031" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                over "SC_Linoleum_Arena_Bleachers029" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers032" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
+                    over "SC_Linoleum_Arena_Bleachers028" (
+                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                    )
+                    {
+                        uniform token physics:approximation = "none"
+                        bool physics:collisionEnabled = 1
+
+                        over "SC_Linoleum_Arena_Bleachers032" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+
+                            over "SC_Linoleum_Arena_Bleachers027" (
+                                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                            )
+                            {
+                                uniform token physics:approximation = "none"
+                                bool physics:collisionEnabled = 1
+
+                                over "SC_Linoleum_Arena_Bleachers031" (
+                                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                                )
+                                {
+                                    uniform token physics:approximation = "none"
+                                    bool physics:collisionEnabled = 1
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             over "SC_Linoleum_Arena_Bleachers033" (
@@ -316,86 +396,46 @@ over "World"
             {
                 uniform token physics:approximation = "none"
                 bool physics:collisionEnabled = 1
-            }
 
-            over "SC_Linoleum_Arena_Bleachers034" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                over "SC_Linoleum_Arena_Bleachers038" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers035" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                    over "SC_Linoleum_Arena_Bleachers037" (
+                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                    )
+                    {
+                        uniform token physics:approximation = "none"
+                        bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers036" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                        over "SC_Linoleum_Arena_Bleachers034" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers037" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                            over "SC_Linoleum_Arena_Bleachers036" (
+                                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                            )
+                            {
+                                uniform token physics:approximation = "none"
+                                bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers038" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers039" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers040" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers041" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers042" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers043" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
+                                over "SC_Linoleum_Arena_Bleachers035" (
+                                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                                )
+                                {
+                                    uniform token physics:approximation = "none"
+                                    bool physics:collisionEnabled = 1
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             over "SC_Linoleum_Arena_Bleachers044" (
@@ -404,46 +444,46 @@ over "World"
             {
                 uniform token physics:approximation = "none"
                 bool physics:collisionEnabled = 1
-            }
 
-            over "SC_Linoleum_Arena_Bleachers045" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                over "SC_Linoleum_Arena_Bleachers043" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers046" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                    over "SC_Linoleum_Arena_Bleachers042" (
+                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                    )
+                    {
+                        uniform token physics:approximation = "none"
+                        bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers047" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                        over "SC_Linoleum_Arena_Bleachers041" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers048" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                            over "SC_Linoleum_Arena_Bleachers040" (
+                                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                            )
+                            {
+                                uniform token physics:approximation = "none"
+                                bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers049" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
+                                over "SC_Linoleum_Arena_Bleachers039" (
+                                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                                )
+                                {
+                                    uniform token physics:approximation = "none"
+                                    bool physics:collisionEnabled = 1
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             over "SC_Linoleum_Arena_Bleachers050" (
@@ -452,30 +492,46 @@ over "World"
             {
                 uniform token physics:approximation = "none"
                 bool physics:collisionEnabled = 1
-            }
 
-            over "SC_Linoleum_Arena_Bleachers051" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                over "SC_Linoleum_Arena_Bleachers049" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers052" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                    over "SC_Linoleum_Arena_Bleachers048" (
+                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                    )
+                    {
+                        uniform token physics:approximation = "none"
+                        bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers053" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
+                        over "SC_Linoleum_Arena_Bleachers047" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+
+                            over "SC_Linoleum_Arena_Bleachers046" (
+                                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                            )
+                            {
+                                uniform token physics:approximation = "none"
+                                bool physics:collisionEnabled = 1
+
+                                over "SC_Linoleum_Arena_Bleachers045" (
+                                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                                )
+                                {
+                                    uniform token physics:approximation = "none"
+                                    bool physics:collisionEnabled = 1
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             over "SC_Linoleum_Arena_Bleachers054" (
@@ -484,62 +540,46 @@ over "World"
             {
                 uniform token physics:approximation = "none"
                 bool physics:collisionEnabled = 1
-            }
 
-            over "SC_Linoleum_Arena_Bleachers055" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                over "SC_Linoleum_Arena_Bleachers053" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers056" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                    over "SC_Linoleum_Arena_Bleachers052" (
+                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                    )
+                    {
+                        uniform token physics:approximation = "none"
+                        bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers057" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                        over "SC_Linoleum_Arena_Bleachers056" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers058" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                            over "SC_Linoleum_Arena_Bleachers051" (
+                                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                            )
+                            {
+                                uniform token physics:approximation = "none"
+                                bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers059" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers060" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers061" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
+                                over "SC_Linoleum_Arena_Bleachers055" (
+                                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                                )
+                                {
+                                    uniform token physics:approximation = "none"
+                                    bool physics:collisionEnabled = 1
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             over "SC_Linoleum_Arena_Bleachers062" (
@@ -548,86 +588,46 @@ over "World"
             {
                 uniform token physics:approximation = "none"
                 bool physics:collisionEnabled = 1
-            }
 
-            over "SC_Linoleum_Arena_Bleachers063" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                over "SC_Linoleum_Arena_Bleachers061" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers064" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                    over "SC_Linoleum_Arena_Bleachers060" (
+                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                    )
+                    {
+                        uniform token physics:approximation = "none"
+                        bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers065" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                        over "SC_Linoleum_Arena_Bleachers059" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers066" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                            over "SC_Linoleum_Arena_Bleachers058" (
+                                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                            )
+                            {
+                                uniform token physics:approximation = "none"
+                                bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers067" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers068" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers069" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers070" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers071" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-
-            over "SC_Linoleum_Arena_Bleachers072" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
+                                over "SC_Linoleum_Arena_Bleachers057" (
+                                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                                )
+                                {
+                                    uniform token physics:approximation = "none"
+                                    bool physics:collisionEnabled = 1
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             over "SC_Linoleum_Arena_Bleachers073" (
@@ -636,46 +636,46 @@ over "World"
             {
                 uniform token physics:approximation = "none"
                 bool physics:collisionEnabled = 1
-            }
 
-            over "SC_Linoleum_Arena_Bleachers074" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                over "SC_Linoleum_Arena_Bleachers072" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers075" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                    over "SC_Linoleum_Arena_Bleachers071" (
+                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                    )
+                    {
+                        uniform token physics:approximation = "none"
+                        bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers076" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                        over "SC_Linoleum_Arena_Bleachers070" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers077" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                            over "SC_Linoleum_Arena_Bleachers069" (
+                                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                            )
+                            {
+                                uniform token physics:approximation = "none"
+                                bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers078" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
+                                over "SC_Linoleum_Arena_Bleachers068" (
+                                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                                )
+                                {
+                                    uniform token physics:approximation = "none"
+                                    bool physics:collisionEnabled = 1
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             over "SC_Linoleum_Arena_Bleachers079" (
@@ -684,46 +684,46 @@ over "World"
             {
                 uniform token physics:approximation = "none"
                 bool physics:collisionEnabled = 1
-            }
 
-            over "SC_Linoleum_Arena_Bleachers080" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                over "SC_Linoleum_Arena_Bleachers078" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers081" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                    over "SC_Linoleum_Arena_Bleachers077" (
+                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                    )
+                    {
+                        uniform token physics:approximation = "none"
+                        bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers082" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                        over "SC_Linoleum_Arena_Bleachers076" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers083" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
+                            over "SC_Linoleum_Arena_Bleachers075" (
+                                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                            )
+                            {
+                                uniform token physics:approximation = "none"
+                                bool physics:collisionEnabled = 1
 
-            over "SC_Linoleum_Arena_Bleachers084" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
+                                over "SC_Linoleum_Arena_Bleachers074" (
+                                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                                )
+                                {
+                                    uniform token physics:approximation = "none"
+                                    bool physics:collisionEnabled = 1
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 

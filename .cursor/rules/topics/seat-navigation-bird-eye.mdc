@@ -55,7 +55,7 @@ Panel "Start navigation"
             3. if start_is_seat (swap): _dispatch_seat_teleport(seat_id) + 3-frame wait
                   (lets seatTeleport's auto-unhighlight finish before re-highlight)
             4. seat_highlight.highlight_seat(seat_id)  (now visible — full LOD active)
-            5. waypoint_router.plan_route(fp_ref, seat_ref, section)  (reversed if swap)
+            5. navigation_graph.plan_route_vias(fp_ref, seat_ref, section)  (reversed if swap)
             6. dispatch_to_events2('navmeshRouteCalculate', { routeId: 'seat_nav', viaPoints })
             7. dispatch_to_events2('seatDirectionsResolved', { kind: 'seat', seatKey, endPos })
             8. await svc.await_navmesh_route_settled('seat_nav')

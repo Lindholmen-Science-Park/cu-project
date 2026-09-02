@@ -101,7 +101,7 @@ Three buttons in the "Bird's Eye Routes" section (visible only when `currentCame
 | `NavMeshRouteService.set_route_for_id` | Unified pathfinding engine (cost areas, smoothing, via-points, periodic recalc) |
 | `RouteInstance` (`route_engine/` package) | Per-route calculation, multi-segment via-point paths |
 | `douglas_peucker_indices` (RDP from navigation guide) | Polyline simplification in projector |
-| `waypoint_router.plan_route / plan_route_to_position` | Corridor waypoint graph for complex indoor routes |
+| `navigation_graph.graph_route.plan_route_vias` | Corridor graph vias for seat / section bird-eye previews |
 | `seat_lookup.get_seat_position` | Resolving seat number → world position |
 | Stored FP position (carb settings `lastFpPos*`) | Default start point (from camera-teleport feature) |
 | `dispatch_to_events2` (messaging core) | Kit → Web event dispatch |
@@ -203,7 +203,7 @@ Player-distance computation for the list itself (the per-item time/distance) use
 
 A flag pin is shown immediately on sheet open via the `birdEyePinShowAtPrim` event (Web → Kit), so the user sees the destination on the map before pressing either Get-directions or Teleport. The pin lifecycle uses the same `set_pin_marker` / `birdEyePinDismiss` pipeline as the ad-hoc click pin (see `bird-eye-pin-anywhere.mdc`).
 
-**Reverse routes (POI → outdoor last-FP)** are now produced by the same symmetric `plan_route_to_position` as forward routes: the corridor router picks the best entrance to **exit** through (closest entrance to the FP destination by NavMesh distance), instead of looping out at whatever ring waypoint happens to be XZ-nearest to the FP. No payload change — this is automatic and transparent to the panel. See `waypoint-routing.mdc` → "Bidirectional endpoint selection".
+**Reverse routes (POI → outdoor last-FP)** use the same symmetric `plan_route_vias` / `plan_nodemap_route` graph path as forward routes: attach picks the best entrance to **exit** through (NavMesh-distance biased), instead of looping out at whatever ring node happens to be XZ-nearest to the FP. No payload change — automatic and transparent to the panel. See `navigation-graph.mdc`.
 
 ### Swap mode behaviour
 

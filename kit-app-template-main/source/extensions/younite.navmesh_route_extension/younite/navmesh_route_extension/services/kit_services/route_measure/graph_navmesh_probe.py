@@ -34,6 +34,10 @@ def active_navmesh_mode() -> str:
     return "walking"
 
 
+def is_wheelchair_mode() -> bool:
+    return active_navmesh_mode() == "wheelchair"
+
+
 def navmesh_walk_len_cm(a: Point, b: Point) -> Optional[float]:
     from ....scripts.navmesh_shortest_path import navmesh_path_length_cm
 

@@ -1,5 +1,5 @@
 ---
-description: Hold-to-nudge fine position — idle FP point-and-click, swipe up/down, playerPositionNudge, NavMesh slide. Sibling of touch-look (same pointer hook).
+description: Hold-to-nudge fine position — idle FP point-and-click, continuous swipe, playerPositionNudge, status hint pill. Sibling of touch-look (same pointer hook).
 globs:
   - "**/position_nudge_handler*"
   - "**/useRemoteVideoPointerGestures*"
@@ -10,26 +10,28 @@ status: stable
 
 ## Overview
 
-When the player is **idle** in **first-person point-and-click**, holding still on `#remote-video` then swiping **up/down** nudges forward/back in small NavMesh-safe steps along the **live camera look axis** (XZ). Solves “almost at the interaction but need half a metre closer” without re-aiming and clicking the floor.
+When the player is **idle** in **first-person point-and-click**, holding still on `#remote-video` then swiping **up/down** slides forward/back continuously along the **live camera look axis** (XZ) for as long as the finger moves. Solves “almost at the interaction but need half a metre closer” without re-aiming and clicking the floor.
 
 Tap → pick and drag → look are unchanged (`touch-look.mdc`). **Invert touch look does not affect nudge direction** (swipe up = forward in world).
 
 ## Invariants
 
-- **Web gesture:** hold ~450 ms within 8 px → enter adjust mode → vertical swipe sends `playerPositionNudge`; release exits (no pick, no `touchLookEnd`).
-- **Kit motion:** 15 cm steps, ~220 ms `smootherstep01` slide per step; chained nudges retarget from the current interpolated pose (no stop between steps).
+- **Web gesture:** hold ~450 ms within 8 px → enter adjust mode → each vertical pointer-move sends `playerPositionNudge` `{ deltaCm }`; release exits (no pick, no `touchLookEnd`).
+- **Kit motion:** pending `deltaCm` is applied each `tick` along camera `-Z` (XZ); motion tracks the swipe and stops when the finger stops (no quantized steps).
 - **Direction:** camera world `-Z` projected to XZ — **not** `PlayerInputController.get_view_angles()` (stale after auto-move path yaw).
 - **Height:** Y from NavMesh snap at target; camera pitch does not push the player into the ground.
 - **Validation:** segment on active NavMesh (dual-mode cache when available); reject off-mesh / through-wall / sideways snap > 22 cm.
 - **Gating (web + Kit):** `movementMode: pointClick`, first-person, no fixed/placed camera, `PointClickAutoMover` idle (`playerAutoMoveActive` false on web). Disabled during nav tour steps.
-- **WCAG:** status hint `stream.positionAdjustActive` (`role="status"`, `aria-live="polite"`); tap-to-walk remains the primary path.
+- **WCAG:** status hint `stream.positionAdjustActive` (`role="status"`, `aria-live="polite"`, `pointer-events: none`); not a button (no hover/press). Localized `t()` in en/sv/fr/es. Tap-to-walk remains the primary path.
 
 ## Key files
 
-- `web-viewer-sample-main/src/features/streaming/useRemoteVideoPointerGestures.ts` — hold timer, adjust mode, swipe accumulator
+- `web-viewer-sample-main/src/features/streaming/useRemoteVideoPointerGestures.ts` — hold timer, adjust mode, continuous swipe deltas
 - `web-viewer-sample-main/src/features/streaming/AppStreamConnected.tsx` — `positionAdjustEnabled` / hint props
-- `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.css` — `.stream-position-adjust-hint`
-- `.../inputs/point_click/position_nudge_handler.py` — NavMesh query, slide animation
+- `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.css` — `.stream-position-adjust-hint` (75% from top / lower 25%; `.cu-pill-btn` Share-via chrome, no hover)
+- `web-viewer-sample-main/src/features/cu/controls/CuPillButton.css` — shared pill tokens (Lexend, Dark Purple)
+- `web-viewer-sample-main/src/i18n/locales/{en,sv,fr,es}.json` — `stream.positionAdjustActive`
+- `.../inputs/point_click/position_nudge_handler.py` — NavMesh query, pending offset apply
 - `.../runtime/update_loop.py` — `PositionNudgeHandler.tick(dt)`
 - `.../extension.py` — handler wiring
 
@@ -37,15 +39,17 @@ Tap → pick and drag → look are unchanged (`touch-look.mdc`). **Invert touch 
 
 | Event | Payload | Consumer |
 |-------|---------|----------|
-| `playerPositionNudge` | `{ direction: 1 \| -1 }` (`1` = forward, `-1` = back) | `PositionNudgeHandler` |
+| `playerPositionNudge` | `{ deltaCm: number }` (positive = forward, negative = back) | `PositionNudgeHandler` |
 
 ## Do not
 
 - Use movement-controller yaw or auto-move look-ahead heading for nudge direction.
-- Instant teleport per nudge (use slide + `tick(dt)`).
+- Quantize swipe into fixed-distance steps (apply `deltaCm` continuously in `tick`).
+- Instant teleport past NavMesh validation.
 - Enable in bird-eye, WASD/joystick, fixed camera, or while auto-move is active.
 - Apply `invertTouchLook` to nudge swipe direction.
 - Treat adjust-mode release as a ground pick.
+- Make the hint a button or add hover — it is status-only notification chrome.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -54,17 +58,18 @@ Tap → pick and drag → look are unchanged (`touch-look.mdc`). **Invert touch 
 | Constant | Value | Effect |
 |----------|-------|--------|
 | `POSITION_ADJUST_HOLD_MS` | `450` | Hold before adjust mode |
-| `POSITION_NUDGE_STEP_PX` | `52` | Vertical drag per one nudge step |
+| `NUDGE_CM_PER_PX` | `0.55` | World cm per vertical pointer pixel |
 | `DRAG_THRESHOLD_PX` | `8` | Shared with touch look — movement before hold cancels adjust |
 
-Swipe up (negative `dy`) → `direction: 1`. Swipe down → `direction: -1`.
+Hint pill (`.stream-position-adjust-hint` + `.cu-pill-btn`): `top: 75%` + `translate(-50%, -50%)` — halfway through the bottom half of the stream. Off-white / Dark Purple / Lexend 15px 600 like export Share-via pills (`CuPillButton.css`); **no hover** (`pointer-events: none`). Copy: `stream.positionAdjustActive` in en/sv/fr/es.
+
+Swipe up (negative `dy`) → positive `deltaCm`. Swipe down → negative `deltaCm`.
 
 ### Kit tuning (`position_nudge_handler.py`)
 
 | Constant | Value | Effect |
 |----------|-------|--------|
-| `STEP_CM` | `15.0` | Distance per nudge |
-| `SLIDE_DURATION_S` | `0.22` | Ease duration per step |
+| `_MAX_APPLY_CM` | `15.0` | Max cm applied per tick (hitch cap) |
 | `NUDGE_SNAP_TOLERANCE_CM` | `22.0` | Max sideways NavMesh snap at endpoint |
 | `NAVMESH_TOLERANCE_CM` | `50.0` | Mid-segment on-mesh check |
 | `_SEGMENT_SAMPLE_SPACING_CM` | `50.0` | Wall-traversal sample spacing |
@@ -74,9 +79,9 @@ Swipe up (negative `dy`) → `direction: 1`. Swipe down → `direction: -1`.
 ```
 pointerdown (FP pointClick idle)
   → hold still ≤ 8 px for 450 ms → adjust mode + hint + optional vibrate
-  → pointermove vertical → playerPositionNudge { direction }
-    → Kit: camera -Z → XZ target → NavMesh validate → begin_slide
-  → PlayerUpdateLoop.tick(dt) → smootherstep lerp player translate
+  → pointermove vertical → playerPositionNudge { deltaCm }
+    → Kit: accumulate pending → tick: camera -Z → XZ target → NavMesh validate → Set translate
+  → finger still → no new deltas → motion stops
   → pointerup in adjust mode → exit (no pick)
 ```
 
@@ -88,7 +93,7 @@ Same hook as touch look (`useRemoteVideoPointerGestures.ts`):
 |---------|--------|
 | Quick tap | Pick (`dispatchStreamPickAtNdc`) |
 | Drag > 8 px before hold timeout | Look (`touchLookDelta` / `touchLookEnd`) |
-| Hold then vertical swipe | Position nudge |
+| Hold then vertical swipe | Continuous position nudge |
 | Hold then release (no swipe) | Exit adjust; no pick |
 
 ## Related topics

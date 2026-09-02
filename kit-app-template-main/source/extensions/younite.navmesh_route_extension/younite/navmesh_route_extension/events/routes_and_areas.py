@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
-from .helpers import compute_poi_waypoints, parse_vec3, prepare_guided_route_for_nav
+from .helpers import parse_vec3, prepare_guided_route_for_nav
 from .wiring import NavmeshWireContext
 
 # ``fromPoiList`` on navmeshRouteCalculate → bulk-list cache (restroom / quiet-zone).
@@ -12,6 +12,27 @@ POI_LIST_CACHE_BY_ROUTE_ID = {
     "poi_nav": "restroom",
     "quiet_zone_nav": "quiet_zone",
 }
+
+# Same-destination live path: treat pause/play/interrupt as trim/rejoin, not a new graph plan.
+_END_REF_MATCH_XZ_CM = 150.0
+
+
+def _end_refs_match(existing_end, new_end) -> bool:
+    """True when a live route's destination is the same as this calculate request."""
+    if existing_end is None or new_end is None:
+        return False
+    if isinstance(existing_end, str) and isinstance(new_end, str):
+        return str(existing_end).strip() == str(new_end).strip()
+    if (
+        isinstance(existing_end, (list, tuple))
+        and isinstance(new_end, (list, tuple))
+        and len(existing_end) >= 3
+        and len(new_end) >= 3
+    ):
+        dx = float(existing_end[0]) - float(new_end[0])
+        dz = float(existing_end[2]) - float(new_end[2])
+        return (dx * dx + dz * dz) ** 0.5 <= _END_REF_MATCH_XZ_CM
+    return False
 
 
 def register(ctx: NavmeshWireContext) -> None:
@@ -147,8 +168,17 @@ def register(ctx: NavmeshWireContext) -> None:
         )
         # Orchestrator play/pause re-dispatches navmeshRouteCalculate on every
         # navigationStateSet; only toggle auto-move on the cached polyline.
+        # Toilet / quiet-zone interrupt used to send fromPoiList on the same
+        # dest — that must not rebuild the nodemap stitch.
+        same_destination = bool(
+            has_live_path
+            and existing_route is not None
+            and _end_refs_match(existing_route._cfg.end_ref, end)
+        )
         auto_move_toggle_only = bool(
-            has_live_path and not from_poi_list and is_user_route,
+            has_live_path
+            and is_user_route
+            and (not from_poi_list or same_destination)
         )
 
         via_points = None
@@ -166,6 +196,7 @@ def register(ctx: NavmeshWireContext) -> None:
         # Map-marker / pin-anywhere flows set ``useComposer`` so the engine
         # runs full ``RouteComposer.compose`` (NavMesh ↔ OSM bridges). The
         # guided corridor graph path is NavMesh-only and breaks outside pins.
+        prep = None
         if (
             via_points is None
             and route_id in ctx.waypoint_route_ids
@@ -182,7 +213,11 @@ def register(ctx: NavmeshWireContext) -> None:
             if prep.via_points is not None:
                 via_points = prep.via_points
             else:
-                via_points = compute_poi_waypoints(start, end)
+                print(
+                    f"[navmesh_route] Guided graph plan failed for {route_id}; "
+                    "route will fail or fall back to direct NavMesh compose"
+                )
+                via_points = []
         elif use_composer and via_points is None:
             via_points = []
 
@@ -190,8 +225,8 @@ def register(ctx: NavmeshWireContext) -> None:
 
         if auto_move_toggle_only:
             ext._svc.set_auto_move(route_id, auto_move)
-            # Auto-mover ignores waypoints until ``routeId`` matches; Get
-            # directions often dispatches before Play sets poi_nav.
+            # Pause keeps the committed nodemap polyline. Play trims to the
+            # closest remaining point (one NavMesh bridge if the player stepped off).
             if auto_move:
                 ext._svc.resume_route_from_player(route_id)
             return
@@ -220,6 +255,10 @@ def register(ctx: NavmeshWireContext) -> None:
             if isinstance(raw_sec, str)
             else None
         )
+        if corridor_section_payload is None and prep is not None and prep.plan is not None:
+            plan_sec = getattr(prep.plan, "corridor_section", None)
+            if plan_sec:
+                corridor_section_payload = str(plan_sec).strip() or None
 
         ext._svc.set_route_for_id(
             route_id,
@@ -284,15 +323,36 @@ def register(ctx: NavmeshWireContext) -> None:
                 if active and not was_active:
                     ext._svc.resume_route_from_player(route_id)
                 elif not active:
-                    from ..services.kit_services.route_measure.guided_route_progress import (
-                        GUIDED_REJOIN_ROUTE_IDS,
-                    )
+                    reason = str(payload.get("reason") or "").strip().lower()
+                    # Arrival / stop — path is done. Pause (cancelled) keeps
+                    # the committed polyline for Play. Ground-click interrupt
+                    # trims/rejoins that polyline (no nodemap restitch).
+                    if reason in (
+                        "arrived",
+                        "lightweight_arrival",
+                        "route_failed",
+                        "stopped",
+                        "cancelled",
+                    ):
+                        pass
+                    elif reason == "interrupted":
+                        from ..services.kit_services.route_measure.guided_route_progress import (
+                            GUIDED_REJOIN_ROUTE_IDS,
+                        )
 
-                    if str(route_id) in GUIDED_REJOIN_ROUTE_IDS:
-                        if not ext._svc.reconnect_route_from_player(route_id):
-                            route.recalc_now()
+                        if str(route_id) in GUIDED_REJOIN_ROUTE_IDS:
+                            if not ext._svc.reconnect_route_from_player(route_id):
+                                ext._svc.redispatch_cached_waypoints(route_id)
                     else:
-                        route.recalc_now()
+                        from ..services.kit_services.route_measure.guided_route_progress import (
+                            GUIDED_REJOIN_ROUTE_IDS,
+                        )
+
+                        if str(route_id) in GUIDED_REJOIN_ROUTE_IDS:
+                            if not ext._svc.reconnect_route_from_player(route_id):
+                                ext._svc.redispatch_cached_waypoints(route_id)
+                        else:
+                            route.recalc_now()
 
     observe("navmeshRouteCalculate", _on_calc)
     observe("navmeshRouteStop", _on_stop)

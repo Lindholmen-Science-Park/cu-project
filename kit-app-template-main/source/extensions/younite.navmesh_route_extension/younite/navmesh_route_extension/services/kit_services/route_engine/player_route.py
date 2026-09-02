@@ -12,6 +12,7 @@ import omni.kit.app as kit_app
 from ....scripts.navmesh_shortest_path import (
     draw_path_curve,
     draw_path_endpoint_sphere,
+    is_click_on_navmesh,
     path_length_cm,
     smooth_path_xz,
 )
@@ -32,6 +33,16 @@ def _click_distance_cm(start_pos: Vec3, end_pos: Vec3) -> float:
     dy = float(end_pos[1]) - float(start_pos[1])
     dz = float(end_pos[2]) - float(start_pos[2])
     return math.sqrt(dx * dx + dy * dy + dz * dz)
+
+
+def _player_click_off_navmesh(end_pos: Vec3) -> Optional[str]:
+    """Reject collider hits that are not on walkable NavMesh (walls, counters, …)."""
+    navmesh = get_route_composer()._active_navmesh()
+    if navmesh is None:
+        return f"{PLAYER_CLICK_IGNORE_PREFIX}:off_navmesh"
+    if not is_click_on_navmesh(navmesh, end_pos):
+        return f"{PLAYER_CLICK_IGNORE_PREFIX}:off_navmesh"
+    return None
 
 
 def _player_click_reject_reason(
@@ -69,6 +80,12 @@ class RouteInstancePlayerMixin:
         try:
             if my_gen != self._player_calc_gen:
                 return False, [], "superseded", None
+            # Indoor FP clicks must land on walkable NavMesh — wall/counter
+            # collider hits (floor navmesh nearby in XZ only) are ignored.
+            if not allow_osm_bridge:
+                reject = _player_click_off_navmesh(end_pos)
+                if reject:
+                    return False, [], reject, None
             composer = get_route_composer()
             composed = composer.compose(
                 start_pos,

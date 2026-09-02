@@ -12,6 +12,7 @@ const KIT_PHASE_PROGRESS: Record<string, number> = {
     player_initializing: 70,
     preparing_lights: 82,
     preparing_navmesh: 94,
+    finalizing_world: 98,
     waiting: 14,
     ready: 100,
 };
@@ -19,6 +20,8 @@ const KIT_PHASE_PROGRESS: Record<string, number> = {
 /** Message keywords when phase id is stale or generic. */
 const MESSAGE_PROGRESS_HINTS: ReadonlyArray<{ pattern: RegExp; progress: number }> = [
     { pattern: /preparing navmesh/i, progress: 94 },
+    { pattern: /finalizing world/i, progress: 98 },
+    { pattern: /loading event content/i, progress: 98 },
     { pattern: /preparing lights/i, progress: 82 },
     { pattern: /preparing player/i, progress: 64 },
     { pattern: /initializing simulation/i, progress: 48 },
@@ -91,6 +94,7 @@ export const KIT_BOOT_PHASES = new Set([
     'player_initializing',
     'preparing_lights',
     'preparing_navmesh',
+    'finalizing_world',
     'ready',
 ]);
 

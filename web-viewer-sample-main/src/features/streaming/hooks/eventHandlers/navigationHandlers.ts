@@ -47,7 +47,19 @@ function syncNavigationAutoMoveOff(): void {
 
 export function handleNavigationEvents(event: any, s: EventStateSetters): void {
     const et = event.event_type;
-    if (et === 'accessibilityDiffStatus' || et === 'navmeshDebugStatus' || et === 'navmeshEdgeGuardianStatus') {
+    if (et === 'bowlConnectivityNodeIdentified') {
+        const p = event.payload || {};
+        const shortId = p.shortId || p.id || '';
+        console.log(
+            `[bowl node] ${shortId}`,
+            p.id,
+            `dist=${p.distanceCm}cm`,
+            `pos=${JSON.stringify(p.pos)}`
+        );
+        return;
+    }
+
+    if (et === 'accessibilityDiffStatus' || et === 'navmeshDebugStatus' || et === 'navmeshEdgeGuardianStatus' || et === 'bowlConnectivityStatus' || et === 'navigationGraphStatus') {
         const p = event.payload || {};
         if (p.visible == null) return;
         const vis = !!p.visible;
@@ -56,9 +68,21 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
                 s.setAccessibilityDiffVisible?.(vis);
             } else if (et === 'navmeshDebugStatus') {
                 s.setNavmeshDebugOverlayVisible?.(vis);
-            } else {
+            } else if (et === 'bowlConnectivityStatus') {
+                s.setBowlConnectivityOverlayVisible?.(vis);
+            } else if (et === 'navigationGraphStatus') {
+                s.setNavigationGraphOverlayVisible?.(vis);
+            } else if (et === 'navmeshEdgeGuardianStatus') {
                 s.setNavmeshEdgeGuardianVisible?.(vis);
             }
+        } catch { /* noop */ }
+        return;
+    }
+
+    if (et === 'nodePlannerState') {
+        const p = event.payload || {};
+        try {
+            s.applyNodePlannerState?.(p);
         } catch { /* noop */ }
         return;
     }
@@ -423,10 +447,8 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                     }
                 }
             } else {
-                const pos = s.lastSeatPositionRef.current;
-                if (pos && pos.length >= 3) {
-                    try { sendMessage('seatNavigate', { seatNumber: prev }); } catch {}
-                }
+                // Pause / ground-click: keep the committed seat polyline.
+                // Kit trims or bridges to the closest remaining point on Play.
             }
             if (reason !== 'interrupted') {
                 try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
@@ -461,20 +483,7 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                 s.setActivePoiRouteId(null);
                 s.setRestroomWidgetOpen(false);
             } else {
-                const primPath = s.lastPoiPrimPathRef.current;
-                if (primPath) {
-                    try {
-                        sendMessage('navmeshRouteCalculate', {
-                            routeId: 'poi_nav',
-                            startpointPath: '/World/PlayerCharacter',
-                            endpointPath: primPath,
-                            drawPath: true,
-                            enablePeriodicRecalc: true,
-                            startUseGround: true,
-                            fromPoiList: true,
-                        });
-                    } catch {}
-                }
+                // Pause / ground-click: keep the committed toilet polyline.
             }
             if (reason !== 'interrupted') {
                 try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
@@ -508,20 +517,7 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                 s.setActiveQuietZoneRouteId(null);
                 s.setQuietZoneWidgetOpen(false);
             } else {
-                const primPath = s.lastQuietZonePrimPathRef.current;
-                if (primPath) {
-                    try {
-                        sendMessage('navmeshRouteCalculate', {
-                            routeId: 'quiet_zone_nav',
-                            startpointPath: '/World/PlayerCharacter',
-                            endpointPath: primPath,
-                            drawPath: true,
-                            enablePeriodicRecalc: true,
-                            startUseGround: true,
-                            fromPoiList: true,
-                        });
-                    } catch {}
-                }
+                // Pause / ground-click: keep the committed quiet-zone polyline.
             }
             if (reason !== 'interrupted') {
                 try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}

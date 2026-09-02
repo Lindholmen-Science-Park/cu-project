@@ -1,0 +1,26 @@
+.kit-fps-overlay {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    z-index: 1600;
+    pointer-events: none;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.62);
+    color: #f4f4f4;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.kit-fps-overlay__fps {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.kit-fps-overlay__meta {
+    opacity: 0.85;
+    font-size: 11px;
+}

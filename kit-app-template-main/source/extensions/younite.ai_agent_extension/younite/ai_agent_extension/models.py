@@ -111,7 +111,9 @@ class AgentResponse:
         response_language = data.get("response_language")
         if response_language is not None:
             response_language = str(response_language).strip() or None
-        request_language = data.get("language")
+        request_language = data.get("app_language")
+        if request_language is None:
+            request_language = data.get("language")
         if request_language is not None:
             request_language = str(request_language).strip() or None
         return cls(

@@ -41,17 +41,24 @@ def corridor_chain_walkable_on_active_mesh(
     walk_vias: List[Point],
     dest_pos: Point,
 ) -> bool:
-    """True when every leg of the walk-only corridor chain exists on the active NavMesh."""
+    """Spot-check entry + tail on the active NavMesh (not every graph via)."""
     from ....scripts.navmesh_shortest_path import navmesh_path_length_cm
 
     override = _active_navmesh_override()
+    terminal = (
+        (float(walk_vias[-1][0]), float(walk_vias[-1][1]), float(walk_vias[-1][2]))
+        if walk_vias
+        else (
+            float(graph_end[0]),
+            float(graph_end[1]),
+            float(graph_end[2]),
+        )
+    )
     anchors: List[Point] = [
         (float(player_pos[0]), float(player_pos[1]), float(player_pos[2])),
+        terminal,
+        (float(dest_pos[0]), float(dest_pos[1]), float(dest_pos[2])),
     ]
-    for p in walk_vias or []:
-        anchors.append((float(p[0]), float(p[1]), float(p[2])))
-    anchors.append((float(graph_end[0]), float(graph_end[1]), float(graph_end[2])))
-    anchors.append((float(dest_pos[0]), float(dest_pos[1]), float(dest_pos[2])))
 
     for i in range(len(anchors) - 1):
         d = navmesh_path_length_cm(
@@ -65,11 +72,13 @@ def corridor_chain_walkable_on_active_mesh(
 def _evaluate_shortcuts(
     player_pos: Point,
     graph_end: Point,
+    dest_pos: Point,
     *,
     corridor_section: Optional[str],
     stage,
     prefer_shortcuts: bool,
     max_navmesh_confirms: Optional[int],
+    target_seat_id: Optional[str] = None,
 ):
     return evaluate_corridor_shortcut_chain(
         player_pos,
@@ -80,6 +89,8 @@ def _evaluate_shortcuts(
         prefer_shortcut=prefer_shortcuts,
         max_navmesh_confirms=max_navmesh_confirms,
         log_decision=True,
+        dest_pos=dest_pos,
+        target_seat_id=target_seat_id,
     )
 
 
@@ -91,11 +102,15 @@ def replan_guided_route_for_wheelchair(
     enable_shortcuts: bool = True,
     speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
     stage=None,
+    target_seat_id: Optional[str] = None,
 ) -> Optional[GuidedRoutePlan]:
-    """Phase-1 replan forcing lift evaluation when walk-only stitch failed."""
+    """Replan when wheelchair NavMesh stitch fails.
+
+    Same nodemap A* (``wheelchair_accessible`` edges only). Lifts stay
+    eligible even if the CU shortcuts toggle is off.
+    ``enable_shortcuts`` is unused; kept for call-site compatibility.
+    """
     if _active_navmesh_mode() != "wheelchair":
-        return None
-    if not enable_shortcuts:
         return None
     print(
         "[guided_route] Wheelchair phase-2 stitch failed — replanning graph phase "
@@ -110,6 +125,7 @@ def replan_guided_route_for_wheelchair(
         force_lift_eval=True,
         speed_m_per_s=speed_m_per_s,
         stage=stage,
+        target_seat_id=target_seat_id,
     )
 
 
@@ -123,15 +139,12 @@ def plan_guided_route(
     force_lift_eval: bool = False,
     speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
     stage=None,
+    target_seat_id: Optional[str] = None,
 ) -> Optional[GuidedRoutePlan]:
-    """Pick corridor vias + elevator chain on the corridor map only (no NavMesh).
+    """Pick corridor vias + elevator chain for guided navigation.
 
-    **Seat** (``corridor_section``): graph target is the section terminal
-    (e.g. ``nav_waypoint_P``); walk vias use ``plan_ring_connect_vias`` plus
-    ring arc and upper-bowl branch.  **POI** (no section): same as active
-    ``poi_nav`` / ``quiet_zone_nav`` — ``plan_route_to_position`` to the POI.
-
-    Phase-2 NavMesh adds a shortest-path leg from the terminal to ``dest_pos``.
+    Walk vias come from ``navigation_graph.json``.  Phase-2 NavMesh adds a
+    shortest-path leg from the last via to ``dest_pos`` when needed.
     """
     sec = str(corridor_section).strip() if corridor_section else ""
     graph_end = corridor_graph_end_point(
@@ -141,14 +154,16 @@ def plan_guided_route(
     )
 
     if not enable_shortcuts:
-        from .corridor_shortcut_plan import resolve_corridor_vias_for_graph
+        from ..navigation_graph.nodemap_route import plan_nodemap_route
 
-        walk_vias = resolve_corridor_vias_for_graph(
+        route = plan_nodemap_route(
             player_pos,
-            graph_end,
+            dest_pos,
             corridor_section=sec or None,
-            stage=stage,
-        ) or []
+            target_seat_id=target_seat_id,
+            log_plan=True,
+        )
+        walk_vias = list(route.vias) if route else []
         if sec and walk_vias:
             print(
                 f"[guided_route] corridor vias for section {sec}: "
@@ -177,19 +192,23 @@ def plan_guided_route(
         chain, walk_vias = _evaluate_shortcuts(
             player_pos,
             graph_end,
+            dest_pos,
             corridor_section=sec or None,
             stage=stage,
             prefer_shortcuts=True,
             max_navmesh_confirms=max_confirms,
+            target_seat_id=target_seat_id,
         )
     else:
         chain, walk_vias = _evaluate_shortcuts(
             player_pos,
             graph_end,
+            dest_pos,
             corridor_section=sec or None,
             stage=stage,
             prefer_shortcuts=prefer_shortcuts,
             max_navmesh_confirms=max_confirms,
+            target_seat_id=target_seat_id,
         )
 
     if (
@@ -207,10 +226,12 @@ def plan_guided_route(
             chain_lift, walk_vias_lift = _evaluate_shortcuts(
                 player_pos,
                 graph_end,
+                dest_pos,
                 corridor_section=sec or None,
                 stage=stage,
                 prefer_shortcuts=True,
                 max_navmesh_confirms=_WHEELCHAIR_PLAN_NAVMESH_CONFIRMS,
+                target_seat_id=target_seat_id,
             )
             if chain_lift is not None and chain_lift.hops:
                 chain, walk_vias = chain_lift, walk_vias_lift
@@ -303,7 +324,7 @@ def _estimate_walk_graph_cm(
         except Exception:
             pass
     try:
-        from ..waypoint_router.geom import dist_xz
+        from ..navigation_graph.loader import dist_xz
 
         total = dist_xz(player_pos, graph_end)
         return float(total)

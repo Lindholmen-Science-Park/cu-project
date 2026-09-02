@@ -1,6 +1,6 @@
 [package]
 title = "Younite People Agents"
-description = "Dev-only: spawn Isaac people near the player with NavMesh walk and LLM-shaped primitives"
+description = "Dev-only: spawn Isaac people near the player with NavMesh walk, SFM steering, and LLM-shaped primitives"
 version = "0.2.0"
 authors = ["Younite"]
 keywords = ["people", "agents", "dev"]

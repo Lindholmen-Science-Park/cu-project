@@ -31,7 +31,7 @@ class RouteConfig:
     get_navmesh_mode: Optional[Callable[[], Optional[str]]] = None
 
     # When True the composer auto-picks corridor via-points for
-    # intra-island routes (via ``waypoint_router.plan_route_to_position``)
+    # intra-island routes (via ``navigation_graph.plan_route_vias``)
     # when the caller doesn't supply ``via_points`` explicitly. Used by
     # bird-eye / ``poi_nav`` flows so a within-arena pin still walks
     # the entrance + ring corridor instead of cutting straight across
@@ -59,7 +59,7 @@ class RouteConfig:
     # Force shortcut router evaluation (bypass same-tier skip). Auto-set
     # for seat_nav / poi_nav / quiet_zone_nav when shortcuts are active.
     shortcut_eval_always: bool = False
-    # Seat letter for ``waypoint_router.plan_route`` when rebuilding
+    # Seat letter for navigation-graph routing when rebuilding shortcut legs.
     # corridor chains (shortcut outer legs, post-elevator resume with
     # empty ``via_points``). POI / exit routes leave this unset.
     corridor_section: Optional[str] = None

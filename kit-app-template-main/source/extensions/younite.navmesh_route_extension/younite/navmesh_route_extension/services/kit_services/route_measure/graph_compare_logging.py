@@ -47,6 +47,7 @@ def _resolve_corridor_vias_for_probe(
         graph_end,
         corridor_section=corridor_section,
         stage=stage,
+        dest_pos=dest_pos,
     )
 
 
@@ -173,13 +174,20 @@ def log_graph_vs_navmesh_comparison(
     shortcuts_enabled: bool = False,
     prefer_shortcuts: bool = False,
     shortcut_eval_always: bool = False,
+    stitch_vias: Optional[List[Point]] = None,
+    corridor_section: Optional[str] = None,
 ) -> None:
-    """Testing log: harsh corridor-map estimate vs NavMesh measure (Get directions)."""
+    """Testing log: navigation-graph estimate vs NavMesh measure (Get directions)."""
     if measure is None:
         return
     if graph_fields is None and stage is not None:
+        sec_hint = str(corridor_section or "").strip() or None
         graph_fields = estimate_graph_for_positions(
-            stage, player_pos, dest_pos, xform_id,
+            stage,
+            player_pos,
+            dest_pos,
+            xform_id,
+            corridor_section=sec_hint,
         )
 
     nav_dist = float(
@@ -207,10 +215,11 @@ def log_graph_vs_navmesh_comparison(
         g_lift = False
         g_lift_cm = 0.0
 
-    probe_vias: Optional[List[Point]] = None
-    if route_id in POI_NAV_ROUTE_IDS:
+    probe_vias: Optional[List[Point]] = stitch_vias
+    if probe_vias is None and route_id in POI_NAV_ROUTE_IDS:
         probe_vias = _resolve_corridor_vias_for_probe(
             player_pos, dest_pos, stage=stage,
+            corridor_section=corridor_section,
         )
 
     shortcut_summary = probe_shortcut_evaluation(
@@ -240,13 +249,24 @@ def log_graph_vs_navmesh_comparison(
     body = (
         f"\n{COMPARE_LOG_PREFIX} {'=' * 56}\n"
         f"{COMPARE_LOG_PREFIX} Get directions — {poi_type} / {xform_id or route_id}\n"
-        f"{COMPARE_LOG_PREFIX} HARSH (corridor_map ring + {lift_hint_line}):\n"
+        f"{COMPARE_LOG_PREFIX} HARSH (navigation_graph + {lift_hint_line}):\n"
         f"{COMPARE_LOG_PREFIX}   source={g_src} section={g_sec} zone={g_zone}\n"
         f"{COMPARE_LOG_PREFIX}   distance={g_dist:.1f} m  time={g_time:.0f} s "
         f"({g_time / 60.0:.1f} min)\n"
         f"{COMPARE_LOG_PREFIX} ELEVATORS / SHORTCUTS:\n"
     )
     body += "\n".join(shortcut_lines) + "\n"
+    try:
+        from ..bowl_connectivity.via_enrichment import count_vias_on_bowl_graph
+
+        if stitch_vias:
+            bowl_n = count_vias_on_bowl_graph(stitch_vias)
+            body += (
+                f"{COMPARE_LOG_PREFIX}   bowl_graph_vias={bowl_n} "
+                f"(of {len(stitch_vias)} total stitch vias)\n"
+            )
+    except Exception:
+        pass
     body += (
         f"{COMPARE_LOG_PREFIX} NAVMESH (full compose + measure):\n"
         f"{COMPARE_LOG_PREFIX}   distance={nav_dist:.1f} m  time={nav_time:.0f} s "
@@ -272,6 +292,7 @@ def log_seat_shortcut_comparison(
     shortcuts_enabled: bool = False,
     prefer_shortcuts: bool = False,
     shortcut_eval_always: bool = False,
+    stitch_vias: Optional[List[Point]] = None,
 ) -> None:
     """Testing log: seat corridor plan + lift probe vs composed NavMesh route."""
     if measure is None:
@@ -374,7 +395,7 @@ def log_seat_shortcut_comparison(
             else "lift_hint=no"
         )
         graph_block = (
-            f"{COMPARE_LOG_PREFIX} GRAPH (corridor_map ring + branch, {lift_hint}):\n"
+            f"{COMPARE_LOG_PREFIX} GRAPH (navigation_graph, {lift_hint}):\n"
             f"{COMPARE_LOG_PREFIX}   section={sec}  distance={g_dist:.1f} m  "
             f"time={g_time:.0f} s ({g_time / 60.0:.1f} min)\n"
         )
@@ -387,10 +408,23 @@ def log_seat_shortcut_comparison(
         f"\n{COMPARE_LOG_PREFIX} {'=' * 56}\n"
         f"{COMPARE_LOG_PREFIX} Find my seat — {seat_id or 'seat_nav'}\n"
         f"{graph_block}"
-        f"{COMPARE_LOG_PREFIX} CORRIDOR (plan_route section={sec}):\n"
+        f"{COMPARE_LOG_PREFIX} CORRIDOR (unified graph section={sec}):\n"
         f"{COMPARE_LOG_PREFIX}   via_waypoints="
         f"{len(guided_plan.resolved_corridor_vias) if guided_plan else via_waypoint_count} "
         f"(ring + section branch; graph baseline for lift compare)\n"
+    )
+    try:
+        from ..bowl_connectivity.via_enrichment import count_vias_on_bowl_graph
+
+        if stitch_vias:
+            bowl_n = count_vias_on_bowl_graph(stitch_vias)
+            body += (
+                f"{COMPARE_LOG_PREFIX}   bowl_graph_vias={bowl_n} "
+                f"(of {len(stitch_vias)} total stitch vias)\n"
+            )
+    except Exception:
+        pass
+    body += (
         f"{COMPARE_LOG_PREFIX}   navmesh_phase=graph_plan_cached={guided_plan is not None}\n"
         f"{COMPARE_LOG_PREFIX} ELEVATORS / SHORTCUTS:\n"
     )

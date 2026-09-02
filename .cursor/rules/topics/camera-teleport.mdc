@@ -25,6 +25,7 @@ The default startup view is configured via `/younite/camera/defaultViewType` in 
 - FP pose is captured when leaving first-person (`FpStateStore`); restore on toggle-back. Capture is gated on currently-FP. `FpStateStore.store(None)` runs after teleport inside the coroutine, not before.
 - All teleport variants land through `_apply_transform_to_player`. `teleport_to_coordinates` is translate-only; spawn / `teleport_to_pose` set body rotation and reset camera to identity.
 - Bird-eye entry via `env.handleCameraChange` must dispatch `navigationStateSet { autoMove: false, … }` so the projectables loop keeps publishing markers.
+- CU Explore (bird-eye → FP) and opening hamburger / quick settings in bird-eye dismiss open POI / seat / directions sheets (`dismissOpenSheets` / `dismissSearchFlowForTeleport`). Do not hook this to `currentCamera` / `handleCameraChange` — teleport and Get directions keep their own dismiss-or-handoff.
 
 ## Key files
 - `camera_service.py` — `_apply_view_type`, `switch_camera_view`, fixed cameras
@@ -32,7 +33,8 @@ The default startup view is configured via `/younite/camera/defaultViewType` in 
 - `feature_commands_service/view_switcher.py` — async FP / non-FP paths, `viewTransitionReady`
 - `feature_commands_service/fp_state.py` — `FpStateStore` capture / restore
 - `viewTransition/` — fade overlay (types, controller, CSS)
-- `CUControls.tsx` — CU FP ↔ bird-eye toggle
+- `CUControls.tsx` — CU FP ↔ bird-eye toggle + bird-eye sheet dismiss
+- `AppUIContext.tsx` — `dismissOpenSheets` / `dismissSearchFlowForTeleport`
 - `player_spawnpoints_layer.usda` — `PlayerSpawnPoint_*` Xforms
 
 ## Events
@@ -50,6 +52,7 @@ The default startup view is configured via `/younite/camera/defaultViewType` in 
 - Call `FpStateStore.store(None)` in `on_camera_view_switch` before the async coroutine (wipes state before restore can read it). Capture on birdEye→birdEye overwrites the stored FP pose.
 - Use `teleport_to_coordinates` for bird-eye→FP restroom / pin / quiet-zone landings (leaves bird-eye body rotation) — use `teleport_to_pose` / yaw-from-polyline.
 - Leave `fadeIn` with `pointer-events: auto` (invisible input blocker). Forget `autoMove: false` on bird-eye entry (markers + user-location arrow vanish).
+- Dismiss bird-eye sheets on a generic first-person camera change (breaks teleport / directions). Only Explore (`handleViewToggle`) and opening CU hamburger / quick settings in bird-eye.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -219,6 +222,17 @@ A purple rounded-square button in the CU control column that toggles between fir
 
 **`handleViewToggle`** fires `beginViewTransition` with `onFadeOutComplete: () => env.handleCameraChange(target)`.
 
+When leaving bird-eye (Explore), it also dismisses open sheets so they do not linger in first person (the view-transition layer is z-index 10100 and can eat the card’s X if a sheet survives the fade). That path uses `dismissSearchFlowForTeleport()` (sheets **and** ControlsMenu, so search does not reopen) plus `resetPoiRouteOverlay()`.
+
+Opening hamburger or quick settings in bird-eye uses `dismissOpenSheets()` (same sheets, menu stays up) plus the same overlay reset — a guard if those menus later grow a first-person action.
+
+| Helper (`AppUIContext`) | Closes ControlsMenu? | Callers |
+|---|---|---|
+| `dismissOpenSheets` | no | hamburger / people **open** in bird-eye |
+| `dismissSearchFlowForTeleport` | yes (`closeCuControlsMenu`) | teleport commit, Explore |
+
+Teleport / Get directions never go through these chrome handlers — they keep their own dismiss-or-handoff.
+
 Overview / explore glyphs live in `icons/figma/` and are registered in `FigmaIcons.tsx`.
 
 ### Centralized bird-eye autoMove clear (`useEnvironmentHandlers.handleCameraChange`)
@@ -336,7 +350,8 @@ Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a ne
 | `settings_watchers.py` | Dual carb/event listener → `_camera_view_type` |
 | `player_spawnpoints_layer.usda` | Spawn point Xform definitions |
 | `viewTransition/` (web) | Fade overlay: types, controller hook, API, CSS, channel |
-| `CUControls.tsx` + `.css` | CU view toggle button (purple FP ↔ bird's eye) |
+| `CUControls.tsx` + `.css` | CU view toggle (Explore) + bird-eye sheet dismiss on hamburger / people |
+| `AppUIContext.tsx` | `dismissOpenSheets` / `dismissSearchFlowForTeleport` |
 | `InteractionBoxesOverlay.tsx` + `.css` | `userLocation` style renderer for player location marker |
 | `interactions_extension/services/kit_services/projectables_loop.py` | Bird's eye player location marker injection (carb settings → projectable item) |
 | `worldStateHandlers.ts` | Handles `cameraViewType` and `lastFirstPersonPosition` from `worldStateSync` |

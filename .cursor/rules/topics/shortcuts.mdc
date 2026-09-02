@@ -13,17 +13,19 @@ Elevators (and future bus stops / tunnels / portals) plug into the existing rout
 ## Invariants
 - Dev-only toggles ("Use shortcuts" / "Prefer elevators") in `NavigationSubmenu.tsx`. CU never sees them; there is no CU Elevators preference wired to `shortcutsPreferToggle`.
 - Guided routes only (`SHORTCUT_ROUTE_IDS`: `seat_nav`, `exit_nav`, `poi_nav`, `quiet_zone_nav`). Point-and-click `player` never uses shortcuts.
-- Two-phase: `plan_guided_route` (graph only, cached) then `compose_from_guided_plan` (NavMesh stitch). Periodic recalc does **not** re-run the shortcut router.
-- Seat routes: up to two hops (ring join, then branch). POI/quiet/exit are single-hop. `ShortcutTraversalService` is the only hop teleport.
-- `prefer_shortcuts` never bypasses vertical filters. `servesSections` is documentation only — not an allow-list.
+- Two-phase: `plan_guided_route` (graph only, cached) then `compose_from_guided_plan` (NavMesh stitch). Periodic recalc does **not** re-run shortcut planning.
+- Elevator hops are chosen on **`navigation_graph.json`** (`transfer:*` nodes authored in Node Planner from `shortcuts.json`). `transfer_plan.evaluate_graph_shortcut_chain` builds `ShortcutChainPlan` for compose/teleport.
+- `prefer_shortcuts` never bypasses vertical filters on NavMesh stitch legs. `servesSections` is documentation only — not an allow-list.
 - CU elevator coins use CMS nav xforms via `poiTeleport` — not NavShortcuts, not a route-hop (no `shortcutTraversalBegin`). See `cms-elevators.mdc`.
 
 ## Key files
 - `source/data/shortcuts.json` — groups, nodes, `traversalSeconds`, optional `servesSections`
 - `scenes/sublayers/nav_shortcuts_layer.usda` — `/World/NavShortcuts/<group>/<node>` Xforms
-- `shortcut_router/` — `find_best_plan`, vertical filters, JSON+USD merge
+- `navigation_graph/transfer_plan.py` — graph A* + `ShortcutChainPlan` from `transfer:*` path
+- Node Planner — `transfer:*` nodes on `navigation_graph.json` (`navigation-graph.mdc`)
+- `shortcut_router/` — USD scan + `ShortcutTraversalService` types; hop **selection** is on unified graph
 - `shortcut_traversal_service.py` — `playerPathClassChange` → fade / teleport / resume
-- `route_composer/composer.py` — `_try_shortcut_route`, post-hop `plan_route` kwargs
+- `route_composer/composer.py` — `_try_shortcut_route`, post-hop graph vias
 - `navmesh_route_service/service.py` — `set_shortcuts_active` / `set_prefer_shortcuts`
 - `NavigationSubmenu.tsx` / `sceneHandlers.ts` — toggles + fade handshake
 
@@ -42,7 +44,7 @@ Elevators (and future bus stops / tunnels / portals) plug into the existing rout
 - Leak shortcut behaviour into CU without a design + WCAG pass.
 - Model the CU coin "Use elevator" path as `shortcutTraversalBegin` — that is `poiTeleport`, not a hop.
 
-> **Two-phase routing (seat / guided POI).** Phase 1 — **graph only** (`plan_guided_route` in `guided_route_planner.py`): corridor vias + `find_best_chained_plan` with **zero NavMesh confirms** (same idea as restroom list `corridor_map`). Result cached in `guided_route_cache`. Phase 2 — **NavMesh stitch only** (`compose_from_guided_plan`): walk fixed legs along the cached elevator/corridor decision; periodic recalc re-walks NavMesh but does **not** re-run the shortcut router. Blockades may nudge the polyline; corridor structure and lift choice stay from phase 1.
+> **Two-phase routing (seat / guided POI).** Phase 1 — **graph only** (`plan_guided_route` in `guided_route_planner.py`): corridor vias + shortcut eval via `navigation_graph.json`. Result cached in `guided_route_cache`. Phase 2 — **NavMesh stitch only** (`compose_from_guided_plan`): walk fixed legs along the cached elevator/corridor decision; periodic recalc re-walks NavMesh but does **not** re-run the shortcut router. Blockades may nudge the polyline; corridor structure and lift choice stay from phase 1.
 
 ### CU elevator travel via POI coins (separate path)
 
@@ -61,11 +63,11 @@ This reuses CMS nav placements for CU floor hops but is **not** a route-hop: no 
 - **Dev-only at runtime.** Both toggles live in `features/dev/controls/submenus/NavigationSubmenu.tsx` ("Use shortcuts" + "Prefer elevators"). CU never sees them. Default states are OFF/OFF, so production users get the same NavMesh routing as before — never let shortcut behaviour leak into CU without an explicit design pass + WCAG review (elevator metaphor needs labelling, alternative routes for users who can't take an elevator IRL, etc.). Locale key `prefsElevators` is unused; wiring a CU Elevators preference to `shortcutsPreferToggle` is a future task held back so production stays on direct walking.
 - **Guided routes only.** Shortcuts are gated by `SHORTCUT_ROUTE_IDS` in `navmesh_route_service/constants.py` — currently `{seat_nav, exit_nav, poi_nav, quiet_zone_nav}`. The point-and-click `player` route never uses shortcuts, even with the toggle on; map clicks must remain literal walking.
 - **Up to two hops on seat routes.** `ShortcutRouter.find_best_chained_plan()` evaluates hop 1 (player → **main ring join only** — first via of the corridor chain via `corridor_lift_join_dest`; **ignore** upper-bowl / `nav_waypoint_P` Y until after the ring) and, when the section has an upper-bowl branch, hop 2 (ring → branch terminal via lifts like `elevator_2`, scored against `corridor_branch_join_dest` / full section terminal). POI/quiet/exit remain single-hop for now. After the first teleport, `ShortcutTraversalService` walks the cached polyline tail when another `"shortcut"` segment is still ahead — it does **not** full-recompose mid-chain.
-- **Hop-1 ring join: seat vs POI (same scoring, different corridor planner).** Both use `evaluate_corridor_shortcut_chain` in `corridor_shortcut_plan.py` and score hop 1 to the **first corridor via** only. **Seat** (`corridor_section` set): walk vias come from `plan_ring_connect_vias` (entrance if outside + nearest ring join) + `_ring_arc_vias` to the section handoff + upper-bowl branch — not `plan_route`’s U-side entry or a march to hub C/D. **Toilet / quiet zone / exit** (no section): `plan_route_to_position(player, POI world position)`; first via is often B → BC → … when the POI is on the concourse. List widgets (restroom / quiet zone) use **graph-only** `corridor_map` estimates (`POI_LIST_TYPES`); Get directions uses `prepare_guided_route_for_nav` in `events/helpers.py` (same graph phase as seat) then NavMesh stitch.
+- **Hop-1 ring join: seat vs POI (same scoring, same graph planner).** Both use `evaluate_corridor_shortcut_chain` in `corridor_shortcut_plan.py` and score hop 1 to the **first corridor via** only. **Seat** (`corridor_section` set): walk vias from `plan_nodemap_route` with bowl stitch when outside → seat. **Toilet / quiet zone / exit**: same `plan_nodemap_route` with `concourse_only` when already inside the arena. List widgets (restroom / quiet zone) use `estimate_navigation_graph_route` (`POI_LIST_TYPES`); Get directions uses `prepare_guided_route_for_nav` in `events/helpers.py` then NavMesh stitch.
 - **No direct teleport calls from frontend.** The Kit-side `ShortcutTraversalService` is the *only* place that performs the elevator teleport. The frontend's role is the fade animation handshake (`shortcutTraversalBegin` → `shortcutTraversalProceed`) — never invoke `teleport_to_coordinates` from web for shortcut hops.
 - **`prefer_shortcuts` never bypasses validity.** Filtering for whether a hop is considered:
   - **All loaded groups (seat and POI).** `find_best_plan` evaluates every shortcut group in `shortcuts.json` + USD. Optional `servesSections` is **documentation only** — not an allow-list. The cheapest hop that passes vertical filters and has both NavMesh legs wins (strict) or any valid hop (prefer).
-  - **Seat hop-1 baseline (ring join only).** When `corridor_section` is set, hop 1 compares against **player → main ring join** (`estimate_ring_join_baseline_cm` to `corridor_lift_join_dest`, with `corridor_section=None` on that leg). Walk vias are built with `plan_ring_connect_vias` first (not `plan_route`’s optimized ring entry toward OR/O). NavMesh `walk_compare` uses the ring join too — scoring hops to upper-bowl Y before the ring (e.g. `floor_0→floor_3`) was the classic failure mode. Full corridor vias still reach the section terminal; phase 2 adds NavMesh terminal → seat.
+  - **Seat hop-1 baseline (ring join only).** When `corridor_section` is set, hop 1 compares against **player → main ring join** (`estimate_ring_join_baseline_cm` to `corridor_lift_join_dest`, with `corridor_section=None` on that leg). Walk vias come from `plan_nodemap_route`. NavMesh `walk_compare` uses the ring join too — scoring hops to upper-bowl Y before the ring (e.g. `floor_0→floor_3`) was the classic failure mode. Full corridor vias still reach the section terminal; phase 2 adds NavMesh terminal → seat.
   - **Seat hop-2 / chain baseline.** Second-hop and 1-vs-2-hop chain totals use the **full** corridor baseline to the section terminal (`chain_baseline_cm`).
   - **Per-hop vertical filters.** Always: basement-dip / wrong-way / same-band-dip in `shortcut_router.vertical_filters.skip_hop_exit_vertical_backtrack`. Prefer-mode-only **and only for non-seat routes**: the exit must additionally land within `ELEVATOR_EXIT_TO_DEST_MAX_CM` (≈ 100 cm) of the destination Y. Seat routes skip the landing-Y check (bowl-tier seat Y ≠ concourse).
 
@@ -73,7 +75,7 @@ This reuses CMS nav placements for CU floor hops but is **not** a route-hop: no 
   - `P-35-5` from basement near `elevator_1` → hop 1 should behave like toilet (B-side ring join + `floor_0→floor_1` when lift wins), **not** `floor_0→floor_3` toward the upper bowl; hop 2 may pick `elevator_2` on the branch if cheaper than stairs.
   - `A-15-1` (lower bowl) → lifts may still win in strict mode only if total hop cost beats the corridor baseline; often walking wins.
   - CMS quiet area **"Tyst område 01"** (lower bowl, y≈1942 — 20 cm above `floor_0`) → all groups; close-Y in prefer mode.
-  - Adding a new upper section: extend `waypoint_router.UPPER_SECTION_BRANCH` + place elevator Xforms; no `servesSections` Python gate.
+  - Adding a new upper section: add bowl/corridor nodes in the graph bake + place elevator Xforms; no `servesSections` Python gate.
 
 ---
 
@@ -155,11 +157,8 @@ JSON + USD schema: **`shortcuts-data.mdc`**. New elevator / new type / toggle ma
 
 When `_try_shortcut_route` wins, **`compose()` still short-circuits** before `_same_navmesh`, but **outer walk legs** use corridor helpers tuned for hops:
 
-- **Walk to the lift** — **`plan_route_to_position`** whenever any corridor mode is on, so a seat **section** never pulls the full upper-bowl branch (e.g. OP→…→P) toward a foyer-level door.
-- **Walk from the lift (seat_nav with `corridor_section`)** — **`plan_route(player, seat, section, floor_hint_y=exit_y, branch_join_pos=exit_xyz)`** (same function and section letter as the initial `seatNavigate` corridor plan). Effects in `waypoint_router/`:
-  - **`floor_hint_y`** — drops branch prims whose **Y** is below `floor_hint_y - _DEFAULT_BRANCH_FLOOR_TOL_CM` (450 cm) so landings below the exit floor are not revisited.
-  - **`branch_join_pos`** — after that trim, the branch **suffix** starts at the chain waypoint **closest in 3D** to the exit, considering only **staircase + intermediates** (not the section anchor), **unless** the exit is within **`_JOIN_AT_SECTION_ANCHOR_MAX_CM` (700 cm)** of the anchor prim — then the suffix is **anchor-only** (already at corridor end). Stops false “nearest is P” joins that skipped OP_2/OP_3.
-  - **Skip main ring** — when the first kept branch prim is **not** the staircase head (e.g. rejoin at `nav_waypoint_OP_2`), the **ring segment** is omitted; entrance-only prepend still applies if the player is outside.
+- **Walk to the lift** — NavMesh leg along graph-phase corridor vias (`compose_from_guided_plan`).
+- **Walk from the lift (seat_nav with `corridor_section`)** — graph replan from exit tier via `plan_nodemap_route` / `transfer_plan` (bowl branch when needed).
 
 **`ShortcutRouter.find_best_plan`** ranks hop candidates with a **Y-alignment** lower bound, then **interleaves by elevator group** (best hop per group, round-robin) before full NavMesh in+out evals — so a nearby `elevator_1` cannot exhaust the eval budget before `elevator_2` is tried. Cap: ``MAX_SHORTCUT_FULL_EVALS`` in ``shortcut_router/constants.py``. Loss logs include ``groups_evaluated=[...]``.  It also **drops** the entire pre-pass / individual hops on four different grounds:
 
@@ -192,13 +191,13 @@ Files in play (all under `younite.navmesh_route_extension/services/kit_services/
 | `shortcut_router/usd_scan.py` | Scan `/World/NavShortcuts` leaf Xforms for world positions. |
 | `shortcut_router/groups.py` | Merge JSON + positions into `ShortcutGroup` map. |
 | `shortcut_router/singleton.py` | `get_shortcut_router` / `set_shortcut_router` for the composer. |
-| `route_composer/composer.py` (`_try_shortcut_route`, `_shortcut_leg_vias`) | Same-floor short-circuit (skipped when `shortcut_eval_always` or `prefer_shortcuts`). POI-list compose sets `shortcut_eval_always=True` and passes corridor via-chain length as `baseline_cm` so lifts are compared against the **stairs/corridor** walk, not a short direct segment. Builds `[navmesh, shortcut, navmesh]` legs; post-hop leg calls `plan_route` with `floor_hint_y` / `branch_join_pos` when `ctx.corridor_section` is set. |
+| `route_composer/composer.py` (`_try_shortcut_route`, `_shortcut_leg_vias`) | Same-floor short-circuit (skipped when `shortcut_eval_always` or `prefer_shortcuts`). POI-list compose sets `shortcut_eval_always=True` and passes corridor via-chain length as `baseline_cm` so lifts are compared against the **stairs/corridor** walk, not a short direct segment. Builds `[navmesh, shortcut, navmesh]` legs; post-hop legs use graph-phase vias from `transfer_plan` / `plan_nodemap_route`. |
 | `route_measure/` (`exits.compute_routes_to_exits`, `poi_list_compose.compose_poi_list_route`, `poi_list_route_cache`, `shortcut_fallback.shortcut_fallback_measure`, `resolve.resolve_ref_to_vec3`) | **Restroom / quiet-zone lists** (`poi_list_cache_type` set): when "Use shortcuts" is on, every entry is planned once via `compose_with_measure(enable_shortcuts=True)` (strict-shortest unless "Prefer elevators"), stored in `poi_list_route_cache` (polyline + `segment_speeds` / `segment_classes` for elevator hops), and reused on `fromPoiList` activation — no pathfinding re-query; periodic 5 s recalc during guided walk is unchanged. **Other bulk measures** (no cache type): failed direct/waypoint measures still fall back via `shortcut_fallback_measure` only. |
-| `events/routes_and_areas.py` | `fromPoiList` → `try_activate_from_poi_list_cache` (first draw only). Live `poi_nav` / `quiet_zone_nav` + orchestrator play/pause → `auto_move_toggle_only`: `set_auto_move` + `redispatch_cached_waypoints` on play (no `compute_poi_waypoints` / full compose). Web pause is `navigationStateSet { autoMove: false, routeId }` only. |
+| `events/routes_and_areas.py` | `fromPoiList` → `try_activate_from_poi_list_cache` (first draw only). Live `poi_nav` / `quiet_zone_nav` + orchestrator play/pause → `auto_move_toggle_only`: `set_auto_move` + `resume_route_from_player` on play (no full recompose). Web pause is `navigationStateSet { autoMove: false, routeId }` only. |
 | `route_composer/measure.py` | `compose_with_measure(prefer_shortcuts=...)` forwards the flag into all three internal `composer.compose()` calls (`base_route`, `cam_only_route`, `actual_route`) so route-measurement stays consistent with the chosen mode. |
 | `route_composer/types.py` | `SHORTCUT_SEGMENT_SPEED ≈ 0.01` so a stale shortcut segment doesn't let the player crawl through walls if the traversal service is missing — a defensive fallback, not the primary gate. |
 | `route_engine/types.py` + `route_engine/compute.py` | `RouteConfig.prefer_shortcuts` (defaulting to `False`); `_compute_path` passes `prefer_shortcuts=bool(self._cfg.prefer_shortcuts)` into each `compose*()` call. |
-| `shortcut_traversal_service.py` | Subscribes to `playerPathClassChange`, runs the fade/teleport/resume coroutine; resume keeps `corridor_section` so `route_engine/compute.py` can rebuild `plan_route` with `floor_hint_y` + `branch_join_pos` when `via_points` were cleared. |
+| `shortcut_traversal_service.py` | Subscribes to `playerPathClassChange`, runs the fade/teleport/resume coroutine; resume keeps `corridor_section` so `route_engine/compute.py` can rebuild graph vias when `via_points` were cleared. |
 | `navmesh_route_service/service.py` | Holds the global toggles `_shortcuts_active` (`set_shortcuts_active` / `get_shortcuts_active`) and `_prefer_shortcuts` (`set_prefer_shortcuts` / `get_prefer_shortcuts`). `set_route_for_id` initialises both `cfg.use_shortcuts` and `cfg.prefer_shortcuts` from these globals; `set_prefer_shortcuts` updates active routes' `cfg.prefer_shortcuts` and triggers `recalc_now()` for any route already using shortcuts. |
 | `extension.py` | Wires the singletons and **two** event handlers: `shortcutsToggle → set_shortcuts_active` (broadcasts `shortcutsStatus`) and `shortcutsPreferToggle → set_prefer_shortcuts` (broadcasts `shortcutsPreferStatus`). |
 
@@ -255,8 +254,8 @@ Safety cap: if the frontend never replies with `shortcutTraversalProceed`, `_FAD
   - `route_composer/composer.py` — `_try_shortcut_route`, `_shortcut_leg_vias`, finalize; `_ComposeContext.prefer_shortcuts` plumbed into `find_best_plan`
   - `route_composer/measure.py` — `compose_with_measure(prefer_shortcuts=...)` forwards to all internal `composer.compose()` calls
   - `route_composer/types.py` — `SHORTCUT_SEGMENT_SPEED`
-  - `route_engine/types.py` — `RouteConfig.use_shortcuts`, `RouteConfig.prefer_shortcuts`, `corridor_section`; `route_engine/compute.py` seat resume rebuilds `plan_route` with `floor_hint_y` / `branch_join_pos` when vias cleared
-  - `waypoint_router/` — `plan_route(..., floor_hint_y=, branch_join_pos=)`, branch suffix + optional ring skip
+  - `route_engine/types.py` — `RouteConfig.use_shortcuts`, `RouteConfig.prefer_shortcuts`, `corridor_section`; `route_engine/compute.py` seat resume rebuilds graph vias via `guided_route_cache` when needed
+  - `navigation_graph/` — `plan_nodemap_route`, `transfer_plan`, attach + A* costs
   - `navmesh_route_service/constants.py` — `SHORTCUT_ROUTE_IDS`; `service.py` — `set_shortcuts_active`, `set_prefer_shortcuts`
   - `events/geo_and_shortcuts.py` — subscriptions for `shortcutsToggle` + `shortcutsPreferToggle`; `register_outbound_events` includes `shortcutsStatus` + `shortcutsPreferStatus`
 - `web-viewer-sample-main/src/`

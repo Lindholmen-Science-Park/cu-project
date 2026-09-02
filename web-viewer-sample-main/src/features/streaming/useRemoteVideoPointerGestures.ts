@@ -100,7 +100,8 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
 
         const DRAG_THRESHOLD_PX = 8;
         const POSITION_ADJUST_HOLD_MS = 450;
-        const POSITION_NUDGE_STEP_PX = 52;
+        /** World cm per vertical pointer pixel (swipe up = forward). */
+        const NUDGE_CM_PER_PX = 0.55;
         const ZOOM_MIN = 1.0;
         const ZOOM_MAX = 4.0;
         const ZOOM_WHEEL_STEP = 0.12;
@@ -117,7 +118,6 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         let isRotateDrag = false;
         let holdTimer: ReturnType<typeof setTimeout> | null = null;
         let isPositionAdjustMode = false;
-        let nudgeAccumDy = 0;
         let adjustHintEl: HTMLDivElement | null = null;
 
         const pinchPointers = new Map<number, { x: number; y: number; startX: number; startY: number }>();
@@ -144,7 +144,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             if (!positionAdjustHint) return;
             if (!adjustHintEl) {
                 adjustHintEl = document.createElement('div');
-                adjustHintEl.className = 'stream-position-adjust-hint';
+                adjustHintEl.className = 'cu-pill-btn stream-position-adjust-hint';
                 adjustHintEl.setAttribute('role', 'status');
                 adjustHintEl.setAttribute('aria-live', 'polite');
                 video.parentElement?.appendChild(adjustHintEl);
@@ -158,34 +158,21 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         const exitPositionAdjustMode = () => {
             if (!isPositionAdjustMode) return;
             isPositionAdjustMode = false;
-            nudgeAccumDy = 0;
             hidePositionAdjustHint();
         };
 
         const enterPositionAdjustMode = () => {
             if (isPositionAdjustMode) return;
             isPositionAdjustMode = true;
-            nudgeAccumDy = 0;
             showPositionAdjustHint();
         };
 
-        const sendPositionNudge = (direction: 1 | -1) => {
+        const sendPositionNudge = (dy: number) => {
+            if (!Number.isFinite(dy) || Math.abs(dy) < 0.25) return;
             try {
-                sendCustomMessage('playerPositionNudge', { direction });
+                sendCustomMessage('playerPositionNudge', { deltaCm: -dy * NUDGE_CM_PER_PX });
             } catch (error) {
                 console.warn('Failed to send position nudge:', error);
-            }
-        };
-
-        const consumeNudgeAccum = (dy: number) => {
-            nudgeAccumDy += dy;
-            while (nudgeAccumDy <= -POSITION_NUDGE_STEP_PX) {
-                sendPositionNudge(1);
-                nudgeAccumDy += POSITION_NUDGE_STEP_PX;
-            }
-            while (nudgeAccumDy >= POSITION_NUDGE_STEP_PX) {
-                sendPositionNudge(-1);
-                nudgeAccumDy -= POSITION_NUDGE_STEP_PX;
             }
         };
 
@@ -410,7 +397,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             }
 
             if (isPositionAdjustMode) {
-                consumeNudgeAccum(dy);
+                sendPositionNudge(dy);
                 return;
             }
 

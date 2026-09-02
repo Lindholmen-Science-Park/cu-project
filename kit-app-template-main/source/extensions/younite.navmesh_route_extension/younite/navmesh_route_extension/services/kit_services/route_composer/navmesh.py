@@ -15,6 +15,13 @@ from .types import (
 )
 from .finalize import finalize_route
 
+# Skip redundant anchor when already at a graph node / destination.
+_GRAPH_ENDPOINT_EPS_CM = 80.0
+
+
+def _xz_dist_cm(a: Vec3, b: Vec3) -> float:
+    return float(xz_dist2(a, b)) ** 0.5
+
 
 class NavmeshMixin:
     """NavMesh leg computation and island membership."""
@@ -96,27 +103,25 @@ class NavmeshMixin:
             return None
 
     def _scan_entrances(self) -> List[Tuple[str, str, Vec3]]:
-        """Return ``[(island, name, pos), ...]`` for every entrance."""
+        """Return ``[(island, name, pos), ...]`` for every main entrance."""
         try:
-            import omni.usd
+            from ..navigation_graph.graph_scan import iter_main_entrances
 
-            from ..waypoint_router import _scan_waypoints
-
-            stage = omni.usd.get_context().get_stage()
-            if stage is None:
-                return []
-            wps = _scan_waypoints(stage)
+            entrances = iter_main_entrances()
         except Exception:
             return []
 
         out: List[Tuple[str, str, Vec3]] = []
-        for name, pos in wps:
-            if not name.startswith(ENTRANCE_PREFIX):
-                continue
-            rest = name[len(ENTRANCE_PREFIX):]
-            parts = rest.rsplit("_", 1)
-            if len(parts) == 2 and parts[0] and parts[1].isdigit():
-                island = parts[0]
+        for name, pos in entrances:
+            if name.startswith("corridor_entrance_"):
+                island = DEFAULT_ISLAND
+            elif name.startswith(ENTRANCE_PREFIX):
+                rest = name[len(ENTRANCE_PREFIX):]
+                parts = rest.rsplit("_", 1)
+                if len(parts) == 2 and parts[0] and parts[1].isdigit():
+                    island = parts[0]
+                else:
+                    island = DEFAULT_ISLAND
             else:
                 island = DEFAULT_ISLAND
             out.append((island, name, pos))
@@ -194,34 +199,48 @@ class NavmeshMixin:
     def _plan_intra_island_via(
         self, start: Vec3, end: Vec3,
     ) -> List[Vec3]:
-        """Waypoint-router via-points for an intra-island route, or ``[]``."""
+        """Navigation-graph via-points for an intra-island route, or ``[]``."""
         try:
-            from ..waypoint_router import (
-                plan_route_to_position,
-                prune_passed_via_points,
-            )
+            from ..navigation_graph.graph_route import plan_route_vias
         except Exception:
             return []
         try:
-            via = plan_route_to_position(
+            return plan_route_vias(
                 (float(start[0]), float(start[1]), float(start[2])),
                 (float(end[0]), float(end[1]), float(end[2])),
+                prune_from=(float(start[0]), float(start[1]), float(start[2])),
+                prune_to=(float(end[0]), float(end[1]), float(end[2])),
             )
         except Exception:
             return []
-        if not via:
-            return []
-        normalised: List[Vec3] = [
-            (float(p[0]), float(p[1]), float(p[2])) for p in via
-        ]
+
+    def _seg_ctx_for_stitch(self, ctx: ComposeContext) -> ComposeContext:
+        return ComposeContext(
+            camera_area_costs=ctx.camera_area_costs,
+            sound_area_costs=ctx.sound_area_costs,
+            via_points=None,
+            enable_corridor_routing=bool(
+                ctx.enable_corridor_routing or getattr(ctx, "corridor_section", None)
+            ),
+            corridor_section=getattr(ctx, "corridor_section", None),
+            corridor_graph_end=getattr(ctx, "corridor_graph_end", None),
+            apply_navmesh_validated_straighten=False,
+            is_stale=ctx.is_stale,
+            debug_log=ctx.debug_log,
+        )
+
+    def _stitch_via_cap(self, via_count: int) -> int:
         try:
-            return prune_passed_via_points(
-                (float(start[0]), float(start[1]), float(start[2])),
-                normalised,
-                (float(end[0]), float(end[1]), float(end[2])),
+            from ..navigation_graph.via_utils import (
+                MAX_SEAT_STITCH_VIA_POINTS,
+                MAX_STITCH_VIA_POINTS,
             )
+
+            if via_count > MAX_STITCH_VIA_POINTS:
+                return MAX_SEAT_STITCH_VIA_POINTS
+            return MAX_STITCH_VIA_POINTS
         except Exception:
-            return normalised
+            return 16
 
     def _build_multi_segment_navmesh_route(
         self,
@@ -233,36 +252,54 @@ class NavmeshMixin:
         *,
         corridor_end: Optional[Vec3] = None,
     ) -> Optional[ComposedRoute]:
-        """Walk ``start → vias → corridor_end`` (+ optional NavMesh tail to ``end``)."""
-        seg_ctx = ComposeContext(
-            camera_area_costs=ctx.camera_area_costs,
-            sound_area_costs=ctx.sound_area_costs,
-            via_points=None,
-            apply_navmesh_validated_straighten=False,
-            is_stale=ctx.is_stale,
-            debug_log=ctx.debug_log,
-        )
+        """NavMesh stitch along graph node coordinates: player → vias → destination."""
+        _ = corridor_end
+        from ..navigation_graph.via_utils import compact_stitch_vias
 
-        route_end = corridor_end if corridor_end is not None else end
-        anchors: List[Vec3] = [start] + list(via) + [route_end]
+        via = compact_stitch_vias(
+            list(via),
+            max_points=self._stitch_via_cap(len(via)),
+        )
+        seg_ctx = self._seg_ctx_for_stitch(ctx)
+
+        anchors: List[Vec3] = [
+            (float(start[0]), float(start[1]), float(start[2])),
+        ]
+        for p in via:
+            pt = (float(p[0]), float(p[1]), float(p[2]))
+            if _xz_dist_cm(anchors[-1], pt) > _GRAPH_ENDPOINT_EPS_CM:
+                anchors.append(pt)
+
+        end_pt = (float(end[0]), float(end[1]), float(end[2]))
+        if _xz_dist_cm(anchors[-1], end_pt) > _GRAPH_ENDPOINT_EPS_CM:
+            anchors.append(end_pt)
+
+        if len(anchors) < 2:
+            return None
+
         leg_points: List[List[Vec3]] = []
-        for i in range(len(anchors) - 1):
-            seg = self._navmesh_leg(anchors[i], anchors[i + 1], seg_ctx)
+        n_legs = len(anchors) - 1
+        for i in range(n_legs):
+            a = anchors[i]
+            b = anchors[i + 1]
+            seg = self._navmesh_leg(a, b, seg_ctx)
             if seg is None:
-                pts = self._navmesh_leg(start, end, ctx)
-                if pts is None:
-                    return None
-                return finalize_route(
-                    [ComposedLeg("navmesh", island, pts)], island, island,
+                print(
+                    "[route_composer] graph→navmesh leg failed "
+                    f"{i + 1}/{n_legs}: "
+                    f"({a[0]:.0f},{a[1]:.0f},{a[2]:.0f}) -> "
+                    f"({b[0]:.0f},{b[1]:.0f},{b[2]:.0f})"
                 )
+                return None
             leg_points.append(seg)
 
         legs = [ComposedLeg("navmesh", island, pts) for pts in leg_points]
-        tail = self._navmesh_tail_leg(route_end, end, island, ctx)
-        if tail is None and route_end != end:
-            return None
-        if tail is not None:
-            legs.append(tail)
+        sec = getattr(ctx, "corridor_section", None) or "-"
+        print(
+            f"[nodemap] compose navmesh-stitch section={sec}: "
+            f"{len(via)} graph vias, {n_legs} NavMesh leg(s), "
+            f"{sum(len(leg.points) for leg in legs)} polyline pts"
+        )
         return finalize_route(legs, island, island)
 
     def _navmesh_tail_leg(
@@ -272,7 +309,7 @@ class NavmeshMixin:
         island: str,
         ctx: ComposeContext,
     ) -> Optional[ComposedLeg]:
-        """Plain NavMesh from corridor terminal to exact destination (seat / POI)."""
+        """NavMesh from a corridor terminal to exact destination (lift chains)."""
         if (
             abs(float(route_end[0]) - float(end[0])) < 1.0
             and abs(float(route_end[1]) - float(end[1])) < 1.0

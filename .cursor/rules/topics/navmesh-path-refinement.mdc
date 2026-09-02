@@ -1,5 +1,9 @@
 ---
-description: NavMesh path refinement — XZ straighten, Laplacian smoothing, threaded pipeline, auto-mover snap.
+description: NavMesh path refinement — XZ straighten, Laplacian smoothing, threaded pipeline, player click on-mesh guard, auto-mover snap.
+globs:
+  - "**/navmesh_shortest_path/**"
+  - "**/route_engine/player_route.py"
+  - "**/route_engine/constants.py"
 status: stable
 ---
 
@@ -10,17 +14,21 @@ All runtime NavMesh polylines used for **walking** (point-and-click, seat/exit/N
 **Route assembly & dispatch**: `services/kit_services/route_engine/` (`compute.py`: `RouteInstance._compute_path` for non-player routes; `player_route.py`: `_player_compute_in_thread` for the threaded point-and-click path). All non-player legs run through `RouteComposer.compose(...)` — see `route-composer.mdc`.
 
 ## Invariants
-- Post-process of NavMesh polylines: XZ straighten + Laplacian smooth (`smooth_path_xz`). **Not** corridor `plan_route()` (`waypoint-routing.mdc`).
-- Player clicks run on a background thread with a generation counter / `is_stale` — discard stale results. Timeout `PLAYER_PATH_CALC_TIMEOUT_SEC`. Casual click path length is capped at `PLAYER_CLICK_MAX_PATH_CM` (**3500** cm / 35 m) plus the detour ratio gate — see `route_engine/constants.py`. Destination rings: `navmesh-path-endpoint-ping.mdc` (dev-only, off by default).
+- Post-process of NavMesh polylines: XZ straighten + Laplacian smooth (`smooth_path_xz`). **Not** corridor graph routing (`navigation-graph.mdc`).
+- Player clicks run on a background thread with a generation counter / `is_stale` — discard stale results. Timeout `PLAYER_PATH_CALC_TIMEOUT_SEC`. Casual click path length is capped at `PLAYER_CLICK_MAX_PATH_CM` (**2500** cm / 25 m) plus the detour ratio gate — see `route_engine/constants.py`. Destination rings: `navmesh-path-endpoint-ping.mdc` (dev-only, off by default).
+- **Indoor player clicks** (`routeId` `player`, no OSM bridge): reject targets not on walkable NavMesh in **3D** — `player_route._player_click_off_navmesh()` + `is_click_on_navmesh()` (`PATHFIND_CLICK_ON_MESH_CM` = 50 cm, aligned with `NAVMESH_TOLERANCE_CM`). Wall/counter collider hits → `ignored_click:off_navmesh` (no walk, same as miss/too far). **Does not** apply to seat/POI routes or OSM-bridge player clicks. Rich-media approach targets are snapped to floor Y in `approach_service.py` — `interactions-approach.mdc`.
 - Do not `smooth_path_xz` on polylines that include OSM legs or via-points (`route-composer.mdc`). `seat_nav` arrival snap is `seats_lookup`, not gentle ground snap.
 
 ## Key files
-- `scripts/navmesh_shortest_path/` (`calculate_path_points`, `smooth_path_xz`)
-- `route_engine/compute.py`, `route_engine/player_route.py`
+- `scripts/navmesh_shortest_path/` (`calculate_path_points`, `is_click_on_navmesh`, `smooth_path_xz`; tunables `PATHFIND_CLICK_ON_MESH_CM`, `PATHFIND_FAST_REJECT_XZ_CM`)
+- `route_engine/player_route.py` (`_player_click_off_navmesh`, implausible-click caps)
+- `route_engine/constants.py` (`PLAYER_CLICK_*`, `PLAYER_CLICK_IGNORE_PREFIX`)
+- `route_engine/compute.py` (non-player routes)
 
 ## Do not
 - Block the Kit UI on `query_shortest_path` for player clicks.
 - Treat this as the corridor graph or as `RouteComposer` case dispatch.
+- Revert player wall-click handling to XZ-only `query_closest_point` snap (walks to floor at wall base). Do not bypass the on-mesh guard for casual ground clicks.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -43,12 +51,13 @@ Runs **`query_shortest_path` on a background thread** via `run_in_executor` to a
 
 | Stage | Where | What |
 |-------|--------|------|
-| 0. Fast reject | `calculate_path_points()` | `_endpoint_snap_errors_navmesh()` — two `query_closest_point` calls vs start/end; if snapped point is farther than `PATHFIND_FAST_REJECT_XZ_CM` (default **400** cm) in **XZ**, return error **before** `query_shortest_path`. (No vertical rejection — stairs / multi-level must remain valid.) |
+| 0a. On-mesh guard (player only) | `player_route._player_compute_in_thread` | When `allow_osm_bridge` is false: `is_click_on_navmesh(end)` — 3D distance to `query_closest_point` ≤ `PATHFIND_CLICK_ON_MESH_CM` (50 cm). Else `ignored_click:off_navmesh`. |
+| 0b. Fast reject (query) | `calculate_path_points()` | `_endpoint_snap_errors_navmesh()` — `query_closest_point` vs start/end; if snapped point is farther than `PATHFIND_FAST_REJECT_XZ_CM` (default **400** cm) in **XZ**, return error **before** `query_shortest_path`. Stairs / multi-level remain valid (XZ-only here). |
 | 1. Query | `calculate_path_points()` | `navmesh.query_shortest_path(..., straighten=True)` — Omniverse's built-in string-pull / funnel straightening on the polygon corridor. **Always on** for all routes. |
 | 2. Validated straighten | `calculate_path_points(..., apply_navmesh_validated_straighten=True)` | `_straighten_path(navmesh, points)` — XZ reprojection after extra NavMesh sub-queries. **`True` for player point-and-click only** (via `_player_compute_in_thread`). **Off for every calculated / guided route** (`seat_nav` / `find_my_seat` / `find_toilets` / `quiet_zone_nav` / `poi_nav` / `default`, single- or multi-leg) because `_straighten_path`'s XZ-only snap validation can accept a chord that clips through a low wall — most visible on the seat-nav near-seat leg. Gated by the module-level toggle **`ENABLE_VALIDATED_STRAIGHTEN_CALCULATED_ROUTES`** in `route_engine/constants.py` (see § "Master switch" below). |
 | 3. Laplacian smooth | `route_engine/compute.py` + `route_engine/player_route.py` | `smooth_path_xz(points)` on the final tuple list, applied **only when** the route has no OSM segments and no via-points (pure single-leg NavMesh). Multi-segment / OSM-bridged paths skip this stage so junction kinks are not blurred. |
 
-Distance-only callers (`waypoint_router._navmesh_distance`, `route_measure.compute_multi.measure_multi_segment`) use `navmesh_path_length_cm()` — a lightweight wrapper around `query_shortest_path` + `path_length_cm(get_points())` that skips the full `calculate_path_points` pipeline (position resolution, stage access, `Gf` conversion). The full pipeline is only used when the polyline itself is needed (route drawing, straightening).
+Distance-only callers (`route_measure.graph_navmesh_probe.navmesh_walk_len_cm`, `route_measure.compute_multi.measure_multi_segment`) use `navmesh_path_length_cm()` — a lightweight wrapper around `query_shortest_path` + `path_length_cm(get_points())` that skips the full `calculate_path_points` pipeline (position resolution, stage access, `Gf` conversion). The full pipeline is only used when the polyline itself is needed (route drawing, straightening).
 
 The composer-driven `compose_with_measure` (drawn-route distance/time) reuses the same `_navmesh_leg` as the polyline path, so stages 1–2 stay in sync between drawn and measured outputs. The legacy `route_measure.compute_single.compute_route_measure` (still used only by the bulk exits widget) does **not** use stage 2.
 
@@ -165,7 +174,7 @@ See `.cursor/rules/topics/waypoint-routing.mdc`. Each leg is still `calculate_pa
 
 ## Related
 
-- **Corridor `nav_waypoint_*` graph & `plan_route()`**: `.cursor/rules/topics/waypoint-routing.mdc`
+- **Corridor graph routing (`navigation_graph.json`)**: `.cursor/rules/topics/navigation-graph.mdc`
 - **Route distance/time & exits widget**: `.cursor/rules/topics/route-measurement.mdc`
 - **Seat flows**: `.cursor/rules/topics/seat-navigation.mdc`
 - **Area costs & `query_shortest_path(area_costs=…)`**: `.cursor/rules/topics/navmesh-areas.mdc`

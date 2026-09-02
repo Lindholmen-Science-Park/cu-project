@@ -131,8 +131,6 @@ def trim_polyline_tail(
     if len(path_points) < 2:
         return list(path_points), 0
 
-    from ..route_composer.geometry import dedupe_close
-
     lead = _advance_polyline_trim_index(player_pos, path_points)
     sub = path_points[lead:]
     if len(sub) < 2:
@@ -154,10 +152,30 @@ def trim_polyline_tail(
             out.extend(tail[1:])
 
     trim_seg = lead + best_seg
-    return dedupe_close(out, min_dist_cm=20.0), trim_seg
+    return out, trim_seg
 
 
 BridgeFn = Callable[[Point, Point], Optional[List[Point]]]
+
+
+def _rejoin_seg_meta(
+    original: Optional[List],
+    orig_n_pts: int,
+    trim_seg: int,
+    bridge_seg_count: int,
+    n_seg: int,
+    fill,
+) -> List:
+    """Pad/trim per-segment metadata after a rejoin splice."""
+    if original and len(original) == orig_n_pts - 1:
+        head = [fill] * max(0, bridge_seg_count)
+        merged = head + list(original[trim_seg:])
+        if len(merged) < n_seg:
+            merged = (merged + [fill] * n_seg)[:n_seg]
+        else:
+            merged = merged[:n_seg]
+        return merged
+    return [fill] * n_seg
 
 
 def polyline_rejoin_from_player(
@@ -170,6 +188,9 @@ def polyline_rejoin_from_player(
 ) -> Optional[Tuple[List[Point], List[float], List[str]]]:
     """Trim ``path_points`` and connect ``player_pos`` with one NavMesh bridge to the tail.
 
+    Always drops vertices the player has passed. When already within
+    ``REJOIN_AT_POINT_CM`` of the rejoin point, skip the NavMesh bridge and
+    keep original tail spacing (no corridor sparsify).
     ``bridge_fn(start, end)`` returns walkable bridge points (>= 2) or ``None``.
     """
     if len(path_points) < 2:
@@ -185,9 +206,10 @@ def polyline_rejoin_from_player(
     dist_xz = math.sqrt((px - rx) ** 2 + (pz - rz) ** 2)
 
     if dist_xz <= REJOIN_AT_POINT_CM:
-        from ..route_composer.geometry import dedupe_close
-
-        merged = dedupe_close([player_pos] + list(tail), min_dist_cm=20.0)
+        if dist_xz < 1.0:
+            merged = list(tail)
+        else:
+            merged = [player_pos] + list(tail)
         bridge_seg_count = 0
     else:
         bridged = bridge_fn(player_pos, rejoin_target)
@@ -198,37 +220,22 @@ def polyline_rejoin_from_player(
         ]
         from ..route_composer.geometry import dedupe_close
 
-        merged = dedupe_close(list(bridge_pts) + list(tail)[1:], min_dist_cm=20.0)
-        bridge_seg_count = len(bridge_pts) - 1
+        # Dedupe only the bridge. Keep committed tail spacing so auto-move
+        # does not cut corners and feel faster than the original stitch.
+        bridge_pts = dedupe_close(bridge_pts, min_dist_cm=20.0)
+        merged = list(bridge_pts) + list(tail)[1:]
+        bridge_seg_count = max(0, len(bridge_pts) - 1)
     if len(merged) < 2:
         return None
 
     n_seg = len(merged) - 1
-    speeds: List[float] = []
-    classes: List[str] = []
-    if segment_speeds and len(segment_speeds) == len(path_points) - 1:
-        speeds = [1.0] * max(0, bridge_seg_count)
-        tail_speeds = segment_speeds[trim_seg:]
-        if len(speeds) + len(tail_speeds) >= n_seg:
-            speeds = (speeds + list(tail_speeds))[:n_seg]
-        else:
-            speeds = (speeds + list(tail_speeds) + [1.0] * n_seg)[
-                :n_seg
-            ]
-    else:
-        speeds = [1.0] * n_seg
-
-    if segment_classes and len(segment_classes) == len(path_points) - 1:
-        classes = ["navmesh"] * max(0, bridge_seg_count)
-        tail_classes = segment_classes[trim_seg:]
-        if len(classes) + len(tail_classes) >= n_seg:
-            classes = (classes + list(tail_classes))[:n_seg]
-        else:
-            classes = (classes + list(tail_classes) + ["navmesh"] * n_seg)[
-                :n_seg
-            ]
-    else:
-        classes = ["navmesh"] * n_seg
+    orig_n = len(path_points)
+    speeds = _rejoin_seg_meta(
+        segment_speeds, orig_n, trim_seg, bridge_seg_count, n_seg, 1.0,
+    )
+    classes = _rejoin_seg_meta(
+        segment_classes, orig_n, trim_seg, bridge_seg_count, n_seg, "navmesh",
+    )
 
     return merged, speeds, classes
 
@@ -243,7 +250,7 @@ def prune_guided_plan_for_player(
     Does not mutate the cached plan. Shortcut hop skipping still happens in
     :meth:`RouteComposer.compose_from_guided_plan` via ``_should_skip_shortcut_hop``.
     """
-    from ..waypoint_router import prune_passed_via_points
+    from ..navigation_graph.via_utils import prune_passed_via_points
 
     graph_end: Optional[Point] = plan.graph_end
     successor_end: Optional[Point] = graph_end if graph_end is not None else end_pos

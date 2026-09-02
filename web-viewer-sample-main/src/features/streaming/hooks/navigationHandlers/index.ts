@@ -7,6 +7,7 @@ import { useQuietZoneNavigation } from './useQuietZoneNavigation';
 import { useOsmNavigation } from './useOsmNavigation';
 import { useExternalWayfinding } from './useExternalWayfinding';
 import { useMapMarkerPoiNavigation } from './useMapMarkerPoiNavigation';
+import { useNodePlanner } from './useNodePlanner';
 
 export function useNavigationHandlers(
     streamReady: boolean,
@@ -25,6 +26,7 @@ export function useNavigationHandlers(
     const osm = useOsmNavigation();
     const externalWayfind = useExternalWayfinding();
     const mapMarkerPoi = useMapMarkerPoiNavigation();
+    const nodePlanner = useNodePlanner();
 
     return {
         ...core,
@@ -35,5 +37,6 @@ export function useNavigationHandlers(
         ...osm,
         ...externalWayfind,
         ...mapMarkerPoi,
+        ...nodePlanner,
     };
 }

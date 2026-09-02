@@ -45,6 +45,31 @@ def resolve_prim_position(
         return None
 
 
+def cached_prim_position(
+    cache: dict,
+    prim_path: str,
+    *,
+    stage: Optional[Any] = None,
+    xform_cache: Optional[Any] = None,
+) -> Optional[Tuple[float, float, float]]:
+    """Return a cached world position, resolving once for static anchors.
+
+    CMS placements, POI coins, and NPC roots do not translate after config
+    apply. Proximity loops should reuse the first successful lookup instead
+    of walking USD xforms every frame. Misses (prim not ready) are not
+    cached so a later frame can retry.
+    """
+    hit = cache.get(prim_path)
+    if hit is not None:
+        return hit
+    world = resolve_prim_position(
+        prim_path, stage=stage, xform_cache=xform_cache
+    )
+    if world is not None:
+        cache[prim_path] = world
+    return world
+
+
 def resolve_prim_bounds(prim_path: str):
     """Resolve a USD prim to its world-space AABB: ((minX,minY,minZ),(maxX,maxY,maxZ))."""
     try:

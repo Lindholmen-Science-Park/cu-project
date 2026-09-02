@@ -1,21 +1,16 @@
-"""Scan corridor waypoints and named spawn Xforms; nearest magnet in XZ."""
+"""Scan corridor magnets and named spawn Xforms; nearest magnet in XZ."""
 
 from __future__ import annotations
 
 from typing import List, Optional, Tuple
 
-from .. import waypoint_router
+from ..navigation_graph.graph_scan import iter_magnet_nodes
 from .constants import SPAWN_PREFIX
 
 
 def iter_waypoints() -> List[Tuple[str, Tuple[float, float, float]]]:
     try:
-        import omni.usd
-
-        stage = omni.usd.get_context().get_stage()
-        if not stage:
-            return []
-        return waypoint_router._scan_waypoints(stage)
+        return list(iter_magnet_nodes())
     except Exception:
         return []
 

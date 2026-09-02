@@ -17,6 +17,9 @@ interface AppModeContextValue {
     /** Dev session only — resets on page reload; not persisted across launches. */
     showDisabledCmsEvents: boolean;
     setShowDisabledCmsEvents: (next: boolean) => void;
+    /** Dev session only — Kit sim FPS HUD; resets on reload. */
+    showKitFpsOverlay: boolean;
+    setShowKitFpsOverlay: (next: boolean) => void;
 }
 
 const AppModeContext = createContext<AppModeContextValue>({
@@ -24,11 +27,14 @@ const AppModeContext = createContext<AppModeContextValue>({
     setMode: () => {},
     showDisabledCmsEvents: false,
     setShowDisabledCmsEvents: () => {},
+    showKitFpsOverlay: false,
+    setShowKitFpsOverlay: () => {},
 });
 
 export const AppModeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const [mode, setModeState] = useState<AppMode>('cu');
     const [showDisabledCmsEvents, setShowDisabledCmsEventsState] = useState(false);
+    const [showKitFpsOverlay, setShowKitFpsOverlayState] = useState(false);
 
     useEffect(() => {
         if (typeof window === 'undefined') return;
@@ -47,9 +53,20 @@ export const AppModeProvider: React.FC<{ children: ReactNode }> = ({ children })
         setShowDisabledCmsEventsState(next);
     }, []);
 
+    const setShowKitFpsOverlay = useCallback((next: boolean) => {
+        setShowKitFpsOverlayState(next);
+    }, []);
+
     return (
         <AppModeContext.Provider
-            value={{ mode, setMode, showDisabledCmsEvents, setShowDisabledCmsEvents }}
+            value={{
+                mode,
+                setMode,
+                showDisabledCmsEvents,
+                setShowDisabledCmsEvents,
+                showKitFpsOverlay,
+                setShowKitFpsOverlay,
+            }}
         >
             {children}
         </AppModeContext.Provider>
@@ -57,7 +74,20 @@ export const AppModeProvider: React.FC<{ children: ReactNode }> = ({ children })
 };
 
 export const useAppMode = () => {
-    const { mode, setMode, showDisabledCmsEvents, setShowDisabledCmsEvents } =
-        useContext(AppModeContext);
-    return { mode, setMode, showDisabledCmsEvents, setShowDisabledCmsEvents };
+    const {
+        mode,
+        setMode,
+        showDisabledCmsEvents,
+        setShowDisabledCmsEvents,
+        showKitFpsOverlay,
+        setShowKitFpsOverlay,
+    } = useContext(AppModeContext);
+    return {
+        mode,
+        setMode,
+        showDisabledCmsEvents,
+        setShowDisabledCmsEvents,
+        showKitFpsOverlay,
+        setShowKitFpsOverlay,
+    };
 };

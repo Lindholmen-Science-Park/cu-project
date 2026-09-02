@@ -76,7 +76,7 @@ def register(ctx: NavmeshWireContext) -> None:
         try:
             import omni.usd
 
-            from ..services.kit_services import waypoint_router
+            from ..services.kit_services.navigation_graph.graph_route import plan_route_vias
             from ..scripts.navmesh_shortest_path import resolve_position
 
             ctx_usd = omni.usd.get_context()
@@ -90,18 +90,26 @@ def register(ctx: NavmeshWireContext) -> None:
                 gf = resolve_position(stage, start_ref, use_ground=True)
                 player_t = (float(gf[0]), float(gf[1]), float(gf[2]))
 
+            target_seat_id = None
             if isinstance(end_ref, (tuple, list)):
                 target_t = (float(end_ref[0]), float(end_ref[1]), float(end_ref[2]))
             else:
                 gf = resolve_position(stage, end_ref, use_ground=False)
                 target_t = (float(gf[0]), float(gf[1]), float(gf[2]))
 
-            section = str(payload.get("section") or "").strip().upper()
-            if section:
-                wps = waypoint_router.plan_route(player_t, target_t, section)
-            else:
-                wps = waypoint_router.plan_route_to_position(player_t, target_t)
+            section = str(payload.get("section") or "").strip().upper() or None
+            end_seat = str(payload.get("endSeatNumber") or "").strip()
+            if end_seat:
+                target_seat_id = end_seat
 
+            wps = plan_route_vias(
+                player_t,
+                target_t,
+                corridor_section=section,
+                target_seat_id=target_seat_id,
+                prune_from=player_t,
+                prune_to=target_t,
+            )
             return wps if wps else None
         except Exception as e:
             print(f"[navmesh_route] bird_eye_route waypoint calc failed: {e}")

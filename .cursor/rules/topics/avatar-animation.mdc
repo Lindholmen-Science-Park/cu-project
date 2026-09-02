@@ -13,7 +13,7 @@ Manual NPC clip switching for proof-of-concept. Binds `skel:animationSource` on 
 **Wiring**: `extension.py` (`AvatarAnimationService` instance), `extension_handlers/event_handler.py` (`devAvatarAnimationPlay`), `extension_handlers/update_handler.py` (`tick()` each frame)  
 **Depends on**: `omni.timeline`, `omni.usd`, `younite.payload_orchestrator_core_extension` (load/show clip prims)  
 **Web dev UI**: `web-viewer-sample-main/src/features/dev/controls/submenus/ToolsSubmenu.tsx` — section **“Saga animations (dev)”**  
-**Related**: `avatar-saga-asset.mdc` (Saga USD clips), `interactions-avatars.mdc` (NPC config, proximity/chat hooks for Phase 2)
+**Related**: `avatar-saga-asset.mdc` (Saga USD clips), `interactions-avatars.mdc` (NPC config, proximity/chat hooks for Phase 2). Horse Show / event packs use **`cms-event-scene-layers.mdc`** (`EventClipPlayer`) — they do **not** share this global-timeline driver.
 
 ## Invariants
 - **Roadmap / Phase 1 dev** — not product CU. Drive clips via `omni.timeline`, not `Usd.Stage.GetTimeCode` (does not exist).
@@ -26,6 +26,7 @@ Manual NPC clip switching for proof-of-concept. Binds `skel:animationSource` on 
 
 ## Do not
 - Treat this as current CU behaviour, or play clips by writing stage `endTimeCode`.
+- Drive event-scene clips (Horse Show) by hijacking `omni.timeline` — that is `EventClipPlayer` (`cms-event-scene-layers.mdc`). Saga still uses this service’s global timeline.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -121,7 +122,7 @@ Clip metadata from prim/layer `startTimeCode` / `endTimeCode` / `timeCodesPerSec
 
 | Limit | Impact |
 |-------|--------|
-| **Global timeline** | Stage time drives all time-sampled content — not isolated per avatar. |
+| **Global timeline** | Stage time drives all time-sampled content — not isolated per avatar. Event packs (Horse Show) are independent — `cms-event-scene-layers.mdc`. |
 | **Single `_state`** | Only one avatar playback/freeze at a time; starting Oliv while Saga plays overrides Saga. |
 | **Hardcoded idle clip** | `_IDLE_CLIP_ID = "idle"` → `saga_idle_frame349` / `Action` — Saga-specific until config exists. |
 | **Dev UI** | Tools menu targets `avatarId: 'saga'` only. |
@@ -181,3 +182,4 @@ Same event shape: `{ avatarId, clipId, loop }` — triggers call `AvatarAnimatio
 ## Related
 
 - Current NPC runtime (not this roadmap): `interactions-avatars.mdc`, `avatar-saga-asset.mdc`
+- Event-scene clips (not this service): `cms-event-scene-layers.mdc`

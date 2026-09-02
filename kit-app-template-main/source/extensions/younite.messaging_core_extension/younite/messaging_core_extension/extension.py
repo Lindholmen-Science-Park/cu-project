@@ -109,6 +109,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             "environmentalSoundAudibility",
             # Player pose for CU bookmarks / venue map (position, basis, view angles, ~20 Hz).
             "playerPose",
+            # Kit sim FPS HUD (dev overlay; ~1 Hz).
+            "kitFpsSync",
             # Walking vs wheelchair NavMesh diff visibility ack (dev Scene menu)
             "accessibilityDiffStatus",
             # Full active NavMesh debug overlay ack (dev Scene menu)

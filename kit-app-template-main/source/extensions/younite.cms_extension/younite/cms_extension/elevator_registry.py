@@ -1,7 +1,6 @@
 """In-memory CMS elevator nav registry — per-floor ``/World/CmsPlacements/`` prims when an event is selected."""
 from __future__ import annotations
 
-import copy
 from typing import Any, Dict, List, Set
 
 _active: bool = False
@@ -96,63 +95,3 @@ def get_cms_nav_xform_specs() -> List[dict]:
     if not cms_elevators_active():
         return []
     return list(_nav_xform_specs)
-
-
-def filter_corridor_map_for_cms_elevators(cmap: Dict[str, Any]) -> Dict[str, Any]:
-    """Drop elevator POIs/transfers that are not enabled in the current CMS event."""
-    if not isinstance(cmap, dict):
-        return {}
-    out = copy.deepcopy(cmap)
-    allowed_groups = get_active_shortcut_group_ids()
-    allowed_xforms = get_active_elevator_xform_ids()
-    cms_active = cms_elevators_active()
-
-    graph = out.get("graph")
-    if isinstance(graph, dict):
-        graph = dict(graph)
-        transfers = graph.get("transfers")
-        if isinstance(transfers, list):
-            filtered_transfers = []
-            for row in transfers:
-                if not isinstance(row, dict):
-                    continue
-                if str(row.get("type") or "").strip() == "elevator":
-                    if not cms_active:
-                        continue
-                    if str(row.get("group_id") or "").strip() not in allowed_groups:
-                        continue
-                filtered_transfers.append(row)
-            graph["transfers"] = filtered_transfers
-        out["graph"] = graph
-
-    pois = out.get("pois")
-    if isinstance(pois, dict):
-        filtered_pois: Dict[str, Any] = {}
-        for xform_id, row in pois.items():
-            if not isinstance(row, dict):
-                continue
-            if str(row.get("type") or "").strip() == "elevator":
-                if not cms_active or str(xform_id) not in allowed_xforms:
-                    continue
-            filtered_pois[str(xform_id)] = row
-        out["pois"] = filtered_pois
-
-    by_section = out.get("by_section")
-    if isinstance(by_section, dict):
-        filtered_sections: Dict[str, Any] = {}
-        for section, buckets in by_section.items():
-            if not isinstance(buckets, dict):
-                continue
-            section_out = dict(buckets)
-            elev_ids = section_out.get("elevator")
-            if isinstance(elev_ids, list):
-                if cms_active:
-                    section_out["elevator"] = [
-                        xid for xid in elev_ids if str(xid) in allowed_xforms
-                    ]
-                else:
-                    section_out.pop("elevator", None)
-            filtered_sections[str(section)] = section_out
-        out["by_section"] = filtered_sections
-
-    return out
