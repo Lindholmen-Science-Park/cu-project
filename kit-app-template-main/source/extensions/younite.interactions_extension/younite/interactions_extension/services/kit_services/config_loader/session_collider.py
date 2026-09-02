@@ -73,11 +73,18 @@ def _marker_pyramid_world_boxes(frame) -> list[tuple[float, float, float, float,
         _BOB_AMPLITUDE,
         _PYRAMID_HEIGHT,
     )
+    from .... import usd_helpers
 
     cx, y_top, y_bot, cz, _ = frame
-    r = float(_BASE_RADIUS)
-    h = float(_PYRAMID_HEIGHT)
-    bob = float(_BOB_AMPLITUDE)
+    try:
+        import omni.usd
+
+        stage = omni.usd.get_context().get_stage()
+    except Exception:
+        stage = None
+    r = float(usd_helpers.cm_to_stage_units(stage, _BASE_RADIUS)) if stage else float(_BASE_RADIUS)
+    h = float(usd_helpers.cm_to_stage_units(stage, _PYRAMID_HEIGHT)) if stage else float(_PYRAMID_HEIGHT)
+    bob = float(usd_helpers.cm_to_stage_units(stage, _BOB_AMPLITUDE)) if stage else float(_BOB_AMPLITUDE)
     # Down pyramid at y_top (apex at y_top - h); up pyramid at y_bot (apex at y_bot + h).
     top = (cx - r, y_top - h, cz - r, cx + r, y_top + bob, cz + r)
     bot = (cx - r, y_bot - bob, cz - r, cx + r, y_bot + h, cz + r)

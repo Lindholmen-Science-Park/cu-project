@@ -1,5 +1,5 @@
 {
-  "_comment": "CMS event data[] template — stadium ticket office (1 row). Replace <generate-uuid> before publishing. kind: ticketOffice rows load from the selected CMS event only. icons[].type ticket_office maps to coins_registry ticket_office. placement and icons[].placement seeded from legacy coin_ticket_office_01 in coins_layer.usda — same XYZ/rotation on both blocks initially; lower placement.position Y to floor nav height before enable; keep icons[].placement at sign height. CMS name is ignored — CU uses search.poiNameTicketOffice.",
+  "_comment": "CMS event data[] template — stadium ticket office (1 row). placement.position is metre-native for main_scene (rebased from the old cm stage). Replace <generate-uuid> before publishing. kind: ticketOffice rows load from the selected CMS event only. icons[].type ticket_office maps to coins_registry ticket_office. Nav placement is at the rebased coin origin; icons[].placement Y is 0.8 m above that (sign height). CMS name is ignored — CU uses search.poiNameTicketOffice.",
   "rowCount": 1,
   "rows": [
     {
@@ -8,9 +8,9 @@
       "enabled": false,
       "placement": {
         "position": [
-          -4337.03515625,
-          2379.453369140625,
-          -5467.833984375
+          4218.08611145,
+          6.79594482422,
+          2158.72846028
         ],
         "rotation": [
           0.0,
@@ -28,9 +28,9 @@
           "type": "ticket_office",
           "placement": {
             "position": [
-              -4337.03515625,
-              2379.453369140625,
-              -5467.833984375
+              4218.08611145,
+              7.59594482422,
+              2158.72846028
             ],
             "rotation": [
               0.0,

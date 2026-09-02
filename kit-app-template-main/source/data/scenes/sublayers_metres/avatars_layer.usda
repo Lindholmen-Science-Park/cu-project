@@ -1,0 +1,44 @@
+#usda 1.0
+(
+    customLayerData = {
+        string description = "Avatars layer for main_scene. Placement only — payload + Collider are session-layer. Wrapper scale 100 stays in Assets/Avatars for main_scene_old; metre stages drop that op at mount time."
+    }
+)
+
+over "World"
+{
+    def Xform "Saga" (
+        displayName = "Saga"
+    )
+    {
+        double3 xformOp:rotateXYZ = (0, -162.3234487487459, 0)
+        float3 xformOp:scale = (0.8250234, 0.8250234, 1)
+        double3 xformOp:translate = (4206.32616853, 5.27675658659, 2158.36268467)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "Oliv" (
+        displayName = "Oliv"
+    )
+    {
+        double3 xformOp:rotateXYZ = (0, -150.99998474121094, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (4252.19087463, 5.62141113281, 2176.22124836)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "Vera" (
+        displayName = "Vera"
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, -77, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (4231.89159485, 5.63441162109, 2150.34303059)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+}
+
+over "OmniverseKit_Persp"
+{
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -468.3872580151628)
+}

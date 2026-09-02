@@ -1,0 +1,7 @@
+#usda 1.0
+(
+    doc = "Alias. The metre default is main_scene.usda. Cm fallback is main_scene_old.usda."
+    subLayers = [
+        @./main_scene.usda@
+    ]
+)

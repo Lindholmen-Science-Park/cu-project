@@ -1,0 +1,82 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+    doc = """Navigation shortcuts: Xform spawn / walk-up points for elevators and other future shortcut types.\r
+\r
+Each shortcut node is a simple Xform under /World/NavShortcuts/<group_id>/<node_id>.\r
+The Xform's world translation serves as both the walk-up target (NavMesh route\r
+endpoint when guiding the user toward this node) and the teleport spawn pose\r
+when arriving via the connected node.\r
+\r
+Connections, types, labels and edge structure live in source/data/shortcuts.json\r
+so non-USD config (i18n keys, traversal seconds, edge graphs) does not require\r
+USDA edits.\r
+\r
+Add shortcut nodes manually in Composer under /World/NavShortcuts/<group_id>/<node_id>\r
+and mirror their (group_id, node_id, primPath) in source/data/shortcuts.json.\r
+\r
+Naming convention: group folder = elevator_1, elevator_2, busstop_1, … and child\r
+Xforms = floor_1, floor_2, … (or stop_1, stop_2 for non-elevator types).\r
+"""
+)
+
+over "World"
+{
+    def Xform "NavShortcuts"
+    {
+        def Xform "elevator_1"
+        {
+            def Xform "floor_1"
+            {
+                float3 xformOp:rotateXYZ = (0, 90, 0)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (4259.58584137, 5.61941162109, 2161.94102864)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+
+            def Xform "floor_0"
+            {
+                float3 xformOp:rotateXYZ = (0, 97, 0)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (4259.93345031, 2.22940917969, 2162.19440754)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+
+            def Xform "floor_2"
+            {
+                float3 xformOp:rotateXYZ = (0, 92, 0)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (4260.12651367, 12.0194091797, 2162.25868489)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+
+            def Xform "floor_3"
+            {
+                float3 xformOp:rotateXYZ = (0, 92, 0)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (4260.12651367, 14.736503047, 2162.25868489)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+        }
+
+        def Xform "elevator_2"
+        {
+            def Xform "floor_1"
+            {
+                double3 xformOp:rotateXYZ = (0, -90, 0)
+                double3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (4218.34290344, 6.71942138672, 2206.56263997)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+
+            def Xform "floor_2"
+            {
+                double3 xformOp:rotateXYZ = (0, -95, 0)
+                double3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (4218.2030841, 11.3694091797, 2206.8157668)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+        }
+    }
+}
+

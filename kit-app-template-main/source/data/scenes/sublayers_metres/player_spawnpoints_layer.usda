@@ -1,0 +1,55 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+)
+
+over "World"
+{
+    def Xform "PlayerSpawnPoint_01"
+    {
+        token visibility = "inherited"
+        double3 xformOp:rotateXYZ = (0, -164.76280212402344, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (4205.70604998, 5.36927001909, 2155.96340537)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "PlayerSpawnPoint_02"
+    {
+        token visibility = "inherited"
+        double3 xformOp:rotateXYZ = (159.0863, -44.913113, 180)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (4055.70142451, 160.335528071, 1994.62052502)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "PlayerSpawnPoint_Arena"
+    {
+        double3 xformOp:rotateXYZ = (0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (4289.00060005, 6.87045511389, 2205.03414445)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "PlayerSpawnPoint_Foyer"
+    {
+        double3 xformOp:rotateXYZ = (0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (4241.73060623, 5.8560409401, 2168.96558131)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "PlayerSpawnPoint_Entrance"
+    {
+        float3 xformOp:rotateXYZ = (0, 225, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (4229.53946838, 5.89734619141, 2147.57097004)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+}
+
+over "OmniverseKit_Persp"
+{
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -190.8848375987393)
+}
+

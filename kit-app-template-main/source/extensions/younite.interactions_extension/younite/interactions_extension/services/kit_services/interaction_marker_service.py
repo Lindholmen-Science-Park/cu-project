@@ -36,11 +36,16 @@ _GLOW_COLOR = (0.3, 1.0, 0.0)
 _EMISSIVE_MULTIPLIER = 2.0
 
 
+def _cm(stage, cm: float) -> float:
+    """Marker layout is authored in cm; convert to the live stage unit."""
+    return usd_helpers.cm_to_stage_units(stage, cm)
+
+
 def _build_pyramid_down(stage, path, material):
     """Pyramid with apex pointing down (NPC style / icon top marker)."""
     from pxr import UsdGeom, UsdShade, Gf, Vt
 
-    r, h = _BASE_RADIUS, _PYRAMID_HEIGHT
+    r, h = _cm(stage, _BASE_RADIUS), _cm(stage, _PYRAMID_HEIGHT)
     sin60 = math.sin(math.radians(60))
     cos60 = math.cos(math.radians(60))
 
@@ -71,7 +76,7 @@ def _build_pyramid_up(stage, path, material):
     """Pyramid with apex pointing up (icon bottom marker)."""
     from pxr import UsdGeom, UsdShade, Gf, Vt
 
-    r, h = _BASE_RADIUS, _PYRAMID_HEIGHT
+    r, h = _cm(stage, _BASE_RADIUS), _cm(stage, _PYRAMID_HEIGHT)
     sin60 = math.sin(math.radians(60))
     cos60 = math.cos(math.radians(60))
 
@@ -229,7 +234,7 @@ class InteractionMarkerService:
             return
 
         _build_pyramid_down(stage, marker_path, material)
-        base_y = top[1] + _HOVER_OFFSET
+        base_y = top[1] + _cm(stage, _HOVER_OFFSET)
 
         self._markers[prim_path] = {
             "mode": "npc",
@@ -325,8 +330,8 @@ class InteractionMarkerService:
             return None
 
         cx, cy, cz = world[0], world[1], world[2]
-        y_top = cy + _ICON_MARKER_ABOVE
-        y_bot = cy - _ICON_MARKER_BELOW
+        y_top = cy + _cm(stage, _ICON_MARKER_ABOVE)
+        y_bot = cy - _cm(stage, _ICON_MARKER_BELOW)
         return cx, y_top, y_bot, cz, prim_path
 
     @staticmethod
@@ -431,7 +436,7 @@ class InteractionMarkerService:
 
             mpu = float(meters_per_unit or 0.01)
             t = time.time() - self._start_time
-            bob_y = _BOB_AMPLITUDE * math.sin(2.0 * math.pi * t / _BOB_PERIOD)
+            bob_y = _cm(stage, _BOB_AMPLITUDE) * math.sin(2.0 * math.pi * t / _BOB_PERIOD)
             rot_deg = (t / _ROTATION_PERIOD) * 360.0
             icon_rot_deg = (t / _ICON_SELF_ROTATION_PERIOD) * 360.0
             coin_spin_deg = (t / _COIN_SPIN_PERIOD) * 360.0

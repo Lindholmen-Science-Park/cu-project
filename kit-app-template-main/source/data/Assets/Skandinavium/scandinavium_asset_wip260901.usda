@@ -1,0 +1,13 @@
+#usda 1.0
+(
+    defaultPrim = "Root"
+    doc = "Transparent Git alias of CBO ScandinaviumWIP260901. Matches the payload (Z-up, cm). Axis/unit bridge lives once on /World/Skandinavium in the scene — do not edit the Nucleus USD."
+    metersPerUnit = 0.01
+    upAxis = "Z"
+)
+
+def Xform "Root" (
+    prepend payload = @../../nucleus/ScandinaviumWIP260901/scandinavium.usd@
+)
+{
+}

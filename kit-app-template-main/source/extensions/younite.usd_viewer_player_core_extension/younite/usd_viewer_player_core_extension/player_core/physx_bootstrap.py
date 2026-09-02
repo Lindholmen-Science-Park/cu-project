@@ -891,6 +891,25 @@ class PhysxBootstrap:
 
             print(f"[player_core] Created PlayerCharacter at {player_path}")
 
+            try:
+                from younite.usd_viewer_stage_core_extension.services.core_services.camera_height import (
+                    DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_CM,
+                    apply_first_person_camera_height_cm,
+                )
+                from younite.usd_viewer_stage_core_extension.services.core_services.world_state_sync_service import (
+                    get_world_state_sync_service,
+                )
+
+                height_cm = DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_CM
+                wss = get_world_state_sync_service()
+                if wss is not None:
+                    raw = (wss.get_all() or {}).get("cameraHeight")
+                    if raw is not None:
+                        height_cm = float(raw)
+                apply_first_person_camera_height_cm(height_cm)
+            except Exception:
+                pass
+
             h._player_character_path = player_path
             return player_path
         except Exception as e:

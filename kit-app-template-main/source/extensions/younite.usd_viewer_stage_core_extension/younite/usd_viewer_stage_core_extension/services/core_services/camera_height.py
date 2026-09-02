@@ -6,6 +6,27 @@ from __future__ import annotations
 DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_CM = 125.0
 
 
+def _cm_to_stage_units(stage, cm: float) -> float:
+    """1 cm in stage units. mpu=0.01 → 1; mpu=1 → 0.01."""
+    try:
+        mpu = float(stage.GetMetadata("metersPerUnit") or 0.01)
+    except Exception:
+        mpu = 0.01
+    if mpu <= 0:
+        mpu = 0.01
+    return float(cm) * (0.01 / mpu)
+
+
+def _stage_units_to_cm(stage, units: float) -> float:
+    try:
+        mpu = float(stage.GetMetadata("metersPerUnit") or 0.01)
+    except Exception:
+        mpu = 0.01
+    if mpu <= 0:
+        mpu = 0.01
+    return float(units) / (0.01 / mpu)
+
+
 def read_first_person_camera_height_cm(
     fallback: float = DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_CM,
 ) -> float:
@@ -27,13 +48,13 @@ def read_first_person_camera_height_cm(
         if not translate_op:
             return float(fallback)
         cur = translate_op.Get()
-        return float(cur[1])
+        return _stage_units_to_cm(stage, float(cur[1]))
     except Exception:
         return float(fallback)
 
 
 def apply_first_person_camera_height_cm(height_cm: float) -> bool:
-    """Set ``first_person_camera`` local translate Y to ``height_cm``."""
+    """Set ``first_person_camera`` local translate Y from eye height in cm."""
     try:
         import omni.usd
         from pxr import Gf, UsdGeom
@@ -51,7 +72,8 @@ def apply_first_person_camera_height_cm(height_cm: float) -> bool:
         if not translate_op:
             return False
         cur = translate_op.Get()
-        translate_op.Set(Gf.Vec3d(float(cur[0]), float(height_cm), float(cur[2])))
+        y = _cm_to_stage_units(stage, height_cm)
+        translate_op.Set(Gf.Vec3d(float(cur[0]), float(y), float(cur[2])))
         return True
     except Exception:
         return False

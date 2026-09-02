@@ -224,10 +224,11 @@ class ProjectablesLoop:
                     return None
 
             if has_offset:
+                ox, oy, oz = usd_helpers.live_cm_offset_to_stage(offset)
                 world = (
-                    anchor_world[0] + float(offset[0]),
-                    anchor_world[1] + float(offset[1]),
-                    anchor_world[2] + float(offset[2]),
+                    anchor_world[0] + ox,
+                    anchor_world[1] + oy,
+                    anchor_world[2] + oz,
                 )
 
             # After range gating, adjust anchor for display styles that anchor

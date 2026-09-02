@@ -1,0 +1,39 @@
+#usda 1.0
+#
+# Slim metre nav layer: bake volume + excludes that still exist.
+# Old SC_* stair/row area meshes and foyer excludes are not ported
+# (new stadium prim names). Rebake is Phase 6.
+
+over "World"
+{
+    def NavMeshVolume "NavMeshVolume" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-50, -50, -50), (50, 50, 50)]
+        string nav:area = "Walkable"
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1.3997966, 0.5309845, 1.8624164)
+        double3 xformOp:translate = (4257.018242808789, 4.408784179687896, 2201.556881552476)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    over "Symbolbyggnader" (
+        prepend apiSchemas = ["NavMeshExcludeAPI"]
+    )
+    {
+    }
+
+    over "CU_DT_8km2_Project_Scene"
+    {
+        over "_00129_CU_8km2_with_hole_v3_cutout"
+        {
+            over "_00129_CU_8km2_with_hole_v3_cutout_Buildings" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+            }
+        }
+    }
+}

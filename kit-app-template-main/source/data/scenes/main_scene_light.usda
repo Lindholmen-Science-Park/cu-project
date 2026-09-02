@@ -29,7 +29,7 @@
     metersPerUnit = 0.01
     startTimeCode = 0
     subLayers = [
-        @./main_scene.usda@
+        @./main_scene_old.usda@
     ]
     timeCodesPerSecond = 60
     upAxis = "Y"

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Optional, Set, Tuple
 
+from .... import usd_helpers
 from .cms_normalize import (
     CMS_PICK_COLLIDERS_ROOT,
     CMS_PLACEMENTS_ROOT,
@@ -33,7 +34,7 @@ def position_offset_tuple(pos_cfg: Optional[dict]) -> Optional[Tuple[float, floa
     offset = pos_cfg.get("positionOffset")
     if not isinstance(offset, (list, tuple)) or len(offset) < 3:
         return None
-    return (float(offset[0]), float(offset[1]), float(offset[2]))
+    return usd_helpers.live_cm_offset_to_stage(offset)
 
 
 def _set_placement_visual_offset(
@@ -333,6 +334,128 @@ def _sync_pick_anchor_pose(placement_path: str, pick_anchor_path: str) -> bool:
         return False
 
 
+def _icon_model_path(prim_path: str) -> str:
+    return f"{str(prim_path).rstrip('/')}/IconModel"
+
+
+def _clear_prim_payloads(spec) -> None:
+    if spec is None:
+        return
+    try:
+        spec.payloadList.prependedItems.clear()
+    except Exception:
+        pass
+    try:
+        spec.payloadList.appendedItems.clear()
+    except Exception:
+        pass
+    try:
+        spec.payloadList.explicitItems.clear()
+    except Exception:
+        pass
+
+
+def _ensure_icon_model(prim_path: str, stage, session_layer) -> Optional[str]:
+    """Child ``IconModel`` holds the cm-authored mesh so parent xform rebuilds cannot reset scale."""
+    from pxr import Gf, Sdf, Usd, UsdGeom
+
+    parent_path = Sdf.Path(str(prim_path).strip())
+    if parent_path.isEmpty:
+        return None
+    parent_spec = Sdf.CreatePrimInLayer(session_layer, parent_path)
+    if parent_spec is None:
+        return None
+    model_path = parent_path.AppendChild("IconModel")
+    model_spec = session_layer.GetPrimAtPath(model_path)
+    if model_spec is None:
+        model_spec = Sdf.PrimSpec(parent_spec, "IconModel", Sdf.SpecifierDef, "Xform")
+    else:
+        model_spec.specifier = Sdf.SpecifierDef
+        if not model_spec.typeName:
+            model_spec.typeName = "Xform"
+
+    factor = float(usd_helpers.cm_asset_scale(stage))
+    with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
+        model_prim = stage.GetPrimAtPath(model_path)
+        if not model_prim or not model_prim.IsValid():
+            return None
+        xf = UsdGeom.Xformable(model_prim)
+        xf.ClearXformOpOrder()
+        xf.AddScaleOp().Set(Gf.Vec3f(factor, factor, factor))
+    return str(model_path)
+
+
+def _relocate_parent_payloads_to_icon_model(
+    prim_path: str, icon_model_path: str, session_layer
+) -> None:
+    """Move leftover payloads off the placement prim (previous mounts) onto IconModel."""
+    from pxr import Sdf
+
+    parent_spec = session_layer.GetPrimAtPath(Sdf.Path(prim_path))
+    model_spec = session_layer.GetPrimAtPath(Sdf.Path(icon_model_path))
+    if parent_spec is None or model_spec is None:
+        return
+    payloads = []
+    for item in list(parent_spec.payloadList.prependedItems) + list(
+        parent_spec.payloadList.appendedItems
+    ):
+        payloads.append(item)
+    if not payloads:
+        return
+    existing = {
+        str(item.assetPath)
+        for item in list(model_spec.payloadList.prependedItems)
+        + list(model_spec.payloadList.appendedItems)
+    }
+    for item in payloads:
+        if str(item.assetPath) not in existing:
+            model_spec.payloadList.prependedItems.append(item)
+            existing.add(str(item.assetPath))
+    _clear_prim_payloads(parent_spec)
+
+
+def repair_cm_icon_payload_scales() -> int:
+    """Shrink already-mounted rich-media icons without a full CMS remount."""
+    try:
+        import omni.usd
+
+        stage = omni.usd.get_context().get_stage()
+        if stage is None:
+            return 0
+        session_layer = stage.GetSessionLayer()
+        if session_layer is None:
+            return 0
+        root = stage.GetPrimAtPath(CMS_PLACEMENTS_ROOT)
+        if not root or not root.IsValid():
+            return 0
+        fixed = 0
+        for child in root.GetChildren():
+            path = str(child.GetPath())
+            if stage.GetPrimAtPath(f"{path}/CoinModel").IsValid():
+                continue
+            spec = session_layer.GetPrimAtPath(child.GetPath())
+            has_payload = False
+            if spec is not None:
+                has_payload = bool(
+                    list(spec.payloadList.prependedItems)
+                    + list(spec.payloadList.appendedItems)
+                )
+            icon_path = _icon_model_path(path)
+            if not has_payload and not stage.GetPrimAtPath(icon_path).IsValid():
+                continue
+            model_path = _ensure_icon_model(path, stage, session_layer)
+            if not model_path:
+                continue
+            _relocate_parent_payloads_to_icon_model(path, model_path, session_layer)
+            fixed += 1
+        if fixed:
+            print(f"[interactions] cms: repaired {fixed} rich-media icon scale(s)")
+        return fixed
+    except Exception as ex:
+        print(f"[interactions] cms icon scale repair failed: {ex}")
+        return 0
+
+
 def _apply_navmesh_exclude_on_placement(prim_path: str) -> None:
     """Exclude decorative mesh from NavMesh baking (pick collider is on a separate prim)."""
     try:
@@ -373,8 +496,14 @@ def mount_cms_session_asset(
     if not _ensure_cms_placements_root(stage=stage, session_layer=session_layer):
         return False
 
+    icon_model_path = _ensure_icon_model(prim_path, stage, session_layer)
+    if not icon_model_path:
+        print(f"[interactions] cms session mount: IconModel failed for {prim_path}")
+        return False
+    _relocate_parent_payloads_to_icon_model(prim_path, icon_model_path, session_layer)
+
     ok = mount_interaction_payload_and_collider(
-        prim_path,
+        icon_model_path,
         asset_rel_path,
         data_root=data_root,
         collider_translate=collider_translate,

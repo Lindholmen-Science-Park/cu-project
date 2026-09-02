@@ -1,0 +1,15 @@
+#usda 1.0
+(
+    defaultPrim = "physicsScene"
+    doc = "Physics scene for metresPerUnit=1 stages. gravityMagnitude is m/s² (old physics_scene.usda used 981 at mpu=0.01)."
+    metersPerUnit = 1
+    upAxis = "Y"
+)
+
+def PhysicsScene "physicsScene"
+{
+    float3 physics:gravityDirection = (0, -1, 0)
+    float physics:gravityMagnitude = 9.81
+    float physics:timeStepsPerSecond = 60.0
+    bool physics:simulationEnabled = 1
+}

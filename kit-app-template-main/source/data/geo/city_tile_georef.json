@@ -64,9 +64,9 @@
     "matchesOffsetMath": true
   },
   "stageUnitsMigration": {
-    "status": "planned",
-    "currentMainSceneMetersPerUnit": 0.01,
+    "status": "in_progress",
+    "currentMainSceneMetersPerUnit": 1,
     "targetMetersPerUnit": 1,
-    "note": "City tiles already metres (mpu=1). Main scene still cm until migration; remove CU_DT unitsResolve 100× bridge when unified."
+    "note": "main_scene.usda is the metre compose (tiles identity, no unitsResolve 100×). Cm fallback is main_scene_old.usda. Stadium/lights via Git wrappers only — do not edit nucleus/."
   }
 }

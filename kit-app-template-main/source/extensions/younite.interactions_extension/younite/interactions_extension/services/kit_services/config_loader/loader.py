@@ -125,6 +125,7 @@ class ConfigLoader:
                 print(
                     "[interactions] config reload skipped — same CMS/engine already applied"
                 )
+            sess.repair_cm_icon_payload_scales()
             return None
 
         engine_raw = config_merge.load_json_file(engine_path)
@@ -266,6 +267,7 @@ class ConfigLoader:
         # Nav POI xforms (toilets, quiet areas, exits, …) must be authored *after*
         # clear/remount — event change clears the whole ``CmsPlacements`` tree.
         self._ensure_cms_dynamic_xforms(raw_points)
+        sess.repair_cm_icon_payload_scales()
         expanded_points: List[Any] = []
         for pt in raw_points:
             if not isinstance(pt, dict):
@@ -364,10 +366,11 @@ class ConfigLoader:
 
             offset = pos_cfg.get("positionOffset")
             if isinstance(offset, (list, tuple)) and len(offset) >= 3:
+                ox, oy, oz = usd_helpers.live_cm_offset_to_stage(offset)
                 world_pos = (
-                    world_pos[0] + float(offset[0]),
-                    world_pos[1] + float(offset[1]),
-                    world_pos[2] + float(offset[2]),
+                    world_pos[0] + ox,
+                    world_pos[1] + oy,
+                    world_pos[2] + oz,
                 )
 
             npc_cfg = pt.get("npcConfig")

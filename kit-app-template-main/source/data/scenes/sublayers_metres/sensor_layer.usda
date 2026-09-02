@@ -1,0 +1,26 @@
+#usda 1.0
+
+over "OmniverseKit_Persp"
+{
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -282.9879304909134)
+}
+
+over "World"
+{
+    def Camera "sensor_camera_01" (
+        prepend apiSchemas = ["OmniRtxCameraAutoExposureAPI_1", "OmniRtxCameraExposureAPI_1"]
+    )
+    {
+        float2 clippingRange = (1, 10000000)
+        float exposure:responsivity = 1.1026709
+        float exposure:time = 0.02
+        float focalLength = 18.147562
+        float focusDistance = 4
+        custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -4)
+        double3 xformOp:rotateYXZ = (2.4506419457682966, -97.93233118458218, -17.059862811919004)
+        double3 xformOp:scale = (0.01, 0.01, 0.01)
+        double3 xformOp:translate = (4239.87504331, 8.00694335937, 2171.98934702)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
+    }
+}
+
