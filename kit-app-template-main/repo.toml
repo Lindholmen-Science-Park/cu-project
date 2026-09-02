@@ -59,12 +59,6 @@ fetch."platform:windows-x86_64".before_pull_commands = [
 # If caching do not try to cache extensions. These will come from the NGC Kit Extension Registry.
 fetch."token:cache==true".after_pull_commands = []
 
-fetch.packman_target_files_to_pull = [
-    "${root}/tools/deps/host-deps.packman.xml",
-    "${root}/tools/deps/kit-sdk.packman.xml",
-    "${root}/tools/deps/kit-sdk-deps.packman.xml",
-]
-
 
 [repo_build.build]
 enabled = true

@@ -54,7 +54,10 @@ def _preseed_kit_tools_deps_with_pip():
     if req is None:
         return
 
-    from omni.repo.man.deps import packman_host_arch_vendor_dir_path
+    try:
+        from omni.repo.man.deps import packman_host_arch_vendor_dir_path
+    except ImportError:
+        return
 
     target = packman_host_arch_vendor_dir_path("repo_kit_tools", req)
     if target is None or (target / "charset_normalizer").is_dir():

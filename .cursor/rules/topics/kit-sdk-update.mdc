@@ -1,5 +1,5 @@
 ---
-description: Kit SDK update — version pins, repo deps, generated block lifecycle, clean build, upstream diff. Windows startstream/build fail after 110.3: uv PE trampoline, Failed to update Windows PE resources, os error -2147024786, charset-normalizer, antivirus.
+description: Kit SDK update — version pins, repo deps, generated block lifecycle, clean build, upstream diff. Current pin 110.1.3 (rolled back from 110.2 and 110.3). Streaming 110.2: device-lost looking city-ward from stadium spawn. Composer 110.3: Camera Light / light rigs / File→Open city or stadium WIP then GPU device-lost. Windows startstream/build fail after a 110.3-style bump: uv PE trampoline, Failed to update Windows PE resources, os error -2147024786, charset-normalizer, antivirus.
 alwaysApply: false
 status: stable
 ---
@@ -10,14 +10,16 @@ How to update the Kit SDK to a new version (e.g. 110.0 → 110.1).
 
 ## Invariants
 - Version pins live in packman XML + `tools/VERSION.md`. Match **NVIDIA-Omniverse/kit-app-template** `main`.
+- Current pin is **110.1.3**. We tried **110.2** and **110.3.0** and rolled both back. Appendix *Tried Kit versions* lists **what happened** only. **Root cause of those GPU crashes is unknown** — do not invent one or treat a chat hypothesis as fact.
 - Generated blocks in `.kit` files have a lifecycle — do not casually rewrite them.
-- After bump: clean build; other developers follow the after-pull workflow below.
+- After bump: clean build; other developers follow the after-pull workflow below. Re-test the observed 110.2 streaming case and the observed 110.3 Composer cases before keeping a new pin. Streaming-only success is not enough (one kernel pin for all apps).
 
 ## Key files
 - `tools/deps/kit-sdk.packman.xml`, `tools/VERSION.md`, `tools/deps/repo-deps.packman.xml`, `repo.toml`
 
 ## Do not
 - Hand-edit generated Kit blocks without following this procedure, or mix kernel vs repo-deps versions.
+- Write or reuse a root cause for the 110.2 / 110.3 GPU crashes. Observations only. A later agent that reads “this crashes because X” will treat X as proven.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -36,10 +38,10 @@ Official release notes: `https://docs.omniverse.nvidia.com/dev-guide/latest/rele
 The `kit-kernel` package version string. Only the semver prefix changes; the `+feature.${platform_target_abi}.${config}` suffix is a packman variable.
 
 ```xml
-<package name="kit-kernel" version="110.3.0+feature.${platform_target_abi}.${config}"/>
+<package name="kit-kernel" version="110.1.3+production.${platform_target_abi}.${config}"/>
 ```
 
-Note: 110.1.1–110.1.3 used `+production`. Upstream 110.3.0 is back on `+feature` (kit-app-template `main`). Match the tag from the current template; do not mix `+feature` and `+production`.
+Note: 110.1.1–110.1.3 use `+production`. Upstream 110.3.0 is `+feature`. Do not mix `+feature` and `+production`. Current pin is **110.1.3** (110.2 and 110.3.0 tried and rolled back; see *Tried Kit versions*).
 
 ### 2. VERSION.md — `kit-app-template-main/tools/VERSION.md`
 
@@ -52,19 +54,17 @@ Bump each package version to match the upstream template. Compare with:
 https://raw.githubusercontent.com/NVIDIA-Omniverse/kit-app-template/main/tools/deps/repo-deps.packman.xml
 ```
 
-Current versions (110.3.0):
+Current versions (110.1.3):
 
 | Package | Version |
 |---------|---------|
-| repo_man | 2.9.3 |
-| repo_build | 1.30.0 |
-| repo_kit_tools | 1.21.4 |
-| repo_test | 2.49.2 |
-| repo_package | 6.4.1 |
-| repo_kit_template | 2.4.1 |
-| repo_usd | 5.0.33 |
-| kit_core_templates | 110.3.0+feature.12133.1380fa20.gl |
-| kit_sample_templates | 110.3.0+feature.12133.1380fa20.gl |
+| repo_man | 2.2.1 |
+| repo_build | 1.27.2 |
+| repo_kit_tools | 1.18.1 |
+| repo_test | 2.46.1 |
+| repo_package | 6.2.0 |
+| repo_kit_template | 2.3.2 |
+| repo_usd | 5.0.29 |
 
 ### 4. repo.toml — `kit-app-template-main/repo.toml`
 
@@ -138,12 +138,56 @@ Kit 110.1 requires:
 
 ---
 
+## Tried Kit versions — observations only
+
+We tried **110.2** and **110.3.0** on this project and **rolled both back** to **110.1.3**. After the 110.3 → 110.1.3 rollback, both streaming and Composer start and run again.
+
+**Root cause is unknown.** Do not fill one in from prior chats or from the session patterns below. Record only what operators saw.
+
+### 110.2 (rolled back)
+
+Hardware under test: L40S-48Q, same profile as the 110.1.3 pin.
+
+- Streaming: GPU device-lost when looking city-ward from stadium spawn. 110.1.3 did not do that on the same profile.
+- Experiment kept for A/B on branch `experiment/kit-110.2-vgpu-crash`.
+- WP4 note (same observation): `Goteverse Documentation/wp4_reports_archive/2026-08-10.md`.
+
+### 110.3.0 (rolled back)
+
+Tried after skipping 110.2. One `kit-kernel` pin for Composer and streaming — rolling Composer back also returns streaming to 110.1.3.
+
+**Streaming (what held)**
+
+- `main_scene` stream stayed up. The 110.2 city-look device-lost did not reproduce in that trial.
+- NVIDIA 110.3 release notes list livestream fix `OMPE-102246`. That is NVIDIA’s note, not a proven explanation of our 110.2 or 110.3 GPU crashes.
+
+**Composer (what happened)**
+
+Logs showed `gpuCrash` and Device lost / `acquireNextFrameBufferNoWait`. Sessions that ended that way included:
+
+- Switching away from Stage Lights to Camera Light, or to an OV light rig (Blue Sky, Sunny Sky, Default, and the other menu rigs).
+- File → Open on unlit city tiles or `ScandinaviumWIP240827`, then turning lights on.
+- After those, sitting idle and then orbiting the viewport often finished the crash.
+
+Sessions that did **not** crash that way included `main_scene` (or city plus `dynamic_sky_layer`) while Stage Lights stayed on.
+
+RTX Simple was also tried; Composer stayed up in those sessions. We did not keep Simple as the product renderer.
+
+**Do not** treat “Stage Lights held / other light modes died” or “Simple held” as a proven cause. They are session outcomes only.
+
+**Tooling (not a Kit GPU crash):** first 110.3-style clean build hit Windows `uv` PE trampoline / AV (`Failed to update Windows PE resources`, `os error -2147024786`). `repoman.py` pip-preseed is kept `ImportError`-safe on `repo_man` 2.2.1 for a future bump. See Clean Build.
+
+**Before keeping any newer Kit pin:** re-test (1) stream, look city-ward from stadium spawn; (2) Composer Camera Light and OV light rigs; (3) Composer File → Open city / stadium WIP. Do not keep a bump on streaming-only success.
+
+---
+
 ## History
 
 | Version | Date | Notes |
 |---------|------|-------|
-| 110.3.0 | 2026-08-31 | Skipped 110.2 (L40S-48Q vGPU device-lost looking city-ward from stadium spawn). 110.3 livestream crash fix OMPE-102246, FSD instance visibility/transform, RTX ghosting after visibility, shader-cache regression from 110.2. kit-kernel tag `+feature` again. First clean build hit Windows uv trampoline/AV; `repoman.py` pip-preseed + `repo.bat` TEMP redirect. |
-| 110.1.3 | 2026-08 | Pin after 110.2 vGPU device-lost; see `experiment/kit-110.2-vgpu-crash`. |
+| 110.1.3 | 2026-09-02 | **Rolled back from 110.3.0.** Composer: GPU device-lost in the sessions listed under *Tried Kit versions* (Camera Light / OV light rigs; File → Open unlit city or stadium WIP). Streaming on 110.3 held; one kernel pin, so Composer rollback takes streaming with it. |
+| 110.3.0 | 2026-08-31 | Tried after skipping 110.2. Streaming `main_scene` held. Composer GPU device-lost as above. `uv` PE trampoline/AV on first clean build; `repoman.py` pip-preseed kept for a future bump (`ImportError`-safe on repo_man 2.2.1). |
+| 110.1.3 | 2026-08 | **Rolled back from 110.2.** Streaming: GPU device-lost looking city-ward from stadium spawn. A/B branch `experiment/kit-110.2-vgpu-crash`. |
 | 110.1.2 | 2026-06-17 | FSD stage-reload / camera-transform / primvar fixes, PointInstancer visibility flicker fix, NavMesh bake fix for animated meshes, WebRTC OpenSSL update, Fabric log noise reduction, Packman 7.35 |
 | 110.1.1 | 2026-05-15 | Blackwell GPU stability fixes (RTX PRO 6000 NVENC/CUDA), multi-GPU rendering flicker fixes, Events 2.0 `:immediate` delivery fix in livestream, FSD camera transform / deformable mesh fixes, MDL "Collect As" path fix, kit-kernel package tag changed from `+feature` → `+production` |
 | 110.1.0 | 2026-04-16 | PointInstancer primvar fix, CUDA 12.8, Python runtime updates, carb.settings list override fix |
