@@ -36,6 +36,13 @@ if defined YOUNITE_H264_MAX_PROFILE (
     set "H264_PROFILE_ARGS=--/video/maxH264Profile=!YOUNITE_H264_MAX_PROFILE!"
     echo H.264 max profile capped: !YOUNITE_H264_MAX_PROFILE!
 )
+
+REM Optional NVST UDP media port (default 47998). See YOUNITE_STREAM_MEDIA_PORT.
+set "STREAM_PORT_ARG="
+if defined YOUNITE_STREAM_MEDIA_PORT (
+    set "STREAM_PORT_ARG=--/exts/omni.kit.livestream.app/primaryStream/streamPort=!YOUNITE_STREAM_MEDIA_PORT!"
+    echo Stream media UDP port override: !YOUNITE_STREAM_MEDIA_PORT!
+)
 echo.
 
 if not exist "repo.bat" (
@@ -72,6 +79,7 @@ call repo.bat launch younite.usd_viewer_streaming_base.kit -- ^
  !AUTO_LOAD_ARG! ^
  !PUBLIC_IP_ARG! ^
  !H264_PROFILE_ARGS! ^
+ !STREAM_PORT_ARG! ^
  --ext-folder "%KIT_RELEASE_ROOT%\exts" ^
  --ext-folder "%KIT_RELEASE_ROOT%\apps" ^
  --no-window ^

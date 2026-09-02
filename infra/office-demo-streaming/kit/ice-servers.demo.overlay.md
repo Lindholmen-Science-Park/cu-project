@@ -17,8 +17,12 @@ startstream_office_demo.bat
 
 That sets `YOUNITE_STREAM_PUBLIC_IP` and launches via `startstream.bat`.
 
-Also ensure UDP media uses **49101** (now set as `primaryStream.streamPort` in the base `.kit`).
-Forward **UDP 49100–49200** (not only 47998).
+Also ensure UDP media matches Kit’s stream port / office DNAT:
+
+| Port | When |
+|------|------|
+| **UDP 49101–49200** | Oulu office edge (default for `startstream_office_demo.bat`) |
+| **UDP 47998** | Only if edge DNAT still uses classic Omniverse media and you leave `YOUNITE_STREAM_MEDIA_PORT` unset |
 
 ## Step 1 — public STUN (try before TURN)
 

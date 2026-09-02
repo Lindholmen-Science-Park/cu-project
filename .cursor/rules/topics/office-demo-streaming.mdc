@@ -5,6 +5,7 @@ globs:
   - web-viewer-sample-main/src/config/stream.config*.json
   - web-viewer-sample-main/src/features/streaming/appStreamResolution.ts
   - startstream_office_demo.bat
+  - startstream_office_demo_supervised.bat
 status: stable
 ---
 
@@ -31,7 +32,86 @@ See `AppStreamCore.tsx` + `appStreamResolution.ts`.
 
 ## Kit ports
 
-From `younite.usd_viewer_streaming_base.kit`: signaling TCP `49100`, media UDP range `49100–49200`. `webrtc.iceServers` stays empty in repo; demo STUN/TURN overlay documented under `infra/office-demo-streaming/kit/`.
+Signaling TCP `49100`. **`primaryStream.streamPort = 49101`** in the base `.kit`
+(matches `webrtc.mediaPort` and Oulu DNAT). Do not leave media on NVIDIA default
+`47998` — that port is not forwarded and causes `No ICE candidate pairs were nominated`
+from the public internet.
+
+**Oulu office edge DNAT (actual rules → `10.10.176.23`):**
+
+| Rule | Proto | WAN port |
+|------|-------|----------|
+| Vite | TCP | `5173` |
+| Kit signaling | TCP/UDP | `49100` |
+| Kit WebRTC media | UDP | `49101–49200` |
+
+`startstream_office_demo.bat` also sets `YOUNITE_STREAM_PUBLIC_IP` (ICE candidates) and
+forwards it explicitly into the Kit launch window via `startstream.bat`.
+
+## RDP disconnect kills the stream (root cause)
+
+Kit WebRTC encode needs an **active console / GPU session**. Plain RDP
+**Disconnect** leaves the session **Disc**: Kit may stay up, but NVENC dies and
+**no device** can stream until the session is on the console again and Kit is
+restarted.
+
+### One-time fix (admin) — then plain Disconnect is OK
+
+Elevated PowerShell on the workstation:
+
+```bat
+powershell -ExecutionPolicy Bypass -File infra\office-demo-streaming\install-rdp-console-handoff.ps1
+```
+
+Installs scheduled task `GoteverseOfficeDemoRdpConsoleHandoff` (SYSTEM): on
+**RemoteDisconnect** it runs `tscon … /dest:console` and writes
+`logs/recycle-request.flag`. Keep **`startstream_office_demo_supervised.bat`**
+running — the supervisor recycles Kit on that flag (and if it sees Kit’s session
+go `Disc`).
+
+Handoff log: `infra/office-demo-streaming/logs/rdp-handoff.log`.
+
+Uninstall: same script with `-Uninstall`.
+
+### Manual leave (no scheduled task)
+
+From the RDP desktop (UAC elevation):
+
+```bat
+infra\office-demo-streaming\return-session-to-console.bat
+```
+
+Do **not** use the RDP X / Disconnect button unless the scheduled task is installed.
+
+If you already disconnected without handoff: reconnect RDP → run return-to-console
+(or wait for task) → ensure supervised Kit recycled → retry the phone.
+
+## Kit auto-recycle (`NVST_R_INVALID_STATE`)
+
+When NVST poisons the session, Kit logs:
+
+```text
+[Error] [omni.kit.livestream.webrtc.plugin] NVST Error: NVST_R_INVALID_STATE
+```
+
+For long demos, use the supervised entry instead of plain `startstream_office_demo.bat`:
+
+```bat
+startstream_office_demo_supervised.bat [scene]
+```
+
+That script builds/starts Vite once, then runs
+`infra/office-demo-streaming/watch-kit-invalid-state.ps1`, which:
+
+1. Fully stops any prior Kit (launcher tree + `kit.exe` + port `49100`) and **waits until gone** before launch
+2. Launches Kit with office `publicIp` / media `49101` / H.264 overrides
+3. Appends Kit stdout/stderr to `infra/office-demo-streaming/logs/kit-stream.log`
+4. On `NVST_R_INVALID_STATE` (after a boot grace window), kills Kit completely, cools down, then starts fresh
+
+Vite is left running across recycles. Supervisor log:
+`infra/office-demo-streaming/logs/kit-supervisor.log`.
+
+Optional env: `YOUNITE_KIT_RECYCLE_GRACE_SEC` (default 90), `YOUNITE_KIT_RECYCLE_COOLDOWN_SEC` (default 30).
 
 ## Known Oulu edge
 
@@ -39,14 +119,33 @@ From `younite.usd_viewer_streaming_base.kit`: signaling TCP `49100`, media UDP r
 |--|--|
 | Hostname | `oulu.youniteai.com` |
 | Public IP | `80.75.102.162` |
+| Workstation LAN | `10.10.176.23` |
 
 If public DNS returns NXDOMAIN, recreate the A record before demos.
+
+## Single-client reconnect (NVST_R_BUSY)
+
+Kit WebRTC is **one viewer at a time**. After the browser closes the stream, NVST often
+logs `NVST_R_BUSY` while releasing the previous slot. A second device (or the same phone
+reopening the page) then fails ICE until the slot is free.
+
+**Frontend mitigations** (automatic):
+
+- `pagehide` / `beforeunload` call `safeTerminateStream()` (mobile Safari often skips React cleanup)
+- No auto-reconnect while the tab is unloading (avoids a reconnect race that poisons Kit)
+- Post-disconnect connect backoff (~5s+) and extra retries when connect fails / times out
+
+**If reconnect still fails:** re-run **`startstream_office_demo.bat`** on the workstation
+(it kills the stale Kit on port 49100), wait until the scene is ready, then refresh the phone.
+Same pattern as the AWS stream supervisor, which recycles Kit on `NVST_R_BUSY` after disconnect.
+
+Do not leave a second browser tab open on the office PC while demoing from a phone.
 
 ## Launch entry point (internet demos)
 
 **All** workstation-side overrides for mobile / NAT demos (`YOUNITE_STREAM_PUBLIC_IP`,
-`YOUNITE_H264_MAX_PROFILE`, future STUN/TURN env wiring) belong in repo-root
-**`startstream_office_demo.bat`** — not in `startstream.bat` or `start_streaming.bat`.
+`YOUNITE_H264_MAX_PROFILE`, `YOUNITE_STREAM_MEDIA_PORT`, `YOUNITE_SKIP_BUILD`) belong in
+repo-root **`startstream_office_demo.bat`** — not in `startstream.bat` or `start_streaming.bat`.
 Restart Kit via that script after edits.
 
 iOS H.264 experiments: `infra/office-demo-streaming/kit/h264-constrained-baseline.overlay.md`.
@@ -54,6 +153,6 @@ iOS H.264 experiments: `infra/office-demo-streaming/kit/h264-constrained-baselin
 ## NAT / timeout after page loads
 
 If the phone opens `http://80.75.102.162:5173` but stream times out: TCP `49100` may already
-work while media fails. Launch with `startstream_office_demo.bat` (sets
-`primaryStream.publicIp`) and keep UDP `49100–49200` forwarded. Media UDP is
-`primaryStream.streamPort = 49101` (not NVIDIA’s default 47998).
+work while media fails. Launch with `startstream_office_demo.bat` (sets `publicIp` +
+`streamPort=49101`). Edge must DNAT **UDP 49101–49200** (and TCP 5173 / 49100) to the workstation.
+Signaling is TCP `49100`; Vite UI is TCP `5173`.

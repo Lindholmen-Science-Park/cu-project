@@ -32,6 +32,7 @@ import {
     streamConnectFps,
     connectTimeoutMs,
     maxConnectRetries,
+    connectBackoffMs,
     formatIosStreamConnectStatus,
 } from './appStreamResolution';
 import { useRemoteVideoPointerGestures } from './useRemoteVideoPointerGestures';
@@ -117,8 +118,25 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     const queuedResolutionRef = useRef<{ width: number; height: number } | null>(null);
     const sceneLoadingRef = useRef(sceneLoading);
     sceneLoadingRef.current = sceneLoading;
+    /** True while the tab is closing — skip auto-reconnect so Kit can free the NVST slot. */
+    const pageUnloadingRef = useRef(false);
     /** Avoid re-syncing mute glyph from `#remote-audio` on every seat overlay object churn (route metrics). */
     const seatNavOverlaySeenRef = useRef(false);
+
+    // Mobile Safari often skips React effect cleanup on tab close; force NVST terminate.
+    useEffect(() => {
+        const onPageHide = () => {
+            pageUnloadingRef.current = true;
+            console.log('[stream] pagehide/beforeunload — terminating WebRTC session');
+            safeTerminateStream();
+        };
+        window.addEventListener('pagehide', onPageHide);
+        window.addEventListener('beforeunload', onPageHide);
+        return () => {
+            window.removeEventListener('pagehide', onPageHide);
+            window.removeEventListener('beforeunload', onPageHide);
+        };
+    }, []);
 
     const isInitializing = useCallback(
         () => !startedRef.current || sceneLoadingRef.current,
@@ -167,23 +185,35 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         // When the Kit-side streaming layer restarts (e.g. watchdog recovery
         // after an incompatible browser poisoned the NVST session), the WebRTC
         // connection drops.  Reconnect automatically so the user doesn't have
-        // to refresh.
+        // to refresh. Skip when the tab is closing — a reconnect race leaves
+        // Kit in NVST_R_BUSY and blocks the next device.
         const handleUnexpectedStop = () => {
+            if (pageUnloadingRef.current) return;
             if (connectionIdRef.current !== currentConnectionId) return;
             if (!startedRef.current) return;
-            console.warn('[stream] Unexpected stream stop — scheduling reconnect');
+            console.warn('[stream] Unexpected stream stop — scheduling reconnect (delayed for NVST slot)');
             startedRef.current = false;
             setStreamReady(false);
             connectRetryRef.current = 0;
             safeTerminateStream();
-            setReconnectNonce((n) => n + 1);
+            window.setTimeout(() => {
+                if (pageUnloadingRef.current) return;
+                setReconnectNonce((n) => n + 1);
+            }, 2500);
         };
 
-        const connectWithDelay = async (retryCount = 0) => {
-            const delay = Math.min(1000 * Math.pow(2, retryCount), 5000);
+        const connectWithDelay = async () => {
+            const retryCount = connectRetryRef.current;
+            const delay = connectBackoffMs(reconnectNonce, retryCount);
+            if (delay >= 4000) {
+                onLoadingStatus?.(
+                    `Waiting for Kit stream slot (${Math.round(delay / 1000)}s)…`,
+                );
+            }
             await new Promise(resolve => setTimeout(resolve, delay));
 
             if (connectionIdRef.current !== currentConnectionId) return;
+            if (pageUnloadingRef.current) return;
 
             let streamProps: StreamProps;
             let streamConfig: DirectConfig | GFNConfig;
@@ -209,9 +239,14 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                 const sigPort = isViewer
                     ? (StreamConfig.local as any).spectatorSignalingPort ?? 49200
                     : StreamConfig.local.signalingPort;
-                const medPort = isViewer
+                // Kit base.kit + office DNAT use UDP 49101. Library default is 47998 when
+                // mediaPort is omitted — that breaks public demos (firewall has 49101-49200 only).
+                const configuredMedia = isViewer
                     ? (StreamConfig.local as any).spectatorMediaPort ?? 48000
                     : StreamConfig.local.mediaPort;
+                const medPort = configuredMedia != null
+                    ? configuredMedia
+                    : (server !== '127.0.0.1' && server !== 'localhost' ? 49101 : null);
                 // HTTPS public hosts (office demo / CloudFront): WSS on 443 via reverse proxy.
                 // Path embeds media host + Kit signaling port for edge routing.
                 const proxySignaling = shouldProxySignaling();
@@ -242,6 +277,10 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                         handleUnexpectedStop();
                     }
                 };
+                console.info(
+                    `[stream] direct connect signaling=${proxySignaling ? window.location.hostname + ':443' : server + ':' + sigPort}`
+                    + ` media=${server}:${medPort ?? '(library default)'}`,
+                );
             }
                 
             else if (StreamConfig.source === 'stream') {
@@ -292,13 +331,27 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                     }
                 })
                 .catch((error: StreamEvent) => {
-                    if (connectionIdRef.current === currentConnectionId) {
-                        console.error('Connection failed:', error);
-                        const detail = String((error as { info?: string; message?: string }).info
-                            ?? (error as { message?: string }).message
-                            ?? JSON.stringify(error));
-                        onLoadingStatus?.(`Stream connect failed: ${detail}`);
+                    if (connectionIdRef.current !== currentConnectionId) return;
+                    if (pageUnloadingRef.current) return;
+                    console.error('Connection failed:', error);
+                    const detail = String((error as { info?: string; message?: string }).info
+                        ?? (error as { message?: string }).message
+                        ?? JSON.stringify(error));
+                    onLoadingStatus?.(`Stream connect failed: ${detail}`);
+                    // Kit single-client: previous session often leaves NVST_R_BUSY — retry with backoff.
+                    const maxRetries = maxConnectRetries(true);
+                    if (connectRetryRef.current >= maxRetries) {
+                        onLoadingStatus?.(
+                            'Stream slot busy — re-run startstream_office_demo.bat on the workstation, then refresh.',
+                        );
+                        return;
                     }
+                    connectRetryRef.current += 1;
+                    onLoadingStatus?.(
+                        `Retrying connect (${connectRetryRef.current}/${maxRetries})…`,
+                    );
+                    safeTerminateStream();
+                    setReconnectNonce((value) => value + 1);
                 });
             }
             catch (error) {
@@ -314,11 +367,15 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
             connectTimeoutRef.current = window.setTimeout(() => {
                 if (connectionIdRef.current !== currentConnectionId) return;
                 if (streamReadyRef.current) return;
-                if (connectRetryRef.current >= maxConnectRetries()) return;
+                const maxRetries = maxConnectRetries(reconnectNonce > 0);
+                if (connectRetryRef.current >= maxRetries) return;
                 connectRetryRef.current += 1;
                 console.warn(
                     `[stream] connect timeout (${timeoutMs}ms) — retry `
-                    + `${connectRetryRef.current}/${maxConnectRetries()}`,
+                    + `${connectRetryRef.current}/${maxRetries}`,
+                );
+                onLoadingStatus?.(
+                    `Stream connect timeout — retry ${connectRetryRef.current}/${maxRetries}`,
                 );
                 safeTerminateStream();
                 setReconnectNonce((value) => value + 1);
@@ -336,6 +393,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                 window.clearTimeout(connectTimeoutRef.current);
                 connectTimeoutRef.current = null;
             }
+            // Always terminate on effect teardown so Kit frees the single client slot.
             safeTerminateStream();
         };
     }, [sessionId, backendUrl, signalingserver, signalingport, mediaserver, mediaport, accessToken, desiredResolution, reconnectNonce]);

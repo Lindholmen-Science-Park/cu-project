@@ -411,10 +411,10 @@ suppressArchitectureWarnings = true
 [settings.exts."omni.kit.livestream.app"]
 primaryStream.enableEventTracing = true
 primaryStream.allowDynamicResize = true
-# Align UDP media with app.livestream webrtc.mediaPort / office firewall 49100-49200.
-# NVIDIA default streamPort is 47998 — leaving that breaks demos that only forward 491xx.
+# Oulu office DNAT forwards UDP 49101-49200 (not NVIDIA default 47998).
+# Keep in sync with app.livestream webrtc.mediaPort and startstream_office_demo.bat.
 primaryStream.streamPort = 49101
-# Behind NAT (office public IP demo): set via launch, do not commit a machine IP here:
+# Behind NAT: set via startstream_office_demo.bat (do not commit a machine IP):
 #   set YOUNITE_STREAM_PUBLIC_IP=80.75.102.162
 #   → --/exts/omni.kit.livestream.app/primaryStream/publicIp=...
 # primaryStream.publicIp = ""
