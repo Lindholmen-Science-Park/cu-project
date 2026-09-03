@@ -72,18 +72,18 @@ Work in roughly this order; re-run calibration after each major step.
 
 ### 4. Code constants (search `stage units`, `cm`, `metersPerUnit`, `* 100`, `/ 100`)
 
-Scale **÷100** when values were "cm per second" or "cm distance", **or** rewrite constants as metres with clear names. High-impact files:
+Scale **÷100** when values were "cm per second" or "cm distance", **or** rewrite constants as metres with `_M` names. Do not add a runtime cm→stage converter for leftover code constants — the stage is metres. High-impact files:
 
 | Area | Examples |
 |------|----------|
-| Movement | `auto_mover.py` walk 1.4 m/s; nudge `_MAX_APPLY_M = 0.15`; click on-mesh 0.50 m / max path 25 m. Player capsule + FP camera in `player_character.usda` / `first_person_camera.usda` (metre). Arrival 1.0 m / path guard 12 m. |
+| Movement | `auto_mover.py` walk 1.4 m/s; nudge `_MAX_APPLY_M = 0.15`; click on-mesh 0.50 m / max path 25 m. Player capsule + FP camera in `player_character.usda` / `first_person_camera.usda` (metre). Arrival 1.0 m / path guard 12 m. Player start ground ray: `get_ground_position` 0.50 m / 5 m (`position_resolve.py`). |
 | Route / flags | Flag 0.35 m before end, spheres 0.08 m radius; polyline length is metres (no `/100`). See `route-end-flag.mdc`, `route-measurement.mdc`, `navigation-graph.mdc` |
 | IoT markers | Pole heights in `air_quality_stations.py` (100 m poles), transit cube scales in metres |
 | Avatar wrappers | `scale (100,100,100)` in `Saga.usda` / `Oliv.usda` — remove if payload is metre-native |
 | OSM / bake scripts | `metersPerUnit = 0.01` in `generate_roads.py`, `bake_terrain_roads.py` |
 | `nearby_trees_service.py` | `WORLD_UNITS_PER_METRE = 1.0` |
 
-Prefer reading `stage.GetMetadata("metersPerUnit")` (see `interactions_extension/usd_helpers.py`) over hardcoding.
+Rewrite leftover code constants as metres. `engine.json` `positionOffset` is still cm-authored — `interactions_extension/usd_helpers.py` converts that data until those offsets are rescaled. Kit carb Recast lengths stay centimetres (`bake-orchestrator.mdc`).
 
 ### 5. Verification
 

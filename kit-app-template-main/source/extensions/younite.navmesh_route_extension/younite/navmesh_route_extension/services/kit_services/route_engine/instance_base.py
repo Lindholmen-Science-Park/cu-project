@@ -374,9 +374,9 @@ class RouteInstanceBase:
             return
 
         from ..route_measure.guided_route_progress import (
-            GUIDED_REJOIN_MAX_LATERAL_CM,
+            GUIDED_REJOIN_MAX_LATERAL_M,
             GUIDED_REJOIN_ROUTE_IDS,
-            player_lateral_error_cm,
+            player_lateral_error_m,
         )
 
         if (
@@ -390,12 +390,12 @@ class RouteInstanceBase:
                 return
             start_t, _end_t, err = self._resolve_endpoints()
             if not err and start_t is not None:
-                lateral = player_lateral_error_cm(start_t, self._last_path_points)
-                if lateral <= GUIDED_REJOIN_MAX_LATERAL_CM:
+                lateral = player_lateral_error_m(start_t, self._last_path_points)
+                if lateral <= GUIDED_REJOIN_MAX_LATERAL_M:
                     print(
                         f"[guided_route] Keeping committed polyline for "
                         f"{self._cfg.route_id} (rejoin skipped, "
-                        f"lateral={lateral:.0f} cm)"
+                        f"lateral={lateral:.1f} m)"
                     )
                     self._dispatch_waypoints(
                         self._cfg.route_id,

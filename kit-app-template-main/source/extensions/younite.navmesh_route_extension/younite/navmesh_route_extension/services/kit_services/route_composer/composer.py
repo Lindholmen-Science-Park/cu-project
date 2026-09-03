@@ -68,16 +68,16 @@ class RouteComposer(
     """
 
     # OSM entry-probe offset: when picking the OSM node to start the
-    # path from, we probe a point this far (cm) forward of the bridge
+    # path from, we probe a point this far (metres) forward of the bridge
     # toward the destination. `nearest_node` is pure Euclidean, so the
     # naive call at the bridge often snaps to a node slightly behind
     # the bridge relative to the pin — Dijkstra then has to retreat
     # one segment before turning forward, which shows as a 180° hook.
-    _OSM_ENTRY_FORWARD_BIAS_CM = 5.0
+    _OSM_ENTRY_FORWARD_BIAS_M = 5.0
 
     def __init__(self, *, mode_cache=None):
         self._mode_cache = mode_cache
-        self._osm = OsmLegPlanner(forward_bias_cm=self._OSM_ENTRY_FORWARD_BIAS_CM)
+        self._osm = OsmLegPlanner(forward_bias_m=self._OSM_ENTRY_FORWARD_BIAS_M)
 
     def compose(
         self,
@@ -190,6 +190,8 @@ class RouteComposer(
         if ctx.via_points:
             try:
                 max_y = max(float(p[1]) for p in ctx.via_points)
+                # Graph node Y is still centimetre stadium-local (~2200–2400).
+                # Divide this threshold only when navigation_graph.json is in world metres.
                 bowl_vias_active = max_y > 3500.0
             except Exception:
                 bowl_vias_active = False
@@ -222,8 +224,8 @@ class RouteComposer(
                     print(
                         "[composer] no route (navmesh-only policy, intra-island) "
                         f"island={start_island} "
-                        f"start=({start[0]:.0f},{start[2]:.0f}) "
-                        f"end=({end[0]:.0f},{end[2]:.0f})"
+                        f"start=({start[0]:.1f},{start[1]:.1f},{start[2]:.1f}) "
+                        f"end=({end[0]:.1f},{end[1]:.1f},{end[2]:.1f})"
                     )
                 else:
                     if ctx.debug_log:
