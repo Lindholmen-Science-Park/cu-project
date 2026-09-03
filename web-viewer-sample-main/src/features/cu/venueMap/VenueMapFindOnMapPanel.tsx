@@ -77,7 +77,7 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
     onFilterChange,
     onClose,
 }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const titleId = useId();
     const [toiletsExpanded, setToiletsExpanded] = useState(true);
     const [entranceExitsExpanded, setEntranceExitsExpanded] = useState(true);
@@ -95,10 +95,18 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
 
     useModalAccessibility(sheetRef, { enabled: !sheetExiting });
 
-    const voiceSearch = useVoiceSearch(setSearchText);
-    const micListeningLabel = voiceSearch.isListening
-        ? t('controls.voiceSearchListening')
-        : t('controls.voiceSearchHold');
+    const voiceSearch = useVoiceSearch(setSearchText, i18n.language);
+    const voiceSearchActive = voiceSearch.isStarting || voiceSearch.isListening;
+    const voiceSearchDisabled = voiceSearch.isTranscribing;
+    const micListeningLabel = voiceSearch.errorCode
+        ? t('controls.voiceSearchFailed')
+        : voiceSearch.isTranscribing
+            ? t('controls.voiceSearchTranscribing')
+            : voiceSearch.isStarting
+                ? t('controls.voiceSearchStarting')
+                : voiceSearch.isListening
+                    ? t('controls.voiceSearchListening')
+                    : t('controls.voiceSearchHold');
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -472,24 +480,13 @@ const VenueMapFindOnMapPanel: React.FC<VenueMapFindOnMapPanelProps> = ({
                             className="vm-find-search-mic"
                             title={micListeningLabel}
                             aria-label={micListeningLabel}
-                            pressed={voiceSearch.isListening}
-                            onPointerDown={(e) => {
-                                if (e.pointerType === '') return;
-                                e.preventDefault();
-                                voiceSearch.start();
-                            }}
-                            onPointerUp={(e) => {
-                                if (e.pointerType === '') return;
-                                e.preventDefault();
-                                voiceSearch.stop();
-                            }}
-                            onPointerCancel={(e) => {
-                                e.preventDefault();
-                                voiceSearch.stop();
-                            }}
+                            pressed={voiceSearchActive}
+                            activeIcon={voiceSearchActive ? 'stop' : undefined}
+                            disabled={voiceSearchDisabled}
+                            onMouseDown={(e) => e.preventDefault()}
                             onClick={(e) => {
                                 e.preventDefault();
-                                if (e.detail === 0) voiceSearch.toggle();
+                                if (!voiceSearchDisabled) voiceSearch.toggle();
                             }}
                         />
                     </div>

@@ -1,0 +1,1 @@
+"""Shared speech service utilities."""

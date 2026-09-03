@@ -3,40 +3,35 @@
  * SPDX-License-Identifier: LicenseRef-NvidiaProprietary
  */
 
-/**
- * Shared SpeechSynthesis utilities for WCAG-compliant "Listen" buttons.
- *
- * Two axes are kept separate on purpose:
- *
- * 1. **Voice language** — must match the *language of the text being spoken*
- *    (WCAG 3.1.2 Language of Parts). Most spoken text is properly localized
- *    (i18n greetings, interaction-box titles, user-typed input), so the
- *    caller passes the UI language. The one exception is the AI chat reply
- *    in fr/es UIs: the AI backend only supports en/sv, so the *text* comes
- *    back in English and the caller must pass `'en'` so the voice matches
- *    the language of the words being read out.
- *
- * 2. **Voice character** (gender, rate, pitch, optional name hint) — driven by
- *    the speaker's `AvatarVoiceProfile`. This keeps a given character (e.g.
- *    Saga) consistent across languages: female in English, female in Swedish,
- *    rather than collapsing to whatever the OS happened to ship as the default
- *    voice for that locale.
- *
- * Voice gender is treated as a *preference*, not a hard filter — many OSes
- * only ship one voice per locale, in which case we still speak the text with
- * that voice rather than silently failing.
- */
+import {
+    fetchSpeechCapabilities,
+    isAbortError,
+    resolveSpeechServiceUrl,
+    SpeechServiceClientError,
+    synthesizeSpeechText,
+    type SpeechCapabilitiesResponse,
+    type SpeechSynthesisAudioFormat,
+    type SpeechVoiceCapability,
+} from './speechService';
+
+const TTS_LANGUAGE_BY_BASE: Record<string, string> = {
+    en: 'en-US',
+    sv: 'sv-SE',
+    fr: 'fr-FR',
+    es: 'es-ES',
+};
 
 /**
- * Normalize a BCP-47 / i18n language tag (e.g. `"en-US"`, `"sv-SE"`,
- * `"fr"`) down to the base language for TTS voice selection. No allowlist —
- * the OS decides whether it actually has a voice for that language; if not,
- * `pickVoice` falls through to its language-agnostic fallbacks.
+ * Map UI/message language tags to gateway TTS languages. The AI request
+ * language and the spoken-text language stay separate: callers pass the actual
+ * message language when it is known.
  */
 export function ttsLanguageFor(uiLang: string | undefined | null): string {
-    if (!uiLang) return 'en';
-    const base = String(uiLang).split('-')[0].toLowerCase();
-    return base || 'en';
+    if (!uiLang) return 'en-US';
+    const normalized = String(uiLang).trim().replace('_', '-');
+    if (!normalized) return 'en-US';
+    const base = normalized.split('-', 1)[0].toLowerCase();
+    return TTS_LANGUAGE_BY_BASE[base] ?? 'en-US';
 }
 
 // ---------------------------------------------------------------------------
@@ -46,138 +41,45 @@ export function ttsLanguageFor(uiLang: string | undefined | null): string {
 export type VoiceGender = 'female' | 'male' | 'any';
 
 /**
- * Per-character voice settings. Attach to an `AvatarChatConfig` (or to
- * interaction-box data from Kit) so the same speaker sounds consistent across
- * UI languages without forcing every locale to use, say, an English voice.
+ * Per-character voice settings. Legacy browser voice fields are kept for data
+ * compatibility, but gateway playback only uses the explicit TTS fields.
  */
 export interface AvatarVoiceProfile {
-    /** Preferred gender of the synthesised voice. `'any'` disables the bias. */
+    /** Legacy browser voice preference. Kept for old Kit payloads. */
     gender?: VoiceGender;
-    /** Utterance rate (0.1 – 10, default 1.0). */
+    /** Legacy browser utterance rate. Ignored by gateway TTS. */
     rate?: number;
-    /** Utterance pitch (0 – 2, default 1.0). */
+    /** Legacy browser utterance pitch. Ignored by gateway TTS. */
     pitch?: number;
-    /**
-     * Optional regex matched against `voice.name` to bias selection toward a
-     * specific named voice family (e.g. branded characters). When supplied,
-     * matches are preferred over the generic gender hints.
-     */
+    /** Legacy browser voice-name preference. Ignored by gateway TTS. */
     voiceNameHints?: RegExp;
+    /** Optional exact gateway voice id for all languages when configured. */
+    ttsVoiceId?: string;
+    /** Optional gateway voice ids keyed by language, e.g. "sv-SE" or "sv". */
+    ttsVoiceIds?: Record<string, string>;
+    /** Optional preferred gateway TTS engine. */
+    ttsEngine?: string;
 }
 
-/**
- * Default profile for female-presenting characters (e.g. Saga). Mildly slower
- * + slightly higher pitch matches what NpcBubble / AvatarChat used previously.
- */
 export const FEMALE_VOICE_PROFILE: AvatarVoiceProfile = {
     gender: 'female',
-    rate: 0.92,
-    pitch: 1.06,
 };
 
-/** Default profile for male-presenting characters. */
 export const MALE_VOICE_PROFILE: AvatarVoiceProfile = {
     gender: 'male',
-    rate: 0.95,
-    pitch: 0.92,
 };
 
-/**
- * Profile to use when no character is associated with the spoken text (e.g.
- * generic interaction-box "Listen" buttons). No gender bias; default rate +
- * pitch so the OS default voice reads the text naturally.
- */
 export const NEUTRAL_VOICE_PROFILE: AvatarVoiceProfile = {
     gender: 'any',
 };
 
-// Common name hints used when the OS doesn't expose a gender field on voices.
-// Curated from Apple, Microsoft, Google and eSpeak voice rosters across en/sv
-// (and a few en-localised aliases of fr/es voices that show up on Windows).
-const FEMALE_NAME_HINTS =
-    /female|woman|zira|samantha|karen|moira|fiona|serena|martha|victoria|amy|joanna|ivy|kimberly|linda|susan|hazel|sonia|mathilde|ines|celine|alva|jenny|aria|libby|sonia|nora/i;
-
-const MALE_NAME_HINTS =
-    /\bmale\b|man\b|alex|daniel|david|fred|mark|tom|oliver|ralph|thomas|lukas|oskar|jorge|bruno|claude|hugo|henrik|bengt|mattias|guy|ryan|brian|jason|christopher|eric/i;
-
-function genderHintsFor(gender: VoiceGender | undefined): RegExp | null {
-    if (gender === 'female') return FEMALE_NAME_HINTS;
-    if (gender === 'male') return MALE_NAME_HINTS;
-    return null;
-}
-
-/**
- * Pick the best available SpeechSynthesis voice for `(uiLang, profile)`.
- *
- * Priority:
- *   1. profile.voiceNameHints in the target language (branded character).
- *   2. gender-hint name match in the target language.
- *   3. literal "female" / "male" label match in the target language.
- *   4. any voice in the target language.
- *   5. gender-hint name match in any language (last-resort character match).
- *   6. browser default voice / first voice / null.
- */
-export function pickVoice(
-    uiLang: string | undefined | null,
-    profile: AvatarVoiceProfile = NEUTRAL_VOICE_PROFILE,
-): SpeechSynthesisVoice | null {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return null;
-    const voices = window.speechSynthesis.getVoices();
-    if (!voices.length) return null;
-
-    const targetLang = ttsLanguageFor(uiLang ?? 'en');
-    const langMatch = (v: SpeechSynthesisVoice) =>
-        v.lang.toLowerCase().startsWith(targetLang);
-
-    if (profile.voiceNameHints) {
-        const branded = voices.find(
-            (v) => langMatch(v) && profile.voiceNameHints!.test(v.name),
-        );
-        if (branded) return branded;
-    }
-
-    const hints = genderHintsFor(profile.gender);
-    if (hints) {
-        const inLangByName = voices.find((v) => langMatch(v) && hints.test(v.name));
-        if (inLangByName) return inLangByName;
-
-        const labelRe = profile.gender === 'male' ? /\bmale\b|man\b/i : /female|woman/i;
-        const inLangByLabel = voices.find((v) => langMatch(v) && labelRe.test(v.name));
-        if (inLangByLabel) return inLangByLabel;
-    }
-
-    // Preference > nothing: fall back to any voice in the requested language.
-    const anyInLang = voices.find(langMatch);
-    if (anyInLang) return anyInLang;
-
-    if (hints) {
-        const anyByName = voices.find((v) => hints.test(v.name));
-        if (anyByName) return anyByName;
-    }
-
-    return voices.find((v) => v.default) ?? voices[0] ?? null;
-}
-
-// ---------------------------------------------------------------------------
-// parseVoiceProfile — single source of truth for turning Kit-side voice
-// descriptors into an AvatarVoiceProfile. Used by every overlay that needs to
-// honour `voice` (or `voiceProfile`) data shipped from `engine.json`.
-// ---------------------------------------------------------------------------
-
 /**
  * Coerce a Kit-side voice descriptor into an {@link AvatarVoiceProfile}.
  *
- * Accepted shapes (all data lives in `engine.json` on the Kit side; the
- * frontend never picks a default character — it only knows how to render the
- * data Kit gives it):
- *
- *   - **string** — `"female"` | `"male"` | `"any"` for the common case.
- *   - **object** — `{ gender?, rate?, pitch?, voiceNameHints? }` for full
- *     control. `voiceNameHints` may be a string regex source.
- *
- * Returns `undefined` when the payload doesn't define a voice. Callers should
- * treat that as "no preference" and let `speakText` fall back to
- * {@link NEUTRAL_VOICE_PROFILE}.
+ * Accepted shapes:
+ * - string: "female" | "male" | "any"
+ * - object: legacy browser fields plus optional `ttsVoiceId`, `ttsVoiceIds`,
+ *   and `ttsEngine`.
  */
 export function parseVoiceProfile(raw: unknown): AvatarVoiceProfile | undefined {
     if (!raw) return undefined;
@@ -190,101 +92,348 @@ export function parseVoiceProfile(raw: unknown): AvatarVoiceProfile | undefined 
         return undefined;
     }
 
-    if (typeof raw === 'object') {
-        const obj = raw as Record<string, unknown>;
-        const gender = (typeof obj.gender === 'string' ? obj.gender.toLowerCase() : 'any') as VoiceGender;
-        const base =
-            gender === 'female' ? FEMALE_VOICE_PROFILE :
-            gender === 'male' ? MALE_VOICE_PROFILE :
-            NEUTRAL_VOICE_PROFILE;
-        const profile: AvatarVoiceProfile = { ...base };
-        if (typeof obj.rate === 'number') profile.rate = obj.rate;
-        if (typeof obj.pitch === 'number') profile.pitch = obj.pitch;
-        if (typeof obj.voiceNameHints === 'string') {
-            try {
-                profile.voiceNameHints = new RegExp(obj.voiceNameHints, 'i');
-            } catch {
-                /* invalid regex from data — ignore, keep gender hints */
-            }
+    if (typeof raw !== 'object') return undefined;
+
+    const obj = raw as Record<string, unknown>;
+    const gender = (typeof obj.gender === 'string' ? obj.gender.toLowerCase() : 'any') as VoiceGender;
+    const base =
+        gender === 'female' ? FEMALE_VOICE_PROFILE :
+        gender === 'male' ? MALE_VOICE_PROFILE :
+        NEUTRAL_VOICE_PROFILE;
+    const profile: AvatarVoiceProfile = { ...base };
+
+    if (typeof obj.rate === 'number') profile.rate = obj.rate;
+    if (typeof obj.pitch === 'number') profile.pitch = obj.pitch;
+    if (typeof obj.voiceNameHints === 'string') {
+        try {
+            profile.voiceNameHints = new RegExp(obj.voiceNameHints, 'i');
+        } catch {
+            /* Invalid regex from data: ignore it. */
         }
-        return profile;
     }
 
-    return undefined;
+    const ttsVoiceId = stringValue(obj.ttsVoiceId) ?? stringValue(obj.voiceId);
+    if (ttsVoiceId) profile.ttsVoiceId = ttsVoiceId;
+
+    const ttsVoiceIds = recordOfStrings(obj.ttsVoiceIds);
+    if (ttsVoiceIds) profile.ttsVoiceIds = ttsVoiceIds;
+
+    const ttsEngine = stringValue(obj.ttsEngine) ?? stringValue(obj.engine);
+    if (ttsEngine) profile.ttsEngine = ttsEngine;
+
+    return profile;
 }
 
 // ---------------------------------------------------------------------------
-// speakText
+// Gateway playback
 // ---------------------------------------------------------------------------
+
+export type TtsPlaybackStatus = 'preparing' | 'playing';
+
+export type TtsErrorI18nKey =
+    | 'common.ttsServiceUnavailable'
+    | 'common.ttsBusy'
+    | 'common.ttsTooLong'
+    | 'common.ttsUnsupportedVoice'
+    | 'common.ttsUnsupportedLanguage'
+    | 'common.ttsFailed';
+
+export function ttsErrorKeyForCode(code: string | undefined): TtsErrorI18nKey {
+    switch (code) {
+        case 'network_error':
+        case 'model_unavailable':
+        case 'auth_required':
+            return 'common.ttsServiceUnavailable';
+        case 'queue_full':
+        case 'rate_limited':
+            return 'common.ttsBusy';
+        case 'too_long':
+            return 'common.ttsTooLong';
+        case 'unsupported_voice':
+            return 'common.ttsUnsupportedVoice';
+        case 'unsupported_language':
+            return 'common.ttsUnsupportedLanguage';
+        case 'unsupported_engine':
+        case 'unsupported_format':
+        case 'internal':
+        default:
+            return 'common.ttsFailed';
+    }
+}
 
 export interface SpeechController {
-    /** Cancels any in-flight utterance and resets state. */
-    cancel: () => void;
+    /** Cancels any in-flight synthesis request or audio playback. */
+    cancel: (options?: { notify?: boolean }) => void;
 }
 
-/**
- * Speak `text` once. Cancels any in-flight utterance first and emits onStart /
- * onEnd / onError callbacks so the caller can drive its `aria-pressed` state.
- *
- * `voiceProfile` controls the speaker character (gender / rate / pitch /
- * optional name hint). Defaults to {@link NEUTRAL_VOICE_PROFILE}, matching the
- * behaviour expected for unattributed "Listen" buttons. `options.rate` and
- * `options.pitch` (when provided) win over the profile so callers can do
- * one-off overrides.
- *
- * Returns a controller exposing `cancel()` so the same caller can stop speech
- * (e.g. when toggling the speaker button off).
- */
-export function speakText(
-    text: string,
-    options: {
-        uiLang?: string | null;
-        voiceProfile?: AvatarVoiceProfile;
-        rate?: number;
-        pitch?: number;
-        onStart?: () => void;
-        onEnd?: () => void;
-        onError?: () => void;
-    } = {},
-): SpeechController {
-    const noop: SpeechController = { cancel: () => {} };
-    if (typeof window === 'undefined' || !window.speechSynthesis) return noop;
-    const synth = window.speechSynthesis;
+export interface SpeakTextOptions {
+    uiLang?: string | null;
+    voiceProfile?: AvatarVoiceProfile;
+    rate?: number;
+    pitch?: number;
+    onStart?: () => void;
+    onStatus?: (status: TtsPlaybackStatus) => void;
+    onEnd?: () => void;
+    onError?: (error: SpeechServiceClientError) => void;
+}
+
+type ActivePlayback = SpeechController & {
+    requestId: string;
+};
+
+type VoiceSelection = {
+    language: string;
+    engine: string;
+    voiceId: string;
+};
+
+let activePlayback: ActivePlayback | null = null;
+
+export function speakText(text: string, options: SpeakTextOptions = {}): SpeechController {
     const plain = String(text || '').replace(/\s*\n+\s*/g, ' ').trim();
-    if (!plain) return noop;
+    if (!plain) return { cancel: () => {} };
 
-    const profile = options.voiceProfile ?? NEUTRAL_VOICE_PROFILE;
+    activePlayback?.cancel();
 
-    try {
-        synth.cancel();
-        synth.resume();
-        const voice = pickVoice(options.uiLang, profile);
-        const utter = new SpeechSynthesisUtterance(plain);
-        utter.rate = options.rate ?? profile.rate ?? 1;
-        utter.pitch = options.pitch ?? profile.pitch ?? 1;
-        if (voice) utter.voice = voice;
-        utter.lang = voice?.lang ?? ttsLanguageFor(options.uiLang ?? 'en');
-        let started = false;
-        const fireStart = () => {
-            if (started) return;
-            started = true;
-            options.onStart?.();
+    const requestId = `tts_${randomId()}`;
+    const abortController = new AbortController();
+    let audio: HTMLAudioElement | null = null;
+    let finished = false;
+    let cancelled = false;
+    let selection: Partial<VoiceSelection> = {
+        language: ttsLanguageFor(options.uiLang),
+        engine: options.voiceProfile?.ttsEngine,
+        voiceId: explicitVoiceId(options.voiceProfile, ttsLanguageFor(options.uiLang)),
+    };
+
+    const cleanupAudio = () => {
+        if (!audio) return;
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.onended = null;
+        audio.onerror = null;
+        audio = null;
+    };
+
+    const finish = (error?: SpeechServiceClientError, notify = true) => {
+        if (finished) return;
+        finished = true;
+        abortController.abort();
+        cleanupAudio();
+        if (activePlayback === controller) activePlayback = null;
+        if (notify && error && !cancelled) {
+            logTtsFailure(requestId, error, selection);
+            options.onError?.(error);
+        }
+        if (notify) options.onEnd?.();
+    };
+
+    const controller: ActivePlayback = {
+        requestId,
+        cancel: (cancelOptions) => {
+            cancelled = true;
+            finish(undefined, cancelOptions?.notify !== false);
+        },
+    };
+
+    activePlayback = controller;
+    options.onStart?.();
+    options.onStatus?.('preparing');
+
+    void (async () => {
+        try {
+            const capabilities = await fetchSpeechCapabilities({ signal: abortController.signal });
+            if (cancelled) return;
+
+            const selectedVoice = selectVoice(capabilities, options.uiLang, options.voiceProfile);
+            selection = selectedVoice;
+            const format = preferredTtsAudioFormat();
+            const synthesized = await synthesizeSpeechText({
+                text: plain,
+                language: selectedVoice.language,
+                voiceId: selectedVoice.voiceId,
+                engine: selectedVoice.engine,
+                format,
+                requestId,
+                signal: abortController.signal,
+            });
+            if (cancelled) return;
+
+            const audioUrl = resolveSpeechServiceUrl(synthesized.audio_url);
+            audio = new Audio(audioUrl);
+            audio.preload = 'auto';
+            audio.onended = () => finish();
+            audio.onerror = () => {
+                finish(new SpeechServiceClientError('Speech audio playback failed.', {
+                    code: 'internal',
+                    status: 0,
+                }));
+            };
+
+            await audio.play();
+            if (!cancelled && !finished) options.onStatus?.('playing');
+        } catch (err) {
+            if (cancelled || isAbortError(err)) {
+                finish();
+                return;
+            }
+            finish(toSpeechClientError(err));
+        }
+    })();
+
+    return controller;
+}
+
+function selectVoice(
+    capabilities: SpeechCapabilitiesResponse,
+    uiLang: string | undefined | null,
+    profile: AvatarVoiceProfile | undefined,
+): VoiceSelection {
+    const tts = capabilities.tts;
+    if (!tts || tts.status !== 'ready') {
+        throw new SpeechServiceClientError('Speech synthesis is unavailable.', {
+            code: 'model_unavailable',
+            status: 503,
+        });
+    }
+
+    const language = supportedLanguage(ttsLanguageFor(uiLang), tts.languages);
+    const requestedEngine = normalizeEngine(profile?.ttsEngine) || normalizeEngine(tts.default_engine);
+    const explicitId = explicitVoiceId(profile, language);
+    const voices = Array.isArray(tts.voices) ? tts.voices : [];
+
+    if (explicitId) {
+        const explicit = voices.find((voice) =>
+            voice.id === explicitId &&
+            normalizeLanguage(voice.language) === language
+        );
+        if (!explicit) {
+            throw new SpeechServiceClientError('Requested speech synthesis voice is unavailable.', {
+                code: 'unsupported_voice',
+                status: 400,
+            });
+        }
+        return {
+            language,
+            engine: normalizeEngine(explicit.engine) || requestedEngine,
+            voiceId: explicit.id,
         };
-        utter.onstart = fireStart;
-        utter.onend = () => options.onEnd?.();
-        utter.onerror = () => options.onError?.();
-        synth.speak(utter);
-        // Browsers vary on whether `onstart` fires reliably (esp. Safari);
-        // optimistically signal so the caller's `aria-pressed` is in sync.
-        fireStart();
-    } catch {
-        options.onError?.();
-        return noop;
+    }
+
+    const byRequestedEngine = requestedEngine
+        ? findVoice(voices, language, requestedEngine)
+        : undefined;
+    const fallbackVoice = byRequestedEngine ?? voices.find((voice) =>
+        normalizeLanguage(voice.language) === language
+    );
+
+    if (!fallbackVoice) {
+        throw new SpeechServiceClientError('Speech synthesis voice is unavailable.', {
+            code: 'unsupported_voice',
+            status: 400,
+        });
     }
 
     return {
-        cancel: () => {
-            try { synth.cancel(); } catch { /* ignore */ }
-        },
+        language,
+        engine: normalizeEngine(fallbackVoice.engine) || requestedEngine,
+        voiceId: fallbackVoice.id,
     };
+}
+
+function findVoice(
+    voices: SpeechVoiceCapability[],
+    language: string,
+    engine: string,
+): SpeechVoiceCapability | undefined {
+    return voices.find((voice) =>
+        normalizeLanguage(voice.language) === language &&
+        normalizeEngine(voice.engine) === engine
+    );
+}
+
+function supportedLanguage(requested: string, supported: string[]): string {
+    const normalizedSupported = supported.map(normalizeLanguage).filter(Boolean);
+    if (normalizedSupported.includes(requested)) return requested;
+    if (normalizedSupported.includes('en-US')) return 'en-US';
+    return normalizedSupported[0] ?? requested;
+}
+
+function normalizeLanguage(language: string | undefined | null): string {
+    return ttsLanguageFor(language);
+}
+
+function normalizeEngine(engine: string | undefined | null): string {
+    return String(engine || '').trim().toLowerCase();
+}
+
+function explicitVoiceId(profile: AvatarVoiceProfile | undefined, language: string): string | undefined {
+    if (!profile) return undefined;
+    const byLanguage = profile.ttsVoiceIds;
+    const base = language.split('-', 1)[0].toLowerCase();
+    return (
+        byLanguage?.[language] ??
+        byLanguage?.[language.toLowerCase()] ??
+        byLanguage?.[base] ??
+        profile.ttsVoiceId
+    );
+}
+
+function preferredTtsAudioFormat(): SpeechSynthesisAudioFormat {
+    if (typeof Audio === 'undefined') return 'wav';
+    const audio = new Audio();
+    const oggSupport =
+        audio.canPlayType('audio/ogg; codecs="opus"') ||
+        audio.canPlayType('audio/ogg; codecs=opus');
+    return oggSupport ? 'ogg_opus' : 'wav';
+}
+
+function toSpeechClientError(err: unknown): SpeechServiceClientError {
+    if (err instanceof SpeechServiceClientError) return err;
+    if (err instanceof Error) {
+        return new SpeechServiceClientError(err.message || 'Speech synthesis failed.', {
+            code: 'internal',
+            status: 0,
+        });
+    }
+    return new SpeechServiceClientError('Speech synthesis failed.', {
+        code: 'internal',
+        status: 0,
+    });
+}
+
+function logTtsFailure(
+    requestId: string,
+    error: SpeechServiceClientError,
+    selection: Partial<VoiceSelection>,
+): void {
+    console.warn('[speech-tts] synthesis failed', {
+        requestId,
+        code: error.code,
+        status: error.status,
+        language: selection.language,
+        engine: selection.engine,
+        voiceId: selection.voiceId,
+    });
+}
+
+function randomId(): string {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+    }
+    return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`;
+}
+
+function stringValue(value: unknown): string | undefined {
+    if (typeof value !== 'string') return undefined;
+    const trimmed = value.trim();
+    return trimmed || undefined;
+}
+
+function recordOfStrings(value: unknown): Record<string, string> | undefined {
+    if (!value || typeof value !== 'object') return undefined;
+    const entries = Object.entries(value as Record<string, unknown>)
+        .map(([key, item]) => [key, stringValue(item)] as const)
+        .filter((entry): entry is readonly [string, string] => Boolean(entry[1]));
+    return entries.length ? Object.fromEntries(entries) : undefined;
 }

@@ -5,7 +5,13 @@ import { useNavTour } from '../../../cu/overlays/onboarding/navTour/NavTourConte
 import './NpcBubbleOverlay.css';
 import { npcPortraitIconUrl } from '@icons/npcPortraitIcons';
 import type { NearestNpcInfo } from '../../hooks/useControlHandlers';
-import { speakText, type SpeechController } from '../../../../services/speechSynthesis';
+import {
+    speakText,
+    ttsErrorKeyForCode,
+    type SpeechController,
+    type TtsErrorI18nKey,
+    type TtsPlaybackStatus,
+} from '../../../../services/speechSynthesis';
 import TtsSpeakerIcon from '../TtsSpeakerIcon';
 
 const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
@@ -13,6 +19,8 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
     const appUI = useAppUI();
     const chat = useChat();
     const [ttsPlaying, setTtsPlaying] = useState(false);
+    const [ttsPlaybackStatus, setTtsPlaybackStatus] = useState<TtsPlaybackStatus | null>(null);
+    const [ttsErrorKey, setTtsErrorKey] = useState<TtsErrorI18nKey | null>(null);
     const ttsControllerRef = useRef<SpeechController | null>(null);
 
     const cfg = npc.npcConfig;
@@ -23,9 +31,18 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
             ? t('onboarding.sagaGreeting')
             : t(cfg.greeting || '');
 
+    const ttsStatusText = ttsErrorKey
+        ? t(ttsErrorKey)
+        : ttsPlaybackStatus === 'preparing'
+            ? t('common.ttsPreparing')
+            : ttsPlaybackStatus === 'playing'
+                ? t('common.ttsPlaying')
+                : '';
+
+    // Cancel any in-flight TTS request/playback on unmount.
     useEffect(() => {
         return () => {
-            ttsControllerRef.current?.cancel();
+            ttsControllerRef.current?.cancel({ notify: false });
         };
     }, []);
 
@@ -33,21 +50,38 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
         e.stopPropagation();
         if (ttsPlaying) {
             ttsControllerRef.current?.cancel();
+            ttsControllerRef.current = null;
             setTtsPlaying(false);
+            setTtsPlaybackStatus(null);
+            setTtsErrorKey(null);
             return;
         }
+        setTtsErrorKey(null);
+        setTtsPlaybackStatus(null);
         ttsControllerRef.current = speakText(greeting, {
             uiLang: i18n.language,
             voiceProfile: cfg.voiceProfile,
-            onStart: () => setTtsPlaying(true),
-            onEnd: () => setTtsPlaying(false),
-            onError: () => setTtsPlaying(false),
+            onStart: () => {
+                setTtsPlaying(true);
+                setTtsPlaybackStatus('preparing');
+            },
+            onStatus: (status) => {
+                setTtsPlaying(true);
+                setTtsPlaybackStatus(status);
+            },
+            onEnd: () => {
+                setTtsPlaying(false);
+                setTtsPlaybackStatus(null);
+            },
+            onError: (error) => {
+                setTtsErrorKey(ttsErrorKeyForCode(error.code));
+            },
         });
     }, [greeting, ttsPlaying, i18n.language, cfg.voiceProfile]);
 
     const handleClick = useCallback(() => {
         if (!chatEnabled) return;
-        chat.interactionActions.dispatch('overlay', 'avatarChat.open', cfg as Record<string, any>);
+        chat.interactionActions.dispatch('overlay', 'avatarChat.open', cfg as Record<string, unknown>);
     }, [chat.interactionActions, cfg, chatEnabled]);
 
     return (
@@ -84,6 +118,15 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
                 >
                     <TtsSpeakerIcon className="npc-bubble-speaker-icon" playing={ttsPlaying} />
                 </button>
+                {ttsStatusText ? (
+                    <p
+                        className={`npc-bubble-tts-status${ttsErrorKey ? ' npc-bubble-tts-status--error' : ''}`}
+                        role={ttsErrorKey ? 'alert' : 'status'}
+                        aria-live="polite"
+                    >
+                        {ttsStatusText}
+                    </p>
+                ) : null}
             </div>
         </div>
     );

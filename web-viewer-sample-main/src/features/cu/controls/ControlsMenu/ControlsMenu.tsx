@@ -39,11 +39,11 @@ function ControlsMenu({
     const onSendToAI = chat.handleSearchSendToAI;
     const hasActiveConversation = chat.conversation.hasConversation(chat.welcomeAvatarChatConfig.avatarId);
     const searchAssistantAvatarUrl = npcPortraitIconUrl(chat.welcomeAvatarChatConfig.avatarId);
-    const onOpenAssistantChat = chat.handleOpenAssistantChat;
+    const openAssistantChat = chat.handleOpenAssistantChat;
     const lastAIResponseText = chat.lastAIResponseText;
     const lastAIResponseIsError = chat.lastAIResponseIsError ?? false;
     const aiTyping = chat.avatarAgentTyping;
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const [searchText, setSearchText] = useState('');
     const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false);
     /** Stays set after chip click until menu closes, another chip is chosen, or the matching sheet/list closes. */
@@ -56,7 +56,16 @@ function ControlsMenu({
     const searchInputRef = useRef<HTMLInputElement>(null);
     const dialogRef = useRef<HTMLDivElement>(null);
 
-    const voiceSearch = useVoiceSearch(setSearchText);
+    const handleVoiceSearchText = useCallback((text: string) => {
+        setSearchText(text);
+        queueMicrotask(() => searchInputRef.current?.focus({ preventScroll: true }));
+    }, []);
+    const voiceSearch = useVoiceSearch(handleVoiceSearchText, i18n.language);
+    const cleanupVoiceSearch = voiceSearch.cleanup;
+    const handleOpenAssistantChat = useCallback(() => {
+        cleanupVoiceSearch();
+        openAssistantChat();
+    }, [cleanupVoiceSearch, openAssistantChat]);
 
     const seatSheetForeground = useSeatSheetForeground();
     const searchChildForeground =
@@ -84,8 +93,8 @@ function ControlsMenu({
 
     // Stop voice recognition when search overlay closes
     useEffect(() => {
-        if (!isSearchOverlayOpen) voiceSearch.cleanup();
-    }, [isSearchOverlayOpen, voiceSearch]);
+        if (!isSearchOverlayOpen) cleanupVoiceSearch();
+    }, [cleanupVoiceSearch, isSearchOverlayOpen]);
 
     const filteredChips = useMemo(() => {
         const q = searchText.trim().toLowerCase();
@@ -136,6 +145,7 @@ function ControlsMenu({
     }, [nav.quietZoneWidgetOpen, activeSearchChipIntent]);
 
     const handleSearchChipClick = (chipLabelKey: string, intent: CUControlsSearchChipIntent) => {
+        cleanupVoiceSearch();
         if (!onSearchChipNavigate) {
             setSearchText(t(chipLabelKey));
             return;
@@ -195,14 +205,14 @@ function ControlsMenu({
     const submitDockSearch = useCallback(() => {
         const q = searchText.trim();
         if (!q) return;
-        voiceSearch.stop();
+        cleanupVoiceSearch();
         if (!isSearchOverlayOpen) {
             flushSync(() => setIsSearchOverlayOpen(true));
         }
         onSendToAI?.(q);
         setSearchText('');
         queueMicrotask(() => searchInputRef.current?.blur());
-    }, [searchText, voiceSearch, isSearchOverlayOpen, onSendToAI]);
+    }, [cleanupVoiceSearch, isSearchOverlayOpen, onSendToAI, searchText]);
 
     return (
         <div
@@ -241,7 +251,7 @@ function ControlsMenu({
                     aiTyping={aiTyping}
                     lastAIResponseText={lastAIResponseText}
                     lastAIResponseIsError={lastAIResponseIsError}
-                    onOpenAssistantChat={onOpenAssistantChat}
+                    onOpenAssistantChat={handleOpenAssistantChat}
                     chips={filteredChips}
                     searchText={searchText}
                     activeSearchChipIntent={activeSearchChipIntent}

@@ -127,6 +127,23 @@
   word-break: break-word;
 }
 
+.npc-bubble-tts-status {
+  width: 100%;
+  min-width: 0;
+  margin: 6px 0 0 0;
+  padding-right: 40px;
+  color: rgba(53, 26, 132, 0.78);
+  font-family: Lexend, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+
+.npc-bubble-tts-status--error {
+  color: #991b1b;
+}
+
 .npc-bubble-speaker {
   position: static;
   flex-shrink: 0;

@@ -3,9 +3,38 @@ import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
 import { MainViewSearchIcon } from '../../main-icons/MainViewIcons';
 import { MicButton } from '../../../../../components/mic/MicButton';
-import { useVoiceSearch } from '../../../hooks/useVoiceSearch';
+import {
+    useVoiceSearch,
+    type VoiceSearchErrorCode,
+} from '../../../hooks/useVoiceSearch';
 
 type VoiceSearchControls = ReturnType<typeof useVoiceSearch>;
+
+type ControlsVoiceSearchErrorKey =
+    | 'controls.voiceSearchServiceUnavailable'
+    | 'controls.voiceSearchPermissionDenied'
+    | 'controls.voiceSearchNoSpeech'
+    | 'controls.voiceSearchBusy'
+    | 'controls.voiceSearchRecordingUnsupported'
+    | 'controls.voiceSearchFailed';
+
+function controlsVoiceSearchErrorKeyForCode(code: VoiceSearchErrorCode): ControlsVoiceSearchErrorKey {
+    switch (code) {
+        case 'service_unavailable':
+            return 'controls.voiceSearchServiceUnavailable';
+        case 'permission_denied':
+            return 'controls.voiceSearchPermissionDenied';
+        case 'no_speech':
+            return 'controls.voiceSearchNoSpeech';
+        case 'busy':
+            return 'controls.voiceSearchBusy';
+        case 'recording_unsupported':
+            return 'controls.voiceSearchRecordingUnsupported';
+        case 'failed':
+        default:
+            return 'controls.voiceSearchFailed';
+    }
+}
 
 interface ControlsSearchDockProps {
     searchInputRef: RefObject<HTMLInputElement>;
@@ -28,6 +57,27 @@ const ControlsSearchDock: React.FC<ControlsSearchDockProps> = ({
 }) => {
     const { t } = useTranslation();
     const dockSearchHasText = searchText.trim().length > 0;
+    const voiceSearchRecording = voiceSearch.isListening;
+    const voiceSearchTranscribing = voiceSearch.isTranscribing;
+    const voiceSearchDisabled = voiceSearchTranscribing;
+    const voiceSearchActive = voiceSearch.isStarting || voiceSearchRecording;
+    const voiceSearchStatusActive = voiceSearchActive || voiceSearchTranscribing;
+    const voiceSearchStatusText = voiceSearch.errorCode
+        ? t(controlsVoiceSearchErrorKeyForCode(voiceSearch.errorCode))
+        : voiceSearchTranscribing
+            ? t('controls.voiceSearchTranscribing')
+            : voiceSearch.isStarting
+                ? t('controls.voiceSearchStarting')
+                : voiceSearchRecording
+                    ? t('common.recording')
+                    : '';
+    const voiceSearchButtonLabel = voiceSearchTranscribing
+        ? t('controls.voiceSearchTranscribing')
+        : voiceSearch.isStarting
+            ? t('controls.voiceSearchStarting')
+            : voiceSearchRecording
+                ? t('controls.voiceSearchListening')
+                : t('controls.voiceSearchHold');
 
     const handleDockSearchInputFocus = () => {
         if (isSearchOverlayOpen) return;
@@ -84,8 +134,19 @@ const ControlsSearchDock: React.FC<ControlsSearchDockProps> = ({
                             }}
                         />
                     </form>
+                    {voiceSearchStatusText && !voiceSearch.errorCode && voiceSearchStatusActive ? (
+                        <div
+                            className={`cu-controls-menu-search-voice-status cu-controls-menu-search-voice-status--active cu-controls-menu-search-voice-status--inline${
+                                voiceSearchTranscribing ? ' cu-controls-menu-search-voice-status--processing' : ''
+                            }`}
+                            role="status"
+                            aria-live="polite"
+                        >
+                            {voiceSearchStatusText}
+                        </div>
+                    ) : null}
                 </div>
-                {dockSearchHasText ? (
+                {dockSearchHasText && !voiceSearch.isActive ? (
                     <button
                         type="button"
                         className="cu-controls-menu-search-edge-btn cu-controls-menu-search-send-btn"
@@ -112,49 +173,42 @@ const ControlsSearchDock: React.FC<ControlsSearchDockProps> = ({
                 ) : (
                     <MicButton
                         className="cu-controls-menu-search-mic"
-                        title={voiceSearch.isListening
-                            ? t('controls.voiceSearchListening')
-                            : t('controls.voiceSearchHold')}
-                        aria-label={voiceSearch.isListening
-                            ? t('controls.voiceSearchListening')
-                            : t('controls.voiceSearchHold')}
-                        pressed={voiceSearch.isListening}
-                        onPointerDown={(e) => {
-                            if (e.pointerType === '') return;
+                        title={voiceSearchButtonLabel}
+                        aria-label={voiceSearchButtonLabel}
+                        pressed={voiceSearchActive}
+                        activeIcon={voiceSearchActive ? 'stop' : undefined}
+                        disabled={voiceSearchDisabled}
+                        onMouseDown={(e) => {
                             e.preventDefault();
-                            e.stopPropagation();
-                            if (!isSearchOverlayOpen) {
-                                flushSync(() => onOpenSearchOverlay());
-                                queueMicrotask(() => voiceSearch.start());
-                            } else {
-                                voiceSearch.start();
-                            }
-                        }}
-                        onPointerUp={(e) => {
-                            if (e.pointerType === '') return;
-                            e.preventDefault();
-                            e.stopPropagation();
-                            voiceSearch.stop();
-                        }}
-                        onPointerCancel={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            voiceSearch.stop();
                         }}
                         onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
-                            if (e.detail === 0) {
-                                if (!isSearchOverlayOpen) {
-                                    flushSync(() => onOpenSearchOverlay());
-                                    queueMicrotask(() => voiceSearch.toggle());
-                                } else {
-                                    voiceSearch.toggle();
-                                }
+                            if (voiceSearchDisabled) return;
+                            if (!isSearchOverlayOpen) {
+                                flushSync(() => onOpenSearchOverlay());
                             }
+                            voiceSearch.toggle();
                         }}
                     />
                 )}
+                {voiceSearchStatusText && (voiceSearch.errorCode || !voiceSearchStatusActive) ? (
+                    <div
+                        className={`cu-controls-menu-search-voice-status${
+                            voiceSearch.errorCode ? ' cu-controls-menu-search-voice-status--error' : ''
+                        }${
+                            !voiceSearch.errorCode && voiceSearchStatusActive
+                                ? ' cu-controls-menu-search-voice-status--active'
+                                : ''
+                        }${
+                            voiceSearchTranscribing ? ' cu-controls-menu-search-voice-status--processing' : ''
+                        }`}
+                        role={voiceSearch.errorCode ? 'alert' : 'status'}
+                        aria-live="polite"
+                    >
+                        {voiceSearchStatusText}
+                    </div>
+                ) : null}
             </div>
         </div>
     );

@@ -1,0 +1,7 @@
+# CUDA runtime smoke environment.
+# Install with:
+#   uv venv .venv-cuda-smoke --python 3.12
+#   uv pip install --python .venv-cuda-smoke/bin/python --torch-backend cu128 -r requirements/cuda-smoke.in
+torch
+torchaudio
+numpy

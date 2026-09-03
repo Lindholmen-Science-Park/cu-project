@@ -42,6 +42,7 @@
 }
 
 .cu-controls-menu-search-inner {
+    position: relative;
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -230,6 +231,70 @@
 /* MicButton in CU search dock — layout only (chrome from MicButton.css) */
 .cu-controls-menu-search-mic {
     flex-shrink: 0;
+}
+
+.cu-controls-menu-search-voice-status {
+    position: absolute;
+    left: 28px;
+    right: 28px;
+    bottom: 13px;
+    min-height: 16px;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: rgba(53, 26, 132, 0.78);
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
+
+.cu-controls-menu-search-voice-status--error {
+    color: #991b1b;
+}
+
+.cu-controls-menu-search-voice-status--active {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 120px;
+    min-height: 22px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: rgba(220, 255, 125, 0.86);
+    color: var(--Dark-Purple, #351a84);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    box-shadow: 0 0 0 1px rgba(53, 26, 132, 0.12);
+}
+
+.cu-controls-menu-search-voice-status--inline {
+    position: absolute;
+    top: 50%;
+    left: auto;
+    right: 12px;
+    bottom: auto;
+    z-index: 1;
+    transform: translateY(-50%);
+}
+
+.cu-controls-menu-search-voice-status--active::before {
+    content: "";
+    display: block;
+    flex: 0 0 auto;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
+}
+
+.cu-controls-menu-search-voice-status--processing::before {
+    background: var(--Dark-Purple, #351a84);
+    box-shadow: 0 0 0 3px rgba(53, 26, 132, 0.14);
 }
 
 @keyframes cu-controls-menu-search-send-in {
