@@ -2,7 +2,7 @@
 description: Stadium bleacher PhysX colliders — nested Unreal paths in collider_layer, not NS_NULL siblings. Point-click punch-through to pitch.
 globs:
   - kit-app-template-main/source/data/scenes/sublayers/collider_layer.usda
-  - kit-app-template-main/source/data/scenes/sublayers_metres/collider_layer.usda
+  - kit-app-template-main/source/data/scenes/sublayers_cm_obsolete/collider_layer.usda
 alwaysApply: false
 ---
 
@@ -11,15 +11,15 @@ alwaysApply: false
 Point-and-click uses **PhysX**, not the NavMesh overlay. CollisionAPI must sit on the **real nested mesh prims**, not a sibling Xform.
 
 ## Invariants
-- Live scene: `sublayers_metres/collider_layer.usda` composed from `main_scene.usda`. Old cm overlay: `sublayers/collider_layer.usda` (`SC_Linoleum_*` / `NS_NULL`) — do not copy those names onto the WIP.
+- Live scene: `sublayers/collider_layer.usda` composed from `main_scene.usda`. Old cm overlay: `sublayers_cm_obsolete/collider_layer.usda` (`SC_Linoleum_*` / `NS_NULL`) — do not copy those names onto the WIP.
 - WIP names live under `/World/Skandinavium/MASTERPARENT_Skandi` (e.g. `Bleacher_rebuilt_*`, `SM_Skandi_Arena_SM_Floor_*`, `Foajegolv_Plastmatta_*`). Nested `_Shape` children get the API; parent Xforms are path wrappers only.
 - Seats and seated crowd stay **without** colliders. Skip chairs, kiosks, glass, roofs, LODs, lights.
 - After a Scandinavium WIP Nucleus pull, re-run `python scripts/generate_scandinavium_collider_layer.py` and **reload** the scene so PhysX recooks. Do not edit `nucleus/`.
 
 ## Key files
-- `scenes/sublayers_metres/collider_layer.usda` — live metre overlay
+- `scenes/sublayers/collider_layer.usda` — live metre overlay
 - `scripts/generate_scandinavium_collider_layer.py` — regenerate from the WIP wrapper
-- `scenes/sublayers/collider_layer.usda` — old cm overlay (`main_scene_old`)
+- `scenes/sublayers_cm_obsolete/collider_layer.usda` — old cm overlay (`main_scene_old`)
 
 ## Events
 - None (USD / PhysX). Picking logs a floor/bleacher `hit:` + `ignored_click:off_navmesh` when the aisle has no collider.

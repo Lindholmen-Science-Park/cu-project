@@ -29,7 +29,7 @@ City-scale macro navigation using a pre-baked OpenStreetMap graph (**highways + 
 - `osm_route_drawer.py` — session-layer `/World/OSM_Route` BasisCurves
 - `source/data/osm/generate_roads.py` / `bake_terrain_roads.py` / `bake_roads.bat` — Overpass → terrain Y
 - `source/data/osm/gothenburg_graph.json` — schema v3 adjacency + `terrain_baked`
-- `scenes/sublayers/osm_layer.usda` — deactivated `/World/OSM_Roads`
+- `scenes/sublayers_cm_obsolete/osm_layer.usda` — deactivated `/World/OSM_Roads` (`main_scene_old` only)
 - `OsmNavigateWidget.tsx` / `useOsmNavigation.ts` — City Navigate panel
 
 ## Events
@@ -165,7 +165,7 @@ Each edge weight in Dijkstra is `dist_cm × MODE_COSTS[mode][class] × MODE_ACCE
 ### Scene integration
 
 Roads are in the scene composition but **deactivated** by default (`active = false`):
-- `source/data/scenes/sublayers/osm_layer.usda` is a sublayer of `main_scene.usda`
+- `source/data/scenes/sublayers_cm_obsolete/osm_layer.usda` is a sublayer of `main_scene_old.usda` (not on live `main_scene`)
 - `/World/OSM_Roads` has `active = false` — composed but not traversed/rendered at startup
 - The extension calls `prim.SetActive(True/False)` to toggle on demand
 - With terrain-baked roads, the prim translate is `(0, 0, 0)` — roads are already in world space

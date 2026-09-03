@@ -82,7 +82,7 @@ Both call the same APIs; streaming applies via `stage_watcher.py` on stage OPENE
 
 ## Terrain clip (city hole)
 
-Satellite terrain is clipped under the city so local city tiles show through. Authored in **`sublayers/cesium_layer.usda`**:
+Satellite terrain is clipped under the city so local city tiles show through. Authored in **`sublayers_cm_obsolete/cesium_layer.usda`** (`main_scene_old` only; not on live `main_scene`):
 
 - `CesiumCartographicPolygons/cartographic_polygon` — `BasisCurves` with `CesiumGlobeAnchorSchemaAPI`
 - `Cesium_World_Terrain/City_Terrain_Clip` — `CesiumPolygonRasterOverlayPrim` with `overlayRenderMethod=clip`, `excludeSelectedTiles=true`, `invertSelection=false` (hole **inside** polygon)
@@ -197,7 +197,7 @@ Production streaming base **does not** load `cesium.omniverse` (dev-only visual 
 | `composer_cesium_setup.py` | Composer stage-event listener for token apply |
 | `composer_menus.py` / `composer_layout.py` / `asset_generator.py` | Composer menu/layout/tools split from `extension.py` |
 | `cesium_tile_orchestrator.py` | Suspend tiles except in bird's-eye view |
-| `sublayers/cesium_layer.usda` | Terrain clip polygon + tile-load tuning |
+| `sublayers_cm_obsolete/cesium_layer.usda` | Terrain clip polygon + tile-load tuning (`main_scene_old`) |
 | `stage_watcher.py` | Applies token on OPENED (must reload tileset after apply) |
 | `main_scene.usda` | Cesium prims (empty token attrs — by design) |
 | `startstream.bat` / `start_streaming.bat` | Streaming `.env` → process env |
