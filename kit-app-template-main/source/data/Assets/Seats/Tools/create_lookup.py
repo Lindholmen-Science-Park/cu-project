@@ -7,7 +7,7 @@ This ensures the lookup always contains every seat so the Kit extension can
 distinguish "not found" from "not available" at runtime.
 
 Re-run this script after editing ``seats_instanced`` (or ancestor) transforms
-in ``scenes/sublayers_metres/seats_layer.usda`` so ``seats_lookup.json``
+in ``scenes/sublayers/seats_layer.usda`` so ``seats_lookup.json``
 matches the composed ``SeatInstancer`` world matrix (stage metres).
 
 Local XY matches ``generate_instancer.py`` (``visual_seat_xy_mm`` from

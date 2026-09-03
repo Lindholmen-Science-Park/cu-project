@@ -1,11 +1,12 @@
-"""Copy selected cm-stage sublayers to sublayers_metres/ and rebase world translates.
+"""Copy selected cm-stage sublayers to sublayers/ and rebase world translates.
 
 Old city tiles used scale 100 + translate T. Default main_scene is metres with
 tiles at identity:
 
     P_new_m = (P_old_cm - T_cm) / 100
 
-Does not write nucleus/ or the original sublayers (main_scene_old.usda fallback).
+Does not write nucleus/ or the obsolete cm set (sublayers_cm_obsolete/,
+main_scene_old.usda).
 """
 from __future__ import annotations
 
@@ -14,8 +15,8 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "source" / "data" / "scenes" / "sublayers"
-DST = ROOT / "source" / "data" / "scenes" / "sublayers_metres"
+SRC = ROOT / "source" / "data" / "scenes" / "sublayers_cm_obsolete"
+DST = ROOT / "source" / "data" / "scenes" / "sublayers"
 
 # main_scene_old.usda /World/CU_DT_8km2_Project_Scene translate (cm).
 T_CM = (-426145.64630092634, 1699.8588867187814, -221340.6800121309)

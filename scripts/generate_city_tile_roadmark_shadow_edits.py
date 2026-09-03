@@ -19,7 +19,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = REPO_ROOT / "kit-app-template-main" / "source" / "data"
 PROJECT_SCENE = DATA_DIR / "nucleus" / "city_tiles" / "Tiles" / "CU-DT-8km2.Project.Scene.usd"
-OUTPUT_PATH = DATA_DIR / "scenes" / "sublayers" / "city_tile_edits_layer.usda"
+OUTPUT_PATH = DATA_DIR / "scenes" / "sublayers_cm_obsolete" / "city_tile_edits_layer.usda"
 
 PROJECT_SCENE_WRAPPER = "CU_8km2_with_hole_v3"
 MAIN_SCENE_ROOT = "CU_DT_8km2_Project_Scene"

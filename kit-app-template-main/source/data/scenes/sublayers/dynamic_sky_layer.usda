@@ -13,7 +13,7 @@ over "World"
         custom bool weather:cumulus_enabled = 1
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-3134.3314475767547, -2.02817318495363e-10, -1891.5997795118928)
+        double3 xformOp:translate = (4230.11314853, 0, 2194.49080233)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
         def Xform "sky" (

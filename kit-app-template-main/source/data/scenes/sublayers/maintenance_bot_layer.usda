@@ -6,7 +6,7 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (4584.627536798309, 2388.370962533625, -882.7141593948236)
+        double3 xformOp:translate = (4307.30273838, 6.88512075815, 2204.57965853)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -14,7 +14,7 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (3682.744724298307, 2371.8010253906255, 4700.661939238322)
+        double3 xformOp:translate = (4298.28391025, 6.71942138672, 2260.41341951)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -22,7 +22,7 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-4417.932155584571, 2371.8010253906245, -863.7722648635654)
+        double3 xformOp:translate = (4217.27714145, 6.71942138672, 2204.76907747)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }

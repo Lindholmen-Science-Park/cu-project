@@ -108,40 +108,40 @@
             bool excludeRigidBodies = 1
         }
         dictionary omni_layer = {
-            string authoring_layer = "./sublayers_metres/collider_layer.usda"
+            string authoring_layer = "./sublayers/collider_layer.usda"
         }
         dictionary renderSettings = {
         }
     }
     defaultPrim = "World"
-    doc = "Metre-native default scene (metersPerUnit=1): CBO 8km² tiles at identity scale. Scandinavium WIP payload numbers are 100× the city; /World/Skandinavium scale 0.01 is the composition into this stage (Z-up → −90° X). Do not edit nucleus/. Gameplay sublayers live under sublayers_metres/."
+    doc = "Metre-native default scene (metersPerUnit=1): CBO 8km² tiles at identity scale. Scandinavium WIP payload numbers are 100× the city; /World/Skandinavium scale 0.01 is the composition into this stage (Z-up → −90° X). Do not edit nucleus/. Gameplay sublayers live under sublayers/."
     endTimeCode = 3600
     metersPerUnit = 1
     startTimeCode = 0
     subLayers = [
-        @./sublayers_metres/nav_waypoints_layer.usda@,
-        @./sublayers_metres/environmental_sounds_layer.usda@,
-        @./sublayers_metres/sensor_layer.usda@,
-        @./sublayers_metres/heatmap_layer.usda@,
-        @./sublayers_metres/camera_tracker_layer.usda@,
-        @./sublayers_metres/avatars_layer.usda@,
-        @./sublayers_metres/collider_layer.usda@,
-        @./sublayers_metres/seats_layer.usda@,
-        @./sublayers_metres/maintenance_bot_layer.usda@,
-        @./sublayers_metres/camera_layer.usda@,
-        @./sublayers_metres/sound_location_layer.usda@,
-        @./sublayers_metres/dynamic_sky_layer.usda@,
-        @./sublayers_metres/player_spawnpoints_layer.usda@,
-        @./sublayers_metres/symbolic_buildings_layer.usda@,
-        @./sublayers_metres/navigation_layer.usda@,
-        @./sublayers_metres/deactivation_layer.usda@,
-        @./sublayers_metres/iot_air_quality_layer.usda@,
-        @./sublayers_metres/iot_bike_share_layer.usda@,
-        @./sublayers_metres/iot_osm_pois_layer.usda@,
-        @./sublayers_metres/nav_shortcuts_layer.usda@,
-        @./sublayers_metres/coins_layer.usda@,
-        @./sublayers_metres/user_edits_layer.usda@,
-        @./sublayers_metres/event_gothenburg_horseshow.usda@
+        @./sublayers/nav_waypoints_layer.usda@,
+        @./sublayers/environmental_sounds_layer.usda@,
+        @./sublayers/sensor_layer.usda@,
+        @./sublayers/heatmap_layer.usda@,
+        @./sublayers/camera_tracker_layer.usda@,
+        @./sublayers/avatars_layer.usda@,
+        @./sublayers/collider_layer.usda@,
+        @./sublayers/seats_layer.usda@,
+        @./sublayers/maintenance_bot_layer.usda@,
+        @./sublayers/camera_layer.usda@,
+        @./sublayers/sound_location_layer.usda@,
+        @./sublayers/dynamic_sky_layer.usda@,
+        @./sublayers/player_spawnpoints_layer.usda@,
+        @./sublayers/symbolic_buildings_layer.usda@,
+        @./sublayers/navigation_layer.usda@,
+        @./sublayers/deactivation_layer.usda@,
+        @./sublayers/iot_air_quality_layer.usda@,
+        @./sublayers/iot_bike_share_layer.usda@,
+        @./sublayers/iot_osm_pois_layer.usda@,
+        @./sublayers/nav_shortcuts_layer.usda@,
+        @./sublayers/coins_layer.usda@,
+        @./sublayers/user_edits_layer.usda@,
+        @./sublayers/event_gothenburg_horseshow.usda@
     ]
     timeCodesPerSecond = 60
     upAxis = "Y"

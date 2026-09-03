@@ -15,7 +15,7 @@ All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, 
 
 ## Invariants
 - Node kinds: `corridor`, `section_entrance`, `main_entrance`, `bowl`, `stair`, `transfer` (elevators from `shortcuts.json`).
-- Node `pos` values are composed **world metres** (same basis as `sublayers_metres/nav_waypoints_layer.usda`).
+- Node `pos` values are composed **world metres** (same basis as `sublayers/nav_waypoints_layer.usda`).
 - Walk edges use XZ distance × kind multiplier; `transfer` edges use fixed hop cost `(traversalSeconds + waitSeconds) × 1.30` m (`DEFAULT_WALK_M_PER_SEC` is 1.30 m/s).
 - Two-phase routing when player is outside the bowl and destination has a section: corridor ring → `corridor_{section}` → bowl path.
 - Elevator hops: `transfer_plan.evaluate_graph_shortcut_chain` compares walk-only vs transfer A* paths; builds `ShortcutChainPlan` for `compose_from_guided_plan`.

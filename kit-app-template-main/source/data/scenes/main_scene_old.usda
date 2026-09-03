@@ -113,7 +113,7 @@
             bool excludeRigidBodies = 1
         }
         dictionary omni_layer = {
-            string authoring_layer = "./sublayers/user_edits_layer.usda"
+            string authoring_layer = "./sublayers_cm_obsolete/user_edits_layer.usda"
         }
         dictionary renderSettings = {
             double "rtx:directLighting:sampledLighting:maxRayUnexposedIntensity" = 6399.9990234375
@@ -130,34 +130,34 @@
     metersPerUnit = 0.01
     startTimeCode = 0
     subLayers = [
-        @./sublayers/nav_waypoints_layer.usda@,
-        @./sublayers/environmental_sounds_layer.usda@,
-        @./sublayers/sensor_layer.usda@,
-        @./sublayers/material_edit_layer.usda@,
-        @./sublayers/heatmap_layer.usda@,
-        @./sublayers/camera_tracker_layer.usda@,
-        @./sublayers/avatars_layer.usda@,
-        @./sublayers/seated_people_layer.usda@,
-        @./sublayers/collider_layer.usda@,
-        @./sublayers/maintenance_bot_layer.usda@,
-        @./sublayers/navigation_layer.usda@,
-        @./sublayers/deactivation_layer.usda@,
-        @./sublayers/camera_layer.usda@,
-        @./sublayers/sound_location_layer.usda@,
-        @./sublayers/dynamic_sky_layer.usda@,
-        @./sublayers/osm_layer.usda@,
-        @./sublayers/player_spawnpoints_layer.usda@,
-        @./sublayers/lighting_layer.usda@,
-        @./sublayers/symbolic_buildings_layer.usda@,
-        @./sublayers/iot_air_quality_layer.usda@,
-        @./sublayers/iot_bike_share_layer.usda@,
-        @./sublayers/iot_osm_pois_layer.usda@,
-        @./sublayers/nav_shortcuts_layer.usda@,
-        @./sublayers/coins_layer.usda@,
-        @./sublayers/city_tile_edits_layer.usda@,
-        @./sublayers/cesium_layer.usda@,
-        @./sublayers/user_edits_layer.usda@,
-        @./sublayers/event_gothenburg_horseshow.usda@
+        @./sublayers_cm_obsolete/nav_waypoints_layer.usda@,
+        @./sublayers_cm_obsolete/environmental_sounds_layer.usda@,
+        @./sublayers_cm_obsolete/sensor_layer.usda@,
+        @./sublayers_cm_obsolete/material_edit_layer.usda@,
+        @./sublayers_cm_obsolete/heatmap_layer.usda@,
+        @./sublayers_cm_obsolete/camera_tracker_layer.usda@,
+        @./sublayers_cm_obsolete/avatars_layer.usda@,
+        @./sublayers_cm_obsolete/seated_people_layer.usda@,
+        @./sublayers_cm_obsolete/collider_layer.usda@,
+        @./sublayers_cm_obsolete/maintenance_bot_layer.usda@,
+        @./sublayers_cm_obsolete/navigation_layer.usda@,
+        @./sublayers_cm_obsolete/deactivation_layer.usda@,
+        @./sublayers_cm_obsolete/camera_layer.usda@,
+        @./sublayers_cm_obsolete/sound_location_layer.usda@,
+        @./sublayers_cm_obsolete/dynamic_sky_layer.usda@,
+        @./sublayers_cm_obsolete/osm_layer.usda@,
+        @./sublayers_cm_obsolete/player_spawnpoints_layer.usda@,
+        @./sublayers_cm_obsolete/lighting_layer.usda@,
+        @./sublayers_cm_obsolete/symbolic_buildings_layer.usda@,
+        @./sublayers_cm_obsolete/iot_air_quality_layer.usda@,
+        @./sublayers_cm_obsolete/iot_bike_share_layer.usda@,
+        @./sublayers_cm_obsolete/iot_osm_pois_layer.usda@,
+        @./sublayers_cm_obsolete/nav_shortcuts_layer.usda@,
+        @./sublayers_cm_obsolete/coins_layer.usda@,
+        @./sublayers_cm_obsolete/city_tile_edits_layer.usda@,
+        @./sublayers_cm_obsolete/cesium_layer.usda@,
+        @./sublayers_cm_obsolete/user_edits_layer.usda@,
+        @./sublayers_cm_obsolete/event_gothenburg_horseshow.usda@
     ]
     timeCodesPerSecond = 60
     upAxis = "Y"

@@ -22,7 +22,7 @@ from typing import Final, Optional, Tuple
 
 from .geo_coordinate_service import get_geo_coordinate_service
 
-# PlayerSpawnPoint_01 xformOp:translate — source/data/scenes/sublayers_metres/player_spawnpoints_layer.usda
+# PlayerSpawnPoint_01 xformOp:translate — source/data/scenes/sublayers/player_spawnpoints_layer.usda
 _STUB_PLAYER_SPAWN_01_XYZ: Final[Tuple[float, float, float]] = (
     4205.70604998,
     5.36927001909,
