@@ -59,7 +59,7 @@ CU slider (CuCameraHeightSlider / PeoplePanel / World3dSettings)
 | `web-viewer-sample-main/src/services/userPrefs/cameraHeightWorldSync.ts` | Defer Kit `worldStateSync` until stored height is pushed |
 | `web-viewer-sample-main/src/features/streaming/hooks/useEnvironmentHandlers.ts` | React init from storage + `handleCameraHeightChange` |
 | `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx` | Push stored height to Kit when stream ready |
-| `kit-app-template-main/source/data/cameras/player/first_person_camera.usda` | Authored default `translate Y` (125) |
+| `kit-app-template-main/source/data/cameras/player/first_person_camera.usda` | Authored default `translate Y` (**1.25 m** = 125 cm eye) |
 | `…/services/core_services/camera_height.py` | `apply_first_person_camera_height_cm`, `read_first_person_camera_height_cm`, `DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_CM` |
 | `…/world_state_sync_service.py` | `_DEFAULTS["cameraHeight"]` |
 | `…/feature_commands_service/service.py` | `cameraHeightChange` handler |

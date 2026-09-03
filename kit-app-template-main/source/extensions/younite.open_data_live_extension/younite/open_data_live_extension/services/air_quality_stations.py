@@ -19,11 +19,11 @@ STATIONS_ROOT = "/World/IoT_AirQuality/Stations"
 _IOT_MAT_ROOT = "/World/IoT_AirQuality/_IoTPreviewMaterials"
 SOURCE = "open_data_live"
 
-# Scene units are cm (metersPerUnit 0.01). Pole + crown sphere read from bird-eye without dominating the view.
-_POLE_HEIGHT_CM = 10_000.0  # 100 m
-_POLE_RADIUS_CM = 450.0  # 4.5 m radius (~9 m cylinder)
-_BEACON_RADIUS_CM = 260.0
-_ANCHOR_BEACON_LIFT_CM = 140.0  # keeps ground pin slightly above anchor (z-fight / terrain mismatch)
+# Scene units are metres. Pole + crown sphere read from bird-eye without dominating the view.
+_POLE_HEIGHT_CM = 100.0  # 100 m
+_POLE_RADIUS_CM = 4.50  # 4.5 m radius (~9 m cylinder)
+_BEACON_RADIUS_CM = 2.60
+_ANCHOR_BEACON_LIFT_CM = 1.40  # keeps ground pin slightly above anchor (z-fight / terrain mismatch)
 # Poles + ground pin share one neutral look; only the crown sphere uses AQI palette.
 _POLE_AND_BEACON_RGB: Tuple[float, float, float] = (0.38, 0.48, 0.56)
 
@@ -64,7 +64,7 @@ def _halo_radius_cm(aqi: float) -> float:
         v = 40.0
     v = max(0.0, min(500.0, v))
     # ~18 m … ~55 m — large emissive bubble above the pole, readable from overview
-    return 1800.0 + (v / 500.0) * 3700.0
+    return 18.0 + (v / 500.0) * 37.0
 
 
 def _path_to_station_id(station_path: str) -> str:

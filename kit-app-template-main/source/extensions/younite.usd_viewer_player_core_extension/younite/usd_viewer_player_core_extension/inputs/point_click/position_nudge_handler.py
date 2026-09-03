@@ -5,19 +5,20 @@ from typing import Any, Callable, List, Optional, Tuple
 
 Vec3 = Tuple[float, float, float]
 
-NAVMESH_TOLERANCE_CM = 50.0
-NUDGE_SNAP_TOLERANCE_CM = 22.0
-_SEGMENT_SAMPLE_SPACING_CM = 50.0
-# Hitch cap only — normal swipe packets are a few cm per tick.
-_MAX_APPLY_CM = 15.0
-_MIN_APPLY_CM = 0.05
+# Stage units are metres (`main_scene` metersPerUnit = 1).
+NAVMESH_TOLERANCE_M = 0.50
+NUDGE_SNAP_TOLERANCE_M = 0.22
+_SEGMENT_SAMPLE_SPACING_M = 0.50
+# Hitch cap only — normal swipe packets are a few centimetres per tick.
+_MAX_APPLY_M = 0.15
+_MIN_APPLY_M = 0.0005
 
 
 class PositionNudgeHandler:
     """
     Idle point-and-click fine position adjust: continuous forward/back along
     the live camera look axis (XZ) while the user swipes, NavMesh-validated.
-    Web sends ``deltaCm`` per pointer move; ``tick`` applies the pending offset.
+    Web sends ``deltaCm`` (metres; legacy name) per pointer move; ``tick`` applies it.
     """
 
     def __init__(
@@ -37,11 +38,11 @@ class PositionNudgeHandler:
         self._get_view_type = get_view_type
         self._get_movement_mode = get_movement_mode
         self._subs: List[object] = []
-        self._pending_cm = 0.0
+        self._pending_m = 0.0
         self._player_tr_op = None
 
     def is_sliding(self) -> bool:
-        return abs(self._pending_cm) >= _MIN_APPLY_CM
+        return abs(self._pending_m) >= _MIN_APPLY_M
 
     def start(self) -> None:
         try:
@@ -68,12 +69,13 @@ class PositionNudgeHandler:
 
                     payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                     if "deltaCm" in payload:
-                        self._pending_cm += float(payload.get("deltaCm") or 0.0)
+                        # Payload name is legacy; value is metres (web `NUDGE_M_PER_PX`).
+                        self._pending_m += float(payload.get("deltaCm") or 0.0)
                         return
                     # Legacy quantized payload — treat as a one-shot offset.
                     direction = int(payload.get("direction", 0))
                     if direction in (1, -1):
-                        self._pending_cm += 22.0 * float(direction)
+                        self._pending_m += NUDGE_SNAP_TOLERANCE_M * float(direction)
                 except Exception:
                     pass
 
@@ -91,24 +93,24 @@ class PositionNudgeHandler:
 
     def stop(self) -> None:
         self._subs = []
-        self._pending_cm = 0.0
+        self._pending_m = 0.0
         self._player_tr_op = None
 
     def tick(self, dt: float) -> None:
-        if abs(self._pending_cm) < _MIN_APPLY_CM:
-            self._pending_cm = 0.0
+        if abs(self._pending_m) < _MIN_APPLY_M:
+            self._pending_m = 0.0
             return
         if not self._can_nudge():
-            self._pending_cm = 0.0
+            self._pending_m = 0.0
             return
-        step = max(-_MAX_APPLY_CM, min(_MAX_APPLY_CM, self._pending_cm))
-        moved = self._try_move_cm(step)
+        step = max(-_MAX_APPLY_M, min(_MAX_APPLY_M, self._pending_m))
+        moved = self._try_move_m(step)
         if moved is None:
-            self._pending_cm = 0.0
+            self._pending_m = 0.0
             return
-        self._pending_cm -= step
-        if abs(self._pending_cm) < _MIN_APPLY_CM:
-            self._pending_cm = 0.0
+        self._pending_m -= step
+        if abs(self._pending_m) < _MIN_APPLY_M:
+            self._pending_m = 0.0
 
     def _active_navmesh(self):
         try:
@@ -158,11 +160,11 @@ class PositionNudgeHandler:
         dx = b[0] - a[0]
         dz = b[2] - a[2]
         length_xz = math.sqrt(dx * dx + dz * dz)
-        if length_xz <= _SEGMENT_SAMPLE_SPACING_CM:
+        if length_xz <= _SEGMENT_SAMPLE_SPACING_M:
             return True
 
-        steps = max(2, int(length_xz / _SEGMENT_SAMPLE_SPACING_CM))
-        tol2 = NAVMESH_TOLERANCE_CM * NAVMESH_TOLERANCE_CM
+        steps = max(2, int(length_xz / _SEGMENT_SAMPLE_SPACING_M))
+        tol2 = NAVMESH_TOLERANCE_M * NAVMESH_TOLERANCE_M
         for i in range(1, steps):
             t = i / float(steps)
             sx = a[0] + dx * t
@@ -176,8 +178,9 @@ class PositionNudgeHandler:
                 return False
             cp, _ = result
             cdx = float(cp.x) - sx
+            cdy = float(cp.y) - sy
             cdz = float(cp.z) - sz
-            if (cdx * cdx + cdz * cdz) > tol2:
+            if (cdx * cdx + cdy * cdy + cdz * cdz) > tol2:
                 return False
         return True
 
@@ -239,8 +242,8 @@ class PositionNudgeHandler:
         except Exception:
             return None
 
-    def _try_move_cm(self, step_cm: float) -> Optional[float]:
-        if abs(step_cm) < _MIN_APPLY_CM:
+    def _try_move_m(self, step_m: float) -> Optional[float]:
+        if abs(step_m) < _MIN_APPLY_M:
             return 0.0
 
         try:
@@ -272,8 +275,8 @@ class PositionNudgeHandler:
                 return None
             fwd_x, fwd_z = forward_xz
 
-            target_x = cur[0] + fwd_x * step_cm
-            target_z = cur[2] + fwd_z * step_cm
+            target_x = cur[0] + fwd_x * step_m
+            target_z = cur[2] + fwd_z * step_m
 
             snapped = self._nearest_navmesh_point((target_x, cur[1], target_z))
             if snapped is None:
@@ -281,15 +284,18 @@ class PositionNudgeHandler:
 
             dx = snapped[0] - target_x
             dz = snapped[2] - target_z
-            snap_tol = NUDGE_SNAP_TOLERANCE_CM
+            snap_tol = NUDGE_SNAP_TOLERANCE_M
             if (dx * dx + dz * dz) > (snap_tol * snap_tol):
+                return None
+            # Missing upper-floor bake must not drop the player into basement mesh.
+            if abs(snapped[1] - start_snap[1]) > snap_tol:
                 return None
 
             if not self._is_segment_on_navmesh(start_snap, snapped):
                 return None
 
             actual = math.hypot(snapped[0] - cur[0], snapped[2] - cur[2])
-            if actual < _MIN_APPLY_CM:
+            if actual < _MIN_APPLY_M:
                 return None
 
             tr_op = self._player_tr_op
@@ -300,7 +306,7 @@ class PositionNudgeHandler:
                 self._player_tr_op = tr_op
 
             tr_op.Set(Gf.Vec3d(float(snapped[0]), float(snapped[1]), float(snapped[2])))
-            return math.copysign(actual, step_cm)
+            return math.copysign(actual, step_m)
         except Exception as e:
             print(f"[player_core] playerPositionNudge failed: {e}")
             self._player_tr_op = None

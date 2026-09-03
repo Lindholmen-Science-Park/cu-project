@@ -1,23 +1,28 @@
 ---
 description: Stadium bleacher PhysX colliders — nested Unreal paths in collider_layer, not NS_NULL siblings. Point-click punch-through to pitch.
-globs: kit-app-template-main/source/data/scenes/sublayers/collider_layer.usda
+globs:
+  - kit-app-template-main/source/data/scenes/sublayers/collider_layer.usda
+  - kit-app-template-main/source/data/scenes/sublayers_metres/collider_layer.usda
 alwaysApply: false
 ---
 
 # Stadium bleacher colliders
 
-Point-and-click uses **PhysX**, not the NavMesh overlay. `SC_Linoleum_Arena_Bleachers*` must have `PhysicsCollisionAPI` on the **real nested prims** from `Skandinavium.usda`.
+Point-and-click uses **PhysX**, not the NavMesh overlay. CollisionAPI must sit on the **real nested mesh prims**, not a sibling Xform.
 
 ## Invariants
-- Collision overs in `collider_layer.usda` must match stadium USD hierarchy. Unreal export nests mesh-refs (e.g. `Bleachers001/014/013/004/012/003`). Sibling overs under `NS_NULL` do nothing on children.
-- Seats and seated crowd stay **without** colliders. Walkable pick target is linoleum bleachers (and other floor meshes already in `collider_layer`).
-- After a Skandinavium Nucleus pull, re-check nesting and nest `CollisionAPI` to match. Scene **reload** required for PhysX recook.
+- Live scene: `sublayers_metres/collider_layer.usda` composed from `main_scene.usda`. Old cm overlay: `sublayers/collider_layer.usda` (`SC_Linoleum_*` / `NS_NULL`) — do not copy those names onto the WIP.
+- WIP names live under `/World/Skandinavium/MASTERPARENT_Skandi` (e.g. `Bleacher_rebuilt_*`, `SM_Skandi_Arena_SM_Floor_*`, `Foajegolv_Plastmatta_*`). Nested `_Shape` children get the API; parent Xforms are path wrappers only.
+- Seats and seated crowd stay **without** colliders. Skip chairs, kiosks, glass, roofs, LODs, lights.
+- After a Scandinavium WIP Nucleus pull, re-run `python scripts/generate_scandinavium_collider_layer.py` and **reload** the scene so PhysX recooks. Do not edit `nucleus/`.
 
 ## Key files
-- `scenes/sublayers/collider_layer.usda`
+- `scenes/sublayers_metres/collider_layer.usda` — live metre overlay
+- `scripts/generate_scandinavium_collider_layer.py` — regenerate from the WIP wrapper
+- `scenes/sublayers/collider_layer.usda` — old cm overlay (`main_scene_old`)
 
 ## Events
-- None (USD / PhysX). Picking logs `hit: SC_Concrete_Arena_Flooring*` + `ignored_click:off_navmesh` when the aisle has no collider.
+- None (USD / PhysX). Picking logs a floor/bleacher `hit:` + `ignored_click:off_navmesh` when the aisle has no collider.
 
 ## Do not
-- Flatten `Bleachers000`–`084` as `NS_NULL` siblings (only **000** is a leaf). Do not put CollisionAPI on chairs or seated people. Do not treat Show NavMesh as proof a click will hit that surface (`navmesh-path-refinement.mdc`).
+- Flatten nested mesh-refs as siblings under `MASTERPARENT_Skandi` / `NS_NULL`. Do not put CollisionAPI on chairs or seated people. Do not treat Show NavMesh as proof a click will hit that surface (`navmesh-path-refinement.mdc`).

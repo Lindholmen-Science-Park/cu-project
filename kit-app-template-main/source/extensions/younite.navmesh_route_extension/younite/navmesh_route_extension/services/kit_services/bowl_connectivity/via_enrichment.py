@@ -9,7 +9,7 @@ from .spatial_index import is_near_bowl_graph
 Point = tuple[float, float, float]
 
 BOWL_ROUTE_IDS = frozenset({"seat_nav", "poi_nav", "quiet_zone_nav"})
-BOWL_PROXIMITY_CM = 8000.0
+BOWL_PROXIMITY_CM = 80.0
 
 
 def bowl_routing_enabled() -> bool:

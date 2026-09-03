@@ -5,7 +5,7 @@ Reads the CesiumGeoreferencePrim origin and the CesiumTileset translate from the
 stage, then provides bidirectional conversion using a local tangent plane (ENU)
 approximation — accurate to <1 m within ~10 km of the origin.
 
-Axis mapping (Y-up scene with metersPerUnit = 0.01):
+Axis mapping (Y-up scene with metersPerUnit = 1):
     East  -> +X
     Up    -> +Y
     North -> -Z
@@ -46,7 +46,7 @@ class GeoCoordinateService:
         self._origin_height: float = 0.0
         self._origin_lat_deg: float = 0.0
         self._origin_lon_deg: float = 0.0
-        self._scale: float = 100.0
+        self._scale: float = 1.0
         self._ready: bool = False
         self._subs = []
         self._m_per_deg_lat: float = 0.0
@@ -77,7 +77,7 @@ class GeoCoordinateService:
             if not stage:
                 return False
 
-            self._scale = 1.0 / (stage.GetMetadata("metersPerUnit") or 0.01)
+            self._scale = 1.0 / (stage.GetMetadata("metersPerUnit") or 1.0)
 
             prim = stage.GetPrimAtPath(_GEOREFERENCE_PRIM_PATH)
             if not prim or not prim.IsValid():

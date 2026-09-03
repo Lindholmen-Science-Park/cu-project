@@ -600,7 +600,7 @@ class RouteInstanceComputeMixin:
             dy = float(b[1]) - float(a[1])
             dz = float(b[2]) - float(a[2])
             total_cm += (dx * dx + dy * dy + dz * dz) ** 0.5
-        total_m = total_cm / 100.0
+        total_m = total_cm
         eta = total_m / DEFAULT_WALK_SPEED_M_PER_S if DEFAULT_WALK_SPEED_M_PER_S > 0 else 0.0
         return RouteMeasure(
             distance_meters_base=total_m,

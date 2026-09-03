@@ -52,7 +52,7 @@ class NavigationOrchestratorService:
     It is readiness-gated: it will not act until PlayerCore reports ready.
     """
 
-    FACE_LOOK_AHEAD_DIST: float = 800.0
+    FACE_LOOK_AHEAD_DIST: float = 8.0
     # Default / fallback face-turn (other callers)
     FACE_TURN_RATE: float = 175.0
     FACE_TURN_DONE_THRESHOLD: float = 0.5

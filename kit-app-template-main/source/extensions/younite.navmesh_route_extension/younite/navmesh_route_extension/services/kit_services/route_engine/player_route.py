@@ -53,14 +53,14 @@ def _player_click_reject_reason(
     """Return a short reason if this casual click should not start a walk."""
     path_cm = float(path_length_cm(points) or 0.0)
     if path_cm > PLAYER_CLICK_MAX_PATH_CM:
-        return f"{PLAYER_CLICK_IGNORE_PREFIX}:path_too_long ({path_cm:.0f}cm)"
+        return f"{PLAYER_CLICK_IGNORE_PREFIX}:path_too_long ({path_cm:.0f}m)"
     click_cm = _click_distance_cm(start_pos, end_pos)
     denom = max(click_cm, PLAYER_CLICK_RATIO_MIN_DIST_CM)
     ratio = path_cm / denom
     if ratio > PLAYER_CLICK_MAX_PATH_TO_CLICK_RATIO:
         return (
             f"{PLAYER_CLICK_IGNORE_PREFIX}:path_vs_click "
-            f"(path={path_cm:.0f}cm click={click_cm:.0f}cm ratio={ratio:.1f})"
+            f"(path={path_cm:.0f}m click={click_cm:.0f}m ratio={ratio:.1f})"
         )
     return None
 

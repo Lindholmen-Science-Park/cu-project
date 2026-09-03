@@ -45,8 +45,8 @@ def smooth_path_xz(
 
 def path_length_cm(points: Union[List[Any], Sequence[Any]]) -> float:
     """
-    Total path length in stage units (cm). Accepts ``Gf.Vec3f`` or indexable triples.
-    Returns 0.0 if fewer than 2 points.
+    Total path length in stage units (metres). Accepts ``Gf.Vec3f`` or indexable triples.
+    Returns 0.0 if fewer than 2 points. Name is legacy.
     """
     if len(points) < 2:
         return 0.0
@@ -61,8 +61,7 @@ def path_length_cm(points: Union[List[Any], Sequence[Any]]) -> float:
 
 
 def estimate_walk_time_seconds(length_cm: float, speed_m_per_s: float = 1.4) -> float:
-    """ETA from path length (cm) and speed (m/s)."""
+    """ETA from path length (stage metres) and speed (m/s)."""
     if speed_m_per_s <= 0:
         return 0.0
-    length_m = length_cm / 100.0
-    return length_m / speed_m_per_s
+    return float(length_cm) / speed_m_per_s

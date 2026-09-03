@@ -86,6 +86,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - Call `rebake_navmesh()` for CMS place/change — use the bake orchestrator / `notify_cms_rich_media_placed`.
 - `MakeVisible()` / `prim.Load()` for exclusion prims — payload orchestrator `show()`.
 - Bake the initial dual mesh while `CMS_API_BASE_URL` is set and widgets are not yet placed.
+- Leave `skipSessionMount = true` in a committed `.kit` — that setting is a debug-only catalog-without-mount hatch (default false in `extension.toml`).
 - Do not run production restore before Kit publishes `cmsEvents` (empty initial catalog ≠ zero enabled events).
 - Auto-restore or auto-default CMS events while **dev “Show disabled events”** is on — keep Kit’s current selection.
 - Persist disabled event ids or any dev-toggle picks to `localStorage` / share bundles.

@@ -23,7 +23,7 @@ from .session_collider import (
 )
 from .session_navmesh_exclude import prepend_navmesh_exclude_api
 
-DEFAULT_COLLIDER_SCALE = (20.0, 30.0, 20.0)
+DEFAULT_COLLIDER_SCALE = (0.20, 0.30, 0.20)
 DEFAULT_COLLIDER_TRANSLATE = (0.0, 0.0, 0.0)
 
 
@@ -193,6 +193,13 @@ def ensure_cms_placement_xform(
     offset: Optional[Tuple[float, float, float]] = None,
 ) -> bool:
     """Create or update a session-layer Xform for CMS transform/geo placement."""
+    try:
+        from younite.cms_extension.cms_api.settings import skip_cms_session_mount
+
+        if skip_cms_session_mount():
+            return False
+    except Exception:
+        pass
     try:
         import omni.usd
         from pxr import Gf, Sdf, Usd, UsdGeom
@@ -489,6 +496,13 @@ def mount_cms_session_asset(
     collider_translate: Tuple[float, float, float] = DEFAULT_COLLIDER_TRANSLATE,
 ) -> bool:
     """Mount a CMS 3D asset: visual payload on placement, PhysX pick cube on pick anchor."""
+    try:
+        from younite.cms_extension.cms_api.settings import skip_cms_session_mount
+
+        if skip_cms_session_mount():
+            return False
+    except Exception:
+        pass
     import omni.usd
 
     stage = omni.usd.get_context().get_stage()

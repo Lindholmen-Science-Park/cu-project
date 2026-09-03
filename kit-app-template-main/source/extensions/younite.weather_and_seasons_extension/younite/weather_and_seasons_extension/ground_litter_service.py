@@ -28,7 +28,7 @@ _orientations = None
 _litter_count = 0
 _refresh_timer = 0.0
 
-WU_PER_M = 100.0
+WU_PER_M = 1.0
 
 MAX_LITTER = 2400
 

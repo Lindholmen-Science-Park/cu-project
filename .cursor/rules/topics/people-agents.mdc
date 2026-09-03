@@ -21,7 +21,7 @@ Not static engine.json NPCs (`interactions-avatars.mdc`) and not incident mainte
 - SFM is **soft**. Close crowds can still graze. It is not hard capsule collision or door queueing.
 - Group coherence / shared gaze need an explicit group membership list. Independent wanderers/passers must not all be one group (they would clump). Leave those forces off until we have parties.
 - Events 2.0 only (`GLOBAL_EVENT_UPDATE`, inbound `peopleAgents*`). Do not copy Midbrain’s Events 1.0 SFM (`midbrain.people` is all-rights-reserved — rewrite, do not vendor).
-- Y-up / cm stage. SFM math runs in **metres** internally, then returns cm/s.
+- Y-up / metre stage. SFM math and WalkMover both use **metres**.
 
 ## Key files
 - `younite.people_agents_extension/` — `extension.py`, `spawn_service.py`, `walk_mover.py`, `social_force.py`, `agent_actions.py`, `passers.py`, `planner.py`

@@ -16,7 +16,7 @@ from .types import (
 from .finalize import finalize_route
 
 # Skip redundant anchor when already at a graph node / destination.
-_GRAPH_ENDPOINT_EPS_CM = 80.0
+_GRAPH_ENDPOINT_EPS_CM = 0.80
 
 
 def _xz_dist_cm(a: Vec3, b: Vec3) -> float:

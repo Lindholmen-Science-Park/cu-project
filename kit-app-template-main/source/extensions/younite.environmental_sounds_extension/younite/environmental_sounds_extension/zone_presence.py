@@ -24,7 +24,7 @@ def now_playing_log_signature(
             anchor = str(entry.get("anchorId", "")).strip()
             dist_cm = entry.get("distanceCm")
             dist_round = (
-                round(float(dist_cm) / 100.0, 1)
+                round(float(dist_cm), 1)
                 if isinstance(dist_cm, (int, float)) and float(dist_cm) > 0
                 else None
             )
@@ -76,6 +76,6 @@ def log_now_playing(
         anchor_s = f" via anchor '{anchor}'" if anchor else ""
         dist_s = ""
         if isinstance(dist_cm, (int, float)) and float(dist_cm) > 0:
-            dist_s = f", {float(dist_cm) / 100.0:.1f}m"
+            dist_s = f", {float(dist_cm):.1f}m"
         parts.append(f"{gid} ({gain:.3f}{anchor_s}{dist_s})")
     print(f"[environmental_sounds] now playing{pos_tag}: {', '.join(parts)}")

@@ -37,7 +37,7 @@ CLOUD_GAUSSIAN_SIGMA = 2.0
 CLOUD_BASE_OFFSET_CM = 6.0
 CLOUD_MAX_HEIGHT_CM = 210.0
 CLOUD_DISPLAY_BLUR_SIGMA = 1.15
-CLOUD_SPHERE_RADIUS_CM = 1.6
+CLOUD_SPHERE_RADIUS_CM = 0.016
 
 # --- Instance budget -----------------------------------------------------------
 

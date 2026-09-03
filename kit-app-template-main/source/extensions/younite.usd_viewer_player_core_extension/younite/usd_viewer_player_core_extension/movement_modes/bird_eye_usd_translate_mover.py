@@ -3,8 +3,8 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, Optional, Tuple
 
-# Bird-eye XZ translate tuning (cm/s scale via base_speed × mult × dt).
-BIRD_EYE_BASE_SPEED_CM = 10000.0
+# Bird-eye XZ translate tuning (m/s via base_speed × mult × dt).
+BIRD_EYE_BASE_SPEED_M = 100.0
 BIRD_EYE_SPEED_MULT_LEGACY = 8.0  # WASD / keyboard in bird-eye
 # Tuned default drag-pan: quarter of legacy gesture speed (halved again for touch precision).
 BIRD_EYE_GESTURE_PAN_SPEED_MULT = BIRD_EYE_SPEED_MULT_LEGACY * 0.25
@@ -122,7 +122,7 @@ class BirdEyeUsdTranslateMover:
                     else BIRD_EYE_SPEED_MULT_LEGACY
                 )
                 move_speed = (
-                    float(BIRD_EYE_BASE_SPEED_CM)
+                    float(BIRD_EYE_BASE_SPEED_M)
                     * float(speed_multiplier)
                     * float(bird_eye_speed_mult)
                 )

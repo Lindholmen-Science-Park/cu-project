@@ -8,7 +8,7 @@ status: stable
 Full-screen **2D schematic** (not bird-eye projection) opened from the CU controls menu. Shows `venue_map.svg` with **accessible / unisex toilet pins**, **emergency exit pins**, **kiosk pins**, **ticket office pins**, and **quiet-zone pins** from Kit POI xforms, plus a **live player arrow** (`location_arrow.svg`) while the panel is open.
 
 ## Invariants
-- Schematic overlay, not bird-eye 3D pins (`map-markers.mdc`). World XZ → SVG via `worldToVenueMap.ts` / `VENUE_MAP_CONFIG`.
+- Schematic overlay, not bird-eye 3D pins (`map-markers.mdc`). World XZ → SVG via `worldToVenueMap.ts` / `VENUE_MAP_CONFIG` (`svgUnitsPerWorldUnit` **2.67** px per USD metre).
 - Live player arrow from `lastPlayerPose` while the panel is open. Find on map is a filter sheet, not a new Kit projector. Default filter: toilets only (`DEFAULT_VENUE_MAP_FIND_FILTER` — ephemeral React state, not user prefs).
 - Sensory toggle hides amenity pins and streams crowd heatmap on the schematic (`camera-data-visualization.mdc`).
 

@@ -70,7 +70,7 @@ def compute_route_measure(
         points = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf]
         if points_gf:
             len_cm = path_length_cm(points_gf)
-            d = len_cm / 100.0
+            d = len_cm
             tsec = estimate_walk_time_seconds(len_cm, speed_m_per_s)
             measure.distance_meters_base = d
             measure.estimated_time_seconds_base = tsec
@@ -88,7 +88,7 @@ def compute_route_measure(
         )
         if success_base and points_base_gf and measure is not None:
             len_cm_base = path_length_cm(points_base_gf)
-            measure.distance_meters_base = len_cm_base / 100.0
+            measure.distance_meters_base = len_cm_base
             measure.estimated_time_seconds_base = estimate_walk_time_seconds(len_cm_base, speed_m_per_s)
 
     cam_only_dist: Optional[float] = None
@@ -103,7 +103,7 @@ def compute_route_measure(
         )
         if success_cam and points_cam_gf:
             len_cm_cam = path_length_cm(points_cam_gf)
-            cam_only_dist = len_cm_cam / 100.0
+            cam_only_dist = len_cm_cam
             cam_only_time = estimate_walk_time_seconds(len_cm_cam, speed_m_per_s)
 
     success, points_gf, error = calculate_path_points(
@@ -121,7 +121,7 @@ def compute_route_measure(
         measure = RouteMeasure()
     if points_gf:
         len_cm_actual = path_length_cm(points_gf)
-        measure.distance_meters_actual = len_cm_actual / 100.0
+        measure.distance_meters_actual = len_cm_actual
         measure.estimated_time_seconds_actual = estimate_walk_time_seconds(len_cm_actual, speed_m_per_s)
         if measure.distance_meters_base == 0 and measure.distance_meters_actual:
             measure.distance_meters_base = measure.distance_meters_actual

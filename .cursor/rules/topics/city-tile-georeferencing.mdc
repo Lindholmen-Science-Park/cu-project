@@ -10,7 +10,7 @@ status: stable
 
 # City tile georeferencing & stage-unit migration
 
-**Status:** planned rollout — new **Skandinavium** model from City Building Office (CBO) arrives soon with **`metersPerUnit = 1`** (meters), matching city tiles. Goteverse will migrate the **whole composed world** from the current **centimetre** stage (`metersPerUnit = 0.01`) to **meters**, then apply the standardized geospatial pipeline below so city tiles, stadium, Cesium, and runtime APIs align.
+**Status:** default scene is metres (`main_scene` `metersPerUnit = 1`). City tiles match. Scandinavium WIP is still a centimetre Nucleus payload composed with Git scale 0.01 — drop that after a metre export. Old cm scene: `main_scene_old.usda`. Geospatial pipeline below still applies.
 
 **Config (machine-readable):** `kit-app-template-main/source/data/geo/city_tile_georef.json`
 
@@ -22,7 +22,7 @@ status: stable
 - City tiles are SWEREF 99 12 00 (`EPSG:3006`) / `EPSG:5845` (same grid + RH2000 height). CBO false origin: E **−145 000**, N **−6 400 000**, H **0**. Tile-space `(0,0,0)` = SWEREF `(145000 E, 6400000 N)`.
 - USD Y-up: **+X** east, **+Y** up, **−Z** north. `usd_x = tile_east_m`, `usd_y = tile_up_m`, `usd_z = -tile_north_m`.
 - Pipeline A (tile / CBO authoring): source → `EPSG:5845` → false origin → tile-local m → scene xforms. Pipeline B (runtime): source → `EPSG:4326` → `GeoCoordinateService.latlon_to_usd()`. Do not duplicate ENU math.
-- Today is hybrid: `main_scene` `metersPerUnit = 0.01` (cm); city tiles metres with `xformOp:scale:unitsResolve = (100,100,100)` on `/World/CU_DT_8km2_Project_Scene`. Target: whole composed world metres (`metersPerUnit = 1`).
+- Today is metres: `main_scene` `metersPerUnit = 1`; city tiles metre-numbered at identity scale. Scandinavium WIP is still centimetre payload numbers with Git `xformOp:scale = (0.01, 0.01, 0.01)` on `/World/Skandinavium` — drop that after a metre Nucleus export. Units detail: `city-tile-georeferencing-units.mdc`.
 - External JSON must declare `crs` + `coordinates` + `axisOrder` — never bare `x/y/z`. Do not move entire `/World` city geometry via sublayer transforms (breaks overrides).
 
 ## Key files
@@ -30,7 +30,7 @@ status: stable
 - `source/data/geo/goteverse_geo/` — CRS parse, SWEREF offset, tile-local, USD tile units
 - `stage_core/.../crs_coordinate_service.py` — Kit bootstrap + `convert_geo_payload_to_results()`
 - `source/data/geo/verify_crs_convert.py` — offline convert test (`pyproj`)
-- `main_scene.usda` — current cm stage root
+- `main_scene.usda` — metre stage root (`metersPerUnit = 1`)
 
 ## Events
 - inbound: `crsToUsd` — `{ geo: { crs, coordinates, axisOrder }, requestId }`

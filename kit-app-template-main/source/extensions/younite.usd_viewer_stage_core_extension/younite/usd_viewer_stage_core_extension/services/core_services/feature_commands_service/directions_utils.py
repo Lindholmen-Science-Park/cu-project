@@ -52,7 +52,7 @@ def yaw_from_polyline(polyline: Sequence[Sequence[float]]) -> Optional[float]:
     if not polyline or len(polyline) < 2:
         return None
 
-    MIN_SEG_CM = 100.0
+    MIN_SEG_CM = 1.0
     start = polyline[0]
     for p in polyline[1:]:
         dx = float(p[0]) - float(start[0])

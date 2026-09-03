@@ -41,10 +41,10 @@ SNOWFLAKE_USD_REL = os.path.join("Assets", "Snowflake", "snowflake.usd")
 # Composed /World bound from authoring file ≈ ±121 units; scale = FLAKE_RADIUS / half_extent.
 SNOWFLAKE_ASSET_HALF_EXTENT = 121.25
 
-VOLUME_RADIUS = 1500.0
-VOLUME_HEIGHT = 2000.0
+VOLUME_RADIUS = 15.0
+VOLUME_HEIGHT = 20.0
 # Same as old sphere: UsdGeomSphere used GetRadiusAttr(FLAKE_RADIUS).
-FLAKE_RADIUS = 0.78
+FLAKE_RADIUS = 0.0078
 # Applied to USD prototype scale and procedural mesh (1.0 = prior calibration).
 SNOWFLAKE_SIZE_SCALE = 2.0
 # Procedural fallback only: star tip radius = FLAKE_RADIUS × this × SNOWFLAKE_SIZE_SCALE.
@@ -52,16 +52,16 @@ SNOWFLAKE_MESH_RADIAL_SCALE = 1.2
 SNOWFLAKE_VALLEY_FRAC = 0.42
 MIN_FLAKE = 2500
 MAX_FLAKE = 6000
-MIN_SPEED = 6.0
-MAX_SPEED = 16.0
-WIND_DRIFT = 7.0
-FLUTTER_STRENGTH = 4.0
+MIN_SPEED = 0.06
+MAX_SPEED = 0.16
+WIND_DRIFT = 0.07
+FLUTTER_STRENGTH = 0.04
 
 GROUND_LINGER_MIN = 2.5
 GROUND_LINGER_MAX = 5.0
 
-FALLBACK_FLOOR_OFFSET = 200.0
-RAYCAST_MAX_DIST = 8000.0
+FALLBACK_FLOOR_OFFSET = 2.0
+RAYCAST_MAX_DIST = 80.0
 
 RAMP_DURATION = 5.0
 

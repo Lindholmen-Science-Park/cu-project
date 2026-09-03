@@ -46,10 +46,10 @@ def _ensure_stations_root(stage) -> bool:
 
 # Many OSM points at once: keep pole + crown small so markers do not overlap into soup.
 # (Air/bike use tall poles + large halos for sparse stations; different UX.)
-_OSM_POLE_HEIGHT_CM = 3200.0  # 32 m
-_OSM_POLE_RADIUS_CM = 140.0  # 1.4 m radius
-_OSM_HALO_RADIUS_CM = 380.0  # 3.8 m crown — was 32 m equivalent at 3200 radius
-_OSM_BEACON_RADIUS_CM = 110.0
+_OSM_POLE_HEIGHT_CM = 32.0  # 32 m
+_OSM_POLE_RADIUS_CM = 1.40  # 1.4 m radius
+_OSM_HALO_RADIUS_CM = 3.80  # 3.8 m crown
+_OSM_BEACON_RADIUS_CM = 1.10
 _OSM_HALO_EMISSIVE = 1.35
 _OSM_HALO_OPACITY = 0.4
 _OSM_BEACON_EMISSIVE = 3.2

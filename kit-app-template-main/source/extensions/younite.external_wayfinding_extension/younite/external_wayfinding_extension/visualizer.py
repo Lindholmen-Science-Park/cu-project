@@ -10,10 +10,10 @@ _LOG_TAG = "[external_wayfind]"
 
 DEBUG_ROOT = "/World/ExternalWayfind/Debug"
 # Stage units are centimetres (metersPerUnit = 0.01).
-SPHERE_RADIUS_CM = 45.0  # ~0.45 m emissive node marker
+SPHERE_RADIUS_CM = 0.45  # ~0.45 m emissive node marker
 MARKER_COLOR = (1.0, 0.55, 0.12)
 MARKER_EMISSIVE = 6.0
-LINE_WIDTH = 22.0
+LINE_WIDTH = 0.22
 LINE_COLOR = (1.0, 0.45, 0.05)
 
 

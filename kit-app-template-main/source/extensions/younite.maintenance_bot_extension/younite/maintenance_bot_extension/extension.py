@@ -37,7 +37,7 @@ SPAWN_POINT_PREFIX = "/World/maintenance_bot_spawn_"
 BOT_PRIM_PREFIX = "/World/MaintenanceBot_"
 MODEL_RELATIVE_PATH = "Assets/Maintenance bots/maintenance_bot.usda"
 ROUTE_ID_PREFIX = "mbot_"
-BOT_SPEED = 200.0  # cm/s (stage units per second)
+BOT_SPEED = 2.0  # m/s (stage units per second)
 RESOLVE_TIME_MIN = 5.0
 RESOLVE_TIME_MAX = 15.0
 RESOLVE_TIME_AVG = (RESOLVE_TIME_MIN + RESOLVE_TIME_MAX) / 2.0
@@ -434,7 +434,7 @@ class MaintenanceBotExtension(omni.ext.IExt):
             bot.mover.set_waypoints(waypoints)
             dist_m = payload.get("distanceMetersBase")
             if dist_m is not None:
-                bot.eta_seconds = (float(dist_m) * 100.0) / BOT_SPEED
+                bot.eta_seconds = float(dist_m) / BOT_SPEED
             print(f"{LOG_TAG} {bot_id} received {len(waypoints)} waypoints (ETA {bot.eta_seconds:.1f}s)")
         else:
             print(f"{LOG_TAG} {bot_id}: too few waypoints ({len(waypoints)})")

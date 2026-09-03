@@ -39,7 +39,7 @@ def _bike_halo_radius_cm(bikes: int) -> float:
     except Exception:
         b = 0
     b = max(0, min(80, b))
-    return 1800.0 + float(b) * 95.0
+    return 18.0 + float(b) * 0.95
 
 
 def _bike_crown_color(bikes: int, docks: int) -> Tuple[float, float, float]:

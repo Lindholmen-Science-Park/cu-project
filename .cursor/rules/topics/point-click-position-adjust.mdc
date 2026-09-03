@@ -16,11 +16,11 @@ Tap → pick and drag → look are unchanged (`touch-look.mdc`). **Invert touch 
 
 ## Invariants
 
-- **Web gesture:** hold ~450 ms within 8 px → enter adjust mode → each vertical pointer-move sends `playerPositionNudge` `{ deltaCm }`; release exits (no pick, no `touchLookEnd`).
-- **Kit motion:** pending `deltaCm` is applied each `tick` along camera `-Z` (XZ); motion tracks the swipe and stops when the finger stops (no quantized steps).
+- **Web gesture:** hold ~450 ms within 8 px → enter adjust mode → each vertical pointer-move sends `playerPositionNudge` `{ deltaCm }` (**metres**, legacy field name); release exits (no pick, no `touchLookEnd`).
+- **Kit motion:** pending metres applied each `tick` along camera `-Z` (XZ); hitch cap `_MAX_APPLY_M` = 0.15 m. Motion tracks the swipe and stops when the finger stops (no quantized steps).
 - **Direction:** camera world `-Z` projected to XZ — **not** `PlayerInputController.get_view_angles()` (stale after auto-move path yaw).
-- **Height:** Y from NavMesh snap at target; camera pitch does not push the player into the ground.
-- **Validation:** segment on active NavMesh (dual-mode cache when available); reject off-mesh / through-wall / sideways snap > 22 cm.
+- **Height:** Y from NavMesh snap at target; reject vertical snap > 22 cm (missing-floor must not drop into basement). Camera pitch does not push the player into the ground.
+- **Validation:** segment on active NavMesh (dual-mode cache when available); reject off-mesh / through-wall / sideways or vertical snap > 22 cm.
 - **Gating (web + Kit):** `movementMode: pointClick`, first-person, no fixed/placed camera, `PointClickAutoMover` idle (`playerAutoMoveActive` false on web). Disabled during nav tour steps.
 - **WCAG:** status hint `stream.positionAdjustActive` (`role="status"`, `aria-live="polite"`, `pointer-events: none`); not a button (no hover/press). Localized `t()` in en/sv/fr/es. Tap-to-walk remains the primary path.
 
@@ -39,7 +39,7 @@ Tap → pick and drag → look are unchanged (`touch-look.mdc`). **Invert touch 
 
 | Event | Payload | Consumer |
 |-------|---------|----------|
-| `playerPositionNudge` | `{ deltaCm: number }` (positive = forward, negative = back) | `PositionNudgeHandler` |
+| `playerPositionNudge` | `{ deltaCm: number }` metres (legacy name; positive = forward) | `PositionNudgeHandler` |
 
 ## Do not
 
@@ -58,21 +58,21 @@ Tap → pick and drag → look are unchanged (`touch-look.mdc`). **Invert touch 
 | Constant | Value | Effect |
 |----------|-------|--------|
 | `POSITION_ADJUST_HOLD_MS` | `450` | Hold before adjust mode |
-| `NUDGE_CM_PER_PX` | `0.55` | World cm per vertical pointer pixel |
+| `NUDGE_M_PER_PX` | `0.0055` | World metres per vertical pointer pixel |
 | `DRAG_THRESHOLD_PX` | `8` | Shared with touch look — movement before hold cancels adjust |
 
 Hint pill (`.stream-position-adjust-hint` + `.cu-pill-btn`): `top: 75%` + `translate(-50%, -50%)` — halfway through the bottom half of the stream. Off-white / Dark Purple / Lexend 15px 600 like export Share-via pills (`CuPillButton.css`); **no hover** (`pointer-events: none`). Copy: `stream.positionAdjustActive` in en/sv/fr/es.
 
-Swipe up (negative `dy`) → positive `deltaCm`. Swipe down → negative `deltaCm`.
+Swipe up (negative `dy`) → positive `deltaCm` (metres). Swipe down → negative.
 
 ### Kit tuning (`position_nudge_handler.py`)
 
 | Constant | Value | Effect |
 |----------|-------|--------|
-| `_MAX_APPLY_CM` | `15.0` | Max cm applied per tick (hitch cap) |
-| `NUDGE_SNAP_TOLERANCE_CM` | `22.0` | Max sideways NavMesh snap at endpoint |
-| `NAVMESH_TOLERANCE_CM` | `50.0` | Mid-segment on-mesh check |
-| `_SEGMENT_SAMPLE_SPACING_CM` | `50.0` | Wall-traversal sample spacing |
+| `_MAX_APPLY_M` | `0.15` | Max metres applied per tick (hitch cap) |
+| `NUDGE_SNAP_TOLERANCE_M` | `0.22` | Max sideways **or** vertical NavMesh snap at endpoint |
+| `NAVMESH_TOLERANCE_M` | `0.50` | Mid-segment on-mesh check (3D) |
+| `_SEGMENT_SAMPLE_SPACING_M` | `0.50` | Wall-traversal sample spacing |
 
 ### Pipeline
 

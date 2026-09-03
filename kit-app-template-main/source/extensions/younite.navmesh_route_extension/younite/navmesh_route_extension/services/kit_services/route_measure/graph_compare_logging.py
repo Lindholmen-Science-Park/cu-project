@@ -98,7 +98,7 @@ def _format_shortcut_compare_lines(
     elif direct is not None:
         lines.append(
             f"{prefix}   direct_navmesh={float(direct):.0f} cm "
-            f"({float(direct) / 100.0 / speed_m_per_s:.0f} s walk equiv)"
+            f"({float(direct) / speed_m_per_s:.0f} s walk equiv)"
         )
     else:
         lines.append(f"{prefix}   direct_navmesh=UNREACHABLE")

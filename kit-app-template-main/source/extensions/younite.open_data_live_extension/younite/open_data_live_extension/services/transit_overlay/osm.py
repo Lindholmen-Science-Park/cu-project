@@ -82,7 +82,7 @@ class TransitOsmMixin:
         valid = getattr(g, "_valid_nodes_by_mode", {}).get(mode) or set()
         nodes: Dict[str, Any] = getattr(g, "_nodes", {}) or {}
         try:
-            cell = float(os.environ.get("TRANSIT_LIVE_OSM_GRID_CELL_CM", "").strip() or "30000")
+            cell = float(os.environ.get("TRANSIT_LIVE_OSM_GRID_CELL_CM", "").strip() or "300")
         except (TypeError, ValueError):
             cell = 30_000.0
         self._osm_grid_cell_cm = max(8000.0, min(cell, 120_000.0))
@@ -179,7 +179,7 @@ class TransitOsmMixin:
         raw = os.environ.get("TRANSIT_LIVE_VEHICLE_OSM_Y_OFFSET_CM", "").strip()
         if raw:
             return float(raw)
-        return 90.0
+        return 0.90
 
     def _osm_terrain_y_at_world(self, stage, wx: float, wz: float) -> Optional[float]:
         if not self._ensure_osm_graph() or self._osm_graph is None:
@@ -268,7 +268,7 @@ class TransitOsmMixin:
         if horiz_sq < 4000.0 * 4000.0:
             return None
         horiz = math.sqrt(horiz_sq)
-        n_steps = int(min(8, max(2, horiz / 2000.0)))
+        n_steps = int(min(8, max(2, horiz / 20.0)))
         out: List[Tuple[float, float, float]] = [(x0, y0, z0)]
         offset = self._osm_y_offset_cm()
         for k in range(1, n_steps):

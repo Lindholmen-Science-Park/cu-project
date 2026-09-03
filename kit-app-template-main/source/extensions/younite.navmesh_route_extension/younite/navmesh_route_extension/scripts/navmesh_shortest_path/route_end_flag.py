@@ -352,7 +352,7 @@ def _ensure_route_flag_placeholder_sphere(
     _remove_route_flag_placeholder(stage, group_path)
     path = f"{group_path}/{ROUTE_END_FLAG_PLACEHOLDER_PRIM}"
     prim = stage.DefinePrim(path, "Sphere")
-    UsdGeom.Sphere(prim).CreateRadiusAttr().Set(max(float(SPHERE_RADIUS) * 3.5, 28.0))
+    UsdGeom.Sphere(prim).CreateRadiusAttr().Set(max(float(SPHERE_RADIUS) * 3.5, 0.28))
     xf = UsdGeom.Xformable(prim)
     xf.ClearXformOpOrder()
     xf.AddTranslateOp().Set(Gf.Vec3d(center[0], center[1], center[2]))

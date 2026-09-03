@@ -947,7 +947,7 @@ class AgentActionService:
         peds: List[PedInput] = []
         walking = 0
         player = self._player_origin()
-        yield_cm = SFM_PLAYER_YIELD_M * 100.0
+        yield_cm = SFM_PLAYER_YIELD_M
         walkers: List[tuple] = []
         for _prim, state, pos in live:
             if not state.mover.is_active:
@@ -1010,7 +1010,7 @@ class AgentActionService:
         """In a tight cluster, only the agent closest to their goal keeps full speed."""
         if len(walkers) < 2:
             return set()
-        radius = SFM_BOTTLENECK_M * 100.0
+        radius = SFM_BOTTLENECK_M
         radius_sq = radius * radius
         yielders: set[str] = set()
         for state, pos, remain in walkers:

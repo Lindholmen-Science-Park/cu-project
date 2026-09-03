@@ -4,7 +4,7 @@
  * Calibration knobs:
  * - mapCenterSvg: anchor on the schematic (white field centre ≈ viewBox centre).
  * - worldOriginXz: stadium plan origin (Kit returns seat-bbox centre; fallback below).
- * - svgUnitsPerWorldUnit: scale (SVG px per USD cm). **Lower** = pull pins toward centre (less “stretched”).
+ * - svgUnitsPerWorldUnit: scale (SVG px per USD metre). **Lower** = pull pins toward centre (less “stretched”).
  * - axis.z: flip world +Z onto screen Y (−1 = north/up on the map).
  * - layoutRotationDeg: extra CW rotation in screen space (90° aligns schematic left entrance with world).
  * - layoutMirrorX: horizontal mirror after rotation (accessible/unisex order vs Figma top row).
@@ -27,7 +27,7 @@ export const VENUE_MAP_CONFIG: VenueMapTransformConfig = {
     mapHeightSvg: VENUE_MAP_SVG_HEIGHT,
     mapCenterSvg: { x: 218, y: 167 },
     worldOriginXz: VENUE_MAP_DEFAULT_ORIGIN_XZ,
-    svgUnitsPerWorldUnit: 0.0267,
+    svgUnitsPerWorldUnit: 2.67,
     axis: { x: 1, z: -1 },
     layoutRotationDeg: 96,
     layoutMirrorX: true,

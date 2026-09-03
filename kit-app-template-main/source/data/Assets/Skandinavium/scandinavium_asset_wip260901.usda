@@ -1,7 +1,7 @@
 #usda 1.0
 (
     defaultPrim = "Root"
-    doc = "Transparent Git alias of CBO Scandinavium WIP. Payload is metre-native; Z-up → Y-up is −90° X on /World/Skandinavium. Do not edit the Nucleus USD."
+    doc = "Git alias of the Nucleus Scandinavium WIP we stream. Pointer only — composition scale 0.01 and Z-up −90° X live on /World/Skandinavium in main_scene.usda. Do not edit the Nucleus USD."
     metersPerUnit = 1
     upAxis = "Z"
 )

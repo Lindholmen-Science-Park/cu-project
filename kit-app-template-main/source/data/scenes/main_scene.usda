@@ -7,8 +7,8 @@
                 double radius = 50
             }
             dictionary Perspective = {
-                double3 position = (4100, 120, 1900)
-                double3 target = (4264, 10, 2216)
+                double3 position = (4231.46385724955, 6.75389039847258, 2147.3726877403305)
+                double3 target = (4617.425672011299, -100.4109420158621, 2698.2703439188795)
             }
             dictionary Right = {
                 double3 position = (-500, 0, 0)
@@ -22,8 +22,8 @@
         }
         dictionary navmeshSettings = {
             double agentMaxFloorSlope = 45
-            double agentMaxRadius = 0.35
-            double agentMaxStepHeight = 0.30
+            double agentMaxRadius = 0.35000000000000003
+            double agentMaxStepHeight = 0.3
             double agentMinHeight = 1.5
             double agentMinIslandRadius = 2
             double agentMinRadius = 0.15
@@ -40,68 +40,68 @@
                     double defaultCost = -1
                 }
                 dictionary "10" = {
-                    string areaName = "arena_stairs"
-                    float3 color = (0.6039216, 0.14117648, 0.44313726)
-                    double defaultCost = 8
+                    string areaName = "camera_main_entrance_exit_area"
+                    float3 color = (0.14901961, 0.54901963, 0.8980392)
+                    double defaultCost = 1
                 }
                 dictionary "11" = {
-                    string areaName = "arena_row_floor"
-                    float3 color = (0.8745098, 0.78039217, 0.23137255)
-                    double defaultCost = 10
-                }
-                dictionary "2" = {
-                    string areaName = "incident_blocked"
-                    float3 color = (0.898, 0.298, 0)
-                    double defaultCost = -1
-                }
-                dictionary "3" = {
-                    string areaName = "camera_depth_obstacle"
-                    float3 color = (1, 0.29411766, 0)
-                    double defaultCost = -1
-                }
-                dictionary "4" = {
-                    string areaName = "camera_vip_entrance_area"
-                    float3 color = (0.9, 0.15, 0.15)
-                    double defaultCost = 1
-                }
-                dictionary "5" = {
-                    string areaName = "camera_main_entrance_exit_area"
-                    float3 color = (0.15, 0.55, 0.9)
-                    double defaultCost = 1
-                }
-                dictionary "6" = {
                     string areaName = "camera_main_entrance_entry_area"
-                    float3 color = (0.15, 0.85, 0.25)
+                    float3 color = (0.14901961, 0.84705883, 0.24705882)
                     double defaultCost = 1
                 }
-                dictionary "7" = {
+                dictionary "12" = {
                     string areaName = "sensor_camera_01_area"
-                    float3 color = (0.85, 0.65, 0.1)
+                    float3 color = (0.84705883, 0.64705884, 0.09803922)
                     double defaultCost = 1
                 }
-                dictionary "8" = {
+                dictionary "13" = {
                     string areaName = "sound_location_01_area"
-                    float3 color = (0.85, 0.55, 0.1)
+                    float3 color = (0.84705883, 0.54901963, 0.09803922)
                     double defaultCost = 1
                 }
-                dictionary "9" = {
+                dictionary "14" = {
                     string areaName = "stairs"
                     float3 color = (0.7019608, 0.047058824, 0.4627451)
                     double defaultCost = 5
                 }
-                dictionary "12" = {
+                dictionary "2" = {
+                    string areaName = "arena_stairs"
+                    float3 color = (0.6039216, 0.14117648, 0.44313726)
+                    double defaultCost = 8
+                }
+                dictionary "3" = {
+                    string areaName = "arena_row_floor"
+                    float3 color = (0.8745098, 0.78039217, 0.23137255)
+                    double defaultCost = 10
+                }
+                dictionary "4" = {
                     string areaName = "sound_location_02_area"
-                    float3 color = (0.75, 0.45, 0.15)
+                    float3 color = (0.7490196, 0.44705883, 0.14901961)
                     double defaultCost = 1
                 }
-                dictionary "13" = {
+                dictionary "5" = {
                     string areaName = "sound_location_03_area"
-                    float3 color = (0.65, 0.5, 0.2)
+                    float3 color = (0.64705884, 0.49803922, 0.2)
                     double defaultCost = 1
                 }
-                dictionary "14" = {
+                dictionary "6" = {
                     string areaName = "sound_location_04_area"
-                    float3 color = (0.8, 0.5, 0.25)
+                    float3 color = (0.8, 0.49803922, 0.24705882)
+                    double defaultCost = 1
+                }
+                dictionary "7" = {
+                    string areaName = "incident_blocked"
+                    float3 color = (0.89411765, 0.29411766, 0)
+                    double defaultCost = -1
+                }
+                dictionary "8" = {
+                    string areaName = "camera_depth_obstacle"
+                    float3 color = (1, 0.29411766, 0)
+                    double defaultCost = -1
+                }
+                dictionary "9" = {
+                    string areaName = "camera_vip_entrance_area"
+                    float3 color = (0.8980392, 0.14901961, 0.14901961)
                     double defaultCost = 1
                 }
             }
@@ -114,7 +114,7 @@
         }
     }
     defaultPrim = "World"
-    doc = "Metre-native default scene: CBO 8km² tiles and Scandinavium WIP at identity scale (metersPerUnit=1). Z-up stadium/lights get −90° X only. Do not edit nucleus/. Cm fallback is main_scene_old.usda. Gameplay sublayers live under sublayers_metres/."
+    doc = "Metre-native default scene (metersPerUnit=1): CBO 8km² tiles at identity scale. Scandinavium WIP payload numbers are 100× the city; /World/Skandinavium scale 0.01 is the composition into this stage (Z-up → −90° X). Do not edit nucleus/. Gameplay sublayers live under sublayers_metres/."
     endTimeCode = 3600
     metersPerUnit = 1
     startTimeCode = 0
@@ -125,6 +125,7 @@
         @./sublayers_metres/heatmap_layer.usda@,
         @./sublayers_metres/camera_tracker_layer.usda@,
         @./sublayers_metres/avatars_layer.usda@,
+        @./sublayers_metres/collider_layer.usda@,
         @./sublayers_metres/maintenance_bot_layer.usda@,
         @./sublayers_metres/camera_layer.usda@,
         @./sublayers_metres/sound_location_layer.usda@,
@@ -153,9 +154,7 @@ def Xform "World"
     {
         bool physics:enableCCD = 1
         float physics:maxDepenetrationVelocity = 0.1
-        rel physics:rigidBodies = [
-            </World/PlayerCharacter>,
-        ]
+        rel physics:rigidBodies = </World/PlayerCharacter>
     }
 
     def "CU_DT_8km2_Project_Scene" (
@@ -198,7 +197,7 @@ def Xform "World"
     {
         token visibility = "inherited"
         float3 xformOp:rotateXYZ = (-90, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
+        float3 xformOp:scale = (0.01, 0.01, 0.01)
         double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
@@ -209,7 +208,7 @@ def Xform "World"
     {
         token visibility = "inherited"
         float3 xformOp:rotateXYZ = (-90, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
+        float3 xformOp:scale = (0.01, 0.01, 0.01)
         double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
@@ -233,13 +232,31 @@ def Xform "World"
     }
 }
 
-over "OmniverseKit_Persp"
+over "OmniverseKit_Persp" (
+    prepend apiSchemas = ["OmniRtxCameraAutoExposureAPI_1", "OmniRtxCameraExposureAPI_1"]
+    customData = {
+        dictionary omni = {
+            dictionary kit = {
+                bool hide_in_stage_window = 1
+                bool no_delete = 1
+            }
+        }
+    }
+    hide_in_stage_window = true
+    kind = "component"
+    no_delete = true
+)
 {
-    float2 clippingRange = (0.1, 100000)
-    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -400)
-    float3 xformOp:rotateXYZ = (-20, 35, 0)
+    float2 clippingRange = (1, 10000000)
+    float exposure:fStop = 5
+    float exposure:responsivity = 1.1026709
+    float exposure:time = 0.02
+    float focalLength = 18.147562
+    float focusDistance = 400
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -681.1307153135837)
+    float3 xformOp:rotateXYZ = (-9.05217, 215.01529, 0)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (4100, 120, 1900)
+    double3 xformOp:translate = (4231.46385724955, 6.75389039847258, 2147.3726877403305)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 
@@ -250,6 +267,7 @@ def CesiumDataPrim "Cesium"
 
 def CesiumGeoreferencePrim "CesiumGeoreference"
 {
+    matrix4d cesium:ecefToUsdTransform = ( (-0.2077011300153257, 0.5227102638448761, 0.8268217587010981, 0), (0.9781923331279779, 0.11098789961277052, 0.17556037579473563, 0), (0, 0.8452547936632868, -0.5343634847079601, 0), (1.1641532182693481e-10, -6362900.921241557, -19331.790507859085, 1) )
     double cesium:georeferenceOrigin:height = 35
     double cesium:georeferenceOrigin:latitude = 57.69924423840406
     double cesium:georeferenceOrigin:longitude = 11.987666514336354
@@ -289,3 +307,149 @@ def CesiumTilesetPrim "Cesium_World_Terrain"
         prepend rel cesium:ionServerBinding = </CesiumServers/IonOfficial>
     }
 }
+
+def "Render" (
+    hide_in_stage_window = true
+    no_delete = true
+)
+{
+    def "OmniverseKit"
+    {
+        def "HydraTextures" (
+            hide_in_stage_window = true
+            no_delete = true
+        )
+        {
+            def RenderProduct "omni_kit_widget_viewport_ViewportTexture_0" (
+                prepend apiSchemas = ["OmniRtxSettingsCommonAdvancedAPI_1", "OmniRtxSettingsRtAdvancedAPI_1", "OmniRtxSettingsPtAdvancedAPI_1", "OmniRtxPostColorGradingAPI_1", "OmniRtxPostChromaticAberrationAPI_1", "OmniRtxPostBloomPhysicalAPI_1", "OmniRtxPostMatteObjectAPI_1", "OmniRtxPostCompositingAPI_1", "OmniRtxPostDofAPI_1", "OmniRtxPostMotionBlurAPI_1", "OmniRtxPostTvNoiseAPI_1", "OmniRtxPostTonemapIrayReinhardAPI_1", "OmniRtxPostDebugSettingsAPI_1", "OmniRtxDebugSettingsAPI_1"]
+                hide_in_stage_window = true
+                no_delete = true
+            )
+            {
+                rel camera = </OmniverseKit_Persp>
+                token omni:rtx:ambientOcclusion:denoiserMode = "none"
+                token omni:rtx:background:source:texture:textureMode = "repeatMirrored"
+                token omni:rtx:background:source:type = "domeLight"
+                bool omni:rtx:debug:view:pixelDebug:enableFixedTextPos = 1
+                token omni:rtx:directLighting:sampledLighting:denoisingTechnique = "None"
+                bool omni:rtx:dlss:frameGeneration = 1
+                float3 omni:rtx:domeLight:rotationAxis = (0, 1, 0)
+                bool omni:rtx:indirectDiffuse:denoiser:enabled = 0
+                bool omni:rtx:post:registeredCompositing:invertColorCorrection = 1
+                bool omni:rtx:post:registeredCompositing:invertToneMap = 1
+                bool omni:rtx:pt:adaptiveSampling:filterError = 0
+                uint omni:rtx:pt:adaptiveSampling:fixedSppIterations = 2
+                uint omni:rtx:pt:maxSamplesPerLaunch = 2073600
+                uint omni:rtx:pt:mgpu:maxPixelsPerRegionExponent = 12
+                bool omni:rtx:reflections:denoiser:enabled = 0
+                token omni:rtx:rendermode = "RealTimePathTracing"
+                color3f omni:rtx:rt:ambientLight:color = (0.1, 0.1, 0.1)
+                bool omni:rtx:rt:demoire = 0
+                bool omni:rtx:rt:lightcache:spatialCache:dontResolveConflicts = 1
+                int omni:rtx:rt:sss:samples = 1
+                uint omni:rtx:rtpt:maxVolumeBounces = 15
+                float omni:rtx:rtpt:modulatingRoughnessThreshold = 0.08
+                int omni:rtx:scene:hydra:TBNFrameMode = 1
+                rel orderedVars = </Render/Vars/LdrColor>
+                custom bool overrideClipRange = 0
+                uniform int2 resolution = (1110, 481)
+            }
+        }
+    }
+
+    def RenderSettings "OmniverseGlobalRenderSettings" (
+        prepend apiSchemas = ["OmniRtxSettingsGlobalRtAdvancedAPI_1", "OmniRtxSettingsGlobalPtAdvancedAPI_1"]
+        no_delete = true
+    )
+    {
+        rel products = </Render/OmniverseKit/HydraTextures/omni_kit_widget_viewport_ViewportTexture_0>
+    }
+
+    def "Vars"
+    {
+        def RenderVar "LdrColor" (
+            hide_in_stage_window = true
+            no_delete = true
+        )
+        {
+            uniform string sourceName = "LdrColor"
+            uniform token sourceType = "raw"
+        }
+    }
+}
+
+over "OmniverseKit_Front" (
+    customData = {
+        dictionary omni = {
+            dictionary kit = {
+                bool hide_in_stage_window = 1
+                bool no_delete = 1
+            }
+        }
+    }
+    hide_in_stage_window = true
+    kind = "component"
+    no_delete = true
+)
+{
+    float2 clippingRange = (1, 10000000)
+    float horizontalAperture = 500
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -500)
+    token projection = "orthographic"
+    float verticalAperture = 500
+    float3 xformOp:rotateXYZ = (-0, 0, -0)
+    float3 xformOp:scale = (1, 1, 1)
+    double3 xformOp:translate = (0, 0, 500)
+    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+}
+
+over "OmniverseKit_Right" (
+    customData = {
+        dictionary omni = {
+            dictionary kit = {
+                bool hide_in_stage_window = 1
+                bool no_delete = 1
+            }
+        }
+    }
+    hide_in_stage_window = true
+    kind = "component"
+    no_delete = true
+)
+{
+    float2 clippingRange = (1, 10000000)
+    float horizontalAperture = 500
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -500)
+    token projection = "orthographic"
+    float verticalAperture = 500
+    float3 xformOp:rotateXYZ = (0, -90, -0)
+    float3 xformOp:scale = (1, 1, 1)
+    double3 xformOp:translate = (-500, 0, 0)
+    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+}
+
+over "OmniverseKit_Top" (
+    customData = {
+        dictionary omni = {
+            dictionary kit = {
+                bool hide_in_stage_window = 1
+                bool no_delete = 1
+            }
+        }
+    }
+    hide_in_stage_window = true
+    kind = "component"
+    no_delete = true
+)
+{
+    float2 clippingRange = (1, 10000000)
+    float horizontalAperture = 500
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -500)
+    token projection = "orthographic"
+    float verticalAperture = 500
+    float3 xformOp:rotateXYZ = (90, -4.961563e-15, 180)
+    float3 xformOp:scale = (1, 1, 1)
+    double3 xformOp:translate = (0, 500, 0)
+    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+}
+

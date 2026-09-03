@@ -65,7 +65,7 @@ class TransitBlendMixin:
         raw = os.environ.get("TRANSIT_LIVE_MOVE_BLEND_MAX_JUMP_CM", "").strip()
         if raw:
             return max(0.0, float(raw))
-        return 250_000.0
+        return 2500.0
 
     def _tick_vehicle_blends(self) -> None:
         if not self._blend:

@@ -123,7 +123,7 @@ class TransitOverlayService(
                 return (r * r) if r > 0 else None
             except (TypeError, ValueError):
                 return None
-        return 260_000.0**2
+        return 2600.0**2
 
     def _refresh_geo_filter_from_env(self) -> None:
         self._radius_km = radius_km_from_env_refresh()

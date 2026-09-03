@@ -18,7 +18,7 @@ import numpy as np
 import omni.usd
 from pxr import Gf, Usd, UsdGeom
 
-MAX_RAY_DISTANCE = 1500.0
+MAX_RAY_DISTANCE = 15.0
 MIN_GROUND_NORMAL_Y = 0.5
 
 _U_STEPS = [i / 5.0 for i in range(-5, 6)]

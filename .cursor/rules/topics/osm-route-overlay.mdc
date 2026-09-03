@@ -14,10 +14,10 @@ A dev-only visual + interaction layer that draws the walkable subset of the OSM 
 This is **not** the City Navigate widget (`osm-navigation.mdc`). That widget renders a single calculated route for a chosen POI in bird's-eye view. The overlay here renders the **whole walkable graph** in third/first-person and treats every visible segment as a directly-walkable surface — *"the route IS the path"*.
 
 ## Invariants
-- Dev-only session-layer glass mesh. Click-to-walk uses `PointClickAutoMover` — **bypasses** `RouteComposer`.
+- Dev-only session-layer glass mesh. Click-to-walk uses `PointClickAutoMover` — **bypasses** `RouteComposer`. Hover **0.35 m**, width **1.10 m**.
 - Opacity must set `opacityThreshold = 0.0` (RTX alpha-cutout otherwise). Do not author mesh `displayColor` (bypasses the translucent material).
 - Distinct from City Navigate (`osm-navigation.mdc`).
-- `OSM_ROUTE_WALK_SPEED` **aliases** `OSM_SEGMENT_SPEED` (`1500 / 140` ≈ 10.71×) so overlay clicks stay at ~15 m/s against the indoor 140 cm/s base. Do not hardcode `5.0` again.
+- `OSM_ROUTE_WALK_SPEED` **aliases** `OSM_SEGMENT_SPEED` (`15 / 1.4` ≈ 10.71×) so overlay clicks stay at ~15 m/s against the indoor 1.4 m/s base. Do not hardcode `5.0` again.
 
 ## Key files
 - `osm_route_overlay/service.py`, `extension_lifecycle.py`
@@ -94,7 +94,7 @@ The chain walker grabs the player's nearest visible edge, then walks both direct
 
 This is what makes "tap further along this route" feel right under the new model: instead of walking the player a few metres forward (and forcing them to use Play next), the click is a quiet acknowledgement and the user can press Play to advance to the next junction. Lane-change clicks (different chain) still walk normally because they project to an edge outside the player's chain set.
 
-**Speed**: `OSM_ROUTE_WALK_SPEED` aliases `OSM_SEGMENT_SPEED` (`1500 / 140` ≈ 10.71×) × auto-mover base 140 cm/s = `1500 cm/s` (~15 m/s). Pin-anywhere composer legs and OSM overlay clicks stay at the same city pace.
+**Speed**: `OSM_ROUTE_WALK_SPEED` aliases `OSM_SEGMENT_SPEED` (`15 / 1.4` ≈ 10.71×) × auto-mover base 1.4 m/s = ~15 m/s. Pin-anywhere composer legs and OSM overlay clicks stay at the same city pace.
 
 **Edge projection (not nearest-node) is critical**: OSM nodes are typically 10–50 m apart along a segment, so node-only proximity would miss every click landing in the middle of a long route. Projection lets the same-chain check work mid-edge instead of only at nodes.
 

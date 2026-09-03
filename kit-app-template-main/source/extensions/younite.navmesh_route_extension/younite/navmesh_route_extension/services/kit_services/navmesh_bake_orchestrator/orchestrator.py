@@ -7,7 +7,7 @@ from typing import Awaitable, Callable, Dict, Iterable, List, Optional
 
 from .agent_defaults import read_walking_agent_defaults_from_stage
 from .area_registration import sync_provider_areas_to_custom_layer
-from .constants import WHEELCHAIR_AGENT_SETTINGS
+from .constants import KIT_METRE_SHARED_CONFIG, WHEELCHAIR_AGENT_SETTINGS
 from .diagnostics import log_baked_navmesh_areas as _emit_baked_area_diag
 from .lod import ensure_full_lod_for_bake, restore_lod
 from .contributor_ids import CONTRIBUTOR_CMS_EVENT_REBAKE
@@ -86,14 +86,15 @@ class NavMeshBakeOrchestrator:
     def read_scene_agent_defaults(self) -> None:
         """Read walking-mode agent settings from ``customLayerData`` and pin them on carb."""
         defaults = read_walking_agent_defaults_from_stage()
+        from ..navmesh_bake_utils import apply_agent_settings
+
         if defaults:
             self._scene_agent_defaults = defaults
             print(f"[BAKE_ORCH] Walking defaults from scene: {defaults}")
-            from ..navmesh_bake_utils import apply_agent_settings
-
             apply_agent_settings(defaults, persist=True)
         else:
             print("[BAKE_ORCH] ⚠ No agent settings found in customLayerData")
+        apply_agent_settings(KIT_METRE_SHARED_CONFIG, persist=True)
 
     def get_agent_settings_for_mode(self, mode: str) -> Optional[Dict[str, float]]:
         """``walking`` → scene USD defaults; ``wheelchair`` → explicit preset."""
@@ -123,6 +124,13 @@ class NavMeshBakeOrchestrator:
         """Serialised rebake: providers → bake → diagnostics → after_bake → recalc routes."""
         async with self._bake_lock:
             self.ensure_areas_registered()
+
+            try:
+                from .include_clip_excludes import apply_include_clip_excludes
+
+                apply_include_clip_excludes()
+            except Exception as exc:
+                print(f"[BAKE_ORCH] include-clip excludes failed: {exc}")
 
             lod_to_restore = await ensure_full_lod_for_bake()
 

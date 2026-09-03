@@ -15,7 +15,7 @@ Non-spatial stereo loop beds (foyer, arena, …) whose **volume** is driven by K
 - Stereo **beds**, LOS volume from `environmental_sound_node_*` raycasts. Kit does **not** stream audio — web decodes **signed CMS https** loop URLs from the selected event.
 - **CMS-only playback:** `kind: environmentalSound` rows on the selected event supply per-group `mediaUrl` + `volume`. No event, no rows, or `CMS_API_BASE_URL` unset → **silent** (catalog disabled).
 - **Anchors stay in Kit USD** (`environmental_sounds_layer.usda`). CMS rows have **no placement** — `group` must match anchor group id (`foyer`, `arena`, `entre`, `outside-scandinavium`, …).
-- **`environmental_sounds.json`** holds **LOS tuning only** (`los`, `listenerHeightCm`) — not loop files.
+- **`environmental_sounds.json`** holds **LOS tuning only** (`los`, `listenerHeightCm`) — not loop files. Values are **stage metres** (listener **1.25 m**, LOS radius **55 m**). CU `cameraHeight` is still cm and is converted at the listener boundary.
 - Distinct from Omnitone emitters (`spatial-audio.mdc`) and NavMesh cost zones (`sound-areas.mdc`).
 - Catalog via `environmentalSoundAudibility`; world-state key `environmentalSounds`.
 

@@ -1,5 +1,5 @@
 ---
-description: Route end flag — green emissive marker 50 cm before FP polyline end; never on bird-eye SVG.
+description: Route end flag — green emissive marker 0.35 m before FP polyline end; never on bird-eye SVG.
 status: stable
 ---
 
@@ -11,7 +11,7 @@ A flag-shaped marker that sits a short distance **before the true destination** 
 **Asset**: `kit-app-template-main/source/data/Assets/Flag/flag.usd`
 
 ## Invariants
-- **First-person sphere-trail only** — same gate as `draw_path_curve` (`drawPath: true`). Sits **50 cm before** the polyline end.
+- **First-person sphere-trail only** — same gate as `draw_path_curve` (`drawPath: true`). Sits **0.35 m before** the polyline end.
 - **Never** on the bird-eye SVG overlay (`BirdEyeRouteOverlay`). Cosmetic only — does not change routing, auto-mover, or arrival. Not the player-click destination ping (`navmesh-path-endpoint-ping.mdc`).
 - Implementation: `route_end_flag.py` called from `path_visualization.draw_path_curve`.
 

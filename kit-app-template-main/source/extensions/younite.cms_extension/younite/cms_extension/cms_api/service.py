@@ -20,7 +20,7 @@ from .runtime_manifest import (
     request_config_reload_on_main,
     set_active_manifest,
 )
-from .settings import resolve_cms_api_settings
+from .settings import resolve_cms_api_settings, skip_cms_session_mount
 
 # Allow payload orchestrator + skel bind to settle before declaring event-scene ready.
 _BIND_SETTLE_FRAMES = 90
@@ -43,6 +43,8 @@ class CmsContentApiService:
         self._event_scene_settle_task = None
 
         enable_api_manifest_mode(empty=True)
+        if skip_cms_session_mount():
+            print("[cms] skipSessionMount=true — catalog only, no session placements")
         if self._client.enabled:
             print(f"[cms] ready — base URL {self._client.base_url}")
         else:
@@ -75,6 +77,22 @@ class CmsContentApiService:
 
     def select_event(self, cms_event_id: Optional[str]) -> None:
         """Update selected event in world state and fetch its detail for runtime merge."""
+        if skip_cms_session_mount():
+            event_id = str(cms_event_id or "").strip() or None
+            with self._lock:
+                if event_id == self._selected_event_id:
+                    return
+                self._selected_event_id = event_id
+            print(
+                f"[cms] skipSessionMount: ignore event detail mount "
+                f"(catalog id={event_id!r})"
+            )
+            # Still ack the id so web restore does not retry.
+            self._publish_world_state(
+                cms_events=cms_events_for_world_state(self._catalog),
+                selected_cms_event_id=event_id,
+            )
+            return
         event_id = str(cms_event_id or "").strip() or None
         with self._lock:
             fetch_alive = bool(self._fetch_thread and self._fetch_thread.is_alive())

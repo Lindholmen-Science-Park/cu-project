@@ -6,11 +6,11 @@ import math
 from typing import Optional, Tuple
 
 Vec3 = Tuple[float, float, float]
-LOS_CLEAR_MARGIN_CM = 25.0
+LOS_CLEAR_MARGIN_CM = 0.25
 # Rays longer than this that hit nothing are treated as blocked (open stadium void).
-LOS_MISS_CLEAR_MAX_CM = 2000.0
-_LOS_LATERAL_OFFSET_CM = 30.0
-DEFAULT_LATERAL_SKIP_DIST_CM = 2000.0
+LOS_MISS_CLEAR_MAX_CM = 20.0
+_LOS_LATERAL_OFFSET_CM = 0.30
+DEFAULT_LATERAL_SKIP_DIST_CM = 20.0
 
 
 def get_physx_scene_query():

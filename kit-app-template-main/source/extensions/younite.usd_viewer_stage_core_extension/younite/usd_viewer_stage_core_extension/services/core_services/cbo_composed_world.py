@@ -132,7 +132,7 @@ def gate_api_point_to_usd_hybrid(
         from .geo_teleport_transform import snap_geo_scene_position_to_ground
 
         _, y_probe, _ = snap_geo_scene_position_to_ground(x, y_ref, z, quiet=True)
-        if y_probe >= 600.0:
+        if y_probe >= 3.0:
             y_ref = float(y_probe)
     except Exception:
         pass

@@ -1,8 +1,8 @@
 """Helbing social-force steering for people agents.
 
-Y-up / cm stage: callers pass XZ in centimetres and cm/s. The solver converts
-to metres, applies published-scale forces, and returns cm/s. No Omniverse
-imports — keep this file unit-testable.
+Y-up / metre stage: callers pass XZ in metres and m/s. The solver applies
+published-scale forces and returns m/s. No Omniverse imports — keep this
+file unit-testable.
 
 Ped–ped plus optional moving obstacles (the player). No PhysX sweeps, no
 group coherence / gaze (those need explicit group membership).
@@ -30,8 +30,8 @@ from .constants import (
     SFM_YIELD_SPEED,
 )
 
-CM_TO_M = 0.01
-M_TO_CM = 100.0
+CM_TO_M = 1.0
+M_TO_CM = 1.0
 _GOAL_STOP_M = 0.10
 
 

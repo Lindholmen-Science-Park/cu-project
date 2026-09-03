@@ -11,6 +11,7 @@ Goteverse keeps **two fully-baked NavMeshes in memory at the same time** (walkin
 - Two baked meshes in memory (walking + wheelchair). Switch = `navmesh_override` handle, **not** a rebake.
 - Bake order **wheelchair → walking** so `inav.get_navmesh()` stays walking (safe default for snap/bots/waypoints).
 - Fan-out through Bake Orchestrator — do not call `rebake_navmesh()` from feature code.
+- Do not start a second Kit Recast bake while `is_navmesh_baking()` is true (overlapping GPU jobs can device-lost).
 
 ## Key files
 - `navmesh_mode_cache.py`, `navmesh_bake_orchestrator/`
@@ -19,6 +20,7 @@ Goteverse keeps **two fully-baked NavMeshes in memory at the same time** (walkin
 ## Do not
 - Rebake to switch accessibility mode, or bake walking first (leaves `get_navmesh()` on wheelchair).
 - Query the active mesh for wheelchair paths — pass `navmesh_override`.
+- Queue overlapping Recast bakes (retries while Kit is still baking).
 
 ## Appendix — skip unless debugging this subsystem
 

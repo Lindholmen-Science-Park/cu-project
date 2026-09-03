@@ -15,7 +15,7 @@ from .types import ShortcutGroup, Vec3
 
 # Minimum |start→end| Y span before RouteComposer skips the shortcut pre-pass
 # when direct walking succeeds (dense floor stacks need more than half min_gap).
-SAME_TIER_SKIP_MIN_DY_CM = 750.0
+SAME_TIER_SKIP_MIN_DY_CM = 7.50
 
 
 def elevator_tier_cut_cm(groups: Iterable[ShortcutGroup]) -> Optional[float]:

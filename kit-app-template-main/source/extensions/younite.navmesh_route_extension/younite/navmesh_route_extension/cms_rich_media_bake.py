@@ -16,6 +16,13 @@ CMS_API_BASE_URL_SETTING = "/exts/younite.cms_extension/cms_api_base_url"
 
 def cms_api_enabled() -> bool:
     try:
+        from younite.cms_extension.cms_api.settings import skip_cms_session_mount
+
+        if skip_cms_session_mount():
+            return False
+    except Exception:
+        pass
+    try:
         import carb
 
         url = str(carb.settings.get_settings().get(CMS_API_BASE_URL_SETTING) or "").strip()
@@ -124,19 +131,26 @@ async def _rebake_then_signal(ext, gen: int) -> bool:
 def _on_cms_rich_media_placed(ext, rebake: bool) -> None:
     def _run() -> None:
         ext._cms_media_ready = True
+        ext._cms_media_ready_event.set()
+        # CMS API off (or skipSessionMount): player.ready already starts the
+        # initial bake. ConfigLoader still notifies; do not start a second GPU job.
+        if not cms_api_enabled():
+            return
         ext._cms_update_gen += 1
         gen = ext._cms_update_gen
         if not rebake and ext._mode_cache.is_ready():
-            ext._cms_media_ready_event.set()
             asyncio.ensure_future(_signal_view_transition(ext, gen, success=True))
+            return
+        in_flight = ext._initial_bake_task is not None and not ext._initial_bake_task.done()
+        if in_flight:
+            print(
+                "[navmesh_route] CMS placed notify skipped — dual-mode bake already in flight"
+            )
             return
         print(
             "[navmesh_route] CMS rich-media placements ready — "
             f"{'rebaking' if ext._mode_cache.is_ready() else 'starting initial bake'}"
         )
-        task = asyncio.ensure_future(_rebake_then_signal(ext, gen))
-        if ext._initial_bake_task is None or ext._initial_bake_task.done():
-            ext._initial_bake_task = task
-        ext._cms_media_ready_event.set()
+        ext._initial_bake_task = asyncio.ensure_future(_rebake_then_signal(ext, gen))
 
     _call_on_kit_loop(_run)

@@ -9,6 +9,7 @@ Distance and estimated time for navmesh paths: base (no crowd costs) and actual 
 
 ## Invariants
 - Drawn routes: `compose_with_measure()`. Legacy `compute_route_measure` is **only** the bulk exits widget (`compute_routes_to_exits`); shortcut retry when the dev toggle is on (`shortcuts.mdc`).
+- Polyline length is **stage metres**. `path_length_cm` / `distance_cm` names are legacy — do not divide by 100 for ETA or CU metres.
 - Emergency exits come from CMS ``kind: emergencyExit`` on the selected event only (`discover_cms_emergency_exit_pois()`); top results by ETA. Click-to-route uses `routeId: "exit_nav"`.
 - Not a separate extension — lives in `navmesh_route_extension` / `route_measure/`.
 

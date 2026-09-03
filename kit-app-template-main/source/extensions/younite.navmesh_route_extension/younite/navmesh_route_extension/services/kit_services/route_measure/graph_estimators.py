@@ -64,7 +64,7 @@ def estimate_navigation_graph_route(
         total_cm = _chain_length_cm(chain)
         if total_cm <= 0.0:
             total_cm = dist_xz(player_pos, dest_pos)
-        meters = total_cm / 100.0
+        meters = total_cm
         seconds = meters / max(speed_m_per_s, 0.1)
         return {
             "distanceMetersGraph": round(meters, 1),

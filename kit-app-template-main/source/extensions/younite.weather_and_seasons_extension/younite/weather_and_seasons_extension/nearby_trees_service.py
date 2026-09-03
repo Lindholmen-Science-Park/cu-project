@@ -2,11 +2,9 @@
 Nearby trees service — precomputes world-space tree positions from all
 tile VEG PointInstancers and provides fast proximity lookups.
 
-Scene composition note: city tiles use metersPerUnit=1, the main scene
-uses metersPerUnit=0.01 (centimeters). The city scene prim has a 100x
-unitsResolve scale, so 1 local tile unit = 100 world units.  All world
-positions returned by this module are in the main scene's centimetre
-coordinate system (matching GetLocalToWorldTransform on /World/PlayerCharacter).
+City tiles and the main scene both use metersPerUnit=1. World positions
+returned by this module are in metres (matching GetLocalToWorldTransform
+on /World/PlayerCharacter).
 """
 
 import math
@@ -20,7 +18,7 @@ _TREE_SHADER_SUFFIX = (
     "VEG_10500_Traed_genericTree/_materials/Tree_material/Image_Texture"
 )
 
-WORLD_UNITS_PER_METRE = 100.0
+WORLD_UNITS_PER_METRE = 1.0
 
 _get_stage = _shared.get_stage
 get_player_pos = _shared.get_player_pos

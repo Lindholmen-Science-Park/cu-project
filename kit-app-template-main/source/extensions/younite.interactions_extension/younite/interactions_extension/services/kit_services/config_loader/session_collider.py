@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Iterable, Optional, Tuple
 
 _USD_CUBE_EDGE = 2.0
-_PICK_BOUNDS_PADDING_CM = 2.0
+_PICK_BOUNDS_PADDING_CM = 0.02
 
 def pick_collider_path(prim_path: str) -> str:
     path = str(prim_path or "").strip().rstrip("/")

@@ -417,7 +417,7 @@ class OsmGraphService:
 
     def estimate_walk_time(self, distance_cm: float) -> float:
         """Return estimated walk time in seconds."""
-        distance_m = distance_cm / 100.0
+        distance_m = distance_cm
         return distance_m / self.DEFAULT_WALK_SPEED_M_PER_S
 
     # ------------------------------------------------------------------

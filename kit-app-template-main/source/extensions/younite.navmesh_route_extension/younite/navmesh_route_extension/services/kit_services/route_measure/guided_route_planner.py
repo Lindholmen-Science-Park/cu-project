@@ -181,8 +181,8 @@ def plan_guided_route(
             graph_end=graph_end,
             has_shortcut=False,
             chain_hops=0,
-            graph_distance_m=graph_distance_cm / 100.0,
-            graph_time_s=graph_distance_cm / 100.0 / max(speed_m_per_s, 0.1),
+            graph_distance_m=graph_distance_cm,
+            graph_time_s=graph_distance_cm / max(speed_m_per_s, 0.1),
         )
 
     wheelchair = _active_navmesh_mode() == "wheelchair"
@@ -268,8 +268,8 @@ def plan_guided_route(
         graph_end=graph_end,
         has_shortcut=True,
         chain_hops=len(chain.hops),
-        graph_distance_m=graph_distance_cm / 100.0,
-        graph_time_s=graph_distance_cm / 100.0 / max(speed_m_per_s, 0.1),
+        graph_distance_m=graph_distance_cm,
+        graph_time_s=graph_distance_cm / max(speed_m_per_s, 0.1),
     )
 
 
@@ -293,8 +293,8 @@ def _walk_only_plan(
         graph_end=graph_end,
         has_shortcut=False,
         chain_hops=0,
-        graph_distance_m=graph_distance_cm / 100.0,
-        graph_time_s=graph_distance_cm / 100.0 / max(speed_m_per_s, 0.1),
+        graph_distance_m=graph_distance_cm,
+        graph_time_s=graph_distance_cm / max(speed_m_per_s, 0.1),
     )
 
 

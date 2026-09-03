@@ -93,7 +93,7 @@ class PlayerCoreExtension(omni.ext.IExt):
         # Point&click auto-move (player only)
         self._point_click_mover = PointClickAutoMover(
             route_id="player",
-            arrive_threshold=50.0,
+            arrive_threshold=0.50,
             turn_rate_deg_per_s=124.0,
             get_stage=lambda: __import__("omni.usd").usd.get_context().get_stage(),
             get_player_path=lambda: getattr(self, "_player_character_path", None) or "/World/PlayerCharacter",
@@ -656,7 +656,9 @@ class PlayerCoreExtension(omni.ext.IExt):
                 return
 
             delta = float(cur[1]) - float(ground_y)
-            if abs(delta) < 2.0:
+            # Ignore sub-centimetre noise; refuse floor-to-basement snaps when
+            # the closest mesh is a storey away (missing upper-floor bake).
+            if abs(delta) < 0.02 or abs(delta) > 0.50:
                 return
 
             tr_op.Set(Gf.Vec3d(float(cur[0]), float(ground_y), float(cur[2])))

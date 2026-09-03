@@ -1,7 +1,10 @@
 #usda 1.0
 #
-# Metre nav layer: include volume + excludes.
-# Stadium prims are the new WIP names. Cesium is excluded (globe AABB).
+# Metre nav layer — same shape as sublayers/navigation_layer.usda:
+# Include volume (stadium box), hole-tile Buildings, Symbolbyggnader, Cesium.
+# Stadium roof/floor excludes are Git overs on this WIP's MASTERPARENT_Skandi
+# names (not nucleus/). Far city tiles outside Include are session-stamped
+# at bake (include_clip_excludes.py) — Kit GPU Recast does not clip to Include.
 
 over "Cesium_World_Terrain" (
     prepend apiSchemas = ["NavMeshExcludeAPI"]
@@ -44,6 +47,30 @@ over "World"
 
     over "Skandinavium"
     {
+        over "mtl" (
+            prepend apiSchemas = ["NavMeshExcludeAPI"]
+        )
+        {
+        }
+
+        over "Looks" (
+            prepend apiSchemas = ["NavMeshExcludeAPI"]
+        )
+        {
+        }
+
+        over "SkandiLights" (
+            prepend apiSchemas = ["NavMeshExcludeAPI"]
+        )
+        {
+        }
+
+        over "Class_Objects" (
+            prepend apiSchemas = ["NavMeshExcludeAPI"]
+        )
+        {
+        }
+
         over "MASTERPARENT_Skandi"
         {
             over "Parent_ArenaRoof" (

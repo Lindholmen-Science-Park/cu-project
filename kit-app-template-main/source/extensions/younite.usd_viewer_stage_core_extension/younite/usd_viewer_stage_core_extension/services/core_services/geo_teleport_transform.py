@@ -22,26 +22,27 @@ from typing import Final, Optional, Tuple
 
 from .geo_coordinate_service import get_geo_coordinate_service
 
-# PlayerSpawnPoint_01 xformOp:translate (cm) — source/data/scenes/sublayers/player_spawnpoints_layer.usda
+# PlayerSpawnPoint_01 xformOp:translate — source/data/scenes/sublayers_metres/player_spawnpoints_layer.usda
 _STUB_PLAYER_SPAWN_01_XYZ: Final[Tuple[float, float, float]] = (
-    -5778.041302571314,
-    2245.785888627629,
-    -5907.339475028431,
+    4205.70604998,
+    5.36927001909,
+    2155.96340537,
 )
 
-# Ray from high above (cm) — scene metersPerUnit typically 0.01
-_RAY_START_Y_CM: Final[float] = 120_000.0  # 1200 m
-_RAY_MAX_DIST_CM: Final[float] = 150_000.0
-# Raise snapped Y slightly — hit surface is often mesh floor; player pivot needs clearance (cm).
-_GEO_SNAP_Y_LIFT_CM: Final[float] = 85.0
-# Reject snap hits far below normal exterior walkable height (avoids tunnel / basement navmesh islands).
-_REASONABLE_Y_MIN_CM: Final[float] = 600.0
+# Ray from high above (stage metres)
+_RAY_START_Y_CM: Final[float] = 1200.0
+_RAY_MAX_DIST_CM: Final[float] = 1500.0
+# Raise snapped Y slightly — hit surface is often mesh floor; player pivot needs clearance (m).
+_GEO_SNAP_Y_LIFT_CM: Final[float] = 0.85
+# Reject snap hits far below normal exterior walkable height (avoids tunnel / basement).
+# Foyer is ~5 m; basement ~2 m — 3 m keeps foyer and drops basement.
+_REASONABLE_Y_MIN_CM: Final[float] = 3.0
 
 # Spatial-sound / 360° xform-view snap — marker-centered, not geo/outdoor teleports.
-_XFORM_VIEW_SNAP_MIN_DROP_CM: Final[float] = 40.0
-_XFORM_VIEW_SNAP_MAX_DROP_CM: Final[float] = 150.0
-_XFORM_VIEW_NAVMESH_HALF_Y_CM: Final[float] = 450.0
-_XFORM_VIEW_PHYSX_MAX_DOWN_CM: Final[float] = 4000.0
+_XFORM_VIEW_SNAP_MIN_DROP_CM: Final[float] = 0.40
+_XFORM_VIEW_SNAP_MAX_DROP_CM: Final[float] = 1.50
+_XFORM_VIEW_NAVMESH_HALF_Y_CM: Final[float] = 4.50
+_XFORM_VIEW_PHYSX_MAX_DOWN_CM: Final[float] = 40.0
 
 
 def _navmesh_ground_y_near_height(x: float, y_center: float, z: float, half_height_cm: float) -> Optional[float]:
@@ -58,7 +59,7 @@ def _navmesh_ground_y_near_height(x: float, y_center: float, z: float, half_heig
             return None
 
         pt = carb.Float3(float(x), float(y_center), float(z))
-        extent = carb.Float3(2500.0, float(half_height_cm), 2500.0)
+        extent = carb.Float3(25.0, float(half_height_cm), 25.0)
         nearest = navmesh.find_nearest_point(pt, extent)
         if nearest is None:
             return None
@@ -84,8 +85,8 @@ def _navmesh_ground_y_large_extent(x: float, y: float, z: float) -> Optional[flo
             return None
 
         pt = carb.Float3(float(x), float(y), float(z))
-        # Half-extents (cm): wide XZ, very tall Y so underground / sky points still resolve.
-        extent = carb.Float3(2500.0, 50_000.0, 2500.0)
+        # Half-extents (m): wide XZ, very tall Y so underground / sky points still resolve.
+        extent = carb.Float3(25.0, 500.0, 25.0)
         nearest = navmesh.find_nearest_point(pt, extent)
         if nearest is None:
             return None
@@ -148,8 +149,8 @@ def _physx_ground_y_from_above(x: float, z: float, player_path: str) -> Optional
             if not skip and hit_y >= float(_REASONABLE_Y_MIN_CM):
                 ground_ys.append(hit_y)
 
-            ray_y = hit_y - 100.0
-            if ray_y < -100_000.0:
+            ray_y = hit_y - 1.0
+            if ray_y < -1000.0:
                 break
 
         if not ground_ys:
@@ -181,7 +182,7 @@ def _physx_ground_y_near_marker(
         y_raw = float(y)
         y_min = y_raw - float(max_drop_cm)
         ground_ys: list[float] = []
-        ray_y = y_raw + 80.0
+        ray_y = y_raw + 0.80
         max_passes = 8
 
         for _ in range(max_passes):
@@ -206,13 +207,13 @@ def _physx_ground_y_near_marker(
             if (
                 not skip
                 and hit_y >= float(_REASONABLE_Y_MIN_CM)
-                and hit_y <= y_raw + 30.0
+                and hit_y <= y_raw + 0.30
                 and hit_y >= y_min
             ):
                 ground_ys.append(hit_y)
 
-            ray_y = hit_y - 80.0
-            if ray_y < y_min - 500.0:
+            ray_y = hit_y - 0.80
+            if ray_y < y_min - 5.0:
                 break
 
         if not ground_ys:
@@ -284,11 +285,11 @@ def _select_ground_candidate(
 
     # Elevated anchor (sign, pin in air): walkable near exterior grade, not the highest
     # navmesh deck tucked under the marker (max(below) was landing ~70 cm too high).
-    if y_auth > ref_y + 80.0 and navmesh:
+    if y_auth > ref_y + 0.80 and navmesh:
         floor_band = [
             y
             for _, y in navmesh
-            if y <= y_auth + 150.0 and y >= ref_y - 500.0
+            if y <= y_auth + 1.50 and y >= ref_y - 5.0
         ]
         if floor_band:
             y_floor = min(floor_band, key=lambda y: abs(y - ref_y))
@@ -297,7 +298,7 @@ def _select_ground_candidate(
     if physx and navmesh:
         y_px = physx[0][1]
         y_nm_best = max(y for _, y in navmesh)
-        if y_px > y_nm_best + 100.0 and y_auth > y_nm_best + 50.0:
+        if y_px > y_nm_best + 1.0 and y_auth > y_nm_best + 0.50:
             candidates = [c for c in candidates if c[0] != "physx"]
 
     target_y = max(y_auth, ref_y)
@@ -325,7 +326,7 @@ def snap_geo_scene_position_to_ground(
 
     def _apply_lift(y_hit: float, source: str) -> Tuple[float, float, float]:
         y_out = float(y_hit) + float(_GEO_SNAP_Y_LIFT_CM)
-        if not quiet and abs(y_raw - y_out) > 5.0:
+        if not quiet and abs(y_raw - y_out) > 0.05:
             print(
                 f"[geo_teleport_transform] ground snap ({source}): Y {y_raw:.1f} → {y_out:.1f} "
                 f"at XZ ({x:.1f}, {z:.1f})"
@@ -339,8 +340,8 @@ def snap_geo_scene_position_to_ground(
         candidates.append(("physx", float(y_px)))
 
     # Tight vertical search around typical ground (street level), not global nearest in ±500 m Y.
-    y_probe = max(y_raw, ref_y - 300.0, float(_REASONABLE_Y_MIN_CM) + 200.0)
-    y_nm_tight = _navmesh_ground_y_near_height(x, y_probe, z, half_height_cm=2500.0)
+    y_probe = max(y_raw, ref_y - 3.0, float(_REASONABLE_Y_MIN_CM) + 2.0)
+    y_nm_tight = _navmesh_ground_y_near_height(x, y_probe, z, half_height_cm=25.0)
     if y_nm_tight is not None and y_nm_tight >= float(_REASONABLE_Y_MIN_CM):
         candidates.append(("navmesh_tight", float(y_nm_tight)))
 

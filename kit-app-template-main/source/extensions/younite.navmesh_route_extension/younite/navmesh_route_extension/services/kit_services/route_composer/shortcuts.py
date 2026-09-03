@@ -241,7 +241,7 @@ class ShortcutsMixin:
         dy_entrance = abs(py - float(entrance[1]))
         xz_exit = _xz_dist_cm(player_pos, exit_)
 
-        if dy_exit <= NEAR_SHORTCUT_NODE_Y_CM and dy_exit + 80.0 < dy_entrance:
+        if dy_exit <= NEAR_SHORTCUT_NODE_Y_CM and dy_exit + 0.80 < dy_entrance:
             return True
         if (
             dy_exit <= NEAR_SHORTCUT_NODE_Y_CM

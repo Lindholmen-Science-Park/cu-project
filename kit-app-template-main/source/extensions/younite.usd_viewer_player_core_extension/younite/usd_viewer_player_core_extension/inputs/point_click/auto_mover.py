@@ -23,30 +23,31 @@ class PointClickAutoMover:
     Anti-jitter / comfort features:
       1. Look-ahead direction (camera aims further along the path, not just the next point)
       2. Exponential smoothing on camera target yaw (low-pass filter)
-      3. Asymmetric ease on walk speed only (~120 cm ease-in, ~450 cm ease-out, XZ)
+      3. Asymmetric ease on walk speed only (~1.2 m ease-in, ~4.5 m ease-out, XZ)
     """
 
     # --- Tuning constants (class-level so they're easy to tweak) ---
-    LOOK_AHEAD_DIST: float = 800.0      # How far ahead to aim the camera (stage units)
+    # Stage units are metres (`main_scene` metersPerUnit = 1).
+    LOOK_AHEAD_DIST: float = 8.0  # How far ahead to aim the camera (metres)
     YAW_SMOOTH_FACTOR: float = 0.095    # Low-pass on look-ahead target (lower = smoother heading changes)
     YAW_TURN_EASE_ZONE_DEG: float = 44.0  # Smoothstep ease-in/out on turn rate (not constant-speed snap)
     YAW_TURN_EASE_MIN_SCALE: float = 0.34
     # Asymmetric ease along the route (XZ distance). Ramps between EASE_MIN_SPEED_SCALE
     # and full speed; ease-in is shorter (snappy start), ease-out longer (soft stop).
-    EASE_IN_ZONE_DISTANCE_CM: float = 120.0
-    EASE_OUT_ZONE_DISTANCE_CM: float = 450.0
+    EASE_IN_ZONE_DISTANCE_M: float = 1.20
+    EASE_OUT_ZONE_DISTANCE_M: float = 4.50
     EASE_MIN_SPEED_SCALE: float = 0.05
     # Tighter snap on the last waypoint so ease-out can run the full deceleration ramp
-    # (default arrive_threshold would stop ~50 cm early and feel abrupt).
-    FINAL_ARRIVE_THRESHOLD_CM: float = 10.0
+    # (default arrive_threshold would stop ~0.5 m early and feel abrupt).
+    FINAL_ARRIVE_THRESHOLD_M: float = 0.10
     # Comfortable adult walk (~1.4 m/s). Dev Movement Speed slider multiplies this.
-    BASE_WALK_SPEED_CM_PER_S: float = 140.0
+    BASE_WALK_SPEED_M_PER_S: float = 1.40
 
     def __init__(
         self,
         *,
         route_id: str = "player",
-        arrive_threshold: float = 50.0,
+        arrive_threshold: float = 0.50,
         turn_rate_deg_per_s: float = 124.0,
         get_stage: Callable[[], Any],
         get_player_path: Callable[[], str],
@@ -416,7 +417,7 @@ class PointClickAutoMover:
     def _arrive_threshold_for(self, waypoint_idx: int) -> float:
         """Intermediate waypoints use the normal threshold; the last uses a tight finish."""
         if len(self._waypoints) >= 2 and int(waypoint_idx) >= len(self._waypoints) - 1:
-            return float(self.FINAL_ARRIVE_THRESHOLD_CM)
+            return float(self.FINAL_ARRIVE_THRESHOLD_M)
         return float(self._arrive_threshold)
 
     def _ease_speed_scale(self, traveled_xz: float, total_xz: float) -> float:
@@ -428,8 +429,8 @@ class PointClickAutoMover:
         return ease_scale_traveled(
             traveled_xz,
             total_xz,
-            zone_in=self.EASE_IN_ZONE_DISTANCE_CM,
-            zone_out=self.EASE_OUT_ZONE_DISTANCE_CM,
+            zone_in=self.EASE_IN_ZONE_DISTANCE_M,
+            zone_out=self.EASE_OUT_ZONE_DISTANCE_M,
             min_scale=self.EASE_MIN_SPEED_SCALE,
             cap_out_frac=0.5,
         )
@@ -596,7 +597,7 @@ class PointClickAutoMover:
                 self.stop(_reason="arrived")
                 return True
 
-            base_speed = self.BASE_WALK_SPEED_CM_PER_S * float(
+            base_speed = self.BASE_WALK_SPEED_M_PER_S * float(
                 self._get_speed_multiplier() or 1.0
             )
             # Time-budget walk (instead of distance-budget) so per-segment

@@ -14,7 +14,7 @@ class BridgesMixin:
     # cm) from every island entrance, we treat them as "outdoor city
     # walker" and prefer a direct NavMesh→OSM bridge near them over the
     # entrance handover.
-    _OUTDOOR_BRIDGE_DIST_CM = 3000.0
+    _OUTDOOR_BRIDGE_DIST_CM = 30.0
 
     def _candidate_bridges(
         self,

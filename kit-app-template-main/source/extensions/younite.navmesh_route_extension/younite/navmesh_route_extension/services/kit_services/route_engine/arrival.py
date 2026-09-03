@@ -137,7 +137,7 @@ class RouteInstanceArrivalMixin:
                     self.stop(waypoint_error="lightweight_arrival")
                     return True
 
-            remaining_m = remaining_cm / 100.0
+            remaining_m = remaining_cm
             remaining_s = remaining_m / DEFAULT_WALK_SPEED_M_PER_S if DEFAULT_WALK_SPEED_M_PER_S > 0 else 0.0
 
             measure_payload: Dict[str, Any] = {

@@ -115,6 +115,16 @@ def startup_navmesh_route_services(ext) -> None:
         recalc_routes=ext._svc.recalc_all_routes,
     )
     ext._mode_cache.attach_orchestrator(ext._orchestrator)
+    try:
+        from .services.kit_services.navmesh_bake_utils import apply_agent_settings
+        from .services.kit_services.navmesh_bake_orchestrator.constants import (
+            KIT_METRE_SHARED_CONFIG,
+        )
+
+        apply_agent_settings(KIT_METRE_SHARED_CONFIG, persist=True)
+        ext._orchestrator.read_scene_agent_defaults()
+    except Exception as exc:
+        print(f"[navmesh_route] early metre navMesh pin failed: {exc}")
     ext._orchestrator.register_provider(ext._camera_provider)
     ext._orchestrator.register_provider(ext._incident_provider)
     ext._orchestrator.register_provider(ext._sound_provider)

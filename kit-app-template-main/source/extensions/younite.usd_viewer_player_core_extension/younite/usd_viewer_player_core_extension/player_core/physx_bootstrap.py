@@ -129,6 +129,10 @@ class PhysxBootstrap:
                     h._track_task(asyncio.ensure_future(
                         self.retry_bind_viewport_camera(cam_path, max_frames=180)
                     ))
+                else:
+                    clip_attr = camera_prim.GetAttribute("clippingRange")
+                    if clip_attr:
+                        clip_attr.Set(Gf.Vec2f(0.1, 100000.0))
 
             vp = vp_utils.get_active_viewport()
             if vp:
@@ -733,7 +737,7 @@ class PhysxBootstrap:
             # find_nearest_point(position, search_extent) → Float3 | None
             if hasattr(navmesh, "find_nearest_point"):
                 pt = carb.Float3(float(x), float(y), float(z))
-                extent = carb.Float3(500.0, 1000.0, 500.0)
+                extent = carb.Float3(5.0, 10.0, 5.0)
                 nearest = navmesh.find_nearest_point(pt, extent)
                 if nearest is not None:
                     try:

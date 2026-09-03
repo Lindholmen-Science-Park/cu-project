@@ -73,7 +73,7 @@ class RouteComposer(
     # naive call at the bridge often snaps to a node slightly behind
     # the bridge relative to the pin — Dijkstra then has to retreat
     # one segment before turning forward, which shows as a 180° hook.
-    _OSM_ENTRY_FORWARD_BIAS_CM = 500.0
+    _OSM_ENTRY_FORWARD_BIAS_CM = 5.0
 
     def __init__(self, *, mode_cache=None):
         self._mode_cache = mode_cache

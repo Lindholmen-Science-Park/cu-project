@@ -8,9 +8,9 @@ status: stable
 Parent: `city-tile-georeferencing.mdc` (EPSG:5845 / SWEREF offsets, pipelines A/B). This file is the **units migration** only.
 
 ## Invariants
-- Today: `main_scene` `metersPerUnit = 0.01` (cm); city tiles metres with `xformOp:scale:unitsResolve = (100,100,100)`.
-- Target: whole composed world `metersPerUnit = 1`. Do not assume ÷100 on seat JSON (mm layer — `seat-data-pipeline.mdc`).
-- After migration, re-run Cesium alignment (`cesium-geolocation.mdc`); do not move `/World` via sublayer transforms.
+- Today: `main_scene` `metersPerUnit = 1` (metres). City tiles are metre-numbered at identity scale (no `unitsResolve` 100). Scandinavium WIP Nucleus file is still centimetre-sized (`metersPerUnit = 0.01`); Git composition uses `xformOp:scale = (0.01, 0.01, 0.01)` on `/World/Skandinavium` (and lights). Do not stack `unitsResolve` 0.01 on top of that scale. After a metre Nucleus export: drop the 0.01.
+- `metersPerUnit` is a USD label, not a Recast converter — Recast voxelizes composed world numbers. Kit carb Recast agent **lengths** are centimetres (`bake-orchestrator.mdc`).
+- Do not assume ÷100 on seat JSON (mm layer — `seat-data-pipeline.mdc`). After a full metre stadium export, re-run Cesium alignment (`cesium-geolocation.mdc`); do not move `/World` via sublayer transforms.
 
 ## Key files
 - `main_scene.usda`, `city_tile_georef.json`, `scandinavium_asset.usda`
@@ -23,25 +23,22 @@ Parent: `city-tile-georeferencing.mdc` (EPSG:5845 / SWEREF offsets, pipelines A/
 
 ## Current vs target stage units
 
-### Today (hybrid — technical debt)
+### Today (metre stage; WIP stadium still cm payload)
 
 | Layer | `metersPerUnit` | Notes |
 |-------|-----------------|-------|
-| `main_scene.usda` and most Goteverse USD | **0.01** | 1 USD unit = 1 **cm**; code comments say "stage units = cm" |
-| City tile payload (`CU-DT-8km2.Project.Scene.usd`) | **1** | Authored in **metres** |
-| Bridge | `xformOp:scale:unitsResolve = (100,100,100)` on `/World/CU_DT_8km2_Project_Scene` + large translate | See `nearby_trees_service.py`: `WORLD_UNITS_PER_METRE = 100` |
+| `main_scene.usda` + `sublayers_metres/` | **1** | Composed world numbers are metres |
+| City tile payload | **1** | Metre-numbered; identity scale (no `unitsResolve` 100) |
+| Scandinavium WIP (`nucleus/ScandinaviumWIP260901`) | **0.01** on the Nucleus file | Vertices are centimetre-sized; Git `xformOp:scale = (0.01, 0.01, 0.01)` on `/World/Skandinavium` (and lights). Do not also add `unitsResolve` 0.01 |
+| Old cm scene | `main_scene_old.usda` | Keep for reference; do not mix into the metre scene |
 
-Most **authored mesh** (avatars, bus, tram, interactions) was built in **metres** then scaled ×100 for the cm stage — another source of confusion.
+Kit carb Recast agent lengths are centimetres; USD `navmeshSettings` stay metres (`bake-orchestrator.mdc`).
 
-### Target (unified metres)
+### Remaining (metre-native stadium export)
 
 | Layer | `metersPerUnit` |
 |-------|-----------------|
-| Entire composed world (`main_scene` + payloads + new Skandinavium) | **1** |
-
-**Benefits:** matches CBO city tiles and new stadium export; removes `unitsResolve` 100× bridge; avatar wrappers can drop cm scale hacks; distances in code can be expressed in metres.
-
-**Anchor:** Skandinavium WGS84 `57.699244°, 11.987667°` (`city_tile_georef.json` → `runtimeAnchor`) — re-verify Cesium alignment after migration.
+| Nucleus Scandinavium + Horse Show pack | **1** (then drop Git 0.01 composition scales) |
 
 ---
 
@@ -79,12 +76,12 @@ Scale **÷100** when values were "cm per second" or "cm distance", **or** rewrit
 
 | Area | Examples |
 |------|----------|
-| Movement | `auto_mover.py` `LOOK_AHEAD_DIST = 800`, `BOT_SPEED = 200`, navmesh agent sizes in `main_scene` navmeshSettings |
-| Route / flags | `route-end-flag.mdc`, `navigation-graph.mdc` |
-| IoT markers | pole heights in `air_quality_stations.py`, transit vehicle scales |
+| Movement | `auto_mover.py` walk 1.4 m/s; nudge `_MAX_APPLY_M = 0.15`; click on-mesh 0.50 m / max path 25 m. Player capsule + FP camera in `player_character.usda` / `first_person_camera.usda` (metre). Arrival 1.0 m / path guard 12 m. |
+| Route / flags | Flag 0.35 m before end, spheres 0.08 m radius; polyline length is metres (no `/100`). See `route-end-flag.mdc`, `route-measurement.mdc`, `navigation-graph.mdc` |
+| IoT markers | Pole heights in `air_quality_stations.py` (100 m poles), transit cube scales in metres |
 | Avatar wrappers | `scale (100,100,100)` in `Saga.usda` / `Oliv.usda` — remove if payload is metre-native |
 | OSM / bake scripts | `metersPerUnit = 0.01` in `generate_roads.py`, `bake_terrain_roads.py` |
-| `nearby_trees_service.py` | Remove `WORLD_UNITS_PER_METRE = 100` bridge logic |
+| `nearby_trees_service.py` | `WORLD_UNITS_PER_METRE = 1.0` |
 
 Prefer reading `stage.GetMetadata("metersPerUnit")` (see `interactions_extension/usd_helpers.py`) over hardcoding.
 
@@ -101,8 +98,8 @@ Prefer reading `stage.GetMetadata("metersPerUnit")` (see `interactions_extension
 
 ```
 /World
-├── Skandinavium                    ← stadium (payload; cm today, metres target)
-├── CU_DT_8km2_Project_Scene        ← city 8 km² tiles (metres inside; 100× bridge today)
+├── Skandinavium                    ← WIP: Git scale 0.01 into metre stage
+├── CU_DT_8km2_Project_Scene        ← city 8 km² tiles (metres, identity scale)
 ├── OSM_Roads, interactions, …
 /CesiumGeoreference                 ← WGS84 runtime origin (Skandinavium)
 /Cesium_World_Terrain               ← visual alignment offset (tileset translate)

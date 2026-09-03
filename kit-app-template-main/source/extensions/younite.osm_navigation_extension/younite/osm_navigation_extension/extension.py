@@ -295,7 +295,7 @@ class OsmNavigationExtension(omni.ext.IExt):
 
         coords = self._graph.path_to_coords(path)
         shifted = [(x + ox, y, z + oz) for x, y, z in coords]
-        dist_m = dist_cm / 100.0
+        dist_m = dist_cm
         time_s = self._graph.estimate_walk_time(dist_cm)
 
         stage = omni.usd.get_context().get_stage()

@@ -15,10 +15,16 @@ AGENT_SETTING_KEYS = (
     "agentSamplingDistance",
 )
 
-# Wheelchair agent settings — explicit; never inherits from scene defaults.
-# Stage units (metres, metersPerUnit=1). Same convention as walking
-# navmeshSettings in main_scene.usda. Slope is degrees, unchanged.
-# Kit factory carb defaults (35/150/…) are leftover cm-era values; we overwrite them.
+# Shared Recast keys. Python/USD are metres; apply_agent_settings writes
+# centimetres into Kit carb.
+KIT_METRE_SHARED_CONFIG: Dict[str, float] = {
+    "voxelCeiling": 4.0,
+    "agentHeight": 1.5,
+    "agentRadius": 0.15,
+}
+
+# Stage units (metres) in USD / this dict. apply_agent_settings writes ×100 to carb.
+# Slope is degrees, unchanged.
 WHEELCHAIR_AGENT_SETTINGS: Dict[str, float] = {
     "agentMaxFloorSlope": 45.0,
     "agentMaxRadius": 0.50,

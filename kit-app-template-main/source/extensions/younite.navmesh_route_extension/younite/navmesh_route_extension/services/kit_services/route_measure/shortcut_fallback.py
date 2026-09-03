@@ -44,7 +44,7 @@ def shortcut_fallback_measure(
     distance_cm = float(getattr(composed, "distance_cm", 0.0) or 0.0)
     if distance_cm <= 0.0:
         return None
-    distance_m = distance_cm / 100.0
+    distance_m = distance_cm
     eta_s = estimate_walk_time_seconds(distance_cm, speed_m_per_s)
     return RouteMeasure(
         distance_meters_base=distance_m,

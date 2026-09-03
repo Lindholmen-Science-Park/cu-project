@@ -64,9 +64,9 @@ def measure_multi_segment(
         total_cm += d
 
     measure = RouteMeasure(
-        distance_meters_base=total_cm / 100.0,
+        distance_meters_base=total_cm,
         estimated_time_seconds_base=estimate_walk_time_seconds(total_cm, speed_m_per_s),
-        distance_meters_actual=total_cm / 100.0,
+        distance_meters_actual=total_cm,
         estimated_time_seconds_actual=estimate_walk_time_seconds(total_cm, speed_m_per_s),
     )
     return True, measure, None
@@ -117,9 +117,9 @@ def multi_segment_path_points(
             return False, [], None, "Path too short"
         len_cm = path_length_cm(points_gf)
         measure = RouteMeasure(
-            distance_meters_base=len_cm / 100.0,
+            distance_meters_base=len_cm,
             estimated_time_seconds_base=estimate_walk_time_seconds(len_cm, speed_m_per_s),
-            distance_meters_actual=len_cm / 100.0,
+            distance_meters_actual=len_cm,
             estimated_time_seconds_actual=estimate_walk_time_seconds(len_cm, speed_m_per_s),
         )
         return True, points, measure, None
@@ -159,9 +159,9 @@ def multi_segment_path_points(
     if len(merged) < 2:
         return False, [], None, "Path too short"
     measure = RouteMeasure(
-        distance_meters_base=total_cm / 100.0,
+        distance_meters_base=total_cm,
         estimated_time_seconds_base=estimate_walk_time_seconds(total_cm, speed_m_per_s),
-        distance_meters_actual=total_cm / 100.0,
+        distance_meters_actual=total_cm,
         estimated_time_seconds_actual=estimate_walk_time_seconds(total_cm, speed_m_per_s),
     )
     return True, merged, measure, None

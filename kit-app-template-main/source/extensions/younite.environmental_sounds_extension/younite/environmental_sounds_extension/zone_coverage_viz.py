@@ -16,8 +16,8 @@ _PAYLOAD_SOURCE = "environmental_sound_coverage_viz"
 
 # Wall-scan spokes (approximation of audible reach; not exact ear↔ear LOS).
 _NUM_H_RAYS = 240
-_WALL_INSET_CM = 8.0
-_MIN_BOUNDARY_CM = 25.0
+_WALL_INSET_CM = 0.08
+_MIN_BOUNDARY_CM = 0.25
 _GROUND_PROBE_OFFSET_CM = 400.0
 _FLOOR_TOLERANCE_CM = 40.0
 _MIN_FLOOR_NORMAL_Y = 0.7
@@ -343,7 +343,7 @@ def build_overlay(catalog: Optional[Dict[str, Any]]) -> int:
         return 0
 
     falloff_end = float(catalog.get("falloffEndCm", 5000.0))
-    los_max = float(catalog.get("losMaxRadiusCm", 5500.0))
+    los_max = float(catalog.get("losMaxRadiusCm", 55.0))
     outer_r = min(falloff_end, los_max)
 
     sqi = get_physx_scene_query()

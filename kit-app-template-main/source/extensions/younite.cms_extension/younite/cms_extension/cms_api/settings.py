@@ -7,8 +7,21 @@ from dataclasses import dataclass
 
 SETTINGS_BASE_URL_KEY = "/exts/younite.cms_extension/cms_api_base_url"
 SETTINGS_TIMEOUT_KEY = "/exts/younite.cms_extension/cms_api_timeout_sec"
+SETTINGS_SKIP_SESSION_MOUNT_KEY = "/exts/younite.cms_extension/skipSessionMount"
 ENV_BASE_URL_KEY = "CMS_API_BASE_URL"
 ENV_TIMEOUT_KEY = "CMS_API_TIMEOUT_SEC"
+
+
+def skip_cms_session_mount(settings=None) -> bool:
+    """True when CMS session trees (CmsPlacements / pick colliders) must not be authored."""
+    try:
+        if settings is None:
+            import carb
+
+            settings = carb.settings.get_settings()
+        return bool(settings.get(SETTINGS_SKIP_SESSION_MOUNT_KEY))
+    except Exception:
+        return False
 
 
 @dataclass(frozen=True)

@@ -10,12 +10,12 @@ from .visualizer import clear_debug_visuals, draw_waypoint_markers
 
 _LOG_TAG = "[external_wayfind]"
 
-# World Y (cm) above which we treat the player as stadium-interior (Cesium RH2000 formula).
-_STADIUM_INTERIOR_Y_CM = 3000.0
-_CITY_TILE_BRIDGE_FALLBACK_Y_CM = 1699.86
-_WALKABLE_Y_MIN_CM = 600.0
-_MULTIFLOOR_SNAP_MAX_DROP_CM = 200.0
-_NAVMESH_FLOOR_HALF_HEIGHT_CM = 250.0
+# World Y (m) above which we treat the player as stadium-interior (Cesium RH2000 formula).
+_STADIUM_INTERIOR_Y_CM = 30.0
+_CITY_TILE_BRIDGE_FALLBACK_Y_CM = 0.0
+_WALKABLE_Y_MIN_CM = 3.0
+_MULTIFLOOR_SNAP_MAX_DROP_CM = 2.0
+_NAVMESH_FLOOR_HALF_HEIGHT_CM = 2.50
 
 
 def _player_walkable_y_cm(x: float, y_raw: float, z: float) -> Tuple[float, str]:
@@ -133,13 +133,13 @@ def _scene_y_cm_to_gate_rh2000(
     Map composed-world walkable Y to Gate's RH2000 ``z``.
 
     City tiles sit on a Cesium-calibrated bridge but were lifted above glitchy globe
-    terrain; exterior RH2000 ≈ (world_y − city_tile_bridge) / 100. Stadium interior
+    terrain; exterior RH2000 ≈ world_y − city_tile_bridge (stage metres). Stadium interior
     uses the same Cesium offset formula as EPSG:5845 seat placement.
     """
     y = float(y_cm)
     if y >= _STADIUM_INTERIOR_Y_CM:
-        return y / 100.0 + float(origin_height_m)
-    return max(0.0, (y - float(city_tile_bridge_y_cm)) / 100.0)
+        return y + float(origin_height_m)
+    return max(0.0, y - float(city_tile_bridge_y_cm))
 
 
 def _player_start_api_point() -> Dict[str, float]:
@@ -259,7 +259,7 @@ def _api_waypoints_to_usd(waypoints: List[Dict[str, Any]]) -> List[Tuple[float, 
                     raise RuntimeError("latlon_to_usd returned None")
                 x, _, z = horizontal
                 full = geo_svc.latlon_to_usd(lat, lon, rh2000_m)
-                y_ellipsoid = float(full[1]) if full else rh2000_m * 100.0
+                y_ellipsoid = float(full[1]) if full else rh2000_m
                 if y_ellipsoid < _reasonable_y_min_cm:
                     _, y, _ = snap_geo_scene_position_to_ground(
                         float(x), y_ellipsoid, float(z), quiet=True

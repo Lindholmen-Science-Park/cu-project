@@ -100,8 +100,8 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
 
         const DRAG_THRESHOLD_PX = 8;
         const POSITION_ADJUST_HOLD_MS = 450;
-        /** World cm per vertical pointer pixel (swipe up = forward). */
-        const NUDGE_CM_PER_PX = 0.55;
+        /** World metres per vertical pointer pixel (swipe up = forward). */
+        const NUDGE_M_PER_PX = 0.0055;
         const ZOOM_MIN = 1.0;
         const ZOOM_MAX = 4.0;
         const ZOOM_WHEEL_STEP = 0.12;
@@ -170,7 +170,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         const sendPositionNudge = (dy: number) => {
             if (!Number.isFinite(dy) || Math.abs(dy) < 0.25) return;
             try {
-                sendCustomMessage('playerPositionNudge', { deltaCm: -dy * NUDGE_CM_PER_PX });
+                sendCustomMessage('playerPositionNudge', { deltaCm: -dy * NUDGE_M_PER_PX });
             } catch (error) {
                 console.warn('Failed to send position nudge:', error);
             }

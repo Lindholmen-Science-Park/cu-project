@@ -10,7 +10,7 @@ from .physx_query import get_physx_scene_query, has_line_of_sight
 
 Vec3 = Tuple[float, float, float]
 _PHYSX_WARNED = False
-DEFAULT_Y_SLAB_PADDING_CM = 175.0
+DEFAULT_Y_SLAB_PADDING_CM = 1.75
 
 
 def _listener_ear(player_pos: Vec3, listener_height_cm: float) -> Vec3:
@@ -30,8 +30,8 @@ def _anchor_ear(anchor: Dict[str, Any]) -> Optional[Vec3]:
 
 
 def resolve_listener_height_cm(catalog: Dict[str, Any]) -> float:
-    """Ear height for LOS rays — follows CU ``cameraHeight`` (world state / camera prim)."""
-    fallback = float(catalog.get("listenerHeightCm", DEFAULT_LISTENER_HEIGHT_CM))
+    """Ear height in stage metres. CU ``cameraHeight`` world state is still cm."""
+    fallback_m = float(catalog.get("listenerHeightCm", DEFAULT_LISTENER_HEIGHT_CM))
     try:
         from younite.usd_viewer_stage_core_extension.services.core_services.world_state_sync_service import (
             get_world_state_sync_service,
@@ -41,7 +41,7 @@ def resolve_listener_height_cm(catalog: Dict[str, Any]) -> float:
         if wss:
             raw = wss.get_all().get("cameraHeight")
             if raw is not None:
-                return float(raw)
+                return float(raw) * 0.01
     except Exception:
         pass
     try:
@@ -49,9 +49,9 @@ def resolve_listener_height_cm(catalog: Dict[str, Any]) -> float:
             read_first_person_camera_height_cm,
         )
 
-        return read_first_person_camera_height_cm(fallback)
+        return read_first_person_camera_height_cm() * 0.01
     except Exception:
-        return fallback
+        return fallback_m
 
 
 def _anchor_floor_y(anchor_ear_y: float, listener_height_cm: float) -> float:
@@ -95,8 +95,8 @@ def evaluate_zone_audibility(
         print("[environmental_sounds] PhysX scene query unavailable — LOS audibility will stay silent")
 
     listener_height = resolve_listener_height_cm(catalog)
-    max_radius = float(catalog.get("losMaxRadiusCm", 5500.0))
-    falloff_start = float(catalog.get("falloffStartCm", 600.0))
+    max_radius = float(catalog.get("losMaxRadiusCm", 55.0))
+    falloff_start = float(catalog.get("falloffStartCm", 6.0))
     falloff_end = float(catalog.get("falloffEndCm", 5000.0))
     y_slab_padding = float(catalog.get("ySlabPaddingCm", DEFAULT_Y_SLAB_PADDING_CM))
     miss_clear_max = float(catalog.get("losMissClearMaxCm", 2000.0))

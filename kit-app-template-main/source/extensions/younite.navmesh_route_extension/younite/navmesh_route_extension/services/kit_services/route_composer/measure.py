@@ -59,7 +59,7 @@ def _route_time_seconds(
     """
     if not route.polyline or len(route.polyline) < 2:
         return 0.0
-    base_cm_s = max(1e-6, speed_m_per_s * 100.0)
+    base_m_s = max(1e-6, speed_m_per_s)
     total = 0.0
     speeds = route.segment_speeds or []
     for i in range(1, len(route.polyline)):
@@ -67,8 +67,8 @@ def _route_time_seconds(
         b = route.polyline[i]
         dx = a[0] - b[0]
         dz = a[2] - b[2]
-        seg_cm = (dx * dx + dz * dz) ** 0.5
-        if seg_cm <= 0.0:
+        seg_m = (dx * dx + dz * dz) ** 0.5
+        if seg_m <= 0.0:
             continue
         mult = (
             speeds[i - 1]
@@ -77,7 +77,7 @@ def _route_time_seconds(
         )
         if mult <= 0.0:
             mult = NAVMESH_SEGMENT_SPEED
-        total += seg_cm / (base_cm_s * mult)
+        total += seg_m / (base_m_s * mult)
     return total
 
 

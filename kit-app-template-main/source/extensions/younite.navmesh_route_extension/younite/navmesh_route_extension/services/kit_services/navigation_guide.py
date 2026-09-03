@@ -11,13 +11,13 @@ from typing import Any, Dict, List, Optional, Tuple
 
 Vec3 = Tuple[float, float, float]
 
-# Stage units are centimetres.
-RDP_EPSILON_CM = 150.0
-MIN_EDGE_LENGTH_CM = 100.0
+# Stage units are metres.
+RDP_EPSILON_CM = 1.50
+MIN_EDGE_LENGTH_CM = 1.0
 TURN_ANGLE_THRESHOLD_DEG = 25.0
 
-# Player projection must be past milestone by this much (cm) before advancing.
-MILESTONE_ADVANCE_EPS_CM = 2.0
+# Player projection must be past milestone by this much (m) before advancing.
+MILESTONE_ADVANCE_EPS_CM = 0.02
 
 
 def _dist_xz(a: Vec3, b: Vec3) -> float:
@@ -190,7 +190,7 @@ def next_maneuver_from_player(
         cum = float(m["cumCm"])
         if cum > s + eps:
             return {
-                "meters": max(0.0, (cum - s) / 100.0),
+                "meters": max(0.0, (cum - s)),
                 "action": str(m["action"]),
             }
     return None
@@ -229,16 +229,16 @@ def build_navigation_guide(
     prev_c = 0.0
 
     if not turns:
-        steps.append({"action": "approach", "distanceMeters": round(total_cm / 100.0, 1)})
+        steps.append({"action": "approach", "distanceMeters": round(total_cm, 1)})
     else:
         for orig_i, direction in turns:
             tc = cum[orig_i]
-            d_m = (tc - prev_c) / 100.0
+            d_m = (tc - prev_c)
             if d_m > 0.05:
                 steps.append({"action": "straight", "distanceMeters": round(d_m, 1)})
             steps.append({"action": f"turn_{direction}"})
             prev_c = tc
-        d_final = (total_cm - prev_c) / 100.0
+        d_final = (total_cm - prev_c)
         if d_final > 0.05:
             steps.append({"action": "straight", "distanceMeters": round(d_final, 1)})
         steps.append({"action": "approach", "distanceMeters": round(max(0.0, d_final), 1)})
@@ -246,7 +246,7 @@ def build_navigation_guide(
     return {
         "destinationKind": destination_kind,
         "totalCm": float(total_cm),
-        "totalDistanceMeters": round(total_cm / 100.0, 1),
+        "totalDistanceMeters": round(total_cm, 1),
         "milestones": milestones,
         "steps": steps,
     }
