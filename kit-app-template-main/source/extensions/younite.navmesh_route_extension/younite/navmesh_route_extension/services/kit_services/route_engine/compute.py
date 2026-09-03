@@ -8,10 +8,10 @@ from ....scripts.navmesh_shortest_path import smooth_path_xz
 from ..route_composer import compose_with_measure, get_route_composer
 from ..route_measure import DEFAULT_WALK_SPEED_M_PER_S, RouteMeasure
 from ..route_measure.guided_route_progress import (
-    GUIDED_REJOIN_MAX_LATERAL_CM,
+    GUIDED_REJOIN_MAX_LATERAL_M,
     GUIDED_REJOIN_ROUTE_IDS,
-    REJOIN_AT_POINT_CM,
-    player_lateral_error_cm,
+    REJOIN_AT_POINT_M,
+    player_lateral_error_m,
     polyline_rejoin_from_player,
     walk_only_plan_from_vias,
 )
@@ -644,11 +644,11 @@ class RouteInstanceComputeMixin:
             return False
         if len(self._last_path_points) < 2:
             return False
-        lateral = player_lateral_error_cm(start_t, self._last_path_points)
-        if lateral > GUIDED_REJOIN_MAX_LATERAL_CM:
+        lateral = player_lateral_error_m(start_t, self._last_path_points)
+        if lateral > GUIDED_REJOIN_MAX_LATERAL_M:
             print(
                 f"[guided_route] Rejoin skipped for {self._cfg.route_id}: "
-                f"player {lateral:.0f} cm off path (max {GUIDED_REJOIN_MAX_LATERAL_CM:.0f})"
+                f"player {lateral:.1f} m off path (max {GUIDED_REJOIN_MAX_LATERAL_M:.1f})"
             )
             return False
         return True
@@ -667,7 +667,7 @@ class RouteInstanceComputeMixin:
         # on the polyline (polyline_rejoin_from_player); do not skip trim —
         # that redispatched the original start and auto-move crawled toward
         # waypoint 0 at ease-in min speed.
-        lateral = player_lateral_error_cm(start_t, self._last_path_points)
+        lateral = player_lateral_error_m(start_t, self._last_path_points)
 
         cam_costs = self._get_camera_area_costs() or {}
         snd_costs = self._get_sound_area_costs() or {}
@@ -693,7 +693,7 @@ class RouteInstanceComputeMixin:
         points, seg_speeds, seg_classes = stitched
         kind = (
             "trim, on-path"
-            if lateral <= REJOIN_AT_POINT_CM
+            if lateral <= REJOIN_AT_POINT_M
             else "trim + bridge"
         )
         print(

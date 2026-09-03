@@ -1,10 +1,10 @@
-"""Bird-eye pin service â€” Events 2.0 wiring and pick / teleport / dismiss flow."""
+"""Bird-eye pin service — Events 2.0 wiring and pick / teleport / dismiss flow."""
 
 from __future__ import annotations
 
 from typing import Any, List, Optional, Tuple
 
-from .constants import FALLBACK_PINNED_LOCATION_TITLE, MAX_MAGNET_SNAP_XZ_CM
+from .constants import FALLBACK_PINNED_LOCATION_TITLE, MAX_MAGNET_SNAP_XZ_M
 from .labels import spawn_point_label, waypoint_label
 from .magnets import nearest_magnet_with_xz_dist2
 from .osm import BirdEyePinOsmSnap
@@ -169,7 +169,7 @@ class BirdEyePinService:
             clear_pin_overlay_state(self._route_projector)
 
             found = nearest_magnet_with_xz_dist2(click_world)
-            max_r2 = MAX_MAGNET_SNAP_XZ_CM * MAX_MAGNET_SNAP_XZ_CM
+            max_r2 = MAX_MAGNET_SNAP_XZ_M * MAX_MAGNET_SNAP_XZ_M
             if found is not None:
                 name, pos, is_spawn, xz_d2 = found
                 if xz_d2 <= max_r2:
@@ -203,7 +203,7 @@ class BirdEyePinService:
         snapped: Optional[Tuple[float, float, float]] = self._osm.snap_click(click_world)
         if snapped is None:
             dispatch_pin_error(
-                "OSM road network unavailable â€” outside-NavMesh pinning is offline.",
+                "OSM road network unavailable — outside-NavMesh pinning is offline.",
             )
             return
 

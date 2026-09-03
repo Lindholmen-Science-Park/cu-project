@@ -8,7 +8,7 @@ to avoid reloading the city graph for every route compute).
 
 Usage from inside the composer:
 
-    self._osm = OsmLegPlanner(forward_bias_cm=500.0)
+    self._osm = OsmLegPlanner(forward_bias_m=5.0)
     osm_pts = self._osm.plan(start_world, end_world, ctx.is_stale, mode='walking')
 
 Returns ``None`` on any failure (graph unavailable, endpoints in
@@ -35,15 +35,15 @@ class OsmLegPlanner:
     the city graph is loaded once per process (the graph is large and
     the load is non-trivial).
 
-    The forward-bias probe (``forward_bias_cm``) compensates for the
+    The forward-bias probe (``forward_bias_m``) compensates for the
     ``nearest_node`` snap landing slightly behind the bridge relative
     to the destination — without the bias Dijkstra retraces a segment
     before turning forward, which shows as a 180° hook in the
     composed polyline.
     """
 
-    def __init__(self, *, forward_bias_cm: float = 500.0):
-        self._forward_bias_cm = float(forward_bias_cm)
+    def __init__(self, *, forward_bias_m: float = 5.0):
+        self._forward_bias_m = float(forward_bias_m)
         self._graph = None
         self._offset: Optional[Vec3] = None
 
@@ -138,10 +138,10 @@ class OsmLegPlanner:
             dx = end[0] - start[0]
             dz = end[2] - start[2]
             dist_se = (dx * dx + dz * dz) ** 0.5
-            if dist_se > self._forward_bias_cm * 2.0:
+            if dist_se > self._forward_bias_m * 2.0:
                 ux = dx / dist_se
                 uz = dz / dist_se
-                bias = self._forward_bias_cm
+                bias = self._forward_bias_m
                 sx = start[0] + ux * bias
                 sz = start[2] + uz * bias
                 ex = end[0] - ux * bias

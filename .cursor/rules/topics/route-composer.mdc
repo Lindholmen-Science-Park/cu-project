@@ -23,6 +23,7 @@ Single A → B walkable pathfinder used by **every** route in the engine — `pl
 - OSM mode is `NavMeshModeCache.get_active_mode()` (fallback `"walking"`). No per-compose `mode=` kwarg; dev `osmNavigateSetMode` does not go through the composer.
 - `FeatureCommandsService` and `navmesh_route_extension` share `get_route_composer()` so the mode cache stays consistent.
 - OSM legs use `OSM_SEGMENT_SPEED = 15 / 1.4` (~15 m/s). Indoor NavMesh legs stay `1.0` × the 1.4 m/s auto-mover base (`cct-movement.mdc`). Overlay walk speed aliases this constant (`osm-route-overlay.mdc`).
+- Player start (`start_use_ground`) is a **short** downward PhysX ray from the prim (0.50 m / 5 m). Do not leave leftover centimetre `50` / `500` — the ray starts above indoor roofs and Recast cannot connect roof→floor.
 
 ## Key files
 - `route_composer/composer.py` — `RouteComposer.compose()` orchestration
@@ -214,13 +215,13 @@ Island cases / OSM Dijkstra / stitch: **`route-composer-algorithm.mdc`**. Engine
 
 | Constant | Value | Purpose |
 |---|---|---|
-| `NAVMESH_TOLERANCE_CM` | 50.0 | XZ tolerance for "is this position on a NavMesh?" inside the composer (bird-eye pins use magnet distance separately) |
+| `NAVMESH_TOLERANCE_CM` | 0.50 | XZ tolerance (metres; name is leftover) for "is this position on a NavMesh?" inside the composer (bird-eye pins use magnet distance separately) |
 | `OSM_SEGMENT_SPEED` | `15 / 1.4` (~10.71) | Per-segment speed multiplier for OSM crossings (≈15 m/s on top of the 1.4 m/s indoor base) |
 | `NAVMESH_SEGMENT_SPEED` | 1.0 | Per-segment speed multiplier for NavMesh segments (base speed) |
 | `DEFAULT_WALK_SPEED_M_PER_S` | 1.3 | Base walking speed for the ETA estimate; matches `route_measure.constants.DEFAULT_WALK_SPEED_M_PER_S` |
 | `DEFAULT_ISLAND` | `"scandinavium"` | Legacy fallback for entrance waypoints without an island prefix |
 | `ENTRANCE_PREFIX` | `"nav_waypoint_entrance_"` | Entrance prim name prefix |
-| `RouteComposer._OSM_ENTRY_FORWARD_BIAS_CM` | 500.0 | Forward-bias distance for the OSM `nearest_node` probe (avoids 180° hooks at the bridge) |
+| `RouteComposer._OSM_ENTRY_FORWARD_BIAS_M` | 5.0 | Forward-bias distance for the OSM `nearest_node` probe (avoids 180° hooks at the bridge) |
 
 ---
 
