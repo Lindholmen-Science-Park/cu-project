@@ -257,8 +257,8 @@ class CameraPlacementExtension(omni.ext.IExt):
         cube = UsdGeom.Cube.Define(stage, vis_path)
         cube_prim = cube.GetPrim()
 
-        cube.GetSizeAttr().Set(20.0)
-        cube.GetExtentAttr().Set(Vt.Vec3fArray([Gf.Vec3f(-10), Gf.Vec3f(10)]))
+        cube.GetSizeAttr().Set(0.20)
+        cube.GetExtentAttr().Set(Vt.Vec3fArray([Gf.Vec3f(-0.10), Gf.Vec3f(0.10)]))
 
         cube_xform = UsdGeom.Xformable(cube_prim)
         cube_xform.ClearXformOpOrder()
