@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Callable, Optional, Sequence, Tuple
 
-from .constants import NEAR_SHORTCUT_NODE_XZ_CM, NEAR_SHORTCUT_NODE_Y_CM
+from .constants import NEAR_SHORTCUT_NODE_XZ_M, NEAR_SHORTCUT_NODE_Y_M
 from .types import ShortcutGroup, ShortcutHop, ShortcutNode, ShortcutPlan, Vec3
 
 _Candidate = Tuple[float, ShortcutGroup, ShortcutNode, ShortcutNode, float]
@@ -29,7 +29,7 @@ def effective_hop_leg_cm(
     """Corridor-map leg length, with XZ when already beside the shortcut node."""
     xz = _xz_dist_cm(from_pt, to_pt)
     dy = abs(float(from_pt[1]) - float(to_pt[1]))
-    if xz <= NEAR_SHORTCUT_NODE_XZ_CM and dy <= NEAR_SHORTCUT_NODE_Y_CM:
+    if xz <= NEAR_SHORTCUT_NODE_XZ_M and dy <= NEAR_SHORTCUT_NODE_Y_M:
         return xz
     return float(graph_walk_len_cm(_as_vec3(from_pt), _as_vec3(to_pt)))
 

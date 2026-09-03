@@ -10,10 +10,10 @@ import omni.usd
 from ....scripts.navmesh_shortest_path import remove_path_curve, resolve_position
 from ..route_measure import RouteMeasure
 from .constants import (
-    ARRIVAL_AABB_HALF_XZ_CM,
-    ARRIVAL_AABB_HALF_Y_CM,
-    ARRIVAL_SEAT_MANUAL_AABB_HALF_XZ_CM,
-    ARRIVAL_SEAT_MANUAL_AABB_HALF_Y_CM,
+    ARRIVAL_AABB_HALF_XZ_M,
+    ARRIVAL_AABB_HALF_Y_M,
+    ARRIVAL_SEAT_MANUAL_AABB_HALF_XZ_M,
+    ARRIVAL_SEAT_MANUAL_AABB_HALF_Y_M,
     LIGHTWEIGHT_MEASURE_INTERVAL_SEC,
 )
 from .types import RouteConfig, Vec3
@@ -106,13 +106,13 @@ class RouteInstanceBase:
         rid = str(self._cfg.route_id)
         seat_manual = rid == "seat_nav" and not self._auto_move_active
         if seat_manual:
-            hx = ARRIVAL_SEAT_MANUAL_AABB_HALF_XZ_CM
-            hy = ARRIVAL_SEAT_MANUAL_AABB_HALF_Y_CM
-            hz = ARRIVAL_SEAT_MANUAL_AABB_HALF_XZ_CM
+            hx = ARRIVAL_SEAT_MANUAL_AABB_HALF_XZ_M
+            hy = ARRIVAL_SEAT_MANUAL_AABB_HALF_Y_M
+            hz = ARRIVAL_SEAT_MANUAL_AABB_HALF_XZ_M
         else:
-            hx = ARRIVAL_AABB_HALF_XZ_CM
-            hy = ARRIVAL_AABB_HALF_Y_CM
-            hz = ARRIVAL_AABB_HALF_XZ_CM
+            hx = ARRIVAL_AABB_HALF_XZ_M
+            hy = ARRIVAL_AABB_HALF_Y_M
+            hz = ARRIVAL_AABB_HALF_XZ_M
         self._arrival_aabb_min = (ex - hx, ey - hy, ez - hz)
         self._arrival_aabb_max = (ex + hx, ey + hy, ez + hz)
 
@@ -337,7 +337,7 @@ class RouteInstanceBase:
         end_pos: Optional[Tuple[float, float, float]] = None,
     ) -> List[Tuple[float, float, float]]:
         from ..navigation_graph.via_utils import (
-            VIA_POINT_REACHED_CM as _SHARED_REACHED_CM,
+            VIA_POINT_REACHED_M as _SHARED_REACHED_M,
             prune_passed_via_points as _shared_prune,
         )
 
@@ -346,7 +346,7 @@ class RouteInstanceBase:
             player_pos,
             list(via_points),
             end_pos,
-            reached_threshold_cm=_SHARED_REACHED_CM,
+            reached_threshold_m=_SHARED_REACHED_M,
         )
         dropped = original_count - len(pruned)
         if dropped > 0:

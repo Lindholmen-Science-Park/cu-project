@@ -4,21 +4,21 @@ from __future__ import annotations
 from typing import Iterable, Optional, Sequence
 
 from .constants import (
-    ELEVATOR_BACKTRACK_DY_CM,
-    ELEVATOR_BASEMENT_DIP_BELOW_LOW_CM,
-    ELEVATOR_EXIT_TO_DEST_MAX_CM,
-    ELEVATOR_GOAL_DY_CM,
-    ELEVATOR_SAME_BAND_SPAN_CM,
-    SHORTCUT_FLOOR_MATCH_CM,
+    ELEVATOR_BACKTRACK_DY_M,
+    ELEVATOR_BASEMENT_DIP_BELOW_LOW_M,
+    ELEVATOR_EXIT_TO_DEST_MAX_M,
+    ELEVATOR_GOAL_DY_M,
+    ELEVATOR_SAME_BAND_SPAN_M,
+    SHORTCUT_FLOOR_MATCH_M,
 )
 from .types import ShortcutGroup, Vec3
 
 # Minimum |start→end| Y span before RouteComposer skips the shortcut pre-pass
 # when direct walking succeeds (dense floor stacks need more than half min_gap).
-SAME_TIER_SKIP_MIN_DY_CM = 7.50
+SAME_TIER_SKIP_MIN_DY_M = 7.50
 
 
-def elevator_tier_cut_cm(groups: Iterable[ShortcutGroup]) -> Optional[float]:
+def elevator_tier_cut_m(groups: Iterable[ShortcutGroup]) -> Optional[float]:
     """Smallest lift landing gap drives same-tier skip threshold, floored at 750 cm."""
     ys: list[float] = []
     for grp in groups:
@@ -33,7 +33,7 @@ def elevator_tier_cut_cm(groups: Iterable[ShortcutGroup]) -> Optional[float]:
     )
     if min_gap <= 0.0:
         return None
-    return max(float(min_gap) * 0.5, SAME_TIER_SKIP_MIN_DY_CM)
+    return max(float(min_gap) * 0.5, SAME_TIER_SKIP_MIN_DY_M)
 
 
 def is_same_tier_span(
@@ -50,7 +50,7 @@ def hop_floor_mismatch(
     entrance_y: float,
     exit_y: float,
     *,
-    tolerance_cm: float = SHORTCUT_FLOOR_MATCH_CM,
+    tolerance_m: float = SHORTCUT_FLOOR_MATCH_M,
     corridor_anchor_ys: Optional[Sequence[float]] = None,
     exit_floor_ref_y: Optional[float] = None,
 ) -> bool:
@@ -60,7 +60,7 @@ def hop_floor_mismatch(
     the exit is **not** compared to ``end[1]`` (seat prim or branch waypoint P).
     Only ``corridor_anchor_ys`` at the ring tier are valid exit landings.
     """
-    tol = float(tolerance_cm)
+    tol = float(tolerance_m)
     if abs(float(entrance_y) - float(start[1])) > tol:
         return True
     if exit_floor_ref_y is not None:
@@ -96,22 +96,22 @@ def skip_hop_exit_vertical_backtrack(
     goal = ey - sy
     span = abs(goal)
 
-    if goal > ELEVATOR_GOAL_DY_CM:
-        if xy < sy - ELEVATOR_BACKTRACK_DY_CM:
+    if goal > ELEVATOR_GOAL_DY_M:
+        if xy < sy - ELEVATOR_BACKTRACK_DY_M:
             return True
-    elif goal < -ELEVATOR_GOAL_DY_CM:
-        if xy > sy + ELEVATOR_BACKTRACK_DY_CM:
+    elif goal < -ELEVATOR_GOAL_DY_M:
+        if xy > sy + ELEVATOR_BACKTRACK_DY_M:
             return True
 
-    if span < ELEVATOR_SAME_BAND_SPAN_CM:
+    if span < ELEVATOR_SAME_BAND_SPAN_M:
         low = min(sy, ey)
         high = max(sy, ey)
-        if xy < low - ELEVATOR_BASEMENT_DIP_BELOW_LOW_CM:
+        if xy < low - ELEVATOR_BASEMENT_DIP_BELOW_LOW_M:
             return True
-        if xy > high + ELEVATOR_BASEMENT_DIP_BELOW_LOW_CM:
+        if xy > high + ELEVATOR_BASEMENT_DIP_BELOW_LOW_M:
             return True
 
     if prefer_mode and apply_landing_y_check:
-        if abs(xy - ey) > ELEVATOR_EXIT_TO_DEST_MAX_CM:
+        if abs(xy - ey) > ELEVATOR_EXIT_TO_DEST_MAX_M:
             return True
     return False

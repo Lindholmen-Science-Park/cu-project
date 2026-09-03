@@ -1,4 +1,4 @@
-"""Bird-eye pin service — Events 2.0 wiring and pick / teleport / dismiss flow."""
+"""Bird-eye pin service - Events 2.0 wiring and pick / teleport / dismiss flow."""
 
 from __future__ import annotations
 
@@ -203,7 +203,7 @@ class BirdEyePinService:
         snapped: Optional[Tuple[float, float, float]] = self._osm.snap_click(click_world)
         if snapped is None:
             dispatch_pin_error(
-                "OSM road network unavailable — outside-NavMesh pinning is offline.",
+                "OSM road network unavailable - outside-NavMesh pinning is offline.",
             )
             return
 

@@ -63,7 +63,7 @@ Example (stadium entrance pin — SVG icon from CU Figma exports):
   "position": {
     "type": "xform",
     "primName": "PlayerSpawnPoint_Entrance",
-    "positionOffset": [0, 300, 0]
+    "positionOffset": [0, 3.00, 0]
   },
   "trigger": { "type": "proximity", "activation": "always" },
   "behaviors": [
@@ -96,7 +96,7 @@ Key fields:
 
 **Avatar NPC pins** (Saga, Oliv): `map_marker_saga` / `map_marker_oliv` in `engine.json` use `"markerVariant": "pinOnly"`, `"icon": "Pin_scandinavium.svg"`, `position` on `/World/Saga` or `/World/Oliv`, `spawnPoint` / `routingPrimPath` on nested `PlayerSpawnPoint_<Name>` authored under the avatar when `npcConfig.avatarAsset` loads. See `interactions-avatars.mdc` and `avatar-oliv-asset.mdc`. When several avatar pins overlap on screen in bird's-eye, they **cluster** — see § Avatar pin clustering below.
 - No `radiusMeters` / `radius` in trigger — skips range gating, marker is always visible when in camera view
-- `"positionOffset": [0, 300, 0]` — raises the overlay anchor above the ground-level spawn point
+- `"positionOffset": [0, 3.00, 0]` — raises the overlay anchor above the ground-level spawn point
 
 ## Adding a new map marker
 

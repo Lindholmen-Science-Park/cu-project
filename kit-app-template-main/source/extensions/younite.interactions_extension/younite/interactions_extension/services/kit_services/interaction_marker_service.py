@@ -18,16 +18,16 @@ from ... import usd_helpers
 _MARKER_ROOT = "/World/_InteractionMarkers"
 _MARKER_MATERIAL = f"{_MARKER_ROOT}/_MarkerMaterial"
 
-_BASE_RADIUS = 10.0
-_PYRAMID_HEIGHT = 15.0
-_HOVER_OFFSET = 30.0
-_BOB_AMPLITUDE = 4.0
+_BASE_RADIUS = 0.10
+_PYRAMID_HEIGHT = 0.15
+_HOVER_OFFSET = 0.30
+_BOB_AMPLITUDE = 0.04
 _BOB_PERIOD = 2.5
 _ROTATION_PERIOD = 4.0
 _ICON_SELF_ROTATION_PERIOD = 12.0
 _COIN_SPIN_PERIOD = 6.0  # seconds per full spin around the arrow axis
-_ICON_MARKER_ABOVE = 50.0
-_ICON_MARKER_BELOW = 20.0
+_ICON_MARKER_ABOVE = 0.50
+_ICON_MARKER_BELOW = 0.20
 # Session-layer bob/spin dirties Hydra. Skip far icons/coins (same band as
 # coin far-cull). Nearby markers keep the authored motion.
 _ANIMATE_MAX_M = 50.0
@@ -36,16 +36,11 @@ _GLOW_COLOR = (0.3, 1.0, 0.0)
 _EMISSIVE_MULTIPLIER = 2.0
 
 
-def _cm(stage, cm: float) -> float:
-    """Marker layout is authored in cm; convert to the live stage unit."""
-    return usd_helpers.cm_to_stage_units(stage, cm)
-
-
 def _build_pyramid_down(stage, path, material):
     """Pyramid with apex pointing down (NPC style / icon top marker)."""
     from pxr import UsdGeom, UsdShade, Gf, Vt
 
-    r, h = _cm(stage, _BASE_RADIUS), _cm(stage, _PYRAMID_HEIGHT)
+    r, h = _BASE_RADIUS, _PYRAMID_HEIGHT
     sin60 = math.sin(math.radians(60))
     cos60 = math.cos(math.radians(60))
 
@@ -76,7 +71,7 @@ def _build_pyramid_up(stage, path, material):
     """Pyramid with apex pointing up (icon bottom marker)."""
     from pxr import UsdGeom, UsdShade, Gf, Vt
 
-    r, h = _cm(stage, _BASE_RADIUS), _cm(stage, _PYRAMID_HEIGHT)
+    r, h = _BASE_RADIUS, _PYRAMID_HEIGHT
     sin60 = math.sin(math.radians(60))
     cos60 = math.cos(math.radians(60))
 
@@ -234,7 +229,7 @@ class InteractionMarkerService:
             return
 
         _build_pyramid_down(stage, marker_path, material)
-        base_y = top[1] + _cm(stage, _HOVER_OFFSET)
+        base_y = top[1] + _HOVER_OFFSET
 
         self._markers[prim_path] = {
             "mode": "npc",
@@ -330,8 +325,8 @@ class InteractionMarkerService:
             return None
 
         cx, cy, cz = world[0], world[1], world[2]
-        y_top = cy + _cm(stage, _ICON_MARKER_ABOVE)
-        y_bot = cy - _cm(stage, _ICON_MARKER_BELOW)
+        y_top = cy + _ICON_MARKER_ABOVE
+        y_bot = cy - _ICON_MARKER_BELOW
         return cx, y_top, y_bot, cz, prim_path
 
     @staticmethod
@@ -436,7 +431,7 @@ class InteractionMarkerService:
 
             mpu = float(meters_per_unit or 0.01)
             t = time.time() - self._start_time
-            bob_y = _cm(stage, _BOB_AMPLITUDE) * math.sin(2.0 * math.pi * t / _BOB_PERIOD)
+            bob_y = _BOB_AMPLITUDE * math.sin(2.0 * math.pi * t / _BOB_PERIOD)
             rot_deg = (t / _ROTATION_PERIOD) * 360.0
             icon_rot_deg = (t / _ICON_SELF_ROTATION_PERIOD) * 360.0
             coin_spin_deg = (t / _COIN_SPIN_PERIOD) * 360.0

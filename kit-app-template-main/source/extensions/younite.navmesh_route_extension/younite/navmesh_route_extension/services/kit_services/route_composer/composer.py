@@ -190,9 +190,8 @@ class RouteComposer(
         if ctx.via_points:
             try:
                 max_y = max(float(p[1]) for p in ctx.via_points)
-                # Graph node Y is still centimetre stadium-local (~2200–2400).
-                # Divide this threshold only when navigation_graph.json is in world metres.
-                bowl_vias_active = max_y > 3500.0
+                # Bowl via Y is ~15–25 m in composed world metres.
+                bowl_vias_active = max_y > 35.0
             except Exception:
                 bowl_vias_active = False
 

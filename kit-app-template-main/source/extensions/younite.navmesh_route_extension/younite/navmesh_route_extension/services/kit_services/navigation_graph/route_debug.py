@@ -166,7 +166,7 @@ def snap_nearest_corridor_label(pos: Point3, g: Optional[NavGraph] = None) -> st
             pos,
             graph,
             kinds=set(CORRIDOR_KINDS),
-            max_dist_cm=3000.0,
+            max_dist_m=30.0,
             limit=1,
         )
         if hits:

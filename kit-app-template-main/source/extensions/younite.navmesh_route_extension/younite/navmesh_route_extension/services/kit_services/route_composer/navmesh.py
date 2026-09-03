@@ -8,7 +8,7 @@ from .geometry import is_segment_on_navmesh, xz_dist2
 from .types import (
     DEFAULT_ISLAND,
     ENTRANCE_PREFIX,
-    NAVMESH_TOLERANCE_CM,
+    NAVMESH_TOLERANCE_M,
     ComposedLeg,
     ComposedRoute,
     Vec3,
@@ -16,7 +16,7 @@ from .types import (
 from .finalize import finalize_route
 
 # Skip redundant anchor when already at a graph node / destination.
-_GRAPH_ENDPOINT_EPS_CM = 0.80
+_GRAPH_ENDPOINT_EPS_M = 0.80
 
 
 def _xz_dist_cm(a: Vec3, b: Vec3) -> float:
@@ -64,7 +64,7 @@ class NavmeshMixin:
             dx = float(cp.x) - pos[0]
             dz = float(cp.z) - pos[2]
             d2 = dx * dx + dz * dz
-            return d2 <= (NAVMESH_TOLERANCE_CM * NAVMESH_TOLERANCE_CM)
+            return d2 <= (NAVMESH_TOLERANCE_M * NAVMESH_TOLERANCE_M)
         except Exception:
             return False
 
@@ -267,11 +267,11 @@ class NavmeshMixin:
         ]
         for p in via:
             pt = (float(p[0]), float(p[1]), float(p[2]))
-            if _xz_dist_cm(anchors[-1], pt) > _GRAPH_ENDPOINT_EPS_CM:
+            if _xz_dist_cm(anchors[-1], pt) > _GRAPH_ENDPOINT_EPS_M:
                 anchors.append(pt)
 
         end_pt = (float(end[0]), float(end[1]), float(end[2]))
-        if _xz_dist_cm(anchors[-1], end_pt) > _GRAPH_ENDPOINT_EPS_CM:
+        if _xz_dist_cm(anchors[-1], end_pt) > _GRAPH_ENDPOINT_EPS_M:
             anchors.append(end_pt)
 
         if len(anchors) < 2:

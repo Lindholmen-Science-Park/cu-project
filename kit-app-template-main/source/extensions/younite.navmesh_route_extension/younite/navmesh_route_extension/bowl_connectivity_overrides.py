@@ -217,14 +217,14 @@ def nearest_drawable_node(
     nodes: List[Tuple[str, Tuple[float, float, float], Dict[str, Any]]],
     world_pos: Tuple[float, float, float],
     *,
-    max_dist_cm: float = 200.0,
+    max_dist_m: float = 2.0,
 ) -> Optional[Tuple[str, float, Dict[str, Any]]]:
     wx, wy, wz = world_pos
     best: Optional[Tuple[str, float, Dict[str, Any]]] = None
     for nid, (x, y, z), node in nodes:
         dx, dy, dz = wx - x, wy - y, wz - z
         d = (dx * dx + dy * dy + dz * dz) ** 0.5
-        if d > max_dist_cm:
+        if d > max_dist_m:
             continue
         if best is None or d < best[1]:
             best = (nid, d, node)

@@ -66,9 +66,10 @@ Work in roughly this order; re-run calibration after each major step.
 - [ ] **NavMesh** — rebake all modes (agent radii/heights in stage units).
 - [ ] **OSM** — `generate_roads.py` + `bake_roads.bat` (graph coords must match new world metres).
 - [ ] **Seats** — seat pipeline uses **mm** (`metersPerUnit = 0.001`) on seat layers; plan separate pass (`seat-data-pipeline.mdc`) — do not assume ÷100 on seat JSON.
-- [ ] **Interactions / engine.json** — `positionOffset` values were in cm; rescale or re-mark from USD.
+- [x] **Interactions / engine.json** — `positionOffset` rewritten as metres (`[0, 1.70, 0]` etc.); Kit applies them as-is (no cm converter).
+- [x] **navigation_graph.json / bowl_connectivity.json** — node `pos` mapped to composed world metres.
 - [ ] **venueMapConfig** — `svgUnitsPerWorldUnit` and origins (`venue-map.mdc`).
-- [ ] **shortcuts.json / nav_waypoints** — world Y hints and positions.
+- [ ] **shortcuts.json / nav_waypoints** — world Y hints and positions (metre waypoint USD already; hop cost uses 1.30 m/s).
 
 ### 4. Code constants (search `stage units`, `cm`, `metersPerUnit`, `* 100`, `/ 100`)
 
@@ -83,7 +84,7 @@ Scale **÷100** when values were "cm per second" or "cm distance", **or** rewrit
 | OSM / bake scripts | `metersPerUnit = 0.01` in `generate_roads.py`, `bake_terrain_roads.py` |
 | `nearby_trees_service.py` | `WORLD_UNITS_PER_METRE = 1.0` |
 
-Rewrite leftover code constants as metres. `engine.json` `positionOffset` is still cm-authored — `interactions_extension/usd_helpers.py` converts that data until those offsets are rescaled. Kit carb Recast lengths stay centimetres (`bake-orchestrator.mdc`).
+Rewrite leftover code constants as metres — do not add a runtime cm→stage converter for them. `engine.json` / `kind_defaults.json` `positionOffset` and CMS `placement.offset` are metres. Keep `cm_asset_scale` only for cm-authored coin/CMS USD payloads. Kit carb Recast lengths stay centimetres (`bake-orchestrator.mdc`).
 
 ### 5. Verification
 

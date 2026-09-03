@@ -290,7 +290,7 @@ Vite serves them to the web frontend via alias:
   "id": "avatar_blue",
   "interactionType": "npc",
   "scene": ["main_scene", "main_scene_light"],
-  "position": { "type": "xform", "primName": "Blue", "positionOffset": [0, 170, 0] },
+  "position": { "type": "xform", "primName": "Blue", "positionOffset": [0, 1.70, 0] },
   "trigger": { "type": "proximity", "radiusMeters": 10, "activation": "always" },
   "approach": { "distanceMeters": 3.0 },
   "npcConfig": {
@@ -321,7 +321,7 @@ The extension auto-expands this into:
   "id": "avatar_oliv",
   "interactionType": "npc",
   "scene": ["main_scene", "main_scene_light"],
-  "position": { "type": "xform", "primName": "Oliv", "positionOffset": [0, 170, 0] },
+  "position": { "type": "xform", "primName": "Oliv", "positionOffset": [0, 1.70, 0] },
   "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
   "npcConfig": {
     "avatarId": "oliv",

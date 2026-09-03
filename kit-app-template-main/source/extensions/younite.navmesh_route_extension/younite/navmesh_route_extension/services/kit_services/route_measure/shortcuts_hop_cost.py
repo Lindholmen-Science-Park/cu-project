@@ -35,7 +35,7 @@ def min_shortcut_hop_walk_cm(data_dir: Optional[str] = None) -> float:
                     group.get("waitSeconds") or 0.0
                 )
                 if sec > 0:
-                    best = min(best, sec * 130.0)
+                    best = min(best, sec * 1.30)
             if best < float("inf"):
                 hop_cm = best
         except Exception:

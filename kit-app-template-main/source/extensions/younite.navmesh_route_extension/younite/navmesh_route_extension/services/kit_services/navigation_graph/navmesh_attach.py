@@ -11,8 +11,8 @@ from .spatial_index import nearest_nodes
 _START_CANDIDATES = 8
 _MAX_NAVMESH_QUERIES = 6
 _WALL_CHECK_RATIO = 6.0
-_SKIP_THRESHOLD_CM = 200.0
-_OUTSIDE_BOWL_PROXIMITY_CM = 15.0
+_SKIP_THRESHOLD_M = 2.0
+_OUTSIDE_BOWL_PROXIMITY_M = 15.0
 _RING_KINDS = frozenset({"corridor"})
 
 
@@ -21,7 +21,7 @@ def is_outside_arena_bowl(pos: Point) -> bool:
     try:
         from ..bowl_connectivity.spatial_index import is_near_bowl_graph
 
-        return not is_near_bowl_graph(pos, max_dist_cm=_OUTSIDE_BOWL_PROXIMITY_CM)
+        return not is_near_bowl_graph(pos, max_dist_m=_OUTSIDE_BOWL_PROXIMITY_M)
     except Exception:
         return True
 
@@ -70,7 +70,7 @@ def _nearest_ring_by_navmesh(
         pos,
         g,
         kinds=set(_RING_KINDS),
-        max_dist_cm=15000.0,
+        max_dist_m=150.0,
         limit=limit,
     )
     if not raw:
@@ -89,7 +89,7 @@ def _nearest_ring_by_navmesh(
         nm = _navmesh_walk_len(pos, npt)
         if nm is None:
             continue
-        if xz_d < _SKIP_THRESHOLD_CM or (xz_d > 0 and nm / xz_d <= _WALL_CHECK_RATIO):
+        if xz_d < _SKIP_THRESHOLD_M or (xz_d > 0 and nm / xz_d <= _WALL_CHECK_RATIO):
             if nm < best_nm:
                 best_nm = nm
                 best_id = nid
@@ -110,7 +110,7 @@ def _nearest_outside_by_navmesh(
         pos,
         g,
         kinds=set(OUTSIDE_KINDS),
-        max_dist_cm=20000.0,
+        max_dist_m=200.0,
         limit=limit,
     )
     if not raw:
@@ -238,7 +238,7 @@ def rank_nodes_by_navmesh(
         if nm is None:
             fallback.append((nid, xz_d))
             continue
-        if xz_d < _SKIP_THRESHOLD_CM or (xz_d > 0 and nm / xz_d <= _WALL_CHECK_RATIO):
+        if xz_d < _SKIP_THRESHOLD_M or (xz_d > 0 and nm / xz_d <= _WALL_CHECK_RATIO):
             validated.append((nid, nm))
         else:
             skipped_wall.append(nid)
@@ -264,7 +264,7 @@ def resolve_attach_nodes(
     *,
     prefer_section: str = "",
     kinds: Optional[Set[str]] = None,
-    max_dist_cm: float = 12000.0,
+    max_dist_m: float = 120.0,
     limit: int = _START_CANDIDATES,
     validate_navmesh: bool = False,
 ) -> List[Tuple[str, float]]:
@@ -278,7 +278,7 @@ def resolve_attach_nodes(
         g,
         kinds=kinds,
         prefer_section=prefer_section or None,
-        max_dist_cm=max_dist_cm,
+        max_dist_m=max_dist_m,
         limit=limit,
     )
     if not raw:

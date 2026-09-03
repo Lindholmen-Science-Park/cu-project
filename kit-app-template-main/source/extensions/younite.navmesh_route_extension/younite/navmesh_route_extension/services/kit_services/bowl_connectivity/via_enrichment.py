@@ -9,7 +9,7 @@ from .spatial_index import is_near_bowl_graph
 Point = tuple[float, float, float]
 
 BOWL_ROUTE_IDS = frozenset({"seat_nav", "poi_nav", "quiet_zone_nav"})
-BOWL_PROXIMITY_CM = 80.0
+BOWL_PROXIMITY_M = 80.0
 
 
 def bowl_routing_enabled() -> bool:
@@ -46,15 +46,15 @@ def is_bowl_proximity_route(
     if _is_wheelchair_mode():
         return False
     return (
-        is_near_bowl_graph(player_pos, max_dist_cm=BOWL_PROXIMITY_CM)
-        or is_near_bowl_graph(dest_pos, max_dist_cm=BOWL_PROXIMITY_CM)
+        is_near_bowl_graph(player_pos, max_dist_m=BOWL_PROXIMITY_M)
+        or is_near_bowl_graph(dest_pos, max_dist_m=BOWL_PROXIMITY_M)
     )
 
 
 def count_vias_on_bowl_graph(
     vias: List[Point],
     *,
-    tolerance_cm: float = 200.0,
+    tolerance_m: float = 2.0,
 ) -> int:
     """Count stitch vias on bowl-zone nodes (unified graph; for compare logging)."""
     if not vias:
@@ -72,8 +72,8 @@ def count_vias_on_bowl_graph(
             hits = nearest_nodes(
                 via,
                 g,
-                max_dist_cm=tolerance_cm,
-                max_y_delta_cm=400.0,
+                max_dist_m=tolerance_m,
+                max_y_delta_m=4.0,
                 limit=1,
             )
             if hits and is_bowl_zone_node(g, hits[0][0]):

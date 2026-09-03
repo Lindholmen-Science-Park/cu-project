@@ -76,7 +76,7 @@ Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interac
   "id": "avatar_oliv",
   "interactionType": "npc",
   "scene": ["main_scene", "main_scene_light"],
-  "position": { "type": "xform", "primName": "Oliv", "positionOffset": [0, 170, 0] },
+  "position": { "type": "xform", "primName": "Oliv", "positionOffset": [0, 1.70, 0] },
   "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
   "npcConfig": {
     "avatarId": "oliv",

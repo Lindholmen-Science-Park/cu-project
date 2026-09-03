@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from .loader import NavGraph, Point, dist_xz, load_navigation_graph
 from .schema import BOWL_KINDS, CORRIDOR_KINDS
 
-_SECTION_ENTRANCE_BONUS_CM = 400.0
+_SECTION_ENTRANCE_BONUS_M = 4.0
 
 
 def nearest_nodes(
@@ -18,13 +18,13 @@ def nearest_nodes(
     kinds: Optional[set[str]] = None,
     section: Optional[str] = None,
     prefer_section: Optional[str] = None,
-    max_dist_cm: float = 8000.0,
-    max_y_delta_cm: Optional[float] = None,
+    max_dist_m: float = 80.0,
+    max_y_delta_m: Optional[float] = None,
     limit: int = 8,
 ) -> List[Tuple[str, float, Dict[str, Any]]]:
     """Return up to ``limit`` nearest enabled nodes sorted by biased distance.
 
-    When ``max_y_delta_cm`` is set, nodes farther in Y are excluded so XZ-only
+    When ``max_y_delta_m`` is set, nodes farther in Y are excluded so XZ-only
     search does not snap through roofs / seating tiers above the concourse.
     """
     g = graph or load_navigation_graph()
@@ -44,16 +44,16 @@ def nearest_nodes(
         if sec_filter and node_sec != sec_filter:
             continue
         dy = abs(float(pos[1]) - float(pt[1]))
-        if max_y_delta_cm is not None and dy > max_y_delta_cm:
+        if max_y_delta_m is not None and dy > max_y_delta_m:
             continue
         d = dist_xz(pos, pt)
-        if d > max_dist_cm:
+        if d > max_dist_m:
             continue
         bias = d + dy * 0.25
         if prefer and node_sec == prefer:
-            bias -= _SECTION_ENTRANCE_BONUS_CM
+            bias -= _SECTION_ENTRANCE_BONUS_M
         if prefer and kind == "section_entrance" and node_sec == prefer:
-            bias -= _SECTION_ENTRANCE_BONUS_CM
+            bias -= _SECTION_ENTRANCE_BONUS_M
         hits.append((nid, d, node, bias))
     hits.sort(key=lambda x: x[3])
     return [(nid, d, node) for nid, d, node, _bias in hits[:limit]]
@@ -81,7 +81,7 @@ def infer_destination_section(
     pos: Point,
     graph: Optional[NavGraph] = None,
     *,
-    max_dist_cm: float = 5000.0,
+    max_dist_m: float = 50.0,
 ) -> Optional[str]:
     """Guess section letter (A–U) for a POI world position from nearest graph nodes."""
     g = graph or load_navigation_graph()
@@ -91,14 +91,14 @@ def infer_destination_section(
         pos,
         g,
         kinds={"section_entrance"},
-        max_dist_cm=max_dist_cm,
+        max_dist_m=max_dist_m,
         limit=5,
     )
     for _nid, _d, node in hits:
         sec = str(node.get("section") or "").strip().upper()
         if sec:
             return sec
-    hits = nearest_nodes(pos, g, max_dist_cm=max_dist_cm, limit=10)
+    hits = nearest_nodes(pos, g, max_dist_m=max_dist_m, limit=10)
     for _nid, _d, node in hits:
         sec = str(node.get("section") or "").strip().upper()
         if sec and len(sec) <= 2:

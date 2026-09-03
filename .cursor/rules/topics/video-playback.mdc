@@ -121,7 +121,7 @@ Videos are triggered in-scene via the interactions system. A single `interaction
     "interactionType": "object",
     "category": "interactive",
     "scene": "main_scene",
-    "position": { "type": "xform", "primName": "video_trigger_01", "positionOffset": [0, -50, 0] },
+    "position": { "type": "xform", "primName": "video_trigger_01", "positionOffset": [0, -0.50, 0] },
     "trigger": { "type": "proximity", "radiusMeters": 10, "activation": "always" },
     "behaviors": [
         {

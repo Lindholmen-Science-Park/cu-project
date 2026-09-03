@@ -32,13 +32,13 @@ def corridor_lift_join_dest(
 def corridor_ring_anchor_ys(
     via_points: Optional[Sequence[Point]],
     *,
-    tolerance_cm: float = 250.0,
+    tolerance_m: float = 2.50,
 ) -> Optional[List[float]]:
     """Y tiers at the ring join (first via tier), excluding upper-bowl branch."""
     if not via_points:
         return None
     first_y = float(via_points[0][1])
-    tol = float(tolerance_cm)
+    tol = float(tolerance_m)
     ys = sorted({
         round(float(p[1]), 1) for p in via_points
         if abs(float(p[1]) - first_y) <= tol
@@ -49,13 +49,13 @@ def corridor_ring_anchor_ys(
 def split_corridor_vias_ring_branch(
     via_points: Sequence[Point],
     *,
-    tolerance_cm: float = 250.0,
+    tolerance_m: float = 2.50,
 ) -> Tuple[List[Point], List[Point]]:
     """Split a via-chain into ring segment vs upper-bowl branch (by Y tier)."""
     if not via_points:
         return [], []
     first_y = float(via_points[0][1])
-    tol = float(tolerance_cm)
+    tol = float(tolerance_m)
     ring: List[Point] = []
     branch: List[Point] = []
     for p in via_points:

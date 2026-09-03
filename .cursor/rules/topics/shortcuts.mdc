@@ -184,7 +184,7 @@ Files in play (all under `younite.navmesh_route_extension/services/kit_services/
 |---|---|
 | `shortcut_router/` (package) | Shortcut hop planning; import unchanged: `from …kit_services.shortcut_router import ShortcutRouter`. |
 | `shortcut_router/shortcut_router.py` | `ShortcutRouter` + `find_best_plan()` — section allow-set, spatial lower-bound sort, capped full NavMesh leg eval, strict vs prefer cost baseline. |
-| `shortcut_router/constants.py` | `DEFAULT_WALK_CM_PER_SEC`, elevator vertical thresholds, `SHORTCUT_SLACK_FRACTION`, log prefix. |
+| `shortcut_router/constants.py` | `DEFAULT_WALK_M_PER_SEC`, elevator vertical thresholds, `SHORTCUT_SLACK_FRACTION`, log prefix. |
 | `shortcut_router/types.py` | `ShortcutNode`, `ShortcutGroup`, `ShortcutHop`, `ShortcutPlan`, `WalkLenFn`. |
 | `shortcut_router/vertical_filters.py` | `skip_hop_exit_vertical_backtrack` (basement / wrong-way / same-band / prefer landing-Y). |
 | `shortcut_router/config_io.py` | Resolve path to `shortcuts.json`, JSON load. |

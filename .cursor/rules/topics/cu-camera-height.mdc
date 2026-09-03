@@ -102,7 +102,7 @@ Sound anchors in `environmental_sounds_layer.usda` should be authored at **nav f
 | Symptom | Likely cause |
 |---------|----------------|
 | Startup height ≠ slider at 1m70 | Mismatch between `first_person_camera.usda`, world state default, and `CU_DEFAULT_CAMERA_HEIGHT_CM` — all three must agree |
-| Eyes still above/below Saga after “fix” | Saga `avatars_layer` scale changed, or comparing to bubble offset (`engine.json` `positionOffset` [0,170,0] is **UI**, not mesh eyes) |
+| Eyes still above/below Saga after “fix” | Saga `avatars_layer` scale changed, or comparing to bubble offset (`engine.json` `positionOffset` [0, 1.70, 0] is **UI**, not mesh eyes) |
 | Old height after refresh | Stale share import bundle, or stored height not yet applied — check `userPrefs.cameraHeight` |
 | Dev slider “Average” band wrong | Dev labels in `CameraHeightSlider.tsx` are coarse hints; CU discrete steps are authoritative |
 

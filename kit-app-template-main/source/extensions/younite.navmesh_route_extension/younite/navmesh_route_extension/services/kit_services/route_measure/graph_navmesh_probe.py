@@ -67,14 +67,14 @@ def composer_same_tier_skip(
     try:
         from ..shortcut_router import get_shortcut_router
         from ..shortcut_router.vertical_filters import (
-            elevator_tier_cut_cm,
+            elevator_tier_cut_m,
             is_same_tier_span,
         )
 
         router = get_shortcut_router()
         if router is None:
             return False, None, dy
-        tier_cut = elevator_tier_cut_cm(router.get_groups())
+        tier_cut = elevator_tier_cut_m(router.get_groups())
         if tier_cut is None:
             return False, None, dy
         if is_same_tier_span(player_pos, dest_pos, tier_cut):

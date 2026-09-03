@@ -14,7 +14,7 @@ POI_LIST_CACHE_BY_ROUTE_ID = {
 }
 
 # Same-destination live path: treat pause/play/interrupt as trim/rejoin, not a new graph plan.
-_END_REF_MATCH_XZ_CM = 150.0
+_END_REF_MATCH_XZ_M = 1.50
 
 
 def _end_refs_match(existing_end, new_end) -> bool:
@@ -31,7 +31,7 @@ def _end_refs_match(existing_end, new_end) -> bool:
     ):
         dx = float(existing_end[0]) - float(new_end[0])
         dz = float(existing_end[2]) - float(new_end[2])
-        return (dx * dx + dz * dz) ** 0.5 <= _END_REF_MATCH_XZ_CM
+        return (dx * dx + dz * dz) ** 0.5 <= _END_REF_MATCH_XZ_M
     return False
 
 

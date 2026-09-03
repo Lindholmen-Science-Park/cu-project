@@ -366,7 +366,7 @@ class ConfigLoader:
 
             offset = pos_cfg.get("positionOffset")
             if isinstance(offset, (list, tuple)) and len(offset) >= 3:
-                ox, oy, oz = usd_helpers.live_cm_offset_to_stage(offset)
+                ox, oy, oz = float(offset[0]), float(offset[1]), float(offset[2])
                 world_pos = (
                     world_pos[0] + ox,
                     world_pos[1] + oy,

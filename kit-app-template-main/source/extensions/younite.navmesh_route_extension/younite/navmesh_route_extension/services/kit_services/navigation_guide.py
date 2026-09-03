@@ -12,12 +12,12 @@ from typing import Any, Dict, List, Optional, Tuple
 Vec3 = Tuple[float, float, float]
 
 # Stage units are metres.
-RDP_EPSILON_CM = 1.50
-MIN_EDGE_LENGTH_CM = 1.0
+RDP_EPSILON_M = 1.50
+MIN_EDGE_LENGTH_M = 1.0
 TURN_ANGLE_THRESHOLD_DEG = 25.0
 
 # Player projection must be past milestone by this much (m) before advancing.
-MILESTONE_ADVANCE_EPS_CM = 0.02
+MILESTONE_ADVANCE_EPS_M = 0.02
 
 
 def _dist_xz(a: Vec3, b: Vec3) -> float:
@@ -185,7 +185,7 @@ def next_maneuver_from_player(
     if len(points) < 2 or not milestones:
         return None
     s = position_along_polyline_cm(player, points)
-    eps = MILESTONE_ADVANCE_EPS_CM
+    eps = MILESTONE_ADVANCE_EPS_M
     for m in milestones:
         cum = float(m["cumCm"])
         if cum > s + eps:
@@ -200,8 +200,8 @@ def build_navigation_guide(
     points: List[Vec3],
     destination_kind: str,
     *,
-    rdp_epsilon_cm: float = RDP_EPSILON_CM,
-    min_edge_cm: float = MIN_EDGE_LENGTH_CM,
+    rdp_epsilon_m: float = RDP_EPSILON_M,
+    min_edge_m: float = MIN_EDGE_LENGTH_M,
     angle_threshold_deg: float = TURN_ANGLE_THRESHOLD_DEG,
 ) -> Optional[Dict[str, Any]]:
     """
@@ -216,8 +216,8 @@ def build_navigation_guide(
     if total_cm < 1e-3:
         return None
 
-    idxs = douglas_peucker_indices(points, rdp_epsilon_cm)
-    idxs = merge_short_edges(points, idxs, min_edge_cm)
+    idxs = douglas_peucker_indices(points, rdp_epsilon_m)
+    idxs = merge_short_edges(points, idxs, min_edge_m)
     turns = detect_turns(points, idxs, angle_threshold_deg)
 
     milestones: List[Dict[str, Any]] = []

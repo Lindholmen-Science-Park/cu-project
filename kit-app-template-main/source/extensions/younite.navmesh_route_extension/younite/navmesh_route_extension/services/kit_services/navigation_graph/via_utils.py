@@ -7,7 +7,7 @@ from typing import List, Optional, Tuple
 
 Point = Tuple[float, float, float]
 
-VIA_POINT_REACHED_CM = 300.0
+VIA_POINT_REACHED_M = 3.0
 
 # NavMesh stitch runs one query per anchor; cap graph vias to stay instant.
 MAX_STITCH_VIA_POINTS = 16
@@ -26,7 +26,7 @@ _STITCH_KEEP_KINDS = frozenset(
     }
 )
 # Keep altitude changes so compacting cannot skip a stair flight.
-_STITCH_Y_KEEP_CM = 80.0
+_STITCH_Y_KEEP_M = 0.80
 
 
 def dist_xz(a: Point, b: Point) -> float:
@@ -47,7 +47,7 @@ def prune_passed_via_points(
     via_points: List[Point],
     end_pos: Optional[Point] = None,
     *,
-    reached_threshold_cm: float = VIA_POINT_REACHED_CM,
+    reached_threshold_m: float = VIA_POINT_REACHED_M,
 ) -> List[Point]:
     """Drop via-points the player has already walked past."""
     if not via_points:
@@ -73,7 +73,7 @@ def prune_passed_via_points(
             break
 
     if prune_to < n:
-        if dist_xz(player_pos, via_points[prune_to]) < reached_threshold_cm:
+        if dist_xz(player_pos, via_points[prune_to]) < reached_threshold_m:
             prune_to += 1
 
     return via_points[prune_to:]
@@ -103,7 +103,7 @@ def compact_path_ids_for_stitch(
             if (
                 pa is not None
                 and pb is not None
-                and abs(float(pa[1]) - float(pb[1])) >= _STITCH_Y_KEEP_CM
+                and abs(float(pa[1]) - float(pb[1])) >= _STITCH_Y_KEEP_M
             ):
                 priority.add(i - 1)
                 priority.add(i)

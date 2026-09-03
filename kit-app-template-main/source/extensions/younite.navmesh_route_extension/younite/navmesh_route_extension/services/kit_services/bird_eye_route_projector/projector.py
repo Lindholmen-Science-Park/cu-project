@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import List, Optional
 
-from .constants import RDP_EPSILON_CM, UPDATE_INTERVAL_MS
+from .constants import RDP_EPSILON_M, UPDATE_INTERVAL_MS
 from .overlay_dispatch import dispatch_bird_eye_route_overlay
 from .projection import project_waypoints_to_screen
 from .types import Vec3
@@ -112,7 +112,7 @@ class BirdEyeRouteProjector:
             from ..navigation_guide import douglas_peucker_indices
 
             if len(points_3d) > 2:
-                keep = douglas_peucker_indices(points_3d, RDP_EPSILON_CM)
+                keep = douglas_peucker_indices(points_3d, RDP_EPSILON_M)
                 points_3d = [points_3d[i] for i in keep]
 
             self._waypoints = points_3d

@@ -11,10 +11,10 @@ import omni.usd
 import omni.anim.navigation.core as nav
 
 from .constants import (
-    PATHFIND_CLICK_ON_MESH_CM,
-    PATHFIND_FAST_REJECT_XZ_CM,
+    PATHFIND_CLICK_ON_MESH_M,
+    PATHFIND_FAST_REJECT_XZ_M,
     STRAIGHTEN_LENGTH_RATIO,
-    STRAIGHTEN_SNAP_TOLERANCE_CM,
+    STRAIGHTEN_SNAP_TOLERANCE_M,
     STRAIGHTEN_TIME_BUDGET_SEC,
 )
 from .path_metrics import path_length_cm
@@ -65,11 +65,11 @@ def is_click_on_navmesh(
     navmesh,
     pos: Tuple[float, float, float],
     *,
-    tolerance_cm: float = PATHFIND_CLICK_ON_MESH_CM,
+    tolerance_m: float = PATHFIND_CLICK_ON_MESH_M,
 ) -> bool:
     """True when a raycast hit lies on walkable NavMesh (not a vertical collider face)."""
     dist = distance_to_navmesh_3d_cm(navmesh, pos)
-    return dist is not None and dist <= float(tolerance_cm)
+    return dist is not None and dist <= float(tolerance_m)
 
 
 def _endpoint_snap_errors_navmesh(
@@ -78,7 +78,7 @@ def _endpoint_snap_errors_navmesh(
     end: carb.Float3,
 ) -> Optional[str]:
     """If either endpoint is too far from the NavMesh in XZ, return error; else None."""
-    tol_sq = PATHFIND_FAST_REJECT_XZ_CM * PATHFIND_FAST_REJECT_XZ_CM
+    tol_sq = PATHFIND_FAST_REJECT_XZ_M * PATHFIND_FAST_REJECT_XZ_M
     try:
         r_end = navmesh.query_closest_point(target=end)
         if r_end is None:
@@ -200,7 +200,7 @@ def _straighten_path(navmesh, points_gf: List) -> List:
         keys.append(n - 1)
 
     result = list(points_gf)
-    tol_sq = STRAIGHTEN_SNAP_TOLERANCE_CM * STRAIGHTEN_SNAP_TOLERANCE_CM
+    tol_sq = STRAIGHTEN_SNAP_TOLERANCE_M * STRAIGHTEN_SNAP_TOLERANCE_M
 
     for seg in range(len(keys) - 1):
         i_start = keys[seg]

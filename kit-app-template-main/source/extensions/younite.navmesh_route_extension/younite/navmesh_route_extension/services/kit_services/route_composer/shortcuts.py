@@ -18,7 +18,7 @@ class ShortcutsMixin:
         try:
             from ..shortcut_router import get_shortcut_router
             from ..shortcut_router.vertical_filters import (
-                elevator_tier_cut_cm,
+                elevator_tier_cut_m,
                 is_same_tier_span,
             )
         except Exception as exc:
@@ -60,7 +60,7 @@ class ShortcutsMixin:
 
         if not ctx.prefer_shortcuts and not ctx.shortcut_eval_always:
             try:
-                tier_cut = elevator_tier_cut_cm(groups)
+                tier_cut = elevator_tier_cut_m(groups)
                 if tier_cut is not None and is_same_tier_span(start, end, tier_cut):
                     if _walk_len(start, end) is not None:
                         return None
@@ -227,8 +227,8 @@ class ShortcutsMixin:
         """True when the player is already on the hop exit tier (e.g. took stairs)."""
         try:
             from ..shortcut_router.constants import (
-                NEAR_SHORTCUT_NODE_XZ_CM,
-                NEAR_SHORTCUT_NODE_Y_CM,
+                NEAR_SHORTCUT_NODE_XZ_M,
+                NEAR_SHORTCUT_NODE_Y_M,
             )
             from ..shortcut_router.plan_helpers import _xz_dist_cm
         except Exception:
@@ -241,11 +241,11 @@ class ShortcutsMixin:
         dy_entrance = abs(py - float(entrance[1]))
         xz_exit = _xz_dist_cm(player_pos, exit_)
 
-        if dy_exit <= NEAR_SHORTCUT_NODE_Y_CM and dy_exit + 0.80 < dy_entrance:
+        if dy_exit <= NEAR_SHORTCUT_NODE_Y_M and dy_exit + 0.80 < dy_entrance:
             return True
         if (
-            dy_exit <= NEAR_SHORTCUT_NODE_Y_CM
-            and xz_exit <= NEAR_SHORTCUT_NODE_XZ_CM
+            dy_exit <= NEAR_SHORTCUT_NODE_Y_M
+            and xz_exit <= NEAR_SHORTCUT_NODE_XZ_M
         ):
             return True
         return False

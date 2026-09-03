@@ -22,7 +22,7 @@ Vec3 = Tuple[float, float, float]
 # XZ tolerance (metres) for "is this position on the NavMesh?" in the
 # RouteComposer. Bird-eye pin placement uses nearest-magnet distance
 # instead; keep this aligned with walkable-surface checks only.
-NAVMESH_TOLERANCE_CM = 0.50
+NAVMESH_TOLERANCE_M = 0.50
 
 # Legacy entrances (`nav_waypoint_entrance_<idx>`) have no island token
 # and belong to Scandinavium, the first stadium we shipped. Future
@@ -192,7 +192,7 @@ class ComposedRoute:
 
 __all__ = [
     "Vec3",
-    "NAVMESH_TOLERANCE_CM",
+    "NAVMESH_TOLERANCE_M",
     "DEFAULT_ISLAND",
     "ENTRANCE_PREFIX",
     "OSM_SEGMENT_SPEED",

@@ -21,8 +21,7 @@ _EDGE_COST = {
     "row": 1.2,
 }
 
-_ROW_Y_TOLERANCE_CM = 200.0
-_BOWL_TAIL_MAX_CM = 80.0
+_ROW_Y_TOLERANCE_M = 2.0
 
 
 def parse_seat_id(seat_id: str) -> Optional[Tuple[str, int, int]]:
@@ -190,7 +189,7 @@ def _effective_climb_row(
 ) -> int:
     """Row to continue vertical ascent from (for via emission)."""
     target_y = _target_row_height(g, section, target_row)
-    if target_y is not None and float(player_pos[1]) < target_y - 200.0:
+    if target_y is not None and float(player_pos[1]) < target_y - _ROW_Y_TOLERANCE_M:
         return 0
     return int(player_row)
 
@@ -208,13 +207,13 @@ def _is_above_bowl_tier(
     target_row: int,
     player_pos: Point,
     *,
-    margin_cm: float = 200.0,
+    margin_m: float = _ROW_Y_TOLERANCE_M,
 ) -> bool:
     """True when the player is on an upper walkway above the target row tier."""
     target_y = _target_row_height(g, section, target_row)
     if target_y is None:
         return False
-    return float(player_pos[1]) > float(target_y) + margin_cm
+    return float(player_pos[1]) > float(target_y) + margin_m
 
 
 def _same_row_y_ok(
@@ -223,13 +222,13 @@ def _same_row_y_ok(
     player_pos: Point,
     target_row: int,
     *,
-    margin_cm: float = _ROW_Y_TOLERANCE_CM,
+    margin_m: float = _ROW_Y_TOLERANCE_M,
 ) -> bool:
     """XZ-only graph snap can attach to a row below — require Y alignment."""
     target_y = _target_row_height(g, section, target_row)
     if target_y is None:
         return True
-    return abs(float(player_pos[1]) - float(target_y)) <= margin_cm
+    return abs(float(player_pos[1]) - float(target_y)) <= margin_m
 
 
 def _nearest_stair_at_player_height(
@@ -237,8 +236,8 @@ def _nearest_stair_at_player_height(
     player_pos: Point,
     section: str,
     *,
-    max_dist_cm: float = 8000.0,
-    y_tolerance_cm: float = _ROW_Y_TOLERANCE_CM,
+    max_dist_m: float = 80.0,
+    y_tolerance_m: float = _ROW_Y_TOLERANCE_M,
 ) -> Optional[Tuple[str, float, Dict[str, Any]]]:
     """Stair tread on the player's tier (Y), not XZ-nearest below."""
     sec = str(section).strip().upper()
@@ -250,10 +249,10 @@ def _nearest_stair_at_player_height(
             continue
         if str(node.get("section") or "").upper() != sec:
             continue
-        if abs(float(pt[1]) - float(player_pos[1])) > y_tolerance_cm:
+        if abs(float(pt[1]) - float(player_pos[1])) > y_tolerance_m:
             continue
         d = _dist_xz(player_pos, pt)
-        if d > max_dist_cm or d >= best_d:
+        if d > max_dist_m or d >= best_d:
             continue
         best_d = d
         best_nid = nid
@@ -279,7 +278,7 @@ def _resolve_player_hit(
         g,
         section=section,
         types={"stair", "row_end", "seat"},
-        max_dist_cm=8000.0,
+        max_dist_m=80.0,
         prefer_section=prefer_section or section,
     )
 
@@ -295,7 +294,7 @@ def _infer_player_row(
     if not player_hit or player_hit[2].get("row") is None:
         return player_row
     hit_pos = g.node_pos(player_hit[0])
-    if hit_pos is not None and abs(float(hit_pos[1]) - float(player_pos[1])) <= _ROW_Y_TOLERANCE_CM:
+    if hit_pos is not None and abs(float(hit_pos[1]) - float(player_pos[1])) <= _ROW_Y_TOLERANCE_M:
         return int(player_hit[2].get("row"))
     if _is_above_bowl_tier(g, section, target_row, player_pos):
         alt = _nearest_stair_at_player_height(g, player_pos, section)
@@ -312,13 +311,13 @@ def _is_below_bowl_tier(
     target_row: int,
     player_pos: Point,
     *,
-    margin_cm: float = 200.0,
+    margin_m: float = _ROW_Y_TOLERANCE_M,
 ) -> bool:
     """True when the player is still on the concourse / below the target row tier."""
     target_y = _target_row_height(g, section, target_row)
     if target_y is None:
         return False
-    return float(player_pos[1]) < float(target_y) - margin_cm
+    return float(player_pos[1]) < float(target_y) - margin_m
 
 
 def _approach_stair_on_column(
@@ -449,7 +448,7 @@ def _estimate_column_route_cost(
                 continue
             cost += _dist_3d(cursor, pos)
             cursor = pos
-    elif _dist_xz(cursor, column_pos) > 80.0:
+    elif _dist_xz(cursor, column_pos) > 0.80:
         cost += _dist_3d(cursor, column_pos)
         cursor = column_pos
 
@@ -466,7 +465,7 @@ def _estimate_column_route_cost(
     if row_entry_id:
         re_pos = g.node_pos(row_entry_id)
         if re_pos is not None:
-            if _dist_xz(cursor, re_pos) > 80.0:
+            if _dist_xz(cursor, re_pos) > 0.80:
                 cost += _dist_3d(cursor, re_pos)
             cost += _row_walk_cost_cm(g, row_entry_id, seat_nid, dest_pos)
     else:
@@ -474,7 +473,7 @@ def _estimate_column_route_cost(
 
     # Column stops below the target row — NavMesh must hop rows (unreliable).
     if vertical_row < int(target_row):
-        cost += 2500.0
+        cost += 25.0
 
     return cost, column_stair
 
@@ -578,7 +577,7 @@ def _nearest_stair_aisle(
     player_pos: Point,
     section: str,
     *,
-    max_dist_cm: float = 8000.0,
+    max_dist_m: float = 80.0,
 ) -> Optional[str]:
     """Aisle id of the stair column nearest the player in XZ."""
     sec = str(section).strip().upper()
@@ -595,7 +594,7 @@ def _nearest_stair_aisle(
         dx = player_pos[0] - pt[0]
         dz = player_pos[2] - pt[2]
         d = math.sqrt(dx * dx + dz * dz)
-        if d > max_dist_cm or d >= best_d:
+        if d > max_dist_m or d >= best_d:
             continue
         best_d = d
         best_aisle = aisle_id
@@ -772,10 +771,10 @@ def _append_unique_vias(
     out: List[Point],
     new_pts: List[Point],
     *,
-    min_sep_cm: float = 15.0,
+    min_sep_m: float = 15.0,
 ) -> None:
     """Append via-points; only skip true duplicates (3D), not nearby tiers."""
-    min_sep_sq = min_sep_cm * min_sep_cm
+    min_sep_sq = min_sep_m * min_sep_m
     for pt in new_pts:
         t = (float(pt[0]), float(pt[1]), float(pt[2]))
         if out:
@@ -815,7 +814,7 @@ def plan_bowl_vias(
             dest_pos,
             g,
             types={"stair", "row_end", "seat"},
-            max_dist_cm=8000.0,
+            max_dist_m=80.0,
         )
         if hit:
             section = str(hit[2].get("section") or "").upper()
@@ -1374,10 +1373,10 @@ def _pick_entry_stair_for_seat(
         dy = float(stair_pos[1]) - approach_y
         penalty = 0.0
         if dy > 150.0:
-            penalty += 2500.0
+            penalty += 25.0
         # Corridor / upper walkway: must enter via upper-aisle stairs and descend,
         # not XZ-hop to the tele row under the seat.
-        if seat_y is not None and approach_y > seat_y + 200.0:
+        if seat_y is not None and approach_y > seat_y + _ROW_Y_TOLERANCE_M:
             if str(node.get("band") or "") == "tele" and stair_row <= int(target_row or 99):
                 penalty += 6000.0
             elif stair_row < 6 and approach_y > seat_y + 400.0:

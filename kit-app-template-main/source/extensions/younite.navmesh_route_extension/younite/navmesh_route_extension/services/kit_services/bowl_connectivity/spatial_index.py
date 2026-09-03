@@ -30,7 +30,7 @@ def nearest_nav_node(
     *,
     section: Optional[str] = None,
     types: Optional[set[str]] = None,
-    max_dist_cm: float = 8000.0,
+    max_dist_m: float = 80.0,
     prefer_section: Optional[str] = None,
 ) -> Optional[Tuple[str, float, Dict[str, Any]]]:
     """Nearest routing anchor (stair / row_end / seat). Uses XZ for range gate."""
@@ -48,7 +48,7 @@ def nearest_nav_node(
         if sec_filter and str(node.get("section") or "").upper() != sec_filter:
             continue
         d_xz = _dist_xz(pos, pt)
-        if d_xz > max_dist_cm:
+        if d_xz > max_dist_m:
             continue
         same_sec = (
             prefer
@@ -75,7 +75,7 @@ def nearest_goal_node(
     section: Optional[str] = None,
     row: Optional[int] = None,
     target_seat_id: Optional[str] = None,
-    max_dist_cm: float = 400.0,
+    max_dist_m: float = 4.0,
 ) -> Optional[str]:
     """Resolve a graph goal node for a seat or POI world position."""
     g = graph or load_bowl_graph()
@@ -108,7 +108,7 @@ def nearest_goal_node(
             g,
             section=sec or None,
             types=_BOWL_PROXIMITY_TYPES,
-            max_dist_cm=max(max_dist_cm, 8000.0),
+            max_dist_m=max(max_dist_m, 80.0),
         )
         return hit[0] if hit else None
 
@@ -125,12 +125,12 @@ def nearest_goal_node(
 def is_near_bowl_graph(
     pos: Point,
     *,
-    max_dist_cm: float = 8000.0,
+    max_dist_m: float = 80.0,
 ) -> bool:
     hit = nearest_nav_node(
         pos,
         types=_BOWL_PROXIMITY_TYPES,
-        max_dist_cm=max_dist_cm,
+        max_dist_m=max_dist_m,
     )
     return hit is not None
 
@@ -139,8 +139,8 @@ def is_player_in_target_bowl(
     pos: Point,
     section: Optional[str],
     *,
-    max_xz_cm: float = 2500.0,
-    y_tolerance_cm: float = 200.0,
+    max_xz_m: float = 25.0,
+    y_tolerance_m: float = 2.0,
 ) -> bool:
     """True when the player is on a stair tread in the target section (arena bowl).
 
@@ -159,9 +159,9 @@ def is_player_in_target_bowl(
             continue
         if str(node.get("section") or "").upper() != sec:
             continue
-        if abs(float(pt[1]) - float(pos[1])) > y_tolerance_cm:
+        if abs(float(pt[1]) - float(pos[1])) > y_tolerance_m:
             continue
         d = _dist_xz(pos, pt)
         if d < best_d:
             best_d = d
-    return best_d <= max_xz_cm
+    return best_d <= max_xz_m

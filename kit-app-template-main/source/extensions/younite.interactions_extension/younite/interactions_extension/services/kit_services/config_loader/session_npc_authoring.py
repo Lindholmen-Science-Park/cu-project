@@ -205,8 +205,8 @@ def attach_npc_payload(
     asset_rel = str(npc_cfg.get("avatarAsset") or "").strip()
     if not asset_rel:
         return
-    tx, ty, tz = 0.0, 90.0, 0.0
-    sx, sy, sz = 30.0, 90.0, 20.0
+    tx, ty, tz = 0.0, 0.90, 0.0
+    sx, sy, sz = 0.30, 0.90, 0.20
     cc = npc_cfg.get("collider")
     if isinstance(cc, dict):
         tr = cc.get("translate")
@@ -215,15 +215,6 @@ def attach_npc_payload(
         sc = cc.get("scale")
         if isinstance(sc, (list, tuple)) and len(sc) >= 3:
             sx, sy, sz = float(sc[0]), float(sc[1]), float(sc[2])
-    try:
-        import omni.usd
-
-        stage = omni.usd.get_context().get_stage()
-        if stage is not None:
-            tx, ty, tz = usd_helpers.cm_offset_to_stage(stage, (tx, ty, tz))
-            sx, sy, sz = usd_helpers.cm_offset_to_stage(stage, (sx, sy, sz))
-    except Exception:
-        pass
     payload_mount = str(npc_cfg.get("avatarPayloadMount") or "").strip()
     mount_rotate_y = 0.0
     try:

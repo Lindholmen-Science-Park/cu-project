@@ -64,7 +64,7 @@
         "maxVerticalMeters": 1.5,
         "activation": "always"
       },
-      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 0.80, 0] },
       "approach": { "distanceMeters": 2.0 },
       "iconConfig": {
         "mediaType": "coinPoi"
@@ -79,7 +79,7 @@
         "maxVerticalMeters": 1.5,
         "activation": "always"
       },
-      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 0.80, 0] },
       "approach": { "distanceMeters": 2.0 },
       "iconConfig": {
         "mediaType": "coinPoi"
@@ -94,7 +94,7 @@
         "maxVerticalMeters": 1.5,
         "activation": "always"
       },
-      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 0.80, 0] },
       "approach": { "distanceMeters": 2.0 },
       "iconConfig": {
         "mediaType": "coinPoi"
@@ -109,7 +109,7 @@
         "maxVerticalMeters": 1.5,
         "activation": "always"
       },
-      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 0.80, 0] },
       "approach": { "distanceMeters": 2.0 },
       "iconConfig": {
         "mediaType": "coinPoi"
@@ -124,7 +124,7 @@
         "maxVerticalMeters": 1.5,
         "activation": "always"
       },
-      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 0.80, 0] },
       "approach": { "distanceMeters": 2.0 },
       "iconConfig": {
         "mediaType": "coinPoi"
@@ -139,7 +139,7 @@
         "maxVerticalMeters": 1.5,
         "activation": "always"
       },
-      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 0.80, 0] },
       "approach": { "distanceMeters": 2.0 },
       "iconConfig": {
         "mediaType": "coinPoi"
@@ -154,7 +154,7 @@
         "maxVerticalMeters": 1.5,
         "activation": "always"
       },
-      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 0.80, 0] },
       "approach": { "distanceMeters": 2.0 },
       "iconConfig": {
         "mediaType": "coinPoi"

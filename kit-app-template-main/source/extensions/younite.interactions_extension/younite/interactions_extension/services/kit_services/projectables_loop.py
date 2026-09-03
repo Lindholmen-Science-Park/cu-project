@@ -224,7 +224,7 @@ class ProjectablesLoop:
                     return None
 
             if has_offset:
-                ox, oy, oz = usd_helpers.live_cm_offset_to_stage(offset)
+                ox, oy, oz = float(offset[0]), float(offset[1]), float(offset[2])
                 world = (
                     anchor_world[0] + ox,
                     anchor_world[1] + oy,

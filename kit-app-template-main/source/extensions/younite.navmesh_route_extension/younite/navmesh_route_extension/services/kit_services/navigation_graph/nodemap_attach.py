@@ -14,29 +14,29 @@ from .schema import BOWL_KINDS, CORRIDOR_KINDS, OUTSIDE_KINDS
 from .spatial_index import nearest_nodes
 
 _ATTACH_LIMIT = 6
-# Concourse / ring band — same floor only. 280 cm allowed mid-tower
-# nodes (corridor_DEF is 225 cm above D) as "ring" attach.
-_RING_MAX_Y_DELTA_CM = 120.0
+# Concourse / ring band — same floor only. 2.80 m allowed mid-tower
+# nodes (corridor_DEF is 2.25 m above D) as "ring" attach.
+_RING_MAX_Y_DELTA_M = 1.20
 # Bowl seating tier — same row / nearby stairs.
-_BOWL_MAX_Y_DELTA_CM = 400.0
+_BOWL_MAX_Y_DELTA_M = 4.00
 # Outdoor walkway — player and node should be near same grade.
-_OUTSIDE_MAX_Y_DELTA_CM = 250.0
+_OUTSIDE_MAX_Y_DELTA_M = 2.50
 # Last resort when no node passes strict Y gate.
-_RELAXED_Y_DELTA_CM = 900.0
+_RELAXED_Y_DELTA_M = 9.00
 
 AttachHit = Tuple[str, float]
 
 
 def _max_y_delta_for_kinds(kinds: Optional[Set[str]]) -> float:
     if not kinds:
-        return _RING_MAX_Y_DELTA_CM
+        return _RING_MAX_Y_DELTA_M
     if kinds <= OUTSIDE_KINDS:
-        return _OUTSIDE_MAX_Y_DELTA_CM
+        return _OUTSIDE_MAX_Y_DELTA_M
     if kinds <= BOWL_KINDS:
-        return _BOWL_MAX_Y_DELTA_CM
+        return _BOWL_MAX_Y_DELTA_M
     if kinds <= CORRIDOR_KINDS:
-        return _RING_MAX_Y_DELTA_CM
-    return _RING_MAX_Y_DELTA_CM
+        return _RING_MAX_Y_DELTA_M
+    return _RING_MAX_Y_DELTA_M
 
 
 def _nearest_for_attach(
@@ -51,14 +51,14 @@ def _nearest_for_attach(
     """Nearest nodes on the same floor band (Y), then relaxed if needed."""
     strict_dy = _max_y_delta_for_kinds(kinds)
 
-    for max_dy in (strict_dy, _RELAXED_Y_DELTA_CM, None):
+    for max_dy in (strict_dy, _RELAXED_Y_DELTA_M, None):
         raw = nearest_nodes(
             pos,
             g,
             kinds=kinds,
             prefer_section=prefer_section or None,
-            max_dist_cm=15000.0 if kinds and kinds <= OUTSIDE_KINDS else 12000.0,
-            max_y_delta_cm=max_dy,
+            max_dist_m=150.0 if kinds and kinds <= OUTSIDE_KINDS else 120.0,
+            max_y_delta_m=max_dy,
             limit=limit,
         )
         if not raw:
@@ -77,15 +77,15 @@ def _player_on_seating_tier(pos: Point, g: NavGraph) -> bool:
         pos,
         g,
         kinds=set(CORRIDOR_KINDS),
-        max_y_delta_cm=_RING_MAX_Y_DELTA_CM,
-        max_dist_cm=4000.0,
+        max_y_delta_m=_RING_MAX_Y_DELTA_M,
+        max_dist_m=40.0,
         limit=1,
     )
     if not ring_hits:
         return False
     _nid, _d, node = ring_hits[0]
     ring_y = float(node.get("pos", [0, 0, 0])[1])
-    return float(pos[1]) > ring_y + 150.0
+    return float(pos[1]) > ring_y + 1.50
 
 
 def _player_in_bowl_seating(pos: Point, g: NavGraph) -> bool:
@@ -96,8 +96,8 @@ def _player_in_bowl_seating(pos: Point, g: NavGraph) -> bool:
         pos,
         g,
         kinds=set(BOWL_KINDS),
-        max_y_delta_cm=_BOWL_MAX_Y_DELTA_CM,
-        max_dist_cm=2500.0,
+        max_y_delta_m=_BOWL_MAX_Y_DELTA_M,
+        max_dist_m=25.0,
         limit=1,
     )
     return bool(hits)

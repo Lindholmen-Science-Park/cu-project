@@ -14,7 +14,7 @@ from .constants import (
     OSM_ROADS_PRIM,
     OSM_ROUTE_WALK_SPEED,
     OVERLAY_ROOT,
-    SNAP_PROXIMITY_CM,
+    SNAP_PROXIMITY_M,
 )
 from .mesh import build_mesh_data, purge_overlay_prims, write_mesh
 from .path_planning import (
@@ -369,7 +369,7 @@ class OsmRouteOverlayService:
                         snap_reason = f"route_attach dist={visible_hit[3]:.0f}cm"
                         snap_to_route = True
             elif self._visible:
-                from ..route_composer.types import NAVMESH_TOLERANCE_CM
+                from ..route_composer.types import NAVMESH_TOLERANCE_M
 
                 visible_hit = closest_point_on_edge(
                     wx,
@@ -381,7 +381,7 @@ class OsmRouteOverlayService:
                     visible_only=True,
                 )
                 nm_dist = self._distance_to_navmesh((wx, wy, wz))
-                off_navmesh = nm_dist is None or nm_dist > float(NAVMESH_TOLERANCE_CM)
+                off_navmesh = nm_dist is None or nm_dist > float(NAVMESH_TOLERANCE_M)
 
                 if not off_navmesh:
                     nearest = visible_hit[3] if visible_hit is not None else -1
@@ -397,7 +397,7 @@ class OsmRouteOverlayService:
                     )
                     if (
                         visible_hit is not None
-                        and visible_hit[3] <= SNAP_PROXIMITY_CM
+                        and visible_hit[3] <= SNAP_PROXIMITY_M
                     ):
                         target = (visible_hit[0], visible_hit[1], visible_hit[2])
                         snap_reason = f"near_route dist={visible_hit[3]:.0f}cm{nm_label}"
@@ -408,7 +408,7 @@ class OsmRouteOverlayService:
                             target = snapped
                             snap_reason = (
                                 f"off_navmesh{nm_label}"
-                                f" tol={float(NAVMESH_TOLERANCE_CM):.0f}cm"
+                                f" tol={float(NAVMESH_TOLERANCE_M):.0f}cm"
                             )
                             snap_to_route = True
                         else:

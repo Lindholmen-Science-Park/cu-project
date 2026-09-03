@@ -11,12 +11,12 @@ Point = Tuple[float, float, float]
 
 _CACHE: Dict[str, GuidedRoutePlan] = {}
 
-# Match tolerance when comparing cached world positions (cm).
-_KEY_ROUND_CM = 50.0
+# Match tolerance when comparing cached world positions (metres).
+_KEY_ROUND_M = 0.50
 
 
 def _round_pos(pos: Point) -> Point:
-    q = _KEY_ROUND_CM
+    q = _KEY_ROUND_M
     return (
         round(float(pos[0]) / q) * q,
         round(float(pos[1]) / q) * q,

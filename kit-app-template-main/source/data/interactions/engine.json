@@ -46,7 +46,7 @@
       "id": "avatar_saga",
       "interactionType": "npc",
       "scene": ["main_scene", "main_scene_light", "main_scene_old"],
-      "position": { "type": "xform", "primName": "Saga", "positionOffset": [0, 170, 0] },
+      "position": { "type": "xform", "primName": "Saga", "positionOffset": [0, 1.70, 0] },
       "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
       "approach": { "distanceMeters": 3.0 },
       "npcConfig": {
@@ -69,7 +69,7 @@
       "id": "avatar_oliv",
       "interactionType": "npc",
       "scene": ["main_scene", "main_scene_light", "main_scene_old"],
-      "position": { "type": "xform", "primName": "Oliv", "positionOffset": [0, 170, 0] },
+      "position": { "type": "xform", "primName": "Oliv", "positionOffset": [0, 1.70, 0] },
       "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
       "npcConfig": {
         "avatarId": "oliv",
@@ -87,7 +87,7 @@
       "id": "avatar_vera",
       "interactionType": "npc",
       "scene": ["main_scene", "main_scene_light", "main_scene_old"],
-      "position": { "type": "xform", "primName": "Vera", "positionOffset": [0, 170, 0] },
+      "position": { "type": "xform", "primName": "Vera", "positionOffset": [0, 1.70, 0] },
       "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
       "npcConfig": {
         "avatarId": "vera",
@@ -107,7 +107,7 @@
       "scene": ["main_scene", "main_scene_light", "main_scene_old"],
       "primNamePattern": "coin_*",
       "trigger": { "type": "proximity", "radiusMeters": 3, "maxVerticalMeters": 1.5, "activation": "always" },
-      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 0.80, 0] },
       "approach": { "distanceMeters": 2.0 },
       "iconConfig": {
         "kind": "coin"
@@ -119,7 +119,7 @@
       "interactionType": "area",
       "category": "mapMarker",
       "scene": ["main_scene", "main_scene_light", "main_scene_old"],
-      "position": { "type": "xform", "primName": "PlayerSpawnPoint_Entrance", "positionOffset": [0, 300, 0] },
+      "position": { "type": "xform", "primName": "PlayerSpawnPoint_Entrance", "positionOffset": [0, 3.00, 0] },
       "trigger": { "type": "proximity", "activation": "always" },
       "behaviors": [
         {
@@ -142,7 +142,7 @@
       "interactionType": "area",
       "category": "mapMarker",
       "scene": ["main_scene", "main_scene_light", "main_scene_old"],
-      "position": { "type": "xform", "primName": "PlayerSpawnPoint_Foyer", "positionOffset": [0, 300, 0] },
+      "position": { "type": "xform", "primName": "PlayerSpawnPoint_Foyer", "positionOffset": [0, 3.00, 0] },
       "trigger": { "type": "proximity", "activation": "always" },
       "behaviors": [
         {
@@ -165,7 +165,7 @@
       "interactionType": "area",
       "category": "mapMarker",
       "scene": ["main_scene", "main_scene_light", "main_scene_old"],
-      "position": { "type": "xform", "primName": "PlayerSpawnPoint_Arena", "positionOffset": [0, 300, 0] },
+      "position": { "type": "xform", "primName": "PlayerSpawnPoint_Arena", "positionOffset": [0, 3.00, 0] },
       "trigger": { "type": "proximity", "activation": "always" },
       "behaviors": [
         {
@@ -187,7 +187,7 @@
       "interactionType": "area",
       "category": "mapMarker",
       "scene": ["main_scene", "main_scene_light", "main_scene_old"],
-      "position": { "type": "xform", "primPath": "/World/Saga", "positionOffset": [0, 170, 0] },
+      "position": { "type": "xform", "primPath": "/World/Saga", "positionOffset": [0, 1.70, 0] },
       "trigger": { "type": "proximity", "activation": "always" },
       "behaviors": [
         {
@@ -210,7 +210,7 @@
       "interactionType": "area",
       "category": "mapMarker",
       "scene": ["main_scene", "main_scene_light", "main_scene_old"],
-      "position": { "type": "xform", "primPath": "/World/Oliv", "positionOffset": [0, 170, 0] },
+      "position": { "type": "xform", "primPath": "/World/Oliv", "positionOffset": [0, 1.70, 0] },
       "trigger": { "type": "proximity", "activation": "always" },
       "behaviors": [
         {
@@ -233,7 +233,7 @@
       "interactionType": "area",
       "category": "mapMarker",
       "scene": ["main_scene", "main_scene_light", "main_scene_old"],
-      "position": { "type": "xform", "primPath": "/World/Vera", "positionOffset": [0, 170, 0] },
+      "position": { "type": "xform", "primPath": "/World/Vera", "positionOffset": [0, 1.70, 0] },
       "trigger": { "type": "proximity", "activation": "always" },
       "behaviors": [
         {

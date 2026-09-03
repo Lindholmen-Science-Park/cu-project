@@ -10,8 +10,8 @@ from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
 from ....scripts.navmesh_shortest_path import resolve_position
 from .constants import (
-    ARRIVAL_PATH_GUARD_MAX_REMAINING_CM,
-    ROUTE_ARRIVAL_THRESHOLD_CM,
+    ARRIVAL_PATH_GUARD_MAX_REMAINING_M,
+    ROUTE_ARRIVAL_THRESHOLD_M,
 )
 from .helpers import point_in_world_aabb
 from .types import Vec3
@@ -100,7 +100,7 @@ class RouteInstanceArrivalMixin:
             )
 
             rid = str(self._cfg.route_id)
-            path_ok = remaining_cm <= ARRIVAL_PATH_GUARD_MAX_REMAINING_CM
+            path_ok = remaining_cm <= ARRIVAL_PATH_GUARD_MAX_REMAINING_M
             in_aabb = False
             if self._arrival_aabb_min is not None and self._arrival_aabb_max is not None:
                 in_aabb = point_in_world_aabb(
@@ -121,7 +121,7 @@ class RouteInstanceArrivalMixin:
                     return True
 
             if rid == "seat_nav" and self._auto_move_active:
-                if remaining_cm < ROUTE_ARRIVAL_THRESHOLD_CM:
+                if remaining_cm < ROUTE_ARRIVAL_THRESHOLD_M:
                     if not self._seat_proximity_toast_sent:
                         self._seat_proximity_toast_sent = True
                         print(

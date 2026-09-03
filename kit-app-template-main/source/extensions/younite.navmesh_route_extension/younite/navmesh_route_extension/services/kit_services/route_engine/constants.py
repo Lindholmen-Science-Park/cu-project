@@ -11,9 +11,9 @@ PLAYER_PATH_CALC_TIMEOUT_SEC = 1.0
 # ``player_route`` (3D ``query_closest_point`` tolerance). Wayfinding
 # routes (seat / POI / toilets) and OSM-overlay clicks do not use these
 # caps.
-PLAYER_CLICK_MAX_PATH_CM = 25.0  # 25 m
+PLAYER_CLICK_MAX_PATH_M = 25.0  # 25 m
 PLAYER_CLICK_MAX_PATH_TO_CLICK_RATIO = 5.0
-PLAYER_CLICK_RATIO_MIN_DIST_CM = 2.0  # floor for the ratio denominator
+PLAYER_CLICK_RATIO_MIN_DIST_M = 2.0  # floor for the ratio denominator
 PLAYER_CLICK_IGNORE_PREFIX = "ignored_click"
 
 # Between full recalcs, emit lightweight remaining-distance updates at this interval.
@@ -21,15 +21,15 @@ LIGHTWEIGHT_MEASURE_INTERVAL_SEC = 0.5
 
 # seat_nav + auto_move: log once when remaining polyline length drops below this (route
 # continues until auto-mover / snap completes).
-ROUTE_ARRIVAL_THRESHOLD_CM = 1.0
+ROUTE_ARRIVAL_THRESHOLD_M = 1.0
 # Along-polyline remaining distance must be <= this for AABB arrival to count (m).
-ARRIVAL_PATH_GUARD_MAX_REMAINING_CM = 12.0
+ARRIVAL_PATH_GUARD_MAX_REMAINING_M = 12.0
 # World-space AABB at the polyline endpoint (stage metres). Half-extents from last vertex.
-ARRIVAL_AABB_HALF_XZ_CM = 1.0
-ARRIVAL_AABB_HALF_Y_CM = 1.60
+ARRIVAL_AABB_HALF_XZ_M = 1.0
+ARRIVAL_AABB_HALF_Y_M = 1.60
 # seat_nav manual walk: wider horizontal box so CU celebration can fire in the aisle.
-ARRIVAL_SEAT_MANUAL_AABB_HALF_XZ_CM = 1.80
-ARRIVAL_SEAT_MANUAL_AABB_HALF_Y_CM = 1.60
+ARRIVAL_SEAT_MANUAL_AABB_HALF_XZ_M = 1.80
+ARRIVAL_SEAT_MANUAL_AABB_HALF_Y_M = 1.60
 
 # Master switch for the validated XZ straightening stage on calculated /
 # guided routes (``seat_nav`` / ``find_my_seat`` / ``find_toilets`` /

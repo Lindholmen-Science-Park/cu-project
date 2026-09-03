@@ -13,15 +13,15 @@ from .constants import (
     PING_PULSE_S,
     PING_INNER_R0,
     PING_INNER_R1,
-    PING_INNER_Y_CM,
+    PING_INNER_Y_M,
     PING_MID_R0,
     PING_MID_R1,
-    PING_MID_Y_CM,
+    PING_MID_Y_M,
     PING_OUTER_R0,
     PING_OUTER_R1,
-    PING_OUTER_Y_CM,
+    PING_OUTER_Y_M,
     PING_RING_END_SCALE,
-    PING_RING_HEIGHT_CM,
+    PING_RING_HEIGHT_M,
     PING_RING_MIN_SCALE,
     PING_RING_INNER_PRIM,
     PING_RING_MAT,
@@ -49,9 +49,9 @@ def _mark_unlit_overlay(prim) -> None:
     prim.CreateAttribute("primvars:doNotReceiveShadows", Sdf.ValueTypeNames.Bool).Set(True)
 
 
-def _annulus_mesh(outer_r: float, inner_r: float, segs: int = 32, height_cm: float = 1.0):
+def _annulus_mesh(outer_r: float, inner_r: float, segs: int = 32, height_m: float = 1.0):
     """Extruded ring: top/bottom caps plus inner/outer walls."""
-    half = max(0.15, float(height_cm)) * 0.5
+    half = max(0.15, float(height_m)) * 0.5
     points = []
     for y in (-half, half):
         for r in (outer_r, inner_r):
@@ -181,7 +181,7 @@ class _EndpointPing:
                     unit * PING_INNER_R1,
                     unit * PING_INNER_R0,
                     ring_mat,
-                    0.0 if burst else PING_INNER_Y_CM,
+                    0.0 if burst else PING_INNER_Y_M,
                     PING_RING_INNER_PRIM,
                 )
                 self._author_ring(
@@ -190,7 +190,7 @@ class _EndpointPing:
                     unit * PING_MID_R1,
                     unit * PING_MID_R0,
                     ring_mat,
-                    0.0 if burst else PING_MID_Y_CM,
+                    0.0 if burst else PING_MID_Y_M,
                     PING_RING_MID_PRIM,
                 )
                 self._author_ring(
@@ -199,7 +199,7 @@ class _EndpointPing:
                     unit * PING_OUTER_R1,
                     unit * PING_OUTER_R0,
                     ring_mat,
-                    0.0 if burst else PING_OUTER_Y_CM,
+                    0.0 if burst else PING_OUTER_Y_M,
                     PING_RING_OUTER_PRIM,
                 )
             return True
@@ -222,7 +222,7 @@ class _EndpointPing:
         prim = stage.DefinePrim(prim_path, "Mesh")
         mesh = UsdGeom.Mesh(prim)
         pts, counts, indices = _annulus_mesh(
-            outer_r, max(0.4, inner_r), height_cm=PING_RING_HEIGHT_CM
+            outer_r, max(0.4, inner_r), height_m=PING_RING_HEIGHT_M
         )
         mesh.CreatePointsAttr().Set(Vt.Vec3fArray([Gf.Vec3f(p[0], p[1], p[2]) for p in pts]))
         mesh.CreateFaceVertexCountsAttr().Set(counts)
@@ -275,9 +275,9 @@ class _EndpointPing:
             t = self._elapsed
             y_scale = 1.0
             ys = {
-                PING_RING_INNER_PRIM: PING_INNER_Y_CM,
-                PING_RING_MID_PRIM: PING_MID_Y_CM,
-                PING_RING_OUTER_PRIM: PING_OUTER_Y_CM,
+                PING_RING_INNER_PRIM: PING_INNER_Y_M,
+                PING_RING_MID_PRIM: PING_MID_Y_M,
+                PING_RING_OUTER_PRIM: PING_OUTER_Y_M,
             }
             if self._style == "burst":
                 dur = max(PING_BURST_S, 1e-4)
@@ -298,9 +298,9 @@ class _EndpointPing:
                 # the authored cm max. Color stays the authored lime.
                 lift = 1.0 / max(end_s if frac > fade_at else ring_s, 1e-4)
                 ys = {
-                    PING_RING_INNER_PRIM: PING_INNER_Y_CM * u * lift,
-                    PING_RING_MID_PRIM: PING_MID_Y_CM * u * lift,
-                    PING_RING_OUTER_PRIM: PING_OUTER_Y_CM * u * lift,
+                    PING_RING_INNER_PRIM: PING_INNER_Y_M * u * lift,
+                    PING_RING_MID_PRIM: PING_MID_Y_M * u * lift,
+                    PING_RING_OUTER_PRIM: PING_OUTER_Y_M * u * lift,
                 }
             elif t <= PING_APPEAR_S:
                 u = _smooth01(t / max(PING_APPEAR_S, 1e-4))

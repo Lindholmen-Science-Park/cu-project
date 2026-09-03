@@ -12,10 +12,10 @@ import carb
 
 from .constants import (
     FLAG_FALLBACK_PREVIEW_DIFFUSE,
-    FLAG_ROUTE_END_OFFSET_CM,
+    FLAG_ROUTE_END_OFFSET_M,
     FLAG_ROUTE_END_ROT_X_DEG,
-    FLAG_ROUTE_END_TARGET_HEIGHT_CM,
-    FLAG_ROUTE_END_TOP_ABOVE_ANCHOR_CM,
+    FLAG_ROUTE_END_TARGET_HEIGHT_M,
+    FLAG_ROUTE_END_TOP_ABOVE_ANCHOR_M,
     FLAG_ROUTE_END_YAW_OFFSET_DEG,
     ROUTE_END_BEACON_PRIM,
     ROUTE_END_FLAG_BAKED_PRIM_LEGACY,
@@ -40,7 +40,7 @@ class _FlagMeshGeom:
 
 _ROUTE_FLAG_DATA_ROOT: Optional[str] = None
 _ROUTE_FLAG_GEOMETRY: List[_FlagMeshGeom] = []
-_ROUTE_FLAG_NATIVE_HEIGHT_CM: float = 0.0
+_ROUTE_FLAG_NATIVE_HEIGHT_M: float = 0.0
 
 
 def _load_route_flag_geometry(asset_path: str) -> Tuple[List[_FlagMeshGeom], float]:
@@ -111,14 +111,14 @@ def _load_route_flag_geometry(asset_path: str) -> Tuple[List[_FlagMeshGeom], flo
 
 def set_route_flag_data_root(data_dir: Optional[str]) -> None:
     """Wire ``source/data`` and pre-bake flag mesh geometry into the module cache."""
-    global _ROUTE_FLAG_DATA_ROOT, _ROUTE_FLAG_GEOMETRY, _ROUTE_FLAG_NATIVE_HEIGHT_CM
+    global _ROUTE_FLAG_DATA_ROOT, _ROUTE_FLAG_GEOMETRY, _ROUTE_FLAG_NATIVE_HEIGHT_M
     _ROUTE_FLAG_DATA_ROOT = (data_dir or "").strip() or None
     try:
         _resolve_route_flag_asset_path_fallback.cache_clear()
     except Exception:
         pass
     _ROUTE_FLAG_GEOMETRY = []
-    _ROUTE_FLAG_NATIVE_HEIGHT_CM = 0.0
+    _ROUTE_FLAG_NATIVE_HEIGHT_M = 0.0
 
     p = _resolve_route_flag_asset_path()
     if not p:
@@ -127,7 +127,7 @@ def set_route_flag_data_root(data_dir: Optional[str]) -> None:
 
     meshes, native_h = _load_route_flag_geometry(p)
     _ROUTE_FLAG_GEOMETRY = meshes
-    _ROUTE_FLAG_NATIVE_HEIGHT_CM = native_h
+    _ROUTE_FLAG_NATIVE_HEIGHT_M = native_h
     if meshes:
         print(
             f"[navmesh_route] Route end flag asset: {p} "
@@ -424,7 +424,7 @@ def update_route_end_flag(stage, group_path: str, path_polyline: Sequence) -> bo
         _remove_route_end_flag(stage, group_path)
         return True
 
-    anchor = _world_pos_before_path_end(list(path_polyline), FLAG_ROUTE_END_OFFSET_CM)
+    anchor = _world_pos_before_path_end(list(path_polyline), FLAG_ROUTE_END_OFFSET_M)
     if anchor is None:
         _remove_route_end_flag(stage, group_path)
         return True
@@ -437,8 +437,8 @@ def update_route_end_flag(stage, group_path: str, path_polyline: Sequence) -> bo
         float(dest[2]),
     ) + float(FLAG_ROUTE_END_YAW_OFFSET_DEG)
     tx = float(anchor[0])
-    ty = float(anchor[1]) + float(FLAG_ROUTE_END_TOP_ABOVE_ANCHOR_CM) - float(
-        FLAG_ROUTE_END_TARGET_HEIGHT_CM
+    ty = float(anchor[1]) + float(FLAG_ROUTE_END_TOP_ABOVE_ANCHOR_M) - float(
+        FLAG_ROUTE_END_TARGET_HEIGHT_M
     )
     tz = float(anchor[2])
 
@@ -447,9 +447,9 @@ def update_route_end_flag(stage, group_path: str, path_polyline: Sequence) -> bo
     _remove_route_flag_baked(stage, group_path)
     _remove_route_end_beacon(stage, group_path)
 
-    nh = float(_ROUTE_FLAG_NATIVE_HEIGHT_CM)
+    nh = float(_ROUTE_FLAG_NATIVE_HEIGHT_M)
     den = nh if nh > 1e-6 else 600.0
-    uniform = float(FLAG_ROUTE_END_TARGET_HEIGHT_CM) / den
+    uniform = float(FLAG_ROUTE_END_TARGET_HEIGHT_M) / den
 
     ap = _resolve_route_flag_asset_path()
     if ap and _author_route_flag_usd_reference(
@@ -459,7 +459,7 @@ def update_route_end_flag(stage, group_path: str, path_polyline: Sequence) -> bo
         return True
 
     if _ROUTE_FLAG_GEOMETRY and nh > 1e-6:
-        uniform_m = float(FLAG_ROUTE_END_TARGET_HEIGHT_CM) / nh
+        uniform_m = float(FLAG_ROUTE_END_TARGET_HEIGHT_M) / nh
         authored = _author_route_flag_from_cache(
             stage, flag_path, mat_path, tx, ty, tz, yaw, uniform_m,
         )

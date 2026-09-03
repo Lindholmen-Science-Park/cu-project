@@ -6,8 +6,8 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from .config_io import load_shortcuts_config_dict
 from .constants import (
-    CROSS_FLOOR_COMPARE_DY_CM,
-    DEFAULT_WALK_CM_PER_SEC,
+    CROSS_FLOOR_COMPARE_DY_M,
+    DEFAULT_WALK_M_PER_SEC,
     LOG_PREFIX,
     MAX_SHORTCUT_GRAPH_NAVMESH_CONFIRMS,
     SHORTCUT_SLACK_FRACTION,
@@ -40,10 +40,10 @@ class ShortcutRouter:
         self,
         *,
         config_path: Optional[str] = None,
-        walk_cm_per_sec: float = DEFAULT_WALK_CM_PER_SEC,
+        walk_m_per_sec: float = DEFAULT_WALK_M_PER_SEC,
     ) -> None:
         self._config_path = config_path
-        self._walk_cm_per_sec = float(walk_cm_per_sec)
+        self._walk_m_per_sec = float(walk_m_per_sec)
         self._groups: Dict[str, ShortcutGroup] = {}
         self._loaded = False
         self._enabled = True
@@ -199,7 +199,7 @@ class ShortcutRouter:
             if (
                 raw_direct_cm is not None
                 and math.isfinite(float(raw_direct_cm))
-                and dy_cm >= CROSS_FLOOR_COMPARE_DY_CM
+                and dy_cm >= CROSS_FLOOR_COMPARE_DY_M
                 and float(raw_direct_cm) > compare_cm
             ):
                 compare_cm = float(raw_direct_cm)
@@ -222,7 +222,7 @@ class ShortcutRouter:
         for grp in groups.values():
             hop_cost_cm = (
                 grp.traversal_seconds + grp.wait_seconds
-            ) * self._walk_cm_per_sec
+            ) * self._walk_m_per_sec
             for a_id, b_id in grp.edge_iter():
                 a = self._find_node(grp, a_id)
                 b = self._find_node(grp, b_id)
@@ -281,7 +281,7 @@ class ShortcutRouter:
             if (
                 baseline_cm is not None
                 and raw_direct_cm is not None
-                and dy_cm >= CROSS_FLOOR_COMPARE_DY_CM
+                and dy_cm >= CROSS_FLOOR_COMPARE_DY_M
                 and float(raw_direct_cm) > float(baseline_cm)
             )
             else (

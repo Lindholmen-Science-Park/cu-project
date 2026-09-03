@@ -28,13 +28,13 @@ DEFAULT_COLLIDER_TRANSLATE = (0.0, 0.0, 0.0)
 
 
 def position_offset_tuple(pos_cfg: Optional[dict]) -> Optional[Tuple[float, float, float]]:
-    """Parse ``position.positionOffset`` from an interaction point (stage units, typically cm)."""
+    """Parse ``position.positionOffset`` as a stage-metre triple."""
     if not isinstance(pos_cfg, dict):
         return None
     offset = pos_cfg.get("positionOffset")
     if not isinstance(offset, (list, tuple)) or len(offset) < 3:
         return None
-    return usd_helpers.live_cm_offset_to_stage(offset)
+    return (float(offset[0]), float(offset[1]), float(offset[2]))
 
 
 def _set_placement_visual_offset(

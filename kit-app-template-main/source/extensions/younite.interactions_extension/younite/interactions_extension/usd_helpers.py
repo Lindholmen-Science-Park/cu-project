@@ -148,31 +148,13 @@ def get_stage_meters_per_unit(stage) -> float:
 
 
 def cm_to_stage_units(stage, cm: float) -> float:
-    """Convert a centimetre length to stage units (mpu=0.01 → same number)."""
+    """Convert a centimetre length to stage units (mpu=0.01 → same number).
+
+    Used for cm-authored USD payload scale (``cm_asset_scale``), not for
+    leftover code constants or ``positionOffset`` (those are metres).
+    """
     mpu = get_stage_meters_per_unit(stage)
     return float(cm) * (0.01 / mpu)
-
-
-def cm_offset_to_stage(stage, offset) -> tuple:
-    """Convert a cm ``positionOffset`` triple to stage units."""
-    return (
-        cm_to_stage_units(stage, offset[0]),
-        cm_to_stage_units(stage, offset[1]),
-        cm_to_stage_units(stage, offset[2]),
-    )
-
-
-def live_cm_offset_to_stage(offset) -> tuple:
-    """Convert a cm triple using the current stage (cm stage → unchanged)."""
-    try:
-        import omni.usd
-
-        stage = omni.usd.get_context().get_stage()
-        if stage is not None:
-            return cm_offset_to_stage(stage, offset)
-    except Exception:
-        pass
-    return (float(offset[0]), float(offset[1]), float(offset[2]))
 
 
 def cm_asset_scale(stage) -> float:

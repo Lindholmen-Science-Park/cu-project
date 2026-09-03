@@ -215,7 +215,7 @@ Island cases / OSM Dijkstra / stitch: **`route-composer-algorithm.mdc`**. Engine
 
 | Constant | Value | Purpose |
 |---|---|---|
-| `NAVMESH_TOLERANCE_CM` | 0.50 | XZ tolerance (metres; name is leftover) for "is this position on a NavMesh?" inside the composer (bird-eye pins use magnet distance separately) |
+| `NAVMESH_TOLERANCE_M` | 0.50 | XZ tolerance (metres) for "is this position on a NavMesh?" inside the composer (bird-eye pins use magnet distance separately) |
 | `OSM_SEGMENT_SPEED` | `15 / 1.4` (~10.71) | Per-segment speed multiplier for OSM crossings (≈15 m/s on top of the 1.4 m/s indoor base) |
 | `NAVMESH_SEGMENT_SPEED` | 1.0 | Per-segment speed multiplier for NavMesh segments (base speed) |
 | `DEFAULT_WALK_SPEED_M_PER_S` | 1.3 | Base walking speed for the ETA estimate; matches `route_measure.constants.DEFAULT_WALK_SPEED_M_PER_S` |

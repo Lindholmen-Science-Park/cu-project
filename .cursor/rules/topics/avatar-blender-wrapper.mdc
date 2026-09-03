@@ -101,7 +101,7 @@ def Xform "MyNpc" (
   "id": "avatar_mynpc",
   "interactionType": "npc",
   "scene": ["main_scene", "main_scene_light"],
-  "position": { "type": "xform", "primName": "MyNpc", "positionOffset": [0, 170, 0] },
+  "position": { "type": "xform", "primName": "MyNpc", "positionOffset": [0, 1.70, 0] },
   "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
   "approach": { "distanceMeters": 3.0 },
   "npcConfig": {
@@ -122,7 +122,7 @@ def Xform "MyNpc" (
 | `avatarAsset` | Path to **wrapper** `.usda` (not raw export) |
 | `avatarPayloadMount` | **`"AvatarModel"`** — always for this pattern |
 | `avatarMountRotateYDeg` | Only if mesh faces **backward** after §4 (usually `180`). Omit otherwise — Saga ships without it |
-| `positionOffset` | Tune **Y** if feet float/sink (stage cm; Saga uses `170`) |
+| `positionOffset` | Tune **Y** if feet float/sink (world metres; Saga uses `1.70`) |
 
 `npcSpawnForwardLocalZ` is **legacy** — leave it out (no shipped NPC uses it). If the character faces **backward** after §4 verify, set **`avatarMountRotateYDeg: 180`**: Kit rotates the mounted mesh at the session `AvatarModel` mount — no asset edit, and spawn/face-player still use the anchor +Z unchanged.
 

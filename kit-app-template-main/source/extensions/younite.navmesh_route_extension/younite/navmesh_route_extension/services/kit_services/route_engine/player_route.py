@@ -20,9 +20,9 @@ from ..route_composer import get_route_composer
 from ..route_measure import RouteMeasure
 from .constants import (
     PLAYER_CLICK_IGNORE_PREFIX,
-    PLAYER_CLICK_MAX_PATH_CM,
+    PLAYER_CLICK_MAX_PATH_M,
     PLAYER_CLICK_MAX_PATH_TO_CLICK_RATIO,
-    PLAYER_CLICK_RATIO_MIN_DIST_CM,
+    PLAYER_CLICK_RATIO_MIN_DIST_M,
     PLAYER_PATH_CALC_TIMEOUT_SEC,
 )
 from .types import Vec3
@@ -52,10 +52,10 @@ def _player_click_reject_reason(
 ) -> Optional[str]:
     """Return a short reason if this casual click should not start a walk."""
     path_cm = float(path_length_cm(points) or 0.0)
-    if path_cm > PLAYER_CLICK_MAX_PATH_CM:
+    if path_cm > PLAYER_CLICK_MAX_PATH_M:
         return f"{PLAYER_CLICK_IGNORE_PREFIX}:path_too_long ({path_cm:.0f}m)"
     click_cm = _click_distance_cm(start_pos, end_pos)
-    denom = max(click_cm, PLAYER_CLICK_RATIO_MIN_DIST_CM)
+    denom = max(click_cm, PLAYER_CLICK_RATIO_MIN_DIST_M)
     ratio = path_cm / denom
     if ratio > PLAYER_CLICK_MAX_PATH_TO_CLICK_RATIO:
         return (
