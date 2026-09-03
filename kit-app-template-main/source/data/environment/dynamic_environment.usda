@@ -2,7 +2,7 @@
 (
     defaultPrim = "Environment"
     doc = "Standalone CumulusLight Environment for Composer/authoring (drag-in or reference). Not loaded by main_scene — runtime sky is scenes/sublayers/dynamic_sky_layer.usda. Keep light overrides in sync with that sublayer."
-    metersPerUnit = 0.01
+    metersPerUnit = 1
     upAxis = "Y"
 )
 

@@ -21,9 +21,9 @@ def xz_dist2(a: Vec3, b: Vec3) -> float:
 
 
 def dedupe_close(
-    pts: List[Vec3], min_dist_cm: float = 25.0,
+    pts: List[Vec3], min_dist_m: float = 25.0,
 ) -> List[Vec3]:
-    """Drop consecutive points within ``min_dist_cm`` XZ of each other.
+    """Drop consecutive points within ``min_dist_m`` XZ of each other.
 
     OSM leg assembly prepends/appends logical endpoints that are
     often near-identical to the first/last OSM node. The auto-mover
@@ -34,7 +34,7 @@ def dedupe_close(
     if not pts:
         return pts
     out: List[Vec3] = [pts[0]]
-    thresh2 = min_dist_cm * min_dist_cm
+    thresh2 = min_dist_m * min_dist_m
     for p in pts[1:]:
         if xz_dist2(p, out[-1]) < thresh2:
             continue
@@ -91,17 +91,17 @@ def is_segment_on_navmesh(
     a: Vec3,
     b: Vec3,
     *,
-    tolerance_cm: float = 50.0,
-    sample_spacing_cm: float = 100.0,
+    tolerance_m: float = 50.0,
+    sample_spacing_m: float = 100.0,
 ) -> bool:
     """Return ``True`` iff every sample on segment ``a→b`` sits on the navmesh.
 
     Used to discriminate between a valid 2-point straight line
     (open hallway, plaza) and the native pathfinder's fallback
     polyline that just connects unreachable endpoints with a
-    direct line. Samples every ``sample_spacing_cm`` along the
+    direct line. Samples every ``sample_spacing_m`` along the
     XZ projection of the segment; rejects the segment if any
-    sample's nearest navmesh point is more than ``tolerance_cm``
+    sample's nearest navmesh point is more than ``tolerance_m``
     away in XZ.
     """
     import carb
@@ -111,11 +111,11 @@ def is_segment_on_navmesh(
     length_xz = (dx * dx + dz * dz) ** 0.5
     # Short segments are never degenerate fallbacks — skip the
     # cost of sampling.
-    if length_xz <= sample_spacing_cm:
+    if length_xz <= sample_spacing_m:
         return True
 
-    steps = max(2, int(length_xz / sample_spacing_cm))
-    tol2 = tolerance_cm * tolerance_cm
+    steps = max(2, int(length_xz / sample_spacing_m))
+    tol2 = tolerance_m * tolerance_m
     # Skip the endpoints themselves (1..steps-1) — the pathfinder
     # always anchors them on/near navmesh; only mid-segment samples
     # diagnose a wall traversal.

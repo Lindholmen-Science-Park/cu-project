@@ -22,14 +22,14 @@ _PROTO_ROW_END = f"{_OVERLAY_ROOT}/Prototypes/RowEnd"
 _PROTO_VOMITORY = f"{_OVERLAY_ROOT}/Prototypes/Vomitory"
 _PROTO_MACRO = f"{_OVERLAY_ROOT}/Prototypes/MacroStair"
 _CURVES_PATH = f"{_OVERLAY_ROOT}/Edges"
-_Y_LIFT_CM = 0.08
-_MARKER_RADIUS_CM = 0.28
-_SEAT_RADIUS_CM = 0.12
-_MACRO_RADIUS_CM = 0.55
-_EDGE_WIDTH_CM = 0.009
-_ROW_EDGE_WIDTH_CM = 0.0055
+_Y_LIFT_M = 0.08
+_MARKER_RADIUS_M = 0.28
+_SEAT_RADIUS_M = 0.12
+_MACRO_RADIUS_M = 0.55
+_EDGE_WIDTH_M = 0.009
+_ROW_EDGE_WIDTH_M = 0.0055
 _OVERLAY_ALG_VERSION = 45
-_IDENTIFY_MAX_PERP_CM = 1.20
+_IDENTIFY_MAX_PERP_M = 1.20
 _LABEL_ROW_MIN = 6
 _LABEL_ROW_MAX = 11
 
@@ -136,7 +136,7 @@ def _define_proto_sphere(
     path: str,
     rgb: Tuple[float, float, float],
     material,
-    radius_cm: float = _MARKER_RADIUS_CM,
+    radius_m: float = _MARKER_RADIUS_M,
 ):
     from pxr import Gf, Usd, UsdGeom, UsdShade
 
@@ -145,7 +145,7 @@ def _define_proto_sphere(
         if existing and existing.IsValid():
             stage.RemovePrim(path)
         sphere = UsdGeom.Sphere.Define(stage, path)
-        sphere.CreateRadiusAttr().Set(float(radius_cm))
+        sphere.CreateRadiusAttr().Set(float(radius_m))
         sphere.GetDisplayColorAttr().Set([Gf.Vec3f(*rgb)])
         UsdShade.MaterialBindingAPI.Apply(sphere.GetPrim())
         UsdShade.MaterialBindingAPI(sphere.GetPrim()).Bind(material)
@@ -207,7 +207,7 @@ class BowlConnectivityOverlayService:
             self._pick_index,
             origin,
             ray_dir,
-            max_perp_cm=_IDENTIFY_MAX_PERP_CM,
+            max_perp_m=_IDENTIFY_MAX_PERP_M,
         )
         if hit is None:
             return None
@@ -227,7 +227,7 @@ class BowlConnectivityOverlayService:
                 {
                     "id": nid,
                     "shortId": short,
-                    "distanceCm": round(perp, 1),
+                    "distanceM": round(perp, 1),
                     "section": node.get("section"),
                     "row": node.get("row"),
                     "pos": pos,
@@ -359,7 +359,7 @@ class BowlConnectivityOverlayService:
             raw = node.get("pos")
             if not nid or not raw or len(raw) < 3:
                 continue
-            x, y, z = float(raw[0]), float(raw[1]) + _Y_LIFT_CM, float(raw[2])
+            x, y, z = float(raw[0]), float(raw[1]) + _Y_LIFT_M, float(raw[2])
             pos_by_id[nid] = (x, y, z)
             seat_positions.append(Gf.Vec3f(x, y, z))
 
@@ -371,7 +371,7 @@ class BowlConnectivityOverlayService:
                 continue
             x, y, z = float(raw[0]), float(raw[1]), float(raw[2])
             pick_index.append((nid, (x, y, z), node))
-            y_lift = y + _Y_LIFT_CM
+            y_lift = y + _Y_LIFT_M
             x, y, z = float(raw[0]), y_lift, float(raw[2])
             pos_by_id[nid] = (x, y, z)
             proto = _TYPE_TO_PROTO.get(ntype)
@@ -409,10 +409,10 @@ class BowlConnectivityOverlayService:
             _define_proto_sphere(stage, session, _PROTO_ROW_END, _COLORS["row_end"], mat_row)
             _define_proto_sphere(stage, session, _PROTO_VOMITORY, _COLORS["vomitory_join"], mat_vom)
             _define_proto_sphere(
-                stage, session, _PROTO_MACRO, _COLORS["macro_stair"], mat_macro, _MACRO_RADIUS_CM
+                stage, session, _PROTO_MACRO, _COLORS["macro_stair"], mat_macro, _MACRO_RADIUS_M
             )
             _define_proto_sphere(
-                stage, session, _PROTO_SEAT, _COLORS["seat"], mat_seat, _SEAT_RADIUS_CM
+                stage, session, _PROTO_SEAT, _COLORS["seat"], mat_seat, _SEAT_RADIUS_M
             )
 
             if seat_positions:
@@ -456,15 +456,15 @@ class BowlConnectivityOverlayService:
                 if etype == "stair_riser":
                     riser_points.extend(seg)
                     riser_counts.append(2)
-                    riser_widths.extend([_EDGE_WIDTH_CM, _EDGE_WIDTH_CM])
+                    riser_widths.extend([_EDGE_WIDTH_M, _EDGE_WIDTH_M])
                 elif etype == "row":
                     row_points.extend(seg)
                     row_counts.append(2)
-                    row_widths.extend([_ROW_EDGE_WIDTH_CM, _ROW_EDGE_WIDTH_CM])
+                    row_widths.extend([_ROW_EDGE_WIDTH_M, _ROW_EDGE_WIDTH_M])
                 else:
                     branch_points.extend(seg)
                     branch_counts.append(2)
-                    branch_widths.extend([_EDGE_WIDTH_CM, _EDGE_WIDTH_CM])
+                    branch_widths.extend([_EDGE_WIDTH_M, _EDGE_WIDTH_M])
                 drawn += 1
 
             def _write_curves(path: str, points, counts, widths, rgb):

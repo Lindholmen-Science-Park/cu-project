@@ -14,7 +14,7 @@ from pxr import Gf, UsdGeom
 from younite.payload_orchestrator_core_extension import Priority, batch_show_hide, show_hide
 
 from .air_quality_stations import (
-    _ANCHOR_BEACON_LIFT_CM,
+    _ANCHOR_BEACON_LIFT_M,
     _POLE_AND_BEACON_RGB,
     _bind_material,
     _make_preview_emissive_material,
@@ -46,10 +46,10 @@ def _ensure_stations_root(stage) -> bool:
 
 # Many OSM points at once: keep pole + crown small so markers do not overlap into soup.
 # (Air/bike use tall poles + large halos for sparse stations; different UX.)
-_OSM_POLE_HEIGHT_CM = 32.0  # 32 m
-_OSM_POLE_RADIUS_CM = 1.40  # 1.4 m radius
-_OSM_HALO_RADIUS_CM = 3.80  # 3.8 m crown
-_OSM_BEACON_RADIUS_CM = 1.10
+_OSM_POLE_HEIGHT_M = 32.0  # 32 m
+_OSM_POLE_RADIUS_M = 1.40  # 1.4 m radius
+_OSM_HALO_RADIUS_M = 3.80  # 3.8 m crown
+_OSM_BEACON_RADIUS_M = 1.10
 _OSM_HALO_EMISSIVE = 1.35
 _OSM_HALO_OPACITY = 0.4
 _OSM_BEACON_EMISSIVE = 3.2
@@ -199,12 +199,12 @@ class OsmPoiMarkersService:
             pole_path = f"{path}/Pole"
             cyl = UsdGeom.Cylinder.Define(stage, pole_path)
             if cyl:
-                cyl.GetHeightAttr().Set(_OSM_POLE_HEIGHT_CM)
-                cyl.GetRadiusAttr().Set(_OSM_POLE_RADIUS_CM)
+                cyl.GetHeightAttr().Set(_OSM_POLE_HEIGHT_M)
+                cyl.GetRadiusAttr().Set(_OSM_POLE_RADIUS_M)
                 pxf = UsdGeom.Xformable(cyl)
                 pxf.ClearXformOpOrder()
                 pxf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
-                    Gf.Vec3d(0.0, _OSM_POLE_HEIGHT_CM * 0.5, 0.0)
+                    Gf.Vec3d(0.0, _OSM_POLE_HEIGHT_M * 0.5, 0.0)
                 )
                 pxf.AddRotateXOp(UsdGeom.XformOp.PrecisionDouble).Set(-90.0)
                 pprim = stage.GetPrimAtPath(pole_path)
@@ -225,13 +225,13 @@ class OsmPoiMarkersService:
                 show_hide(pole_path, True, priority=Priority.CRITICAL, source=SOURCE)
 
             halo_path = f"{path}/Halo"
-            halo_r = _OSM_HALO_RADIUS_CM
+            halo_r = _OSM_HALO_RADIUS_M
             sph = UsdGeom.Sphere.Define(stage, halo_path)
             if sph:
                 sph.GetRadiusAttr().Set(halo_r)
                 sxf = UsdGeom.Xformable(sph)
                 sxf.ClearXformOpOrder()
-                crown_y = _OSM_POLE_HEIGHT_CM + halo_r
+                crown_y = _OSM_POLE_HEIGHT_M + halo_r
                 sxf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(Gf.Vec3d(0.0, crown_y, 0.0))
                 hprim = stage.GetPrimAtPath(halo_path)
                 if hprim and hprim.IsValid():
@@ -241,10 +241,10 @@ class OsmPoiMarkersService:
             beacon_path = f"{path}/Beacon"
             bsp = UsdGeom.Sphere.Define(stage, beacon_path)
             if bsp:
-                bsp.GetRadiusAttr().Set(_OSM_BEACON_RADIUS_CM)
+                bsp.GetRadiusAttr().Set(_OSM_BEACON_RADIUS_M)
                 bxf = UsdGeom.Xformable(bsp)
                 bxf.ClearXformOpOrder()
-                by = _OSM_BEACON_RADIUS_CM + _ANCHOR_BEACON_LIFT_CM
+                by = _OSM_BEACON_RADIUS_M + _ANCHOR_BEACON_LIFT_M
                 bxf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(Gf.Vec3d(0.0, by, 0.0))
                 b_mat = f"{path}/MatBeacon"
                 _make_preview_emissive_material(
@@ -279,7 +279,7 @@ class OsmPoiMarkersService:
             pn = _POLE_AND_BEACON_RGB
             for path in self._paths:
                 sid = _path_to_station_id(path)
-                base_r = float(_OSM_HALO_RADIUS_CM)
+                base_r = float(_OSM_HALO_RADIUS_M)
                 selected = bool(hi) and sid == hi
 
                 if selected:
@@ -299,7 +299,7 @@ class OsmPoiMarkersService:
                         hx = UsdGeom.Xformable(hprim)
                         hx.ClearXformOpOrder()
                         hx.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
-                            Gf.Vec3d(0.0, float(_OSM_POLE_HEIGHT_CM) + float(hr), 0.0)
+                            Gf.Vec3d(0.0, float(_OSM_POLE_HEIGHT_M) + float(hr), 0.0)
                         )
                     except Exception:
                         pass

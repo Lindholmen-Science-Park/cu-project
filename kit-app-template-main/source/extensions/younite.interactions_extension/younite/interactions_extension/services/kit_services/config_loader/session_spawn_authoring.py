@@ -27,7 +27,7 @@ def _spawn_leaf_name(npc_cfg: dict) -> str:
     return f"PlayerSpawnPoint_{suffix}"
 
 
-def _npc_spawn_step_cm(stage, npc_cfg: dict) -> tuple[float, float]:
+def _npc_spawn_step_m(stage, npc_cfg: dict) -> tuple[float, float]:
     mpu = float(usd_helpers.get_stage_meters_per_unit(stage) or 0.01)
     if mpu <= 0.0:
         mpu = 0.01
@@ -67,7 +67,7 @@ def _create_world_fixed_npc_spawn(
     """World-root spawn baked once from the avatar's initial pose — does not follow face-player yaw."""
     from pxr import Gf, Sdf, Usd, UsdGeom
 
-    step, z_sign = _npc_spawn_step_cm(stage, npc_cfg)
+    step, z_sign = _npc_spawn_step_m(stage, npc_cfg)
     world_path = f"/World/{spawn_leaf}"
 
     cache = UsdGeom.XformCache(Usd.TimeCode.Default())
@@ -134,7 +134,7 @@ def create_or_update_npc_spawn_point(avatar_prim_path: str, npc_cfg: dict) -> No
 
         spawn_leaf = _spawn_leaf_name(npc_cfg)
         session_layer = stage.GetSessionLayer()
-        step, z_sign = _npc_spawn_step_cm(stage, npc_cfg)
+        step, z_sign = _npc_spawn_step_m(stage, npc_cfg)
 
         if npc_cfg.get("npcSpawnFixedWorldFacing"):
             _create_world_fixed_npc_spawn(

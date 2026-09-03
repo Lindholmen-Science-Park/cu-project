@@ -7,8 +7,8 @@ from typing import Dict, List, Optional, Tuple
 from ....scripts.navmesh_shortest_path import (
     calculate_path_points,
     estimate_walk_time_seconds,
-    navmesh_path_length_cm,
-    path_length_cm,
+    navmesh_path_length_m,
+    path_length_m,
     resolve_position,
 )
 
@@ -51,9 +51,9 @@ def measure_multi_segment(
         legs.append((via_points[i], via_points[i + 1]))
     legs.append((via_points[-1], end_t))
 
-    total_cm = 0.0
+    total_m = 0.0
     for seg_start, seg_end in legs:
-        d = navmesh_path_length_cm(
+        d = navmesh_path_length_m(
             seg_start,
             seg_end,
             camera_area_costs=camera_area_costs,
@@ -61,13 +61,13 @@ def measure_multi_segment(
         )
         if d == float("inf"):
             return False, None, "Segment failed in multi-segment measure"
-        total_cm += d
+        total_m += d
 
     measure = RouteMeasure(
-        distance_meters_base=total_cm,
-        estimated_time_seconds_base=estimate_walk_time_seconds(total_cm, speed_m_per_s),
-        distance_meters_actual=total_cm,
-        estimated_time_seconds_actual=estimate_walk_time_seconds(total_cm, speed_m_per_s),
+        distance_meters_base=total_m,
+        estimated_time_seconds_base=estimate_walk_time_seconds(total_m, speed_m_per_s),
+        distance_meters_actual=total_m,
+        estimated_time_seconds_actual=estimate_walk_time_seconds(total_m, speed_m_per_s),
     )
     return True, measure, None
 
@@ -115,12 +115,12 @@ def multi_segment_path_points(
         points = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf]
         if len(points) < 2:
             return False, [], None, "Path too short"
-        len_cm = path_length_cm(points_gf)
+        len_m = path_length_m(points_gf)
         measure = RouteMeasure(
-            distance_meters_base=len_cm,
-            estimated_time_seconds_base=estimate_walk_time_seconds(len_cm, speed_m_per_s),
-            distance_meters_actual=len_cm,
-            estimated_time_seconds_actual=estimate_walk_time_seconds(len_cm, speed_m_per_s),
+            distance_meters_base=len_m,
+            estimated_time_seconds_base=estimate_walk_time_seconds(len_m, speed_m_per_s),
+            distance_meters_actual=len_m,
+            estimated_time_seconds_actual=estimate_walk_time_seconds(len_m, speed_m_per_s),
         )
         return True, points, measure, None
 
@@ -131,7 +131,7 @@ def multi_segment_path_points(
     legs.append((via_points[-1], end_t))
 
     merged: List[Tuple[float, float, float]] = []
-    total_cm = 0.0
+    total_m = 0.0
     cam_costs = camera_area_costs or {}
     for seg_start, seg_end in legs:
         success, points_gf, error = calculate_path_points(
@@ -144,10 +144,10 @@ def multi_segment_path_points(
         if not success or not points_gf:
             return False, [], None, error or "Segment path failed"
         seg_pts = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf]
-        d = path_length_cm(points_gf)
+        d = path_length_m(points_gf)
         if d == float("inf"):
             return False, [], None, "Segment failed in multi-segment path"
-        total_cm += d
+        total_m += d
         if merged and seg_pts:
             if abs(merged[-1][0] - seg_pts[0][0]) < 1.0 and abs(merged[-1][2] - seg_pts[0][2]) < 1.0:
                 merged.extend(seg_pts[1:])
@@ -159,9 +159,9 @@ def multi_segment_path_points(
     if len(merged) < 2:
         return False, [], None, "Path too short"
     measure = RouteMeasure(
-        distance_meters_base=total_cm,
-        estimated_time_seconds_base=estimate_walk_time_seconds(total_cm, speed_m_per_s),
-        distance_meters_actual=total_cm,
-        estimated_time_seconds_actual=estimate_walk_time_seconds(total_cm, speed_m_per_s),
+        distance_meters_base=total_m,
+        estimated_time_seconds_base=estimate_walk_time_seconds(total_m, speed_m_per_s),
+        distance_meters_actual=total_m,
+        estimated_time_seconds_actual=estimate_walk_time_seconds(total_m, speed_m_per_s),
     )
     return True, merged, measure, None

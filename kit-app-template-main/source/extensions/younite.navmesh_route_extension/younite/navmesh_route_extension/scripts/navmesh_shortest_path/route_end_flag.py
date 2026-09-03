@@ -213,17 +213,17 @@ def _route_flag_yaw_deg_toward(ax: float, az: float, bx: float, bz: float) -> fl
     return math.degrees(math.atan2(dx, dz))
 
 
-def _world_pos_before_path_end(points: List, offset_cm: float):
+def _world_pos_before_path_end(points: List, offset_m: float):
     from pxr import Gf
 
     if not points:
         return None
     if len(points) < 2:
         return Gf.Vec3f(points[0])
-    if offset_cm <= 0.0:
+    if offset_m <= 0.0:
         return Gf.Vec3f(points[-1])
 
-    remaining = float(offset_cm)
+    remaining = float(offset_m)
     cur_idx = len(points) - 1
     while cur_idx > 0:
         a = points[cur_idx - 1]

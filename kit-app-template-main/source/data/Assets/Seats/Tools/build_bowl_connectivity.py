@@ -45,43 +45,43 @@ UPPER_ROW_MIN = 9
 TRANSITION_ROW_MIN = 6
 # Side upper aisle vs tele centre aisle — below this they are the same column.
 AISLE_ANGLE_SEPARATION_DEG = 6.0
-MIN_PITCH_CM = 35.0
+MIN_PITCH_M = 0.35
 MIN_SEAT_NUMBER_GAP = 2
 MIN_ROWS_FOR_AISLE = 4
 MIN_GAP_DIST_MULT = 2.2
-MAX_AISLE_GAP_CM = 420.0
+MAX_AISLE_GAP_M = 4.20
 MAX_AISLE_GAP_MULT = 7.0
 AISLE_ANGLE_CLUSTER_DEG = 2.5
-SNAP_MESH_XZ_CM = 750.0
-SNAP_ROW_MESH_XZ_CM = 130.0
+SNAP_MESH_XZ_M = 7.50
+SNAP_ROW_MESH_XZ_M = 1.30
 SNAP_MESH_ANGLE_DEG = 2.5
-SNAP_MESH_Y_CM = 120.0
-MAX_ROW_END_BRANCH_CM = 650.0
+SNAP_MESH_Y_M = 1.20
+MAX_ROW_END_BRANCH_M = 6.50
 # Same-row branch reach — aisle stairs connect to both flanking row ends.
-MAX_STAIR_ROW_BRANCH_CM = 180.0
+MAX_STAIR_ROW_BRANCH_M = 1.80
 # Navigation nodes sit in the footwell — radial step toward bowl center (pitch).
-SEAT_NAV_INWARD_CM = 40.0
+SEAT_NAV_INWARD_M = 0.40
 # Section-boundary stairs sit outside the seat line, in the aisle tread.
-STAIR_EDGE_OUTWARD_CM = 80.0
+STAIR_EDGE_OUTWARD_M = 0.80
 # Vomitory wing tread step toward entrance gap (corridor centre, not on row ends).
-VOMITORY_AISLE_STEP_CM = 120.0
+VOMITORY_AISLE_STEP_M = 1.20
 # Left vomitory wing — shorter step so tread stays beside seats, not in stair centre.
-VOMITORY_LEFT_AISLE_STEP_CM = 60.0
+VOMITORY_LEFT_AISLE_STEP_M = 0.60
 # Inner row-split aisle (e.g. D 10|11) — tread step from each block toward the gap.
-INNER_SPLIT_AISLE_STEP_CM = 75.0
+INNER_SPLIT_AISLE_STEP_M = 0.75
 # Refuse riser shortcuts that leap horizontally (entrances / wrong column).
-MAX_RISER_XZ_CM = 200.0
-MAX_RISER_DY_PER_ROW_CM = 65.0
+MAX_RISER_XZ_M = 2.00
+MAX_RISER_DY_PER_ROW_M = 0.65
 # Min horizontal separation between stair nodes on the same row.
-MIN_STAIR_SEP_XZ_CM = 95.0
+MIN_STAIR_SEP_XZ_M = 0.95
 # Stair tread must sit in the aisle, not on the row-end marker.
-MIN_STAIR_ROW_END_SEP_CM = 110.0
-# Real vomitory landings — ignore ~250 cm section-boundary numbering gaps.
-MIN_VOMITORY_STAIR_GAP_CM = 400.0
+MIN_STAIR_ROW_END_SEP_M = 1.10
+# Real vomitory landings — ignore ~2.5 m section-boundary numbering gaps.
+MIN_VOMITORY_STAIR_GAP_M = 4.00
 # Centre-aisle vomitory with real stairs — wider gaps are section-boundary voids (no stairs).
-MAX_CENTER_VOMITORY_GAP_CM = MAX_AISLE_GAP_CM
+MAX_CENTER_VOMITORY_GAP_M = MAX_AISLE_GAP_M
 # Cross-section row-end bridge at the inner bowl gap (e.g. L ↔ M).
-MAX_SECTION_ROW_BRIDGE_CM = 450.0
+MAX_SECTION_ROW_BRIDGE_M = 4.50
 MACRO_STAIR_RE = re.compile(
     r"(SC_Linoleum_Arena_Stairs|SC_Linoleum_Arena_Edges|Trappa_nedre_parkett)",
     re.I,
@@ -209,7 +209,7 @@ def _vomitory_wing_tread_pos(
     right_pos: List[float],
     left_pos: List[float],
     wing_side: str,
-    inset_cm: float = SEAT_NAV_INWARD_CM,
+    inset_m: float = SEAT_NAV_INWARD_M,
 ) -> List[float]:
     """Tread in the vomitory void beside a wing — not on the section perimeter."""
     rx, ry, rz = float(right_pos[0]), float(right_pos[1]), float(right_pos[2])
@@ -222,7 +222,7 @@ def _vomitory_wing_tread_pos(
     d = math.hypot(dx, dz)
     if d < 1.0:
         return [round(mx, 1), round(ry, 1), round(mz, 1)]
-    s = inset_cm / d
+    s = inset_m / d
     return [round(mx + dx * s, 1), round(ry, 1), round(mz + dz * s, 1)]
 
 
@@ -313,19 +313,19 @@ def _median_pitch(seats_sorted: List[Tuple[str, int, List[float]]]) -> float:
         if seats_sorted[i][1] - seats_sorted[i - 1][1] == 1:
             pitches.append(_xz_dist(seats_sorted[i - 1][2], seats_sorted[i][2]))
     if not pitches:
-        return MIN_PITCH_CM
-    return max(MIN_PITCH_CM, float(statistics.median(pitches)))
+        return MIN_PITCH_M
+    return max(MIN_PITCH_M, float(statistics.median(pitches)))
 
 
 def _is_vomitory_gap(pitch: float, dist: float) -> bool:
     """Section entrance / wheelchair span — splits row graph, not a stair aisle."""
-    return dist > min(MAX_AISLE_GAP_CM, pitch * MAX_AISLE_GAP_MULT)
+    return dist > min(MAX_AISLE_GAP_M, pitch * MAX_AISLE_GAP_MULT)
 
 
 def _is_aisle_gap(pitch: float, dist: float, seat_gap: int = 1) -> bool:
     """True for stair-aisle spans between seat blocks (not wheelchair / section breaks)."""
     min_gap = pitch * MIN_GAP_DIST_MULT
-    max_gap = min(MAX_AISLE_GAP_CM, pitch * MAX_AISLE_GAP_MULT)
+    max_gap = min(MAX_AISLE_GAP_M, pitch * MAX_AISLE_GAP_MULT)
     if dist < min_gap or dist > max_gap:
         return False
     # Upper rows often keep consecutive seat numbers across an aisle (e.g. 10→11, ~167 cm).
@@ -408,7 +408,7 @@ def _snap_to_mesh_xz(
     angle_tol = math.radians(SNAP_MESH_ANGLE_DEG)
     for m in meshes:
         mx, my, mz = m["pos"]
-        if abs(my - py) > SNAP_MESH_Y_CM:
+        if abs(my - py) > SNAP_MESH_Y_M:
             continue
         if aisle_angle is not None:
             mang = math.atan2(mx - cx, mz - cz)
@@ -419,7 +419,7 @@ def _snap_to_mesh_xz(
         if d < best_d:
             best_d = d
             best = m
-    if best is not None and best_d <= SNAP_ROW_MESH_XZ_CM:
+    if best is not None and best_d <= SNAP_ROW_MESH_XZ_M:
         mx, _, mz = best["pos"]
         return [round(mx, 1), round(py, 1), round(mz, 1)], best["name"]
     return pos, None
@@ -458,14 +458,14 @@ class GraphBuilder:
                 round(float(pos[1]), 1),
                 round(float(pos[2]), 1),
             ]
-        return _radial_inward_offset(pos, self.cx, self.cz, SEAT_NAV_INWARD_CM)
+        return _radial_inward_offset(pos, self.cx, self.cz, SEAT_NAV_INWARD_M)
 
     def _riser_limits(self, r0: int, r1: int, band: Optional[str]) -> Tuple[float, float]:
         span = max(1, r1 - r0)
-        max_xz = MAX_RISER_XZ_CM
+        max_xz = MAX_RISER_XZ_M
         if band == "upper" and r0 >= TRANSITION_ROW_MIN:
-            max_xz = MAX_RISER_XZ_CM * span
-        return max_xz, MAX_RISER_DY_PER_ROW_CM * span
+            max_xz = MAX_RISER_XZ_M * span
+        return max_xz, MAX_RISER_DY_PER_ROW_M * span
 
     def _add_node(self, nid: str, ntype: str, pos: List[float], **extra) -> str:
         if nid not in self.nodes:
@@ -496,7 +496,7 @@ class GraphBuilder:
             seats.sort(key=lambda x: x[1])
             if not seats:
                 continue
-            pitch = _median_pitch(seats) if len(seats) >= 2 else MIN_PITCH_CM
+            pitch = _median_pitch(seats) if len(seats) >= 2 else MIN_PITCH_M
             blocks = _split_blocks(seats, pitch, split_vomitory=True) if len(seats) >= 2 else [seats]
             for block in blocks:
                 for j, (sid, sn, pos) in enumerate(block):
@@ -668,7 +668,7 @@ class GraphBuilder:
                 continue
             pitch = _median_pitch(seats)
             gap_i, gap_dist = self._main_vomitory_gap_i(seats, pitch)
-            if gap_i is None or gap_dist < MIN_VOMITORY_STAIR_GAP_CM:
+            if gap_i is None or gap_dist < MIN_VOMITORY_STAIR_GAP_M:
                 continue
             # Section-boundary void (e.g. L between inner/outer blocks) — no stair spheres.
             blocks = _split_blocks(seats, pitch, split_vomitory=True)
@@ -720,7 +720,7 @@ class GraphBuilder:
         best_d = 0.0
         for gi in range(len(blocks) - 1):
             d = _xz_dist(blocks[gi][-1][2], blocks[gi + 1][0][2])
-            if d >= MIN_VOMITORY_STAIR_GAP_CM and d > best_d:
+            if d >= MIN_VOMITORY_STAIR_GAP_M and d > best_d:
                 best_d = d
                 best_gi = gi
         return best_gi, best_d
@@ -804,7 +804,7 @@ class GraphBuilder:
         side: str,
     ) -> Tuple[List[float], float]:
         """Inward aisle tread from row_end — avoids overlapping seat cushions on curved rows."""
-        pitch = _median_pitch(seats) if len(seats) >= 2 else MIN_PITCH_CM
+        pitch = _median_pitch(seats) if len(seats) >= 2 else MIN_PITCH_M
         blocks = _split_blocks(seats, pitch, split_vomitory=True)
         if side == "high":
             sid, sn, _pos = blocks[-1][-1]
@@ -816,7 +816,7 @@ class GraphBuilder:
         if re_nid in self.nodes:
             base = self.nodes[re_nid]["pos"]
             stair_anchor = _radial_inward_offset(
-                base, self.cx, self.cz, STAIR_EDGE_OUTWARD_CM
+                base, self.cx, self.cz, STAIR_EDGE_OUTWARD_M
             )
         else:
             stair_anchor, _ = self._row_edge_stair_anchor(seats, side)
@@ -846,7 +846,7 @@ class GraphBuilder:
         sid, _sn, pos = match
         nav = self._nav_pos(sid, pos)
         stair_anchor = _radial_inward_offset(
-            nav, self.cx, self.cz, STAIR_EDGE_OUTWARD_CM
+            nav, self.cx, self.cz, STAIR_EDGE_OUTWARD_M
         )
         stair_anchor = self._push_stair_from_row_ends(
             section, row, stair_anchor, seat_sn=seat_sn
@@ -862,7 +862,7 @@ class GraphBuilder:
         *,
         seat_sn: Optional[int] = None,
     ) -> List[float]:
-        """Keep tread at least MIN_STAIR_ROW_END_SEP_CM from row-end markers."""
+        """Keep tread at least MIN_STAIR_ROW_END_SEP_M from row-end markers."""
         best = list(stair_pos)
         sns: List[int] = []
         if seat_sn is not None:
@@ -873,9 +873,9 @@ class GraphBuilder:
                 if re_nid not in self.nodes:
                     continue
                 re_pos = self.nodes[re_nid]["pos"]
-                if _xz_dist(best, re_pos) < MIN_STAIR_ROW_END_SEP_CM:
+                if _xz_dist(best, re_pos) < MIN_STAIR_ROW_END_SEP_M:
                     best = _radial_inward_offset(
-                        re_pos, self.cx, self.cz, MIN_STAIR_ROW_END_SEP_CM
+                        re_pos, self.cx, self.cz, MIN_STAIR_ROW_END_SEP_M
                     )
         return best
 
@@ -970,7 +970,7 @@ class GraphBuilder:
             if node.get("type") != "stair":
                 continue
             node["pos"] = _radial_inward_offset(
-                node["pos"], self.cx, self.cz, SEAT_NAV_INWARD_CM
+                node["pos"], self.cx, self.cz, SEAT_NAV_INWARD_M
             )
 
     def _inner_split_wing_tread(
@@ -997,7 +997,7 @@ class GraphBuilder:
             if re_nid in self.nodes
             else list(seat_pos)
         )
-        tread = _offset_xz_toward(anchor, gap_target, INNER_SPLIT_AISLE_STEP_CM)
+        tread = _offset_xz_toward(anchor, gap_target, INNER_SPLIT_AISLE_STEP_M)
         tread[1] = round(float(row_y), 1)
         return tread
 
@@ -1035,7 +1035,7 @@ class GraphBuilder:
             "band": band,
             "aisle_id": spine_id,
             "aisle_angle_deg": round(math.degrees(aisle_angle), 2),
-            "gap_dist_cm": round(_xz_dist(p0, p1), 1),
+            "gap_dist_m": round(_xz_dist(p0, p1), 1),
             "filled": True,
             "inner_aisle": True,
             "wing": "M",
@@ -1054,7 +1054,7 @@ class GraphBuilder:
             for re_nid in targets:
                 if re_nid not in self.nodes:
                     continue
-                if _xz_dist(tread, self.nodes[re_nid]["pos"]) <= MAX_ROW_END_BRANCH_CM:
+                if _xz_dist(tread, self.nodes[re_nid]["pos"]) <= MAX_ROW_END_BRANCH_M:
                     self._add_edge(stair_nid, re_nid, "branch")
                     break
         return {
@@ -1084,19 +1084,19 @@ class GraphBuilder:
             _, sn, seat_pos = left_block[-1]
             gap_target = list(right_block[0][2])
             re_side = "R"
-            step_cm = VOMITORY_LEFT_AISLE_STEP_CM
+            step_m = VOMITORY_LEFT_AISLE_STEP_M
         else:
             _, sn, seat_pos = right_block[0]
             gap_target = list(left_block[0][2])
             re_side = "L"
-            step_cm = VOMITORY_AISLE_STEP_CM
+            step_m = VOMITORY_AISLE_STEP_M
         re_nid = f"row_end:{section}-{row}-{sn}-{re_side}"
         anchor = (
             list(self.nodes[re_nid]["pos"])
             if re_nid in self.nodes
             else list(seat_pos)
         )
-        tread = _offset_xz_toward(anchor, gap_target, step_cm)
+        tread = _offset_xz_toward(anchor, gap_target, step_m)
         tread[1] = round(float(row_y), 1)
         return tread
 
@@ -1293,7 +1293,7 @@ class GraphBuilder:
                 continue
             pitch = _median_pitch(seats)
             gap_i, gap_dist = self._main_vomitory_gap_i(seats, pitch)
-            if gap_i is not None and gap_dist >= MIN_VOMITORY_STAIR_GAP_CM:
+            if gap_i is not None and gap_dist >= MIN_VOMITORY_STAIR_GAP_M:
                 vom_rows.append(row)
         if len(vom_rows) < MIN_ROWS_FOR_AISLE:
             return False
@@ -1332,7 +1332,7 @@ class GraphBuilder:
         seats = sorted(by_section_row.get((section, row), []), key=lambda x: x[1])
         if not seats:
             return False
-        pitch = _median_pitch(seats) if len(seats) >= 2 else MIN_PITCH_CM
+        pitch = _median_pitch(seats) if len(seats) >= 2 else MIN_PITCH_M
         blocks = _split_blocks(seats, pitch, split_vomitory=True)
         if len(blocks) != 1:
             return False
@@ -1449,7 +1449,7 @@ class GraphBuilder:
         blocks = _split_blocks(seats, pitch, split_vomitory=True)
         blocks_next = _split_blocks(seats_next, pitch, split_vomitory=True)
         gap_i, gap_dist = self._main_vomitory_gap_i(seats, pitch)
-        if gap_i is None or gap_dist < MIN_VOMITORY_STAIR_GAP_CM:
+        if gap_i is None or gap_dist < MIN_VOMITORY_STAIR_GAP_M:
             return False
         if len(blocks_next) <= len(blocks):
             return False
@@ -1529,7 +1529,7 @@ class GraphBuilder:
             "band": band,
             "aisle_id": f"{section}_vomitory_void",
             "aisle_angle_deg": round(math.degrees(aisle_angle), 2),
-            "gap_dist_cm": 0.0,
+            "gap_dist_m": 0.0,
             "vomitory": True,
             "wing": "M",
             "corridor": True,
@@ -1581,9 +1581,9 @@ class GraphBuilder:
         )
         if re_nid in self.nodes and stair_pos_override is None:
             re_pos = self.nodes[re_nid]["pos"]
-            if _xz_dist(stair_pos, re_pos) < MIN_STAIR_ROW_END_SEP_CM:
+            if _xz_dist(stair_pos, re_pos) < MIN_STAIR_ROW_END_SEP_M:
                 stair_pos = _radial_inward_offset(
-                    re_pos, self.cx, self.cz, MIN_STAIR_ROW_END_SEP_CM
+                    re_pos, self.cx, self.cz, MIN_STAIR_ROW_END_SEP_M
                 )
         extra: Dict[str, Any] = {
             "section": section,
@@ -1591,7 +1591,7 @@ class GraphBuilder:
             "band": band,
             "aisle_id": wing_aisle_id,
             "aisle_angle_deg": round(math.degrees(aisle_angle), 2),
-            "gap_dist_cm": round(gap_dist, 1),
+            "gap_dist_m": round(gap_dist, 1),
             "vomitory": True,
             "wing": wing_side,
         }
@@ -1608,14 +1608,14 @@ class GraphBuilder:
         seats: List[Tuple[str, int, List[float]]],
         side: str,
     ) -> Tuple[List[float], float]:
-        pitch = _median_pitch(seats) if len(seats) >= 2 else MIN_PITCH_CM
+        pitch = _median_pitch(seats) if len(seats) >= 2 else MIN_PITCH_M
         blocks = _split_blocks(seats, pitch, split_vomitory=True)
         if side == "low":
             _, _, pos = blocks[0][0]
         else:
             _, _, pos = blocks[-1][-1]
         stair_anchor = _radial_outward_offset(
-            pos, self.cx, self.cz, STAIR_EDGE_OUTWARD_CM
+            pos, self.cx, self.cz, STAIR_EDGE_OUTWARD_M
         )
         aisle_angle = _angle_xz(stair_anchor[0], stair_anchor[2], self.cx, self.cz)
         return stair_anchor, aisle_angle
@@ -1695,14 +1695,14 @@ class GraphBuilder:
                 seats = sorted(by_section_row[(section, row)], key=lambda x: x[1])
                 if len(seats) < 1:
                     continue
-                pitch = _median_pitch(seats) if len(seats) >= 2 else MIN_PITCH_CM
+                pitch = _median_pitch(seats) if len(seats) >= 2 else MIN_PITCH_M
                 blocks = _split_blocks(seats, pitch, split_vomitory=True)
                 if side == "low":
                     sid, sn, pos = blocks[0][0]
                 else:
                     sid, sn, pos = blocks[-1][-1]
                 stair_anchor = _radial_outward_offset(
-                    pos, self.cx, self.cz, STAIR_EDGE_OUTWARD_CM
+                    pos, self.cx, self.cz, STAIR_EDGE_OUTWARD_M
                 )
                 aisle_angle = _angle_xz(stair_anchor[0], stair_anchor[2], self.cx, self.cz)
                 band = self._stair_band_for_row(row)
@@ -1864,7 +1864,7 @@ class GraphBuilder:
             "band": band,
             "aisle_id": aisle_id,
             "aisle_angle_deg": round(math.degrees(aisle_angle), 2),
-            "gap_dist_cm": round(rec.get("gap_dist", 0.0), 1),
+            "gap_dist_m": round(rec.get("gap_dist", 0.0), 1),
         }
         if filled:
             extra["filled"] = True
@@ -1898,7 +1898,7 @@ class GraphBuilder:
         ):
             if target not in self.nodes:
                 continue
-            if _xz_dist(stair_pos, self.nodes[target]["pos"]) <= MAX_ROW_END_BRANCH_CM:
+            if _xz_dist(stair_pos, self.nodes[target]["pos"]) <= MAX_ROW_END_BRANCH_M:
                 self._add_edge(stair_nid, target, "branch")
                 return
 
@@ -1911,7 +1911,7 @@ class GraphBuilder:
         gap_i: Optional[int],
     ) -> None:
         stair_pos = self.nodes[stair_nid]["pos"]
-        pitch = _median_pitch(seats) if len(seats) >= 2 else MIN_PITCH_CM
+        pitch = _median_pitch(seats) if len(seats) >= 2 else MIN_PITCH_M
         blocks = _split_blocks(seats, pitch, split_vomitory=True) if len(seats) >= 2 else [seats]
         targets: List[str] = []
         if gap_i is not None and 0 <= gap_i < len(blocks) - 1:
@@ -1923,7 +1923,7 @@ class GraphBuilder:
                 re_nid = f"row_end:{section}-{row}-{sn}-{side}"
                 if re_nid in self.nodes:
                     flank.append(re_nid)
-            if gap_dist >= MIN_VOMITORY_STAIR_GAP_CM and flank:
+            if gap_dist >= MIN_VOMITORY_STAIR_GAP_M and flank:
                 flank.sort(
                     key=lambda nid: _xz_dist(stair_pos, self.nodes[nid]["pos"])
                 )
@@ -1935,12 +1935,12 @@ class GraphBuilder:
             for re_nid, node in self.nodes.items():
                 if not re_nid.startswith(prefix):
                     continue
-                if _xz_dist(stair_pos, node["pos"]) <= MAX_STAIR_ROW_BRANCH_CM:
+                if _xz_dist(stair_pos, node["pos"]) <= MAX_STAIR_ROW_BRANCH_M:
                     targets.append(re_nid)
         for re_nid in dict.fromkeys(targets):
             if re_nid not in self.nodes:
                 continue
-            if _xz_dist(stair_pos, self.nodes[re_nid]["pos"]) <= MAX_ROW_END_BRANCH_CM:
+            if _xz_dist(stair_pos, self.nodes[re_nid]["pos"]) <= MAX_ROW_END_BRANCH_M:
                 self._add_edge(stair_nid, re_nid, "branch")
 
     def _fill_aisle_spine_gaps(
@@ -1979,7 +1979,7 @@ class GraphBuilder:
             if not seats and not is_extrapolate:
                 continue
             rec_angle = _spine_value_on_column(cluster, row, "angle")
-            pitch = _median_pitch(seats) if len(seats) >= 2 else MIN_PITCH_CM
+            pitch = _median_pitch(seats) if len(seats) >= 2 else MIN_PITCH_M
             if is_extrapolate:
                 # No seat row — spine interpolation through void (e.g. T rows 7–8).
                 if not seats:
@@ -2048,7 +2048,7 @@ class GraphBuilder:
                 continue
             pitch = _median_pitch(seats)
             gap_i, gap_dist = self._main_vomitory_gap_i(seats, pitch)
-            if gap_i is None or gap_dist <= MAX_CENTER_VOMITORY_GAP_CM:
+            if gap_i is None or gap_dist <= MAX_CENTER_VOMITORY_GAP_M:
                 continue
             blocks = _split_blocks(seats, pitch, split_vomitory=True)
             if gap_i >= len(blocks) - 1:
@@ -2117,7 +2117,7 @@ class GraphBuilder:
                 continue
             best_d = d
             best_nid = nid_b
-        if best_nid is None or best_d > MAX_SECTION_ROW_BRIDGE_CM:
+        if best_nid is None or best_d > MAX_SECTION_ROW_BRIDGE_M:
             return 0
         self._add_edge(re_nid, best_nid, "row")
         return 1
@@ -2211,7 +2211,7 @@ class GraphBuilder:
             return 30
         if node.get("band") == "tele":
             return 10
-        if float(node.get("gap_dist_cm") or 0) > 0:
+        if float(node.get("gap_dist_m") or 0) > 0:
             return 0
         return 20
 
@@ -2247,7 +2247,7 @@ class GraphBuilder:
             for nid in nids:
                 pos = self.nodes[nid]["pos"]
                 if any(
-                    _xz_dist(pos, self.nodes[k]["pos"]) < MIN_STAIR_SEP_XZ_CM
+                    _xz_dist(pos, self.nodes[k]["pos"]) < MIN_STAIR_SEP_XZ_M
                     for k in keepers
                 ):
                     self._remove_stair_node(nid, aisle_spines)
@@ -2304,7 +2304,7 @@ class GraphBuilder:
                 continue
             if node.get("filled"):
                 continue
-            if float(node.get("gap_dist_cm") or 0) <= 0:
+            if float(node.get("gap_dist_m") or 0) <= 0:
                 continue
             ci = _parse_stair_ci(node["id"])
             if ci is not None:
@@ -2432,7 +2432,7 @@ class GraphBuilder:
                 ):
                     if target not in self.nodes:
                         continue
-                    if _xz_dist(tread, self.nodes[target]["pos"]) > MAX_ROW_END_BRANCH_CM:
+                    if _xz_dist(tread, self.nodes[target]["pos"]) > MAX_ROW_END_BRANCH_M:
                         continue
                     self._add_edge(nid, target, "branch")
 

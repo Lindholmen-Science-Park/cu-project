@@ -201,7 +201,7 @@ class RouteComposer(
                 print(
                     "[shortcut_router] route accepted "
                     f"(legs={len(shortcut_route.legs)}, "
-                    f"polyline_distance_cm={shortcut_route.distance_cm:.0f})"
+                    f"polyline_distance_m={shortcut_route.distance_m:.0f})"
                 )
                 return shortcut_route
 

@@ -86,10 +86,9 @@ def attach_coin_payload(
         if asset_str not in existing_assets:
             model_spec.payloadList.prependedItems.append(Sdf.Payload(asset_str))
 
-        factor = usd_helpers.cm_asset_scale(stage)
-        sx = float(model_scale_xyz[0]) * factor
-        sy = float(model_scale_xyz[1]) * factor
-        sz = float(model_scale_xyz[2]) * factor
+        sx = float(model_scale_xyz[0])
+        sy = float(model_scale_xyz[1])
+        sz = float(model_scale_xyz[2])
 
         with Usd.EditContext(stage, session_layer):
             model_prim = stage.GetPrimAtPath(model_path)

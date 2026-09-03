@@ -34,9 +34,9 @@ def start_kind_filter(outside_bowl: bool) -> Optional[Set[str]]:
 
 
 def _navmesh_walk_len(a: Point, b: Point) -> Optional[float]:
-    from ..route_measure.graph_navmesh_probe import navmesh_walk_len_cm
+    from ..route_measure.graph_navmesh_probe import navmesh_walk_len_m
 
-    return navmesh_walk_len_cm(a, b)
+    return navmesh_walk_len_m(a, b)
 
 
 def _node_point(g: NavGraph, nid: str) -> Optional[Point]:

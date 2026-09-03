@@ -30,22 +30,22 @@ _STUB_PLAYER_SPAWN_01_XYZ: Final[Tuple[float, float, float]] = (
 )
 
 # Ray from high above (stage metres)
-_RAY_START_Y_CM: Final[float] = 1200.0
-_RAY_MAX_DIST_CM: Final[float] = 1500.0
+_RAY_START_Y_M: Final[float] = 1200.0
+_RAY_MAX_DIST_M: Final[float] = 1500.0
 # Raise snapped Y slightly — hit surface is often mesh floor; player pivot needs clearance (m).
-_GEO_SNAP_Y_LIFT_CM: Final[float] = 0.85
+_GEO_SNAP_Y_LIFT_M: Final[float] = 0.85
 # Reject snap hits far below normal exterior walkable height (avoids tunnel / basement).
 # Foyer is ~5 m; basement ~2 m — 3 m keeps foyer and drops basement.
-_REASONABLE_Y_MIN_CM: Final[float] = 3.0
+_REASONABLE_Y_MIN_M: Final[float] = 3.0
 
 # Spatial-sound / 360° xform-view snap — marker-centered, not geo/outdoor teleports.
-_XFORM_VIEW_SNAP_MIN_DROP_CM: Final[float] = 0.40
-_XFORM_VIEW_SNAP_MAX_DROP_CM: Final[float] = 1.50
-_XFORM_VIEW_NAVMESH_HALF_Y_CM: Final[float] = 4.50
-_XFORM_VIEW_PHYSX_MAX_DOWN_CM: Final[float] = 40.0
+_XFORM_VIEW_SNAP_MIN_DROP_M: Final[float] = 0.40
+_XFORM_VIEW_SNAP_MAX_DROP_M: Final[float] = 1.50
+_XFORM_VIEW_NAVMESH_HALF_Y_M: Final[float] = 4.50
+_XFORM_VIEW_PHYSX_MAX_DOWN_M: Final[float] = 40.0
 
 
-def _navmesh_ground_y_near_height(x: float, y_center: float, z: float, half_height_cm: float) -> Optional[float]:
+def _navmesh_ground_y_near_height(x: float, y_center: float, z: float, half_height_m: float) -> Optional[float]:
     """NavMesh nearest point with a tight vertical window around an expected ground height."""
     try:
         import omni.anim.navigation.core as nav_module
@@ -59,7 +59,7 @@ def _navmesh_ground_y_near_height(x: float, y_center: float, z: float, half_heig
             return None
 
         pt = carb.Float3(float(x), float(y_center), float(z))
-        extent = carb.Float3(25.0, float(half_height_cm), 25.0)
+        extent = carb.Float3(25.0, float(half_height_m), 25.0)
         nearest = navmesh.find_nearest_point(pt, extent)
         if nearest is None:
             return None
@@ -130,12 +130,12 @@ def _physx_ground_y_from_above(x: float, z: float, player_path: str) -> Optional
         direction = _carb_c.Float3(0.0, -1.0, 0.0)
         player_l = player_path.lower()
         ground_ys: list[float] = []
-        ray_y = float(_RAY_START_Y_CM)
+        ray_y = float(_RAY_START_Y_M)
         max_passes = 8
 
         for _ in range(max_passes):
             origin = _carb_c.Float3(float(x), ray_y, float(z))
-            hit = sqi.raycast_closest(origin, direction, float(_RAY_MAX_DIST_CM), True)
+            hit = sqi.raycast_closest(origin, direction, float(_RAY_MAX_DIST_M), True)
             if not hit or not hit.get("hit", False):
                 break
 
@@ -146,7 +146,7 @@ def _physx_ground_y_from_above(x: float, z: float, player_path: str) -> Optional
             hit_y = float(hit_pos[1])
 
             skip = player_l in path_l or "cesium" in path_l or _is_ephemeral_pick_collider_hit(path_l)
-            if not skip and hit_y >= float(_REASONABLE_Y_MIN_CM):
+            if not skip and hit_y >= float(_REASONABLE_Y_MIN_M):
                 ground_ys.append(hit_y)
 
             ray_y = hit_y - 1.0
@@ -166,7 +166,7 @@ def _physx_ground_y_near_marker(
     z: float,
     player_path: str,
     *,
-    max_drop_cm: float,
+    max_drop_m: float,
 ) -> Optional[float]:
     """Raycast down from the marker height; keep hits on the same deck as *y*."""
     try:
@@ -180,7 +180,7 @@ def _physx_ground_y_near_marker(
         direction = _carb_c.Float3(0.0, -1.0, 0.0)
         player_l = player_path.lower()
         y_raw = float(y)
-        y_min = y_raw - float(max_drop_cm)
+        y_min = y_raw - float(max_drop_m)
         ground_ys: list[float] = []
         ray_y = y_raw + 0.80
         max_passes = 8
@@ -188,7 +188,7 @@ def _physx_ground_y_near_marker(
         for _ in range(max_passes):
             origin = _carb_c.Float3(float(x), ray_y, float(z))
             hit = sqi.raycast_closest(
-                origin, direction, float(_XFORM_VIEW_PHYSX_MAX_DOWN_CM), True
+                origin, direction, float(_XFORM_VIEW_PHYSX_MAX_DOWN_M), True
             )
             if not hit or not hit.get("hit", False):
                 break
@@ -206,7 +206,7 @@ def _physx_ground_y_near_marker(
             )
             if (
                 not skip
-                and hit_y >= float(_REASONABLE_Y_MIN_CM)
+                and hit_y >= float(_REASONABLE_Y_MIN_M)
                 and hit_y <= y_raw + 0.30
                 and hit_y >= y_min
             ):
@@ -239,13 +239,13 @@ def snap_xform_view_position_to_walkable(
     candidates: list[float] = []
 
     y_nm = _navmesh_ground_y_near_height(
-        x, y_raw, z, half_height_cm=float(_XFORM_VIEW_NAVMESH_HALF_Y_CM)
+        x, y_raw, z, half_height_m=float(_XFORM_VIEW_NAVMESH_HALF_Y_M)
     )
-    if y_nm is not None and y_nm >= float(_REASONABLE_Y_MIN_CM):
+    if y_nm is not None and y_nm >= float(_REASONABLE_Y_MIN_M):
         candidates.append(float(y_nm))
 
     y_px = _physx_ground_y_near_marker(
-        x, y_raw, z, player_path, max_drop_cm=float(_XFORM_VIEW_SNAP_MAX_DROP_CM)
+        x, y_raw, z, player_path, max_drop_m=float(_XFORM_VIEW_SNAP_MAX_DROP_M)
     )
     if y_px is not None:
         candidates.append(float(y_px))
@@ -256,9 +256,9 @@ def snap_xform_view_position_to_walkable(
     y_best = min(candidates, key=lambda cy: abs(cy - y_raw))
     drop = y_raw - y_best
 
-    if drop < float(_XFORM_VIEW_SNAP_MIN_DROP_CM):
+    if drop < float(_XFORM_VIEW_SNAP_MIN_DROP_M):
         return (float(x), y_raw, float(z))
-    if drop > float(_XFORM_VIEW_SNAP_MAX_DROP_CM):
+    if drop > float(_XFORM_VIEW_SNAP_MAX_DROP_M):
         return (float(x), y_raw, float(z))
 
     if not quiet:
@@ -325,7 +325,7 @@ def snap_geo_scene_position_to_ground(
     y_raw = float(y)
 
     def _apply_lift(y_hit: float, source: str) -> Tuple[float, float, float]:
-        y_out = float(y_hit) + float(_GEO_SNAP_Y_LIFT_CM)
+        y_out = float(y_hit) + float(_GEO_SNAP_Y_LIFT_M)
         if not quiet and abs(y_raw - y_out) > 0.05:
             print(
                 f"[geo_teleport_transform] ground snap ({source}): Y {y_raw:.1f} → {y_out:.1f} "
@@ -336,17 +336,17 @@ def snap_geo_scene_position_to_ground(
     candidates: list[tuple[str, float]] = []
 
     y_px = _physx_ground_y_from_above(x, z, player_path)
-    if y_px is not None and y_px >= float(_REASONABLE_Y_MIN_CM):
+    if y_px is not None and y_px >= float(_REASONABLE_Y_MIN_M):
         candidates.append(("physx", float(y_px)))
 
     # Tight vertical search around typical ground (street level), not global nearest in ±500 m Y.
-    y_probe = max(y_raw, ref_y - 3.0, float(_REASONABLE_Y_MIN_CM) + 2.0)
-    y_nm_tight = _navmesh_ground_y_near_height(x, y_probe, z, half_height_cm=25.0)
-    if y_nm_tight is not None and y_nm_tight >= float(_REASONABLE_Y_MIN_CM):
+    y_probe = max(y_raw, ref_y - 3.0, float(_REASONABLE_Y_MIN_M) + 2.0)
+    y_nm_tight = _navmesh_ground_y_near_height(x, y_probe, z, half_height_m=25.0)
+    if y_nm_tight is not None and y_nm_tight >= float(_REASONABLE_Y_MIN_M):
         candidates.append(("navmesh_tight", float(y_nm_tight)))
 
     y_nm_loose = _navmesh_ground_y_large_extent(x, y_raw, z)
-    if y_nm_loose is not None and y_nm_loose >= float(_REASONABLE_Y_MIN_CM):
+    if y_nm_loose is not None and y_nm_loose >= float(_REASONABLE_Y_MIN_M):
         candidates.append(("navmesh_loose", float(y_nm_loose)))
 
     if candidates:
@@ -361,7 +361,7 @@ def snap_geo_scene_position_to_ground(
     y_fb = max(y_raw, ref_y)
     if not quiet:
         print(
-            f"[geo_teleport_transform] no reasonable physx/navmesh Y (min={_REASONABLE_Y_MIN_CM} cm) — "
+            f"[geo_teleport_transform] no reasonable physx/navmesh Y (min={_REASONABLE_Y_MIN_M} cm) — "
             f"fallback Y={y_fb:.1f} from max(raw={y_raw:.1f}, ref_spawn_y={ref_y:.1f}) at XZ ({x:.1f}, {z:.1f})"
         )
     return _apply_lift(y_fb, "fallback_max_raw_or_ref")

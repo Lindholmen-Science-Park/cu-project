@@ -214,7 +214,7 @@ class _EndpointPing:
         outer_r: float,
         inner_r: float,
         mat,
-        y_cm: float = 0.0,
+        y_m: float = 0.0,
         ring_key: str = "",
     ) -> None:
         from pxr import Gf, UsdGeom, UsdShade, Vt
@@ -234,7 +234,7 @@ class _EndpointPing:
         xform = UsdGeom.Xformable(prim)
         xform.ClearXformOpOrder()
         y_op = xform.AddTranslateOp()
-        y_op.Set(Gf.Vec3d(0.0, float(y_cm), 0.0))
+        y_op.Set(Gf.Vec3d(0.0, float(y_m), 0.0))
         if ring_key:
             self._ring_y_ops[ring_key] = y_op
         _mark_unlit_overlay(prim)
@@ -324,10 +324,10 @@ class _EndpointPing:
                     if len(ops) >= 2:
                         ops[1].Set(Gf.Vec3f(float(ring_s), float(y_scale), float(ring_s)))
                 if self._style == "burst":
-                    for key, y_cm in ys.items():
+                    for key, y_m in ys.items():
                         op = self._ring_y_ops.get(key)
                         if op is not None:
-                            op.Set(Gf.Vec3d(0.0, float(y_cm), 0.0))
+                            op.Set(Gf.Vec3d(0.0, float(y_m), 0.0))
             return False
         except Exception:
             return False

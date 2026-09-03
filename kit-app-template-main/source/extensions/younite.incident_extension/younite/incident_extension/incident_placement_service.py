@@ -17,11 +17,11 @@ from typing import Optional
 
 _NAV_LAYER_FILENAME = "navigation_layer.usda"
 INCIDENTS_PARENT_PATH = "/World/Incidents"
-DEFAULT_WIDTH = 100.0   # 1m
-DEFAULT_DEPTH = 100.0   # 1m
-DEFAULT_HEIGHT = 150.0  # 1.5m
+DEFAULT_WIDTH = 1.0
+DEFAULT_DEPTH = 1.0
+DEFAULT_HEIGHT = 1.5
 INCIDENT_AREA_NAME = "incident_blocked"
-GROUND_OFFSET = 0.5
+GROUND_OFFSET = 0.005
 VALID_SHAPES = ("cube", "cone", "torus")
 
 

@@ -381,14 +381,13 @@ def _ensure_icon_model(prim_path: str, stage, session_layer) -> Optional[str]:
         if not model_spec.typeName:
             model_spec.typeName = "Xform"
 
-    factor = float(usd_helpers.cm_asset_scale(stage))
     with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
         model_prim = stage.GetPrimAtPath(model_path)
         if not model_prim or not model_prim.IsValid():
             return None
         xf = UsdGeom.Xformable(model_prim)
         xf.ClearXformOpOrder()
-        xf.AddScaleOp().Set(Gf.Vec3f(factor, factor, factor))
+        xf.AddScaleOp().Set(Gf.Vec3f(1.0, 1.0, 1.0))
     return str(model_path)
 
 

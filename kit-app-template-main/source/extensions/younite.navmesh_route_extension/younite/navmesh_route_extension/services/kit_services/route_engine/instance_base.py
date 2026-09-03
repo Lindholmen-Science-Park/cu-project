@@ -55,7 +55,7 @@ class RouteInstanceBase:
         self._player_calc_gen: int = 0
 
         self._nav_milestones: List[Dict[str, Any]] = []
-        self._nav_total_cm: float = 0.0
+        self._nav_total_m: float = 0.0
         self._nav_guide_public: Optional[Dict[str, Any]] = None
         self._seat_proximity_toast_sent: bool = False
         self._arrival_aabb_min: Optional[Vec3] = None
@@ -118,12 +118,12 @@ class RouteInstanceBase:
 
     def clear_navigation_runtime(self) -> None:
         self._nav_milestones = []
-        self._nav_total_cm = 0.0
+        self._nav_total_m = 0.0
         self._nav_guide_public = None
 
     def set_navigation_runtime(self, guide: Dict[str, Any]) -> None:
         self._nav_milestones = list(guide.get("milestones") or [])
-        self._nav_total_cm = float(guide.get("totalCm") or 0.0)
+        self._nav_total_m = float(guide.get("totalCm") or 0.0)
         self._nav_guide_public = {
             "destinationKind": guide.get("destinationKind") or "unknown",
             "steps": list(guide.get("steps") or []),

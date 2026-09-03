@@ -7,8 +7,8 @@ import { WeatherData } from '../../dev/environment/WeatherService';
 import type { WeatherOption, SeasonOption } from '../../cu/types';
 import { DEFAULT_TIME_OF_DAY_MINUTES } from '../../cu/constants';
 import {
-    readStoredCameraHeightCm,
-    writeStoredCameraHeightCm,
+    readStoredCameraHeightM,
+    writeStoredCameraHeightM,
 } from '../../../services/userPrefs/userPrefsStorage';
 import { beginViewTransition, notifyViewTransitionKitReady } from '../viewTransition';
 
@@ -149,12 +149,12 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         sendMessage('movementSpeedChange', { speed });
     }, []);
 
-    const [cameraHeight, setCameraHeight] = useState(() => readStoredCameraHeightCm());
+    const [cameraHeight, setCameraHeight] = useState(() => readStoredCameraHeightM());
 
-    const handleCameraHeightChange = useCallback((heightCm: number) => {
-        writeStoredCameraHeightCm(heightCm);
-        setCameraHeight(heightCm);
-        sendMessage('cameraHeightChange', { height: heightCm });
+    const handleCameraHeightChange = useCallback((heightM: number) => {
+        writeStoredCameraHeightM(heightM);
+        setCameraHeight(heightM);
+        sendMessage('cameraHeightChange', { height: heightM });
     }, []);
 
     // CU-facing world-settings (simplified weather/season/time pickers)

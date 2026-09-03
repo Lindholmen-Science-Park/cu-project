@@ -362,7 +362,7 @@ def _approach_stair_on_column(
     return None, float("inf")
 
 
-def _row_walk_cost_cm(
+def _row_walk_cost_m(
     g: BowlGraph,
     row_entry_id: Optional[str],
     seat_nid: Optional[str],
@@ -467,7 +467,7 @@ def _estimate_column_route_cost(
         if re_pos is not None:
             if _dist_xz(cursor, re_pos) > 0.80:
                 cost += _dist_3d(cursor, re_pos)
-            cost += _row_walk_cost_cm(g, row_entry_id, seat_nid, dest_pos)
+            cost += _row_walk_cost_m(g, row_entry_id, seat_nid, dest_pos)
     else:
         cost += _dist_xz(column_pos, dest_pos)
 

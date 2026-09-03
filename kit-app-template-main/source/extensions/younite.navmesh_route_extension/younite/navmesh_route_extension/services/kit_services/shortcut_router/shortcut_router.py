@@ -13,8 +13,8 @@ from .constants import (
     SHORTCUT_SLACK_FRACTION,
 )
 from .plan_helpers import (
-    effective_hop_leg_cm,
-    estimate_hop_total_cm,
+    effective_hop_leg_m,
+    estimate_hop_total_m,
     plan_from_graph_candidate,
 )
 from .groups import build_shortcut_groups
@@ -29,7 +29,7 @@ from .types import (
 from .usd_scan import scan_navshortcut_node_positions
 from .vertical_filters import hop_floor_mismatch, skip_hop_exit_vertical_backtrack
 
-# (lower_bound, group, entrance, exit, hop_cost_cm)
+# (lower_bound, group, entrance, exit, hop_cost_m)
 _Candidate = Tuple[float, ShortcutGroup, ShortcutNode, ShortcutNode, float]
 
 
@@ -132,13 +132,13 @@ class ShortcutRouter:
         self,
         start: Sequence[float],
         end: Sequence[float],
-        walk_len_cm: WalkLenFn,
+        walk_len_m: WalkLenFn,
         *,
         prefer_shortcut: bool = False,
         corridor_section: Optional[str] = None,
-        baseline_cm: Optional[float] = None,
+        baseline_m: Optional[float] = None,
         eval_summary: Optional[Dict[str, Any]] = None,
-        graph_walk_len_cm: Optional[WalkLenFn] = None,
+        graph_walk_len_m: Optional[WalkLenFn] = None,
         max_navmesh_confirms: Optional[int] = None,
         corridor_anchor_ys: Optional[Sequence[float]] = None,
         corridor_graph_dest: Optional[Sequence[float]] = None,
@@ -189,28 +189,28 @@ class ShortcutRouter:
             exit_floor_ref_y = float(g[1])
             vertical_goal_y = float(g[1])
 
-        raw_direct_cm: Optional[float] = None
-        dy_cm = abs(float(e[1]) - float(s[1]))
+        raw_direct_m: Optional[float] = None
+        dy_m = abs(float(e[1]) - float(s[1]))
         if prefer_shortcut:
-            compare_cm: Optional[float] = None
-        elif baseline_cm is not None:
-            raw_direct_cm = walk_len_cm(s, e)
-            compare_cm = float(baseline_cm)
+            compare_m: Optional[float] = None
+        elif baseline_m is not None:
+            raw_direct_m = walk_len_m(s, e)
+            compare_m = float(baseline_m)
             if (
-                raw_direct_cm is not None
-                and math.isfinite(float(raw_direct_cm))
-                and dy_cm >= CROSS_FLOOR_COMPARE_DY_M
-                and float(raw_direct_cm) > compare_cm
+                raw_direct_m is not None
+                and math.isfinite(float(raw_direct_m))
+                and dy_m >= CROSS_FLOOR_COMPARE_DY_M
+                and float(raw_direct_m) > compare_m
             ):
-                compare_cm = float(raw_direct_cm)
+                compare_m = float(raw_direct_m)
         else:
-            compare_cm = walk_len_cm(s, e)
-            raw_direct_cm = compare_cm
+            compare_m = walk_len_m(s, e)
+            raw_direct_m = compare_m
 
         best: Optional[ShortcutPlan] = None
         best_feasible: Optional[ShortcutPlan] = None
-        if compare_cm is not None:
-            best_cost = float(compare_cm) * (1.0 + SHORTCUT_SLACK_FRACTION)
+        if compare_m is not None:
+            best_cost = float(compare_m) * (1.0 + SHORTCUT_SLACK_FRACTION)
         else:
             best_cost = float("inf")
         min_completed_total: Optional[float] = None
@@ -220,7 +220,7 @@ class ShortcutRouter:
 
         candidates: List[_Candidate] = []
         for grp in groups.values():
-            hop_cost_cm = (
+            hop_cost_m = (
                 grp.traversal_seconds + grp.wait_seconds
             ) * self._walk_m_per_sec
             for a_id, b_id in grp.edge_iter():
@@ -235,9 +235,9 @@ class ShortcutRouter:
                         0.35 * abs(float(entrance.pos[1]) - s[1])
                         + 0.35 * abs(float(exit_.pos[1]) - g[1])
                     )
-                    lower_bound = xz_in + xz_out + hop_cost_cm + y_align
+                    lower_bound = xz_in + xz_out + hop_cost_m + y_align
                     candidates.append(
-                        (lower_bound, grp, entrance, exit_, hop_cost_cm),
+                        (lower_bound, grp, entrance, exit_, hop_cost_m),
                     )
 
         eval_order = candidates
@@ -249,7 +249,7 @@ class ShortcutRouter:
 
         ranked: List[Tuple[float, _Candidate]] = []
         for cand in candidates:
-            _lb, grp, entrance, exit_, hop_cost_cm = cand
+            _lb, grp, entrance, exit_, hop_cost_m = cand
             if hop_floor_mismatch(
                 s,
                 e,
@@ -268,10 +268,10 @@ class ShortcutRouter:
                 vertical_goal_y=vertical_goal_y,
             ):
                 continue
-            if graph_walk_len_cm is None:
+            if graph_walk_len_m is None:
                 continue
-            total_est = estimate_hop_total_cm(
-                cand, s, e, graph_walk_len_cm, graph_dest=g,
+            total_est = estimate_hop_total_m(
+                cand, s, e, graph_walk_len_m, graph_dest=g,
             )
             ranked.append((total_est, cand))
         ranked.sort(key=lambda row: row[0])
@@ -279,15 +279,15 @@ class ShortcutRouter:
         compare_label = (
             "walk_compare"
             if (
-                baseline_cm is not None
-                and raw_direct_cm is not None
-                and dy_cm >= CROSS_FLOOR_COMPARE_DY_M
-                and float(raw_direct_cm) > float(baseline_cm)
+                baseline_m is not None
+                and raw_direct_m is not None
+                and dy_m >= CROSS_FLOOR_COMPARE_DY_M
+                and float(raw_direct_m) > float(baseline_m)
             )
             else (
                 "baseline"
-                if baseline_cm is not None
-                else ("direct" if compare_cm is not None else "prefer")
+                if baseline_m is not None
+                else ("direct" if compare_m is not None else "prefer")
             )
         )
 
@@ -304,12 +304,12 @@ class ShortcutRouter:
                 groups_evaluated = {cand[1].group_id}
                 break
 
-        if graph_winner is None or graph_walk_len_cm is None:
+        if graph_winner is None or graph_walk_len_m is None:
             pass
         elif navmesh_cap == 0:
             _lb, grp, entrance, exit_, _hop = graph_winner
             best = plan_from_graph_candidate(
-                graph_winner, s, e, graph_walk_len_cm, graph_dest=g,
+                graph_winner, s, e, graph_walk_len_m, graph_dest=g,
             )
             best_feasible = best
             min_completed_total = graph_winner_total
@@ -318,12 +318,12 @@ class ShortcutRouter:
             _lb, grp, entrance, exit_, _hop = graph_winner
             evaluated = 1
             groups_evaluated = {grp.group_id}
-            walk_in = walk_len_cm(s, entrance.pos)
-            walk_out = walk_len_cm(exit_.pos, e)
+            walk_in = walk_len_m(s, entrance.pos)
+            walk_out = walk_len_m(exit_.pos, e)
             if walk_in is not None and walk_out is not None:
                 navmesh_pairs_ok = 1
                 best = plan_from_graph_candidate(
-                    graph_winner, s, e, graph_walk_len_cm, graph_dest=g,
+                    graph_winner, s, e, graph_walk_len_m, graph_dest=g,
                 )
                 best_feasible = best
                 min_completed_total = graph_winner_total
@@ -348,31 +348,31 @@ class ShortcutRouter:
 
         if best is not None and log_decision:
             h = best.hop
-            ride_cm = best.total_cost_cm - best.walk_to_entrance_cm - best.walk_from_exit_cm
+            ride_m = best.total_cost_m - best.walk_to_entrance_m - best.walk_from_exit_m
             cmp_s = (
-                f"{compare_label}={compare_cm:.0f}"
-                if compare_cm is not None
+                f"{compare_label}={compare_m:.0f}"
+                if compare_m is not None
                 else "inf(prefer_shortcut)"
             )
-            mode = "prefer" if compare_cm is None else "graph_beat"
+            mode = "prefer" if compare_m is None else "graph_beat"
             print(
                 f"{LOG_PREFIX} shortcut wins: "
                 f"group={h.group_id} {h.from_node.node_id}->{h.to_node.node_id} "
-                f"walk_in~={best.walk_to_entrance_cm:.0f} ride_equiv={ride_cm:.0f} "
-                f"walk_out~={best.walk_from_exit_cm:.0f} "
-                f"shortcut_total~={best.total_cost_cm:.0f} cm vs {cmp_s} cm "
+                f"walk_in~={best.walk_to_entrance_m:.0f} ride_equiv={ride_m:.0f} "
+                f"walk_out~={best.walk_from_exit_m:.0f} "
+                f"shortcut_total~={best.total_cost_m:.0f} cm vs {cmp_s} cm "
                 f"({mode})"
             )
         elif log_decision:
             cmp_s = (
-                f"{compare_label}={compare_cm:.0f}"
-                if compare_cm is not None
+                f"{compare_label}={compare_m:.0f}"
+                if compare_m is not None
                 else "None (no direct navmesh / prefer_shortcut)"
             )
             if min_completed_total is not None:
                 delta = (
-                    min_completed_total - float(compare_cm)
-                    if compare_cm is not None
+                    min_completed_total - float(compare_m)
+                    if compare_m is not None
                     else None
                 )
                 delta_s = f" delta={delta:+.0f} cm (graph est)" if delta is not None else ""
@@ -394,9 +394,9 @@ class ShortcutRouter:
         if eval_summary is not None:
             _fill_eval_summary(
                 eval_summary,
-                direct_cm=raw_direct_cm,
-                baseline_cm=baseline_cm,
-                compare_threshold_cm=compare_cm,
+                direct_m=raw_direct_m,
+                baseline_m=baseline_m,
+                compare_threshold_m=compare_m,
                 compare_label=compare_label,
                 best_cost=best_cost,
                 prefer_shortcut=prefer_shortcut,
@@ -416,15 +416,15 @@ class ShortcutRouter:
         self,
         start: Sequence[float],
         end: Sequence[float],
-        walk_len_cm: WalkLenFn,
+        walk_len_m: WalkLenFn,
         *,
         prefer_shortcut: bool = False,
         corridor_section: Optional[str] = None,
-        baseline_cm: Optional[float] = None,
-        chain_baseline_cm: Optional[float] = None,
-        graph_walk_len_cm: Optional[WalkLenFn] = None,
-        route_graph_walk_len_cm: Optional[WalkLenFn] = None,
-        branch_graph_walk_len_cm: Optional[WalkLenFn] = None,
+        baseline_m: Optional[float] = None,
+        chain_baseline_m: Optional[float] = None,
+        graph_walk_len_m: Optional[WalkLenFn] = None,
+        route_graph_walk_len_m: Optional[WalkLenFn] = None,
+        branch_graph_walk_len_m: Optional[WalkLenFn] = None,
         corridor_anchor_ys: Optional[Sequence[float]] = None,
         corridor_graph_dest: Optional[Sequence[float]] = None,
         route_terminal: Optional[Sequence[float]] = None,
@@ -443,11 +443,11 @@ class ShortcutRouter:
         plan1 = self.find_best_plan(
             start,
             end,
-            walk_len_cm,
+            walk_len_m,
             prefer_shortcut=prefer_shortcut,
             corridor_section=corridor_section,
-            baseline_cm=baseline_cm,
-            graph_walk_len_cm=graph_walk_len_cm,
+            baseline_m=baseline_m,
+            graph_walk_len_m=graph_walk_len_m,
             corridor_anchor_ys=corridor_anchor_ys,
             corridor_graph_dest=corridor_graph_dest,
             max_navmesh_confirms=max_navmesh_confirms,
@@ -461,7 +461,7 @@ class ShortcutRouter:
         branch_vias: List[Vec3] = []
         branch_join: Optional[Vec3] = None
         branch_anchors: Optional[List[float]] = None
-        if sec and resolved_vias and branch_graph_walk_len_cm is not None:
+        if sec and resolved_vias and branch_graph_walk_len_m is not None:
             try:
                 from ..route_measure.corridor_graph_estimate import (
                     corridor_branch_anchor_ys,
@@ -479,7 +479,7 @@ class ShortcutRouter:
                 branch_vias = []
 
         if not branch_vias or branch_join is None:
-            chain = ShortcutChainPlan(hops=[plan1], total_cost_cm=plan1.total_cost_cm)
+            chain = ShortcutChainPlan(hops=[plan1], total_cost_m=plan1.total_cost_m)
             if eval_summary is not None:
                 eval_summary["chain_hops"] = 1
             return chain
@@ -494,19 +494,19 @@ class ShortcutRouter:
         else:
             end_pt = (float(end[0]), float(end[1]), float(end[2]))
         hop2_baseline: Optional[float] = None
-        to_join = effective_hop_leg_cm(start2, branch_join, branch_graph_walk_len_cm)
-        to_end = effective_hop_leg_cm(branch_join, end_pt, branch_graph_walk_len_cm)
+        to_join = effective_hop_leg_m(start2, branch_join, branch_graph_walk_len_m)
+        to_end = effective_hop_leg_m(branch_join, end_pt, branch_graph_walk_len_m)
         if to_join is not None and to_end is not None:
             hop2_baseline = float(to_join) + float(to_end)
 
         plan2 = self.find_best_plan(
             start2,
             end_pt,
-            walk_len_cm,
+            walk_len_m,
             prefer_shortcut=prefer_shortcut,
             corridor_section=corridor_section,
-            baseline_cm=hop2_baseline,
-            graph_walk_len_cm=branch_graph_walk_len_cm,
+            baseline_m=hop2_baseline,
+            graph_walk_len_m=branch_graph_walk_len_m,
             corridor_anchor_ys=branch_anchors,
             corridor_graph_dest=branch_join,
             max_navmesh_confirms=max_navmesh_confirms,
@@ -514,34 +514,34 @@ class ShortcutRouter:
         )
 
         if prefer_shortcut:
-            compare_cm: Optional[float] = None
-        elif chain_baseline_cm is not None:
-            compare_cm = float(chain_baseline_cm)
-        elif baseline_cm is not None:
-            compare_cm = float(baseline_cm)
+            compare_m: Optional[float] = None
+        elif chain_baseline_m is not None:
+            compare_m = float(chain_baseline_m)
+        elif baseline_m is not None:
+            compare_m = float(baseline_m)
         else:
-            compare_cm = walk_len_cm(
+            compare_m = walk_len_m(
                 (float(start[0]), float(start[1]), float(start[2])),
                 end_pt,
             )
 
-        if compare_cm is not None:
-            chain_threshold = float(compare_cm) * (1.0 + SHORTCUT_SLACK_FRACTION)
+        if compare_m is not None:
+            chain_threshold = float(compare_m) * (1.0 + SHORTCUT_SLACK_FRACTION)
         else:
             chain_threshold = float("inf")
 
-        single_total = float(plan1.total_cost_cm)
-        rest_graph_fn = graph_walk_len_cm
-        if route_terminal is not None and route_graph_walk_len_cm is not None:
-            rest_graph_fn = route_graph_walk_len_cm
+        single_total = float(plan1.total_cost_m)
+        rest_graph_fn = graph_walk_len_m
+        if route_terminal is not None and route_graph_walk_len_m is not None:
+            rest_graph_fn = route_graph_walk_len_m
         if rest_graph_fn is not None:
-            rest = effective_hop_leg_cm(start2, end_pt, rest_graph_fn)
+            rest = effective_hop_leg_m(start2, end_pt, rest_graph_fn)
             if rest is not None:
                 single_total += float(rest)
 
         chain_total: Optional[float] = None
         if plan2 is not None:
-            chain_total = float(plan1.total_cost_cm) + float(plan2.total_cost_cm)
+            chain_total = float(plan1.total_cost_m) + float(plan2.total_cost_m)
 
         use_chain = (
             plan2 is not None
@@ -553,7 +553,7 @@ class ShortcutRouter:
         if use_chain and plan2 is not None:
             chain = ShortcutChainPlan(
                 hops=[plan1, plan2],
-                total_cost_cm=float(chain_total),
+                total_cost_m=float(chain_total),
             )
             if log_decision:
                 print(
@@ -562,11 +562,11 @@ class ShortcutRouter:
                     f"{plan1.hop.to_node.node_id} "
                     f"hop2={plan2.hop.group_id} {plan2.hop.from_node.node_id}->"
                     f"{plan2.hop.to_node.node_id} "
-                    f"chain_total~={chain.total_cost_cm:.0f} cm vs "
+                    f"chain_total~={chain.total_cost_m:.0f} cm vs "
                     f"single~={single_total:.0f} cm"
                 )
         else:
-            chain = ShortcutChainPlan(hops=[plan1], total_cost_cm=plan1.total_cost_cm)
+            chain = ShortcutChainPlan(hops=[plan1], total_cost_m=plan1.total_cost_m)
             if log_decision and plan2 is not None and chain_total is not None:
                 print(
                     f"{LOG_PREFIX} chain: single hop kept "
@@ -599,20 +599,20 @@ def _plan_detail(plan: Optional[ShortcutPlan]) -> Optional[str]:
     if plan is None:
         return None
     h = plan.hop
-    ride = plan.total_cost_cm - plan.walk_to_entrance_cm - plan.walk_from_exit_cm
+    ride = plan.total_cost_m - plan.walk_to_entrance_m - plan.walk_from_exit_m
     return (
         f"{h.group_id} {h.from_node.node_id}->{h.to_node.node_id} "
-        f"walk_in={plan.walk_to_entrance_cm:.0f} ride_equiv={ride:.0f} "
-        f"walk_out={plan.walk_from_exit_cm:.0f} total={plan.total_cost_cm:.0f} cm"
+        f"walk_in={plan.walk_to_entrance_m:.0f} ride_equiv={ride:.0f} "
+        f"walk_out={plan.walk_from_exit_m:.0f} total={plan.total_cost_m:.0f} cm"
     )
 
 
 def _fill_eval_summary(
     summary: Dict[str, Any],
     *,
-    direct_cm: Optional[float],
-    baseline_cm: Optional[float],
-    compare_threshold_cm: Optional[float],
+    direct_m: Optional[float],
+    baseline_m: Optional[float],
+    compare_threshold_m: Optional[float],
     compare_label: str,
     best_cost: float,
     prefer_shortcut: bool,
@@ -628,12 +628,12 @@ def _fill_eval_summary(
     summary.update({
         "router_enabled": True,
         "prefer_shortcut": bool(prefer_shortcut),
-        "direct_cm": direct_cm,
-        "baseline_cm": baseline_cm,
-        "compare_cm": compare_threshold_cm,
+        "direct_m": direct_m,
+        "baseline_m": baseline_m,
+        "compare_m": compare_threshold_m,
         "compare_label": compare_label,
-        "beat_threshold_cm": None if prefer_shortcut else best_cost,
-        "best_feasible_hop_total_cm": min_completed_total,
+        "beat_threshold_m": None if prefer_shortcut else best_cost,
+        "best_feasible_hop_total_m": min_completed_total,
         "best_feasible_hop_detail": _plan_detail(best_feasible),
         "chosen_plan_detail": _plan_detail(best),
         "groups_evaluated": groups_evaluated,
@@ -645,12 +645,12 @@ def _fill_eval_summary(
     if best is not None:
         summary["outcome"] = "lift_chosen"
         summary["reject_reason"] = None
-    elif min_completed_total is not None and compare_threshold_cm is not None:
+    elif min_completed_total is not None and compare_threshold_m is not None:
         summary["outcome"] = "walk_wins_strict"
-        delta = float(min_completed_total) - float(compare_threshold_cm)
+        delta = float(min_completed_total) - float(compare_threshold_m)
         summary["reject_reason"] = (
             f"best feasible hop {min_completed_total:.0f} cm is {delta:+.0f} cm vs "
-            f"{compare_label} {compare_threshold_cm:.0f} cm (strict beat required)"
+            f"{compare_label} {compare_threshold_m:.0f} cm (strict beat required)"
         )
     elif min_completed_total is not None:
         summary["outcome"] = "walk_wins_strict"

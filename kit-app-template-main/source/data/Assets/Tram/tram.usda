@@ -6,7 +6,7 @@
         }
     }
     defaultPrim = "World"
-    metersPerUnit = 0.01
+    metersPerUnit = 1
     upAxis = "Y"
 )
 
@@ -163,7 +163,7 @@ def Xform "World" (
     )
     {
         float3 xformOp:rotateXYZ = (-0.0000045177453, -0, 0)
-        float3 xformOp:scale = (100, 100, 100)
+        float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
@@ -193,7 +193,7 @@ def Xform "World" (
     )
     {
         float3 xformOp:rotateXYZ = (-0.0000045177453, -0, 0)
-        float3 xformOp:scale = (100, 100, 100)
+        float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
@@ -223,7 +223,7 @@ def Xform "World" (
     )
     {
         float3 xformOp:rotateXYZ = (-0.0000045177453, -0, 0)
-        float3 xformOp:scale = (100, 100, 100)
+        float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
@@ -253,7 +253,7 @@ def Xform "World" (
     )
     {
         float3 xformOp:rotateXYZ = (-0.0000045177453, -0, 0)
-        float3 xformOp:scale = (100, 100, 100)
+        float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
@@ -283,7 +283,7 @@ def Xform "World" (
     )
     {
         float3 xformOp:rotateXYZ = (-0.0000045177453, -0, 0)
-        float3 xformOp:scale = (100, 100, 100)
+        float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
@@ -313,7 +313,7 @@ def Xform "World" (
     )
     {
         float3 xformOp:rotateXYZ = (-0.0000045177453, -0, 0)
-        float3 xformOp:scale = (100, 100, 100)
+        float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
@@ -343,7 +343,7 @@ def Xform "World" (
     )
     {
         float3 xformOp:rotateXYZ = (-0.0000045177453, -0, 0)
-        float3 xformOp:scale = (100, 100, 100)
+        float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
@@ -373,7 +373,7 @@ def Xform "World" (
     )
     {
         float3 xformOp:rotateXYZ = (-0.0000045177453, -0, 0)
-        float3 xformOp:scale = (100, 100, 100)
+        float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
@@ -403,7 +403,7 @@ def Xform "World" (
     )
     {
         float3 xformOp:rotateXYZ = (-0.0000045177453, -0, 0)
-        float3 xformOp:scale = (100, 100, 100)
+        float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
@@ -433,7 +433,7 @@ def Xform "World" (
     )
     {
         float3 xformOp:rotateXYZ = (-0.0000045177453, -0, 0)
-        float3 xformOp:scale = (100, 100, 100)
+        float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 

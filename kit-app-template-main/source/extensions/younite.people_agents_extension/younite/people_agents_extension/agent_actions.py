@@ -7,16 +7,16 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Tuple
 
 from .constants import (
-    ARRIVE_THRESHOLD_CM,
+    ARRIVE_THRESHOLD_M,
     BUBBLE_HOLD_S,
     BUBBLE_INTERVAL_MS,
-    BUBBLE_Y_OFFSET_CM,
+    BUBBLE_Y_OFFSET_M,
     CLIP_HOLD_S,
     CORRIDOR_JITTER_M,
     CROWD_FALLBACK_IDLE_S,
     CROWD_IDLE_MAX_S,
     CROWD_IDLE_MIN_S,
-    CROWD_MIN_STEP_CM,
+    CROWD_MIN_STEP_M,
     CROWD_RADIUS_MAX_M,
     CROWD_RADIUS_MIN_M,
     CROWD_SNAP_TRIES,
@@ -26,33 +26,33 @@ from .constants import (
     LOG_TAG,
     SFM_BOTTLENECK_M,
     SFM_ENABLED,
-    SFM_LOOKAHEAD_CM,
+    SFM_LOOKAHEAD_M,
     SFM_PLAYER_RADIUS_M,
     SFM_PLAYER_YIELD_M,
-    SFM_ARRIVE_STUCK_CM,
+    SFM_ARRIVE_STUCK_M,
     SFM_ARRIVE_STUCK_S,
-    SFM_GIVE_UP_CM,
+    SFM_GIVE_UP_M,
     SFM_GIVE_UP_S,
     SFM_POLYLINE_AFTER_S,
     SFM_POLYLINE_S,
     SFM_REPLAN_BACKOFF_S,
     SFM_REPLAN_BUDGET_S,
-    SFM_REPLAN_OFFSET_CM,
+    SFM_REPLAN_OFFSET_M,
     SFM_REPLAN_S,
-    SFM_REPLAN_SAME_CM,
-    SFM_SLIDE_MIN_CM,
-    SFM_SNAP_MAX_DY_CM,
-    SFM_SNAP_MAX_XZ_CM,
-    SFM_STUCK_PROGRESS_CM,
+    SFM_REPLAN_SAME_M,
+    SFM_SLIDE_MIN_M,
+    SFM_SNAP_MAX_DY_M,
+    SFM_SNAP_MAX_XZ_M,
+    SFM_STUCK_PROGRESS_M,
     SFM_STUCK_S,
-    SFM_WALL_APPLY_CM,
+    SFM_WALL_APPLY_M,
     SFM_YIELD_SPEED,
     SIM_FALLBACK_IDLE_S,
     SIM_RECYCLE_MAX_S,
     SIM_RECYCLE_MIN_S,
     SIM_STAGGER_S,
     WALK_DISTANCE_M,
-    WALK_SPEED_CM_S,
+    WALK_SPEED_M_S,
 )
 from .destinations import list_exit_paths, list_named_targets, list_toilet_paths, resolve_walk_target
 from .passers import floor_snap_limits, sample_near_player_path
@@ -116,7 +116,7 @@ class _AgentState:
     last_vx: float = 0.0
     last_vz: float = 0.0
     stuck_s: float = 0.0
-    best_remain_cm: float = 1e12
+    best_remain_m: float = 1e12
     walk_dest: Optional[Vec3] = None
     lock_ground: bool = False
     wall_blocked: bool = False
@@ -407,7 +407,7 @@ class AgentActionService:
             state.last_vx = 0.0
             state.last_vz = 0.0
             state.stuck_s = 0.0
-            state.best_remain_cm = 1e12
+            state.best_remain_m = 1e12
             state.walk_dest = None
             state.lock_ground = False
             state.wall_blocked = False
@@ -692,7 +692,7 @@ class AgentActionService:
         state.last_vx = 0.0
         state.last_vz = 0.0
         state.stuck_s = 0.0
-        state.best_remain_cm = 1e12
+        state.best_remain_m = 1e12
         state.walk_dest = waypoints[-1]
         state.lock_ground = bool(lock_ground)
         state.wall_blocked = False
@@ -712,10 +712,10 @@ class AgentActionService:
         dest = state.walk_dest or state.mover.destination()
         if dest is None:
             return False
-        remain = state.mover.remaining_cm()
+        remain = state.mover.remaining_m()
         dx = current[0] - state.last_replan_x
         dz = current[2] - state.last_replan_z
-        if (dx * dx + dz * dz) < (SFM_REPLAN_SAME_CM * SFM_REPLAN_SAME_CM) and abs(
+        if (dx * dx + dz * dz) < (SFM_REPLAN_SAME_M * SFM_REPLAN_SAME_M) and abs(
             remain - state.last_replan_remain
         ) < 80.0:
             state.replan_cool_s = SFM_REPLAN_BACKOFF_S
@@ -848,7 +848,7 @@ class AgentActionService:
             carb.Float3(float(anchor[0]), float(anchor[1]), float(anchor[2])),
         )
         dest = None
-        min_step_sq = CROWD_MIN_STEP_CM * CROWD_MIN_STEP_CM
+        min_step_sq = CROWD_MIN_STEP_M * CROWD_MIN_STEP_M
         for _ in range(CROWD_SNAP_TRIES):
             radius = random.uniform(CROWD_RADIUS_MIN_M, CROWD_RADIUS_MAX_M) * scale
             snapped = snap_or_keep(mesh, offset_xz(origin, radius))
@@ -947,13 +947,13 @@ class AgentActionService:
         peds: List[PedInput] = []
         walking = 0
         player = self._player_origin()
-        yield_cm = SFM_PLAYER_YIELD_M
+        yield_m = SFM_PLAYER_YIELD_M
         walkers: List[tuple] = []
         for _prim, state, pos in live:
             if not state.mover.is_active:
                 continue
             state.mover.ensure_initialized(pos)
-            remain = state.mover.remaining_cm()
+            remain = state.mover.remaining_m()
             walkers.append((state, pos, remain))
         yielders = self._bottleneck_yielders(walkers)
         for _prim, state, pos in live:
@@ -962,7 +962,7 @@ class AgentActionService:
             blocked = False
             if mobile:
                 state.mover.ensure_initialized(pos)
-                goal = state.mover.peek_lookahead_xz(SFM_LOOKAHEAD_CM) or state.mover.peek_goal_xz()
+                goal = state.mover.peek_lookahead_xz(SFM_LOOKAHEAD_M) or state.mover.peek_goal_xz()
                 if goal is None:
                     mobile = False
                 else:
@@ -972,13 +972,13 @@ class AgentActionService:
                 pdx = player[0] - pos[0]
                 pdz = player[2] - pos[2]
                 pdist = math.hypot(pdx, pdz)
-                if pdist < yield_cm and pdist > 1e-4:
+                if pdist < yield_m and pdist > 1e-4:
                     gdx = goal_x - pos[0]
                     gdz = goal_z - pos[2]
                     glen = math.hypot(gdx, gdz)
                     if glen > 1e-4 and (pdx * gdx + pdz * gdz) / (pdist * glen) > 0.15:
                         blocked = True
-            speed = WALK_SPEED_CM_S if mobile else 0.0
+            speed = WALK_SPEED_M_S if mobile else 0.0
             if mobile and state.prim_path in yielders and state.prim_path not in self._passers:
                 speed *= SFM_YIELD_SPEED
             peds.append(PedInput(
@@ -1058,8 +1058,8 @@ class AgentActionService:
             mesh,
             carb.Float3(float(x), float(y), float(z)),
             floor_y=float(floor_y),
-            max_dy=SFM_SNAP_MAX_DY_CM,
-            max_xz=SFM_SNAP_MAX_XZ_CM,
+            max_dy=SFM_SNAP_MAX_DY_M,
+            max_xz=SFM_SNAP_MAX_XZ_M,
         )
 
     def _snap_step(self, previous: Vec3, proposed: Vec3) -> Vec3:
@@ -1070,7 +1070,7 @@ class AgentActionService:
         slide_x = self._try_snap(proposed[0], previous[1], previous[2], previous[1])
         slide_z = self._try_snap(previous[0], previous[1], proposed[2], previous[1])
         scored: List[tuple[float, Vec3]] = []
-        min_sq = SFM_SLIDE_MIN_CM * SFM_SLIDE_MIN_CM
+        min_sq = SFM_SLIDE_MIN_M * SFM_SLIDE_MIN_M
         for hit in (slide_x, slide_z):
             if hit is None:
                 continue
@@ -1121,13 +1121,13 @@ class AgentActionService:
                 state.mover.sync_xz(pos[0], pos[2])
                 state.mover.consume_arrived()
                 applied = math.hypot(pos[0] - current[0], pos[2] - current[2])
-                state.wall_blocked = requested > 8.0 and applied < SFM_WALL_APPLY_CM
+                state.wall_blocked = requested > 8.0 and applied < SFM_WALL_APPLY_M
                 state.last_vx = (pos[0] - current[0]) / dt if dt > 1e-6 else 0.0
                 state.last_vz = (pos[2] - current[2]) / dt if dt > 1e-6 else 0.0
-                remain = state.mover.remaining_cm()
-                off = state.mover.path_offset_cm()
-                if remain < state.best_remain_cm - SFM_STUCK_PROGRESS_CM:
-                    state.best_remain_cm = remain
+                remain = state.mover.remaining_m()
+                off = state.mover.path_offset_m()
+                if remain < state.best_remain_m - SFM_STUCK_PROGRESS_M:
+                    state.best_remain_m = remain
                     state.stuck_s = 0.0
                 else:
                     state.stuck_s += dt
@@ -1135,21 +1135,21 @@ class AgentActionService:
                     state.replan_cool_s = max(0.0, state.replan_cool_s - dt)
                 is_passer = state.prim_path in self._passers
                 if is_passer:
-                    if remain <= ARRIVE_THRESHOLD_CM or (
+                    if remain <= ARRIVE_THRESHOLD_M or (
                         remain < 80.0 and state.stuck_s >= 1.2
                     ):
                         state.mover.stop()
-                elif remain <= ARRIVE_THRESHOLD_CM:
+                elif remain <= ARRIVE_THRESHOLD_M:
                     self._force_arrive(prim, state, pos, "threshold")
-                elif remain < SFM_ARRIVE_STUCK_CM and state.stuck_s >= SFM_ARRIVE_STUCK_S:
+                elif remain < SFM_ARRIVE_STUCK_M and state.stuck_s >= SFM_ARRIVE_STUCK_S:
                     self._force_arrive(prim, state, pos, "near")
-                elif remain < SFM_GIVE_UP_CM and state.stuck_s >= SFM_GIVE_UP_S:
+                elif remain < SFM_GIVE_UP_M and state.stuck_s >= SFM_GIVE_UP_S:
                     self._force_arrive(prim, state, pos, "give-up")
                 elif state.stuck_s >= SFM_POLYLINE_AFTER_S and state.sfm_bypass_s <= 0.0:
                     state.sfm_bypass_s = SFM_POLYLINE_S
                 else:
                     why = ""
-                    if off > SFM_REPLAN_OFFSET_CM:
+                    if off > SFM_REPLAN_OFFSET_M:
                         why = "offset"
                     elif state.wall_blocked and state.stuck_s >= SFM_STUCK_S and off > 55.0:
                         why = "wall"
@@ -1163,7 +1163,7 @@ class AgentActionService:
                 state.last_vx = 0.0
                 state.last_vz = 0.0
                 state.stuck_s = 0.0
-                state.best_remain_cm = 1e12
+                state.best_remain_m = 1e12
                 state.walk_dest = None
                 state.wall_blocked = False
                 finished = True
@@ -1274,7 +1274,7 @@ class AgentActionService:
                 pos = self._world_pos(prim)
                 if pos is None:
                     continue
-                world = (pos[0], pos[1] + BUBBLE_Y_OFFSET_CM, pos[2])
+                world = (pos[0], pos[1] + BUBBLE_Y_OFFSET_M, pos[2])
                 screen, in_view = self._world_to_screen(world, viewport_api, usd_context)
                 items.append({
                     "id": path.rsplit("/", 1)[-1],

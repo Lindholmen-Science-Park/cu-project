@@ -186,8 +186,8 @@ def nearest_drawable_node_on_ray(
     origin: Tuple[float, float, float],
     direction: Tuple[float, float, float],
     *,
-    max_perp_cm: float = 120.0,
-    max_along_cm: float = 8000.0,
+    max_perp_m: float = 1.20,
+    max_along_m: float = 80.0,
 ) -> Optional[Tuple[str, float, Dict[str, Any]]]:
     """Node closest to a camera ray (overlay spheres have no colliders)."""
     ox, oy, oz = origin
@@ -200,13 +200,13 @@ def nearest_drawable_node_on_ray(
     for nid, (px, py, pz), node in nodes:
         vx, vy, vz = px - ox, py - oy, pz - oz
         along = vx * dx + vy * dy + vz * dz
-        if along < 0.0 or along > max_along_cm:
+        if along < 0.0 or along > max_along_m:
             continue
         cx = ox + along * dx
         cy = oy + along * dy
         cz = oz + along * dz
         perp = math.sqrt((px - cx) ** 2 + (py - cy) ** 2 + (pz - cz) ** 2)
-        if perp > max_perp_cm:
+        if perp > max_perp_m:
             continue
         if best is None or perp < best[1]:
             best = (nid, perp, node)

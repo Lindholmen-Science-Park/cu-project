@@ -18,7 +18,7 @@ _OVERLAY_ROOT = "/World/NavMeshDebugOverlay"
 _MESH_PATH = "/World/NavMeshDebugOverlay/Mesh"
 _MATERIAL_PATH = "/World/NavMeshDebugOverlay/DebugMaterial"
 # Tiny lift so the debug mesh does not z-fight the floor (stage metres).
-_Y_LIFT_CM = 0.04
+_Y_LIFT_M = 0.04
 _OVERLAY_ALG_VERSION = 2
 
 _DIFFUSE = (0.15, 0.72, 0.92)
@@ -114,7 +114,7 @@ class ActiveNavMeshOverlayService:
         pts: List[Gf.Vec3f] = []
         f_counts: List[int] = []
         f_indices: List[int] = []
-        lift = float(_Y_LIFT_CM)
+        lift = float(_Y_LIFT_M)
         tri_total = 0
 
         try:

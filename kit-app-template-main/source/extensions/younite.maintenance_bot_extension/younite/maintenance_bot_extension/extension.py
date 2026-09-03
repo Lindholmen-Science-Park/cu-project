@@ -220,7 +220,7 @@ class MaintenanceBotExtension(omni.ext.IExt):
         try:
             from younite.navmesh_route_extension.scripts.navmesh_shortest_path import (
                 calculate_path_points,
-                path_length_cm,
+                path_length_m,
             )
 
             success, points_gf, _error = calculate_path_points(
@@ -231,7 +231,7 @@ class MaintenanceBotExtension(omni.ext.IExt):
             )
             if not success or not points_gf:
                 return None
-            return path_length_cm(points_gf) / BOT_SPEED
+            return path_length_m(points_gf) / BOT_SPEED
         except Exception:
             return None
 
@@ -804,8 +804,8 @@ class MaintenanceBotExtension(omni.ext.IExt):
         if not prim or not prim.IsValid():
             prim = stage.DefinePrim(prim_path, "Capsule")
         capsule = UsdGeom.Capsule(prim)
-        capsule.CreateHeightAttr().Set(120.0)
-        capsule.CreateRadiusAttr().Set(30.0)
+        capsule.CreateHeightAttr().Set(1.20)
+        capsule.CreateRadiusAttr().Set(0.30)
         capsule.CreateAxisAttr().Set("Y")
         capsule.CreateDisplayColorAttr().Set(Vt.Vec3fArray([Gf.Vec3f(0.2, 0.6, 1.0)]))
 

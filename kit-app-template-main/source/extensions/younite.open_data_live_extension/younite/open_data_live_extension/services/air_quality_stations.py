@@ -20,10 +20,10 @@ _IOT_MAT_ROOT = "/World/IoT_AirQuality/_IoTPreviewMaterials"
 SOURCE = "open_data_live"
 
 # Scene units are metres. Pole + crown sphere read from bird-eye without dominating the view.
-_POLE_HEIGHT_CM = 100.0  # 100 m
-_POLE_RADIUS_CM = 4.50  # 4.5 m radius (~9 m cylinder)
-_BEACON_RADIUS_CM = 2.60
-_ANCHOR_BEACON_LIFT_CM = 1.40  # keeps ground pin slightly above anchor (z-fight / terrain mismatch)
+_POLE_HEIGHT_M = 100.0  # 100 m
+_POLE_RADIUS_M = 4.50  # 4.5 m radius (~9 m cylinder)
+_BEACON_RADIUS_M = 2.60
+_ANCHOR_BEACON_LIFT_M = 1.40  # keeps ground pin slightly above anchor (z-fight / terrain mismatch)
 # Poles + ground pin share one neutral look; only the crown sphere uses AQI palette.
 _POLE_AND_BEACON_RGB: Tuple[float, float, float] = (0.38, 0.48, 0.56)
 
@@ -54,7 +54,7 @@ def _aqi_color(aqi: float) -> Tuple[float, float, float]:
     return (0.9, 0.15, 0.15)
 
 
-def _halo_radius_cm(aqi: float) -> float:
+def _halo_radius_m(aqi: float) -> float:
     """Sphere radius (cm) for the **crown** marker on the pole top — UX only, not sensor range."""
     try:
         v = float(aqi)
@@ -275,14 +275,14 @@ class AirQualityStationsService:
             pole_path = f"{path}/Pole"
             cyl = UsdGeom.Cylinder.Define(stage, pole_path)
             if cyl:
-                cyl.GetHeightAttr().Set(_POLE_HEIGHT_CM)
-                cyl.GetRadiusAttr().Set(_POLE_RADIUS_CM)
+                cyl.GetHeightAttr().Set(_POLE_HEIGHT_M)
+                cyl.GetRadiusAttr().Set(_POLE_RADIUS_M)
                 pxf = UsdGeom.Xformable(cyl)
                 pxf.ClearXformOpOrder()
                 # UsdGeom.Cylinder default spine is **Z**. xformOpOrder applies **last op first** to
                 # points; we need world = Translate * Rotate * local so base sits on the station root.
                 pxf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
-                    Gf.Vec3d(0.0, _POLE_HEIGHT_CM * 0.5, 0.0)
+                    Gf.Vec3d(0.0, _POLE_HEIGHT_M * 0.5, 0.0)
                 )
                 pxf.AddRotateXOp(UsdGeom.XformOp.PrecisionDouble).Set(-90.0)
                 pprim = stage.GetPrimAtPath(pole_path)
@@ -300,13 +300,13 @@ class AirQualityStationsService:
 
             # Large tinted sphere **above the pole** (center = pole top + R so it sits on the cap).
             halo_path = f"{path}/Halo"
-            halo_r = _halo_radius_cm(aqi)
+            halo_r = _halo_radius_m(aqi)
             sph = UsdGeom.Sphere.Define(stage, halo_path)
             if sph:
                 sph.GetRadiusAttr().Set(halo_r)
                 sxf = UsdGeom.Xformable(sph)
                 sxf.ClearXformOpOrder()
-                crown_y = _POLE_HEIGHT_CM + halo_r
+                crown_y = _POLE_HEIGHT_M + halo_r
                 sxf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(Gf.Vec3d(0.0, crown_y, 0.0))
                 hprim = stage.GetPrimAtPath(halo_path)
                 halo_mat = f"{path}/MatHalo"
@@ -318,10 +318,10 @@ class AirQualityStationsService:
             beacon_path = f"{path}/Beacon"
             bsp = UsdGeom.Sphere.Define(stage, beacon_path)
             if bsp:
-                bsp.GetRadiusAttr().Set(_BEACON_RADIUS_CM)
+                bsp.GetRadiusAttr().Set(_BEACON_RADIUS_M)
                 bxf = UsdGeom.Xformable(bsp)
                 bxf.ClearXformOpOrder()
-                by = _BEACON_RADIUS_CM + _ANCHOR_BEACON_LIFT_CM
+                by = _BEACON_RADIUS_M + _ANCHOR_BEACON_LIFT_M
                 bxf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(Gf.Vec3d(0.0, by, 0.0))
                 b_mat = f"{path}/MatBeacon"
                 _make_preview_emissive_material(
@@ -367,7 +367,7 @@ class AirQualityStationsService:
                 sid = _path_to_station_id(path)
                 aqi = self._read_root_aqi(path)
                 base = _aqi_color(aqi)
-                base_r = float(_halo_radius_cm(aqi))
+                base_r = float(_halo_radius_m(aqi))
                 selected = bool(hi) and sid == hi
 
                 if selected:
@@ -394,7 +394,7 @@ class AirQualityStationsService:
                         hx = UsdGeom.Xformable(hprim)
                         hx.ClearXformOpOrder()
                         hx.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
-                            Gf.Vec3d(0.0, float(_POLE_HEIGHT_CM) + float(hr), 0.0)
+                            Gf.Vec3d(0.0, float(_POLE_HEIGHT_M) + float(hr), 0.0)
                         )
                     except Exception:
                         pass

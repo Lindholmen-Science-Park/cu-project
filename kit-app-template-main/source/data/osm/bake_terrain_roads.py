@@ -54,17 +54,17 @@ from generate_roads import (
     class_of,
     wheelchair_access,
     fetch,
-    _distance_cm,
+    _distance_m,
 )
 
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 
-SUBDIVIDE_MAX_CM = 1000.0   # max 10 m between points
-ROAD_HOVER_CM = 50.0        # small hover above terrain to prevent z-fighting
-RAYCAST_START_Y = 100000.0  # start ray from 1 km up (world-space, large scene)
-RAYCAST_MAX_DIST = 200000.0
+SUBDIVIDE_MAX_M = 10.0   # max 10 m between points
+ROAD_HOVER_M = 0.50        # small hover above terrain to prevent z-fighting
+RAYCAST_START_Y = 1000.0  # start ray from 1 km up (world-space, large scene)
+RAYCAST_MAX_DIST = 2000.0
 TERRAIN_PRIM_SUFFIX = "_Terrain"
 GEOMETRY_CONTAINER = "/World/CU_DT_8km2_Project_Scene/CU_8km2_with_hole_v3"
 
@@ -230,7 +230,7 @@ def _terrain_y(x: float, z: float) -> float | None:
         if y is not None:
             terrain_ys.append(y)
         ray_y = hit_y - 100.0
-        if ray_y < -100000.0:
+        if ray_y < -1000.0:
             break
 
     if not terrain_ys:
@@ -254,10 +254,10 @@ def _subdivide_segment(ax, az, bx, bz):
     """Yield intermediate (x, z) points between a and b (excluding a)."""
     dx, dz = bx - ax, bz - az
     seg_len = math.hypot(dx, dz)
-    if seg_len <= SUBDIVIDE_MAX_CM:
+    if seg_len <= SUBDIVIDE_MAX_M:
         yield (bx, bz)
         return
-    steps = int(math.ceil(seg_len / SUBDIVIDE_MAX_CM))
+    steps = int(math.ceil(seg_len / SUBDIVIDE_MAX_M))
     for s in range(1, steps):
         t = s / steps
         yield (ax + dx * t, az + dz * t)
@@ -395,7 +395,7 @@ async def _bake():
 
     node_coords = {}      # node_id -> (x, cesium_y, z)
     node_terrain_y = {}   # node_id -> terrain_y (or None)
-    adjacency = {}        # node_id -> [[neighbour_id, dist_cm], ...]
+    adjacency = {}        # node_id -> [[neighbour_id, dist_m], ...]
     buckets = {}          # category -> [road_data, ...]
 
     # First pass: convert all referenced nodes to scene coords
@@ -521,7 +521,7 @@ async def _bake():
             a, b = resolved_ids[i], resolved_ids[i + 1]
             ax, _, az = node_coords[a]
             bx, _, bz = node_coords[b]
-            dist = _distance_cm(ax, az, bx, bz)
+            dist = _distance_m(ax, az, bx, bz)
             adjacency.setdefault(a, []).append([b, dist, cls, access])
             adjacency.setdefault(b, []).append([a, dist, cls, access])
 
@@ -567,7 +567,7 @@ async def _bake():
     usda_lines = [
         '#usda 1.0',
         '(',
-        '    metersPerUnit = 0.01',
+        '    metersPerUnit = 1',
         '    upAxis = "Y"',
         ')',
         '',
@@ -579,7 +579,7 @@ async def _bake():
         style = ROAD_STYLES.get(cat, ROAD_STYLES["residential"])
         r, g, b = style["color"]
         w = style["width"]
-        y_off = style.get("y_offset", 0) + ROAD_HOVER_CM
+        y_off = style.get("y_offset", 0) + ROAD_HOVER_M
 
         all_points = []
         counts = []
@@ -633,7 +633,7 @@ async def _bake():
             "terrain_baked": True,
             "schema_version": 3,
             "includes_railway": True,
-            "adjacency_tuple": "[neighbour_id, dist_cm, class, wheelchair_access_or_null]",
+            "adjacency_tuple": "[neighbour_id, dist_m, class, wheelchair_access_or_null]",
         },
         "nodes": graph_nodes,
         "adjacency": serialisable_adj,

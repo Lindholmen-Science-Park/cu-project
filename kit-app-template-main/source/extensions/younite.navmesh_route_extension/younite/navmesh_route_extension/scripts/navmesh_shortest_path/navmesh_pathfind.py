@@ -17,7 +17,7 @@ from .constants import (
     STRAIGHTEN_SNAP_TOLERANCE_M,
     STRAIGHTEN_TIME_BUDGET_SEC,
 )
-from .path_metrics import path_length_cm
+from .path_metrics import path_length_m
 from .position_resolve import resolve_position
 from .types import Vec3Ref
 
@@ -42,7 +42,7 @@ def _build_area_costs(inav, navmesh, camera_area_costs: Optional[Dict[str, float
     return area_costs
 
 
-def distance_to_navmesh_3d_cm(
+def distance_to_navmesh_3d_m(
     navmesh,
     pos: Tuple[float, float, float],
 ) -> Optional[float]:
@@ -68,7 +68,7 @@ def is_click_on_navmesh(
     tolerance_m: float = PATHFIND_CLICK_ON_MESH_M,
 ) -> bool:
     """True when a raycast hit lies on walkable NavMesh (not a vertical collider face)."""
-    dist = distance_to_navmesh_3d_cm(navmesh, pos)
+    dist = distance_to_navmesh_3d_m(navmesh, pos)
     return dist is not None and dist <= float(tolerance_m)
 
 
@@ -101,7 +101,7 @@ def _endpoint_snap_errors_navmesh(
     return None
 
 
-def navmesh_path_length_cm(
+def navmesh_path_length_m(
     start: Tuple[float, float, float],
     end: Tuple[float, float, float],
     *,
@@ -139,7 +139,7 @@ def navmesh_path_length_cm(
             return float("inf")
         if path is None or path.get_point_count() <= 1:
             return float("inf")
-        return path_length_cm(path.get_points())
+        return path_length_m(path.get_points())
     except Exception:
         return float("inf")
 

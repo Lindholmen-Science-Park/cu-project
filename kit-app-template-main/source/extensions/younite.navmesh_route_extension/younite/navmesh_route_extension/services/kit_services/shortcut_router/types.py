@@ -64,9 +64,9 @@ class ShortcutPlan:
     """A plan that uses one shortcut hop."""
 
     hop: ShortcutHop
-    walk_to_entrance_cm: float
-    walk_from_exit_cm: float
-    total_cost_cm: float
+    walk_to_entrance_m: float
+    walk_from_exit_m: float
+    total_cost_m: float
 
 
 @dataclass
@@ -74,7 +74,7 @@ class ShortcutChainPlan:
     """Up to two shortcut hops (ring join + optional branch lift)."""
 
     hops: List[ShortcutPlan]
-    total_cost_cm: float
+    total_cost_m: float
 
 
 WalkLenFn = Callable[[Vec3, Vec3], Optional[float]]

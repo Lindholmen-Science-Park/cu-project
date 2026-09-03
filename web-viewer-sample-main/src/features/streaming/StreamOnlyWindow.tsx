@@ -51,7 +51,7 @@ import GlobeViewOverlay from './overlays/globeView/GlobeViewOverlay';
 import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
 import { applyWorldFromBundle } from '../../services/settingsBundle';
 import {
-    readStoredCameraHeightCm,
+    readStoredCameraHeightM,
 } from '../../services/userPrefs/userPrefsStorage';
 import {
     markCameraHeightWorldSyncApplied,
@@ -238,7 +238,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         if (stream.sceneLoading || appProps.isViewer) return;
         if (appUI.pendingWorldAfterImport) return;
 
-        const stored = readStoredCameraHeightCm();
+        const stored = readStoredCameraHeightM();
         env.handleCameraHeightChange(stored);
         markCameraHeightWorldSyncApplied();
     }, [

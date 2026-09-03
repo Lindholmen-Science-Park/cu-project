@@ -151,7 +151,7 @@ class ComposedRoute:
         return out
 
     @property
-    def distance_cm(self) -> float:
+    def distance_m(self) -> float:
         total = 0.0
         for i in range(1, len(self.polyline)):
             a = self.polyline[i - 1]
@@ -163,7 +163,7 @@ class ComposedRoute:
 
     @property
     def distance_meters(self) -> float:
-        return self.distance_cm
+        return self.distance_m
 
     @property
     def estimated_time_seconds(self) -> float:

@@ -65,7 +65,7 @@ def _default_georef() -> Dict[str, Any]:
             "height": 0,
         },
         "stageUnitsMigration": {
-            "currentMainSceneMetersPerUnit": 0.01,
+            "currentMainSceneMetersPerUnit": 1,
             "targetMetersPerUnit": 1,
         },
         "cityTileMetersPerUnit": 1,
@@ -89,13 +89,13 @@ def authoring_epsg_compound(config: Optional[Dict[str, Any]] = None) -> str:
 
 
 def current_meters_per_unit(config: Optional[Dict[str, Any]] = None) -> float:
-    """Main composed scene ``metersPerUnit`` (0.01 cm today → 1 m after migration)."""
+    """Main composed scene ``metersPerUnit`` (1 after the metres migration)."""
     cfg = config or load_georef_config()
     mig = cfg.get("stageUnitsMigration") or {}
     try:
-        return float(mig.get("currentMainSceneMetersPerUnit", 0.01))
+        return float(mig.get("currentMainSceneMetersPerUnit", 1))
     except (TypeError, ValueError):
-        return 0.01
+        return 1.0
 
 
 def city_tile_meters_per_unit(config: Optional[Dict[str, Any]] = None) -> float:

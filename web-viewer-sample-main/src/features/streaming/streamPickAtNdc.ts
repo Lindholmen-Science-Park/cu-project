@@ -79,9 +79,9 @@ export function dispatchStreamPickAtNdc(
         }
         if (ctx.nextClickPlacesIncident) {
             const sizeLookup: Record<string, { width: number; depth: number }> = {
-                '1x1': { width: 100, depth: 100 },
-                '2x2': { width: 200, depth: 200 },
-                '2x1': { width: 200, depth: 100 },
+                '1x1': { width: 1.0, depth: 1.0 },
+                '2x2': { width: 2.0, depth: 2.0 },
+                '2x1': { width: 2.0, depth: 1.0 },
             };
             const dims = sizeLookup[ctx.incidentSizePreset] || sizeLookup['1x1'];
             sendCustomMessage('younite.pick.request', {

@@ -95,7 +95,7 @@ def cbo_point_to_composed_usd(
     )
 
 
-def rh2000_to_composed_world_y_cm(
+def rh2000_to_composed_world_y_m(
     east_m: float,
     north_m: float,
     rh2000_m: float,
@@ -141,7 +141,7 @@ def gate_api_point_to_usd_hybrid(
     if local is None:
         return None
     east_m, north_m, _ = local
-    y_cbo = rh2000_to_composed_world_y_cm(east_m, north_m, float(rh2000_m))
+    y_cbo = rh2000_to_composed_world_y_m(east_m, north_m, float(rh2000_m))
     if y_cbo is None:
         return None
     return x, y_cbo, z

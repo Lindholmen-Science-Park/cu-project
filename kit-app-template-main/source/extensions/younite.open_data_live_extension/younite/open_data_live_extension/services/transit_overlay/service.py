@@ -22,11 +22,11 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 from .blending import TransitBlendMixin
 from .constants import (
     BUS_COLOR,
-    BUS_SCALE_CM,
+    BUS_SCALE_M,
     PAYLOAD_ORCHESTRATOR_SOURCE,
     ROOT,
     TRAM_COLOR,
-    TRAM_SCALE_CM,
+    TRAM_SCALE_M,
     VASTTRAFIK_PLANERA_BASE_DEFAULT,
 )
 from .math_utils import polyline_cumulative_len, sanitize_token
@@ -87,7 +87,7 @@ class TransitOverlayService(
         self._osm_graph_load_failed = False
         self._osm_spatial_by_mode: Dict[str, Dict[Tuple[int, int], List[Tuple[str, float, float, float]]]] = {}
         self._osm_spatial_key_by_mode: Dict[str, str] = {}
-        self._osm_grid_cell_cm: float = 30_000.0
+        self._osm_grid_cell_m: float = 30_000.0
         self._last_vehicle_dev_list: List[Dict[str, Any]] = []
         self._last_apply_monotonic: Optional[float] = None
         self._cadence_ema_s: Optional[float] = None
@@ -113,8 +113,8 @@ class TransitOverlayService(
             self._max_vehicles = 72
         self._max_vehicles = max(1, min(200, self._max_vehicles))
 
-    def _scene_focus_radius_sq_cm(self) -> Optional[float]:
-        raw = (os.environ.get("TRANSIT_LIVE_SCENE_RADIUS_CM") or "").strip()
+    def _scene_focus_radius_sq_m(self) -> Optional[float]:
+        raw = (os.environ.get("TRANSIT_LIVE_SCENE_RADIUS_M") or "").strip()
         if raw and raw.lower() in ("0", "off", "none", "false"):
             return None
         if raw:
@@ -217,21 +217,21 @@ class TransitOverlayService(
 
         snap_raw = (os.environ.get("TRANSIT_LIVE_SNAP_TO_GROUND") or "0").strip().lower()
         snap_to_ground = snap_raw not in ("0", "false", "no", "off")
-        _post_raw = os.environ.get("TRANSIT_LIVE_VEHICLE_POST_Y_LIFT_CM")
+        _post_raw = os.environ.get("TRANSIT_LIVE_VEHICLE_POST_Y_LIFT_M")
         if _post_raw is not None and str(_post_raw).strip() != "":
-            post_y_lift_cm = float(str(_post_raw).strip())
+            post_y_lift_m = float(str(_post_raw).strip())
         elif not snap_to_ground:
-            post_y_lift_cm = 580.0
+            post_y_lift_m = 5.80
         else:
-            post_y_lift_cm = 0.0
+            post_y_lift_m = 0.0
 
-        _clr_raw = os.environ.get("TRANSIT_LIVE_VEHICLE_CLEARANCE_CM", "").strip()
+        _clr_raw = os.environ.get("TRANSIT_LIVE_VEHICLE_CLEARANCE_M", "").strip()
         if _clr_raw:
-            clearance_cm = float(_clr_raw)
+            clearance_m = float(_clr_raw)
         else:
-            clearance_cm = 140.0 if not snap_to_ground else 50.0
+            clearance_m = 140.0 if not snap_to_ground else 50.0
 
-        max_jump_sq = self._blend_max_jump_cm() ** 2
+        max_jump_sq = self._blend_max_jump_m() ** 2
         near_sq = 90.0 * 90.0
 
         apply_now = time.monotonic()
@@ -246,7 +246,7 @@ class TransitOverlayService(
 
         blend_dur = self._blend_duration_s()
 
-        scene_r2 = self._scene_focus_radius_sq_cm()
+        scene_r2 = self._scene_focus_radius_sq_m()
         anchor_xyz: Optional[Tuple[float, float, float]] = None
         if scene_r2 is not None:
             ac = geo.latlon_to_usd(self._center_latlon[0], self._center_latlon[1], default_wgs84_h)
@@ -274,10 +274,10 @@ class TransitOverlayService(
             if self._transit_osm_y_from_road_enabled():
                 y_osm = self._osm_terrain_y_at_world(stage, x, z)
                 if y_osm is not None:
-                    y = y_osm + self._osm_y_offset_cm()
+                    y = y_osm + self._osm_y_offset_m()
                     used_osm_y = True
             if not used_osm_y:
-                y += post_y_lift_cm + clearance_cm
+                y += post_y_lift_m + clearance_m
             if snap_to_ground and not used_osm_y:
                 try:
                     x, y, z = snap_geo_scene_position_to_ground(x, y, z, quiet=True)
@@ -289,7 +289,7 @@ class TransitOverlayService(
                 if dxs * dxs + dzs * dzs > scene_r2:
                     continue
             is_tram = bool(v.get("is_tram"))
-            scale_cm = TRAM_SCALE_CM if is_tram else BUS_SCALE_CM
+            scale_m = TRAM_SCALE_M if is_tram else BUS_SCALE_M
             color = TRAM_COLOR if is_tram else BUS_COLOR
             bearing = v.get("bearing")
             last_xz = self._prev_target_xz.get(vid)
@@ -326,7 +326,7 @@ class TransitOverlayService(
             targets[vid] = {
                 "xyz": (x, y, z),
                 "yaw": yaw,
-                "scale_cm": scale_cm,
+                "scale_m": scale_m,
                 "color": color,
                 "is_tram": is_tram,
                 "feedMeta": feed_meta,
@@ -355,14 +355,14 @@ class TransitOverlayService(
         for vid, t in targets.items():
             tx, ty, tz = t["xyz"]
             yaw = float(t["yaw"])
-            scale_cm = t["scale_cm"]
+            scale_m = t["scale_m"]
             color = t["color"]
             is_tram = bool(t.get("is_tram"))
 
             prim_path = self._known_prim_paths.get(vid)
             if prim_path is None:
                 self._acquire_slot_for_new_vehicle(
-                    stage, vid, (tx, ty, tz), yaw, scale_cm, color, is_tram=is_tram
+                    stage, vid, (tx, ty, tz), yaw, scale_m, color, is_tram=is_tram
                 )
                 self._blend.pop(vid, None)
                 continue
@@ -370,7 +370,7 @@ class TransitOverlayService(
             xf_prim = stage.GetPrimAtPath(prim_path)
             if not xf_prim or not xf_prim.IsValid():
                 handles = self._create_vehicle_prim(
-                    stage, prim_path, (tx, ty, tz), yaw, scale_cm, color, is_tram=is_tram
+                    stage, prim_path, (tx, ty, tz), yaw, scale_m, color, is_tram=is_tram
                 )
                 self._vehicle_handles[vid] = handles
                 self._blend.pop(vid, None)
@@ -379,7 +379,7 @@ class TransitOverlayService(
             handles = self._ensure_handles(stage, vid, prim_path)
             if handles is None:
                 handles = self._create_vehicle_prim(
-                    stage, prim_path, (tx, ty, tz), yaw, scale_cm, color, is_tram=is_tram
+                    stage, prim_path, (tx, ty, tz), yaw, scale_m, color, is_tram=is_tram
                 )
                 self._vehicle_handles[vid] = handles
                 self._blend.pop(vid, None)

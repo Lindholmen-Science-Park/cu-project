@@ -53,7 +53,7 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
         console.log(
             `[bowl node] ${shortId}`,
             p.id,
-            `dist=${p.distanceCm}cm`,
+            `dist=${p.distanceM}m`,
             `pos=${JSON.stringify(p.pos)}`
         );
         return;

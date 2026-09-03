@@ -5,34 +5,37 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Optional, Tuple
 
-from .anchor_catalog import DEFAULT_LISTENER_HEIGHT_CM
+from .anchor_catalog import DEFAULT_LISTENER_HEIGHT_M
 from .physx_query import get_physx_scene_query, has_line_of_sight
 
 Vec3 = Tuple[float, float, float]
 _PHYSX_WARNED = False
-DEFAULT_Y_SLAB_PADDING_CM = 1.75
+DEFAULT_Y_SLAB_PADDING_M = 1.75
 
 
-def _listener_ear(player_pos: Vec3, listener_height_cm: float) -> Vec3:
+def _listener_ear(player_pos: Vec3, listener_height_m: float) -> Vec3:
     return (
         float(player_pos[0]),
-        float(player_pos[1]) + float(listener_height_cm),
+        float(player_pos[1]) + float(listener_height_m),
         float(player_pos[2]),
     )
 
 
 def _anchor_ear(anchor: Dict[str, Any]) -> Optional[Vec3]:
-    """Anchor USD positions are authored at ear height (see ``listenerHeightCm`` in JSON)."""
+    """Anchor USD positions are authored at ear height (see ``listenerHeightM`` in JSON)."""
     pos = anchor.get("position")
     if not isinstance(pos, (list, tuple)) or len(pos) < 3:
         return None
     return float(pos[0]), float(pos[1]), float(pos[2])
 
 
-def resolve_listener_height_cm(catalog: Dict[str, Any]) -> float:
-    """Ear height in stage metres. CU ``cameraHeight`` world state is still cm."""
-    fallback_m = float(catalog.get("listenerHeightCm", DEFAULT_LISTENER_HEIGHT_CM))
+def resolve_listener_height_m(catalog: Dict[str, Any]) -> float:
+    """Ear height in stage metres (tracks CU ``cameraHeight`` world state)."""
+    fallback_m = float(catalog.get("listenerHeightM", DEFAULT_LISTENER_HEIGHT_M))
     try:
+        from younite.usd_viewer_stage_core_extension.services.core_services.camera_height import (
+            camera_height_to_m,
+        )
         from younite.usd_viewer_stage_core_extension.services.core_services.world_state_sync_service import (
             get_world_state_sync_service,
         )
@@ -41,21 +44,21 @@ def resolve_listener_height_cm(catalog: Dict[str, Any]) -> float:
         if wss:
             raw = wss.get_all().get("cameraHeight")
             if raw is not None:
-                return float(raw) * 0.01
+                return camera_height_to_m(float(raw))
     except Exception:
         pass
     try:
         from younite.usd_viewer_stage_core_extension.services.core_services.camera_height import (
-            read_first_person_camera_height_cm,
+            read_first_person_camera_height_m,
         )
 
-        return read_first_person_camera_height_cm() * 0.01
+        return read_first_person_camera_height_m()
     except Exception:
         return fallback_m
 
 
-def _anchor_floor_y(anchor_ear_y: float, listener_height_cm: float) -> float:
-    return float(anchor_ear_y) - float(listener_height_cm)
+def _anchor_floor_y(anchor_ear_y: float, listener_height_m: float) -> float:
+    return float(anchor_ear_y) - float(listener_height_m)
 
 
 def _xz_distance_sq(a: Vec3, b: Vec3) -> float:
@@ -64,20 +67,20 @@ def _xz_distance_sq(a: Vec3, b: Vec3) -> float:
     return dx * dx + dz * dz
 
 
-def _distance_cm(a: Vec3, b: Vec3) -> float:
+def _distance_m(a: Vec3, b: Vec3) -> float:
     dx = a[0] - b[0]
     dy = a[1] - b[1]
     dz = a[2] - b[2]
     return math.sqrt(dx * dx + dy * dy + dz * dz)
 
 
-def _falloff_gain(distance_cm: float, start_cm: float, end_cm: float) -> float:
-    if distance_cm <= start_cm:
+def _falloff_gain(distance_m: float, start_m: float, end_m: float) -> float:
+    if distance_m <= start_m:
         return 1.0
-    if distance_cm >= end_cm:
+    if distance_m >= end_m:
         return 0.0
-    span = max(1.0, end_cm - start_cm)
-    return max(0.0, 1.0 - (distance_cm - start_cm) / span)
+    span = max(1.0, end_m - start_m)
+    return max(0.0, 1.0 - (distance_m - start_m) / span)
 
 
 def evaluate_zone_audibility(
@@ -94,13 +97,13 @@ def evaluate_zone_audibility(
         _PHYSX_WARNED = True
         print("[environmental_sounds] PhysX scene query unavailable — LOS audibility will stay silent")
 
-    listener_height = resolve_listener_height_cm(catalog)
-    max_radius = float(catalog.get("losMaxRadiusCm", 55.0))
-    falloff_start = float(catalog.get("falloffStartCm", 6.0))
-    falloff_end = float(catalog.get("falloffEndCm", 5000.0))
-    y_slab_padding = float(catalog.get("ySlabPaddingCm", DEFAULT_Y_SLAB_PADDING_CM))
-    miss_clear_max = float(catalog.get("losMissClearMaxCm", 2000.0))
-    lateral_skip_dist = float(catalog.get("losLateralSkipDistCm", 2000.0))
+    listener_height = resolve_listener_height_m(catalog)
+    max_radius = float(catalog.get("losMaxRadiusM", 55.0))
+    falloff_start = float(catalog.get("falloffStartM", 6.0))
+    falloff_end = float(catalog.get("falloffEndM", 50.0))
+    y_slab_padding = float(catalog.get("ySlabPaddingM", DEFAULT_Y_SLAB_PADDING_M))
+    miss_clear_max = float(catalog.get("losMissClearMaxM", 20.0))
+    lateral_skip_dist = float(catalog.get("losLateralSkipDistM", 20.0))
     max_radius_sq = max_radius * max_radius
 
     listener = _listener_ear(player_pos, listener_height)
@@ -122,7 +125,7 @@ def evaluate_zone_audibility(
                 "audible": False,
                 "gain": 0.0,
                 "anchorId": "",
-                "distanceCm": 0.0,
+                "distanceM": 0.0,
             }
             continue
 
@@ -147,11 +150,11 @@ def evaluate_zone_audibility(
             "audible": False,
             "gain": 0.0,
             "anchorId": "",
-            "distanceCm": 0.0,
+            "distanceM": 0.0,
         }
 
         for _dist_sq, anchor, origin in ranked:
-            dist = _distance_cm(origin, listener)
+            dist = _distance_m(origin, listener)
             gain = _falloff_gain(dist, falloff_start, falloff_end)
             if gain <= 0.001:
                 continue
@@ -160,8 +163,8 @@ def evaluate_zone_audibility(
                 sqi,
                 origin,
                 listener,
-                miss_clear_max_cm=miss_clear_max,
-                lateral_skip_dist_cm=lateral_skip_dist,
+                miss_clear_max_m=miss_clear_max,
+                lateral_skip_dist_m=lateral_skip_dist,
             ):
                 continue
 
@@ -169,7 +172,7 @@ def evaluate_zone_audibility(
                 "audible": True,
                 "gain": round(gain, 4),
                 "anchorId": str(anchor.get("id", "")),
-                "distanceCm": round(dist, 1),
+                "distanceM": round(dist, 1),
             }
             break
 

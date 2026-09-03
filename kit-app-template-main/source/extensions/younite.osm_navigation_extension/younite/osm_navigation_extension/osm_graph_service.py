@@ -124,7 +124,7 @@ DEFAULT_MODE = "walking"
 
 
 def _edge_cost(
-    dist_cm: float,
+    dist_m: float,
     edge_class: str,
     access: Optional[str],
     mode: str,
@@ -139,7 +139,7 @@ def _edge_cost(
     )
     if access_mult is None:
         return None
-    return float(dist_cm) * float(class_mult) * float(access_mult)
+    return float(dist_m) * float(class_mult) * float(access_mult)
 
 
 class OsmGraphService:
@@ -150,7 +150,7 @@ class OsmGraphService:
     def __init__(self):
         # id -> [x, y, z]
         self._nodes: dict[str, list[float]] = {}
-        # id -> [[nb, dist_cm, class, access_or_None], ...]
+        # id -> [[nb, dist_m, class, access_or_None], ...]
         self._adj: dict[str, list[list]] = {}
         # Per-mode connected-component labels. Each mode gets its own
         # labelling because the mode-filtered sub-graph can differ.
@@ -343,9 +343,9 @@ class OsmGraphService:
         *,
         mode: str = DEFAULT_MODE,
     ) -> tuple[list[str], float]:
-        """Mode-aware Dijkstra. Returns *(node_ids, total_distance_cm)*.
+        """Mode-aware Dijkstra. Returns *(node_ids, total_distance_m)*.
 
-        ``total_distance_cm`` is the **true metric distance** (unweighted
+        ``total_distance_m`` is the **true metric distance** (unweighted
         edge lengths summed along the chosen path), not the cost-adjusted
         Dijkstra weight — so walking-time estimates stay correct regardless
         of mode penalties.
@@ -389,14 +389,14 @@ class OsmGraphService:
 
         # True metric distance along the chosen path (mode-independent),
         # so walk-time estimates are always accurate.
-        total_cm = 0.0
+        total_m = 0.0
         for a, b in zip(path, path[1:]):
             for nb, ed, _c, _ac in self._adj.get(a, []):
                 if nb == b:
-                    total_cm += ed
+                    total_m += ed
                     break
 
-        return path, total_cm
+        return path, total_m
 
     def path_to_coords(self, path: list[str]) -> list[tuple[float, float, float]]:
         """Convert a list of node ids to scene coordinates."""
@@ -415,9 +415,8 @@ class OsmGraphService:
             out.append(cls or "residential")
         return out
 
-    def estimate_walk_time(self, distance_cm: float) -> float:
+    def estimate_walk_time(self, distance_m: float) -> float:
         """Return estimated walk time in seconds."""
-        distance_m = distance_cm
         return distance_m / self.DEFAULT_WALK_SPEED_M_PER_S
 
     # ------------------------------------------------------------------

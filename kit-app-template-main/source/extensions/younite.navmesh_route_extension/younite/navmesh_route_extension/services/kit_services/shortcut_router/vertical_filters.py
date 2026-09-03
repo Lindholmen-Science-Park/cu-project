@@ -39,9 +39,9 @@ def elevator_tier_cut_m(groups: Iterable[ShortcutGroup]) -> Optional[float]:
 def is_same_tier_span(
     start: Sequence[float],
     end: Sequence[float],
-    tier_cut_cm: float,
+    tier_cut_m: float,
 ) -> bool:
-    return abs(float(start[1]) - float(end[1])) < float(tier_cut_cm)
+    return abs(float(start[1]) - float(end[1])) < float(tier_cut_m)
 
 
 def hop_floor_mismatch(

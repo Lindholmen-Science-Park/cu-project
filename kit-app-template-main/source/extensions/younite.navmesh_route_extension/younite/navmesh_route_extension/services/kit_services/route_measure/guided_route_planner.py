@@ -42,7 +42,7 @@ def corridor_chain_walkable_on_active_mesh(
     dest_pos: Point,
 ) -> bool:
     """Spot-check entry + tail on the active NavMesh (not every graph via)."""
-    from ....scripts.navmesh_shortest_path import navmesh_path_length_cm
+    from ....scripts.navmesh_shortest_path import navmesh_path_length_m
 
     override = _active_navmesh_override()
     terminal = (
@@ -61,7 +61,7 @@ def corridor_chain_walkable_on_active_mesh(
     ]
 
     for i in range(len(anchors) - 1):
-        d = navmesh_path_length_cm(
+        d = navmesh_path_length_m(
             anchors[i], anchors[i + 1], navmesh_override=override,
         )
         if d is None or d <= 0 or d == float("inf"):
@@ -170,7 +170,7 @@ def plan_guided_route(
                 f"{len(walk_vias)} waypoints → terminal "
                 f"(graph phase; NavMesh tail to seat)"
             )
-        graph_distance_cm = _estimate_walk_graph_cm(
+        graph_distance_m = _estimate_walk_graph_m(
             player_pos, graph_end, walk_vias, sec, stage, speed_m_per_s,
         )
         return GuidedRoutePlan(
@@ -181,8 +181,8 @@ def plan_guided_route(
             graph_end=graph_end,
             has_shortcut=False,
             chain_hops=0,
-            graph_distance_m=graph_distance_cm,
-            graph_time_s=graph_distance_cm / max(speed_m_per_s, 0.1),
+            graph_distance_m=graph_distance_m,
+            graph_time_s=graph_distance_m / max(speed_m_per_s, 0.1),
         )
 
     wheelchair = _active_navmesh_mode() == "wheelchair"
@@ -254,9 +254,9 @@ def plan_guided_route(
             speed_m_per_s,
         )
 
-    graph_distance_cm = float(chain.total_cost_cm)
-    if graph_distance_cm <= 0:
-        graph_distance_cm = _estimate_walk_graph_cm(
+    graph_distance_m = float(chain.total_cost_m)
+    if graph_distance_m <= 0:
+        graph_distance_m = _estimate_walk_graph_m(
             player_pos, graph_end, walk_vias, sec, stage, speed_m_per_s,
         )
 
@@ -268,8 +268,8 @@ def plan_guided_route(
         graph_end=graph_end,
         has_shortcut=True,
         chain_hops=len(chain.hops),
-        graph_distance_m=graph_distance_cm,
-        graph_time_s=graph_distance_cm / max(speed_m_per_s, 0.1),
+        graph_distance_m=graph_distance_m,
+        graph_time_s=graph_distance_m / max(speed_m_per_s, 0.1),
     )
 
 
@@ -282,7 +282,7 @@ def _walk_only_plan(
     stage,
     speed_m_per_s: float,
 ) -> GuidedRoutePlan:
-    graph_distance_cm = _estimate_walk_graph_cm(
+    graph_distance_m = _estimate_walk_graph_m(
         player_pos, graph_end, walk_vias, sec, stage, speed_m_per_s,
     )
     return GuidedRoutePlan(
@@ -293,12 +293,12 @@ def _walk_only_plan(
         graph_end=graph_end,
         has_shortcut=False,
         chain_hops=0,
-        graph_distance_m=graph_distance_cm,
-        graph_time_s=graph_distance_cm / max(speed_m_per_s, 0.1),
+        graph_distance_m=graph_distance_m,
+        graph_time_s=graph_distance_m / max(speed_m_per_s, 0.1),
     )
 
 
-def _estimate_walk_graph_cm(
+def _estimate_walk_graph_m(
     player_pos: Point,
     graph_end: Point,
     walk_vias: List[Point],
@@ -309,14 +309,14 @@ def _estimate_walk_graph_cm(
     if stage is not None and walk_vias:
         try:
             from .corridor_graph_estimate import (
-                estimate_graph_corridor_chain_cm,
+                estimate_graph_corridor_chain_m,
                 prepare_graph_context,
             )
 
             ctx = prepare_graph_context(stage, player_pos, speed_m_per_s=speed_m_per_s)
             if ctx is not None:
                 chain = [player_pos] + list(walk_vias) + [graph_end]
-                est = estimate_graph_corridor_chain_cm(
+                est = estimate_graph_corridor_chain_m(
                     ctx, chain, corridor_section=sec or None,
                 )
                 if est is not None and est > 0:

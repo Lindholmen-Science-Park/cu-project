@@ -86,7 +86,7 @@ def closest_visible_edge_endpoints(
     ox: float,
     oz: float,
 ) -> Optional[Tuple[Tuple[float, float, float], float, str, str, float]]:
-    """Returns ``(proj_xyz_world, dist_xz_cm, node_a, node_b, t)``."""
+    """Returns ``(proj_xyz_world, dist_xz_m, node_a, node_b, t)``."""
     if not visible_adj or not visible_node_pos:
         return None
     cx = world_x - ox

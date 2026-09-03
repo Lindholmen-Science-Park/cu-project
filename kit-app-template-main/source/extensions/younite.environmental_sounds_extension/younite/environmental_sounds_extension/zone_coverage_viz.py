@@ -1,7 +1,7 @@
 """Dev-only ambient-zone coverage overlay — node spheres + dense pen-thin ray spokes.
 
 Shows where each ``environmental_sound_node_*`` group can reach under a horizontal wall scan out to
-``falloffEndCm``. Distinct colors per group; uncolored space between spoke fans ≈ gaps.
+``falloffEndM``. Distinct colors per group; uncolored space between spoke fans ≈ gaps.
 Authored on the USD session layer; not pathfinding / NavMesh.
 """
 
@@ -16,18 +16,18 @@ _PAYLOAD_SOURCE = "environmental_sound_coverage_viz"
 
 # Wall-scan spokes (approximation of audible reach; not exact ear↔ear LOS).
 _NUM_H_RAYS = 240
-_WALL_INSET_CM = 0.08
-_MIN_BOUNDARY_CM = 0.25
-_GROUND_PROBE_OFFSET_CM = 400.0
-_FLOOR_TOLERANCE_CM = 40.0
+_WALL_INSET_M = 0.08
+_MIN_BOUNDARY_M = 0.25
+_GROUND_PROBE_OFFSET_M = 4.0
+_FLOOR_TOLERANCE_M = 0.40
 _MIN_FLOOR_NORMAL_Y = 0.7
 _CLIFF_SEARCH_STEPS = 4
-_GROUND_LIFT_CM = 2.5
-_MARKER_RADIUS_CM = 42.0
+_GROUND_LIFT_M = 0.025
+_MARKER_RADIUS_M = 0.42
 _MARKER_EMISSIVE = 2.4
-# Hairline BasisCurves widths (cm) — reads like pen strokes in the viewport.
-_RAY_WIDTH_CM = 0.7
-_STEM_WIDTH_CM = 1.0
+# Hairline BasisCurves widths (metres).
+_RAY_WIDTH_M = 0.007
+_STEM_WIDTH_M = 0.01
 
 # Stable per-group palette (RGB 0–1). Unknown groups cycle fallbacks.
 _GROUP_COLORS: Dict[str, Tuple[float, float, float]] = {
@@ -89,25 +89,25 @@ def _raycast(sqi, origin, direction, max_dist):
 def _find_ground_y(sqi, pos: Tuple[float, float, float]) -> float:
     if not sqi:
         return float(pos[1])
-    probe_y = float(pos[1]) + _GROUND_PROBE_OFFSET_CM
+    probe_y = float(pos[1]) + _GROUND_PROBE_OFFSET_M
     probe = (float(pos[0]), probe_y, float(pos[2]))
-    hit = _raycast(sqi, probe, (0.0, -1.0, 0.0), _GROUND_PROBE_OFFSET_CM + 800.0)
+    hit = _raycast(sqi, probe, (0.0, -1.0, 0.0), _GROUND_PROBE_OFFSET_M + 8.0)
     if hit:
         hit_y = float(hit[0][1])
-        if hit_y <= float(pos[1]) + 80.0:
+        if hit_y <= float(pos[1]) + 0.80:
             return hit_y
-    return float(pos[1]) - 125.0
+    return float(pos[1]) - 1.25
 
 
 def _has_walkable_floor(sqi, x: float, z: float, ground_y: float) -> bool:
     if not sqi:
         return True
-    probe = (x, float(ground_y) + 80.0, z)
-    hit = _raycast(sqi, probe, (0.0, -1.0, 0.0), 80.0 + _FLOOR_TOLERANCE_CM)
+    probe = (x, float(ground_y) + 0.80, z)
+    hit = _raycast(sqi, probe, (0.0, -1.0, 0.0), 0.80 + _FLOOR_TOLERANCE_M)
     if not hit:
         return False
     pos, normal = hit
-    if abs(float(pos[1]) - float(ground_y)) > _FLOOR_TOLERANCE_CM:
+    if abs(float(pos[1]) - float(ground_y)) > _FLOOR_TOLERANCE_M:
         return False
     return float(normal[1]) >= _MIN_FLOOR_NORMAL_Y
 
@@ -116,12 +116,12 @@ def _radial_wall_scan(
     sqi,
     ear_pos: Tuple[float, float, float],
     ground_y: float,
-    max_radius_cm: float,
+    max_radius_m: float,
 ) -> List[Tuple[float, float]]:
     """Horizontal wall/cliff footprint from ear height; vertices on ground XZ."""
     cx, cz = float(ear_pos[0]), float(ear_pos[2])
     ey = float(ear_pos[1])
-    max_r = max(_MIN_BOUNDARY_CM, float(max_radius_cm))
+    max_r = max(_MIN_BOUNDARY_M, float(max_radius_m))
     boundary: List[Tuple[float, float]] = []
 
     for i in range(_NUM_H_RAYS):
@@ -134,10 +134,10 @@ def _radial_wall_scan(
             if hit:
                 hx, _, hz = hit[0]
                 hit_dist = math.sqrt((hx - cx) ** 2 + (hz - cz) ** 2)
-                dist = max(_MIN_BOUNDARY_CM, hit_dist - _WALL_INSET_CM)
+                dist = max(_MIN_BOUNDARY_M, hit_dist - _WALL_INSET_M)
 
         if sqi:
-            lo, hi = _MIN_BOUNDARY_CM, dist
+            lo, hi = _MIN_BOUNDARY_M, dist
             for _ in range(_CLIFF_SEARCH_STEPS):
                 mid = 0.5 * (lo + hi)
                 bx = cx + dx * mid
@@ -207,7 +207,7 @@ def _create_marker_sphere(
         if existing and existing.IsValid():
             stage.RemovePrim(prim_path)
         sphere = UsdGeom.Sphere.Define(stage, prim_path)
-        sphere.CreateRadiusAttr().Set(float(_MARKER_RADIUS_CM))
+        sphere.CreateRadiusAttr().Set(float(_MARKER_RADIUS_M))
         sphere.GetDisplayColorAttr().Set(
             [Gf.Vec3f(float(rgb[0]), float(rgb[1]), float(rgb[2]))]
         )
@@ -235,19 +235,19 @@ def _create_ray_spokes(
     if len(boundary_xz) < 2:
         return
 
-    floor_y = float(ground_y) + _GROUND_LIFT_CM
+    floor_y = float(ground_y) + _GROUND_LIFT_M
     origin = Gf.Vec3f(float(ear_pos[0]), float(ear_pos[1]), float(ear_pos[2]))
     foot = Gf.Vec3f(float(ear_pos[0]), floor_y, float(ear_pos[2]))
 
     points: List[Gf.Vec3f] = [origin, foot]
     counts: List[int] = [2]
-    widths: List[float] = [_STEM_WIDTH_CM, _STEM_WIDTH_CM]
+    widths: List[float] = [_STEM_WIDTH_M, _STEM_WIDTH_M]
 
     for bx, bz in boundary_xz:
         end = Gf.Vec3f(float(bx), floor_y, float(bz))
         points.extend([origin, end])
         counts.append(2)
-        widths.extend([_RAY_WIDTH_CM, _RAY_WIDTH_CM])
+        widths.extend([_RAY_WIDTH_M, _RAY_WIDTH_M])
 
     color = Gf.Vec3f(float(rgb[0]), float(rgb[1]), float(rgb[2]))
 
@@ -342,8 +342,8 @@ def build_overlay(catalog: Optional[Dict[str, Any]]) -> int:
         print("[environmental_sounds] coverage viz skipped — no zones")
         return 0
 
-    falloff_end = float(catalog.get("falloffEndCm", 5000.0))
-    los_max = float(catalog.get("losMaxRadiusCm", 55.0))
+    falloff_end = float(catalog.get("falloffEndM", 50.0))
+    los_max = float(catalog.get("losMaxRadiusM", 55.0))
     outer_r = min(falloff_end, los_max)
 
     sqi = get_physx_scene_query()

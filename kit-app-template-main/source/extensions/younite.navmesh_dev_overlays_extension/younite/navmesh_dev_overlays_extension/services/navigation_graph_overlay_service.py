@@ -12,11 +12,11 @@ _PAYLOAD_ORCH_SOURCE = "younite.navmesh_dev_overlays"
 _OVERLAY_ROOT = "/World/NavigationGraphOverlay"
 _CURVES_PATH = f"{_OVERLAY_ROOT}/Edges"
 _HIGHLIGHT_CURVES_PATH = f"{_OVERLAY_ROOT}/HighlightEdge"
-_Y_LIFT_CM = 0.08
-_EDGE_WIDTH_CM = 0.55
-_ROW_EDGE_WIDTH_CM = 0.45
-_STAIR_EDGE_WIDTH_CM = 0.75
-_OVERLAY_ALG_VERSION = 15
+_Y_LIFT_M = 0.08
+_EDGE_WIDTH_M = 0.0055
+_ROW_EDGE_WIDTH_M = 0.0045
+_STAIR_EDGE_WIDTH_M = 0.0075
+_OVERLAY_ALG_VERSION = 16
 
 _KIND_COLORS = {
     "outside": (0.18, 0.82, 0.38),
@@ -28,14 +28,14 @@ _KIND_COLORS = {
     "transfer": (0.62, 0.22, 1.0),
 }
 
-_KIND_RADIUS_CM = {
-    "outside": 20.0,
-    "main_entrance": 22.0,
-    "section_entrance": 20.0,
-    "corridor": 16.0,
-    "stair": 14.0,
-    "bowl": 8.0,
-    "transfer": 18.0,
+_KIND_RADIUS_M = {
+    "outside": 0.20,
+    "main_entrance": 0.22,
+    "section_entrance": 0.20,
+    "corridor": 0.16,
+    "stair": 0.14,
+    "bowl": 0.08,
+    "transfer": 0.18,
 }
 
 _EDGE_COLORS = {
@@ -84,7 +84,7 @@ def _ray_sphere_intersect_t(
     origin: Tuple[float, float, float],
     direction: Tuple[float, float, float],
     center: Tuple[float, float, float],
-    radius_cm: float,
+    radius_m: float,
 ) -> Optional[float]:
     """Return smallest positive ray parameter t where the ray hits the sphere."""
     ox, oy, oz = origin
@@ -95,7 +95,7 @@ def _ray_sphere_intersect_t(
     if tca < 0.0:
         return None
     d2 = lx * lx + ly * ly + lz * lz - tca * tca
-    r2 = float(radius_cm) * float(radius_cm)
+    r2 = float(radius_m) * float(radius_m)
     if d2 > r2:
         return None
     thc = math.sqrt(max(0.0, r2 - d2))
@@ -137,12 +137,12 @@ def _define_proto_sphere(
     path: str,
     rgb: Tuple[float, float, float],
     material,
-    radius_cm: float,
+    radius_m: float,
 ):
     from pxr import Gf, UsdGeom, UsdShade
 
     sphere = UsdGeom.Sphere.Define(stage, path)
-    sphere.CreateRadiusAttr().Set(float(radius_cm))
+    sphere.CreateRadiusAttr().Set(float(radius_m))
     sphere.GetDisplayColorAttr().Set([Gf.Vec3f(*rgb)])
     UsdShade.MaterialBindingAPI.Apply(sphere.GetPrim()).Bind(material)
 
@@ -219,7 +219,7 @@ class NavigationGraphOverlayService:
         best_nid: Optional[str] = None
         for nid, pos, node in self._pick_index:
             kind = str(node.get("kind") or "bowl")
-            radius = _KIND_RADIUS_CM.get(kind, _KIND_RADIUS_CM["bowl"])
+            radius = _KIND_RADIUS_M.get(kind, _KIND_RADIUS_M["bowl"])
             t = _ray_sphere_intersect_t(origin, ray_dir, pos, radius)
             if t is None:
                 continue
@@ -252,7 +252,7 @@ class NavigationGraphOverlayService:
         if slot is None:
             return False
         kind, idx = slot
-        lifted = (float(pos[0]), float(pos[1]) + _Y_LIFT_CM, float(pos[2]))
+        lifted = (float(pos[0]), float(pos[1]) + _Y_LIFT_M, float(pos[2]))
         updated = False
         for i, (nid, _old, node) in enumerate(self._pick_index):
             if nid == str(node_id):
@@ -362,7 +362,7 @@ class NavigationGraphOverlayService:
                 kind = "bowl"
             if not nid or not raw or len(raw) < 3:
                 continue
-            x, y, z = float(raw[0]), float(raw[1]) + _Y_LIFT_CM, float(raw[2])
+            x, y, z = float(raw[0]), float(raw[1]) + _Y_LIFT_M, float(raw[2])
             pos_by_id[nid] = (x, y, z)
             kind_of[nid] = kind
             node_slot[nid] = (kind, kind_counters[kind])
@@ -411,19 +411,19 @@ class NavigationGraphOverlayService:
                 elif ctype == "stair":
                     stair_points.extend(seg)
                     stair_counts.append(2)
-                    stair_widths.extend([_STAIR_EDGE_WIDTH_CM, _STAIR_EDGE_WIDTH_CM])
+                    stair_widths.extend([_STAIR_EDGE_WIDTH_M, _STAIR_EDGE_WIDTH_M])
                 elif ctype == "transfer":
                     transfer_points.extend(seg)
                     transfer_counts.append(2)
-                    transfer_widths.extend([_EDGE_WIDTH_CM, _EDGE_WIDTH_CM])
+                    transfer_widths.extend([_EDGE_WIDTH_M, _EDGE_WIDTH_M])
                 elif ka == "bowl" and kb == "bowl":
                     bowl_points.extend(seg)
                     bowl_counts.append(2)
-                    bowl_widths.extend([_ROW_EDGE_WIDTH_CM, _ROW_EDGE_WIDTH_CM])
+                    bowl_widths.extend([_ROW_EDGE_WIDTH_M, _ROW_EDGE_WIDTH_M])
                 else:
                     hub_points.extend(seg)
                     hub_counts.append(2)
-                    hub_widths.extend([_EDGE_WIDTH_CM, _EDGE_WIDTH_CM])
+                    hub_widths.extend([_EDGE_WIDTH_M, _EDGE_WIDTH_M])
                 drawn += 1
 
         with Usd.EditContext(stage, session):
@@ -436,7 +436,7 @@ class NavigationGraphOverlayService:
                 if not positions:
                     continue
                 rgb = _KIND_COLORS[kind]
-                radius = _KIND_RADIUS_CM[kind]
+                radius = _KIND_RADIUS_M[kind]
                 mat = _ensure_material(
                     stage,
                     session,
@@ -476,7 +476,7 @@ class NavigationGraphOverlayService:
                 _EDGE_COLORS["transfer"],
             )
             if highlight_counts:
-                flat = [_EDGE_WIDTH_CM * 2.5] * len(highlight_points)
+                flat = [_EDGE_WIDTH_M * 2.5] * len(highlight_points)
                 _write_curves(_HIGHLIGHT_CURVES_PATH, highlight_points, highlight_counts, flat, (1.0, 0.95, 0.15))
 
         self._pick_index = pick_index

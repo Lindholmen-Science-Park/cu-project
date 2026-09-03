@@ -593,14 +593,14 @@ class RouteInstanceComputeMixin:
 
     @staticmethod
     def _measure_from_polyline(points: List[Vec3]) -> RouteMeasure:
-        total_cm = 0.0
+        total_m = 0.0
         for i in range(len(points) - 1):
             a, b = points[i], points[i + 1]
             dx = float(b[0]) - float(a[0])
             dy = float(b[1]) - float(a[1])
             dz = float(b[2]) - float(a[2])
-            total_cm += (dx * dx + dy * dy + dz * dz) ** 0.5
-        total_m = total_cm
+            total_m += (dx * dx + dy * dy + dz * dz) ** 0.5
+        total_m = total_m
         eta = total_m / DEFAULT_WALK_SPEED_M_PER_S if DEFAULT_WALK_SPEED_M_PER_S > 0 else 0.0
         return RouteMeasure(
             distance_meters_base=total_m,

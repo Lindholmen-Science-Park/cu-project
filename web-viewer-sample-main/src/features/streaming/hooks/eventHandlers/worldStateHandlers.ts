@@ -1,11 +1,12 @@
 import type { EventStateSetters } from './types';
 import type { WeatherOption, SeasonOption } from '../../../cu/types';
+import { cameraHeightToM } from '../../../cu/constants';
 import { notifyViewTransitionKitReady } from '../../viewTransition';
 import { getEnvironmentalSoundEngine, parseEnvironmentalSoundsConfig } from '../../audio/environmentalSoundEngine';
 import { sendMessage } from '../../messaging';
 import { setLastPlayerPoseFromKit } from '../../../cu/bookmarks/lastPlayerPose';
 import {
-    readStoredCameraHeightCm,
+    readStoredCameraHeightM,
 } from '../../../../services/userPrefs/userPrefsStorage';
 import {
     shouldDeferCameraHeightWorldSync,
@@ -121,8 +122,8 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
     if (p.cameraHeight != null && s.setCameraHeight) {
         s.setCameraHeight(
             shouldDeferCameraHeightWorldSync()
-                ? readStoredCameraHeightCm()
-                : Number(p.cameraHeight),
+                ? readStoredCameraHeightM()
+                : cameraHeightToM(Number(p.cameraHeight)),
         );
     }
     if (p.fogIntensity != null && s.setFogIntensity) s.setFogIntensity(Number(p.fogIntensity));

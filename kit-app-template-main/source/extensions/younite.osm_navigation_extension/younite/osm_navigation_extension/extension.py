@@ -286,7 +286,7 @@ class OsmNavigationExtension(omni.ext.IExt):
             self._send_result(False, 0, 0)
             return
 
-        path, dist_cm = self._graph.shortest_path(start_node, end_node, mode=mode)
+        path, dist_m = self._graph.shortest_path(start_node, end_node, mode=mode)
 
         if not path:
             print(f"[OSM Nav] No {mode} path found")
@@ -295,8 +295,7 @@ class OsmNavigationExtension(omni.ext.IExt):
 
         coords = self._graph.path_to_coords(path)
         shifted = [(x + ox, y, z + oz) for x, y, z in coords]
-        dist_m = dist_cm
-        time_s = self._graph.estimate_walk_time(dist_cm)
+        time_s = self._graph.estimate_walk_time(dist_m)
 
         stage = omni.usd.get_context().get_stage()
         if stage:

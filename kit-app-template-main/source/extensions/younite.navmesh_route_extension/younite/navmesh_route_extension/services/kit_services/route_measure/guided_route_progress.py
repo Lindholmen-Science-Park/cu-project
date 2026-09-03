@@ -222,7 +222,7 @@ def polyline_rejoin_from_player(
 
         # Dedupe only the bridge. Keep committed tail spacing so auto-move
         # does not cut corners and feel faster than the original stitch.
-        bridge_pts = dedupe_close(bridge_pts, min_dist_cm=20.0)
+        bridge_pts = dedupe_close(bridge_pts, min_dist_m=20.0)
         merged = list(bridge_pts) + list(tail)[1:]
         bridge_seg_count = max(0, len(bridge_pts) - 1)
     if len(merged) < 2:

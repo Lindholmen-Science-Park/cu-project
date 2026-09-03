@@ -34,9 +34,9 @@ from .constants import (
 from .navmesh_pathfind import (
     calculate_path_points,
     is_click_on_navmesh,
-    navmesh_path_length_cm,
+    navmesh_path_length_m,
 )
-from .path_metrics import estimate_walk_time_seconds, path_length_cm, smooth_path_xz
+from .path_metrics import estimate_walk_time_seconds, path_length_m, smooth_path_xz
 from .path_visualization import (
     calculate_path,
     draw_path_curve,
@@ -65,8 +65,8 @@ __all__ = [
     "get_world_translation",
     "is_click_on_navmesh",
     "main",
-    "navmesh_path_length_cm",
-    "path_length_cm",
+    "navmesh_path_length_m",
+    "path_length_m",
     "remove_path_curve",
     "resolve_position",
     "set_route_flag_data_root",
