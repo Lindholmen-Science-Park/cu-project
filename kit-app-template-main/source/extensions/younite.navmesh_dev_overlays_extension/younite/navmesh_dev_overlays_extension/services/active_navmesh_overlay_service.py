@@ -17,8 +17,9 @@ _PAYLOAD_ORCH_SOURCE = "younite.navmesh_dev_overlays"
 _OVERLAY_ROOT = "/World/NavMeshDebugOverlay"
 _MESH_PATH = "/World/NavMeshDebugOverlay/Mesh"
 _MATERIAL_PATH = "/World/NavMeshDebugOverlay/DebugMaterial"
-_Y_LIFT_CM = 4.0
-_OVERLAY_ALG_VERSION = 1
+# Tiny lift so the debug mesh does not z-fight the floor (stage metres).
+_Y_LIFT_CM = 0.04
+_OVERLAY_ALG_VERSION = 2
 
 _DIFFUSE = (0.15, 0.72, 0.92)
 _EMISSIVE_MUL = 0.35

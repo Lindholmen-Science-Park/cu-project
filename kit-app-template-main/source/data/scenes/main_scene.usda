@@ -7,8 +7,8 @@
                 double radius = 50
             }
             dictionary Perspective = {
-                double3 position = (4231.46385724955, 6.75389039847258, 2147.3726877403305)
-                double3 target = (4617.425672011299, -100.4109420158621, 2698.2703439188795)
+                double3 position = (4240.656037990785, 6.242817662581464, 2143.1929922155937)
+                double3 target = (4360.31237175167, 6.283335118816222, 2339.1462371630046)
             }
             dictionary Right = {
                 double3 position = (-500, 0, 0)
@@ -40,75 +40,75 @@
                     double defaultCost = -1
                 }
                 dictionary "10" = {
-                    string areaName = "camera_main_entrance_exit_area"
-                    float3 color = (0.14901961, 0.54901963, 0.8980392)
-                    double defaultCost = 1
-                }
-                dictionary "11" = {
-                    string areaName = "camera_main_entrance_entry_area"
-                    float3 color = (0.14901961, 0.84705883, 0.24705882)
-                    double defaultCost = 1
-                }
-                dictionary "12" = {
-                    string areaName = "sensor_camera_01_area"
-                    float3 color = (0.84705883, 0.64705884, 0.09803922)
-                    double defaultCost = 1
-                }
-                dictionary "13" = {
-                    string areaName = "sound_location_01_area"
-                    float3 color = (0.84705883, 0.54901963, 0.09803922)
-                    double defaultCost = 1
-                }
-                dictionary "14" = {
-                    string areaName = "stairs"
-                    float3 color = (0.7019608, 0.047058824, 0.4627451)
-                    double defaultCost = 5
-                }
-                dictionary "2" = {
-                    string areaName = "arena_stairs"
-                    float3 color = (0.6039216, 0.14117648, 0.44313726)
-                    double defaultCost = 8
-                }
-                dictionary "3" = {
-                    string areaName = "arena_row_floor"
-                    float3 color = (0.8745098, 0.78039217, 0.23137255)
-                    double defaultCost = 10
-                }
-                dictionary "4" = {
-                    string areaName = "sound_location_02_area"
-                    float3 color = (0.7490196, 0.44705883, 0.14901961)
-                    double defaultCost = 1
-                }
-                dictionary "5" = {
                     string areaName = "sound_location_03_area"
                     float3 color = (0.64705884, 0.49803922, 0.2)
                     double defaultCost = 1
                 }
-                dictionary "6" = {
+                dictionary "11" = {
                     string areaName = "sound_location_04_area"
                     float3 color = (0.8, 0.49803922, 0.24705882)
                     double defaultCost = 1
                 }
-                dictionary "7" = {
+                dictionary "12" = {
                     string areaName = "incident_blocked"
                     float3 color = (0.89411765, 0.29411766, 0)
                     double defaultCost = -1
                 }
-                dictionary "8" = {
+                dictionary "13" = {
                     string areaName = "camera_depth_obstacle"
                     float3 color = (1, 0.29411766, 0)
                     double defaultCost = -1
                 }
-                dictionary "9" = {
+                dictionary "14" = {
                     string areaName = "camera_vip_entrance_area"
                     float3 color = (0.8980392, 0.14901961, 0.14901961)
+                    double defaultCost = 1
+                }
+                dictionary "2" = {
+                    string areaName = "camera_main_entrance_exit_area"
+                    float3 color = (0.14901961, 0.54901963, 0.8980392)
+                    double defaultCost = 1
+                }
+                dictionary "3" = {
+                    string areaName = "camera_main_entrance_entry_area"
+                    float3 color = (0.14901961, 0.84705883, 0.24705882)
+                    double defaultCost = 1
+                }
+                dictionary "4" = {
+                    string areaName = "sensor_camera_01_area"
+                    float3 color = (0.84705883, 0.64705884, 0.09803922)
+                    double defaultCost = 1
+                }
+                dictionary "5" = {
+                    string areaName = "sound_location_01_area"
+                    float3 color = (0.84705883, 0.54901963, 0.09803922)
+                    double defaultCost = 1
+                }
+                dictionary "6" = {
+                    string areaName = "stairs"
+                    float3 color = (0.7019608, 0.047058824, 0.4627451)
+                    double defaultCost = 5
+                }
+                dictionary "7" = {
+                    string areaName = "arena_stairs"
+                    float3 color = (0.6039216, 0.14117648, 0.44313726)
+                    double defaultCost = 8
+                }
+                dictionary "8" = {
+                    string areaName = "arena_row_floor"
+                    float3 color = (0.8745098, 0.78039217, 0.23137255)
+                    double defaultCost = 10
+                }
+                dictionary "9" = {
+                    string areaName = "sound_location_02_area"
+                    float3 color = (0.7490196, 0.44705883, 0.14901961)
                     double defaultCost = 1
                 }
             }
             bool excludeRigidBodies = 1
         }
         dictionary omni_layer = {
-            string authoring_layer = "./main_scene.usda"
+            string authoring_layer = "./sublayers_metres/collider_layer.usda"
         }
         dictionary renderSettings = {
         }
@@ -253,10 +253,10 @@ over "OmniverseKit_Persp" (
     float exposure:time = 0.02
     float focalLength = 18.147562
     float focusDistance = 400
-    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -681.1307153135837)
-    float3 xformOp:rotateXYZ = (-9.05217, 215.01529, 0)
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -229.5981577804589)
+    float3 xformOp:rotateXYZ = (0.0101110535, 211.40979, 0)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (4231.46385724955, 6.75389039847258, 2147.3726877403305)
+    double3 xformOp:translate = (4240.656037990785, 6.242817662581464, 2143.1929922155937)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 
