@@ -6,9 +6,9 @@ composed main_scene.usda.  Seat IDs use the full format (e.g. "A-4-15").
 This ensures the lookup always contains every seat so the Kit extension can
 distinguish "not found" from "not available" at runtime.
 
-Re-run this script after editing Skandinavium ``seats_instanced`` (or ancestor)
-transforms in USD (e.g. ``scandinavium_project_overrides.usda``) so
-``seats_lookup.json`` matches the composed ``SeatInstancer`` world matrix.
+Re-run this script after editing ``seats_instanced`` (or ancestor) transforms
+in ``scenes/sublayers_metres/seats_layer.usda`` so ``seats_lookup.json``
+matches the composed ``SeatInstancer`` world matrix (stage metres).
 
 Local XY matches ``generate_instancer.py`` (``visual_seat_xy_mm`` from
 ``seat_pivot_offset.py``) so navigation targets align with PointInstancer
@@ -82,9 +82,9 @@ def main():
         lx, ly = visual_seat_xy_mm(s)
         local_pos = Gf.Vec3d(lx, ly, s.get("z", 0.0))
         world_pos = world_mtx.Transform(local_pos)
-        lookup[s["id"]] = [round(world_pos[0], 1),
-                           round(world_pos[1], 1),
-                           round(world_pos[2], 1)]
+        lookup[s["id"]] = [round(world_pos[0], 3),
+                           round(world_pos[1], 3),
+                           round(world_pos[2], 3)]
 
     os.makedirs(os.path.dirname(os.path.normpath(OUTPUT)), exist_ok=True)
     out_path = os.path.normpath(OUTPUT)

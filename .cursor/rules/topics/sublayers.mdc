@@ -7,7 +7,7 @@ status: stable
 
 Sublayers are USD's composition mechanism for splitting scene data across multiple files. Each sublayer adds or overrides prims in the main scene without modifying it directly.
 
-**Directory**: `source/data/scenes/sublayers/`
+**Directory**: live gameplay is `source/data/scenes/sublayers_metres/` (`main_scene` `metersPerUnit = 1`). `source/data/scenes/sublayers/` is the obsolete cm set — do not list those on `main_scene`.
 **Main scene**: `source/data/scenes/main_scene.usda` — the `subLayers` list (in the file header metadata) references all sublayers.
 
 ## Invariants
@@ -49,8 +49,8 @@ over "World"
 
 ## Adding a new sublayer
 
-1. Create the `.usda` file in `source/data/scenes/sublayers/`
-2. Add `@./sublayers/<filename>.usda@` to the `subLayers` list in the main scene file header
+1. Create the `.usda` file in `source/data/scenes/sublayers_metres/`
+2. Add `@./sublayers_metres/<filename>.usda@` to the `subLayers` list in the main scene file header
 3. No code changes needed — USD composes all sublayers into a single stage automatically
 
 ## Code transparency
@@ -81,6 +81,7 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `navigation_layer.usda` | NavMesh area prims (camera, sound, incident areas) |
 | `osm_layer.usda` | OSM road network visualization |
 | `player_spawnpoints_layer.usda` | Player spawn point Xforms (`PlayerSpawnPoint_01`, `_02`, `_Arena`, `_Foyer`, …). CU nav-tour start `tutorial_spawnpoint` is **not** here — runtime child of guide avatar via `session_spawn_authoring.py` (see `onboarding-nav-tour.mdc`). |
+| `seats_layer.usda` | CAD PointInstancer seats at `/World/Skandinavium/seats_instanced` (metre mount). Composer-tuned yaw/translate; then `create_lookup.py`. See `seat-data-pipeline.mdc`. |
 | `sensor_layer.usda` | Sensor placement prims |
 | `sound_location_layer.usda` | Sound NavMesh area location Xforms (`sound_location_01`–`sound_location_04`); inputs to the sound-area NavMesh modifier |
 | `environmental_sounds_layer.usda` | LOS environmental sound **anchors** (`environmental_sound_node_<group>_<suffix>`) — hand-placed in Composer; loop files from CMS `environmentalSound` rows. See `environmental-sounds.mdc`. |

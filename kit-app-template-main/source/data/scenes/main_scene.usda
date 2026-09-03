@@ -126,6 +126,7 @@
         @./sublayers_metres/camera_tracker_layer.usda@,
         @./sublayers_metres/avatars_layer.usda@,
         @./sublayers_metres/collider_layer.usda@,
+        @./sublayers_metres/seats_layer.usda@,
         @./sublayers_metres/maintenance_bot_layer.usda@,
         @./sublayers_metres/camera_layer.usda@,
         @./sublayers_metres/sound_location_layer.usda@,

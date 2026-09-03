@@ -91,7 +91,7 @@ When `fromSeat` is true (swap mode) the player teleports *to* the seat as the ro
 
 ### Seat highlight LOD timing
 
-The bird-eye light LOD (`scandinavium_lod_light_overrides.usda`) deactivates `/World/Skandinavium/seats_instanced/SeatInstancer`. Writing `protoIndices` overrides on an inactive prim has no visible effect, so:
+Old light LOD (`scandinavium_lod_light_overrides.usda`) deactivated `SeatInstancer` on the cm `SC_*` tree. Live WIP + `seats_layer` are **not** on that overlay — chairs stay active in bird-eye until a new light-LOD over is authored. If a future over deactivates `SeatInstancer` again, writing `protoIndices` on an inactive prim has no visible effect, so:
 
 - **`events/bird_eye_routes.py` `_on_bird_eye_route_request`** must NOT call `highlight_seat` for the bird-eye preview path (the seat won't render anyway in light LOD). It used to; now it doesn't.
 - **`SeatDirectionsHandler._run_directions`** calls `highlight_seat(seat_id)` only AFTER `await svc.async_first_person_enter("")`, so the highlight lands on the active full-LOD `SeatInstancer`.
