@@ -200,7 +200,7 @@ class RouteInstanceComputeMixin:
                 pass  # already have vias from phase-1 plan
             elif guided_plan_cached is None:
                 try:
-                    from ..bowl_connectivity.via_enrichment import enrich_guided_vias
+                    from ..navigation_graph.via_enrichment import enrich_guided_vias
 
                     has_shortcut = False
                     if route_id == "seat_nav" and target_seat_id is None:
@@ -222,7 +222,7 @@ class RouteInstanceComputeMixin:
                         has_shortcut=False,
                     )
                 except Exception as exc:
-                    print(f"[bowl_route] recalc enrich failed: {exc}")
+                    print(f"[nav_graph] recalc enrich failed: {exc}")
 
         guided_plan = self._guided_plan_for_stitch(start_t, end_t, via_points)
 

@@ -1,29 +1,10 @@
-"""Guided-route via enrichment — unified navigation graph only."""
+"""Guided-route via enrichment when the nodemap planner returned none."""
 
 from __future__ import annotations
 
 from typing import List, Optional
 
-from .spatial_index import is_near_bowl_graph
-
 Point = tuple[float, float, float]
-
-BOWL_ROUTE_IDS = frozenset({"seat_nav", "poi_nav", "quiet_zone_nav"})
-BOWL_PROXIMITY_M = 80.0
-
-
-def bowl_routing_enabled() -> bool:
-    try:
-        import carb
-
-        val = carb.settings.get_settings().get("/younite/navmesh/bowlRoutingEnabled")
-        if val is None:
-            return True
-        if isinstance(val, str):
-            return val.strip().lower() not in ("0", "false", "no", "off")
-        return bool(val)
-    except Exception:
-        return True
 
 
 def _is_wheelchair_mode() -> bool:
@@ -32,37 +13,18 @@ def _is_wheelchair_mode() -> bool:
     return is_wheelchair_mode()
 
 
-def is_bowl_proximity_route(
-    player_pos: Point,
-    dest_pos: Point,
-    *,
-    route_id: Optional[str] = None,
-) -> bool:
-    """True when bowl routing should bypass corridor skip-entirely shortcuts."""
-    if route_id and route_id not in BOWL_ROUTE_IDS:
-        return False
-    if not bowl_routing_enabled():
-        return False
-    if _is_wheelchair_mode():
-        return False
-    return (
-        is_near_bowl_graph(player_pos, max_dist_m=BOWL_PROXIMITY_M)
-        or is_near_bowl_graph(dest_pos, max_dist_m=BOWL_PROXIMITY_M)
-    )
-
-
-def count_vias_on_bowl_graph(
+def count_vias_on_bowl_zone(
     vias: List[Point],
     *,
     tolerance_m: float = 2.0,
 ) -> int:
-    """Count stitch vias on bowl-zone nodes (unified graph; for compare logging)."""
+    """Count stitch vias snapped to bowl-zone nodes (dev compare logging)."""
     if not vias:
         return 0
     try:
-        from ..navigation_graph.loader import load_navigation_graph
-        from ..navigation_graph.section_routing import is_bowl_zone_node
-        from ..navigation_graph.spatial_index import nearest_nodes
+        from .loader import load_navigation_graph
+        from .section_routing import is_bowl_zone_node
+        from .spatial_index import nearest_nodes
 
         g = load_navigation_graph()
         if g is None:
@@ -99,7 +61,7 @@ def enrich_guided_vias(
     if has_shortcut:
         return list(corridor_vias or [])
     if corridor_vias:
-        return list(corridor_vias)
+        return list(corridor_vias or [])
 
     effective_section = corridor_section
     if not effective_section and target_seat_id:
@@ -108,7 +70,7 @@ def enrich_guided_vias(
             effective_section = parts[0].strip().upper() or None
 
     try:
-        from ..navigation_graph.nodemap_route import plan_nodemap_route
+        from .nodemap_route import plan_nodemap_route
 
         route = plan_nodemap_route(
             player_pos,

@@ -77,6 +77,25 @@ def nearest_bowl_node(
     return hits[0] if hits else None
 
 
+def is_near_bowl_graph(
+    pos: Point,
+    graph: Optional[NavGraph] = None,
+    *,
+    max_dist_m: float = 80.0,
+    max_y_delta_m: float = 4.0,
+) -> bool:
+    """True when a bowl/stair graph node is within XZ range (arena seating zone)."""
+    hits = nearest_nodes(
+        pos,
+        graph,
+        kinds=set(BOWL_KINDS),
+        max_dist_m=max_dist_m,
+        max_y_delta_m=max_y_delta_m,
+        limit=1,
+    )
+    return bool(hits)
+
+
 def infer_destination_section(
     pos: Point,
     graph: Optional[NavGraph] = None,

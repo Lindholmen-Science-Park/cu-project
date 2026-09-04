@@ -257,10 +257,10 @@ def log_graph_vs_navmesh_comparison(
     )
     body += "\n".join(shortcut_lines) + "\n"
     try:
-        from ..bowl_connectivity.via_enrichment import count_vias_on_bowl_graph
+        from ..navigation_graph.via_enrichment import count_vias_on_bowl_zone
 
         if stitch_vias:
-            bowl_n = count_vias_on_bowl_graph(stitch_vias)
+            bowl_n = count_vias_on_bowl_zone(stitch_vias)
             body += (
                 f"{COMPARE_LOG_PREFIX}   bowl_graph_vias={bowl_n} "
                 f"(of {len(stitch_vias)} total stitch vias)\n"
@@ -414,10 +414,10 @@ def log_seat_shortcut_comparison(
         f"(ring + section branch; graph baseline for lift compare)\n"
     )
     try:
-        from ..bowl_connectivity.via_enrichment import count_vias_on_bowl_graph
+        from ..navigation_graph.via_enrichment import count_vias_on_bowl_zone
 
         if stitch_vias:
-            bowl_n = count_vias_on_bowl_graph(stitch_vias)
+            bowl_n = count_vias_on_bowl_zone(stitch_vias)
             body += (
                 f"{COMPARE_LOG_PREFIX}   bowl_graph_vias={bowl_n} "
                 f"(of {len(stitch_vias)} total stitch vias)\n"

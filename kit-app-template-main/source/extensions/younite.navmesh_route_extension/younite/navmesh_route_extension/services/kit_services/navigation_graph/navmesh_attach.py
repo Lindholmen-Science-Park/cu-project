@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from .loader import NavGraph, Point, dist_xz
 from .schema import CORRIDOR_KINDS, OUTSIDE_KINDS
-from .spatial_index import nearest_nodes
+from .spatial_index import is_near_bowl_graph, nearest_nodes
 
 _START_CANDIDATES = 8
 _MAX_NAVMESH_QUERIES = 6
@@ -19,8 +19,6 @@ _RING_KINDS = frozenset({"corridor"})
 def is_outside_arena_bowl(pos: Point) -> bool:
     """True when the player is in foyer/corridor, not on bowl seating stairs."""
     try:
-        from ..bowl_connectivity.spatial_index import is_near_bowl_graph
-
         return not is_near_bowl_graph(pos, max_dist_m=_OUTSIDE_BOWL_PROXIMITY_M)
     except Exception:
         return True
