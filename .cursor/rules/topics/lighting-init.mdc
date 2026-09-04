@@ -1,20 +1,30 @@
 ---
-description: Lighting init — MDL race, session-layer visibility, DomeLight shadows, DistantLight, sun intensity.
+description: Lighting init — MDL race, DomeLight shadows, DistantLight, static Cumulus clouds, metre dome follow.
 status: stable
 ---
 
 # Lighting initialization
 
 ## Invariants
-- Runtime SoT for authored sun/fill: `dynamic_sky_layer.usda` (loaded by `main_scene`). `dynamic_environment.usda` is **authoring-only**, not referenced by streaming.
+- Runtime SoT for authored sun/fill: `environment/dynamic_environment.usda`, referenced by `scenes/sublayers/dynamic_sky_layer.usda` (world translate only). `main_scene` lists that sublayer.
+- CumulusLight payload is centimetre / Z-up. Live `SkySphere` stays **10000** (asset default). Growing it (1e5+) made stage open crawl; **1e6** GPU device-lost. Cloud size uses the asset shader defaults (`CloudScaleExp` **70.1**). Camera-follow keeps you at the dome centre so the small metre-stage dome does not look huge.
+- Clouds are **static**. Authored `TimeOfDaySpeed` **0**, `UseCloudTime` **off**. The CU time-of-day slider remaps the shader via `TimeOfDay` only (plus sun axes in `apply_sky_control`). `SunPositionFromTOD` **off**. Do not set DomeLight `inputs:texture:file`.
+- `start_sky_runtime()` recentres `/World/Environment` on the session layer when the camera has moved ~8 m. It does **not** write `CloudTime`, `UseCloudTime`, or timeline play/loop/end.
 - **DomeLight shadows off** (`ShadowAPI` `inputs:shadow:enable = false`) — IBL sun disc otherwise double-shadows vs DistantLight.
 - **DistantLight** is the sole directional shadow caster / outdoor brightness driver. Session intensity overrides live in `sky_service.py`.
 
 ## Key files
-- `scenes/sublayers/dynamic_sky_layer.usda`, `sky_service.py`
+- `environment/dynamic_environment.usda`, `scenes/sublayers/dynamic_sky_layer.usda`, `sky_service.py`
+
+## Events
+- `skyControlRequest` → `apply_sky_control` (`TimeOfDay`, weather presets, sun axes). Not cloud wind.
+- `omni.kit.app.GLOBAL_EVENT_UPDATE` → dome follow only (`start_sky_runtime`).
 
 ## Do not
-- Enable DomeLight shadows, or treat `dynamic_environment.usda` as a streaming sublayer.
+- Enable DomeLight shadows, or inline CumulusLight into `main_scene` / the sky layer (keep the payload in `dynamic_environment.usda`).
+- Scale `SkySphere` to 1e5+ / 1e6 on the metre scene — long stage open or vGPU device-lost.
+- Write `CloudTime` from Python (per-frame hitch; 1 Hz still does not reliably drift on Kit 110).
+- Drive wind with `TimeOfDaySpeed` / `play()` / rewrite timeline start/end/tps — Kit 110 ignores MDL `animation_time` on this shader; `play()` before stage open overflowed.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -22,12 +32,11 @@ status: stable
 
 | File | Loaded by `main_scene`? | Role |
 |------|-------------------------|------|
-| `scenes/sublayers/dynamic_sky_layer.usda` | **Yes** (sublayer) | Authored sky: `/World/Environment`, CumulusLight reference, DistantLight/DomeLight overrides, world placement |
-| `extensions/.../sky_service.py` | **Yes** (runtime) | `WEATHER_PRESETS`, time-of-day axis rotation, session-layer intensity overrides, min-intensity floors |
-| `data/environment/dynamic_environment.usda` | **No** | Standalone `Environment` template for Composer/authoring; same CumulusLight pattern as the sublayer. **Not** referenced by any scene or kit profile — keep in sync manually when tuning sky lights |
-| `data/environment/textures/` | **Yes** (via sublayer) | Fallback EXR for DomeLight IBL (`color_0C0C0C.exr`) when CumulusLight’s bundled HDR path is missing |
+| `scenes/sublayers/dynamic_sky_layer.usda` | **Yes** (sublayer) | Places `/World/Environment` and references the payload |
+| `data/environment/dynamic_environment.usda` | **Yes** (via layer) | Authored sky payload — CumulusLight MDL, DistantLight/DomeLight, Gothenburg shader/axes; no DomeLight `inputs:texture:file` |
+| `extensions/.../sky_service.py` | **Yes** (runtime) | `WEATHER_PRESETS`, sun axis rotation, dome follow, session intensity overrides |
 
-Streaming loads `main_scene.usda` → `dynamic_sky_layer.usda` is the USD source of truth for authored sun/fill values before `skyControlRequest` runs.
+Streaming loads `main_scene.usda` → `dynamic_sky_layer.usda` → `dynamic_environment.usda` is the USD source of truth for authored sun/fill values before `skyControlRequest` runs.
 
 ## Light architecture
 
@@ -58,13 +67,13 @@ over "DomeLight" (
 
 ### DomeLight intensity
 
-Authored default: **`0.9`** in `dynamic_sky_layer.usda` (and the `dynamic_environment.usda` template).
+Authored default: **`0.9`** in `dynamic_environment.usda` (the sky layer only places `/World/Environment`).
 
 Weather presets in `sky_service.py` override DomeLight intensity dynamically (e.g. `0.2` for darkStorm, `0.9` for clearSky). When no weather preset is in the `skyControlRequest` payload, a minimum floor of **`0.5`** is enforced (`MIN_DOME_INTENSITY`).
 
 ### DistantLight intensity (outdoor sun)
 
-Authored default: **`2400`** in `dynamic_sky_layer.usda` (aligned with CU default weather).
+Authored default: **`2400`** in `dynamic_environment.usda` (aligned with CU default weather).
 
 Canonical per-weather values live in `sky_service.py` → `WEATHER_PRESETS` → `"distant"` (CU “sun” maps to `partlyCloudy` → **2400**). Examples:
 
@@ -78,7 +87,7 @@ Canonical per-weather values live in `sky_service.py` → `WEATHER_PRESETS` → 
 
 **Minimum floor:** `MIN_DISTANT_INTENSITY = 1800` when no weather preset is active — only raises intensity if the composed prim is *below* that value (guards against broken references loading at 0). **Must stay below tuned sunny presets**; an old floor of `3000` masked small reductions and made sun-intensity tweaks appear to do nothing.
 
-**Tuning workflow:** change `WEATHER_PRESETS["distant"]`, the authored value in `dynamic_sky_layer.usda`, and (for authoring parity) `dynamic_environment.usda`. Subtle cuts (~25%) may be invisible; use a large diagnostic step (e.g. `0` vs `4000`) to confirm the lever, then settle in the **~2000–2600** range for Gothenburg outdoor CU.
+**Tuning workflow:** change `WEATHER_PRESETS["distant"]` and the authored value in `dynamic_environment.usda`. Subtle cuts (~25%) may be invisible; use a large diagnostic step (e.g. `0` vs `4000`) to confirm the lever, then settle in the **~2000–2600** range for Gothenburg outdoor CU.
 
 ## DistantLight sun positioning (axis hierarchy)
 
@@ -105,11 +114,16 @@ The `180.0 - sha` offset aligns the DistantLight direction with the CumulusLight
 ### Latitude
 
 Default latitude: **57.7089** (Gothenburg, Sweden). Set in:
-- `dynamic_sky_layer.usda` → `AxisLatitude` `xformOp:rotateZYX` Z component and `SkyMaterial/Shader` `inputs:Latitude`
-- `dynamic_environment.usda` → same two locations (template only)
+- `dynamic_environment.usda` → `AxisLatitude` `xformOp:rotateZYX` Z component and `SkyMaterial/Shader` `inputs:Latitude`
 - `sky_service.py` → `calculate_solar_angles` default parameter and `latitude` variable default
 
-Runtime and sublayer must agree. Update the template when changing city/latitude for authoring consistency.
+Runtime and payload must agree. Edit `dynamic_environment.usda`, not the sky layer.
+
+## Static clouds and the metre-stage dome
+
+NVIDIA `CumulusLight.usd` is centimetre / Z-up. `SkySphere` scale **10000** was kilometres on the old cm stage; on metres it is ~100 m, so standing at Scandinavium you sit near the shell and clouds look huge. Growing the mesh (**1e5** crawl, **1e6** device-lost) is not the fix. `start_sky_runtime()` keeps `/World/Environment` on the camera (~8 m / 0.35 s). Leave `CloudScaleExp` at the asset **70.1** (lower values went grainy).
+
+Cloud wind is **off**. Kit 110 does not apply MDL `state::animation_time()` to this shader, so `TimeOfDaySpeed` does not drift clouds. Session `CloudTime` every frame hitchs RTX; a 1 Hz tick still did not move them and broke the time-of-day slider when `UseCloudTime` was on. Authored: `TimeOfDaySpeed = 0`, `UseCloudTime = 0`. Slider → `inputs:TimeOfDay` only.
 
 ## The MDL race condition
 
@@ -137,7 +151,7 @@ Lives in `younite.usd_viewer_stage_core_extension` → `extension.py` → `_fina
 
 ## Session-layer interaction with sky_service
 
-`sky_service.py` also writes to the session layer (intensity, time-of-day, axis rotations) on the **same prim specs** as the light cycle. This is safe — `MakeVisible()` only touches the `visibility` attribute; other properties are unaffected.
+`sky_service.py` also writes to the session layer (intensity, time-of-day, axis rotations, Environment translate for dome follow) on the **same prim specs** as the light cycle. This is safe — `MakeVisible()` only touches the `visibility` attribute; other properties are unaffected. Do **not** add session `CloudTime` writes here.
 
 ## When to re-trigger the cycle
 
