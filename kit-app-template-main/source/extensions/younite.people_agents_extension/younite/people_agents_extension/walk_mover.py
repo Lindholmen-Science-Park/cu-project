@@ -5,11 +5,11 @@ import math
 from typing import List, Optional, Tuple
 
 from .constants import (
-    ARRIVE_THRESHOLD_CM,
-    SFM_LOOKAHEAD_CM,
+    ARRIVE_THRESHOLD_M,
+    SFM_LOOKAHEAD_M,
     SFM_YAW_FROM_VELOCITY_CM_S,
     TURN_RATE_DEG_S,
-    WALK_SPEED_CM_S,
+    WALK_SPEED_M_S,
 )
 
 
@@ -83,12 +83,12 @@ class WalkMover:
                 self._wp_idx += 1
                 continue
             t = ((px - a[0]) * abx + (pz - a[2]) * abz) / ab2
-            if t >= 1.0 or self._dist_xz((px, 0.0, pz), a) <= ARRIVE_THRESHOLD_CM:
+            if t >= 1.0 or self._dist_xz((px, 0.0, pz), a) <= ARRIVE_THRESHOLD_M:
                 self._wp_idx += 1
                 continue
             break
         last = self._waypoints[-1]
-        if self._wp_idx >= len(self._waypoints) - 1 and self._dist_xz((px, 0.0, pz), last) <= ARRIVE_THRESHOLD_CM:
+        if self._wp_idx >= len(self._waypoints) - 1 and self._dist_xz((px, 0.0, pz), last) <= ARRIVE_THRESHOLD_M:
             self._wp_idx = len(self._waypoints)
             self._active = False
 
@@ -115,14 +115,14 @@ class WalkMover:
         """Next polyline target without consuming waypoints (SFM desired velocity)."""
         if not self._active or not self._waypoints:
             return None
-        look = self.peek_lookahead_xz(ARRIVE_THRESHOLD_CM)
+        look = self.peek_lookahead_xz(ARRIVE_THRESHOLD_M)
         if look is not None:
             return look
         wp = self._waypoints[min(self._wp_idx, len(self._waypoints) - 1)]
         return float(wp[0]), float(wp[2])
 
-    def peek_lookahead_xz(self, min_cm: float) -> Optional[Tuple[float, float]]:
-        """A point at least min_cm along the remaining polyline from the on-path foot."""
+    def peek_lookahead_xz(self, min_m: float) -> Optional[Tuple[float, float]]:
+        """A point at least min_m along the remaining polyline from the on-path foot."""
         foot = self._path_foot()
         if foot is None:
             return None
@@ -134,17 +134,17 @@ class WalkMover:
             acc += self._dist_xz((px, 0.0, pz), wp)
             px, pz = wp[0], wp[2]
             last_x, last_z = px, pz
-            if acc >= min_cm:
+            if acc >= min_m:
                 break
         if acc < 1e-4:
             wp = self._waypoints[min(idx, len(self._waypoints) - 1)]
             return float(wp[0]), float(wp[2])
         return float(last_x), float(last_z)
 
-    def peek_tangent_xz(self, min_cm: float) -> Optional[Tuple[float, float]]:
+    def peek_tangent_xz(self, min_m: float) -> Optional[Tuple[float, float]]:
         """Corridor heading along the polyline (not the vector from an off-path pose to a vertex)."""
         foot = self._path_foot()
-        look = self.peek_lookahead_xz(min_cm)
+        look = self.peek_lookahead_xz(min_m)
         if foot is None or look is None:
             return None
         dx = look[0] - foot[1]
@@ -153,7 +153,7 @@ class WalkMover:
             return None
         return float(dx), float(dz)
 
-    def remaining_cm(self) -> float:
+    def remaining_m(self) -> float:
         foot = self._path_foot()
         if foot is None:
             return 0.0
@@ -165,7 +165,7 @@ class WalkMover:
             px, pz = wp[0], wp[2]
         return acc
 
-    def path_offset_cm(self) -> float:
+    def path_offset_m(self) -> float:
         foot = self._path_foot()
         if foot is None:
             return 0.0
@@ -236,7 +236,7 @@ class WalkMover:
         if not self._active:
             return self.finish_pose()
 
-        tangent = self.peek_tangent_xz(max(SFM_LOOKAHEAD_CM, ARRIVE_THRESHOLD_CM))
+        tangent = self.peek_tangent_xz(max(SFM_LOOKAHEAD_M, ARRIVE_THRESHOLD_M))
         speed = math.hypot(vel_x, vel_z)
         if tangent is not None:
             tx, tz = tangent
@@ -280,7 +280,7 @@ class WalkMover:
 
         if idx < len(self._waypoints) and self._dist_xz(
             (pos_x, 0.0, pos_z), self._waypoints[idx]
-        ) <= ARRIVE_THRESHOLD_CM:
+        ) <= ARRIVE_THRESHOLD_M:
             pos_x = self._waypoints[idx][0]
             pos_z = self._waypoints[idx][2]
             idx += 1
@@ -290,7 +290,7 @@ class WalkMover:
             last = self._waypoints[-1]
             return (last[0], last[1] + self._height_offset, last[2]), self._yaw
 
-        budget = WALK_SPEED_CM_S * dt
+        budget = WALK_SPEED_M_S * dt
         while budget > 1e-6 and idx < len(self._waypoints):
             tgt = self._waypoints[idx]
             seg_dx = tgt[0] - pos_x

@@ -138,28 +138,13 @@ def resolve_prim_path_from_config(pos_cfg: dict) -> str:
 
 
 def get_stage_meters_per_unit(stage) -> float:
-    """Read metersPerUnit from the stage, falling back to 0.01 (1 cm)."""
+    """Read metersPerUnit from the stage, falling back to 1 (metres)."""
     try:
         mpu = stage.GetMetadata("metersPerUnit")
-        mpu = float(mpu) if mpu is not None else 0.01
-        return mpu if mpu > 0 else 0.01
+        mpu = float(mpu) if mpu is not None else 1.0
+        return mpu if mpu > 0 else 1.0
     except Exception:
-        return 0.01
-
-
-def cm_to_stage_units(stage, cm: float) -> float:
-    """Convert a centimetre length to stage units (mpu=0.01 → same number).
-
-    Used for cm-authored USD payload scale (``cm_asset_scale``), not for
-    leftover code constants or ``positionOffset`` (those are metres).
-    """
-    mpu = get_stage_meters_per_unit(stage)
-    return float(cm) * (0.01 / mpu)
-
-
-def cm_asset_scale(stage) -> float:
-    """Uniform scale so an mpu=0.01 asset matches the live stage (1 on cm, 0.01 on m)."""
-    return cm_to_stage_units(stage, 1.0)
+        return 1.0
 
 
 def stage_has_world_children() -> bool:

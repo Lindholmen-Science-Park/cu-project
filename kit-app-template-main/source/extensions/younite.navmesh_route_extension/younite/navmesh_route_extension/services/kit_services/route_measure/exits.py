@@ -68,8 +68,8 @@ def _apply_navmesh_list_estimate(
             if err:
                 entry["error"] = str(err)
             return False
-        dist_cm = dist_xz(player_pos_t, dest_pos)
-        dist_m = dist_cm
+        dist_m = dist_xz(player_pos_t, dest_pos)
+        dist_m = dist_m
         time_s = dist_m / max(speed_m_per_s, 0.1)
         entry["distanceMetersBase"] = round(dist_m, 1)
         entry["estimatedTimeSecondsBase"] = round(time_s, 1)

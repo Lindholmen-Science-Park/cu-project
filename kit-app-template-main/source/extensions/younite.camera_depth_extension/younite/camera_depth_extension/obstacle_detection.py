@@ -31,15 +31,15 @@ _NAV_LAYER_FILENAME = "navigation_layer.usda"
 OBSTACLES_PARENT_PATH = "/World/CameraDepthObstacles"
 MAX_OBSTACLE_CLUSTERS = 10
 OBSTACLE_AREA_NAME = "camera_depth_obstacle"
-GROUND_OFFSET = 0.5          # flat mesh sits 0.5 cm above ground
+GROUND_OFFSET = 0.005          # flat mesh sits 5 mm above ground
 
-# Overlap check (cm, matching stage units)
-CONTACT_RADIUS = 10.0        # sphere radius for overlap contact check
+# Overlap check (metres, matching stage units)
+CONTACT_RADIUS = 0.10        # sphere radius for overlap contact check
 
 # Clustering
-GRID_CELL_SIZE = 25.0        # cm — XZ clustering grid
+GRID_CELL_SIZE = 0.25        # metres — XZ clustering grid
 MIN_POINTS_PER_CLUSTER = 3
-AREA_MARGIN = 5.0            # cm — expand hull outward from centroid
+AREA_MARGIN = 0.05           # metres — expand hull outward from centroid
 
 # How many points before yielding to the event loop
 POINTS_PER_YIELD = 5000
@@ -322,7 +322,7 @@ async def detect_and_create_areas(
     arr = np.array([[p[0], p[1], p[2]] for p in raw_points], dtype=np.float32)
     total = len(arr)
 
-    print(f"[camera_depth] Analyzing {total} points (overlap r={CONTACT_RADIUS} cm)")
+    print(f"[camera_depth] Analyzing {total} points (overlap r={CONTACT_RADIUS} m)")
 
     sq = omni.physx.get_physx_scene_query_interface()
     app = omni.kit.app.get_app()

@@ -13,7 +13,7 @@ from ....scripts.navmesh_shortest_path import (
     draw_path_curve,
     draw_path_endpoint_sphere,
     is_click_on_navmesh,
-    path_length_cm,
+    path_length_m,
     smooth_path_xz,
 )
 from ..route_composer import get_route_composer
@@ -28,7 +28,7 @@ from .constants import (
 from .types import Vec3
 
 
-def _click_distance_cm(start_pos: Vec3, end_pos: Vec3) -> float:
+def _click_distance_m(start_pos: Vec3, end_pos: Vec3) -> float:
     dx = float(end_pos[0]) - float(start_pos[0])
     dy = float(end_pos[1]) - float(start_pos[1])
     dz = float(end_pos[2]) - float(start_pos[2])
@@ -51,16 +51,16 @@ def _player_click_reject_reason(
     points: List[Vec3],
 ) -> Optional[str]:
     """Return a short reason if this casual click should not start a walk."""
-    path_cm = float(path_length_cm(points) or 0.0)
-    if path_cm > PLAYER_CLICK_MAX_PATH_M:
-        return f"{PLAYER_CLICK_IGNORE_PREFIX}:path_too_long ({path_cm:.0f}m)"
-    click_cm = _click_distance_cm(start_pos, end_pos)
-    denom = max(click_cm, PLAYER_CLICK_RATIO_MIN_DIST_M)
-    ratio = path_cm / denom
+    path_m = float(path_length_m(points) or 0.0)
+    if path_m > PLAYER_CLICK_MAX_PATH_M:
+        return f"{PLAYER_CLICK_IGNORE_PREFIX}:path_too_long ({path_m:.0f}m)"
+    click_m = _click_distance_m(start_pos, end_pos)
+    denom = max(click_m, PLAYER_CLICK_RATIO_MIN_DIST_M)
+    ratio = path_m / denom
     if ratio > PLAYER_CLICK_MAX_PATH_TO_CLICK_RATIO:
         return (
             f"{PLAYER_CLICK_IGNORE_PREFIX}:path_vs_click "
-            f"(path={path_cm:.0f}m click={click_cm:.0f}m ratio={ratio:.1f})"
+            f"(path={path_m:.0f}m click={click_m:.0f}m ratio={ratio:.1f})"
         )
     return None
 

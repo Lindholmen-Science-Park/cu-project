@@ -1,36 +1,23 @@
-"""First-person camera local Y (eye height above player origin, cm)."""
+"""First-person camera local Y (eye height above player origin, metres)."""
 
 from __future__ import annotations
 
-# Default eye height (cm): 1m70 nominal − 45 cm offset = 125 — matches 168 cm Saga in scene.
-DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_CM = 125.0
+# Default eye height: 1.70 m nominal − 0.45 m offset = 1.25 m — matches 1.68 m Saga.
+DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_M = 1.25
 
 
-def _cm_to_stage_units(stage, cm: float) -> float:
-    """1 cm in stage units. mpu=0.01 → 1; mpu=1 → 0.01."""
-    try:
-        mpu = float(stage.GetMetadata("metersPerUnit") or 0.01)
-    except Exception:
-        mpu = 0.01
-    if mpu <= 0:
-        mpu = 0.01
-    return float(cm) * (0.01 / mpu)
+def camera_height_to_m(value: float) -> float:
+    """Stage metres. Values ``> 10`` are treated as leftover centimetre payloads."""
+    v = float(value)
+    if v > 10.0:
+        return v * 0.01
+    return v
 
 
-def _stage_units_to_cm(stage, units: float) -> float:
-    try:
-        mpu = float(stage.GetMetadata("metersPerUnit") or 0.01)
-    except Exception:
-        mpu = 0.01
-    if mpu <= 0:
-        mpu = 0.01
-    return float(units) / (0.01 / mpu)
-
-
-def read_first_person_camera_height_cm(
-    fallback: float = DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_CM,
+def read_first_person_camera_height_m(
+    fallback: float = DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_M,
 ) -> float:
-    """Read ``first_person_camera`` local translate Y (cm), or ``fallback``."""
+    """Read ``first_person_camera`` local translate Y (metres), or ``fallback``."""
     try:
         import omni.usd
         from pxr import UsdGeom
@@ -48,13 +35,13 @@ def read_first_person_camera_height_cm(
         if not translate_op:
             return float(fallback)
         cur = translate_op.Get()
-        return _stage_units_to_cm(stage, float(cur[1]))
+        return float(cur[1])
     except Exception:
         return float(fallback)
 
 
-def apply_first_person_camera_height_cm(height_cm: float) -> bool:
-    """Set ``first_person_camera`` local translate Y from eye height in cm."""
+def apply_first_person_camera_height_m(height_m: float) -> bool:
+    """Set ``first_person_camera`` local translate Y from eye height in metres."""
     try:
         import omni.usd
         from pxr import Gf, UsdGeom
@@ -72,7 +59,7 @@ def apply_first_person_camera_height_cm(height_cm: float) -> bool:
         if not translate_op:
             return False
         cur = translate_op.Get()
-        y = _cm_to_stage_units(stage, height_cm)
+        y = camera_height_to_m(height_m)
         translate_op.Set(Gf.Vec3d(float(cur[0]), float(y), float(cur[2])))
         return True
     except Exception:

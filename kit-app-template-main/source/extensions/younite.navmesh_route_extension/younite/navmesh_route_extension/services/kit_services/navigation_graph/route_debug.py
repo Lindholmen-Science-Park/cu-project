@@ -66,7 +66,7 @@ def log_graph_plan(
     start_s = ", ".join(f"{nid}({d:.0f}cm)" for nid, d in starts[:4]) or "none"
     goal_s = ", ".join(f"{nid}({d:.0f}cm)" for nid, d in goals[:4]) or "none"
     print(
-        "[nav_graph_debug]   cost model: weighted = xz_cm × json_cost × kind_mult "
+        "[nav_graph_debug]   cost model: weighted = xz_m × json_cost × kind_mult "
         f"(outside≈{_OUTSIDE_MULT}×, ring≈{_CORRIDOR_MULT}–{_SECTION_ENTRANCE_MULT}×, "
         f"bowl_entry≈{_BOWL_ENTRY_MULT}×, "
         f"bowl_interior≈{_BOWL_DEFAULT_MULT}–{_BOWL_CROSS_SECTION_MULT}×)"

@@ -230,7 +230,7 @@ class ShortcutsMixin:
                 NEAR_SHORTCUT_NODE_XZ_M,
                 NEAR_SHORTCUT_NODE_Y_M,
             )
-            from ..shortcut_router.plan_helpers import _xz_dist_cm
+            from ..shortcut_router.plan_helpers import _xz_dist_m
         except Exception:
             return False
 
@@ -239,7 +239,7 @@ class ShortcutsMixin:
         py = float(player_pos[1])
         dy_exit = abs(py - float(exit_[1]))
         dy_entrance = abs(py - float(entrance[1]))
-        xz_exit = _xz_dist_cm(player_pos, exit_)
+        xz_exit = _xz_dist_m(player_pos, exit_)
 
         if dy_exit <= NEAR_SHORTCUT_NODE_Y_M and dy_exit + 0.80 < dy_entrance:
             return True

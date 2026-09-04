@@ -22,7 +22,7 @@ _DEFAULTS = {
     # weatherPreset is omitted until explicitly set — Kit startup applies
     # individual sky parameters, not a named preset.
     # First-person camera Y (cm): 1m70 tick − 45 cm offset = 125 — eye level for 168 cm Saga.
-    "cameraHeight": 125,
+    "cameraHeight": 1.25,
     "movementSpeed": 1.0,
     "cameraViewType": "firstPerson",
     "fogEnabled": False,
@@ -46,8 +46,6 @@ _DEFAULTS = {
     "navmeshDebugOverlayVisible": False,
     # Dev: VR-style edge guardian near NavMesh volume AABB; default off.
     "navmeshEdgeGuardianVisible": False,
-    # Dev: bowl stair / row-end connectivity graph; default off.
-    "bowlConnectivityOverlayVisible": False,
 }
 
 

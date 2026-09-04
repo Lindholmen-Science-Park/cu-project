@@ -10,14 +10,14 @@ from .constants import (
     BUS_COLOR,
     BUS_MODEL_RELATIVE_PATH,
     BUS_MODEL_YAW_BIAS_DEG,
-    BUS_SCALE_CM,
+    BUS_SCALE_M,
     PAYLOAD_ORCHESTRATOR_SOURCE,
     ROOT,
     TRAM_COLOR,
     TRAM_MODEL_RELATIVE_PATH,
     TRAM_MODEL_SCALE_COMP,
     TRAM_MODEL_YAW_BIAS_DEG,
-    TRAM_SCALE_CM,
+    TRAM_SCALE_M,
 )
 
 
@@ -148,7 +148,7 @@ class TransitVehicleMixin:
         vid: str,
         xyz: Tuple[float, float, float],
         yaw: float,
-        scale_cm: Tuple[float, float, float],
+        scale_m: Tuple[float, float, float],
         color: Tuple[float, float, float],
         is_tram: bool = False,
     ) -> str:
@@ -162,7 +162,7 @@ class TransitVehicleMixin:
                 continue
             if handles.get("body_kind") != "model":
                 try:
-                    handles["scale_op"].Set(Gf.Vec3f(*scale_cm))
+                    handles["scale_op"].Set(Gf.Vec3f(*scale_m))
                 except Exception:
                     pass
                 cube_prim = stage.GetPrimAtPath(f"{slot_path}/body")
@@ -185,7 +185,7 @@ class TransitVehicleMixin:
         self._slot_counter += 1
         slot_path = f"{ROOT}/v_{self._slot_counter:05d}"
         handles = self._create_vehicle_prim(
-            stage, slot_path, xyz, yaw, scale_cm, color, is_tram=is_tram
+            stage, slot_path, xyz, yaw, scale_m, color, is_tram=is_tram
         )
         self._vehicle_handles[vid] = handles
         self._known_prim_paths[vid] = slot_path
@@ -197,14 +197,14 @@ class TransitVehicleMixin:
         prim_path: str,
         xyz: Tuple[float, float, float],
         yaw: float,
-        scale_cm: Tuple[float, float, float],
+        scale_m: Tuple[float, float, float],
         color: Tuple[float, float, float],
         is_tram: bool = False,
     ) -> Dict[str, Any]:
         from pxr import Gf, Sdf, UsdGeom
 
         x, y, z = xyz
-        sx, sy, sz = scale_cm
+        sx, sy, sz = scale_m
         xform = UsdGeom.Xform.Define(stage, prim_path)
         xf = UsdGeom.Xformable(xform)
         xf.ClearXformOpOrder()

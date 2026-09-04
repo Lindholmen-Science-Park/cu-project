@@ -3,7 +3,7 @@
 The ``cost`` field shown in Node Planner (usually ``1`` on corridor edges) is only
 the JSON *base* factor.  A* uses::
 
-    weighted_cm = xz_distance_cm × json_cost × kind_multiplier
+    weighted_m = xz_distance_m × json_cost × kind_multiplier
 
 where ``kind_multiplier`` encodes ring vs bowl preference (see below).
 """
@@ -155,7 +155,7 @@ def describe_edge_cost(
     *,
     dest_section: str,
 ) -> Tuple[float, str]:
-    """Return (weighted_cm, human-readable breakdown) for debug logs."""
+    """Return (weighted_m, human-readable breakdown) for debug logs."""
     pa = g.node_pos(current)
     pb = g.node_pos(target)
     dist = max(dist_xz(pa, pb), 1.0) if pa is not None and pb is not None else 1.0

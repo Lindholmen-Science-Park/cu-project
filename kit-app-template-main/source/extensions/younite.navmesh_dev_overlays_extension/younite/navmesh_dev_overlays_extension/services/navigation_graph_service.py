@@ -231,8 +231,8 @@ class NavigationGraphService:
         self._selected_id = None
         self._selected_conn_target = None
         self._status_message = (
-            f"Placement at ({self._create_draft_pos[0]:.0f}, "
-            f"{self._create_draft_pos[1]:.0f}, {self._create_draft_pos[2]:.0f}) — "
+            f"Placement at ({self._create_draft_pos[0]:.3f}, "
+            f"{self._create_draft_pos[1]:.3f}, {self._create_draft_pos[2]:.3f}) — "
             "fill fields below and click Create node."
         )
         self._push_state()

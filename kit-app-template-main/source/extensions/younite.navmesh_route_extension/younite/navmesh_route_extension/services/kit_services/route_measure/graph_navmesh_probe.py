@@ -38,11 +38,11 @@ def is_wheelchair_mode() -> bool:
     return active_navmesh_mode() == "wheelchair"
 
 
-def navmesh_walk_len_cm(a: Point, b: Point) -> Optional[float]:
-    from ....scripts.navmesh_shortest_path import navmesh_path_length_cm
+def navmesh_walk_len_m(a: Point, b: Point) -> Optional[float]:
+    from ....scripts.navmesh_shortest_path import navmesh_path_length_m
 
     try:
-        d = navmesh_path_length_cm(
+        d = navmesh_path_length_m(
             a,
             b,
             navmesh_override=active_navmesh_override(),
@@ -78,7 +78,7 @@ def composer_same_tier_skip(
         if tier_cut is None:
             return False, None, dy
         if is_same_tier_span(player_pos, dest_pos, tier_cut):
-            if navmesh_walk_len_cm(player_pos, dest_pos) is not None:
+            if navmesh_walk_len_m(player_pos, dest_pos) is not None:
                 return True, tier_cut, dy
         return False, tier_cut, dy
     except Exception:
@@ -101,12 +101,12 @@ def probe_shortcut_evaluation(
         "prefer_shortcuts": bool(prefer_shortcuts),
     }
     dy = abs(float(dest_pos[1]) - float(player_pos[1]))
-    summary["delta_y_cm"] = dy
+    summary["delta_y_m"] = dy
     same_tier, tier_cut, _ = composer_same_tier_skip(
         player_pos, dest_pos, prefer_shortcuts=prefer_shortcuts,
     )
     summary["composer_same_tier_skip"] = same_tier
-    summary["composer_tier_cut_cm"] = tier_cut
+    summary["composer_tier_cut_m"] = tier_cut
 
     if not shortcuts_enabled:
         summary["outcome"] = "shortcuts_disabled"

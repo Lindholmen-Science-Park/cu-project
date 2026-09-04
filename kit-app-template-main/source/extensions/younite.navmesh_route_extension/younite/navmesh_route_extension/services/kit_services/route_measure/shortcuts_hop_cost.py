@@ -6,7 +6,7 @@ import json
 import os
 from typing import Optional
 
-_shortcuts_min_hop_cm_cache: Optional[float] = None
+_shortcuts_min_hop_m_cache: Optional[float] = None
 
 
 def _find_data_dir() -> Optional[str]:
@@ -15,13 +15,13 @@ def _find_data_dir() -> Optional[str]:
     return find_data_dir()
 
 
-def min_shortcut_hop_walk_cm(data_dir: Optional[str] = None) -> float:
-    """Cheapest lift hop expressed as equivalent walk distance (cm)."""
-    global _shortcuts_min_hop_cm_cache
-    if _shortcuts_min_hop_cm_cache is not None:
-        return _shortcuts_min_hop_cm_cache
+def min_shortcut_hop_walk_m(data_dir: Optional[str] = None) -> float:
+    """Cheapest lift hop expressed as equivalent walk distance (metres)."""
+    global _shortcuts_min_hop_m_cache
+    if _shortcuts_min_hop_m_cache is not None:
+        return _shortcuts_min_hop_m_cache
     root = data_dir or _find_data_dir()
-    hop_cm = 650.0
+    hop_m = 6.50
     if root:
         path = os.path.join(root, "shortcuts.json")
         try:
@@ -37,8 +37,8 @@ def min_shortcut_hop_walk_cm(data_dir: Optional[str] = None) -> float:
                 if sec > 0:
                     best = min(best, sec * 1.30)
             if best < float("inf"):
-                hop_cm = best
+                hop_m = best
         except Exception:
             pass
-    _shortcuts_min_hop_cm_cache = hop_cm
-    return hop_cm
+    _shortcuts_min_hop_m_cache = hop_m
+    return hop_m

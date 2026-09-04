@@ -4,11 +4,11 @@ export const USER_PREFS_STORAGE_KEY = 'goteverse.cu.userPrefs.v1';
 export const USER_PREFS_CHANGED_EVENT = 'goteverse.cu.userPrefs.changed' as const;
 export const USER_PREFS_SCHEMA_VERSION = 1 as const;
 
-/** 1m70 tick eye height (170 − 45). Must match `CU_DEFAULT_CAMERA_HEIGHT_CM` in `features/cu/constants.ts`. */
-const DEFAULT_CAMERA_HEIGHT_CM = 125;
+/** 1m70 tick eye height (1.70 − 0.45). Must match `CU_DEFAULT_CAMERA_HEIGHT_M` in `features/cu/constants.ts`. */
+const DEFAULT_CAMERA_HEIGHT_M = 1.25;
 
-const MIN_CAMERA_HEIGHT_CM = 50;
-const MAX_CAMERA_HEIGHT_CM = 200;
+const MIN_CAMERA_HEIGHT_M = 0.50;
+const MAX_CAMERA_HEIGHT_M = 2.00;
 
 export type CuThemeMode = 'light' | 'dark';
 
@@ -36,7 +36,7 @@ export type CuUserPrefsV1 = {
     mediaCaptionsOn: boolean;
     /** Videobook chapter-to-chapter continuous playback (settings panel; not 360°/spatial). */
     videobookAutoplayEnabled: boolean;
-    /** First-person eye height above player feet (cm). See `cu-camera-height.mdc`. */
+    /** First-person eye height above player feet (metres). See `cu-camera-height.mdc`. */
     cameraHeight: number;
     /**
      * Quick settings CMS event selection. Present only after the user picks once:
@@ -68,7 +68,7 @@ export const DEFAULT_CU_USER_PREFS: CuUserPrefsV1 = {
     mediaMuted: false,
     mediaCaptionsOn: false,
     videobookAutoplayEnabled: true,
-    cameraHeight: DEFAULT_CAMERA_HEIGHT_CM,
+    cameraHeight: DEFAULT_CAMERA_HEIGHT_M,
 };
 
 function readStorageString(key: string): string | null {
@@ -104,13 +104,14 @@ function normalizeLanguage(raw: string | null | undefined): string {
     return 'en';
 }
 
-function normalizeCameraHeightCm(raw: unknown): number {
-    if (typeof raw !== 'number' || !Number.isFinite(raw)) return DEFAULT_CAMERA_HEIGHT_CM;
-    const rounded = Math.round(raw);
-    if (rounded < MIN_CAMERA_HEIGHT_CM || rounded > MAX_CAMERA_HEIGHT_CM) {
-        return DEFAULT_CAMERA_HEIGHT_CM;
+function normalizeCameraHeightM(raw: unknown): number {
+    if (typeof raw !== 'number' || !Number.isFinite(raw)) return DEFAULT_CAMERA_HEIGHT_M;
+    let metres = raw > 10 ? raw * 0.01 : raw;
+    metres = Math.round(metres * 100) / 100;
+    if (metres < MIN_CAMERA_HEIGHT_M || metres > MAX_CAMERA_HEIGHT_M) {
+        return DEFAULT_CAMERA_HEIGHT_M;
     }
-    return rounded;
+    return metres;
 }
 
 function parseUserPrefs(raw: string): CuUserPrefsV1 | null {
@@ -169,7 +170,7 @@ function parseUserPrefs(raw: string): CuUserPrefsV1 | null {
                 typeof parsed.videobookAutoplayEnabled === 'boolean'
                     ? parsed.videobookAutoplayEnabled
                     : DEFAULT_CU_USER_PREFS.videobookAutoplayEnabled,
-            cameraHeight: normalizeCameraHeightCm(parsed.cameraHeight),
+            cameraHeight: normalizeCameraHeightM(parsed.cameraHeight),
             ...(Object.prototype.hasOwnProperty.call(parsed, 'selectedCmsEventId')
                 ? {
                       selectedCmsEventId:
@@ -216,12 +217,12 @@ export function resetUserPrefsToDefaults(): CuUserPrefsV1 {
     return defaults;
 }
 
-export function readStoredCameraHeightCm(): number {
+export function readStoredCameraHeightM(): number {
     return readUserPrefs().cameraHeight;
 }
 
-export function writeStoredCameraHeightCm(cameraHeightCm: number): void {
-    const cameraHeight = normalizeCameraHeightCm(cameraHeightCm);
+export function writeStoredCameraHeightM(cameraHeightM: number): void {
+    const cameraHeight = normalizeCameraHeightM(cameraHeightM);
     writeUserPrefs({ ...readUserPrefs(), cameraHeight });
 }
 

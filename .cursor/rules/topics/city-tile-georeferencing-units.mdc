@@ -68,7 +68,7 @@ Work in roughly this order; re-run calibration after each major step.
 - [x] **Seats** — CAD/instancer stay mm; live mount `sublayers/seats_layer.usda`; `create_lookup.py` writes metre world (`seat-data-pipeline.mdc`). Do not ÷100 seat JSON or remount via the old cm overrides.
 - [x] **Dynamic sky** — CumulusLight stays cm; live `SkySphere` **10000**; `CloudScaleExp` **70.1**; camera-follow on `/World/Environment`; clouds **static** (`TimeOfDaySpeed` 0). See `lighting-init.mdc`.
 - [x] **Interactions / engine.json** — `positionOffset` rewritten as metres (`[0, 1.70, 0]` etc.); Kit applies them as-is (no cm converter).
-- [x] **navigation_graph.json / bowl_connectivity.json** — node `pos` mapped to composed world metres.
+- [x] **navigation_graph.json** — node `pos` mapped to composed world metres.
 - [ ] **venueMapConfig** — `svgUnitsPerWorldUnit` and origins (`venue-map.mdc`).
 - [ ] **shortcuts.json / nav_waypoints** — world Y hints and positions (metre waypoint USD already; hop cost uses 1.30 m/s).
 

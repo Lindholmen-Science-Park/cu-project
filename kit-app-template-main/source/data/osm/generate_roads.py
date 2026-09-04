@@ -59,19 +59,19 @@ RAILWAY_FILTER = (
 )
 
 ROAD_STYLES = {
-    "motorway":    {"color": (0.90, 0.15, 0.15), "width": 1400, "y_offset": 0},
-    "trunk":       {"color": (0.95, 0.45, 0.10), "width": 1000, "y_offset": 20},
-    "primary":     {"color": (0.95, 0.80, 0.15), "width": 700,  "y_offset": 40},
-    "secondary":   {"color": (0.35, 0.65, 0.90), "width": 600,  "y_offset": 60},
-    "tertiary":    {"color": (0.35, 0.80, 0.35), "width": 500,  "y_offset": 80},
-    "residential": {"color": (0.72, 0.72, 0.72), "width": 400,  "y_offset": 100},
-    "pedestrian":  {"color": (0.85, 0.65, 0.90), "width": 250,  "y_offset": 120},
-    "steps":       {"color": (0.60, 0.40, 0.25), "width": 150,  "y_offset": 130},
+    "motorway":    {"color": (0.90, 0.15, 0.15), "width": 14.0, "y_offset": 0},
+    "trunk":       {"color": (0.95, 0.45, 0.10), "width": 10.0, "y_offset": 0.20},
+    "primary":     {"color": (0.95, 0.80, 0.15), "width": 7.0,  "y_offset": 0.40},
+    "secondary":   {"color": (0.35, 0.65, 0.90), "width": 6.0,  "y_offset": 0.60},
+    "tertiary":    {"color": (0.35, 0.80, 0.35), "width": 5.0,  "y_offset": 0.80},
+    "residential": {"color": (0.72, 0.72, 0.72), "width": 4.0,  "y_offset": 1.00},
+    "pedestrian":  {"color": (0.85, 0.65, 0.90), "width": 2.50, "y_offset": 1.20},
+    "steps":       {"color": (0.60, 0.40, 0.25), "width": 1.50, "y_offset": 1.30},
     # Railway (distinct palette; narrow widths read as "tracks" at city scale)
-    "rail_tram":       {"color": (0.95, 0.75, 0.10), "width": 120,  "y_offset": 5},
-    "rail_light_rail": {"color": (0.20, 0.90, 0.85), "width": 130,  "y_offset": 5},
-    "rail_subway":     {"color": (0.55, 0.20, 0.85), "width": 200,  "y_offset": 0},
-    "rail_main":       {"color": (0.45, 0.35, 0.28), "width": 220,  "y_offset": 0},
+    "rail_tram":       {"color": (0.95, 0.75, 0.10), "width": 1.20, "y_offset": 0.05},
+    "rail_light_rail": {"color": (0.20, 0.90, 0.85), "width": 1.30, "y_offset": 0.05},
+    "rail_subway":     {"color": (0.55, 0.20, 0.85), "width": 2.00, "y_offset": 0},
+    "rail_main":       {"color": (0.45, 0.35, 0.28), "width": 2.20, "y_offset": 0},
 }
 
 # Coarser class used for mode-aware routing (see osm_graph_service.MODE_COSTS).
@@ -251,7 +251,7 @@ def fetch(force: bool = False) -> dict:
 # Build USDA (visual) + graph JSON (pathfinding)
 # ---------------------------------------------------------------------------
 
-def _distance_cm(ax, az, bx, bz):
+def _distance_m(ax, az, bx, bz):
     return math.hypot(bx - ax, bz - az)
 
 
@@ -269,7 +269,7 @@ def build_outputs(osm_data):
 
     # --- convert to scene coords, bucket visuals, build adjacency ------------
     node_coords = {}  # node_id -> (x, y, z)
-    adjacency = {}    # node_id -> [[neighbour_id, dist_cm], ...]
+    adjacency = {}    # node_id -> [[neighbour_id, dist_m], ...]
     buckets = {}      # category -> [[(x,y,z), ...], ...]
 
     for way in ways:
@@ -299,7 +299,7 @@ def build_outputs(osm_data):
             a, b = resolved_ids[i], resolved_ids[i + 1]
             ax, _, az = node_coords[a]
             bx, _, bz = node_coords[b]
-            dist = _distance_cm(ax, az, bx, bz)
+            dist = _distance_m(ax, az, bx, bz)
             adjacency.setdefault(a, []).append([b, dist, cls, access])
             adjacency.setdefault(b, []).append([a, dist, cls, access])
 
@@ -307,7 +307,7 @@ def build_outputs(osm_data):
     usda_lines = [
         '#usda 1.0',
         '(',
-        '    metersPerUnit = 0.01',
+        '    metersPerUnit = 1',
         '    upAxis = "Y"',
         ')',
         '',
@@ -362,7 +362,7 @@ def build_outputs(osm_data):
             "schema_version": 3,
             "includes_railway": True,
             "adjacency_tuple": (
-                "[neighbour_id, dist_cm, class, wheelchair_access_or_null] "
+                "[neighbour_id, dist_m, class, wheelchair_access_or_null] "
                 "— class is road (pedestrian|steps|residential|arterial|highway) "
                 "or rail (tram|light_rail|rail_heavy)"
             ),

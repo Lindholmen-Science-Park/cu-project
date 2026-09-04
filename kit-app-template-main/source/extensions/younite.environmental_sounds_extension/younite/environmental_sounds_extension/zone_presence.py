@@ -22,10 +22,10 @@ def now_playing_log_signature(
             if gain <= 0.001:
                 continue
             anchor = str(entry.get("anchorId", "")).strip()
-            dist_cm = entry.get("distanceCm")
+            dist_m = entry.get("distanceM")
             dist_round = (
-                round(float(dist_cm), 1)
-                if isinstance(dist_cm, (int, float)) and float(dist_cm) > 0
+                round(float(dist_m), 1)
+                if isinstance(dist_m, (int, float)) and float(dist_m) > 0
                 else None
             )
             active.append((gid, round(gain, 3), anchor, dist_round))
@@ -72,10 +72,10 @@ def log_now_playing(
     for gid, gain in active:
         entry = audibility.get(gid) or {}
         anchor = str(entry.get("anchorId", "")).strip()
-        dist_cm = entry.get("distanceCm")
+        dist_m = entry.get("distanceM")
         anchor_s = f" via anchor '{anchor}'" if anchor else ""
         dist_s = ""
-        if isinstance(dist_cm, (int, float)) and float(dist_cm) > 0:
-            dist_s = f", {float(dist_cm):.1f}m"
+        if isinstance(dist_m, (int, float)) and float(dist_m) > 0:
+            dist_s = f", {float(dist_m):.1f}m"
         parts.append(f"{gid} ({gain:.3f}{anchor_s}{dist_s})")
     print(f"[environmental_sounds] now playing{pos_tag}: {', '.join(parts)}")

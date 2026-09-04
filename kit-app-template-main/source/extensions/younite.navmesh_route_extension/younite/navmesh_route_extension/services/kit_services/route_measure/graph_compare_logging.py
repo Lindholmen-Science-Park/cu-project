@@ -19,7 +19,7 @@ def _chain_plan_detail(chain) -> Optional[str]:
         h = plan.hop
         parts.append(
             f"{h.group_id} {h.from_node.node_id}->{h.to_node.node_id} "
-            f"total={plan.total_cost_cm:.0f} cm"
+            f"total={plan.total_cost_m:.0f} cm"
         )
     return " + ".join(parts) if parts else None
 
@@ -69,7 +69,7 @@ def _format_shortcut_compare_lines(
         )
         return lines
 
-    dy = float(shortcut_summary.get("delta_y_cm") or 0.0)
+    dy = float(shortcut_summary.get("delta_y_m") or 0.0)
     lines.append(f"{prefix}   enabled=yes  prefer={shortcut_summary.get('prefer_shortcuts')}")
     lines.append(f"{prefix}   |dY|={dy:.0f} cm")
 
@@ -79,7 +79,7 @@ def _format_shortcut_compare_lines(
             f"(seat_nav / poi_nav / quiet_zone_nav — same-tier skip bypassed)"
         )
     elif shortcut_summary.get("composer_same_tier_skip"):
-        tier = shortcut_summary.get("composer_tier_cut_cm")
+        tier = shortcut_summary.get("composer_tier_cut_m")
         lines.append(
             f"{prefix}   composer_same_tier_skip=yes (|dY| < tier_cut={tier:.0f} cm) "
             f"— RouteComposer may skip ShortcutRouter pre-pass"
@@ -87,9 +87,9 @@ def _format_shortcut_compare_lines(
     else:
         lines.append(f"{prefix}   composer_same_tier_skip=no")
 
-    direct = shortcut_summary.get("direct_cm")
-    baseline = shortcut_summary.get("baseline_cm")
-    compare = shortcut_summary.get("compare_cm")
+    direct = shortcut_summary.get("direct_m")
+    baseline = shortcut_summary.get("baseline_m")
+    compare = shortcut_summary.get("compare_m")
     if baseline is not None:
         lines.append(
             f"{prefix}   corridor_baseline={float(baseline):.0f} cm "
@@ -130,7 +130,7 @@ def _format_shortcut_compare_lines(
     best_feasible = shortcut_summary.get("best_feasible_hop_detail")
     if best_feasible:
         lines.append(f"{prefix}   best_feasible_hop: {best_feasible}")
-        bft = shortcut_summary.get("best_feasible_hop_total_cm")
+        bft = shortcut_summary.get("best_feasible_hop_total_m")
         if bft is not None:
             lines.append(f"{prefix}   best_feasible_hop_total={float(bft):.0f} cm")
 
@@ -208,12 +208,12 @@ def log_graph_vs_navmesh_comparison(
         g_zone = graph_fields.get("corridorZone") or "?"
         g_sec = graph_fields.get("corridorSection") or "?"
         g_lift = bool(graph_fields.get("graphViaShortcutHint"))
-        g_lift_cm = float(graph_fields.get("graphLiftHopCm") or 0.0)
+        g_lift_m = float(graph_fields.get("graphLiftHopM") or 0.0)
     else:
         g_dist = g_time = 0.0
         g_src = g_zone = g_sec = "unavailable"
         g_lift = False
-        g_lift_cm = 0.0
+        g_lift_m = 0.0
 
     probe_vias: Optional[List[Point]] = stitch_vias
     if probe_vias is None and route_id in POI_NAV_ROUTE_IDS:
@@ -241,7 +241,7 @@ def log_graph_vs_navmesh_comparison(
     d_time_min = d_time / 60.0
 
     lift_hint_line = (
-        f"lift_hint=yes (+{g_lift_cm:.0f} cm min-hop from shortcuts.json)"
+        f"lift_hint=yes (+{g_lift_m:.2f} m min-hop from shortcuts.json)"
         if g_lift
         else "lift_hint=no (|dY| below threshold or same floor)"
     )
@@ -257,10 +257,10 @@ def log_graph_vs_navmesh_comparison(
     )
     body += "\n".join(shortcut_lines) + "\n"
     try:
-        from ..bowl_connectivity.via_enrichment import count_vias_on_bowl_graph
+        from ..navigation_graph.via_enrichment import count_vias_on_bowl_zone
 
         if stitch_vias:
-            bowl_n = count_vias_on_bowl_graph(stitch_vias)
+            bowl_n = count_vias_on_bowl_zone(stitch_vias)
             body += (
                 f"{COMPARE_LOG_PREFIX}   bowl_graph_vias={bowl_n} "
                 f"(of {len(stitch_vias)} total stitch vias)\n"
@@ -331,7 +331,7 @@ def log_seat_shortcut_comparison(
             "estimatedTimeSecondsGraph": guided_plan.graph_time_s,
             "corridorSection": guided_plan.corridor_section or sec,
             "graphViaShortcutHint": guided_plan.has_shortcut,
-            "graphLiftHopCm": 650.0 * guided_plan.chain_hops if guided_plan.has_shortcut else 0.0,
+            "graphLiftHopM": 6.50 * guided_plan.chain_hops if guided_plan.has_shortcut else 0.0,
         }
         shortcut_summary: Dict[str, Any] = {
             "shortcuts_enabled": bool(shortcuts_enabled),
@@ -346,15 +346,15 @@ def log_seat_shortcut_comparison(
         }
         if guided_plan.chain and guided_plan.chain.hops:
             h0 = guided_plan.chain.hops[0]
-            ride = h0.total_cost_cm - h0.walk_to_entrance_cm - h0.walk_from_exit_cm
+            ride = h0.total_cost_m - h0.walk_to_entrance_m - h0.walk_from_exit_m
             shortcut_summary.update({
                 "router_enabled": True,
                 "graph_candidates": len(guided_plan.chain.hops),
                 "best_feasible_hop_detail": (
                     f"{h0.hop.group_id} {h0.hop.from_node.node_id}->"
                     f"{h0.hop.to_node.node_id} "
-                    f"walk_in={h0.walk_to_entrance_cm:.0f} ride_equiv={ride:.0f} "
-                    f"walk_out={h0.walk_from_exit_cm:.0f} total={h0.total_cost_cm:.0f} cm"
+                    f"walk_in={h0.walk_to_entrance_m:.0f} ride_equiv={ride:.0f} "
+                    f"walk_out={h0.walk_from_exit_m:.0f} total={h0.total_cost_m:.0f} cm"
                 ),
             })
     elif stage is not None and sec != "?":
@@ -388,9 +388,9 @@ def log_seat_shortcut_comparison(
         g_dist = float(graph_fields.get("distanceMetersGraph") or 0.0)
         g_time = float(graph_fields.get("estimatedTimeSecondsGraph") or 0.0)
         g_lift = bool(graph_fields.get("graphViaShortcutHint"))
-        g_lift_cm = float(graph_fields.get("graphLiftHopCm") or 0.0)
+        g_lift_m = float(graph_fields.get("graphLiftHopM") or 0.0)
         lift_hint = (
-            f"lift_hint=yes (+{g_lift_cm:.0f} cm min-hop)"
+            f"lift_hint=yes (+{g_lift_m:.2f} m min-hop)"
             if g_lift
             else "lift_hint=no"
         )
@@ -414,10 +414,10 @@ def log_seat_shortcut_comparison(
         f"(ring + section branch; graph baseline for lift compare)\n"
     )
     try:
-        from ..bowl_connectivity.via_enrichment import count_vias_on_bowl_graph
+        from ..navigation_graph.via_enrichment import count_vias_on_bowl_zone
 
         if stitch_vias:
-            bowl_n = count_vias_on_bowl_graph(stitch_vias)
+            bowl_n = count_vias_on_bowl_zone(stitch_vias)
             body += (
                 f"{COMPARE_LOG_PREFIX}   bowl_graph_vias={bowl_n} "
                 f"(of {len(stitch_vias)} total stitch vias)\n"

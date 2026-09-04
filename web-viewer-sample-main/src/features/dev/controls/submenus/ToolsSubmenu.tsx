@@ -137,32 +137,6 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 </button>
                 <button
                     type="button"
-                    className={`controls-menu-button ${nav.bowlConnectivityOverlayVisible ? 'active' : ''}`}
-                    onClick={() => {
-                        nav.handleBowlConnectivityOverlayToggle();
-                        closeMenu();
-                    }}
-                    aria-pressed={nav.bowlConnectivityOverlayVisible}
-                >
-                    <div className="controls-button-icon">{nav.bowlConnectivityOverlayVisible ? '✅' : '🪜'}</div>
-                    <span>{nav.bowlConnectivityOverlayVisible ? 'Hide bowl nodes' : 'Show bowl nodes'}</span>
-                </button>
-                {nav.bowlConnectivityOverlayVisible ? (
-                    <button
-                        type="button"
-                        className={`controls-menu-button ${nav.bowlConnectivityLabelsVisible ? 'active' : ''}`}
-                        onClick={() => {
-                            nav.handleBowlConnectivityLabelsToggle();
-                            closeMenu();
-                        }}
-                        aria-pressed={nav.bowlConnectivityLabelsVisible}
-                    >
-                        <div className="controls-button-icon">{nav.bowlConnectivityLabelsVisible ? '✅' : '🏷️'}</div>
-                        <span>{nav.bowlConnectivityLabelsVisible ? 'Show all bowl stairs blue' : 'Highlight bowl rows 6–11 (yellow)'}</span>
-                    </button>
-                ) : null}
-                <button
-                    type="button"
                     className={`controls-menu-button ${nav.accessibilityDiffVisible ? 'active' : ''}`}
                     onClick={() => {
                         nav.handleAccessibilityDiffToggle();

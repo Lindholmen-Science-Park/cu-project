@@ -5,14 +5,14 @@ from pxr import Gf, Usd, UsdGeom
 
 ROUTE_PRIM_PATH = "/World/OSM_Route"
 ROUTE_COLOR = Gf.Vec3f(0.0, 0.95, 0.95)  # bright cyan
-ROUTE_WIDTH = 250.0
+ROUTE_WIDTH = 2.50
 
-ROUTE_HOVER = 200.0        # 2 m above terrain surface
-SUBDIVIDE_MAX_CM = 1000.0  # max 10 m between points — subdivide longer segments
+ROUTE_HOVER = 2.0        # 2 m above terrain surface
+SUBDIVIDE_MAX_M = 10.0  # max 10 m between points — subdivide longer segments
 
 
 def _subdivide(coords: list[tuple[float, float, float]]) -> list[tuple[float, float, float]]:
-    """Insert intermediate points so no segment exceeds SUBDIVIDE_MAX_CM.
+    """Insert intermediate points so no segment exceeds SUBDIVIDE_MAX_M.
     Y values are linearly interpolated between endpoints."""
     if len(coords) < 2:
         return list(coords)
@@ -24,8 +24,8 @@ def _subdivide(coords: list[tuple[float, float, float]]) -> list[tuple[float, fl
         dx, dy, dz = bx - ax, by - ay, bz - az
         seg_len = math.hypot(dx, dz)
 
-        if seg_len > SUBDIVIDE_MAX_CM:
-            steps = int(math.ceil(seg_len / SUBDIVIDE_MAX_CM))
+        if seg_len > SUBDIVIDE_MAX_M:
+            steps = int(math.ceil(seg_len / SUBDIVIDE_MAX_M))
             for s in range(1, steps):
                 t = s / steps
                 result.append((ax + dx * t, ay + dy * t, az + dz * t))

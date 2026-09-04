@@ -111,7 +111,7 @@ def signed_turn_deg_at_vertex(p0: Vec3, p1: Vec3, p2: Vec3) -> float:
     return math.degrees(math.atan2(cross, dot))
 
 
-def cumulative_distances_cm(points: List[Vec3]) -> List[float]:
+def cumulative_distances_m(points: List[Vec3]) -> List[float]:
     """cum[i] = path length from points[0] to points[i] along the polyline (cm)."""
     if not points:
         return []
@@ -139,7 +139,7 @@ def detect_turns(
     return out
 
 
-def position_along_polyline_cm(player: Vec3, points: List[Vec3]) -> float:
+def position_along_polyline_m(player: Vec3, points: List[Vec3]) -> float:
     """Distance from path start to orthogonal projection of player onto polyline (cm, 3D segment lengths)."""
     if len(points) < 2:
         return 0.0
@@ -184,7 +184,7 @@ def next_maneuver_from_player(
     """Distance (m) and action for the next milestone ahead of the player."""
     if len(points) < 2 or not milestones:
         return None
-    s = position_along_polyline_cm(player, points)
+    s = position_along_polyline_m(player, points)
     eps = MILESTONE_ADVANCE_EPS_M
     for m in milestones:
         cum = float(m["cumCm"])
@@ -211,9 +211,9 @@ def build_navigation_guide(
     if len(points) < 2:
         return None
 
-    cum = cumulative_distances_cm(points)
-    total_cm = cum[-1]
-    if total_cm < 1e-3:
+    cum = cumulative_distances_m(points)
+    total_m = cum[-1]
+    if total_m < 1e-3:
         return None
 
     idxs = douglas_peucker_indices(points, rdp_epsilon_m)
@@ -223,13 +223,13 @@ def build_navigation_guide(
     milestones: List[Dict[str, Any]] = []
     for orig_i, direction in turns:
         milestones.append({"cumCm": float(cum[orig_i]), "action": f"turn_{direction}"})
-    milestones.append({"cumCm": float(total_cm), "action": "approach"})
+    milestones.append({"cumCm": float(total_m), "action": "approach"})
 
     steps: List[Dict[str, Any]] = []
     prev_c = 0.0
 
     if not turns:
-        steps.append({"action": "approach", "distanceMeters": round(total_cm, 1)})
+        steps.append({"action": "approach", "distanceMeters": round(total_m, 1)})
     else:
         for orig_i, direction in turns:
             tc = cum[orig_i]
@@ -238,15 +238,15 @@ def build_navigation_guide(
                 steps.append({"action": "straight", "distanceMeters": round(d_m, 1)})
             steps.append({"action": f"turn_{direction}"})
             prev_c = tc
-        d_final = (total_cm - prev_c)
+        d_final = (total_m - prev_c)
         if d_final > 0.05:
             steps.append({"action": "straight", "distanceMeters": round(d_final, 1)})
         steps.append({"action": "approach", "distanceMeters": round(max(0.0, d_final), 1)})
 
     return {
         "destinationKind": destination_kind,
-        "totalCm": float(total_cm),
-        "totalDistanceMeters": round(total_cm, 1),
+        "totalCm": float(total_m),
+        "totalDistanceMeters": round(total_m, 1),
         "milestones": milestones,
         "steps": steps,
     }

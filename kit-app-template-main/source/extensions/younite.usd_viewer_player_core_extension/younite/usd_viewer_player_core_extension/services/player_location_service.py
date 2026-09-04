@@ -18,7 +18,7 @@ class PlayerWorldLocation:
 # while still feeling responsive to ambient sound placement.
 _POSE_DISPATCH_HZ = 20.0
 _POSE_MIN_INTERVAL_S = 1.0 / _POSE_DISPATCH_HZ
-_POSE_POS_THRESHOLD_CM = 2.0
+_POSE_POS_THRESHOLD_M = 0.02
 _POSE_ANGLE_THRESHOLD_COS = math.cos(math.radians(0.5))  # dot-product cutoff
 
 
@@ -247,7 +247,7 @@ class PlayerLocationService:
             dpx = pos[0] - self._last_pose_pos[0]
             dpy = pos[1] - self._last_pose_pos[1]
             dpz = pos[2] - self._last_pose_pos[2]
-            pos_changed = (dpx * dpx + dpy * dpy + dpz * dpz) >= (_POSE_POS_THRESHOLD_CM * _POSE_POS_THRESHOLD_CM)
+            pos_changed = (dpx * dpx + dpy * dpy + dpz * dpz) >= (_POSE_POS_THRESHOLD_M * _POSE_POS_THRESHOLD_M)
 
             lf = self._last_pose_forward
             dot = forward[0] * lf[0] + forward[1] * lf[1] + forward[2] * lf[2]

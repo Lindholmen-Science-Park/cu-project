@@ -251,7 +251,7 @@ def _get_camera_intrinsics(stage, camera_prim_path: str):
     return cam_pos, rot_mtx, half_h, half_v
 
 
-HUMAN_HEIGHT_CM = 85.0  # bbox center ≈ torso height (half of ~170cm full height)
+HUMAN_HEIGHT_M = 0.85  # bbox center ≈ torso height (half of ~1.70 m full height)
 
 def build_detection_map(
     camera_prim_path: str,
@@ -264,8 +264,8 @@ def build_detection_map(
     Uses ray-plane intersection instead of PhysX raycasting:
     - First finds ground_y via a single downward raycast from the camera.
     - For each grid point, computes the frustum ray direction and intersects
-      it with a horizontal plane at ground_y + HUMAN_HEIGHT_CM.
-    - HUMAN_HEIGHT_CM = 85cm (bbox center ≈ torso), since most AI trackers
+      it with a horizontal plane at ground_y + HUMAN_HEIGHT_M.
+    - HUMAN_HEIGHT_M = 0.85 m (bbox center ≈ torso), since most AI trackers
       report the bounding box center, not the head or feet.
 
     This solves two problems vs raycasting to geometry:
@@ -300,7 +300,7 @@ def build_detection_map(
         print(f"[detection_map] No ground found below {camera_prim_path}")
         return None
 
-    head_plane_y = ground_y + HUMAN_HEIGHT_CM
+    head_plane_y = ground_y + HUMAN_HEIGHT_M
 
     d_min_x, d_max_x, d_min_y, d_max_y = det_bounds
     print(f"[detection_map] Detection bounds: x=[{d_min_x:.2f}, {d_max_x:.2f}], "

@@ -173,16 +173,16 @@ class OsmLegPlanner:
                     (float(end[0]), float(end[1]), float(end[2])),
                 ]
                 return shifted, ["pedestrian"]
-            path_ids, dist_cm = graph.shortest_path(sid, eid, mode=mode)
+            path_ids, dist_m = graph.shortest_path(sid, eid, mode=mode)
             # No component-fallback. The OSM data contains small,
             # isolated sub-graphs (e.g. a parking lot loop disconnected
             # from the main road network); if either endpoint falls
             # closest to one of those, an honest "no route" is the
             # right answer.
-            if not path_ids or dist_cm <= 0.0:
+            if not path_ids or dist_m <= 0.0:
                 print(
                     f"[route_composer.osm] no shortest_path mode={mode} "
-                    f"sid={sid} eid={eid} dist_cm={dist_cm}"
+                    f"sid={sid} eid={eid} dist_m={dist_m}"
                 )
                 return None
             coords = graph.path_to_coords(path_ids)

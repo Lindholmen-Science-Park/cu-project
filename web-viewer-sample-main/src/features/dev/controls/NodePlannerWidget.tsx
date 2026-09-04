@@ -4,8 +4,9 @@ import type { NodePlannerToolMode } from '../../streaming/hooks/navigationHandle
 import AxisNudgeRow from './AxisNudgeRow';
 import './NodePlannerWidget.css';
 
-const POS_STEP = 1.0;
-const POS_LARGE = 10.0;
+/** Same physical nudges as the old cm stage: ‹ = 1 cm, « = 10 cm. */
+const POS_STEP = 0.01;
+const POS_LARGE = 0.10;
 
 const NODE_KINDS = [
     'outside',
@@ -267,7 +268,7 @@ const NodePlannerWidget: React.FC = () => {
                                 value={nodeSection}
                                 onChange={(e) => setNodeSection(e.target.value)}
                             />
-                            <span className="node-planner-label">Position (cm)</span>
+                            <span className="node-planner-label">Position (m)</span>
                             <div className="node-planner-row">
                                 <input className="node-planner-input" aria-label="X" readOnly value={posX} />
                                 <input className="node-planner-input" aria-label="Y" readOnly value={posY} />
@@ -327,11 +328,11 @@ const NodePlannerWidget: React.FC = () => {
                         }}
                     />
 
-                    <span className="node-planner-label">Position (cm)</span>
+                    <span className="node-planner-label">Position (m)</span>
                     <div className="node-planner-axis-group">
-                        <AxisNudgeRow axis="x" value={selectedPosX} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={handlePositionNudge} />
-                        <AxisNudgeRow axis="y" value={selectedPosY} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={handlePositionNudge} />
-                        <AxisNudgeRow axis="z" value={selectedPosZ} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={handlePositionNudge} />
+                        <AxisNudgeRow axis="x" value={selectedPosX} smallStep={POS_STEP} largeStep={POS_LARGE} decimals={3} onNudge={handlePositionNudge} />
+                        <AxisNudgeRow axis="y" value={selectedPosY} smallStep={POS_STEP} largeStep={POS_LARGE} decimals={3} onNudge={handlePositionNudge} />
+                        <AxisNudgeRow axis="z" value={selectedPosZ} smallStep={POS_STEP} largeStep={POS_LARGE} decimals={3} onNudge={handlePositionNudge} />
                     </div>
 
                     <label className="node-planner-label">

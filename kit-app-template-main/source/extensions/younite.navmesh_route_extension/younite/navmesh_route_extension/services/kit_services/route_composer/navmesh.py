@@ -19,7 +19,7 @@ from .finalize import finalize_route
 _GRAPH_ENDPOINT_EPS_M = 0.80
 
 
-def _xz_dist_cm(a: Vec3, b: Vec3) -> float:
+def _xz_dist_m(a: Vec3, b: Vec3) -> float:
     return float(xz_dist2(a, b)) ** 0.5
 
 
@@ -267,11 +267,11 @@ class NavmeshMixin:
         ]
         for p in via:
             pt = (float(p[0]), float(p[1]), float(p[2]))
-            if _xz_dist_cm(anchors[-1], pt) > _GRAPH_ENDPOINT_EPS_M:
+            if _xz_dist_m(anchors[-1], pt) > _GRAPH_ENDPOINT_EPS_M:
                 anchors.append(pt)
 
         end_pt = (float(end[0]), float(end[1]), float(end[2]))
-        if _xz_dist_cm(anchors[-1], end_pt) > _GRAPH_ENDPOINT_EPS_M:
+        if _xz_dist_m(anchors[-1], end_pt) > _GRAPH_ENDPOINT_EPS_M:
             anchors.append(end_pt)
 
         if len(anchors) < 2:

@@ -2,7 +2,7 @@
 Crowd density visualization — UsdGeom.PointInstancer with three teal sphere prototypes.
 
 Samples instances from the same 64×64 detection grid and timeline pipeline as the floor
-heatmap, clipped to the camera footprint convex hull (~6–210 cm above ground).
+heatmap, clipped to the camera footprint convex hull (~0.06–2.10 m above ground).
 """
 
 from pathlib import Path
@@ -29,15 +29,15 @@ from .heatmap_runner import (
     load_detection_frames_from_data,
 )
 
-# --- Grid / scene (centimetres) ------------------------------------------------
+# --- Grid / scene (metres) -----------------------------------------------------
 
 CLOUD_GRID_W = HEATMAP_GRID_W
 CLOUD_GRID_H = HEATMAP_GRID_H
 CLOUD_GAUSSIAN_SIGMA = 2.0
-CLOUD_BASE_OFFSET_CM = 6.0
-CLOUD_MAX_HEIGHT_CM = 210.0
+CLOUD_BASE_OFFSET_M = 0.06
+CLOUD_MAX_HEIGHT_M = 2.10
 CLOUD_DISPLAY_BLUR_SIGMA = 1.15
-CLOUD_SPHERE_RADIUS_CM = 0.016
+CLOUD_SPHERE_RADIUS_M = 0.016
 
 # --- Instance budget -----------------------------------------------------------
 
@@ -56,7 +56,7 @@ CLOUD_FIELD_ACTIVE_MEAN_FRAC = 0.32
 
 CLOUD_CELL_CENTER_JITTER = 0.42
 CLOUD_CELL_CENTER_JITTER_HOT = 0.72
-CLOUD_Y_JITTER_CM = 14.0
+CLOUD_Y_JITTER_M = 0.14
 CLOUD_HEIGHT_BETA_A = 2.2
 CLOUD_HEIGHT_BETA_B = 2.8
 CLOUD_COLOR_GAMMA = 0.90
@@ -283,11 +283,11 @@ def _jitter_world_xz(
 
 
 def _sample_instance_y(rng: np.random.Generator, ground_y: float) -> float:
-    base_y = ground_y + CLOUD_BASE_OFFSET_CM
-    max_y = ground_y + CLOUD_MAX_HEIGHT_CM
+    base_y = ground_y + CLOUD_BASE_OFFSET_M
+    max_y = ground_y + CLOUD_MAX_HEIGHT_M
     span = max_y - base_y
     t = float(rng.beta(CLOUD_HEIGHT_BETA_A, CLOUD_HEIGHT_BETA_B))
-    y = base_y + t * span + float(rng.uniform(-CLOUD_Y_JITTER_CM, CLOUD_Y_JITTER_CM))
+    y = base_y + t * span + float(rng.uniform(-CLOUD_Y_JITTER_M, CLOUD_Y_JITTER_M))
     return float(np.clip(y, base_y, max_y))
 
 
@@ -342,7 +342,7 @@ def _remove_stale_heatmap_prim(stage, camera_id: str) -> None:
 
 def _create_sphere_prototype(stage, proto_path: str, rgb: Tuple[float, float, float]) -> str:
     sphere = UsdGeom.Sphere.Define(stage, proto_path)
-    sphere.GetRadiusAttr().Set(float(CLOUD_SPHERE_RADIUS_CM))
+    sphere.GetRadiusAttr().Set(float(CLOUD_SPHERE_RADIUS_M))
     sphere.GetDisplayColorAttr().Set(Vt.Vec3fArray([Gf.Vec3f(rgb[0], rgb[1], rgb[2])]))
     prim = sphere.GetPrim()
     prim.CreateAttribute("primvars:doNotCastShadows", Sdf.ValueTypeNames.Bool).Set(True)

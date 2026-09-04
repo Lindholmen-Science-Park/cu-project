@@ -200,7 +200,7 @@ class RouteInstanceComputeMixin:
                 pass  # already have vias from phase-1 plan
             elif guided_plan_cached is None:
                 try:
-                    from ..bowl_connectivity.via_enrichment import enrich_guided_vias
+                    from ..navigation_graph.via_enrichment import enrich_guided_vias
 
                     has_shortcut = False
                     if route_id == "seat_nav" and target_seat_id is None:
@@ -222,7 +222,7 @@ class RouteInstanceComputeMixin:
                         has_shortcut=False,
                     )
                 except Exception as exc:
-                    print(f"[bowl_route] recalc enrich failed: {exc}")
+                    print(f"[nav_graph] recalc enrich failed: {exc}")
 
         guided_plan = self._guided_plan_for_stitch(start_t, end_t, via_points)
 
@@ -593,14 +593,14 @@ class RouteInstanceComputeMixin:
 
     @staticmethod
     def _measure_from_polyline(points: List[Vec3]) -> RouteMeasure:
-        total_cm = 0.0
+        total_m = 0.0
         for i in range(len(points) - 1):
             a, b = points[i], points[i + 1]
             dx = float(b[0]) - float(a[0])
             dy = float(b[1]) - float(a[1])
             dz = float(b[2]) - float(a[2])
-            total_cm += (dx * dx + dy * dy + dz * dz) ** 0.5
-        total_m = total_cm
+            total_m += (dx * dx + dy * dy + dz * dz) ** 0.5
+        total_m = total_m
         eta = total_m / DEFAULT_WALK_SPEED_M_PER_S if DEFAULT_WALK_SPEED_M_PER_S > 0 else 0.0
         return RouteMeasure(
             distance_meters_base=total_m,

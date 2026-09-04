@@ -140,9 +140,6 @@ export function useNavmeshCore(
     /** Dev Tools: full active NavMesh triangulation overlay. */
     const [navmeshDebugOverlayVisible, setNavmeshDebugOverlayVisible] = useState(false);
     const [navmeshEdgeGuardianVisible, setNavmeshEdgeGuardianVisible] = useState(false);
-    const [bowlConnectivityOverlayVisible, setBowlConnectivityOverlayVisible] = useState(false);
-    const [bowlConnectivityLabelsVisible, setBowlConnectivityLabelsVisible] = useState(false);
-
     const navigationSpots: NavigationSpot[] = useMemo(() =>
         interactionPointDefs
             .filter((p) => p.category === 'navigation' && p.position?.primPath)
@@ -369,28 +366,6 @@ export function useNavmeshCore(
         } catch { /* noop */ }
     }, [navmeshEdgeGuardianVisible]);
 
-    const handleBowlConnectivityOverlayToggle = useCallback(() => {
-        const next = !bowlConnectivityOverlayVisible;
-        setBowlConnectivityOverlayVisible(next);
-        if (!next) {
-            setBowlConnectivityLabelsVisible(false);
-            try {
-                sendMessage('bowlConnectivityLabelsShow', { visible: false });
-            } catch { /* noop */ }
-        }
-        try {
-            sendMessage('bowlConnectivityShow', { visible: next });
-        } catch { /* noop */ }
-    }, [bowlConnectivityOverlayVisible]);
-
-    const handleBowlConnectivityLabelsToggle = useCallback(() => {
-        const next = !bowlConnectivityLabelsVisible;
-        setBowlConnectivityLabelsVisible(next);
-        try {
-            sendMessage('bowlConnectivityLabelsShow', { visible: next });
-        } catch { /* noop */ }
-    }, [bowlConnectivityLabelsVisible]);
-
     return {
         navmeshActive, setNavmeshActive,
         navmeshMode, setNavmeshMode,
@@ -443,11 +418,5 @@ export function useNavmeshCore(
         navmeshEdgeGuardianVisible,
         setNavmeshEdgeGuardianVisible,
         handleNavmeshEdgeGuardianToggle,
-        bowlConnectivityOverlayVisible,
-        setBowlConnectivityOverlayVisible,
-        handleBowlConnectivityOverlayToggle,
-        bowlConnectivityLabelsVisible,
-        setBowlConnectivityLabelsVisible,
-        handleBowlConnectivityLabelsToggle,
     };
 }

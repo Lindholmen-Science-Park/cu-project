@@ -6,7 +6,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from .corridor_graph_constants import Point
 from .graph_estimate_context import prepare_graph_context
-from .graph_estimators import estimate_graph_walk_leg_cm
+from .graph_estimators import estimate_graph_walk_leg_m
 
 
 def corridor_anchor_ys_from_vias(
@@ -87,7 +87,7 @@ def corridor_branch_join_dest(
     return (float(p[0]), float(p[1]), float(p[2]))
 
 
-def estimate_ring_join_baseline_cm(
+def estimate_ring_join_baseline_m(
     stage,
     player_pos: Point,
     lift_join: Point,
@@ -101,7 +101,7 @@ def estimate_ring_join_baseline_cm(
     if ctx is None:
         return None
     sec = str(corridor_section).strip() if corridor_section else None
-    return estimate_graph_walk_leg_cm(
+    return estimate_graph_walk_leg_m(
         ctx,
         player_pos,
         lift_join,

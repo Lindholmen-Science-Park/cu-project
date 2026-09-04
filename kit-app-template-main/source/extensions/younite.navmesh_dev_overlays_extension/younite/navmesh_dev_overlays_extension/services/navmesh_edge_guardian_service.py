@@ -12,16 +12,16 @@ _ROOT = "/World/NavMeshEdgeGuardian"
 _CURVES_PATH = f"{_ROOT}/Lines"
 _MATERIAL_PATH = f"{_ROOT}/GuardianMaterial"
 
-_PROXIMITY_CM = 2.50
-_PATCH_HALF_CM = 3.0
-_GRID_STEP_CM = 1.0
+_PROXIMITY_M = 2.50
+_PATCH_HALF_M = 3.0
+_GRID_STEP_M = 1.0
 _GRID_LINES = 6
 _CURVE_WIDTH = 0.10
-_INSET_CM = 0.06
-_WAVE_AMP_CM = 0.14
+_INSET_M = 0.06
+_WAVE_AMP_M = 0.14
 _WAVE_FREQ = 1.2
 _UPDATE_INTERVAL_S = 0.1
-_HEADROOM_CM = 4.0
+_HEADROOM_M = 4.0
 
 _DIFFUSE = (0.25, 0.85, 1.0)
 _EMISSIVE_MUL = 0.55
@@ -280,7 +280,7 @@ class NavMeshEdgeGuardianService:
             max_x = max(max_x, float(w[0]))
             max_y = max(max_y, float(w[1]))
             max_z = max(max_z, float(w[2]))
-        max_y += _HEADROOM_CM
+        max_y += _HEADROOM_M
         return ((min_x, min_y, min_z), (max_x, max_y, max_z))
 
     def _resolve_player_position(self) -> Optional[Tuple[float, float, float]]:
@@ -321,7 +321,7 @@ class NavMeshEdgeGuardianService:
             pz - mn[2],
             mx[2] - pz,
         ]
-        return [i for i, d in enumerate(dists) if d <= _PROXIMITY_CM]
+        return [i for i, d in enumerate(dists) if d <= _PROXIMITY_M]
 
     @staticmethod
     def _face_point(
@@ -331,7 +331,7 @@ class NavMeshEdgeGuardianService:
         mn: Bounds[0],
         mx: Bounds[1],
     ) -> Tuple[float, float, float]:
-        inset = _INSET_CM
+        inset = _INSET_M
         if face_idx == 0:
             return (mn[0] + inset, v, u)
         if face_idx == 1:
@@ -380,11 +380,11 @@ class NavMeshEdgeGuardianService:
         u0, v0 = self._face_uv_center(px, py, pz, face_idx)
         u_min, u_max, v_min, v_max = self._face_uv_limits(face_idx, mn, mx)
 
-        u_lo = max(u_min, u0 - _PATCH_HALF_CM)
-        u_hi = min(u_max, u0 + _PATCH_HALF_CM)
-        v_lo = max(v_min, v0 - _PATCH_HALF_CM)
-        v_hi = min(v_max, v0 + _PATCH_HALF_CM)
-        if u_hi - u_lo < _GRID_STEP_CM or v_hi - v_lo < _GRID_STEP_CM:
+        u_lo = max(u_min, u0 - _PATCH_HALF_M)
+        u_hi = min(u_max, u0 + _PATCH_HALF_M)
+        v_lo = max(v_min, v0 - _PATCH_HALF_M)
+        v_hi = min(v_max, v0 + _PATCH_HALF_M)
+        if u_hi - u_lo < _GRID_STEP_M or v_hi - v_lo < _GRID_STEP_M:
             return [], []
 
         u_vals = self._axis_values(u_lo, u_hi)
@@ -405,8 +405,8 @@ class NavMeshEdgeGuardianService:
             u_end = u_vals[-1]
             p0 = self._face_point(face_idx, u_start, v, mn, mx)
             p1 = self._face_point(face_idx, u_end, v, mn, mx)
-            wave0 = math.sin(u_start * _WAVE_FREQ + phase * 2.2) * _WAVE_AMP_CM
-            wave1 = math.sin(u_end * _WAVE_FREQ + phase * 2.2) * _WAVE_AMP_CM
+            wave0 = math.sin(u_start * _WAVE_FREQ + phase * 2.2) * _WAVE_AMP_M
+            wave1 = math.sin(u_end * _WAVE_FREQ + phase * 2.2) * _WAVE_AMP_M
             p0, p1 = self._apply_wave_offset(p0, p1, face_idx, wave0, wave1)
             points.append(Gf.Vec3f(*p0))
             points.append(Gf.Vec3f(*p1))
@@ -417,7 +417,7 @@ class NavMeshEdgeGuardianService:
     @staticmethod
     def _axis_values(lo: float, hi: float) -> List[float]:
         span = hi - lo
-        n = max(2, min(_GRID_LINES, int(round(span / _GRID_STEP_CM)) + 1))
+        n = max(2, min(_GRID_LINES, int(round(span / _GRID_STEP_M)) + 1))
         if n <= 1:
             return [lo, hi]
         step = span / float(n - 1)

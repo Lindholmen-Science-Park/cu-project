@@ -23,7 +23,7 @@ def remaining_distance_along_path(
 ) -> Tuple[float, float]:
     """Compute remaining distance (cm) along the polyline plus vertical offset from the projection.
 
-    Returns ``(remaining_cm, vertical_offset_cm)`` where ``vertical_offset_cm`` is the
+    Returns ``(remaining_m, vertical_offset_m)`` where ``vertical_offset_m`` is the
     absolute difference between the player's Y (up-axis) and the Y of the player's
     horizontally-projected point on the chosen polyline segment. Callers gate arrival
     on this so a user on a different floor level (e.g. corridor below a stair-top seat)
@@ -95,12 +95,12 @@ class RouteInstanceArrivalMixin:
             start_pos = resolve_position(stage, self._cfg.start_ref, use_ground=self._cfg.start_use_ground)
             player_pos = (float(start_pos[0]), float(start_pos[1]), float(start_pos[2]))
 
-            remaining_cm, _vertical_offset_cm = remaining_distance_along_path(
+            remaining_m, _vertical_offset_m = remaining_distance_along_path(
                 player_pos, self._last_path_points
             )
 
             rid = str(self._cfg.route_id)
-            path_ok = remaining_cm <= ARRIVAL_PATH_GUARD_MAX_REMAINING_M
+            path_ok = remaining_m <= ARRIVAL_PATH_GUARD_MAX_REMAINING_M
             in_aabb = False
             if self._arrival_aabb_min is not None and self._arrival_aabb_max is not None:
                 in_aabb = point_in_world_aabb(
@@ -110,7 +110,7 @@ class RouteInstanceArrivalMixin:
             if rid == "seat_nav" and not self._auto_move_active:
                 if in_aabb and path_ok:
                     print(
-                        f"[NAVMESH_ROUTE:{rid}] Arrival AABB hit (remaining_along_path={remaining_cm:.0f} cm), "
+                        f"[NAVMESH_ROUTE:{rid}] Arrival AABB hit (remaining_along_path={remaining_m:.0f} cm), "
                         "auto-move off — manual arrival"
                     )
                     dispatch_to_events2(
@@ -121,23 +121,23 @@ class RouteInstanceArrivalMixin:
                     return True
 
             if rid == "seat_nav" and self._auto_move_active:
-                if remaining_cm < ROUTE_ARRIVAL_THRESHOLD_M:
+                if remaining_m < ROUTE_ARRIVAL_THRESHOLD_M:
                     if not self._seat_proximity_toast_sent:
                         self._seat_proximity_toast_sent = True
                         print(
-                            f"[NAVMESH_ROUTE:{rid}] Within threshold ({remaining_cm:.0f} cm), auto-move on — "
+                            f"[NAVMESH_ROUTE:{rid}] Within threshold ({remaining_m:.0f} cm), auto-move on — "
                             f"continuing to path end; UI uses measures until autoMoveStatus arrived"
                         )
             elif rid != "seat_nav":
                 if in_aabb and path_ok:
                     print(
-                        f"[NAVMESH_ROUTE:{rid}] Arrival AABB hit (remaining_along_path={remaining_cm:.0f} cm)"
+                        f"[NAVMESH_ROUTE:{rid}] Arrival AABB hit (remaining_along_path={remaining_m:.0f} cm)"
                     )
                     dispatch_to_events2("navmeshRouteArrival", {"routeId": rid})
                     self.stop(waypoint_error="lightweight_arrival")
                     return True
 
-            remaining_m = remaining_cm
+            remaining_m = remaining_m
             remaining_s = remaining_m / DEFAULT_WALK_SPEED_M_PER_S if DEFAULT_WALK_SPEED_M_PER_S > 0 else 0.0
 
             measure_payload: Dict[str, Any] = {
