@@ -28,14 +28,14 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade
 _NAV_LAYER_FILENAME = "navigation_layer.usda"
 
 SOUND_AREAS_ROOT = "/World/NavmeshSoundAreas"
-GROUND_OFFSET = 0.5
-RAY_HEIGHT = 150.0         # 1.5 m above ground
+GROUND_OFFSET = 0.005      # metres above ground (was 0.5 cm)
+RAY_HEIGHT = 1.50          # metres above ground
 NUM_H_RAYS = 72            # 360° / 72 = 5° per step
-WALL_INSET = 5.0           # pull boundary 5 cm away from wall face
-MIN_BOUNDARY = 20.0        # minimum boundary distance per ray (cm)
-FIXED_RADIUS = 557.5       # cm — preset size for all sound areas (≈ 5.6 m)
-GROUND_PROBE_OFFSET = 300.0  # probe ground from 3 m above xform
-FLOOR_TOLERANCE = 30.0       # cm — max gap between polygon and actual floor below
+WALL_INSET = 0.05          # pull boundary 5 cm away from wall face
+MIN_BOUNDARY = 0.20        # minimum boundary distance per ray
+FIXED_RADIUS = 5.575       # metres — preset size for all sound areas
+GROUND_PROBE_OFFSET = 3.0  # probe ground from 3 m above xform
+FLOOR_TOLERANCE = 0.30     # metres — max gap between polygon and actual floor below
 MIN_FLOOR_NORMAL_Y = 0.7    # surface must face upward to count as "floor"
 CLIFF_SEARCH_STEPS = 6       # binary-search iterations for floor edge
 
@@ -105,11 +105,11 @@ def _find_ground_y(sqi, pos: Gf.Vec3d) -> Optional[float]:
     Starting from the xform itself can fail if it sits exactly at the mesh surface."""
     probe_y = float(pos[1]) + GROUND_PROBE_OFFSET
     probe_origin = Gf.Vec3d(float(pos[0]), probe_y, float(pos[2]))
-    max_probe = GROUND_PROBE_OFFSET + 500.0
+    max_probe = GROUND_PROBE_OFFSET + 5.0
     result = _raycast(sqi, probe_origin, Gf.Vec3d(0, -1, 0), max_probe)
     if result:
         hit_y = float(result[0][1])
-        if hit_y <= float(pos[1]) + 50.0:
+        if hit_y <= float(pos[1]) + 0.50:
             return hit_y
     return None
 
@@ -132,12 +132,12 @@ def _discover_sound_locations(stage) -> List[str]:
 
 def _has_floor_at(sqi, x: float, z: float, ground_y: float) -> bool:
     """Check if a walkable floor surface exists at (x, z) near ground_y.
-    Probes from 10 cm above ground_y, max 40 cm down.  Only upward-facing
-    surfaces (normal Y >= MIN_FLOOR_NORMAL_Y) count — seat backs, railings,
-    and armrests are ignored."""
-    start_y = ground_y + 10.0
+    Probes from 10 cm above ground_y, max FLOOR_TOLERANCE + 10 cm down.
+    Only upward-facing surfaces (normal Y >= MIN_FLOOR_NORMAL_Y) count —
+    seat backs, railings, and armrests are ignored."""
+    start_y = ground_y + 0.10
     probe = Gf.Vec3d(x, start_y, z)
-    result = _raycast(sqi, probe, Gf.Vec3d(0, -1, 0), FLOOR_TOLERANCE + 10.0)
+    result = _raycast(sqi, probe, Gf.Vec3d(0, -1, 0), FLOOR_TOLERANCE + 0.10)
     if result is None:
         return False
     _, normal = result

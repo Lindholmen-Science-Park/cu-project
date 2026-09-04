@@ -60,7 +60,7 @@ COLOR_WEIGHTS = [0.40, 0.30, 0.18, 0.12]
 
 WU_PER_M = 1.0
 
-LEAF_PROTO_SCALE = 0.004
+LEAF_PROTO_SCALE = 0.00004  # ~6 cm on metre stage (Leaf.usd has internal 100×; was 0.004 on cm)
 MAX_LEAVES = 100
 
 SPAWN_RADIUS = 100.0 * WU_PER_M
@@ -84,7 +84,7 @@ RESPAWN_DELAY_MAX = 15.0
 
 INITIAL_SPREAD = 180.0
 RAYCAST_MAX_DIST = 20.0 * WU_PER_M
-GROUND_Y_OFFSET = 3.0
+GROUND_Y_OFFSET = 0.03  # metres — sit just above the mesh (was 3 cm)
 
 NEARBY_REFRESH_INTERVAL = 3.0
 

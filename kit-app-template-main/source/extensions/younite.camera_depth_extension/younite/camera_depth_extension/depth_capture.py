@@ -24,7 +24,7 @@ from pxr import Usd, UsdGeom, UsdShade, Sdf, Gf, Vt
 # Sampling settings
 RESOLUTION = (640, 480)
 MAX_DISTANCE = 15.0  # m; matches camera coverage MAX_RAY_DISTANCE
-POINT_SIZE = 0.25         # visual radius in cm
+POINT_SIZE = 0.0025       # visual radius in metres (was 0.25 cm)
 POINT_COLOR = Gf.Vec3f(1.0, 0.3, 0.0)    # vibrant alert orange
 
 # How many rows to process before yielding back to the event loop

@@ -25,8 +25,8 @@ from enum import Enum
 from typing import List, Optional
 
 # ── Distance-mode constants ───────────────────────────────────────────
-VISIBLE_RADIUS = 50000.0
-WARMUP_RADIUS = 100000.0
+VISIBLE_RADIUS = 500.0   # metres — active zone in first-person
+WARMUP_RADIUS = 1000.0   # metres — loaded but hidden warmup ring
 HYSTERESIS_FACTOR = 1.15
 UPDATE_INTERVAL = 1.0
 MAX_OPS_PER_TICK = 5
