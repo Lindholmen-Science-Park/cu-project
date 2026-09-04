@@ -32,7 +32,7 @@ Manual NPC clip switching for proof-of-concept. Binds `skel:animationSource` on 
 
 ## Saga autoplay (combo + greeting)
 
-After `engine.json` is applied, Saga is queued for autoplay (`schedule_idle_loops` / `bootstrap_idle_loops`). Playback uses **clip-local 30 fps**, not the global 60 tc/s timeline.
+After `engine.json` is applied, Saga is queued for autoplay (`schedule_idle_loops` / `bootstrap_idle_loops`). Playback advances in **stage time codes** (main_scene 60 tps). Authored 30 fps clips remap on compose — do not drive the loop from layer `endTimeCode`.
 
 | Mode | When | Clips |
 |------|------|-------|
@@ -55,7 +55,7 @@ Dev **manual** clips (`mode=manual`) return to greeting or combo when the one-sh
 
 ### Idle semantics (important)
 
-- **Animated idle** — `saga_idle_frame349` (alias `idle`), v3 collect clip @ 30 fps. Use **Idle (loop)** in dev Tools.
+- **Animated idle** — `Action` / `saga_idle_frame349` (alias `idle`) inside `models/saga_avatar.usdz` (authored ~1–355 @ 30 tps → ~2–710 on the 60 tps stage). Use **Idle (loop)** in dev Tools.
 - **Static idle** — same clip, **freeze** timeline at frame 1 (`clipId` `static` / `tpose`, or `stop_to_idle()` after one-shot clips). Do not clear `skel:animationSource` — that reverts to bind T-pose.
 - `tick()` holds freeze time each frame so the global timeline cannot drift the pose.
 
@@ -108,13 +108,13 @@ Payload mount: clips live under `/World/<Name>/AvatarModel/...` when `avatarPayl
 
 ### Time range (`_anim_time_range`)
 
-Clip metadata from prim/layer `startTimeCode` / `endTimeCode` / `timeCodesPerSecond`, with v3 fallbacks in `_CLIP_NAME_ALIASES`. **Never** call `prim.GetStartTimeCode()` — not valid on `Usd.Prim`.
+Use **composed** translation/rotation/scale time samples and **`stage.GetTimeCodesPerSecond()`** for start/end/advance. Layer `startTimeCode` / `endTimeCode` stay in the clip’s native 30 tps codes (Saga idle ends at 355) — treating those as stage times loops at halfway (~710 remapped). **Never** call `prim.GetStartTimeCode()` — not valid on `Usd.Prim`.
 
-### Saga clip assets (v3 — `saga_avatar/saga_avatar.usd`)
+### Saga clip assets (`models/saga_avatar.usdz`)
 
-| Alias / clip id | SkelAnimation prim (v3) | USD payload | Notes |
-|-----------------|-------------------------|-------------|-------|
-| `idle` | `Action` / `saga_idle_frame349` | `saga_avatar/SubUSDs/saga_idle_frame349.usd` | Autoplay combo + greeting |
+| Alias / clip id | SkelAnimation prim | USD payload | Notes |
+|-----------------|---------------------|-------------|-------|
+| `idle` | `Action` / `saga_idle_frame349` | inside `models/saga_avatar.usdz` | Autoplay combo + greeting |
 | `waving` / `wave` | *(pending export)* | — | Combo resumes idle-only until added |
 | `looking` / `look` | *(pending export)* | — | Chat trigger clip (Phase 2) |
 
