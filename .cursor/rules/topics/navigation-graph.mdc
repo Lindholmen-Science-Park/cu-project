@@ -45,7 +45,7 @@ All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, 
 - Route guided corridors through deleted `waypoint_router` or `corridor_map.json` ring geometry.
 - Use `corridor_map.json` for hop ranking or POI list estimates.
 - Regenerate or overwrite `navigation_graph.json` from `bowl_connectivity.json`, `nav_waypoints_layer.usda`, or a bake script (removed — graph is hand-authored).
-- Run `build_bowl_connectivity.py` expecting it to update routing — that file feeds the **dev bowl overlay** only, not `navigation_graph.json`.
+- Run `build_bowl_connectivity.py` expecting it to update routing — that file is a legacy helper graph, not `navigation_graph.json`.
 
 ## Appendix — skip unless debugging this subsystem
 

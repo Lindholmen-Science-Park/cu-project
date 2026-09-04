@@ -47,19 +47,7 @@ function syncNavigationAutoMoveOff(): void {
 
 export function handleNavigationEvents(event: any, s: EventStateSetters): void {
     const et = event.event_type;
-    if (et === 'bowlConnectivityNodeIdentified') {
-        const p = event.payload || {};
-        const shortId = p.shortId || p.id || '';
-        console.log(
-            `[bowl node] ${shortId}`,
-            p.id,
-            `dist=${p.distanceM}m`,
-            `pos=${JSON.stringify(p.pos)}`
-        );
-        return;
-    }
-
-    if (et === 'accessibilityDiffStatus' || et === 'navmeshDebugStatus' || et === 'navmeshEdgeGuardianStatus' || et === 'bowlConnectivityStatus' || et === 'navigationGraphStatus') {
+    if (et === 'accessibilityDiffStatus' || et === 'navmeshDebugStatus' || et === 'navmeshEdgeGuardianStatus' || et === 'navigationGraphStatus') {
         const p = event.payload || {};
         if (p.visible == null) return;
         const vis = !!p.visible;
@@ -68,8 +56,6 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
                 s.setAccessibilityDiffVisible?.(vis);
             } else if (et === 'navmeshDebugStatus') {
                 s.setNavmeshDebugOverlayVisible?.(vis);
-            } else if (et === 'bowlConnectivityStatus') {
-                s.setBowlConnectivityOverlayVisible?.(vis);
             } else if (et === 'navigationGraphStatus') {
                 s.setNavigationGraphOverlayVisible?.(vis);
             } else if (et === 'navmeshEdgeGuardianStatus') {

@@ -1,8 +1,6 @@
 """Manual per-node fixes for bowl_connectivity.json (dev tuning).
 
-Edit ``config/bowl_connectivity_overrides.json``, then either:
-  - re-run ``build_bowl_connectivity.py``, or
-  - toggle **Show bowl nodes** off/on (overlay applies the same file live).
+Edit ``config/bowl_connectivity_overrides.json``, then re-run ``build_bowl_connectivity.py``.
 
 Node keys use the graph id, e.g. ``stair:G-6-u0`` (short label ``G-6-u0``).
 
