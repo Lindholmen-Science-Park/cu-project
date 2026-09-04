@@ -1,0 +1,28 @@
+#usda 1.0
+(
+    customLayerData = {
+        string description = "Seated PointInstancer crowd (Instances/seated_people.usda, mm Z-up). Same xform stack as seats_layer.usda so characters land on the chairs. Parent /World/Skandinavium is cm Z-up → metre Y-up (scale 0.01, rotateX -90). This layer undoes that wrapper (scale 100, rotateX +90) so the payload's own unitsResolve (0.001 + rotateX -90) targets the metre Y-up stage once. Copy yaw/translate/pivot from seats_layer after Composer-tuning chairs. Crowd density is crowd_density on this prim (younite.people_toggle_extension). NavMeshExcludeAPI — decorative, do not bake."
+    }
+    defaultPrim = "World"
+)
+
+over "World"
+{
+    over "Skandinavium"
+    {
+        def "seated_people" (
+            prepend apiSchemas = ["NavMeshExcludeAPI"]
+            prepend payload = @../../Instances/seated_people.usda@
+        )
+        {
+            double xformOp:rotateX:unitsResolve = -90
+            float3 xformOp:rotateXYZ = (90, 0, 0)
+            float xformOp:rotateY = -82.95
+            double3 xformOp:scale = (100, 100, 100)
+            double3 xformOp:scale:unitsResolve = (0.001, 0.001, 0.001)
+            double3 xformOp:translate = (4142.7000617310405, -11.3, 2305.0000343471766)
+            double3 xformOp:translate:pivot = (120.425, 25.103, -83.55)
+            uniform token[] xformOpOrder = ["xformOp:scale", "xformOp:rotateXYZ", "xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateY", "!invert!xformOp:translate:pivot", "xformOp:rotateX:unitsResolve", "xformOp:scale:unitsResolve"]
+        }
+    }
+}

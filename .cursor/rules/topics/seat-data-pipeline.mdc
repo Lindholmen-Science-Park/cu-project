@@ -205,7 +205,7 @@ Transforms each seat's local position (mm) to world space using the SeatInstance
 
 WIP stadium payload has **no** seats. `main_scene` lists `@./sublayers/seats_layer.usda@`. That layer `def`s `/World/Skandinavium/seats_instanced` (payload `@../../Assets/Seats/seats_instanced.usda@`, `NavMeshExcludeAPI`).
 
-`/World/Skandinavium` is already cm Z-up → metre Y-up (`scale 0.01`, `rotateXYZ (-90,0,0)`). The seats prim **undoes** that wrapper (`scale 100`, `rotateXYZ (90,0,0)`) then applies the payload conversion once (`scale:unitsResolve 0.001`, `rotateX:unitsResolve -90`). Whole-prim `rotateY` + translate + pivot are Composer-tuned so the CAD oval sits on `Bleacher_rebuilt_*`. Do not add `rotateZ` on chair prototypes.
+`/World/Skandinavium` is already cm Z-up → metre Y-up (`scale 0.01`, `rotateXYZ (-90,0,0)`). The seats prim **undoes** that wrapper (`scale 100`, `rotateXYZ (90,0,0)`) then applies the payload conversion once (`scale:unitsResolve 0.001`, `rotateX:unitsResolve -90`). Whole-prim `rotateY` + translate + pivot are Composer-tuned so the CAD oval sits on `Bleacher_rebuilt_*`. Do not add `rotateZ` on chair prototypes. After changing this xform, copy yaw/translate/pivot onto `seated_people_layer.usda` (`seated-crowd.mdc`).
 
 Yaw/place the **instancer prim**, then `create_lookup.py`. Kit must reload `seats_lookup.json` (stream restart) after a lookup regen.
 

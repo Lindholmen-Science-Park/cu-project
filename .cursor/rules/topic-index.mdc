@@ -85,6 +85,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Point-and-click / auto-move walk too fast or slow / human walking speed / Movement Speed slider | `cct-movement.mdc` |
 | Click wall / counter / door — player walks to floor at wall or should not move | `navmesh-path-refinement.mdc` — indoor player clicks require 3D on-mesh (`PATHFIND_CLICK_ON_MESH_M`); `ignored_click:off_navmesh` |
 | Seats missing / wrong place on the metre scene / lookup after Composer move | `seat-data-pipeline.mdc` — `seats_layer.usda` mount + `create_lookup.py`; not `scandinavium_project_overrides` |
+| Sitting people missing / huge / not on chairs after metre remount | `seated-crowd.mdc` — live `seated_people_layer.usda` copies `seats_layer` xform; do not reuse obsolete cm `0.1` stack |
 | Click stadium aisle / D-section walkway goes through to pitch; NavMesh overlay looks fine | `collider-layer.mdc` — nested `SC_Linoleum_Arena_Bleachers*` PhysX paths; pick hits `SC_Concrete_Arena_Flooring*` |
 | Rich media icon (3–20 m) doesn't walk after wall-click guard | `interactions-approach.mdc` — `_snap_approach_y_to_navmesh` before `navigation.requestPoint`; also distance bands / `kind_defaults.json` |
 | OSM city crossing slower after indoor walk change | `route-composer.mdc` + `osm-route-overlay.mdc` — retune `OSM_SEGMENT_SPEED`, not the indoor base |

@@ -127,6 +127,7 @@
         @./sublayers/avatars_layer.usda@,
         @./sublayers/collider_layer.usda@,
         @./sublayers/seats_layer.usda@,
+        @./sublayers/seated_people_layer.usda@,
         @./sublayers/maintenance_bot_layer.usda@,
         @./sublayers/camera_layer.usda@,
         @./sublayers/sound_location_layer.usda@,
