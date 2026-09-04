@@ -147,6 +147,45 @@ def get_stage_meters_per_unit(stage) -> float:
         return 1.0
 
 
+def get_layer_meters_per_unit(asset_path: str) -> Optional[float]:
+    """Read ``metersPerUnit`` from a USD layer file. None if missing or unreadable."""
+    try:
+        from pxr import Sdf
+
+        path = str(asset_path or "").strip().replace("\\", "/")
+        if not path:
+            return None
+        layer = Sdf.Layer.FindOrOpen(path)
+        if layer is None:
+            return None
+        raw = layer.pseudoRoot.GetInfo("metersPerUnit")
+        if raw is None:
+            return None
+        mpu = float(raw)
+        return mpu if mpu > 0.0 else None
+    except Exception:
+        return None
+
+
+def payload_to_stage_scale(stage, asset_path: str) -> float:
+    """Session scale that maps a payload's authored units onto the composed stage.
+
+    Payload attach does not apply ``metersPerUnit``. A cm icon (``0.01``) on
+    ``main_scene`` (``1``) must be scaled by ``0.01`` or it reads as 100× world size.
+    """
+    stage_mpu = get_stage_meters_per_unit(stage)
+    if stage_mpu <= 0.0:
+        stage_mpu = 1.0
+    asset_mpu = get_layer_meters_per_unit(asset_path)
+    if asset_mpu is None:
+        norm = str(asset_path or "").replace("\\", "/")
+        if "/interaction_icons/" in f"/{norm}" or "/Assets/Coins/" in f"/{norm}":
+            asset_mpu = 0.01
+        else:
+            return 1.0
+    return float(asset_mpu) / float(stage_mpu)
+
+
 def stage_has_world_children() -> bool:
     """True if the stage is populated enough that ``/World`` has children.
 

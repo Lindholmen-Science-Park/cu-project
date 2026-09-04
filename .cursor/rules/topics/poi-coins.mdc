@@ -26,6 +26,7 @@ The whole feature plugs into the existing **`younite.interactions_extension`** a
 - `in_use: false` does **not** hide the coin. Restroom / quiet-zone coins **must** use the variant form (`coin_<hint>_<type>`); they are not in `_CATEGORY_TO_COIN_TYPE`.
 - `NavMeshExcludeAPI` on session-layer coin mesh (`CoinModel` / payload root) — decorative only; **no** `NavMeshVolume` floor holes, **no** pick collider. CU elevator ride from a coin card is `poiTeleport`, not a shortcut hop (`shortcuts.mdc`).
 - **Near-cull:** coins also hide when player is within **1.2 m XZ** (`proximity-near-cull.mdc`) — separate from the 50 m far cull below.
+- Coin USDs (`coin_toilet_unisex.usd` and `other_coins/*.usdc`) are still ``metersPerUnit = 0.01``. Session ``CoinModel`` applies ``xformOp:scale:unitsResolve`` = asset MPU / stage MPU (`0.01` on metre `main_scene`) **and** ``xformOp:scale:registry`` from `modelScale`. Do not fold unit convert into `modelScale` or override the asset's baked `xformOp:scale` (Z-up coins use scale `100`).
 
 ## Key files
 - `scenes/sublayers/coins_layer.usda`, `coins_registry.json`, `coins_loader.py`
@@ -36,6 +37,7 @@ The whole feature plugs into the existing **`younite.interactions_extension`** a
 - Add `restroom` / `quiet_zone` / `exit_point` to the simple-form category map (CMS-only today).
 - Model CU "Use elevator" as `shortcutTraversalBegin`.
 - Re-add invisible `{anchor}/Collider` pick cubes, synthetic `__click` / `coinPoi.open` Kit actions, or `schedule_navmesh_rebake_if_idle()` on coin expand.
+- Force `CoinModel` scale to `1` or fold cm→m into `modelScale` while coin USDs stay `metersPerUnit=0.01` — coins become ~67 m instead of ~0.67 m.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -90,7 +92,7 @@ Bad / unparseable xForms (trailing token is neither a registry key nor digits, o
 | `asset` | yes | Path relative to `source/data/` (matches the convention used by `iconAsset` for spatial-sound headphones, etc.). |
 | `labelIcon` | yes | Basename of the 24×24 Figma glyph for the bottom-pill IconBubble (metadata string; the web resolves it to a React icon). **Restroom** types: `RestroomCoinPillIcon` (`unisex_toilets.svg`, etc.). **Kiosk / elevator / exit / ticket office**: `GeneralCoinPillIcon` (`kiosk.svg`, `elevator.svg`, `emergency_exits.svg`, `ticket.svg`). Purple disc is CSS on the pill — glyphs use `currentColor`, not baked backgrounds. |
 | `modelRotation` | no, default `[0, 90, 0]` | XYZ degrees on session-layer `CoinModel` (`xformOp:rotateXYZ`). **Up-axis matters**: Y-up `.usd` (e.g. unisex) often uses `[0, 270, 0]`; Z-up `.usdc` under `other_coins/` typically `[-90, 270, 0]`. Parent anchor rotation stays **world arrow direction**. |
-| `modelScale` | no, default uniform `0.25` | Uniform number or `[sx,sy,sz]`. Authored as suffixed `xformOp:scale:registry` on `CoinModel` so it **multiplies** baked asset scale (do not use plain `xformOp:scale` here — `.usdc` coins would vanish). |
+| `modelScale` | no, default uniform `0.25` | Artistic size only. Authored as suffixed `xformOp:scale:registry` on `CoinModel` so it **multiplies** baked asset scale and ``scale:unitsResolve``. Do not use plain `xformOp:scale` here — `.usdc` coins would vanish. Do not put the cm→m `0.01` into this field. |
 | `spinAxis` | no, default `"z"` | `"x"` / `"y"` / `"z"` — CoinModel-local spin axis after `modelRotation`. Use `"none"` / `"off"` to disable spin for that type. Period 6 s in `InteractionMarkerService` mode `"coin"`. |
 
 ### Anchor xForm rules (`coins_layer.usda`)
@@ -160,7 +162,7 @@ The `kind: "coin"` flag in `iconConfig` is the dispatch key in `ConfigLoader._ex
 For each xForm matched by `primNamePattern: "coin_*"`:
 
 1. **Resolve name** → `(poi_id_hint, coin_type)` via `_resolve_coin_name(leaf_name, registry)` — variant form (longest-suffix registry key) first, then simple form (`_CATEGORY_TO_COIN_TYPE` + trailing digits). Failure logs and skips. POI JSON is **not** required for the coin to exist.
-2. **Attach asset + scale + optional spin + NavMesh mesh exclude** via `session_authoring.attach_coin_payload()` (`session_coin_authoring.py`) — session-layer `CoinModel`, `modelRotation`, suffixed `xformOp:scale:registry` for `modelScale`, optional `xformOp:rotate*:spin` when spin is enabled (`spinAxis` not `none`/`off`). **No** `{anchor}/Collider`. See § NavMesh exclusion.
+2. **Attach asset + scale + optional spin + NavMesh mesh exclude** via `session_authoring.attach_coin_payload()` (`session_coin_authoring.py`) — session-layer `CoinModel`, `modelRotation`, ``xformOp:scale:unitsResolve`` (cm payload → metre stage), suffixed `xformOp:scale:registry` for `modelScale`, optional `xformOp:rotate*:spin` when spin is enabled (`spinAxis` not `none`/`off`). **No** `{anchor}/Collider`. See § NavMesh exclusion.
 3. **Optional metadata** — `poi_entries.get(poi_id_hint) or {}` → `iconConfig.metadata` for the info card (empty dict if no row).
 4. **Synthesise icon entry** (`interactionType: "icon"`, `iconConfig.mediaType: "coinPoi"`) and run `expansion.expand_icon_entry()` — returns **`[pt]` only** (proximity trigger, no synthetic `__pointer` / `__click`). Registers in `icon_registry`; skips green pyramid markers. **`loader.py`** adds `(coin_xform_path, spin_axis)` to `coin_marker_paths` only when `spinEnabled` is true so `InteractionMarkerService` can drive mode `"coin"` (6 s); otherwise no spin registration.
 

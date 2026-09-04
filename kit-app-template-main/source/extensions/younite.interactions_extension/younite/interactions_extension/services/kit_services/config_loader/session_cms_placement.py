@@ -362,9 +362,30 @@ def _clear_prim_payloads(spec) -> None:
         pass
 
 
-def _ensure_icon_model(prim_path: str, stage, session_layer) -> Optional[str]:
-    """Child ``IconModel`` holds the cm-authored mesh so parent xform rebuilds cannot reset scale."""
-    from pxr import Gf, Sdf, Usd, UsdGeom
+def _apply_icon_model_units_scale(
+    model_path: str, stage, session_layer, units_scale: float
+) -> None:
+    """``xformOp:scale:unitsResolve`` only — IconModel is the unit wrapper, not art scale."""
+    from pxr import Gf, Usd, UsdGeom
+
+    scale = float(units_scale)
+    if scale <= 0.0:
+        scale = 1.0
+    with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
+        model_prim = stage.GetPrimAtPath(model_path)
+        if not model_prim or not model_prim.IsValid():
+            return
+        xf = UsdGeom.Xformable(model_prim)
+        xf.ClearXformOpOrder()
+        op = xf.AddScaleOp(UsdGeom.XformOp.PrecisionDouble, opSuffix="unitsResolve")
+        op.Set(Gf.Vec3d(scale, scale, scale))
+
+
+def _ensure_icon_model(
+    prim_path: str, stage, session_layer, *, units_scale: float = 1.0
+) -> Optional[str]:
+    """Child ``IconModel`` holds the payload so parent xform rebuilds cannot reset unit scale."""
+    from pxr import Sdf, Usd, UsdGeom
 
     parent_path = Sdf.Path(str(prim_path).strip())
     if parent_path.isEmpty:
@@ -384,10 +405,11 @@ def _ensure_icon_model(prim_path: str, stage, session_layer) -> Optional[str]:
     with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
         model_prim = stage.GetPrimAtPath(model_path)
         if not model_prim or not model_prim.IsValid():
+            UsdGeom.Xform.Define(stage, str(model_path))
+            model_prim = stage.GetPrimAtPath(model_path)
+        if not model_prim or not model_prim.IsValid():
             return None
-        xf = UsdGeom.Xformable(model_prim)
-        xf.ClearXformOpOrder()
-        xf.AddScaleOp().Set(Gf.Vec3f(1.0, 1.0, 1.0))
+    _apply_icon_model_units_scale(str(model_path), stage, session_layer, units_scale)
     return str(model_path)
 
 
@@ -420,8 +442,23 @@ def _relocate_parent_payloads_to_icon_model(
     _clear_prim_payloads(parent_spec)
 
 
+def _payload_asset_paths(session_layer, *prim_paths: str) -> list:
+    paths: list = []
+    for prim_path in prim_paths:
+        spec = session_layer.GetPrimAtPath(prim_path)
+        if spec is None:
+            continue
+        for item in list(spec.payloadList.prependedItems) + list(
+            spec.payloadList.appendedItems
+        ):
+            asset = str(getattr(item, "assetPath", "") or "").strip()
+            if asset:
+                paths.append(asset)
+    return paths
+
+
 def repair_cm_icon_payload_scales() -> int:
-    """Ensure IconModel exists and leftover payloads sit on it (not the placement prim)."""
+    """Move leftover payloads onto IconModel and re-apply payload→stage unit scale."""
     try:
         import omni.usd
 
@@ -434,33 +471,35 @@ def repair_cm_icon_payload_scales() -> int:
         root = stage.GetPrimAtPath(CMS_PLACEMENTS_ROOT)
         if not root or not root.IsValid():
             return 0
-        moved = 0
+        repaired = 0
         for child in root.GetChildren():
             path = str(child.GetPath())
             if stage.GetPrimAtPath(f"{path}/CoinModel").IsValid():
                 continue
-            spec = session_layer.GetPrimAtPath(child.GetPath())
-            has_payload = False
-            if spec is not None:
-                has_payload = bool(
-                    list(spec.payloadList.prependedItems)
-                    + list(spec.payloadList.appendedItems)
-                )
             icon_path = _icon_model_path(path)
-            if not has_payload and not stage.GetPrimAtPath(icon_path).IsValid():
+            parent_payloads = _payload_asset_paths(session_layer, path)
+            model_payloads = _payload_asset_paths(session_layer, icon_path)
+            if not parent_payloads and not model_payloads and not stage.GetPrimAtPath(
+                icon_path
+            ).IsValid():
                 continue
-            parent_payloads = 0
-            if spec is not None:
-                parent_payloads = len(list(spec.payloadList.prependedItems)) + len(
-                    list(spec.payloadList.appendedItems)
-                )
-            model_path = _ensure_icon_model(path, stage, session_layer)
+            asset_path = (model_payloads or parent_payloads or [""])[0]
+            units_scale = usd_helpers.payload_to_stage_scale(stage, asset_path)
+            model_path = _ensure_icon_model(
+                path, stage, session_layer, units_scale=units_scale
+            )
             if not model_path:
                 continue
             _relocate_parent_payloads_to_icon_model(path, model_path, session_layer)
-            if parent_payloads:
-                moved += 1
-        return moved
+            if parent_payloads and not model_payloads:
+                units_scale = usd_helpers.payload_to_stage_scale(
+                    stage, parent_payloads[0]
+                )
+                _apply_icon_model_units_scale(
+                    model_path, stage, session_layer, units_scale
+                )
+            repaired += 1
+        return repaired
     except Exception as ex:
         print(f"[interactions] cms icon payload repair failed: {ex}")
         return 0
@@ -513,7 +552,13 @@ def mount_cms_session_asset(
     if not _ensure_cms_placements_root(stage=stage, session_layer=session_layer):
         return False
 
-    icon_model_path = _ensure_icon_model(prim_path, stage, session_layer)
+    abs_asset = ""
+    if data_root and asset_rel_path:
+        abs_asset = str((data_root / asset_rel_path).resolve())
+    units_scale = usd_helpers.payload_to_stage_scale(stage, abs_asset)
+    icon_model_path = _ensure_icon_model(
+        prim_path, stage, session_layer, units_scale=units_scale
+    )
     if not icon_model_path:
         print(f"[interactions] cms session mount: IconModel failed for {prim_path}")
         return False
