@@ -27,7 +27,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - **Event catalog `enabled`:** each list item from `GET /events` carries `enabled` (default true). CU Quick settings lists **enabled events only**. Zero enabled events → `selectedCmsEventId` stays `null`, dropdown **hidden**, restore does not pick a CMS default. Authors may add a CMS **“No event”** row (enabled) as the empty-state choice in production; dev toggle adds a separate hardcoded empty option — see below.
 - **Dev “Show disabled events”** (Media submenu): session-only in `AppModeContext` — not localStorage. When on: CU `EventDropdown` also lists disabled events (suffix `(disabled)`) plus hardcoded **No event** (`cmsEventId: null`); **no pref restore**, **no localStorage writes** for any pick while toggle is on. Toggle off re-runs production restore (saved pref → default → first enabled → null).
 - **Persist policy:** `writeCmsEventSelectionPreference` skips disabled event ids; share export omits them. Stale disabled ids cleared on read when catalog is known.
-- Without `CMS_API_BASE_URL`, rich media stays off (no local manifest fallback).
+- Without an **active** `CMS_API_BASE_URL` in repo-root `.env` (missing, commented, or empty), Kit does not fetch CMS — leftover Windows/shell values are ignored. No local manifest fallback. Carb `/exts/younite.cms_extension/cms_api_base_url` can still force a URL.
 - CMS rich-media (`session_icon_authoring.mount_cms_rich_media` → ``session_cms_placement.mount_cms_session_asset``): **two session trees** — visual payload on ``/World/CmsPlacements/{id}``; PhysX pick cube on ``/World/CmsPickColliders/{id}/Collider`` (orchestrator hide/show never touches pick tree). Pick **translate/scale** from ``compute_icon_pick_collider_bounds()`` (icon payload world AABB + top/bottom pyramid layout constants + 2 cm padding — not a fixed size). Mount authors collider immediately; **4-frame** deferred refresh (``_defer_cms_manifest_notify``) re-measures after payload load, **then** ``notify_cms_rich_media_placed`` so ``viewTransitionReady`` lifts after final fit. Event revision change: clear both trees → remount with ``replace_pick_collider`` + full collision schemas (`CollisionAPI`, `PhysxCollisionAPI`, ``physics:approximation = none``). **Then** re-author nav POI xforms (toilets, quiet areas, exits, …) on ``CmsPlacements`` — ``loader._parse`` order; clearing before xform ensure breaks Find toilets / quiet lists. Proximity pill (web) + viewport click (PhysX); **medium-range icon click** walks toward pill range without auto-open (`interactions-approach.mdc`, `kind_defaults.json` `openOnArrival: false`, default `maxDistanceMeters: 20`); near hide (≤1.2 m XZ) via ``ProximityNearCullService`` (armed on ``scene.loaded``, not coin-cull). Session ``NavMeshExcludeAPI`` on placement mesh only — **no** ``NavMeshVolume`` floor holes.
 - **Order:** CMS fetch → config apply (mount widgets + pick colliders + pyramid markers) → deferred pick-bounds refresh → ``notify_cms_rich_media_placed`` → initial/heal dual bake → ``viewTransitionReady`` (+ 4-frame stream settle). `cms_rich_media_bake.py` waits on notify. Fetch fail or **45 s** timeout still unblocks bake (`rebake=False` on fail).
 - **Config remount:** `scene.loaded` (+ 1.5s retry) may `force` ConfigLoader to recover an early *empty* apply. If the same engine+CMS revision already applied nonempty (`ConfigLoader._applied_nonempty`), skip remount — log `config reload skipped — same CMS/engine already applied` (`loader.py`, `event_handler._on_scene_loaded_retry_config`).
@@ -87,6 +87,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - Call `rebake_navmesh()` for CMS place/change — use the bake orchestrator / `notify_cms_rich_media_placed`.
 - `MakeVisible()` / `prim.Load()` for exclusion prims — payload orchestrator `show()`.
 - Bake the initial dual mesh while `CMS_API_BASE_URL` is set and widgets are not yet placed.
+- Treat a leftover Windows/shell `CMS_API_BASE_URL` as enabled when the `.env` line is missing or commented — Kit and launchers must clear it.
 - Leave `skipSessionMount = true` in a committed `.kit` — that setting is a debug-only catalog-without-mount hatch (default false in `extension.toml`).
 - Do not run production restore before Kit publishes `cmsEvents` (empty initial catalog ≠ zero enabled events).
 - Auto-restore or auto-default CMS events while **dev “Show disabled events”** is on — keep Kit’s current selection.
@@ -254,7 +255,7 @@ Kit-side module: `younite.cms_extension/cms_api/`.
 
 | Variable | Purpose |
 |----------|---------|
-| `CMS_API_BASE_URL` | API base (required for CMS fetch; no hardcoded default in extension) |
+| `CMS_API_BASE_URL` | API base (required for CMS fetch; no hardcoded default). Commented or deleted in `.env` disables fetch even if Windows env still has a URL. |
 | `CMS_API_TIMEOUT_SEC` | Optional; default 30 |
 
 **Runtime flow:**
@@ -264,7 +265,7 @@ Kit-side module: `younite.cms_extension/cms_api/`.
 3. **Startup restore** — after `cmsEvents` sync (`cmsCatalogSynced`): saved enabled pref → CMS `default` → first enabled → `null`. Persists resolved enabled id to user prefs.
 4. **User selects event** — web `cmsEventSelect` `{ cmsEventId }` (or `null` for dev hardcoded No event) → Kit `GET /events/{id}` when id set → adapt + signed URLs → `runtime_manifest` → `ConfigLoader` merge → overlays.
 5. **Dev toggle on** — Media → **Show disabled events**: same CU dropdown also shows disabled rows + hardcoded No event; picks are session-only (no restore, no prefs).
-6. **No CMS API** — without `CMS_API_BASE_URL`, rich media stays off (engine-only); no local manifest fallback.
+6. **No CMS API** — without an active `CMS_API_BASE_URL` in `.env` (or Carb override), rich media stays off (engine-only); no local manifest fallback.
 
 **External API shape (events service):**
 

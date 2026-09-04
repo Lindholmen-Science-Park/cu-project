@@ -11,26 +11,27 @@ import os
 
 CMS_RICH_MEDIA_WAIT_SEC = 45.0
 STREAM_SETTLE_FRAMES = 4
-CMS_API_BASE_URL_SETTING = "/exts/younite.cms_extension/cms_api_base_url"
 
 
 def cms_api_enabled() -> bool:
     try:
-        from younite.cms_extension.cms_api.settings import skip_cms_session_mount
+        from younite.cms_extension.cms_api.settings import (
+            resolve_cms_api_settings,
+            skip_cms_session_mount,
+        )
 
-        if skip_cms_session_mount():
+        settings = None
+        try:
+            import carb
+
+            settings = carb.settings.get_settings()
+        except Exception:
+            settings = None
+        if skip_cms_session_mount(settings):
             return False
+        return resolve_cms_api_settings(settings).enabled
     except Exception:
-        pass
-    try:
-        import carb
-
-        url = str(carb.settings.get_settings().get(CMS_API_BASE_URL_SETTING) or "").strip()
-        if url:
-            return True
-    except Exception:
-        pass
-    return bool(str(os.getenv("CMS_API_BASE_URL") or "").strip())
+        return bool(str(os.getenv("CMS_API_BASE_URL") or "").strip())
 
 
 def install_cms_rich_media_bake_gate(ext) -> None:

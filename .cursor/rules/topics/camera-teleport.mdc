@@ -264,7 +264,7 @@ To transfer the looking direction, the same method reconstructs the player's fir
 Handles the physical repositioning of `/World/PlayerCharacter`.
 
 **`teleport_to_spawn_point(name)`**:
-1. Finds spawn point prim via `find_spawn_point_prim()` (checks `/World/<name>`, then traverses descendants)
+1. Finds spawn point prim via `find_spawn_point_prim()`: absolute path, then `/World/<name>`, then one-level `/World/<child>/<name>` (avatar-parented `PlayerSpawnPoint_Saga` / `tutorial_spawnpoint`). PrimRange of `/World` is last resort only — a city walk hitch is visible.
 2. Reads translate + rotation from the spawn point's xform ops (supports both `rotateXYZ` and `rotateYXZ`)
 3. Applies to player prim (USD xform + CCT teleport if available)
 4. Resets camera rotation to `(0, 0, 0)`

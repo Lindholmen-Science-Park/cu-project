@@ -98,4 +98,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Stream device-lost looking city-ward from stadium spawn (Kit 110.2 trial) | `kit-sdk-update.mdc` — 110.2 rolled back to 110.1.3; observations only, no proven cause |
 | Composer Camera Light / Blue Sky / light rigs, or File → Open city / stadium WIP, then GPU device-lost (Kit 110.3 trial) | `kit-sdk-update.mdc` — 110.3 rolled back to 110.1.3; observations only, no proven cause |
 | Clouds too large / grainy / not moving / time-of-day slider no longer changes clouds | `lighting-init.mdc` — keep `SkySphere` 10000 + camera-follow; clouds are static (`TimeOfDaySpeed` 0); do not write `CloudTime` |
+| Commented `CMS_API_BASE_URL` in `.env` but CMS events still load | `cms-content-pipeline.mdc` — `.env` is source of truth; launchers + Kit ignore leftover Windows/shell URL; restart Kit |
+| Clear localStorage / onboarding not finished, refresh does not teleport back to spawn | `onboarding-nav-tour.mdc` — re-home on `finalizing_world` **or** `ready`; CMS-off reconnect never re-enters finalize |
+| How do I navigate / tour start hitch, cancel back to Saga is instant | `onboarding-nav-tour.mdc` — send `/World/Saga/tutorial_spawnpoint` (parented like `PlayerSpawnPoint_Saga`); do not PrimRange the city for the leaf name |
 

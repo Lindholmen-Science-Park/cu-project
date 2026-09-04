@@ -8,11 +8,13 @@ export const NAV_TOUR_MEET_SPAWN_PATH = '/World/PlayerSpawnPoint_01';
 export const NAV_TOUR_SAGA_NPC_ID = 'avatar_saga';
 export const NAV_TOUR_SAGA_MAP_MARKER_ID = 'map_marker_saga';
 export const NAV_TOUR_SAGA_PRIM_PATH = '/World/Saga';
+/** Same parenting as overview ``PlayerSpawnPoint_Saga`` — moves with the guide Xform. */
+export const NAV_TOUR_START_SPAWN_PATH = `${NAV_TOUR_SAGA_PRIM_PATH}/${NAV_TOUR_START_SPAWN}`;
 
-/** Saga anchor XZ from `avatars_layer.usda` — fallback when projection not synced yet. */
+/** Saga anchor XZ from live `avatars_layer.usda` — fallback when projection not synced yet. */
 export const NAV_TOUR_SAGA_ANCHOR_XZ = {
-    x: -5513.029447903849,
-    z: -5504.411544911045,
+    x: 4206.32616853,
+    z: 2158.36268467,
 } as const;
 
 export type NavTourStep = 'look' | 'move' | 'interact';

@@ -1,8 +1,9 @@
-"""Resolve CMS API connection settings from Carb settings and environment."""
+"""Resolve CMS API connection settings from Carb settings and repo-root ``.env``."""
 from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from typing import Dict, Optional
 
 
 SETTINGS_BASE_URL_KEY = "/exts/younite.cms_extension/cms_api_base_url"
@@ -31,6 +32,61 @@ class CmsApiSettings:
     enabled: bool
 
 
+def _find_repo_dotenv() -> Optional[str]:
+    """Locate repo-root ``.env`` (sibling of ``kit-app-template-main``)."""
+    current = os.path.dirname(os.path.abspath(__file__))
+    for _ in range(10):
+        if os.path.isdir(os.path.join(current, "kit-app-template-main")):
+            candidate = os.path.join(current, ".env")
+            if os.path.isfile(candidate):
+                return candidate
+        parent = os.path.dirname(current)
+        if parent == current:
+            break
+        current = parent
+    return None
+
+
+def _active_dotenv_assignments(env_path: str) -> Dict[str, str]:
+    """Parse uncommented ``KEY=value`` rows. ``#`` comments and blanks are ignored."""
+    values: Dict[str, str] = {}
+    try:
+        with open(env_path, encoding="utf-8-sig") as handle:
+            for raw in handle:
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, _, val = line.partition("=")
+                key = key.strip()
+                if not key or key.startswith("#"):
+                    continue
+                values[key] = val.strip().strip('"').strip("'")
+    except OSError as exc:
+        print(f"[cms] WARNING: could not read {env_path}: {exc}")
+    return values
+
+
+def _base_url_from_dotenv() -> Optional[str]:
+    """Return active ``CMS_API_BASE_URL`` from ``.env``, or ``None`` if the file is missing.
+
+    When ``.env`` exists, a missing / commented / empty key disables CMS and clears a
+    leftover process or Windows value so launchers cannot keep fetching after comment-out.
+    """
+    env_path = _find_repo_dotenv()
+    if not env_path:
+        return None
+    values = _active_dotenv_assignments(env_path)
+    raw = str(values.get(ENV_BASE_URL_KEY) or "").strip()
+    if raw:
+        os.environ[ENV_BASE_URL_KEY] = raw
+        timeout = str(values.get(ENV_TIMEOUT_KEY) or "").strip()
+        if timeout:
+            os.environ[ENV_TIMEOUT_KEY] = timeout
+        return raw
+    os.environ.pop(ENV_BASE_URL_KEY, None)
+    return ""
+
+
 def resolve_cms_api_settings(settings=None) -> CmsApiSettings:
     """Return CMS API settings. ``enabled`` is false when base URL is unset."""
     base_url = ""
@@ -46,7 +102,11 @@ def resolve_cms_api_settings(settings=None) -> CmsApiSettings:
         pass
 
     if not base_url:
-        base_url = str(os.getenv(ENV_BASE_URL_KEY) or "").strip()
+        dotenv_url = _base_url_from_dotenv()
+        if dotenv_url is not None:
+            base_url = dotenv_url
+        else:
+            base_url = str(os.getenv(ENV_BASE_URL_KEY) or "").strip()
 
     raw_env_timeout = str(os.getenv(ENV_TIMEOUT_KEY) or "").strip()
     if raw_env_timeout:

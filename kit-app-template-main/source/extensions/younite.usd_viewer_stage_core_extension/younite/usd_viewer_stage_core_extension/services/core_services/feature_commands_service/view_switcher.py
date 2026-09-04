@@ -182,6 +182,21 @@ class ViewSwitcher:
         cam = svc.camera
         async with self._fp_enter_lock:
             try:
+                current_view = str(
+                    getattr(cam, "_current_view_type", "firstPerson") or "firstPerson"
+                )
+                # Already in first-person (onboarding tour / localStorage re-home):
+                # skip LOD + navmesh wait — that is only for bird-eye → FP.
+                if current_view == "firstPerson" and spawn_point:
+                    svc.fp_state.store(None)
+                    cam.move_player_to_spawnpoint(spawn_point, apply_gravity=None)
+                    svc.fp_state.store(None)
+                    if dispatch_ready:
+                        svc.dispatch_view_transition_ready(
+                            "firstPerson", True, "", spawn_point=spawn_point
+                        )
+                    return True
+
                 lod_deadline = (
                     time.monotonic() + VIEW_TRANSITION_GEOMETRY_DEADLINE_SEC
                 )
