@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useControl } from '../../streaming/contexts';
 
-const POS_STEP = 1.0;
-const POS_LARGE = 10.0;
+/** Same physical nudges as the old cm stage: ‹ = 1 cm, « = 10 cm. */
+const POS_STEP = 0.01;
+const POS_LARGE = 0.10;
 // Single-tap rotation nudge is 1°. The « / » buttons remain coarse for snapping
 // to common angles. For fine values, click the number itself to type directly.
 const ROT_STEP = 1.0;
@@ -68,30 +69,31 @@ const valueInputStyle: React.CSSProperties = {
 
 const AxisRow: React.FC<{
     axis: 'x' | 'y' | 'z'; value: number; smallStep: number; largeStep: number;
-    onNudge: (dx: number, dy: number, dz: number) => void; label?: string;
-}> = ({ axis, value, smallStep, largeStep, onNudge, label }) => {
+    onNudge: (dx: number, dy: number, dz: number) => void; label?: string; decimals?: number;
+}> = ({ axis, value, smallStep, largeStep, onNudge, label, decimals = 1 }) => {
     const color = axis === 'x' ? '#ff4444' : axis === 'y' ? '#44cc44' : '#4488ff';
     const d = (v: number) => ({ x: axis === 'x' ? v : 0, y: axis === 'y' ? v : 0, z: axis === 'z' ? v : 0 });
+    const fmt = (v: number) => v.toFixed(decimals);
 
     // Local draft so the user can type freely without React clobbering the
     // input each time Kit pushes back the new value. Synced when `value`
     // changes from the outside (selection / nudge) and the field isn't
     // currently focused.
-    const [draft, setDraft] = useState(value.toFixed(1));
+    const [draft, setDraft] = useState(fmt(value));
     const focusedRef = React.useRef(false);
     useEffect(() => {
-        if (!focusedRef.current) setDraft(value.toFixed(1));
-    }, [value]);
+        if (!focusedRef.current) setDraft(fmt(value));
+    }, [value, decimals]);
 
     const commit = () => {
         const parsed = parseFloat(draft);
         if (!Number.isFinite(parsed)) {
-            setDraft(value.toFixed(1));
+            setDraft(fmt(value));
             return;
         }
         const delta = parsed - value;
         if (Math.abs(delta) < 1e-4) {
-            setDraft(value.toFixed(1));
+            setDraft(fmt(value));
             return;
         }
         const a = d(delta);
@@ -115,7 +117,7 @@ const AxisRow: React.FC<{
                 onKeyDown={(e) => {
                     if (e.key === 'Enter') { (e.target as HTMLInputElement).blur(); }
                     else if (e.key === 'Escape') {
-                        setDraft(value.toFixed(1));
+                        setDraft(fmt(value));
                         (e.target as HTMLInputElement).blur();
                     }
                 }}
@@ -263,10 +265,10 @@ const UsdEditPanel: React.FC = () => {
                                 {nextClickSelectsPrim ? 'Click a prim\u2026' : 'Pick Prim'}
                             </button>
 
-                            <div style={{ marginBottom: 6, fontSize: 11, color: '#808080', textTransform: 'uppercase', letterSpacing: 1 }}>Position</div>
-                            <AxisRow axis="x" value={transformInfo.x} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onTranslateNudge} />
-                            <AxisRow axis="y" value={transformInfo.y} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onTranslateNudge} />
-                            <AxisRow axis="z" value={transformInfo.z} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onTranslateNudge} />
+                            <div style={{ marginBottom: 6, fontSize: 11, color: '#808080', textTransform: 'uppercase', letterSpacing: 1 }}>Position (m)</div>
+                            <AxisRow axis="x" value={transformInfo.x} smallStep={POS_STEP} largeStep={POS_LARGE} decimals={3} onNudge={onTranslateNudge} />
+                            <AxisRow axis="y" value={transformInfo.y} smallStep={POS_STEP} largeStep={POS_LARGE} decimals={3} onNudge={onTranslateNudge} />
+                            <AxisRow axis="z" value={transformInfo.z} smallStep={POS_STEP} largeStep={POS_LARGE} decimals={3} onNudge={onTranslateNudge} />
 
                             <div style={{ marginTop: 8, marginBottom: 6, fontSize: 11, color: '#808080', textTransform: 'uppercase', letterSpacing: 1 }}>Rotation</div>
                             <AxisRow axis="x" value={transformInfo.rotX} smallStep={ROT_STEP} largeStep={ROT_LARGE} onNudge={onRotateNudge} />
@@ -337,7 +339,7 @@ const UsdEditPanel: React.FC = () => {
                                         >Clear</button>
                                     </div>
                                     <div style={{ fontSize: 16, fontWeight: 700, color: '#ffcc44' }}>
-                                        {measureResult.toFixed(2)} cm
+                                        {measureResult.toFixed(3)} m
                                     </div>
                                 </div>
                             )}
@@ -347,9 +349,9 @@ const UsdEditPanel: React.FC = () => {
                                     <div style={{ marginBottom: 8, color: '#cccccc' }}>
                                         Vertex <strong style={{ color: '#ff6b6b' }}>#{selectedVertex.index}</strong>
                                     </div>
-                                    <AxisRow axis="x" value={selectedVertex.x} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onVertexNudge} />
-                                    <AxisRow axis="y" value={selectedVertex.y} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onVertexNudge} />
-                                    <AxisRow axis="z" value={selectedVertex.z} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onVertexNudge} />
+                                    <AxisRow axis="x" value={selectedVertex.x} smallStep={POS_STEP} largeStep={POS_LARGE} decimals={3} onNudge={onVertexNudge} />
+                                    <AxisRow axis="y" value={selectedVertex.y} smallStep={POS_STEP} largeStep={POS_LARGE} decimals={3} onNudge={onVertexNudge} />
+                                    <AxisRow axis="z" value={selectedVertex.z} smallStep={POS_STEP} largeStep={POS_LARGE} decimals={3} onNudge={onVertexNudge} />
 
                                     <button style={pickBtnStyle(vertexDragEnabled)} onClick={onVertexDragToggle}>
                                         {vertexDragEnabled ? 'Drag to Move: ON' : 'Drag to Move: OFF'}
@@ -447,10 +449,10 @@ const UsdEditPanel: React.FC = () => {
                                     : 'Saving to usd_edits (session)'}
                             </div>
 
-                            <div style={{ marginTop: 6, marginBottom: 6, fontSize: 11, color: '#808080', textTransform: 'uppercase', letterSpacing: 1 }}>Position</div>
-                            <AxisRow axis="x" value={selectedMarkerInfo.x} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onMarkerNudgeTranslate ?? (() => {})} />
-                            <AxisRow axis="y" value={selectedMarkerInfo.y} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onMarkerNudgeTranslate ?? (() => {})} />
-                            <AxisRow axis="z" value={selectedMarkerInfo.z} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onMarkerNudgeTranslate ?? (() => {})} />
+                            <div style={{ marginTop: 6, marginBottom: 6, fontSize: 11, color: '#808080', textTransform: 'uppercase', letterSpacing: 1 }}>Position (m)</div>
+                            <AxisRow axis="x" value={selectedMarkerInfo.x} smallStep={POS_STEP} largeStep={POS_LARGE} decimals={3} onNudge={onMarkerNudgeTranslate ?? (() => {})} />
+                            <AxisRow axis="y" value={selectedMarkerInfo.y} smallStep={POS_STEP} largeStep={POS_LARGE} decimals={3} onNudge={onMarkerNudgeTranslate ?? (() => {})} />
+                            <AxisRow axis="z" value={selectedMarkerInfo.z} smallStep={POS_STEP} largeStep={POS_LARGE} decimals={3} onNudge={onMarkerNudgeTranslate ?? (() => {})} />
 
                             <div style={{ marginTop: 8, marginBottom: 6, fontSize: 11, color: '#808080', textTransform: 'uppercase', letterSpacing: 1 }}>Rotation</div>
                             <AxisRow axis="x" value={selectedMarkerInfo.rotX} smallStep={ROT_STEP} largeStep={ROT_LARGE} onNudge={onMarkerNudgeRotate ?? (() => {})} />

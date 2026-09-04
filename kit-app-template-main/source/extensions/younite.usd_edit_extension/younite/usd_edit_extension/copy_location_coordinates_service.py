@@ -14,11 +14,12 @@ from .placement_helpers import (
     read_local_xform_ops,
     show_facing_direction_line,
 )
+from .stage_units import metres_to_stage
 
 PROBE_PATH = "/World/CopyLocationCoordinatesProbe"
 DOT_PATH = f"{PROBE_PATH}/Dot"
 DIRECTION_LINE_PATH = "/World/CopyLocationCoordinatesDirectionLine"
-DOT_RADIUS = 6.0
+DOT_RADIUS_M = 0.06
 DOT_COLOR = (0.3, 0.85, 1.0)
 
 
@@ -212,7 +213,7 @@ class CopyLocationCoordinatesService:
         session = stage.GetSessionLayer()
         with Usd.EditContext(stage, Usd.EditTarget(session)):
             sphere = UsdGeom.Sphere.Define(stage, DOT_PATH)
-            sphere.GetRadiusAttr().Set(DOT_RADIUS)
+            sphere.GetRadiusAttr().Set(metres_to_stage(DOT_RADIUS_M, stage))
             sphere.GetDisplayColorAttr().Set(Vt.Vec3fArray([Gf.Vec3f(*DOT_COLOR)]))
             mat_path = f"{DOT_PATH}/Mat"
             mat = make_dot_material(stage, mat_path, DOT_COLOR)

@@ -4,13 +4,14 @@ via the session layer.  Edits can be saved to the shared edit sublayer.
 """
 
 from .edit_layer_manager import EditLayerManager, _get_stage
+from .stage_units import metres_to_stage
 
 TRANSFORM_DOTS_ROOT = "/World/TransformEditDots"
 PROTO_PIVOT_PATH = f"{TRANSFORM_DOTS_ROOT}/Prototypes/PivotDot"
 MAT_PIVOT_PATH = f"{TRANSFORM_DOTS_ROOT}/Prototypes/PivotMat"
 INSTANCER_PATH = f"{TRANSFORM_DOTS_ROOT}/Instancer"
 
-DOT_RADIUS = 8.0
+DOT_RADIUS_M = 0.08
 COLOR_PIVOT = (0.3, 0.75, 1.0)
 
 # xformOp types we recognise for rotation
@@ -320,7 +321,7 @@ class PrimTransformService:
             UsdGeom.Xform.Define(stage, TRANSFORM_DOTS_ROOT)
 
             sphere = UsdGeom.Sphere.Define(stage, PROTO_PIVOT_PATH)
-            sphere.GetRadiusAttr().Set(DOT_RADIUS)
+            sphere.GetRadiusAttr().Set(metres_to_stage(DOT_RADIUS_M, stage))
             sphere.GetDisplayColorAttr().Set(Vt.Vec3fArray([Gf.Vec3f(*COLOR_PIVOT)]))
             mat = _make_dot_material(stage, MAT_PIVOT_PATH, COLOR_PIVOT)
             UsdShade.MaterialBindingAPI.Apply(sphere.GetPrim()).Bind(mat)
