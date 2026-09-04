@@ -118,6 +118,7 @@ def main() -> None:
 
     sky = SRC / "dynamic_sky_layer.usda"
     sky_text, n = rebase_environment_only(sky.read_text(encoding="utf-8"))
+    # SkySphere stays 10000. Do not bump to 1e6 (GPU device-lost on streaming vGPU).
     (DST / sky.name).write_text(sky_text, encoding="utf-8", newline="\n")
     print(f"dynamic_sky_layer.usda: {n} Environment translate (Y kept 0)")
 
