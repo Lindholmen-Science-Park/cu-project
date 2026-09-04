@@ -115,7 +115,7 @@ def _rh2000_from_cbo_inverse(
         if y_m >= _STADIUM_INTERIOR_Y_M and 35.0 <= rh <= 95.0:
             return rh, "cbo_inverse(interior)"
 
-    rh_heur = _scene_y_cm_to_gate_rh2000(
+    rh_heur = _scene_y_m_to_gate_rh2000(
         y_m,
         origin_height_m=origin_height_m,
         city_tile_bridge_y_m=city_tile_bridge_y_m,
@@ -123,7 +123,7 @@ def _rh2000_from_cbo_inverse(
     return rh_heur, "heuristic_bridge"
 
 
-def _scene_y_cm_to_gate_rh2000(
+def _scene_y_m_to_gate_rh2000(
     y_m: float,
     *,
     origin_height_m: float,
@@ -219,7 +219,7 @@ def _api_waypoints_to_usd(waypoints: List[Dict[str, Any]]) -> List[Tuple[float, 
     if not geo_svc or not geo_svc.ready:
         raise RuntimeError("GeoCoordinateService not ready")
 
-    _reasonable_y_min_m = 600.0
+    _reasonable_y_min_m = 6.0
 
     out: List[Tuple[float, float, float]] = []
     for i, wp in enumerate(waypoints):

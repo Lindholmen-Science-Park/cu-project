@@ -130,7 +130,7 @@ def read_stage_meters_per_unit() -> float:
 
         return current_meters_per_unit()
     except Exception:
-        return 0.01
+        return 1.0
 
 
 def _jf_geo(v: float) -> float:

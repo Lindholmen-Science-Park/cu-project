@@ -101,9 +101,9 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
                 import omni.usd
 
                 stage = omni.usd.get_context().get_stage()
-                return usd_helpers.get_stage_meters_per_unit(stage) if stage else 0.01
+                return usd_helpers.get_stage_meters_per_unit(stage) if stage else 1.0
             except Exception:
-                return 0.01
+                return 1.0
 
         self._approach_service = ApproachService(
             get_player_pos=self._get_player_world_pos,

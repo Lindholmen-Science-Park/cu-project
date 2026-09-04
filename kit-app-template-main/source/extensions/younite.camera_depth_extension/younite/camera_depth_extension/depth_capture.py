@@ -126,7 +126,7 @@ async def _capture_async(camera_prim_path: str, points_prim_path: str) -> int:
     sq = omni.physx.get_physx_scene_query_interface()
 
     print(f"[camera_depth] raycasting from {camera_prim_path} "
-          f"({w}x{h} = {w * h} rays, max_dist={MAX_DISTANCE:.0f}cm)")
+          f"({w}x{h} = {w * h} rays, max_dist={MAX_DISTANCE:.0f} m)")
 
     points: List[Tuple[float, float, float]] = []
 

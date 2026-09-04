@@ -12,10 +12,10 @@ from typing import List, Optional, Tuple
 
 Vec3 = Tuple[float, float, float]
 
-DEFAULT_SPEED = 200.0
-ARRIVE_THRESHOLD = 30.0
+DEFAULT_SPEED = 2.0  # m/s (unused when extension passes BOT_SPEED)
+ARRIVE_THRESHOLD = 0.30  # metres
 TURN_RATE_DEG_S = 360.0
-LOOK_AHEAD_DIST = 400.0
+LOOK_AHEAD_DIST = 4.0  # metres
 
 
 class BotMover:

@@ -153,7 +153,7 @@ class ProximityNearCullService:
         except Exception:
             return
 
-        mpu = float(meters_per_unit or 0.01)
+        mpu = float(meters_per_unit or 1.0)
         desired_hidden = self._compute_desired_hidden(
             icon_registry=icon_registry,
             npc_registry=npc_registry,
@@ -272,7 +272,7 @@ class ProximityNearCullService:
         marker_service,
         player_pos: Optional[Tuple[float, float, float]] = None,
         xform_cache=None,
-        mpu: float = 0.01,
+        mpu: float = 1.0,
         coin_poi_max_visible_m: Optional[float] = None,
         force_rehide: bool = False,
         is_avatar_chat_hidden=None,
