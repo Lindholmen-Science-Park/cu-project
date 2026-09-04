@@ -147,25 +147,19 @@ class PlayerUpdateLoop:
             except Exception:
                 pass
 
-            # If manual movement is active, cancel any running point&click auto-move path.
+            fly_mode = bool(getattr(h, "_player_fly_mode", False))
             try:
                 manual_active = bool(getattr(h, "_manual_move_active", False))
-                if manual_active and pcm and hasattr(pcm, "is_active") and pcm.is_active():
+                if pcm and hasattr(pcm, "is_active") and pcm.is_active() and (manual_active or fly_mode):
                     pcm.stop()
-            except Exception:
-                pass
-
-            # Auto-move step (only when not interrupted by manual movement)
-            try:
-                manual_active = bool(getattr(h, "_manual_move_active", False))
-                if pcm and (not manual_active):
+                if pcm and (not manual_active) and (not fly_mode):
                     pcm.update(dt)
             except Exception:
                 pass
 
             try:
                 nudge = getattr(h, "_position_nudge_handler", None)
-                if nudge and hasattr(nudge, "tick"):
+                if nudge and hasattr(nudge, "tick") and (not fly_mode):
                     nudge.tick(dt)
             except Exception:
                 pass

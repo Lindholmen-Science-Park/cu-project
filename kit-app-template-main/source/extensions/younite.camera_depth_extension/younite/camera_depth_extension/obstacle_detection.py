@@ -65,14 +65,14 @@ def _raycast_floor_y(
     half_w: float = 0.0, half_d: float = 0.0,
 ) -> Optional[float]:
     """Cast downward rays at the center (and corners if large enough) and
-    return the median hit Y.  Uses a short max distance (200 cm) so the
+    return the median hit Y.  Uses a short max distance (2 m) so the
     ray finds the floor directly below rather than a far-away surface."""
     sq = omni.physx.get_physx_scene_query_interface()
     direction = _carb_c.Float3(0.0, -1.0, 0.0)
-    max_dist = 200.0
+    max_dist = 2.0
 
     samples = [(cx, cz)]
-    if half_w > 10.0 and half_d > 10.0:
+    if half_w > 0.10 and half_d > 0.10:
         iw, id_ = half_w * 0.6, half_d * 0.6
         samples += [
             (cx - iw, cz - id_), (cx + iw, cz - id_),
@@ -382,7 +382,7 @@ async def detect_and_create_areas(
             stage.DefinePrim(OBSTACLES_PARENT_PATH, "Xform")
 
         for i, (hull_xz, cx, cz, half_w, half_d, cluster_min_y) in enumerate(footprints):
-            ray_start = cluster_min_y + 10.0
+            ray_start = cluster_min_y + 0.10
             gy = _raycast_floor_y(cx, cz, ray_start, half_w, half_d)
             if gy is None:
                 gy = cluster_min_y

@@ -7,7 +7,9 @@ Does not edit nucleus/. Nested overs must match the composed hierarchy under
 /World/Skandinavium (payload defaultPrim Root is that prim).
 
 Same policy as the old overlay + remove_colliders.py: floors, walls, stairs,
-bleachers, doors, railings — not chairs, kiosks, glass, roofs, LODs, lights.
+bleachers, doors, railings — not chairs, kiosks, glass, roofs, LODs, lights,
+or Datasmith toilet-stall door elements (`toaletter`; they cook oversized
+PhysX volumes that steal point-clicks in the foyer).
 
 Run from repo root (Kit USD libs on PYTHONPATH, or this script locates them)::
 
@@ -107,6 +109,9 @@ DENY = (
     "people",
     "crowd",
     "instancer",
+    # Datasmith stall-door fragments (SM_Dorrar_toaletter_*). Triangle-mesh
+    # cook falls back to a volume far larger than the visible door.
+    "toaletter",
 )
 
 SKIP_PATH_PARTS = (

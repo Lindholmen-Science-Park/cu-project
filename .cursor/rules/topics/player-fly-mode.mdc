@@ -1,0 +1,56 @@
+---
+description: Dev Tools fly mode — noclip WASD XYZ through walls, no NavMesh; camera look unchanged. Not Navigation WASD (CCT).
+globs:
+  - "**/fly_mode.py"
+  - "**/first_person_fly_mover.py"
+alwaysApply: false
+status: stable
+---
+
+# Dev fly mode (noclip)
+
+Dev-only Tools toggle that moves `/World/PlayerCharacter` in camera-relative XYZ with **no PhysX collision, no gravity, no NavMesh**. Look stays on the existing first-person controller (touch / mouse / Q/E).
+
+Not Navigation → WASD (that is PhysX CCT walking — `cct-movement.mdc`).
+
+## Invariants
+- **Dev Tools only** — `ToolsSubmenu` **Fly mode** / **Exit fly mode**. Kit is source of truth (`playerFlyMode` on `WorldStateSyncService`; carb `/younite/player/flyMode`).
+- Motion is **USD translate** (`FirstPersonFlyMover`) plus CCT capsule teleport so physics does not snap the player back. Do not drive fly through CCT `control_state.inputs`.
+- **WASD** follows the camera look (including pitch). **Space** = world +Y, **C** / **Ctrl** = world −Y. Jump is suppressed while fly is on.
+- Keyboard reaches Kit only while `#remote-video` is focused — same WebRTC rule as WASD (`StreamOnlyWindow`: `controlMode === 'wasd'` **or** `playerFlyMode`).
+- Speed is `BASE_CCT_SPEED` × the existing movement-speed slider. Point-and-click walks and hold-to-nudge are skipped (`is_fly_mode_enabled()` in `player_route.py`).
+- While fly is on, do not call `PhysxBootstrap.activate_cct()` (that teleports to spawn).
+
+## Key files
+- `player_core/fly_mode.py` — `FlyModeController`, `FLY_MODE_SETTING`, `is_fly_mode_enabled()`, `teleport_cct()`
+- `movement_modes/first_person_fly_mover.py` — per-frame USD step
+- `movement_modes/manual_movement_router.py` — fly branch before bird-eye / CCT
+- `ToolsSubmenu.tsx`, `useNavmeshCore.ts`, `StreamOnlyWindow.tsx` (video focus)
+- `world_state_sync_service.py` — `playerFlyMode`
+
+## Events
+- inbound: `playerFlyModeSet` `{ enabled: boolean }`
+- outbound: `playerFlyModeStatus` `{ enabled }`
+- world state: `playerFlyMode` (default `false`)
+
+## Do not
+- Ship fly in CU / production chrome, or persist it in `localStorage`.
+- Duplicate a second player update loop or a second WASD handler beside `PlayerUpdateLoop`.
+- Use `TeleportService` for the per-frame step (look must stay). Do not `activate_cct` / `deactivate_cct` to enter/exit fly.
+- Treat Navigation WASD as noclip, or Show NavMesh as proof a fly destination is walkable.
+
+## Appendix — skip unless debugging this subsystem
+
+```
+Dev → Tools → Fly mode
+  → playerFlyModeSet { enabled }
+    → FlyModeController.set_enabled
+         carb /younite/player/flyMode
+         pause CCT gravity + collision; stop auto-move
+PlayerUpdateLoop
+  → ManualMovementRouter (fly first)
+      → FirstPersonFlyMover (USD + teleport_cct)
+Look: KeyboardMouseInput + PlayerInputController (unchanged)
+```
+
+Related: `cct-movement.mdc` (CCT WASD + video focus), `world-state-sync.mdc`, `point-click-position-adjust.mdc` (nudge, skipped while flying).

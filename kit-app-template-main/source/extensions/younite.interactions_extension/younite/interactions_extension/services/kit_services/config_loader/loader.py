@@ -249,7 +249,7 @@ class ConfigLoader:
     def _parse(
         self, raw: dict, scene_candidates: set, stage, media_content_theme: str = "horseshow",
     ) -> LoadedConfig:
-        meters_per_unit = usd_helpers.get_stage_meters_per_unit(stage) if stage else 0.01
+        meters_per_unit = usd_helpers.get_stage_meters_per_unit(stage) if stage else 1.0
         result = LoadedConfig(meters_per_unit=meters_per_unit)
         nav_tour_cfg = parse_nav_tour_cfg(raw)
 
@@ -422,7 +422,7 @@ class ConfigLoader:
                 activation = str(trigger_cfg.get("activation") or "always")
                 one_shot = bool(trigger_cfg.get("oneShot", False))
                 xz_only = bool(trigger_cfg.get("xzOnly", False))
-                radius = float(trigger_cfg.get("radius", 150.0) or 150.0)
+                radius = float(trigger_cfg.get("radius", 1.50) or 1.50)
                 radius_meters = trigger_cfg.get("radiusMeters")
                 radius_meters = float(radius_meters) if radius_meters is not None else None
 

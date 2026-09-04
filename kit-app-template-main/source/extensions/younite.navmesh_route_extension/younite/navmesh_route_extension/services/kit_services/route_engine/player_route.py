@@ -80,6 +80,13 @@ class RouteInstancePlayerMixin:
         try:
             if my_gen != self._player_calc_gen:
                 return False, [], "superseded", None
+            try:
+                from younite.usd_viewer_player_core_extension.player_core.fly_mode import is_fly_mode_enabled
+
+                if is_fly_mode_enabled():
+                    return False, [], f"{PLAYER_CLICK_IGNORE_PREFIX}:fly_mode", None
+            except Exception:
+                pass
             # Indoor FP clicks must land on walkable NavMesh — wall/counter
             # collider hits (floor navmesh nearby in XZ only) are ignored.
             if not allow_osm_bridge:

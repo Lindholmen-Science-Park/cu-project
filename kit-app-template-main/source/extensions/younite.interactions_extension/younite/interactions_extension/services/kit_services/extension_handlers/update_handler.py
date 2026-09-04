@@ -71,7 +71,7 @@ class _UpdateHandler:
         try:
             if self._marker_service:
                 _player_pos = self._get_player_world_pos()
-                _mpu = 0.01
+                _mpu = 1.0
                 try:
                     import omni.usd
 
@@ -124,7 +124,7 @@ class _UpdateHandler:
 
                 _ctx = omni.usd.get_context()
                 _stage = _ctx.get_stage() if _ctx else None
-                _mpu = self._usd_helpers.get_stage_meters_per_unit(_stage) if _stage else 0.01
+                _mpu = self._usd_helpers.get_stage_meters_per_unit(_stage) if _stage else 1.0
                 _near_cull = getattr(self, "_proximity_near_cull", None)
                 if _near_cull is not None:
                     # Near hide (1.2 m) must not wait for coin distance-cull arming —

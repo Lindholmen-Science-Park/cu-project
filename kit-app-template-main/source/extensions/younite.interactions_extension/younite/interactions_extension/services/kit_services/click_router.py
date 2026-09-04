@@ -310,7 +310,7 @@ class ClickRouter:
         player_pos: Tuple[float, float, float],
         target_world: Tuple[float, float, float],
     ) -> float:
-        mpu = float(self._get_mpu() or 0.01)
+        mpu = float(self._get_mpu() or 1.0)
         dx = float(player_pos[0]) - float(target_world[0])
         dz = float(player_pos[2]) - float(target_world[2])
         return math.sqrt(dx * dx + dz * dz) * mpu

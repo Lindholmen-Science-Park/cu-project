@@ -9,7 +9,7 @@ import omni.usd
 _LOG_TAG = "[external_wayfind]"
 
 DEBUG_ROOT = "/World/ExternalWayfind/Debug"
-# Stage units are centimetres (metersPerUnit = 0.01).
+# Stage units are metres (metersPerUnit = 1).
 SPHERE_RADIUS_M = 0.45  # ~0.45 m emissive node marker
 MARKER_COLOR = (1.0, 0.55, 0.12)
 MARKER_EMISSIVE = 6.0
@@ -109,7 +109,7 @@ def draw_waypoint_markers(positions: Sequence[Tuple[float, float, float]]) -> in
             _place_sphere(stage, node_path, float(x), float(y), float(z), mat)
             print(
                 f"{_LOG_TAG} node {i}: USD ({float(x):.1f}, {float(y):.1f}, {float(z):.1f}) "
-                f"r={SPHERE_RADIUS_M:.0f} cm"
+                f"r={SPHERE_RADIUS_M:.2f} m"
             )
 
         if len(positions) >= 2:

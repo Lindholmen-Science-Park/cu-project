@@ -1,4 +1,4 @@
-"""Spawn NVIDIA Isaac People USDs on this Y-up / cm stage.
+"""Spawn NVIDIA Isaac People USDs on this Y-up / metre stage.
 
 No AnimGraph, BehaviorScript, or physics. Characters are HTTP references
 from Isaac 6.0; clips can be bound later.

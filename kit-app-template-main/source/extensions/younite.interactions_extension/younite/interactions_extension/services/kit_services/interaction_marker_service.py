@@ -418,7 +418,7 @@ class InteractionMarkerService:
     # Per-frame animation
     # ------------------------------------------------------------------
 
-    def update(self, player_pos=None, meters_per_unit: float = 0.01) -> None:
+    def update(self, player_pos=None, meters_per_unit: float = 1.0) -> None:
         if not self._markers:
             return
         try:
@@ -429,7 +429,7 @@ class InteractionMarkerService:
             if not stage:
                 return
 
-            mpu = float(meters_per_unit or 0.01)
+            mpu = float(meters_per_unit or 1.0)
             t = time.time() - self._start_time
             bob_y = _BOB_AMPLITUDE * math.sin(2.0 * math.pi * t / _BOB_PERIOD)
             rot_deg = (t / _ROTATION_PERIOD) * 360.0

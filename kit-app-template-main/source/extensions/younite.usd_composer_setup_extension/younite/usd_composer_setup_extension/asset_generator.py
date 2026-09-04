@@ -201,7 +201,7 @@ class AssetGenerator:
         usda_content = f'''#usda 1.0
 (
     defaultPrim = "{sanitized_name}"
-    metersPerUnit = 0.01
+    metersPerUnit = 1
     upAxis = "Y"
 )
 
@@ -227,7 +227,7 @@ def Xform "{sanitized_name}"
         usda_content = f'''#usda 1.0
 (
     defaultPrim = "{sanitized_name}"
-    metersPerUnit = 0.01
+    metersPerUnit = 1
     upAxis = "Y"
 )
 

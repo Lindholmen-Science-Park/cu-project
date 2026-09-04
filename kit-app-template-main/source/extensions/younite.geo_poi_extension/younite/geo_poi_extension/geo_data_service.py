@@ -102,8 +102,8 @@ class GeoDataService:
             prim.SetCustomDataByKey("geo:name", name)
             prim.SetCustomDataByKey("geo:id", poi_id)
 
-            DEFAULT_POLE_HEIGHT = 50000.0
-            DEFAULT_POLE_SIZE = 500.0
+            DEFAULT_POLE_HEIGHT = 500.0  # metres — city-scale pin, readable from bird-eye
+            DEFAULT_POLE_SIZE = 5.0
 
             pole_path = f"{poi_path}/MarkerPole"
             pole_box = UsdGeom.Cube.Define(stage, pole_path)

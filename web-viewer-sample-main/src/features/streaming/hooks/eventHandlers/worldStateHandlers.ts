@@ -165,6 +165,12 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
     if (p.navmeshDebugOverlayVisible !== undefined && p.navmeshDebugOverlayVisible !== null && s.setNavmeshDebugOverlayVisible) {
         s.setNavmeshDebugOverlayVisible(!!p.navmeshDebugOverlayVisible);
     }
+    if (p.colliderDebugOverlayVisible !== undefined && p.colliderDebugOverlayVisible !== null && s.setColliderDebugOverlayVisible) {
+        s.setColliderDebugOverlayVisible(!!p.colliderDebugOverlayVisible);
+    }
+    if (p.playerFlyMode !== undefined && p.playerFlyMode !== null && s.setPlayerFlyMode) {
+        s.setPlayerFlyMode(!!p.playerFlyMode);
+    }
     if (p.navmeshEdgeGuardianVisible !== undefined && p.navmeshEdgeGuardianVisible !== null && s.setNavmeshEdgeGuardianVisible) {
         s.setNavmeshEdgeGuardianVisible(!!p.navmeshEdgeGuardianVisible);
     }

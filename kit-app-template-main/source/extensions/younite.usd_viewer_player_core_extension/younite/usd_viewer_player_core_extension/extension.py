@@ -14,11 +14,33 @@ from .movement_modes import (
     BirdEyeZoomService,
     ManualMovementRouter,
 )
-from .player_core import JumpController, PhysxBootstrap, MovementSpeedTuner
+from .player_core import FlyModeController, JumpController, PhysxBootstrap, MovementSpeedTuner
 from .runtime.update_loop import PlayerUpdateLoop
 from .services import PlayerLocationService
 from .wiring.settings_watchers import SettingsWatchers
 from .wiring.stage_events import StageEventWiring
+
+
+def _manual_input_active(movement_state: dict) -> bool:
+    """True when WASD / analog stick / fly vertical keys are held."""
+    if not isinstance(movement_state, dict):
+        return False
+    if movement_state.get("Space") or movement_state.get("C") or movement_state.get("Ctrl"):
+        return True
+    if "forward" in movement_state and "right" in movement_state:
+        try:
+            if abs(float(movement_state.get("forward", 0.0))) > 1e-3 or abs(
+                float(movement_state.get("right", 0.0))
+            ) > 1e-3:
+                return True
+        except Exception:
+            pass
+    return bool(
+        movement_state.get("W")
+        or movement_state.get("A")
+        or movement_state.get("S")
+        or movement_state.get("D")
+    )
 
 
 class PlayerCoreExtension(omni.ext.IExt):
@@ -54,10 +76,12 @@ class PlayerCoreExtension(omni.ext.IExt):
         self._physx_bootstrap = PhysxBootstrap(self)
         self._speed_tuner = MovementSpeedTuner(self)
         self._jump_controller = JumpController(self)
+        self._fly_mode = FlyModeController(self)
 
         # Movement / player state
         self._nvidia_controls_active = False
         self._nvidia_input_bound = False
+        self._player_fly_mode = False
         self._movement_speed_multiplier = 1.0
         self._bird_eye_pan_gesture_multiplier = 1.0
         self._bird_eye_yaw_speed_multiplier = 1.0
@@ -280,6 +304,11 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception as e:
             print(f"[player_core] bird-eye framer event subscribe failed: {e}")
 
+        try:
+            self._fly_mode.start()
+        except Exception as e:
+            print(f"[player_core] fly mode start failed: {e}")
+
         # Navigation/mode orchestrator with mode-change callback for lazy CCT
         self._nav_orchestrator = None
         try:
@@ -468,6 +497,8 @@ class PlayerCoreExtension(omni.ext.IExt):
         Camera look (touch/mouse) stays active in all modes.  WASD/joystick
         movement is gated in _on_movement_update based on current mode.
         """
+        if bool(getattr(self, "_player_fly_mode", False)):
+            return
         try:
             if new_mode in ("wasd", "mobileJoystick"):
                 if not getattr(self, "_physx_initialized", False):
@@ -628,6 +659,8 @@ class PlayerCoreExtension(omni.ext.IExt):
 
     async def _gentle_ground_snap(self):
         """NavMesh-based ground snap — corrects any accumulated Y drift after arrival."""
+        if bool(getattr(self, "_player_fly_mode", False)):
+            return
         try:
             import omni.usd as _omni_usd
             from pxr import UsdGeom, Gf
@@ -668,29 +701,13 @@ class PlayerCoreExtension(omni.ext.IExt):
     def _on_movement_update(self, dt: float, movement_state: dict):
         """Handle WASD/joystick movement updates via ManualMovementRouter.
 
-        In pointClick mode, WASD/joystick input is ignored (no CCT needed).
-        Bird-eye touch drag still works because it uses direct USD translate.
+        In pointClick mode, WASD is ignored unless fly mode is on.
+        Bird-eye touch drag still works (direct USD translate).
         CCT is only active in wasd/mobileJoystick modes (activated via
-        _on_movement_mode_changed when user explicitly switches mode).
+        _on_movement_mode_changed when the user explicitly switches mode).
         """
         try:
-            manual_active = False
-            if isinstance(movement_state, dict):
-                if "forward" in movement_state and "right" in movement_state:
-                    try:
-                        manual_active = (abs(float(movement_state.get("forward", 0.0))) > 1e-3) or (
-                            abs(float(movement_state.get("right", 0.0))) > 1e-3
-                        )
-                    except Exception:
-                        manual_active = False
-                else:
-                    manual_active = bool(
-                        movement_state.get("W", False)
-                        or movement_state.get("A", False)
-                        or movement_state.get("S", False)
-                        or movement_state.get("D", False)
-                    )
-            self._manual_move_active = bool(manual_active)
+            self._manual_move_active = _manual_input_active(movement_state)
         except Exception:
             self._manual_move_active = False
 
@@ -706,7 +723,8 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             pass
 
-        if current_mode == "pointClick" and not bird_eye_touch:
+        fly_mode = bool(getattr(self, "_player_fly_mode", False))
+        if current_mode == "pointClick" and not bird_eye_touch and not fly_mode:
             self._manual_move_active = False
             return
 
@@ -728,7 +746,12 @@ class PlayerCoreExtension(omni.ext.IExt):
         except (TypeError, ValueError):
             self._bird_eye_yaw_speed_multiplier = 1.0
 
+    def set_player_fly_mode(self, enabled: bool) -> None:
+        self._fly_mode.set_enabled(enabled)
+
     def jump(self):
+        if bool(getattr(self, "_player_fly_mode", False)):
+            return False
         try:
             return bool(self._jump_controller.jump())
         except Exception:
@@ -828,6 +851,14 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             pass
         self._nav_orchestrator = None
+
+        try:
+            fm = getattr(self, "_fly_mode", None)
+            if fm:
+                fm.stop()
+        except Exception:
+            pass
+        self._fly_mode = None
 
         self._immediate_view_sub = None
 

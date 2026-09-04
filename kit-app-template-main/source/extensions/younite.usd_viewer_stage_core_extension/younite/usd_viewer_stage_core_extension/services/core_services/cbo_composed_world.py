@@ -66,7 +66,7 @@ def city_tile_local_to_composed_world_usd(
     north_m: float,
     up_m: float,
 ) -> Optional[Tuple[float, float, float]]:
-    """CBO tile-local metres (after false-origin offset) → composed world USD cm."""
+    """CBO tile-local metres (after false-origin offset) → composed world USD metres."""
     mtx = _get_city_tiles_local_to_world()
     if mtx is None:
         return None

@@ -43,7 +43,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **camera*** — `camera-placement`, `camera-navmesh-areas`, `camera-depth-capture`, `camera-data-visualization`.
 
-**player** — `cct-movement`, `touch-look`, `point-click-position-adjust` (hold swipe continuous nudge when idle + status hint), `cu-camera-height`, `accessible-stream-pointer`.
+**player** — `cct-movement`, `player-fly-mode` (dev Tools noclip WASD XYZ), `touch-look`, `point-click-position-adjust` (hold swipe continuous nudge when idle + status hint), `cu-camera-height`, `accessible-stream-pointer`.
 
 **cu / web** — `frontend-conventions`, `frontend-figma-icons`, `react-contexts`, `localization`, `wcag-accessibility`, `wcag-accessibility-pitfalls`, `cu-ui-prefs`, `cu-settings-share`, `bookmarks`, `onboarding-nav-tour`, `venue-map` (CU schematic, not bird-eye pins), `visual-ui-capture`.
 
@@ -83,6 +83,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | First-person swipe too sensitive / different speed at top vs bottom | `touch-look.mdc` |
 | Hold-swipe position adjust / guidance pill / adjust-position hint | `point-click-position-adjust.mdc` |
 | Point-and-click / auto-move walk too fast or slow / human walking speed / Movement Speed slider | `cct-movement.mdc` |
+| Fly through walls / noclip / fly mode / Tools WASD XYZ / detached from navmesh | `player-fly-mode.mdc` — Dev → Tools; not Navigation WASD (CCT) |
 | Click wall / counter / door — player walks to floor at wall or should not move | `navmesh-path-refinement.mdc` — indoor player clicks require 3D on-mesh (`PATHFIND_CLICK_ON_MESH_M`); `ignored_click:off_navmesh` |
 | Seats missing / wrong place on the metre scene / lookup after Composer move | `seat-data-pipeline.mdc` — `seats_layer.usda` mount + `create_lookup.py`; not `scandinavium_project_overrides` |
 | Sitting people missing / huge / not on chairs after metre remount | `seated-crowd.mdc` — live `seated_people_layer.usda` copies `seats_layer` xform; do not reuse obsolete cm `0.1` stack |

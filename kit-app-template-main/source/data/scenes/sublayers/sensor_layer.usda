@@ -2,7 +2,7 @@
 
 over "OmniverseKit_Persp"
 {
-    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -282.9879304909134)
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -4)
 }
 
 over "World"
@@ -18,7 +18,7 @@ over "World"
         float focusDistance = 4
         custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -4)
         double3 xformOp:rotateYXZ = (2.4506419457682966, -97.93233118458218, -17.059862811919004)
-        double3 xformOp:scale = (0.01, 0.01, 0.01)
+        double3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (4239.87504331, 8.00694335937, 2171.98934702)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
     }

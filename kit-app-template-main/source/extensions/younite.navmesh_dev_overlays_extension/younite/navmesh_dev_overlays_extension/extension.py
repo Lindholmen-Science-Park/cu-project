@@ -23,6 +23,7 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
         from .services.active_navmesh_overlay_service import ActiveNavMeshOverlayService
         from .services.navigation_graph_overlay_service import get_navigation_graph_overlay
         from .services.navigation_graph_service import get_navigation_graph_service
+        from .services.collider_debug_overlay_service import ColliderDebugOverlayService
         from .services.navmesh_edge_guardian_service import NavMeshEdgeGuardianService
 
         mode_cache = get_navmesh_mode_cache_for_dev()
@@ -37,6 +38,7 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
         self._navigation_graph_overlay = get_navigation_graph_overlay()
         self._navigation_graph_service = get_navigation_graph_service()
         self._edge_guardian = NavMeshEdgeGuardianService()
+        self._collider_debug = ColliderDebugOverlayService()
 
         try:
             register_outbound_events(
@@ -46,6 +48,7 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
                     "navmeshEdgeGuardianStatus",
                     "navigationGraphStatus",
                     "nodePlannerState",
+                    "colliderDebugStatus",
                 ]
             )
         except Exception as exc:
@@ -268,6 +271,26 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
                 except Exception as exc:
                     print(f"[navmesh_dev_overlays] navmeshEdgeGuardianShow failed: {exc}")
 
+            def _on_collider_debug_show(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    vis = bool(payload.get("visible", False))
+                    self._collider_debug.set_feature_enabled(vis)
+                except Exception as exc:
+                    print(f"[navmesh_dev_overlays] colliderDebugShow failed: {exc}")
+
+            def _on_pick_response(evt):
+                if not self._collider_debug.is_feature_enabled():
+                    return
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    intent = str(payload.get("intent") or "")
+                    if intent == "navTourProbe":
+                        return
+                    self._collider_debug.on_pick_response(payload)
+                except Exception as exc:
+                    print(f"[navmesh_dev_overlays] collider last-pick failed: {exc}")
+
             def _on_dual_bake_complete(evt):
                 try:
                     payload = normalize_event_payload(getattr(evt, "payload", None) or {})
@@ -346,6 +369,8 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
             _observe("nodePlannerCancelConnect", _on_node_planner_cancel_connect)
             _observe("nodePlannerClearCreate", _on_node_planner_clear_create)
             _observe("navmeshEdgeGuardianShow", _on_edge_guardian_show)
+            _observe("colliderDebugShow", _on_collider_debug_show)
+            _observe("younite.pick.response", _on_pick_response)
             _observe("navmeshDualBakeComplete", _on_dual_bake_complete)
             _observe("navmeshModeStatus", _on_navmesh_mode_status)
 
@@ -390,6 +415,11 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
         except Exception:
             pass
         try:
+            if getattr(self, "_collider_debug", None):
+                self._collider_debug.set_feature_enabled(False)
+        except Exception:
+            pass
+        try:
             if getattr(self, "_navigation_graph_overlay", None):
                 self._navigation_graph_overlay.set_feature_enabled(False)
         except Exception:
@@ -400,3 +430,4 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
         self._navigation_graph_overlay = None
         self._navigation_graph_service = None
         self._edge_guardian = None
+        self._collider_debug = None

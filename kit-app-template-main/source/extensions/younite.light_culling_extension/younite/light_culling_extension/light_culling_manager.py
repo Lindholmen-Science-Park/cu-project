@@ -14,29 +14,29 @@ import asyncio
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
-# ── Group → cull-distance mapping (USD units, 1 unit = 1 cm) ────────
+# ── Group → cull-distance mapping (stage metres) ────────
 # Checked in order — first prefix match wins.
 GROUP_DISTANCES: List[Tuple[str, float]] = [
     # Arena bowl — visible across the whole arena (~200 m)
-    ("L_Arena_Ceiling",          20000.0),
-    ("L_Arena_Facade",           20000.0),
-    ("L_Glod_",                  20000.0),
+    ("L_Arena_Ceiling",          200.0),
+    ("L_Arena_Facade",           200.0),
+    ("L_Glod_",                  200.0),
     # Foyer — large open area (~100 m)
-    ("L_Foyer_",                 10000.0),
+    ("L_Foyer_",                 100.0),
     # VIP / extension areas (~80 m)
-    ("L_VIP_Extension_",          8000.0),
-    ("L_Extension_",              8000.0),
+    ("L_VIP_Extension_",          80.0),
+    ("L_Extension_",              80.0),
     # Exterior (~100 m)
-    ("L_Facade_Uplights",        10000.0),
-    ("L_Context_Streetlight",    10000.0),
-    ("L_Exterior_",              10000.0),
+    ("L_Facade_Uplights",        100.0),
+    ("L_Context_Streetlight",    100.0),
+    ("L_Exterior_",              100.0),
     # Corridors & rooms — only visible up close (~50 m)
-    ("Arealight_Corridor",        5000.0),
-    ("Arealight_Room",            5000.0),
-    ("Arealight_Bigroom",         5000.0),
-    ("Arealight_Rooms",           5000.0),
+    ("Arealight_Corridor",        50.0),
+    ("Arealight_Room",            50.0),
+    ("Arealight_Bigroom",         50.0),
+    ("Arealight_Rooms",           50.0),
 ]
-DEFAULT_CULL_DISTANCE = 8000.0  # fallback for unmatched names
+DEFAULT_CULL_DISTANCE = 80.0  # fallback for unmatched names
 HYSTERESIS_FACTOR = 1.3
 UPDATE_INTERVAL = 0.5           # seconds (2 Hz)
 MAX_CHANGES_PER_TICK = 30

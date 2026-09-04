@@ -47,7 +47,16 @@ function syncNavigationAutoMoveOff(): void {
 
 export function handleNavigationEvents(event: any, s: EventStateSetters): void {
     const et = event.event_type;
-    if (et === 'accessibilityDiffStatus' || et === 'navmeshDebugStatus' || et === 'navmeshEdgeGuardianStatus' || et === 'navigationGraphStatus') {
+    if (et === 'playerFlyModeStatus') {
+        const p = event.payload || {};
+        if (p.enabled == null) return;
+        try {
+            s.setPlayerFlyMode?.(!!p.enabled);
+        } catch { /* noop */ }
+        return;
+    }
+
+    if (et === 'accessibilityDiffStatus' || et === 'navmeshDebugStatus' || et === 'navmeshEdgeGuardianStatus' || et === 'navigationGraphStatus' || et === 'colliderDebugStatus') {
         const p = event.payload || {};
         if (p.visible == null) return;
         const vis = !!p.visible;
@@ -60,6 +69,8 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
                 s.setNavigationGraphOverlayVisible?.(vis);
             } else if (et === 'navmeshEdgeGuardianStatus') {
                 s.setNavmeshEdgeGuardianVisible?.(vis);
+            } else if (et === 'colliderDebugStatus') {
+                s.setColliderDebugOverlayVisible?.(vis);
             }
         } catch { /* noop */ }
         return;

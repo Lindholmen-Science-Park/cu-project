@@ -631,7 +631,7 @@ class MaintenanceBotExtension(omni.ext.IExt):
                 xf.ClearXformOpOrder()
                 xf.AddTranslateOp().Set(Gf.Vec3d(
                     float(world_pos[0]),
-                    float(world_pos[1]) + 80.0,
+                    float(world_pos[1]) + 0.80,
                     float(world_pos[2]),
                 ))
                 xf.AddRotateXYZOp().Set(Gf.Vec3f(0, 0, 0))
@@ -640,7 +640,7 @@ class MaintenanceBotExtension(omni.ext.IExt):
                 self._bots[bot_id] = BotRecord(
                     bot_id=bot_id,
                     prim_path=bot_path,
-                    spawn_pos=(float(world_pos[0]), float(world_pos[1]) + 80.0, float(world_pos[2])),
+                    spawn_pos=(float(world_pos[0]), float(world_pos[1]) + 0.80, float(world_pos[2])),
                 )
                 count += 1
 
