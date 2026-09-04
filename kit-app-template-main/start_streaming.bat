@@ -7,8 +7,10 @@ REM Always reload repo-root .env when present. When startstream.bat passes
 REM CESIUM_ION_TOKEN into this child, we must still read CESIUM_ION_DISABLED
 REM (do not clear DISABLED then skip .env — that was dropping DISABLED=1).
 REM AI agent also re-reads .env in Python (passwords with ! survive there).
+REM Clear CMS URL first so a commented/deleted .env line does not inherit Windows env.
+set "CMS_API_BASE_URL="
 if exist "%~dp0..\.env" (
-    for /f "usebackq tokens=1,* delims==" %%A in ("%~dp0..\.env") do (
+    for /f "usebackq eol=# tokens=1,* delims==" %%A in ("%~dp0..\.env") do (
         set "%%A=%%B"
     )
 )

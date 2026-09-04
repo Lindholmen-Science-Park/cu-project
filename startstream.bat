@@ -19,8 +19,10 @@ set "AI_AGENT_USERNAME="
 set "AI_AGENT_PASSWORD="
 REM Clear opt-out flags first so removing lines from .env does not inherit stale shell values.
 set "CESIUM_ION_DISABLED="
+REM Commenting or deleting CMS_API_BASE_URL in .env must disable CMS fetch.
+set "CMS_API_BASE_URL="
 if exist "%~dp0.env" (
-    for /f "usebackq tokens=1,* delims==" %%A in ("%~dp0.env") do (
+    for /f "usebackq eol=# tokens=1,* delims==" %%A in ("%~dp0.env") do (
         set "%%A=%%B"
     )
 ) else (

@@ -41,8 +41,9 @@ REM Load .env for AI / Cesium / etc. (same as startstream.bat)
 set "AI_AGENT_USERNAME="
 set "AI_AGENT_PASSWORD="
 set "CESIUM_ION_DISABLED="
+set "CMS_API_BASE_URL="
 if exist "%~dp0.env" (
-    for /f "usebackq tokens=1,* delims==" %%A in ("%~dp0.env") do (
+    for /f "usebackq eol=# tokens=1,* delims==" %%A in ("%~dp0.env") do (
         set "%%A=%%B"
     )
 )

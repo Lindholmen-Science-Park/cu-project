@@ -267,9 +267,14 @@ export function AppUIProvider({ isViewer, children }: {
     useEffect(() => {
         if (isViewer || onboardingSpawnTeleportDoneRef.current) return;
         if (settingsImportBundle || settingsImportResolving) return;
-        if (!stream.streamReady || !stream.sceneLoading) return;
-        // Run onboarding spawn while Kit finalizes (overlay still up).
-        if (stream.loadingPhase.phase !== 'finalizing_world') return;
+        if (!stream.streamReady) return;
+
+        const phase = stream.loadingPhase.phase;
+        // First boot: `finalizing_world` (overlay still up). Web refresh while
+        // Kit is already ready: `ready` + scene.loaded. CMS-off reconnect never
+        // re-enters `finalizing_world` — that extra window only happens when
+        // CMS bootstrap defers scene.loaded.
+        if (phase !== 'finalizing_world' && phase !== 'ready') return;
 
         const prefs = readUserPrefs();
         if (prefs.onboardingCompleted) {
@@ -303,7 +308,9 @@ export function AppUIProvider({ isViewer, children }: {
             refreshProximity();
         };
 
-        const fromBirdEye = env.currentCamera === 'bird_eye';
+        // Web camera defaults to bird_eye until worldStateSync. During first-boot
+        // finalize the Kit view is already first-person — do not fade/LOD-switch.
+        const fromBirdEye = phase === 'ready' && env.currentCamera === 'bird_eye';
 
         if (fromBirdEye) {
             onboardingKitReadyUnsubRef.current?.();
@@ -328,8 +335,8 @@ export function AppUIProvider({ isViewer, children }: {
         settingsImportBundle,
         settingsImportResolving,
         stream.streamReady,
-        stream.sceneLoading,
         stream.loadingPhase.phase,
+        env.currentCamera,
     ]);
 
     useEffect(() => () => {

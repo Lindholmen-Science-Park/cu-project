@@ -28,9 +28,9 @@ def _spawn_leaf_name(npc_cfg: dict) -> str:
 
 
 def _npc_spawn_step_m(stage, npc_cfg: dict) -> tuple[float, float]:
-    mpu = float(usd_helpers.get_stage_meters_per_unit(stage) or 0.01)
+    mpu = float(usd_helpers.get_stage_meters_per_unit(stage) or 1.0)
     if mpu <= 0.0:
-        mpu = 0.01
+        mpu = 1.0
     dist_m = float(npc_cfg.get("npcSpawnMeters", 1.0) or 1.0)
     step = dist_m / mpu
     z_sign = float(npc_cfg.get("npcSpawnForwardLocalZ", 1.0) or 1.0)
@@ -206,9 +206,9 @@ def create_or_update_tutorial_spawn_point(
         if not avatar_prim or not avatar_prim.IsValid():
             return
 
-        mpu = float(usd_helpers.get_stage_meters_per_unit(stage) or 0.01)
+        mpu = float(usd_helpers.get_stage_meters_per_unit(stage) or 1.0)
         if mpu <= 0.0:
-            mpu = 0.01
+            mpu = 1.0
         local_t = Gf.Vec3d(
             float(offset_m[0]) / mpu,
             float(offset_m[1]) / mpu,

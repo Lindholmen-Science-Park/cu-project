@@ -17,14 +17,18 @@ First-run experience for the **CU** (public) mode. Two cooperating pieces:
 - CU only (`CuViewLayer`). Two phases: language card → Saga welcome CTA → 3-step nav tour. Prefs persist in `cu-ui-prefs.mdc`.
 - Phase 2 spacer is `pointer-events: none` so the Saga bubble stays clickable. "Take welcome tour" is disabled (aria coming-soon) — do not invent a second tour.
 - Do not call `useCuModalBackgroundInert` on the in-world tour overlay (it `inert`s `#remote-video`). Spawn pose is Kit `tutorial_spawn_config.py` + `engine.json` `navTour`.
+- Re-home on `finalizing_world` **or** `ready` (CMS-off refresh never re-enters finalize). Tour start teleports `/World/Saga/tutorial_spawnpoint` (parented like `PlayerSpawnPoint_Saga`); Kit must not PrimRange the city to find the leaf name.
 
 ## Key files
 - `features/cu/overlays/onboarding/`, `navTour/`
 - `CuViewLayer.tsx`, `interactions/engine.json` `navTour`
+- `world_conventions.py` `find_spawn_point_prim`, `view_switcher.py` already-FP spawn snap
 
 ## Do not
 - Persist onboarding flags outside `CuUiPrefsContext`.
 - Invent visible CTA copy for the disabled welcome-tour button.
+- Gate onboarding re-home on `sceneLoading && finalizing_world` only.
+- Flatten `tutorial_spawnpoint` to `/World` — it stays a child of the guide so Composer moves keep the offset.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -68,16 +72,16 @@ When the user clears CU prefs / localStorage and refreshes while Kit keeps runni
 | `!isViewer` | CU only |
 | `onboardingSpawnTeleportDoneRef` | Once per page load |
 | `!settingsImportBundle && !settingsImportResolving` | Don't fight share-link import |
-| `stream.streamReady && !stream.sceneLoading` | Stream up |
-| `loadingPhase.phase === 'ready'` | Wait for `scene.loaded` so Kit `viewType` / web `currentCamera` are settled before choosing bird-eye vs first-person path |
+| `stream.streamReady` | Stream up (do **not** require `sceneLoading`) |
+| `loadingPhase.phase === 'finalizing_world'` **or** `'ready'` | First boot teleports under the overlay; web refresh while Kit is already ready uses `ready` (CMS-off reconnect never re-enters `finalizing_world`) |
 | `readUserPrefs().onboardingCompleted` | Skip when already complete; sets `onboardingSpawnReady = true` immediately |
 
 ### Spawn paths
 
-| Starting camera (at `loadingPhase: ready`) | Behavior |
-|---------------------------------------------|----------|
-| **`bird_eye`** | `beginViewTransition({ target: 'firstPerson', onFadeOutComplete: teleport })` → LOD switch completes → `subscribeViewTransitionKitReady` → `finishOnboardingSpawn()` |
-| **`first_person`** (or any non–bird-eye) | `teleportToSpawnpoint` immediately → `finishOnboardingSpawn()` (no view-transition wait) |
+| Starting camera | Behavior |
+|-----------------|----------|
+| **`bird_eye` at `ready`** | `beginViewTransition({ target: 'firstPerson', onFadeOutComplete: teleport })` → `subscribeViewTransitionKitReady` → `finishOnboardingSpawn()` |
+| **`finalizing_world`**, or **`first_person` at `ready`** | `teleportToSpawnpoint` immediately → `finishOnboardingSpawn()`. Do not treat the web `bird_eye` default as real during first-boot finalize. |
 
 `finishOnboardingSpawn()` calls `scheduleFaceTowardSaga()` (retried `playerFaceWorldXZ` toward Saga), then sets **`onboardingSpawnReady = true`**.
 
@@ -90,7 +94,7 @@ When the user clears CU prefs / localStorage and refreshes while Kit keeps runni
 
 - **`teleportToSpawnpoint`** with explicit spawn name: `view_switcher.py` clears stale **`fp_state`** before teleport so spawn rotation is not overwritten by a prior first-person session.
 - **`playerFaceWorldXZ`** (`navigation_orchestrator_service.py`): parent body yaw is derived from the **world matrix forward (+Z)**, not raw rotate-op components — avoids wrong facing after bird-eye → spawn teleport when session-layer rotate ops are stale.
-- **`NAV_TOUR_SAGA_ANCHOR_XZ`** (`navTourConstants.ts`): fallback when live Saga projection is not synced yet; must match Saga's Xform translate in `avatars_layer.usda`.
+- **`NAV_TOUR_SAGA_ANCHOR_XZ`** (`navTourConstants.ts`): fallback when live Saga projection is not synced yet; must match Saga's Xform translate in live `avatars_layer.usda` (metre). Do not copy `sublayers_cm_obsolete` coords.
 
 ### Proximity after teleport
 
@@ -114,7 +118,7 @@ Same pattern as phase 2: `npcProximityRefreshRequest` immediately + 500 ms retry
 ## The three steps
 
 ### `look` — drag to look around until you find Saga
-- `startNavTour()` teleports the player to **`tutorial_spawnpoint`** (`NAV_TOUR_START_SPAWN`) in first-person (switching off `bird_eye` first), locks navigation (`applyTourNavLock(true)`), and enters `look` after an `NAV_TOUR_LOOK_SETTLE_MS` (800 ms) settle window.
+- `startNavTour()` sends one `teleportToSpawnpoint` to **`/World/Saga/tutorial_spawnpoint`** (`NAV_TOUR_START_SPAWN_PATH`). Leaf name only forces a PrimRange of the city+stadium (visible hitch). Cancel uses `/World/PlayerSpawnPoint_01` (direct). Do not also `handleCameraChange`. Kit skips LOD/navmesh when already in first-person. Then locks navigation and enters `look` after `NAV_TOUR_LOOK_SETTLE_MS` (800 ms).
 - The user must **drag-look**. `AppStreamConnected` forwards drag start/end to `notifyLookDrag` / `notifyLookEnd`; `notifyLookDrag` sets `hasDraggedLook` (gate so the step never auto-advances before the user has actually moved the camera).
 - **Advance = Saga centered.** Two detectors race, both gated on `hasDraggedLook && isLookStepReady()`:
   1. **Projection** (no Kit round-trip): `isSagaNearScreenCenter()` checks Saga's projected `uiInteractionBoxes` screen position against the visible stream center (cover-rect mapping, `NAV_TOUR_LOOK_CENTER_TOLERANCE` = 0.18 of min viewport dim). Runs on every `uiInteractionBoxes` update and after look-end.
@@ -183,7 +187,7 @@ Tour **start pose** is split so CMS/external data can move avatar greetings and 
 
 **Authoring flow:** when `navTour.enabled` and the NPC row's `id === guideInteractionId`, `attach_npc_payload` calls `create_or_update_tutorial_spawn_point`. Pose comes from `_GUIDE_SPAWN_PROFILES[interaction_id]`, not `npcConfig`. Any legacy flat `/World/tutorial_spawnpoint` is removed from the session layer.
 
-**Follows avatar anchor:** spawn is parented under the guide Xform (e.g. `/World/Saga`), so moving Saga in `avatars_layer.usda` moves the tour start. Teleport uses `find_spawn_point_prim` + nested `_read_spawn_point_transform_world` (see `interactions-avatars.mdc`).
+**Follows avatar anchor:** spawn is parented under the guide Xform (e.g. `/World/Saga`), same pattern as overview meet points (`/World/Saga/PlayerSpawnPoint_Saga`). Moving Saga in `avatars_layer.usda` (or face-player yaw) keeps the relative offset. Teleport uses `find_spawn_point_prim` (absolute path or one-level `/World/<avatar>/<name>` — not a city PrimRange) + nested `_read_spawn_point_transform_world` (see `interactions-avatars.mdc`).
 
 **Example `engine.json`:**
 
@@ -202,7 +206,7 @@ Tour **start pose** is split so CMS/external data can move avatar greetings and 
 
 ## Spawn points & assets
 
-- **`tutorial_spawnpoint`** — tour start pose, **authored at runtime** on the session layer as `/World/Saga/tutorial_spawnpoint` when the root `navTour` block is enabled and `guideInteractionId` matches the guide NPC (today `avatar_saga`). **Pose offsets live in Kit** (`tutorial_spawn_config.py`), not in CMS/`npcConfig`. Follows Saga when the `avatars_layer.usda` Xform moves in Composer. Teleport resolves by prim name via `find_spawn_point_prim`.
+- **`tutorial_spawnpoint`** — tour start pose, **authored at runtime** on the session layer as `/World/Saga/tutorial_spawnpoint` when the root `navTour` block is enabled and `guideInteractionId` matches the guide NPC (today `avatar_saga`). **Pose offsets live in Kit** (`tutorial_spawn_config.py`), not in CMS/`npcConfig`. Follows Saga when the `avatars_layer.usda` Xform moves in Composer. Teleport must send the **full prim path** (or `find_spawn_point_prim` one-level `/World/*/<name>` lookup) — never rely on a full `/World` PrimRange.
 - **`PlayerSpawnPoint_01`** — the "meet Saga" walk target and cancel fallback.
 - **Saga anchor XZ fallback** (`NAV_TOUR_SAGA_ANCHOR_XZ` in `navTourConstants.ts`) — used by `resolveSagaFaceXZ` when live projection isn't synced yet; keep in sync with `avatars_layer.usda`'s Saga translate.
 - **Step GIFs** — `src/icons/onboarding/nav-tour/` (`hold-and-drag.gif`, `press-to-move.gif`, `interact.gif`), mapped per step in `navTourAnimations.ts` (`NAV_TOUR_ANIMATIONS`). The GIFs are **decorative** (`aria-hidden`); the localized instruction text is primary.
