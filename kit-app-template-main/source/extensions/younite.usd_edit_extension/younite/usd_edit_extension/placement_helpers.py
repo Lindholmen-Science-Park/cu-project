@@ -4,8 +4,10 @@ Shared CMS placement clipboard JSON and yellow facing-direction arrow visuals.
 
 from typing import Optional
 
-DIRECTION_LINE_LENGTH = 250.0  # 2.5 m
-DIRECTION_LINE_WIDTH = 4.0
+from .stage_units import metres_to_stage
+
+DIRECTION_LINE_LENGTH_M = 2.5
+DIRECTION_LINE_WIDTH_M = 0.04
 DIRECTION_LINE_COLOR = (1.0, 0.85, 0.0)  # gold/yellow
 
 
@@ -470,7 +472,8 @@ def show_facing_direction_line(stage, line_path: str, prim) -> None:
     fwd_y = math.sin(rx)
     fwd_z = -math.cos(ry) * math.cos(rx)
 
-    length = DIRECTION_LINE_LENGTH
+    length = metres_to_stage(DIRECTION_LINE_LENGTH_M, stage)
+    width = metres_to_stage(DIRECTION_LINE_WIDTH_M, stage)
     start = Gf.Vec3f(float(translate[0]), float(translate[1]), float(translate[2]))
     end = Gf.Vec3f(
         float(translate[0] + fwd_x * length),
@@ -503,7 +506,7 @@ def show_facing_direction_line(stage, line_path: str, prim) -> None:
         curves.CreateTypeAttr("linear")
         curves.CreateCurveVertexCountsAttr([2, 2, 2])
         curves.CreatePointsAttr([start, end, end, arrow_l, end, arrow_r])
-        curves.CreateWidthsAttr([DIRECTION_LINE_WIDTH] * 6)
+        curves.CreateWidthsAttr([width] * 6)
         curves.GetDisplayColorAttr().Set([Gf.Vec3f(*DIRECTION_LINE_COLOR)])
 
 

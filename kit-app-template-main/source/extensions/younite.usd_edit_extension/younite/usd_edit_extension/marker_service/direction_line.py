@@ -5,10 +5,11 @@ import math
 from ..edit_layer_manager import _get_stage
 from ..placement_helpers import (
     DIRECTION_LINE_COLOR,
-    DIRECTION_LINE_LENGTH,
-    DIRECTION_LINE_WIDTH,
+    DIRECTION_LINE_LENGTH_M,
+    DIRECTION_LINE_WIDTH_M,
     clear_facing_direction_line,
 )
+from ..stage_units import metres_to_stage
 from .constants import DIRECTION_LINE_PATH
 from .engine_config import load_avatar_anchors
 from .layer_utils import world_translation_for_prim
@@ -78,7 +79,8 @@ def show_direction_line(prim_path: str, leaf_markers: list) -> None:
     local_z = forward_local_z_for_marker(prim_path, leaf_markers)
     fwd_x, fwd_y, fwd_z = compute_world_forward(xformable, local_z)
 
-    length = DIRECTION_LINE_LENGTH
+    length = metres_to_stage(DIRECTION_LINE_LENGTH_M, stage)
+    width = metres_to_stage(DIRECTION_LINE_WIDTH_M, stage)
     start = Gf.Vec3f(wx, wy, wz)
     end = Gf.Vec3f(
         wx + fwd_x * length,
@@ -118,7 +120,7 @@ def show_direction_line(prim_path: str, leaf_markers: list) -> None:
         curves.CreateTypeAttr("linear")
         curves.CreateCurveVertexCountsAttr([2, 2, 2])
         curves.CreatePointsAttr([start, end, end, arrow_l, end, arrow_r])
-        curves.CreateWidthsAttr([DIRECTION_LINE_WIDTH] * 6)
+        curves.CreateWidthsAttr([width] * 6)
         curves.GetDisplayColorAttr().Set([Gf.Vec3f(*DIRECTION_LINE_COLOR)])
         UsdGeom.Imageable(curves).MakeVisible()
 

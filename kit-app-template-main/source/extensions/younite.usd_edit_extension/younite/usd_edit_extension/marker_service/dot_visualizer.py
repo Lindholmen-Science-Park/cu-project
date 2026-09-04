@@ -2,11 +2,12 @@
 
 from ..edit_layer_manager import _get_stage
 from ..placement_helpers import make_dot_material
+from ..stage_units import metres_to_stage
 from .constants import (
     COLOR_NORMAL,
     COLOR_SELECTED,
-    DOT_RADIUS_NORMAL,
-    DOT_RADIUS_SELECTED,
+    DOT_RADIUS_NORMAL_M,
+    DOT_RADIUS_SELECTED_M,
     INSTANCER_PATH,
     MARKER_DOTS_ROOT,
     MATERIAL_NORMAL_PATH,
@@ -36,13 +37,13 @@ class MarkerDotVisualizer:
             UsdGeom.Xform.Define(stage, MARKER_DOTS_ROOT)
 
             sphere_normal = UsdGeom.Sphere.Define(stage, PROTO_NORMAL_PATH)
-            sphere_normal.GetRadiusAttr().Set(DOT_RADIUS_NORMAL)
+            sphere_normal.GetRadiusAttr().Set(metres_to_stage(DOT_RADIUS_NORMAL_M, stage))
             sphere_normal.GetDisplayColorAttr().Set(Vt.Vec3fArray([Gf.Vec3f(*COLOR_NORMAL)]))
             mat_normal = make_dot_material(stage, MATERIAL_NORMAL_PATH, COLOR_NORMAL)
             UsdShade.MaterialBindingAPI.Apply(sphere_normal.GetPrim()).Bind(mat_normal)
 
             sphere_selected = UsdGeom.Sphere.Define(stage, PROTO_SELECTED_PATH)
-            sphere_selected.GetRadiusAttr().Set(DOT_RADIUS_SELECTED)
+            sphere_selected.GetRadiusAttr().Set(metres_to_stage(DOT_RADIUS_SELECTED_M, stage))
             sphere_selected.GetDisplayColorAttr().Set(Vt.Vec3fArray([Gf.Vec3f(*COLOR_SELECTED)]))
             mat_selected = make_dot_material(stage, MATERIAL_SELECTED_PATH, COLOR_SELECTED)
             UsdShade.MaterialBindingAPI.Apply(sphere_selected.GetPrim()).Bind(mat_selected)

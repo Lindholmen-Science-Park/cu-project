@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useControl } from '../../streaming/contexts';
 
-const POS_STEP = 1.0;
-const POS_LARGE = 10.0;
+/** Same physical nudges as the old cm stage: ‹ = 1 cm, « = 10 cm. */
+const POS_STEP = 0.01;
+const POS_LARGE = 0.10;
 const ROT_STEP = 1.0;
 const ROT_LARGE = 45.0;
 
@@ -38,21 +39,22 @@ const valueInputStyle: React.CSSProperties = {
 
 const AxisRow: React.FC<{
     axis: 'x' | 'y' | 'z'; value: number; smallStep: number; largeStep: number;
-    onNudge: (dx: number, dy: number, dz: number) => void;
-}> = ({ axis, value, smallStep, largeStep, onNudge }) => {
+    onNudge: (dx: number, dy: number, dz: number) => void; decimals?: number;
+}> = ({ axis, value, smallStep, largeStep, onNudge, decimals = 1 }) => {
     const color = axis === 'x' ? '#ff4444' : axis === 'y' ? '#44cc44' : '#4488ff';
     const d = (v: number) => ({ x: axis === 'x' ? v : 0, y: axis === 'y' ? v : 0, z: axis === 'z' ? v : 0 });
-    const [draft, setDraft] = useState(value.toFixed(1));
+    const fmt = (v: number) => v.toFixed(decimals);
+    const [draft, setDraft] = useState(fmt(value));
     const focusedRef = React.useRef(false);
     useEffect(() => {
-        if (!focusedRef.current) setDraft(value.toFixed(1));
-    }, [value]);
+        if (!focusedRef.current) setDraft(fmt(value));
+    }, [value, decimals]);
 
     const commit = () => {
         const parsed = parseFloat(draft);
-        if (!Number.isFinite(parsed)) { setDraft(value.toFixed(1)); return; }
+        if (!Number.isFinite(parsed)) { setDraft(fmt(value)); return; }
         const delta = parsed - value;
-        if (Math.abs(delta) < 1e-4) { setDraft(value.toFixed(1)); return; }
+        if (Math.abs(delta) < 1e-4) { setDraft(fmt(value)); return; }
         const a = d(delta);
         onNudge(a.x, a.y, a.z);
     };
@@ -73,7 +75,7 @@ const AxisRow: React.FC<{
                 onBlur={() => { focusedRef.current = false; commit(); }}
                 onKeyDown={(e) => {
                     if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                    else if (e.key === 'Escape') { setDraft(value.toFixed(1)); (e.target as HTMLInputElement).blur(); }
+                    else if (e.key === 'Escape') { setDraft(fmt(value)); (e.target as HTMLInputElement).blur(); }
                 }}
             />
             <button type="button" style={nudgeBtnStyle} onClick={() => { const a = d(smallStep); onNudge(a.x, a.y, a.z); }}>&rsaquo;</button>
@@ -116,10 +118,10 @@ const CopyLocationCoordinatesPanel: React.FC = () => {
 
             {probe && (
                 <>
-                    <div style={{ marginBottom: 6, fontSize: 11, color: '#808080', textTransform: 'uppercase', letterSpacing: 1 }}>Position</div>
-                    <AxisRow axis="x" value={probe.x} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={ctrl.handleCopyLocationCoordinatesNudgeTranslate} />
-                    <AxisRow axis="y" value={probe.y} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={ctrl.handleCopyLocationCoordinatesNudgeTranslate} />
-                    <AxisRow axis="z" value={probe.z} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={ctrl.handleCopyLocationCoordinatesNudgeTranslate} />
+                    <div style={{ marginBottom: 6, fontSize: 11, color: '#808080', textTransform: 'uppercase', letterSpacing: 1 }}>Position (m)</div>
+                    <AxisRow axis="x" value={probe.x} smallStep={POS_STEP} largeStep={POS_LARGE} decimals={3} onNudge={ctrl.handleCopyLocationCoordinatesNudgeTranslate} />
+                    <AxisRow axis="y" value={probe.y} smallStep={POS_STEP} largeStep={POS_LARGE} decimals={3} onNudge={ctrl.handleCopyLocationCoordinatesNudgeTranslate} />
+                    <AxisRow axis="z" value={probe.z} smallStep={POS_STEP} largeStep={POS_LARGE} decimals={3} onNudge={ctrl.handleCopyLocationCoordinatesNudgeTranslate} />
 
                     <div style={{ marginTop: 8, marginBottom: 6, fontSize: 11, color: '#808080', textTransform: 'uppercase', letterSpacing: 1 }}>Rotation (facing)</div>
                     <AxisRow axis="x" value={probe.rotX} smallStep={ROT_STEP} largeStep={ROT_LARGE} onNudge={ctrl.handleCopyLocationCoordinatesNudgeRotate} />
