@@ -295,9 +295,20 @@ class PickingExtension(omni.ext.IExt):
                                 f"({world_pos[0]:.1f}, {world_pos[1]:.1f}, {world_pos[2]:.1f})"
                             )
                         else:
+                            orig = ""
+                            try:
+                                ro = (meta or {}).get("rayOrigin") if isinstance(meta, dict) else None
+                                if ro is not None and len(ro) >= 3:
+                                    orig = (
+                                        f"  origin=({float(ro[0]):.1f}, "
+                                        f"{float(ro[1]):.1f}, {float(ro[2]):.1f})"
+                                    )
+                            except Exception:
+                                orig = ""
                             print(
                                 f"[picking] hit: {name} at "
                                 f"({world_pos[0]:.1f}, {world_pos[1]:.1f}, {world_pos[2]:.1f})"
+                                f"{orig}"
                             )
                     except Exception:
                         pass

@@ -11,7 +11,8 @@ class KeyboardMouseInput:
     Desktop input provider:
     - Keyboard: WASD + Q/E (yaw)
     - Mouse: RMB capture + mouse delta for look
-    - Space: jump callback
+    - Space: jump callback; also tracked for fly-mode vertical
+    - C / Ctrl: fly-mode down
 
     This class is intentionally *only* input capture/state.
     View-angle state + camera prim application live in `PlayerInputController`.
@@ -22,7 +23,17 @@ class KeyboardMouseInput:
 
         self._input_enabled = True
 
-        self._moving: Dict[str, bool] = {"W": False, "A": False, "S": False, "D": False, "Q": False, "E": False}
+        self._moving: Dict[str, bool] = {
+            "W": False,
+            "A": False,
+            "S": False,
+            "D": False,
+            "Q": False,
+            "E": False,
+            "Space": False,
+            "C": False,
+            "Ctrl": False,
+        }
 
         self._mouse_sensitivity = 0.1
         self._mouse_delta = [0.0, 0.0]  # [dx, dy] accumulated since last consume
@@ -43,7 +54,7 @@ class KeyboardMouseInput:
                 self._moving[k] = False
 
     def get_movement_state(self) -> Dict[str, bool]:
-        """Digital movement keys only (W/A/S/D/Q/E)."""
+        """Digital movement keys (WASD, Q/E yaw, Space/C/Ctrl fly vertical)."""
         return dict(self._moving)
 
     def consume_mouse_delta(self) -> Tuple[float, float]:
@@ -150,17 +161,18 @@ class KeyboardMouseInput:
                 return 0
             return 0
 
-        # Space triggers jump immediately (not part of movement_state)
+        # Space: jump (normal modes) + vertical up while fly mode reads movement_state.
         if e.input == ci.KeyboardInput.SPACE:
-            if e.type == ci.KeyboardEventType.KEY_PRESS:
-                try:
-                    if callable(self._on_jump):
-                        self._on_jump()
-                except Exception:
-                    pass
-                # Preserve previous behavior: avoid stray strafe on jump press.
-                self._moving["A"] = False
-                self._moving["D"] = False
+            if e.type in (ci.KeyboardEventType.KEY_PRESS, ci.KeyboardEventType.KEY_REPEAT):
+                self._moving["Space"] = True
+                if e.type == ci.KeyboardEventType.KEY_PRESS:
+                    try:
+                        if callable(self._on_jump):
+                            self._on_jump()
+                    except Exception:
+                        pass
+            elif e.type == ci.KeyboardEventType.KEY_RELEASE:
+                self._moving["Space"] = False
             return 0
 
         # ESC releases pointer lock if captured
@@ -195,6 +207,10 @@ class KeyboardMouseInput:
             key = "Q"
         elif _is_input(e.input, ["E", "KEY_E", "LetterE", "LETTER_E"]):
             key = "E"
+        elif _is_input(e.input, ["C", "KEY_C", "LetterC", "LETTER_C"]):
+            key = "C"
+        elif _is_input(e.input, ["LEFT_CONTROL", "RIGHT_CONTROL", "LEFT_CTRL", "RIGHT_CTRL"]):
+            key = "Ctrl"
 
         if key is None:
             return 0

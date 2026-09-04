@@ -375,10 +375,12 @@ maxFramesInFlight = 2  # Match rendergraph setting — lower = less input latenc
 
 # Suppress PhysX UI overlays — extensions are loaded at startup for CCT but
 # their visual UI is not wanted in a streaming viewer.
+# visualizationDisplayColliders is an int (0 off / 1 selected / 2 all).
+# Dev Tools → Show colliders flips this at runtime; keep 0 here.
 [settings.persistent.physics]
 showSimulationToolbar = false
 supportUiActionBarEnabled = false
-visualizationDisplayColliders = false
+visualizationDisplayColliders = 0
 visualizationDisplayJoints = false
 visualizationDisplayContacts = false
 mouseInteractionEnabled = false

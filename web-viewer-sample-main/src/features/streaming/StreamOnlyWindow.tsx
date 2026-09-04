@@ -279,9 +279,9 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         return () => window.removeEventListener('message', onWindowMessage);
     }, []);
 
-    // Video focus for WASD mode
+    // Video focus for WASD / fly mode (Kit carb.input only sees keys while #remote-video is focused)
     useEffect(() => {
-        if (!stream.streamReady || ctrl.controlMode !== 'wasd') return;
+        if (!stream.streamReady || (ctrl.controlMode !== 'wasd' && !nav.playerFlyMode)) return;
         const video = document.getElementById('remote-video') as HTMLVideoElement | null;
         if (!video) return;
         video.tabIndex = 0;
@@ -293,7 +293,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         };
         video.addEventListener('blur', refocus);
         return () => video.removeEventListener('blur', refocus);
-    }, [stream.streamReady, ctrl.controlMode]);
+    }, [stream.streamReady, ctrl.controlMode, nav.playerFlyMode]);
 
     // Kit → React event handler bridge
     const events = useCustomEventHandler({
@@ -440,6 +440,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setSelectedCmsEventId: ctrl.setSelectedCmsEventId,
         setAccessibilityDiffVisible: nav.setAccessibilityDiffVisible,
         setNavmeshDebugOverlayVisible: nav.setNavmeshDebugOverlayVisible,
+        setColliderDebugOverlayVisible: nav.setColliderDebugOverlayVisible,
+        setPlayerFlyMode: nav.setPlayerFlyMode,
         setNavmeshEdgeGuardianVisible: nav.setNavmeshEdgeGuardianVisible,
         setNavigationGraphOverlayVisible: nav.setNavigationGraphOverlayVisible,
         applyNodePlannerState: nav.applyPlannerStateFromKit,

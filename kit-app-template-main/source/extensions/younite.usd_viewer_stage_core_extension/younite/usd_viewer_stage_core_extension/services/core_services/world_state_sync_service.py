@@ -44,6 +44,10 @@ _DEFAULTS = {
     "accessibilityDiffOverlayVisible": False,
     # Dev: translucent cyan mesh of the active NavMesh; default off.
     "navmeshDebugOverlayVisible": False,
+    # Dev Tools: PhysX collider vis + last-pick highlight; default off.
+    "colliderDebugOverlayVisible": False,
+    # Dev Tools: WASD noclip fly (no NavMesh / wall collision); default off.
+    "playerFlyMode": False,
     # Dev: VR-style edge guardian near NavMesh volume AABB; default off.
     "navmeshEdgeGuardianVisible": False,
 }

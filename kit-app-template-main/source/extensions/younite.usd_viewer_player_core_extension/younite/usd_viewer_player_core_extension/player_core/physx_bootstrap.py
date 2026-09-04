@@ -659,7 +659,8 @@ class PhysxBootstrap:
 
             old_y = float(cur_pos[1])
             delta = abs(old_y - ground_y)
-            if delta < 1.0:
+            # 2 cm jitter guard (was 1.0 leftover centimetre → skipped snaps under 1 m).
+            if delta < 0.02:
                 return
 
             tr_op.Set(Gf.Vec3d(float(cur_pos[0]), float(ground_y), float(cur_pos[2])))
@@ -696,7 +697,7 @@ class PhysxBootstrap:
             # starts inside (i.e. the player capsule).
             origin = _carb_c.Float3(float(x), float(y), float(z))
             direction = _carb_c.Float3(0.0, -1.0, 0.0)
-            max_dist = 5000.0  # 50 m search
+            max_dist = 50.0  # metres; leftover 5000 was 50 m in centimetres
 
             hit = sqi.raycast_closest(origin, direction, max_dist, False)
             if not hit or not hit.get("hit", False):

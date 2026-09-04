@@ -137,6 +137,30 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 </button>
                 <button
                     type="button"
+                    className={`controls-menu-button ${nav.colliderDebugOverlayVisible ? 'active' : ''}`}
+                    onClick={() => {
+                        nav.handleColliderDebugOverlayToggle();
+                        closeMenu();
+                    }}
+                    aria-pressed={nav.colliderDebugOverlayVisible}
+                >
+                    <div className="controls-button-icon">{nav.colliderDebugOverlayVisible ? '🟧' : '⬜'}</div>
+                    <span>{nav.colliderDebugOverlayVisible ? 'Hide colliders' : 'Show colliders'}</span>
+                </button>
+                <button
+                    type="button"
+                    className={`controls-menu-button ${nav.playerFlyMode ? 'active' : ''}`}
+                    onClick={() => {
+                        nav.handlePlayerFlyModeToggle();
+                        closeMenu();
+                    }}
+                    aria-pressed={nav.playerFlyMode}
+                >
+                    <div className="controls-button-icon">{nav.playerFlyMode ? '🕊️' : '🚶'}</div>
+                    <span>{nav.playerFlyMode ? 'Exit fly mode' : 'Fly mode'}</span>
+                </button>
+                <button
+                    type="button"
                     className={`controls-menu-button ${nav.accessibilityDiffVisible ? 'active' : ''}`}
                     onClick={() => {
                         nav.handleAccessibilityDiffToggle();
@@ -160,6 +184,8 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     <span>{nav.navmeshEdgeGuardianVisible ? 'Hide edge guardian' : 'NavMesh edge guardian'}</span>
                 </button>
             </div>
+            <p className="controls-menu-hint">Show colliders: PhysX meshes (not NavMesh). Last click is highlighted orange, including invisible ones.</p>
+            <p className="controls-menu-hint">Fly mode: WASD follows the camera (including up/down look). Space = up, C / Ctrl = down. No NavMesh, no walls. Click the stream so keys reach Kit. Exit to restore walking.</p>
 
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Viewport Capture</h4>
             <div className="controls-menu-buttons">

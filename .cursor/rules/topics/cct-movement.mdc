@@ -19,7 +19,7 @@ status: stable
 The player can move using **point-and-click** (no physics), **WASD keyboard**, or **mobile joystick** (both use PhysX CCT). CCT is loaded at startup via the `.kit` file — it is NOT loaded dynamically.
 
 ## Invariants
-- WASD/joystick use PhysX CCT; point-and-click does not. CCT is kit-loaded at startup, not dynamic.
+- WASD/joystick use PhysX CCT; point-and-click does not. CCT is kit-loaded at startup, not dynamic. Dev Tools **Fly mode** is a separate noclip USD translate (`player-fly-mode.mdc`) — not this WASD path.
 - WebRTC: the `<video>` element **must** have keyboard focus for WASD. Auto-move is `PointClickAutoMover` along a polyline (`navigation_orchestrator`).
 - Jump is Space → `KeyboardMouseInput`. Do not duplicate CCT in a second extension.
 - Idle FP point-and-click continuous hold-swipe: hold + vertical swipe → `point-click-position-adjust.mdc` (not CCT, not auto-move polyline).
@@ -35,6 +35,7 @@ The player can move using **point-and-click** (no physics), **WASD keyboard**, o
 ## Do not
 - Load CCT on demand after startup, or steal keyboard focus from the stream video.
 - Drive WASD through a parallel mover beside `PlayerUpdateLoop`.
+- Implement noclip / fly-through-walls as a second CCT driver — `player-fly-mode.mdc`.
 - Restore OSM ~15 m/s by raising `BASE_WALK_SPEED_M_PER_S` — retune `OSM_SEGMENT_SPEED` (and keep the overlay alias) instead.
 
 ## Appendix — skip unless debugging this subsystem
@@ -63,6 +64,7 @@ Mobile joystick ── joystickInput msg ──────► WebInputWiring
                                                     │
                                                     ▼
                                           ManualMovementRouter.drive()
+                                             ├─ fly mode → FirstPersonFlyMover (`player-fly-mode.mdc`)
                                              ├─ birdEye → BirdEyeUsdTranslateMover
                                              └─ firstPerson → FirstPersonCctMover
                                                                   │
@@ -75,7 +77,7 @@ Mobile joystick ── joystickInput msg ──────► WebInputWiring
 
 The `@nvidia/omniverse-webrtc-streaming-library` SDK only forwards keyboard events to Kit's `carb.input` when the `<video id="remote-video">` element **has browser focus**. Clicking any UI control (hamburger menu, mode switcher, etc.) moves focus away from the video, silently breaking WASD input.
 
-**Solution**: `StreamOnlyWindow.tsx` has a `useEffect` that, when `controlMode === 'wasd'`:
+**Solution**: `StreamOnlyWindow.tsx` has a `useEffect` that, when `controlMode === 'wasd'` **or** `playerFlyMode` (dev Tools fly — `player-fly-mode.mdc`):
 1. Sets `tabIndex=0` on the video element (makes it focusable)
 2. Calls `video.focus()` to grab focus immediately
 3. Listens for `blur` events and refocuses the video via `requestAnimationFrame`

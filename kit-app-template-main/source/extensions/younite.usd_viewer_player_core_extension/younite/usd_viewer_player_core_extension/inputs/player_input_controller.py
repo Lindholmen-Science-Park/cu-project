@@ -10,7 +10,7 @@ from .point_click import TouchLookHandler
 class PlayerInputController:
     """
     Aggregates multiple input sources into the legacy `movement_state` dict:
-    - Desktop: W/A/S/D (+ Q/E for yaw), mouse look, Space jump
+    - Desktop: W/A/S/D (+ Q/E for yaw), mouse look, Space jump (fly mode: Space/C vertical)
     - Mobile: web joystick move (forward/right), web joystick look (yaw/pitch)
     - Touch look: hold+drag on stream viewport (touchLookDelta events)
     - Bird's-eye touch drag: in bird-eye view, touch drag drives XZ movement instead of camera rotation
