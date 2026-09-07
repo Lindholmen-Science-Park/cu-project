@@ -31,7 +31,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **interactions*** — `interactions`, `interactions-icongroup`, `interactions-approach`, `interactions-markers`, `interactions-avatars`, `proximity-near-cull`. Related: `cms-content-pipeline`, `cms-event-scene-layers`, `cms-toilets`, `cms-quiet-areas`, `cms-kiosks`, `cms-ticket-office`, `cms-elevators`, `cms-rollout-roadmap` *(roadmap)*, `usd-editing`.
 
-**avatar*** — `avatar-blender-wrapper`, `avatar-saga-asset`, `avatar-oliv-asset` *(reference)*, `avatar-animation` *(roadmap)*. Related: `ai-agent`, `text-to-speech`.
+**avatar*** — `avatar-blender-wrapper`, `avatar-saga-asset`, `avatar-oliv-asset` *(reference)*, `avatar-animation` *(roadmap)*. Packs live in `Assets/Avatars/models/`. Related: `ai-agent`, `text-to-speech`.
 
 **people-agents** — `people-agents` (dev Isaac crowd, NavMesh walk, SFM). Not static NPCs (`interactions-avatars`) or maintenance bots.
 
@@ -99,6 +99,8 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Stream device-lost looking city-ward from stadium spawn (Kit 110.2 trial) | `kit-sdk-update.mdc` — 110.2 rolled back to 110.1.3; observations only, no proven cause |
 | Composer Camera Light / Blue Sky / light rigs, or File → Open city / stadium WIP, then GPU device-lost (Kit 110.3 trial) | `kit-sdk-update.mdc` — 110.3 rolled back to 110.1.3; observations only, no proven cause |
 | Clouds too large / grainy / not moving / time-of-day slider no longer changes clouds | `lighting-init.mdc` — keep `SkySphere` 10000 + camera-follow; clouds are static (`TimeOfDaySpeed` 0); do not write `CloudTime` |
+| CMS rich-media headphones / VR / iPad icons huge / 100× after metre scene | `cms-content-pipeline.mdc` — `interaction_icons/*.usd` still `metersPerUnit=0.01`; `IconModel` `scale:unitsResolve` = asset/stage MPU; do not force scale 1 |
+| CMS / POI coins huge / ~67 m after metre scene | `poi-coins.mdc` — coin USDs still `metersPerUnit=0.01`; `CoinModel` `scale:unitsResolve` × `modelScale` 0.25; do not change registry 0.25 to 0.0025 |
 | Commented `CMS_API_BASE_URL` in `.env` but CMS events still load | `cms-content-pipeline.mdc` — `.env` is source of truth; launchers + Kit ignore leftover Windows/shell URL; restart Kit |
 | Clear localStorage / onboarding not finished, refresh does not teleport back to spawn | `onboarding-nav-tour.mdc` — re-home on `finalizing_world` **or** `ready`; CMS-off reconnect never re-enters finalize |
 | How do I navigate / tour start hitch, cancel back to Saga is instant | `onboarding-nav-tour.mdc` — send `/World/Saga/tutorial_spawnpoint` (parented like `PlayerSpawnPoint_Saga`); do not PrimRange the city for the leaf name |

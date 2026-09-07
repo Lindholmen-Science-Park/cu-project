@@ -1,6 +1,10 @@
 import omni.ext
 
 
+# USDZ packs recompose a few frames after parent show; one-shot resync misses them.
+_AVATAR_SHOW_RESYNC_FRAMES = 15
+
+
 class AiAgentExtension(omni.ext.IExt):
     """Thin extension entry-point for the AI agent chat service.
 
@@ -17,6 +21,7 @@ class AiAgentExtension(omni.ext.IExt):
         # Per-anchor hide depth — overlay + chat can both hide the same NPC.
         self._hidden_avatar_refs: dict[str, int] = {}
         self._resync_sub = None
+        self._avatar_resync_pending: dict[str, int] = {}
 
         try:
             import carb
@@ -193,15 +198,28 @@ class AiAgentExtension(omni.ext.IExt):
 
     @staticmethod
     def _avatar_visibility_path_candidates(prim_path: str) -> list[str]:
-        """Root + payload-mount paths (matches interactions NPC attach/show)."""
+        """Root + payload-mount paths, plus live USDZ children (not always World/root)."""
         root = str(prim_path or "").strip().rstrip("/")
         if not root:
             return []
         ordered: list[str] = [root]
         mount_path = f"{root}/AvatarModel"
         ordered.append(mount_path)
-        for child in ("World", "root"):
+        for child in ("World", "root", "world"):
             ordered.append(f"{mount_path}/{child}")
+        try:
+            import omni.usd
+
+            stage = omni.usd.get_context().get_stage()
+            if stage:
+                for base in (mount_path, f"{mount_path}/World", f"{mount_path}/world"):
+                    prim = stage.GetPrimAtPath(base)
+                    if not prim or not prim.IsValid():
+                        continue
+                    for child in prim.GetChildren():
+                        ordered.append(str(child.GetPath()))
+        except Exception:
+            pass
         seen: set[str] = set()
         out: list[str] = []
         for path in ordered:
@@ -319,10 +337,9 @@ class AiAgentExtension(omni.ext.IExt):
 
     @staticmethod
     def _sync_force_avatar_visible(prim_path: str, payload_mount: str = "AvatarModel") -> None:
-        """Synchronous MakeVisible on every payload candidate (mesh safety net)."""
+        """Synchronous Load + MakeVisible on the full NPC subtree (USDZ inner roots)."""
         try:
             import omni.usd
-            from pxr import UsdGeom
 
             stage = omni.usd.get_context().get_stage()
             if not stage:
@@ -330,8 +347,25 @@ class AiAgentExtension(omni.ext.IExt):
 
             root = str(prim_path or "").strip().rstrip("/")
             mount = str(payload_mount or "AvatarModel").strip() or "AvatarModel"
-            mount_path = f"{root}/{mount}"
-            candidates = [root, mount_path, f"{mount_path}/World", f"{mount_path}/root"]
+            walked = False
+            try:
+                from younite.interactions_extension.services.kit_services.subtree_visibility import (
+                    make_subtree_visible,
+                )
+
+                for path in (root, f"{root}/{mount}"):
+                    prim = stage.GetPrimAtPath(path)
+                    if prim and prim.IsValid():
+                        make_subtree_visible(prim)
+                        walked = True
+            except Exception:
+                walked = False
+            if walked:
+                return
+
+            from pxr import UsdGeom
+
+            candidates = [root, f"{root}/{mount}", f"{root}/{mount}/World", f"{root}/{mount}/root"]
             seen: set[str] = set()
             for path in candidates:
                 if path in seen:
@@ -351,12 +385,15 @@ class AiAgentExtension(omni.ext.IExt):
             print(f"[ai_agent] sync MakeVisible failed for {prim_path}: {exc}")
 
     def _schedule_avatar_visible_resync(self, prim_path: str) -> None:
-        """Payload roots can appear a frame after parent show — resync once."""
+        """USDZ payload children appear a few frames after parent show — walk again."""
+        root = str(prim_path or "").strip().rstrip("/")
+        if not root:
+            return
         pending = getattr(self, "_avatar_resync_pending", None)
         if pending is None:
-            pending = set()
+            pending = {}
             self._avatar_resync_pending = pending
-        pending.add(str(prim_path or "").strip().rstrip("/"))
+        pending[root] = _AVATAR_SHOW_RESYNC_FRAMES
         if self._resync_sub is not None:
             return
 
@@ -367,11 +404,28 @@ class AiAgentExtension(omni.ext.IExt):
             ed = carb.eventdispatcher.get_eventdispatcher()
 
             def _on_update(_evt):
-                batch = list(getattr(self, "_avatar_resync_pending", set()) or [])
-                self._avatar_resync_pending = set()
-                self._resync_sub = None
-                for anchor in batch:
+                batch = getattr(self, "_avatar_resync_pending", None)
+                if not batch:
+                    self._resync_sub = None
+                    return
+                finished: list[str] = []
+                for anchor, frames_left in list(batch.items()):
                     self._sync_force_avatar_visible(anchor)
+                    left = int(frames_left) - 1
+                    if left <= 0:
+                        finished.append(anchor)
+                    else:
+                        batch[anchor] = left
+                for anchor in finished:
+                    batch.pop(anchor, None)
+                if not batch:
+                    try:
+                        sub = self._resync_sub
+                        if sub is not None:
+                            sub.reset()
+                    except Exception:
+                        pass
+                    self._resync_sub = None
 
             self._resync_sub = ed.observe_event(
                 observer_name="younite.ai_agent_extension/avatar_resync",

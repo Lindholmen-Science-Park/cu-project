@@ -70,7 +70,7 @@ def _npc_payload_candidate_paths(prim_path: str, payload_mount: str = "") -> lis
     candidates.append(prim_path)
     out: list[str] = []
     for prefix in candidates:
-        for child_name in ("World", "root"):
+        for child_name in ("World", "root", "world"):
             out.append(f"{prefix}/{child_name}")
     return out
 

@@ -458,25 +458,39 @@ class AvatarAnimationService:
         if not prim or not prim.IsValid():
             raise RuntimeError(f"invalid anim prim {anim_path}")
 
+        # Composed sample times are already remapped into the *stage* time
+        # domain (main_scene is 60 tps; Blender USDZ clips are 30). Layer
+        # start/endTimeCode stay in the clip's native codes — using those as
+        # stage times loops at halfway (355 of 710).
         start: Optional[float] = None
         end: Optional[float] = None
-        tps: Optional[float] = None
+        anim = UsdSkel.Animation(prim)
+        sample_times: list = []
+        for attr in (
+            anim.GetTranslationsAttr(),
+            anim.GetRotationsAttr(),
+            anim.GetScalesAttr(),
+        ):
+            if attr:
+                sample_times.extend(attr.GetTimeSamples())
+        if sample_times:
+            start = float(min(sample_times))
+            end = float(max(sample_times))
 
-        if prim.HasAuthoredMetadata("startTimeCode"):
+        if start is None and prim.HasAuthoredMetadata("startTimeCode"):
             start = float(prim.GetMetadata("startTimeCode"))
-        if prim.HasAuthoredMetadata("endTimeCode"):
+        if end is None and prim.HasAuthoredMetadata("endTimeCode"):
             end = float(prim.GetMetadata("endTimeCode"))
 
-        for spec in prim.GetPrimStack():
-            layer = spec.layer
-            if layer is None:
-                continue
-            if start is None and layer.HasStartTimeCode():
-                start = float(layer.startTimeCode)
-            if end is None and layer.HasEndTimeCode():
-                end = float(layer.endTimeCode)
-            if tps is None and layer.timeCodesPerSecond:
-                tps = float(layer.timeCodesPerSecond)
+        if start is None or end is None:
+            for spec in prim.GetPrimStack():
+                layer = spec.layer
+                if layer is None:
+                    continue
+                if start is None and layer.HasStartTimeCode():
+                    start = float(layer.startTimeCode)
+                if end is None and layer.HasEndTimeCode():
+                    end = float(layer.endTimeCode)
 
         path_str = str(anim_path).lower()
         name_str = prim.GetName().lower()
@@ -496,8 +510,11 @@ class AvatarAnimationService:
             start = 1.0
         if end is None or end <= start:
             end = start + 60.0
-        if tps is None or tps <= 0:
-            tps = float(stage.GetTimeCodesPerSecond() or 30.0)
+
+        # Advance in stage time codes to match remapped samples.
+        tps = self._stage_tps(stage)
+        if tps <= 0:
+            tps = 60.0
 
         return float(start), float(end), float(tps)
 

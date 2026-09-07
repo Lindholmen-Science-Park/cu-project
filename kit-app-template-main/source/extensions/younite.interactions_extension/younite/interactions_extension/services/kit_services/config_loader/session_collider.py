@@ -3,8 +3,18 @@ from __future__ import annotations
 
 from typing import Iterable, Optional, Tuple
 
+from .... import usd_helpers
+
 _USD_CUBE_EDGE = 2.0
 _PICK_BOUNDS_PADDING_M = 0.02
+# Leftover cm-stage fallback was (0, 15, 0) / (10, 17.5, 10) → 20×35×20 m on
+# metre main_scene. These are physical metres (icon + pyramid stack).
+_FALLBACK_COLLIDER_TRANSLATE_M = (0.0, 0.15, 0.0)
+_FALLBACK_COLLIDER_SIZE_M = (0.40, 0.70, 0.40)
+_MIN_PICK_EDGE_M = 0.12
+# Headphones/VR/iPad are ~0.4 m after unitsResolve. A 8 m+ AABB is leftover
+# centimetre extents composed as metres — ignore and keep pyramid + fallback.
+_MAX_ICON_AABB_M = 8.0
 
 def pick_collider_path(prim_path: str) -> str:
     path = str(prim_path or "").strip().rstrip("/")
@@ -42,16 +52,44 @@ def _world_aabb_for_prim(stage, prim_path: str) -> Optional[tuple[float, float, 
     return None
 
 
+def _box_max_axis_m(box, meters_per_unit: float) -> float:
+    x0, y0, z0, x1, y1, z1 = box
+    mpu = float(meters_per_unit) if meters_per_unit > 0.0 else 1.0
+    return max(x1 - x0, y1 - y0, z1 - z0) * mpu
+
+
+def _fallback_collider_ops(stage) -> Tuple[Tuple[float, float, float], Tuple[float, float, float]]:
+    """Metre-sized pick cube when icon AABB is missing or still centimetre-huge."""
+    mpu = usd_helpers.get_stage_meters_per_unit(stage)
+    if mpu <= 0.0:
+        mpu = 1.0
+    inv = 1.0 / mpu
+    tx, ty, tz = _FALLBACK_COLLIDER_TRANSLATE_M
+    sx, sy, sz = _FALLBACK_COLLIDER_SIZE_M
+    translate = (tx * inv, ty * inv, tz * inv)
+    scale = (
+        (sx * inv) / _USD_CUBE_EDGE,
+        (sy * inv) / _USD_CUBE_EDGE,
+        (sz * inv) / _USD_CUBE_EDGE,
+    )
+    return translate, scale
+
+
 def _placement_visual_world_aabb(stage, placement_path: str) -> Optional[tuple[float, float, float, float, float, float]]:
-    """World bounds of the icon placement root and loaded payload descendants."""
+    """World bounds of the scaled ``IconModel`` payload (not the placement Xform)."""
     from pxr import Usd
 
-    placement_path = str(placement_path or "").strip()
-    root = stage.GetPrimAtPath(placement_path)
+    placement_path = str(placement_path or "").strip().rstrip("/")
+    icon_model = f"{placement_path}/IconModel"
+    measure_path = icon_model
+    root = stage.GetPrimAtPath(icon_model)
+    if not root or not root.IsValid():
+        measure_path = placement_path
+        root = stage.GetPrimAtPath(placement_path)
     if not root or not root.IsValid():
         return None
     boxes: list[tuple[float, float, float, float, float, float]] = []
-    root_box = _world_aabb_for_prim(stage, placement_path)
+    root_box = _world_aabb_for_prim(stage, measure_path)
     if root_box is not None:
         boxes.append(root_box)
     try:
@@ -63,7 +101,13 @@ def _placement_visual_world_aabb(stage, placement_path: str) -> Optional[tuple[f
                 boxes.append(child_box)
     except Exception:
         pass
-    return _merge_world_aabbs(boxes)
+    merged = _merge_world_aabbs(boxes)
+    if merged is None:
+        return None
+    mpu = usd_helpers.get_stage_meters_per_unit(stage)
+    if _box_max_axis_m(merged, mpu) > _MAX_ICON_AABB_M:
+        return None
+    return merged
 
 
 def _marker_pyramid_world_boxes(frame) -> list[tuple[float, float, float, float, float, float]]:
@@ -140,11 +184,15 @@ def _local_aabb_from_world(
 def _collider_ops_from_local_aabb(
     local_box: tuple[float, float, float, float, float, float],
     *,
-    padding: float = _PICK_BOUNDS_PADDING_M,
+    padding_m: float = _PICK_BOUNDS_PADDING_M,
+    min_edge_m: float = _MIN_PICK_EDGE_M,
+    meters_per_unit: float = 1.0,
 ) -> Tuple[Tuple[float, float, float], Tuple[float, float, float]]:
     """``UsdGeom.Cube`` edge length = ``_USD_CUBE_EDGE * scale`` per axis."""
+    mpu = float(meters_per_unit) if meters_per_unit > 0.0 else 1.0
+    pad = float(padding_m) / mpu
+    min_edge = float(min_edge_m) / mpu
     x0, y0, z0, x1, y1, z1 = local_box
-    pad = float(padding)
     x0 -= pad
     y0 -= pad
     z0 -= pad
@@ -154,9 +202,9 @@ def _collider_ops_from_local_aabb(
     cx = (x0 + x1) * 0.5
     cy = (y0 + y1) * 0.5
     cz = (z0 + z1) * 0.5
-    ex = max(x1 - x0, 1.0)
-    ey = max(y1 - y0, 1.0)
-    ez = max(z1 - z0, 1.0)
+    ex = max(x1 - x0, min_edge)
+    ey = max(y1 - y0, min_edge)
+    ez = max(z1 - z0, min_edge)
     translate = (cx, cy, cz)
     scale = (ex / _USD_CUBE_EDGE, ey / _USD_CUBE_EDGE, ez / _USD_CUBE_EDGE)
     return translate, scale
@@ -173,11 +221,11 @@ def compute_icon_pick_collider_bounds(
     placement_path = str(placement_path or "").strip().rstrip("/")
     pick_anchor_path = str(pick_anchor_path or "").strip().rstrip("/")
     if not placement_path or not pick_anchor_path:
-        return (0.0, 15.0, 0.0), (10.0, 17.5, 10.0)
+        return _fallback_collider_ops(stage)
 
     frame = InteractionMarkerService._resolve_icon_marker_frame(stage, placement_path)
     if frame is None:
-        return (0.0, 15.0, 0.0), (10.0, 17.5, 10.0)
+        return _fallback_collider_ops(stage)
 
     world_boxes = list(_marker_pyramid_world_boxes(frame))
     icon_box = _placement_visual_world_aabb(stage, placement_path)
@@ -186,12 +234,15 @@ def compute_icon_pick_collider_bounds(
 
     world_box = _merge_world_aabbs(world_boxes)
     if world_box is None:
-        return (0.0, 15.0, 0.0), (10.0, 17.5, 10.0)
+        return _fallback_collider_ops(stage)
 
     local_box = _local_aabb_from_world(stage, pick_anchor_path, world_box)
     if local_box is None:
-        return (0.0, 15.0, 0.0), (10.0, 17.5, 10.0)
-    return _collider_ops_from_local_aabb(local_box)
+        return _fallback_collider_ops(stage)
+    return _collider_ops_from_local_aabb(
+        local_box,
+        meters_per_unit=usd_helpers.get_stage_meters_per_unit(stage),
+    )
 
 
 def refresh_cms_pick_collider_bounds_for_placements(
@@ -218,7 +269,7 @@ def refresh_cms_pick_collider_bounds_for_placements(
         translate, scale = compute_icon_pick_collider_bounds(
             stage, placement_path, pick_anchor
         )
-        if ensure_pick_collider(
+        if replace_pick_collider(
             stage=stage,
             session_layer=session_layer,
             prim_path=pick_anchor,

@@ -11,7 +11,7 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 **Shipped NPCs**: **Saga** (`avatar_saga`) — full chat + approach; **Oliv** (`avatar_oliv`) — greeting-only behind counter (`chatEnabled: false`, `npcSpawnFixedWorldFacing`); **Vera** (`avatar_vera`) — greeting-only (`chatEnabled: false`).
 **Oliv full implementation record** (assets, `engine.json`, Kit/web file list, Saga vs Oliv table, verification): `.cursor/rules/topics/avatar-oliv-asset.mdc`
 **Frontend components**: `AvatarChatOverlay.tsx` + `.css` (chat panel), `NpcBubbleOverlay.tsx` + `.css` (proximity bubble)  
-**Avatar assets**: `source/data/Assets/Avatars/` (portrait images, `.usda` payloads)  
+**Avatar assets**: `source/data/Assets/Avatars/` (wrappers, `models/*.usdz`, portrait images)  
 **Config file**: `source/data/interactions/engine.json` (merged into runtime `interactions/engine.json`)
 
 ## Invariants
@@ -21,6 +21,7 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 - `interactions/engine.json` is not reloaded mid-session (`maybe_reload` is a no-op after first parse). Composition retry is `scene.loaded` → `_force_reload_config()`.
 - `avatars_layer.usda` is placement Xform only (`translate` + `rotateXYZ` + `scale`); payload + Collider are session-layer at runtime.
 - Greeting-only NPCs (Oliv, Vera: `chatEnabled: false`) never open chat — no `avatarPrim.hide`, no per-prim `npcMarkers` toggle.
+- Chat `avatarPrim.show` must restore the **full** NPC subtree (`make_subtree_visible` + a few-frame resync). USDZ inner roots are not always `World`/`root`; parent-only MakeVisible leaves the mesh hidden.
 - **Immersive overlay** (spatial sound, 360°) hides **all** engine.json NPC meshes via `NpcImmersiveVisibility` (`cmsIcons.hideOthers` / `restore`) — **not** `avatarPrim.*` (chat-only). See `spatial-audio.mdc`. **Temporary split:** exists because NPCs live under `/World/{Name}`, not `/World/CmsPlacements/*`; retire after avatar CMS migration (`cms-rollout-roadmap.mdc`).
 
 ## Key files
@@ -62,10 +63,10 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 
 - **Saga**: export already faces +Z → no facing config at all.
 - **A new Mixamo rig** facing the camera → `avatarMountRotateYDeg: 180`.
-- **Oliv**: alternative — `180° Y` baked into `Oliv.usda` (asset), not the mount. Never both.
+- **Oliv / Vera**: current USDZs face +Z after −90° X — no facing config (Oliv’s exception is counter spawn, not a wrapper 180°).
 - **`npcSpawnForwardLocalZ` / `facePlayerYawOffsetDeg`**: legacy facing flags, superseded by `avatarMountRotateYDeg`; unused by shipped NPCs.
 
-**Blender wrapper template** (`−90° X`, scale 100, why payload drops export `world` rotate, +Z = anchor forward, `avatarMountRotateYDeg`): **`avatar-blender-wrapper.mdc`**.
+**Blender wrapper template** (`−90° X`, metre scale 1 / Saga 0.01, why payload drops export `world` rotate, +Z = anchor forward, `avatarMountRotateYDeg`): **`avatar-blender-wrapper.mdc`**.
 
 ### Idempotent pick collider
 
@@ -365,7 +366,7 @@ This is handled by `ApproachService` in the interactions extension — see `inte
 | `NpcBubbleOverlay.tsx` + `.css` | Nearest-NPC proximity bubble (fixed bottom sheet) |
 | `src/features/streaming/overlays/avatarChat/backgrounds/` | Full-body character background images (`.svg`, `.png`) |
 | `avatars_layer.usda` | Avatar Xform placements (payload + Collider from `npcConfig.avatarAsset` at runtime) |
-| `source/data/Assets/Avatars/` | Avatar models (`.usda`) and portrait images |
+| `source/data/Assets/Avatars/` | Wrappers (`.usda`), USDZ packs in `models/`, portrait images |
 | `vite.config.ts` | `@kit-avatars` alias for image serving |
 | `nearest_entity_tracker.py` | `NearestEntityTracker` — per-frame + `refresh_dispatch()` for `npcNearestUpdate` / `iconNearestUpdate` |
 | `interaction_marker_service.py` | Kit 3D pyramids; `hide_for_prim` / `show_for_prim` + global `hide` / `show` |
@@ -377,7 +378,7 @@ This is handled by `ApproachService` in the interactions extension — see `inte
 ## Related
 
 - General interactions framework: `.cursor/rules/topics/interactions.mdc`
-- Oliv USD / Blender Z-up / `avatarPayloadMount`: `.cursor/rules/topics/avatar-oliv-asset.mdc`
+- Oliv USDZ / counter spawn / `avatarPayloadMount`: `.cursor/rules/topics/avatar-oliv-asset.mdc`
 - Saga SkelAnimation / NavMesh cutout detail: `.cursor/rules/topics/avatar-saga-asset.mdc`
 - Overview map pins (Saga, Oliv): `.cursor/rules/topics/map-markers.mdc`
 - Collider convention + click detection: `.cursor/rules/topics/interactions.mdc` § Collider convention
