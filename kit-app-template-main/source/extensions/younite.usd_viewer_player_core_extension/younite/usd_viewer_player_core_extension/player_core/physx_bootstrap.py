@@ -132,7 +132,7 @@ class PhysxBootstrap:
                 else:
                     clip_attr = camera_prim.GetAttribute("clippingRange")
                     if clip_attr:
-                        clip_attr.Set(Gf.Vec2f(0.1, 100000.0))
+                        clip_attr.Set(Gf.Vec2f(0.1, 4000.0))  # metres; leftover 100000 was 100 km
 
             vp = vp_utils.get_active_viewport()
             if vp:

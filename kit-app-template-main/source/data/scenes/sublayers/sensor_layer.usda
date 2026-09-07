@@ -11,7 +11,7 @@ over "World"
         prepend apiSchemas = ["OmniRtxCameraAutoExposureAPI_1", "OmniRtxCameraExposureAPI_1"]
     )
     {
-        float2 clippingRange = (0.1, 100000)
+        float2 clippingRange = (0.1, 4000)
         float exposure:responsivity = 1.1026709
         float exposure:time = 0.02
         float focalLength = 18.147562
