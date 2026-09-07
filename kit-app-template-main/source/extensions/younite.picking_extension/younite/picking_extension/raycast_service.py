@@ -9,6 +9,8 @@ from pxr import Gf
 _PLAYER_PATH_SUBSTR = "/World/PlayerCharacter"
 _EMBEDDED_HIT_M = 0.05
 _CONTINUE_ALONG_RAY_M = 0.15
+# Leftover 1e6 was ~10 km on the cm stage; on metres it is 1000 km.
+_PHYSX_RAY_MAX_M = 2000.0
 
 
 class RaycastService:
@@ -142,7 +144,7 @@ class RaycastService:
             for _ in range(3):
                 origin_f3 = _carb_c.Float3(cur[0], cur[1], cur[2])
                 dir_f3 = _carb_c.Float3(dx, dy, dz)
-                hit_result = sqi.raycast_closest(origin_f3, dir_f3, 1e6, True)
+                hit_result = sqi.raycast_closest(origin_f3, dir_f3, _PHYSX_RAY_MAX_M, True)
                 parsed = self._parse_physx_hit(hit_result)
                 if parsed[0] is None:
                     return (None, None, {})
@@ -211,7 +213,7 @@ class RaycastService:
             import omni.kit.app
             app = omni.kit.app.get_app()
 
-            ray = rcq.Ray(origin=origin, direction=direction, min_t=0.0, max_t=1e6)
+            ray = rcq.Ray(origin=origin, direction=direction, min_t=0.0, max_t=_PHYSX_RAY_MAX_M)
             seq_id = self._raycast_interface.add_raycast_sequence()
             try:
                 self._raycast_interface.set_raycast_sequence_array_size(seq_id, 1)

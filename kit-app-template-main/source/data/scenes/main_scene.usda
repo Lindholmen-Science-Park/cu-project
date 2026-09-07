@@ -250,7 +250,7 @@ over "OmniverseKit_Persp" (
     no_delete = true
 )
 {
-    float2 clippingRange = (1, 10000000)
+    float2 clippingRange = (1, 4000)
     float exposure:fStop = 5
     float exposure:responsivity = 1.1026709
     float exposure:time = 0.02
@@ -397,7 +397,7 @@ over "OmniverseKit_Front" (
     no_delete = true
 )
 {
-    float2 clippingRange = (1, 10000000)
+    float2 clippingRange = (1, 8000)
     float horizontalAperture = 500
     custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -500)
     token projection = "orthographic"
@@ -422,7 +422,7 @@ over "OmniverseKit_Right" (
     no_delete = true
 )
 {
-    float2 clippingRange = (1, 10000000)
+    float2 clippingRange = (1, 8000)
     float horizontalAperture = 500
     custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -500)
     token projection = "orthographic"
@@ -447,7 +447,7 @@ over "OmniverseKit_Top" (
     no_delete = true
 )
 {
-    float2 clippingRange = (1, 10000000)
+    float2 clippingRange = (1, 8000)
     float horizontalAperture = 500
     custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -500)
     token projection = "orthographic"

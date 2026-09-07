@@ -222,7 +222,7 @@ class CameraPlacementExtension(omni.ext.IExt):
                 cam = UsdGeom.Camera.Define(stage, cam_path)
                 prim = cam.GetPrim()
 
-                prim.GetAttribute("clippingRange").Set(Gf.Vec2f(0.1, 100000.0))
+                prim.GetAttribute("clippingRange").Set(Gf.Vec2f(0.1, 4000.0))
                 prim.GetAttribute("focalLength").Set(12.0)
                 prim.GetAttribute("focusDistance").Set(4.0)
 
