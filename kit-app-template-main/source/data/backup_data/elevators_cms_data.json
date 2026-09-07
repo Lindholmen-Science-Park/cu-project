@@ -1,6 +1,6 @@
 {
-  "_comment": "CMS event data[] template — stadium elevators. One row per physical lift; floors[] holds per-floor nav + coin placements (same pattern as kiosk/toilet rows). Kit derives NavShortcuts group/node ids from floor level + shortcuts.json — do not author shortcutGroupId or shortcutNodeId here. placement = nav/teleport (floor height). icons[].placement = coin sign height. name on each floor = localized pill + info-card title. Live example seeded from Gothenburg Horse Show 2026 CMS API (Section A / elevator_1).",
-  "rowCount": 1,
+  "_comment": "placement.position is metre-native for main_scene (rebased from the old cm stage). CMS event data[] template — stadium elevators. One row per physical lift; floors[] holds per-floor nav + coin placements (same pattern as kiosk/toilet rows). Kit derives NavShortcuts group/node ids from floor level + shortcuts.json — do not author shortcutGroupId or shortcutNodeId here. placement = nav/teleport (floor height). icons[].placement = coin sign height. name on each floor = localized pill + info-card title. Section A seeded from Gothenburg Horse Show 2026 CMS API (elevator_1). Section R floors 1–2 rebased from the same CMS event (elevator_2) — the original backup omitted this lift.",
+  "rowCount": 2,
   "rows": [
     {
       "id": "31d55c76-78d4-4304-a7f3-5850a8406090",
@@ -17,17 +17,41 @@
             "es": "Sección A - Planta 1"
           },
           "placement": {
-            "position": [-187.06216430664062, 2261.800048828125, -5146.5771484375],
-            "rotation": [0, 90, 0],
-            "offset": [0, 0, 0]
+            "position": [
+              4259.585841366197,
+              5.619411621093437,
+              2161.941028636934
+            ],
+            "rotation": [
+              0,
+              90,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
           },
           "icons": [
             {
               "type": "elevator",
               "placement": {
-                "position": [-199.77569580078125, 2401.800048828125, -5107.42578125],
-                "rotation": [0, -90, 0],
-                "offset": [0, 0, 0]
+                "position": [
+                  4259.458706051256,
+                  7.019411621093436,
+                  2162.332542308809
+                ],
+                "rotation": [
+                  0,
+                  -90,
+                  0
+                ],
+                "offset": [
+                  0,
+                  0,
+                  0
+                ]
               }
             }
           ]
@@ -41,17 +65,41 @@
             "es": "Sección A - Planta baja"
           },
           "placement": {
-            "position": [-152.30126953125, 1922.7998046875, -5121.2392578125],
-            "rotation": [0, 97, 0],
-            "offset": [0, 0, 0]
+            "position": [
+              4259.933450313951,
+              2.2294091796871864,
+              2162.194407543184
+            ],
+            "rotation": [
+              0,
+              97,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
           },
           "icons": [
             {
               "type": "elevator",
               "placement": {
-                "position": [-218.66116333007812, 2072.7998046875, -5113.61572265625],
-                "rotation": [0, -89, 0],
-                "offset": [0, 0, 0]
+                "position": [
+                  4259.269851375962,
+                  3.7294091796871864,
+                  2162.2706428947467
+                ],
+                "rotation": [
+                  0,
+                  -89,
+                  0
+                ],
+                "offset": [
+                  0,
+                  0,
+                  0
+                ]
               }
             }
           ]
@@ -65,17 +113,41 @@
             "es": "Sección A - Planta 2"
           },
           "placement": {
-            "position": [-132.99493408203125, 2901.7998046875, -5114.8115234375],
-            "rotation": [0, 92, 0],
-            "offset": [0, 0, 0]
+            "position": [
+              4260.126513668443,
+              12.019409179687186,
+              2162.258684886934
+            ],
+            "rotation": [
+              0,
+              92,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
           },
           "icons": [
             {
               "type": "elevator",
               "placement": {
-                "position": [-198.97772216796875, 3011.7998046875, -5112.1796875],
-                "rotation": [0, -90, 0],
-                "offset": [0, 0, 0]
+                "position": [
+                  4259.466685787584,
+                  13.119409179687187,
+                  2162.285003246309
+                ],
+                "rotation": [
+                  0,
+                  -90,
+                  0
+                ],
+                "offset": [
+                  0,
+                  0,
+                  0
+                ]
               }
             }
           ]
@@ -89,17 +161,145 @@
             "es": "Sección A - Planta 3"
           },
           "placement": {
-            "position": [-132.99493408203125, 3173.5091914216914, -5114.8115234375],
-            "rotation": [0, 92, 0],
-            "offset": [0, 0, 0]
+            "position": [
+              4260.126513668443,
+              14.7365030470291,
+              2162.258684886934
+            ],
+            "rotation": [
+              0,
+              92,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
           },
           "icons": [
             {
               "type": "elevator",
               "placement": {
-                "position": [-183.51934814453125, 3303.5091914216914, -5115.185546875],
-                "rotation": [0, -91, 0],
-                "offset": [0, 0, 0]
+                "position": [
+                  4259.621269527818,
+                  16.0365030470291,
+                  2162.254944652559
+                ],
+                "rotation": [
+                  0,
+                  -91,
+                  0
+                ],
+                "offset": [
+                  0,
+                  0,
+                  0
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "52be8078-8db2-4f18-aeb3-84906f830c63",
+      "kind": "elevator",
+      "enabled": true,
+      "isAccessible": true,
+      "floors": [
+        {
+          "level": 1,
+          "name": {
+            "en": "Section R — Floor 1",
+            "sv": "Sektion R — Våning 1",
+            "fr": "Section R — Étage 1",
+            "es": "Sección R — Planta 1"
+          },
+          "placement": {
+            "position": [
+              4218.342903438951,
+              6.7194213867184365,
+              2206.562639965059
+            ],
+            "rotation": [
+              0,
+              -90,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          },
+          "icons": [
+            {
+              "type": "elevator",
+              "placement": {
+                "position": [
+                  4218.602512813951,
+                  8.019421386718436,
+                  2206.7564601554886
+                ],
+                "rotation": [
+                  0,
+                  92,
+                  0
+                ],
+                "offset": [
+                  0,
+                  0,
+                  0
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "level": 2,
+          "name": {
+            "en": "Section R — Floor 2",
+            "sv": "Sektion R — Våning 2",
+            "fr": "Section R — Étage 2",
+            "es": "Sección R — Planta 2"
+          },
+          "placement": {
+            "position": [
+              4218.203084103014,
+              11.369409179687187,
+              2206.8157667961136
+            ],
+            "rotation": [
+              0,
+              -95,
+              0
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          },
+          "icons": [
+            {
+              "type": "elevator",
+              "placement": {
+                "position": [
+                  4218.4907696498885,
+                  12.669409179687186,
+                  2206.9414998283405
+                ],
+                "rotation": [
+                  0,
+                  90,
+                  0
+                ],
+                "offset": [
+                  0,
+                  0,
+                  0
+                ]
               }
             }
           ]

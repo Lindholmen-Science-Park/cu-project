@@ -14,7 +14,7 @@ status: stable
 
 Stadium restrooms load from the selected CMS event (`GET /events/{id}` → `data[]`) when `kind: "toilet"`. Nav targets and optional coin icons are synthesized under `/World/CmsPlacements/` at runtime.
 
-**Authoring template:** `source/data/backup_data/restrooms_cms_data.json` (CMS payload shape reference — not loaded by Kit).
+**Authoring template:** `source/data/backup_data/restrooms_cms_data.json` (CMS payload shape reference — not loaded by Kit). `placement.position` is metre-native for `main_scene` (same city-frame rebase as `horse_show_data.json`).
 
 ## Invariants
 - Toilets appear **only** when a CMS event is selected and the row has `enabled: true`. No fallback from `restroom_data.json`, `restroom_layer.usda`, `coin_restroom_*` in `coins_layer.usda`, or `corridor_map.json`.
