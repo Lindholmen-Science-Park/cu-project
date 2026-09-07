@@ -21,7 +21,7 @@ def xz_dist2(a: Vec3, b: Vec3) -> float:
 
 
 def dedupe_close(
-    pts: List[Vec3], min_dist_m: float = 25.0,
+    pts: List[Vec3], min_dist_m: float = 0.25,
 ) -> List[Vec3]:
     """Drop consecutive points within ``min_dist_m`` XZ of each other.
 
@@ -91,8 +91,8 @@ def is_segment_on_navmesh(
     a: Vec3,
     b: Vec3,
     *,
-    tolerance_m: float = 50.0,
-    sample_spacing_m: float = 100.0,
+    tolerance_m: float = 0.50,
+    sample_spacing_m: float = 1.0,
 ) -> bool:
     """Return ``True`` iff every sample on segment ``a→b`` sits on the navmesh.
 

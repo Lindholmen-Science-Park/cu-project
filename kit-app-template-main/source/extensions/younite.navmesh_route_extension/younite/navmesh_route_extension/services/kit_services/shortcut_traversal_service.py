@@ -278,7 +278,7 @@ class ShortcutTraversalService:
         try:
             best_pair: Optional[Tuple[object, object]] = None
             best_d2 = float("inf")
-            tol2 = 50.0 * 50.0
+            tol2 = 0.50 * 0.50
             for grp in router.get_groups():
                 for n_in in grp.nodes:
                     d_in = self._sq_dist(n_in.pos, entrance)

@@ -6,10 +6,10 @@ from typing import List, Optional
 from .geometry import xz_dist2
 from .types import Vec3
 
-# XZ tolerance (cm²) for matching a stitched-polyline point back to the
-# raw OSM path to recover its edge class. 25 cm matches the dedupe_close
+# XZ tolerance (m²) for matching a stitched-polyline point back to the
+# raw OSM path to recover its edge class. 0.25 m matches the dedupe_close
 # floor — below that threshold dedupe would have collapsed the points.
-_OSM_CLASS_MATCH_TOL2 = 25.0 * 25.0
+_OSM_CLASS_MATCH_TOL2 = 0.25 * 0.25
 
 
 def match_osm_index(p: Vec3, raw: List[Vec3]) -> Optional[int]:

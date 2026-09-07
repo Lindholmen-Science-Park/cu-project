@@ -13,6 +13,11 @@ from typing import Optional, Tuple
 
 _LOG_TAG = "[cbo_composed]"
 
+# If Cesium tileset XZ is still identity, GeoCoordinateService origin sits at
+# USD (0, 0) while the city mesh / stadium spawn is ~4 km away in CBO metres.
+# Larger than this → treat tileset translate as already calibrated.
+_TILESET_UNSET_XZ_M = 50.0
+
 
 def get_city_tiles_prim_path() -> str:
     from .crs_coordinate_service import ensure_goteverse_geo_importable
@@ -105,6 +110,59 @@ def rh2000_to_composed_world_y_m(
         float(east_m), float(north_m), float(rh2000_m)
     )
     return float(composed[1]) if composed else None
+
+
+def cesium_to_city_xz_offset_m(geo_service) -> Optional[Tuple[float, float]]:
+    """Delta that maps Cesium ENU XZ onto composed city-tile metres.
+
+    Uses ``cboWorkedExample.omniverseTileLocalM`` vs ``GeoCoordinateService``
+    at the same WGS84 pin. Returns ``(0, 0)`` when the live tileset translate
+    already lands that pin on the city (hypot < 50 m).
+    """
+    if not geo_service or not getattr(geo_service, "ready", False):
+        return None
+    from .crs_coordinate_service import ensure_goteverse_geo_importable
+
+    if not ensure_goteverse_geo_importable():
+        return None
+    from goteverse_geo.config import load_georef_config
+
+    ex = (load_georef_config().get("cboWorkedExample") or {})
+    wgs = ex.get("wgs84") or {}
+    usd = ex.get("omniverseTileLocalM") or {}
+    try:
+        pin_lat = float(wgs["lat"])
+        pin_lon = float(wgs["lon"])
+        city_x = float(usd["x"])
+        city_z = float(usd["z"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    ces = geo_service.latlon_to_usd(pin_lat, pin_lon, 0.0)
+    if not ces:
+        return None
+    dx = city_x - float(ces[0])
+    dz = city_z - float(ces[2])
+    if (dx * dx + dz * dz) ** 0.5 < _TILESET_UNSET_XZ_M:
+        return (0.0, 0.0)
+    return (dx, dz)
+
+
+def latlon_to_city_aligned_usd(
+    lat: float,
+    lon: float,
+    height: float,
+    geo_service,
+) -> Optional[Tuple[float, float, float]]:
+    """WGS84 → composed city USD (Cesium ENU + CBO XZ when tileset is unset)."""
+    if not geo_service or not getattr(geo_service, "ready", False):
+        return None
+    raw = geo_service.latlon_to_usd(float(lat), float(lon), float(height))
+    if not raw:
+        return None
+    off = cesium_to_city_xz_offset_m(geo_service)
+    if not off:
+        return (float(raw[0]), float(raw[1]), float(raw[2]))
+    return (float(raw[0]) + off[0], float(raw[1]), float(raw[2]) + off[1])
 
 
 def gate_api_point_to_usd_hybrid(
