@@ -18,7 +18,7 @@ City-scale macro navigation using a pre-baked OpenStreetMap graph (**highways + 
 ## Invariants
 - Separate from NavMesh: Dijkstra on a pre-baked OSM graph (highways + selected `railway=*`). City Navigate UI is walking / wheelchair / car on **road** edges; `tram` / `train` exist on `OsmGraphService` for Kit (e.g. transit overlay).
 - Graph and visuals are composed **city metres** (Cesium ENU + CBO XZ when the Cesium tileset translate is unset). Do not ÷100 old cm graphs. `/World/OSM_Roads` lives on live `sublayers/osm_layer.usda` and starts `active = false`; the extension toggles `prim.SetActive` (not the payload orchestrator).
-- City Navigate POIs use `latlon_to_city_aligned_usd` (same XZ as generate/bake), not raw `GeoCoordinateService.latlon_to_usd`.
+- City Navigate POIs go through `GeoCoordinateService.latlon_to_usd` (CBO city XZ is applied in `load_from_stage`). `latlon_to_city_aligned_usd` is a no-op-safe wrapper.
 - Edge weight is `dist_m × MODE_COSTS[mode][class] × MODE_ACCESS_RULES[mode][tag]`; `None` hard-excludes. `shortest_path` returns **unweighted** metric metres.
 - `nearest_node` snaps only to **mode-reachable** nodes (car cannot land on a footway-only node).
 - Composer OSM legs read `NavMeshModeCache.get_active_mode()`. Dev `osmNavigateSetMode` does **not** override production CU.
@@ -104,7 +104,7 @@ City-scale macro navigation using a pre-baked OpenStreetMap graph (**highways + 
 - Stadium neighbourhood is around **(4200, y, 2100)**, not Cesium origin (0, 0)
 - Y values are terrain ground-level height (from multi-pass PhysX raycast + grade-based spike filter) when terrain-baked, or CBO pin Y as a placeholder when flat
 
-**POI conversion** uses `latlon_to_city_aligned_usd` in `cbo_composed_world.py` (Cesium ENU + the same CBO XZ). Raw `latlon_to_usd` lands at Cesium origin unless a tileset translate is set.
+**POI conversion** uses `GeoCoordinateService.latlon_to_usd` (CBO city XZ is inside `load_from_stage`). `latlon_to_city_aligned_usd` stays as a wrapper that adds nothing when geo is already city-aligned. Offline `generate_roads.py` still applies CBO itself (no Kit geo service).
 
 ### Road & rail categories (visual USDA)
 

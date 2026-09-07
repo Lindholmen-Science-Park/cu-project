@@ -57,7 +57,7 @@ Work in roughly this order; re-run calibration after each major step.
 ### 2. Geospatial alignment
 
 - [ ] Re-run Cesium visual alignment (`cesium-geolocation.mdc` § Alignment workflow) — origin stays Skandinavium; adjust `/Cesium_World_Terrain` translate only.
-- [ ] Confirm `GeoCoordinateService.load_from_stage()` — `_scale` becomes **1** when `metersPerUnit = 1` (no code change if it reads metadata).
+- [x] Confirm `GeoCoordinateService.load_from_stage()` — `_scale` is **1** when `metersPerUnit = 1`; CBO city XZ is applied when the Cesium tileset translate is unset (`cesium-geolocation.mdc`).
 - [ ] Regression: WGS84 anchor ↔ SWEREF checkpoint in `city_tile_georef.json` ↔ visible stadium centroid on tiles.
 - [ ] Optional: one CBO-supplied `EPSG:5845` test point → tile-local → USD → `usd_to_latlon` round-trip.
 

@@ -84,8 +84,8 @@ class TransitOsmMixin:
         try:
             cell = float(os.environ.get("TRANSIT_LIVE_OSM_GRID_CELL_M", "").strip() or "300")
         except (TypeError, ValueError):
-            cell = 30_000.0
-        self._osm_grid_cell_m = max(8000.0, min(cell, 120_000.0))
+            cell = 300.0
+        self._osm_grid_cell_m = max(80.0, min(cell, 2000.0))
         main_comp: Optional[int] = None
         comps: Optional[Dict[str, int]] = None
         if self._osm_main_component_only():

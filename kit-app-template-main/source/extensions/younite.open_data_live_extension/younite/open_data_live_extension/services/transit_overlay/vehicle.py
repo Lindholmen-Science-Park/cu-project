@@ -11,6 +11,7 @@ from .constants import (
     BUS_MODEL_RELATIVE_PATH,
     BUS_MODEL_YAW_BIAS_DEG,
     BUS_SCALE_M,
+    MODEL_CM_TO_M,
     PAYLOAD_ORCHESTRATOR_SOURCE,
     ROOT,
     TRAM_COLOR,
@@ -235,6 +236,9 @@ class TransitVehicleMixin:
                 body_xf.AddScaleOp(precision=UsdGeom.XformOp.PrecisionFloat).Set(
                     Gf.Vec3f(*TRAM_MODEL_SCALE_COMP)
                 )
+            body_xf.AddScaleOp(
+                UsdGeom.XformOp.PrecisionDouble, opSuffix="unitsResolve"
+            ).Set(Gf.Vec3d(MODEL_CM_TO_M, MODEL_CM_TO_M, MODEL_CM_TO_M))
             try:
                 body_xform.GetPrim().GetReferences().AddReference(
                     Sdf.Reference(assetPath=asset_path)

@@ -85,7 +85,7 @@ def cbo_point_to_composed_usd(
     northing: float,
     rh2000_m: float,
 ) -> Optional[Tuple[float, float, float]]:
-    """EPSG:5845 SWEREF (E, N, RH2000 m) → composed world USD cm."""
+    """EPSG:5845 SWEREF (E, N, RH2000 m) → composed world USD metres."""
     from .crs_coordinate_service import ensure_goteverse_geo_importable
 
     if not ensure_goteverse_geo_importable():
@@ -105,7 +105,7 @@ def rh2000_to_composed_world_y_m(
     north_m: float,
     rh2000_m: float,
 ) -> Optional[float]:
-    """CBO tile-local east/north + RH2000 up → composed world Y (cm)."""
+    """CBO tile-local east/north + RH2000 up → composed world Y (metres)."""
     composed = city_tile_local_to_composed_world_usd(
         float(east_m), float(north_m), float(rh2000_m)
     )
@@ -153,7 +153,12 @@ def latlon_to_city_aligned_usd(
     height: float,
     geo_service,
 ) -> Optional[Tuple[float, float, float]]:
-    """WGS84 → composed city USD (Cesium ENU + CBO XZ when tileset is unset)."""
+    """WGS84 → composed city USD.
+
+    ``GeoCoordinateService.load_from_stage`` already applies CBO XZ when the
+    tileset is unset, so this extra delta is usually ``(0, 0)``. Kept for
+    callers that ran before geo was ready, and as a no-op-safe wrapper.
+    """
     if not geo_service or not getattr(geo_service, "ready", False):
         return None
     raw = geo_service.latlon_to_usd(float(lat), float(lon), float(height))
@@ -240,7 +245,7 @@ def composed_world_usd_to_city_tile_local_m(
     y: float,
     z: float,
 ) -> Optional[Tuple[float, float, float]]:
-    """Composed world USD cm → CBO tile-local east / north / up metres."""
+    """Composed world USD metres → CBO tile-local east / north / up metres."""
     mtx = _get_city_tiles_local_to_world()
     if mtx is None:
         return None
@@ -256,7 +261,7 @@ def composed_world_usd_to_city_tile_local_m(
 
 
 def composed_world_usd_to_gate_rh2000(x: float, y: float, z: float) -> Optional[float]:
-    """Composed world USD cm → Gate API RH2000 height (inverse pipeline A)."""
+    """Composed world USD metres → Gate API RH2000 height (inverse pipeline A)."""
     from .crs_coordinate_service import ensure_goteverse_geo_importable
 
     if not ensure_goteverse_geo_importable():

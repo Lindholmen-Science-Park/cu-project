@@ -16,15 +16,18 @@ Two purposes for Cesium in this project:
 2. **Visual background** — satellite imagery beyond the city tiles (optional in streaming)
 
 ## Invariants
-- Kit `GeoCoordinateService` is WGS84 ↔ USD. Calibrate the **tileset / georeference origin**, not `/World` (city geometry cannot move).
+- Kit `GeoCoordinateService` is WGS84 ↔ **composed city** USD. Cesium ENU at the georeference origin, plus CBO city XZ when `/Cesium_World_Terrain` translate does not already land the CBO pin on the tiles. Do not add a second CBO offset in IoT / transit / GPS callers.
+- Calibrate **tileset translate** only if satellite imagery should sit on the city; that is visual Cesium, not a second WGS84 converter. Do not translate `/World`.
 - Not the web CesiumJS globe (`globe-space-view.mdc`). City tiles / SWEREF: `city-tile-georeferencing.mdc`.
 - NavMesh / picking exclusion for Cesium geometry as documented below.
 
 ## Key files
-- `geo_coordinate_service*`, `cesium.omniverse/**`, `geo_poi_extension/**`
+- `geo_coordinate_service.py` (`_apply_composed_city_xz`), `cbo_composed_world.py`, `cesium.omniverse/**`, `geo_poi_extension/**`
 
 ## Do not
 - Translate `/World` to match GPS, or mix this with the React globe overlay.
+- Patch `latlon_to_usd` per feature (air, bikes, transit, pin geocode) — fix `GeoCoordinateService.load_from_stage` instead.
+- Apply CBO city XZ on top of `latlon_to_usd` after geo is ready (double-offset). Offline OSM bake (`generate_roads.py`) is the exception: it has no Kit geo service.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -48,9 +51,10 @@ The tileset translate was set to match the Skandinavium prim translate under `/W
 
 Uses local tangent plane (ENU) approximation with WGS84 ellipsoid — accurate <1 m within ~10 km of origin.
 
-- Reads `CesiumGeoreferencePrim` origin (lat, lon, height) → defines the "zero point"
+- Reads `CesiumGeoreferencePrim` origin (lat, lon, height) → defines the ENU tangent origin
 - Reads `Cesium_World_Terrain` `xformOp:translate` → tileset offset `(ox, oy, oz)`
-- `metersPerUnit` from stage metadata → scale factor (typically 100 for cm scenes)
+- If that offset does not already land `cboWorkedExample` on the city tiles (< 50 m), adds CBO city XZ from `city_tile_georef.json` (same pin OSM bake uses). Does **not** write the tileset prim.
+- `metersPerUnit` from stage metadata → scale (`1` on live `main_scene`)
 
 **latlon_to_usd(lat, lon, height)**:
 ```
@@ -62,7 +66,7 @@ y = height  × scale + oy
 z = -north_m × scale + oz
 ```
 
-**usd_to_latlon(x, y, z)**: inverse — subtracts tileset offset, divides by scale, adds to origin.
+**usd_to_latlon(x, y, z)**: inverse — subtracts the same world XZ offset (tileset + CBO), divides by scale, adds to origin.
 
 ### Player geo position (convenience accessor)
 

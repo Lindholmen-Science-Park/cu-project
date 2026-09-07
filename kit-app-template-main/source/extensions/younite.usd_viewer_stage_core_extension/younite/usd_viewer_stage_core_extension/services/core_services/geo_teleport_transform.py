@@ -312,7 +312,7 @@ def snap_geo_scene_position_to_ground(
     Return (x, y_snapped, z) at walkable / collider ground under (x, z).
 
     Collects PhysX + NavMesh candidates, drops hits with Y far below plausible exterior ground
-    (large navmesh search often snaps to tunnels / basements, e.g. Y ~ -3500 cm).
+    (large navmesh search often snaps to tunnels / basements).
     Picks the candidate closest to max(raw_ellipsoid_y, default_spawn_y); otherwise falls back
     to that reference height at this XZ.
 
@@ -361,7 +361,7 @@ def snap_geo_scene_position_to_ground(
     y_fb = max(y_raw, ref_y)
     if not quiet:
         print(
-            f"[geo_teleport_transform] no reasonable physx/navmesh Y (min={_REASONABLE_Y_MIN_M} cm) — "
+            f"[geo_teleport_transform] no reasonable physx/navmesh Y (min={_REASONABLE_Y_MIN_M} m) — "
             f"fallback Y={y_fb:.1f} from max(raw={y_raw:.1f}, ref_spawn_y={ref_y:.1f}) at XZ ({x:.1f}, {z:.1f})"
         )
     return _apply_lift(y_fb, "fallback_max_raw_or_ref")
@@ -388,20 +388,20 @@ def latlon_to_scene_xyz_for_teleport(
         if out is not None:
             x, y, z = float(out[0]), float(out[1]), float(out[2])
             print(
-                f"[geo_teleport_transform] lat/lon→USD raw (scene cm, before ground snap): "
+                f"[geo_teleport_transform] lat/lon→USD raw (metres, before ground snap): "
                 f"lat={lat:.6f} lon={lon:.6f} h_m={height_m} → ({x:.2f}, {y:.2f}, {z:.2f})"
             )
             if snap_to_ground:
                 fx, fy, fz = snap_geo_scene_position_to_ground(x, y, z, quiet=False)
                 print(
-                    f"[geo_teleport_transform] after ground snap (scene cm, teleport target): "
+                    f"[geo_teleport_transform] after ground snap (metres, teleport target): "
                     f"({fx:.2f}, {fy:.2f}, {fz:.2f})"
                 )
                 return (fx, fy, fz)
             return (x, y, z)
     sx, sy, sz = _STUB_PLAYER_SPAWN_01_XYZ
     print(
-        "[geo_teleport_transform] georef not ready — stub spawn (scene cm): "
+        "[geo_teleport_transform] georef not ready — stub spawn (metres): "
         f"lat={lat:.6f} lon={lon:.6f} → ({sx:.2f}, {sy:.2f}, {sz:.2f})"
     )
     return _STUB_PLAYER_SPAWN_01_XYZ
