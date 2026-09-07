@@ -464,7 +464,7 @@ class TransitOverlayService(
             yaw = float(t["yaw"])
             row: Dict[str, Any] = {
                 "token": vid,
-                "sceneXyzCm": [round(tx, 1), round(ty, 1), round(tz, 1)],
+                "sceneXyzM": [round(tx, 1), round(ty, 1), round(tz, 1)],
                 "yawDeg": round(yaw, 1),
             }
             fm = t.get("feedMeta")

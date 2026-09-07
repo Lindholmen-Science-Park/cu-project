@@ -17,7 +17,7 @@ City-scale macro navigation using a pre-baked OpenStreetMap graph (**highways + 
 
 ## Invariants
 - Separate from NavMesh: Dijkstra on a pre-baked OSM graph (highways + selected `railway=*`). City Navigate UI is walking / wheelchair / car on **road** edges; `tram` / `train` exist on `OsmGraphService` for Kit (e.g. transit overlay).
-- Graph and visuals are composed **city metres** (Cesium ENU + CBO XZ when the Cesium tileset translate is unset). Do not ÷100 old cm graphs. `/World/OSM_Roads` lives on live `sublayers/osm_layer.usda` and starts `active = false`; the extension toggles `prim.SetActive` (not the payload orchestrator).
+- Graph and visuals are composed **city metres** (Cesium ENU + `/Cesium_World_Terrain` XZ). `generate_roads.py` skips extra CBO when that translate is already set. Do not ÷100 old cm graphs. `/World/OSM_Roads` lives on live `sublayers/osm_layer.usda` and starts `active = false`; the extension toggles `prim.SetActive` (not the payload orchestrator).
 - City Navigate POIs go through `GeoCoordinateService.latlon_to_usd` (CBO city XZ is applied in `load_from_stage`). `latlon_to_city_aligned_usd` is a no-op-safe wrapper.
 - Edge weight is `dist_m × MODE_COSTS[mode][class] × MODE_ACCESS_RULES[mode][tag]`; `None` hard-excludes. `shortest_path` returns **unweighted** metric metres.
 - `nearest_node` snaps only to **mode-reachable** nodes (car cannot land on a footway-only node).

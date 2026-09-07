@@ -39,7 +39,7 @@ The city model geometry lives under `/World` and cannot be moved (sublayer trans
 2. Move **only** `/Cesium_World_Terrain` until satellite imagery aligns visually with the city tiles
 3. The tileset's `xformOp:translate` becomes the calibration offset
 
-The tileset translate was set to match the Skandinavium prim translate under `/World` — both represent the same physical location.
+The tileset translate is the CBO city XZ of the Scandinavium pin in `city_tile_georef.json` `cboWorkedExample.omniverseTileLocalM` (`4263.838`, `2215.47`) so satellite imagery sits on the city tiles. `GeoCoordinateService` reads that translate; it does not add a second CBO offset.
 
 ## GeoCoordinateService
 
@@ -52,7 +52,7 @@ The tileset translate was set to match the Skandinavium prim translate under `/W
 Uses local tangent plane (ENU) approximation with WGS84 ellipsoid — accurate <1 m within ~10 km of origin.
 
 - Reads `CesiumGeoreferencePrim` origin (lat, lon, height) → defines the ENU tangent origin
-- Reads `Cesium_World_Terrain` `xformOp:translate` → tileset offset `(ox, oy, oz)`
+- Reads `Cesium_World_Terrain` `xformOp:translate` → tileset offset `(ox, oy, oz)` (authored CBO city XZ on live `main_scene`)
 - If that offset does not already land `cboWorkedExample` on the city tiles (< 50 m), adds CBO city XZ from `city_tile_georef.json` (same pin OSM bake uses). Does **not** write the tileset prim.
 - `metersPerUnit` from stage metadata → scale (`1` on live `main_scene`)
 

@@ -131,7 +131,7 @@ def set_route_flag_data_root(data_dir: Optional[str]) -> None:
     if meshes:
         print(
             f"[navmesh_route] Route end flag asset: {p} "
-            f"({len(meshes)} mesh(es), native height {native_h:.1f} cm)"
+            f"({len(meshes)} mesh(es), native height {native_h:.2f} m)"
         )
     else:
         print(f"[navmesh_route] Route end flag asset {p} contains no meshes — using placeholder sphere fallback")

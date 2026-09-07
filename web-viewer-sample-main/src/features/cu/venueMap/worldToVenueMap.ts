@@ -35,9 +35,9 @@ export function worldXzToMapFraction(
     worldX: number,
     worldZ: number,
     config: VenueMapTransformConfig,
-    originOverride?: VenueMapOriginXz | null,
-): { xFrac: number; yFrac: number } {
-    const origin = originOverride ?? config.worldOriginXz;
+    origin: VenueMapOriginXz | null | undefined,
+): { xFrac: number; yFrac: number } | null {
+    if (!origin) return null;
     const { offsetX, offsetY } = worldDeltaToSvgOffset(
         worldX - origin.x,
         worldZ - origin.z,
@@ -63,17 +63,16 @@ export function worldForwardToMapPlaneOffset(
 export function placeVenueMapMarkers(
     markers: VenueMapMarker[],
     config: VenueMapTransformConfig,
-    originOverride?: VenueMapOriginXz | null,
+    origin: VenueMapOriginXz | null | undefined,
 ): VenueMapPinPlacement[] {
-    return markers.map((marker) => {
-        const { xFrac, yFrac } = worldXzToMapFraction(
-            marker.worldX,
-            marker.worldZ,
-            config,
-            originOverride,
-        );
-        return { marker, xFrac, yFrac };
-    });
+    if (!origin) return [];
+    const out: VenueMapPinPlacement[] = [];
+    for (const marker of markers) {
+        const frac = worldXzToMapFraction(marker.worldX, marker.worldZ, config, origin);
+        if (!frac) continue;
+        out.push({ marker, xFrac: frac.xFrac, yFrac: frac.yFrac });
+    }
+    return out;
 }
 
 /** Live player arrow centre on the schematic (fractions of map viewBox). */
@@ -81,7 +80,7 @@ export function placeVenueMapPlayer(
     worldX: number,
     worldZ: number,
     config: VenueMapTransformConfig,
-    originOverride?: VenueMapOriginXz | null,
-): { xFrac: number; yFrac: number } {
-    return worldXzToMapFraction(worldX, worldZ, config, originOverride);
+    origin: VenueMapOriginXz | null | undefined,
+): { xFrac: number; yFrac: number } | null {
+    return worldXzToMapFraction(worldX, worldZ, config, origin);
 }

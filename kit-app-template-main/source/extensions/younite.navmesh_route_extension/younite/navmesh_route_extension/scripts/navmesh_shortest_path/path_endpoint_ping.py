@@ -295,7 +295,7 @@ class _EndpointPing:
                     ring_s = end_s * (1.0 - fade_u)
                 y_scale = ring_s
                 # Local Y compensated by parent Y-scale so the stack lands on
-                # the authored cm max. Color stays the authored lime.
+                # the authored max. Color stays the authored lime.
                 lift = 1.0 / max(end_s if frac > fade_at else ring_s, 1e-4)
                 ys = {
                     PING_RING_INNER_PRIM: PING_INNER_Y_M * u * lift,

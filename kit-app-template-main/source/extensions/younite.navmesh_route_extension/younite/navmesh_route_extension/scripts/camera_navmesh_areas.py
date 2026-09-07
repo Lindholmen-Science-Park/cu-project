@@ -23,7 +23,7 @@ _NAV_LAYER_FILENAME = "navigation_layer.usda"
 # ── Constants ──────────────────────────────────────────────────────────────────
 
 CAMERA_AREAS_ROOT = "/World/NavmeshCameraAreas"
-GROUND_OFFSET = 0.005  # metres above ground (was 0.5 cm)
+GROUND_OFFSET = 0.005  # metres above ground
 MAX_RAY_DISTANCE = 15.0  # keeps footprint indoors
 MIN_GROUND_NORMAL_Y = 0.5
 

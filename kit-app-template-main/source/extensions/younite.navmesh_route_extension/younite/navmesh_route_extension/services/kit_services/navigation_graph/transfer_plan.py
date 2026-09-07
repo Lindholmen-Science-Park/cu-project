@@ -316,7 +316,7 @@ def evaluate_graph_shortcut_chain(
         if log_decision:
             print(
                 f"{LOG_PREFIX} walk wins "
-                f"(walk={walk_cost:.0f} cm vs transfer={transfer_cost:.0f} cm)"
+                f"(walk={walk_cost:.1f} m vs transfer={transfer_cost:.1f} m)"
             )
         return None, walk_vias
 
@@ -336,6 +336,6 @@ def evaluate_graph_shortcut_chain(
         )
         print(
             f"{LOG_PREFIX} transfer path chosen ({hop_desc}) "
-            f"cost={chain.total_cost_m:.0f} cm (walk baseline={walk_cost:.0f} cm)"
+            f"cost={chain.total_cost_m:.1f} m (walk baseline={walk_cost:.1f} m)"
         )
     return chain, walk_vias

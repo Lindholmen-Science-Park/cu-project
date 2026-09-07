@@ -14,17 +14,17 @@ function parseTransitLiveOverlayVehicles(raw: unknown): TransitLiveOverlayVehicl
         const r = item as Record<string, unknown>;
         const token = r.token != null && String(r.token).trim() !== '' ? String(r.token) : '';
         if (!token) continue;
-        const sx = r.sceneXyzCm;
-        const sceneXyzCm: [number, number, number] =
+        const sx = r.sceneXyzM;
+        const sceneXyzM: [number, number, number] =
             Array.isArray(sx) && sx.length >= 3
                 ? [Number(sx[0]) || 0, Number(sx[1]) || 0, Number(sx[2]) || 0]
                 : [0, 0, 0];
         const yRaw = r.yawDeg;
         const yawDeg = typeof yRaw === 'number' && !Number.isNaN(yRaw) ? yRaw : Number(yRaw) || 0;
-        const base: TransitLiveOverlayVehicleRow = { token, sceneXyzCm, yawDeg };
+        const base: TransitLiveOverlayVehicleRow = { token, sceneXyzM, yawDeg };
         const extras: Partial<TransitLiveOverlayVehicleRow> = {};
         for (const [k, v] of Object.entries(r)) {
-            if (k === 'token' || k === 'sceneXyzCm' || k === 'yawDeg') continue;
+            if (k === 'token' || k === 'sceneXyzM' || k === 'yawDeg') continue;
             if (v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
                 (extras as Record<string, string | number | boolean | null>)[k] = v;
             }

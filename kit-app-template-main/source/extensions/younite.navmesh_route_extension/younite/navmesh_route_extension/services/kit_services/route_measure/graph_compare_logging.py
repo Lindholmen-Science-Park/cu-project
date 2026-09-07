@@ -19,7 +19,7 @@ def _chain_plan_detail(chain) -> Optional[str]:
         h = plan.hop
         parts.append(
             f"{h.group_id} {h.from_node.node_id}->{h.to_node.node_id} "
-            f"total={plan.total_cost_m:.0f} cm"
+            f"total={plan.total_cost_m:.0f} m"
         )
     return " + ".join(parts) if parts else None
 
@@ -71,7 +71,7 @@ def _format_shortcut_compare_lines(
 
     dy = float(shortcut_summary.get("delta_y_m") or 0.0)
     lines.append(f"{prefix}   enabled=yes  prefer={shortcut_summary.get('prefer_shortcuts')}")
-    lines.append(f"{prefix}   |dY|={dy:.0f} cm")
+    lines.append(f"{prefix}   |dY|={dy:.0f} m")
 
     if shortcut_eval_always:
         lines.append(
@@ -81,7 +81,7 @@ def _format_shortcut_compare_lines(
     elif shortcut_summary.get("composer_same_tier_skip"):
         tier = shortcut_summary.get("composer_tier_cut_m")
         lines.append(
-            f"{prefix}   composer_same_tier_skip=yes (|dY| < tier_cut={tier:.0f} cm) "
+            f"{prefix}   composer_same_tier_skip=yes (|dY| < tier_cut={tier:.0f} m) "
             f"— RouteComposer may skip ShortcutRouter pre-pass"
         )
     else:
@@ -92,12 +92,12 @@ def _format_shortcut_compare_lines(
     compare = shortcut_summary.get("compare_m")
     if baseline is not None:
         lines.append(
-            f"{prefix}   corridor_baseline={float(baseline):.0f} cm "
+            f"{prefix}   corridor_baseline={float(baseline):.0f} m "
             f"(graph via-chain; compare against this, not point-to-point NavMesh)"
         )
     elif direct is not None:
         lines.append(
-            f"{prefix}   direct_navmesh={float(direct):.0f} cm "
+            f"{prefix}   direct_navmesh={float(direct):.0f} m "
             f"({float(direct) / speed_m_per_s:.0f} s walk equiv)"
         )
     else:
@@ -106,12 +106,12 @@ def _format_shortcut_compare_lines(
         compare_label = str(shortcut_summary.get("compare_label") or "baseline")
         if float(compare) > float(baseline):
             lines.append(
-                f"{prefix}   lift_compare={compare_label}={float(compare):.0f} cm "
-                f"(cross-floor |dY|; beats flat corridor baseline {float(baseline):.0f} cm)"
+                f"{prefix}   lift_compare={compare_label}={float(compare):.0f} m "
+                f"(cross-floor |dY|; beats flat corridor baseline {float(baseline):.0f} m)"
             )
         else:
             lines.append(
-                f"{prefix}   point_to_point_navmesh={float(direct):.0f} cm "
+                f"{prefix}   point_to_point_navmesh={float(direct):.0f} m "
                 f"(not used for lift compare when corridor baseline is set)"
             )
 
@@ -132,7 +132,7 @@ def _format_shortcut_compare_lines(
         lines.append(f"{prefix}   best_feasible_hop: {best_feasible}")
         bft = shortcut_summary.get("best_feasible_hop_total_m")
         if bft is not None:
-            lines.append(f"{prefix}   best_feasible_hop_total={float(bft):.0f} cm")
+            lines.append(f"{prefix}   best_feasible_hop_total={float(bft):.0f} m")
 
     chosen = shortcut_summary.get("chosen_plan_detail")
     if chosen:
@@ -354,7 +354,7 @@ def log_seat_shortcut_comparison(
                     f"{h0.hop.group_id} {h0.hop.from_node.node_id}->"
                     f"{h0.hop.to_node.node_id} "
                     f"walk_in={h0.walk_to_entrance_m:.0f} ride_equiv={ride:.0f} "
-                    f"walk_out={h0.walk_from_exit_m:.0f} total={h0.total_cost_m:.0f} cm"
+                    f"walk_out={h0.walk_from_exit_m:.0f} total={h0.total_cost_m:.0f} m"
                 ),
             })
     elif stage is not None and sec != "?":

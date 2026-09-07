@@ -51,7 +51,7 @@ The OAuth **application** must be subscribed to **Travel Planner v4** in the Vä
 
 ## Dev vehicle list (`vehicles`)
 
-Each row includes `token` (USD-safe id derived from feed id, with a stable short hash suffix to avoid sanitize/truncate collisions), `sceneXyzCm`, `yawDeg`, plus feed fields such as `routeId`, `lat`, `lon`, `line`, `journeyName`, etc. Max rows: **`TRANSIT_LIVE_DEV_VEHICLE_LIST_MAX`** (default 64).
+Each row includes `token` (USD-safe id derived from feed id, with a stable short hash suffix to avoid sanitize/truncate collisions), `sceneXyzM`, `yawDeg`, plus feed fields such as `routeId`, `lat`, `lon`, `line`, `journeyName`, etc. Max rows: **`TRANSIT_LIVE_DEV_VEHICLE_LIST_MAX`** (default 64).
 
 ## Web UI
 
@@ -60,7 +60,7 @@ The transit feature uses the same two-piece shape as **AIQ** and **Bike-share**:
 1. **`TransitLiveDevSection.tsx`** — lives inside **`IotSubmenu.tsx`** alongside AIQ + Bike. Renders just the **toggle button** ("Live transit overlay" / "Stop live transit overlay"), a **status hint** (`vehicleCount`, `lastError`, missing-creds hint), and an **"Open transit list"** entry-point that opens the overlay panel. The inline vehicle list that earlier versions rendered here was moved into the panel so all three IoT features have an identical drawer footprint.
 2. **`IotTransitLivePanel.tsx`** (in `features/streaming/overlays/iotTransitLive/`, mounted from `SharedOverlayLayer.tsx`) — overlay panel with the Västtrafik vehicle list on the left and selected-vehicle details on the right, reusing `IotAirStationsPanel.css`. State lives in the controls context (`iotTransitLivePanelOpen`, `iotTransitLiveSelectedVehicleToken`, `dismissIotTransitLivePanel`). The selected token keys off the `vehicles[i].token` field from `transitLiveOverlayStatus`. **Esc** dismisses.
 
-In **bird's-eye** view, clicking a row sends **`birdEyeRouteClear`** then **`birdEyePanFocusWorld`** with `{ worldPos: sceneXyzCm }` so the map pans to center that vehicle **without** drawing a walking route (see `bird-eye-map-controls.mdc` §5). When the camera is not in bird-eye, the row still selects (updating the detail dl) but does not pan; the panel surfaces a one-line hint to switch view.
+In **bird's-eye** view, clicking a row sends **`birdEyeRouteClear`** then **`birdEyePanFocusWorld`** with `{ worldPos: sceneXyzM }` so the map pans to center that vehicle **without** drawing a walking route (see `bird-eye-map-controls.mdc` §5). When the camera is not in bird-eye, the row still selects (updating the detail dl) but does not pan; the panel surfaces a one-line hint to switch view.
 
 **Dismiss difference vs AIQ/Bike**: closing the transit panel does **not** clear Kit-side cubes. Vehicle markers are owned by the live overlay toggle in `TransitLiveDevSection`; the panel is purely a list + detail viewer. Use the toggle to stop the Kit overlay itself.
 

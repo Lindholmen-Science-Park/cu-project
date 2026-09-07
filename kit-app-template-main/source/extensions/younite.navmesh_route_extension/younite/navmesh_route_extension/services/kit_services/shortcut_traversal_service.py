@@ -33,8 +33,8 @@ Notes:
   ``segment_classes[i] = "shortcut"`` and a near-zero speed multiplier;
   the auto-mover never walks meaningful distance through it before this
   service catches the transition. The near-zero speed is a defensive
-  fallback in case the service is missing — the player crawls at ~30
-  cm/s rather than zipping through walls or deadlocking.
+  fallback in case the service is missing — the player crawls at a
+  near-zero walk speed rather than zipping through walls or deadlocking.
 * Per-route guard: ``_busy_routes`` prevents re-entrancy if the
   auto-mover re-emits the transition during a slow recompute.
 """

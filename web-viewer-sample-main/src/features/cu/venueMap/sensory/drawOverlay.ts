@@ -37,6 +37,7 @@ function worldCellQuad(
     const tr = worldXzToMapFraction(wx1, wz0, VENUE_MAP_CONFIG, originXz);
     const br = worldXzToMapFraction(wx1, wz1, VENUE_MAP_CONFIG, originXz);
     const bl = worldXzToMapFraction(wx0, wz1, VENUE_MAP_CONFIG, originXz);
+    if (!tl || !tr || !br || !bl) return null;
 
     const pts: [number, number][] = [
         [tl.xFrac * canvasW, tl.yFrac * canvasH],
@@ -70,6 +71,7 @@ export function drawDensityFieldOverlay(
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, displayW, displayH);
+    if (!originXz) return;
 
     const { bbox, values, gridW, gridH } = layer;
     if (values.length !== gridW * gridH) return;
@@ -95,9 +97,10 @@ export function drawDensityFieldOverlay(
     if (layer.hullXz.length >= 3) {
         ctx.beginPath();
         layer.hullXz.forEach(([wx, wz], i) => {
-            const { xFrac, yFrac } = worldXzToMapFraction(wx, wz, VENUE_MAP_CONFIG, originXz);
-            const px = xFrac * displayW;
-            const py = yFrac * displayH;
+            const frac = worldXzToMapFraction(wx, wz, VENUE_MAP_CONFIG, originXz);
+            if (!frac) return;
+            const px = frac.xFrac * displayW;
+            const py = frac.yFrac * displayH;
             if (i === 0) ctx.moveTo(px, py);
             else ctx.lineTo(px, py);
         });

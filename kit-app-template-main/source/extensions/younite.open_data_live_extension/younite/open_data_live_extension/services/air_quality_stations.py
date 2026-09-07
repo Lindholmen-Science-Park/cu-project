@@ -55,7 +55,7 @@ def _aqi_color(aqi: float) -> Tuple[float, float, float]:
 
 
 def _halo_radius_m(aqi: float) -> float:
-    """Sphere radius (cm) for the **crown** marker on the pole top — UX only, not sensor range."""
+    """Sphere radius (metres) for the **crown** marker on the pole top — UX only, not sensor range."""
     try:
         v = float(aqi)
     except Exception:

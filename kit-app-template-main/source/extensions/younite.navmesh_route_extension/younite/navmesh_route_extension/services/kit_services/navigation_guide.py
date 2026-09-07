@@ -112,7 +112,7 @@ def signed_turn_deg_at_vertex(p0: Vec3, p1: Vec3, p2: Vec3) -> float:
 
 
 def cumulative_distances_m(points: List[Vec3]) -> List[float]:
-    """cum[i] = path length from points[0] to points[i] along the polyline (cm)."""
+    """cum[i] = path length from points[0] to points[i] along the polyline (metres)."""
     if not points:
         return []
     cum: List[float] = [0.0]
@@ -140,7 +140,7 @@ def detect_turns(
 
 
 def position_along_polyline_m(player: Vec3, points: List[Vec3]) -> float:
-    """Distance from path start to orthogonal projection of player onto polyline (cm, 3D segment lengths)."""
+    """Distance from path start to orthogonal projection of player onto polyline (metres, 3D segment lengths)."""
     if len(points) < 2:
         return 0.0
 
