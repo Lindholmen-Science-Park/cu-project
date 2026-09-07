@@ -63,8 +63,8 @@ def log_graph_plan(
     print(
         f"[nav_graph_debug]   corridor_first={corridor_first} two_phase={two_phase}"
     )
-    start_s = ", ".join(f"{nid}({d:.0f}cm)" for nid, d in starts[:4]) or "none"
-    goal_s = ", ".join(f"{nid}({d:.0f}cm)" for nid, d in goals[:4]) or "none"
+    start_s = ", ".join(f"{nid}({d:.1f} m)" for nid, d in starts[:4]) or "none"
+    goal_s = ", ".join(f"{nid}({d:.1f} m)" for nid, d in goals[:4]) or "none"
     print(
         "[nav_graph_debug]   cost model: weighted = xz_m × json_cost × kind_mult "
         f"(outside≈{_OUTSIDE_MULT}×, ring≈{_CORRIDOR_MULT}–{_SECTION_ENTRANCE_MULT}×, "
@@ -115,7 +115,7 @@ def log_graph_plan(
             ) if any(c.get("id") == nxt for c in g.adj.get(nid, [])) else 0.0
             print(f"[nav_graph_debug]         → {nxt}: {ec}")
     print(
-        f"[nav_graph_debug]   graph weighted cost ≈ {total_weighted:.0f} cm "
+        f"[nav_graph_debug]   graph weighted cost ≈ {total_weighted:.1f} m "
         f"(lower than bowl shortcuts when corridor path is used)"
     )
 
@@ -138,12 +138,12 @@ def log_stitch_leg(
     if polyline and len(polyline) >= 2:
         for i in range(len(polyline) - 1):
             walk += dist_xz(polyline[i], polyline[i + 1])
-    ratio = (walk / xz) if xz > 50.0 else 1.0
+    ratio = (walk / xz) if xz > 0.50 else 1.0
     mode = "corridor_graph_subroute" if used_corridor_routing else "navmesh_shortest"
     print(
         f"[nav_graph_debug]   stitch leg {leg_index}/{leg_count} [{mode}] "
         f"{_fmt_pos(start)} → {_fmt_pos(end)} "
-        f"xz={xz:.0f}cm walk={walk:.0f}cm pts={pts} ratio={ratio:.1f} "
+        f"xz={xz:.1f} m walk={walk:.1f} m pts={pts} ratio={ratio:.1f} "
         f"section={corridor_section or '-'}"
     )
     if ratio >= _BOWL_DETOUR_RATIO:
@@ -170,7 +170,7 @@ def snap_nearest_corridor_label(pos: Point3, g: Optional[NavGraph] = None) -> st
             limit=1,
         )
         if hits:
-            return f"{hits[0][0]}({hits[0][1]:.0f}cm)"
+            return f"{hits[0][0]}({hits[0][1]:.1f} m)"
     except Exception:
         pass
     return "?"

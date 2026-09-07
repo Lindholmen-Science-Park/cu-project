@@ -139,6 +139,7 @@
         @./sublayers/iot_air_quality_layer.usda@,
         @./sublayers/iot_bike_share_layer.usda@,
         @./sublayers/iot_osm_pois_layer.usda@,
+        @./sublayers/osm_layer.usda@,
         @./sublayers/nav_shortcuts_layer.usda@,
         @./sublayers/coins_layer.usda@,
         @./sublayers/user_edits_layer.usda@,
@@ -301,6 +302,8 @@ def CesiumTilesetPrim "Cesium_World_Terrain"
     bool cesium:preloadSiblings = 0
     prepend rel cesium:rasterOverlayBinding = </Cesium_World_Terrain/Bing_Maps_Aerial_imagery>
     uniform token cesium:sourceType = "ion"
+    double3 xformOp:translate = (4263.838, 0, 2215.47)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
 
     def CesiumIonRasterOverlayPrim "Bing_Maps_Aerial_imagery"
     {

@@ -46,7 +46,7 @@ def distance_to_navmesh_3d_m(
     navmesh,
     pos: Tuple[float, float, float],
 ) -> Optional[float]:
-    """Return 3D distance (cm) from ``pos`` to the nearest NavMesh point, or ``None``."""
+    """Return 3D distance (metres) from ``pos`` to the nearest NavMesh point, or ``None``."""
     try:
         target = carb.Float3(float(pos[0]), float(pos[1]), float(pos[2]))
         result = navmesh.query_closest_point(target=target)

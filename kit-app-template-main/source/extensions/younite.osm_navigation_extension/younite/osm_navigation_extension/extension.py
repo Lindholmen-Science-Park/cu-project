@@ -60,8 +60,8 @@ class OsmNavigationExtension(omni.ext.IExt):
     # ------------------------------------------------------------------
 
     def _load_pois(self):
-        """Load POI lat/lon from example_geo_data.json and convert to scene
-        coords using the GeoCoordinateService."""
+        """Load POI lat/lon from example_geo_data.json and convert to composed
+        city metres (Cesium ENU + CBO XZ when the tileset translate is unset)."""
         import json
         from pathlib import Path
 
@@ -88,6 +88,9 @@ class OsmNavigationExtension(omni.ext.IExt):
 
         try:
             from younite.usd_viewer_stage_core_extension import get_geo_coordinate_service
+            from younite.usd_viewer_stage_core_extension.services.core_services.cbo_composed_world import (
+                latlon_to_city_aligned_usd,
+            )
 
             geo = get_geo_coordinate_service()
             if not geo or not geo.ready:
@@ -102,7 +105,7 @@ class OsmNavigationExtension(omni.ext.IExt):
                 lat = poi.get("lat")
                 lon = poi.get("lon")
                 if pid and lat and lon:
-                    result = geo.latlon_to_usd(lat, lon, 0.0)
+                    result = latlon_to_city_aligned_usd(lat, lon, 0.0, geo)
                     if result:
                         self._poi_scene_coords[pid] = result
                         print(f"[OSM Nav] POI '{pid}' at scene ({result[0]:.0f}, {result[1]:.0f}, {result[2]:.0f})")

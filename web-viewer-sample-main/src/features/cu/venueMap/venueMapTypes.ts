@@ -45,7 +45,6 @@ export interface VenueMapTransformConfig {
     mapWidthSvg: number;
     mapHeightSvg: number;
     mapCenterSvg: { x: number; y: number };
-    worldOriginXz: VenueMapOriginXz;
     svgUnitsPerWorldUnit: number;
     axis: { x: number; z: number };
     /** Clockwise rotation (degrees) applied in screen space after world→SVG affine. */

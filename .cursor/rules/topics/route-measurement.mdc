@@ -65,7 +65,7 @@ Uses `routeId = "exit_nav"` (same pattern as seat navigation with `"seat_nav"`).
 
 `player_ref` may be either a USD prim path (e.g. `"/World/PlayerCharacter"`) or a `(x, y, z)` tuple — the service accepts both for any-source player position. See "Bird-eye player ref" below.
 
-Stage units are centimeters; speeds in m/s.
+Stage units are metres; speeds in m/s.
 
 ### Bird-eye player ref (POI lists)
 

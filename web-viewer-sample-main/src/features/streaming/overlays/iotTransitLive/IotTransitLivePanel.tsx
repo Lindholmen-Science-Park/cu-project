@@ -18,7 +18,7 @@ const L = {
     speed: 'Speed (m/s)',
     bearing: 'Bearing (°)',
     coords: 'WGS84',
-    sceneXyz: 'Scene XYZ (cm)',
+    sceneXyz: 'Scene XYZ (m)',
     feedToken: 'Feed token',
     licensePlate: 'License plate',
     tripId: 'Trip ID',
@@ -110,7 +110,7 @@ const IotTransitLivePanel: React.FC = () => {
         (row: TransitLiveOverlayVehicleRow) => {
             setSel(row.token);
             if (!birdEyeActive) return;
-            const [x, y, z] = row.sceneXyzCm ?? [];
+            const [x, y, z] = row.sceneXyzM ?? [];
             if (![x, y, z].every((n) => typeof n === 'number' && Number.isFinite(n))) return;
             try {
                 sendMessage('birdEyeRouteClear', {});
@@ -249,7 +249,7 @@ const IotTransitLivePanel: React.FC = () => {
                                     <div>
                                         <dt>{L.sceneXyz}</dt>
                                         <dd className="iot-air-stations-mono">
-                                            {selected.sceneXyzCm
+                                            {selected.sceneXyzM
                                                 .map((n) => (Number.isFinite(n) ? Math.round(n) : 0))
                                                 .join(', ')}
                                         </dd>

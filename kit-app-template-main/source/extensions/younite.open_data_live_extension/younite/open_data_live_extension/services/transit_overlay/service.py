@@ -229,7 +229,8 @@ class TransitOverlayService(
         if _clr_raw:
             clearance_m = float(_clr_raw)
         else:
-            clearance_m = 140.0 if not snap_to_ground else 50.0
+            # Legacy cm-stage numbers (140 / 50) became 140 m / 50 m on metre scenes.
+            clearance_m = 1.40 if not snap_to_ground else 0.50
 
         max_jump_sq = self._blend_max_jump_m() ** 2
         near_sq = 90.0 * 90.0
@@ -463,7 +464,7 @@ class TransitOverlayService(
             yaw = float(t["yaw"])
             row: Dict[str, Any] = {
                 "token": vid,
-                "sceneXyzCm": [round(tx, 1), round(ty, 1), round(tz, 1)],
+                "sceneXyzM": [round(tx, 1), round(ty, 1), round(tz, 1)],
                 "yawDeg": round(yaw, 1),
             }
             fm = t.get("feedMeta")

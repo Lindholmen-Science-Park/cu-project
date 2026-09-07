@@ -17,8 +17,8 @@ CHARACTERS_PATH = "/World/PeopleAgents/Characters"
 CHARACTER_PREFIX = "Character_"
 SPAWN_RADIUS_M = 4.0
 SPAWN_RING_GAP_M = 3.0
-SPAWN_INNER_RING_COUNT = 8
 SPAWN_CLUSTER_JITTER_M = 0.30
+SPAWN_INNER_RING_COUNT = 8
 
 
 def _ring_slots(ring_index: int) -> int:
@@ -261,7 +261,7 @@ def spawn_visual_agents(
         prim.GetReferences().AddReference(usd_path)
 
         if origin_pt is not None and clustered:
-            jitter = 30.0
+            jitter = SPAWN_CLUSTER_JITTER_M
             pos = snap_navmesh(
                 mesh,
                 carb.Float3(

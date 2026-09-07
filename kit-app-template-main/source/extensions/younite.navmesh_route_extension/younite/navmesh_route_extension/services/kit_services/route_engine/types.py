@@ -17,10 +17,10 @@ class RouteConfig:
     start_use_ground: bool = True
     draw_path: bool = True
     path_prim: str = "/World/ShortestPathCurve"
-    curve_width: float = 10.0
+    curve_width: float = 0.10  # metres
     enable_periodic_recalc: bool = True
     recalc_interval: float = 5.0
-    position_recalc_threshold: float = 10.0
+    position_recalc_threshold: float = 0.10  # metres; re-query after this much endpoint move
     via_points: List[Tuple[float, float, float]] = None  # type: ignore[assignment]
     # Callable returning the INavMesh handle this route should query (or None
     # for "use Kit's active navmesh"). Supplied by NavMeshRouteService so

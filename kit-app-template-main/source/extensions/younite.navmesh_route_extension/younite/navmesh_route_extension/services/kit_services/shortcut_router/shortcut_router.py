@@ -360,7 +360,7 @@ class ShortcutRouter:
                 f"group={h.group_id} {h.from_node.node_id}->{h.to_node.node_id} "
                 f"walk_in~={best.walk_to_entrance_m:.0f} ride_equiv={ride_m:.0f} "
                 f"walk_out~={best.walk_from_exit_m:.0f} "
-                f"shortcut_total~={best.total_cost_m:.0f} cm vs {cmp_s} cm "
+                f"shortcut_total~={best.total_cost_m:.0f} m vs {cmp_s} m "
                 f"({mode})"
             )
         elif log_decision:
@@ -375,10 +375,10 @@ class ShortcutRouter:
                     if compare_m is not None
                     else None
                 )
-                delta_s = f" delta={delta:+.0f} cm (graph est)" if delta is not None else ""
+                delta_s = f" delta={delta:+.0f} m (graph est)" if delta is not None else ""
                 print(
                     f"{LOG_PREFIX} no shortcut beats {compare_label}: "
-                    f"{cmp_s} best_graph_hop~={min_completed_total:.0f} cm"
+                    f"{cmp_s} best_graph_hop~={min_completed_total:.0f} m"
                     f"{delta_s} (graph_hops={len(ranked)}, "
                     f"navmesh_verifies={evaluated}/{navmesh_cap}, "
                     f"best_group={sorted(groups_evaluated)})"
@@ -562,15 +562,15 @@ class ShortcutRouter:
                     f"{plan1.hop.to_node.node_id} "
                     f"hop2={plan2.hop.group_id} {plan2.hop.from_node.node_id}->"
                     f"{plan2.hop.to_node.node_id} "
-                    f"chain_total~={chain.total_cost_m:.0f} cm vs "
-                    f"single~={single_total:.0f} cm"
+                    f"chain_total~={chain.total_cost_m:.0f} m vs "
+                    f"single~={single_total:.0f} m"
                 )
         else:
             chain = ShortcutChainPlan(hops=[plan1], total_cost_m=plan1.total_cost_m)
             if log_decision and plan2 is not None and chain_total is not None:
                 print(
                     f"{LOG_PREFIX} chain: single hop kept "
-                    f"(single~={single_total:.0f} cm vs chain~={chain_total:.0f} cm)"
+                    f"(single~={single_total:.0f} m vs chain~={chain_total:.0f} m)"
                 )
 
         if eval_summary is not None:
@@ -603,7 +603,7 @@ def _plan_detail(plan: Optional[ShortcutPlan]) -> Optional[str]:
     return (
         f"{h.group_id} {h.from_node.node_id}->{h.to_node.node_id} "
         f"walk_in={plan.walk_to_entrance_m:.0f} ride_equiv={ride:.0f} "
-        f"walk_out={plan.walk_from_exit_m:.0f} total={plan.total_cost_m:.0f} cm"
+        f"walk_out={plan.walk_from_exit_m:.0f} total={plan.total_cost_m:.0f} m"
     )
 
 
@@ -649,13 +649,13 @@ def _fill_eval_summary(
         summary["outcome"] = "walk_wins_strict"
         delta = float(min_completed_total) - float(compare_threshold_m)
         summary["reject_reason"] = (
-            f"best feasible hop {min_completed_total:.0f} cm is {delta:+.0f} cm vs "
-            f"{compare_label} {compare_threshold_m:.0f} cm (strict beat required)"
+            f"best feasible hop {min_completed_total:.0f} m is {delta:+.0f} m vs "
+            f"{compare_label} {compare_threshold_m:.0f} m (strict beat required)"
         )
     elif min_completed_total is not None:
         summary["outcome"] = "walk_wins_strict"
         summary["reject_reason"] = (
-            f"best feasible hop {min_completed_total:.0f} cm but no direct/baseline to beat"
+            f"best feasible hop {min_completed_total:.0f} m but no direct/baseline to beat"
         )
     elif navmesh_pairs_ok == 0 and graph_candidates > 0:
         summary["outcome"] = "no_feasible_hop"

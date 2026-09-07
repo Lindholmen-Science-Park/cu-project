@@ -138,16 +138,17 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
 
     const playerPlacement = useMemo(() => {
         if (!playerPose) return null;
-        const { xFrac, yFrac } = placeVenueMapPlayer(
+        const placed = placeVenueMapPlayer(
             playerPose.pos.x,
             playerPose.pos.z,
             VENUE_MAP_CONFIG,
             originXz,
         );
+        if (!placed) return null;
         const headingDeg = poseToMapHeadingDeg(playerPose, VENUE_MAP_CONFIG);
         return {
-            xFrac,
-            yFrac,
+            xFrac: placed.xFrac,
+            yFrac: placed.yFrac,
             rotationDeg: headingDeg != null ? mapHeadingToCssRotation(headingDeg) : null,
         };
     }, [playerPose, originXz, transformRevision]);

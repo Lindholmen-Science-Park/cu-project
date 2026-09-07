@@ -173,8 +173,8 @@ def resolve_outside_start_attach(
         if nm_out <= best_indoor * 1.08:
             print(
                 f"[nav_graph] Outside start: walkway '{out_id}' "
-                f"({nm_out:.0f} cm NavMesh) beats indoor "
-                f"(ring={nm_ring:.0f} entrance={nm_ent:.0f})"
+                f"({nm_out:.1f} m NavMesh) beats indoor "
+                f"(ring={nm_ring:.1f} entrance={nm_ent:.1f})"
             )
             return outside_ranked[:limit]
 
@@ -184,8 +184,8 @@ def resolve_outside_start_attach(
             if not _is_past_entrance(pos, ent_pos, ring_pos):
                 print(
                     f"[nav_graph] Outside start: entrance '{ent_id}' "
-                    f"({nm_ent:.0f} cm NavMesh) beats ring '{ring_id}' "
-                    f"({nm_ring:.0f} cm) — route via main entrance first"
+                    f"({nm_ent:.1f} m NavMesh) beats ring '{ring_id}' "
+                    f"({nm_ring:.1f} m) — route via main entrance first"
                 )
                 return [(ent_id, nm_ent)]
             print(
@@ -195,8 +195,8 @@ def resolve_outside_start_attach(
         elif ent_id and ring_id:
             print(
                 f"[nav_graph] Outside start: ring '{ring_id}' "
-                f"({nm_ring:.0f} cm) closer than entrance '{ent_id}' "
-                f"({nm_ent:.0f} cm)"
+                f"({nm_ring:.1f} m) closer than entrance '{ent_id}' "
+                f"({nm_ent:.1f} m)"
             )
 
     kinds = start_kind_filter(True)

@@ -21,6 +21,9 @@ TRAM_MODEL_RELATIVE_PATH = "Assets/Tram/tram.usd"
 BUS_MODEL_YAW_BIAS_DEG = -90.0
 TRAM_MODEL_YAW_BIAS_DEG = 0.0
 TRAM_MODEL_SCALE_COMP = (0.068785699, 0.052383697, 0.147449638)
+# Bus/tram USDs were authored for the cm stage (mesh metres × parent scale 100).
+# On metre ``main_scene`` that reads as ~100× world size unless we resolve units.
+MODEL_CM_TO_M = 0.01
 
 DEFAULT_TRAM_ROUTE_IDS_GOTHENBURG = frozenset(
     {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "13"}

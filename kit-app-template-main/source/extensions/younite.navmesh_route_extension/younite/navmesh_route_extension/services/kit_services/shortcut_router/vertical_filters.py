@@ -19,7 +19,7 @@ SAME_TIER_SKIP_MIN_DY_M = 7.50
 
 
 def elevator_tier_cut_m(groups: Iterable[ShortcutGroup]) -> Optional[float]:
-    """Smallest lift landing gap drives same-tier skip threshold, floored at 750 cm."""
+    """Smallest lift landing gap drives same-tier skip threshold, floored at 7.50 m."""
     ys: list[float] = []
     for grp in groups:
         for node in grp.nodes:

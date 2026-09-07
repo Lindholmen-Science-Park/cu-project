@@ -157,7 +157,7 @@ export type CameraDepthStatus = 'idle' | 'capturing' | 'done' | 'detecting' | 'o
 /** One vehicle row from Kit `transitLiveOverlayStatus.vehicles` (Västtrafik or GTFS-RT dev snapshot). */
 export interface TransitLiveOverlayVehicleRow {
     token: string;
-    sceneXyzCm: [number, number, number];
+    sceneXyzM: [number, number, number];
     yawDeg: number;
     feedId?: string;
     lat?: number;

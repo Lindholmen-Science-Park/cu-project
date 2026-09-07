@@ -13,8 +13,8 @@ status: stable
 
 Kit extension **`younite.open_data_live_extension`** (service: `services/transit_overlay.py`) polls **Västtrafik Travel Planner v4** `GET …/positions` (OAuth2 client credentials) and spawns vehicle prims under `/World/TransitLiveOverlay`. Each slot is an Xform with `translate · rotateY · scale` ops; the body is one of:
 
-- **Bus model** (default, when an asset is found) — the slot's `body` Xform references **`Assets/Bus/bus_edited.usd`** (resolved via `TRANSIT_LIVE_BUS_USD_PATH` env or stage-relative, see resolution rules below) with a constant `rotateY = -90°` bias to align the asset's local +X-forward to our +Z-forward yaw convention. Slot scale stays at `(1,1,1)` because the asset is already self-scaled (mesh points in m × parent scale 100 → cm, ~8 m × 2.1 m × 2.1 m).
-- **Tram model** (default, when an asset is found) — the slot's `body` Xform references **`Assets/Tram/tram.usd`** (resolved via `TRANSIT_LIVE_TRAM_USD_PATH` env or stage-relative) with `rotateY = 0°` bias (the tram asset is authored +Z-forward already). A tram-only body scale compensation is authored at spawn so the rendered size is realistic.
+- **Bus model** (default, when an asset is found) — the slot's `body` Xform references **`Assets/Bus/bus_edited.usd`** (resolved via `TRANSIT_LIVE_BUS_USD_PATH` env or stage-relative, see resolution rules below) with a constant `rotateY = -90°` bias to align the asset's local +X-forward to our +Z-forward yaw convention. Slot scale stays at `(1,1,1)`. The assets were authored for the cm stage (mesh metres × parent scale 100); spawn authors ``xformOp:scale:unitsResolve = 0.01`` on `body` so they read as metres on `main_scene` (~8 m × 2.1 m × 2.1 m).
+- **Tram model** (default, when an asset is found) — the slot's `body` Xform references **`Assets/Tram/tram.usd`** (resolved via `TRANSIT_LIVE_TRAM_USD_PATH` env or stage-relative) with `rotateY = 0°` bias (the tram asset is authored +Z-forward already). A tram-only body scale compensation is authored at spawn, then the same ``unitsResolve 0.01`` as the bus.
 - **Cube fallback** — unit `UsdGeom.Cube` body driven by the slot's non-uniform scale op (10 m × 2.5 m × 3 m blue rectangle for buses; **33 m × 2.65 m × 3.35 m** green rectangle for trams). Used when the corresponding model asset can't be resolved, or when `TRANSIT_LIVE_BUS_USD_PATH` / `TRANSIT_LIVE_TRAM_USD_PATH` is set to `0` / `off` / `cube`.
 
 **Tram classification** (`_classify_is_tram_from`): if the Västtrafik `line` object on a `/positions` row carries a transport-mode hint (`transportMode` / `productCategory` / `mode`, any case), it wins absolutely — the row is a tram iff the hint matches one of `tram` / `spårvagn` / `sparvagn` / `light_rail` / `lightrail` / `streetcar` (case-insensitive substring). When the feed gives no mode (older v4 payloads sometimes omit it), classification falls back to a route-id allow-list (`TRANSIT_LIVE_TRAM_ROUTE_IDS`), defaulting to Göteborg's Spårvagn lines `1,2,3,4,5,6,7,8,9,10,11,13`. Setting the env to an explicit empty string (`TRANSIT_LIVE_TRAM_ROUTE_IDS=`) disables the route-id heuristic; mode-based detection still runs. The raw mode hint is surfaced in the dev panel under `vehicles[i].dev.transportMode` so it's obvious which path classified each row.
@@ -25,6 +25,7 @@ Requires **GeoCoordinateService** (Cesium georeference) on stage.
 - **Dev-only** (`younite.open_data_live_extension`). Live Västtrafik positions → USD bus/tram under `/World/TransitLiveOverlay`.
 - Needs **GeoCoordinateService**. Not baked OSM POIs (`osm-poi-overlay.mdc`) and not WAQI/GBFS fetch (`open-data-live-waqi-gbfs.mdc`).
 - Cube fallback when bus/tram USD is missing or env path is `off`.
+- Bus/tram **models** get ``xformOp:scale:unitsResolve = 0.01`` at spawn (cm-era assets). Do not leave slot/body scale at 1 on metre `main_scene` or they read ~100× and sit in the sky.
 
 ## Key files
 - `services/transit_overlay.py`, `IotTransitLivePanel.tsx`, `TransitLiveDevSection.tsx`
@@ -50,7 +51,7 @@ The OAuth **application** must be subscribed to **Travel Planner v4** in the Vä
 
 ## Dev vehicle list (`vehicles`)
 
-Each row includes `token` (USD-safe id derived from feed id, with a stable short hash suffix to avoid sanitize/truncate collisions), `sceneXyzCm`, `yawDeg`, plus feed fields such as `routeId`, `lat`, `lon`, `line`, `journeyName`, etc. Max rows: **`TRANSIT_LIVE_DEV_VEHICLE_LIST_MAX`** (default 64).
+Each row includes `token` (USD-safe id derived from feed id, with a stable short hash suffix to avoid sanitize/truncate collisions), `sceneXyzM`, `yawDeg`, plus feed fields such as `routeId`, `lat`, `lon`, `line`, `journeyName`, etc. Max rows: **`TRANSIT_LIVE_DEV_VEHICLE_LIST_MAX`** (default 64).
 
 ## Web UI
 
@@ -59,7 +60,7 @@ The transit feature uses the same two-piece shape as **AIQ** and **Bike-share**:
 1. **`TransitLiveDevSection.tsx`** — lives inside **`IotSubmenu.tsx`** alongside AIQ + Bike. Renders just the **toggle button** ("Live transit overlay" / "Stop live transit overlay"), a **status hint** (`vehicleCount`, `lastError`, missing-creds hint), and an **"Open transit list"** entry-point that opens the overlay panel. The inline vehicle list that earlier versions rendered here was moved into the panel so all three IoT features have an identical drawer footprint.
 2. **`IotTransitLivePanel.tsx`** (in `features/streaming/overlays/iotTransitLive/`, mounted from `SharedOverlayLayer.tsx`) — overlay panel with the Västtrafik vehicle list on the left and selected-vehicle details on the right, reusing `IotAirStationsPanel.css`. State lives in the controls context (`iotTransitLivePanelOpen`, `iotTransitLiveSelectedVehicleToken`, `dismissIotTransitLivePanel`). The selected token keys off the `vehicles[i].token` field from `transitLiveOverlayStatus`. **Esc** dismisses.
 
-In **bird's-eye** view, clicking a row sends **`birdEyeRouteClear`** then **`birdEyePanFocusWorld`** with `{ worldPos: sceneXyzCm }` so the map pans to center that vehicle **without** drawing a walking route (see `bird-eye-map-controls.mdc` §5). When the camera is not in bird-eye, the row still selects (updating the detail dl) but does not pan; the panel surfaces a one-line hint to switch view.
+In **bird's-eye** view, clicking a row sends **`birdEyeRouteClear`** then **`birdEyePanFocusWorld`** with `{ worldPos: sceneXyzM }` so the map pans to center that vehicle **without** drawing a walking route (see `bird-eye-map-controls.mdc` §5). When the camera is not in bird-eye, the row still selects (updating the detail dl) but does not pan; the panel surfaces a one-line hint to switch view.
 
 **Dismiss difference vs AIQ/Bike**: closing the transit panel does **not** clear Kit-side cubes. Vehicle markers are owned by the live overlay toggle in `TransitLiveDevSection`; the panel is purely a list + detail viewer. Use the toggle to stop the Kit overlay itself.
 
@@ -90,7 +91,7 @@ If the reference fails to compose at spawn, the slot transparently falls back to
 - Polyline lookup is **incremental**: each blend record carries `seg_idx` advanced in-place by the per-frame tick, so position + yaw share a single O(1)-amortised segment lookup per vehicle per frame.
 - All blend timestamps use `time.monotonic()` so NTP corrections and clock changes can't warp the curves.
 
-**OSM nearest-node** lookup uses a spatial hash (`_build_osm_spatial_index`) bucketing the graph's `valid_nodes_by_mode` into `TRANSIT_LIVE_OSM_GRID_CELL_CM` cells (default 30 000 cm = 300 m). Searches scan the 3×3 cell neighbourhood instead of all ~20 k nodes; falls back to `graph.nearest_node()` only at cell edges or empty buckets.
+**OSM nearest-node** lookup uses a spatial hash (`_build_osm_spatial_index`) bucketing the graph's `valid_nodes_by_mode` into `TRANSIT_LIVE_OSM_GRID_CELL_M` cells (default 300 m, clamped 80–2000 m). Searches scan the 3×3 cell neighbourhood instead of all ~20 k nodes; falls back to `graph.nearest_node()` only at cell edges or empty buckets.
 
 ### OSM graph: roads + rail (no ferries)
 
@@ -114,16 +115,16 @@ Re-bake: `python generate_roads.py --force` from `source/data/osm/`, or terrain-
 |---|---|
 | `TRANSIT_LIVE_CENTER_LAT` / `LON` | WGS84 anchor (default Skandinavium) |
 | `TRANSIT_LIVE_RADIUS_KM` | Haversine filter (default ~3.2 km) |
-| `TRANSIT_LIVE_SCENE_RADIUS_CM` | Optional scene-space cap from anchor |
+| `TRANSIT_LIVE_SCENE_RADIUS_M` | Optional scene-space cap from anchor (default 2600 m) |
 | `TRANSIT_LIVE_POLL_SEC` / `MAX_VEHICLES` | Poll interval and cap |
 | `TRANSIT_LIVE_VEHICLE_Y_FROM_OSM` | Y from OSM graph + offset (default on) |
 | `TRANSIT_LIVE_OSM_ROUTE_BETWEEN_UPDATES` | Ease along OSM roads between polls (default on) |
 | `TRANSIT_LIVE_OSM_ROUTE_MAX_PER_POLL` | Max Dijkstras per poll (default 24) |
 | `TRANSIT_LIVE_OSM_ROUTE_MODE` | Buses/road: `car` / `walking` / `wheelchair` / `tram` / `train` (default `car`) |
 | `TRANSIT_LIVE_OSM_ROUTE_MODE_TRAM` | Tram vehicles: `tram` (default, uses track graph), or `car` to debug old road-snapping |
-| `TRANSIT_LIVE_OSM_GRID_CELL_CM` | Spatial-hash cell for nearest-node lookup |
+| `TRANSIT_LIVE_OSM_GRID_CELL_M` | Spatial-hash cell for nearest-node lookup (default 300 m) |
 | `TRANSIT_LIVE_MOVE_BLEND_SEC` | **Override** for tween duration; bypasses EMA |
-| `TRANSIT_LIVE_MOVE_BLEND_MAX_JUMP_CM` | Snap (don't tween) if jump exceeds this |
+| `TRANSIT_LIVE_MOVE_BLEND_MAX_JUMP_M` | Snap (don't tween) if jump exceeds this (default 25 m) |
 | `TRANSIT_LIVE_YAW_SMOOTH_TAU_S` | Yaw low-pass time constant (default 0.15 s; `0` disables) |
 | `TRANSIT_LIVE_TRAM_ROUTE_IDS` | Route-id fallback for tram classification when the feed omits a transport mode. Default: Göteborg Spårvagn (`1,2,3,…,11,13`). Empty string disables the fallback (mode-based detection still runs). |
 | `TRANSIT_LIVE_BUS_USD_PATH` | Override bus model USD (abs path or stage-relative). `0` / `off` / `cube` forces the cube fallback. Default: `Assets/Bus/bus_edited.usd` resolved relative to stage. |

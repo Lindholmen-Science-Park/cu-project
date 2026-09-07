@@ -168,8 +168,8 @@ def describe_edge_cost(
     else:
         label_stair = ""
     label = (
-        f"xz={dist:.0f}cm × json_cost={base:g} × kind_mult={kind_mult:g} "
-        f"= {weighted:.0f}cm weighted"
+        f"xz={dist:.1f} m × json_cost={base:g} × kind_mult={kind_mult:g} "
+        f"= {weighted:.1f} m weighted"
     )
     if kind_mult <= _OUTSIDE_MULT + 0.01:
         label += " [OUTSIDE - preferred]"

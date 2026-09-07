@@ -52,25 +52,25 @@ Work in roughly this order; re-run calibration after each major step.
 - [ ] **New Skandinavium:** pull from Nucleus; confirm `metersPerUnit = 1`; update `scandinavium_asset.usda` wrapper (remove cm scale-100 pattern if stadium is already metre-native).
 - [ ] **City tiles:** remove or identity `xformOp:scale:unitsResolve (100,100,100)` on `CU_DT_8km2_Project_Scene`; **recompute** translate so city + stadium still align (do not assume old cm translate values).
 - [ ] Re-seat `/World/Skandinavium` xform — prefer **geo/SWEREF alignment** over copying old cm numbers.
-- [ ] Audit sibling prims under `/World` (spawn points, interactions, lights, OSM root) — divide positions by **100** where they were authored for cm stage, or re-place from geo.
+- [ ] Audit sibling prims under `/World` (spawn points, interactions, lights) — divide positions by **100** where they were authored for cm stage, or re-place from geo. OSM root is already metres (`osm-navigation.mdc`).
 
 ### 2. Geospatial alignment
 
-- [ ] Re-run Cesium visual alignment (`cesium-geolocation.mdc` § Alignment workflow) — origin stays Skandinavium; adjust `/Cesium_World_Terrain` translate only.
-- [ ] Confirm `GeoCoordinateService.load_from_stage()` — `_scale` becomes **1** when `metersPerUnit = 1` (no code change if it reads metadata).
+- [x] Re-run Cesium visual alignment (`cesium-geolocation.mdc` § Alignment workflow) — origin stays Skandinavium; `/Cesium_World_Terrain` XZ translate is CBO city metres from `city_tile_georef.json`.
+- [x] Confirm `GeoCoordinateService.load_from_stage()` — `_scale` is **1** when `metersPerUnit = 1`; `/Cesium_World_Terrain` XZ is the CBO city pin, so extra CBO is skipped (`cesium-geolocation.mdc`).
 - [ ] Regression: WGS84 anchor ↔ SWEREF checkpoint in `city_tile_georef.json` ↔ visible stadium centroid on tiles.
 - [ ] Optional: one CBO-supplied `EPSG:5845` test point → tile-local → USD → `usd_to_latlon` round-trip.
 
 ### 3. Rebake / regenerate data keyed to stage units
 
-- [ ] **NavMesh** — rebake all modes (agent radii/heights in stage units).
-- [ ] **OSM** — `generate_roads.py` + `bake_roads.bat` (graph coords must match new world metres).
+- [x] **NavMesh** — live startup dual bake on metre `main_scene` (carb lengths still cm via `apply_agent_settings`). No extra migration rebake unless walking was last baked on a cm compose.
+- [x] **OSM** — `generate_roads.py` + `bake_roads.bat`; graph/visuals are composed city metres (Cesium ENU + CBO XZ). Live layer `sublayers/osm_layer.usda`. See `osm-navigation.mdc`.
 - [x] **Seats** — CAD/instancer stay mm; live mount `sublayers/seats_layer.usda`; `create_lookup.py` writes metre world (`seat-data-pipeline.mdc`). Do not ÷100 seat JSON or remount via the old cm overrides.
 - [x] **Seated crowd** — payload stays mm Z-up; live mount `sublayers/seated_people_layer.usda` copies `seats_layer` xform (`seated-crowd.mdc`). Do not reuse the obsolete cm `0.1` stack.
 - [x] **Dynamic sky** — CumulusLight stays cm; live `SkySphere` **10000**; `CloudScaleExp` **70.1**; camera-follow on `/World/Environment`; clouds **static** (`TimeOfDaySpeed` 0). See `lighting-init.mdc`.
 - [x] **Interactions / engine.json** — `positionOffset` rewritten as metres (`[0, 1.70, 0]` etc.); Kit applies them as-is (no cm converter).
 - [x] **navigation_graph.json** — node `pos` mapped to composed world metres.
-- [ ] **venueMapConfig** — `svgUnitsPerWorldUnit` and origins (`venue-map.mdc`).
+- [x] **venueMapConfig** — origin is Kit seat-bbox only; no cm-era web fallback (`venue-map.mdc`).
 - [ ] **shortcuts.json / nav_waypoints** — world Y hints and positions (metre waypoint USD already; hop cost uses 1.30 m/s).
 
 ### 4. Code constants (search `stage units`, `cm`, `metersPerUnit`, `* 100`, `/ 100`)
@@ -83,7 +83,7 @@ Scale **÷100** when values were "cm per second" or "cm distance", **or** rewrit
 | Route / flags | Flag 0.35 m before end, spheres 0.08 m radius; polyline length is metres (no `/100`). See `route-end-flag.mdc`, `route-measurement.mdc`, `navigation-graph.mdc` |
 | IoT markers | Pole heights in `air_quality_stations.py` (100 m poles), transit cube scales in metres |
 | Avatar wrappers | `scale (100,100,100)` in `Saga.usda` / `Oliv.usda` — remove if payload is metre-native |
-| OSM / bake scripts | `metersPerUnit = 0.01` in `generate_roads.py`, `bake_terrain_roads.py` |
+| OSM / bake scripts | `metersPerUnit = 1` in `generate_roads.py`, `bake_terrain_roads.py`; CBO city XZ, not ÷100 |
 | `nearby_trees_service.py` | `WORLD_UNITS_PER_METRE = 1.0` |
 
 Rewrite leftover code constants as metres — do not add a runtime cm→stage converter for them. `engine.json` / `kind_defaults.json` `positionOffset` and CMS `placement.offset` are metres. Keep `cm_asset_scale` only for cm-authored coin/CMS USD payloads. Kit carb Recast lengths stay centimetres (`bake-orchestrator.mdc`).
@@ -91,7 +91,8 @@ Rewrite leftover code constants as metres — do not add a runtime cm→stage co
 ### 5. Verification
 
 - [ ] Player spawn, POI teleports, seat navigation, bird-eye pan, transit vehicles on roads.
-- [ ] Picking + NavMesh route end-to-end.
+- [x] Picking + City Navigate / bird-eye pin-anywhere on the metre OSM graph (`osm-navigation.mdc`).
+- [ ] NavMesh route end-to-end.
 - [ ] CU venue map arrow vs player position.
 - [ ] No floating/sinking stadium or city seam at cutout tiles.
 

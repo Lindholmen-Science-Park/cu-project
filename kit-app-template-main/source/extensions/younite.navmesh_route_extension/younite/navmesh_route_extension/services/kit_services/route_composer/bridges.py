@@ -11,7 +11,7 @@ class BridgesMixin:
     """Bridge candidates for NavMesh ↔ OSM handover."""
 
     # When the player's NavMesh start position is at least this far (XZ,
-    # cm) from every island entrance, we treat them as "outdoor city
+    # metres) from every island entrance, we treat them as "outdoor city
     # walker" and prefer a direct NavMesh→OSM bridge near them over the
     # entrance handover.
     _OUTDOOR_BRIDGE_DIST_M = 30.0

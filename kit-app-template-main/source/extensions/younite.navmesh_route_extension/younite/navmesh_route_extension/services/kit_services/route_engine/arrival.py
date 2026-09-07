@@ -21,7 +21,7 @@ def remaining_distance_along_path(
     player_pos: Tuple[float, float, float],
     path_points: List[Tuple[float, float, float]],
 ) -> Tuple[float, float]:
-    """Compute remaining distance (cm) along the polyline plus vertical offset from the projection.
+    """Compute remaining distance (metres) along the polyline plus vertical offset from the projection.
 
     Returns ``(remaining_m, vertical_offset_m)`` where ``vertical_offset_m`` is the
     absolute difference between the player's Y (up-axis) and the Y of the player's
@@ -110,7 +110,7 @@ class RouteInstanceArrivalMixin:
             if rid == "seat_nav" and not self._auto_move_active:
                 if in_aabb and path_ok:
                     print(
-                        f"[NAVMESH_ROUTE:{rid}] Arrival AABB hit (remaining_along_path={remaining_m:.0f} cm), "
+                        f"[NAVMESH_ROUTE:{rid}] Arrival AABB hit (remaining_along_path={remaining_m:.1f} m), "
                         "auto-move off — manual arrival"
                     )
                     dispatch_to_events2(
@@ -125,13 +125,13 @@ class RouteInstanceArrivalMixin:
                     if not self._seat_proximity_toast_sent:
                         self._seat_proximity_toast_sent = True
                         print(
-                            f"[NAVMESH_ROUTE:{rid}] Within threshold ({remaining_m:.0f} cm), auto-move on — "
+                            f"[NAVMESH_ROUTE:{rid}] Within threshold ({remaining_m:.1f} m), auto-move on — "
                             f"continuing to path end; UI uses measures until autoMoveStatus arrived"
                         )
             elif rid != "seat_nav":
                 if in_aabb and path_ok:
                     print(
-                        f"[NAVMESH_ROUTE:{rid}] Arrival AABB hit (remaining_along_path={remaining_m:.0f} cm)"
+                        f"[NAVMESH_ROUTE:{rid}] Arrival AABB hit (remaining_along_path={remaining_m:.1f} m)"
                     )
                     dispatch_to_events2("navmeshRouteArrival", {"routeId": rid})
                     self.stop(waypoint_error="lightweight_arrival")
