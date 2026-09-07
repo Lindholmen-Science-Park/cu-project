@@ -25,12 +25,16 @@ def prepare_event_clip(
 ) -> None:
     """Remember clip config; start playback only when a web client is connected."""
     global _pending_clip
-    _pending_clip = (asset_path, list(mount_paths), list(payload_prim_paths))
+    mounts = list(mount_paths)
+    roots = list(payload_prim_paths)
+    _pending_clip = (asset_path, mounts, roots)
+    if _player is not None and _player.matches(asset_path, mounts, roots):
+        return
     if _client_connected():
         start_event_clip(
             asset_path=asset_path,
-            mount_paths=mount_paths,
-            payload_prim_paths=payload_prim_paths,
+            mount_paths=mounts,
+            payload_prim_paths=roots,
         )
 
 
@@ -67,17 +71,18 @@ def stop_event_clip() -> None:
     player = _player
     _player = None
     _pending_clip = None
-    if player is None:
+    if player is not None:
+        player.stop()
         return
-    player.stop()
+    _strip_registry_event_mounts()
 
 
 class EventClipPlayer:
-    """Copy clip-stage samples onto the composed prims at the current world time.
+    """Copy clip-stage samples onto composed prims at clip frame rate.
 
-    Hydra still evaluates the main stage clock. We stamp a single session-layer
-    sample at that clock each frame, using values read from a side stage at the
-    clip's own looping time. World timeline / tps are never modified.
+    Reads the side stage at looping clip time and writes a session-layer
+    default. World timeline / tps are never modified. Channels are the bound
+    ``SkelAnimation`` plus time-varying character xforms.
     """
 
     def __init__(
@@ -92,13 +97,26 @@ class EventClipPlayer:
         self._clip_stage = None
         # (src_attr on clip stage, dest prim path on composed stage, attr name)
         self._channels: List[Tuple[Any, str, str]] = []
+        self._dest_attrs: List[Any] = []
         self._local_tc = 0.0
         self._start_tc = 0.0
         self._end_tc = 0.0
         self._clip_tps = 24.0
-        self._last_stage_tc: Optional[float] = None
+        self._last_clip_frame: Optional[int] = None
         self._sub = None
         self._discover_attempts = 0
+
+    def matches(
+        self,
+        asset_path: str,
+        mount_paths: List[str],
+        payload_prim_paths: List[str],
+    ) -> bool:
+        return (
+            self._asset_path == asset_path
+            and self._mount_paths == [str(p) for p in mount_paths if str(p).strip()]
+            and self._payload_roots == [str(p) for p in payload_prim_paths if str(p).strip()]
+        )
 
     def start(self) -> bool:
         from pxr import Sdf, Usd
@@ -135,8 +153,9 @@ class EventClipPlayer:
         self._unsubscribe()
         self._clear_session_samples()
         self._channels = []
+        self._dest_attrs = []
         self._clip_stage = None
-        self._last_stage_tc = None
+        self._last_clip_frame = None
 
     def _subscribe(self) -> None:
         try:
@@ -179,6 +198,10 @@ class EventClipPlayer:
         self._local_tc += dt * self._clip_tps
         if self._local_tc > self._end_tc:
             self._local_tc = self._start_tc + ((self._local_tc - self._start_tc) % period)
+        clip_frame = int(self._local_tc)
+        if clip_frame == self._last_clip_frame:
+            return
+        self._last_clip_frame = clip_frame
         self._stamp(self._local_tc)
 
     def _discover(self) -> None:
@@ -190,6 +213,8 @@ class EventClipPlayer:
         rebuilt: List[Tuple[Any, str, str]] = []
         seen = set()
         bound_anims = _bound_skel_animation_paths(clip)
+        skel_n = 0
+        xf_n = 0
         for payload_root in self._payload_roots:
             root = clip.GetPrimAtPath(payload_root)
             if not root or not root.IsValid():
@@ -202,9 +227,8 @@ class EventClipPlayer:
             dest_root = Sdf.Path(mount)
             for prim in Usd.PrimRange(root):
                 dest_prim = str(prim.GetPath().ReplacePrefix(prefix, dest_root))
-                attrs = []
                 if prim.GetTypeName() == "SkelAnimation":
-                    if bound_anims and str(prim.GetPath()) not in bound_anims:
+                    if not _skel_animation_wanted(prim, bound_anims):
                         continue
                     anim = UsdSkel.Animation(prim)
                     for getter in (
@@ -213,32 +237,33 @@ class EventClipPlayer:
                         anim.GetScalesAttr,
                     ):
                         try:
-                            attrs.append(getter())
+                            attr = getter()
                         except Exception:
-                            pass
+                            continue
+                        if _take_channel(rebuilt, seen, attr, dest_prim):
+                            skel_n += 1
+                    continue
                 try:
                     xf = UsdGeom.Xformable(prim)
                 except Exception:
                     xf = None
-                if xf:
-                    for op in xf.GetOrderedXformOps() or []:
-                        attrs.append(op.GetAttr())
-                for attr in attrs:
-                    if not attr or not attr.IsValid() or not attr.ValueMightBeTimeVarying():
-                        continue
-                    key = (dest_prim, attr.GetName())
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    rebuilt.append((attr, dest_prim, attr.GetName()))
+                if not xf:
+                    continue
+                for op in xf.GetOrderedXformOps() or []:
+                    if _take_channel(rebuilt, seen, op.GetAttr(), dest_prim):
+                        xf_n += 1
         self._channels = rebuilt
+        self._dest_attrs = [None] * len(rebuilt)
         if rebuilt:
-            print(f"[cms:event_clip] sampling {len(rebuilt)} time-sampled channel(s)")
+            print(
+                f"[cms:event_clip] sampling {len(rebuilt)} time-sampled channel(s) "
+                f"(skel {skel_n}, xform {xf_n})"
+            )
 
     def _stamp(self, local_tc: float) -> None:
         try:
             import omni.usd
-            from pxr import Usd
+            from pxr import Sdf, Usd
 
             stage = omni.usd.get_context().get_stage()
         except Exception:
@@ -248,38 +273,34 @@ class EventClipPlayer:
         session = stage.GetSessionLayer()
         if session is None:
             return
-        stage_tc = _current_stage_time_code(stage)
         clip_time = Usd.TimeCode(local_tc)
-        stamp_time = Usd.TimeCode(stage_tc)
-        prev = self._last_stage_tc
-        with Usd.EditContext(stage, session):
-            for src_attr, dest_prim_path, attr_name in self._channels:
-                dest_prim = stage.GetPrimAtPath(dest_prim_path)
-                if not dest_prim or not dest_prim.IsValid():
-                    continue
-                dest_attr = dest_prim.GetAttribute(attr_name)
-                if not dest_attr or not dest_attr.IsValid():
-                    continue
-                try:
-                    value = src_attr.Get(clip_time)
-                except Exception:
-                    continue
-                if value is None:
-                    continue
-                try:
-                    if prev is not None and abs(prev - stage_tc) > 1e-6:
-                        dest_attr.ClearAtTime(Usd.TimeCode(prev))
-                    dest_attr.Set(value, stamp_time)
-                except Exception:
-                    continue
-        self._last_stage_tc = stage_tc
+        default_time = Usd.TimeCode.Default()
+        with Sdf.ChangeBlock():
+            with Usd.EditContext(stage, session):
+                for i, (src_attr, dest_prim_path, attr_name) in enumerate(self._channels):
+                    dest_attr = self._dest_attrs[i] if i < len(self._dest_attrs) else None
+                    if dest_attr is None:
+                        dest_prim = stage.GetPrimAtPath(dest_prim_path)
+                        if not dest_prim or not dest_prim.IsValid():
+                            continue
+                        dest_attr = dest_prim.GetAttribute(attr_name)
+                        if not dest_attr or not dest_attr.IsValid():
+                            continue
+                        self._dest_attrs[i] = dest_attr
+                    try:
+                        value = src_attr.Get(clip_time)
+                    except Exception:
+                        continue
+                    if value is None:
+                        continue
+                    try:
+                        dest_attr.Set(value, default_time)
+                    except Exception:
+                        continue
 
     def _clear_session_samples(self) -> None:
-        if not self._channels:
-            return
         try:
             import omni.usd
-            from pxr import Usd
 
             stage = omni.usd.get_context().get_stage()
         except Exception:
@@ -289,20 +310,91 @@ class EventClipPlayer:
         session = stage.GetSessionLayer()
         if session is None:
             return
-        prev = self._last_stage_tc
+        _strip_session_time_samples(session, self._mount_paths)
+        from pxr import Usd
+
         with Usd.EditContext(stage, session):
-            for _src, dest_prim_path, attr_name in self._channels:
-                dest_prim = stage.GetPrimAtPath(dest_prim_path)
-                if not dest_prim or not dest_prim.IsValid():
-                    continue
-                dest_attr = dest_prim.GetAttribute(attr_name)
+            for dest_attr in self._dest_attrs:
                 if not dest_attr or not dest_attr.IsValid():
                     continue
                 try:
-                    if prev is not None:
-                        dest_attr.ClearAtTime(Usd.TimeCode(prev))
+                    dest_attr.Clear()
                 except Exception:
                     pass
+
+
+def _strip_session_time_samples(session, mount_paths: List[str]) -> None:
+    """Drop leftover world-time samples under event mounts (session layer only)."""
+    from pxr import Sdf
+
+    for mount in mount_paths:
+        mount = str(mount or "").strip()
+        if not mount:
+            continue
+        root_path = Sdf.Path(mount)
+        root = session.GetPrimAtPath(root_path)
+        if root is None:
+            continue
+        stack = [root]
+        while stack:
+            prim_spec = stack.pop()
+            for attr_spec in list(getattr(prim_spec, "attributes", None) or []):
+                try:
+                    if attr_spec.HasInfo("timeSamples"):
+                        attr_spec.ClearInfo("timeSamples")
+                except Exception:
+                    continue
+            try:
+                stack.extend(list(prim_spec.nameChildren) or [])
+            except Exception:
+                pass
+
+
+def _strip_registry_event_mounts() -> None:
+    """Remove leftover clip time samples even if the player instance was dropped."""
+    try:
+        import omni.usd
+
+        from .event_scene_layers import load_event_scene_layer_registry
+
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return
+        session = stage.GetSessionLayer()
+        if session is None:
+            return
+        mounts: List[str] = []
+        layers = load_event_scene_layer_registry().get("layers") or {}
+        for cfg in layers.values() if isinstance(layers, dict) else []:
+            if not isinstance(cfg, dict):
+                continue
+            for raw in cfg.get("primPaths") or []:
+                path = str(raw or "").strip()
+                if path:
+                    mounts.append(path)
+        _strip_session_time_samples(session, mounts)
+    except Exception:
+        pass
+
+
+def _take_channel(
+    rebuilt: List[Tuple[Any, str, str]],
+    seen: set,
+    attr,
+    dest_prim: str,
+) -> bool:
+    if not attr or not attr.IsValid() or not attr.ValueMightBeTimeVarying():
+        return False
+    key = (dest_prim, attr.GetName())
+    if key in seen:
+        return False
+    seen.add(key)
+    rebuilt.append((attr, dest_prim, attr.GetName()))
+    return True
+
+
+def _skel_animation_wanted(prim, bound_anims: set) -> bool:
+    return bool(bound_anims) and str(prim.GetPath()) in bound_anims
 
 
 def _bound_skel_animation_paths(clip_stage) -> set:
@@ -317,26 +409,20 @@ def _bound_skel_animation_paths(clip_stage) -> set:
     for prim in prims:
         if prim.GetTypeName() != "Skeleton":
             continue
+        targets = []
         try:
-            rel = UsdSkel.Skeleton(prim).GetAnimationSourceRel()
-            for target in rel.GetTargets() if rel and rel.IsValid() else []:
-                paths.add(str(target))
+            rel = prim.GetRelationship("skel:animationSource")
+            if rel and rel.IsValid():
+                targets = list(rel.GetTargets() or [])
         except Exception:
-            continue
+            targets = []
+        if not targets:
+            try:
+                rel = UsdSkel.Skeleton(prim).GetAnimationSourceRel()
+                if rel and rel.IsValid():
+                    targets = list(rel.GetTargets() or [])
+            except Exception:
+                targets = []
+        for target in targets:
+            paths.add(str(target))
     return paths
-
-
-def _current_stage_time_code(stage) -> float:
-    try:
-        import omni.timeline
-
-        tl = omni.timeline.get_timeline_interface()
-        tps = float(stage.GetTimeCodesPerSecond() or 60.0)
-        if tl is None:
-            return 0.0
-        try:
-            return float(tl.seconds_to_time_code(tl.get_current_time()))
-        except Exception:
-            return float(tl.get_current_time()) * tps
-    except Exception:
-        return 0.0

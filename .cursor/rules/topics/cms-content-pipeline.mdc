@@ -102,7 +102,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 
 ## Event scene layers (3D Nucleus assets)
 
-See **`cms-event-scene-layers.mdc`**. Distinct from rich-media widgets (`/World/CmsPlacements/*`) and environmental beds. Kit does not scan `nucleus/events/` — `event_scene_layers.json` maps CMS event → Git Xform shell + optional runtime payload. Horse Show: `HorseShowEvent_Main01A.usd`, payload `/HorseShow_Main` **and** `/ComposerSequences`, `localClipPlayback` (never rewrite world timeline).
+See **`cms-event-scene-layers.mdc`**. Distinct from rich-media widgets (`/World/CmsPlacements/*`) and environmental beds. Kit does not scan `nucleus/events/` — `event_scene_layers.json` maps CMS event → Git Xform shell + optional runtime payload. Horse Show: `HorseShowEvent_Main01A.usd`, payload `/HorseShow_Main` only, `localClipPlayback` (never rewrite world timeline).
 
 ## NavMesh + bake order
 

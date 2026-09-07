@@ -79,7 +79,7 @@ Pulled content (gitignored)
 
 **Horse Show event** (`scenes/sublayers/event_gothenburg_horseshow.usda`) — full runtime: **`cms-event-scene-layers.mdc`**:
 - Empty `/World/HorseShowEvent` Xform shell in Git (xform + `NavMeshExcludeAPI`); **no payload in the sublayer** so stage open succeeds when Nucleus content is not pulled yet
-- Runtime mount via `event_scene_layers.json` (`payloadAsset`, `payloadPrimPath`, `extraPayloadPrimPaths`) — current pack `HorseShowEvent_Main01A.usd`; payload **both** `/HorseShow_Main` and `/ComposerSequences`. Logs once and skips when the file is missing
+- Runtime mount via `event_scene_layers.json` (`payloadAsset`, `payloadPrimPath`) — current pack `HorseShowEvent_Main01A.usd`; payload **only** `/HorseShow_Main` (streamer-baked, `skel:animationSource` already set). Logs once and skips when the file is missing
 - Visibility toggled by CMS event selection; clip loops via `EventClipPlayer` (`localClipPlayback`) — never retarget world timeline
 - Pulled via `pullnucleus.bat` from `/Projects/CU/Events/horseshow_event/`
 
@@ -101,9 +101,11 @@ source/data/nucleus/                    ← .gitkeep tracked; contents gitignore
     ├── Skandinavium.usda               ← pulled from Nucleus
     └── Assets/                         ← pulled from Nucleus
 └── events/                             ← event USD trees (gitignored)
-    └── horseshow_event/                ← pulled from Nucleus
-        ├── HorseShowEvent_Main01A.usd   ← current runtime pack (older Main01 / horseshow_event_old may still sit on disk)
-        └── Assets/
+    ├── horseshow_event/                ← pulled from Nucleus
+    │   ├── HorseShowEvent_Main01A.usd   ← streamer-baked runtime pack
+    │   ├── Assets/                      ← includes Horse_*_Optimized*
+    │   └── Bakes/                       ← HorseRun clip already bound on the characters
+    └── horseshow_event_old/            ← local rollback (previous Composer export; not pulled)
 ```
 
 ## Sync Config (`nucleus_sync.json`)
