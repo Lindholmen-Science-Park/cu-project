@@ -15,7 +15,7 @@ Large pre-authored Nucleus USD packs shown when a matching CMS event is selected
 
 ## Invariants
 - Kit does **not** scan `nucleus/events/`. Mapping is `event_scene_layers.json` (`payloadAsset`, `primPaths`, CMS `matchEventIds` / `matchNameContains`). Optional `"enabled": false` skips match and payload mount (test disconnect).
-- Git holds an **empty Xform shell** (`event_gothenburg_horseshow.usda` → `/World/HorseShowEvent` + `NavMeshExcludeAPI`). Payload mounts at runtime only if the Nucleus file exists — stage open must not fail when not pulled.
+- Git holds an **empty Xform shell** (`event_gothenburg_horseshow.usda` → `/World/HorseShowEvent` + `NavMeshExcludeAPI`). Payload mounts only when that layer is **active** (CMS match) and the Nucleus file exists — stage open must not fail when not pulled. Do not hide/unload the empty shell. Hide/unload only after a payload arc is present.
 - Visibility via payload orchestrator `load_prim` / `show` / `hide` / `unload_prim` — never `MakeVisible` / `prim.Load()`.
 - **Never write `omni.timeline` or composed-stage `timeCodesPerSecond` / start / end** for event clips. Stadium clock stays `main_scene` (0–3600 @ 60, playing). `localClipPlayback` drives `EventClipPlayer` (clip-local loop). Stamp **bound** `SkelAnimation` plus character spline/attach xforms only, at **clip frame rate**, as a session-layer **default** — not a world-time sample. **Block** weaker pack time samples on those attrs (`attr.Block()` then Set default) — a stronger default alone does not hide weaker keys, and the playing clock interpolating them rubber-bands the livestream. Strip leftover session time samples on start and **before** hide/unload. A later CMS re-sync must not restart a clip that is already playing.
 - Live Horse Show pack: `nucleus/events/horseshow_event/HorseShowEvent_Main01A.usd` (streamer-baked). Payload **only** `/HorseShow_Main` (`defaultPrim`). Optimized horse/rider already have `skel:animationSource`. Do not remount `/ComposerSequences` or re-add Kit bind/retry.
@@ -29,8 +29,12 @@ Large pre-authored Nucleus USD packs shown when a matching CMS event is selected
 
 ## Events
 - inbound: `cmsEventSelect` → `sync_event_scene_layers` (same pipeline as CMS manifest)
+- inbound: `younite.stage.preLights` → mount before the startup UsdLux IBL bake (not `preSceneLoaded`)
 
 ## Do not
+- Mount the pack just to hide/unload it when the CMS event does not match, or hide/unload the empty Git shell.
+- Remount the pack on `preSceneLoaded` / after the startup light cycle.
+- Cycle DomeLight visibility / IBL recache after event-scene sync (`sky_service.request_dome_ibl_recache` was removed).
 - Hijack the world timeline / stage tps to match a 24 fps clip (breaks point-and-click heading and walk speed).
 - Stamp a session default without `Block()` on time-sampled pack attrs — weaker keys still play on `0–3600` and rubber-band the stream.
 - Put a **required** payload arc in the committed event sublayer.

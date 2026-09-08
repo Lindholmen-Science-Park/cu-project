@@ -162,6 +162,18 @@ class CmsContentApiService:
         except Exception:
             return False
 
+    def sync_event_scene_before_lights(self) -> None:
+        """Mount the active event pack on this thread, before the UsdLux IBL bake."""
+        with self._lock:
+            event_id = self._selected_event_id
+            catalog = list(self._catalog)
+        if event_id is None and catalog:
+            event_id = resolve_startup_event_id(catalog)
+            if event_id:
+                print(f"[cms] preLights — startup event '{event_id}' (selection not set yet)")
+        self._sync_event_scene_layers(event_id, force=True)
+        self._try_schedule_event_scene_settle(reason="preLights")
+
     def schedule_event_scene_sync_for_current(self, *, force: bool = False, reason: str = "") -> None:
         """Main-thread event-scene sync for the current CMS selection."""
         with self._lock:
