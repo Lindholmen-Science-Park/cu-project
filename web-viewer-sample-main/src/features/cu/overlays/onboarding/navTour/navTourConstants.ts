@@ -7,9 +7,6 @@ export const NAV_TOUR_MEET_SPAWN_PATH = '/World/PlayerSpawnPoint_01';
 
 export const NAV_TOUR_SAGA_NPC_ID = 'avatar_saga';
 export const NAV_TOUR_SAGA_MAP_MARKER_ID = 'map_marker_saga';
-export const NAV_TOUR_SAGA_PRIM_PATH = '/World/Saga';
-/** Same parenting as overview ``PlayerSpawnPoint_Saga`` — moves with the guide Xform. */
-export const NAV_TOUR_START_SPAWN_PATH = `${NAV_TOUR_SAGA_PRIM_PATH}/${NAV_TOUR_START_SPAWN}`;
 
 /** Saga world XZ fallback when projection is not synced yet. */
 export const NAV_TOUR_SAGA_ANCHOR_XZ = {

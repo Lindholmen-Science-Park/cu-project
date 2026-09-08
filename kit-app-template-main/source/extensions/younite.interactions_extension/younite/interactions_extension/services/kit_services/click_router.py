@@ -1,7 +1,7 @@
 """Routes viewport pick responses to registered clickables.
 
 ``younite.picking_extension`` emits PhysX raycast hits on ``younite.pick.response``.
-This router walks the hit prim path (e.g. ``/World/Saga/Collider`` → ``/World/Saga``)
+This router walks the hit prim path (e.g. CMS placement ``…/Collider`` → placement)
 and runs approach / onClick actions. Proximity near-cull blocks clicks on anchors
 that are too close.
 """

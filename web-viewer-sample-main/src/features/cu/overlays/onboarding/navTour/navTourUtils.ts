@@ -13,15 +13,11 @@ const SAGA_POINTER_ID = `${NAV_TOUR_SAGA_NPC_ID}__pointer`;
 export type SagaWorldPos = { x: number; y: number; z: number };
 
 function isSagaProjectedItem(item: UiInteractionBoxesUpdate['items'][number]): boolean {
-    if (
+    return (
         item.id === NAV_TOUR_SAGA_NPC_ID
         || item.id === SAGA_POINTER_ID
         || item.id === NAV_TOUR_SAGA_MAP_MARKER_ID
-    ) {
-        return true;
-    }
-    const path = String(item.path || '');
-    return path === '/World/Saga' || path.startsWith('/World/Saga/');
+    );
 }
 
 function getStreamContentRect(): ContentRect | null {
