@@ -155,7 +155,7 @@ Lives in `younite.usd_viewer_stage_core_extension` → `extension.py` → `_fina
 
 ## When to re-trigger the cycle
 
-The full UsdLux cycle runs once during loading. Event-scene packs and CMS avatar/placement payloads mount on `younite.stage.preLights` **before** that cycle (wait for catalog/fetch/apply, then bake). Do not remount those payloads on `preSceneLoaded`. Do not hide→`MakeVisible()` DomeLight after CMS sync. Do not `MakeVisible()` every stadium light (undoes culling). New runtime UsdLux prims still need their own `MakeVisible()`.
+The UsdLux IBL cycle runs **once, last** in `_finalize_scene_load` — after CMS mounts, NavMesh, and `preSceneLoaded`. Do not remount payloads after `lights initialised`. Do not hide→`MakeVisible()` DomeLight after CMS sync. Light culling stays off until the user enables it (discover may run before the cycle). New runtime UsdLux prims still need their own `MakeVisible()`.
 
 ## Related
 

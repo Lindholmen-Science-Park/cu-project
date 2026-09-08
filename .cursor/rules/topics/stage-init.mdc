@@ -42,11 +42,12 @@ The helper `get_default_view_type()` in `world_conventions.py` reads this settin
 | 5 | — | Timeline play, one frame | — |
 | 6 | — | Set readyForPlayer | `ready_for_player` "Preparing player..." |
 | 7 | **PlayerCore** | Reads defaultViewType, writes to viewType, places player at matching spawnpoint, sets /younite/player/ready | — |
-| 8 | **PlayerReadyService** | sky control, schedule _finalize_scene_load | `preparing_lights` "Preparing lights..." |
-| 8a | **_finalize_scene_load** | Wait CMS catalog/fetch/avatar apply, dispatch `younite.stage.preLights` | `preparing_lights` |
-| 9 | **_finalize_scene_load** | Wait for MDL, cycle lights off→on, mark_initialized | — |
-| 9a | **_finalize_scene_load** (first-person only) | Await dual-mode NavMesh bake via first-person navmesh bridge | `preparing_navmesh` "Preparing navigation (walking + wheelchair)..." |
-| 10 | **_finalize_scene_load** | Dispatch scene.loaded (includes viewType) | `ready` "Ready" |
+| 8 | **PlayerReadyService** | sky control, schedule _finalize_scene_load | `finalizing_world` "Loading event content..." |
+| 8a | **_finalize_scene_load** | CMS catalog/fetch/avatar apply, `younite.stage.preLights` | `finalizing_world` |
+| 9 | **_finalize_scene_load** (first-person only) | Dual-mode NavMesh bake | `preparing_navmesh` |
+| 9a | **_finalize_scene_load** | `preSceneLoaded` (env sounds, coins, light-cull discover) | `finalizing_world` |
+| 9b | **_finalize_scene_load** | Wait CMS/event payloads composed (`IsLoaded` + orchestrator idle). No Hydra GPU-done API. | `finalizing_world` |
+| 10 | **_finalize_scene_load** | MDL ready, UsdLux IBL cycle **last**, then scene.loaded | `preparing_lights` then `ready` |
 
 ## Bounded waits (no "ready" API)
 
