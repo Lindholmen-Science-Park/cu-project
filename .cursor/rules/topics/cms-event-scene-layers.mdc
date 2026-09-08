@@ -33,7 +33,7 @@ Large pre-authored Nucleus USD packs shown when a matching CMS event is selected
 
 ## Do not
 - Mount the pack just to hide/unload it when the CMS event does not match, or hide/unload the empty Git shell.
-- Remount the pack on `preSceneLoaded` / after the startup light cycle.
+- Remount the pack or CMS avatar payloads on `preSceneLoaded` / after the startup light cycle.
 - Cycle DomeLight visibility / IBL recache after event-scene sync (`sky_service.request_dome_ibl_recache` was removed).
 - Hijack the world timeline / stage tps to match a 24 fps clip (breaks point-and-click heading and walk speed).
 - Stamp a session default without `Block()` on time-sampled pack attrs — weaker keys still play on `0–3600` and rubber-band the stream.

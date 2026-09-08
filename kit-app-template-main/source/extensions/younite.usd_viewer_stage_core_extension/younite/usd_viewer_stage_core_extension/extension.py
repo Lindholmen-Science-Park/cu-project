@@ -278,8 +278,28 @@ class StageCoreExtension(omni.ext.IExt):
         for _ in range(FINALIZE_WORLD_SETTLE_FRAMES):
             await app.next_update_async()
 
+    async def _wait_cms_content_before_lights(self, app) -> None:
+        """Hold the IBL bake until CMS catalog/fetch/avatar apply has landed."""
+        import time
+
+        deadline = time.monotonic() + 8.0
+        while time.monotonic() < deadline:
+            pending = False
+            try:
+                from younite.cms_extension.extension import get_cms_api_service
+
+                svc = get_cms_api_service()
+                pending = bool(svc is not None and svc.is_pre_lights_content_pending())
+            except Exception:
+                pending = False
+            if not pending:
+                return
+            await app.next_update_async()
+        print("[stage_core] preLights CMS wait timed out — IBL bake may run before avatar mount")
+
     async def _dispatch_pre_lights(self, app, ed) -> None:
-        """Let event-scene packs mount before the UsdLux IBL bake."""
+        """Let event-scene packs and CMS avatars mount before the UsdLux IBL bake."""
+        await self._wait_cms_content_before_lights(app)
         try:
             import omni.kit.app as _kit_app
             import carb as _carb

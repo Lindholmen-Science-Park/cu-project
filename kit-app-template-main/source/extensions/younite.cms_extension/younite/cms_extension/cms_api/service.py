@@ -129,6 +129,28 @@ class CmsContentApiService:
                 f"selection when the current request finishes (gen={gen})"
             )
 
+    def is_pre_lights_content_pending(self) -> bool:
+        """True while catalog/fetch/manifest apply must finish before the IBL bake."""
+        if not self._client.enabled:
+            return False
+        with self._lock:
+            if self._catalog_thread and self._catalog_thread.is_alive():
+                return True
+            if self._fetch_thread and self._fetch_thread.is_alive():
+                return True
+            selected = self._selected_event_id
+            catalog = list(self._catalog)
+        try:
+            from .runtime_manifest import peek_config_reload_pending
+
+            if peek_config_reload_pending():
+                return True
+        except Exception:
+            pass
+        if selected is None and catalog and resolve_startup_event_id(catalog):
+            return True
+        return False
+
     def is_bootstrap_pending(self) -> bool:
         """True while startup/event fetch, config reload, or event-scene mount is in flight."""
         if not self._client.enabled:

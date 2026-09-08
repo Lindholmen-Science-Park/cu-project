@@ -43,7 +43,7 @@ The helper `get_default_view_type()` in `world_conventions.py` reads this settin
 | 6 | — | Set readyForPlayer | `ready_for_player` "Preparing player..." |
 | 7 | **PlayerCore** | Reads defaultViewType, writes to viewType, places player at matching spawnpoint, sets /younite/player/ready | — |
 | 8 | **PlayerReadyService** | sky control, schedule _finalize_scene_load | `preparing_lights` "Preparing lights..." |
-| 8a | **_finalize_scene_load** | Dispatch `younite.stage.preLights` (event-scene pack mount) | `preparing_lights` |
+| 8a | **_finalize_scene_load** | Wait CMS catalog/fetch/avatar apply, dispatch `younite.stage.preLights` | `preparing_lights` |
 | 9 | **_finalize_scene_load** | Wait for MDL, cycle lights off→on, mark_initialized | — |
 | 9a | **_finalize_scene_load** (first-person only) | Await dual-mode NavMesh bake via first-person navmesh bridge | `preparing_navmesh` "Preparing navigation (walking + wheelchair)..." |
 | 10 | **_finalize_scene_load** | Dispatch scene.loaded (includes viewType) | `ready` "Ready" |

@@ -58,6 +58,7 @@ class _InteractionEventHandler:
             _observe("autoMoveStatus", self._on_auto_move_status)
             _observe("navmeshRouteWaypoints", self._on_waypoints, order=10)
             _observe("devAvatarAnimationPlay", self._on_dev_avatar_animation_play)
+            _observe("younite.stage.preLights", self._on_pre_lights)
             _observe("younite.stage.preSceneLoaded", self._on_pre_scene_loaded)
             _observe("scene.loaded", self._on_scene_loaded_retry_config)
             _observe("younite.player.ready", self._on_proximity_resync)
@@ -84,6 +85,28 @@ class _InteractionEventHandler:
         from younite.messaging_core_extension.message_utils import normalize_event_payload
         return normalize_event_payload(getattr(evt, "payload", None) or {})
 
+    def _apply_pending_cms_config(self) -> bool:
+        """Attach CMS avatar/placement payloads. Return True if a reload ran."""
+        try:
+            from younite.cms_extension.cms_api.runtime_manifest import (
+                clear_config_reload_pending,
+                peek_config_reload_pending,
+            )
+
+            already = bool(getattr(self._config_loader, "_applied_nonempty", False))
+            if not peek_config_reload_pending() and already:
+                return False
+            if self._try_reload_config(force=True):
+                clear_config_reload_pending()
+                return True
+        except Exception:
+            pass
+        return False
+
+    def _on_pre_lights(self, _evt=None) -> None:
+        """Mount CMS avatars before the startup UsdLux IBL bake."""
+        self._apply_pending_cms_config()
+
     def _on_pre_scene_loaded(self, _evt=None) -> None:
         self._finalize_world_for_scene_loaded()
 
@@ -100,17 +123,14 @@ class _InteractionEventHandler:
         self._coin_cull_scene_ready = True
         try:
             from younite.cms_extension.cms_api.runtime_manifest import (
-                clear_config_reload_pending,
                 peek_config_reload_pending,
             )
 
             cms_pending = peek_config_reload_pending()
-            if self._try_reload_config(force=True):
-                clear_config_reload_pending()
+            if self._apply_pending_cms_config():
                 if cms_pending:
                     self._defer_cms_manifest_notify()
             elif cms_pending:
-                clear_config_reload_pending()
                 try:
                     self._defer_cms_manifest_notify()
                 except Exception:

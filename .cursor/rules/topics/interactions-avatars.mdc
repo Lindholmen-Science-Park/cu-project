@@ -19,7 +19,7 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 - Prefer `avatarMountRotateYDeg` on the session `AvatarModel` mount; spawn and face-player keep using the anchor **+Z**. Never both that and a baked 180° on the asset.
 - `NearestEntityTracker` dispatches `npcNearestUpdate` only on nearest-id change; always push `nearest: null` when none in range. Proximity runs **before** the auto-move early return.
 - `interactions/engine.json` is not reloaded mid-session (`maybe_reload` is a no-op after first parse). Composition retry is `scene.loaded` → `_force_reload_config()`.
-- `avatars_layer.usda` is placement Xform only (`translate` + `rotateXYZ` + `scale`); payload + Collider are session-layer at runtime.
+- CMS `kind: avatar` payloads attach at `younite.stage.preLights` (before the UsdLux IBL bake). Do not force-remount on `preSceneLoaded` if that revision is already applied.
 - Greeting-only NPCs (Oliv, Vera: `chatEnabled: false`) never open chat — no `avatarPrim.hide`, no per-prim `npcMarkers` toggle.
 - Chat `avatarPrim.show` must restore the **full** NPC subtree (`make_subtree_visible` + a few-frame resync). USDZ inner roots are not always `World`/`root`; parent-only MakeVisible leaves the mesh hidden.
 - **Immersive overlay** (spatial sound, 360°) hides **all** engine.json NPC meshes via `NpcImmersiveVisibility` (`cmsIcons.hideOthers` / `restore`) — **not** `avatarPrim.*` (chat-only). See `spatial-audio.mdc`. **Temporary split:** exists because NPCs live under `/World/{Name}`, not `/World/CmsPlacements/*`; retire after avatar CMS migration (`cms-rollout-roadmap.mdc`).
