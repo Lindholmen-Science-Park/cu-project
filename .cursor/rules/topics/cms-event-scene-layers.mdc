@@ -14,10 +14,10 @@ status: stable
 Large pre-authored Nucleus USD packs shown when a matching CMS event is selected (Gothenburg Horse Show arena + animated horse). Separate from rich-media `/World/CmsPlacements` and environmental beds. Parent: `cms-content-pipeline.mdc`. Pull: `nucleus-integration.mdc`.
 
 ## Invariants
-- Kit does **not** scan `nucleus/events/`. Mapping is `event_scene_layers.json` (`payloadAsset`, `primPaths`, CMS `matchEventIds` / `matchNameContains`).
-- Git holds an **empty Xform shell** (`event_gothenburg_horseshow.usda` → `/World/HorseShowEvent` + `NavMeshExcludeAPI`). Payload mounts at runtime only if the Nucleus file exists — stage open must not fail when not pulled.
+- Kit does **not** scan `nucleus/events/`. Mapping is `event_scene_layers.json` (`payloadAsset`, `primPaths`, CMS `matchEventIds` / `matchNameContains`). Optional `"enabled": false` skips match and payload mount (test disconnect).
+- Git holds an **empty Xform shell** (`event_gothenburg_horseshow.usda` → `/World/HorseShowEvent` + `NavMeshExcludeAPI`). Payload mounts only when that layer is **active** (CMS match) and the Nucleus file exists — stage open must not fail when not pulled. Do not hide/unload the empty shell. Hide/unload only after a payload arc is present.
 - Visibility via payload orchestrator `load_prim` / `show` / `hide` / `unload_prim` — never `MakeVisible` / `prim.Load()`.
-- **Never write `omni.timeline` or composed-stage `timeCodesPerSecond` / start / end** for event clips. Stadium clock stays `main_scene` (0–3600 @ 60, playing). `localClipPlayback` drives `EventClipPlayer` (clip-local loop). Stamp **bound** `SkelAnimation` plus character spline/attach xforms only, at **clip frame rate**, as a session-layer **default** — not a world-time sample, and not every Composer xform every Kit frame. World-time session samples on the playing stadium clock make Hydra interpolate and the livestream rewind. A later CMS re-sync must not restart a clip that is already playing. Stop the clip and strip session time samples **before** hide/unload.
+- **Never write `omni.timeline` or composed-stage `timeCodesPerSecond` / start / end** for event clips. Stadium clock stays `main_scene` (0–3600 @ 60, playing). `localClipPlayback` drives `EventClipPlayer` (clip-local loop). Stamp **bound** `SkelAnimation` plus character spline/attach xforms only, at **clip frame rate**, as a session-layer **default** — not a world-time sample. **Block** weaker pack time samples on those attrs (`attr.Block()` then Set default) — a stronger default alone does not hide weaker keys, and the playing clock interpolating them rubber-bands the livestream. Strip leftover session time samples on start and **before** hide/unload. A later CMS re-sync must not restart a clip that is already playing.
 - Live Horse Show pack: `nucleus/events/horseshow_event/HorseShowEvent_Main01A.usd` (streamer-baked). Payload **only** `/HorseShow_Main` (`defaultPrim`). Optimized horse/rider already have `skel:animationSource`. Do not remount `/ComposerSequences` or re-add Kit bind/retry.
 - Course/sand/jumps and the spline-follow clip live at ~1408 cm in pack space (Unreal arena floor), not at prim origin. Shell translate Y is stadium-floor − 14.079 m. Pack is still mpu=0.01 Y-up — keep `scale:unitsResolve` 0.01 on the Git shell.
 
@@ -29,9 +29,14 @@ Large pre-authored Nucleus USD packs shown when a matching CMS event is selected
 
 ## Events
 - inbound: `cmsEventSelect` → `sync_event_scene_layers` (same pipeline as CMS manifest)
+- inbound: `younite.stage.preLights` → mount before the startup UsdLux IBL bake (not `preSceneLoaded`)
 
 ## Do not
+- Mount the pack just to hide/unload it when the CMS event does not match, or hide/unload the empty Git shell.
+- Remount the pack on `preSceneLoaded` / after the startup light cycle.
+- Cycle DomeLight visibility / IBL recache after event-scene sync (`sky_service.request_dome_ibl_recache` was removed).
 - Hijack the world timeline / stage tps to match a 24 fps clip (breaks point-and-click heading and walk speed).
+- Stamp a session default without `Block()` on time-sampled pack attrs — weaker keys still play on `0–3600` and rubber-band the stream.
 - Put a **required** payload arc in the committed event sublayer.
 - Remount `/ComposerSequences` or add `*BakedAnimation` bind/retry — that was the old Composer export.
 - Delete `event_clip_player.py` — required for any local clip even when skeletons are pre-bound.
@@ -69,4 +74,4 @@ Placing the shell as if pack origin were the sand puts the course in the roof / 
 
 ### Logs
 
-`[cms:event_scene] mounted payload…`, `removed stale payload…`, `synced event=…`; `[cms:event_clip] local loop …`, `sampling N time-sampled channel(s) (skel M, xform K)`. Live pack is about 5 skel + 5 spline/attach xforms. Missing pull: one `optional asset not pulled` then skip. Do **not** expect `bound N baked SkelAnimation(s)` or a 90-frame bind timeout. Camera swipe that rewinds after a clip run is leftover world-time session samples — player must stamp defaults only.
+`[cms:event_scene] mounted payload…`, `removed stale payload…`, `synced event=…`; `[cms:event_clip] local loop …`, `sampling N time-sampled channel(s) (skel M, xform K)`. Live pack is about 5 skel + 5 spline/attach xforms. Missing pull: one `optional asset not pulled` then skip. Do **not** expect `bound N baked SkelAnimation(s)` or a 90-frame bind timeout. Camera swipe that rewinds after a clip run: leftover session **time samples**, or weaker pack keys still evaluating on the playing stadium clock — Block those attrs, then stamp defaults only.

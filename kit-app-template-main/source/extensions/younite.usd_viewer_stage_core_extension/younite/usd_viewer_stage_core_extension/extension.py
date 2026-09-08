@@ -10,6 +10,7 @@ from .stage_loading_phase import (
     PHASE_READY,
 )
 
+PRE_LIGHTS_EVENT = "younite.stage.preLights"
 PRE_SCENE_LOADED_EVENT = "younite.stage.preSceneLoaded"
 FINALIZE_WORLD_SETTLE_FRAMES = 8
 from .stage_management import StageManager
@@ -277,6 +278,23 @@ class StageCoreExtension(omni.ext.IExt):
         for _ in range(FINALIZE_WORLD_SETTLE_FRAMES):
             await app.next_update_async()
 
+    async def _dispatch_pre_lights(self, app, ed) -> None:
+        """Let event-scene packs mount before the UsdLux IBL bake."""
+        try:
+            import omni.kit.app as _kit_app
+            import carb as _carb
+
+            _kit_app.register_event_alias(
+                _carb.events.type_from_string(PRE_LIGHTS_EVENT),
+                PRE_LIGHTS_EVENT,
+            )
+        except Exception:
+            pass
+        ed.dispatch_event(PRE_LIGHTS_EVENT, {"success": True})
+        print(f"[stage_core] {PRE_LIGHTS_EVENT} dispatched")
+        for _ in range(FINALIZE_WORLD_SETTLE_FRAMES):
+            await app.next_update_async()
+
     async def _finalize_scene_load(self):
         """Wait for MDL compilation, cycle lights off/on, then reveal the scene.
 
@@ -300,6 +318,10 @@ class StageCoreExtension(omni.ext.IExt):
 
         try:
             stage_loading_phase.set_phase(PHASE_PREPARING_LIGHTS, "Preparing lights...")
+
+            import carb.eventdispatcher as _ed_early
+
+            await self._dispatch_pre_lights(app, _ed_early.get_eventdispatcher())
 
             stage = omni.usd.get_context().get_stage()
             await wait_for_cumulus_sky_mdl_ready(app, stage, timing=startup_timing)

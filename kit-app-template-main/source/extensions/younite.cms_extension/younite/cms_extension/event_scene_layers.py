@@ -80,6 +80,8 @@ def resolve_active_layer_keys(
     for key, cfg in layers.items():
         if not isinstance(cfg, dict):
             continue
+        if cfg.get("enabled") is False:
+            continue
         ids = cfg.get("matchEventIds")
         if isinstance(ids, list) and event_id in {str(x).strip() for x in ids if str(x).strip()}:
             active.add(str(key))
@@ -183,8 +185,12 @@ def ensure_event_scene_payloads(
     *,
     registry: Optional[Dict[str, Any]] = None,
     data_dir: Optional[str] = None,
+    only_keys: Optional[Set[str]] = None,
 ) -> bool:
     """Mount optional event payloads when pulled Nucleus files exist locally.
+
+    When ``only_keys`` is set, only those registry layers are mounted
+    (active CMS match). Inactive layers keep the empty Git shell.
 
     Returns True if at least one new payload arc was added.
     """
@@ -214,6 +220,10 @@ def ensure_event_scene_payloads(
 
     for key, cfg in layers.items():
         if not isinstance(cfg, dict):
+            continue
+        if cfg.get("enabled") is False:
+            continue
+        if only_keys is not None and str(key) not in only_keys:
             continue
         payload_asset = cfg.get("payloadAsset")
         if not isinstance(payload_asset, str) or not payload_asset.strip():
@@ -315,14 +325,16 @@ def sync_event_scene_layers(
     except Exception:
         return
 
-    extras_added = False
-    try:
-        extras_added = bool(ensure_event_scene_payloads(stage, registry=reg))
-    except Exception as exc:
-        print(f"[cms:event_scene] optional payload mount skipped: {exc}")
-
     cat = list(catalog or [])
     active_keys = resolve_active_layer_keys(selected_event_id, cat, reg)
+
+    extras_added = False
+    try:
+        extras_added = bool(
+            ensure_event_scene_payloads(stage, registry=reg, only_keys=active_keys)
+        )
+    except Exception as exc:
+        print(f"[cms:event_scene] optional payload mount skipped: {exc}")
 
     if not force and active_keys == _last_active_keys and not extras_added:
         return
@@ -350,10 +362,19 @@ def sync_event_scene_layers(
             if not prim or not prim.IsValid():
                 print(f"[cms:event_scene] skip missing prim {path} (layer={key})")
                 continue
-            _set_prim_active(path, visible=visible)
-            toggled.append(f"{key}:{'on' if visible else 'off'}@{path}")
             if visible:
+                already = str(key) in _last_active_keys and bool(
+                    _iter_existing_payloads(prim)
+                )
+                if not already:
+                    _set_prim_active(path, visible=True)
+                    toggled.append(f"{key}:on@{path}")
                 visible_mounts.append(path)
+                continue
+            if not _iter_existing_payloads(prim):
+                continue
+            _set_prim_active(path, visible=False)
+            toggled.append(f"{key}:off@{path}")
 
     _last_active_keys = set(active_keys)
     if toggled:

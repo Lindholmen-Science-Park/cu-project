@@ -122,6 +122,11 @@ omnigraph.disablePrimNodes = false
 rtx.mdltranslator.distillMaterial = false  # Render Preferences - Material Distilling OFF for better quality
 rtx-transient.resourcemanager.enableTextureStreaming = true  # Texture Streaming
 
+# Fallback for a new empty stage / sim paths that ask before USD metersPerUnit is read.
+# Does not rescale main_scene (stage label already 1). Do not set minFrameRate here — 30 is Kit default.
+[settings.persistent.simulation]
+defaultMetersPerUnit = 1
+
 [settings.younite.camera]
 defaultViewType = "firstPerson"  # "firstPerson" or "birdEye" — initial camera mode on startup
 

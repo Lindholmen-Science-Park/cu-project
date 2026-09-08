@@ -155,7 +155,7 @@ Lives in `younite.usd_viewer_stage_core_extension` → `extension.py` → `_fina
 
 ## When to re-trigger the cycle
 
-The cycle runs once during loading. It does **not** need repeating because `MakeVisible()` leaves a persistent `inherited` opinion. If you add a feature that creates new UsdLux light prims at runtime (not currently the case), those prims would need their own `MakeVisible()` call.
+The full UsdLux cycle runs once during loading. Event-scene packs (Horse Show) mount on `younite.stage.preLights` **before** that cycle so the IBL bake includes the pack. Do not remount after lights, and do not hide→`MakeVisible()` DomeLight after event-scene sync. Do not `MakeVisible()` every stadium light (undoes culling). New runtime UsdLux prims still need their own `MakeVisible()`.
 
 ## Related
 
