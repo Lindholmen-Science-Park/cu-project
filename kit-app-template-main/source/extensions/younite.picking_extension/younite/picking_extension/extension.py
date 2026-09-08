@@ -345,9 +345,6 @@ class PickingExtension(omni.ext.IExt):
         if guide_root and hit_path.startswith(guide_root):
             hit["navTourSagaHit"] = True
             return True
-        if hit_path.find("/Saga") >= 0:
-            hit["navTourSagaHit"] = True
-            return True
 
         hx, hy, hz = float(world_pos[0]), float(world_pos[1]), float(world_pos[2])
 

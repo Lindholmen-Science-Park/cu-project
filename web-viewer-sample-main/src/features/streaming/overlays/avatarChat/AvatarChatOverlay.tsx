@@ -113,7 +113,7 @@ export interface AvatarChatConfig {
     avatarImage?: string;
     greeting: string | Record<string, string>;
     quickActions?: QuickAction[];
-    /** USD prim path of the NPC in the scene (e.g. "/World/Saga"). Used to hide the 3D avatar while the chat overlay is open. */
+    /** USD prim path of the NPC (CMS placement). Used to hide the 3D avatar while the chat overlay is open. */
     primPath?: string;
     /** Full-body character image shown behind the chat when opened from NPC click (not search). Per-avatar so each NPC can have its own. */
     chatBackgroundImage?: string;

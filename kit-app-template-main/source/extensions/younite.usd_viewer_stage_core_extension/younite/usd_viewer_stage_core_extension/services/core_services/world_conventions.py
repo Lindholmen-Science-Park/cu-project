@@ -64,7 +64,7 @@ def find_spawn_point_prim(stage, spawn_point_name: str):
     """
     Find a spawn point Xform prim under /World.
 
-    - Absolute prim path (``/World/Saga/tutorial_spawnpoint``)
+    - Absolute prim path (``/World/CmsPlacements/<id>/tutorial_spawnpoint``)
     - ``/World/<name>``
     - One level down (``/World/<child>/<name>``) — nav-tour spawn under the guide
     - Last resort: PrimRange of ``/World`` (expensive on the city+stadium stage)

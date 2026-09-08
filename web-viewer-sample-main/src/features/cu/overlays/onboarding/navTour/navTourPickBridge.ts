@@ -41,16 +41,12 @@ export function dispatchNavTourPickProbe(raw: unknown): boolean {
     return true;
 }
 
-/** True only when Kit tagged the hit or the resolved prim path is under /World/Saga. */
+/** True when Kit tagged the hit as the CMS nav-tour guide avatar. */
 export function isSagaPickHit(payload: Record<string, unknown>): boolean {
     if (payload.navTourSagaHit === true) return true;
 
     const hit = payload.hit;
     if (!hit || typeof hit !== 'object') return false;
     const h = hit as Record<string, unknown>;
-
-    const path = String(h.primPath || h.colliderPrimPath || h.bodyPrimPath || '');
-    if (path.includes('/Saga')) return true;
-
-    return String(h.primName || '') === 'Saga';
+    return h.navTourSagaHit === true;
 }

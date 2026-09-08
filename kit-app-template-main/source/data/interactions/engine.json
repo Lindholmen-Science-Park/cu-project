@@ -124,13 +124,13 @@
       ]
     },
     {
-      "_comment": "Bird-eye pin. Shared Pin_scandinavium chrome; merge.py sets ui.avatarIcon from CMS iconUrl (name Saga → avatar_saga).",
+      "_comment": "Bird-eye pin. merge.py fills primPath + routingPrimPath from the CMS Saga placement; ui.avatarIcon from CMS iconUrl.",
       "id": "map_marker_saga",
       "label": "Saga",
       "interactionType": "area",
       "category": "mapMarker",
       "scene": ["main_scene", "main_scene_light", "main_scene_old"],
-      "position": { "type": "xform", "primPath": "/World/Saga", "positionOffset": [0, 1.70, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 1.70, 0] },
       "trigger": { "type": "proximity", "activation": "always" },
       "behaviors": [
         {
@@ -141,20 +141,19 @@
             "markerVariant": "pinOnly",
             "icon": "Pin_scandinavium.svg",
             "spawnPoint": "PlayerSpawnPoint_Saga",
-            "routingPrimPath": "/World/Saga/PlayerSpawnPoint_Saga",
             "is_accessible": true
           }
         }
       ]
     },
     {
-      "_comment": "Bird-eye pin. Shared Pin_scandinavium chrome; merge.py sets ui.avatarIcon from CMS iconUrl (name Oliv → avatar_oliv).",
+      "_comment": "Bird-eye pin. merge.py fills primPath + routingPrimPath from the CMS Oliv placement; ui.avatarIcon from CMS iconUrl.",
       "id": "map_marker_oliv",
       "label": "Oliv",
       "interactionType": "area",
       "category": "mapMarker",
       "scene": ["main_scene", "main_scene_light", "main_scene_old"],
-      "position": { "type": "xform", "primPath": "/World/Oliv", "positionOffset": [0, 1.70, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 1.70, 0] },
       "trigger": { "type": "proximity", "activation": "always" },
       "behaviors": [
         {
@@ -165,20 +164,19 @@
             "markerVariant": "pinOnly",
             "icon": "Pin_scandinavium.svg",
             "spawnPoint": "PlayerSpawnPoint_Oliv",
-            "routingPrimPath": "/World/PlayerSpawnPoint_Oliv",
             "is_accessible": true
           }
         }
       ]
     },
     {
-      "_comment": "Bird-eye pin. Shared Pin_scandinavium chrome; merge.py sets ui.avatarIcon from CMS iconUrl (name Vera → avatar_vera).",
+      "_comment": "Bird-eye pin. merge.py fills primPath + routingPrimPath from the CMS Vera placement; ui.avatarIcon from CMS iconUrl.",
       "id": "map_marker_vera",
       "label": "Vera",
       "interactionType": "area",
       "category": "mapMarker",
       "scene": ["main_scene", "main_scene_light", "main_scene_old"],
-      "position": { "type": "xform", "primPath": "/World/Vera", "positionOffset": [0, 1.70, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 1.70, 0] },
       "trigger": { "type": "proximity", "activation": "always" },
       "behaviors": [
         {
@@ -189,7 +187,6 @@
             "markerVariant": "pinOnly",
             "icon": "Pin_scandinavium.svg",
             "spawnPoint": "PlayerSpawnPoint_Vera",
-            "routingPrimPath": "/World/Vera/PlayerSpawnPoint_Vera",
             "is_accessible": true
           }
         }

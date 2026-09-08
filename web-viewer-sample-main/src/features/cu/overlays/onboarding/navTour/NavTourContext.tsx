@@ -15,7 +15,6 @@ import {
     NAV_TOUR_MEET_SPAWN_PATH,
     NAV_TOUR_SAGA_NPC_ID,
     NAV_TOUR_START_SPAWN,
-    NAV_TOUR_START_SPAWN_PATH,
     NAV_TOUR_WELCOME_RETURN_SETTLE_MS,
     type NavTourStep,
 } from './navTourConstants';
@@ -210,11 +209,9 @@ export function NavTourProvider({ children }: { children: React.ReactNode }) {
                 : '')
             || '',
         ).trim().replace(/\/$/, '');
-        teleportToSpawnpoint(
-            guidePrim
-                ? `${guidePrim}/${NAV_TOUR_START_SPAWN}`
-                : NAV_TOUR_START_SPAWN_PATH,
-        );
+        if (guidePrim) {
+            teleportToSpawnpoint(`${guidePrim}/${NAV_TOUR_START_SPAWN}`);
+        }
         beginLookStep();
     }, [
         applyTourNavLock,

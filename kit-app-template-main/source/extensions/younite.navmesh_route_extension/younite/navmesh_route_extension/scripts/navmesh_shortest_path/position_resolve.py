@@ -31,7 +31,7 @@ def resolve_spawn_prim_path_by_leaf_name(stage, leaf_name: str) -> Optional[str]
 
     Tries ``/World/<leaf>`` first (flat spawns). If missing, searches the
     ``/World`` subtree for a prim whose name equals ``leaf_name`` so nested
-    NPC meet points (e.g. ``/World/Saga/PlayerSpawnPoint_Saga``) resolve the
+    NPC meet points (e.g. ``/World/CmsPlacements/<id>/PlayerSpawnPoint_Saga``) resolve the
     same way as ``/World/PlayerSpawnPoint_Foyer``.
     """
     from pxr import Usd, UsdGeom

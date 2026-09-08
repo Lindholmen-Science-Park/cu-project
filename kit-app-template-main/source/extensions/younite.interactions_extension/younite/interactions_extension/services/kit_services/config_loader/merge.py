@@ -62,9 +62,8 @@ def _retarget_cms_avatar_map_markers(merged: dict) -> None:
                 ui = behavior.get("ui")
                 if not isinstance(ui, dict):
                     continue
-                if ui.get("routingPrimPath"):
-                    ui["routingPrimPath"] = f"{guide_prim}/{spawn_leaf}"
-                    ui["spawnPoint"] = spawn_leaf
+                ui["routingPrimPath"] = f"{guide_prim}/{spawn_leaf}"
+                ui["spawnPoint"] = spawn_leaf
                 if portrait:
                     ui["avatarIcon"] = portrait
                 else:
