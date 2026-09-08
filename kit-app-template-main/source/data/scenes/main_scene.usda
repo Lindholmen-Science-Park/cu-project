@@ -124,7 +124,6 @@
         @./sublayers/sensor_layer.usda@,
         @./sublayers/heatmap_layer.usda@,
         @./sublayers/camera_tracker_layer.usda@,
-        @./sublayers/avatars_layer.usda@,
         @./sublayers/collider_layer.usda@,
         @./sublayers/seats_layer.usda@,
         @./sublayers/seated_people_layer.usda@,

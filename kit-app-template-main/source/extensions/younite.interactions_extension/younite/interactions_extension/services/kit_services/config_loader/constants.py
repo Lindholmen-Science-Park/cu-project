@@ -12,4 +12,8 @@ NPC_KIT_ONLY_KEYS = frozenset({
     "npcSpawnFixedWorldFacing",
     "facePlayerYawOffsetDeg",
     "avatarMountRotateYDeg",
+    "modelId",
+    "modelScale",
+    "modelRotation",
+    "chatApiUrl",
 })

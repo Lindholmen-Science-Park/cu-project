@@ -5,11 +5,7 @@ import random
 from typing import List, Optional, Tuple
 
 
-NPC_ALIASES = {
-    "saga": "/World/Saga",
-    "oliv": "/World/Oliv",
-    "vera": "/World/Vera",
-}
+NPC_ALIASES = ("saga", "oliv", "vera")
 
 KIOSK_PATHS = [f"/World/coin_kiosk_{i:02d}" for i in range(1, 7)]
 TOILET_ALIASES = frozenset({"toilet", "toilets", "restroom", "restrooms"})
@@ -27,6 +23,17 @@ def _valid_path(stage, path: str) -> bool:
         return False
     prim = stage.GetPrimAtPath(path)
     return bool(prim and prim.IsValid())
+
+
+def _cms_npc_prim(alias: str) -> str:
+    try:
+        from younite.interactions_extension.services.kit_services.config_loader.cms_npc_registry import (
+            prim_for_avatar_id,
+        )
+
+        return str(prim_for_avatar_id(alias) or "").strip()
+    except Exception:
+        return ""
 
 
 def list_kiosk_paths() -> List[str]:
@@ -65,7 +72,17 @@ def list_named_targets() -> List[str]:
     stage = _stage()
     if not stage:
         return []
-    names = [alias for alias, path in NPC_ALIASES.items() if _valid_path(stage, path)]
+    names = [alias for alias in NPC_ALIASES if _valid_path(stage, _cms_npc_prim(alias))]
+    if "saga" not in names:
+        try:
+            from younite.interactions_extension.services.kit_services.config_loader.tutorial_spawn_config import (
+                guide_prim_path,
+            )
+
+            if _valid_path(stage, str(guide_prim_path() or "").strip()):
+                names.insert(0, "saga")
+        except Exception:
+            pass
     if list_kiosk_paths():
         names.append("kiosk")
     if list_toilet_paths():
@@ -100,9 +117,20 @@ def resolve_walk_target(token: str) -> Tuple[Optional[str], str]:
             return path, ""
 
     if key in NPC_ALIASES:
-        path = NPC_ALIASES[key]
+        path = _cms_npc_prim(key)
         if _valid_path(stage, path):
             return path, ""
+        if key == "saga":
+            try:
+                from younite.interactions_extension.services.kit_services.config_loader.tutorial_spawn_config import (
+                    guide_prim_path,
+                )
+
+                cms_path = str(guide_prim_path() or "").strip()
+                if _valid_path(stage, cms_path):
+                    return cms_path, ""
+            except Exception:
+                pass
         return None, f"{raw} is not in the scene."
 
     if key in KIOSK_ALIASES:

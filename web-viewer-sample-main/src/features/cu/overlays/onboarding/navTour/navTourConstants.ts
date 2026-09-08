@@ -11,7 +11,7 @@ export const NAV_TOUR_SAGA_PRIM_PATH = '/World/Saga';
 /** Same parenting as overview ``PlayerSpawnPoint_Saga`` — moves with the guide Xform. */
 export const NAV_TOUR_START_SPAWN_PATH = `${NAV_TOUR_SAGA_PRIM_PATH}/${NAV_TOUR_START_SPAWN}`;
 
-/** Saga anchor XZ from live `avatars_layer.usda` — fallback when projection not synced yet. */
+/** Saga world XZ fallback when projection is not synced yet. */
 export const NAV_TOUR_SAGA_ANCHOR_XZ = {
     x: 4206.32616853,
     z: 2158.36268467,

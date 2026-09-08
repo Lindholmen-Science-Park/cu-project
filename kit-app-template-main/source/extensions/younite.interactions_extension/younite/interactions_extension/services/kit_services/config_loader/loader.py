@@ -377,10 +377,13 @@ class ConfigLoader:
             if isinstance(npc_cfg, dict):
                 npc_prim_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
                 radius_m = trigger_cfg.get("radiusMeters")
+                web_npc = exp.npc_config_for_web(npc_cfg)
+                if npc_prim_path and not web_npc.get("primPath"):
+                    web_npc["primPath"] = npc_prim_path
                 result.npc_registry[_id] = {
                     "prim_path": npc_prim_path,
                     "radius_meters": float(radius_m) if radius_m is not None else None,
-                    "npc_config": exp.npc_config_for_web(npc_cfg),
+                    "npc_config": web_npc,
                 }
 
             icon_cfg = pt.get("iconConfig")
@@ -509,7 +512,7 @@ class ConfigLoader:
         for pt in raw_points:
             if not isinstance(pt, dict) or str(pt.get("_source") or "") != "cms":
                 continue
-            if not isinstance(pt.get("iconConfig"), dict):
+            if not isinstance(pt.get("iconConfig"), dict) and not isinstance(pt.get("npcConfig"), dict):
                 continue
             pos_cfg = pt.get("position") or {}
             if not pos_cfg.get("_cmsDynamicPlacement"):

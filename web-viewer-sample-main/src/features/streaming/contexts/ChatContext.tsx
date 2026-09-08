@@ -5,8 +5,9 @@ import { aiLanguageFor } from '../../../services/aiLanguage';
 import { parseVoiceProfile, FEMALE_VOICE_PROFILE } from '../../../services/speechSynthesis';
 import { useConversationStore } from '../hooks/useConversationStore';
 import { useInteractionActions } from '../hooks/useInteractionActions';
-import type { AvatarChatConfig, AvatarChatMessage } from '../overlays/avatarChat/AvatarChatOverlay';
+import type { AvatarChatConfig, AvatarChatMessage, QuickAction } from '../overlays/avatarChat/AvatarChatOverlay';
 import { useControl } from './ControlContext';
+import { useNavigation } from './NavigationContext';
 import { useStream } from './StreamContext';
 import { useSpatialSound } from './SpatialSoundContext';
 import { useVideo360 } from './Video360Context';
@@ -16,34 +17,50 @@ import {
     resolveCmsMediaUrl,
 } from '../utils/cmsLocalizedString';
 import { tryConsumeNavTourSagaClick } from '../../cu/overlays/onboarding/navTour/navTourInteractionBridge';
+import type { InteractionPointDef } from '../types';
 
-// NOTE: avatar identity (id, name, image, primPath, chatBackgroundImage,
-// voiceProfile) lives in Kit's `engine.json` (`avatar_saga.npcConfig`).
-// We mirror just enough here to drive the search-bar "welcome" entry point,
-// which has no real interaction click — without this mirror the search-bar
-// chat would have no avatar config to attach to.
-//
-// Voice is mirrored alongside the rest because the search-bar entry path
-// never receives a Kit `avatarChat.open` payload, so without a frontend
-// default the chat falls through to NEUTRAL_VOICE_PROFILE → the OS default
-// voice, which on most machines is male (mismatching Saga's character).
-// Whenever Kit *does* send an `avatarChat.open` payload (NPC click path),
-// the parsed payload voice still overrides this default — see line ~88 —
-// so Kit remains the source of truth for runtime voice changes.
-//
-// TODO(multi-avatar): when a second chat-capable NPC is added, drop this
-// constant entirely. Have Kit pick one NPC as the "search assistant" (e.g.
-// via an `isSearchAssistant: true` flag in engine.json) and ship its
-// full config to the frontend at scene-ready time, so all avatar identity
-// (name, image, voice, …) is data-driven from Kit instead of hardcoded.
-const WELCOME_AVATAR_CHAT_BASE = {
-    avatarId: 'saga' as const,
-    avatarName: 'Saga',
-    avatarImage: 'image_avatar_saga.svg',
-    primPath: '/World/Saga',
-    chatBackgroundImage: 'saga_static.svg',
-    voiceProfile: FEMALE_VOICE_PROFILE,
-};
+const CMS_GUIDE_POINT_ID = 'avatar_saga';
+
+function cmsGuideNpcConfig(
+    points: InteractionPointDef[],
+    nearestId: string | undefined,
+    nearestConfig: AvatarChatConfig | undefined,
+): Record<string, any> | null {
+    const pt = points.find((p) => p.id === CMS_GUIDE_POINT_ID) as
+        | { npcConfig?: Record<string, any> }
+        | undefined;
+    if (pt?.npcConfig && typeof pt.npcConfig === 'object') {
+        return pt.npcConfig;
+    }
+    if (nearestId === CMS_GUIDE_POINT_ID && nearestConfig) {
+        return nearestConfig;
+    }
+    return null;
+}
+
+function chatConfigFromCmsNpc(
+    npc: Record<string, any>,
+    fallbackName: string,
+): AvatarChatConfig {
+    const avatarId = String(npc.avatarId || 'saga');
+    const voiceProfile = parseVoiceProfile(npc.voice ?? npc.voiceProfile)
+        ?? (avatarId.toLowerCase() === 'saga' ? FEMALE_VOICE_PROFILE : undefined);
+    const greeting = npc.greeting;
+    return {
+        avatarId,
+        avatarName: String(npc.avatarName || fallbackName),
+        avatarImage: typeof npc.avatarImage === 'string' && npc.avatarImage.trim()
+            ? npc.avatarImage.trim()
+            : undefined,
+        greeting: greeting ?? '',
+        quickActions: Array.isArray(npc.quickActions) ? npc.quickActions as QuickAction[] : [],
+        primPath: typeof npc.primPath === 'string' ? npc.primPath : undefined,
+        chatBackgroundImage: typeof npc.chatBackgroundImage === 'string'
+            ? npc.chatBackgroundImage
+            : undefined,
+        voiceProfile,
+    };
+}
 
 export interface ChatContextType {
     conversation: ReturnType<typeof useConversationStore>;
@@ -69,39 +86,32 @@ const ChatContext = createContext<ChatContextType | null>(null);
 export function ChatProvider({ children }: { children: React.ReactNode }) {
     const { t, i18n } = useTranslation();
     const ctrl = useControl();
+    const nav = useNavigation();
     const stream = useStream();
     const spatialSound = useSpatialSound();
     const video360 = useVideo360();
 
-    const welcomeAvatarChatConfig = useMemo<AvatarChatConfig>(() => ({
-        ...WELCOME_AVATAR_CHAT_BASE,
-        greeting: t('interactions.avatar_saga.greeting'),
-        quickActions: [
-            { id: 'navigate_help', label: t('interactions.avatar_saga.quickAction_navigate_help') },
-            { id: 'horseshow_info', label: t('interactions.avatar_saga.quickAction_horseshow_info') },
-        ],
-    }), [t]);
-
-    // Keep Saga welcome greeting + preset quick actions in sync when UI language
-    // changes while chat stays open (e.g. in-chat switch_language confirm).
-    useEffect(() => {
-        if (!ctrl.avatarChatOpen || !ctrl.avatarChatConfig) return;
-        if (ctrl.avatarChatConfig.avatarId !== WELCOME_AVATAR_CHAT_BASE.avatarId) return;
-        ctrl.setAvatarChatConfig((prev) => {
-            if (!prev || prev.avatarId !== WELCOME_AVATAR_CHAT_BASE.avatarId) return prev;
-            return {
-                ...prev,
-                greeting: welcomeAvatarChatConfig.greeting,
-                quickActions: welcomeAvatarChatConfig.quickActions,
-            };
-        });
+    const welcomeAvatarChatConfig = useMemo<AvatarChatConfig>(() => {
+        const npc = cmsGuideNpcConfig(
+            nav.interactionPointDefs,
+            ctrl.nearestNpc?.id,
+            ctrl.nearestNpc?.npcConfig,
+        );
+        if (npc) {
+            return chatConfigFromCmsNpc(npc, t('streaming.defaultAvatarName'));
+        }
+        return {
+            avatarId: 'saga',
+            avatarName: 'Saga',
+            greeting: '',
+            quickActions: [],
+            voiceProfile: FEMALE_VOICE_PROFILE,
+        };
     }, [
-        i18n.language,
-        welcomeAvatarChatConfig.greeting,
-        welcomeAvatarChatConfig.quickActions,
-        ctrl.avatarChatOpen,
-        ctrl.avatarChatConfig?.avatarId,
-        ctrl.setAvatarChatConfig,
+        nav.interactionPointDefs,
+        ctrl.nearestNpc?.id,
+        ctrl.nearestNpc?.npcConfig,
+        t,
     ]);
 
     const interactionActions = useInteractionActions();
@@ -125,40 +135,13 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                 return;
             }
 
-            // Voice character lives in `engine.json` (avatar's
-            // `npcConfig.voice`). `undefined` means "no preference" → the
-            // shared TTS layer falls back to NEUTRAL_VOICE_PROFILE. The
-            // frontend deliberately doesn't pick a default so Kit stays
-            // the single source of truth for per-avatar voice data.
-            const voiceProfile = parseVoiceProfile(payload.voice ?? payload.voiceProfile);
-
-            if (avatarId === WELCOME_AVATAR_CHAT_BASE.avatarId) {
-                // Saga uses the i18n-resolved welcome config (Kit ships i18n
-                // keys for greeting / quickActions), but voice still comes
-                // from the Kit payload so it doesn't get re-duplicated here.
-                ctrl.setAvatarChatConfig({ ...welcomeAvatarChatConfig, voiceProfile });
-                ctrl.setAvatarChatOpen(true);
-                setChatOpenSource('npc');
-                return;
-            }
-
             const name = String(payload.avatarName || t('streaming.defaultAvatarName'));
-            const config: AvatarChatConfig = {
-                avatarId,
-                avatarName: name,
-                avatarImage: payload.avatarImage,
-                greeting: String(payload.greeting || t('streaming.defaultGreeting')),
-                quickActions: Array.isArray(payload.quickActions) ? payload.quickActions : [],
-                primPath: payload.primPath || `/World/${name}`,
-                chatBackgroundImage: payload.chatBackgroundImage,
-                voiceProfile,
-            };
-            ctrl.setAvatarChatConfig(config);
+            ctrl.setAvatarChatConfig(chatConfigFromCmsNpc(payload, name));
             ctrl.setAvatarChatOpen(true);
             setChatOpenSource('npc');
         });
         return () => { interactionActions.unregister('avatarChat.open'); };
-    }, [interactionActions, ctrl.setAvatarChatConfig, ctrl.setAvatarChatOpen, welcomeAvatarChatConfig, t]);
+    }, [interactionActions, ctrl.setAvatarChatConfig, ctrl.setAvatarChatOpen, t]);
 
     // Register videobook.open interaction (3D ipad / interactable — same splash + 4s → autoplay as icon bubble)
     useEffect(() => {
@@ -292,7 +275,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         return () => { sendMessage('npcMarkers.show', { primPath }); };
     }, [ctrl.avatarChatOpen, ctrl.avatarChatConfig?.primPath, stream.streamReady]);
 
-    // Hide peer CMS icons and engine.json NPCs (Kit → NpcImmersiveVisibility), plus markers.
+    // Hide peer CMS icons and CMS NPC meshes (Kit → NpcImmersiveVisibility), plus markers.
     // CMS headphones for the active spot are hidden via CmsIconVisibility (not avatarPrim).
     useEffect(() => {
         if (!stream.streamReady || !spatialSound.isOpen) return;
@@ -354,13 +337,14 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
     const handleChatQuickAction = useCallback((actionId: string) => {
         const action = ctrl.avatarChatConfig!.quickActions?.find(a => a.id === actionId);
+        const text = resolveInteractionConfigString(action?.label, i18n.language, t) || actionId;
         sendMessage('ai.agent.request', {
-            text: action?.label ?? actionId,
+            text,
             avatarId: ctrl.avatarChatConfig!.avatarId,
             quickActionId: actionId,
             language: aiLanguageFor(i18n.language),
         });
-    }, [ctrl.avatarChatConfig, i18n.language]);
+    }, [ctrl.avatarChatConfig, i18n.language, t]);
 
     const handleChatUserMessage = useCallback((msg: AvatarChatMessage) => {
         conversation.addMessage(ctrl.avatarChatConfig!.avatarId, msg);

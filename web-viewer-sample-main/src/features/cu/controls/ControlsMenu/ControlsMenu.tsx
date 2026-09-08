@@ -5,7 +5,7 @@ import { CUControlsSearchChipIntent, ControlsMenuCardId } from '../../types';
 import { SEARCH_SUGGESTION_CHIPS } from '../../constants';
 import { useVoiceSearch } from '../../hooks/useVoiceSearch';
 import { beginViewTransition } from '../../../streaming/viewTransition';
-import { npcPortraitIconUrl } from '@icons/npcPortraitIcons';
+import { npcPortraitSrc } from '@icons/npcPortraitIcons';
 import { useChat, useAppUI, useNavigation, useEnvironment } from '../../../streaming/contexts';
 import { useModalAccessibility } from '../../../streaming/hooks/useModalAccessibility';
 import { useSeatSheetForeground } from '../../../streaming/hooks/useSeatSheetForeground';
@@ -38,7 +38,10 @@ function ControlsMenu({
     const onSearchChipNavigate = appUI.handleSearchChipNavigate;
     const onSendToAI = chat.handleSearchSendToAI;
     const hasActiveConversation = chat.conversation.hasConversation(chat.welcomeAvatarChatConfig.avatarId);
-    const searchAssistantAvatarUrl = npcPortraitIconUrl(chat.welcomeAvatarChatConfig.avatarId);
+    const searchAssistantAvatarUrl = npcPortraitSrc({
+        avatarId: chat.welcomeAvatarChatConfig.avatarId,
+        avatarImage: chat.welcomeAvatarChatConfig.avatarImage,
+    });
     const onOpenAssistantChat = chat.handleOpenAssistantChat;
     const lastAIResponseText = chat.lastAIResponseText;
     const lastAIResponseIsError = chat.lastAIResponseIsError ?? false;

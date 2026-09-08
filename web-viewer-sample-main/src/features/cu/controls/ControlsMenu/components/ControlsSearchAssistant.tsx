@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import chatsSvg from '@icons/figma/Chats.svg';
 
 interface ControlsSearchAssistantProps {
-    avatarUrl: string;
+    avatarUrl?: string;
     aiTyping: boolean;
     lastAIResponseText: string | null | undefined;
     lastAIResponseIsError: boolean;
@@ -27,15 +27,17 @@ const ControlsSearchAssistant: React.FC<ControlsSearchAssistantProps> = ({
                         className="cu-controls-search-assistant-avatar cu-controls-search-assistant-avatar--in-bubble"
                         aria-hidden="true"
                     >
-                        <img
-                            src={avatarUrl}
-                            alt=""
-                            width={56}
-                            height={56}
-                            decoding="async"
-                            draggable={false}
-                            className="cu-controls-search-assistant-avatar-img"
-                        />
+                        {avatarUrl ? (
+                            <img
+                                src={avatarUrl}
+                                alt=""
+                                width={56}
+                                height={56}
+                                decoding="async"
+                                draggable={false}
+                                className="cu-controls-search-assistant-avatar-img"
+                            />
+                        ) : null}
                     </div>
                     <div className="cu-controls-search-assistant-bubble-main">
                         {aiTyping ? (

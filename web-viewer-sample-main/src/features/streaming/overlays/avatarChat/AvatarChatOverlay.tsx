@@ -23,8 +23,9 @@ import {
 } from '../../../../services/speechSynthesis';
 import LanguageDropdown from '../../../cu/controls/LanguageDropdown';
 import type { SettingsLanguageId } from '../../../cu/types';
-import { npcPortraitIconUrl } from '@icons/npcPortraitIcons';
+import { npcPortraitSrc } from '@icons/npcPortraitIcons';
 import TtsSpeakerIcon from '../TtsSpeakerIcon';
+import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 
 const MAX_WORD_LENGTH = 60;
 
@@ -39,23 +40,17 @@ function truncateLongWords(text: string): string {
     );
 }
 
-const chatBgModules: Record<string, string> = {};
-const rawChatBgModules = import.meta.glob('../../../../icons/chat/backgrounds/*.{png,jpg,webp,svg}', {
-    eager: true,
-    import: 'default',
-});
-for (const [path, url] of Object.entries(rawChatBgModules)) {
-    const filename = path.split('/').pop();
-    if (filename) chatBgModules[filename] = url as string;
-}
-
 function resolveChatBackgroundImage(filename: string | undefined): string | undefined {
     if (!filename) return undefined;
-    return chatBgModules[filename];
+    const raw = filename.trim();
+    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+        return raw;
+    }
+    return undefined;
 }
 
-/** 32×32 circular NPC portrait (precomposed SVG from design export). */
-const AvatarPortrait = React.forwardRef<HTMLSpanElement, { src: string; alt: string }>(
+/** 32×32 circular NPC portrait (CMS iconUrl, or lemon empty circle). */
+const AvatarPortrait = React.forwardRef<HTMLSpanElement, { src?: string; alt: string }>(
     function AvatarPortrait({ src, alt }, ref) {
         return (
             <span
@@ -65,14 +60,16 @@ const AvatarPortrait = React.forwardRef<HTMLSpanElement, { src: string; alt: str
                 aria-label={alt}
                 tabIndex={-1}
             >
-                <img
-                    src={src}
-                    alt=""
-                    width={32}
-                    height={32}
-                    draggable={false}
-                    className="avatar-chat-portrait-img"
-                />
+                {src ? (
+                    <img
+                        src={src}
+                        alt=""
+                        width={32}
+                        height={32}
+                        draggable={false}
+                        className="avatar-chat-portrait-img"
+                    />
+                ) : null}
             </span>
         );
     },
@@ -81,7 +78,7 @@ const AvatarPortrait = React.forwardRef<HTMLSpanElement, { src: string; alt: str
 
 export interface QuickAction {
     id: string;
-    label: string;
+    label: string | Record<string, string>;
 }
 
 export interface AvatarChatMessage {
@@ -114,7 +111,7 @@ export interface AvatarChatConfig {
     avatarId: string;
     avatarName: string;
     avatarImage?: string;
-    greeting: string;
+    greeting: string | Record<string, string>;
     quickActions?: QuickAction[];
     /** USD prim path of the NPC in the scene (e.g. "/World/Saga"). Used to hide the 3D avatar while the chat overlay is open. */
     primPath?: string;
@@ -176,11 +173,16 @@ const AvatarChatOverlayInner: React.FC = () => {
     const announcedMessageCountRef = useRef<number | null>(null);
     const prevTypingForAnnounceRef = useRef(false);
 
-    const avatarImgUrl = npcPortraitIconUrl(config.avatarId);
+    const avatarImgUrl = npcPortraitSrc({
+        avatarId: config.avatarId,
+        avatarImage: config.avatarImage,
+    });
     const chatBgUrl = showCharacterBackground
         ? resolveChatBackgroundImage(config.chatBackgroundImage)
         : undefined;
-    const normalizedGreeting = String(config.greeting || '').trim() || t('interactions.avatar_saga.greeting');
+    const normalizedGreeting =
+        resolveInteractionConfigString(config.greeting, i18n.language, t)
+        || t('streaming.defaultGreeting');
 
     // Seed the greeting into the store if this avatar has no messages yet.
     useEffect(() => {
@@ -662,7 +664,7 @@ const AvatarChatOverlayInner: React.FC = () => {
 
                                 return (
                                 <div key={i} className={`avatar-chat-msg ${m.role}`}>
-                                    {m.role === 'assistant' && showPortrait(i) && avatarImgUrl ? (
+                                    {m.role === 'assistant' && showPortrait(i) ? (
                                         <AvatarPortrait
                                             ref={i === 0 ? avatarFocusRef : undefined}
                                             src={avatarImgUrl}
@@ -758,12 +760,18 @@ const AvatarChatOverlayInner: React.FC = () => {
                                                     ) : null}
                                                     {m.quickActions && m.quickActions.length > 0 ? (
                                                         <div className="avatar-chat-actions avatar-chat-actions--in-bubble">
-                                                            {m.quickActions.map(qa => (
+                                                            {m.quickActions.map(qa => {
+                                                                const label = resolveInteractionConfigString(
+                                                                    qa.label,
+                                                                    i18n.language,
+                                                                    t,
+                                                                );
+                                                                return (
                                                                 <button
                                                                     key={qa.id}
                                                                     type="button"
                                                                     className={`avatar-chat-action-btn ${
-                                                                        qa.label.length > 22
+                                                                        label.length > 22
                                                                             ? 'avatar-chat-action-btn--long'
                                                                             : ''
                                                                     }${
@@ -790,7 +798,7 @@ const AvatarChatOverlayInner: React.FC = () => {
                                                                     onClick={(e) => {
                                                                         handleQuickAction(
                                                                             qa.id,
-                                                                            qa.label
+                                                                            label
                                                                         );
                                                                         setPressedQuickActionId(null);
                                                                         if (isDarkMode) {
@@ -802,9 +810,10 @@ const AvatarChatOverlayInner: React.FC = () => {
                                                                         }
                                                                     }}
                                                                 >
-                                                                    {qa.label}
+                                                                    {label}
                                                                 </button>
-                                                            ))}
+                                                                );
+                                                            })}
                                                         </div>
                                                     ) : null}
                                                 </>
@@ -818,11 +827,7 @@ const AvatarChatOverlayInner: React.FC = () => {
                             })}
                             {typing && (
                                 <div className="avatar-chat-msg assistant">
-                                    {avatarImgUrl ? (
-                                        <AvatarPortrait src={avatarImgUrl} alt={config.avatarName} />
-                                    ) : (
-                                        <div className="avatar-chat-portrait-spacer" />
-                                    )}
+                                    <AvatarPortrait src={avatarImgUrl} alt={config.avatarName} />
                                     <div className="avatar-chat-msg-body">
                                         <div className="avatar-chat-bubble avatar-chat-bubble--typing essential-motion">
                                             <span className="avatar-chat-typing-dot essential-motion" />

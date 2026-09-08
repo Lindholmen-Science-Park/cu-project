@@ -33,7 +33,6 @@ TRANSLATE_RE = re.compile(
 )
 
 REBASE_ALL = (
-    "avatars_layer.usda",
     "player_spawnpoints_layer.usda",
     "nav_waypoints_layer.usda",
     "nav_shortcuts_layer.usda",

@@ -6,7 +6,7 @@ import type { CUControlsSearchChipIntent } from '../../../types';
 
 interface ControlsSearchPanelProps {
     showAssistant: boolean;
-    avatarUrl: string;
+    avatarUrl?: string;
     aiTyping: boolean;
     lastAIResponseText: string | null | undefined;
     lastAIResponseIsError: boolean;

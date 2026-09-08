@@ -46,6 +46,7 @@ export interface InteractionPointDef {
         oneShot?: boolean;
         activation?: string;
     };
+    npcConfig?: Record<string, unknown>;
     behaviors?: InteractionBehavior[];
 }
 

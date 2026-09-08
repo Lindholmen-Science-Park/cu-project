@@ -43,64 +43,6 @@
       ]
     },
     {
-      "id": "avatar_saga",
-      "interactionType": "npc",
-      "scene": ["main_scene", "main_scene_light", "main_scene_old"],
-      "position": { "type": "xform", "primName": "Saga", "positionOffset": [0, 1.70, 0] },
-      "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
-      "approach": { "distanceMeters": 3.0 },
-      "npcConfig": {
-        "avatarId": "saga",
-        "avatarName": "Saga",
-        "avatarAsset": "Assets/Avatars/Saga.usda",
-        "avatarPayloadMount": "AvatarModel",
-        "npcSpawnMeters": 2.5,
-        "avatarImage": "image_avatar_saga.svg",
-        "chatBackgroundImage": "saga_static.svg",
-        "greeting": "interactions.avatar_saga.greeting",
-        "voice": "female",
-        "quickActions": [
-          { "id": "navigate_help", "label": "interactions.avatar_saga.quickAction_navigate_help" },
-          { "id": "horseshow_info", "label": "interactions.avatar_saga.quickAction_horseshow_info" }
-        ]
-      }
-    },
-    {
-      "id": "avatar_oliv",
-      "interactionType": "npc",
-      "scene": ["main_scene", "main_scene_light", "main_scene_old"],
-      "position": { "type": "xform", "primName": "Oliv", "positionOffset": [0, 1.70, 0] },
-      "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
-      "npcConfig": {
-        "avatarId": "oliv",
-        "avatarName": "Oliv",
-        "avatarAsset": "Assets/Avatars/Oliv.usda",
-        "avatarPayloadMount": "AvatarModel",
-        "chatEnabled": false,
-        "npcSpawnMeters": 2.5,
-        "npcSpawnFixedWorldFacing": true,
-        "greeting": "interactions.avatar_oliv.greeting",
-        "quickActions": []
-      }
-    },
-    {
-      "id": "avatar_vera",
-      "interactionType": "npc",
-      "scene": ["main_scene", "main_scene_light", "main_scene_old"],
-      "position": { "type": "xform", "primName": "Vera", "positionOffset": [0, 1.70, 0] },
-      "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
-      "npcConfig": {
-        "avatarId": "vera",
-        "avatarName": "Vera",
-        "avatarAsset": "Assets/Avatars/Vera.usda",
-        "avatarPayloadMount": "AvatarModel",
-        "chatEnabled": false,
-        "npcSpawnMeters": 3.0,
-        "greeting": "interactions.avatar_vera.greeting",
-        "quickActions": []
-      }
-    },
-    {
       "_comment": "POI coins — engine/POI pipeline only (not CMS rich media). See coins_loader.py + coins_registry.json.",
       "id": "coin_pois",
       "interactionType": "iconGroup",
@@ -182,6 +124,7 @@
       ]
     },
     {
+      "_comment": "Bird-eye pin. Shared Pin_scandinavium chrome; merge.py sets ui.avatarIcon from CMS iconUrl (name Saga → avatar_saga).",
       "id": "map_marker_saga",
       "label": "Saga",
       "interactionType": "area",
@@ -205,6 +148,7 @@
       ]
     },
     {
+      "_comment": "Bird-eye pin. Shared Pin_scandinavium chrome; merge.py sets ui.avatarIcon from CMS iconUrl (name Oliv → avatar_oliv).",
       "id": "map_marker_oliv",
       "label": "Oliv",
       "interactionType": "area",
@@ -228,6 +172,7 @@
       ]
     },
     {
+      "_comment": "Bird-eye pin. Shared Pin_scandinavium chrome; merge.py sets ui.avatarIcon from CMS iconUrl (name Vera → avatar_vera).",
       "id": "map_marker_vera",
       "label": "Vera",
       "interactionType": "area",

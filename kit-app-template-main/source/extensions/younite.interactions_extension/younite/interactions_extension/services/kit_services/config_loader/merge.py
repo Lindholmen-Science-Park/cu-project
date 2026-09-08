@@ -1,7 +1,74 @@
 """Merge engine ``interactionPoints`` with CMS-normalized placements."""
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Dict, List
+
+from .cms_npc_registry import spawn_leaf_for_name
+
+_MAP_MARKER_BY_AVATAR_ID = {
+    "saga": "map_marker_saga",
+    "oliv": "map_marker_oliv",
+    "vera": "map_marker_vera",
+}
+
+
+def _https_icon(value: object) -> str:
+    raw = str(value or "").strip()
+    if raw.startswith("http://") or raw.startswith("https://"):
+        return raw
+    return ""
+
+
+def _retarget_cms_avatar_map_markers(merged: dict) -> None:
+    """Point engine avatar map pins at CMS placement prims (by avatarId)."""
+    points = merged.get("interactionPoints") or []
+    prim_by_avatar_id: Dict[str, str] = {}
+    spawn_leaf_by_avatar_id: Dict[str, str] = {}
+    portrait_by_avatar_id: Dict[str, str] = {}
+    for pt in points:
+        if not isinstance(pt, dict):
+            continue
+        npc = pt.get("npcConfig") if isinstance(pt.get("npcConfig"), dict) else {}
+        if not npc:
+            continue
+        aid = str(npc.get("avatarId") or "").strip().lower()
+        prim = str(npc.get("primPath") or "").strip()
+        if aid and prim:
+            prim_by_avatar_id[aid] = prim
+            spawn_leaf_by_avatar_id[aid] = spawn_leaf_for_name(
+                str(npc.get("avatarName") or aid)
+            )
+            portrait = _https_icon(npc.get("avatarImage"))
+            if portrait:
+                portrait_by_avatar_id[aid] = portrait
+
+    for aid, marker_id in _MAP_MARKER_BY_AVATAR_ID.items():
+        guide_prim = prim_by_avatar_id.get(aid)
+        if not guide_prim:
+            continue
+        spawn_leaf = spawn_leaf_by_avatar_id.get(aid) or spawn_leaf_for_name(aid)
+        portrait = portrait_by_avatar_id.get(aid, "")
+        for pt in points:
+            if not isinstance(pt, dict) or str(pt.get("id") or "") != marker_id:
+                continue
+            pos = dict(pt.get("position") or {})
+            pos["type"] = "xform"
+            pos["primPath"] = guide_prim
+            pos.pop("primName", None)
+            pt["position"] = pos
+            for behavior in pt.get("behaviors") or []:
+                if not isinstance(behavior, dict):
+                    continue
+                ui = behavior.get("ui")
+                if not isinstance(ui, dict):
+                    continue
+                if ui.get("routingPrimPath"):
+                    ui["routingPrimPath"] = f"{guide_prim}/{spawn_leaf}"
+                    ui["spawnPoint"] = spawn_leaf
+                if portrait:
+                    ui["avatarIcon"] = portrait
+                else:
+                    ui.pop("avatarIcon", None)
 
 
 def merge_interaction_config(
@@ -36,6 +103,7 @@ def merge_interaction_config(
     nav_tour = engine_raw.get("navTour")
     if isinstance(nav_tour, dict):
         merged["navTour"] = nav_tour
+    _retarget_cms_avatar_map_markers(merged)
     return merged
 
 

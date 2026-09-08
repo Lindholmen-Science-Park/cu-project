@@ -1847,7 +1847,7 @@ body[data-theme='dark'] .cu-controls-search-chip--quiet {
 /*
  * Ibox — lukitut mitat (Figma 5750-14021):
  * Kupla: padding 10px, radius 12px, border 1px rgba(216,207,255,0.3), tausta Dark Purple.
- * Avatar: 32×32 (image_avatar_saga.svg). Rivi: gap 6px. Alareuna bottom 40px (+ safe area).
+ * Avatar: 32×32 (CMS iconUrl). Rivi: gap 6px. Alareuna bottom 40px (+ safe area).
  */
 /* Ibox interaction speech bubble — dark mode only (Figma 5750-14021) */
 @media (prefers-color-scheme: dark) {

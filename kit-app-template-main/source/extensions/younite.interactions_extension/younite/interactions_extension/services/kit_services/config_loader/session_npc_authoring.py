@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from typing import Optional, Tuple
 
-from .... import usd_helpers
 from .session_collider import (
     ensure_pick_collider,
     mount_interaction_payload_and_collider,
@@ -14,8 +13,7 @@ from .session_spawn_authoring import (
     create_or_update_npc_spawn_point,
     create_or_update_tutorial_spawn_point,
 )
-
-_METRE_STAGE_MPU = 0.5
+from .tutorial_spawn_config import set_guide_prim_path, should_author_tutorial_spawn
 
 
 def _set_scale_op(op, xyz) -> bool:
@@ -32,33 +30,74 @@ def _set_scale_op(op, xyz) -> bool:
             return False
 
 
-def _session_drop_cm_wrapper_scale(stage, session_layer, model_path: str) -> None:
-    """Rewrite leftover cm-era wrapper scale 100 / unitsResolve. Native scale 1 is a no-op."""
-    from pxr import Usd, UsdGeom
+def _is_usd_safe_https_asset(url: str) -> bool:
+    """True for query-free http(s) paths USD can AddPayload/reference (CloudFront)."""
+    raw = str(url or "").strip()
+    if not (raw.startswith("http://") or raw.startswith("https://")):
+        return False
+    return "?" not in raw
 
-    if usd_helpers.get_stage_meters_per_unit(stage) < _METRE_STAGE_MPU:
+
+def _resolve_avatar_asset_path(
+    asset_rel: str,
+    *,
+    data_root,
+) -> Optional[str]:
+    """Query-free https (CloudFront). Local wrapper paths are no longer used."""
+    del data_root
+    raw = str(asset_rel or "").strip()
+    if _is_usd_safe_https_asset(raw):
+        return raw
+    if raw:
+        print(
+            f"[interactions] npc: avatarUrl is not a query-free https USD asset: {raw}"
+        )
+    return None
+
+
+def _xyz3(value) -> Optional[Tuple[float, float, float]]:
+    if isinstance(value, (list, tuple)) and len(value) >= 3:
+        try:
+            return (float(value[0]), float(value[1]), float(value[2]))
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def _apply_cms_model_xform(
+    stage,
+    session_layer,
+    model_path: str,
+    *,
+    rotate_xyz: Optional[Tuple[float, float, float]] = None,
+    scale_xyz: Optional[Tuple[float, float, float]] = None,
+) -> None:
+    """Apply CMS ``modelRotation`` / ``scale`` on the session ``AvatarModel`` mount."""
+    if rotate_xyz is None and scale_xyz is None:
         return
-    root = str(model_path).rstrip("/")
+    from pxr import Gf, Usd, UsdGeom
+
     with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
-        for path in (root, f"{root}/World"):
-            prim = stage.GetPrimAtPath(path)
-            if not prim or not prim.IsValid():
-                continue
-            xf = UsdGeom.Xformable(prim)
-            for op in xf.GetOrderedXformOps():
-                if op.GetOpType() != UsdGeom.XformOp.TypeScale:
-                    continue
-                name = str(op.GetOpName())
-                val = op.Get()
-                if name.endswith(":unitsResolve"):
-                    if _set_scale_op(op, (1.0, 1.0, 1.0)):
-                        print(f"[interactions] npc: neutralized {name} on {path}")
-                    continue
-                mag = 0.0
-                if val is not None:
-                    mag = max(abs(float(val[0])), abs(float(val[1])), abs(float(val[2])))
-                if mag > 50.0 and _set_scale_op(op, (1.0, 1.0, 1.0)):
-                    print(f"[interactions] npc: wrapper scale {mag:.0f} → 1 on {path}")
+        prim = stage.GetPrimAtPath(model_path)
+        if not prim or not prim.IsValid():
+            return
+        xf = UsdGeom.Xformable(prim)
+        rotate_op = None
+        scale_op = None
+        for op in xf.GetOrderedXformOps():
+            name = str(op.GetOpName())
+            if op.GetOpType() == UsdGeom.XformOp.TypeRotateXYZ and not name.endswith(":mountFacing"):
+                rotate_op = op
+            elif op.GetOpType() == UsdGeom.XformOp.TypeScale and not name.endswith(":unitsResolve"):
+                scale_op = op
+        if rotate_xyz is not None:
+            if rotate_op is None:
+                rotate_op = xf.AddRotateXYZOp(precision=UsdGeom.XformOp.PrecisionDouble)
+            rotate_op.Set(Gf.Vec3d(*rotate_xyz))
+        if scale_xyz is not None:
+            if scale_op is None:
+                scale_op = xf.AddScaleOp(precision=UsdGeom.XformOp.PrecisionDouble)
+            _set_scale_op(scale_op, scale_xyz)
 
 
 def _npc_payload_candidate_paths(prim_path: str, payload_mount: str = "") -> list[str]:
@@ -90,6 +129,7 @@ def _apply_navmesh_exclude_on_placement(prim_path: str) -> None:
     except Exception as ex:
         print(f"[interactions] npc: NavMeshExcludeAPI failed for {prim_path}: {ex}")
 
+
 def attach_npc_payload_on_mount(
     prim_path: str,
     asset_rel_path: str,
@@ -99,33 +139,34 @@ def attach_npc_payload_on_mount(
     collider_translate: Tuple[float, float, float],
     collider_scale: Tuple[float, float, float],
     mount_rotate_y_deg: float = 0.0,
+    model_rotation_xyz: Optional[Tuple[float, float, float]] = None,
+    model_scale_xyz: Optional[Tuple[float, float, float]] = None,
 ) -> None:
     """Payload on a child xform so wrapper defaultPrim xforms are not flattened away.
 
-    When ``avatarAsset`` defaultPrim is ``World`` but the scene anchor is e.g. ``Oliv``,
-    a direct payload on the anchor merges the asset's children into the anchor and drops
-    the wrapper rotate/scale (Blender Z-up correction). A ``CoinModel``-style child mount
-    preserves those ops — required for ``Oliv.usda``.
+    When ``avatarAsset`` defaultPrim is ``World`` but the scene anchor has a
+    different name, a direct payload on the anchor merges the asset's children
+    into the anchor and drops the wrapper rotate/scale (Blender Z-up correction).
+    A ``CoinModel``-style child mount preserves those ops.
     """
     try:
         import omni.usd
-        from pxr import Sdf, Usd, UsdGeom, UsdPhysics, Gf
+        from pxr import Sdf, Usd, UsdGeom
 
         stage = omni.usd.get_context().get_stage()
-        if stage is None or not data_root:
+        if stage is None:
             return
         prim = stage.GetPrimAtPath(prim_path)
         if not prim or not prim.IsValid():
             return
 
-        abs_asset = (data_root / asset_rel_path).resolve()
-        if not abs_asset.is_file():
+        asset_str = _resolve_avatar_asset_path(asset_rel_path, data_root=data_root)
+        if not asset_str:
             print(
-                f"[interactions] npc: avatar asset not found: {abs_asset} "
+                f"[interactions] npc: avatar asset not found: {asset_rel_path} "
                 f"(prim={prim_path})"
             )
             return
-        asset_str = str(abs_asset).replace("\\", "/")
 
         mount_leaf = str(payload_mount or "").strip() or "AvatarModel"
         session_layer = stage.GetSessionLayer()
@@ -151,9 +192,25 @@ def attach_npc_payload_on_mount(
             + list(model_spec.payloadList.appendedItems)
         }
         if asset_str not in existing_assets:
+            try:
+                model_spec.payloadList.prependedItems.clear()
+            except Exception:
+                pass
+            try:
+                model_spec.payloadList.appendedItems.clear()
+            except Exception:
+                pass
             model_spec.payloadList.prependedItems.append(Sdf.Payload(asset_str))
+            if _is_usd_safe_https_asset(asset_str):
+                print(f"[interactions] npc: CloudFront/https payload {asset_str}")
 
-        _session_drop_cm_wrapper_scale(stage, session_layer, str(model_path))
+        _apply_cms_model_xform(
+            stage,
+            session_layer,
+            str(model_path),
+            rotate_xyz=model_rotation_xyz,
+            scale_xyz=model_scale_xyz,
+        )
 
         with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
             model_prim = stage.GetPrimAtPath(model_path)
@@ -221,6 +278,8 @@ def attach_npc_payload(
         mount_rotate_y = float(npc_cfg.get("avatarMountRotateYDeg", 0.0) or 0.0)
     except (TypeError, ValueError):
         mount_rotate_y = 0.0
+    model_rotation = _xyz3(npc_cfg.get("modelRotation"))
+    model_scale = _xyz3(npc_cfg.get("modelScale"))
     if payload_mount:
         attach_npc_payload_on_mount(
             prim_path,
@@ -230,6 +289,8 @@ def attach_npc_payload(
             collider_translate=(tx, ty, tz),
             collider_scale=(sx, sy, sz),
             mount_rotate_y_deg=mount_rotate_y,
+            model_rotation_xyz=model_rotation,
+            model_scale_xyz=model_scale,
         )
     else:
         mount_interaction_payload_and_collider(
@@ -246,14 +307,10 @@ def attach_npc_payload(
 
         stage = omni.usd.get_context().get_stage()
         if stage:
-            session_layer = stage.GetSessionLayer()
             for nested in _npc_payload_candidate_paths(prim_path, payload_mount):
                 if stage.GetPrimAtPath(nested).IsValid():
                     load_prim(nested, Priority.HIGH, source="interactions_npc")
                     show(nested, Priority.HIGH, source="interactions_npc")
-            if session_layer is not None:
-                scale_root = f"{prim_path}/{payload_mount}" if payload_mount else prim_path
-                _session_drop_cm_wrapper_scale(stage, session_layer, scale_root)
     except Exception as ex:
         print(f"[interactions] npc: load/show payload skipped for {prim_path}: {ex}")
     _apply_navmesh_exclude_on_placement(prim_path)
@@ -263,3 +320,5 @@ def attach_npc_payload(
         interaction_id=interaction_id,
         nav_tour_cfg=nav_tour_cfg,
     )
+    if should_author_tutorial_spawn(nav_tour_cfg, interaction_id):
+        set_guide_prim_path(prim_path)

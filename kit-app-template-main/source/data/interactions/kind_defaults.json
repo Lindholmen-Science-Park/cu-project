@@ -159,6 +159,16 @@
       "iconConfig": {
         "mediaType": "coinPoi"
       }
+    },
+    "avatar": {
+      "interactionType": "npc",
+      "scene": ["main_scene", "main_scene_light", "main_scene_old"],
+      "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
+      "approach": { "distanceMeters": 3.0 },
+      "position": { "type": "xform", "positionOffset": [0, 1.70, 0] },
+      "npcConfig": {
+        "avatarPayloadMount": "AvatarModel"
+      }
     }
   }
 }

@@ -566,8 +566,21 @@ def resolve_avatar_anchor_path(
                 path = str(entry.get("prim_path") or "").strip()
                 if path:
                     return path
+    try:
+        from .config_loader.cms_npc_registry import prim_for_avatar_id
+
+        cms_path = str(prim_for_avatar_id(aid) or "").strip()
+        if cms_path:
+            return cms_path
+    except Exception:
+        pass
     if aid == "saga":
-        return "/World/Saga"
-    if aid == "oliv":
-        return "/World/Oliv"
+        try:
+            from .config_loader.tutorial_spawn_config import guide_prim_path
+
+            path = str(guide_prim_path() or "").strip()
+            if path:
+                return path
+        except Exception:
+            pass
     return None

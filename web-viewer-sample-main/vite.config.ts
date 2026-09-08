@@ -29,7 +29,6 @@ export default defineConfig({
     resolve: {
         alias: {
             '@icons': resolve(__dirname, 'src/icons'),
-            '@kit-avatars': resolve(__dirname, '../kit-app-template-main/source/data/Assets/Avatars'),
         },
     },
     server: {

@@ -7,7 +7,7 @@ import { useAppUI, useChat, useControl, useEnvironment, useNavigation, useStream
 import { useNavTour } from '../../../cu/overlays/onboarding/navTour/NavTourContext';
 import type { MapMarkerSheetData } from '../../hooks/navigationHandlers/useMapMarkerPoiNavigation';
 import interactivePointerSvg from '@icons/interaction/interactive-pointer.svg';
-import { imageAvatarSagaSvg } from '@icons/npcPortraitIcons';
+import { npcPortraitSrc } from '@icons/npcPortraitIcons';
 import userLocationSvg from '@icons/figma/location_arrow.svg';
 import {
   AVATAR_PIN_CLUSTER_FOCUS_ZOOM_LEVEL,
@@ -73,6 +73,14 @@ export type UiInteractionBoxesUpdate = {
 
 /* Bird-eye map marker icons: see `icons/figma/` + `icons/kitMarkersRegistry.ts`. */
 const markerImages = kitMarkerIconUrlByBasename;
+const AVATAR_PIN_CHROME = 'Pin_scandinavium.svg';
+
+function mapMarkerIconSrc(icon: unknown): string | undefined {
+  const raw = String(icon || '').trim();
+  if (!raw) return undefined;
+  if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+  return markerImages[raw];
+}
 
 type CardData = {
   key: string;
@@ -156,6 +164,7 @@ function buildStyleRenderers(
   keyboardTabStop: boolean,
   birdEyePinSnapTargets: boolean,
   birdEyePinMotionHidden: boolean,
+  guidePortraitUrl?: string,
 ): Record<string, (c: CardData) => JSX.Element> {
   const actionTabIndex = (hasAction: boolean) =>
     !hasAction ? undefined : keyboardTabStop ? 0 : -1;
@@ -233,7 +242,9 @@ function buildStyleRenderers(
           }}
         >
           <span className="ibox-speech-bottom-avatar-wrap" aria-hidden>
-            <img className="ibox-speech-bottom-avatar" src={imageAvatarSagaSvg} alt="" draggable={false} />
+            {guidePortraitUrl ? (
+              <img className="ibox-speech-bottom-avatar" src={guidePortraitUrl} alt="" draggable={false} />
+            ) : null}
           </span>
           <div className="ibox-speech-bubble ibox-speech-bubble--bottom">
             <p className="ibox-speech-text">{c.title}</p>
@@ -352,9 +363,11 @@ function MapMarkerPin({
   snapTargets: boolean;
   motionHidden: boolean;
 }) {
-  const iconSrc = markerImages[c.ui?.icon] || '';
+  const iconSrc = mapMarkerIconSrc(c.ui?.icon);
   const payload = c.mapMarkerPayload;
   const ui = c.ui as Record<string, any> | undefined;
+  const pinChromeSrc = markerImages[AVATAR_PIN_CHROME];
+  const pinFaceSrc = mapMarkerIconSrc(ui?.avatarIcon);
   const pinOnly = ui?.markerVariant === 'pinOnly';
   const findSeat = ui?.markerVariant === 'findSeat';
   /** Shares find-seat cluster chrome, peer fade, and sheet-selected lime with foyer / arena pins. */
@@ -396,9 +409,26 @@ function MapMarkerPin({
       }}
     >
       {pinOnly ? (
-        iconSrc ? (
-          <img className="ibox-map-marker-pin-only-icon" src={iconSrc} alt="" draggable={false} />
-        ) : null
+        <span className="ibox-map-marker-avatar-pin">
+          {pinChromeSrc ? (
+            <img
+              className="ibox-map-marker-avatar-pin-chrome"
+              src={pinChromeSrc}
+              alt=""
+              draggable={false}
+            />
+          ) : null}
+          {pinFaceSrc ? (
+            <img
+              className="ibox-map-marker-avatar-pin-face"
+              src={pinFaceSrc}
+              alt=""
+              draggable={false}
+            />
+          ) : (
+            <span className="ibox-map-marker-avatar-pin-face" aria-hidden />
+          )}
+        </span>
       ) : (
         <>
           {/*
@@ -711,6 +741,11 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     [ttsPlayingCardKey, i18n.language],
   );
 
+  const guidePortraitUrl = npcPortraitSrc({
+    avatarId: chat.welcomeAvatarChatConfig.avatarId,
+    avatarImage: chat.welcomeAvatarChatConfig.avatarImage,
+  });
+
   // Build localized renderers once per language change.
   const styleRenderers = useMemo(() => {
     const sevLabel = (key: SeverityKey) => t(`severity.${key}`);
@@ -727,8 +762,9 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
       !autoMoveActive,
       birdEyeOverviewPinsFaded,
       birdEyeOverviewPinsFaded,
+      guidePortraitUrl,
     );
-  }, [t, autoMoveActive, birdEyeOverviewPinsFaded]);
+  }, [t, autoMoveActive, birdEyeOverviewPinsFaded, guidePortraitUrl]);
 
   // Cancel any in-flight utterance on unmount.
   useEffect(() => {
