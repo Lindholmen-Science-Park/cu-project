@@ -225,48 +225,6 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     onClick={() => {
                         sendMessage('devAvatarAnimationPlay', {
                             avatarId: 'saga',
-                            clipId: 'waving',
-                            loop: true,
-                        });
-                    }}
-                >
-                    <div className="controls-button-icon">👋</div>
-                    <span>Wave (loop)</span>
-                </button>
-                <button
-                    type="button"
-                    className="controls-menu-button"
-                    onClick={() => {
-                        sendMessage('devAvatarAnimationPlay', {
-                            avatarId: 'saga',
-                            clipId: 'looking',
-                            loop: true,
-                        });
-                    }}
-                >
-                    <div className="controls-button-icon">👀</div>
-                    <span>Looking (loop)</span>
-                </button>
-                <button
-                    type="button"
-                    className="controls-menu-button"
-                    onClick={() => {
-                        sendMessage('devAvatarAnimationPlay', {
-                            avatarId: 'saga',
-                            clipId: 'waving',
-                            loop: false,
-                        });
-                    }}
-                >
-                    <div className="controls-button-icon">🤚</div>
-                    <span>Wave once → idle</span>
-                </button>
-                <button
-                    type="button"
-                    className="controls-menu-button"
-                    onClick={() => {
-                        sendMessage('devAvatarAnimationPlay', {
-                            avatarId: 'saga',
                             clipId: 'static',
                             loop: false,
                         });
@@ -276,7 +234,7 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     <span>Static idle</span>
                 </button>
             </div>
-            <p className="controls-menu-hint">Production: idle then wave ×5 when far; idle loop in greeting range (4 m). Dev buttons override until clip ends.</p>
+            <p className="controls-menu-hint">Current USDZ packs have one baked idle each. Proximity bubbles are unchanged.</p>
 
             {onCameraDepthCapture && (<>
                 <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Depth Capture</h4>

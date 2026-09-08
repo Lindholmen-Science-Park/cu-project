@@ -80,6 +80,8 @@ def resolve_active_layer_keys(
     for key, cfg in layers.items():
         if not isinstance(cfg, dict):
             continue
+        if cfg.get("enabled") is False:
+            continue
         ids = cfg.get("matchEventIds")
         if isinstance(ids, list) and event_id in {str(x).strip() for x in ids if str(x).strip()}:
             active.add(str(key))
@@ -214,6 +216,8 @@ def ensure_event_scene_payloads(
 
     for key, cfg in layers.items():
         if not isinstance(cfg, dict):
+            continue
+        if cfg.get("enabled") is False:
             continue
         payload_asset = cfg.get("payloadAsset")
         if not isinstance(payload_asset, str) or not payload_asset.strip():

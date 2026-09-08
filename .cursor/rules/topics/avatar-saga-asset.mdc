@@ -31,15 +31,15 @@ status: stable
 
 - **Wrapper** — metre-stage Blender import (**−90° X** + **scale 0.01**, `metersPerUnit = 1`). Oliv/Vera use the same rotate with **scale 1** (their USDZs are metre-native). Full rationale → **`avatar-blender-wrapper.mdc`**.
 - **Facing**: body forward = scene anchor **+Z** (yaw with `avatars_layer` Xform). Saga's export already faces +Z, so it needs **no** facing correction — no `180°` in the wrapper, **no** `avatarMountRotateYDeg`, no `npcSpawnForwardLocalZ`. A new Saga-structured rig that comes in facing **backward** sets **`avatarMountRotateYDeg: 180`** in `engine.json`; Kit then rotates only the mounted mesh (session `AvatarModel` mount), leaving spawn/face-player on the anchor +Z. See `avatar-blender-wrapper.mdc` § Why the wrapper.
-- **Rig**: `SkelRoot` under the USDZ `world` with the packaged idle clip (`Action` / `saga_idle_frame349`, authored ~1–355 @ 30 tps). Wave / looking clips are not in this pack; `AvatarAnimationService` combo is idle-only until then.
+- **Rig**: `SkelRoot` under the USDZ `world` with one packaged idle clip (`Action` / `saga_idle`). No wave / looking / greeting clips.
 - Invalid or truncated USD in the payload causes the **payload to fail loading** — the avatar **disappears** entirely (not a visibility toggle issue).
 
 ## Time samples vs scene `endTimeCode`
 
-Kit evaluates skel animation at the **stage time**. If the scene root has **`endTimeCode = 3600`** and **`timeCodesPerSecond = 60`** (see `main_scene.usda`), one full authored timeline span is **60 seconds** of real time.
+Runtime playback is a **local clip clock** (`avatar-animation.mdc`) — it does **not** seek `omni.timeline`.
 
-- If SkelAnimation keys exist only for **0–N** and **N < endTimeCode**, USD **holds the last sample** from frame **N+1** through **endTimeCode** — the avatar **freezes** until stage time wraps or resets.
-- Saga clips are authored at **30 fps** with frame ranges **1–N**. Composed samples remap into the stage 60 tps domain (~2–710). `_anim_time_range` must use **composed sample times + stage tps**, not layer `endTimeCode` 355 — that loops at halfway. Runtime clip switching is a **Phase 1 dev spike** — see **`avatar-animation.mdc`**.
+- Saga clips are authored at **30 fps** with frame ranges **1–N**. The local player uses those frame numbers at **30 tps** (~11.6 s idle). Playing them at stage 60 tps is 2× fast.
+- Do not retarget `main_scene` `endTimeCode` so Saga can loop. Runtime clip switching is a **Phase 1 dev spike** — see **`avatar-animation.mdc`**.
 
 ## NavMesh exclusion (walk-through prevention)
 

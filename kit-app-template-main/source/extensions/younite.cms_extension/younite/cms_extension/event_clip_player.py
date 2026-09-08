@@ -98,6 +98,7 @@ class EventClipPlayer:
         # (src_attr on clip stage, dest prim path on composed stage, attr name)
         self._channels: List[Tuple[Any, str, str]] = []
         self._dest_attrs: List[Any] = []
+        self._blocked_paths: set = set()
         self._local_tc = 0.0
         self._start_tc = 0.0
         self._end_tc = 0.0
@@ -142,6 +143,7 @@ class EventClipPlayer:
         self._end_tc = end
         self._clip_tps = tps
         self._local_tc = start
+        _strip_session_time_samples_for_mounts(self._mount_paths)
         self._subscribe()
         duration = (end - start) / tps
         print(
@@ -154,6 +156,7 @@ class EventClipPlayer:
         self._clear_session_samples()
         self._channels = []
         self._dest_attrs = []
+        self._blocked_paths = set()
         self._clip_stage = None
         self._last_clip_frame = None
 
@@ -274,7 +277,6 @@ class EventClipPlayer:
         if session is None:
             return
         clip_time = Usd.TimeCode(local_tc)
-        default_time = Usd.TimeCode.Default()
         with Sdf.ChangeBlock():
             with Usd.EditContext(stage, session):
                 for i, (src_attr, dest_prim_path, attr_name) in enumerate(self._channels):
@@ -294,7 +296,12 @@ class EventClipPlayer:
                     if value is None:
                         continue
                     try:
-                        dest_attr.Set(value, default_time)
+                        _hold_session_default(
+                            dest_attr,
+                            value,
+                            session,
+                            blocked=self._blocked_paths,
+                        )
                     except Exception:
                         continue
 
@@ -321,6 +328,47 @@ class EventClipPlayer:
                     dest_attr.Clear()
                 except Exception:
                     pass
+
+
+def _hold_session_default(dest_attr, value, session, *, blocked: set) -> None:
+    """Write a session default and block weaker time samples.
+
+    A stronger default does not hide weaker clip keys. The playing stadium
+    clock still interpolates those keys — that is the livestream rubber-band.
+    """
+    from pxr import Usd
+
+    path = dest_attr.GetPath()
+    key = str(path)
+    spec = session.GetAttributeAtPath(path)
+    if spec is not None:
+        try:
+            if spec.HasInfo("timeSamples"):
+                spec.ClearInfo("timeSamples")
+        except Exception:
+            pass
+    if key not in blocked:
+        try:
+            dest_attr.Block()
+        except Exception:
+            pass
+        blocked.add(key)
+    dest_attr.Set(value, Usd.TimeCode.Default())
+
+
+def _strip_session_time_samples_for_mounts(mount_paths: List[str]) -> None:
+    try:
+        import omni.usd
+
+        stage = omni.usd.get_context().get_stage()
+    except Exception:
+        return
+    if not stage:
+        return
+    session = stage.GetSessionLayer()
+    if session is None:
+        return
+    _strip_session_time_samples(session, mount_paths)
 
 
 def _strip_session_time_samples(session, mount_paths: List[str]) -> None:
