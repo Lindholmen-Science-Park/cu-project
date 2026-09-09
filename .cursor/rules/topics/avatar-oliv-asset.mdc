@@ -23,8 +23,8 @@ Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interac
 - Vera is greeting-only without fixed world facing.
 
 ## Key files
-- `avatar-blender-wrapper.mdc`, `interactions-avatars.mdc`, `Oliv.usda` → `models/olive.usdz`
-- `engine.json` `avatar_oliv`
+- `avatar-blender-wrapper.mdc`, `interactions-avatars.mdc`, CMS `kind: avatar` HTTPS mesh (`avatar_loader.py`)
+- `engine.json` `map_marker_oliv` (placement filled from CMS)
 
 ## Do not
 - Enable Oliv chat or treat this file as the add-NPC checklist.

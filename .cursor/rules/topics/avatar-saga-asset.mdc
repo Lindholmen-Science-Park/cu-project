@@ -13,11 +13,11 @@ status: stable
 - NavMesh exclude volume as documented below. Runtime NPC behavior: `interactions-avatars.mdc`.
 
 ## Key files
-- `Assets/Avatars/Saga.usda` → `Assets/Avatars/models/saga_avatar.usdz`
-- `sublayers/avatars_layer.usda`, `engine.json` (`avatar_saga`)
+- CMS `kind: avatar` HTTPS `avatarUrl` (`avatar_loader.py`) — local `Assets/Avatars/Saga.usda` wrapper removed
+- `engine.json` (`navTour.guideInteractionId` `avatar_saga`, `map_marker_saga`)
 
 ## Do not
-- Copy Saga clip/NavMesh details onto a new character, or yaw the `avatars_layer` Xform to fix export facing.
+- Copy Saga clip/NavMesh details onto a new character, or yaw a scene-anchor Xform to fix export facing.
 
 ## Appendix — skip unless debugging this subsystem
 

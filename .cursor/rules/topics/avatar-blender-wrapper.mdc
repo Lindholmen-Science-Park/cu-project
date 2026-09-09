@@ -7,22 +7,22 @@ status: stable
 
 **Goal:** drop in a new character with **minimal tweaks** — metre wrapper (`−90° X` + scale **1**, or **0.01** if the USDZ is centimetre geometry labelled `mpu = 1`), anchor placement, one `engine.json` entry.
 
-**Reference implementation:** Saga / Oliv / Vera wrappers in `Assets/Avatars/*.usda` → `@./models/<file>.usdz@` + `engine.json` NPC entries.
+**Shipped NPCs** load from CMS `kind: avatar` HTTPS `avatarUrl` (`avatar_loader.py`). Local `Assets/Avatars/` wrappers were removed. This file is the metre-wrapper checklist if you need a Kit-local pack again.
 
 **Oliv** is greeting-only + counter spawn (`npcSpawnFixedWorldFacing`) — `avatar-oliv-asset.mdc`. Its wrapper matches Saga (no baked 180°).
 
 ## Invariants
 - Standard wrapper: **−90° X**, `metersPerUnit = 1`, body forward = anchor **+Z**. Scale **1** for metre-native USDZ; **0.01** only when the file is cm numbers labelled as metres (Saga).
-- One `engine.json` `npc` entry + `avatars_layer` Xform. Kit auto-mounts payload on `AvatarModel`, collider, NavMesh cutout.
+- Production NPCs are CMS `kind: avatar` rows (HTTPS mesh). A local wrapper is optional; Kit still auto-mounts payload on `AvatarModel`, collider, NavMesh cutout.
 - New Mixamo facing the camera: `avatarMountRotateYDeg: 180` — not a wrapper Y spin. Clips: `avatar-animation.mdc` (roadmap).
 
 ## Key files
-- `Assets/Avatars/<Name>.usda` wrapper, `Assets/Avatars/models/` USDZ packs, `avatars_layer.usda`, `engine.json`
+- CMS `avatarUrl` (production). Local wrapper path below is optional / historical.
 - `interactions-avatars.mdc`, `avatar-saga-asset.mdc`
 
 ## Do not
 - Ask Blender for a special export (metres Y-up is fine). Do not copy Oliv counter/facing hacks.
-- Author payload or Collider in `avatars_layer.usda`.
+- Author payload or Collider on the scene anchor — session layer owns those.
 - Put **scale 100** on a metre-stage wrapper — `session_npc_authoring._session_drop_cm_wrapper_scale` rewrites `mag > 50` to 1.
 
 ## Appendix — skip unless debugging this subsystem
