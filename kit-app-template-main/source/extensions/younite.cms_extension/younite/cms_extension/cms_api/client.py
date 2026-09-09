@@ -1,29 +1,10 @@
 """Typed CMS API endpoints: events list/detail and signed upload URLs."""
 from __future__ import annotations
 
-import json
 from typing import Any, Dict, List
 
 from .http_client import get_json, join_url
 from .settings import CmsApiSettings
-
-
-def _log_avatar_rows(payload: Dict[str, Any]) -> None:
-    """Dump each ``kind: avatar`` row only — chat lives on that row, not a sibling kind."""
-    rows = payload.get("data") if isinstance(payload.get("data"), list) else []
-    avatars = [
-        row for row in rows
-        if isinstance(row, dict) and str(row.get("kind") or "").strip().lower() == "avatar"
-    ]
-    if not avatars:
-        print("[cms] avatar: none in this event")
-        return
-    for row in avatars:
-        try:
-            body = json.dumps(row, indent=2, ensure_ascii=False, default=str)
-        except Exception:
-            body = repr(row)
-        print(f"[cms] kind=avatar:\n{body}")
 
 
 class CmsApiClient:
@@ -63,7 +44,6 @@ class CmsApiClient:
         payload = get_json(url, timeout_sec=self._settings.timeout_sec)
         if not isinstance(payload, dict):
             raise ValueError("CMS event response must be a JSON object")
-        _log_avatar_rows(payload)
         return payload
 
     def get_signed_url(self, object_key: str) -> Dict[str, Any]:

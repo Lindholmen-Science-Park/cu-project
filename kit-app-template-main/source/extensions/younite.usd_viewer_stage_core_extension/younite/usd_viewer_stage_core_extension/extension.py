@@ -308,7 +308,6 @@ class StageCoreExtension(omni.ext.IExt):
             if not startup_meshes_still_loading(stage):
                 for _ in range(FINALIZE_WORLD_SETTLE_FRAMES):
                     await app.next_update_async()
-                print("[stage_core] CMS/event payloads composed")
                 return
             await app.next_update_async()
         print("[stage_core] CMS/event payload compose wait timed out")

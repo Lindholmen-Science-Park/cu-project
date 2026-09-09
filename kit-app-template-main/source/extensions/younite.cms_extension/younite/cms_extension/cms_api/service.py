@@ -90,10 +90,7 @@ class CmsContentApiService:
         with self._lock:
             if self._client_event_confirmed:
                 return False
-            already = self._awaiting_client_event
             self._awaiting_client_event = True
-        if not already:
-            print("[cms] waiting for client CMS restore before scene.loaded")
         return True
 
     def confirm_client_event(self) -> None:
@@ -366,7 +363,6 @@ class CmsContentApiService:
             if not busy:
                 quiet += 1
                 if quiet >= 8:
-                    print("[cms] client CMS restore composed")
                     return
             else:
                 quiet = 0

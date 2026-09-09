@@ -28,7 +28,6 @@ class UiStageService:
         # health-monitor state
         self._wd_ui_ready_times: list = []
         self._wd_warned = False
-        self._last_dispatched_loading_phase = ""
         self._logged_pre_init_ui_ready = False
         self._logged_pre_ready_ui_ready = False
         self._pending_late_connect_scene_loaded = False
@@ -172,9 +171,6 @@ class UiStageService:
             message = stage_loading_phase.get_message()
             kit_app.register_event_alias(carb.events.type_from_string("loading.phase"), "loading.phase")
             ed.dispatch_event("loading.phase", {"phase": phase, "message": message})
-            if phase != self._last_dispatched_loading_phase:
-                self._last_dispatched_loading_phase = phase
-            print(f"[ui_stage] ui.ready received — dispatched loading.phase: {phase} ({message})")
         except Exception:
             pass
 
@@ -183,7 +179,6 @@ class UiStageService:
             return
         try:
             self._world_state.push_snapshot()
-            print("[ui_stage] ui.ready — pushed worldStateSync snapshot")
         except Exception:
             pass
 
