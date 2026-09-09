@@ -26,7 +26,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = REPO_ROOT / "kit-app-template-main" / "source" / "data"
-STADIUM_WRAPPER = DATA_DIR / "Assets" / "Skandinavium" / "scandinavium_asset_wip260901.usda"
+STADIUM_WRAPPER = DATA_DIR / "Assets" / "Skandinavium" / "scandinavium_asset_wip260909.usda"
+MASTER_PARENT_NAMES = ("MASTERPARENT_Scandi", "MASTERPARENT_Skandi")
 OUTPUT_PATH = DATA_DIR / "scenes" / "sublayers" / "collider_layer.usda"
 
 PHYSICS_APIS = (
@@ -41,6 +42,7 @@ ALLOW = (
     "floor",
     "golv",
     "bleach",
+    "laktare",
     "stair",
     "trappa",
     "wall",
@@ -65,6 +67,83 @@ ALLOW = (
     "pillar",
     "corridor",
     "aisle",
+)
+
+# Exact prim names kept even when they miss ALLOW, hit DENY, or sit in a
+# skipped group. Sourced from the previous WIP collider overlay so a
+# regenerate does not drop hand-picked meshes. Names that vanished from
+# 260909 stay listed in case they return.
+MANUAL_KEEP = {
+    # Previous overlay extras that the allow-list misses
+    "object090",
+    "object091",
+    "object130",
+    "object137",
+    "object138",
+    "arena_sm_toilet_129",  # was Object090
+    "arena_sm_toilet_130",  # was Object091
+    "sm_skandi_arena_sm_glas_nya_delen__2",
+    "sm_skandi_arena_sm_solid_blocks_inside_004",
+    "sm_skandi_arena_sm_solid_blocks_inside_005",
+    "sm_skandi_arena_sm_solid_blocks_inside_006",
+    "sm_skandi_arena_sm_solid_blocks_inside_007",
+    "sm_skandi_arena_sm_sektion_bokstaver_017",
+    "sm_skandi_arena_mark___mark_2",
+    "sm_skandi_arena_sm_skarmar_002",
+    "sm_skandi_arena_sm_rc_railings_foaje_01",
+    "sm_skandi_arena_sm_rc_railings_foaje_01_shape",
+    "lod20",
+    "lod23",
+    "lod1440",
+    "lod1444",
+    "lod1675",
+    "lod1926",
+    "lod2400",
+    "lod2688",
+    "lod48934",
+    "lod48935",
+    "sm_skandi_arena_sm_orange_wall_glod",
+    "sm_skandi_arena_sm_wall_white_bredvid_glod",
+    "sm_karmar_159",
+    "sm_skandi_arena_sm_golv_unknown_001",
+    "sm_skandi_arena_sm_inside_stadium_stairs_000",
+    "sm_skandi_arena_sm_inside_stadium_stairs_009",
+    # Old elevator door prims (removed in 260909; new cabs use prefix below)
+    "elvdoorc_001",
+    "elvdoorc_001_shape",
+    "elvdoorc_002",
+    "elvdoorc_003",
+    "elvdoorc_003_shape",
+    "elvdoorc_004",
+    "elvdoorc_005",
+    "elvdoorc_005_shape",
+    "elvdoorc_006",
+    "elvdoorc_006_shape",
+    "elvdoorc_007",
+    "elvdoorc_008",
+    "elvdoorc_008_shape",
+    "elvdoorc_009",
+    "elvdoorc_009_shape",
+    "elvdoordual_001_shape",
+    "elvdoordual_002_shape",
+    "elvdoordual_003_shape",
+    "elvdoordual_004_shape",
+    "elvdoordual_005_shape",
+    "elvdoordual_006_shape",
+    "elvdoordual_007_shape",
+    "elvdoordual_008_shape",
+    "elvdoordual_009_shape",
+    "elvdoordual_010_shape",
+    "elvdoordual_011_shape",
+    "elvdoordual_012_shape",
+    "elvdoordual_013_shape",
+    "elvdoordual_014_shape",
+    "elvdoordual_015_shape",
+}
+
+# New elevator cab/door meshes (ElvDoor* was deleted). Shafts stay out.
+MANUAL_KEEP_PREFIXES = (
+    "sm_skandelevator_",
 )
 
 # Skip if any of these appear in path or name.
@@ -97,7 +176,6 @@ DENY = (
     "roof",
     "ceiling",
     "takplat",
-    "lod",
     "poster",
     "wastebasket",
     "paperholder",
@@ -116,9 +194,11 @@ DENY = (
 
 SKIP_PATH_PARTS = (
     "parent_arenaroof",
+    "_03_arenaroof",
     "skandilights",
     "class_objects",
     "looks",
+    "_11_swappablesignsscreens",
 )
 
 
@@ -149,14 +229,26 @@ def _ensure_pxr() -> None:
     os.environ["PATH"] = str(bin_dir) + os.pathsep + os.environ.get("PATH", "")
 
 
+def _is_manual_keep(name: str) -> bool:
+    if name in MANUAL_KEEP:
+        return True
+    if "shaft" in name:
+        return False
+    return any(name.startswith(prefix) for prefix in MANUAL_KEEP_PREFIXES)
+
+
 def _should_keep(prim) -> bool:
     path = str(prim.GetPath()).lower()
     name = prim.GetName().lower()
     blob = f"{path} {name}"
     parts = path.split("/")
+    if "/mtl" in path or path.endswith("/mtl"):
+        return False
+    if _is_manual_keep(name):
+        return True
     if any(p in SKIP_PATH_PARTS for p in parts):
         return False
-    if "/mtl" in path or path.endswith("/mtl"):
+    if name.startswith("lod") or "/lod" in path:
         return False
     if any(d in blob for d in DENY):
         return False
@@ -201,9 +293,16 @@ def _emit_node(name: str, node: _Node, indent: int) -> list[str]:
 def collect_mesh_paths(stage) -> list[str]:
     from pxr import Usd, UsdGeom
 
-    master = stage.GetPrimAtPath("/Root/MASTERPARENT_Skandi")
+    master = None
+    for name in MASTER_PARENT_NAMES:
+        candidate = stage.GetPrimAtPath(f"/Root/{name}")
+        if candidate and candidate.IsValid():
+            master = candidate
+            break
     if not master or not master.IsValid():
-        raise RuntimeError("Missing /Root/MASTERPARENT_Skandi on stadium wrapper")
+        raise RuntimeError(
+            "Missing /Root/MASTERPARENT_Scandi (or MASTERPARENT_Skandi) on stadium wrapper"
+        )
     kept: list[str] = []
     for prim in Usd.PrimRange(master):
         if not UsdGeom.Mesh(prim):
@@ -256,7 +355,7 @@ def main() -> None:
         raise SystemExit(f"Could not open {STADIUM_WRAPPER}")
 
     paths = collect_mesh_paths(stage)
-    print(f"kept {len(paths)} meshes under MASTERPARENT_Skandi")
+    print(f"kept {len(paths)} meshes under stadium master parent")
     if args.dry_run:
         for p in paths[:40]:
             print(f"  {p}")
