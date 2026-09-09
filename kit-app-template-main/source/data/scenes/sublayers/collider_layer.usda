@@ -11368,6 +11368,46 @@ over "World"
                 uniform token physics:approximation = "none"
                 bool physics:collisionEnabled = 1
             }
+
+            over "SM_Skandi_Arena_SM_Solid_Blocks_Inside_007" (
+                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+            )
+            {
+                uniform token physics:approximation = "none"
+                bool physics:collisionEnabled = 1
+            }
+
+            over "SM_Skandi_Arena_SM_Sektion_bokstaver_017" (
+                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+            )
+            {
+                uniform token physics:approximation = "none"
+                bool physics:collisionEnabled = 1
+            }
+
+            over "SM_Skandi_Arena_SM_Solid_Blocks_Inside_006" (
+                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+            )
+            {
+                uniform token physics:approximation = "none"
+                bool physics:collisionEnabled = 1
+            }
+
+            over "SM_Skandi_Arena_SM_Solid_Blocks_Inside_004" (
+                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+            )
+            {
+                uniform token physics:approximation = "none"
+                bool physics:collisionEnabled = 1
+            }
+
+            over "SM_Skandi_Arena_SM_Solid_Blocks_Inside_005" (
+                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+            )
+            {
+                uniform token physics:approximation = "none"
+                bool physics:collisionEnabled = 1
+            }
         }
     }
 }
@@ -11375,5 +11415,19 @@ over "World"
 over "CesiumGeoreference"
 {
     matrix4d cesium:ecefToUsdTransform = ( (-0.2077011300153257, 0.5227102638448761, 0.8268217587010981, 0), (0.9781923331279779, 0.11098789961277052, 0.17556037579473563, 0), (0, 0.8452547936632868, -0.5343634847079601, 0), (1.1641532182693481e-10, -6362900.921241557, -19331.790507859085, 1) )
+}
+
+over "Render"
+{
+    over "OmniverseKit"
+    {
+        over "HydraTextures"
+        {
+            over "omni_kit_widget_viewport_ViewportTexture_0"
+            {
+                bool omni:rtx:scene:useViewLightingMode
+            }
+        }
+    }
 }
 
