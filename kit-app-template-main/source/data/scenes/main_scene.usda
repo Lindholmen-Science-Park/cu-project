@@ -3,7 +3,7 @@
     customLayerData = {
         dictionary cameraSettings = {
             dictionary Front = {
-                double3 position = (0, 0, 500)
+                double3 position = (4263.838, 5, 2715.47)
                 double radius = 50
             }
             dictionary Perspective = {
@@ -11,11 +11,11 @@
                 double3 target = (4549.825813265057, -244.6274317642306, 2449.787146192961)
             }
             dictionary Right = {
-                double3 position = (-500, 0, 0)
+                double3 position = (3763.838, 5, 2215.47)
                 double radius = 50
             }
             dictionary Top = {
-                double3 position = (0, 500, 0)
+                double3 position = (4263.838, 505, 2215.47)
                 double radius = 50
             }
             string boundCamera = "/OmniverseKit_Persp"
@@ -224,7 +224,7 @@ over "OmniverseKit_Persp" (
     no_delete = true
 )
 {
-    float2 clippingRange = (1, 4000)
+    float2 clippingRange = (0.1, 4000)
     float exposure:fStop = 5
     float exposure:responsivity = 1.1026709
     float exposure:time = 0.02
@@ -371,14 +371,14 @@ over "OmniverseKit_Front" (
     no_delete = true
 )
 {
-    float2 clippingRange = (1, 8000)
-    float horizontalAperture = 5
+    float2 clippingRange = (0.1, 8000)
+    float horizontalAperture = 50
     custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -500)
     token projection = "orthographic"
-    float verticalAperture = 5
+    float verticalAperture = 50
     float3 xformOp:rotateXYZ = (-0, 0, -0)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (0, 0, 500)
+    double3 xformOp:translate = (4263.838, 5, 2715.47)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 
@@ -396,14 +396,14 @@ over "OmniverseKit_Right" (
     no_delete = true
 )
 {
-    float2 clippingRange = (1, 8000)
-    float horizontalAperture = 5
+    float2 clippingRange = (0.1, 8000)
+    float horizontalAperture = 50
     custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -500)
     token projection = "orthographic"
-    float verticalAperture = 5
+    float verticalAperture = 50
     float3 xformOp:rotateXYZ = (0, -90, -0)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (-500, 0, 0)
+    double3 xformOp:translate = (3763.838, 5, 2215.47)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 
@@ -421,14 +421,14 @@ over "OmniverseKit_Top" (
     no_delete = true
 )
 {
-    float2 clippingRange = (1, 8000)
-    float horizontalAperture = 5
+    float2 clippingRange = (0.1, 8000)
+    float horizontalAperture = 50
     custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -500)
     token projection = "orthographic"
-    float verticalAperture = 5
+    float verticalAperture = 50
     float3 xformOp:rotateXYZ = (90, -4.961563e-15, 180)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (0, 500, 0)
+    double3 xformOp:translate = (4263.838, 505, 2215.47)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 
