@@ -24,12 +24,14 @@ type UseCmsEventSelectionRestoreArgs = {
 
 /**
  * On each stream session, apply the user's saved CMS event choice (or venue default
- * on first visit). Re-sends when Kit's selection differs from the resolved target.
+ * on first visit). Always sends `cmsEventSelect` once (same id is an ack so a late
+ * browser join does not drop the loading overlay before remount). Re-sends when
+ * Kit's selection later differs from the resolved target.
  *
  * Production fallback (enabled events only): saved pref → CMS `default` flag →
  * first enabled row → null when none enabled.
  *
- * Dev toggle on: skip entirely — dropdown changes are session-only.
+ * Dev toggle on: no pref restore / auto-default; still acks Kit's current id.
  */
 export function useCmsEventSelectionRestore({
     streamReady,
@@ -62,6 +64,15 @@ export function useCmsEventSelectionRestore({
         if (isViewer || deferUntilShareImportResolved) return;
 
         if (showDisabledCmsEvents) {
+            if (!restoredRef.current) {
+                try {
+                    sendMessage('cmsEventSelect', {
+                        cmsEventId: selectedCmsEventId ? String(selectedCmsEventId) : null,
+                    });
+                } catch {
+                    /* stream not ready */
+                }
+            }
             restoredRef.current = true;
             return;
         }
@@ -98,17 +109,16 @@ export function useCmsEventSelectionRestore({
         }
 
         const currentId = selectedCmsEventId ? String(selectedCmsEventId) : null;
-        if (currentId === targetId) {
-            restoredRef.current = true;
+        if (currentId === targetId && restoredRef.current) {
             return;
         }
 
-        if (!restoredRef.current || currentId !== targetId) {
-            try {
-                sendMessage('cmsEventSelect', { cmsEventId: targetId });
-            } catch {
-                /* stream not ready */
-            }
+        // Always send on first restore — same id is an ack so Kit can drop the
+        // late-join overlay hold. A different id remounts while the overlay stays.
+        try {
+            sendMessage('cmsEventSelect', { cmsEventId: targetId });
+        } catch {
+            /* stream not ready */
         }
         restoredRef.current = true;
     }, [

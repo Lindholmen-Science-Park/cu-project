@@ -30,6 +30,7 @@ Large pre-authored Nucleus USD packs shown when a matching CMS event is selected
 ## Events
 - inbound: `cmsEventSelect` → `sync_event_scene_layers` (same pipeline as CMS manifest)
 - inbound: `younite.stage.preLights` → mount before the startup UsdLux IBL bake (not `preSceneLoaded`)
+- Late browser join: first `cmsEventSelect` is held behind `scene.loaded` until the pack is composed (`stage-init.mdc`)
 
 ## Do not
 - Mount the pack just to hide/unload it when the CMS event does not match, or hide/unload the empty Git shell.

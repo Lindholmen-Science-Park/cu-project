@@ -313,6 +313,26 @@ class StageCoreExtension(omni.ext.IExt):
             await app.next_update_async()
         print("[stage_core] CMS/event payload compose wait timed out")
 
+    async def _wait_connected_client_cms_restore(self, app) -> None:
+        """If a browser is already connected, apply its CMS restore before IBL."""
+        try:
+            import carb
+
+            if not bool(carb.settings.get_settings().get("/younite/client/connected")):
+                return
+            from younite.cms_extension.extension import get_cms_api_service
+
+            svc = get_cms_api_service()
+            if svc is None:
+                return
+            held = bool(svc.note_late_join())
+            if not held and not svc.is_bootstrap_pending():
+                return
+            stage_loading_phase.set_phase(PHASE_FINALIZING_WORLD, "Loading event content...")
+            await svc.wait_until_join_restore_composed(app)
+        except Exception as exc:
+            print(f"[stage_core] client CMS restore wait failed: {exc}")
+
     async def _dispatch_pre_lights(self, app, ed) -> None:
         """Let event-scene packs and CMS avatars mount before the UsdLux IBL bake."""
         await self._wait_cms_content_before_lights(app)
@@ -435,6 +455,13 @@ class StageCoreExtension(omni.ext.IExt):
             if stage is None:
                 stage = omni.usd.get_context().get_stage()
             stage_loading_phase.set_phase(PHASE_FINALIZING_WORLD, "Loading event content...")
+            await self._wait_startup_payloads_composed(app, stage)
+
+            # Browser already connected: apply its CMS restore before the IBL bake
+            # so a late cmsEventSelect does not remount avatars after lights.
+            await self._wait_connected_client_cms_restore(app)
+            if stage is None:
+                stage = omni.usd.get_context().get_stage()
             await self._wait_startup_payloads_composed(app, stage)
 
             stage_loading_phase.set_phase(PHASE_PREPARING_LIGHTS, "Preparing lights...")
