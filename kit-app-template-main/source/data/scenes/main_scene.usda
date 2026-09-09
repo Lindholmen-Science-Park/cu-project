@@ -79,36 +79,11 @@
                     float3 color = (0.84705883, 0.64705884, 0.09803922)
                     double defaultCost = 1
                 }
-                dictionary "5" = {
-                    string areaName = "sound_location_01_area"
-                    float3 color = (0.84705883, 0.54901963, 0.09803922)
-                    double defaultCost = 1
-                }
-                dictionary "6" = {
-                    string areaName = "stairs"
-                    float3 color = (0.7019608, 0.047058824, 0.4627451)
-                    double defaultCost = 5
-                }
-                dictionary "7" = {
-                    string areaName = "arena_stairs"
-                    float3 color = (0.6039216, 0.14117648, 0.44313726)
-                    double defaultCost = 8
-                }
-                dictionary "8" = {
-                    string areaName = "arena_row_floor"
-                    float3 color = (0.8745098, 0.78039217, 0.23137255)
-                    double defaultCost = 10
-                }
-                dictionary "9" = {
-                    string areaName = "sound_location_02_area"
-                    float3 color = (0.7490196, 0.44705883, 0.14901961)
-                    double defaultCost = 1
-                }
             }
             bool excludeRigidBodies = 1
         }
         dictionary omni_layer = {
-            string authoring_layer = "./sublayers/collider_layer.usda"
+            string authoring_layer = "./main_scene.usda"
         }
         dictionary renderSettings = {
         }
@@ -397,10 +372,10 @@ over "OmniverseKit_Front" (
 )
 {
     float2 clippingRange = (1, 8000)
-    float horizontalAperture = 500
+    float horizontalAperture = 5
     custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -500)
     token projection = "orthographic"
-    float verticalAperture = 500
+    float verticalAperture = 5
     float3 xformOp:rotateXYZ = (-0, 0, -0)
     float3 xformOp:scale = (1, 1, 1)
     double3 xformOp:translate = (0, 0, 500)
@@ -422,10 +397,10 @@ over "OmniverseKit_Right" (
 )
 {
     float2 clippingRange = (1, 8000)
-    float horizontalAperture = 500
+    float horizontalAperture = 5
     custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -500)
     token projection = "orthographic"
-    float verticalAperture = 500
+    float verticalAperture = 5
     float3 xformOp:rotateXYZ = (0, -90, -0)
     float3 xformOp:scale = (1, 1, 1)
     double3 xformOp:translate = (-500, 0, 0)
@@ -447,10 +422,10 @@ over "OmniverseKit_Top" (
 )
 {
     float2 clippingRange = (1, 8000)
-    float horizontalAperture = 500
+    float horizontalAperture = 5
     custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -500)
     token projection = "orthographic"
-    float verticalAperture = 500
+    float verticalAperture = 5
     float3 xformOp:rotateXYZ = (90, -4.961563e-15, 180)
     float3 xformOp:scale = (1, 1, 1)
     double3 xformOp:translate = (0, 500, 0)
