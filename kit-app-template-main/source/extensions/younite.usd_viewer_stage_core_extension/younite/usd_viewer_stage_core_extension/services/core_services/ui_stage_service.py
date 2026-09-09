@@ -28,10 +28,10 @@ class UiStageService:
         # health-monitor state
         self._wd_ui_ready_times: list = []
         self._wd_warned = False
-        self._last_dispatched_loading_phase = ""
         self._logged_pre_init_ui_ready = False
         self._logged_pre_ready_ui_ready = False
         self._pending_late_connect_scene_loaded = False
+        self._late_join_wait_task = None
 
     def start(self):
         try:
@@ -70,6 +70,12 @@ class UiStageService:
         self._stage_manager = None
         self._stage_readiness = None
         self._pending_late_connect_scene_loaded = False
+        try:
+            if self._late_join_wait_task is not None:
+                self._late_join_wait_task.cancel()
+        except Exception:
+            pass
+        self._late_join_wait_task = None
 
     # ── core handlers ───────────────────────────────────────────────────
 
@@ -77,7 +83,6 @@ class UiStageService:
         """Respond to client (re-request scene status / late connect): send current loading phase, then scene.loaded if ready."""
         try:
             import carb.eventdispatcher as _ed
-            import omni.kit.app as kit_app
             import carb as _carb
 
             ed = _ed.get_eventdispatcher()
@@ -88,27 +93,17 @@ class UiStageService:
             except Exception:
                 pass
 
-            # Always send current loading phase so client shows correct step (e.g. connected during setup)
-            try:
-                from younite.usd_viewer_stage_core_extension.stage_loading_phase import stage_loading_phase
-                phase = stage_loading_phase.get_phase()
-                message = stage_loading_phase.get_message()
-                payload = {"phase": phase, "message": message}
-                kit_app.register_event_alias(
-                    __import__("carb").events.type_from_string("loading.phase"), "loading.phase"
-                )
-                ed.dispatch_event("loading.phase", payload)
-                if phase != self._last_dispatched_loading_phase:
-                    self._last_dispatched_loading_phase = phase
-                print(f"[ui_stage] ui.ready received — dispatched loading.phase: {phase} ({message})")
-            except Exception:
-                pass
-
             # Streaming watchdog: track ui.ready frequency after initialization
             self._check_streaming_health()
 
+            # Catalog + selection must reach the browser before scene.loaded so
+            # useCmsEventSelectionRestore can send cmsEventSelect while the
+            # overlay is still up. Do this on every ui.ready, including mid-boot.
+            self._push_world_state()
+
             # If still loading, only report loading.phase — not scene.loaded.
             if not self._stage_readiness.is_initialized():
+                self._dispatch_current_loading_phase(ed)
                 if not self._logged_pre_init_ui_ready:
                     print(
                         "[ui_stage] ui.ready received — stage not yet initialized, "
@@ -120,7 +115,8 @@ class UiStageService:
             try:
                 from younite.usd_viewer_stage_core_extension.stage_loading_phase import stage_loading_phase
 
-                if not stage_loading_phase.is_ready():
+                if not stage_loading_phase.is_ready() and not self._pending_late_connect_scene_loaded:
+                    self._dispatch_current_loading_phase(ed)
                     if not self._logged_pre_ready_ui_ready:
                         print(
                             "[ui_stage] ui.ready received — loading phase not ready, "
@@ -131,7 +127,10 @@ class UiStageService:
             except Exception:
                 pass
 
-            if self._cms_bootstrap_pending():
+            # Never send loading.phase:ready before the join restore. That event
+            # drops the web overlay, then cmsEventSelect remounts avatars in view.
+            if self._hold_for_client_cms_restore():
+                already_holding = self._pending_late_connect_scene_loaded
                 try:
                     from younite.usd_viewer_stage_core_extension.stage_loading_phase import (
                         PHASE_FINALIZING_WORLD,
@@ -145,10 +144,12 @@ class UiStageService:
                 except Exception:
                     pass
                 self._pending_late_connect_scene_loaded = True
-                print(
-                    "[ui_stage] ui.ready received — CMS bootstrap in progress, "
-                    "deferring scene.loaded"
-                )
+                self._start_late_join_wait()
+                if not already_holding:
+                    print(
+                        "[ui_stage] ui.ready received — holding scene.loaded "
+                        "until client CMS restore"
+                    )
                 return
 
             self._dispatch_scene_loaded(ed)
@@ -156,19 +157,80 @@ class UiStageService:
             pass
 
     def _on_cms_bootstrap_ready(self, _event=None) -> None:
-        if not self._pending_late_connect_scene_loaded:
-            return
-        if self._cms_bootstrap_pending():
-            return
-        try:
-            import carb.eventdispatcher as _ed
+        """Event-scene settle may finish before avatar USDZ compose — the wait task decides."""
+        return
 
-            ed = _ed.get_eventdispatcher()
-            self._pending_late_connect_scene_loaded = False
-            print("[ui_stage] CMS/event-scene bootstrap ready — dispatching deferred scene.loaded")
-            self._dispatch_scene_loaded(ed)
+    def _dispatch_current_loading_phase(self, ed) -> None:
+        try:
+            import omni.kit.app as kit_app
+            import carb
+
+            from younite.usd_viewer_stage_core_extension.stage_loading_phase import stage_loading_phase
+
+            phase = stage_loading_phase.get_phase()
+            message = stage_loading_phase.get_message()
+            kit_app.register_event_alias(carb.events.type_from_string("loading.phase"), "loading.phase")
+            ed.dispatch_event("loading.phase", {"phase": phase, "message": message})
         except Exception:
             pass
+
+    def _push_world_state(self) -> None:
+        if not self._world_state:
+            return
+        try:
+            self._world_state.push_snapshot()
+        except Exception:
+            pass
+
+    def _hold_for_client_cms_restore(self) -> bool:
+        try:
+            from younite.cms_extension.extension import get_cms_api_service
+
+            svc = get_cms_api_service()
+            if svc is None:
+                return False
+            held = bool(svc.note_late_join())
+            return held or bool(svc.is_bootstrap_pending())
+        except Exception:
+            return False
+
+    def _start_late_join_wait(self) -> None:
+        if self._late_join_wait_task is not None:
+            return
+        try:
+            import asyncio
+
+            import carb.eventdispatcher as _ed
+            import omni.kit.app as kit_app
+
+            from younite.cms_extension.extension import get_cms_api_service
+            from younite.usd_viewer_stage_core_extension.stage_loading_phase import (
+                PHASE_READY,
+                stage_loading_phase,
+            )
+
+            async def _run() -> None:
+                try:
+                    svc = get_cms_api_service()
+                    if svc is not None:
+                        await svc.wait_until_join_restore_composed(kit_app.get_app())
+                    ed = _ed.get_eventdispatcher()
+                    self._pending_late_connect_scene_loaded = False
+                    self._dispatch_scene_loaded(ed)
+                    stage_loading_phase.set_phase(PHASE_READY, "Ready")
+                except asyncio.CancelledError:
+                    return
+                except Exception as exc:
+                    print(f"[ui_stage] late-join CMS wait failed: {exc}")
+                finally:
+                    self._late_join_wait_task = None
+
+            self._late_join_wait_task = asyncio.ensure_future(_run())
+            if self._track_task:
+                self._track_task(self._late_join_wait_task)
+        except Exception as exc:
+            print(f"[ui_stage] late-join CMS wait schedule failed: {exc}")
+            self._late_join_wait_task = None
 
     def _dispatch_scene_loaded(self, ed) -> None:
         try:
@@ -182,28 +244,9 @@ class UiStageService:
                 scene_path = getattr(root, "identifier", "") or ""
             current_vt = str(_carb.settings.get_settings().get("/younite/camera/viewType") or "firstPerson")
             ed.dispatch_event("scene.loaded", {"scene": scene_path, "success": True, "viewType": current_vt})
-            print(f"[ui_stage] ui.ready received — dispatched scene.loaded (viewType={current_vt})")
-
-            if self._world_state:
-                try:
-                    self._world_state.push_snapshot()
-                    print("[ui_stage] ui.ready — pushed worldStateSync snapshot")
-                except Exception:
-                    pass
+            print(f"[ui_stage] dispatched scene.loaded (viewType={current_vt})")
         except Exception:
             pass
-
-    @staticmethod
-    def _cms_bootstrap_pending() -> bool:
-        try:
-            from younite.cms_extension.extension import get_cms_api_service
-
-            svc = get_cms_api_service()
-            if svc is None:
-                return False
-            return bool(svc.is_bootstrap_pending())
-        except Exception:
-            return False
 
     # ── streaming health monitor (diagnostic only) ─────────────────────
     #

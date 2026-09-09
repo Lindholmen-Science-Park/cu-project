@@ -41,6 +41,9 @@ class CmsContentApiService:
         self._last_event: Optional[Dict[str, Any]] = None
         self._last_error: str = ""
         self._event_scene_settle_task = None
+        self._client_event_confirmed = False
+        self._awaiting_client_event = False
+        self._client_select_inflight = False
 
         enable_api_manifest_mode(empty=True)
         if skip_cms_session_mount():
@@ -75,8 +78,43 @@ class CmsContentApiService:
             self._catalog_thread = thread
             thread.start()
 
-    def select_event(self, cms_event_id: Optional[str]) -> None:
+    def note_late_join(self) -> bool:
+        """Hold scene.loaded until the browser restores its CMS event.
+
+        Kit auto-selects before any client exists. The first ``ui.ready`` must
+        not dismiss the overlay until ``cmsEventSelect`` lands (same id is an
+        ack; a different id remounts). Returns True when the hold is active.
+        """
+        if not self._client.enabled:
+            return False
+        with self._lock:
+            if self._client_event_confirmed:
+                return False
+            self._awaiting_client_event = True
+        return True
+
+    def confirm_client_event(self) -> None:
+        """Browser sent ``cmsEventSelect`` (or the join-restore wait timed out)."""
+        with self._lock:
+            self._awaiting_client_event = False
+            self._client_event_confirmed = True
+            self._client_select_inflight = False
+
+    def select_event(self, cms_event_id: Optional[str], *, from_client: bool = False) -> None:
         """Update selected event in world state and fetch its detail for runtime merge."""
+        if from_client:
+            with self._lock:
+                self._awaiting_client_event = False
+                self._client_event_confirmed = True
+                self._client_select_inflight = True
+        try:
+            self._select_event_body(cms_event_id)
+        finally:
+            if from_client:
+                with self._lock:
+                    self._client_select_inflight = False
+
+    def _select_event_body(self, cms_event_id: Optional[str]) -> None:
         if skip_cms_session_mount():
             event_id = str(cms_event_id or "").strip() or None
             with self._lock:
@@ -156,6 +194,8 @@ class CmsContentApiService:
         if not self._client.enabled:
             return False
         with self._lock:
+            if self._awaiting_client_event or self._client_select_inflight:
+                return True
             if self._fetch_thread and self._fetch_thread.is_alive():
                 return True
             event_id = self._selected_event_id
@@ -302,6 +342,33 @@ class CmsContentApiService:
         )
         self._fetch_thread = thread
         thread.start()
+
+    async def wait_until_join_restore_composed(self, app, *, timeout_sec: float = 25.0) -> None:
+        """Hold until client ``cmsEventSelect`` applied and CMS/event payloads composed."""
+        import time
+
+        from ..startup_payload_ready import startup_meshes_still_loading
+
+        quiet = 0
+        deadline = time.monotonic() + timeout_sec
+        while time.monotonic() < deadline:
+            stage = None
+            try:
+                import omni.usd
+
+                stage = omni.usd.get_context().get_stage()
+            except Exception:
+                stage = None
+            busy = self.is_bootstrap_pending() or startup_meshes_still_loading(stage)
+            if not busy:
+                quiet += 1
+                if quiet >= 8:
+                    return
+            else:
+                quiet = 0
+            await app.next_update_async()
+        self.confirm_client_event()
+        print("[cms] client CMS restore wait timed out")
 
     @staticmethod
     def _notify_cms_ready(*, rebake: bool) -> None:

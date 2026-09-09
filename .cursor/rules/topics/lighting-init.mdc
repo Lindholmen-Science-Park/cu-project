@@ -15,16 +15,19 @@ status: stable
 
 ## Key files
 - `environment/dynamic_environment.usda`, `scenes/sublayers/dynamic_sky_layer.usda`, `sky_service.py`
+- `usd_viewer_stage_core_extension/extension.py` (`_cycle_usdlux_ibl`), `mdl_readiness.py`
 
 ## Events
 - `skyControlRequest` → `apply_sky_control` (`TimeOfDay`, weather presets, sun axes). Not cloud wind.
 - `omni.kit.app.GLOBAL_EVENT_UPDATE` → dome follow only (`start_sky_runtime`).
+- `younite.stage.preLights` → CMS / event-scene / avatar mounts (`stage-init.mdc`). UsdLux IBL cycle runs after that, last in `_finalize_scene_load`.
 
 ## Do not
 - Enable DomeLight shadows, or inline CumulusLight into `main_scene` / the sky layer (keep the payload in `dynamic_environment.usda`).
 - Scale `SkySphere` to 1e5+ / 1e6 on the metre scene — long stage open or vGPU device-lost.
 - Write `CloudTime` from Python (per-frame hitch; 1 Hz still does not reliably drift on Kit 110).
 - Drive wind with `TimeOfDaySpeed` / `play()` / rewrite timeline start/end/tps — Kit 110 ignores MDL `animation_time` on this shader; `play()` before stage open overflowed.
+- Hide→`MakeVisible()` DomeLight after CMS / Horse Show sync (`request_dome_ibl_recache` was removed). Remount payloads after `lights initialised` — that recaches a black IBL. Mount on `preLights` and bake last.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -131,14 +134,14 @@ The CumulusLight dynamic sky uses a procedural MDL shader for the DomeLight text
 
 ## The visibility cycle (off → on)
 
-Lives in `younite.usd_viewer_stage_core_extension` → `extension.py` → `_finalize_scene_load`.
+Lives in `younite.usd_viewer_stage_core_extension` → `extension.py` → `_cycle_usdlux_ibl`, called **last** from `_finalize_scene_load` (after CMS/event mounts, NavMesh, payload compose, and a connected-client CMS restore).
 
-1. Wait `MDL_COMPILE_WAIT` (3 s) for the shader to compile.
+1. `wait_for_cumulus_sky_mdl_ready` — poll until the Cumulus DomeLight MDL is usable (not a fixed 3 s sleep).
 2. **HIDE**: Set `visibility = invisible` on the session layer for every `UsdLux.LightAPI` prim (`Sdf.ChangeBlock` + `Usd.EditContext`).
 3. Let the renderer process the change (8 frames).
 4. **SHOW**: Call `UsdGeom.Imageable.MakeVisible()` on each light inside `Usd.EditContext(stage, session)`.
 5. Let the renderer settle (8 frames).
-6. Dispatch `scene.loaded` (loading screen drops).
+6. Dispatch `scene.loaded` (loading screen drops — unless a late `ui.ready` is still holding for client CMS restore; `stage-init.mdc`).
 
 ## Critical rule: always use `MakeVisible()`, never `RemoveProperty`
 
@@ -155,9 +158,10 @@ Lives in `younite.usd_viewer_stage_core_extension` → `extension.py` → `_fina
 
 ## When to re-trigger the cycle
 
-The full UsdLux cycle runs once during loading. Event-scene packs and CMS avatar/placement payloads mount on `younite.stage.preLights` **before** that cycle (wait for catalog/fetch/apply, then bake). Do not remount those payloads on `preSceneLoaded`. Do not hide→`MakeVisible()` DomeLight after CMS sync. Do not `MakeVisible()` every stadium light (undoes culling). New runtime UsdLux prims still need their own `MakeVisible()`.
+The UsdLux IBL cycle runs **once, last** in `_finalize_scene_load` — after CMS mounts, NavMesh, `preSceneLoaded`, and payload compose. If a browser is already connected, its `cmsEventSelect` restore also runs before this cycle. Do not remount payloads after `lights initialised`. Do not hide→`MakeVisible()` DomeLight after CMS sync. A **late join after Kit already baked** remounts under the loading overlay (`stage-init.mdc`) — that path is after the cycle; do not add a DomeLight recache. Light culling stays off until the user enables it (discover may run before the cycle). New runtime UsdLux prims still need their own `MakeVisible()`.
 
 ## Related
 
 - Light culling / DomeLight: `light-culling.mdc`, `hydra-rendering.mdc`
 - Payload visibility queue: `payload-orchestrator.mdc`
+- Startup / late-join overlay: `stage-init.mdc`, `cms-event-scene-layers.mdc`

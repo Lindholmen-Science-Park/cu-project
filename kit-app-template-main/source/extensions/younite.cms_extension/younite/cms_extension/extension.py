@@ -209,6 +209,6 @@ class CmsExtension(omni.ext.IExt):
             if svc is None:
                 print("[cms] cmsEventSelect — service unavailable")
                 return
-            svc.select_event(cms_event_id)
+            svc.select_event(cms_event_id, from_client=True)
         except Exception as exc:
             print(f"[cms] cmsEventSelect handler failed: {exc}")
