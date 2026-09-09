@@ -7,12 +7,17 @@ web-viewer-sample-main/src/config/stream.config.demo.json
 logs/
 
 # Nucleus-pulled content (synced via pullnucleus.bat or a one-off copy).
-# Ignore every folder under nucleus/ so new WIP pulls (e.g. ScandinaviumWIP*)
-# never show up as untracked. Git wrappers stay in Assets/.
+# Ignore every folder under nucleus/ so new WIP pulls (e.g. ScandinaviumWIP260909)
+# never show up as untracked. Git wrappers stay in Assets/ and lighting/.
 # Already-tracked .gitkeep files stay in the index. Caption sidecars:
 # git add -f kit-app-template-main/source/data/nucleus/videos/captions/
 kit-app-template-main/source/data/nucleus/*
 !kit-app-template-main/source/data/nucleus/.gitkeep
+kit-app-template-main/source/data/nucleus/ScandinaviumWIP*/
+
+# Repo-root Python bytecode (kit-app-template-main/.gitignore already has *.pyc)
+__pycache__/
+*.pyc
 
 # Generated seasonal textures (regenerated via runscripts.bat)
 kit-app-template-main/source/data/Assets/SeasonalTextures/*.png

@@ -1,7 +1,7 @@
 #usda 1.0
 (
     customLayerData = {
-        string description = "CAD PointInstancer seats (Assets/Seats/seats_instanced.usda, mm Z-up). Parent /World/Skandinavium is cm Z-up → metre Y-up (scale 0.01, rotateX -90). This layer undoes that wrapper (scale 100, rotateX +90) so the payload's own unitsResolve (0.001 + rotateX -90) targets the metre Y-up stage once. Whole-prim yaw/translate are Composer-tuned around the bleacher pivot. After moving this prim, re-run Assets/Seats/Tools/create_lookup.py."
+        string description = "CAD PointInstancer seats (Assets/Seats/seats_instanced.usda, mm Z-up). Parent /World/Skandinavium is cm Y-up → metre Y-up (scale 0.01, no rotateX). This layer undoes that scale (scale 100) so the payload's own unitsResolve (0.001 + rotateX -90) targets the metre Y-up stage once. Whole-prim yaw/translate are Composer-tuned around the bleacher pivot. After moving this prim, re-run Assets/Seats/Tools/create_lookup.py."
     }
     defaultPrim = "World"
 )
@@ -16,7 +16,7 @@ over "World"
         )
         {
             double xformOp:rotateX:unitsResolve = -90
-            float3 xformOp:rotateXYZ = (90, 0, 0)
+            float3 xformOp:rotateXYZ = (0, 0, 0)
             float xformOp:rotateY = -82.95
             double3 xformOp:scale = (100, 100, 100)
             double3 xformOp:scale:unitsResolve = (0.001, 0.001, 0.001)

@@ -89,7 +89,7 @@
         }
     }
     defaultPrim = "World"
-    doc = "Metre-native default scene (metersPerUnit=1): CBO 8km² tiles at identity scale. Scandinavium WIP payload numbers are 100× the city; /World/Skandinavium scale 0.01 is the composition into this stage (Z-up → −90° X). Do not edit nucleus/. Gameplay sublayers live under sublayers/."
+    doc = "Metre-native default scene (metersPerUnit=1): CBO 8km² tiles at identity scale. Scandinavium WIP payload numbers are 100× the city; /World/Skandinavium scale 0.01 is the composition into this stage (mesh is already Y-up). Lights stay Z-up → −90° X. Do not edit nucleus/. Gameplay sublayers live under sublayers/."
     endTimeCode = 3600
     metersPerUnit = 1
     startTimeCode = 0
@@ -169,18 +169,18 @@ def Xform "World"
     }
 
     def "Skandinavium" (
-        prepend payload = @../Assets/Skandinavium/scandinavium_asset_wip260901.usda@
+        prepend payload = @../Assets/Skandinavium/scandinavium_asset_wip260909.usda@
     )
     {
         token visibility = "inherited"
-        float3 xformOp:rotateXYZ = (-90, 0, 0)
+        float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (0.01, 0.01, 0.01)
         double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
     def "Skandinavium_lights" (
-        prepend payload = @../lighting/skandi_lights_wip260901.usda@
+        prepend payload = @../lighting/skandi_lights_wip260909.usda@
     )
     {
         token visibility = "inherited"
