@@ -11,8 +11,8 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 **Shipped NPCs**: **Saga** (`avatar_saga`) — full chat + approach; **Oliv** (`avatar_oliv`) — greeting-only behind counter (`chatEnabled: false`, `npcSpawnFixedWorldFacing`); **Vera** (`avatar_vera`) — greeting-only (`chatEnabled: false`).
 **Oliv full implementation record** (assets, `engine.json`, Kit/web file list, Saga vs Oliv table, verification): `.cursor/rules/topics/avatar-oliv-asset.mdc`
 **Frontend components**: `AvatarChatOverlay.tsx` + `.css` (chat panel), `NpcBubbleOverlay.tsx` + `.css` (proximity bubble)  
-**Avatar assets**: `source/data/Assets/Avatars/` (wrappers, `models/*.usdz`, portrait images)  
-**Config file**: `source/data/interactions/engine.json` (merged into runtime `interactions/engine.json`)
+**Avatar assets**: CMS `kind: avatar` CloudFront `avatarUrl` / `iconUrl` (`avatar_loader.py`). No repo `Assets/Avatars/` packs.  
+**Config file**: `source/data/interactions/engine.json` (map-marker stubs + `navTour`; NPC mesh/placement merge from CMS)
 
 ## Invariants
 - One `engine.json` entry (`interactionType: "npc"` + `npcConfig`) expands into pointer, click (`{id}__chat` unless `chatEnabled: false`), and nearest-NPC registry.
@@ -25,8 +25,8 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 - **Immersive overlay** (spatial sound, 360°) hides **all** engine.json NPC meshes via `NpcImmersiveVisibility` (`cmsIcons.hideOthers` / `restore`) — **not** `avatarPrim.*` (chat-only). See `spatial-audio.mdc`. **Temporary split:** exists because NPCs live under `/World/{Name}`, not `/World/CmsPlacements/*`; retire after avatar CMS migration (`cms-rollout-roadmap.mdc`).
 
 ## Key files
-- `kit-app-template-main/source/data/interactions/engine.json` — NPC entries
-- `kit-app-template-main/source/data/scenes/sublayers/avatars_layer.usda` — placement Xforms
+- `kit-app-template-main/source/data/interactions/engine.json` — map markers + `navTour.guideInteractionId`
+- `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/avatar_loader.py` — CMS `kind: avatar` → NPC payload URL
 - `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/expansion.py` — `expand_npc_entry`
 - `kit-app-template-main/source/extensions/younite.interactions_extension/.../nearest_entity_tracker.py` — `npcNearestUpdate` / `iconNearestUpdate`
 - `web-viewer-sample-main/src/features/streaming/overlays/npcBubble/NpcBubbleOverlay.tsx` — nearest greeting bubble
@@ -45,9 +45,8 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 ## Do not
 - Route immersive overlay NPC hide through `avatarPrim.hide` / `avatarPrim.show` — ref-count/orchestrator conflicts with chat; use `cmsIcons.*` + `NpcImmersiveVisibility`.
 - Use `ComputeWorldBound` or mesh colliders on skeletal avatars — use the invisible `Cube "Collider"`.
-- Copy portrait images into the web app; serve from `source/data/Assets/Avatars/` via `@kit-avatars`.
+- Copy portrait images into the web app or restore `Assets/Avatars/` wrappers — portraits are CMS `iconUrl`; meshes are CMS `avatarUrl`.
 - Gate `nearest_npc.update` behind the auto-move early return (onboarding welcome sticks after walk-away).
-- Author payload or Collider in `avatars_layer.usda`.
 
 ## Appendix — skip unless debugging this subsystem
 

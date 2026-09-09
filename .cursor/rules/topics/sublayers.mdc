@@ -63,7 +63,7 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 
 | File | Purpose |
 |------|---------|
-| `avatars_layer.usda` | NPC avatar **anchor** Xforms only (`Saga`, `Oliv`, …) — placement translate/rotate/scale. **No** inline payloads or Colliders; `interactions` extension session-authors payload (via `avatarAsset` / optional `avatarPayloadMount`) + invisible `Collider` at runtime. See `interactions-avatars.mdc`, `avatar-oliv-asset.mdc`. |
+| `avatars_layer.usda` | **Obsolete** (`sublayers_cm_obsolete/` only). NPCs mount from CMS `kind: avatar` session placements, not a live avatar sublayer. See `interactions-avatars.mdc`. |
 | `camera_layer.usda` | Fixed/CCTV camera prims |
 | `camera_tracker_layer.usda` | Camera tracker sphere prims |
 | `collider_layer.usda` | PhysX collision geometry. Live metre overlay is `sublayers/` (WIP `MASTERPARENT_Skandi` names); regenerate with `scripts/generate_scandinavium_collider_layer.py`. Nested paths — `collider-layer.mdc` |
