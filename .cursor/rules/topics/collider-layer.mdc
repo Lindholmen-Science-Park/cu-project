@@ -12,8 +12,8 @@ Point-and-click uses **PhysX**, not the NavMesh overlay. CollisionAPI must sit o
 
 ## Invariants
 - Live scene: `sublayers/collider_layer.usda` composed from `main_scene.usda`. Old cm overlay: `sublayers_cm_obsolete/collider_layer.usda` (`SC_Linoleum_*` / `NS_NULL`) — do not copy those names onto the WIP.
-- WIP names live under `/World/Skandinavium/MASTERPARENT_Skandi` (e.g. `Bleacher_rebuilt_*`, `SM_Skandi_Arena_SM_Floor_*`, `Foajegolv_Plastmatta_*`). Nested `_Shape` children get the API; parent Xforms are path wrappers only.
-- Seats and seated crowd stay **without** colliders. Skip chairs, kiosks, glass, roofs, LODs, lights. Skip Datasmith `Dorrar_toaletter*` stall-door elements — PhysX triangle cook turns them into oversized volumes that steal foyer/stair clicks (`ignored_click:off_navmesh`).
+- WIP names live under `/World/Skandinavium/MASTERPARENT_Scandi` groups (`_01_Arena` … `_11_SwappableSignsScreens`; e.g. `_02_ArenaBleachers/Bleacher_rebuilt_*`). Nested `_Shape` children get the API; parent Xforms are path wrappers only.
+- Seats and seated crowd stay **without** colliders. Skip chairs, kiosks, glass, roofs, LODs, lights unless listed in the generator `MANUAL_KEEP` (hand-picked stairs/walls/elevators). Skip Datasmith `Dorrar_toaletter*` stall-door elements — PhysX triangle cook turns them into oversized volumes that steal foyer/stair clicks (`ignored_click:off_navmesh`).
 - After a Scandinavium WIP Nucleus pull, re-run `python scripts/generate_scandinavium_collider_layer.py` and **reload** the scene so PhysX recooks. Do not edit `nucleus/`.
 
 ## Key files
@@ -25,4 +25,4 @@ Point-and-click uses **PhysX**, not the NavMesh overlay. CollisionAPI must sit o
 - None (USD / PhysX). Picking logs a floor/bleacher `hit:` + `ignored_click:off_navmesh` when the aisle has no collider.
 
 ## Do not
-- Flatten nested mesh-refs as siblings under `MASTERPARENT_Skandi` / `NS_NULL`. Do not put CollisionAPI on chairs or seated people. Do not treat Show NavMesh as proof a click will hit that surface (`navmesh-path-refinement.mdc`).
+- Flatten nested mesh-refs as siblings under `MASTERPARENT_Scandi` / `NS_NULL`. Do not put CollisionAPI on chairs or seated people. Do not treat Show NavMesh as proof a click will hit that surface (`navmesh-path-refinement.mdc`).
