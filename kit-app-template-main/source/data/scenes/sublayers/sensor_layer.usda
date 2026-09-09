@@ -1,4 +1,9 @@
 #usda 1.0
+(
+    customLayerData = {
+        string description = "Sensor camera. Same millimetre film-back rule as camera_layer: keep xform scale 0.01 on the metre stage."
+    }
+)
 
 over "OmniverseKit_Persp"
 {
@@ -23,4 +28,3 @@ over "World"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
     }
 }
-
