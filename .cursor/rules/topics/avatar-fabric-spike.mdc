@@ -1,5 +1,5 @@
 ---
-description: Dev Fabric / SkelJoint animation spike — USDRT restTransforms tests, optional local Saga pack, Horse Show takeover notes. Not EventClipPlayer or AvatarAnimationService.
+description: Dev Fabric / SkelJoint animation spike — omni.anim.skelJoint probe, USDRT restTransforms tests, optional local Saga pack, Horse Show takeover notes. Not EventClipPlayer or AvatarAnimationService.
 globs:
   - "**/younite.anim_skeljoint_spike_extension/**"
 alwaysApply: false
@@ -8,14 +8,14 @@ status: spike
 
 # Fabric / SkelJoint animation spike (dev)
 
-Dev-only Kit extension that tried driving skeletal poses through Fabric (USDRT) instead of per-tick USD session stamps. **Not** product CU, **not** `EventClipPlayer`, **not** `AvatarAnimationService`. Leave the extension on the **dev** streaming kit so we can re-run tests; do not add it to production.
+Dev-only Kit extension that first probed `omni.anim.skelJoint`, then tried driving skeletal poses through Fabric (USDRT) instead of per-tick USD session stamps. **Not** product CU, **not** `EventClipPlayer`, **not** `AvatarAnimationService`. Leave the extension on the **dev** streaming kit so we can re-run tests; do not add it to production.
 
 Parent for live NPC idle: `avatar-animation.mdc`. Parent for Horse Show: `cms-event-scene-layers.mdc`.
 
 ## Invariants
 - Dev kit only (`younite.usd_viewer_streaming_dev.kit`). Never `omni.timeline` / stage tps. Payload show/load through the orchestrator.
 - The optional local Saga pack (`Assets/saga_animated_20260611/…`) is a **test asset**, not something to commit. `Play Fabric idle` must fail cleanly when the file is missing.
-- Notes below are **what these tests showed on Kit 110.1.3 / FSD**, not a decision that Fabric is or is not the long-term path.
+- Notes below are **what these tests showed on Kit 110.1.3 / FSD**, not a decision that skelJoint or Fabric is or is not the long-term path.
 
 ## Key files
 - `younite.anim_skeljoint_spike_extension/` — `extension.py`, `fabric_player.py`, `spike.py`
@@ -23,12 +23,13 @@ Parent for live NPC idle: `avatar-animation.mdc`. Parent for Horse Show: `cms-ev
 - Optional pack: `source/data/Assets/saga_animated_20260611/…/saga_20260611.usd` (local only)
 
 ## Events
-- inbound: `devSkelJointSpike` `{ action: probeFabric | playFabricIdle | stop }`
+- inbound: `devSkelJointSpike` `{ action: probe | playIdle | probeFabric | playFabricIdle | stop }`
+  (`probe` / `playIdle` still work on the Kit side; Dev Tools only shows the Fabric buttons)
 - outbound: `devSkelJointSpikeResult`
 - per-frame: `omni.kit.app.GLOBAL_EVENT_UPDATE` while the spike player is running
 
 ## Do not
-- Treat these notes as “Fabric is ruled out” or “always use Fabric.”
+- Treat these notes as “skelJoint / Fabric is ruled out” or “always use Fabric.”
 - Drive Horse Show from this extension. Live event clips stay on `EventClipPlayer`.
 - Commit the local `saga_animated_20260611` pack, or remount `/ComposerSequences` on the Horse Show Nucleus pack.
 - Write `omni.timeline` or composed-stage time range from this spike.
@@ -37,7 +38,17 @@ Parent for live NPC idle: `avatar-animation.mdc`. Parent for Horse Show: `cms-ev
 
 ### What we tried (2026-09, Kit 110.1.3, FSD on)
 
-**Saga idle pack (optional local USD)**  
+**`omni.anim.skelJoint` probe (before the Fabric idle tests)**  
+- Probe pulled `omni.anim.skelJoint` **110.1.0** from the Kit registry at runtime (plus `omni.anim.retarget.core` and `omni.kit.property.skel`). It was **not** already in our 110.1.3 cache. Aliases `omni.anim.skelJoint.bundle` and `omni.anim.skel_joint` were **not** on the registry.
+- The extension **did start**. The probe’s “clock-like” hit was a false positive: `FabricUseType` is only an ON/OFF for joint viz (already marked deprecated in that package).
+- What we could see on `IOmniSkel` / the public Python: expand OmniJoints, switch pose mode (animation / rest / bind / retarget), `set_joint_poses`. We did **not** find a `play_clip`, local time, or sample-at-`t` in that inspect.
+- NVIDIA’s own tests in that package drive clips with **`omni.timeline`**. Animation mode follows the stage clock — the same world timeline we already avoid for livestream clips.
+- `set_joint_poses` writes OmniJoint xforms on the session layer (`Usd.Set`). That is still a USD stamp, not a separate runtime clock.
+- Fabric ABI warning on enable: `IStageReaderWriter` **v0.16 vs v0.15** (extension built against a newer Fabric than this Kit pin). We did not chase that by bumping Kit.
+- Dev Tools **Probe skelJoint / Play Saga idle** were removed after this inspect so we would not keep treating skelJoint as a per-actor player. `spike.probe()` / `mount_and_try_idle()` are still in the extension if we want to re-open it.
+- One Play click spawned Saga; a short motion then a freeze was seen once. That looked like leftover `skel:animationSource` / stadium-clock evaluation after unbind, not skelJoint playing a clip. Not a full playback proof.
+
+**Saga idle pack via Fabric (optional local USD)**  
 - `usdrt` attach worked (`probeFabric` → `fabric_ready`). Kit 110 `Usd.Prim` has no `GetAllDescendants`; use `Usd.PrimRange`.
 - Writing Fabric `SkelAnimation` channels did **not** visibly deform Saga in that session. Writing `Skeleton.restTransforms` via USDRT **did** change the mesh (A/B pose swap every 1 s so motion was obvious).
 - A session-layer USD `restTransforms` opinion hid later Fabric writes (first play moved; replay froze mid-pose until that session spec was cleared / spike root removed).
