@@ -16,8 +16,9 @@ Two purposes for Cesium in this project:
 2. **Visual background** — satellite imagery beyond the city tiles (optional in streaming)
 
 ## Invariants
-- Kit `GeoCoordinateService` is WGS84 ↔ **composed city** USD. Cesium ENU at the georeference origin, plus CBO city XZ when `/Cesium_World_Terrain` translate does not already land the CBO pin on the tiles. Do not add a second CBO offset in IoT / transit / GPS callers.
-- Calibrate **tileset translate** only if satellite imagery should sit on the city; that is visual Cesium, not a second WGS84 converter. Do not translate `/World`.
+- Kit `GeoCoordinateService` is WGS84 ↔ **composed city** USD. Cesium ENU origin is the **city-tile /World `(0,0,0)`** WGS84 in `city_tile_georef.json` `runtimeAnchor` (`57.719137, 11.916120`, height 35 m). Skandinavium GPS is a **checkpoint**, not the origin — it lands on `cboWorkedExample.omniverseTileLocalM` `(4263.838, 9.32236, 2215.47)`. Do not add a second CBO XZ in IoT / transit / GPS callers.
+- Live `/Cesium_World_Terrain` translate is **`(0, -9.32236, 0)`** (visual height only — CBO pin Y so first-person is not under the globe). XZ identity. Calibrate **tileset translate** only; that is visual Cesium, not a second WGS84 converter. Do not translate `/World`.
+- If the tileset XZ does not already land the CBO pin (< 50 m), `load_from_stage` adds CBO city XZ from `city_tile_georef.json`. On live `main_scene` ENU from the city origin already lands the pin, so extra CBO is skipped.
 - Not the web CesiumJS globe (`globe-space-view.mdc`). City tiles / SWEREF: `city-tile-georeferencing.mdc`.
 - NavMesh / picking exclusion for Cesium geometry as documented below.
 
@@ -35,11 +36,11 @@ Two purposes for Cesium in this project:
 
 The city model geometry lives under `/World` and cannot be moved (sublayer transforms break). Instead, Cesium is calibrated to the city:
 
-1. Set `CesiumGeoreferencePrim` origin to an anchor GPS (Skandinavium: `57.69924, 11.98767`)
-2. Move **only** `/Cesium_World_Terrain` until satellite imagery aligns visually with the city tiles
-3. The tileset's `xformOp:translate` becomes the calibration offset
+1. Set `CesiumGeoreferencePrim` origin to the **city-tile `(0,0,0)`** WGS84 (`runtimeAnchor`: `57.719136638282365, 11.916119787827121`, height 35 m) — iterated so Skandinavium WGS84 still maps to the CBO pin XZ
+2. Leave tileset **XZ at identity**. Nudge **Y only** if terrain sits above/below the city (live: `−9.32236` = CBO pin RH2000 height)
+3. Do **not** slide the tileset by the CBO pin XZ `(4263.838, 2215.47)` — that linear slide of a curved globe skews imagery
 
-The tileset translate is the CBO city XZ of the Scandinavium pin in `city_tile_georef.json` `cboWorkedExample.omniverseTileLocalM` (`4263.838`, `2215.47`) so satellite imagery sits on the city tiles. `GeoCoordinateService` reads that translate; it does not add a second CBO offset.
+Skandinavium checkpoint: WGS84 `57.699230432136844, 11.987654067238672` (mellifica) / `57.69924423840406, 11.987666514336354` (runtime pin) → USD **`(4263.838, 9.32236, 2215.47)`**. `/World/Skandinavium` prim translate stays `(0,0,0)`. `GeoCoordinateService` reads the tileset translate; it does not add a second CBO offset when the pin already lands.
 
 ## GeoCoordinateService
 
@@ -51,9 +52,9 @@ The tileset translate is the CBO city XZ of the Scandinavium pin in `city_tile_g
 
 Uses local tangent plane (ENU) approximation with WGS84 ellipsoid — accurate <1 m within ~10 km of origin.
 
-- Reads `CesiumGeoreferencePrim` origin (lat, lon, height) → defines the ENU tangent origin
-- Reads `Cesium_World_Terrain` `xformOp:translate` → tileset offset `(ox, oy, oz)` (authored CBO city XZ on live `main_scene`)
-- If that offset does not already land `cboWorkedExample` on the city tiles (< 50 m), adds CBO city XZ from `city_tile_georef.json` (same pin OSM bake uses). Does **not** write the tileset prim.
+- Reads `CesiumGeoreferencePrim` origin (lat, lon, height) → defines the ENU tangent origin (city-tile `(0,0,0)` on live `main_scene`)
+- Reads `Cesium_World_Terrain` `xformOp:translate` → tileset offset `(ox, oy, oz)` (live: `(0, -9.32236, 0)` — height only)
+- If that offset does not already land `cboWorkedExample` on the city tiles (< 50 m), adds CBO city XZ from `city_tile_georef.json` (same pin OSM bake uses). Does **not** write the tileset prim. Live ENU already lands the pin.
 - `metersPerUnit` from stage metadata → scale (`1` on live `main_scene`)
 
 **latlon_to_usd(lat, lon, height)**:

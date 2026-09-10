@@ -109,4 +109,5 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Commented `CMS_API_BASE_URL` in `.env` but CMS events still load | `cms-content-pipeline.mdc` — `.env` is source of truth; launchers + Kit ignore leftover Windows/shell URL; restart Kit |
 | Clear localStorage / onboarding not finished, refresh does not teleport back to spawn | `onboarding-nav-tour.mdc` — re-home on `finalizing_world` **or** `ready`; CMS-off reconnect never re-enters finalize |
 | How do I navigate / tour start hitch, cancel back to Saga is instant | `onboarding-nav-tour.mdc` — send `/World/Saga/tutorial_spawnpoint` (parented like `PlayerSpawnPoint_Saga`); do not PrimRange the city for the leaf name |
+| Cesium too high / skewed left / should Skandinavium be OV 0,0,0 | `cesium-geolocation.mdc` — origin is city-tile `(0,0,0)`, not the arena; tileset Y `−9.32236`; do not slide XZ by `(4263, 2215)` or move `/World` |
 

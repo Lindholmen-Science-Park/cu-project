@@ -58,8 +58,8 @@ Work in roughly this order; re-run calibration after each major step.
 
 ### 2. Geospatial alignment
 
-- [x] Re-run Cesium visual alignment (`cesium-geolocation.mdc` § Alignment workflow) — origin stays Skandinavium; `/Cesium_World_Terrain` XZ translate is CBO city metres from `city_tile_georef.json`.
-- [x] Confirm `GeoCoordinateService.load_from_stage()` — `_scale` is **1** when `metersPerUnit = 1`; `/Cesium_World_Terrain` XZ is the CBO city pin, so extra CBO is skipped (`cesium-geolocation.mdc`).
+- [x] Re-run Cesium visual alignment (`cesium-geolocation.mdc` § Alignment workflow) — georeference is city-tile `(0,0,0)` WGS84 (`runtimeAnchor`); tileset XZ identity, Y `−9.32236` (CBO pin height). Do not restore the old `(4263.838, 0, 2215.47)` tileset slide.
+- [x] Confirm `GeoCoordinateService.load_from_stage()` — `_scale` is **1** when `metersPerUnit = 1`; ENU from the city origin already lands the CBO pin, so extra CBO XZ is skipped (`cesium-geolocation.mdc`).
 - [ ] Regression: WGS84 anchor ↔ SWEREF checkpoint in `city_tile_georef.json` ↔ visible stadium centroid on tiles.
 - [ ] Optional: one CBO-supplied `EPSG:5845` test point → tile-local → USD → `usd_to_latlon` round-trip.
 
@@ -107,8 +107,8 @@ Rewrite leftover code constants as metres — do not add a runtime cm→stage co
 ├── Skandinavium                    ← WIP: Git scale 0.01 into metre stage
 ├── CU_DT_8km2_Project_Scene        ← city 8 km² tiles (metres, identity scale)
 ├── OSM_Roads, interactions, …
-/CesiumGeoreference                 ← WGS84 runtime origin (Skandinavium)
-/Cesium_World_Terrain               ← visual alignment offset (tileset translate)
+/CesiumGeoreference                 ← WGS84 runtime origin (city-tile 0,0,0 — not Skandinavium)
+/Cesium_World_Terrain               ← visual Y only (0, −9.32236, 0); XZ identity
 ```
 
 **Rule:** do not move entire `/World` city geometry via sublayer transforms (breaks overrides) — calibrate Cesium to the city; place stadium and content via geo or measured xforms.
@@ -124,7 +124,7 @@ When the new CBO stadium lands:
 3. Update `scandinavium_asset.usda` wrapper — drop legacy cm scaling if the asset is metre-native.
 4. Align to city using **SWEREF pipeline** (CBO coordinates) **and** WGS84 anchor — not only legacy cm xform copy-paste.
 5. Rebake NavMesh cutouts, seated crowd instancer, collider layers, CMS toilet placements as needed.
-6. Update `runtimeAnchor` in `city_tile_georef.json` only if CBO publishes a revised survey point.
+6. Update `runtimeAnchor` (city-tile origin WGS84) or `cboWorkedExample` (Skandinavium pin) in `city_tile_georef.json` only if CBO publishes a revised survey; then re-run Cesium alignment (`cesium-geolocation.mdc`).
 
 ---
 

@@ -371,10 +371,11 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 
 ## Geolocation (optional placement)
 
-- **Kit math:** `GeoCoordinateService` — `cesium-geolocation.mdc`
+- **Kit math:** `GeoCoordinateService` — `cesium-geolocation.mdc`. Do not add a second ENU in the CMS.
 - **City tiles / SWEREF:** `city-tile-georeferencing.mdc` + `city_tile_georef.json`
 - **CMS placement:** flat `crs`, `coordinates`, `axisOrder` on `placement` — EPSG:5845 with 3 coordinates (east, north, RH2000 height)
 - **Height:** 3 coords = use height; 2 coords = `snapToGround: true` default
+- **Skandinavium reference pair** (checkpoint, not world origin): WGS84 `57.699230432136844, 11.987654067238672` ↔ USD `(4263.838, 9.32236, 2215.47)`. Stage / Cesium origin is city-tile `(0,0,0)` = `57.719136638282365, 11.916119787827121` (height 35 m ellipsoid). Axes: +X east, +Y up, −Z north.
 
 ---
 
