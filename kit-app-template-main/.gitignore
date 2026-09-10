@@ -37,3 +37,6 @@ deps/**/user.toml
 
 # Streaming EventTrace
 *.etli
+
+# Optional local Fabric-spike Saga pack (not for git; see avatar-fabric-spike.mdc)
+source/data/Assets/saga_animated_20260611/

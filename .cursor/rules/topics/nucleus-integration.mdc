@@ -73,9 +73,9 @@ Pulled content (gitignored)
 | `environment/city/CU-DT-8km2.Project.Scene.usda` | Removed — was a local composition wrapper |
 | `CU-DT-8km2.Project.Scene2.usd` | Unused alternate export; safe to delete locally |
 
-**Skandinavium wrapper** (`Assets/Skandinavium/scandinavium_asset.usda`):
-- Sets `defaultPrim = "Root"`, references `../../nucleus/skandinavium/Skandinavium.usda`
-- Applies project overrides and LOD variant set locally
+**Skandinavium wrapper** (`Assets/Skandinavium/scandinavium_asset_wip260909.usda`):
+- Sets `defaultPrim = "Root"`, payloads `../../nucleus/ScandinaviumWIP260909/scandinavium.usd@</root>` (composer defaultPrim is `/World` lights-only; geometry is sibling `/root`)
+- Old `scandinavium_asset.usda` (LOD variant + `nucleus/skandinavium/`) is unused. Do not commit the Nucleus WIP tree.
 
 **Horse Show event** (`scenes/sublayers/event_gothenburg_horseshow.usda`) — full runtime: **`cms-event-scene-layers.mdc`**:
 - Empty `/World/HorseShowEvent` Xform shell in Git (xform + `NavMeshExcludeAPI`); **no payload in the sublayer** so stage open succeeds when Nucleus content is not pulled yet
@@ -97,9 +97,12 @@ source/data/nucleus/                    ← .gitkeep tracked; contents gitignore
 │   └── References/                     ← pulled from Nucleus (gitignored)
 │       ├── Assets/
 │       └── Materials/
-└── skandinavium/
-    ├── Skandinavium.usda               ← pulled from Nucleus
-    └── Assets/                         ← pulled from Nucleus
+├── ScandinaviumWIP260909/              ← live stadium (gitignored; Git wrapper payloads /root)
+│   ├── scandinavium.usd                ← composer root (defaultPrim /World is lights-only)
+│   └── SubUSDs/                        ← MeshFromMax.usd + Scandinavium_lighting.usd
+├── skandinavium/                       ← unused old pull (scandinavium_asset.usda only)
+│   ├── Skandinavium.usda
+│   └── Assets/
 └── events/                             ← event USD trees (gitignored)
     ├── horseshow_event/                ← pulled from Nucleus
     │   ├── HorseShowEvent_Main01A.usd   ← streamer-baked runtime pack

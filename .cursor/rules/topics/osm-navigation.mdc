@@ -17,8 +17,8 @@ City-scale macro navigation using a pre-baked OpenStreetMap graph (**highways + 
 
 ## Invariants
 - Separate from NavMesh: Dijkstra on a pre-baked OSM graph (highways + selected `railway=*`). City Navigate UI is walking / wheelchair / car on **road** edges; `tram` / `train` exist on `OsmGraphService` for Kit (e.g. transit overlay).
-- Graph and visuals are composed **city metres** (Cesium ENU + `/Cesium_World_Terrain` XZ). `generate_roads.py` skips extra CBO when that translate is already set. Do not ÷100 old cm graphs. `/World/OSM_Roads` lives on live `sublayers/osm_layer.usda` and starts `active = false`; the extension toggles `prim.SetActive` (not the payload orchestrator).
-- City Navigate POIs go through `GeoCoordinateService.latlon_to_usd` (CBO city XZ is applied in `load_from_stage`). `latlon_to_city_aligned_usd` is a no-op-safe wrapper.
+- Graph and visuals are composed **city metres** (Cesium ENU at city-tile `(0,0,0)`). Live tileset XZ is identity; `generate_roads.py` / `load_from_stage` add CBO XZ only when the Skandinavium pin does not already land (< 50 m). Do not ÷100 old cm graphs. `/World/OSM_Roads` lives on live `sublayers/osm_layer.usda` and starts `active = false`; the extension toggles `prim.SetActive` (not the payload orchestrator).
+- City Navigate POIs go through `GeoCoordinateService.latlon_to_usd` (extra CBO XZ is skipped when ENU already lands the pin). `latlon_to_city_aligned_usd` is a no-op-safe wrapper.
 - Edge weight is `dist_m × MODE_COSTS[mode][class] × MODE_ACCESS_RULES[mode][tag]`; `None` hard-excludes. `shortest_path` returns **unweighted** metric metres.
 - `nearest_node` snaps only to **mode-reachable** nodes (car cannot land on a footway-only node).
 - Composer OSM legs read `NavMeshModeCache.get_active_mode()`. Dev `osmNavigateSetMode` does **not** override production CU.
@@ -46,7 +46,7 @@ City-scale macro navigation using a pre-baked OpenStreetMap graph (**highways + 
 - Run Kit `--exec bake_terrain_roads.py` from the repo parent — cwd must be the Kit app root (`bake_roads.bat`).
 - Skip `generate_roads.py --force` when Overpass filters change, or skip `bake_roads.bat` after generate (placeholder Y / floating routes).
 - Hide `/World/OSM_Roads` via the payload orchestrator — `prim.SetActive` only.
-- Place OSM with pyproj EPSG:3006 / SWEREF (~175 km vs CBO) or raw `ecefToUsdTransform` when the Cesium tileset translate is unset (lands at origin, not city tiles).
+- Place OSM with pyproj EPSG:3006 / SWEREF (~175 km vs CBO) or raw `ecefToUsdTransform` without `GeoCoordinateService`. Live tileset XZ identity is correct — ENU origin *is* the city origin; do not treat that as “unset → roads at world origin”.
 - Divide the live graph or `gothenburg_roads.usda` by 100 — those files are already metres.
 - Let `osmNavigateSetMode` drive production CU OSM legs, or rename `walking` / `wheelchair` / `car`.
 - Expect pin-anywhere overlay while City Navigate has a destination selected — `osmNavigate` wins the pick.
@@ -99,12 +99,12 @@ City-scale macro navigation using a pre-baked OpenStreetMap graph (**highways + 
 ### Coordinate system
 
 **Graph and road USDA use composed city metres (generated offline):**
-- WGS-84 lat/lon → Cesium ENU (same math as `GeoCoordinateService`) + CBO city XZ from `city_tile_georef.json` `cboWorkedExample.omniverseTileLocalM` when `/Cesium_World_Terrain` translate XZ hypot is < 50 m
+- WGS-84 lat/lon → Cesium ENU (same math as `GeoCoordinateService`). Extra CBO city XZ from `cboWorkedExample.omniverseTileLocalM` only when the pin is still ≥ 50 m off (live `main_scene`: ENU origin is city `(0,0,0)`, so the delta is ~0)
 - +X = East, +Z = South (−North), +Y = Up, 1 unit = 1 m (`metersPerUnit = 1`)
-- Stadium neighbourhood is around **(4200, y, 2100)**, not Cesium origin (0, 0)
+- Stadium neighbourhood is around **(4200, y, 2100)**; Cesium / city origin is **`(0, 0)`**; Skandinavium pin is **`(4263.838, 9.32236, 2215.47)`**
 - Y values are terrain ground-level height (from multi-pass PhysX raycast + grade-based spike filter) when terrain-baked, or CBO pin Y as a placeholder when flat
 
-**POI conversion** uses `GeoCoordinateService.latlon_to_usd` (CBO city XZ is inside `load_from_stage`). `latlon_to_city_aligned_usd` stays as a wrapper that adds nothing when geo is already city-aligned. Offline `generate_roads.py` still applies CBO itself (no Kit geo service).
+**POI conversion** uses `GeoCoordinateService.latlon_to_usd`. `latlon_to_city_aligned_usd` stays as a wrapper that adds nothing when geo is already city-aligned. Offline `generate_roads.py` still compares the CBO pin itself (no Kit geo service).
 
 ### Road & rail categories (visual USDA)
 

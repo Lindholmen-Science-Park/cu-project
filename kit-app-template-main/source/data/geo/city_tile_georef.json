@@ -19,11 +19,20 @@
     "stadiumPrimPath": "/World/Skandinavium"
   },
   "runtimeAnchor": {
+    "_comment": "CesiumGeoreference in main_scene.usda. ENU at city-tile /World (0,0,0). Tileset Y is −cboWorkedExample.omniverseTileLocalM.y so terrain is not one Skandinavium storey above the city. XZ identity; Skandinavium WGS84 still lands on that pin XZ.",
     "crs": "EPSG:4326",
-    "latitude": 57.69924423840406,
-    "longitude": 11.987666514336354,
+    "latitude": 57.719136638282365,
+    "longitude": 11.916119787827121,
     "heightEllipsoidalM": 35,
-    "label": "Skandinavium (CesiumGeoreference origin in main_scene.usda)"
+    "label": "CBO city-tile origin (USD 0,0,0)",
+    "mapsUsd": [0, 0, 0],
+    "tilesetTranslateM": [0, -9.32236, 0],
+    "skandinaviumWgs84": {
+      "latitude": 57.69924423840406,
+      "longitude": 11.987666514336354,
+      "heightEllipsoidalM": 35,
+      "mapsUsdApprox": [4263.838, 0, 2215.47]
+    }
   },
   "calibrationCheckpoint": {
     "_comment": "Regression test: WGS84 anchor → SWEREF via pyproj; compare tile-local after offset.",

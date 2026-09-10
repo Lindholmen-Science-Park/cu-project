@@ -91,6 +91,13 @@ export function handleSceneEvents(event: any, s: EventStateSetters): void {
         return;
     }
 
+    if (event.event_type === 'devSkelJointSpikeResult') {
+        const p = event.payload || {};
+        const verdict = p.verdict || p.probe?.verdict || p.message || '';
+        console.info('[skeljoint-spike]', p.action || 'result', p.ok === false ? 'FAIL' : 'ok', verdict, p);
+        return;
+    }
+
     if (event.event_type === 'peopleAgentsStatus') {
         const p = event.payload || {};
         s.setPeopleAgentsActive(p.active === true);

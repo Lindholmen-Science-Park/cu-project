@@ -13,7 +13,7 @@ Manual NPC clip switching for proof-of-concept. Binds `skel:animationSource` on 
 **Wiring**: `extension.py` (`AvatarAnimationService` instance), `extension_handlers/event_handler.py` (`devAvatarAnimationPlay`), `extension_handlers/update_handler.py` (`tick()` each frame)  
 **Depends on**: `omni.usd`, `younite.payload_orchestrator_core_extension` (load/show clip prims)  
 **Web dev UI**: `web-viewer-sample-main/src/features/dev/controls/submenus/ToolsSubmenu.tsx` — section **“Saga animations (dev)”**  
-**Related**: `avatar-saga-asset.mdc` (Saga USD clips), `interactions-avatars.mdc` (NPC config, proximity/chat hooks for Phase 2). Horse Show / event packs use **`cms-event-scene-layers.mdc`** (`EventClipPlayer`) — same local-clock idea, separate player.
+**Related**: `avatar-saga-asset.mdc` (Saga USD clips), `interactions-avatars.mdc` (NPC config, proximity/chat hooks for Phase 2). Horse Show / event packs use **`cms-event-scene-layers.mdc`** (`EventClipPlayer`) — same local-clock idea, separate player. Dev Fabric / USDRT experiments: **`avatar-fabric-spike.mdc`** (test notes, not a product path).
 
 ## Invariants
 - **Roadmap / Phase 1 dev** — not product CU. Drive clips with a per-anchor local clock + session-layer **defaults** on bound `SkelAnimation` channels. **Block** weaker USDZ time samples on those attrs (`attr.Block()` then Set default) — a stronger default alone does not hide weaker keys, and the playing stadium clock interpolating them rubber-bands the livestream. Never `omni.timeline.set_current_time` / play / pause, and never `Usd.Stage.GetTimeCode` (does not exist).
@@ -27,6 +27,7 @@ Manual NPC clip switching for proof-of-concept. Binds `skel:animationSource` on 
 ## Do not
 - Treat this as current CU behaviour, or play clips by writing stage `endTimeCode`.
 - Drive event-scene clips (Horse Show) from this service — that is `EventClipPlayer` (`cms-event-scene-layers.mdc`).
+- Treat `avatar-fabric-spike.mdc` notes as a decision to drop or adopt Fabric.
 - Seek the stadium timeline so an NPC clip plays (rewinds the livestream; fights Horse Show).
 - Stamp a session default without `Block()` on time-sampled USDZ attrs — weaker keys still play on `0–3600` and rubber-band the stream.
 

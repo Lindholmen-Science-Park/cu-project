@@ -16,7 +16,7 @@ status: stable
 Two `.kit` files in `kit-app-template-main/source/apps/`:
 
 - **`younite.usd_viewer_streaming_base.kit`** — single source of truth for all shared `[settings]` and the **production** `[dependencies]` (core stack, navigation, interactions, sky, video, livestream, etc.). This is also the production entry point — launch it directly for production. Edit shared settings and production extensions **only here**.
-- **`younite.usd_viewer_streaming_dev.kit`** (dev) — thin layer: depends on `younite.usd_viewer_streaming_base` and adds **dev-only** extensions (camera_data_visualization, camera_depth, camera_placement, geo_poi, incident, maintenance_bot, open_data_live, osm_navigation, sound_area, viewport_capture, usd_edit, Cesium when ready). Production CU features in base include `younite.cms_extension` (CMS API + manifest), `younite.ai_agent_extension` (avatar chat), `younite.environmental_sounds_extension` (CMS LOS beds — `environmental-sounds.mdc`).
+- **`younite.usd_viewer_streaming_dev.kit`** (dev) — thin layer: depends on `younite.usd_viewer_streaming_base` and adds **dev-only** extensions (camera_data_visualization, camera_depth, camera_placement, geo_poi, incident, maintenance_bot, open_data_live, osm_navigation, sound_area, viewport_capture, usd_edit, anim_skeljoint_spike, Cesium when ready). Production CU features in base include `younite.cms_extension` (CMS API + manifest), `younite.ai_agent_extension` (avatar chat), `younite.environmental_sounds_extension` (CMS LOS beds — `environmental-sounds.mdc`).
 
 ## Invariants
 - Shared settings/deps live **only** in `younite.usd_viewer_streaming_base.kit`. Dev kit depends on base and adds dev extensions.

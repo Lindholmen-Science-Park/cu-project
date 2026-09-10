@@ -8,13 +8,13 @@ status: stable
 Parent: `city-tile-georeferencing.mdc` (EPSG:5845 / SWEREF offsets, pipelines A/B). This file is the **units migration** only.
 
 ## Invariants
-- Today: `main_scene` `metersPerUnit = 1` (metres). City tiles are metre-numbered at identity scale (no `unitsResolve` 100). Scandinavium WIP Nucleus file is still centimetre-sized (`metersPerUnit = 0.01`); Git composition uses `xformOp:scale = (0.01, 0.01, 0.01)` on `/World/Skandinavium` (and lights). Do not stack `unitsResolve` 0.01 on top of that scale. After a metre Nucleus export: drop the 0.01.
+- Today: `main_scene` `metersPerUnit = 1` (metres). City tiles are metre-numbered at identity scale (no `unitsResolve` 100). Scandinavium WIP Nucleus file is still centimetre-sized (`metersPerUnit = 0.01`); Git composition uses `xformOp:scale = (0.01, 0.01, 0.01)` on `/World/Skandinavium` (mesh is already Y-up) and on `/World/Skandinavium_lights` (still Z-up → −90° X). Do not stack `unitsResolve` 0.01 on top of that scale. After a metre Nucleus export: drop the 0.01.
 - Kit `[settings.persistent.simulation] defaultMetersPerUnit = 1` in streaming base only — fallback for a new empty stage / sim paths that ask before the USD label is read. Does **not** rescale `main_scene`. A leftover `user.config.json` `0.01` still wins until that file is reset. Do not raise `minFrameRate` with this (unrelated; Kit default 30). Not set in Composer.
 - `metersPerUnit` is a USD label, not a Recast converter — Recast voxelizes composed world numbers. Kit carb Recast agent **lengths** are centimetres (`bake-orchestrator.mdc`).
 - Seat CAD/JSON stay mm (`seat-data-pipeline.mdc`); the live mount is `sublayers/seats_layer.usda` and lookup is metre world. Do not ÷100 seat JSON. After a full metre stadium export, re-run Cesium alignment (`cesium-geolocation.mdc`); do not move `/World` via sublayer transforms.
 
 ## Key files
-- `main_scene.usda`, `city_tile_georef.json`, `scandinavium_asset.usda`
+- `main_scene.usda`, `city_tile_georef.json`, `scandinavium_asset_wip260909.usda`
 - `younite.usd_viewer_streaming_base.kit` (`[settings.persistent.simulation] defaultMetersPerUnit`)
 
 ## Do not
@@ -31,7 +31,7 @@ Parent: `city-tile-georeferencing.mdc` (EPSG:5845 / SWEREF offsets, pipelines A/
 |-------|-----------------|-------|
 | `main_scene.usda` + `sublayers/` | **1** | Composed world numbers are metres |
 | City tile payload | **1** | Metre-numbered; identity scale (no `unitsResolve` 100) |
-| Scandinavium WIP (`nucleus/ScandinaviumWIP260901`) | **0.01** on the Nucleus file | Vertices are centimetre-sized; Git `xformOp:scale = (0.01, 0.01, 0.01)` on `/World/Skandinavium` (and lights). Do not also add `unitsResolve` 0.01 |
+| Scandinavium WIP (`nucleus/ScandinaviumWIP260909`) | **0.01** on the Nucleus file | Vertices are centimetre-sized; mesh already Y-up. Git `xformOp:scale = (0.01, 0.01, 0.01)` on `/World/Skandinavium`; lights keep −90° X. Do not also add `unitsResolve` 0.01 |
 | Old cm scene | `main_scene_old.usda` + `sublayers_cm_obsolete/` | Reference only until the metre refactor is finished — not a fallback; do not compose |
 
 Kit carb Recast agent lengths are centimetres; USD `navmeshSettings` stay metres (`bake-orchestrator.mdc`).
@@ -58,8 +58,8 @@ Work in roughly this order; re-run calibration after each major step.
 
 ### 2. Geospatial alignment
 
-- [x] Re-run Cesium visual alignment (`cesium-geolocation.mdc` § Alignment workflow) — origin stays Skandinavium; `/Cesium_World_Terrain` XZ translate is CBO city metres from `city_tile_georef.json`.
-- [x] Confirm `GeoCoordinateService.load_from_stage()` — `_scale` is **1** when `metersPerUnit = 1`; `/Cesium_World_Terrain` XZ is the CBO city pin, so extra CBO is skipped (`cesium-geolocation.mdc`).
+- [x] Re-run Cesium visual alignment (`cesium-geolocation.mdc` § Alignment workflow) — georeference is city-tile `(0,0,0)` WGS84 (`runtimeAnchor`); tileset XZ identity, Y `−9.32236` (CBO pin height). Do not restore the old `(4263.838, 0, 2215.47)` tileset slide.
+- [x] Confirm `GeoCoordinateService.load_from_stage()` — `_scale` is **1** when `metersPerUnit = 1`; ENU from the city origin already lands the CBO pin, so extra CBO XZ is skipped (`cesium-geolocation.mdc`).
 - [ ] Regression: WGS84 anchor ↔ SWEREF checkpoint in `city_tile_georef.json` ↔ visible stadium centroid on tiles.
 - [ ] Optional: one CBO-supplied `EPSG:5845` test point → tile-local → USD → `usd_to_latlon` round-trip.
 
@@ -107,8 +107,8 @@ Rewrite leftover code constants as metres — do not add a runtime cm→stage co
 ├── Skandinavium                    ← WIP: Git scale 0.01 into metre stage
 ├── CU_DT_8km2_Project_Scene        ← city 8 km² tiles (metres, identity scale)
 ├── OSM_Roads, interactions, …
-/CesiumGeoreference                 ← WGS84 runtime origin (Skandinavium)
-/Cesium_World_Terrain               ← visual alignment offset (tileset translate)
+/CesiumGeoreference                 ← WGS84 runtime origin (city-tile 0,0,0 — not Skandinavium)
+/Cesium_World_Terrain               ← visual Y only (0, −9.32236, 0); XZ identity
 ```
 
 **Rule:** do not move entire `/World` city geometry via sublayer transforms (breaks overrides) — calibrate Cesium to the city; place stadium and content via geo or measured xforms.
@@ -124,7 +124,7 @@ When the new CBO stadium lands:
 3. Update `scandinavium_asset.usda` wrapper — drop legacy cm scaling if the asset is metre-native.
 4. Align to city using **SWEREF pipeline** (CBO coordinates) **and** WGS84 anchor — not only legacy cm xform copy-paste.
 5. Rebake NavMesh cutouts, seated crowd instancer, collider layers, CMS toilet placements as needed.
-6. Update `runtimeAnchor` in `city_tile_georef.json` only if CBO publishes a revised survey point.
+6. Update `runtimeAnchor` (city-tile origin WGS84) or `cboWorkedExample` (Skandinavium pin) in `city_tile_georef.json` only if CBO publishes a revised survey; then re-run Cesium alignment (`cesium-geolocation.mdc`).
 
 ---
 

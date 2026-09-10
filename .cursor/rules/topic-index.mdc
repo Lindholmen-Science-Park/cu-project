@@ -31,7 +31,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **interactions*** — `interactions`, `interactions-icongroup`, `interactions-approach`, `interactions-markers`, `interactions-avatars`, `proximity-near-cull`. Related: `cms-content-pipeline`, `cms-event-scene-layers`, `cms-toilets`, `cms-quiet-areas`, `cms-kiosks`, `cms-ticket-office`, `cms-elevators`, `cms-rollout-roadmap` *(roadmap)*, `usd-editing`.
 
-**avatar*** — `avatar-blender-wrapper`, `avatar-saga-asset`, `avatar-oliv-asset` *(reference)*, `avatar-animation` *(roadmap)*. Meshes/portraits come from CMS `kind: avatar` HTTPS URLs (`avatar_loader.py`). Related: `ai-agent`, `text-to-speech`.
+**avatar*** — `avatar-blender-wrapper`, `avatar-saga-asset`, `avatar-oliv-asset` *(reference)*, `avatar-animation` *(roadmap)*, `avatar-fabric-spike` *(dev spike notes)*. Meshes/portraits come from CMS `kind: avatar` HTTPS URLs (`avatar_loader.py`). Related: `ai-agent`, `text-to-speech`.
 
 **people-agents** — `people-agents` (dev Isaac crowd, NavMesh walk, SFM). Not static NPCs (`interactions-avatars`) or maintenance bots.
 
@@ -51,7 +51,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 ## World, weather, geo, infra
 
-**weather** — `rain-effect`, `snow-effect`, `wet-ground`, `seasonal-trees`. Lights / sky: `lighting-init` (static Cumulus, metre dome follow), `light-culling`.
+**weather** — `rain-effect`, `snow-effect`, `wet-ground`, `seasonal-trees`. Lights / sky: `lighting-init` (static Cumulus, metre dome follow), `skandi-lights` (stadium interior UsdLux / modeller WIP), `light-culling`.
 
 **city-tile*** — `city-tile-georeferencing`, `city-tile-georeferencing-units`. Related: `cesium-geolocation` (Kit), `cesium-omniverse-kit`, `globe-space-view` (web overlay), `tile-management`, `nucleus-integration`, `sublayers`, `collider-layer`.
 
@@ -69,6 +69,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Dev toggle picks wrong event / stuck on CMS default | `cms-content-pipeline.mdc` — dev toggle skips restore; must not auto-default when enabling toggle; session-only (no localStorage) |
 | Horse show / event 3D props missing or stage crash on pull | `cms-event-scene-layers.mdc` + `nucleus-integration.mdc` (`events/horseshow_event/`, optional runtime payload) |
 | Horse Show T-pose / clip restarts / slow-mo / click-to-walk 180° reverse after event select | `cms-event-scene-layers.mdc` — `EventClipPlayer` + pre-bound `skel:animationSource`; never retarget `omni.timeline` / stage tps |
+| Fabric animation spike / SkelJoint / Play Fabric idle / Horse Show via USDRT | `avatar-fabric-spike.mdc` — 2026-09 test notes (`omni.anim.skelJoint` probe + Fabric); live Horse Show stays on `EventClipPlayer` |
 | Saga idle freezes after ~60s / avatar clip seeks the stadium timeline | `avatar-animation.mdc` — local session-default stamps; do not `omni.timeline.set_current_time` |
 | Camera swipe rubber-bands / two steps back after Horse Show or NPC idle plays | `cms-event-scene-layers.mdc` / `avatar-animation.mdc` — `attr.Block()` then session default; weaker pack keys still evaluate on the playing stadium clock |
 | Horse Show course in the roof / jumbotron / FPS crash after metre move | `cms-event-scene-layers.mdc` — pack course sits ~14.08 m above prim origin (Unreal arena floor) |
@@ -103,9 +104,11 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Black sky after Horse Show / CMS avatars / event load | `lighting-init.mdc` + `stage-init.mdc` — UsdLux IBL cycle last; mount on `preLights`; no DomeLight recache after CMS |
 | Avatars / CMS assets appear after the loading overlay drops (late browser join) | `stage-init.mdc` — first `ui.ready` holds `scene.loaded` until client `cmsEventSelect` compose; `cms-content-pipeline.mdc` restore always sends select |
 | Clouds too large / grainy / not moving / time-of-day slider no longer changes clouds | `lighting-init.mdc` — keep `SkySphere` 10000 + camera-follow; clouds are static (`TimeOfDaySpeed` 0); do not write `CloudTime` |
+| Stadium lights glow as orbs in the floor / dark disk on the ceiling / tell the modeller how to fix UsdLux | `skandi-lights.mdc` — live file is the WIP 260909 export; ghostFactor 0.2–0.4 + treatAsPoint; do not use old `Skandinavium_lights.usda` |
 | CMS rich-media headphones / VR / iPad icons huge / 100× after metre scene | `cms-content-pipeline.mdc` — `interaction_icons/*.usd` still `metersPerUnit=0.01`; `IconModel` `scale:unitsResolve` = asset/stage MPU; do not force scale 1 |
 | CMS / POI coins huge / ~67 m after metre scene | `poi-coins.mdc` — coin USDs still `metersPerUnit=0.01`; `CoinModel` `scale:unitsResolve` × `modelScale` 0.25; do not change registry 0.25 to 0.0025 |
 | Commented `CMS_API_BASE_URL` in `.env` but CMS events still load | `cms-content-pipeline.mdc` — `.env` is source of truth; launchers + Kit ignore leftover Windows/shell URL; restart Kit |
 | Clear localStorage / onboarding not finished, refresh does not teleport back to spawn | `onboarding-nav-tour.mdc` — re-home on `finalizing_world` **or** `ready`; CMS-off reconnect never re-enters finalize |
 | How do I navigate / tour start hitch, cancel back to Saga is instant | `onboarding-nav-tour.mdc` — send `/World/Saga/tutorial_spawnpoint` (parented like `PlayerSpawnPoint_Saga`); do not PrimRange the city for the leaf name |
+| Cesium too high / skewed left / should Skandinavium be OV 0,0,0 | `cesium-geolocation.mdc` — origin is city-tile `(0,0,0)`, not the arena; tileset Y `−9.32236`; do not slide XZ by `(4263, 2215)` or move `/World` |
 

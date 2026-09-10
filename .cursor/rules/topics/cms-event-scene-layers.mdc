@@ -41,6 +41,7 @@ Large pre-authored Nucleus USD packs shown when a matching CMS event is selected
 - Put a **required** payload arc in the committed event sublayer.
 - Remount `/ComposerSequences` or add `*BakedAnimation` bind/retry — that was the old Composer export.
 - Delete `event_clip_player.py` — required for any local clip even when skeletons are pre-bound.
+- Drive Horse Show from the Fabric / SkelJoint spike (`avatar-fabric-spike.mdc`). That extension is a leftover test harness, not the event player.
 - Hand-edit pulled `nucleus/events/horseshow_event/` — `pullnucleus.bat` overwrites it. Keep a local `horseshow_event_old/` if you need the Composer export.
 
 ## Appendix — skip unless debugging this subsystem

@@ -24,6 +24,7 @@ status: stable
 - Pipeline A (tile / CBO authoring): source → `EPSG:5845` → false origin → tile-local m → scene xforms. Pipeline B (runtime): source → `EPSG:4326` → `GeoCoordinateService.latlon_to_usd()`. Do not duplicate ENU math.
 - Today is metres: `main_scene` `metersPerUnit = 1`; city tiles metre-numbered at identity scale. Scandinavium WIP is still centimetre payload numbers with Git `xformOp:scale = (0.01, 0.01, 0.01)` on `/World/Skandinavium` — drop that after a metre Nucleus export. Units detail: `city-tile-georeferencing-units.mdc`.
 - External JSON must declare `crs` + `coordinates` + `axisOrder` — never bare `x/y/z`. Do not move entire `/World` city geometry via sublayer transforms (breaks overrides).
+- Kit Cesium `runtimeAnchor` is the **false-origin** WGS84 (USD `(0,0,0)`), not Skandinavium. The arena pin is `cboWorkedExample` → `(4263.838, 9.32236, 2215.47)`. Visual tileset / WGS84 math: `cesium-geolocation.mdc`.
 
 ## Key files
 - `kit-app-template-main/source/data/geo/city_tile_georef.json` — offset, CBO worked example, `runtimeAnchor`, calibration

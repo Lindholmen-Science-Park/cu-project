@@ -236,6 +236,43 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
             </div>
             <p className="controls-menu-hint">Current USDZ packs have one baked idle each. Proximity bubbles are unchanged.</p>
 
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Fabric animation spike (dev)</h4>
+            <div className="controls-menu-buttons">
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devSkelJointSpike', { action: 'probeFabric' });
+                    }}
+                >
+                    <div className="controls-button-icon">🧵</div>
+                    <span>Probe Fabric</span>
+                </button>
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devSkelJointSpike', { action: 'playFabricIdle' });
+                    }}
+                >
+                    <div className="controls-button-icon">💃</div>
+                    <span>Play Fabric idle ×10</span>
+                </button>
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devSkelJointSpike', { action: 'stop' });
+                    }}
+                >
+                    <div className="controls-button-icon">⏹</div>
+                    <span>Stop spike</span>
+                </button>
+            </div>
+            <p className="controls-menu-hint">
+                Dev Fabric spike (Saga idle pack if present locally). Horse Show stays on the USD event clip player. Test notes: avatar-fabric-spike topic.
+            </p>
+
             {onCameraDepthCapture && (<>
                 <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Depth Capture</h4>
                 <div className="controls-menu-buttons">

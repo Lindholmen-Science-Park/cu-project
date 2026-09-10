@@ -246,8 +246,8 @@ def CesiumGeoreferencePrim "CesiumGeoreference"
 {
     matrix4d cesium:ecefToUsdTransform = ( (-0.2077011300153257, 0.5227102638448761, 0.8268217587010981, 0), (0.9781923331279779, 0.11098789961277052, 0.17556037579473563, 0), (0, 0.8452547936632868, -0.5343634847079601, 0), (1.1641532182693481e-10, -6362900.921241557, -19331.790507859085, 1) )
     double cesium:georeferenceOrigin:height = 35
-    double cesium:georeferenceOrigin:latitude = 57.69924423840406
-    double cesium:georeferenceOrigin:longitude = 11.987666514336354
+    double cesium:georeferenceOrigin:latitude = 57.719136638282365
+    double cesium:georeferenceOrigin:longitude = 11.916119787827121
 }
 
 def "CesiumServers"
@@ -276,7 +276,7 @@ def CesiumTilesetPrim "Cesium_World_Terrain"
     bool cesium:preloadSiblings = 0
     prepend rel cesium:rasterOverlayBinding = </Cesium_World_Terrain/Bing_Maps_Aerial_imagery>
     uniform token cesium:sourceType = "ion"
-    double3 xformOp:translate = (4263.838, 0, 2215.47)
+    double3 xformOp:translate = (0, -9.32236, 0)
     uniform token[] xformOpOrder = ["xformOp:translate"]
 
     def CesiumIonRasterOverlayPrim "Bing_Maps_Aerial_imagery"
