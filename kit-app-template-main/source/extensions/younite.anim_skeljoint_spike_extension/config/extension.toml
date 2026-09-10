@@ -1,0 +1,21 @@
+[package]
+title = "Younite SkelJoint Spike (dev)"
+description = "Dev-only Fabric/USDRT skel spike. Optional local Saga pack; Horse Show stays on EventClipPlayer."
+version = "0.1.0"
+authors = ["Younite"]
+keywords = ["animation", "skeljoint", "spike", "dev"]
+category = "Feature"
+
+[dependencies]
+"younite.messaging_core_extension" = {}
+"younite.payload_orchestrator_core_extension" = {}
+"omni.usd" = {}
+"usdrt.scenegraph" = {}
+# Resolved at runtime from the Kit registry — do not hard-require; a miss must not block startup.
+"omni.anim.skelJoint" = { optional = true }
+
+[[python.module]]
+name = "younite.anim_skeljoint_spike_extension"
+
+[build]
+include = ["younite/**/*.py", "*.toml"]

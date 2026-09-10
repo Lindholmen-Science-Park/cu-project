@@ -28,6 +28,7 @@ Runtime invariant: web and Kit consume **merged** `interactionPoints` from `Conf
 | Oliv exceptions (reference) | `avatar-oliv-asset.mdc` |
 | Saga asset / clips | `avatar-saga-asset.mdc` |
 | Avatar animation (dev) | `avatar-animation.mdc` (roadmap) |
+| Fabric / USDRT skel spike (dev notes) | `avatar-fabric-spike.mdc` |
 | Event 3D packs / Horse Show clip | `cms-event-scene-layers.mdc` |
 | AI chat | `ai-agent.mdc`, `text-to-speech.mdc` |
 | POI coins (3D round signs) | `poi-coins.mdc` |

@@ -31,7 +31,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **interactions*** — `interactions`, `interactions-icongroup`, `interactions-approach`, `interactions-markers`, `interactions-avatars`, `proximity-near-cull`. Related: `cms-content-pipeline`, `cms-event-scene-layers`, `cms-toilets`, `cms-quiet-areas`, `cms-kiosks`, `cms-ticket-office`, `cms-elevators`, `cms-rollout-roadmap` *(roadmap)*, `usd-editing`.
 
-**avatar*** — `avatar-blender-wrapper`, `avatar-saga-asset`, `avatar-oliv-asset` *(reference)*, `avatar-animation` *(roadmap)*. Meshes/portraits come from CMS `kind: avatar` HTTPS URLs (`avatar_loader.py`). Related: `ai-agent`, `text-to-speech`.
+**avatar*** — `avatar-blender-wrapper`, `avatar-saga-asset`, `avatar-oliv-asset` *(reference)*, `avatar-animation` *(roadmap)*, `avatar-fabric-spike` *(dev spike notes)*. Meshes/portraits come from CMS `kind: avatar` HTTPS URLs (`avatar_loader.py`). Related: `ai-agent`, `text-to-speech`.
 
 **people-agents** — `people-agents` (dev Isaac crowd, NavMesh walk, SFM). Not static NPCs (`interactions-avatars`) or maintenance bots.
 
@@ -69,6 +69,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Dev toggle picks wrong event / stuck on CMS default | `cms-content-pipeline.mdc` — dev toggle skips restore; must not auto-default when enabling toggle; session-only (no localStorage) |
 | Horse show / event 3D props missing or stage crash on pull | `cms-event-scene-layers.mdc` + `nucleus-integration.mdc` (`events/horseshow_event/`, optional runtime payload) |
 | Horse Show T-pose / clip restarts / slow-mo / click-to-walk 180° reverse after event select | `cms-event-scene-layers.mdc` — `EventClipPlayer` + pre-bound `skel:animationSource`; never retarget `omni.timeline` / stage tps |
+| Fabric animation spike / SkelJoint / Play Fabric idle / Horse Show via USDRT | `avatar-fabric-spike.mdc` — 2026-09 test notes only; live Horse Show stays on `EventClipPlayer` |
 | Saga idle freezes after ~60s / avatar clip seeks the stadium timeline | `avatar-animation.mdc` — local session-default stamps; do not `omni.timeline.set_current_time` |
 | Camera swipe rubber-bands / two steps back after Horse Show or NPC idle plays | `cms-event-scene-layers.mdc` / `avatar-animation.mdc` — `attr.Block()` then session default; weaker pack keys still evaluate on the playing stadium clock |
 | Horse Show course in the roof / jumbotron / FPS crash after metre move | `cms-event-scene-layers.mdc` — pack course sits ~14.08 m above prim origin (Unreal arena floor) |

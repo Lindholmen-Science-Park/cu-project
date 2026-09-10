@@ -1,0 +1,54 @@
+---
+description: Dev Fabric / SkelJoint animation spike — USDRT restTransforms tests, optional local Saga pack, Horse Show takeover notes. Not EventClipPlayer or AvatarAnimationService.
+globs:
+  - "**/younite.anim_skeljoint_spike_extension/**"
+alwaysApply: false
+status: spike
+---
+
+# Fabric / SkelJoint animation spike (dev)
+
+Dev-only Kit extension that tried driving skeletal poses through Fabric (USDRT) instead of per-tick USD session stamps. **Not** product CU, **not** `EventClipPlayer`, **not** `AvatarAnimationService`. Leave the extension on the **dev** streaming kit so we can re-run tests; do not add it to production.
+
+Parent for live NPC idle: `avatar-animation.mdc`. Parent for Horse Show: `cms-event-scene-layers.mdc`.
+
+## Invariants
+- Dev kit only (`younite.usd_viewer_streaming_dev.kit`). Never `omni.timeline` / stage tps. Payload show/load through the orchestrator.
+- The optional local Saga pack (`Assets/saga_animated_20260611/…`) is a **test asset**, not something to commit. `Play Fabric idle` must fail cleanly when the file is missing.
+- Notes below are **what these tests showed on Kit 110.1.3 / FSD**, not a decision that Fabric is or is not the long-term path.
+
+## Key files
+- `younite.anim_skeljoint_spike_extension/` — `extension.py`, `fabric_player.py`, `spike.py`
+- Dev Tools → **Fabric animation spike** (`devSkelJointSpike`)
+- Optional pack: `source/data/Assets/saga_animated_20260611/…/saga_20260611.usd` (local only)
+
+## Events
+- inbound: `devSkelJointSpike` `{ action: probeFabric | playFabricIdle | stop }`
+- outbound: `devSkelJointSpikeResult`
+- per-frame: `omni.kit.app.GLOBAL_EVENT_UPDATE` while the spike player is running
+
+## Do not
+- Treat these notes as “Fabric is ruled out” or “always use Fabric.”
+- Drive Horse Show from this extension. Live event clips stay on `EventClipPlayer`.
+- Commit the local `saga_animated_20260611` pack, or remount `/ComposerSequences` on the Horse Show Nucleus pack.
+- Write `omni.timeline` or composed-stage time range from this spike.
+
+## Appendix — skip unless debugging this subsystem
+
+### What we tried (2026-09, Kit 110.1.3, FSD on)
+
+**Saga idle pack (optional local USD)**  
+- `usdrt` attach worked (`probeFabric` → `fabric_ready`). Kit 110 `Usd.Prim` has no `GetAllDescendants`; use `Usd.PrimRange`.
+- Writing Fabric `SkelAnimation` channels did **not** visibly deform Saga in that session. Writing `Skeleton.restTransforms` via USDRT **did** change the mesh (A/B pose swap every 1 s so motion was obvious).
+- A session-layer USD `restTransforms` opinion hid later Fabric writes (first play moved; replay froze mid-pose until that session spec was cleared / spike root removed).
+- Ten instances: one payload + nine USD references. Logged Fabric `write_ms` stayed small (~1–2 ms). After spawn, livestream FPS in that run dropped on the order of **1–5** versus empty spike (not a precise benchmark).
+
+**Horse Show (already-mounted `HorseShowEvent_Main01A.usd` bake, 0–400 @ 24 fps)**  
+- Live path remains `EventClipPlayer`: bound SkelAnimation + spline/attach xforms, one local clock. Pack is ~119 horse joints + ~33 rider joints + ~5 xforms.
+- A temporary Fabric takeover wrote poses successfully (`write_ms` ~0.8–1.7). In that session livestream FPS went **about 30 → about 20**. That does **not** prove Fabric writes are the hitch — the same mesh was still being reskinned.
+- Splitting skin (Fabric) from spline xforms (`EventClipPlayer`) on **two clocks** produced rider/horse misalignment and the horse intersecting the sand. Those channels need the same clip time.
+- Driving **both** `restTransforms` and `SkelAnimation` in the same tick looked heavier than one channel. Again: one session, not a platform verdict.
+
+**Left in the repo**  
+- The Python spike (probe / Saga idle ×10 / stop). Horse Show Fabric button and takeover were removed so the live event is not desynced by accident.
+- Re-test later: drop a pack back at `PACK_REL` in `spike.py`, or point `resolve_pack_path()` at another local USD. Do not hand-edit `nucleus/events/horseshow_event/`.

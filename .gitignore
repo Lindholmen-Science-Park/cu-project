@@ -29,6 +29,9 @@ kit-app-template-main/source/data/Assets/SeasonalTextures/Frost/
 # Experimental elevator test (scene + assets; keep locally or move folder out of repo)
 kit-app-template-main/source/data/Assets/Elevator/
 
+# Optional local Fabric-spike Saga pack (not for git; see avatar-fabric-spike.mdc)
+kit-app-template-main/source/data/Assets/saga_animated_20260611/
+
 # Local scratch / temp folders (never commit vendored wheels or one-off experiments).
 _tmp_*/
 
