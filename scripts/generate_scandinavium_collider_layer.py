@@ -8,8 +8,9 @@ Does not edit nucleus/. Nested overs must match the composed hierarchy under
 
 Same policy as the old overlay + remove_colliders.py: floors, walls, stairs,
 bleachers, doors, railings — not chairs, kiosks, glass, roofs, LODs, lights,
-or Datasmith toilet-stall door elements (`toaletter`; they cook oversized
-PhysX volumes that steal point-clicks in the foyer).
+empty Mesh prims (no points; PhysX cannot cook), or Datasmith toilet-stall
+door elements (`toaletter`; they cook oversized PhysX volumes that steal
+point-clicks in the foyer).
 
 Run from repo root (Kit USD libs on PYTHONPATH, or this script locates them)::
 
@@ -290,6 +291,18 @@ def _emit_node(name: str, node: _Node, indent: int) -> list[str]:
     return lines
 
 
+def _mesh_has_points(prim) -> bool:
+    """PhysX triangle cook needs authored/composed mesh points."""
+    from pxr import UsdGeom
+
+    mesh = UsdGeom.Mesh(prim)
+    if not mesh:
+        return False
+    attr = mesh.GetPointsAttr()
+    pts = attr.Get() if attr else None
+    return pts is not None and len(pts) > 0
+
+
 def collect_mesh_paths(stage) -> list[str]:
     from pxr import Usd, UsdGeom
 
@@ -304,15 +317,21 @@ def collect_mesh_paths(stage) -> list[str]:
             "Missing /Root/MASTERPARENT_Scandi (or MASTERPARENT_Skandi) on stadium wrapper"
         )
     kept: list[str] = []
+    skipped_empty = 0
     for prim in Usd.PrimRange(master):
         if not UsdGeom.Mesh(prim):
             continue
         if not _should_keep(prim):
             continue
+        if not _mesh_has_points(prim):
+            skipped_empty += 1
+            continue
         rel = str(prim.GetPath())
         if not rel.startswith("/Root/"):
             continue
         kept.append(rel[len("/Root/") :])
+    if skipped_empty:
+        print(f"skipped {skipped_empty} empty Mesh prims (no points — PhysX cannot cook)")
     return kept
 
 

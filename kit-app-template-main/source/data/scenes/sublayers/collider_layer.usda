@@ -10820,16 +10820,6 @@ over "World"
                         bool physics:collisionEnabled = 1
                     }
                 }
-                over "SM_SkandElevator_007"
-                {
-                    over "SM_SkandElevator_007_Shape" (
-                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                    )
-                    {
-                        uniform token physics:approximation = "none"
-                        bool physics:collisionEnabled = 1
-                    }
-                }
                 over "SM_SkandElevator_008"
                 {
                     over "SM_SkandElevator_008_Shape" (
@@ -10930,46 +10920,6 @@ over "World"
                         bool physics:collisionEnabled = 1
                     }
                 }
-                over "SM_SkandElevator_018"
-                {
-                    over "SM_SkandElevator_018_Shape" (
-                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                    )
-                    {
-                        uniform token physics:approximation = "none"
-                        bool physics:collisionEnabled = 1
-                    }
-                }
-                over "SM_SkandElevator_019"
-                {
-                    over "SM_SkandElevator_019_Shape" (
-                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                    )
-                    {
-                        uniform token physics:approximation = "none"
-                        bool physics:collisionEnabled = 1
-                    }
-                }
-                over "SM_SkandElevator_020"
-                {
-                    over "SM_SkandElevator_020_Shape" (
-                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                    )
-                    {
-                        uniform token physics:approximation = "none"
-                        bool physics:collisionEnabled = 1
-                    }
-                }
-                over "SM_SkandElevator_021"
-                {
-                    over "SM_SkandElevator_021_Shape" (
-                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                    )
-                    {
-                        uniform token physics:approximation = "none"
-                        bool physics:collisionEnabled = 1
-                    }
-                }
                 over "SM_SkandElevator_022"
                 {
                     over "SM_SkandElevator_022_Shape" (
@@ -11030,29 +10980,9 @@ over "World"
                         bool physics:collisionEnabled = 1
                     }
                 }
-                over "SM_SkandElevator_028"
-                {
-                    over "SM_SkandElevator_028_Shape" (
-                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                    )
-                    {
-                        uniform token physics:approximation = "none"
-                        bool physics:collisionEnabled = 1
-                    }
-                }
                 over "SM_SkandElevator_029"
                 {
                     over "SM_SkandElevator_029_Shape" (
-                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                    )
-                    {
-                        uniform token physics:approximation = "none"
-                        bool physics:collisionEnabled = 1
-                    }
-                }
-                over "SM_SkandElevator_030"
-                {
-                    over "SM_SkandElevator_030_Shape" (
                         prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
                     )
                     {

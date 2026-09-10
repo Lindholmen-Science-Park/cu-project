@@ -88,6 +88,9 @@ class NavMeshBakeOrchestrator:
         defaults = read_walking_agent_defaults_from_stage()
         from ..navmesh_bake_utils import apply_agent_settings
 
+        if defaults is None:
+            # Extension startup runs before main_scene is open; first bake retries.
+            return
         if defaults:
             self._scene_agent_defaults = defaults
             print(f"[BAKE_ORCH] Walking defaults from scene: {defaults}")

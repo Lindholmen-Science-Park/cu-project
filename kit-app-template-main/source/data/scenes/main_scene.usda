@@ -79,6 +79,16 @@
                     float3 color = (0.84705883, 0.64705884, 0.09803922)
                     double defaultCost = 1
                 }
+                dictionary "5" = {
+                    string areaName = "sound_location_01_area"
+                    float3 color = (0.85, 0.55, 0.1)
+                    double defaultCost = 1
+                }
+                dictionary "6" = {
+                    string areaName = "sound_location_02_area"
+                    float3 color = (0.75, 0.45, 0.15)
+                    double defaultCost = 1
+                }
             }
             bool excludeRigidBodies = 1
         }
