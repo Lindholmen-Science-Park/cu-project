@@ -1,0 +1,81 @@
+---
+description: Skandinavium interior UsdLux — modeller WIP lights, composition xform, RTX globe/ghost notes for the modeller.
+status: stable
+---
+
+# Skandinavium interior lights
+
+## Invariants
+- Live payload is the modeller export, unmodified: `lighting/skandi_lights_wip260909.usda` → Nucleus `ScandinaviumWIP260909/SubUSDs/Scandinavium_lighting.usd`. Mounted at `/World/Skandinavium_lights` in `main_scene.usda`.
+- Composition on that prim: **scale 0.01**, **rotateXYZ (−90, 0, 0)** (Z-up cm asset → metre Y-up world). Do not bake that xform into the Nucleus USD.
+- Do not edit the Nucleus lighting layer or `skandi_lights_wip260909.usda`.
+- Sky / sun is not this file — `lighting-init.mdc` (DomeLight + DistantLight).
+- Uplights that aim at the ceiling are **authored** (cove / wood wash). Do not flip them down.
+
+## Key files
+- `source/data/lighting/skandi_lights_wip260909.usda` — live Git alias
+- `source/data/nucleus/ScandinaviumWIP260909/SubUSDs/Scandinavium_lighting.usd` — modeller SoT (gitignored)
+- `source/data/scenes/main_scene.usda` — `/World/Skandinavium_lights` payload + xform
+
+## Events
+- None specific. UsdLux IBL cycle still runs on all `LightAPI` prims (`lighting-init.mdc`).
+
+## Do not
+- Edit Nucleus `Scandinavium_lighting.usd` or treat `Skandinavium_lights.usda` (old UE git rig) as the Omniverse recipe.
+- `instanceable=true` on UsdLux prims — RTX often skips instanced lights.
+- Treat `ghostFactor` as on/off — it is 0–1 (see Appendix).
+- Apply Unreal EV12 (`exposure = 12`) on top of the modeller **intensity 6000** spheres — that went much darker than the source file.
+
+## Appendix — skip unless briefing the modeller
+
+2026-09 tests (wrappers deleted after; live scene is the raw modeller payload). Official lighting: [Omniverse lights](https://docs.omniverse.nvidia.com/materials-and-rendering/latest/lighting.html).
+
+## What the WIP 260909 export is
+
+453 lights under `/root/SkandiLights/ParentSkandLights` (`metersPerUnit = 0.01`, `upAxis = Z`).
+
+| Count | Type | Typical authored values |
+|---|---|---|
+| 394 | SphereLight | **intensity 6000**, **radius 60**, exposure 0, no cone |
+| 59 | RectLight | Small intensities (0.13–22), exposure 0 |
+
+Names: `Arealight_Room*`, `Arealight_Ring*`, `Ringlight_Foaje*`, `SpotLight*`, `Gl_dtablelight*`, `RectLight*` (135 of those are still SphereLights), etc.
+
+About **313** emit along asset −Z (down), **63** along +Z (up — keep), rest horizontal / angled.
+
+## What went wrong in Omniverse RTX
+
+1. **Visible glowing globe** in camera and glossy floors/glass — SphereLight is a real ball (`radius` 60 → ~0.6 m after the 0.01 mount). New stadium materials are actually reflective; the old model was too rough to show this.
+2. **Dark disk on the ceiling** — the same sphere sits in the tile. Hiding the glow (`ghostFactor`) does not remove the volume. Fix: `treatAsPoint = 1`.
+3. **Unreal EV12 + tiny cones + normalize** on 6000-intensity spheres made the interior much darker than the modeller file. Intensity **6000 / exposure 0** is the brightness baseline.
+
+## Settings to ask the modeller for (in their DCC / USD)
+
+| Attribute | Suggested | Why |
+|---|---|---|
+| `bool visibleInPrimaryRay` | `0` | Hide the lamp mesh in the camera |
+| `float ghostFactor` | **0.2–0.4** (we liked **0.3**) | Fade the *source* in glossy reflections. `0` = full orb, `1` = diffuse only |
+| `bool treatAsPoint` | `1` on ceiling SphereLights | No self-shadow disk; slightly harder shadows |
+| Type | **DiskLight** for downlights / spots; keep **RectLight** for strips | OV: Disk = circular panel / spotlight; no glowing ball |
+| `inputs:normalize` | `1` if they change radius | Size then only changes softness |
+| `int omni:rtx:usdluxVersion` | `2505` | Kit 109+ UsdLux spec |
+| Aim | Keep uplights | Wood / cove wash |
+
+Also useful: `inputs:diffuse` / `inputs:specular` (UsdLux multipliers, independent of intensity).
+
+## What we tried in Git (removed)
+
+- **Ghost wrapper** — payload modeller file + `over` `visibleInPrimaryRay = 0`, `ghostFactor = 0.3`, SphereLights `treatAsPoint = 1`. Closest to “modeller look, hide the globe.”
+- **Optimized rebuild** — same locations/aim as Disk/Rect lights, abstract `inherits` classes, `normalize`, exposure 0. First pass (exposure 12 + tight cones) too dark; second pass matched brightness but felt more “mood” until `ghostFactor` was lowered. Do not flip the 63 uplights.
+
+## RTX / performance (new reflective materials)
+
+Streaming already has `reflections.maxBounces = 1` and sampled lighting on (`younite.usd_viewer_streaming_base.kit`). Glossy floor + glass + 453 lights is the cost, not textures alone.
+
+If FPS drops: keep one bounce; lower `/rtx/rtpt/maxRoughness` (or `/rtx/reflections/maxRoughness`) so only very shiny surfaces get sharp rays; keep sampled lighting; raise `ghostFactor` if floor blobs are the noisy part.
+
+## Related
+
+- Sky / DomeLight cycle: `lighting-init.mdc`
+- Distance culling: `light-culling.mdc`
+- Nucleus pull: `nucleus-integration.mdc`

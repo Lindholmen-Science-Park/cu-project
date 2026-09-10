@@ -162,6 +162,7 @@ The UsdLux IBL cycle runs **once, last** in `_finalize_scene_load` — after CMS
 
 ## Related
 
+- Stadium interior UsdLux (modeller WIP): `skandi-lights.mdc`
 - Light culling / DomeLight: `light-culling.mdc`, `hydra-rendering.mdc`
 - Payload visibility queue: `payload-orchestrator.mdc`
 - Startup / late-join overlay: `stage-init.mdc`, `cms-event-scene-layers.mdc`
