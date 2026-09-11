@@ -1,5 +1,5 @@
 ---
-description: Lighting init — MDL race, DomeLight shadows, DistantLight, static Cumulus clouds, metre dome follow.
+description: Lighting init — MDL race, office2.hdr black IBL, DomeLight shadows, DistantLight, static Cumulus clouds, metre dome follow.
 status: stable
 ---
 
@@ -8,7 +8,8 @@ status: stable
 ## Invariants
 - Runtime SoT for authored sun/fill: `environment/dynamic_environment.usda`, referenced by `scenes/sublayers/dynamic_sky_layer.usda` (world translate only). `main_scene` lists that sublayer.
 - CumulusLight payload is centimetre / Z-up. Live `SkySphere` stays **10000** (asset default). Growing it (1e5+) made stage open crawl; **1e6** GPU device-lost. Cloud size uses the asset shader defaults (`CloudScaleExp` **70.1**). Camera-follow keeps you at the dome centre so the small metre-stage dome does not look huge.
-- Clouds are **static**. Authored `TimeOfDaySpeed` **0**, `UseCloudTime` **off**. The CU time-of-day slider remaps the shader via `TimeOfDay` only (plus sun axes in `apply_sky_control`). `SunPositionFromTOD` **off**. Do not set DomeLight `inputs:texture:file`.
+- Clouds are **static**. Authored `TimeOfDaySpeed` **0**, `UseCloudTime` **off**. The CU time-of-day slider remaps the shader via `TimeOfDay` only (plus sun axes in `apply_sky_control`). `SunPositionFromTOD` **off**.
+- CumulusLight.usd still authors `texture:file` (and sometimes `inputs:texture:file`) as `./textures/office2.hdr`. That HDR is not shipped. RTX reads **`texture:file`** (UsdLux 1.0; `omni.kit.environment.core` does the same) — a ValueBlock on `inputs:texture:file` is not enough. `dynamic_environment.usda` overrides **both** to empty `@@`. `mdl_readiness.clear_dome_file_textures` session-clears a leftover real path (e.g. `office2.hdr`) at OPENED / ASSETS_LOADED / before the IBL cycle. `@@` is already empty — do not treat it as a file or rewrite it. Do not point the dome at a placeholder HDR (that replaces the MDL sky).
 - `start_sky_runtime()` recentres `/World/Environment` on the session layer when the camera has moved ~8 m. It does **not** write `CloudTime`, `UseCloudTime`, or timeline play/loop/end.
 - **DomeLight shadows off** (`ShadowAPI` `inputs:shadow:enable = false`) — IBL sun disc otherwise double-shadows vs DistantLight.
 - **DistantLight** is the sole directional shadow caster / outdoor brightness driver. Session intensity overrides live in `sky_service.py`.
@@ -28,6 +29,8 @@ status: stable
 - Write `CloudTime` from Python (per-frame hitch; 1 Hz still does not reliably drift on Kit 110).
 - Drive wind with `TimeOfDaySpeed` / `play()` / rewrite timeline start/end/tps — Kit 110 ignores MDL `animation_time` on this shader; `play()` before stage open overflowed.
 - Hide→`MakeVisible()` DomeLight after CMS / Horse Show sync (`request_dome_ibl_recache` was removed). Remount payloads after `lights initialised` — that recaches a black IBL. Mount on `preLights` and bake last.
+- Sleep a fixed number of seconds for “MDL ready” — `info:mdl:sourceAsset` exists as soon as CumulusLight composes; that is not GPU IBL. Clear `office2.hdr`, then cycle.
+- `set_active_camera` from `apply_sky_control` before `/younite/stage/initialized` — that samples the dome early and can cache black IBL. CU weather after lights are ready still refreshes.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -36,7 +39,7 @@ status: stable
 | File | Loaded by `main_scene`? | Role |
 |------|-------------------------|------|
 | `scenes/sublayers/dynamic_sky_layer.usda` | **Yes** (sublayer) | Places `/World/Environment` and references the payload |
-| `data/environment/dynamic_environment.usda` | **Yes** (via layer) | Authored sky payload — CumulusLight MDL, DistantLight/DomeLight, Gothenburg shader/axes; no DomeLight `inputs:texture:file` |
+| `data/environment/dynamic_environment.usda` | **Yes** (via layer) | Authored sky payload — CumulusLight MDL, DistantLight/DomeLight, Gothenburg shader/axes; **both** DomeLight `texture:file` and `inputs:texture:file` empty (`@@`) so RTX does not upload missing `office2.hdr` |
 | `extensions/.../sky_service.py` | **Yes** (runtime) | `WEATHER_PRESETS`, sun axis rotation, dome follow, session intensity overrides |
 
 Streaming loads `main_scene.usda` → `dynamic_sky_layer.usda` → `dynamic_environment.usda` is the USD source of truth for authored sun/fill values before `skyControlRequest` runs.
@@ -61,6 +64,8 @@ over "DomeLight" (
     prepend apiSchemas = ["ShadowAPI"]
 )
 {
+    asset texture:file = @@
+    asset inputs:texture:file = @@
     float inputs:intensity = 0.9
     bool inputs:shadow:enable = false
 }
@@ -128,15 +133,21 @@ NVIDIA `CumulusLight.usd` is centimetre / Z-up. `SkySphere` scale **10000** was 
 
 Cloud wind is **off**. Kit 110 does not apply MDL `state::animation_time()` to this shader, so `TimeOfDaySpeed` does not drift clouds. Session `CloudTime` every frame hitchs RTX; a 1 Hz tick still did not move them and broke the time-of-day slider when `UseCloudTime` was on. Authored: `TimeOfDaySpeed = 0`, `UseCloudTime = 0`. Slider → `inputs:TimeOfDay` only.
 
-## The MDL race condition
+## Black IBL: missing `office2.hdr` then the visibility cycle
 
-The CumulusLight dynamic sky uses a procedural MDL shader for the DomeLight texture. This shader compiles asynchronously after stage open. If the RTX renderer evaluates the DomeLight before compilation finishes, it caches a **black environment texture permanently**. The only way to force a re-read is to cycle the light's visibility off → on, which is what `_finalize_scene_load` does behind the loading screen.
+NVIDIA `CumulusLight.usd` authors a DomeLight file texture `./textures/office2.hdr`. The file is not on disk. RTX logs `Failed to upload DomeLight texture ./textures/office2.hdr` and caches **black IBL**. The hide→show cycle in `_cycle_usdlux_ibl` re-reads that same attribute — if `office2.hdr` is still composed, the cycle **recaches black**. Faster startup (e.g. more NavMesh excludes) made this easier to hit because the cycle ran while that path was still live.
+
+A CMS event switch later remounts payloads, Hydra invalidates, and by then the MDL sky can recache correctly — that looks like “changing event fixed the sky.” It is not event content; it is a late recache. Do not add DomeLight recache on event change (`request_dome_ibl_recache` was removed because an *early* remount recaches black).
+
+**Fix:** empty-path opinions on **both** `texture:file` and `inputs:texture:file`. RTX / `sky_helper.py` read `texture:file`, not only `inputs:texture:file`. `mdl_readiness.clear_dome_file_textures` only session-clears a leftover *real* path; USD prints an empty asset as `@@` — that is already correct, not a file.
+
+`apply_sky_control` must not `set_active_camera` until `/younite/stage/initialized` (after the IBL cycle). That poke forces RTX to sample the dome during player-ready.
 
 ## The visibility cycle (off → on)
 
 Lives in `younite.usd_viewer_stage_core_extension` → `extension.py` → `_cycle_usdlux_ibl`, called **last** from `_finalize_scene_load` (after CMS/event mounts, NavMesh, payload compose, and a connected-client CMS restore).
 
-1. `wait_for_cumulus_sky_mdl_ready` — poll until the Cumulus DomeLight MDL is usable (not a fixed 3 s sleep).
+1. `wait_for_cumulus_sky_mdl_ready` — `clear_dome_file_textures` (no timed MDL sleep; one Hydra frame after a real path write).
 2. **HIDE**: Set `visibility = invisible` on the session layer for every `UsdLux.LightAPI` prim (`Sdf.ChangeBlock` + `Usd.EditContext`).
 3. Let the renderer process the change (8 frames).
 4. **SHOW**: Call `UsdGeom.Imageable.MakeVisible()` on each light inside `Usd.EditContext(stage, session)`.
@@ -154,7 +165,7 @@ Lives in `younite.usd_viewer_stage_core_extension` → `extension.py` → `_cycl
 
 ## Session-layer interaction with sky_service
 
-`sky_service.py` also writes to the session layer (intensity, time-of-day, axis rotations, Environment translate for dome follow) on the **same prim specs** as the light cycle. This is safe — `MakeVisible()` only touches the `visibility` attribute; other properties are unaffected. Do **not** add session `CloudTime` writes here.
+`sky_service.py` also writes to the session layer (intensity, time-of-day, axis rotations, Environment translate for dome follow) on the **same prim specs** as the light cycle. This is safe — `MakeVisible()` only touches the `visibility` attribute; other properties are unaffected. Do **not** add session `CloudTime` writes here. Do **not** `set_active_camera` until `/younite/stage/initialized`.
 
 ## When to re-trigger the cycle
 

@@ -11,6 +11,7 @@ How the web app matches the Kit renderer resolution to the browser viewport, and
 - Primary control is livestream `resizeAppWindow` — do not fight it. Connect at encoder-aligned dims (`getAlignedResolution`).
 - `object-fit: cover` for NDC / overlay mapping (`computeVideoContentRect`). Resize reconnects; `safeTerminateStream` before a new connect.
 - Bird-eye pins: `autoMove: true` only on the **first** `scene.loaded`; reconnect in bird-eye must send `autoMove: false` (`map-markers.mdc`).
+- Unfocused / background tab: `#remote-video` `play()` on `visibilitychange` / window `focus`; if `videoWidth` stays 0 after 1.5s while visible, reconnect (same 8s cooldown as resize). Overlay can drop on Kit `scene.loaded` while the decoder never started.
 
 ## Key files
 - `AppStream.tsx`, `AppStreamCore.tsx`, `streamUtils.ts` (`safeTerminateStream`)
@@ -220,6 +221,7 @@ While viewport and stream pixels disagree, bird-eye pins are withheld and `reset
 4. **User resizes during init loading:** Queue latest aligned size; no reconnect until scene ready; then one flush reconnect if size changed
 5. **User resizes after loadout:** Instant hide → debounced resize → new `desiredResolution` → terminate → reconnect at new resolution → overlay visible throughout → stream reappears at new resolution
 6. **User refreshes:** Kit detects CLIENT_DISCONNECTED → new page load → same as scenario 2/3
+7. **Browser open but not focused during connect:** muted autoplay / decoder may never produce frames; overlay still hides on `scene.loaded` → black `<video>`. `AppStreamCore` retries `play()` on focus/visible; reconnects if still `videoWidth === 0` (8s cooldown). iOS skips the pause→play loop (flicker).
 
 ## Gotchas
 
@@ -234,6 +236,7 @@ While viewport and stream pixels disagree, bird-eye pins are withheld and `reset
 - Never set `livestream.allowResize = 0` — it prevents `resizeAppWindow` from matching the renderer to the client, leaving the renderer stuck at the Kit default
 - Never set the Kit default resolution higher than the minimum aligned resolution (640×360) — larger defaults would exceed the encoder max during startup transition
 - High-frequency outbound events (e.g. `uiInteractionBoxesUpdate`) must check `/younite/client/connected` before dispatching — see `stage-init.mdc` → "Client connectivity gate"
+- **Unfocused black stream (not black sky):** Kit finished, overlay gone, `#remote-video` has no frames until refresh. Resume `play()` on focus; reconnect only if still 0×0. Distinct from DomeLight IBL (`lighting-init.mdc`).
 ## Related
 
 - Client connectivity gate: `stage-init.mdc`

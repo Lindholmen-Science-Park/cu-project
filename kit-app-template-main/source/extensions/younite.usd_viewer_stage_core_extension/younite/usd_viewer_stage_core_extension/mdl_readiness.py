@@ -1,19 +1,21 @@
-"""Wait for CumulusLight DomeLight MDL before cycling UsdLux visibility at startup."""
+"""Clear CumulusLight's missing HDR so RTX uses the procedural MDL dome.
+
+NVIDIA CumulusLight.usd still authors UsdLux ``texture:file`` (and sometimes
+``inputs:texture:file``) as ``./textures/office2.hdr``. That file is not
+shipped. RTX uploads the empty path, caches black IBL, and the hide/show
+light cycle recaches the same black until the file opinion is gone.
+
+A USDA ValueBlock on ``inputs:texture:file`` is not enough — Hydra/RTX
+reads the older ``texture:file`` attribute (see omni.kit.environment.core).
+"""
 
 from __future__ import annotations
 
 import time
-from typing import Optional
 
-# Authored sky paths — see dynamic_sky_layer.usda / lighting-init.mdc
 _DOME_LIGHT_PATH = "/World/Environment/sky/DomeLight"
-_SKY_ROOT_PATH = "/World/Environment/sky"
-_SKY_SHADER_PATH = "/World/Environment/sky/Looks/SkyMaterial/Shader"
-
-MIN_WAIT_SEC = 0.5
-MAX_WAIT_SEC = 5.0
-POLL_INTERVAL_FRAMES = 2
-STABLE_CHECKS_REQUIRED = 3
+# UsdLux 1.0 + 2.0 names. RTX logs office2.hdr from ``texture:file``.
+_TEXTURE_ATTRS = ("texture:file", "inputs:texture:file")
 
 
 def _prim_valid(stage, path: str):
@@ -26,113 +28,154 @@ def _prim_valid(stage, path: str):
     return None
 
 
-def _sky_shader_has_mdl(stage) -> bool:
-    shader = _prim_valid(stage, _SKY_SHADER_PATH)
-    if not shader:
-        return False
-    try:
-        asset = shader.GetAttribute("info:mdl:sourceAsset")
-        if asset and asset.IsValid():
-            val = asset.Get()
-            if val:
-                return True
-    except Exception:
-        pass
-    return False
-
-
-def _dome_light_ready(stage) -> bool:
-    dome = _prim_valid(stage, _DOME_LIGHT_PATH)
-    if not dome:
-        return False
-    try:
-        sky = _prim_valid(stage, _SKY_ROOT_PATH)
-        if sky and sky.HasPayload() and not sky.IsLoaded():
-            return False
-    except Exception:
-        pass
-    if _sky_shader_has_mdl(stage):
+def _is_empty_asset_text(text: str) -> bool:
+    t = (text or "").strip()
+    if not t or t.lower() == "none":
         return True
+    # Sdf.AssetPath("") stringifies as "@@"
+    return set(t) <= {"@"}
+
+
+def _asset_path_str(val) -> str:
+    if val is None:
+        return ""
     try:
-        tex_attr = dome.GetAttribute("inputs:texture:file")
-        if tex_attr and tex_attr.IsValid():
-            val = tex_attr.Get()
-            if val:
-                return True
+        path = getattr(val, "path", None)
+        if path is not None:
+            text = str(path).strip()
+            return "" if _is_empty_asset_text(text) else text
+        resolved = getattr(val, "resolvedPath", None)
+        if resolved:
+            text = str(resolved).strip()
+            return "" if _is_empty_asset_text(text) else text
     except Exception:
         pass
-    return False
+    text = str(val).strip()
+    return "" if _is_empty_asset_text(text) else text
 
 
-def _neuray_reports_ready(stage) -> Optional[bool]:
-    """Return True/False when neuray can answer; None when API unavailable."""
-    shader = _prim_valid(stage, _SKY_SHADER_PATH)
-    if not shader:
-        return None
+def _attr_file_path(attr) -> str:
+    if not attr or not attr.IsValid():
+        return ""
     try:
-        import omni.mdl.neuraylib as neuraylib
-
-        iface = neuraylib.get_neuraylib()
-        if iface is None:
-            return None
-        if hasattr(iface, "is_material_compiled"):
-            return bool(iface.is_material_compiled(str(_SKY_SHADER_PATH)))
-        if hasattr(iface, "get_mdl_module_loaded"):
-            asset_attr = shader.GetAttribute("info:mdl:sourceAsset")
-            if not asset_attr or not asset_attr.IsValid():
-                return None
-            module_path = str(asset_attr.Get() or "")
-            if not module_path:
-                return None
-            return bool(iface.get_mdl_module_loaded(module_path))
+        conns = attr.GetConnections()
+        if conns:
+            return " ".join(str(c) for c in conns)
     except Exception:
-        return None
-    return None
+        pass
+    try:
+        return _asset_path_str(attr.Get())
+    except Exception:
+        return ""
 
 
-def sky_mdl_looks_ready(stage) -> bool:
+def _iter_dome_lights(stage):
+    prim = _prim_valid(stage, _DOME_LIGHT_PATH)
+    if prim:
+        yield prim
+        return
+    try:
+        from pxr import UsdLux
+
+        for p in stage.Traverse():
+            try:
+                if p.IsA(UsdLux.DomeLight) or p.GetTypeName() == "DomeLight":
+                    yield p
+                    return
+            except Exception:
+                continue
+    except Exception:
+        pass
+
+
+def dome_file_texture_paths(stage) -> dict:
+    """Composed non-empty DomeLight file textures, keyed prim|attr -> path."""
+    found = {}
     if stage is None:
-        return False
-    if not _dome_light_ready(stage):
-        return False
-    neuray = _neuray_reports_ready(stage)
-    if neuray is False:
-        return False
-    return True
+        return found
+    for prim in _iter_dome_lights(stage):
+        prim_path = str(prim.GetPath())
+        for name in _TEXTURE_ATTRS:
+            try:
+                attr = prim.GetAttribute(name)
+            except Exception:
+                continue
+            path = _attr_file_path(attr)
+            if path:
+                found[f"{prim_path}|{name}"] = path
+    return found
+
+
+def _clear_attr(stage, attr) -> None:
+    from pxr import Sdf, Usd
+
+    with Usd.EditContext(stage, stage.GetSessionLayer()):
+        try:
+            if attr.GetConnections():
+                attr.ClearConnections()
+        except Exception:
+            pass
+        try:
+            attr.Set(Sdf.AssetPath(""))
+        except Exception:
+            try:
+                attr.Block()
+            except Exception:
+                pass
+
+
+def clear_dome_file_textures(stage) -> dict:
+    """Clear a real DomeLight file texture (e.g. missing office2.hdr).
+
+    Authored empty ``@@`` is already correct — do not rewrite or log it.
+    Returns the non-empty paths that were cleared.
+    """
+    before = dome_file_texture_paths(stage) if stage is not None else {}
+    if stage is None or not before:
+        return before
+    for prim in _iter_dome_lights(stage):
+        prim_path = str(prim.GetPath())
+        for name in _TEXTURE_ATTRS:
+            if f"{prim_path}|{name}" not in before:
+                continue
+            try:
+                attr = prim.GetAttribute(name)
+                if attr and attr.IsValid():
+                    _clear_attr(stage, attr)
+            except Exception as exc:
+                print(f"[sky] DomeLight {name} clear failed: {exc}")
+    for key, path in before.items():
+        print(f"[sky] cleared DomeLight {key} ({path}) — using procedural MDL")
+    return before
+
+
+# Back-compat name used by stage_watcher at OPENED.
+def block_inherited_dome_file_texture(stage) -> bool:
+    return bool(clear_dome_file_textures(stage))
 
 
 async def wait_for_cumulus_sky_mdl_ready(app, stage, *, timing=None) -> float:
-    """Poll until sky MDL looks ready or MAX_WAIT_SEC elapses. Returns seconds waited."""
+    """Clear missing HDR file opinions, then yield one frame for Hydra.
+
+    No timed sleep — proceed as soon as the composed file texture is empty
+    (or after one retry if the first session write has not composed yet).
+    """
     t0 = time.perf_counter()
-    deadline = t0 + MAX_WAIT_SEC
-    stable = 0
-    frames_since_poll = POLL_INTERVAL_FRAMES
-
-    while True:
+    if stage is not None:
+        clear_dome_file_textures(stage)
+    if app is not None:
         await app.next_update_async()
-        frames_since_poll += 1
-        elapsed = time.perf_counter() - t0
-        if elapsed < MIN_WAIT_SEC:
-            continue
-        if frames_since_poll < POLL_INTERVAL_FRAMES:
-            continue
-        frames_since_poll = 0
-
-        if sky_mdl_looks_ready(stage):
-            stable += 1
-            if stable >= STABLE_CHECKS_REQUIRED:
-                if timing is not None:
-                    timing.mark("mdl_ready", f"{elapsed:.2f}s")
-                print(f"[stage_core] Cumulus sky MDL ready after {elapsed:.2f}s")
-                return elapsed
-        else:
-            stable = 0
-
-        if time.perf_counter() >= deadline:
-            if timing is not None:
-                timing.mark("mdl_ready_timeout", f"{MAX_WAIT_SEC:.1f}s cap")
-            print(
-                f"[stage_core] Cumulus sky MDL wait timed out after {MAX_WAIT_SEC:.1f}s "
-                "(continuing with light cycle)"
-            )
-            return time.perf_counter() - t0
+    leftover = dome_file_texture_paths(stage) if stage is not None else {}
+    if leftover and stage is not None:
+        clear_dome_file_textures(stage)
+        if app is not None:
+            await app.next_update_async()
+        leftover = dome_file_texture_paths(stage)
+    elapsed = time.perf_counter() - t0
+    if leftover:
+        print(f"[stage_core] DomeLight file texture still composed: {leftover}")
+    else:
+        print("[stage_core] DomeLight using procedural MDL (no file texture)")
+    if timing is not None:
+        timing.mark("dome_texture_cleared", f"{elapsed:.2f}s")
+    return elapsed

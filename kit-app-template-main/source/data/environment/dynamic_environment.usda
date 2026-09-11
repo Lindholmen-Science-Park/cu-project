@@ -86,8 +86,12 @@ def Xform "Environment"
             prepend apiSchemas = ["ShadowAPI"]
         )
         {
-            # Procedural MDL via SkyMaterial binding — do not set inputs:texture:file
-            # (missing office2.hdr / color_0C0C0C.exr breaks RTX dome upload).
+            # CumulusLight.usd authors UsdLux texture:file = ./textures/office2.hdr
+            # (and sometimes inputs:texture:file). That HDR is not shipped; RTX
+            # caches black IBL from the failed upload. A ValueBlock is not enough —
+            # Hydra reads texture:file. Empty-path opinions win over the reference.
+            asset texture:file = @@
+            asset inputs:texture:file = @@
             float inputs:intensity = 0.9
             bool inputs:shadow:enable = false
             float3 xformOp:rotateZYX = (270, 0, 0)

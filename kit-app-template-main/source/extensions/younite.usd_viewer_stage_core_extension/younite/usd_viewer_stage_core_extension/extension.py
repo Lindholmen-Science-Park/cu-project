@@ -353,6 +353,7 @@ class StageCoreExtension(omni.ext.IExt):
     async def _cycle_usdlux_ibl(self, app, stage) -> None:
         """One IBL bake after mounts/navmesh. Do not remount payloads after this."""
         from .startup_timing import startup_timing
+        from .mdl_readiness import clear_dome_file_textures
 
         FRAMES_OFF = 8
         FRAMES_ON = 8
@@ -360,6 +361,9 @@ class StageCoreExtension(omni.ext.IExt):
             print("[stage_core] no UsdLux lights found — skipping light init")
             startup_timing.mark("lights_cycled", "0")
             return
+        # Session-empty texture:file before hide/show, or the cycle recaches
+        # CumulusLight's missing office2.hdr as black IBL.
+        clear_dome_file_textures(stage)
         from pxr import Sdf, Usd, UsdGeom, UsdLux
 
         session = stage.GetSessionLayer()
@@ -397,7 +401,8 @@ class StageCoreExtension(omni.ext.IExt):
         """Mount world content first, then bake UsdLux IBL last.
 
         The Cumulus DomeLight IBL is sticky. CMS packs, avatars, and NavMesh
-        after that bake can recache black. MDL must be ready before the cycle.
+        after that bake can recache black. Clear the missing office2.hdr file
+        opinion before the cycle so RTX samples the MDL sky, not a failed HDR.
         """
         import asyncio
         import omni.kit.app as _kit

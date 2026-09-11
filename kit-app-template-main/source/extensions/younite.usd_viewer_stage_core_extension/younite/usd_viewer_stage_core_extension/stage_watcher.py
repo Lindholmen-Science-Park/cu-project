@@ -124,6 +124,13 @@ class StageWatcher:
                 print("[stage_core] [STAGE] ✓ Stage OPENED")
                 self._stage_opened = True
                 try:
+                    import omni.usd as _omni_usd
+                    from .mdl_readiness import clear_dome_file_textures
+
+                    clear_dome_file_textures(_omni_usd.get_context().get_stage())
+                except Exception as e:
+                    print(f"[stage_core] DomeLight texture:file clear failed: {e}")
+                try:
                     stage_readiness.mark_opened()
                 except Exception:
                     pass
@@ -140,6 +147,13 @@ class StageWatcher:
                     stage_readiness.mark_assets_loaded()
                 except Exception:
                     pass
+                try:
+                    import omni.usd as _omni_usd
+                    from .mdl_readiness import clear_dome_file_textures
+
+                    clear_dome_file_textures(_omni_usd.get_context().get_stage())
+                except Exception as e:
+                    print(f"[stage_core] DomeLight texture:file clear on assetsLoaded failed: {e}")
                 try:
                     import carb.eventdispatcher as _ed_mod
 

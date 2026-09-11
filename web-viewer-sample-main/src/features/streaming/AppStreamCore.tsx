@@ -469,6 +469,86 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         };
     }, [streamReady, resolutionSynced]);
 
+    // Background / unfocused tabs: Chrome may reject autoplay or freeze the WebRTC
+    // decoder. Overlay can still drop on Kit scene.loaded → black video until refresh.
+    // Resume play() on focus/visibility; reconnect if frames never arrive.
+    useEffect(() => {
+        if (StreamConfig.source === 'gfn' || isViewer) return;
+        if (!streamReady || !resolutionSynced) return;
+
+        const ios = isNewerIosSafari();
+        const videoOf = () => document.getElementById('remote-video') as HTMLVideoElement | null;
+        const tryPlay = () => {
+            const video = videoOf();
+            if (!video) return;
+            video.setAttribute('playsinline', '');
+            void video.play().catch((e) => console.warn('[stream] video.play() on resume:', e));
+        };
+
+        let freezeTimer: number | null = null;
+        const scheduleFreezeCheck = () => {
+            if (freezeTimer) window.clearTimeout(freezeTimer);
+            freezeTimer = window.setTimeout(() => {
+                if (pageUnloadingRef.current) return;
+                if (!streamReadyRef.current || !startedRef.current) return;
+                if (isInitializing()) {
+                    scheduleFreezeCheck();
+                    return;
+                }
+                if (document.visibilityState !== 'visible') return;
+                const video = videoOf();
+                if (!video) return;
+                if (video.paused) tryPlay();
+                const noFrames = video.videoWidth === 0 || video.videoHeight === 0;
+                if (!noFrames) return;
+                const elapsed = Date.now() - lastResizeReconnectRef.current;
+                if (elapsed < RESIZE_RECONNECT_COOLDOWN_MS) {
+                    tryPlay();
+                    return;
+                }
+                console.warn('[stream] Video frozen after tab/window resume — reconnecting');
+                lastResizeReconnectRef.current = Date.now();
+                startedRef.current = false;
+                setStreamReady(false);
+                setResolutionSynced(false);
+                safeTerminateStream();
+                window.setTimeout(() => {
+                    if (pageUnloadingRef.current) return;
+                    setReconnectNonce((n) => n + 1);
+                }, 2500);
+            }, 1500);
+        };
+
+        const onVisible = () => {
+            if (document.visibilityState !== 'visible') return;
+            tryPlay();
+            scheduleFreezeCheck();
+        };
+        const onFocus = () => {
+            tryPlay();
+            scheduleFreezeCheck();
+        };
+        const onPause = () => {
+            // iOS 18+: repeated play() from pause flickers the stream.
+            if (ios) return;
+            if (document.visibilityState !== 'visible') return;
+            if (!streamReadyRef.current || !startedRef.current) return;
+            tryPlay();
+        };
+
+        tryPlay();
+        const video = videoOf();
+        if (!ios) video?.addEventListener('pause', onPause);
+        document.addEventListener('visibilitychange', onVisible);
+        window.addEventListener('focus', onFocus);
+        return () => {
+            video?.removeEventListener('pause', onPause);
+            document.removeEventListener('visibilitychange', onVisible);
+            window.removeEventListener('focus', onFocus);
+            if (freezeTimer) window.clearTimeout(freezeTimer);
+        };
+    }, [streamReady, resolutionSynced, isViewer, isInitializing]);
+
     // No pointer/keyboard lock; inputs remain free for desktop/mobile
 
     const onStart = (message: any) => {
