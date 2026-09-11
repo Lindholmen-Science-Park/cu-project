@@ -37,6 +37,18 @@ over "World"
             {
             }
         }
+
+        over "_00088_CU_8km2_with_hole_v3"
+        {
+            over "_00088_CU_8km2_with_hole_v3_Terrain"
+            {
+                over "SBF_under_byggnad" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+            }
+        }
     }
 
     over "Skandinavium_lights" (
@@ -289,11 +301,35 @@ over "World"
                 )
                 {
                 }
+
+                over "SM_Golv_svenska_massan001"
+                {
+                    over "SM_Golv_svenska_massan001_Shape" (
+                        prepend apiSchemas = ["NavMeshExcludeAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "SM_ceiling_ovanfor_lastkaj"
+                {
+                    over "SM_ceiling_ovanfor_lastkaj_Shape" (
+                        prepend apiSchemas = ["NavMeshExcludeAPI"]
+                    )
+                    {
+                    }
+                }
             }
 
             over "_07_Surroundings"
             {
                 over "SM_Skandi_Arena_SM_Rum_Nya_delen_" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Foajegolv_Plastmatta_009" (
                     prepend apiSchemas = ["NavMeshExcludeAPI"]
                 )
                 {
@@ -345,6 +381,24 @@ over "World"
                 }
 
                 over "SM_Skandi_Arena_SM_Polished_grey_floor002" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Floor_kallare_nya_delen_004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_Kallare_ROUGH_CONCRETE_MATTE_004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Floor_break_3" (
                     prepend apiSchemas = ["NavMeshExcludeAPI"]
                 )
                 {
@@ -522,6 +576,36 @@ over "World"
                 }
 
                 over "SM_Skandi_Arena_SM_Golv_Kallare_Base001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Plat_Trapetsplat_000" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_Kallare_Base004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Danger_zone_lager_GUL_SVART" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Betong_Arena_Ramper" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Plat_Trapetsplat_001" (
                     prepend apiSchemas = ["NavMeshExcludeAPI"]
                 )
                 {
