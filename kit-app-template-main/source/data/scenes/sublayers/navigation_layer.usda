@@ -78,6 +78,18 @@ over "World"
                 }
             }
         }
+
+        over "_00071_CU_8km2_with_hole_v3"
+        {
+            over "_00071_CU_8km2_with_hole_v3_Terrain"
+            {
+                over "VG_Kantsten" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+            }
+        }
     }
 
     over "Skandinavium_lights" (
@@ -104,6 +116,7 @@ over "World"
                     prepend apiSchemas = ["NavMeshExcludeAPI"]
                 )
                 {
+                    token visibility = "inherited"
                 }
 
                 over "SM_Skandi_Arena_Ceiling_SkandinaviumRoofTop" (
@@ -113,6 +126,114 @@ over "World"
                 }
 
                 over "SM_Skandi_Arena_Ceiling_SM_RC_Truss_Jumbo" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_Takdetaljer" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_Stag_springbro" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_Betong_Takkant_Konstruktion_001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_RailClone002" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_Stag_springbro025" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_seg_arena_light_moving" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_RC_Arena_Armaturer_000" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_Gallerdurk_luftbroar" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_RC_big_truss" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_Stag_springbro026" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_RC_Arena_Armaturer_005" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_RC_Arena_Armaturer_004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_Stag_springbro_01" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_RC_Railing_Springbro" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_Gallerdurk_grey_springbro" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_LED_Teknik_bakom_svart" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_RC_Arena_Armaturer_003" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_RC_Arena_Armaturer_002" (
                     prepend apiSchemas = ["NavMeshExcludeAPI"]
                 )
                 {
