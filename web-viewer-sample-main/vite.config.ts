@@ -37,6 +37,14 @@ export default defineConfig({
         fs: {
             allow: ['.', '../kit-app-template-main/source/data'],
         },
+        // Office supervised demo: single-viewer claim API in watch-kit-invalid-state.ps1
+        proxy: {
+            '/api/viewer-slot': {
+                target: 'http://127.0.0.1:5174',
+                changeOrigin: true,
+                rewrite: (path) => path.replace(/^\/api/, ''),
+            },
+        },
     },
     // Default entry is index.html only. Do not add visual-test.html as a second
     // Rollup input: it is a legacy harness (visual-ui-capture.mdc) and a second
