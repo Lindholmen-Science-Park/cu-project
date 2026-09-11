@@ -149,28 +149,22 @@ def clear_dome_file_textures(stage) -> dict:
     return before
 
 
-# Back-compat name used by stage_watcher at OPENED.
-def block_inherited_dome_file_texture(stage) -> bool:
-    return bool(clear_dome_file_textures(stage))
+async def prepare_dome_for_ibl_cycle(app, stage, *, timing=None) -> float:
+    """Clear a leftover DomeLight HDR immediately before the IBL visibility cycle.
 
-
-async def wait_for_cumulus_sky_mdl_ready(app, stage, *, timing=None) -> float:
-    """Clear missing HDR file opinions, then yield one frame for Hydra.
-
-    No timed sleep — proceed as soon as the composed file texture is empty
-    (or after one retry if the first session write has not composed yet).
+    Authored empty ``@@`` needs no extra frame. A real path (office2.hdr) is
+    session-cleared here; ``_cycle_usdlux_ibl`` must not clear again.
     """
     t0 = time.perf_counter()
-    if stage is not None:
-        clear_dome_file_textures(stage)
-    if app is not None:
+    cleared = clear_dome_file_textures(stage) if stage is not None else {}
+    leftover = {}
+    if cleared and app is not None:
         await app.next_update_async()
-    leftover = dome_file_texture_paths(stage) if stage is not None else {}
-    if leftover and stage is not None:
-        clear_dome_file_textures(stage)
-        if app is not None:
-            await app.next_update_async()
         leftover = dome_file_texture_paths(stage)
+        if leftover:
+            clear_dome_file_textures(stage)
+            await app.next_update_async()
+            leftover = dome_file_texture_paths(stage)
     elapsed = time.perf_counter() - t0
     if leftover:
         print(f"[stage_core] DomeLight file texture still composed: {leftover}")

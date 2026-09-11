@@ -378,10 +378,10 @@ def apply_sky_control(raw_payload):
                         set_attribute(distant_light_prim, "inputs:intensity", MIN_DISTANT_INTENSITY, float)
 
         # Do not poke the active camera until the startup UsdLux IBL cycle has
-        # run. set_active_camera forces RTX to sample the DomeLight; before MDL
-        # compile (and while CumulusLight still points at missing office2.hdr)
-        # that permanently caches a black sky. CU weather changes after
-        # /younite/stage/initialized still refresh.
+        # run. set_active_camera forces RTX to sample the DomeLight; before
+        # lights are ready (and while office2.hdr can still be composed) that
+        # caches a black sky. CU weather after /younite/stage/initialized still
+        # refreshes.
         lights_ready = False
         try:
             import carb

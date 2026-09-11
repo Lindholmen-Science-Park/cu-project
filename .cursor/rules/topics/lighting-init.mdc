@@ -16,7 +16,7 @@ status: stable
 
 ## Key files
 - `environment/dynamic_environment.usda`, `scenes/sublayers/dynamic_sky_layer.usda`, `sky_service.py`
-- `usd_viewer_stage_core_extension/extension.py` (`_cycle_usdlux_ibl`), `mdl_readiness.py`
+- `usd_viewer_stage_core_extension/extension.py` (`_cycle_usdlux_ibl`), `mdl_readiness.py` (`prepare_dome_for_ibl_cycle`)
 
 ## Events
 - `skyControlRequest` → `apply_sky_control` (`TimeOfDay`, weather presets, sun axes). Not cloud wind.
@@ -147,7 +147,7 @@ A CMS event switch later remounts payloads, Hydra invalidates, and by then the M
 
 Lives in `younite.usd_viewer_stage_core_extension` → `extension.py` → `_cycle_usdlux_ibl`, called **last** from `_finalize_scene_load` (after CMS/event mounts, NavMesh, payload compose, and a connected-client CMS restore).
 
-1. `wait_for_cumulus_sky_mdl_ready` — `clear_dome_file_textures` (no timed MDL sleep; one Hydra frame after a real path write).
+1. `prepare_dome_for_ibl_cycle` — `clear_dome_file_textures` if a real path remains (no timed MDL sleep; one Hydra frame only after a real path write). `_cycle_usdlux_ibl` does not clear again.
 2. **HIDE**: Set `visibility = invisible` on the session layer for every `UsdLux.LightAPI` prim (`Sdf.ChangeBlock` + `Usd.EditContext`).
 3. Let the renderer process the change (8 frames).
 4. **SHOW**: Call `UsdGeom.Imageable.MakeVisible()` on each light inside `Usd.EditContext(stage, session)`.

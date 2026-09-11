@@ -351,9 +351,12 @@ class StageCoreExtension(omni.ext.IExt):
             await app.next_update_async()
 
     async def _cycle_usdlux_ibl(self, app, stage) -> None:
-        """One IBL bake after mounts/navmesh. Do not remount payloads after this."""
+        """One IBL bake after mounts/navmesh. Do not remount payloads after this.
+
+        Caller must run ``prepare_dome_for_ibl_cycle`` immediately before this
+        so hide/show does not recache missing office2.hdr.
+        """
         from .startup_timing import startup_timing
-        from .mdl_readiness import clear_dome_file_textures
 
         FRAMES_OFF = 8
         FRAMES_ON = 8
@@ -361,9 +364,6 @@ class StageCoreExtension(omni.ext.IExt):
             print("[stage_core] no UsdLux lights found — skipping light init")
             startup_timing.mark("lights_cycled", "0")
             return
-        # Session-empty texture:file before hide/show, or the cycle recaches
-        # CumulusLight's missing office2.hdr as black IBL.
-        clear_dome_file_textures(stage)
         from pxr import Sdf, Usd, UsdGeom, UsdLux
 
         session = stage.GetSessionLayer()
@@ -408,7 +408,7 @@ class StageCoreExtension(omni.ext.IExt):
         import omni.kit.app as _kit
         import omni.usd
 
-        from .mdl_readiness import wait_for_cumulus_sky_mdl_ready
+        from .mdl_readiness import prepare_dome_for_ibl_cycle
         from .startup_timing import startup_timing
 
         app = _kit.get_app()
@@ -471,7 +471,7 @@ class StageCoreExtension(omni.ext.IExt):
             stage_loading_phase.set_phase(PHASE_PREPARING_LIGHTS, "Preparing lights...")
             if stage is None:
                 stage = omni.usd.get_context().get_stage()
-            await wait_for_cumulus_sky_mdl_ready(app, stage, timing=startup_timing)
+            await prepare_dome_for_ibl_cycle(app, stage, timing=startup_timing)
             if stage is None:
                 stage = omni.usd.get_context().get_stage()
             await self._cycle_usdlux_ibl(app, stage)
