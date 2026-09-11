@@ -11,6 +11,8 @@ interface ControlsSearchDockProps {
     searchInputRef: RefObject<HTMLInputElement>;
     searchText: string;
     isSearchOverlayOpen: boolean;
+    /** True while Find my seat / toilet / quiet is in front — keep iOS from holding the search keyboard. */
+    searchChildForeground?: boolean;
     voiceSearch: VoiceSearchControls;
     onSearchTextChange: (value: string) => void;
     onOpenSearchOverlay: () => void;
@@ -21,6 +23,7 @@ const ControlsSearchDock: React.FC<ControlsSearchDockProps> = ({
     searchInputRef,
     searchText,
     isSearchOverlayOpen,
+    searchChildForeground = false,
     voiceSearch,
     onSearchTextChange,
     onOpenSearchOverlay,
@@ -32,7 +35,12 @@ const ControlsSearchDock: React.FC<ControlsSearchDockProps> = ({
     const handleDockSearchInputFocus = () => {
         if (isSearchOverlayOpen) return;
         flushSync(() => onOpenSearchOverlay());
-        queueMicrotask(() => searchInputRef.current?.focus({ preventScroll: true }));
+        const el = searchInputRef.current;
+        // Only re-focus if flushSync stole it — a second focus() on iOS re-shows
+        // the keyboard and Find my seat then flashes closed with it.
+        if (el && document.activeElement !== el) {
+            el.focus({ preventScroll: true });
+        }
     };
 
     const handleDockSendClick = (e: React.MouseEvent) => {
@@ -73,6 +81,7 @@ const ControlsSearchDock: React.FC<ControlsSearchDockProps> = ({
                             autoCapitalize="none"
                             spellCheck={false}
                             value={searchText}
+                            readOnly={searchChildForeground}
                             onChange={(e) => onSearchTextChange(e.target.value)}
                             onFocus={handleDockSearchInputFocus}
                             onClick={(e) => e.stopPropagation()}

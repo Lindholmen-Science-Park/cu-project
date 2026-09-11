@@ -15,6 +15,7 @@ interface CuBottomSheetProps {
     sheetCollapsed: boolean;
     cuSheetShellStyle: React.CSSProperties | undefined;
     requestClose: () => void;
+    requestCloseFromPointer?: () => void;
     onSheetShellAnimationEnd: (e: React.AnimationEvent<HTMLDivElement>) => void;
     onHandlePointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
     onHandlePointerMove: (e: React.PointerEvent<HTMLDivElement>) => void;
@@ -42,6 +43,7 @@ const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
     sheetCollapsed,
     cuSheetShellStyle,
     requestClose,
+    requestCloseFromPointer,
     onSheetShellAnimationEnd,
     onHandlePointerDown,
     onHandlePointerMove,
@@ -64,6 +66,7 @@ const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
         aria-label={t('seat.findMySeat')}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
     >
         <div
             ref={sheetShellRef}
@@ -95,7 +98,7 @@ const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
                         <h2 className="cu-seat-panel__title">{t('seat.findMySeat')}</h2>
                         <PanelCloseButton
                             className="cu-seat-panel__close"
-                            onClick={requestClose}
+                            onClick={requestCloseFromPointer ?? requestClose}
                         />
                     </div>
                     {onNavmeshModeChange && (

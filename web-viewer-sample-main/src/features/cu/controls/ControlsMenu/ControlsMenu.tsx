@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
 import { CUControlsSearchChipIntent, ControlsMenuCardId } from '../../types';
@@ -64,19 +64,38 @@ function ControlsMenu({
     const seatSheetForeground = useSeatSheetForeground();
     const searchChildForeground =
         seatSheetForeground || nav.restroomWidgetOpen || nav.quietZoneWidgetOpen;
-    useModalAccessibility(dialogRef, { enabled: !searchChildForeground });
+    // Do not restore focus into Search when a child sheet takes over — iOS would
+    // pop the software keyboard, then dismiss the sheet with it in one flash.
+    useModalAccessibility(dialogRef, {
+        enabled: !searchChildForeground,
+        restoreFocus: !searchChildForeground,
+    });
+
+    useLayoutEffect(() => {
+        if (!searchChildForeground) return;
+        searchInputRef.current?.blur();
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+            active.blur();
+        }
+    }, [searchChildForeground]);
 
     const closeMenu = useCallback(() => {
         setSearchText('');
         setIsSearchOverlayOpen(false);
         setActiveSearchChipIntent(null);
         setPressedCard(null);
+        appUI.dismissOpenSheets();
         onClose();
-    }, [onClose]);
+    }, [onClose, appUI]);
 
     const closeSearchOverlay = useCallback(() => {
+        // Clear chip intent first so the "child sheet closed → reopen search"
+        // effects do not undo this back-navigation.
+        setActiveSearchChipIntent(null);
         setIsSearchOverlayOpen(false);
-    }, []);
+        appUI.dismissOpenSheets();
+    }, [appUI]);
 
     useControlsMenuEscape(isSearchOverlayOpen, closeMenu, closeSearchOverlay);
 
@@ -139,6 +158,10 @@ function ControlsMenu({
     }, [nav.quietZoneWidgetOpen, activeSearchChipIntent]);
 
     const handleSearchChipClick = (chipLabelKey: string, intent: CUControlsSearchChipIntent) => {
+        // Dismiss the iOS search keyboard before the child sheet mounts.
+        // Otherwise visual-viewport inset inflates the sheet under the tap and
+        // the leftover click hits Close / the handlebar.
+        searchInputRef.current?.blur();
         if (!onSearchChipNavigate) {
             setSearchText(t(chipLabelKey));
             return;
@@ -256,6 +279,7 @@ function ControlsMenu({
                 searchInputRef={searchInputRef}
                 searchText={searchText}
                 isSearchOverlayOpen={isSearchOverlayOpen}
+                searchChildForeground={searchChildForeground}
                 voiceSearch={voiceSearch}
                 onSearchTextChange={setSearchText}
                 onOpenSearchOverlay={openSearchOverlay}

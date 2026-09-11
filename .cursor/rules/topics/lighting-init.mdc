@@ -1,5 +1,5 @@
 ---
-description: Lighting init — MDL race, office2.hdr black IBL, DomeLight shadows, DistantLight, static Cumulus clouds, metre dome follow.
+description: Lighting init — DomeLight shadows, DistantLight, static Cumulus clouds, metre sky-dome follow on the offset city.
 status: stable
 ---
 
@@ -7,30 +7,34 @@ status: stable
 
 ## Invariants
 - Runtime SoT for authored sun/fill: `environment/dynamic_environment.usda`, referenced by `scenes/sublayers/dynamic_sky_layer.usda` (world translate only). `main_scene` lists that sublayer.
-- CumulusLight payload is centimetre / Z-up. Live `SkySphere` stays **10000** (asset default). Growing it (1e5+) made stage open crawl; **1e6** GPU device-lost. Cloud size uses the asset shader defaults (`CloudScaleExp` **70.1**). Camera-follow keeps you at the dome centre so the small metre-stage dome does not look huge.
+- CumulusLight payload is centimetre / Z-up. Live `SkySphere` stays **10000** (asset default, ~100 m on metres). Growing it (1e5+) made stage open crawl; **1e6** GPU device-lost. The city is ~8 km² and offset from origin — do **not** enlarge the mesh to cover it. Cloud size uses the asset shader defaults (`CloudScaleExp` **70.1**).
 - Clouds are **static**. Authored `TimeOfDaySpeed` **0**, `UseCloudTime` **off**. The CU time-of-day slider remaps the shader via `TimeOfDay` only (plus sun axes in `apply_sky_control`). `SunPositionFromTOD` **off**.
-- CumulusLight.usd still authors `texture:file` (and sometimes `inputs:texture:file`) as `./textures/office2.hdr`. That HDR is not shipped. RTX reads **`texture:file`** (UsdLux 1.0; `omni.kit.environment.core` does the same) — a ValueBlock on `inputs:texture:file` is not enough. `dynamic_environment.usda` overrides **both** to empty `@@`. `mdl_readiness.clear_dome_file_textures` session-clears a leftover real path (e.g. `office2.hdr`) at OPENED / ASSETS_LOADED / before the IBL cycle. `@@` is already empty — do not treat it as a file or rewrite it. Do not point the dome at a placeholder HDR (that replaces the MDL sky).
-- `start_sky_runtime()` recentres `/World/Environment` on the session layer when the camera has moved ~8 m. It does **not** write `CloudTime`, `UseCloudTime`, or timeline play/loop/end.
+- Visual sky is the **SkySphere mesh**. NVIDIA `CumulusLight.usd` still authors missing S3 `./textures/office2.hdr`; RTX may log an upload failure on **good and bad** skies. That line is months-old noise. Do not author a local HDR, empty `@@`, session-clear, or edit the HTTPS CumulusLight layer.
+- `snap_sky_dome_to_camera()` writes `/World/Environment` translate on the session layer to the viewport camera. Call it before `scene.loaded`, on teleport (`_dispatch_player_teleported`), and every frame until the first success. After that, `start_sky_runtime()` recentres when the camera has moved ~8 m (0.35 s tick). It does **not** write `CloudTime`, `UseCloudTime`, or timeline play/loop/end.
 - **DomeLight shadows off** (`ShadowAPI` `inputs:shadow:enable = false`) — IBL sun disc otherwise double-shadows vs DistantLight.
 - **DistantLight** is the sole directional shadow caster / outdoor brightness driver. Session intensity overrides live in `sky_service.py`.
 
 ## Key files
-- `environment/dynamic_environment.usda`, `scenes/sublayers/dynamic_sky_layer.usda`, `sky_service.py`
-- `usd_viewer_stage_core_extension/extension.py` (`_cycle_usdlux_ibl`), `mdl_readiness.py` (`prepare_dome_for_ibl_cycle`)
+- `environment/dynamic_environment.usda`, `scenes/sublayers/dynamic_sky_layer.usda`, `sky_service.py` (`snap_sky_dome_to_camera`, `start_sky_runtime`)
+- `usd_viewer_stage_core_extension/extension.py` (`_cycle_usdlux_ibl`, `_snap_sky_dome_before_overlay`)
+- `teleport_service.py` (`_dispatch_player_teleported` snaps the dome on city-scale jumps)
 
 ## Events
 - `skyControlRequest` → `apply_sky_control` (`TimeOfDay`, weather presets, sun axes). Not cloud wind.
-- `omni.kit.app.GLOBAL_EVENT_UPDATE` → dome follow only (`start_sky_runtime`).
-- `younite.stage.preLights` → CMS / event-scene / avatar mounts (`stage-init.mdc`). UsdLux IBL cycle runs after that, last in `_finalize_scene_load`.
+- `omni.kit.app.GLOBAL_EVENT_UPDATE` → dome follow (`start_sky_runtime`).
+- `_dispatch_player_teleported` (all teleports / view-switch landings) snaps the dome, then `younite.player.teleported`.
+- `younite.stage.preLights` → CMS / event-scene / avatar mounts (`stage-init.mdc`). UsdLux IBL cycle, then dome snap, then `scene.loaded`.
 
 ## Do not
 - Enable DomeLight shadows, or inline CumulusLight into `main_scene` / the sky layer (keep the payload in `dynamic_environment.usda`).
-- Scale `SkySphere` to 1e5+ / 1e6 on the metre scene — long stage open or vGPU device-lost.
+- Scale `SkySphere` to 1e5+ / 1e6, or grow it to cover the 8 km city — long stage open or vGPU device-lost. Follow the camera instead.
 - Write `CloudTime` from Python (per-frame hitch; 1 Hz still does not reliably drift on Kit 110).
 - Drive wind with `TimeOfDaySpeed` / `play()` / rewrite timeline start/end/tps — Kit 110 ignores MDL `animation_time` on this shader; `play()` before stage open overflowed.
 - Hide→`MakeVisible()` DomeLight after CMS / Horse Show sync (`request_dome_ibl_recache` was removed). Remount payloads after `lights initialised` — that recaches a black IBL. Mount on `preLights` and bake last.
-- Sleep a fixed number of seconds for “MDL ready” — `info:mdl:sourceAsset` exists as soon as CumulusLight composes; that is not GPU IBL. Clear `office2.hdr`, then cycle.
-- `set_active_camera` from `apply_sky_control` before `/younite/stage/initialized` — that samples the dome early and can cache black IBL. CU weather after lights are ready still refreshes.
+- Sleep a fixed number of seconds for “MDL ready”. Drop the overlay before the dome is on the camera.
+- Mutate the HTTPS `CumulusLight.usd` layer (`SetPermissionToEdit`, `delete` texture attrs, poll-until-clean). That stalled stage open (~300s) and took the dynamic sky/lights down.
+- Treat `Failed to upload DomeLight texture ./textures/office2.hdr` as a black-sky discriminator, or ship a local `office2.hdr` / empty `@@` workaround.
+- `set_active_camera` from `apply_sky_control` before `/younite/stage/initialized`. CU weather after lights are ready still refreshes.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -39,8 +43,8 @@ status: stable
 | File | Loaded by `main_scene`? | Role |
 |------|-------------------------|------|
 | `scenes/sublayers/dynamic_sky_layer.usda` | **Yes** (sublayer) | Places `/World/Environment` and references the payload |
-| `data/environment/dynamic_environment.usda` | **Yes** (via layer) | Authored sky payload — CumulusLight MDL, DistantLight/DomeLight, Gothenburg shader/axes; **both** DomeLight `texture:file` and `inputs:texture:file` empty (`@@`) so RTX does not upload missing `office2.hdr` |
-| `extensions/.../sky_service.py` | **Yes** (runtime) | `WEATHER_PRESETS`, sun axis rotation, dome follow, session intensity overrides |
+| `data/environment/dynamic_environment.usda` | **Yes** (via layer) | Authored sky payload — CumulusLight MDL SkySphere, DistantLight, Gothenburg shader/axes; DomeLight shadows off (do not author `office2.hdr`) |
+| `extensions/.../sky_service.py` | **Yes** (runtime) | `WEATHER_PRESETS`, sun axis rotation, `snap_sky_dome_to_camera`, walk follow, session intensity overrides |
 
 Streaming loads `main_scene.usda` → `dynamic_sky_layer.usda` → `dynamic_environment.usda` is the USD source of truth for authored sun/fill values before `skyControlRequest` runs.
 
@@ -64,10 +68,9 @@ over "DomeLight" (
     prepend apiSchemas = ["ShadowAPI"]
 )
 {
-    asset texture:file = @@
-    asset inputs:texture:file = @@
     float inputs:intensity = 0.9
     bool inputs:shadow:enable = false
+    float3 xformOp:rotateZYX = (270, 0, 0)
 }
 ```
 
@@ -129,30 +132,31 @@ Runtime and payload must agree. Edit `dynamic_environment.usda`, not the sky lay
 
 ## Static clouds and the metre-stage dome
 
-NVIDIA `CumulusLight.usd` is centimetre / Z-up. `SkySphere` scale **10000** was kilometres on the old cm stage; on metres it is ~100 m, so standing at Scandinavium you sit near the shell and clouds look huge. Growing the mesh (**1e5** crawl, **1e6** device-lost) is not the fix. `start_sky_runtime()` keeps `/World/Environment` on the camera (~8 m / 0.35 s). Leave `CloudScaleExp` at the asset **70.1** (lower values went grainy).
+NVIDIA `CumulusLight.usd` is centimetre / Z-up. `SkySphere` scale **10000** was kilometres on the old cm stage; on metres it is ~100 m. The authored Environment translate is stadium `(4230, 0, 2194)` while the city is ~8 km² and offset — a camera at origin or across town is outside the dome. Growing the mesh (**1e5** crawl, **1e6** device-lost) is not the fix. Leave `CloudScaleExp` at the asset **70.1** (lower values went grainy).
 
 Cloud wind is **off**. Kit 110 does not apply MDL `state::animation_time()` to this shader, so `TimeOfDaySpeed` does not drift clouds. Session `CloudTime` every frame hitchs RTX; a 1 Hz tick still did not move them and broke the time-of-day slider when `UseCloudTime` was on. Authored: `TimeOfDaySpeed = 0`, `UseCloudTime = 0`. Slider → `inputs:TimeOfDay` only.
 
-## Black IBL: missing `office2.hdr` then the visibility cycle
+## Black sky on the metre stage
 
-NVIDIA `CumulusLight.usd` authors a DomeLight file texture `./textures/office2.hdr`. The file is not on disk. RTX logs `Failed to upload DomeLight texture ./textures/office2.hdr` and caches **black IBL**. The hide→show cycle in `_cycle_usdlux_ibl` re-reads that same attribute — if `office2.hdr` is still composed, the cycle **recaches black**. Faster startup (e.g. more NavMesh excludes) made this easier to hit because the cycle ran while that path was still live.
+NVIDIA `CumulusLight.usd` still authors `./textures/office2.hdr`. RTX logs `Failed to upload DomeLight texture ./textures/office2.hdr` **whether or not the sky looks correct**. That line has been in Kit logs for months. It is **not** the discriminator for the black-sky regression.
 
-A CMS event switch later remounts payloads, Hydra invalidates, and by then the MDL sky can recache correctly — that looks like “changing event fixed the sky.” It is not event content; it is a late recache. Do not add DomeLight recache on event change (`request_dome_ibl_recache` was removed because an *early* remount recaches black).
+Black sky started with the **cm → metres** stage (`metersPerUnit = 1`, `city-tile-georeferencing-units.mdc`). `SkySphere` scale **10000** was kilometres on the cm stage (camera always inside). On metres it is ~100 m. If `scene.loaded` drops the overlay before the first snap (default camera still at origin, or no viewport camera yet), the background is black. Faster NavMesh (more excludes, ~40 s startup) made that easier to hit. A CMS event change later looks like it “fixes the sky” because follow has usually snapped by then — not because event content recached IBL.
 
-**Fix:** empty-path opinions on **both** `texture:file` and `inputs:texture:file`. RTX / `sky_helper.py` read `texture:file`, not only `inputs:texture:file`. `mdl_readiness.clear_dome_file_textures` only session-clears a leftover *real* path; USD prints an empty asset as `@@` — that is already correct, not a file.
+`snap_sky_dome_to_camera()` runs at player-ready, after the IBL cycle (retry a few `next_update_async` frames if the camera is not bound yet), on every teleport, and every update until the first success. After that, walk-follow is ~8 m / 0.35 s.
 
-`apply_sky_control` must not `set_active_camera` until `/younite/stage/initialized` (after the IBL cycle). That poke forces RTX to sample the dome during player-ready.
+Do not treat the office2 log as a success/fail for sky. Do not mutate the HTTPS CumulusLight layer to silence it.
+
+`apply_sky_control` must not `set_active_camera` until `/younite/stage/initialized`.
 
 ## The visibility cycle (off → on)
 
-Lives in `younite.usd_viewer_stage_core_extension` → `extension.py` → `_cycle_usdlux_ibl`, called **last** from `_finalize_scene_load` (after CMS/event mounts, NavMesh, payload compose, and a connected-client CMS restore).
+Lives in `younite.usd_viewer_stage_core_extension` → `extension.py` → `_cycle_usdlux_ibl`, then `_snap_sky_dome_before_overlay`, from `_finalize_scene_load` (after CMS/event mounts, NavMesh, payload compose, and a connected-client CMS restore).
 
-1. `prepare_dome_for_ibl_cycle` — `clear_dome_file_textures` if a real path remains (no timed MDL sleep; one Hydra frame only after a real path write). `_cycle_usdlux_ibl` does not clear again.
-2. **HIDE**: Set `visibility = invisible` on the session layer for every `UsdLux.LightAPI` prim (`Sdf.ChangeBlock` + `Usd.EditContext`).
-3. Let the renderer process the change (8 frames).
-4. **SHOW**: Call `UsdGeom.Imageable.MakeVisible()` on each light inside `Usd.EditContext(stage, session)`.
-5. Let the renderer settle (8 frames).
-6. Dispatch `scene.loaded` (loading screen drops — unless a late `ui.ready` is still holding for client CMS restore; `stage-init.mdc`).
+1. **HIDE**: Session `visibility = invisible` on every `UsdLux.LightAPI` prim.
+2. Let the renderer process the change (8 frames).
+3. **SHOW**: `UsdGeom.Imageable.MakeVisible()` on each light (8 frames).
+4. Snap `/World/Environment` onto the viewport camera (retry a few frames if needed).
+5. Dispatch `scene.loaded` (loading screen drops — unless a late `ui.ready` is still holding for client CMS restore; `stage-init.mdc`).
 
 ## Critical rule: always use `MakeVisible()`, never `RemoveProperty`
 

@@ -16,6 +16,12 @@ _CCT_UNAVAILABLE = object()
 def _dispatch_player_teleported() -> None:
     """Notify Kit listeners that the player pose jumped (teleport / view switch)."""
     try:
+        from younite.weather_and_seasons_extension.sky_service import snap_sky_dome_to_camera
+
+        snap_sky_dome_to_camera()
+    except Exception:
+        pass
+    try:
         from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
         dispatch_to_events2("younite.player.teleported", {})

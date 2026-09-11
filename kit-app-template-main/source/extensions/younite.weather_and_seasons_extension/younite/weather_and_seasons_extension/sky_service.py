@@ -377,11 +377,8 @@ def apply_sky_control(raw_payload):
                     else:
                         set_attribute(distant_light_prim, "inputs:intensity", MIN_DISTANT_INTENSITY, float)
 
-        # Do not poke the active camera until the startup UsdLux IBL cycle has
-        # run. set_active_camera forces RTX to sample the DomeLight; before
-        # lights are ready (and while office2.hdr can still be composed) that
-        # caches a black sky. CU weather after /younite/stage/initialized still
-        # refreshes.
+        # Refresh the viewport camera after lights are ready so weather
+        # changes take effect. Do not poke during player-ready / IBL cycle.
         lights_ready = False
         try:
             import carb
@@ -458,45 +455,63 @@ def _viewport_camera_world_pos():
         return None
 
 
-def _on_sky_runtime_update(event) -> None:
-    global _last_follow, _follow_age
-    dt = _event_dt(event)
-    _follow_age += dt
-    if _follow_age < _FOLLOW_INTERVAL_S:
-        return
-    _follow_age = 0.0
+def snap_sky_dome_to_camera() -> bool:
+    """Place ``/World/Environment`` on the viewport camera.
+
+    Cumulus ``SkySphere`` stays scale 10000 (~100 m on the metre stage). The
+    city is kilometres across and offset from origin; growing the mesh is not
+    safe. The camera must sit at the dome centre or the sky is black.
+    Returns True if a snap was written.
+    """
+    global _last_follow
     try:
         import omni.usd
         from pxr import Gf, Usd, UsdGeom
 
         pos = _viewport_camera_world_pos()
         if pos is None:
-            return
-        last = _last_follow
-        if last is not None:
-            dx = pos[0] - last[0]
-            dy = pos[1] - last[1]
-            dz = pos[2] - last[2]
-            if dx * dx + dy * dy + dz * dz < _FOLLOW_EPSILON_M * _FOLLOW_EPSILON_M:
-                return
-
+            return False
         stage = omni.usd.get_context().get_stage()
         if not stage:
-            return
+            return False
         env = stage.GetPrimAtPath(_ENV_PATH)
         if not env or not env.IsValid():
-            return
+            return False
 
         with Usd.EditContext(stage, stage.GetSessionLayer()):
             tr = env.GetAttribute("xformOp:translate")
             if not tr:
                 UsdGeom.Xformable(env).AddTranslateOp()
                 tr = env.GetAttribute("xformOp:translate")
-            if tr:
-                tr.Set(Gf.Vec3d(pos[0], pos[1], pos[2]))
-                _last_follow = pos
+            if not tr:
+                return False
+            tr.Set(Gf.Vec3d(pos[0], pos[1], pos[2]))
+            _last_follow = pos
+        return True
     except Exception:
-        pass
+        return False
+
+
+def _on_sky_runtime_update(event) -> None:
+    global _follow_age
+    if _last_follow is None:
+        snap_sky_dome_to_camera()
+        return
+    dt = _event_dt(event)
+    _follow_age += dt
+    if _follow_age < _FOLLOW_INTERVAL_S:
+        return
+    _follow_age = 0.0
+    pos = _viewport_camera_world_pos()
+    if pos is None:
+        return
+    last = _last_follow
+    dx = pos[0] - last[0]
+    dy = pos[1] - last[1]
+    dz = pos[2] - last[2]
+    if dx * dx + dy * dy + dz * dz < _FOLLOW_EPSILON_M * _FOLLOW_EPSILON_M:
+        return
+    snap_sky_dome_to_camera()
 
 
 def start_sky_runtime() -> None:

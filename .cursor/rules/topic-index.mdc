@@ -51,7 +51,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 ## World, weather, geo, infra
 
-**weather** — `rain-effect`, `snow-effect`, `wet-ground`, `seasonal-trees`. Lights / sky: `lighting-init` (static Cumulus, metre dome follow), `skandi-lights` (stadium interior UsdLux / modeller WIP), `light-culling`.
+**weather** — `rain-effect`, `snow-effect`, `wet-ground`, `seasonal-trees`. Lights / sky: `lighting-init` (static Cumulus, metre dome follow on the offset city), `skandi-lights` (stadium interior UsdLux / modeller WIP), `light-culling`.
 
 **city-tile*** — `city-tile-georeferencing`, `city-tile-georeferencing-units`. Related: `cesium-geolocation` (Kit), `cesium-omniverse-kit`, `globe-space-view` (web overlay), `tile-management`, `nucleus-integration`, `sublayers`, `collider-layer`.
 
@@ -101,7 +101,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | startstream / repo build fails after Kit update: uv-trampoline, Failed to update Windows PE resources, os error -2147024786, charset-normalizer | `kit-sdk-update.mdc` — Windows AV locking uv (repo_man 2.9+); pip preseed in `repoman.py`; retry startstream, do not cleanbuild again |
 | Stream device-lost looking city-ward from stadium spawn (Kit 110.2 trial) | `kit-sdk-update.mdc` — 110.2 rolled back to 110.1.3; observations only, no proven cause |
 | Composer Camera Light / Blue Sky / light rigs, or File → Open city / stadium WIP, then GPU device-lost (Kit 110.3 trial) | `kit-sdk-update.mdc` — 110.3 rolled back to 110.1.3; observations only, no proven cause |
-| Black sky after Horse Show / CMS avatars / event load / faster navmesh startup | `lighting-init.mdc` + `stage-init.mdc` — empty DomeLight `texture:file` (`office2.hdr`); IBL cycle last; mount on `preLights`; no DomeLight recache after CMS |
+| Black sky after Horse Show / CMS / faster navmesh / after cm→metres / far in the city | `lighting-init.mdc` — metre SkySphere ~100 m on an ~8 km² offset city; snap `/World/Environment` to the camera before overlay, on teleport, and while walking. `office2.hdr` RTX error is months-old noise |
 | Totally black stream until refresh if the browser was not focused at connect | `resolution-streaming.mdc` — `play()` on focus/visible; reconnect if `videoWidth` stays 0; not DomeLight IBL |
 | Avatars / CMS assets appear after the loading overlay drops (late browser join) | `stage-init.mdc` — first `ui.ready` holds `scene.loaded` until client `cmsEventSelect` compose; `cms-content-pipeline.mdc` restore always sends select |
 | Clouds too large / grainy / not moving / time-of-day slider no longer changes clouds | `lighting-init.mdc` — keep `SkySphere` 10000 + camera-follow; clouds are static (`TimeOfDaySpeed` 0); do not write `CloudTime` |

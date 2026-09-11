@@ -11,7 +11,8 @@
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 0;
+    /* Sit above the software keyboard instead of growing into the Search chips. */
+    bottom: var(--cu-vv-bottom-inset, 0px);
     z-index: 10060;
     display: flex;
     justify-content: flex-start;
@@ -20,6 +21,12 @@
     padding: 0 env(safe-area-inset-left, 0) 0 env(safe-area-inset-right, 0);
     pointer-events: none;
     overflow: visible;
+    max-height: calc(100dvh - var(--cu-vv-top-inset, 0px) - var(--cu-vv-bottom-inset, 0px));
+}
+
+.cu-seat-panel__dock:focus,
+.cu-seat-panel__dock:focus-visible {
+    outline: none;
 }
 
 /* Animation on shell (not card) to avoid overflow:hidden / border-radius clipping */
@@ -28,6 +35,7 @@
     width: 100%;
     min-width: 0;
     max-width: none;
+    max-height: 100%;
     align-self: stretch;
     pointer-events: auto;
     transform-origin: bottom center;
@@ -377,7 +385,7 @@
 
 .cu-seat-panel__body {
     padding: 0;
-    padding-bottom: var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     box-sizing: border-box;
     text-transform: none;
 }

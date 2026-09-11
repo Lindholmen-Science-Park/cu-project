@@ -14,6 +14,12 @@ export interface UseFocusTrapOptions {
     enabled?: boolean;
     /** Prefer this element for initial focus when inside the container. */
     initialFocusRef?: RefObject<HTMLElement | null>;
+    /**
+     * Skip programmatic focus on open. Touch / iOS: focusing into a sheet that
+     * opened over a search field summons then dismisses the keyboard and the
+     * sheet closes with it.
+     */
+    skipInitialFocus?: boolean;
 }
 
 /**
@@ -23,7 +29,7 @@ export function useFocusTrap<T extends HTMLElement>(
     containerRef: RefObject<T | null>,
     options: UseFocusTrapOptions = {},
 ): void {
-    const { enabled = true, initialFocusRef } = options;
+    const { enabled = true, initialFocusRef, skipInitialFocus = false } = options;
 
     useEffect(() => {
         if (!enabled) return;
@@ -42,7 +48,7 @@ export function useFocusTrap<T extends HTMLElement>(
             if (items.length > 0) items[0].focus({ preventScroll: true });
         };
 
-        const raf = requestAnimationFrame(focusInitial);
+        const raf = skipInitialFocus ? undefined : requestAnimationFrame(focusInitial);
 
         const onKeyDown = (e: KeyboardEvent) => {
             if (e.key !== 'Tab') return;
@@ -72,5 +78,5 @@ export function useFocusTrap<T extends HTMLElement>(
             if (raf !== undefined) cancelAnimationFrame(raf);
             container.removeEventListener('keydown', onKeyDown);
         };
-    }, [containerRef, enabled, initialFocusRef]);
+    }, [containerRef, enabled, initialFocusRef, skipInitialFocus]);
 }

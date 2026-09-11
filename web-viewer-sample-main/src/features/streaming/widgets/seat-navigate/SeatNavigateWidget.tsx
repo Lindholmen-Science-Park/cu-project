@@ -15,7 +15,6 @@ import {
 import { requestSeatTeleportFromBirdEyeCheck } from './seatBirdEyeTeleportRpc';
 import { useBottomSheet } from './hooks/useBottomSheet';
 import { useModalAccessibility } from '../../hooks/useModalAccessibility';
-import { FOCUSABLE_SELECTOR } from '../../hooks/useFocusTrap';
 import { useSeatSheetForeground } from '../../hooks/useSeatSheetForeground';
 import { useCuModeSwitching } from './hooks/useCuModeSwitching';
 import SeatFormBody from './components/SeatFormBody';
@@ -99,6 +98,7 @@ const SeatNavigateWidget: React.FC = () => {
         sheetCollapsed,
         cuSheetShellStyle,
         requestClose,
+        requestCloseFromPointer,
         expandFromPeek,
         onSheetShellAnimationEnd,
         onHandlePointerDown,
@@ -115,7 +115,11 @@ const SeatNavigateWidget: React.FC = () => {
     const seatDockRef = useRef<HTMLDivElement>(null);
     const seatSheetForeground = useSeatSheetForeground();
     const cuSeatPanelVisible = seatSheetForeground;
-    useModalAccessibility(seatDockRef, { enabled: cuSeatPanelVisible });
+    useModalAccessibility(seatDockRef, {
+        enabled: cuSeatPanelVisible,
+        skipInitialFocus:
+            typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches,
+    });
 
     // WCAG 2.1.1 — Escape closes the dialog; defer to open seat dropdowns first.
     useEffect(() => {
@@ -130,25 +134,6 @@ const SeatNavigateWidget: React.FC = () => {
         window.addEventListener('keydown', onKeyDown, true);
         return () => window.removeEventListener('keydown', onKeyDown, true);
     }, [cuSeatPanelVisible, requestClose]);
-
-    // When opened over Search/Controls menu, move focus into the sheet (menu is `inert` behind it).
-    useEffect(() => {
-        if (!cuSeatPanelVisible) return;
-        const raf = requestAnimationFrame(() => {
-            const dock = seatDockRef.current;
-            if (!dock) return;
-            const items = Array.from(
-                dock.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-            ).filter((el) => el.getAttribute('aria-hidden') !== 'true');
-            const closeBtn = dock.querySelector<HTMLElement>('.cu-seat-panel__close');
-            const target =
-                (closeBtn && items.includes(closeBtn) ? closeBtn : null) ??
-                items.find((el) => !el.classList.contains('cu-seat-panel__handlebar-hit')) ??
-                items[0];
-            target?.focus({ preventScroll: true });
-        });
-        return () => cancelAnimationFrame(raf);
-    }, [cuSeatPanelVisible, forceExpandSignal]);
 
     useEffect(() => {
         if (!hideBottomSheetHandlebar) return;
@@ -470,6 +455,7 @@ const SeatNavigateWidget: React.FC = () => {
             sheetCollapsed={sheetCollapsed}
             cuSheetShellStyle={cuSheetShellStyle}
             requestClose={requestClose}
+            requestCloseFromPointer={requestCloseFromPointer}
             onSheetShellAnimationEnd={onSheetShellAnimationEnd}
             onHandlePointerDown={onHandlePointerDown}
             onHandlePointerMove={onHandlePointerMove}

@@ -213,8 +213,8 @@ class StageCoreExtension(omni.ext.IExt):
 
     def _on_player_ready(self):
         # NOTE: mark_initialized() is deferred to the end of _finalize_scene_load
-        # (after MDL, lights, and navmesh) so ui_stage_service._on_ui_ready won't
-        # dispatch scene.loaded while the loading screen should still be up.
+        # so ui_stage_service._on_ui_ready won't dispatch scene.loaded while the
+        # loading screen should still be up.
 
         try:
             from .startup_timing import startup_timing
@@ -238,6 +238,14 @@ class StageCoreExtension(omni.ext.IExt):
             ed.dispatch_event("skyControlRequest", default_payload)
         except Exception as e:
             print(f"[stage_core] could not dispatch default sky control: {e}")
+
+        try:
+            from younite.weather_and_seasons_extension.sky_service import snap_sky_dome_to_camera
+
+            if snap_sky_dome_to_camera():
+                print("[stage_core] sky dome snapped to camera (player ready)")
+        except Exception as e:
+            print(f"[stage_core] sky dome snap at player ready failed: {e}")
 
         # Mark appReady (feature extensions are now loaded via .kit file dependencies with order=1200)
         try:
@@ -351,11 +359,7 @@ class StageCoreExtension(omni.ext.IExt):
             await app.next_update_async()
 
     async def _cycle_usdlux_ibl(self, app, stage) -> None:
-        """One IBL bake after mounts/navmesh. Do not remount payloads after this.
-
-        Caller must run ``prepare_dome_for_ibl_cycle`` immediately before this
-        so hide/show does not recache missing office2.hdr.
-        """
+        """One IBL bake after mounts/navmesh. Do not remount payloads after this."""
         from .startup_timing import startup_timing
 
         FRAMES_OFF = 8
@@ -397,18 +401,23 @@ class StageCoreExtension(omni.ext.IExt):
         print(f"[stage_core] lights initialised — {len(light_paths)} UsdLux prims cycled")
         startup_timing.mark("lights_cycled", str(len(light_paths)))
 
-    async def _finalize_scene_load(self):
-        """Mount world content first, then bake UsdLux IBL last.
+    async def _snap_sky_dome_before_overlay(self, app) -> None:
+        """Keep the camera inside the ~100 m metre-stage sky dome before overlay drop."""
+        from younite.weather_and_seasons_extension.sky_service import snap_sky_dome_to_camera
 
-        The Cumulus DomeLight IBL is sticky. CMS packs, avatars, and NavMesh
-        after that bake can recache black. Clear the missing office2.hdr file
-        opinion before the cycle so RTX samples the MDL sky, not a failed HDR.
-        """
+        for _ in range(12):
+            if snap_sky_dome_to_camera():
+                print("[stage_core] sky dome snapped to camera")
+                return
+            await app.next_update_async()
+        print("[stage_core] sky dome snap deferred — follow loop will retry")
+
+    async def _finalize_scene_load(self):
+        """Mount world content, bake UsdLux IBL, snap the sky dome, then scene.loaded."""
         import asyncio
         import omni.kit.app as _kit
         import omni.usd
 
-        from .mdl_readiness import prepare_dome_for_ibl_cycle
         from .startup_timing import startup_timing
 
         app = _kit.get_app()
@@ -471,10 +480,8 @@ class StageCoreExtension(omni.ext.IExt):
             stage_loading_phase.set_phase(PHASE_PREPARING_LIGHTS, "Preparing lights...")
             if stage is None:
                 stage = omni.usd.get_context().get_stage()
-            await prepare_dome_for_ibl_cycle(app, stage, timing=startup_timing)
-            if stage is None:
-                stage = omni.usd.get_context().get_stage()
             await self._cycle_usdlux_ibl(app, stage)
+            await self._snap_sky_dome_before_overlay(app)
 
             try:
                 if not stage_readiness.is_initialized():
