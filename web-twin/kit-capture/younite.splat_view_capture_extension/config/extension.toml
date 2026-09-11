@@ -1,0 +1,21 @@
+[package]
+title = "Web Twin Foyer Splat Capture"
+description = "Separate Web Twin overlay: RTX foyer views + known poses for 3DGS. Not part of CU streaming kits."
+version = "0.1.0"
+authors = ["Younite"]
+keywords = ["splat", "capture", "foyer", "web-twin"]
+category = "Feature"
+
+[dependencies]
+"omni.usd" = {}
+"omni.kit.viewport.utility" = {}
+"younite.payload_orchestrator_core_extension" = {}
+
+[[python.module]]
+name = "younite.splat_view_capture_extension"
+
+[settings.exts."younite.splat_view_capture_extension"]
+# Empty → D:\Dev\gaussian-splat-lab\input\foyer when that tree exists, else ~/goteverse_splat_capture/foyer
+output_dir = ""
+# startstream_splat_capture.bat sets this so --no-window Kit still captures after readyForPlayer
+auto_capture = false

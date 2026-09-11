@@ -11,6 +11,8 @@ It does not live inside the Kit app or the NVIDIA sample viewer. It talks to the
 
 When deployed through Terraform, the page is hosted from a private S3 bucket behind CloudFront and receives the broker API endpoint through a generated `config.js`.
 
+The same CloudFront distribution also hosts AccessCity Web Twin at **`/web-twin`** (see `web-twin/` and `LIGHTWEIGHT_WEB_TWIN.md`). That SPA does not use the broker API.
+
 ## Run Locally
 
 From this directory:

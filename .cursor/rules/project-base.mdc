@@ -13,6 +13,7 @@ USD digital twin of a stadium + city, streamed from NVIDIA Omniverse Kit (Python
 
 - `kit-app-template-main/source/` — `apps/` (.kit profiles), `extensions/` (`younite.*`), `data/` (USD, `interactions/engine.json`, POI JSON). Nucleus pulls live under `data/nucleus/` (gitignored; see `nucleus-integration.mdc`).
 - `web-viewer-sample-main/src/` — `features/{cu,dev,streaming}`, `icons/`, `i18n/`. UI placement/state/icons: `frontend-conventions.mdc`.
+- `web-twin/` — lightweight SPA companion to CU (no Kit at runtime). Handshake with Omniverse CU: shared backends/contracts (prefs, share, CMS ids, deep-links); no Web Twin-only APIs. Frontend QoL may differ. **Never edit CU / existing Kit `.kit` or `web-viewer-sample-main` for Web Twin** — new Kit-side helpers get a fully separate setup under `web-twin/` (e.g. `kit-capture/` + `startstream_splat_capture.bat`). See `web-twin.mdc`.
 - Launch from repo root: `startstream.bat` (dev), `startstream_prod.bat` (prod/base), `startcomposer.bat`. Default scene `main_scene`. These **build both Kit and web** — do not suggest separate `npm run build` / `repo build` unless debugging startup.
 
 ## Do not duplicate

@@ -45,7 +45,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **player** — `cct-movement`, `touch-look`, `point-click-position-adjust` (hold swipe continuous nudge when idle + status hint), `cu-camera-height`, `accessible-stream-pointer`.
 
-**cu / web** — `frontend-conventions`, `frontend-figma-icons`, `react-contexts`, `localization`, `wcag-accessibility`, `wcag-accessibility-pitfalls`, `cu-ui-prefs`, `cu-settings-share`, `bookmarks`, `onboarding-nav-tour`, `venue-map` (CU schematic, not bird-eye pins), `visual-ui-capture`.
+**cu / web** — `frontend-conventions`, `frontend-figma-icons`, `react-contexts`, `localization`, `wcag-accessibility`, `wcag-accessibility-pitfalls`, `cu-ui-prefs`, `cu-settings-share`, `bookmarks`, `onboarding-nav-tour`, `venue-map` (CU schematic, not bird-eye pins), `visual-ui-capture`, `web-twin` (SPA handshake), `web-twin-venue-bowl` (Web Twin 3D seat bowl + click-to-go; not CU venue-map).
 
 **media** — `video-playback`, `360-video`.
 
@@ -95,4 +95,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | startstream / repo build fails after Kit update: uv-trampoline, Failed to update Windows PE resources, os error -2147024786, charset-normalizer | `kit-sdk-update.mdc` — Windows AV locking uv (repo_man 2.9+); pip preseed in `repoman.py`; retry startstream, do not cleanbuild again |
 | Stream device-lost looking city-ward from stadium spawn (Kit 110.2 trial) | `kit-sdk-update.mdc` — 110.2 rolled back to 110.1.3; observations only, no proven cause |
 | Composer Camera Light / Blue Sky / light rigs, or File → Open city / stadium WIP, then GPU device-lost (Kit 110.3 trial) | `kit-sdk-update.mdc` — 110.3 rolled back to 110.1.3; observations only, no proven cause |
+| Web Twin share / settings / filters unlike CU; new Web Twin-only API | `web-twin.mdc` — handshake on shared contracts; no private backends; frontend QoL may differ |
+| Web Twin changing CU / streaming .kit / startstream | `web-twin.mdc` — never edit CU for Twin; separate `web-twin/` launch only (e.g. splat capture overlay) |
+| Find my seat Web Twin / 3D bowl / click-to-go indoor | `web-twin-venue-bowl.mdc` — point cloud + path follow; SVG remains Venue map; no WASD |
 

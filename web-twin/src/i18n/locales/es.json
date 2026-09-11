@@ -1,0 +1,180 @@
+{
+  "app": {
+    "documentTitle": "AccessCity Web Twin",
+    "skipToContent": "Saltar al contenido principal",
+    "title": "Web Twin",
+    "settings": "Ajustes",
+    "closeSettings": "Cerrar ajustes",
+    "modes": "Vista",
+    "modeMap": "Mapa",
+    "modeWalk": "Caminar",
+    "modeVenue": "Recinto",
+    "enterVenue": "Abrir el plano del recinto",
+    "modeThirdPerson": "3.ª persona",
+    "enterThirdPerson": "Activar vista en tercera persona"
+  },
+  "common": {
+    "labelInName": "{{visible}}, {{name}}"
+  },
+  "controls": {
+    "openControls": "Abrir controles",
+    "closeControls": "Cerrar controles",
+    "appChromeNav": "Barra de herramientas del visor",
+    "quickActions": "Acciones rápidas",
+    "enterOverview": "Activar vista general",
+    "viewToggleOverview": "Vista general"
+  },
+  "settings": {
+    "title": "Ajustes",
+    "language": "Idioma",
+    "theme": "Tema",
+    "themeLight": "Claro",
+    "themeDark": "Oscuro",
+    "export": {
+      "open": "Exportar ajustes",
+      "title": "Exportar ajustes",
+      "description": "Exporta tus ajustes y marcadores a otro dispositivo.",
+      "includeBookmarks": "Incluir marcadores",
+      "includeBookmarksHint": "Se incluirán {{count}} lugares guardados, con miniatura cuando esté disponible.",
+      "includeBookmarksEmpty": "Aún no hay marcadores. Guarda lugares en el mapa para poder compartirlos.",
+      "linkExpireLabel": "El enlace caducará después de",
+      "expiry24h": "24 horas",
+      "expiry7d": "7 días",
+      "expiry30d": "30 días",
+      "shareVia": "Compartir vía…",
+      "shareSms": "Mensaje de texto",
+      "shareEmail": "Correo",
+      "shareWhatsapp": "WhatsApp",
+      "shareMessenger": "Messenger",
+      "copyLink": "Copiar enlace",
+      "copied": "Enlace copiado",
+      "copyFailed": "No se pudo copiar el enlace",
+      "shareCreating": "Creando enlace para compartir…",
+      "shareFailed": "No se pudo crear el enlace para compartir. Inténtalo de nuevo.",
+      "shareTitle": "Ajustes de Goteverse",
+      "shareText": "Abre este enlace para aplicar mis ajustes de Goteverse:"
+    },
+    "import": {
+      "title": "Tu enlace incluye datos",
+      "description": "¿Quieres sobrescribir tus datos actuales con los datos compartidos?",
+      "accept": "Sí, sobrescribir",
+      "decline": "No, mantener datos actuales"
+    }
+  },
+  "map": {
+    "label": "Mapa de la ciudad",
+    "walkLabel": "Modo a pie",
+    "playerLocation": "Tu ubicación en el mapa",
+    "missingToken": "Falta el token de Mapbox. Añada VITE_MAPBOX_TOKEN al .env de la raíz del repositorio.",
+    "cluster": "{{count}} lugares",
+    "clickScandinaviumForVenue": "Pulse Scandinavium para abrir el plano del recinto",
+    "clickForDirections": "Pulse un lugar del mapa para obtener indicaciones"
+  },
+  "venue": {
+    "label": "Plano del recinto",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar"
+  },
+  "cms": {
+    "event": "Evento",
+    "loading": "Cargando eventos.",
+    "error": "No se pudieron cargar los eventos del CMS.",
+    "missingUrl": "El CMS no está configurado. Añada VITE_CMS_API_BASE_URL al .env de la raíz del repositorio.",
+    "empty": "No hay eventos habilitados."
+  },
+  "poi": {
+    "close": "Cerrar detalles del lugar",
+    "openMedia": "Abrir medio",
+    "kind": {
+      "toilet": "Aseo",
+      "quietArea": "Zona tranquila",
+      "emergencyExit": "Salida de emergencia",
+      "kiosk": "Quiosco",
+      "ticketOffice": "Taquilla",
+      "elevator": "Ascensor",
+      "video360": "Vídeo 360",
+      "videobook": "Vídeo",
+      "spatialSound": "Sonido espacial"
+    }
+  },
+  "filters": {
+    "open": "Buscar en el mapa",
+    "close": "Cerrar buscar en el mapa",
+    "clear": "Borrar filtro",
+    "toilets": "Aseos",
+    "toiletUnisex": "Baños unisex",
+    "toiletMen": "Baños de hombres",
+    "toiletWomen": "Baños de mujeres",
+    "toiletAccessible": "Baños accesibles",
+    "toiletBaby": "Cambiador de bebé",
+    "quietAreas": "Zonas tranquilas",
+    "emergencyExits": "Salidas de emergencia",
+    "kiosk": "Quiosco",
+    "ticketOffice": "Taquilla",
+    "elevator": "Ascensor",
+    "count": "{{count}} servicios en el mapa"
+  },
+  "media": {
+    "close": "Cerrar medio",
+    "loading": "Cargando medio.",
+    "failed": "No se pudo reproducir este medio."
+  },
+  "videobook": {
+    "chaptersLabel": "Capítulos",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "previousChapter": "Capítulo anterior",
+    "nextChapter": "Capítulo siguiente",
+    "play": "Reproducir",
+    "pause": "Pausa",
+    "seek": "Buscar",
+    "seekPosition": "{{current}} de {{total}}"
+  },
+  "search": {
+    "toiletInfoFee": "Tarifa",
+    "toiletInfoAccessible": "Accesible en silla de ruedas",
+    "toiletInfoAccessibleYes": "Sí",
+    "toiletInfoAccessibleNo": "No",
+    "toiletInfoCleaning": "Limpieza",
+    "toiletInfoSeats": "Asientos de baño",
+    "poiFeeFree": "Gratis",
+    "poiFeeAmount": "{{amount}} SEK",
+    "poiCleaningOnceDaily": "Una vez al día",
+    "poiCleaningTwiceDaily": "Dos veces al día",
+    "poiNameRestroomWomen": "Baño de mujeres",
+    "poiNameRestroomMen": "Baño de hombres",
+    "poiNameRestroomUnisex": "Baño unisex",
+    "poiNameRestroomAccessibleSingular": "Baño accesible",
+    "poiNameRestroomAccessiblePlural": "Baños accesibles",
+    "poiNameEmergencyExit": "Salida de emergencia",
+    "poiNameKiosk": "Quiosco",
+    "poiNameElevator": "Ascensor",
+    "poiNameTicketOffice": "Taquilla",
+    "toiletGetDirections": "Cómo llegar",
+    "findingDirections": "Buscando direcciones…",
+    "poiWaitForRoute": "Calculando la ruta a pie…",
+    "poiRouteUnreachable": "No se encontró una ruta a pie a este lugar.",
+    "toiletMinAway": "A {{count}} min",
+    "toiletSecAway": "A {{count}} seg",
+    "directionsBack": "Atrás",
+    "directionsCurrentPosition": "Posición actual",
+    "directionsStartNavigation": "Iniciar navegación",
+    "arrived": "¡Has llegado!"
+  },
+  "seat": {
+    "section": "Sección",
+    "row": "Fila",
+    "seatLabel": "Asiento",
+    "sectionSelectPlaceholder": "Elegir sección",
+    "rowSelectPlaceholder": "Elegir fila",
+    "seatSelectPlaceholder": "Elegir asiento",
+    "findMySeat": "Encontrar mi asiento",
+    "navViewMode": "Modo de vista de navegación",
+    "byFoot": "A pie",
+    "wheelchair": "Silla de ruedas",
+    "doesNotExist": "El asiento {{id}} no existe",
+    "label": "Asiento {{id}}",
+    "sectionRowSeatLabel": "Sección {{section}}, Fila {{row}}, Asiento {{seat}}",
+    "closeSeatRoute": "Cerrar las indicaciones al asiento"
+  }
+}

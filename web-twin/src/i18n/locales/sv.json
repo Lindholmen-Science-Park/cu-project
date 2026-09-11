@@ -1,0 +1,180 @@
+{
+  "app": {
+    "documentTitle": "AccessCity Web Twin",
+    "skipToContent": "Hoppa till huvudinnehåll",
+    "title": "Web Twin",
+    "settings": "Inställningar",
+    "closeSettings": "Stäng inställningar",
+    "modes": "Vy",
+    "modeMap": "Karta",
+    "modeWalk": "Gång",
+    "modeVenue": "Arenan",
+    "enterVenue": "Öppna arenakartan",
+    "modeThirdPerson": "3:e person",
+    "enterThirdPerson": "Aktivera tredjepersonsvy"
+  },
+  "common": {
+    "labelInName": "{{visible}}, {{name}}"
+  },
+  "controls": {
+    "openControls": "Öppna kontroller",
+    "closeControls": "Stäng kontroller",
+    "appChromeNav": "Verktygsfält för visning",
+    "quickActions": "Snabbåtgärder",
+    "enterOverview": "Aktivera översiktsvy",
+    "viewToggleOverview": "Översikt"
+  },
+  "settings": {
+    "title": "Inställningar",
+    "language": "Språk",
+    "theme": "Tema",
+    "themeLight": "Ljust",
+    "themeDark": "Mörkt",
+    "export": {
+      "open": "Exportera inställningar",
+      "title": "Exportera inställningar",
+      "description": "Exportera dina inställningar och bokmärken till en annan enhet.",
+      "includeBookmarks": "Inkludera bokmärken",
+      "includeBookmarksHint": "{{count}} sparade platser ingår, med förhandsbilder när de finns.",
+      "includeBookmarksEmpty": "Inga bokmärken sparade ännu. Spara platser från kartan för att kunna dela dem.",
+      "linkExpireLabel": "Länken går ut efter",
+      "expiry24h": "24 timmar",
+      "expiry7d": "7 dagar",
+      "expiry30d": "30 dagar",
+      "shareVia": "Dela via…",
+      "shareSms": "SMS",
+      "shareEmail": "E-post",
+      "shareWhatsapp": "WhatsApp",
+      "shareMessenger": "Messenger",
+      "copyLink": "Kopiera länk",
+      "copied": "Länk kopierad",
+      "copyFailed": "Kunde inte kopiera länken",
+      "shareCreating": "Skapar delningslänk…",
+      "shareFailed": "Kunde inte skapa delningslänk. Försök igen.",
+      "shareTitle": "Goteverse-inställningar",
+      "shareText": "Öppna den här länken för att använda mina Goteverse-inställningar:"
+    },
+    "import": {
+      "title": "Din länk innehåller data",
+      "description": "Vill du skriva över dina nuvarande data med den delade datan?",
+      "accept": "Ja, skriv över",
+      "decline": "Nej, behåll nuvarande data"
+    }
+  },
+  "map": {
+    "label": "Stadskarta",
+    "walkLabel": "Gångläge",
+    "playerLocation": "Din position på kartan",
+    "missingToken": "Mapbox-token saknas. Lägg till VITE_MAPBOX_TOKEN i repots rot-.env.",
+    "cluster": "{{count}} platser",
+    "clickScandinaviumForVenue": "Klicka på Scandinavium för att öppna arenakartan",
+    "clickForDirections": "Klicka på en plats på kartan för vägbeskrivning"
+  },
+  "venue": {
+    "label": "Arenakarta",
+    "zoomIn": "Zooma in",
+    "zoomOut": "Zooma ut"
+  },
+  "cms": {
+    "event": "Evenemang",
+    "loading": "Laddar evenemang.",
+    "error": "Evenemang kunde inte hämtas från CMS.",
+    "missingUrl": "CMS är inte konfigurerad. Lägg till VITE_CMS_API_BASE_URL i repots rot-.env.",
+    "empty": "Inga aktiverade evenemang finns."
+  },
+  "poi": {
+    "close": "Stäng platsinformation",
+    "openMedia": "Öppna media",
+    "kind": {
+      "toilet": "Toalett",
+      "quietArea": "Lugn zon",
+      "emergencyExit": "Nödutgång",
+      "kiosk": "Kiosk",
+      "ticketOffice": "Biljettkontor",
+      "elevator": "Hiss",
+      "video360": "360-video",
+      "videobook": "Video",
+      "spatialSound": "Spatialt ljud"
+    }
+  },
+  "filters": {
+    "open": "Hitta på kartan",
+    "close": "Stäng hitta på kartan",
+    "clear": "Rensa filter",
+    "toilets": "Toaletter",
+    "toiletUnisex": "Unisextoaletter",
+    "toiletMen": "Herrtoaletter",
+    "toiletWomen": "Damtoaletter",
+    "toiletAccessible": "Rullstolsanpassade toaletter",
+    "toiletBaby": "Skötbord",
+    "quietAreas": "Tysta områden",
+    "emergencyExits": "Nödutgångar",
+    "kiosk": "Kiosk",
+    "ticketOffice": "Biljettkontor",
+    "elevator": "Hiss",
+    "count": "{{count}} bekvämligheter på kartan"
+  },
+  "media": {
+    "close": "Stäng media",
+    "loading": "Laddar media.",
+    "failed": "Media kunde inte spelas."
+  },
+  "videobook": {
+    "chaptersLabel": "Kapitel",
+    "previous": "Föregående",
+    "next": "Nästa",
+    "previousChapter": "Föregående kapitel",
+    "nextChapter": "Nästa kapitel",
+    "play": "Spela",
+    "pause": "Pausa",
+    "seek": "Spola",
+    "seekPosition": "{{current}} av {{total}}"
+  },
+  "search": {
+    "toiletInfoFee": "Avgift",
+    "toiletInfoAccessible": "Rullstolsanpassad",
+    "toiletInfoAccessibleYes": "Ja",
+    "toiletInfoAccessibleNo": "Nej",
+    "toiletInfoCleaning": "Städschema",
+    "toiletInfoSeats": "Toalettstolar",
+    "poiFeeFree": "Gratis",
+    "poiFeeAmount": "{{amount}} SEK",
+    "poiCleaningOnceDaily": "En gång per dag",
+    "poiCleaningTwiceDaily": "Två gånger per dag",
+    "poiNameRestroomWomen": "Damtoalett",
+    "poiNameRestroomMen": "Herrtoalett",
+    "poiNameRestroomUnisex": "Unisextoalett",
+    "poiNameRestroomAccessibleSingular": "tillgänglig toalett",
+    "poiNameRestroomAccessiblePlural": "tillgängliga toaletter",
+    "poiNameEmergencyExit": "nödutgång",
+    "poiNameKiosk": "Kiosk",
+    "poiNameElevator": "Hiss",
+    "poiNameTicketOffice": "Biljettkontor",
+    "toiletGetDirections": "Vägbeskrivning",
+    "findingDirections": "Hittar vägbeskrivning…",
+    "poiWaitForRoute": "Beräknar gångrutt…",
+    "poiRouteUnreachable": "Ingen gångväg kunde hittas till denna plats.",
+    "toiletMinAway": "{{count}} min bort",
+    "toiletSecAway": "{{count}} sek bort",
+    "directionsBack": "Tillbaka",
+    "directionsCurrentPosition": "Nuvarande position",
+    "directionsStartNavigation": "Starta navigering",
+    "arrived": "Du har kommit fram!"
+  },
+  "seat": {
+    "section": "Sektion",
+    "row": "Rad",
+    "seatLabel": "Plats",
+    "sectionSelectPlaceholder": "Välj sektion",
+    "rowSelectPlaceholder": "Välj rad",
+    "seatSelectPlaceholder": "Välj plats",
+    "findMySeat": "Hitta min plats",
+    "navViewMode": "Navigeringsvy",
+    "byFoot": "Till fots",
+    "wheelchair": "Rullstol",
+    "doesNotExist": "Plats {{id}} finns inte",
+    "label": "Plats {{id}}",
+    "sectionRowSeatLabel": "Sektion {{section}}, Rad {{row}}, Plats {{seat}}",
+    "closeSeatRoute": "Stäng vägbeskrivning till platsen"
+  }
+}

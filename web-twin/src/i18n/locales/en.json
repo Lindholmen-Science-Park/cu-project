@@ -1,0 +1,180 @@
+{
+  "app": {
+    "documentTitle": "AccessCity Web Twin",
+    "skipToContent": "Skip to main content",
+    "title": "Web Twin",
+    "settings": "Settings",
+    "closeSettings": "Close settings",
+    "modes": "View",
+    "modeMap": "Map",
+    "modeWalk": "Walking",
+    "modeVenue": "Venue",
+    "enterVenue": "Enter venue map",
+    "modeThirdPerson": "3rd person",
+    "enterThirdPerson": "Enter 3rd person view"
+  },
+  "common": {
+    "labelInName": "{{visible}}, {{name}}"
+  },
+  "controls": {
+    "openControls": "Open controls",
+    "closeControls": "Close controls",
+    "appChromeNav": "Viewer toolbar",
+    "quickActions": "Quick actions",
+    "enterOverview": "Enter overview",
+    "viewToggleOverview": "Overview"
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "export": {
+      "open": "Export settings",
+      "title": "Export settings",
+      "description": "Export your settings & bookmarks to another device.",
+      "includeBookmarks": "Include bookmarks",
+      "includeBookmarksHint": "{{count}} saved places will be included, with preview images when available.",
+      "includeBookmarksEmpty": "No bookmarks saved yet. Save places from the map to include them in a share link.",
+      "linkExpireLabel": "Link will expire after",
+      "expiry24h": "24 hours",
+      "expiry7d": "7 days",
+      "expiry30d": "30 days",
+      "shareVia": "Share via…",
+      "shareSms": "Text message",
+      "shareEmail": "Email",
+      "shareWhatsapp": "WhatsApp",
+      "shareMessenger": "Messenger",
+      "copyLink": "Copy link",
+      "copied": "Link copied",
+      "copyFailed": "Could not copy link",
+      "shareCreating": "Creating share link…",
+      "shareFailed": "Could not create share link. Try again.",
+      "shareTitle": "Goteverse settings",
+      "shareText": "Open this link to apply my Goteverse settings:"
+    },
+    "import": {
+      "title": "Your link includes data",
+      "description": "Do you want to override your current data with the shared data?",
+      "accept": "Yes, override",
+      "decline": "No, keep current data"
+    }
+  },
+  "map": {
+    "label": "City map",
+    "walkLabel": "Walking mode",
+    "playerLocation": "Your location on the map",
+    "missingToken": "Mapbox token is not configured. Add VITE_MAPBOX_TOKEN to the repo-root .env.",
+    "cluster": "{{count}} places",
+    "clickScandinaviumForVenue": "Click Scandinavium to open the venue map",
+    "clickForDirections": "Click a place on the map to get directions"
+  },
+  "venue": {
+    "label": "Venue map",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out"
+  },
+  "cms": {
+    "event": "Event",
+    "loading": "Loading events.",
+    "error": "Could not load events from the CMS.",
+    "missingUrl": "CMS is not configured. Add VITE_CMS_API_BASE_URL to the repo-root .env.",
+    "empty": "No enabled events are available."
+  },
+  "poi": {
+    "close": "Close place details",
+    "openMedia": "Open media",
+    "kind": {
+      "toilet": "Toilet",
+      "quietArea": "Quiet area",
+      "emergencyExit": "Emergency exit",
+      "kiosk": "Kiosk",
+      "ticketOffice": "Ticket office",
+      "elevator": "Elevator",
+      "video360": "360 video",
+      "videobook": "Video",
+      "spatialSound": "Spatial sound"
+    }
+  },
+  "filters": {
+    "open": "Find on map",
+    "close": "Close find on map",
+    "clear": "Clear filter",
+    "toilets": "Toilets",
+    "toiletUnisex": "Unisex toilets",
+    "toiletMen": "Men toilets",
+    "toiletWomen": "Women toilets",
+    "toiletAccessible": "Accessible toilets",
+    "toiletBaby": "Changing table",
+    "quietAreas": "Quiet areas",
+    "emergencyExits": "Emergency exits",
+    "kiosk": "Kiosk",
+    "ticketOffice": "Ticket office",
+    "elevator": "Elevator",
+    "count": "{{count}} amenities on map"
+  },
+  "media": {
+    "close": "Close media",
+    "loading": "Loading media.",
+    "failed": "This media could not be played."
+  },
+  "videobook": {
+    "chaptersLabel": "Chapters",
+    "previous": "Previous",
+    "next": "Next",
+    "previousChapter": "Previous chapter",
+    "nextChapter": "Next chapter",
+    "play": "Play",
+    "pause": "Pause",
+    "seek": "Seek",
+    "seekPosition": "{{current}} of {{total}}"
+  },
+  "search": {
+    "toiletInfoFee": "Fee",
+    "toiletInfoAccessible": "Wheelchair accessible",
+    "toiletInfoAccessibleYes": "Yes",
+    "toiletInfoAccessibleNo": "No",
+    "toiletInfoCleaning": "Cleaning schedule",
+    "toiletInfoSeats": "Toilet seats",
+    "poiFeeFree": "Free",
+    "poiFeeAmount": "{{amount}} SEK",
+    "poiCleaningOnceDaily": "Once daily",
+    "poiCleaningTwiceDaily": "Twice daily",
+    "poiNameRestroomWomen": "Women's toilet",
+    "poiNameRestroomMen": "Men's toilet",
+    "poiNameRestroomUnisex": "Unisex toilet",
+    "poiNameRestroomAccessibleSingular": "Accessible toilet",
+    "poiNameRestroomAccessiblePlural": "Accessible toilets",
+    "poiNameEmergencyExit": "Emergency exit",
+    "poiNameKiosk": "Kiosk",
+    "poiNameElevator": "Elevator",
+    "poiNameTicketOffice": "Ticket office",
+    "toiletGetDirections": "Get directions",
+    "findingDirections": "Finding directions…",
+    "poiWaitForRoute": "Calculating walking route…",
+    "poiRouteUnreachable": "No walking route could be found to this location.",
+    "toiletMinAway": "{{count}} min away",
+    "toiletSecAway": "{{count}} sec away",
+    "directionsBack": "Back",
+    "directionsCurrentPosition": "Current position",
+    "directionsStartNavigation": "Start navigation",
+    "arrived": "You have arrived!"
+  },
+  "seat": {
+    "section": "Section",
+    "row": "Row",
+    "seatLabel": "Seat",
+    "sectionSelectPlaceholder": "Select section",
+    "rowSelectPlaceholder": "Select row",
+    "seatSelectPlaceholder": "Select seat",
+    "findMySeat": "Find my seat",
+    "navViewMode": "Navigation view mode",
+    "byFoot": "By foot",
+    "wheelchair": "Wheelchair",
+    "doesNotExist": "Seat {{id}} does not exist",
+    "label": "Seat {{id}}",
+    "sectionRowSeatLabel": "Section {{section}}, Row {{row}}, Seat {{seat}}",
+    "closeSeatRoute": "Close seat directions"
+  }
+}

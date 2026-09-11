@@ -1,0 +1,180 @@
+{
+  "app": {
+    "documentTitle": "AccessCity Web Twin",
+    "skipToContent": "Aller au contenu principal",
+    "title": "Web Twin",
+    "settings": "Paramètres",
+    "closeSettings": "Fermer les paramètres",
+    "modes": "Vue",
+    "modeMap": "Carte",
+    "modeWalk": "Marche",
+    "modeVenue": "Lieu",
+    "enterVenue": "Ouvrir le plan du lieu",
+    "modeThirdPerson": "3e personne",
+    "enterThirdPerson": "Activer la vue à la troisième personne"
+  },
+  "common": {
+    "labelInName": "{{visible}}, {{name}}"
+  },
+  "controls": {
+    "openControls": "Ouvrir les contrôles",
+    "closeControls": "Fermer les contrôles",
+    "appChromeNav": "Barre d'outils du viewer",
+    "quickActions": "Actions rapides",
+    "enterOverview": "Activer la vue d'ensemble",
+    "viewToggleOverview": "Vue d'ensemble"
+  },
+  "settings": {
+    "title": "Paramètres",
+    "language": "Langue",
+    "theme": "Thème",
+    "themeLight": "Clair",
+    "themeDark": "Sombre",
+    "export": {
+      "open": "Exporter les paramètres",
+      "title": "Exporter les paramètres",
+      "description": "Exportez vos paramètres et favoris vers un autre appareil.",
+      "includeBookmarks": "Inclure les favoris",
+      "includeBookmarksHint": "{{count}} lieux enregistrés seront inclus, avec aperçu lorsqu'il est disponible.",
+      "includeBookmarksEmpty": "Aucun favori enregistré. Enregistrez des lieux sur la carte pour les inclure dans un lien.",
+      "linkExpireLabel": "Le lien expirera après",
+      "expiry24h": "24 heures",
+      "expiry7d": "7 jours",
+      "expiry30d": "30 jours",
+      "shareVia": "Partager via…",
+      "shareSms": "SMS",
+      "shareEmail": "E-mail",
+      "shareWhatsapp": "WhatsApp",
+      "shareMessenger": "Messenger",
+      "copyLink": "Copier le lien",
+      "copied": "Lien copié",
+      "copyFailed": "Impossible de copier le lien",
+      "shareCreating": "Création du lien de partage…",
+      "shareFailed": "Impossible de créer le lien de partage. Réessayez.",
+      "shareTitle": "Paramètres Goteverse",
+      "shareText": "Ouvrez ce lien pour appliquer mes paramètres Goteverse :"
+    },
+    "import": {
+      "title": "Votre lien contient des données",
+      "description": "Voulez-vous remplacer vos données actuelles par les données partagées ?",
+      "accept": "Oui, remplacer",
+      "decline": "Non, garder les données actuelles"
+    }
+  },
+  "map": {
+    "label": "Carte de la ville",
+    "walkLabel": "Mode marche",
+    "playerLocation": "Votre position sur le plan",
+    "missingToken": "Le jeton Mapbox n’est pas configuré. Ajoutez VITE_MAPBOX_TOKEN au fichier .env à la racine du dépôt.",
+    "cluster": "{{count}} lieux",
+    "clickScandinaviumForVenue": "Cliquez sur le Scandinavium pour ouvrir le plan du lieu",
+    "clickForDirections": "Cliquez sur un lieu de la carte pour obtenir un itinéraire"
+  },
+  "venue": {
+    "label": "Plan du lieu",
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière"
+  },
+  "cms": {
+    "event": "Événement",
+    "loading": "Chargement des événements.",
+    "error": "Impossible de charger les événements du CMS.",
+    "missingUrl": "Le CMS n’est pas configuré. Ajoutez VITE_CMS_API_BASE_URL au fichier .env à la racine du dépôt.",
+    "empty": "Aucun événement activé n’est disponible."
+  },
+  "poi": {
+    "close": "Fermer les détails du lieu",
+    "openMedia": "Ouvrir le média",
+    "kind": {
+      "toilet": "Toilettes",
+      "quietArea": "Zone calme",
+      "emergencyExit": "Sortie de secours",
+      "kiosk": "Kiosque",
+      "ticketOffice": "Billetterie",
+      "elevator": "Ascenseur",
+      "video360": "Vidéo 360",
+      "videobook": "Vidéo",
+      "spatialSound": "Son spatial"
+    }
+  },
+  "filters": {
+    "open": "Trouver sur le plan",
+    "close": "Fermer trouver sur le plan",
+    "clear": "Effacer le filtre",
+    "toilets": "Toilettes",
+    "toiletUnisex": "Toilettes unisexes",
+    "toiletMen": "Toilettes hommes",
+    "toiletWomen": "Toilettes femmes",
+    "toiletAccessible": "Toilettes accessibles",
+    "toiletBaby": "Table à langer",
+    "quietAreas": "Zones calmes",
+    "emergencyExits": "Sorties de secours",
+    "kiosk": "Kiosque",
+    "ticketOffice": "Billetterie",
+    "elevator": "Ascenseur",
+    "count": "{{count}} équipements sur la carte"
+  },
+  "media": {
+    "close": "Fermer le média",
+    "loading": "Chargement du média.",
+    "failed": "Impossible de lire ce média."
+  },
+  "videobook": {
+    "chaptersLabel": "Chapitres",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "previousChapter": "Chapitre précédent",
+    "nextChapter": "Chapitre suivant",
+    "play": "Lecture",
+    "pause": "Pause",
+    "seek": "Parcourir",
+    "seekPosition": "{{current}} sur {{total}}"
+  },
+  "search": {
+    "toiletInfoFee": "Tarif",
+    "toiletInfoAccessible": "Accessible fauteuil roulant",
+    "toiletInfoAccessibleYes": "Oui",
+    "toiletInfoAccessibleNo": "Non",
+    "toiletInfoCleaning": "Nettoyage",
+    "toiletInfoSeats": "Cabinets",
+    "poiFeeFree": "Gratuit",
+    "poiFeeAmount": "{{amount}} SEK",
+    "poiCleaningOnceDaily": "Une fois par jour",
+    "poiCleaningTwiceDaily": "Deux fois par jour",
+    "poiNameRestroomWomen": "Toilettes femmes",
+    "poiNameRestroomMen": "Toilettes hommes",
+    "poiNameRestroomUnisex": "Toilettes unisexes",
+    "poiNameRestroomAccessibleSingular": "Toilette accessible",
+    "poiNameRestroomAccessiblePlural": "Toilettes accessibles",
+    "poiNameEmergencyExit": "Sortie de secours",
+    "poiNameKiosk": "Kiosque",
+    "poiNameElevator": "Ascenseur",
+    "poiNameTicketOffice": "Billetterie",
+    "toiletGetDirections": "Itinéraire",
+    "findingDirections": "Recherche d'itinéraire…",
+    "poiWaitForRoute": "Calcul de l'itinéraire piéton…",
+    "poiRouteUnreachable": "Aucun itinéraire piéton n'a pu être trouvé vers cet endroit.",
+    "toiletMinAway": "{{count}} min de marche",
+    "toiletSecAway": "{{count}} sec de marche",
+    "directionsBack": "Retour",
+    "directionsCurrentPosition": "Position actuelle",
+    "directionsStartNavigation": "Démarrer la navigation",
+    "arrived": "Vous êtes arrivé !"
+  },
+  "seat": {
+    "section": "Section",
+    "row": "Rangée",
+    "seatLabel": "Place",
+    "sectionSelectPlaceholder": "Choisir la tribune",
+    "rowSelectPlaceholder": "Choisir la rangée",
+    "seatSelectPlaceholder": "Choisir la place",
+    "findMySeat": "Trouver ma place",
+    "navViewMode": "Mode de vue de navigation",
+    "byFoot": "À pied",
+    "wheelchair": "Fauteuil roulant",
+    "doesNotExist": "La place {{id}} n'existe pas",
+    "label": "Place {{id}}",
+    "sectionRowSeatLabel": "Section {{section}}, Rangée {{row}}, Place {{seat}}",
+    "closeSeatRoute": "Fermer les indications vers votre place"
+  }
+}

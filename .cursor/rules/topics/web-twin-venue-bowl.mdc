@@ -1,0 +1,49 @@
+---
+description: Web Twin venue 3D seat bowl — Find my seat, click-to-go path follow, SVG schematic toggle. Not CU venue-map overlay.
+globs: web-twin/src/features/venue/**/*
+alwaysApply: false
+status: stable
+---
+
+# Web Twin venue bowl
+
+Indoor default in Web Twin is a Three.js **seat point cloud** (CU `seats_lookup.json` XYZ) plus Find my seat and point-and-click path follow. The CU SVG schematic stays behind **Venue map**. Foyer Gaussian splat is a visual layer in the same USD-metre frame — not the seat ID source.
+
+## Invariants
+- **No WASD.** Indoor movement is click-to-go (or RouteBar Start) along a planned path. Orbit is off while following.
+- Seat identity is `seats_lookup.json` / `seat_hierarchy.json` (same files as CU). Splat / schematic never replace seat IDs.
+- Find my seat confirm and bowl seat click **auto-start** follow. Deep link `?mode=venue&seat=` is **look-at fly only**.
+- Indoor path: Gate when it answers, else straight-line fallback. Wheelchair cascade → `accessibleRoute`. Height is USD cm `worldY` lerped along the path.
+- Units: USD centimetres (`metersPerUnit = 0.01`). Three.js bowl is metres. CMS pins use `worldX/Y/Z` cm.
+
+## Key files
+- `web-twin/src/features/venue/VenueView.tsx`, `SeatBowlCanvas.tsx`, `SeatFindSheet.tsx`, `VenueMapView.tsx`
+- `web-twin/src/features/venue/seats/` — lookup, hierarchy, `useSeatBowl.ts`, `bowlRoute.ts`
+- `web-twin/src/features/navigation/useRouteFollow.ts`, `web-twin/src/services/planWalkingRoute.ts`
+- Handshake parent: `web-twin.mdc`. CU schematic: `venue-map.mdc`. Capture overlay: `web-twin/kit-capture/`, `startstream_splat_capture.bat`, `web-twin/docs/FOYER_SPLAT.md`
+
+## Events
+None Kit-side. Browser: `?mode=venue`, `?seat=SECTION-ROW-SEAT` (e.g. `A-4-15`).
+
+## Do not
+- Add WASD / free splat locomotion.
+- Replace seat lookup with splat positions, or delete the SVG schematic.
+- Invent a CMS `kind: splat` or share/prefs key for the foyer asset.
+- Capture foyer views on stadium **light** LOD (interiors deactivated).
+- Train or render NuRec / OmniNuRecVolumeAPI in Composer (`platform-restrictions.mdc`).
+- Wire foyer capture into `younite.usd_viewer_streaming_dev.kit`, `startstream.bat`, or CU Tools. Use `startstream_splat_capture.bat` only.
+
+## Appendix — skip unless debugging this subsystem
+
+### Surfaces
+- **Bowl** (default): Three.js points, section colours, pin spheres, lemon path tube, player cone, follow camera (~6.5 m behind, 2.4 m up).
+- **Venue map**: existing `venue_map.svg` schematic (`VenueMapView.tsx`).
+
+### Click-to-go
+`planToDest` in `App.tsx` stamps `originWorldY` / `destWorldY`. Seat dest via `seatRecordToDest` (metres → USD cm → lon/lat). `useRouteFollow` lerps `worldY` by distance; `bowlRoute.walkingRouteWorldMeters` draws the tube (last vertex snaps to the seat). Pin **Get directions** still waits for Start navigation.
+
+### Y lerp
+Follow pose and the lemon tube interpolate Y separately (sampler distance vs polyline). Do not DRY unless they drift.
+
+### Foyer splat
+Optional `VITE_FOYER_SPLAT_URL` → `@mkkellogg/gaussian-splats-3d` behind the points. Missing file → bowl only. Same Y-up / +X east / −Z north metres as the bowl. Kit RTX capture (not NuRec) is a **Web Twin overlay**: `startstream_splat_capture.bat` + `web-twin/kit-capture/` (`--ext-folder`, not a streaming `.kit` dependency).
