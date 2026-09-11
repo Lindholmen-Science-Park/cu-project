@@ -532,7 +532,6 @@ def start_sky_runtime() -> None:
             on_event=_on_sky_runtime_update,
             order=0,
         )
-        print("[sky] runtime dome follow started")
     except Exception as exc:
         print(f"[sky] runtime start failed: {exc}")
 

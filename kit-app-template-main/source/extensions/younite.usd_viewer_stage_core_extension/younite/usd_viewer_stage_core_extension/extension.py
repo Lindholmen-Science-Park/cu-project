@@ -242,8 +242,7 @@ class StageCoreExtension(omni.ext.IExt):
         try:
             from younite.weather_and_seasons_extension.sky_service import snap_sky_dome_to_camera
 
-            if snap_sky_dome_to_camera():
-                print("[stage_core] sky dome snapped to camera (player ready)")
+            snap_sky_dome_to_camera()
         except Exception as e:
             print(f"[stage_core] sky dome snap at player ready failed: {e}")
 
@@ -407,10 +406,8 @@ class StageCoreExtension(omni.ext.IExt):
 
         for _ in range(12):
             if snap_sky_dome_to_camera():
-                print("[stage_core] sky dome snapped to camera")
                 return
             await app.next_update_async()
-        print("[stage_core] sky dome snap deferred — follow loop will retry")
 
     async def _finalize_scene_load(self):
         """Mount world content, bake UsdLux IBL, snap the sky dome, then scene.loaded."""
