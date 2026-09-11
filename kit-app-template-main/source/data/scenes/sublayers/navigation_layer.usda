@@ -761,6 +761,87 @@ over "World"
                 {
                 }
             }
+
+            over "_02_ArenaBleachers"
+            {
+                over "SM_Skandi_Arena_SM_RC_Entregaller_000" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_002" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_003" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_005" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_006" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_007" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_009" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_010" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_011" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_012" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_013" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+            }
         }
     }
 
