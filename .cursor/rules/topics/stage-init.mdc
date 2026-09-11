@@ -11,11 +11,11 @@ Single source of truth for how the stage becomes "ready". Coordinator: **StageWa
 - **StageWatcher** is the sole Events 1.0 → 2.0 bridge — never add `get_stage_event_stream()` elsewhere (`events-api.mdc`).
 - `defaultViewType` (`firstPerson` / `birdEye`) drives spawn, stadium LOD, NavMesh pre-bake, and `scene.loaded.viewType`.
 - Client readiness is `readyForPlayer` / `scene.loaded` + `loading.phase` — do not invent a parallel ready event.
-- UsdLux IBL cycle is **last** in `_finalize_scene_load` (after CMS/event mounts, NavMesh, payload compose). Kit has no Hydra-GPU-done API — `startup_payload_ready` waits `IsLoaded` + orchestrator idle.
+- UsdLux IBL cycle is **last** in `_finalize_scene_load` (after CMS/event mounts, NavMesh, payload compose). Clear leftover DomeLight `office2.hdr` first (`lighting-init.mdc` / `mdl_readiness.py`). Kit has no Hydra-GPU-done API — `startup_payload_ready` waits `IsLoaded` + orchestrator idle.
 - First browser `ui.ready` after Kit auto-select: hold `scene.loaded` until the client's `cmsEventSelect` (ack or remount) has applied and those payloads are composed. Do not send `loading.phase: ready` first.
 
 ## Key files
-- `stage_watcher.py`, `world_conventions.py` (`get_default_view_type()`)
+- `stage_watcher.py`, `world_conventions.py` (`get_default_view_type()`), `mdl_readiness.py`
 - `extension.py` (`_finalize_scene_load`), `services/core_services/ui_stage_service.py`
 - `younite.cms_extension/startup_payload_ready.py`, `cms_api/service.py` (`note_late_join`)
 
@@ -104,6 +104,7 @@ For the **Saga** player avatar clip length vs `endTimeCode`, see **`avatar-saga-
 
 ## Key modules (younite.usd_viewer_stage_core_extension)
 
+- **mdl_readiness.py** — `clear_dome_file_textures` at OPENED / ASSETS_LOADED and before the IBL cycle (`lighting-init.mdc`).
 - **stage_watcher.py** — Subscribes via `get_stage_event_stream().create_subscription_to_pop` (Events 2.0 `omni.usd@stage_event` does not deliver OPENED/ASSETS_LOADED here; do not switch). Runs init sequence, drives loading.phase.
 - **stage_loading_phase.py** — Singleton phase state + dispatch to client.
 - **stage_readiness.py** — opened / assetsLoaded / timelineStarted / initialized (consumed by SkyControlService, etc.).

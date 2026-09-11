@@ -377,14 +377,27 @@ def apply_sky_control(raw_payload):
                     else:
                         set_attribute(distant_light_prim, "inputs:intensity", MIN_DISTANT_INTENSITY, float)
 
+        # Do not poke the active camera until the startup UsdLux IBL cycle has
+        # run. set_active_camera forces RTX to sample the DomeLight; before
+        # lights are ready (and while office2.hdr can still be composed) that
+        # caches a black sky. CU weather after /younite/stage/initialized still
+        # refreshes.
+        lights_ready = False
         try:
-            from omni.kit.viewport.utility import get_active_viewport
+            import carb
 
-            viewport = get_active_viewport()
-            if viewport:
-                viewport.set_active_camera(viewport.get_active_camera())
+            lights_ready = bool(carb.settings.get_settings().get("/younite/stage/initialized"))
         except Exception:
-            pass
+            lights_ready = False
+        if lights_ready:
+            try:
+                from omni.kit.viewport.utility import get_active_viewport
+
+                viewport = get_active_viewport()
+                if viewport:
+                    viewport.set_active_camera(viewport.get_active_camera())
+            except Exception:
+                pass
 
         if not distant_light_prim:
             return "no_light"

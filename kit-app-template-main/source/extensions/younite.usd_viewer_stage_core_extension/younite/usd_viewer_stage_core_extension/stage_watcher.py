@@ -64,6 +64,15 @@ class StageWatcher:
 
         self._stage_subscription = None
 
+    def _clear_dome_file_textures(self, reason: str) -> None:
+        try:
+            import omni.usd
+            from .mdl_readiness import clear_dome_file_textures
+
+            clear_dome_file_textures(omni.usd.get_context().get_stage())
+        except Exception as e:
+            print(f"[stage_core] DomeLight texture:file clear ({reason}) failed: {e}")
+
     def start(self):
         """Subscribe to stage events early (before SetupExtension opens the stage).
 
@@ -123,6 +132,7 @@ class StageWatcher:
                     print(f"[cesium_ion_token] stage_watcher apply failed: {e}")
                 print("[stage_core] [STAGE] ✓ Stage OPENED")
                 self._stage_opened = True
+                self._clear_dome_file_textures("opened")
                 try:
                     stage_readiness.mark_opened()
                 except Exception:
@@ -140,6 +150,7 @@ class StageWatcher:
                     stage_readiness.mark_assets_loaded()
                 except Exception:
                     pass
+                self._clear_dome_file_textures("assetsLoaded")
                 try:
                     import carb.eventdispatcher as _ed_mod
 
