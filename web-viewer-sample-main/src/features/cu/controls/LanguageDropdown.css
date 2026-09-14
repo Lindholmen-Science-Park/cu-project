@@ -236,7 +236,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    text-align: center;
+    text-align: left;
     /* Text CTA small — SemiBold 15 / #351A84 */
     font-family: Lexend, sans-serif;
     font-size: 15px;
@@ -251,7 +251,7 @@ button.cu-lang-dropdown-option {
     appearance: none;
     -webkit-appearance: none;
     font: inherit;
-    text-align: center;
+    text-align: left;
 }
 
 /* Option row — Text CTA small 15; border + text #351A84 */
@@ -276,7 +276,7 @@ button.cu-lang-dropdown-option {
     line-height: 110%;
     letter-spacing: 0;
     color: #351a84;
-    text-align: center;
+    text-align: left;
     cursor: pointer;
     transition:
         background 0.15s ease,
