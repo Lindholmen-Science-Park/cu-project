@@ -143,7 +143,8 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({
     const hasSelection = selectedBookmark !== null;
     const sheetOpen = hasSelection && editingBookmark === null && !exportOpen && !createConfirmOpen;
     const bookmarksBackgroundInert = seatSheetForeground || exportOpen || createConfirmOpen;
-    const showFooterActions = showCreateBookmarkButton || hasBookmarks;
+    const showFooterActions = hasBookmarks;
+    const showEmptyCreateButton = showCreateBookmarkButton && !hasBookmarks && !isReorderMode;
     const languageCode = i18n.language.split('-')[0];
     const liveRegionId = 'bkm-reorder-live';
 
@@ -228,14 +229,26 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({
                                     <h2 className="bkm-panel-empty__title">{t('bookmarks.emptyTitle')}</h2>
                                     <p className="bkm-panel-empty__body">{t('bookmarks.emptyBody')}</p>
                                 </div>
-                                <button
-                                    type="button"
-                                    className="cu-primary-pill-btn bkm-panel-empty__cta"
-                                    onClick={onClose}
-                                >
-                                    <PersonWalkingIcon className="bkm-panel-empty__cta-icon" width={22} height={22} />
-                                    {t('bookmarks.startExploring')}
-                                </button>
+                                <div className="bkm-panel-empty__actions">
+                                    {showEmptyCreateButton ? (
+                                        <button
+                                            type="button"
+                                            className="cu-primary-pill-btn bkm-panel-empty__cta bkm-panel-create"
+                                            onClick={handleOpenCreateConfirm}
+                                        >
+                                            <BookmarkRibbonIcon width={24} height={24} aria-hidden />
+                                            <span>{t('bookmarks.createBookmark')}</span>
+                                        </button>
+                                    ) : null}
+                                    <button
+                                        type="button"
+                                        className="cu-primary-pill-btn bkm-panel-empty__cta"
+                                        onClick={onClose}
+                                    >
+                                        <PersonWalkingIcon className="bkm-panel-empty__cta-icon" width={22} height={22} />
+                                        {t('bookmarks.startExploring')}
+                                    </button>
+                                </div>
                             </div>
                         ) : (
                             <ul className="bkm-panel-grid" aria-label={t('bookmarks.panelTitle')}>

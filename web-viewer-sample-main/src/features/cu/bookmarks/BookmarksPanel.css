@@ -184,10 +184,19 @@
     color: rgba(53, 26, 132, 0.75);
 }
 
+.bkm-panel-empty__actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    width: 100%;
+    max-width: 320px;
+}
+
 .bkm-panel-empty__cta {
     gap: 10px;
     width: 100%;
-    max-width: 320px;
+    max-width: none;
     min-height: 52px;
     padding: 14px 28px;
     font-size: 17px;
