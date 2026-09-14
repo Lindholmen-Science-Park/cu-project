@@ -77,12 +77,13 @@
     --cu-restroom-filter-bar-height: 58px;
 }
 
-/* Floating panel is absolute; reserve the closed bar footprint so the list does not jump. */
+/* Expanded panel is anchored to the sticky slot (not viewport); reserve closed bar height so the list does not jump. */
 .cu-restroom-widget__filter-slot--panel-open {
+    z-index: 7;
     min-height: calc(8px + var(--cu-restroom-filter-bar-height) + 24px);
 }
 
-/* Filter — closed: full width in layout; open: floating panel (positioned vs fixed widget) */
+/* Filter — closed: bar in layout; open: grows downward from the same top edge, overlays the list */
 .cu-restroom-widget__filter-wrap {
     position: relative;
     width: min(var(--cu-restroom-filter-width), 100%);
@@ -90,17 +91,16 @@
 
 .cu-restroom-widget__filter-wrap--open {
     position: absolute;
-    left: 50%;
-    right: auto;
-    top: 112px;
-    width: min(var(--cu-restroom-filter-width), calc(100% - 32px));
-    transform: translateX(-50%);
-    z-index: 10060;
+    top: 8px;
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    width: min(var(--cu-restroom-filter-width), 100%);
+    z-index: 2;
     display: flex;
     padding: 16px;
     flex-direction: column;
-    justify-content: center;
-    align-items: flex-start;
+    align-items: stretch;
     gap: 24px;
     box-sizing: border-box;
     border-radius: 12px;
