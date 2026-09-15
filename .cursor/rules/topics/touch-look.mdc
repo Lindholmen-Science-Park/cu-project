@@ -48,7 +48,7 @@ Hook wired from `AppStream.tsx` / `StreamOnlyWindow` (not inline in `AppStream.t
 - `pointermove`: frame deltas `dx`, `dy`. If threshold exceeded, sends either:
   - **Placed camera**: `placedCameraRotate` with `{ cameraId, deltaYaw: -sx * 0.15, deltaPitch: -sy * 0.15 }`
   - **Stream drag** (FP or bird-eye): `touchLookDelta` with `{ dx: sx, dy: sy }`
-  First-person `sx`/`sy` = invert × **zone speed** (from swipe-start Y). Bird-eye leaves the web multiplier at `1` (Kit pan has its own sliders).
+  First-person `sx`/`sy` = invert × **zone speed** (from swipe-start Y). Bird-eye always inverts (grab-the-world, ignores the FP toggle) and scales by `1 / zoomLevel`.
 - `pointerup`: after a drag on stream look (not placed-cam / vertex drag / map twist), sends **`touchLookEnd`** `{}`; if no drag, sends pick request (NDC, object-fit: cover).
 
 ### Kit: `TouchLookHandler`

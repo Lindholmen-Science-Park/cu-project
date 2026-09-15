@@ -3,6 +3,7 @@
   inset: 0;
   pointer-events: none;
   z-index: 900; /* above video, below UI controls (1000) and widgets (1100) */
+  touch-action: none;
 }
 
 .ibox-card {
@@ -342,6 +343,7 @@ img.ibox-speech-bottom-avatar {
   pointer-events: auto;
   cursor: pointer;
   z-index: 1;
+  touch-action: none;
   transition: transform 0.15s ease, box-shadow 0.15s ease, z-index 0s;
 }
 
@@ -473,6 +475,7 @@ img.ibox-speech-bottom-avatar {
   pointer-events: auto;
   cursor: pointer;
   z-index: 2;
+  touch-action: none;
   transition: transform 0.15s ease;
 }
 

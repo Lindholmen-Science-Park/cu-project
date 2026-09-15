@@ -112,10 +112,12 @@ class BirdEyeUsdTranslateMover:
 
             if f != 0.0 or r != 0.0:
                 mag = (f * f + r * r) ** 0.5
-                if mag > 0.0:
+                is_touch_pan = bool(movement_state.get("_bird_eye_touch_drag"))
+                # WASD: unit direction at constant speed. Touch/mouse: keep analog
+                # magnitude so a slow finger drag pans slowly (Google Maps 1:1-ish).
+                if mag > 0.0 and not is_touch_pan:
                     f /= mag
                     r /= mag
-                is_touch_pan = bool(movement_state.get("_bird_eye_touch_drag"))
                 bird_eye_speed_mult = (
                     BIRD_EYE_GESTURE_PAN_SPEED_MULT
                     if is_touch_pan
@@ -126,8 +128,6 @@ class BirdEyeUsdTranslateMover:
                     * float(speed_multiplier)
                     * float(bird_eye_speed_mult)
                 )
-                # Touch/mouse drag-pan: analog forward/right are normalized to unit direction,
-                # so per-frame swipe size does not affect speed — only mult × move_speed does.
                 if is_touch_pan:
                     try:
                         move_speed *= max(0.1, min(3.0, float(pan_gesture_multiplier or 1.0)))

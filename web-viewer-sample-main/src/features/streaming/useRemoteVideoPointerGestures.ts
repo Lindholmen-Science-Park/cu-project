@@ -107,6 +107,10 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         const ZOOM_WHEEL_STEP = 0.12;
         // Tuned default: half of legacy 0.4°/px (runtime tune via birdEyeYawSpeedTune).
         const ROTATE_DEG_PER_PX = 0.2;
+        /** Ignore pinch-zoom until scale changes enough (Google Maps rotation/zoom lock). */
+        const PINCH_ZOOM_UNLOCK_RATIO = 0.10;
+        /** Ignore two-finger twist until the pair has rotated this far. */
+        const TWIST_UNLOCK_DEG = 12;
         let activePointerId: number | null = null;
         let startX = 0;
         let startY = 0;
@@ -127,6 +131,10 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         let zoomLevel = 1.0;
         let twistLastAngleRad: number | null = null;
         let twistActiveInPinch = false;
+        let pinchLastCentroid: { x: number; y: number } | null = null;
+        let pinchZoomUnlocked = false;
+        let twistUnlocked = false;
+        let twistAccumDeg = 0;
 
         const clearHoldTimer = () => {
             if (holdTimer !== null) {
@@ -189,14 +197,17 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             }, POSITION_ADJUST_HOLD_MS);
         };
 
+        const twoFingerCentroid = (
+            a: { x: number; y: number },
+            b: { x: number; y: number },
+        ) => ({ x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 });
+
         const beginPinchGesture = () => {
             clearHoldTimer();
             exitPositionAdjustMode();
             if (activePointerId !== null) {
                 try { video.releasePointerCapture(activePointerId); } catch {}
-                if (isDragging) {
-                    try { sendCustomMessage('touchLookEnd', {}); } catch {}
-                }
+                // Do not send touchLookEnd here — that arms pan coast under the pinch.
                 activePointerId = null;
                 isDragging = false;
                 isRotateDrag = false;
@@ -209,6 +220,10 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             pinchStartLevel = zoomLevel;
             twistLastAngleRad = angleBetweenRad(pts[0], pts[1]);
             twistActiveInPinch = false;
+            pinchLastCentroid = twoFingerCentroid(pts[0], pts[1]);
+            pinchZoomUnlocked = false;
+            twistUnlocked = false;
+            twistAccumDeg = 0;
             pulseBirdEyeMotion();
         };
 
@@ -218,9 +233,13 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 return;
             }
 
-            const lookSpeed = isBirdEye ? 1 : lookZoneSpeed;
-            const sx = (invertTouchLook ? -dx : dx) * lookSpeed;
-            const sy = (invertTouchLook ? -dy : dy) * lookSpeed;
+            // Bird-eye is always grab-the-world (independent of FP invert toggle)
+            // and slower when zoomed in so a finger still drags about one screen-pixel
+            // of map per pixel of motion.
+            const lookSpeed = isBirdEye ? 1 / Math.max(zoomLevel, ZOOM_MIN) : lookZoneSpeed;
+            const panInvert = isBirdEye ? true : invertTouchLook;
+            const sx = (panInvert ? -dx : dx) * lookSpeed;
+            const sy = (panInvert ? -dy : dy) * lookSpeed;
 
             if (activeFixedCamera && activeFixedCamera.startsWith('placed_cam_')) {
                 sendCustomMessage('placedCameraRotate', { cameraId: activeFixedCamera, deltaYaw: -sx * 0.15, deltaPitch: -sy * 0.15 });
@@ -294,7 +313,10 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             if (evt.button !== 0) return;
             if (isBirdEye && (evt.pointerType === 'touch' || evt.pointerType === 'pen')) {
                 evt.preventDefault();
-                // Ongoing single-finger pan → re-track so a second finger can enter pinch+twist.
+                // Hide pins immediately so a second finger hits the stream, not a marker.
+                pulseBirdEyeMotion();
+                // Ongoing single-finger pan stays in pinchPointers so a second finger
+                // can enter pinch+twist without pointer-capture eating the event.
                 if (activePointerId !== null && !pinchPointers.has(activePointerId)) {
                     pinchPointers.set(activePointerId, {
                         x: lastX,
@@ -340,11 +362,40 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                     const dx = pts[0].x - pts[1].x;
                     const dy = pts[0].y - pts[1].y;
                     const dist = Math.max(1, Math.hypot(dx, dy));
-                    sendZoomLevel(pinchStartLevel * (dist / pinchStartDist));
+                    const centroid = twoFingerCentroid(pts[0], pts[1]);
+                    if (pinchLastCentroid) {
+                        sendPanDelta(
+                            centroid.x - pinchLastCentroid.x,
+                            centroid.y - pinchLastCentroid.y,
+                        );
+                    }
+                    pinchLastCentroid = centroid;
+
+                    const ratio = dist / pinchStartDist;
+                    if (!pinchZoomUnlocked) {
+                        if (Math.abs(ratio - 1) >= PINCH_ZOOM_UNLOCK_RATIO) {
+                            pinchZoomUnlocked = true;
+                            pinchStartDist = dist;
+                            pinchStartLevel = zoomLevel;
+                        }
+                    } else {
+                        sendZoomLevel(pinchStartLevel * (dist / pinchStartDist));
+                    }
+
                     const angle = angleBetweenRad(pts[0], pts[1]);
                     if (twistLastAngleRad !== null) {
                         const dRad = wrapAngle(angle - twistLastAngleRad);
-                        sendYawDelta((dRad * 180) / Math.PI);
+                        // CCW-positive dRad; negate so clockwise fingers rotate the
+                        // map clockwise (Google Maps / grab-the-world).
+                        const dDeg = -(dRad * 180) / Math.PI;
+                        if (!twistUnlocked) {
+                            twistAccumDeg += dDeg;
+                            if (Math.abs(twistAccumDeg) >= TWIST_UNLOCK_DEG) {
+                                twistUnlocked = true;
+                            }
+                        } else {
+                            sendYawDelta(dDeg);
+                        }
                     }
                     twistLastAngleRad = angle;
                     evt.preventDefault();
@@ -368,14 +419,14 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 if (Math.sqrt(totalDx * totalDx + totalDy * totalDy) <= DRAG_THRESHOLD_PX) {
                     return;
                 }
+                // Keep this pointer in pinchPointers (no setPointerCapture) so a
+                // second finger can still land for pinch + twist.
                 activePointerId = evt.pointerId;
-                pinchPointers.delete(evt.pointerId);
                 startX = pt.startX;
                 startY = pt.startY;
-                lastX = pt.startX;
-                lastY = pt.startY;
+                lastX = pt.x;
+                lastY = pt.y;
                 isDragging = true;
-                try { video.setPointerCapture(evt.pointerId); } catch {}
                 evt.preventDefault();
                 sendPanDelta(evt.clientX - lastX, evt.clientY - lastY);
                 lastX = evt.clientX;
@@ -390,6 +441,10 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             const dy = evt.clientY - lastY;
             lastX = evt.clientX;
             lastY = evt.clientY;
+            const tracked = pinchPointers.get(evt.pointerId);
+            if (tracked) {
+                pinchPointers.set(evt.pointerId, { ...tracked, x: evt.clientX, y: evt.clientY });
+            }
 
             if (isRotateDrag) {
                 sendYawDelta(dx * ROTATE_DEG_PER_PX);
@@ -429,6 +484,25 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                     sendCustomMessage('birdEyeYawEnd', {});
                 }
                 twistActiveInPinch = false;
+                pinchLastCentroid = null;
+                pinchZoomUnlocked = false;
+                twistUnlocked = false;
+                twistAccumDeg = 0;
+                // Remaining finger continues as a 1:1 pan from its current position
+                // (do not use the original pointerdown, or the map jumps).
+                if (pinchPointers.size === 1) {
+                    const [remainId, remainPt] = pinchPointers.entries().next().value!;
+                    pinchPointers.set(remainId, {
+                        ...remainPt,
+                        startX: remainPt.x,
+                        startY: remainPt.y,
+                    });
+                    activePointerId = remainId;
+                    startX = lastX = remainPt.x;
+                    startY = lastY = remainPt.y;
+                    isDragging = true;
+                    isRotateDrag = false;
+                }
                 return;
             }
             // Touch lifted before single-finger pan started — treat as tap if still.
@@ -559,6 +633,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             if (pinchPointers.size < 2) {
                 pinchActive = false;
                 twistLastAngleRad = null;
+                pinchLastCentroid = null;
             }
             if (evt.pointerId !== activePointerId) return;
             clearHoldTimer();
@@ -569,6 +644,30 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             try { video.releasePointerCapture(evt.pointerId); } catch {}
         };
 
+        /** Second bird-eye finger may land on a map pin (above the video). Join the gesture. */
+        const handleBirdEyeExtraFingerDown = (evt: PointerEvent) => {
+            if (!isBirdEye) return;
+            if (evt.pointerType !== 'touch' && evt.pointerType !== 'pen') return;
+            if (evt.button !== 0) return;
+            if (pinchPointers.size < 1) return;
+            if (pinchPointers.has(evt.pointerId)) return;
+            const target = evt.target;
+            if (target instanceof Node && (video === target || video.contains(target))) return;
+            const overlay = document.querySelector('.ibox-overlay-root');
+            if (!overlay || !(target instanceof Node) || !overlay.contains(target)) return;
+            evt.preventDefault();
+            evt.stopPropagation();
+            pinchPointers.set(evt.pointerId, {
+                x: evt.clientX,
+                y: evt.clientY,
+                startX: evt.clientX,
+                startY: evt.clientY,
+            });
+            if (pinchPointers.size >= 2) {
+                beginPinchGesture();
+            }
+        };
+
         const handleWheel = (evt: WheelEvent) => {
             if (!isBirdEye) return;
             evt.preventDefault();
@@ -577,10 +676,11 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             sendZoomLevel(zoomLevel + sign * ZOOM_WHEEL_STEP * stepScale);
         };
 
-        video.addEventListener('pointerdown', handlePointerDown);
-        video.addEventListener('pointermove', handlePointerMove);
-        video.addEventListener('pointerup', handlePointerUp);
-        video.addEventListener('pointercancel', handlePointerCancel);
+        video.addEventListener('pointerdown', handlePointerDown, { passive: false });
+        window.addEventListener('pointerdown', handleBirdEyeExtraFingerDown, { capture: true, passive: false });
+        window.addEventListener('pointermove', handlePointerMove, { capture: true, passive: false });
+        window.addEventListener('pointerup', handlePointerUp, { capture: true });
+        window.addEventListener('pointercancel', handlePointerCancel, { capture: true });
         video.addEventListener('wheel', handleWheel, { passive: false });
 
         return () => {
@@ -589,9 +689,10 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             adjustHintEl?.remove();
             adjustHintEl = null;
             video.removeEventListener('pointerdown', handlePointerDown);
-            video.removeEventListener('pointermove', handlePointerMove);
-            video.removeEventListener('pointerup', handlePointerUp);
-            video.removeEventListener('pointercancel', handlePointerCancel);
+            window.removeEventListener('pointerdown', handleBirdEyeExtraFingerDown, { capture: true });
+            window.removeEventListener('pointermove', handlePointerMove, { capture: true });
+            window.removeEventListener('pointerup', handlePointerUp, { capture: true });
+            window.removeEventListener('pointercancel', handlePointerCancel, { capture: true });
             video.removeEventListener('wheel', handleWheel);
         };
     }, [

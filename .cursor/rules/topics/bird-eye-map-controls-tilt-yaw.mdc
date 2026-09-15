@@ -14,6 +14,7 @@ Parent: `bird-eye-map-controls.mdc` (drag-pan, inert backdrop). Framer writes ca
 - `BirdEyeFramer` only writes camera local pitch (X of `RotateXYZOp`); never blocks input; `snap_restore()` on view-type change.
 - Map yaw composes onto the player body around world +Y and resets on every bird-eye entry — never camera local Z (horizon roll).
 - Rotation drag must not fall through to a `birdEyePin` pick.
+- Two-finger twist is grab-the-world (clockwise fingers → map clockwise). Twist stays locked until ~12° so a pinch does not yaw.
 
 ## Key files
 - `bird_eye_framer.py`, `bird_eye_yaw_service.py`
@@ -138,7 +139,7 @@ SettingsWatchers on view-type change:
 | Channel | Constant / formula | Sign behaviour |
 |---|---|---|
 | Mouse drag | `ROTATE_DEG_PER_PX = 0.2` (tuned default; legacy `0.4`) | `dx > 0` (drag right) → positive yaw delta → camera rotates left → map appears to rotate right under the cursor ("grab the world" convention, matches drag-pan sign inversion in §1) |
-| Two-finger twist | 1:1 — `dRad → deg` | Fingers rotate clockwise on screen → negative yaw delta → map appears to rotate clockwise (mobile-map convention) |
+| Two-finger twist | 1:1 after ~12° unlock — `-(dRad → deg)` | Fingers rotate clockwise on screen → **positive** yaw delta → map appears to rotate clockwise (Google Maps / grab-the-world) |
 
 The `angleBetweenRad` helper negates screen Y (which grows downward) so it returns a CCW-positive mathematical angle, and `wrapAngle` collapses the ±π discontinuity into the shortest signed delta — without it, crossing the discontinuity once per gesture would emit a ~360° spike that snaps the camera around.
 
@@ -146,7 +147,7 @@ A sub-degree threshold (`Math.abs(deltaDeg) < 0.05`) is applied web-side before 
 
 ### Pinch + twist coexistence
 
-On a single two-finger gesture, `handlePointerMove` updates the same `pinchPointers` map, recomputes both the distance (zoom) and the angle (yaw) per frame, and dispatches both events. The two Kit services are independent (`BirdEyeZoomService` writes the camera's `focalLength` on the session layer; `BirdEyeYawService` writes the player body's `RotateXYZ` Euler) so simultaneous pinch + twist Just Works.
+On a single two-finger gesture, `handlePointerMove` updates the same `pinchPointers` map and, per frame: pans by the finger **centroid** (Google Maps two-finger drag), zooms after a ~10% scale unlock, and yaws after a ~12° twist unlock. Twist sign is negated (`-(dRad→deg)`) so clockwise fingers rotate the map clockwise. The two Kit services are independent (`BirdEyeZoomService` writes `focalLength`; `BirdEyeYawService` writes body `RotateXYZ`) so simultaneous pinch + twist + pan Just Works. Do not `setPointerCapture` on bird-eye touch — it blocks the second pointer on mobile.
 
 ### Reset on bird-eye exit
 

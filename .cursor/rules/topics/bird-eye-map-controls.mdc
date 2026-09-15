@@ -17,7 +17,8 @@ This file documents three tightly-coupled behaviors that all share the same cons
 ## Invariants
 - In bird-eye, drag-pan moves the player (no look-rotation). Keep the area above bottom sheets drag-pannable at all times, including while sheets animate in/out.
 - Pan XZ basis comes from `cam_xf.ComputeLocalToWorldTransform()` (camera local −Z forward, +X right, projected to ground) — not `camera.RotateXYZOp[1]`, which is 0 after `TeleportService` zeroes camera rotation.
-- Bird-eye touch deltas are inverted ("grab the world"); first-person keeps original signs. Product pan speed is `BIRD_EYE_GESTURE_PAN_SPEED_MULT` (2.0) in `bird_eye_usd_translate_mover.py`.
+- Bird-eye touch deltas are inverted ("grab the world") even if the first-person invert toggle is Direct. Pan XZ speed scales with swipe size (analog is **not** unit-normalized) and with `1 / zoomLevel`. Product pan speed is `BIRD_EYE_GESTURE_PAN_SPEED_MULT` (2.0) in `bird_eye_usd_translate_mover.py`.
+- Two-finger map gestures run together (Google Maps): centroid pan, pinch zoom after ~10% scale change, twist rotate after ~12° (clockwise fingers → map clockwise). Do not `setPointerCapture` on bird-eye touch — it blocks the second finger. `#remote-video` uses `touch-action: none`.
 - `BirdEyeFramer` only writes camera local pitch (X of `RotateXYZOp`); never blocks input; `snap_restore()` on view-type change. Map yaw composes onto the **player body** around world +Y and resets on every bird-eye entry.
 - Bottom-sheet roots use `pointer-events: none`; only the visible sheet is `pointer-events: auto`. No tap-outside backdrop.
 
@@ -43,6 +44,8 @@ This file documents three tightly-coupled behaviors that all share the same cons
 - Omit the inline `pointerEvents: 'none'` override on `MapMarkerPoiSheet` — shared `.cu-restroom-widget` captures the whole viewport.
 - Write yaw to the camera's local Z (horizon roll) — rotate the player body around world +Y.
 - Derive pan basis from `camera.RotateXYZOp[1]` (always 0 in bird-eye). Rotation drag must not fall through to a `birdEyePin` pick.
+- `setPointerCapture` on bird-eye touch (blocks the second finger on mobile).
+- Unit-normalize touch/mouse pan analog (makes every swipe full-speed regardless of distance).
 
 | Behavior | Lives in | Trigger |
 |---|---|---|
@@ -93,11 +96,11 @@ movement_state["forward"] = -float(t_pitch)   # drag UP   → player moves DOWN 
 movement_state["right"]   = -float(t_yaw)     # drag LEFT → player moves RIGHT (world slides left under finger)
 ```
 
-This is the standard mobile-map convention: the world feels anchored to the finger/cursor, not the player. The first-person branch keeps the original (non-inverted) signs.
+This is the standard mobile-map convention: the world feels anchored to the finger/cursor, not the player. The first-person branch keeps the original (non-inverted) signs. Bird-eye pan **always** inverts on the web (`sendPanDelta`) so the first-person Direct/Inverted toggle cannot flip the map.
 
 ### Throughput tuning
 
-`BIRD_EYE_GESTURE_PAN_SPEED_MULT` (`BIRD_EYE_SPEED_MULT_LEGACY * 0.25` → **2.0** at current legacy 8.0) applies to touch/mouse drag-pan; `BIRD_EYE_SPEED_MULT_LEGACY` (8.0) applies to WASD in bird-eye. Change the module-level constants in `bird_eye_usd_translate_mover.py` to retune the product default; use dev `birdEyePanSpeedTune` for runtime scaling on top.
+`BIRD_EYE_GESTURE_PAN_SPEED_MULT` (`BIRD_EYE_SPEED_MULT_LEGACY * 0.25` → **2.0** at current legacy 8.0) applies to touch/mouse drag-pan; `BIRD_EYE_SPEED_MULT_LEGACY` (8.0) applies to WASD in bird-eye. Touch analog is **not** unit-normalized (swipe size maps to pan distance); WASD still normalizes. Web also scales pan by `1 / zoomLevel`. Change the module-level constants in `bird_eye_usd_translate_mover.py` to retune the product default; use dev `birdEyePanSpeedTune` for runtime scaling on top.
 
 ### Post-release pan coast
 
@@ -220,7 +223,7 @@ InteractionBoxesOverlay
 
 ### Touch pan threshold (single finger)
 
-Bird-eye touch uses an **8 px drag threshold** before the first `touchLookDelta` so a second finger can land for pinch+twist without jerking the map. Tap-to-pick still works for touches that never cross the threshold.
+Bird-eye touch uses an **8 px drag threshold** before the first `touchLookDelta` so a second finger can land for pinch+twist without jerking the map. The first finger stays in `pinchPointers` (no `setPointerCapture`) so the second finger is not eaten. `#remote-video` has `touch-action: none`. Tap-to-pick still works for touches that never cross the threshold. Two-finger: centroid pan + pinch zoom (unlock ~10% scale) + twist (unlock ~12°, clockwise → map clockwise).
 
 ---
 
