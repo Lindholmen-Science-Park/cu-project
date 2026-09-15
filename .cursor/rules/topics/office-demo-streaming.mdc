@@ -86,13 +86,7 @@ Do **not** use the RDP X / Disconnect button unless the scheduled task is instal
 If you already disconnected without handoff: reconnect RDP → run return-to-console
 (or wait for task) → ensure supervised Kit recycled → retry the phone.
 
-## Kit auto-recycle (`NVST_R_INVALID_STATE`)
-
-When NVST poisons the session, Kit logs:
-
-```text
-[Error] [omni.kit.livestream.webrtc.plugin] NVST Error: NVST_R_INVALID_STATE
-```
+## Kit auto-recycle (viewer disconnect + `NVST_R_INVALID_STATE`)
 
 For long demos, use the supervised entry instead of plain `startstream_office_demo.bat`:
 
@@ -104,14 +98,29 @@ That script builds/starts Vite once, then runs
 `infra/office-demo-streaming/watch-kit-invalid-state.ps1`, which:
 
 1. Fully stops any prior Kit (launcher tree + `kit.exe` + port `49100`) and **waits until gone** before launch
-2. Launches Kit with office `publicIp` / media `49101` / H.264 overrides
-3. Appends Kit stdout/stderr to `infra/office-demo-streaming/logs/kit-stream.log`
-4. On `NVST_R_INVALID_STATE` (after a boot grace window), kills Kit completely, cools down, then starts fresh
+2. Starts a **single-viewer claim API** on `127.0.0.1:5174` (`/viewer-slot`); Vite proxies `/api/viewer-slot`
+3. Launches Kit with office `publicIp` / media `49101` / H.264 overrides
+4. Appends Kit stdout/stderr to `infra/office-demo-streaming/logs/kit-stream.log` and also tails the carb Kit log
+5. On **viewer disconnect** (`Client disconnected from WebRTC server`): wait **`YOUNITE_KIT_RECONNECT_WAIT_SEC`** (default **30s**) for a **stable** return (signaling connect + ~12s without `NVST_R_BUSY` / `INVALID_STATE`)
+6. If the phone returns but NVST reports **`NVST_R_BUSY`** / `INVALID_STATE` during that window → **recycle Kit immediately** (same-process reconnect is not possible; a fresh Kit is the recovery). Ignoring BUSY left phones in stream-error loops.
+7. On window expiry with no stable return → recycle immediately and **release the viewer claim**
+8. On `NVST_R_INVALID_STATE` outside the reconnect window (after boot grace), recycle with cooldown
+9. On `[ui_stage] … poisoned NVST session` → recycle immediately
+
+Early “Client connected” during scene load is **normal** (boot can take ~30–45s) and must **not** trigger a recycle. Second devices are gated by the claim API, not by killing the first client’s Kit.
 
 Vite is left running across recycles. Supervisor log:
 `infra/office-demo-streaming/logs/kit-supervisor.log`.
 
-Optional env: `YOUNITE_KIT_RECYCLE_GRACE_SEC` (default 90), `YOUNITE_KIT_RECYCLE_COOLDOWN_SEC` (default 30).
+Optional env: `YOUNITE_KIT_RECYCLE_GRACE_SEC` (default 90), `YOUNITE_KIT_RECYCLE_COOLDOWN_SEC` (default 30), `YOUNITE_KIT_RECONNECT_WAIT_SEC` (default 30), `YOUNITE_VIEWER_SLOT_PORT` (default 5174).
+
+**Limitation:** NVST is single-client and often keeps the slot `BUSY` after disconnect. “Return to the same Kit process” only works when the slot frees cleanly; otherwise the supervisor recycles so the next open gets a free slot.
+
+## Single-viewer claim (user already assigned)
+
+Supervised demos expose `POST /viewer-slot/claim`. The web viewer claims before mounting the stream; a second browser gets **“A user is already assigned to this stream”** (`streaming.userAlreadyAssigned`) with a retry button. Heartbeat TTL is **90s**; `pagehide` releases the claim. Plain `startstream` / no API → claim soft-fails open (local dev unchanged).
+
+Do not leave a second browser tab open on the office PC while demoing from a phone.
 
 ## Known Oulu edge
 
