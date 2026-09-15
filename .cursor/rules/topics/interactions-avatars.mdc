@@ -20,6 +20,7 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 - `NearestEntityTracker` dispatches `npcNearestUpdate` only on nearest-id change; always push `nearest: null` when none in range. Proximity runs **before** the auto-move early return.
 - `interactions/engine.json` is not reloaded mid-session (`maybe_reload` is a no-op after first parse). Composition retry is `scene.loaded` → `_force_reload_config()`.
 - CMS `kind: avatar` payloads attach at `younite.stage.preLights` (before the UsdLux IBL bake). Do not force-remount on `preSceneLoaded` if that revision is already applied. A late browser join that restores a different event remounts under the loading overlay (`stage-init.mdc`); if the client is already connected during finalize, that restore runs before the IBL cycle.
+- Overview pins: `merge.py` synthesizes a `pinOnly` `map_marker_<avatarId>` for every CMS avatar (Saga/Oliv/Vera keep those ids). Do not add a new `engine.json` pin per character.
 - Greeting-only NPCs (Oliv, Vera: `chatEnabled: false`) never open chat — no `avatarPrim.hide`, no per-prim `npcMarkers` toggle.
 - Chat `avatarPrim.show` must restore the **full** NPC subtree (`make_subtree_visible` + a few-frame resync). USDZ inner roots are not always `World`/`root`; parent-only MakeVisible leaves the mesh hidden.
 - **Immersive overlay** (spatial sound, 360°) hides **all** engine.json NPC meshes via `NpcImmersiveVisibility` (`cmsIcons.hideOthers` / `restore`) — **not** `avatarPrim.*` (chat-only). See `spatial-audio.mdc`. **Temporary split:** exists because NPCs live under `/World/{Name}`, not `/World/CmsPlacements/*`; retire after avatar CMS migration (`cms-rollout-roadmap.mdc`).
@@ -27,6 +28,7 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 ## Key files
 - `kit-app-template-main/source/data/interactions/engine.json` — map markers + `navTour.guideInteractionId`
 - `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/avatar_loader.py` — CMS `kind: avatar` → NPC payload URL
+- `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/merge.py` — Overview pin upsert from CMS avatars
 - `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/expansion.py` — `expand_npc_entry`
 - `kit-app-template-main/source/extensions/younite.interactions_extension/.../nearest_entity_tracker.py` — `npcNearestUpdate` / `iconNearestUpdate`
 - `web-viewer-sample-main/src/features/streaming/overlays/npcBubble/NpcBubbleOverlay.tsx` — nearest greeting bubble
@@ -47,6 +49,7 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 - Use `ComputeWorldBound` or mesh colliders on skeletal avatars — use the invisible `Cube "Collider"`.
 - Copy portrait images into the web app or restore `Assets/Avatars/` wrappers — portraits are CMS `iconUrl`; meshes are CMS `avatarUrl`.
 - Gate `nearest_npc.update` behind the auto-move early return (onboarding welcome sticks after walk-away).
+- Add `map_marker_*` in `engine.json` for a new CMS avatar — merge synthesizes the Overview pin.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -339,11 +342,11 @@ The extension auto-expands this into:
 
 `npcSpawnFixedWorldFacing` authors `/World/PlayerSpawnPoint_Oliv` at the avatar's **initial** world pose (not a child of the rotating anchor) so bird-eye directions stay in front of the counter after face-player clicks. Player yaw at spawn uses `atan2(-dx, -dz)` (player **−Z** forward).
 
-Overview bird's-eye pin: `map_marker_oliv` (`markerVariant: "pinOnly"`, `routingPrimPath` → `/World/PlayerSpawnPoint_Oliv`). Nearby avatar pins cluster in overview — see **`map-markers.mdc`** § Avatar pin clustering. Full model checklist: **`avatar-oliv-asset.mdc`**.
+Overview bird's-eye pin: synthesized `map_marker_oliv` (`markerVariant: "pinOnly"`). Nearby avatar pins cluster in overview — see **`map-markers.mdc`** § Avatar pin clustering. Full model checklist: **`avatar-oliv-asset.mdc`**.
 
 ### Shipped example — Vera (greeting only)
 
-Same pattern as Oliv without `npcSpawnFixedWorldFacing` — nested `/World/Vera/PlayerSpawnPoint_Vera`, `npcSpawnMeters: 2.0`, `map_marker_vera` in `engine.json`.
+Same pattern as Oliv without `npcSpawnFixedWorldFacing` — nested spawn under the CMS placement, `npcSpawnMeters: 2.0`, Overview pin `map_marker_vera` from merge.
 
 ### NPC approach behavior in detail
 

@@ -124,7 +124,7 @@
       ]
     },
     {
-      "_comment": "Bird-eye pin. merge.py fills primPath + routingPrimPath from the CMS Saga placement; ui.avatarIcon from CMS iconUrl.",
+      "_comment": "Bird-eye pin stub. merge.py fills it from the CMS Saga row (stable id for navTour). Other CMS avatars get a synthesized map_marker_<avatarId> pin.",
       "id": "map_marker_saga",
       "label": "Saga",
       "interactionType": "area",
@@ -147,7 +147,7 @@
       ]
     },
     {
-      "_comment": "Bird-eye pin. merge.py fills primPath + routingPrimPath from the CMS Oliv placement; ui.avatarIcon from CMS iconUrl.",
+      "_comment": "Bird-eye pin stub. merge.py fills it from the CMS Oliv row; unused if Oliv is not in the selected event.",
       "id": "map_marker_oliv",
       "label": "Oliv",
       "interactionType": "area",
@@ -170,7 +170,7 @@
       ]
     },
     {
-      "_comment": "Bird-eye pin. merge.py fills primPath + routingPrimPath from the CMS Vera placement; ui.avatarIcon from CMS iconUrl.",
+      "_comment": "Bird-eye pin stub. merge.py fills it from the CMS Vera row; unused if Vera is not in the selected event.",
       "id": "map_marker_vera",
       "label": "Vera",
       "interactionType": "area",

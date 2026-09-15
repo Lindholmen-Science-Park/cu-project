@@ -37,8 +37,8 @@ This file documents three tightly-coupled behaviors that all share the same cons
 - inbound: `touchLookDelta` / `touchLookEnd` — drag-pan + pan coast (`TouchLookHandler`)
 - inbound: `birdEyeYawDelta` / `birdEyeYawEnd` — twist / MMB / Shift+LMB + yaw coast
 - inbound: `birdEyeFrameTarget` / `birdEyeFrameRestore` — sheet open/close cinematic tilt
-- inbound: `birdEyePanFocusWorld` — `{ worldPos: [x,y,z] }` pan so target lies on view-center ray (bird-eye only)
-- inbound: `birdEyeZoomLevel` — pinch / wheel (`focalLength`)
+- inbound: `birdEyePanFocusWorld` — `{ worldPos: [x,y,z] }` pan so target lies on view-center ray (bird-eye only; also avatar cluster badge tap)
+- inbound: `birdEyeZoomLevel` — pinch / wheel (`focalLength`); also avatar cluster badge tap (`map-markers.mdc`)
 - inbound: `birdEyePanSpeedTune` / `birdEyeYawSpeedTune` — dev-menu runtime multipliers (session-local)
 
 ## Do not

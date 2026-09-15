@@ -12,8 +12,23 @@ import type { NavTourStep } from '../cu/overlays/onboarding/navTour/navTourConst
 import { pulseBirdEyeOverviewMotion } from './birdEyeOverviewMotionStore';
 
 const DRAG_THRESHOLD_PX = 8;
-const ZOOM_MIN = 1.0;
-const ZOOM_MAX = 4.0;
+export const BIRD_EYE_ZOOM_MIN = 1.0;
+export const BIRD_EYE_ZOOM_MAX = 4.0;
+const ZOOM_MIN = BIRD_EYE_ZOOM_MIN;
+const ZOOM_MAX = BIRD_EYE_ZOOM_MAX;
+
+/** Shared with cluster-tap zoom so pinch / wheel / pan-speed stay in sync. */
+let zoomLevel = ZOOM_MIN;
+
+export function getBirdEyeZoomLevel(): number {
+    return zoomLevel;
+}
+
+export function syncBirdEyeZoomLevel(level: number): number {
+    zoomLevel = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, level));
+    return zoomLevel;
+}
+
 const ZOOM_WHEEL_STEP = 0.12;
 const ROTATE_DEG_PER_PX = 0.2;
 const PINCH_ZOOM_UNLOCK_RATIO = 0.10;
@@ -73,6 +88,9 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
         onNavTourLookEnd,
     } = opts;
 
+    // Kit snap_restore() on bird-eye entry; keep web zoom aligned.
+    zoomLevel = ZOOM_MIN;
+
     let activePointerId: number | null = null;
     let startX = 0;
     let startY = 0;
@@ -85,7 +103,6 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
     let twoFingerActive = false;
     let pinchStartDist = 1;
     let pinchStartLevel = 1;
-    let zoomLevel = 1;
     let twistLastAngleRad: number | null = null;
     let twistMoved = false;
     let lastCentroid: { x: number; y: number } | null = null;

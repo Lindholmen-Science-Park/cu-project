@@ -1,15 +1,12 @@
 """Merge engine ``interactionPoints`` with CMS-normalized placements."""
 from __future__ import annotations
 
-from typing import Dict, List
+from typing import Dict, List, Optional
 
-from .cms_npc_registry import spawn_leaf_for_name
+from .cms_npc_registry import map_marker_id_for_avatar, spawn_leaf_for_npc
 
-_MAP_MARKER_BY_AVATAR_ID = {
-    "saga": "map_marker_saga",
-    "oliv": "map_marker_oliv",
-    "vera": "map_marker_vera",
-}
+_AVATAR_PIN_OFFSET = [0, 1.70, 0]
+_AVATAR_PIN_ICON = "Pin_scandinavium.svg"
 
 
 def _https_icon(value: object) -> str:
@@ -19,12 +16,116 @@ def _https_icon(value: object) -> str:
     return ""
 
 
-def _retarget_cms_avatar_map_markers(merged: dict) -> None:
-    """Point engine avatar map pins at CMS placement prims (by avatarId)."""
-    points = merged.get("interactionPoints") or []
-    prim_by_avatar_id: Dict[str, str] = {}
-    spawn_leaf_by_avatar_id: Dict[str, str] = {}
-    portrait_by_avatar_id: Dict[str, str] = {}
+def _is_pin_only_map_marker(pt: dict) -> bool:
+    if str(pt.get("category") or "") != "mapMarker":
+        return False
+    for behavior in pt.get("behaviors") or []:
+        if not isinstance(behavior, dict):
+            continue
+        ui = behavior.get("ui")
+        if isinstance(ui, dict) and ui.get("markerVariant") == "pinOnly":
+            return True
+    return False
+
+
+def _spawn_routing_path(npc: dict, guide_prim: str, spawn_leaf: str) -> str:
+    leaf = str(spawn_leaf or "").strip()
+    if npc.get("npcSpawnFixedWorldFacing"):
+        return f"/World/{leaf}" if leaf else ""
+    prim = str(guide_prim or "").rstrip("/")
+    if not prim or not leaf:
+        return prim
+    return f"{prim}/{leaf}"
+
+
+def _apply_avatar_pin_target(
+    pt: dict,
+    *,
+    display_name: str,
+    guide_prim: str,
+    spawn_leaf: str,
+    routing_path: str,
+    portrait: str,
+    scene,
+) -> None:
+    pt["label"] = display_name
+    if scene is not None:
+        pt["scene"] = scene
+    pos = dict(pt.get("position") or {})
+    pos["type"] = "xform"
+    pos["primPath"] = guide_prim
+    pos.pop("primName", None)
+    if not isinstance(pos.get("positionOffset"), list):
+        pos["positionOffset"] = list(_AVATAR_PIN_OFFSET)
+    pt["position"] = pos
+    for behavior in pt.get("behaviors") or []:
+        if not isinstance(behavior, dict):
+            continue
+        ui = behavior.get("ui")
+        if not isinstance(ui, dict):
+            continue
+        ui["title"] = display_name
+        ui["style"] = "mapMarker"
+        ui["markerVariant"] = "pinOnly"
+        ui["icon"] = ui.get("icon") or _AVATAR_PIN_ICON
+        ui["spawnPoint"] = spawn_leaf
+        ui["routingPrimPath"] = routing_path
+        ui["is_accessible"] = True
+        if portrait:
+            ui["avatarIcon"] = portrait
+        else:
+            ui.pop("avatarIcon", None)
+
+
+def _new_avatar_map_marker(
+    marker_id: str,
+    *,
+    display_name: str,
+    guide_prim: str,
+    spawn_leaf: str,
+    routing_path: str,
+    portrait: str,
+    scene,
+) -> dict:
+    ui = {
+        "title": display_name,
+        "style": "mapMarker",
+        "markerVariant": "pinOnly",
+        "icon": _AVATAR_PIN_ICON,
+        "spawnPoint": spawn_leaf,
+        "routingPrimPath": routing_path,
+        "is_accessible": True,
+    }
+    if portrait:
+        ui["avatarIcon"] = portrait
+    return {
+        "id": marker_id,
+        "label": display_name,
+        "interactionType": "area",
+        "category": "mapMarker",
+        "scene": scene if scene is not None else ["main_scene", "main_scene_light"],
+        "_source": "cms",
+        "position": {
+            "type": "xform",
+            "primPath": guide_prim,
+            "positionOffset": list(_AVATAR_PIN_OFFSET),
+        },
+        "trigger": {"type": "proximity", "activation": "always"},
+        "behaviors": [{"type": "projectable", "ui": ui}],
+    }
+
+
+def _sync_cms_avatar_map_markers(merged: dict) -> None:
+    """Upsert a ``pinOnly`` Overview pin for every CMS avatar; drop unused engine stubs."""
+    points: List[dict] = list(merged.get("interactionPoints") or [])
+    by_id: Dict[str, dict] = {}
+    for pt in points:
+        if isinstance(pt, dict):
+            pid = str(pt.get("id") or "").strip()
+            if pid:
+                by_id[pid] = pt
+
+    live_marker_ids = set()
     for pt in points:
         if not isinstance(pt, dict):
             continue
@@ -32,42 +133,55 @@ def _retarget_cms_avatar_map_markers(merged: dict) -> None:
         if not npc:
             continue
         aid = str(npc.get("avatarId") or "").strip().lower()
-        prim = str(npc.get("primPath") or "").strip()
-        if aid and prim:
-            prim_by_avatar_id[aid] = prim
-            spawn_leaf_by_avatar_id[aid] = spawn_leaf_for_name(
-                str(npc.get("avatarName") or aid)
-            )
-            portrait = _https_icon(npc.get("avatarImage"))
-            if portrait:
-                portrait_by_avatar_id[aid] = portrait
-
-    for aid, marker_id in _MAP_MARKER_BY_AVATAR_ID.items():
-        guide_prim = prim_by_avatar_id.get(aid)
-        if not guide_prim:
+        guide_prim = str(npc.get("primPath") or "").strip()
+        if not aid or not guide_prim:
             continue
-        spawn_leaf = spawn_leaf_by_avatar_id.get(aid) or spawn_leaf_for_name(aid)
-        portrait = portrait_by_avatar_id.get(aid, "")
-        for pt in points:
-            if not isinstance(pt, dict) or str(pt.get("id") or "") != marker_id:
-                continue
-            pos = dict(pt.get("position") or {})
-            pos["type"] = "xform"
-            pos["primPath"] = guide_prim
-            pos.pop("primName", None)
-            pt["position"] = pos
-            for behavior in pt.get("behaviors") or []:
-                if not isinstance(behavior, dict):
-                    continue
-                ui = behavior.get("ui")
-                if not isinstance(ui, dict):
-                    continue
-                ui["routingPrimPath"] = f"{guide_prim}/{spawn_leaf}"
-                ui["spawnPoint"] = spawn_leaf
-                if portrait:
-                    ui["avatarIcon"] = portrait
-                else:
-                    ui.pop("avatarIcon", None)
+        marker_id = map_marker_id_for_avatar(aid)
+        if not marker_id:
+            continue
+        display_name = str(npc.get("avatarName") or aid).strip() or aid
+        spawn_leaf = spawn_leaf_for_npc(npc)
+        routing_path = _spawn_routing_path(npc, guide_prim, spawn_leaf)
+        portrait = _https_icon(npc.get("avatarImage"))
+        scene = pt.get("scene")
+        existing: Optional[dict] = by_id.get(marker_id)
+        if existing is not None:
+            _apply_avatar_pin_target(
+                existing,
+                display_name=display_name,
+                guide_prim=guide_prim,
+                spawn_leaf=spawn_leaf,
+                routing_path=routing_path,
+                portrait=portrait,
+                scene=scene,
+            )
+        else:
+            created = _new_avatar_map_marker(
+                marker_id,
+                display_name=display_name,
+                guide_prim=guide_prim,
+                spawn_leaf=spawn_leaf,
+                routing_path=routing_path,
+                portrait=portrait,
+                scene=scene,
+            )
+            points.append(created)
+            by_id[marker_id] = created
+            print(
+                f"[interactions] cms avatar map pin: '{display_name}' "
+                f"id={marker_id} prim={guide_prim}"
+            )
+        live_marker_ids.add(marker_id)
+
+    kept: List[dict] = []
+    for pt in points:
+        if not isinstance(pt, dict):
+            continue
+        pid = str(pt.get("id") or "").strip()
+        if _is_pin_only_map_marker(pt) and pid not in live_marker_ids:
+            continue
+        kept.append(pt)
+    merged["interactionPoints"] = kept
 
 
 def merge_interaction_config(
@@ -102,7 +216,7 @@ def merge_interaction_config(
     nav_tour = engine_raw.get("navTour")
     if isinstance(nav_tour, dict):
         merged["navTour"] = nav_tour
-    _retarget_cms_avatar_map_markers(merged)
+    _sync_cms_avatar_map_markers(merged)
     return merged
 
 

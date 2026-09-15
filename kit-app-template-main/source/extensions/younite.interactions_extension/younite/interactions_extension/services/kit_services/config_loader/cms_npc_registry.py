@@ -30,6 +30,25 @@ def spawn_leaf_for_name(avatar_name: str) -> str:
     return f"PlayerSpawnPoint_{suffix}"
 
 
+def spawn_leaf_for_npc(npc_cfg: dict) -> str:
+    """Spawn leaf from ``spawnPointPrimName`` or display name — same as session authoring."""
+    name_hint = str((npc_cfg or {}).get("spawnPointPrimName") or "").strip()
+    if name_hint:
+        spawn_leaf = name_hint.split("/")[-1].strip()
+        if not spawn_leaf.startswith("PlayerSpawnPoint_"):
+            spawn_leaf = f"PlayerSpawnPoint_{spawn_leaf}"
+        return spawn_leaf
+    raw = str((npc_cfg or {}).get("avatarName") or (npc_cfg or {}).get("avatarId") or "NPC").strip()
+    return spawn_leaf_for_name(raw)
+
+
+def map_marker_id_for_avatar(avatar_id: str) -> str:
+    """Overview pin id. Saga/Oliv/Vera stay ``map_marker_saga`` etc. for nav-tour."""
+    aid = str(avatar_id or "").strip().lower()
+    safe = re.sub(r"[^a-z0-9_]+", "_", aid).strip("_")
+    return f"map_marker_{safe}" if safe else ""
+
+
 def clear_cms_npc_prims() -> None:
     _prim_by_avatar_id.clear()
 

@@ -1,8 +1,11 @@
 /** Screen-space distance (px) below which avatar pins merge into one cluster badge. */
 export const AVATAR_PIN_CLUSTER_THRESHOLD_PX = 52;
 
-/** Bird-eye zoom level applied when the user activates a cluster (uncluster / focus). */
-export const AVATAR_PIN_CLUSTER_FOCUS_ZOOM_LEVEL = 2.5;
+/**
+ * Target screen-space gap after cluster-tap zoom so pins uncluster with room
+ * for 44px hit targets (WCAG 2.5.8). Must exceed {@link AVATAR_PIN_CLUSTER_THRESHOLD_PX}.
+ */
+export const AVATAR_PIN_CLUSTER_SEPARATE_PX = 80;
 
 export type ClusterableMapPin = {
   key: string;
@@ -74,4 +77,28 @@ export function clusterAvatarMapPins<T extends ClusterableMapPin>(
             .join('|')}`;
     return { key, x, y, members };
   });
+}
+
+/**
+ * Zoom level that should put the closest pair of clustered pins beyond
+ * {@link AVATAR_PIN_CLUSTER_SEPARATE_PX}. Screen distance scales with bird-eye
+ * zoom (focalLength). Colocated pins (or a required zoom above ``zoomMax``)
+ * clamp to ``zoomMax``.
+ */
+export function clusterFocusZoomLevel(
+  members: ClusterableMapPin[],
+  currentZoom: number,
+  zoomMax: number,
+): number {
+  const z = Math.max(1, currentZoom);
+  let minD = Infinity;
+  for (let i = 0; i < members.length; i++) {
+    for (let j = i + 1; j < members.length; j++) {
+      const d = Math.hypot(members[i].x - members[j].x, members[i].y - members[j].y);
+      if (d < minD) minD = d;
+    }
+  }
+  if (!(minD > 0.75)) return zoomMax;
+  const needed = z * (AVATAR_PIN_CLUSTER_SEPARATE_PX / minD);
+  return Math.max(z, Math.min(zoomMax, needed));
 }

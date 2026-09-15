@@ -6,7 +6,7 @@ from typing import Optional
 
 from .... import usd_helpers
 
-from .cms_npc_registry import spawn_leaf_for_name
+from .cms_npc_registry import spawn_leaf_for_npc
 from .tutorial_spawn_config import (
     TUTORIAL_SPAWN_PRIM_NAME,
     should_author_tutorial_spawn,
@@ -15,14 +15,7 @@ from .tutorial_spawn_config import (
 
 
 def _spawn_leaf_name(npc_cfg: dict) -> str:
-    name_hint = str(npc_cfg.get("spawnPointPrimName") or "").strip()
-    if name_hint:
-        spawn_leaf = name_hint.split("/")[-1].strip()
-        if not spawn_leaf.startswith("PlayerSpawnPoint_"):
-            spawn_leaf = f"PlayerSpawnPoint_{spawn_leaf}"
-        return spawn_leaf
-    raw = str(npc_cfg.get("avatarName") or "NPC").strip()
-    return spawn_leaf_for_name(raw)
+    return spawn_leaf_for_npc(npc_cfg)
 
 
 def _npc_spawn_step_m(stage, npc_cfg: dict) -> tuple[float, float]:

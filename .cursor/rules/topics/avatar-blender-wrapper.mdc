@@ -37,7 +37,7 @@ status: stable
 | 4 | NPC entry | `source/data/interactions/engine.json` — `interactionType: "npc"` + `npcConfig` |
 | 5 | Portrait | `Assets/Avatars/<image>` + `avatarImage` in `npcConfig` |
 | 6 | i18n | `web-viewer-sample-main/public/locales/*.json` — `interactions.avatar_<id>.greeting` (+ quick actions) |
-| 7 | (Optional) Map marker | `engine.json` — `map_marker_<id>` entry |
+| 7 | Map marker | Automatic for CMS `kind: avatar` (`merge.py` synthesizes `map_marker_<avatarId>`). Engine stubs only for Saga/Oliv/Vera stable ids. |
 | 8 | (Optional) Chat background | `web-viewer-sample-main/src/features/streaming/overlays/avatarChat/backgrounds/` |
 | 9 | **Animations** (if not cloning Saga behaviour) | `avatar_animation_service.py` — clip aliases + autoplay; see `avatar-animation.mdc` |
 | 10 | Verify in Kit | See § Verify below |

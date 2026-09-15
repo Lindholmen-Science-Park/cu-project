@@ -10,10 +10,11 @@ import interactivePointerSvg from '@icons/interaction/interactive-pointer.svg';
 import { npcPortraitSrc } from '@icons/npcPortraitIcons';
 import userLocationSvg from '@icons/figma/location_arrow.svg';
 import {
-  AVATAR_PIN_CLUSTER_FOCUS_ZOOM_LEVEL,
   clusterAvatarMapPins,
+  clusterFocusZoomLevel,
 } from '../../mapMarkers/clusterAvatarMapPins';
 import { USER_LOCATION_ARROW_SVG_OFFSET_DEG } from '../../mapMarkers/userLocationArrow';
+import { BIRD_EYE_ZOOM_MAX, getBirdEyeZoomLevel, syncBirdEyeZoomLevel } from '../../birdEyeMapGestures';
 import { sendMessage } from '../../messaging';
 import {
   speakText,
@@ -543,7 +544,9 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
       const cz = worlds.reduce((s, w) => s + w.z, 0) / worlds.length;
       sendMessage('birdEyePanFocusWorld', { worldPos: [cx, cy, cz] });
     }
-    sendMessage('birdEyeZoomLevel', { level: AVATAR_PIN_CLUSTER_FOCUS_ZOOM_LEVEL });
+    const level = clusterFocusZoomLevel(members, getBirdEyeZoomLevel(), BIRD_EYE_ZOOM_MAX);
+    syncBirdEyeZoomLevel(level);
+    sendMessage('birdEyeZoomLevel', { level });
   }, []);
 
   const update: UiInteractionBoxesUpdate | null = stream.sceneLoading ? null : ctrl.uiInteractionBoxes;
