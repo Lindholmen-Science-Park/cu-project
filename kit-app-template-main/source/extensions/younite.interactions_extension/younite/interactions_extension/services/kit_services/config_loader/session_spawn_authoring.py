@@ -7,6 +7,7 @@ from typing import Optional
 from .... import usd_helpers
 
 from .cms_npc_registry import spawn_leaf_for_npc
+from .npc_body_forward import npc_body_forward_local_z
 from .tutorial_spawn_config import (
     TUTORIAL_SPAWN_PRIM_NAME,
     should_author_tutorial_spawn,
@@ -24,10 +25,7 @@ def _npc_spawn_step_m(stage, npc_cfg: dict) -> tuple[float, float]:
         mpu = 1.0
     dist_m = float(npc_cfg.get("npcSpawnMeters", 1.0) or 1.0)
     step = dist_m / mpu
-    z_sign = float(npc_cfg.get("npcSpawnForwardLocalZ", 1.0) or 1.0)
-    if z_sign not in (-1.0, 1.0):
-        z_sign = 1.0
-    return step, z_sign
+    return step, npc_body_forward_local_z(npc_cfg)
 
 
 def _remove_session_prim(session_layer, path: str) -> None:
@@ -164,6 +162,11 @@ def create_or_update_npc_spawn_point(avatar_prim_path: str, npc_cfg: dict) -> No
             xf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
                 Gf.Vec3d(0.0, 0.0, z_sign * step)
             )
+            # Player camera looks local −Z. On wrapper +Z inheriting parent
+            # yaw faces the avatar. On wrapper −Z that inherit looks away —
+            # 180° Y turns the player back toward the mesh.
+            if z_sign < 0.0:
+                xf.AddRotateXYZOp().Set(Gf.Vec3d(0.0, 180.0, 0.0))
     except Exception as ex:
         print(f"[interactions] npc spawn point failed for {avatar_prim_path}: {ex}")
 

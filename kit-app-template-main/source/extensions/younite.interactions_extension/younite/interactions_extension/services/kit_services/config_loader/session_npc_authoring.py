@@ -70,11 +70,27 @@ def _apply_cms_model_xform(
     model_path: str,
     *,
     rotate_xyz: Optional[Tuple[float, float, float]] = None,
+    mount_rotate_y_deg: float = 0.0,
     scale_xyz: Optional[Tuple[float, float, float]] = None,
 ) -> None:
-    """Apply CMS ``modelRotation`` / ``scale`` on the session ``AvatarModel`` mount."""
-    if rotate_xyz is None and scale_xyz is None:
+    """Mesh-only xform on session ``AvatarModel`` — never the wrapper/placement.
+
+    CMS ``modelRotation`` is one ``rotateXYZ`` Euler (typically −90 X upright,
+    optional Y facing). Do **not** split Y onto a later ``rotateY`` — that axis
+    is no longer world-up after −90 X and the mesh goes upside down.
+
+    ``avatarMountRotateYDeg`` is an extra ``rotateY:mountFacing`` *before* that
+    Euler (Blender-space yaw while the mesh is still Y-up).
+    """
+    try:
+        extra_yaw = float(mount_rotate_y_deg or 0.0)
+    except (TypeError, ValueError):
+        extra_yaw = 0.0
+    has_euler = rotate_xyz is not None
+    has_extra_yaw = abs(extra_yaw) > 1e-6
+    if not has_euler and not has_extra_yaw and scale_xyz is None:
         return
+
     from pxr import Gf, Usd, UsdGeom
 
     with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
@@ -83,21 +99,52 @@ def _apply_cms_model_xform(
             return
         xf = UsdGeom.Xformable(prim)
         rotate_op = None
+        yaw_op = None
         scale_op = None
+        units_op = None
         for op in xf.GetOrderedXformOps():
             name = str(op.GetOpName())
-            if op.GetOpType() == UsdGeom.XformOp.TypeRotateXYZ and not name.endswith(":mountFacing"):
+            op_type = op.GetOpType()
+            if op_type == UsdGeom.XformOp.TypeRotateY and (
+                name.endswith(":mountFacing") or yaw_op is None
+            ):
+                yaw_op = op
+            elif op_type == UsdGeom.XformOp.TypeRotateXYZ:
                 rotate_op = op
-            elif op.GetOpType() == UsdGeom.XformOp.TypeScale and not name.endswith(":unitsResolve"):
+            elif op_type == UsdGeom.XformOp.TypeScale and name.endswith(":unitsResolve"):
+                units_op = op
+            elif op_type == UsdGeom.XformOp.TypeScale:
                 scale_op = op
-        if rotate_xyz is not None:
+
+        order = []
+        if has_extra_yaw:
+            if yaw_op is None:
+                yaw_op = xf.AddRotateYOp(
+                    precision=UsdGeom.XformOp.PrecisionDouble,
+                    opSuffix="mountFacing",
+                )
+            yaw_op.Set(float(extra_yaw))
+            order.append(yaw_op)
+        elif yaw_op is not None:
+            try:
+                yaw_op.Set(0.0)
+            except Exception:
+                pass
+        if has_euler:
             if rotate_op is None:
                 rotate_op = xf.AddRotateXYZOp(precision=UsdGeom.XformOp.PrecisionDouble)
             rotate_op.Set(Gf.Vec3d(*rotate_xyz))
+            order.append(rotate_op)
         if scale_xyz is not None:
             if scale_op is None:
                 scale_op = xf.AddScaleOp(precision=UsdGeom.XformOp.PrecisionDouble)
             _set_scale_op(scale_op, scale_xyz)
+        if scale_op is not None:
+            order.append(scale_op)
+        if units_op is not None:
+            order.append(units_op)
+        if order:
+            xf.SetXformOpOrder(order, resetXformStack=False)
 
 
 def _npc_payload_candidate_paths(prim_path: str, payload_mount: str = "") -> list[str]:
@@ -151,7 +198,7 @@ def attach_npc_payload_on_mount(
     """
     try:
         import omni.usd
-        from pxr import Sdf, Usd, UsdGeom
+        from pxr import Sdf
 
         stage = omni.usd.get_context().get_stage()
         if stage is None:
@@ -209,32 +256,9 @@ def attach_npc_payload_on_mount(
             session_layer,
             str(model_path),
             rotate_xyz=model_rotation_xyz,
+            mount_rotate_y_deg=mount_rotate_y_deg,
             scale_xyz=model_scale_xyz,
         )
-
-        with Usd.EditContext(stage, Usd.EditTarget(session_layer)):
-            model_prim = stage.GetPrimAtPath(model_path)
-            if model_prim and model_prim.IsValid():
-                ry = float(mount_rotate_y_deg or 0.0)
-                if abs(ry) > 1e-6:
-                    try:
-                        xf = UsdGeom.Xformable(model_prim)
-                        op = xf.GetXformOp(UsdGeom.XformOp.TypeRotateY, "mountFacing")
-                        if not op:
-                            for existing in xf.GetOrderedXformOps():
-                                if existing.GetOpType() == UsdGeom.XformOp.TypeRotateY:
-                                    op = existing
-                                    break
-                        if not op:
-                            op = xf.AddRotateYOp(
-                                precision=UsdGeom.XformOp.PrecisionDouble,
-                                opSuffix="mountFacing",
-                            )
-                        op.Set(ry)
-                    except Exception as rot_ex:
-                        print(
-                            f"[interactions] npc: mount rotate Y skipped for {model_path}: {rot_ex}"
-                        )
 
         if not ensure_pick_collider(
             stage=stage,

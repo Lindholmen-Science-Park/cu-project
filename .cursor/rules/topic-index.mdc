@@ -75,6 +75,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Horse Show course in the roof / jumbotron / FPS crash after metre move | `cms-event-scene-layers.mdc` — pack course sits ~14.08 m above prim origin (Unreal arena floor) |
 | No foyer/arena environmental beds / silent after refresh | `environmental-sounds.mdc` — selected CMS event must include `environmentalSound` rows; send `environmentalSounds.request` after catalog apply |
 | NPC / Saga mesh invisible after spatial sound or 360°, pyramids OK or partial | `spatial-audio.mdc` — overlay uses `cmsIcons.*` + `NpcImmersiveVisibility`, **not** `avatarPrim.*` (`ai-agent.mdc`, `interactions-avatars.mdc`) |
+| CMS avatar faces away / spawn behind / mesh upside down after modelRotation | `interactions-avatars.mdc` — one Euler on `AvatarModel`; spawn/face-player follow visual ±Z from mesh Y; never `rotateY` after −90 X |
 | Spatial audio landing ~3 m too high | `spatial-audio-overlay-pose.mdc` — authored Y minus eye height; no walkable snap on enter |
 | Icon / NPC / CMS widget still visible when standing on top of it | `proximity-near-cull.mdc` — binary hide at 1.2 m XZ; pills unchanged; check `_coin_cull_armed` and chat/overlay resync |
 | Mesh opacity / translucency in RTX (gray Mixamo, white body, displayOpacity ignored) | `omnipbr-opacity.mdc` — OmniPBR `opacity_constant` + fractional cutout only |

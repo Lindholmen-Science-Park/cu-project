@@ -30,7 +30,7 @@ status: stable
 ## Structure (runtime)
 
 - **Wrapper** — metre-stage Blender import (**−90° X** + **scale 0.01**, `metersPerUnit = 1`). Oliv/Vera use the same rotate with **scale 1** (their USDZs are metre-native). Full rationale → **`avatar-blender-wrapper.mdc`**.
-- **Facing**: body forward = scene anchor **+Z** (yaw with `avatars_layer` Xform). Saga's export already faces +Z, so it needs **no** facing correction — no `180°` in the wrapper, **no** `avatarMountRotateYDeg`, no `npcSpawnForwardLocalZ`. A new Saga-structured rig that comes in facing **backward** sets **`avatarMountRotateYDeg: 180`** in `engine.json`; Kit then rotates only the mounted mesh (session `AvatarModel` mount), leaving spawn/face-player on the anchor +Z. See `avatar-blender-wrapper.mdc` § Why the wrapper.
+- **Facing**: body forward = scene anchor **+Z** (yaw with `avatars_layer` Xform). Saga's export already faces +Z, so it needs **no** facing correction — no `180°` in the wrapper, **no** `avatarMountRotateYDeg`, no `npcSpawnForwardLocalZ`. A new Saga-structured rig that comes in facing **backward** sets CMS **`modelRotation` Y 180** or **`avatarMountRotateYDeg: 180`**; Kit rotates only the mounted mesh, then spawn/face-player follow that visual front (`interactions-avatars.mdc`). See `avatar-blender-wrapper.mdc` § Why the wrapper.
 - **Rig**: `SkelRoot` under the USDZ `world` with one packaged idle clip (`Action` / `saga_idle`). No wave / looking / greeting clips.
 - Invalid or truncated USD in the payload causes the **payload to fail loading** — the avatar **disappears** entirely (not a visibility toggle issue).
 

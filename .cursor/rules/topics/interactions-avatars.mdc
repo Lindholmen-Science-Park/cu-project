@@ -1,5 +1,5 @@
 ---
-description: NPC avatars — engine.json entry, nearest bubble, face-player, chatEnabled, payload mount; Saga/Oliv/Vera.
+description: NPC avatars — engine.json entry, nearest bubble, face-player, CMS modelRotation mesh vs wrapper spawn; Saga/Oliv/Vera.
 status: stable
 ---
 
@@ -16,7 +16,7 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 
 ## Invariants
 - One `engine.json` entry (`interactionType: "npc"` + `npcConfig`) expands into pointer, click (`{id}__chat` unless `chatEnabled: false`), and nearest-NPC registry.
-- Prefer `avatarMountRotateYDeg` on the session `AvatarModel` mount; spawn and face-player keep using the anchor **+Z**. Never both that and a baked 180° on the asset.
+- Prefer `avatarMountRotateYDeg` / CMS `modelRotation` on the session `AvatarModel` **mesh only** (one Euler; never `rotateY` after −90 X). Face-player yaws the **wrapper**. `|mesh Y| ≥ 90` (typical CMS 180) means visual faces wrapper −Z — spawn on −Z with **180° Y** (player looks at the mesh) and +180° click offset (`npc_body_forward`). Do not apply mesh Y as a wrapper rest rotate. Never bake 180° on the asset as well.
 - `NearestEntityTracker` dispatches `npcNearestUpdate` only on nearest-id change; always push `nearest: null` when none in range. Proximity runs **before** the auto-move early return.
 - `interactions/engine.json` is not reloaded mid-session (`maybe_reload` is a no-op after first parse). Composition retry is `scene.loaded` → `_force_reload_config()`.
 - CMS `kind: avatar` payloads attach at `younite.stage.preLights` (before the UsdLux IBL bake). Do not force-remount on `preSceneLoaded` if that revision is already applied. A late browser join that restores a different event remounts under the loading overlay (`stage-init.mdc`); if the client is already connected during finalize, that restore runs before the IBL cycle.
@@ -29,6 +29,9 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 - `kit-app-template-main/source/data/interactions/engine.json` — map markers + `navTour.guideInteractionId`
 - `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/avatar_loader.py` — CMS `kind: avatar` → NPC payload URL
 - `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/merge.py` — Overview pin upsert from CMS avatars
+- `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/npc_body_forward.py` — wrapper spawn ±Z + face-player offset (from mesh Y, or legacy `npcSpawnForwardLocalZ`)
+- `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/session_npc_authoring.py` — mesh-only `modelRotation` / `mountFacing` on `AvatarModel`
+- `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/session_spawn_authoring.py` — nested `PlayerSpawnPoint_*` ±Z (+ 180° Y when −Z)
 - `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/expansion.py` — `expand_npc_entry`
 - `kit-app-template-main/source/extensions/younite.interactions_extension/.../nearest_entity_tracker.py` — `npcNearestUpdate` / `iconNearestUpdate`
 - `web-viewer-sample-main/src/features/streaming/overlays/npcBubble/NpcBubbleOverlay.tsx` — nearest greeting bubble
@@ -50,6 +53,9 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 - Copy portrait images into the web app or restore `Assets/Avatars/` wrappers — portraits are CMS `iconUrl`; meshes are CMS `avatarUrl`.
 - Gate `nearest_npc.update` behind the auto-move early return (onboarding welcome sticks after walk-away).
 - Add `map_marker_*` in `engine.json` for a new CMS avatar — merge synthesizes the Overview pin.
+- Apply CMS `modelRotation` Y as a wrapper rest rotate — mesh-only Euler; spawn/face-player only *read* that Y to pick wrapper ±Z.
+- Peel CMS Euler Y into a later `rotateY` after −90 X — the mesh tumbles. Keep one `rotateXYZ` on `AvatarModel`.
+- Special-case a CMS avatar id for facing — `|modelRotation.Y| ≥ 90` is the rule for every row.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -58,15 +64,14 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 | Concern | Mechanism | Config |
 |--------|-----------|--------|
 | Payload on anchor flattens wrapper xforms | Mount payload on a child Xform | `avatarPayloadMount: "AvatarModel"` (structural) |
-| Mesh faces wrong way vs anchor +Z | Kit rotates **only the mounted mesh** at the session `AvatarModel` mount | `avatarMountRotateYDeg` (e.g. `180`) |
-| Spawn-in-front + face-player | Always use the anchor **+Z** (no per-rig math) | — |
+| Mesh faces wrong way vs wrapper +Z | Rotate **only** session `AvatarModel` — CMS `modelRotation` as one `rotateXYZ` Euler | `modelRotation` / `avatarMountRotateYDeg` |
+| Spawn-in-front + face-player | Wrapper local ±Z; −Z spawn also gets **180° Y** so teleport looks at the mesh | derived from mesh Y (`npc_body_forward`); legacy `npcSpawnForwardLocalZ` |
 
-**Preferred facing fix is `avatarMountRotateYDeg`** (added in the Saga refactor): a single declarative knob authored as `xformOp:rotateY:mountFacing` on the session mount by `attach_npc_payload_on_mount` (`session_npc_authoring.py`). Because only the mesh is rotated, spawn placement and face-player keep using the anchor +Z unchanged.
+**Wrapper vs mesh:** CMS placement / scene anchor is the **wrapper**. Face-player yaws that wrapper. CMS `modelRotation` (typically −90 X + optional Y) is one Euler on `AvatarModel` only — do not peel Y into a later `rotateY` after −90 X (that tumbles the mesh). `avatarMountRotateYDeg` is an extra yaw *before* that Euler. Mesh Y ~180 means the visual faces wrapper **−Z**; `npc_body_forward` then puts spawn on −Z (with 180° Y) and adds 180° to look-at.
 
-- **Saga**: export already faces +Z → no facing config at all.
-- **A new Mixamo rig** facing the camera → `avatarMountRotateYDeg: 180`.
-- **Oliv / Vera**: current USDZs face +Z after −90° X — no facing config (Oliv’s exception is counter spawn, not a wrapper 180°).
-- **`npcSpawnForwardLocalZ` / `facePlayerYawOffsetDeg`**: legacy facing flags, superseded by `avatarMountRotateYDeg`; unused by shipped NPCs.
+- **Y ≈ 0** (Saga / Oliv / Vera): USDZ faces +Z after −90° X → spawn on wrapper +Z.
+- **Y ≈ 180** (Mixamo facing the camera): CMS `modelRotation` Y `180` on the mesh only; spawn/face-player follow visual −Z. No per-character Kit flag.
+- **`npcSpawnForwardLocalZ` / `facePlayerYawOffsetDeg`**: explicit overrides; unused by shipped NPCs.
 
 **Blender wrapper template** (`−90° X`, metre scale 1 / Saga 0.01, why payload drops export `world` rotate, +Z = anchor forward, `avatarMountRotateYDeg`): **`avatar-blender-wrapper.mdc`**.
 
@@ -173,8 +178,8 @@ When `npcConfig.avatarAsset` is set, Kit authors a `PlayerSpawnPoint_<Name>` Xfo
 
 **Local transform (child of avatar)**:
 - Translate: `(0, 0, z_sign * step)` where `step = npcSpawnMeters / metersPerUnit`. Default `npcSpawnMeters = 1.0`; override per-NPC via `npcConfig.npcSpawnMeters`.
-- **No local rotate.** The player rig's default forward is **−Z**, so inheriting the avatar's orientation makes the player at the spawn face `-spawn_fwd = -avatar_fwd` — i.e. *back at the avatar*. Authoring a 180° here would double-flip and make the player face away.
-- **`npcSpawnForwardLocalZ`** (default `1`) — **body-forward convention** on the scene anchor (±1). Controls **both** where `PlayerSpawnPoint_*` is placed (local Z translate) **and** face-player yaw offset (+180° when `-1`). Implemented in `config_loader/npc_body_forward.py`; optional **`facePlayerYawOffsetDeg`** overrides only the rotation part for edge cases.
+- **Local rotate:** none when `z_sign` is **+1**. The player camera looks **−Z**, so inheriting the wrapper yaw faces the avatar. When `z_sign` is **−1** (mesh Y ~180), author **180° Y** on the spawn — otherwise teleport looks away from the mesh. Do not add 180° on +Z spawns (that double-flips).
+- **Visual front** — `npc_body_forward.py` picks wrapper ±Z from CMS `modelRotation` Y / `avatarMountRotateYDeg` (`|Y| ≥ 90` → −Z + 180° look-at). Explicit **`npcSpawnForwardLocalZ`** still overrides both spawn translate and face-player offset; **`facePlayerYawOffsetDeg`** overrides only the rotation.
 
 **Authoring details** (`create_or_update_npc_spawn_point` in `session_spawn_authoring.py`, invoked from `attach_npc_payload` in `session_npc_authoring.py` while parsing NPCs with `avatarAsset`):
 - Created as `Sdf.SpecifierDef` with `typeName = "Xform"` — an *over* with no underlying def would not materialize on the composed stage and `find_spawn_point_prim` would fail to resolve it.
@@ -284,7 +289,7 @@ Vite serves them to the web frontend via alias:
 
 **Avatar layer rule:** `avatars_layer.usda` — placement Xform only; **no** payload or collider (session layer at runtime). Author the anchor as `translate` + `double3 xformOp:rotateXYZ` + `scale` (same form as `PlayerSpawnPoint_*`); the face-player `RotationService` writes the Y component. A legacy `xformOp:orient` quaternion still works (fallback) but new anchors should use `rotateXYZ` for consistency.
 
-**Optional `npcConfig`:** `collider`, `chatEnabled: false`, `npcSpawnMeters`, `npcSpawnFixedWorldFacing` (counter NPCs — world-root spawn that does not rotate with face-player yaw; see Oliv), `avatarMountRotateYDeg` (facing fix), `npcSpawnForwardLocalZ` + `facePlayerYawOffsetDeg` (legacy facing flags). Kit-only keys (see `NPC_KIT_ONLY_KEYS` in `config_loader/constants.py`) are not sent to the web except `chatEnabled`.
+**Optional `npcConfig`:** `collider`, `chatEnabled: false`, `npcSpawnMeters`, `npcSpawnFixedWorldFacing` (counter NPCs — world-root spawn that does not rotate with face-player yaw; see Oliv), `avatarMountRotateYDeg` / CMS `modelRotation` (mesh only; spawn/face-player derived from mesh Y), `npcSpawnForwardLocalZ` + `facePlayerYawOffsetDeg` (explicit ±Z override). Kit-only keys (see `NPC_KIT_ONLY_KEYS` in `config_loader/constants.py`) are not sent to the web except `chatEnabled`.
 
 ### Example interactions/engine.json entry for an NPC
 

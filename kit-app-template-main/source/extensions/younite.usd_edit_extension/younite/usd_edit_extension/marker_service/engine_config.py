@@ -42,13 +42,33 @@ def _interaction_entries(cfg: dict) -> list:
     )
 
 
+def _wrap_signed_deg(degrees: float) -> float:
+    x = (float(degrees) + 180.0) % 360.0 - 180.0
+    if x <= -180.0:
+        x += 360.0
+    return x
+
+
 def npc_body_forward_local_z(npc: dict) -> float:
     """Which local Z axis the NPC body faces on its anchor (+1 = +Z, −1 = −Z)."""
+    if "npcSpawnForwardLocalZ" in npc:
+        try:
+            z = float(npc.get("npcSpawnForwardLocalZ") or 1.0)
+        except (TypeError, ValueError):
+            z = 1.0
+        return -1.0 if z < 0.0 else 1.0
+    yaw = 0.0
+    mr = npc.get("modelRotation")
+    if isinstance(mr, (list, tuple)) and len(mr) >= 2:
+        try:
+            yaw += float(mr[1])
+        except (TypeError, ValueError):
+            pass
     try:
-        z = float(npc.get("npcSpawnForwardLocalZ", 1.0) or 1.0)
+        yaw += float(npc.get("avatarMountRotateYDeg", 0.0) or 0.0)
     except (TypeError, ValueError):
-        z = 1.0
-    return -1.0 if z < 0.0 else 1.0
+        pass
+    return -1.0 if abs(_wrap_signed_deg(yaw)) >= 90.0 else 1.0
 
 
 def load_icon_group_patterns() -> list:
