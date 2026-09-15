@@ -3,6 +3,7 @@ description: Touch/drag look — touchLookDelta, FP+bird-eye coast, useRemoteVid
 globs:
   - "**/touch_look_handler*"
   - "**/useRemoteVideoPointerGestures*"
+  - "**/birdEyeMapGestures*"
   - "**/touchLookZoneSpeed*"
   - "**/player_input_controller*"
 status: stable
@@ -48,7 +49,7 @@ Hook wired from `AppStream.tsx` / `StreamOnlyWindow` (not inline in `AppStream.t
 - `pointermove`: frame deltas `dx`, `dy`. If threshold exceeded, sends either:
   - **Placed camera**: `placedCameraRotate` with `{ cameraId, deltaYaw: -sx * 0.15, deltaPitch: -sy * 0.15 }`
   - **Stream drag** (FP or bird-eye): `touchLookDelta` with `{ dx: sx, dy: sy }`
-  First-person `sx`/`sy` = invert × **zone speed** (from swipe-start Y). Bird-eye always inverts (grab-the-world, ignores the FP toggle) and scales by `1 / zoomLevel`.
+  First-person `sx`/`sy` = invert × **zone speed** (from swipe-start Y). Bird-eye sends raw pixel deltas scaled by `1 / zoomLevel` (`birdEyeMapGestures.ts`).
 - `pointerup`: after a drag on stream look (not placed-cam / vertex drag / map twist), sends **`touchLookEnd`** `{}`; if no drag, sends pick request (NDC, object-fit: cover).
 
 ### Kit: `TouchLookHandler`
@@ -149,7 +150,7 @@ Placed cameras (`placed_cam_*`) use a separate message `placedCameraRotate` hand
 
 ## Bird-eye view: same `touchLookDelta` events, different consumer
 
-When `viewType === "birdEye"`, `PlayerInputController.update()` uses **`tick_bird_eye_pan(dt)`** (not `tick(dt)`) to fill `movement_state["forward"]` / `["right"]` with sign inversion for "grab the world" panning. **`touchLookEnd`** arms bird-eye pan coast as well as FP look coast. Actual pan **speed** is set in `BirdEyeUsdTranslateMover` (gesture mult + normalization) — not in `TouchLookHandler`. Map **rotation** uses `ROTATE_DEG_PER_PX` in `useRemoteVideoPointerGestures.ts` + optional `birdEyeYawSpeedTune`. See `bird-eye-map-controls.mdc`.
+When `viewType === "birdEye"`, `PlayerInputController.update()` uses **`tick_bird_eye_pan(dt)`** (not `tick(dt)`) to fill `movement_state["forward"]` / `["right"]` from TouchLookHandler analog **without a second negate** (handler `-dx` / `+dy` is already grab-the-world for a map). **`touchLookEnd`** arms bird-eye pan coast as well as FP look coast. Actual pan **speed** is set in `BirdEyeUsdTranslateMover` (gesture mult, **not** unit-normalized). Map **rotation** uses `ROTATE_DEG_PER_PX` in `birdEyeMapGestures.ts` + optional `birdEyeYawSpeedTune`. See `bird-eye-map-controls.mdc`.
 
 ## Events (Web → Kit)
 
@@ -162,7 +163,8 @@ When `viewType === "birdEye"`, `PlayerInputController.update()` uses **`tick_bir
 
 | File | Role |
 |------|------|
-| `web-viewer-sample-main/src/features/streaming/useRemoteVideoPointerGestures.ts` | Pointer drag → `touchLookDelta`, pointer-up → `touchLookEnd`, invert, zone speed, pick vs drag |
+| `web-viewer-sample-main/src/features/streaming/useRemoteVideoPointerGestures.ts` | First-person drag-look + pick; bird-eye attaches `birdEyeMapGestures.ts` |
+| `web-viewer-sample-main/src/features/streaming/birdEyeMapGestures.ts` | Overview pan / pinch / twist / wheel |
 | `web-viewer-sample-main/src/features/streaming/touchLookZoneSpeed.ts` | Three-band look multipliers + clamp |
 | `web-viewer-sample-main/src/features/streaming/contexts/AppUIContext.tsx` | Session invert + zone slider state |
 | `accessible-stream-pointer.mdc` | Keyboard pointer overlay — same `touchLookDelta` / `touchLookEnd` + `dispatchStreamPickAtNdc` |

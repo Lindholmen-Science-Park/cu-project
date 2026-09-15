@@ -3,6 +3,7 @@ description: Bird-eye map controls — drag-pan, inert-backdrop under sheets. Ti
 globs:
   - "**/bird_eye_usd_translate_mover*"
   - "**/birdEyeOverviewMotionStore*"
+  - "**/birdEyeMapGestures*"
   - "**/InteractionBoxesOverlay*"
 alwaysApply: false
 status: stable
@@ -17,7 +18,7 @@ This file documents three tightly-coupled behaviors that all share the same cons
 ## Invariants
 - In bird-eye, drag-pan moves the player (no look-rotation). Keep the area above bottom sheets drag-pannable at all times, including while sheets animate in/out.
 - Pan XZ basis comes from `cam_xf.ComputeLocalToWorldTransform()` (camera local −Z forward, +X right, projected to ground) — not `camera.RotateXYZOp[1]`, which is 0 after `TeleportService` zeroes camera rotation.
-- Bird-eye touch deltas are inverted ("grab the world") even if the first-person invert toggle is Direct. Pan XZ speed scales with swipe size (analog is **not** unit-normalized) and with `1 / zoomLevel`. Product pan speed is `BIRD_EYE_GESTURE_PAN_SPEED_MULT` (2.0) in `bird_eye_usd_translate_mover.py`.
+- Bird-eye pan is grab-the-world via **TouchLookHandler look signs** (`-dx` yaw, `+dy` pitch). Web sends **raw** pixel deltas (the first-person invert toggle does not apply). `PlayerInputController` must not negate again. Pan speed scales with swipe size (analog is **not** unit-normalized) and with `1 / zoomLevel`. Product pan speed is `BIRD_EYE_GESTURE_PAN_SPEED_MULT` (2.0) in `bird_eye_usd_translate_mover.py`.
 - Two-finger map gestures run together (Google Maps): centroid pan, pinch zoom after ~10% scale change, twist rotate after ~12° (clockwise fingers → map clockwise). Do not `setPointerCapture` on bird-eye touch — it blocks the second finger. `#remote-video` uses `touch-action: none`.
 - `BirdEyeFramer` only writes camera local pitch (X of `RotateXYZOp`); never blocks input; `snap_restore()` on view-type change. Map yaw composes onto the **player body** around world +Y and resets on every bird-eye entry.
 - Bottom-sheet roots use `pointer-events: none`; only the visible sheet is `pointer-events: auto`. No tap-outside backdrop.
@@ -26,9 +27,10 @@ This file documents three tightly-coupled behaviors that all share the same cons
 - `bird_eye_usd_translate_mover.py` — camera-relative XZ drag-pan (`ComputeLocalToWorldTransform`)
 - `bird_eye_yaw_service.py` — world-Y yaw on player body (`queue_delta` / `arm_coast`)
 - `movement_modes/bird_eye_framer.py` — cinematic tilt (`frame` / `restore` / `snap_restore`)
-- `player_input_controller.py` — view-type branch + grab-the-world sign inversion
+- `player_input_controller.py` — view-type branch (FP look vs bird-eye pan analog)
 - `wiring/settings_watchers.py` — `framer` / `zoom` / `yaw` `snap_restore()` on view-type change
-- `useRemoteVideoPointerGestures.ts` — `touchLookDelta`/`End`, twist, pinch, `pulseBirdEyeOverviewMotion`
+- `birdEyeMapGestures.ts` — overview pan / pinch / twist / wheel (`touchLookDelta`, `birdEyeYawDelta`, `birdEyeZoomLevel`)
+- `useRemoteVideoPointerGestures.ts` — first-person look / pick; attaches `birdEyeMapGestures` in bird-eye
 - `MapMarkerDirectionsPanel.tsx` / `MapMarkerPoiSheet.tsx` — tilt events + inert backdrop
 
 ## Events
@@ -50,7 +52,7 @@ This file documents three tightly-coupled behaviors that all share the same cons
 | Behavior | Lives in | Trigger |
 |---|---|---|
 | Camera-relative drag-pan ("grab the world") | `bird_eye_usd_translate_mover.py` + `player_input_controller.py` | Pointer drag on the stream when `viewType === "birdEye"` |
-| Map rotation (two-finger twist / middle-mouse / Shift+LMB) | `bird_eye_yaw_service.py` + `useRemoteVideoPointerGestures.ts` | `birdEyeYawDelta` events from web |
+| Map rotation (two-finger twist / middle-mouse / Shift+LMB) | `bird_eye_yaw_service.py` + `birdEyeMapGestures.ts` | `birdEyeYawDelta` events from web |
 | Pin hide during map motion (web) | `birdEyeOverviewMotionStore.ts` + `InteractionBoxesOverlay.tsx` | Gestures + Kit pin coord deltas while viewport matches stream |
 | Cinematic tilt while panel is open | `bird_eye_framer.py` + `player_core_extension/extension.py` | `birdEyeFrameTarget` / `birdEyeFrameRestore` events from web |
 | Map-marker icon swap mirroring the panel swap arrow | `BirdEyeRouteOverlay.tsx` reads `nav.mapMarkerDirectionsSwapped` | User clicks the swap button in the directions panel |
@@ -62,7 +64,7 @@ This file documents three tightly-coupled behaviors that all share the same cons
 ### Pipeline
 
 ```
-Frontend pointer drag on #remote-video
+Frontend pointer drag on #remote-video (`birdEyeMapGestures.ts`)
   → sendCustomMessage('touchLookDelta', { dx, dy }) while dragging
   → sendCustomMessage('touchLookEnd', {}) on pointer-up after pan drag
     → Kit TouchLookHandler — drag + post-release pan coast (bird-eye branch)
@@ -87,16 +89,16 @@ rgt_xz = Gf.Vec3d(rgt_w[0], 0.0, rgt_w[2])
 
 `ComputeLocalToWorldTransform` picks up rotation at any level of the transform hierarchy, so the basis stays correct after spawn and after any runtime tilt (including the cinematic tilt below). A fallback path uses the controller's tracked yaw if the matrix can't be read.
 
-### Inverted ("grab the world") sign convention
+### Grab-the-world sign convention
 
-In `PlayerInputController.update()` the bird-eye branch negates the touch deltas before writing them into `movement_state`:
+`TouchLookHandler` stores look analog as `-dx` yaw and `+dy` pitch (same as first-person). For a top-down map that already means **finger right → player left** (the world slides with the finger). Web overview gestures send **raw** pixel deltas. `PlayerInputController` writes them through without a second negate:
 
 ```python
-movement_state["forward"] = -float(t_pitch)   # drag UP   → player moves DOWN  (world slides up under finger)
-movement_state["right"]   = -float(t_yaw)     # drag LEFT → player moves RIGHT (world slides left under finger)
+movement_state["forward"] = float(pan_f)
+movement_state["right"] = float(pan_r)
 ```
 
-This is the standard mobile-map convention: the world feels anchored to the finger/cursor, not the player. The first-person branch keeps the original (non-inverted) signs. Bird-eye pan **always** inverts on the web (`sendPanDelta`) so the first-person Direct/Inverted toggle cannot flip the map.
+The first-person invert toggle does not apply in bird-eye.
 
 ### Throughput tuning
 
@@ -255,10 +257,11 @@ No outbound events from the framer — the tilt is fire-and-forget from the pane
 | `inputs/point_click/ease_helpers.py` | Shared smoothstep + exponential coast for pan, yaw, walk, face-turn |
 | `bird_eye_usd_translate_mover.py` | Bird-eye drag-pan mover — `BIRD_EYE_GESTURE_PAN_SPEED_MULT` / `BIRD_EYE_SPEED_MULT_LEGACY`; camera-relative XZ basis from `ComputeLocalToWorldTransform` |
 | `AppUIContext.tsx` + `NavigationSubmenu.tsx` (dev) | Bird-eye map speed sliders (display 1.0× = tuned default); `birdEyeMapSpeedDisplayToApplied` |
-| `player_input_controller.py` | Branches touch-look deltas into pan vs. look based on view type; applies "grab the world" sign inversion in the bird-eye branch |
+| `player_input_controller.py` | Branches touch-look deltas into pan vs. look based on view type (no extra bird-eye sign flip) |
 | `runtime/update_loop.py` | Per-frame hub: `payload["dt"]` → input controller + `framer.update(dt)` + auto-mover (see `events-api.mdc` § Delta time) |
 | `wiring/settings_watchers.py` | Calls `framer.snap_restore()` + `zoom.snap_restore()` + `yaw.snap_restore()` on view-type change |
-| `useRemoteVideoPointerGestures.ts` | Stream pointer: `touchLookDelta` / `touchLookEnd`, pinch, twist, pick; `pulseBirdEyeOverviewMotion` |
+| `birdEyeMapGestures.ts` | Overview one-finger pan, two-finger pan/pinch/twist, wheel zoom, mouse rotate |
+| `useRemoteVideoPointerGestures.ts` | First-person drag-look + pick; attaches `attachBirdEyeMapGestures` when `isBirdEye` |
 | `birdEyeOverviewMotionStore.ts` | Pin hide idle timer (`IDLE_MS`) while map moves |
 | `MapMarkerDirectionsPanel.tsx` + `.css` | Fires `birdEyeFrameTarget` / `birdEyeFrameRestore`; root is `pointer-events: none` |
 | `MapMarkerPoiSheet.tsx` | Same tilt contract as the directions panel; no backdrop button |

@@ -169,7 +169,8 @@ class TouchLookHandler:
     def tick_bird_eye_pan(self, dt: float) -> Tuple[float, float]:
         """
         Bird-eye map pan: returns (forward, right) analog for movement_state.
-        Sign flip to grab-the-world is applied in PlayerInputController.
+        Grab-the-world signs come from TouchLookHandler (-dx yaw, +dy pitch).
+        PlayerInputController must not negate again.
         """
         dt = max(float(dt or 0.0), 1.0 / 240.0)
         drag_forward = float(self._delta_pitch)

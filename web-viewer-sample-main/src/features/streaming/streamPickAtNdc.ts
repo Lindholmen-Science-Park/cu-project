@@ -1,5 +1,6 @@
 import type { NavTourStep } from '../cu/overlays/onboarding/navTour/navTourConstants';
 import { beginBirdEyePinPlacing } from './birdEyePinPlacingStore';
+import { clientPointToNdc, computeVideoContentRect } from './overlays/overlayUtils';
 
 export type StreamPickContext = {
     sendCustomMessage: (eventType: string, payload: Record<string, unknown>) => void;
@@ -146,4 +147,17 @@ export function dispatchStreamPickAtNdc(
         ndcY,
         allowNavigation: ctx.pointClickEnabled,
     });
+}
+
+/** Map a client-pixel tap on `#remote-video` to NDC and dispatch the same pick intents. */
+export function dispatchStreamPickAtClient(
+    ctx: StreamPickContext,
+    video: HTMLVideoElement,
+    clientX: number,
+    clientY: number,
+): void {
+    const contentRect = computeVideoContentRect(video);
+    if (!contentRect) return;
+    const { ndcX, ndcY } = clientPointToNdc(contentRect, clientX, clientY);
+    dispatchStreamPickAtNdc(ctx, ndcX, ndcY);
 }

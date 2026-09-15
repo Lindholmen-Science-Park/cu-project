@@ -17,7 +17,7 @@ Parent: `bird-eye-map-controls.mdc` (drag-pan, inert backdrop). Framer writes ca
 - Two-finger twist is grab-the-world (clockwise fingers → map clockwise). Twist stays locked until ~12° so a pinch does not yaw.
 
 ## Key files
-- `bird_eye_framer.py`, `bird_eye_yaw_service.py`
+- `bird_eye_framer.py`, `bird_eye_yaw_service.py`, `birdEyeMapGestures.ts`
 
 ## Do not
 - Write yaw to the camera's local Z.
@@ -109,11 +109,11 @@ Decomposition is ambiguous when the body's pitch is near ±90°. The bird-eye sp
 ### Lifecycle
 
 ```
-Web pointer pipeline (`useRemoteVideoPointerGestures.ts`, bird-eye only):
+Web pointer pipeline (`birdEyeMapGestures.ts`, bird-eye only):
   Two fingers down                → twistLastAngleRad = atan2(p2 - p1)
-  Two-finger move                 → angle delta → birdEyeYawDelta; pinch → birdEyeZoomLevel
+  Two-finger move                 → centroid pan; angle delta → birdEyeYawDelta; pinch → birdEyeZoomLevel
   Two-finger lift (pinch end)     → birdEyeYawEnd if twist moved this gesture
-  Middle mouse / Shift+LMB drag   → dx * 0.4°/px → birdEyeYawDelta
+  Middle mouse / Shift+LMB drag   → dx * 0.2°/px → birdEyeYawDelta
   Rotate-drag pointer up          → birdEyeYawEnd
 
 Kit (`extension.py`):
@@ -147,7 +147,7 @@ A sub-degree threshold (`Math.abs(deltaDeg) < 0.05`) is applied web-side before 
 
 ### Pinch + twist coexistence
 
-On a single two-finger gesture, `handlePointerMove` updates the same `pinchPointers` map and, per frame: pans by the finger **centroid** (Google Maps two-finger drag), zooms after a ~10% scale unlock, and yaws after a ~12° twist unlock. Twist sign is negated (`-(dRad→deg)`) so clockwise fingers rotate the map clockwise. The two Kit services are independent (`BirdEyeZoomService` writes `focalLength`; `BirdEyeYawService` writes body `RotateXYZ`) so simultaneous pinch + twist + pan Just Works. Do not `setPointerCapture` on bird-eye touch — it blocks the second pointer on mobile.
+On a single two-finger gesture, `birdEyeMapGestures.ts` updates `pinchPointers` and, per frame: pans by the finger **centroid** (Google Maps two-finger drag), zooms after a ~10% scale unlock, and yaws after a ~12° twist unlock. Twist sign is negated (`-(dRad→deg)`) so clockwise fingers rotate the map clockwise. The two Kit services are independent (`BirdEyeZoomService` writes `focalLength`; `BirdEyeYawService` writes body `RotateXYZ`) so simultaneous pinch + twist + pan Just Works. Do not `setPointerCapture` on bird-eye touch — it blocks the second pointer on mobile.
 
 ### Reset on bird-eye exit
 

@@ -108,8 +108,11 @@ class PlayerInputController:
                 )
             ):
                 bird_eye_touch_active = True
-                movement_state["forward"] = -float(pan_f)
-                movement_state["right"] = -float(pan_r)
+                # Grab-the-world: TouchLookHandler already applies look signs
+                # (-dx yaw, +dy pitch). For top-down pan that is finger-right →
+                # player-left. Web sends raw pixel deltas — do not negate again.
+                movement_state["forward"] = float(pan_f)
+                movement_state["right"] = float(pan_r)
                 movement_state["_bird_eye_touch_drag"] = True
 
         if self._movement_callback:
