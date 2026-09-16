@@ -918,6 +918,12 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
                 spawnPoint: String(ui.spawnPoint || ''),
                 primPath: String(ui.routingPrimPath || it.path || ''),
                 isAccessible: ui.is_accessible === true || ui.is_accessible === 'true',
+                worldPos:
+                  it.world
+                  && Number.isFinite(it.world.x)
+                  && Number.isFinite(it.world.z)
+                    ? { x: it.world.x, y: it.world.y, z: it.world.z }
+                    : undefined,
               }
             : undefined;
         return {

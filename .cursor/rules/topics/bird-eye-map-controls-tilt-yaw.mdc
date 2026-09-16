@@ -12,16 +12,18 @@ Parent: `bird-eye-map-controls.mdc` (drag-pan, inert backdrop). Framer writes ca
 
 ## Invariants
 - `BirdEyeFramer` only writes camera local pitch (X of `RotateXYZOp`); never blocks input; `snap_restore()` on view-type change.
+- Sheet open (`birdEyeFrameTarget`) eases pan **and** tilt together so the subject rides to screen center in one motion (0.70 s smootherstep). Instant pan then tilt reads as separate steps. A second `birdEyeFrameTarget` while already framed (POI → Directions) must **not** ease from home again. Payload: `worldPos` / `primPath` / `spawnPoint` / `seatQuery`. Overlay pins copy `it.world` into the sheet. Empty payload still tilts (legacy). Lock ends when the motion finishes so drag-pan stays free. Sheet **cancel** (`birdEyeFrameRestore`) eases pitch **and** player XZ back to the pre-click view. Get-directions calls `holdBirdEyeCinematicFraming` so the POI sheet unmount does not restore. `snap_restore` on view-type change restores pitch only.
 - Map yaw composes onto the player body around world +Y and resets on every bird-eye entry — never camera local Z (horizon roll).
 - Rotation drag must not fall through to a `birdEyePin` pick.
 - Two-finger twist is grab-the-world (clockwise fingers → map clockwise). Twist stays locked until ~12° so a pinch does not yaw.
 
 ## Key files
-- `bird_eye_framer.py`, `bird_eye_yaw_service.py`, `birdEyeMapGestures.ts`
+- `bird_eye_framer.py`, `bird_eye_yaw_service.py`, `birdEyeMapGestures.ts`, `birdEyeOverviewMotionStore.ts`
 
 ## Do not
 - Write yaw to the camera's local Z.
 - Re-introduce `_set_input_blocked` during tilt (breaks pan under an open sheet).
+- Ease from the pre-click home on a second `birdEyeFrameTarget` while already framed (POI → Directions flashes the overview).
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -36,7 +38,7 @@ When the directions panel or POI sheet opens over the bird-eye view, the player 
 | Constant | Value | Purpose |
 |---|---|---|
 | `TILT_DELTA_DEG` | `-15.0` | Downward pitch added on top of the spawn pitch. Negative because the player body's combined XYZ rotation at the bird-eye spawn (~`159°, -45°, 180°`) flips the effective sign of a positive rotation on the camera's local X axis. |
-| `ANIM_DURATION_S` | `0.45` | Tilt animation length. Smoothstep eased in `update()`. |
+| `ANIM_DURATION_S` | `0.70` | Pan+tilt length. Smootherstep eased in `update()`. |
 
 **Magnitude:** larger negative values pull the marker further toward screen center but past ~20° the framing flips into a top-down map and loses the cinematic feel. ~15° puts the player just above the sheet's top edge while preserving perspective.
 

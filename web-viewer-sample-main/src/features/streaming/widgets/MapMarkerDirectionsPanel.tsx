@@ -39,15 +39,25 @@ const MapMarkerDirectionsPanel: React.FC = () => {
         nav.routeErrorByRouteId['bird_eye']
         ?? (previewRouteId ? nav.routeErrorByRouteId[previewRouteId] : undefined);
 
-    // Bird-eye cinematic tilt + pin hide (same begin/end helper as POI sheet).
+    // Bird-eye: pan to the preview destination, then cinematic tilt + pin hide.
     useEffect(() => {
-        if (!visible) return;
+        if (!visible || !preview) return;
         if (env.currentCamera !== 'bird_eye') return;
-        const session = beginBirdEyeCinematicFraming();
+        const session = beginBirdEyeCinematicFraming(
+            preview.kind === 'pin'
+                ? { worldPos: preview.worldPos }
+                : preview.kind === 'poi'
+                    ? {
+                        worldPos: preview.worldPos,
+                        primPath: preview.primPath,
+                        spawnPoint: preview.spawnPoint || undefined,
+                    }
+                    : { seatQuery: preview.seatQuery },
+        );
         return () => {
             endBirdEyeCinematicFraming(session);
         };
-    }, [visible, env.currentCamera]);
+            }, [visible, env.currentCamera, preview?.kind, preview?.routeKey]);
 
     const destinationLabel = preview?.displayLabel || nav.poiRouteDisplayLabel || t('search.findToilet');
     const travelMode: 'foot' | 'wheelchair' =
