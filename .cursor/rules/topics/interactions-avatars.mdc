@@ -20,6 +20,7 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 - `NearestEntityTracker` dispatches `npcNearestUpdate` only on nearest-id change; always push `nearest: null` when none in range. Proximity runs **before** the auto-move early return.
 - `interactions/engine.json` is not reloaded mid-session (`maybe_reload` is a no-op after first parse). Composition retry is `scene.loaded` → `_force_reload_config()`.
 - CMS `kind: avatar` payloads attach at `younite.stage.preLights` (before the UsdLux IBL bake). Do not force-remount on `preSceneLoaded` if that revision is already applied. A late browser join that restores a different event remounts under the loading overlay (`stage-init.mdc`); if the client is already connected during finalize, that restore runs before the IBL cycle.
+- Local idle (`AvatarAnimationService`) for **every** CMS/engine NPC with a clip — no name allowlist. Missing clip → static; see `avatar-animation.mdc`.
 - Overview pins: `merge.py` synthesizes a `pinOnly` `map_marker_<avatarId>` for every CMS avatar (Saga/Oliv/Vera keep those ids). Do not add a new `engine.json` pin per character.
 - Greeting-only NPCs (Oliv, Vera: `chatEnabled: false`) never open chat — no `avatarPrim.hide`, no per-prim `npcMarkers` toggle.
 - Chat `avatarPrim.show` must restore the **full** NPC subtree (`make_subtree_visible` + a few-frame resync). USDZ inner roots are not always `World`/`root`; parent-only MakeVisible leaves the mesh hidden.
@@ -32,7 +33,7 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 - `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/npc_body_forward.py` — wrapper spawn ±Z + face-player offset (from mesh Y, or legacy `npcSpawnForwardLocalZ`)
 - `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/session_npc_authoring.py` — mesh-only `modelRotation` / `mountFacing` on `AvatarModel`
 - `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/session_spawn_authoring.py` — nested `PlayerSpawnPoint_*` ±Z (+ 180° Y when −Z)
-- `kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/expansion.py` — `expand_npc_entry`
+- `kit-app-template-main/source/extensions/younite.interactions_extension/.../avatar_animation_service.py` — local idle for every NPC registry anchor
 - `kit-app-template-main/source/extensions/younite.interactions_extension/.../nearest_entity_tracker.py` — `npcNearestUpdate` / `iconNearestUpdate`
 - `web-viewer-sample-main/src/features/streaming/overlays/npcBubble/NpcBubbleOverlay.tsx` — nearest greeting bubble
 - `web-viewer-sample-main/src/features/streaming/overlays/avatarChat/AvatarChatOverlay.tsx` — chat panel
@@ -56,6 +57,7 @@ NPC-specific features built on the interactions extension. Covers the single-ent
 - Apply CMS `modelRotation` Y as a wrapper rest rotate — mesh-only Euler; spawn/face-player only *read* that Y to pick wrapper ±Z.
 - Peel CMS Euler Y into a later `rotateY` after −90 X — the mesh tumbles. Keep one `rotateXYZ` on `AvatarModel`.
 - Special-case a CMS avatar id for facing — `|modelRotation.Y| ≥ 90` is the rule for every row.
+- Allowlist idle autoplay to Saga / Oliv / Vera — every CMS avatar with a clip uses the local player (`avatar-animation.mdc`).
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -97,7 +99,7 @@ Setting `"interactionType": "npc"` in `interactions/engine.json` enables NPC-spe
 - **Approach before action**: when `"approach"` is set, the player walks to the NPC first; the NPC re-rotates on arrival, then actions fire (see `interactions-approach.mdc`)
 - **Collider-box visibility**: the pointer overlay uses `is_collider_visible()` — projects 8 corners of the `Collider` child to NDC, shows the overlay if **any** corner is in the camera frustum (short-circuits on first visible corner)
 - **Nearest-NPC proximity**: Kit computes distance from player to all registered NPCs each frame, dispatches `npcNearestUpdate` event with the closest NPC's config (only on change)
-- **Skeletal animation (Phase 1)**: Saga / Oliv / Vera **idle loop** (one baked clip per USDZ). Proximity is bubble/chat only — see **`avatar-animation.mdc`**
+- **Skeletal animation (Phase 1)**: local idle loop for **every** CMS/engine NPC with a clip. Proximity is bubble/chat only — see **`avatar-animation.mdc`**
 
 ## Nearest-NPC bubble overlay
 
