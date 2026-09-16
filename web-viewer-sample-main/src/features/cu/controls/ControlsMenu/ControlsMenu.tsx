@@ -239,7 +239,7 @@ function ControlsMenu({
             aria-modal="true"
             aria-label={isSearchOverlayOpen ? t('common.search') : t('controls.controls')}
             aria-hidden={searchChildForeground ? true : undefined}
-            inert={searchChildForeground ? true : undefined}
+            inert={searchChildForeground ? '' : undefined}
             onClick={closeMenu}
         >
             <ControlsMenuHeader

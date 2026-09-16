@@ -159,7 +159,7 @@ const BookmarksPanel: React.FC<BookmarksPanelProps> = ({
                 aria-modal={exportOpen || Boolean(editingBookmark) ? undefined : true}
                 aria-labelledby="cu-bookmarks-panel-title"
                 aria-hidden={bookmarksBackgroundInert ? true : undefined}
-                inert={bookmarksBackgroundInert ? true : undefined}
+                inert={bookmarksBackgroundInert ? '' : undefined}
             >
                 <div
                     className={`bkm-panel-frost${hasSelection ? ' bkm-panel-frost--detail-open' : ''}`}

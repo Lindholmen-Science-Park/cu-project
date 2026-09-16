@@ -4,7 +4,7 @@
  */
 import { useEffect } from 'react';
 import type { NavTourStep } from '../cu/overlays/onboarding/navTour/navTourConstants';
-import { attachBirdEyeMapGestures } from './birdEyeMapGestures';
+import { attachBirdEyeMapGestures, BIRD_EYE_ZOOM_MIN, cancelBirdEyeZoomAnim, syncBirdEyeZoomLevel } from './birdEyeMapGestures';
 import {
     TOUCH_LOOK_ZONE_SPEED_DEFAULTS,
     touchLookZoneSpeedFromClientY,
@@ -126,6 +126,9 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 onNavTourLookEnd,
             });
         }
+
+        cancelBirdEyeZoomAnim();
+        syncBirdEyeZoomLevel(BIRD_EYE_ZOOM_MIN);
 
         const DRAG_THRESHOLD_PX = 8;
         const POSITION_ADJUST_HOLD_MS = 450;

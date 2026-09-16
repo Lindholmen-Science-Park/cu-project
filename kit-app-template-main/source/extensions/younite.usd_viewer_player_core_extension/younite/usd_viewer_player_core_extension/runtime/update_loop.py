@@ -141,6 +141,13 @@ class PlayerUpdateLoop:
                 pass
 
             try:
+                zoom_svc = getattr(h, "_bird_eye_zoom", None)
+                if zoom_svc and hasattr(zoom_svc, "update"):
+                    zoom_svc.update(dt)
+            except Exception:
+                pass
+
+            try:
                 yaw_svc = getattr(h, "_bird_eye_yaw", None)
                 if yaw_svc and hasattr(yaw_svc, "tick"):
                     yaw_svc.tick(dt)

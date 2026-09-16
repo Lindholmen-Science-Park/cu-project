@@ -97,6 +97,11 @@ function hidePinsForFraming(ms: number = FRAMING_PIN_HIDE_MS): void {
   }, duration);
 }
 
+/** Hide for a Kit camera anim (tilt / cluster zoom), then one idle debounce. */
+export function hideBirdEyePinsForCameraAnim(animMs: number): void {
+  hidePinsForFraming(Math.max(0, animMs) + IDLE_MS);
+}
+
 /** Force pins visible — e.g. after viewport / stream reconnect remaps Kit screen coords. */
 export function resetBirdEyeOverviewMotion(): void {
   clearIdleTimer();

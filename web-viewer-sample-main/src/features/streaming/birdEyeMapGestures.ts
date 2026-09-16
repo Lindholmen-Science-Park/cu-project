@@ -10,6 +10,7 @@
  */
 import type { NavTourStep } from '../cu/overlays/onboarding/navTour/navTourConstants';
 import { pulseBirdEyeOverviewMotion } from './birdEyeOverviewMotionStore';
+import { sendMessage } from './messaging';
 
 const DRAG_THRESHOLD_PX = 8;
 export const BIRD_EYE_ZOOM_MIN = 1.0;
@@ -29,8 +30,90 @@ export function syncBirdEyeZoomLevel(level: number): number {
     return zoomLevel;
 }
 
+/** Cluster-tap zoom drive — long enough to read as a push-in, not a cut. */
+export const BIRD_EYE_CLUSTER_ZOOM_ANIM_MS = 1200;
+
+let zoomAnimTimer: ReturnType<typeof setTimeout> | 0 = 0;
+let zoomAnimGen = 0;
+
+function smootherstep01(t: number): number {
+    const x = Math.max(0, Math.min(1, t));
+    return x * x * x * (x * (x * 6 - 15) + 10);
+}
+
+export function cancelBirdEyeZoomAnim(): void {
+    zoomAnimGen += 1;
+    if (zoomAnimTimer) {
+        clearTimeout(zoomAnimTimer);
+        zoomAnimTimer = 0;
+    }
+}
+
+export type BirdEyeClusterFocusPanPx = { dx: number; dy: number };
+
+/**
+ * Ease bird-eye zoom (and optional grab-the-world pan) with spaced Kit snaps.
+ * Gesture re-attach must not cancel this (pin updates rebind listeners).
+ * Pinch / wheel still call {@link cancelBirdEyeZoomAnim}.
+ *
+ * ``panPx`` is the total pointer drag that would slide the cluster to the
+ * stream-content center (``center - cluster``). Applied in the same eased
+ * steps as zoom so the view drives in rather than dollies in one frame.
+ */
+export function animateBirdEyeZoomTo(
+    targetLevel: number,
+    durationMs: number = BIRD_EYE_CLUSTER_ZOOM_ANIM_MS,
+    panPx?: BirdEyeClusterFocusPanPx,
+): void {
+    const to = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, targetLevel));
+    const from = zoomLevel;
+    const panDx = Number.isFinite(panPx?.dx) ? Number(panPx?.dx) : 0;
+    const panDy = Number.isFinite(panPx?.dy) ? Number(panPx?.dy) : 0;
+    const hasPan = Math.abs(panDx) > 1 || Math.abs(panDy) > 1;
+    const hasZoom = Math.abs(to - from) >= 0.01;
+    if (durationMs <= 0 || (!hasZoom && !hasPan)) {
+        cancelBirdEyeZoomAnim();
+        zoomLevel = to;
+        sendMessage('birdEyeZoomLevel', { level: to });
+        if (hasPan) {
+            const speed = 1 / Math.max(from, ZOOM_MIN);
+            sendMessage('touchLookDelta', { dx: panDx * speed, dy: panDy * speed });
+        }
+        pulseBirdEyeOverviewMotion();
+        return;
+    }
+    cancelBirdEyeZoomAnim();
+    const gen = zoomAnimGen;
+    const steps = Math.max(10, Math.round(durationMs / 100));
+    const stepMs = durationMs / steps;
+    let i = 0;
+    const tick = () => {
+        if (gen !== zoomAnimGen) return;
+        i += 1;
+        const e0 = smootherstep01((i - 1) / steps);
+        const e1 = smootherstep01(i / steps);
+        const de = e1 - e0;
+        const level = from + (to - from) * e1;
+        zoomLevel = i >= steps ? to : level;
+        if (hasZoom || i >= steps) {
+            sendMessage('birdEyeZoomLevel', { level: zoomLevel });
+        }
+        if (hasPan && de !== 0) {
+            const panSpeed = 1 / Math.max(from, ZOOM_MIN);
+            sendMessage('touchLookDelta', { dx: panDx * de * panSpeed, dy: panDy * de * panSpeed });
+        }
+        pulseBirdEyeOverviewMotion();
+        if (i < steps) {
+            zoomAnimTimer = setTimeout(tick, stepMs);
+        } else {
+            zoomAnimTimer = 0;
+        }
+    };
+    zoomAnimTimer = setTimeout(tick, stepMs);
+}
+
 const ZOOM_WHEEL_STEP = 0.12;
-const ROTATE_DEG_PER_PX = 0.2;
+const ROTATE_DEG_PER_PX = 0.14;
 const PINCH_ZOOM_UNLOCK_RATIO = 0.10;
 const TWIST_UNLOCK_DEG = 12;
 const PIN_OVERLAY_ROOT = '.ibox-overlay-root';
@@ -88,9 +171,6 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
         onNavTourLookEnd,
     } = opts;
 
-    // Kit snap_restore() on bird-eye entry; keep web zoom aligned.
-    zoomLevel = ZOOM_MIN;
-
     let activePointerId: number | null = null;
     let startX = 0;
     let startY = 0;
@@ -135,6 +215,7 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
     };
 
     const sendZoom = (level: number) => {
+        cancelBirdEyeZoomAnim();
         const clamped = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, level));
         if (Math.abs(clamped - zoomLevel) < 0.01) return;
         zoomLevel = clamped;

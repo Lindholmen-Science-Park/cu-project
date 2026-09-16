@@ -13,7 +13,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **seat-navigation*** — `seat-navigation` (runtime), `seat-navigation-arrival`, `seat-navigation-bird-eye`, `seat-navigation-highlight`, `seat-navigation-labels`. Related: `seat-data-pipeline` (offline DXF), `seated-crowd`.
 
-**bird-eye*** — `bird-eye-route`, `bird-eye-directions-panel`, `bird-eye-map-controls`, `bird-eye-map-controls-tilt-yaw`, `bird-eye-pin-anywhere`, `bird-eye-pin-anywhere-directions`. Related: `map-markers` (bird-eye 3D pins, not the CU schematic).
+**bird-eye*** — `bird-eye-route`, `bird-eye-directions-panel`, `bird-eye-map-controls`, `bird-eye-map-controls-tilt-yaw`, `bird-eye-pin-anywhere`, `bird-eye-pin-anywhere-directions`. Related: `map-markers` (bird-eye 3D pins, avatar clustering, not the CU schematic).
 
 **shortcuts*** — `shortcuts` (hops), `shortcuts-data`, `shortcuts-adding`, `shortcuts-routing-roadmap` *(roadmap)*. Related: `navigation-graph`, `elevator-test-composer` (Composer cab rig, not routing).
 

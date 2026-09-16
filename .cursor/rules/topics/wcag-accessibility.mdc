@@ -72,7 +72,7 @@ Run through this **before** writing the code, not after:
 | Venue map POI sheets | `VenueMapPoiSheet.tsx` — backdrop dismiss `<button>`, `useModalAccessibility` |
 | Bookmark detail sheet | `BookmarkDetailSheet.tsx` — non-modal `role="region"` inside the bookmarks dialog; list stays interactive (no backdrop); close via header X / Escape |
 | Tabbed settings panel (all tabs in Tab order; Arrow Left/Right optional) | `features/cu/controls/SettingsPanel.tsx` |
-| Stacked modal: foreground sheet + `inert` background | `useSeatSheetForeground` + `inert` on Controls menu / Settings / People when Find my seat sheet is open (`SeatNavigateWidget`, `ControlsMenu.tsx`, etc.) |
+| Stacked modal: foreground sheet + `inert` background | `useSeatSheetForeground` + `inert={flag ? '' : undefined}` on Controls menu / Settings / People / Bookmarks (React 18: empty string, not `true` — see `wcag-accessibility-pitfalls.mdc` §5) |
 | Find my seat sheet Escape | `SeatNavigateWidget.tsx` — capture-phase `keydown` on `Escape` → `requestClose()`; skips when a seat dropdown listbox is open (`aria-expanded="true"`); `stopImmediatePropagation()` so background panels do not also close |
 | Modal: focus restore + Tab trap | `useModalAccessibility` in `features/streaming/hooks/useModalAccessibility.ts` (wraps `useFocusRestore` + `useFocusTrap`) — Settings/People/Controls menu, PoiInfoCard, videobook overlays, restroom/quiet-zone/map-marker sheets, directions panel, seat dock |
 | Focus trap only (no restore) | `useFocusTrap` in `features/streaming/hooks/useFocusTrap.ts` — **only wraps Tab when focus is already inside the container** (never pull focus in from behind) |

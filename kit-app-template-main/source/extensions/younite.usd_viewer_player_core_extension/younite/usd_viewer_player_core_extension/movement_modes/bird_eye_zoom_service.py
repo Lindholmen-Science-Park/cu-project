@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import time
 from typing import Any, Optional
+
+from younite.usd_viewer_player_core_extension.inputs.point_click.ease_helpers import (
+    smootherstep01,
+)
 
 
 class BirdEyeZoomService:
@@ -10,6 +15,9 @@ class BirdEyeZoomService:
     in bird-eye view. Pinch on mobile / scroll wheel on desktop drives
     the zoom level; this service applies the override and restores the
     original focal length when the user leaves bird-eye view.
+
+    Cluster-badge taps may request an eased drive (``animate=True``);
+    pinch / wheel still snap. ``update(dt)`` writes the in-flight ease.
 
     Same session-layer pattern as :class:`ResolutionService`'s portrait
     FOV cap (which edits aperture rather than focalLength, so the two
@@ -24,12 +32,20 @@ class BirdEyeZoomService:
 
     MIN_LEVEL: float = 1.0
     MAX_LEVEL: float = 4.0
+    ANIM_DURATION_S: float = 1.20
+    # Cluster taps jump more than this; pinch/wheel steps stay below it.
+    ANIM_JUMP_THRESHOLD: float = 0.45
 
     def __init__(self, host: Any):
         self._h = host
         self._original_focal: Optional[float] = None
         self._current_level: float = 1.0
         self._cam_path_cache: Optional[str] = None
+        self._anim_from: Optional[float] = None
+        self._anim_to: Optional[float] = None
+        self._anim_start_t: Optional[float] = None
+        self._anim_duration_s: float = self.ANIM_DURATION_S
+        self._update_sub: Optional[Any] = None
 
     def _camera_path(self) -> Optional[str]:
         h = self._h
@@ -49,8 +65,24 @@ class BirdEyeZoomService:
     def get_zoom_level(self) -> float:
         return float(self._current_level)
 
-    def set_zoom_level(self, level: float) -> bool:
-        """Apply a new zoom level. No-op when not in bird-eye view."""
+    def _clear_anim(self) -> None:
+        self._anim_from = None
+        self._anim_to = None
+        self._anim_start_t = None
+
+    def set_zoom_level(
+        self,
+        level: float,
+        *,
+        animate: bool = False,
+        duration_s: Optional[float] = None,
+    ) -> bool:
+        """Apply a new zoom level. No-op when not in bird-eye view.
+
+        Pinch / wheel send small steps (instant). A large jump (cluster tap)
+        eases even when the caller omits ``animate`` — the live observer may
+        still be the on_startup closure that only passes ``level``.
+        """
         if not self._is_bird_eye():
             return False
         try:
@@ -58,6 +90,64 @@ class BirdEyeZoomService:
         except (TypeError, ValueError):
             return False
 
+        jump = abs(level - float(self._current_level))
+        try:
+            dur = float(self.ANIM_DURATION_S if duration_s is None else duration_s)
+        except (TypeError, ValueError):
+            dur = float(self.ANIM_DURATION_S)
+        should_anim = bool(animate) or (jump >= float(self.ANIM_JUMP_THRESHOLD) and dur > 1e-3)
+        if should_anim and jump > 1e-3:
+            self._anim_from = float(self._current_level)
+            self._anim_to = float(level)
+            self._anim_start_t = time.monotonic()
+            self._anim_duration_s = dur
+            self._ensure_update_sub()
+            return True
+
+        self._clear_anim()
+        return self._apply_level(level)
+
+    def _ensure_update_sub(self) -> None:
+        if self._update_sub is not None:
+            return
+        try:
+            import carb.eventdispatcher
+            import omni.kit.app as kit_app
+
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            self._update_sub = ed.observe_event(
+                observer_name="younite.usd_viewer_player_core_extension/bird_eye_zoom_drive",
+                event_name=kit_app.GLOBAL_EVENT_UPDATE,
+                on_event=lambda _e: self.update(0.0),
+                order=20,
+            )
+        except Exception:
+            self._update_sub = None
+
+    def update(self, dt: float) -> None:
+        """Advance an in-flight cluster-tap zoom drive. Pinch/wheel skip this."""
+        if (
+            self._anim_start_t is None
+            or self._anim_from is None
+            or self._anim_to is None
+        ):
+            return
+        if not self._is_bird_eye():
+            self._clear_anim()
+            return
+        try:
+            elapsed = time.monotonic() - float(self._anim_start_t)
+            dur = max(float(self._anim_duration_s), 1.0 / 240.0)
+            tt = max(0.0, min(1.0, elapsed / dur))
+            ease = smootherstep01(tt)
+            cur = float(self._anim_from) + (float(self._anim_to) - float(self._anim_from)) * ease
+            self._apply_level(cur)
+            if tt >= 1.0:
+                self._clear_anim()
+        except Exception:
+            self._clear_anim()
+
+    def _apply_level(self, level: float) -> bool:
         try:
             import omni.usd
             from pxr import UsdGeom, Usd
@@ -97,6 +187,8 @@ class BirdEyeZoomService:
 
     def snap_restore(self) -> None:
         """Clear any session-layer focal length override (used on view switch)."""
+        self._clear_anim()
+        self._update_sub = None
         try:
             import omni.usd
             from pxr import UsdGeom, Usd

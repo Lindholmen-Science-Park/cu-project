@@ -43,7 +43,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
         <div
             className="cu-people-overlay"
             aria-hidden={seatSheetForeground ? true : undefined}
-            inert={seatSheetForeground ? true : undefined}
+            inert={seatSheetForeground ? '' : undefined}
         >
             <button
                 type="button"
@@ -56,7 +56,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
                 ref={dialogRef}
                 className={`cu-people-panel cu-people-card cu-world-settings-panel${overviewTimeOnly ? ' cu-people-card--overview-time-only' : ''}`}
                 aria-hidden={seatSheetForeground ? true : undefined}
-                inert={seatSheetForeground ? true : undefined}
+                inert={seatSheetForeground ? '' : undefined}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="cu-world-settings-title"

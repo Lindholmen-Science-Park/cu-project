@@ -95,7 +95,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ onClose, onBackToMenu, on
                 aria-labelledby="cu-settings-panel-title"
                 aria-label={t('settings.title')}
                 aria-hidden={settingsBackgroundInert ? true : undefined}
-                inert={settingsBackgroundInert ? true : undefined}
+                inert={settingsBackgroundInert ? '' : undefined}
                 onClick={onClose}
             >
                 <SettingsHeader

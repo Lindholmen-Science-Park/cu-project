@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any, Optional, Tuple
 
 from younite.usd_viewer_player_core_extension.inputs.point_click.ease_helpers import (
-    apply_exponential_coast,
+    leaky_emit,
 )
 
 
@@ -47,9 +47,14 @@ class BirdEyeYawService:
     # service degrades gracefully (drops the apply, keeps the baseline).
     _GIMBAL_GUARD_DEG: float = 2.0
 
-    # Post-release map rotation coast — very short (higher decay = shorter)
-    COAST_DECAY_PER_SEC: float = 95.0
-    COAST_STOP_VEL_DEG_S: float = 1.2
+    # Map rotation ease — leaky delta bucket (higher rate = snappier).
+    # In ~20 → ~150 ms to 95% while twisting; out ~10 → ~300 ms after release.
+    EASE_IN_RATE: float = 20.0
+    EASE_OUT_RATE: float = 10.0
+    EASE_STOP_DEG: float = 0.05
+    # Aliases for older docs / greps (ease-out rate).
+    COAST_DECAY_PER_SEC: float = 10.0
+    COAST_STOP_VEL_DEG_S: float = 0.05
 
     def __init__(self, host: Any):
         self._h = host
@@ -58,8 +63,7 @@ class BirdEyeYawService:
         # this bird-eye session. Cleared on snap_restore.
         self._baseline_euler: Optional[Tuple[float, float, float]] = None
         self._queued_delta_deg: float = 0.0
-        self._coast_vel_deg_s: float = 0.0
-        self._coast_armed: bool = False
+        self._yaw_had_input: bool = False
 
     # -- Helpers ------------------------------------------------------------
 
@@ -96,47 +100,35 @@ class BirdEyeYawService:
         if abs(d) <= 1e-6:
             return
         self._queued_delta_deg += d
-        self._coast_armed = False
-        self._coast_vel_deg_s = 0.0
+        self._yaw_had_input = True
 
     def arm_coast(self) -> None:
-        """Called on ``birdEyeYawEnd`` after pointer-up on map rotation drag."""
-        self._coast_armed = True
+        """Called on ``birdEyeYawEnd``. Drain continues at the ease-out rate."""
+        self._yaw_had_input = False
 
     def is_coasting(self) -> bool:
-        return self._coast_armed and abs(self._coast_vel_deg_s) > self.COAST_STOP_VEL_DEG_S
+        return (not self._yaw_had_input) and abs(self._queued_delta_deg) > self.EASE_STOP_DEG
 
     def tick(self, dt: float) -> bool:
         """
-        Apply queued drag deltas and optional post-release coast.
+        Apply queued drag deltas with leaky-bucket ease-in/out.
         Returns True if USD was updated this frame.
         """
         if not self._is_bird_eye():
             return False
         dt = max(float(dt or 0.0), 1.0 / 240.0)
-
-        if abs(self._queued_delta_deg) > 1e-6:
-            d = float(self._queued_delta_deg)
-            self._queued_delta_deg = 0.0
-            self._coast_vel_deg_s = d / dt
-            self._coast_armed = False
-            return self.apply_delta(d)
-
-        if not self._coast_armed:
-            return False
-
-        step, self._coast_vel_deg_s, active = apply_exponential_coast(
-            self._coast_vel_deg_s,
+        rate = self.EASE_IN_RATE if self._yaw_had_input else self.EASE_OUT_RATE
+        self._yaw_had_input = False
+        emit, self._queued_delta_deg = leaky_emit(
+            self._queued_delta_deg,
+            0.0,
             dt,
-            decay_per_sec=self.COAST_DECAY_PER_SEC,
-            stop_vel=self.COAST_STOP_VEL_DEG_S,
+            rate=rate,
+            stop=self.EASE_STOP_DEG,
         )
-        if not active:
-            self._coast_armed = False
+        if abs(emit) <= 1e-6:
             return False
-        if abs(step) <= 1e-6:
-            return False
-        return self.apply_delta(step)
+        return self.apply_delta(emit)
 
     def apply_delta(self, delta_deg: float) -> bool:
         """Add ``delta_deg`` to the running yaw offset and write it to USD."""
@@ -171,8 +163,7 @@ class BirdEyeYawService:
         self._yaw_deg = 0.0
         self._baseline_euler = None
         self._queued_delta_deg = 0.0
-        self._coast_vel_deg_s = 0.0
-        self._coast_armed = False
+        self._yaw_had_input = False
 
     # -- USD plumbing -------------------------------------------------------
 

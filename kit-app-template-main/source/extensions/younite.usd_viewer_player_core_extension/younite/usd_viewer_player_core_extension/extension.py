@@ -178,7 +178,21 @@ class PlayerCoreExtension(omni.ext.IExt):
                     from younite.messaging_core_extension.message_utils import normalize_event_payload
                     pl = normalize_event_payload(getattr(evt, "payload", None) or {})
                     level = pl.get("level", pl.get("zoomLevel", 1.0))
-                    self._bird_eye_zoom.set_zoom_level(float(level))
+                    animate = bool(pl.get("animate", False))
+                    duration_s = None
+                    for k in ("durationS", "duration", "animDurationS"):
+                        if k in pl and pl.get(k) is not None:
+                            try:
+                                duration_s = float(pl.get(k))
+                                animate = True
+                                break
+                            except (TypeError, ValueError):
+                                pass
+                    self._bird_eye_zoom.set_zoom_level(
+                        float(level),
+                        animate=animate,
+                        duration_s=duration_s,
+                    )
                 except Exception as e:
                     print(f"[player_core] birdEyeZoomLevel handler failed: {e}")
 
