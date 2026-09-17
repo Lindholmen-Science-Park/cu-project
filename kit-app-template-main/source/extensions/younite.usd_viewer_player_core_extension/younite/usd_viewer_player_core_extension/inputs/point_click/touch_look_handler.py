@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 from typing import List, Optional, Tuple
 
-from .ease_helpers import apply_exponential_coast
+from .ease_helpers import apply_exponential_coast, leaky_emit
 
 
 class TouchLookHandler:
@@ -11,7 +11,7 @@ class TouchLookHandler:
     Consumes ``touchLookDelta`` / ``touchLookEnd`` from the web stream viewport.
 
     First-person: drag look + post-release coast on camera yaw/pitch.
-    Bird-eye: drag pan + brief post-release coast (forward/right analog).
+    Bird-eye: drag pan with leaky-bucket ease-in/out on forward/right analog.
     """
 
     ACTIVE_TIMEOUT_S: float = 0.15
@@ -20,9 +20,14 @@ class TouchLookHandler:
     COAST_DECAY_PER_SEC: float = 12.0
     COAST_STOP_VEL: float = 0.25
 
-    # Bird-eye map pan coast — very short (higher decay = shorter glide)
-    BIRD_EYE_COAST_DECAY_PER_SEC: float = 95.0
-    BIRD_EYE_COAST_STOP_VEL: float = 0.18
+    # Bird-eye map pan — leaky analog bucket (higher rate = snappier).
+    # In ~20 → ~150 ms to 95% while dragging; out ~10 → ~300 ms after release.
+    BIRD_EYE_EASE_IN_RATE: float = 20.0
+    BIRD_EYE_EASE_OUT_RATE: float = 10.0
+    BIRD_EYE_EASE_STOP: float = 0.04
+    # Kept as aliases so older overlay / auto-mover checks still compile.
+    BIRD_EYE_COAST_DECAY_PER_SEC: float = 10.0
+    BIRD_EYE_COAST_STOP_VEL: float = 0.04
 
     def __init__(self, *, sensitivity: float = 0.15):
         self._sensitivity = float(sensitivity)
@@ -35,8 +40,8 @@ class TouchLookHandler:
         self._coast_vel_pitch: float = 0.0
         self._coast_armed: bool = False
 
-        self._be_coast_forward: float = 0.0
-        self._be_coast_right: float = 0.0
+        self._be_pending_forward: float = 0.0
+        self._be_pending_right: float = 0.0
         self._be_coast_armed: bool = False
 
     def start(self) -> None:
@@ -73,7 +78,6 @@ class TouchLookHandler:
                         self._coast_armed = False
                         self._be_coast_armed = False
                         self._clear_fp_coast()
-                        self._clear_be_coast()
                 except Exception:
                     pass
 
@@ -113,8 +117,8 @@ class TouchLookHandler:
         self._coast_vel_pitch = 0.0
 
     def _clear_be_coast(self) -> None:
-        self._be_coast_forward = 0.0
-        self._be_coast_right = 0.0
+        self._be_pending_forward = 0.0
+        self._be_pending_right = 0.0
 
     def is_coasting(self) -> bool:
         return self._coast_armed and (
@@ -123,10 +127,15 @@ class TouchLookHandler:
         )
 
     def is_bird_eye_coasting(self) -> bool:
-        return self._be_coast_armed and (
-            abs(self._be_coast_forward) > self.BIRD_EYE_COAST_STOP_VEL
-            or abs(self._be_coast_right) > self.BIRD_EYE_COAST_STOP_VEL
+        draining = (
+            abs(self._be_pending_forward) > self.BIRD_EYE_EASE_STOP
+            or abs(self._be_pending_right) > self.BIRD_EYE_EASE_STOP
         )
+        if not draining:
+            return False
+        if self._last_delta_time == 0.0:
+            return True
+        return (time.monotonic() - self._last_delta_time) >= self.ACTIVE_TIMEOUT_S
 
     def is_active(self) -> bool:
         if self._last_delta_time == 0.0:
@@ -171,6 +180,9 @@ class TouchLookHandler:
         Bird-eye map pan: returns (forward, right) analog for movement_state.
         Grab-the-world signs come from TouchLookHandler (-dx yaw, +dy pitch).
         PlayerInputController must not negate again.
+
+        Analog is accumulated into a leaky bucket so drag eases in and
+        release (or a mid-drag pause) eases out without losing net distance.
         """
         dt = max(float(dt or 0.0), 1.0 / 240.0)
         drag_forward = float(self._delta_pitch)
@@ -178,26 +190,33 @@ class TouchLookHandler:
         self._delta_yaw = 0.0
         self._delta_pitch = 0.0
 
-        if abs(drag_forward) > 1e-6 or abs(drag_right) > 1e-6:
-            self._be_coast_forward = drag_forward / dt
-            self._be_coast_right = drag_right / dt
-            return drag_forward, drag_right
-
-        if not self._be_coast_armed:
-            return 0.0, 0.0
-
-        cf, self._be_coast_forward, active_f = apply_exponential_coast(
-            self._be_coast_forward,
-            dt,
-            decay_per_sec=self.BIRD_EYE_COAST_DECAY_PER_SEC,
-            stop_vel=self.BIRD_EYE_COAST_STOP_VEL,
-        )
-        cr, self._be_coast_right, active_r = apply_exponential_coast(
-            self._be_coast_right,
-            dt,
-            decay_per_sec=self.BIRD_EYE_COAST_DECAY_PER_SEC,
-            stop_vel=self.BIRD_EYE_COAST_STOP_VEL,
-        )
-        if not (active_f or active_r):
+        has_input = abs(drag_forward) > 1e-6 or abs(drag_right) > 1e-6
+        if has_input:
             self._be_coast_armed = False
+        recent = (
+            self._last_delta_time != 0.0
+            and (time.monotonic() - self._last_delta_time) < self.ACTIVE_TIMEOUT_S
+        )
+        # Keep ease-in while the pointer is down (gap frames between events).
+        # touchLookEnd arms coast so release uses the slower ease-out.
+        use_in = has_input or (recent and not self._be_coast_armed)
+        rate = self.BIRD_EYE_EASE_IN_RATE if use_in else self.BIRD_EYE_EASE_OUT_RATE
+        stop = self.BIRD_EYE_EASE_STOP
+
+        cf, self._be_pending_forward = leaky_emit(
+            self._be_pending_forward,
+            drag_forward,
+            dt,
+            rate=rate,
+            stop=stop,
+        )
+        cr, self._be_pending_right = leaky_emit(
+            self._be_pending_right,
+            drag_right,
+            dt,
+            rate=rate,
+            stop=stop,
+        )
+        if abs(cf) <= 1e-6 and abs(cr) <= 1e-6:
+            return 0.0, 0.0
         return cf, cr

@@ -1,5 +1,5 @@
 ---
-description: [roadmap] NPC skeletal clips — AvatarAnimationService, devAvatarAnimationPlay, Saga idle freeze.
+description: NPC skeletal clips — AvatarAnimationService, CMS idle autoplay, fail-closed static if no clip.
 status: roadmap
 ---
 
@@ -7,7 +7,7 @@ status: roadmap
 
 Manual NPC clip switching for proof-of-concept. Binds `skel:animationSource` on the avatar skeleton and drives playback on a **local clip clock** (session-layer defaults), same idea as Horse Show `EventClipPlayer`. Never seeks `omni.timeline` or writes stage `endTimeCode`.
 
-**Status**: Phase 1 — Saga / Oliv / Vera **idle loop** autoplay (local session stamps). Current USDZ packs have one clip each — no greeting/wave switch. Dev Tools can loop or freeze idle.
+**Status**: Phase 1 — **idle loop** autoplay on a local session clock for **every** NPC in the registry (CMS or engine). Current USDZ packs have one clip each — no greeting/wave switch. Dev Tools can loop or freeze idle.
 
 **Kit module**: `younite.interactions_extension` → `services/kit_services/avatar_animation_service.py`  
 **Wiring**: `extension.py` (`AvatarAnimationService` instance), `extension_handlers/event_handler.py` (`devAvatarAnimationPlay`), `extension_handlers/update_handler.py` (`tick()` each frame)  
@@ -17,7 +17,7 @@ Manual NPC clip switching for proof-of-concept. Binds `skel:animationSource` on 
 
 ## Invariants
 - **Roadmap / Phase 1 dev** — not product CU. Drive clips with a per-anchor local clock + session-layer **defaults** on bound `SkelAnimation` channels. **Block** weaker USDZ time samples on those attrs (`attr.Block()` then Set default) — a stronger default alone does not hide weaker keys, and the playing stadium clock interpolating them rubber-bands the livestream. Never `omni.timeline.set_current_time` / play / pause, and never `Usd.Stage.GetTimeCode` (does not exist).
-- Payload orchestrator loads/shows clip prims. `_AUTO_PLAY_AVATAR_IDS` is Saga, Oliv, and Vera — one idle loop each. Do not switch clips on nearest-NPC (packs have no second animation).
+- Payload orchestrator loads/shows clip prims. `schedule_idle_loops` queues **every** NPC registry anchor — no name allowlist. Discover `SkelRoot` / `Skeleton` / `SkelAnimation` anywhere under the placement (Vera `Armature` vs Stellan `stellan_armature`). Missing skeleton/clip: fail closed after bootstrap retries — **static** rest pose, no Python crash, other NPCs keep looping. A corrupt USDZ that blows native USD/Hydra is CMS-author responsibility. Do not switch clips on nearest-NPC (packs have no second animation).
 - New NPCs still start at `avatar-blender-wrapper.mdc`.
 
 ## Key files
@@ -30,12 +30,16 @@ Manual NPC clip switching for proof-of-concept. Binds `skel:animationSource` on 
 - Treat `avatar-fabric-spike.mdc` notes as a decision to drop or adopt Fabric.
 - Seek the stadium timeline so an NPC clip plays (rewinds the livestream; fights Horse Show).
 - Stamp a session default without `Block()` on time-sampled USDZ attrs — weaker keys still play on `0–3600` and rubber-band the stream.
+- Hardcode idle autoplay to Saga / Oliv / Vera — a new CMS avatar with an `Action` clip must use the same local player.
+- Treat a missing clip or odd inner prim names as a Kit crash — autoplay is fail-closed (static mesh). Do not try to sandbox a corrupt crate.
 
 ## Appendix — skip unless debugging this subsystem
 
 ## Autoplay (local idle)
 
-After `engine.json` is applied, Saga / Oliv / Vera are queued (`schedule_idle_loops` / `bootstrap_idle_loops`). Playback uses **authored frame numbers** (USDZ 1–N) at **clip fps (30)**. Stage 60 tps on those frames is 2× fast; do not seek `omni.timeline`. If `idle` aliases miss, use the first `SkelAnimation` under the anchor (Mixamo one-clip packs). Nearest-NPC proximity still drives the **speech bubble** only — not clip switching.
+After config apply, **every** NPC registry anchor is queued (`schedule_idle_loops` / `bootstrap_idle_loops`). Playback uses **authored frame numbers** (USDZ 1–N) at **clip fps (30)**. Stage 60 tps on those frames is 2× fast; do not seek `omni.timeline`. If `idle` aliases miss, use the first `SkelAnimation` under the anchor (Mixamo one-clip packs, including CMS `Action`). No skeleton/clip after ~180 frames: drop that NPC from pending — it stays **static**; Kit does not throw. Nearest-NPC proximity still drives the **speech bubble** only — not clip switching.
+
+CMS authors must ship a valid Mixamo-style USDZ if they want idle. Kit will not validate the binary beyond Python-level mount/autoplay catches.
 
 ## Phase 1 behaviour
 
@@ -108,10 +112,10 @@ Payload mount: clips live under `/World/<Name>/AvatarModel/...` when `avatarPayl
 | Limit | Impact |
 |-------|--------|
 | **Local stamp** | Same session-default pattern as Horse Show. Stadium `0–3600` clock is not the playhead. |
-| **Per-anchor `_states`** | Each avatar keeps its own clock. Autoplay is Saga + Oliv + Vera (`_AUTO_PLAY_AVATAR_IDS`). |
+| **Per-anchor `_states`** | Each avatar keeps its own clock. Autoplay is every NPC registry anchor (CMS included). |
 | **Idle clip names** | Aliases prefer `Action` / `saga_idle_frame349`; otherwise the first discovered `SkelAnimation`. |
 | **Dev UI** | Tools menu targets `avatarId: 'saga'` only. |
-| **No crossfade** | Instant `skel:animationSource` switch. |
+| **Missing / odd clip** | Fail closed: static rest pose. Inner paths need not match Vera. Corrupt crate can still native-crash. |
 
 ## Phase 2 roadmap
 
@@ -162,7 +166,7 @@ Same event shape: `{ avatarId, clipId, loop }` — triggers call `AvatarAnimatio
 
 ## Logging
 
-`AvatarAnimationService` does **not** print to the Kit console. Failures are returned via `devAvatarAnimationPlayResult` (`ok`, `message`) for dev Tools; autoplay/combo errors are silent unless you add temporary breakpoints.
+`AvatarAnimationService` does **not** print to the Kit console. Failures are returned via `devAvatarAnimationPlayResult` (`ok`, `message`) for dev Tools; autoplay misses (no clip / still composing) are silent — the character stays still.
 ## Related
 
 - Current NPC runtime (not this roadmap): `interactions-avatars.mdc`, `avatar-saga-asset.mdc`

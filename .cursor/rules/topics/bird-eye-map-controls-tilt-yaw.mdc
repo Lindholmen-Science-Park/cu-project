@@ -12,16 +12,18 @@ Parent: `bird-eye-map-controls.mdc` (drag-pan, inert backdrop). Framer writes ca
 
 ## Invariants
 - `BirdEyeFramer` only writes camera local pitch (X of `RotateXYZOp`); never blocks input; `snap_restore()` on view-type change.
+- Sheet open (`birdEyeFrameTarget`) eases pan **and** tilt together so the subject rides to screen center in one motion (0.70 s smootherstep). Instant pan then tilt reads as separate steps. A second `birdEyeFrameTarget` while already framed (POI → Directions) must **not** ease from home again. Payload: `worldPos` / `primPath` / `spawnPoint` / `seatQuery`. Overlay pins copy `it.world` into the sheet. Empty payload still tilts (legacy). Lock ends when the motion finishes so drag-pan stays free. Sheet **cancel** (`birdEyeFrameRestore`) eases pitch **and** player XZ back to the pre-click view. Get-directions calls `holdBirdEyeCinematicFraming` so the POI sheet unmount does not restore. `snap_restore` on view-type change restores pitch only.
 - Map yaw composes onto the player body around world +Y and resets on every bird-eye entry — never camera local Z (horizon roll).
 - Rotation drag must not fall through to a `birdEyePin` pick.
 - Two-finger twist is grab-the-world (clockwise fingers → map clockwise). Twist stays locked until ~12° so a pinch does not yaw.
 
 ## Key files
-- `bird_eye_framer.py`, `bird_eye_yaw_service.py`, `birdEyeMapGestures.ts`
+- `bird_eye_framer.py`, `bird_eye_yaw_service.py`, `birdEyeMapGestures.ts`, `birdEyeOverviewMotionStore.ts`
 
 ## Do not
 - Write yaw to the camera's local Z.
 - Re-introduce `_set_input_blocked` during tilt (breaks pan under an open sheet).
+- Ease from the pre-click home on a second `birdEyeFrameTarget` while already framed (POI → Directions flashes the overview).
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -36,7 +38,7 @@ When the directions panel or POI sheet opens over the bird-eye view, the player 
 | Constant | Value | Purpose |
 |---|---|---|
 | `TILT_DELTA_DEG` | `-15.0` | Downward pitch added on top of the spawn pitch. Negative because the player body's combined XYZ rotation at the bird-eye spawn (~`159°, -45°, 180°`) flips the effective sign of a positive rotation on the camera's local X axis. |
-| `ANIM_DURATION_S` | `0.45` | Tilt animation length. Smoothstep eased in `update()`. |
+| `ANIM_DURATION_S` | `0.70` | Pan+tilt length. Smootherstep eased in `update()`. |
 
 **Magnitude:** larger negative values pull the marker further toward screen center but past ~20° the framing flips into a top-down map and loses the cinematic feel. ~15° puts the player just above the sheet's top edge while preserving perspective.
 
@@ -113,7 +115,7 @@ Web pointer pipeline (`birdEyeMapGestures.ts`, bird-eye only):
   Two fingers down                → twistLastAngleRad = atan2(p2 - p1)
   Two-finger move                 → centroid pan; angle delta → birdEyeYawDelta; pinch → birdEyeZoomLevel
   Two-finger lift (pinch end)     → birdEyeYawEnd if twist moved this gesture
-  Middle mouse / Shift+LMB drag   → dx * 0.2°/px → birdEyeYawDelta
+  Middle mouse / Shift+LMB drag   → dx * 0.14°/px → birdEyeYawDelta
   Rotate-drag pointer up          → birdEyeYawEnd
 
 Kit (`extension.py`):
@@ -121,14 +123,15 @@ Kit (`extension.py`):
   birdEyeYawEnd   → BirdEyeYawService.arm_coast()
 
 PlayerUpdateLoop each frame:
-  BirdEyeYawService.tick(dt) — apply queued delta, then optional post-release coast
+  BirdEyeYawService.tick(dt) — leaky-bucket ease on queued delta (in while dragging, out after `birdEyeYawEnd`)
 
-`BirdEyeYawService.apply_delta` / baseline / gimbal guard unchanged; coast tuning:
+`BirdEyeYawService.apply_delta` / baseline / gimbal guard unchanged; ease tuning:
 
 | Constant | Default |
 |---|---|
-| `COAST_DECAY_PER_SEC` | `95.0` (very short glide) |
-| `COAST_STOP_VEL_DEG_S` | `1.2` |
+| `EASE_IN_RATE` | `20.0` (~150 ms to 95% while twisting / rotate-dragging) |
+| `EASE_OUT_RATE` | `10.0` (~300 ms to 95% after release; was a 95/s coast, ~30 ms) |
+| `EASE_STOP_DEG` | `0.05` |
 
 SettingsWatchers on view-type change:
   - yaw.snap_restore() → restore baseline Euler, drop accumulator + coast
@@ -138,7 +141,7 @@ SettingsWatchers on view-type change:
 
 | Channel | Constant / formula | Sign behaviour |
 |---|---|---|
-| Mouse drag | `ROTATE_DEG_PER_PX = 0.2` (tuned default; legacy `0.4`) | `dx > 0` (drag right) → positive yaw delta → camera rotates left → map appears to rotate right under the cursor ("grab the world" convention, matches drag-pan sign inversion in §1) |
+| Mouse drag | `ROTATE_DEG_PER_PX = 0.14` (tuned default; legacy `0.4`) | `dx > 0` (drag right) → positive yaw delta → camera rotates left → map appears to rotate right under the cursor ("grab the world" convention, matches drag-pan sign inversion in §1) |
 | Two-finger twist | 1:1 after ~12° unlock — `-(dRad → deg)` | Fingers rotate clockwise on screen → **positive** yaw delta → map appears to rotate clockwise (Google Maps / grab-the-world) |
 
 The `angleBetweenRad` helper negates screen Y (which grows downward) so it returns a CCW-positive mathematical angle, and `wrapAngle` collapses the ±π discontinuity into the shortest signed delta — without it, crossing the discontinuity once per gesture would emit a ~360° spike that snaps the camera around.
@@ -155,7 +158,7 @@ Per spec the user sees an axis-aligned map every time bird-eye is re-entered. `S
 
 ### Dev runtime speed tuning (2025)
 
-**Dev menu only** (Navigation → *Bird's Eye Map Speed*): sliders show **0.1–3.0×** relative to the tuned default (**1.0×** at connect). Product default is **baked in constants** (not a hidden 0.5 layer): pan `BIRD_EYE_GESTURE_PAN_SPEED_MULT = 2.0` (`bird_eye_usd_translate_mover.py`, quarter of legacy gesture `8.0`); rotation web `ROTATE_DEG_PER_PX = 0.2` (half of legacy `0.4`). Runtime tune (`birdEyePanSpeedTune` / `birdEyeYawSpeedTune`) defaults to **1.0** — slider **2.0×** ≈ legacy full gesture speed.
+**Dev menu only** (Navigation → *Bird's Eye Map Speed*): sliders show **0.1–3.0×** relative to the tuned default (**1.0×** at connect). Product default is **baked in constants** (not a hidden 0.5 layer): pan `BIRD_EYE_GESTURE_PAN_SPEED_MULT = 1.4` (`bird_eye_usd_translate_mover.py`, 0.175 of legacy gesture `8.0`); rotation web `ROTATE_DEG_PER_PX = 0.14`. Runtime tune (`birdEyePanSpeedTune` / `birdEyeYawSpeedTune`) defaults to **1.0**.
 
 | Event | Kit handler | Effect |
 |---|---|---|

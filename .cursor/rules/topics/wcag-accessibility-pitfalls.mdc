@@ -108,6 +108,7 @@ If your element has `transition: background-color 0.25s ease` and you write a `:
 - `#remote-video` stays **`tabIndex={-1}`** (`AppStreamCore`) so the stream canvas is not a tab stop in CU.
 - Dev WASD may set `tabIndex={0}` and refocus the video in `StreamOnlyWindow` only when `controlMode === 'wasd'`; refocus must **not** run when Tab moves to another control (`relatedTarget` must be empty).
 - When a **foreground bottom sheet** stacks over an still-visible modal (Find my seat over Search), mark the background dialog **`inert`** and disable its focus trap — see `useSeatSheetForeground`.
+- React 18 types `inert` as `boolean`, but the DOM attribute is a presence flag. Use **`inert={flag ? '' : undefined}`** (empty string), not `inert={true}` — Chromium warns and the flag can fail. Same pattern on Controls menu, Settings, People, Bookmarks.
 
 ### 6. `useCuModalBackgroundInert` on stream-interactive overlays breaks pointer input
 

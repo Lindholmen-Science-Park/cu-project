@@ -21,8 +21,8 @@ _IDLE_CLIP_ID = "idle"
 # Inline bind-pose SkelAnimation on the main armature — not a gameplay clip.
 _IGNORE_ANIM_PRIM_NAMES = frozenset({"saga_tpose"})
 
-# NPCs with baked idle clips — local loop (do not rely on the stadium timeline).
-_AUTO_PLAY_AVATAR_IDS = frozenset({"saga", "oliv", "vera"})
+# Local idle for every NPC with a composed skeleton + clip (CMS or engine).
+# Do not allowlist names — a new CMS avatar must loop without a Kit edit.
 _BOOTSTRAP_MAX_ATTEMPTS = 180
 
 
@@ -34,19 +34,26 @@ class AvatarAnimationService:
         self._pending_autoplay: Dict[str, dict] = {}
 
     def schedule_idle_loops(self, npc_registry: Optional[dict]) -> None:
-        """Queue default autoplay for avatars in ``_AUTO_PLAY_AVATAR_IDS``."""
+        """Queue a local idle loop for every NPC anchor in the registry."""
         if not isinstance(npc_registry, dict):
             return
+        wanted: Dict[str, str] = {}
         for _npc_id, entry in npc_registry.items():
             if not isinstance(entry, dict):
-                continue
-            cfg = entry.get("npc_config") or {}
-            avatar_id = str(cfg.get("avatarId") or "").strip().lower()
-            if avatar_id not in _AUTO_PLAY_AVATAR_IDS:
                 continue
             anchor = str(entry.get("prim_path") or "").strip()
             if not anchor:
                 continue
+            cfg = entry.get("npc_config") or {}
+            avatar_id = str(cfg.get("avatarId") or _npc_id or "").strip().lower()
+            wanted[anchor] = avatar_id or "npc"
+        for stale in list(self._states.keys()):
+            if stale not in wanted:
+                self._clear_state_stamps(self._states.pop(stale, None))
+        for stale in list(self._pending_autoplay.keys()):
+            if stale not in wanted:
+                self._pending_autoplay.pop(stale, None)
+        for anchor, avatar_id in wanted.items():
             self._pending_autoplay[anchor] = {
                 "avatar_id": avatar_id,
                 "attempts": 0,
@@ -59,9 +66,6 @@ class AvatarAnimationService:
         for anchor, info in list(self._pending_autoplay.items()):
             attempts = int(info.get("attempts") or 0)
             if attempts >= _BOOTSTRAP_MAX_ATTEMPTS:
-                self._pending_autoplay.pop(anchor, None)
-                continue
-            if self._is_autoplay_active(anchor):
                 self._pending_autoplay.pop(anchor, None)
                 continue
             ok, _message = self.start_idle_loop(anchor)
@@ -77,12 +81,6 @@ class AvatarAnimationService:
             loop=True,
             mode="idle",
         )
-
-    def _is_autoplay_active(self, anchor: str) -> bool:
-        state = self._states.get(anchor)
-        if not state or state.get("freeze"):
-            return False
-        return bool(state.get("loop")) and str(state.get("mode") or "") == "idle"
 
     def stop_to_idle(self, *, avatar_anchor_path: str) -> Tuple[bool, str]:
         """Freeze on frame 1 of the idle clip — keeps natural stand, not bind T-pose."""

@@ -12,18 +12,24 @@ Clickable map markers projected onto spawn point positions in the bird's eye vie
 - Every bird-eye entry must `navigationStateSet { autoMove: false, … }` via `handleCameraChange` or projectables freeze (`_auto_move_active`).
 - First `scene.loaded` may send `autoMove: true`; reconnect in bird-eye must not re-arm it (`resolution-streaming.mdc`). Not the CU venue schematic (`venue-map.mdc`).
 - CMS `kind: avatar` rows get a `pinOnly` Overview pin at merge (`map_marker_<avatarId>`). Saga/Oliv/Vera keep those stable ids. Do not add a new engine.json pin per character.
-- Cluster badge tap pans to the member world centroid and zooms (`clusterFocusZoomLevel`, ≤ `BIRD_EYE_ZOOM_MAX`). Pins stay on Kit-projected screen coords.
+- Overlay `mapMarker` payloads copy `it.world` into `worldPos` so sheet open can pan-focus the pin (Entrance, avatars, foyer) before tilt (`bird-eye-map-controls-tilt-yaw.mdc`).
+- Cluster badge tap eases zoom **and** pans the cluster to stream-content center (`animateBirdEyeZoomTo` + `touchLookDelta` steps, 1.2 s). Instant `birdEyePanFocusWorld` only for `prefers-reduced-motion`. Pinch / wheel cancel the drive. Pins stay on Kit-projected screen coords.
 
 ## Key files
 - `InteractionBoxesOverlay.tsx`, `interactions/engine.json` (`style: mapMarker`)
 - `config_loader/merge.py` (`_sync_cms_avatar_map_markers`), `cms_npc_registry.py`
-- `mapMarkers/clusterAvatarMapPins.ts`, `birdEyeMapGestures.ts` (`syncBirdEyeZoomLevel`)
+- `mapMarkers/clusterAvatarMapPins.ts`, `birdEyeMapGestures.ts` (`animateBirdEyeZoomTo`, `BIRD_EYE_CLUSTER_ZOOM_ANIM_MS` 1200)
+- `birdEyeOverviewMotionStore.ts` (`hideBirdEyePinsForCameraAnim`, `holdBirdEyeCinematicFraming`)
+- `bird_eye_zoom_service.py` — Kit `{ animate: true }` interpolator exists but cluster tap does **not** use it (live Kit often stays on the startup observer and snaps)
 - `player_spawnpoints_layer.usda`, `kitMarkersRegistry.ts`
 
 ## Do not
 - Send `autoMove: true` on every `scene.loaded` after a resize reconnect.
 - Duplicate spawn teleport beside `switch_camera_view`.
 - Offset clustered avatar pins in screen space (spider-out). Zoom so real projections separate; a picker list is the fallback if they stay colocated at max zoom.
+- Instant `birdEyePanFocusWorld` on cluster tap except `prefers-reduced-motion`. Default path is eased `touchLookDelta` with the zoom steps.
+- Cancel `animateBirdEyeZoomTo` (or `syncBirdEyeZoomLevel(MIN)`) on gesture re-attach — pin updates rebind. Cancel only on pinch / wheel / leaving bird-eye.
+- Declare `handleAvatarClusterActivate` above the `contentRect` `useState` (TDZ / “Cannot access before initialization”).
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -113,7 +119,7 @@ Most markers are **data-only**. Shared label typography for CU bird-eye pins (En
 
 ## Avatar pin clustering (bird's-eye overview)
 
-**Web-only** — no Kit changes. When multiple avatar map pins (`markerVariant: "pinOnly"`) project close together on screen, they merge into a single **count badge** instead of stacking individual pin SVGs. Pinch **zoom in** spreads screen positions apart so clusters break up naturally; pinch **zoom out** can re-merge nearby pins. Tapping the badge **pans + zooms** (not a fake pin fan-out) so each pin stays on its world projection. World-colocated NPCs may still share a badge at `BIRD_EYE_ZOOM_MAX` (4).
+**Web-only** — no Kit changes. When multiple avatar map pins (`markerVariant: "pinOnly"`) project close together on screen, they merge into a single **count badge** instead of stacking individual pin SVGs. Pinch **zoom in** spreads screen positions apart so clusters break up naturally; pinch **zoom out** can re-merge nearby pins. Tapping the badge **pans + eases zoom** (not a fake pin fan-out) so each pin stays on its world projection. World-colocated NPCs may still share a badge at `BIRD_EYE_ZOOM_MAX` (4).
 
 ### Algorithm
 
@@ -141,7 +147,7 @@ CSS classes: `ibox-avatar-pin-cluster`, `__inner`, `__count` in `InteractionBoxe
 
 | Action | Behavior |
 |---|---|
-| Tap / keyboard activate cluster | `birdEyePanFocusWorld` to member world-position centroid, then `birdEyeZoomLevel` at `clusterFocusZoomLevel` (up to bird-eye max 4) |
+| Tap / keyboard activate cluster | Web-driven zoom + pan: `animateBirdEyeZoomTo` sends spaced `birdEyeZoomLevel` and `touchLookDelta` over **1.2 s** so the badge slides to screen center while zooming. Instant `birdEyePanFocusWorld` only when `prefers-reduced-motion`. Pinch / wheel cancel. |
 | Tap individual avatar pin (unclustered) | Same as any map marker — opens POI sheet via `openMapMarkerSheet` |
 | Screen reader | `mapMarkers.avatarCluster` i18n key (`"{{count}} avatars"`) |
 

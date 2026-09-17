@@ -13,7 +13,7 @@ status: stable
 
 ## Invariants
 - Standard wrapper: **−90° X**, `metersPerUnit = 1`, body forward = anchor **+Z**. Scale **1** for metre-native USDZ; **0.01** only when the file is cm numbers labelled as metres (Saga).
-- Production NPCs are CMS `kind: avatar` rows (HTTPS mesh). A local wrapper is optional; Kit still auto-mounts payload on `AvatarModel`, collider, NavMesh cutout.
+- Production NPCs are CMS `kind: avatar` rows (HTTPS mesh). A local wrapper is optional; Kit still auto-mounts payload on `AvatarModel`, collider, NavMesh cutout, and a **local idle loop** if the USDZ has a `SkelAnimation` (`avatar-animation.mdc`). No clip → static mesh.
 - New Mixamo facing the camera: CMS **`modelRotation` Y 180** (same Euler as −90 X) or `avatarMountRotateYDeg: 180` — not a wrapper Y spin. Spawn/face-player follow that visual front. Clips: `avatar-animation.mdc` (roadmap).
 
 ## Key files

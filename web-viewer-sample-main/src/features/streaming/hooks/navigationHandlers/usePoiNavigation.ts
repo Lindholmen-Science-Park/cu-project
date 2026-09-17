@@ -16,6 +16,8 @@ export type ForceActivatePoiOpts = {
      * `mapMarkerDirectionsStart.startEndpointPath`).
      */
     useNavmeshPoiTeleport?: boolean;
+    /** Overlay / sheet world pos so directions framing can pan to the POI. */
+    worldPos?: { x: number; y: number; z: number };
 };
 
 /** Survives transient Kit clears of `activePoiRouteId` so the Directions UI stays open. */
@@ -34,6 +36,7 @@ export type MapMarkerDirectionsPreview =
          * resolving the prim's xform.
          */
         useNavmeshPoiTeleport?: boolean;
+        worldPos?: { x: number; y: number; z: number };
     }
     | {
         kind: 'seat';
@@ -248,6 +251,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
                 displayLabel: String(opts?.displayLabel ?? ''),
                 spawnPoint: opts?.birdEyeEndSpawnPoint?.trim() || null,
                 useNavmeshPoiTeleport: opts?.useNavmeshPoiTeleport === true,
+                worldPos: opts?.worldPos,
             });
         } else {
             setMapMarkerDirectionsPreview(null);

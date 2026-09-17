@@ -6,8 +6,8 @@ from typing import Any, Dict, Optional, Tuple
 # Bird-eye XZ translate tuning (m/s via base_speed × mult × dt).
 BIRD_EYE_BASE_SPEED_M = 100.0
 BIRD_EYE_SPEED_MULT_LEGACY = 8.0  # WASD / keyboard in bird-eye
-# Tuned default drag-pan: quarter of legacy gesture speed (halved again for touch precision).
-BIRD_EYE_GESTURE_PAN_SPEED_MULT = BIRD_EYE_SPEED_MULT_LEGACY * 0.25
+# Tuned default drag-pan: 0.175 of legacy gesture speed (was 0.25 / 2.0).
+BIRD_EYE_GESTURE_PAN_SPEED_MULT = BIRD_EYE_SPEED_MULT_LEGACY * 0.175
 
 
 class BirdEyeUsdTranslateMover:

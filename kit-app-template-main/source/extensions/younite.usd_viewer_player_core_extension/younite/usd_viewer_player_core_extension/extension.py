@@ -161,9 +161,13 @@ class PlayerCoreExtension(omni.ext.IExt):
                 except Exception:
                     pass
 
-            def _on_frame_target(_evt):
+            def _on_frame_target(evt):
                 try:
-                    self._bird_eye_framer.frame()
+                    from younite.messaging_core_extension.message_utils import normalize_event_payload
+
+                    pl = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    focus = self._resolve_bird_eye_frame_world(pl)
+                    self._bird_eye_framer.frame(lock_world=focus)
                 except Exception as e:
                     print(f"[player_core] birdEyeFrameTarget handler failed: {e}")
 
@@ -178,7 +182,21 @@ class PlayerCoreExtension(omni.ext.IExt):
                     from younite.messaging_core_extension.message_utils import normalize_event_payload
                     pl = normalize_event_payload(getattr(evt, "payload", None) or {})
                     level = pl.get("level", pl.get("zoomLevel", 1.0))
-                    self._bird_eye_zoom.set_zoom_level(float(level))
+                    animate = bool(pl.get("animate", False))
+                    duration_s = None
+                    for k in ("durationS", "duration", "animDurationS"):
+                        if k in pl and pl.get(k) is not None:
+                            try:
+                                duration_s = float(pl.get(k))
+                                animate = True
+                                break
+                            except (TypeError, ValueError):
+                                pass
+                    self._bird_eye_zoom.set_zoom_level(
+                        float(level),
+                        animate=animate,
+                        duration_s=duration_s,
+                    )
                 except Exception as e:
                     print(f"[player_core] birdEyeZoomLevel handler failed: {e}")
 
@@ -196,15 +214,7 @@ class PlayerCoreExtension(omni.ext.IExt):
                     from younite.messaging_core_extension.message_utils import normalize_event_payload
 
                     pl = normalize_event_payload(getattr(evt, "payload", None) or {})
-                    w = None
-                    for k in ("worldPos", "endPos", "endWorldPos", "targetWorldPos"):
-                        v = pl.get(k)
-                        if isinstance(v, (list, tuple)) and len(v) >= 3:
-                            try:
-                                w = (float(v[0]), float(v[1]), float(v[2]))
-                                break
-                            except (TypeError, ValueError):
-                                continue
+                    w = self._xyz_from_payload_keys(pl, ("worldPos", "endPos", "endWorldPos", "targetWorldPos"))
                     if w is None:
                         return
                     self._bird_eye_pan_focus_world(float(w[0]), float(w[1]), float(w[2]))
@@ -585,6 +595,102 @@ class PlayerCoreExtension(omni.ext.IExt):
             tr_op.Set(Gf.Vec3d(ex, ey, ez))
         except Exception as e:
             print(f"[player_core] seat lookup translate fallback failed: {e}")
+
+    def _xyz_from_value(self, v):
+        if isinstance(v, dict) and v.get("x") is not None and v.get("z") is not None:
+            try:
+                return (float(v["x"]), float(v.get("y") or 0.0), float(v["z"]))
+            except (TypeError, ValueError):
+                return None
+        if isinstance(v, (list, tuple)) and len(v) >= 3:
+            try:
+                return (float(v[0]), float(v[1]), float(v[2]))
+            except (TypeError, ValueError):
+                return None
+        return None
+
+    def _xyz_from_payload_keys(self, pl, keys):
+        if not isinstance(pl, dict):
+            return None
+        for k in keys:
+            w = self._xyz_from_value(pl.get(k))
+            if w is not None:
+                return w
+        return None
+
+    def _prim_world_xyz(self, prim_path: str):
+        try:
+            import omni.usd as _omni_usd
+            from pxr import UsdGeom, Usd
+
+            path = str(prim_path or "").strip()
+            if not path:
+                return None
+            stage = _omni_usd.get_context().get_stage()
+            if not stage:
+                return None
+            prim = stage.GetPrimAtPath(path)
+            if not (prim and prim.IsValid()):
+                return None
+            t = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default()).ExtractTranslation()
+            return (float(t[0]), float(t[1]), float(t[2]))
+        except Exception:
+            return None
+
+    def _spawn_world_xyz(self, spawn_point_name: str):
+        try:
+            import omni.usd as _omni_usd
+            from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import (
+                find_spawn_point_prim,
+            )
+
+            name = str(spawn_point_name or "").strip()
+            if not name:
+                return None
+            stage = _omni_usd.get_context().get_stage()
+            prim, _path = find_spawn_point_prim(stage, name)
+            if not (prim and prim.IsValid()):
+                return None
+            return self._prim_world_xyz(str(prim.GetPath()))
+        except Exception:
+            return None
+
+    def _seat_world_xyz(self, seat_query):
+        if not isinstance(seat_query, dict):
+            return None
+        try:
+            from younite.navmesh_route_extension.services.kit_services.seat_lookup import get_seat_position
+
+            section = str(seat_query.get("section") or "").strip()
+            row = str(seat_query.get("row") or "").strip()
+            seat = str(seat_query.get("seat") or "").strip()
+            if not (section and row and seat):
+                return None
+            return get_seat_position(f"{section}-{row}-{seat}")
+        except Exception:
+            return None
+
+    def _resolve_bird_eye_frame_world(self, pl):
+        """World XYZ for sheet-open pan-focus: explicit pos, else prim / spawn / seat."""
+        w = self._xyz_from_payload_keys(pl, ("worldPos", "endPos", "endWorldPos", "targetWorldPos"))
+        if w is not None:
+            return w
+        if not isinstance(pl, dict):
+            return None
+        prim_path = str(pl.get("primPath") or pl.get("endpointPath") or "").strip()
+        if prim_path:
+            w = self._prim_world_xyz(prim_path)
+            if w is not None:
+                return w
+        spawn = str(pl.get("spawnPoint") or pl.get("endSpawnPoint") or "").strip()
+        if spawn:
+            w = self._spawn_world_xyz(spawn)
+            if w is not None:
+                return w
+        w = self._seat_world_xyz(pl.get("seatQuery"))
+        if w is not None:
+            return w
+        return None
 
     def _bird_eye_pan_focus_world(self, wx: float, wy: float, wz: float) -> bool:
         """Slide the bird-eye rig in XZ (same translate op as touch/WASD pan) so ``(wx,wy,wz)``

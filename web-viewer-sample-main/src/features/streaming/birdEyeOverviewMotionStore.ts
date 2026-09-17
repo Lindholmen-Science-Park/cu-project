@@ -5,11 +5,11 @@ import { sendMessage } from './messaging';
 /** Ms after the last pan / zoom / twist pulse before pins reappear. */
 const IDLE_MS = 400;
 
-/** Kit `BirdEyeFramer.ANIM_DURATION_S` (0.45s) plus a small stream/settle slack. */
-const FRAMING_ANIM_MS = 550;
+/** Kit `BirdEyeFramer.ANIM_DURATION_S` (0.70s) plus a small stream/settle slack. */
+const FRAMING_ANIM_MS = 700;
 
-/** Hide for the tilt, then one idle debounce after settle (same as pan). */
-const FRAMING_PIN_HIDE_MS = FRAMING_ANIM_MS + IDLE_MS;
+/** Hide for the whole pan+tilt; extra idle after settle was a late pin pop-in. */
+const FRAMING_PIN_HIDE_MS = FRAMING_ANIM_MS + 150;
 
 export type BirdEyeOverviewMotionSnapshot = {
   /** True while gesture motion or cinematic framing hide is active. */
@@ -97,6 +97,11 @@ function hidePinsForFraming(ms: number = FRAMING_PIN_HIDE_MS): void {
   }, duration);
 }
 
+/** Hide for a Kit camera anim (tilt / cluster zoom), then one idle debounce. */
+export function hideBirdEyePinsForCameraAnim(animMs: number): void {
+  hidePinsForFraming(Math.max(0, animMs) + IDLE_MS);
+}
+
 /** Force pins visible — e.g. after viewport / stream reconnect remaps Kit screen coords. */
 export function resetBirdEyeOverviewMotion(): void {
   clearIdleTimer();
@@ -108,14 +113,61 @@ export function resetBirdEyeOverviewMotion(): void {
   if (wasHidden) emit();
 }
 
+export type BirdEyeFrameFocus = {
+  worldPos?: { x: number; y: number; z: number } | [number, number, number];
+  primPath?: string;
+  spawnPoint?: string;
+  seatQuery?: { section: string; row: string; seat: string; useWaypoints?: boolean };
+};
+
+function packBirdEyeFramePayload(focus?: BirdEyeFrameFocus | null): Record<string, unknown> {
+  const payload: Record<string, unknown> = {};
+  if (!focus) return payload;
+  const wp = focus.worldPos;
+  if (Array.isArray(wp) && wp.length >= 3 && Number.isFinite(wp[0]) && Number.isFinite(wp[2])) {
+    payload.worldPos = [Number(wp[0]), Number(wp[1]), Number(wp[2])];
+  } else if (
+    wp
+    && typeof wp === 'object'
+    && Number.isFinite((wp as { x: number }).x)
+    && Number.isFinite((wp as { z: number }).z)
+  ) {
+    const p = wp as { x: number; y: number; z: number };
+    payload.worldPos = [p.x, p.y ?? 0, p.z];
+  }
+  const primPath = String(focus.primPath || '').trim();
+  if (primPath) payload.primPath = primPath;
+  const spawnPoint = String(focus.spawnPoint || '').trim();
+  if (spawnPoint) payload.spawnPoint = spawnPoint;
+  const q = focus.seatQuery;
+  if (q && String(q.section || '').trim() && String(q.row || '').trim() && String(q.seat || '').trim()) {
+    payload.seatQuery = {
+      section: String(q.section).trim(),
+      row: String(q.row).trim(),
+      seat: String(q.seat).trim(),
+    };
+  }
+  return payload;
+}
+
 /**
- * Start cinematic tilt + pin hide. Returns a session id for {@link endBirdEyeCinematicFraming}.
+ * Start cinematic framing: pan-focus the sheet subject, then tilt + pin hide.
+ * Returns a session id for {@link endBirdEyeCinematicFraming}.
  */
-export function beginBirdEyeCinematicFraming(): number {
+export function beginBirdEyeCinematicFraming(focus?: BirdEyeFrameFocus | null): number {
   const session = ++framingSession;
   hidePinsForFraming();
-  sendMessage('birdEyeFrameTarget', {});
+  sendMessage('birdEyeFrameTarget', packBirdEyeFramePayload(focus));
   return session;
+}
+
+/**
+ * Keep the current framing pose. Call before unmounting a sheet that hands
+ * off to another framed sheet (POI → Directions) so the deferred restore
+ * from the first sheet is ignored.
+ */
+export function holdBirdEyeCinematicFraming(): void {
+  framingSession += 1;
 }
 
 /**

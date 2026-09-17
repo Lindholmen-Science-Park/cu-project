@@ -87,3 +87,34 @@ def apply_exponential_coast(
     if abs(vel) < float(stop_vel):
         vel = 0.0
     return delta, vel, abs(vel) > float(stop_vel)
+
+
+def leaky_emit(
+    pending: float,
+    incoming: float,
+    dt: float,
+    *,
+    rate: float,
+    stop: float,
+) -> tuple[float, float]:
+    """
+    Accumulate ``incoming`` into ``pending``, then emit an exponentially eased
+    slice. Higher ``rate`` catches up faster (ease-in); lower ``rate`` drains
+    slower (ease-out). Returns ``(emit, new_pending)``. Total emitted over
+    time equals total incoming (no distance/angle lost).
+    """
+    dt = max(float(dt or 0.0), 1.0 / 240.0)
+    pending = float(pending) + float(incoming)
+    rate = max(0.0, float(rate))
+    if abs(pending) <= 1e-12:
+        return 0.0, 0.0
+    if rate <= 1e-6:
+        emit, pending = pending, 0.0
+    else:
+        k = 1.0 - math.exp(-rate * dt)
+        emit = pending * k
+        pending -= emit
+    stop = abs(float(stop))
+    if abs(pending) <= stop and abs(emit) <= stop:
+        return 0.0, 0.0
+    return emit, pending

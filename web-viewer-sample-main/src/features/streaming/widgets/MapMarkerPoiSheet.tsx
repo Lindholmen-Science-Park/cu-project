@@ -4,7 +4,7 @@ import { useControl, useEnvironment, useNavigation, useAppUI } from '../contexts
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { useSheetDismissSwipe } from '../hooks/useSheetDismissSwipe';
 import '../hooks/sheetDismissSwipe.css';
-import { beginBirdEyeCinematicFraming, endBirdEyeCinematicFraming } from '../birdEyeOverviewMotionStore';
+import { beginBirdEyeCinematicFraming, endBirdEyeCinematicFraming, holdBirdEyeCinematicFraming } from '../birdEyeOverviewMotionStore';
 import { sendMessage } from '../messaging';
 import { buildPinTeleportPayload } from '../pinTeleport';
 import { resetPoiRouteOverlay } from '../poiRouteOverlayReset';
@@ -33,17 +33,30 @@ const MapMarkerPoiSheet: React.FC = () => {
     const sheet = nav.mapMarkerSheet;
     const close = nav.closeMapMarkerSheet;
 
-    // Bird-eye cinematic tilt + pin hide while the sheet is open (shared
-    // begin/end helper — Strict Mode safe restore).
+    // Bird-eye: pan to this sheet's subject, then cinematic tilt + pin hide
+    // (shared begin/end helper — Strict Mode safe restore).
     const sheetVisible = !!sheet;
     useEffect(() => {
-        if (!sheetVisible) return;
+        if (!sheetVisible || !sheet) return;
         if (env.currentCamera !== 'bird_eye') return;
-        const session = beginBirdEyeCinematicFraming();
+        const session = beginBirdEyeCinematicFraming({
+            worldPos: sheet.worldPos,
+            primPath: sheet.primPath,
+            spawnPoint: sheet.spawnPoint,
+        });
         return () => {
             endBirdEyeCinematicFraming(session);
         };
-    }, [sheetVisible, env.currentCamera]);
+    }, [
+        sheetVisible,
+        env.currentCamera,
+        sheet?.id,
+        sheet?.worldPos?.x,
+        sheet?.worldPos?.y,
+        sheet?.worldPos?.z,
+        sheet?.primPath,
+        sheet?.spawnPoint,
+    ]);
 
     // Bird-eye pin marker lifetime is tied to this sheet. Kit holds the
     // solo pin marker; we clear it whenever the sheet closes WITHOUT
@@ -145,6 +158,7 @@ const MapMarkerPoiSheet: React.FC = () => {
             // the `birdEyeRouteRequest` it dispatches hands the overlay
             // off to the RouteComposer which redraws everything.
             transitioningToDirectionsRef.current = true;
+            holdBirdEyeCinematicFraming();
             close();
             nav.forceActivatePinRoute({ id, title, worldPos });
             return;
@@ -156,15 +170,15 @@ const MapMarkerPoiSheet: React.FC = () => {
         // it doesn't race with the `birdEyeRouteRequest` Kit is about to
         // turn into the route's destination bubble.
         const useNavmeshPoiTeleport = !!sheet.useNavmeshPoiTeleport;
-        if (useNavmeshPoiTeleport) {
-            transitioningToDirectionsRef.current = true;
-        }
+        transitioningToDirectionsRef.current = true;
+        holdBirdEyeCinematicFraming();
         close();
         nav.forceActivatePoiRoute(primPath, id, {
             source: 'mapMarker',
             displayLabel: title,
             birdEyeEndSpawnPoint: spawnPoint || null,
             useNavmeshPoiTeleport,
+            worldPos: sheet.worldPos,
         });
     }, [sheet, close, nav]);
 

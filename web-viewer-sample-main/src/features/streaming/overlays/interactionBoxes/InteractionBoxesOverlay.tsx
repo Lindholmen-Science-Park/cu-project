@@ -14,8 +14,16 @@ import {
   clusterFocusZoomLevel,
 } from '../../mapMarkers/clusterAvatarMapPins';
 import { USER_LOCATION_ARROW_SVG_OFFSET_DEG } from '../../mapMarkers/userLocationArrow';
-import { BIRD_EYE_ZOOM_MAX, getBirdEyeZoomLevel, syncBirdEyeZoomLevel } from '../../birdEyeMapGestures';
+import { BIRD_EYE_CLUSTER_ZOOM_ANIM_MS, BIRD_EYE_ZOOM_MAX, animateBirdEyeZoomTo, getBirdEyeZoomLevel } from '../../birdEyeMapGestures';
 import { sendMessage } from '../../messaging';
+import {
+  getBirdEyeOverviewMotionSnapshot,
+  hideBirdEyePinsForCameraAnim,
+  isBirdEyeOverviewKitMotionPulseSuppressed,
+  pulseBirdEyeOverviewMotion,
+  resetBirdEyeOverviewMotion,
+  subscribeBirdEyeOverviewMotion,
+} from '../../birdEyeOverviewMotionStore';
 import {
   speakText,
   parseVoiceProfile,
@@ -25,13 +33,6 @@ import {
 import TtsSpeakerIcon from '../TtsSpeakerIcon';
 import { computeVideoContentRect, kitViewportMatchesStreamPixels, type ContentRect } from '../overlayUtils';
 import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
-import {
-  getBirdEyeOverviewMotionSnapshot,
-  isBirdEyeOverviewKitMotionPulseSuppressed,
-  pulseBirdEyeOverviewMotion,
-  resetBirdEyeOverviewMotion,
-  subscribeBirdEyeOverviewMotion,
-} from '../../birdEyeOverviewMotionStore';
 
 /**
  * Map raw severity strings (from Kit/interactions/engine.json) to a display label and
@@ -536,19 +537,6 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     [nav, appUI, findSeatTitleLower],
   );
 
-  const handleAvatarClusterActivate = useCallback((members: CardData[]) => {
-    const worlds = members.map((m) => m.world).filter((w): w is NonNullable<CardData['world']> => !!w);
-    if (worlds.length > 0) {
-      const cx = worlds.reduce((s, w) => s + w.x, 0) / worlds.length;
-      const cy = worlds.reduce((s, w) => s + w.y, 0) / worlds.length;
-      const cz = worlds.reduce((s, w) => s + w.z, 0) / worlds.length;
-      sendMessage('birdEyePanFocusWorld', { worldPos: [cx, cy, cz] });
-    }
-    const level = clusterFocusZoomLevel(members, getBirdEyeZoomLevel(), BIRD_EYE_ZOOM_MAX);
-    syncBirdEyeZoomLevel(level);
-    sendMessage('birdEyeZoomLevel', { level });
-  }, []);
-
   const update: UiInteractionBoxesUpdate | null = stream.sceneLoading ? null : ctrl.uiInteractionBoxes;
   /** Hide default POI pins + player pin while map-marker "Get directions" preview is open (custom route overlay replaces them). */
   const directionsPreviewActive =
@@ -562,6 +550,33 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   isBirdEyeRef.current = env.currentCamera === 'bird_eye';
   const [contentRect, setContentRect] = useState<ContentRect | null>(null);
   const [streamPixelSize, setStreamPixelSize] = useState<{ width: number; height: number } | null>(null);
+
+  const handleAvatarClusterActivate = useCallback((members: CardData[], screenX: number, screenY: number) => {
+    const level = clusterFocusZoomLevel(members, getBirdEyeZoomLevel(), BIRD_EYE_ZOOM_MAX);
+    const reduceMotion =
+      typeof window !== 'undefined'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const worlds = members.map((m) => m.world).filter((w): w is NonNullable<CardData['world']> => !!w);
+    let panPx: { dx: number; dy: number } | undefined;
+    if (contentRect && contentRect.width > 1 && contentRect.height > 1) {
+      panPx = {
+        dx: contentRect.left + contentRect.width * 0.5 - screenX,
+        dy: contentRect.top + contentRect.height * 0.5 - screenY,
+      };
+    }
+    if (reduceMotion) {
+      if (worlds.length > 0) {
+        const cx = worlds.reduce((s, w) => s + w.x, 0) / worlds.length;
+        const cy = worlds.reduce((s, w) => s + w.y, 0) / worlds.length;
+        const cz = worlds.reduce((s, w) => s + w.z, 0) / worlds.length;
+        sendMessage('birdEyePanFocusWorld', { worldPos: [cx, cy, cz] });
+      }
+      animateBirdEyeZoomTo(level, 0);
+      return;
+    }
+    hideBirdEyePinsForCameraAnim(BIRD_EYE_CLUSTER_ZOOM_ANIM_MS);
+    animateBirdEyeZoomTo(level, BIRD_EYE_CLUSTER_ZOOM_ANIM_MS, panPx);
+  }, [contentRect]);
   /** Keep last decoded stream size so a brief videoWidth=0 during layout resize does not hide pins. */
   const lastStreamPixelSizeRef = useRef<{ width: number; height: number } | null>(null);
   const ttsControllerRef = useRef<SpeechController | null>(null);
@@ -903,6 +918,12 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
                 spawnPoint: String(ui.spawnPoint || ''),
                 primPath: String(ui.routingPrimPath || it.path || ''),
                 isAccessible: ui.is_accessible === true || ui.is_accessible === 'true',
+                worldPos:
+                  it.world
+                  && Number.isFinite(it.world.x)
+                  && Number.isFinite(it.world.z)
+                    ? { x: it.world.x, y: it.world.y, z: it.world.z }
+                    : undefined,
               }
             : undefined;
         return {
@@ -1000,7 +1021,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
             y={cluster.y}
             count={cluster.members.length}
             ariaLabel={clusterLabel}
-            onActivate={() => handleAvatarClusterActivate(cluster.members)}
+            onActivate={() => handleAvatarClusterActivate(cluster.members, cluster.x, cluster.y)}
             keyboardTabStop={!autoMoveActive}
             snapTargets={birdEyeOverviewPinsFaded}
             motionHidden={birdEyeOverviewPinsFaded}

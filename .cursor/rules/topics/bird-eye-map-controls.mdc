@@ -11,34 +11,35 @@ status: stable
 
 # Bird-eye map controls
 
-In bird-eye view the stream behaves like a top-down map: drag-pan to move the player, no look-rotation. When a bottom sheet (Directions / POI) is open over the map, Kit also tilts the camera further down so the player marker pulls visually upward, clearing the sheet.
+In bird-eye view the stream behaves like a top-down map: drag-pan to move the player, no look-rotation. When a bottom sheet (Directions / POI) is open over the map, Kit eases the sheet subject to screen center and tilts in one motion.
 
 This file documents three tightly-coupled behaviors that all share the same constraint: **keep the area above the bottom sheet drag-pannable at all times, even while the sheet is animating in/out.**
 
 ## Invariants
 - In bird-eye, drag-pan moves the player (no look-rotation). Keep the area above bottom sheets drag-pannable at all times, including while sheets animate in/out.
 - Pan XZ basis comes from `cam_xf.ComputeLocalToWorldTransform()` (camera local −Z forward, +X right, projected to ground) — not `camera.RotateXYZOp[1]`, which is 0 after `TeleportService` zeroes camera rotation.
-- Bird-eye pan is grab-the-world via **TouchLookHandler look signs** (`-dx` yaw, `+dy` pitch). Web sends **raw** pixel deltas (the first-person invert toggle does not apply). `PlayerInputController` must not negate again. Pan speed scales with swipe size (analog is **not** unit-normalized) and with `1 / zoomLevel`. Product pan speed is `BIRD_EYE_GESTURE_PAN_SPEED_MULT` (2.0) in `bird_eye_usd_translate_mover.py`.
+- Bird-eye pan is grab-the-world via **TouchLookHandler look signs** (`-dx` yaw, `+dy` pitch). Web sends **raw** pixel deltas (the first-person invert toggle does not apply). `PlayerInputController` must not negate again. Pan speed scales with swipe size (analog is **not** unit-normalized) and with `1 / zoomLevel`. Product pan speed is `BIRD_EYE_GESTURE_PAN_SPEED_MULT` (1.4) in `bird_eye_usd_translate_mover.py`. Pan/yaw analog uses leaky-bucket ease-in/out (`leaky_emit`).
 - Two-finger map gestures run together (Google Maps): centroid pan, pinch zoom after ~10% scale change, twist rotate after ~12° (clockwise fingers → map clockwise). Do not `setPointerCapture` on bird-eye touch — it blocks the second finger. `#remote-video` uses `touch-action: none`.
-- `BirdEyeFramer` only writes camera local pitch (X of `RotateXYZOp`); never blocks input; `snap_restore()` on view-type change. Map yaw composes onto the **player body** around world +Y and resets on every bird-eye entry.
+- `BirdEyeFramer` only writes camera local pitch (X of `RotateXYZOp`); never blocks input; `snap_restore()` on view-type change. Map yaw composes onto the **player body** around world +Y and resets on every bird-eye entry. Sheet open eases pan and tilt together to screen-center the subject. Sheet cancel eases pitch and map XZ back to the pre-click view.
 - Bottom-sheet roots use `pointer-events: none`; only the visible sheet is `pointer-events: auto`. No tap-outside backdrop.
 
 ## Key files
 - `bird_eye_usd_translate_mover.py` — camera-relative XZ drag-pan (`ComputeLocalToWorldTransform`)
 - `bird_eye_yaw_service.py` — world-Y yaw on player body (`queue_delta` / `arm_coast`)
-- `movement_modes/bird_eye_framer.py` — cinematic tilt (`frame` / `restore` / `snap_restore`)
+- `movement_modes/bird_eye_framer.py` — cinematic pan+tilt (`frame` / `restore` / `snap_restore`)
 - `player_input_controller.py` — view-type branch (FP look vs bird-eye pan analog)
 - `wiring/settings_watchers.py` — `framer` / `zoom` / `yaw` `snap_restore()` on view-type change
-- `birdEyeMapGestures.ts` — overview pan / pinch / twist / wheel (`touchLookDelta`, `birdEyeYawDelta`, `birdEyeZoomLevel`)
+- `birdEyeMapGestures.ts` — overview pan / pinch / twist / wheel (`touchLookDelta`, `birdEyeYawDelta`, `birdEyeZoomLevel`); cluster drive `animateBirdEyeZoomTo`
 - `useRemoteVideoPointerGestures.ts` — first-person look / pick; attaches `birdEyeMapGestures` in bird-eye
-- `MapMarkerDirectionsPanel.tsx` / `MapMarkerPoiSheet.tsx` — tilt events + inert backdrop
+- `birdEyeOverviewMotionStore.ts` — `beginBirdEyeCinematicFraming` / `holdBirdEyeCinematicFraming` / `endBirdEyeCinematicFraming`
+- `MapMarkerDirectionsPanel.tsx` / `MapMarkerPoiSheet.tsx` — tilt events + inert backdrop; Get-directions **hold**s framing
 
 ## Events
-- inbound: `touchLookDelta` / `touchLookEnd` — drag-pan + pan coast (`TouchLookHandler`)
-- inbound: `birdEyeYawDelta` / `birdEyeYawEnd` — twist / MMB / Shift+LMB + yaw coast
-- inbound: `birdEyeFrameTarget` / `birdEyeFrameRestore` — sheet open/close cinematic tilt
-- inbound: `birdEyePanFocusWorld` — `{ worldPos: [x,y,z] }` pan so target lies on view-center ray (bird-eye only; also avatar cluster badge tap)
-- inbound: `birdEyeZoomLevel` — pinch / wheel (`focalLength`); also avatar cluster badge tap (`map-markers.mdc`)
+- inbound: `touchLookDelta` / `touchLookEnd` — drag-pan + pan ease-out (`TouchLookHandler`)
+- inbound: `birdEyeYawDelta` / `birdEyeYawEnd` — twist / MMB / Shift+LMB + yaw ease-out
+- inbound: `birdEyeFrameTarget` / `birdEyeFrameRestore` — sheet open: ease pan+tilt to subject (0.70 s); cancel restores pitch **and** pre-click map XZ. Get-directions uses `holdBirdEyeCinematicFraming` (no restore). A second `birdEyeFrameTarget` while already framed must not ease from home.
+- inbound: `birdEyePanFocusWorld` — `{ worldPos: [x,y,z] }` pan so target lies on view-center ray (bird-eye only; transit live; cluster badge tap **only** when `prefers-reduced-motion`)
+- inbound: `birdEyeZoomLevel` — pinch / wheel (`focalLength`, instant `{ level }`). Cluster badge tap is a **web** drive of spaced `{ level }` snaps + `touchLookDelta` (`map-markers.mdc`); do not send `{ animate: true }`
 - inbound: `birdEyePanSpeedTune` / `birdEyeYawSpeedTune` — dev-menu runtime multipliers (session-local)
 
 ## Do not
@@ -48,6 +49,9 @@ This file documents three tightly-coupled behaviors that all share the same cons
 - Derive pan basis from `camera.RotateXYZOp[1]` (always 0 in bird-eye). Rotation drag must not fall through to a `birdEyePin` pick.
 - `setPointerCapture` on bird-eye touch (blocks the second finger on mobile).
 - Unit-normalize touch/mouse pan analog (makes every swipe full-speed regardless of distance).
+- Cancel `animateBirdEyeZoomTo` (or reset `zoomLevel` to min) on `attachBirdEyeMapGestures` re-bind — pin updates rebind listeners; cancel only on pinch / wheel / leaving bird-eye.
+- Tilt a pin/POI/directions sheet without pan-focusing the sheet subject first when a world / prim / spawn / seat is known.
+- Restore framing (or ease from home again) when Get-directions replaces the POI sheet — call `holdBirdEyeCinematicFraming` first.
 
 | Behavior | Lives in | Trigger |
 |---|---|---|
@@ -67,10 +71,10 @@ This file documents three tightly-coupled behaviors that all share the same cons
 Frontend pointer drag on #remote-video (`birdEyeMapGestures.ts`)
   → sendCustomMessage('touchLookDelta', { dx, dy }) while dragging
   → sendCustomMessage('touchLookEnd', {}) on pointer-up after pan drag
-    → Kit TouchLookHandler — drag + post-release pan coast (bird-eye branch)
+    → Kit TouchLookHandler — drag + leaky-bucket pan ease (`tick_bird_eye_pan`)
       → PlayerInputController.update() — branches on view type:
           * firstPerson: tick(dt) → camera RotateXYZ  (look + short coast)
-          * birdEye:    tick_bird_eye_pan(dt) → movement_state forward/right (brief coast)
+          * birdEye:    tick_bird_eye_pan(dt) → movement_state forward/right (ease-in/out)
             → BirdEyeUsdTranslateMover.drive() — writes player prim translate
 ```
 
@@ -102,18 +106,19 @@ The first-person invert toggle does not apply in bird-eye.
 
 ### Throughput tuning
 
-`BIRD_EYE_GESTURE_PAN_SPEED_MULT` (`BIRD_EYE_SPEED_MULT_LEGACY * 0.25` → **2.0** at current legacy 8.0) applies to touch/mouse drag-pan; `BIRD_EYE_SPEED_MULT_LEGACY` (8.0) applies to WASD in bird-eye. Touch analog is **not** unit-normalized (swipe size maps to pan distance); WASD still normalizes. Web also scales pan by `1 / zoomLevel`. Change the module-level constants in `bird_eye_usd_translate_mover.py` to retune the product default; use dev `birdEyePanSpeedTune` for runtime scaling on top.
+`BIRD_EYE_GESTURE_PAN_SPEED_MULT` (`BIRD_EYE_SPEED_MULT_LEGACY * 0.175` → **1.4** at current legacy 8.0) applies to touch/mouse drag-pan; `BIRD_EYE_SPEED_MULT_LEGACY` (8.0) applies to WASD in bird-eye. Touch analog is **not** unit-normalized (swipe size maps to pan distance); WASD still normalizes. Web also scales pan by `1 / zoomLevel`. Change the module-level constants in `bird_eye_usd_translate_mover.py` to retune the product default; use dev `birdEyePanSpeedTune` for runtime scaling on top.
 
-### Post-release pan coast
+### Post-release pan ease-out
 
-On pointer-up after a pan drag, the web sends **`touchLookEnd`** (same event as first-person drag-look). `TouchLookHandler` arms **`_be_coast_armed`** and `PlayerInputController` keeps calling **`tick_bird_eye_pan(dt)`** until velocity decays — much shorter than FP look coast:
+On pointer-up after a pan drag, the web sends **`touchLookEnd`** (same event as first-person drag-look). `TouchLookHandler` keeps draining a **leaky analog bucket** (`leaky_emit`) until pending analog is spent — ease-in while dragging, longer ease-out after release. Net pan distance is preserved (incoming analog is not dropped).
 
 | Constant (`touch_look_handler.py`) | Default | Compare to FP |
 |---|---|---|
-| `BIRD_EYE_COAST_DECAY_PER_SEC` | `95.0` | Very short glide; FP look uses `12.0` (longer) |
-| `BIRD_EYE_COAST_STOP_VEL` | `0.18` | FP uses `0.25` deg/s |
+| `BIRD_EYE_EASE_IN_RATE` | `20.0` | ~150 ms to 95% while dragging |
+| `BIRD_EYE_EASE_OUT_RATE` | `10.0` | ~300 ms to 95% after release (was a 95/s coast, ~30 ms) |
+| `BIRD_EYE_EASE_STOP` | `0.04` | Drop remaining analog below this |
 
-Decay math: `ease_helpers.apply_exponential_coast`. Rotation drag / two-finger twist do **not** send `touchLookEnd` for coast — they use **`birdEyeYawEnd`** (§2b).
+Decay math: `ease_helpers.leaky_emit`. Rotation drag / two-finger twist do **not** send `touchLookEnd` for pan — they use **`birdEyeYawEnd`** (§2b) with the same leaky-bucket idea on yaw degrees.
 
 ---
 
@@ -233,14 +238,14 @@ Bird-eye touch uses an **8 px drag threshold** before the first `touchLookDelta`
 
 | Event | Direction | Purpose |
 |---|---|---|
-| `birdEyeFrameTarget` | Web → Kit | Begin cinematic tilt-down animation |
+| `birdEyeFrameTarget` | Web → Kit | Pan-focus sheet subject (`worldPos` / `primPath` / `spawnPoint` / `seatQuery`) then cinematic tilt |
 | `birdEyeFrameRestore` | Web → Kit | Animate back to the spawn pitch |
 | `touchLookDelta` | Web → Kit | Pointer drag — FP look (`tick`) or bird-eye pan (`tick_bird_eye_pan`) |
-| `touchLookEnd` | Web → Kit | Pointer-up after pan/look drag — arms FP look coast + bird-eye pan coast (`touch-look.mdc`) |
+| `touchLookEnd` | Web → Kit | Pointer-up after pan/look drag — arms FP look coast + bird-eye pan ease-out (`touch-look.mdc`) |
 | `birdEyeYawDelta` | Web → Kit | `{ deltaDeg }` — incremental map rotation while twisting / rotate-dragging |
-| `birdEyeYawEnd` | Web → Kit | Pointer-up after twist or rotate-drag — arms map rotation release coast |
-| `birdEyeZoomLevel` | Web → Kit | `{ level }` — pinch / wheel zoom (focalLength) |
-| `birdEyePanFocusWorld` | Web → Kit | `{ worldPos: [x,y,z] }` — pan rig so target lies on view-center ray (bird-eye only; see §5) |
+| `birdEyeYawEnd` | Web → Kit | Pointer-up after twist or rotate-drag — yaw ease-out drain |
+| `birdEyeZoomLevel` | Web → Kit | `{ level }` pinch / wheel snap; cluster tap also sends spaced `{ level }` from `animateBirdEyeZoomTo` (`map-markers.mdc`) |
+| `birdEyePanFocusWorld` | Web → Kit | `{ worldPos: [x,y,z] }` — pan rig so target lies on view-center ray (bird-eye only; see §5). Not the default cluster-tap path |
 | `birdEyePanSpeedTune` | Web → Kit | `{ multiplier }` — runtime scale on touch drag-pan `move_speed` (dev menu; default 1.0) |
 | `birdEyeYawSpeedTune` | Web → Kit | `{ multiplier }` — runtime scale on `BirdEyeYawService.queue_delta` (dev menu; default 1.0) |
 
@@ -253,8 +258,8 @@ No outbound events from the framer — the tilt is fire-and-forget from the pane
 | File | Role |
 |---|---|
 | `bird_eye_framer.py` | Cinematic tilt animation service (frame / restore / snap_restore / update). Read-modify-write on RotateXYZ to preserve yaw component |
-| `bird_eye_yaw_service.py` | Map rotation — `queue_delta` / `tick(dt)` + post-release coast (`arm_coast` on `birdEyeYawEnd`); `apply_delta` composes world-Y yaw onto body `RotateXYZ` |
-| `inputs/point_click/ease_helpers.py` | Shared smoothstep + exponential coast for pan, yaw, walk, face-turn |
+| `bird_eye_yaw_service.py` | Map rotation — `queue_delta` / `tick(dt)` + leaky-bucket ease (`arm_coast` on `birdEyeYawEnd` switches to ease-out); `apply_delta` composes world-Y yaw onto body `RotateXYZ` |
+| `inputs/point_click/ease_helpers.py` | Shared smoothstep + exponential coast (FP look) + `leaky_emit` (bird-eye pan/yaw ease) |
 | `bird_eye_usd_translate_mover.py` | Bird-eye drag-pan mover — `BIRD_EYE_GESTURE_PAN_SPEED_MULT` / `BIRD_EYE_SPEED_MULT_LEGACY`; camera-relative XZ basis from `ComputeLocalToWorldTransform` |
 | `AppUIContext.tsx` + `NavigationSubmenu.tsx` (dev) | Bird-eye map speed sliders (display 1.0× = tuned default); `birdEyeMapSpeedDisplayToApplied` |
 | `player_input_controller.py` | Branches touch-look deltas into pan vs. look based on view type (no extra bird-eye sign flip) |

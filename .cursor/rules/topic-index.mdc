@@ -13,7 +13,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **seat-navigation*** — `seat-navigation` (runtime), `seat-navigation-arrival`, `seat-navigation-bird-eye`, `seat-navigation-highlight`, `seat-navigation-labels`. Related: `seat-data-pipeline` (offline DXF), `seated-crowd`.
 
-**bird-eye*** — `bird-eye-route`, `bird-eye-directions-panel`, `bird-eye-map-controls`, `bird-eye-map-controls-tilt-yaw`, `bird-eye-pin-anywhere`, `bird-eye-pin-anywhere-directions`. Related: `map-markers` (bird-eye 3D pins, not the CU schematic).
+**bird-eye*** — `bird-eye-route`, `bird-eye-directions-panel`, `bird-eye-map-controls`, `bird-eye-map-controls-tilt-yaw`, `bird-eye-pin-anywhere`, `bird-eye-pin-anywhere-directions`. Related: `map-markers` (bird-eye 3D pins, avatar clustering, not the CU schematic).
 
 **shortcuts*** — `shortcuts` (hops), `shortcuts-data`, `shortcuts-adding`, `shortcuts-routing-roadmap` *(roadmap)*. Related: `navigation-graph`, `elevator-test-composer` (Composer cab rig, not routing).
 
@@ -73,6 +73,8 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Horse Show T-pose / clip restarts / slow-mo / click-to-walk 180° reverse after event select | `cms-event-scene-layers.mdc` — `EventClipPlayer` + pre-bound `skel:animationSource`; never retarget `omni.timeline` / stage tps |
 | Fabric animation spike / SkelJoint / Play Fabric idle / Horse Show via USDRT | `avatar-fabric-spike.mdc` — 2026-09 test notes (`omni.anim.skelJoint` probe + Fabric); live Horse Show stays on `EventClipPlayer` |
 | Saga idle freezes after ~60s / avatar clip seeks the stadium timeline | `avatar-animation.mdc` — local session-default stamps; do not `omni.timeline.set_current_time` |
+| CMS avatar idle slow / on stadium timeline / only Saga Oliv Vera animate | `avatar-animation.mdc` — local idle for every NPC registry anchor; do not allowlist names or seek `omni.timeline` |
+| CMS avatar static / no idle / missing SkelAnimation | `avatar-animation.mdc` — fail closed (static rest pose); corrupt USDZ is CMS-author / native loader |
 | Camera swipe rubber-bands / two steps back after Horse Show or NPC idle plays | `cms-event-scene-layers.mdc` / `avatar-animation.mdc` — `attr.Block()` then session default; weaker pack keys still evaluate on the playing stadium clock |
 | Horse Show course in the roof / jumbotron / FPS crash after metre move | `cms-event-scene-layers.mdc` — pack course sits ~14.08 m above prim origin (Unreal arena floor) |
 | No foyer/arena environmental beds / silent after refresh | `environmental-sounds.mdc` — selected CMS event must include `environmentalSound` rows; send `environmentalSounds.request` after catalog apply |
