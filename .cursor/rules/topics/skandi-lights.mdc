@@ -1,27 +1,29 @@
 ---
-description: Skandinavium interior UsdLux — modeller WIP lights, composition xform, RTX globe/ghost notes for the modeller.
+description: Skandinavium interior UsdLux — Collect lighting prim on scandinavium.usd, composition xform, RTX globe/ghost notes for the modeller.
 status: stable
 ---
 
 # Skandinavium interior lights
 
 ## Invariants
-- Live payload is the modeller export, unmodified: `lighting/skandi_lights_wip260909.usda` → Nucleus `ScandinaviumWIP260909/SubUSDs/Scandinavium_lighting.usd`. Mounted at `/World/Skandinavium_lights` in `main_scene.usda`.
-- Composition on that prim: **scale 0.01**, **rotateXYZ (−90, 0, 0)** (Z-up cm asset → metre Y-up world). Do not bake that xform into the Nucleus USD.
-- Do not edit the Nucleus lighting layer or `skandi_lights_wip260909.usda`.
+- Live payload is the modeller Collect root, unmodified: `lighting/skandi_lights.usda` → `nucleus/Scandinavium/Scandinavium/scandinavium.usd@</World/Scandinavium_lighting>` (inner `SubUSDs/Scandinavium_lighting.usd` plus Composer `LayerLightingChanges` sublayer). Mounted at `/World/Skandinavium_lights` in `main_scene.usda`.
+- Mesh stays a sibling payload of the same file: `scandinavium_asset.usda` → `scandinavium.usd@</root>`. Do not payload the inner lighting USD alone — that skips their lighting-change sublayer.
+- Composition on the lights prim: **scale 0.01**, **rotateXYZ (−90, 0, 0)** (Z-up cm asset → metre Y-up world). Do not bake that xform into the Nucleus USD.
+- Do not edit the Nucleus lighting layers. Git wrapper is pointer-only.
 - Sky / sun is not this file — `lighting-init.mdc` (DomeLight + DistantLight).
 - Uplights that aim at the ceiling are **authored** (cove / wood wash). Do not flip them down.
 
 ## Key files
-- `source/data/lighting/skandi_lights_wip260909.usda` — live Git alias
-- `source/data/nucleus/ScandinaviumWIP260909/SubUSDs/Scandinavium_lighting.usd` — modeller SoT (gitignored)
+- `source/data/lighting/skandi_lights.usda` — live Git alias (`scandinavium.usd` lighting prim)
+- `source/data/nucleus/Scandinavium/Scandinavium/scandinavium.usd` — Collect root (gitignored)
 - `source/data/scenes/main_scene.usda` — `/World/Skandinavium_lights` payload + xform
 
 ## Events
 - None specific. UsdLux IBL cycle still runs on all `LightAPI` prims (`lighting-init.mdc`).
 
 ## Do not
-- Edit Nucleus `Scandinavium_lighting.usd` or treat `Skandinavium_lights.usda` (old UE git rig) as the Omniverse recipe.
+- Payload the inner `SubUSDs/Scandinavium_lighting.usd` instead of `scandinavium.usd@</World/Scandinavium_lighting>` — that skips `LayerLightingChanges`.
+- Edit Nucleus lighting layers, or treat `Skandinavium_lights.usda` (old UE git rig) as the Omniverse recipe.
 - `instanceable=true` on UsdLux prims — RTX often skips instanced lights.
 - Treat `ghostFactor` as on/off — it is 0–1 (see Appendix).
 - Apply Unreal EV12 (`exposure = 12`) on top of the modeller **intensity 6000** spheres — that went much darker than the source file.

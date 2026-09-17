@@ -104,6 +104,7 @@
     metersPerUnit = 1
     startTimeCode = 0
     subLayers = [
+        @./sublayers/skandi_ov_materials_layer.usda@,
         @./sublayers/nav_waypoints_layer.usda@,
         @./sublayers/environmental_sounds_layer.usda@,
         @./sublayers/sensor_layer.usda@,
@@ -179,7 +180,7 @@ def Xform "World"
     }
 
     def "Skandinavium" (
-        prepend payload = @../Assets/Skandinavium/scandinavium_asset_wip260909.usda@
+        prepend payload = @../Assets/Skandinavium/scandinavium_asset.usda@
     )
     {
         token visibility = "inherited"
@@ -190,7 +191,7 @@ def Xform "World"
     }
 
     def "Skandinavium_lights" (
-        prepend payload = @../lighting/skandi_lights_wip260909.usda@
+        prepend payload = @../lighting/skandi_lights.usda@
     )
     {
         token visibility = "inherited"

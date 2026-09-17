@@ -14,7 +14,7 @@ Parent: `city-tile-georeferencing.mdc` (EPSG:5845 / SWEREF offsets, pipelines A/
 - Seat CAD/JSON stay mm (`seat-data-pipeline.mdc`); the live mount is `sublayers/seats_layer.usda` and lookup is metre world. Do not ÷100 seat JSON. After a full metre stadium export, re-run Cesium alignment (`cesium-geolocation.mdc`); do not move `/World` via sublayer transforms.
 
 ## Key files
-- `main_scene.usda`, `city_tile_georef.json`, `scandinavium_asset_wip260909.usda`
+- `main_scene.usda`, `city_tile_georef.json`, `scandinavium_asset.usda`, `skandi_lights.usda`
 - `younite.usd_viewer_streaming_base.kit` (`[settings.persistent.simulation] defaultMetersPerUnit`)
 
 ## Do not
@@ -31,7 +31,7 @@ Parent: `city-tile-georeferencing.mdc` (EPSG:5845 / SWEREF offsets, pipelines A/
 |-------|-----------------|-------|
 | `main_scene.usda` + `sublayers/` | **1** | Composed world numbers are metres |
 | City tile payload | **1** | Metre-numbered; identity scale (no `unitsResolve` 100) |
-| Scandinavium WIP (`nucleus/ScandinaviumWIP260909`) | **0.01** on the Nucleus file | Vertices are centimetre-sized; mesh already Y-up. Git `xformOp:scale = (0.01, 0.01, 0.01)` on `/World/Skandinavium`; lights keep −90° X. Do not also add `unitsResolve` 0.01 |
+| Scandinavium (`nucleus/Scandinavium/Scandinavium`) | **0.01** on the Nucleus file | Vertices are centimetre-sized; mesh already Y-up. Git `xformOp:scale = (0.01, 0.01, 0.01)` on `/World/Skandinavium`; lights keep −90° X. Do not also add `unitsResolve` 0.01 |
 | Old cm scene | `main_scene_old.usda` + `sublayers_cm_obsolete/` | Reference only until the metre refactor is finished — not a fallback; do not compose |
 
 Kit carb Recast agent lengths are centimetres; USD `navmeshSettings` stay metres (`bake-orchestrator.mdc`).
@@ -119,7 +119,7 @@ Rewrite leftover code constants as metres — do not add a runtime cm→stage co
 
 When the new CBO stadium lands:
 
-1. Pull via `pullnucleus.bat` (`nucleus_sync.json` → `skandinavium`).
+1. Pull via `pullnucleus.bat` (`nucleus_sync.json` → `nucleus/Scandinavium/Scandinavium/`).
 2. Confirm **`metersPerUnit = 1`** on delivered `Skandinavium.usda`.
 3. Update `scandinavium_asset.usda` wrapper — drop legacy cm scaling if the asset is metre-native.
 4. Align to city using **SWEREF pipeline** (CBO coordinates) **and** WGS84 anchor — not only legacy cm xform copy-paste.

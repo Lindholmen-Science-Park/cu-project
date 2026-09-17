@@ -7,7 +7,7 @@ web-viewer-sample-main/src/config/stream.config.demo.json
 logs/
 
 # Nucleus-pulled content (synced via pullnucleus.bat or a one-off copy).
-# Ignore every folder under nucleus/ so new WIP pulls (e.g. ScandinaviumWIP260909)
+# Ignore every folder under nucleus/ so new stadium pulls (e.g. Scandinavium/)
 # never show up as untracked. Git wrappers stay in Assets/ and lighting/.
 # Already-tracked .gitkeep files stay in the index. Caption sidecars:
 # git add -f kit-app-template-main/source/data/nucleus/videos/captions/
