@@ -119,4 +119,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Cesium too high / skewed left / should Skandinavium be OV 0,0,0 | `cesium-geolocation.mdc` — origin is city-tile `(0,0,0)`, not the arena; tileset Y `−9.32236`; do not slide XZ by `(4263, 2215)` or move `/World` |
 | Inside vs outside Scandinavium / foyer vs corridor / seating vs under stands | `arena-rings.mdc` — `player_zone` / `classify_pos`; attach kinds; 15 m bowl heuristic is fallback only |
 | Yellow restaurant ring cuts through corridor / Show arena rings spheres | `arena-rings.mdc` — foyer mouth follows cylinder arc; Dev → Tools overlay |
+| Directions to entrance / foyer go inside the corridor then walk back | `arena-rings.mdc` + `navigation-graph.mdc` — dest attach is door/ring (not `corridor_U`); same-floor U-turn trim |
+| Behind Scandinavium route goes through the building / plaza start snaps indoor | `arena-rings.mdc` — plaza attach `scandinavium_outside_*` + `outdoor_approach_vias` hull walk |
+| Seat in P (upper) to seat in O (under) uses stands vs concourse ring | `arena-rings.mdc` — seat→seat is direct A*; P/O share row-26 links; two-phase is plaza/concourse → bowl only |
 

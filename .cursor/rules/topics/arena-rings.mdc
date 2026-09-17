@@ -24,10 +24,12 @@ Authored closed XZ rings for Scandinavium: plaza vs building, concourse vs seati
 
 ## Key files
 - `config/arena_rings.json`
-- `navigation_graph/arena_rings.py` — `load_arena_rings`, `classify_xz`, `classify_pos`, `player_zone`, `attach_kinds_for_zone`
+- `navigation_graph/arena_rings.py` — `load_arena_rings`, `classify_xz`, `classify_pos`, `player_zone`, `attach_kinds_for_zone`, `outdoor_approach_vias`
 - `navigation_graph/nodemap_attach.py` — zone-gated `attach_start` / `attach_goal`
 - `navigation_graph/planner.py` — `use_corridor_first`
-- `navigation_graph/nodemap_route.py` — concourse_only / plaza→seat stitch
+- `navigation_graph/nodemap_route.py` — attach → A* → overshoot trim → plaza hull / plaza→seat stitch
+- `navigation_graph/spatial_index.py` — `infer_destination_section` (seating/pitch only)
+- `navigation_graph/via_utils.py` — `trim_overshoot_path_ids`
 - `navmesh_dev_overlays_extension/.../arena_rings_overlay_service.py`
 - Dev → Tools: `ToolsSubmenu.tsx`, `useNavmeshCore.ts`
 
@@ -40,6 +42,7 @@ Authored closed XZ rings for Scandinavium: plaza vs building, concourse vs seati
 - Restore `build_arena_rings.py` / usdcat mesh extract, or regenerate this JSON from USD.
 - Put upper vomitories E/H/P/S on `inner_wall`, or reconnect foyer mouth with a straight concourse chord.
 - Use 15 m bowl-node proximity (`is_near_bowl_graph`) when rings loaded — that is fallback only.
+- Infer a bowl section for plaza / foyer / concourse dests from a nearby `section_entrance` (`infer_destination_section` is seating/pitch only).
 - `MakeVisible` / `MakeInvisible` on overlay prims.
 
 ## Appendix — skip unless debugging this subsystem
@@ -66,11 +69,13 @@ Authored closed XZ rings for Scandinavium: plaza vs building, concourse vs seati
 |---|---|---|
 | `outside` | `scandinavium_outside_*` then `main_entrance` (never indoor ring) | only when dest attach is bowl/stair (seat / stands) |
 | `corridor` | `corridor` / `section_entrance` / `main_entrance` | seats only |
-| `seating` / `bowl` | `bowl` / `stair` | other-section seats only |
+| `seating` / `bowl` | `bowl` / `stair` | **off** — dest seat letter vs dest section is the same, so seat→seat is always direct A* |
 
-Plaza / foyer / concourse dests attach to door or ring nodes; A* already walks `main_entrance` on the way. Do not infer a bowl section from a nearby `section_entrance` (that forced foyer → `corridor_U` then back). `is_outside_arena_bowl` is “not seating/pitch” via rings. Goal attach uses the dest position’s zone the same way (seat id still wins).
+`use_corridor_first` also requires dest attach kind ∈ `bowl` / `stair`. Plaza / foyer / concourse dests attach to door or ring nodes; A* walks `main_entrance` when it is on that path. `infer_destination_section` does not guess a section from a nearby vomitory (that forced foyer → `corridor_U` then back). After A*, `trim_overshoot_path_ids` drops a last via that overshoots dest on the **same floor** (foyer vs `corridor_UA`); dest seating/pitch or a Y hop is never trimmed. `is_outside_arena_bowl` is “not seating/pitch” via rings. Goal attach uses the dest position’s zone the same way (seat id still wins).
 
 Graph `scandinavium_outside_01`–`08` currently sit only at the **front plaza** (doors). Behind the arena, attach still uses those nodes, then `outdoor_approach_vias` walks `outer_footprint` (+4 m) the short way around so NavMesh does not stitch through the bowl. Add more `outside` nodes in Node Planner if a tighter street ring is needed.
+
+Stacked sections (P rows 27–39 above O rows 0–26) share two graph links at ~15.5 m (`stairs-P-26` ↔ `bowl_O_26_*`). Seat P → seat O is direct A* through the O bowl, not two-phase via `corridor_O`. The OP concourse stair tower is for ring travel.
 
 ### Overlay colours / reload
 
