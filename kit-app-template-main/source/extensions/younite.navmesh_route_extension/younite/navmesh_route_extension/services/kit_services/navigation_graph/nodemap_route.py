@@ -5,16 +5,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import List, Optional
 
+from .arena_rings import outdoor_approach_vias, player_zone
 from .loader import NavGraph, Point, load_navigation_graph
 from .navmesh_attach import is_outside_arena_bowl
 from .nodemap_attach import attach_goal, attach_start
 from .planner import (
     PlannerPreferences,
-    _should_corridor_first,
     astar,
     navigation_graph_enabled,
-    plan_via_section_entrance,
+    use_corridor_first,
 )
+from .section_routing import is_bowl_zone_node, plan_via_section_entrance
 from .spatial_index import infer_destination_section
 from .via_utils import (
     MAX_SEAT_STITCH_VIA_POINTS,
@@ -23,6 +24,7 @@ from .via_utils import (
     path_ids_for_seat_stitch,
     path_ids_for_stitch,
     prune_passed_via_points,
+    trim_overshoot_path_ids,
 )
 
 
@@ -178,6 +180,7 @@ def plan_nodemap_route(
         g=g,
     )
     seat_goal = None if ring_only else target_seat_id
+    zone = player_zone(player_pos)
 
     starts = attach_start(player_pos, g, dest_section=section)
     goals = attach_goal(
@@ -192,22 +195,22 @@ def plan_nodemap_route(
             _log_failed(player_pos, dest_pos, section, seat_goal, starts, goals)
         return None
 
-    # Cross-section from outside → ring first. Inside arena → direct graph A*.
-    corridor_first = bool(
-        section
-        and (
-            ring_only
-            or _should_corridor_first(
-                player_pos, section, target_seat_id=seat_goal,
-            )
-        )
+    corridor_first = use_corridor_first(
+        g, goals, player_pos, section,
+        dest_pos=dest_pos, target_seat_id=seat_goal, ring_only=ring_only,
     )
+    if zone == "outside" and not corridor_first and goals:
+        print(
+            f"[nav_graph] dest attach '{goals[0][0]}' "
+            f"({g.node_kind(goals[0][0]) or '-'}) — direct A* (no section hop)"
+        )
     # POI / quiet on concourse: never route through bowl interior nodes.
     concourse_only = bool(
         not seat_goal
         and not ring_only
         and section
         and not corridor_first
+        and (zone == "corridor" if zone is not None else True)
     )
 
     path_ids = _plan_astar(
@@ -229,9 +232,14 @@ def plan_nodemap_route(
             )
         return None
 
+    path_ids = trim_overshoot_path_ids(path_ids, g, dest_pos)
+
     outside_to_seat = bool(
-        corridor_first and seat_goal and is_outside_arena_bowl(player_pos)
+        corridor_first and seat_goal and (
+            zone == "outside" if zone is not None else is_outside_arena_bowl(player_pos)
+        )
     )
+    # Concourse POI stitch: drop bowl nodes. Seating→toilet keeps stairs.
     concourse_poi = bool(concourse_only and not outside_to_seat)
     vias = _path_to_vias(
         path_ids,
@@ -251,9 +259,18 @@ def plan_nodemap_route(
             seat_stitch=outside_to_seat,
             strip_bowl_nodes=concourse_poi,
         )
+    if zone == "outside" and vias:
+        approach = outdoor_approach_vias(player_pos, vias[0])
+        if approach:
+            print(
+                f"[nav_graph] Plaza approach: {len(approach)} hull vias "
+                f"around building to '{path_ids[0]}'"
+            )
+            vias = approach + list(vias)
 
     if log_plan:
         _log_success(
+            g,
             player_pos, dest_pos, section, seat_goal, path_ids, starts, goals,
             corridor_first=corridor_first,
             stitch_nodes=len(vias),
@@ -296,6 +313,7 @@ def _log_failed(
 
 
 def _log_success(
+    g: NavGraph,
     player_pos, dest_pos, section, seat_goal, path_ids, starts, goals, *,
     corridor_first: bool,
     stitch_nodes: int = 0,
@@ -329,18 +347,7 @@ def _log_success(
         stitch_note = f" stitch={stitch_nodes} concourse_only"
     else:
         stitch_note = f" stitch={stitch_nodes or len(path_ids)}"
-    try:
-        from .section_routing import is_bowl_zone_node
-        from ..navigation_graph.loader import load_navigation_graph
-
-        g = load_navigation_graph()
-        bowl_n = (
-            sum(1 for nid in path_ids if g and is_bowl_zone_node(g, nid))
-            if path_ids
-            else 0
-        )
-    except Exception:
-        bowl_n = 0
+    bowl_n = sum(1 for nid in path_ids if is_bowl_zone_node(g, nid)) if path_ids else 0
     print(
         f"[nodemap] route: {len(path_ids)} nodes{stitch_note} "
         f"bowl_nodes={bowl_n} "

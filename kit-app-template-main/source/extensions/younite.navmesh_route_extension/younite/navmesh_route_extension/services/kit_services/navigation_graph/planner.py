@@ -7,9 +7,11 @@ import os
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
+from .arena_rings import player_zone
 from .edge_costs import corridor_heuristic_scale, edge_traversal_cost
 from .loader import NavGraph, Point, dist_xz, graph_json_path, load_navigation_graph
 from .navmesh_attach import is_outside_arena_bowl
+from .schema import BOWL_KINDS
 from .section_routing import is_bowl_zone_node, plan_via_section_entrance
 
 
@@ -169,28 +171,80 @@ def _resolve_start_nodes(
     return attach_start(player_pos, g, dest_section=target_section)
 
 
+def _log_graph_plan(**kwargs) -> None:
+    try:
+        from .route_debug import log_graph_plan
+
+        log_graph_plan(**kwargs)
+    except Exception:
+        pass
+
+
+def dest_attach_is_bowl(g: NavGraph, goals: List[Tuple[str, float]]) -> bool:
+    """True when dest snapped to a bowl/stair node (needs a section vomitory)."""
+    return any(g.node_kind(nid) in BOWL_KINDS for nid, _d in goals)
+
+
+def _seat_section(seat_id: Optional[str]) -> str:
+    if not seat_id:
+        return ""
+    return str(seat_id).split("-")[0].strip().upper()
+
+
 def _should_corridor_first(
     player_pos: Point,
     dest_section: str,
     *,
     target_seat_id: Optional[str] = None,
+    dest_pos: Optional[Point] = None,
 ) -> bool:
-    """When routing must use the corridor ring before the destination section.
+    """Whether the player must hop ``corridor_{sec}`` before a bowl dest.
 
-    * Outside the venue → always ring-first (main entrance → ``corridor_{sec}``).
-    * Inside the arena (concourse or seating) → direct A* on the unified graph
-      (ring-to-ring toilet hops, bowl-to-toilet via stairs, etc.).
+    Door / foyer / concourse dests are gated out by ``use_corridor_first``
+    (dest attach is not bowl).
+    * Plaza → seating/pitch: ring-first.
+    * Concourse → ring-first only for seats.
+    * Seating / pitch → ring-first when seat-id section ≠ dest section.
     """
+    dest_zone = player_zone(dest_pos) if dest_pos is not None else None
+    if not target_seat_id and dest_zone in ("outside", "corridor"):
+        return False
     sec = str(dest_section or "").strip().upper()
     if not sec:
         return False
+    zone = player_zone(player_pos)
+    seat_sec = _seat_section(target_seat_id)
+    if zone == "outside":
+        return True
+    if zone == "corridor":
+        return bool(target_seat_id)
+    if zone in ("seating", "bowl"):
+        return bool(seat_sec and seat_sec != sec)
     if not is_outside_arena_bowl(player_pos):
-        if target_seat_id:
-            # In-bowl same-section seat: direct graph path to the seat node.
-            return str(target_seat_id).split("-")[0].upper() != sec
-        # POI / quiet zone while already inside: nearest graph path, no ring detour.
-        return False
+        return bool(seat_sec and seat_sec != sec)
     return True
+
+
+def use_corridor_first(
+    g: NavGraph,
+    goals: List[Tuple[str, float]],
+    player_pos: Point,
+    dest_section: str,
+    *,
+    dest_pos: Point,
+    target_seat_id: Optional[str] = None,
+    ring_only: bool = False,
+) -> bool:
+    """Two-phase via ``corridor_{sec}`` only when dest attach is bowl/stair."""
+    sec = str(dest_section or "").strip().upper()
+    if not sec or not dest_attach_is_bowl(g, goals):
+        return False
+    return bool(
+        ring_only
+        or _should_corridor_first(
+            player_pos, sec, target_seat_id=target_seat_id, dest_pos=dest_pos,
+        )
+    )
 
 
 def plan_graph_path_ids(
@@ -213,36 +267,29 @@ def plan_graph_path_ids(
         return None
     sec = str(target_section or "").strip().upper()
     seat_goal = None if ring_destination else target_seat_id
-    corridor_first = (
-        bool(sec)
-        and (ring_destination or _should_corridor_first(
-            player_pos, sec, target_seat_id=seat_goal,
-        ))
-    )
     starts = _resolve_start_nodes(g, player_pos, target_section=sec)
     goals = _resolve_goal_node(
         g, dest_pos, target_section=sec, target_seat_id=seat_goal,
         ring_destination=ring_destination,
     )
+    corridor_first = use_corridor_first(
+        g, goals, player_pos, sec,
+        dest_pos=dest_pos, target_seat_id=seat_goal, ring_only=ring_destination,
+    )
     if not starts or not goals:
         if log_plan:
-            try:
-                from .route_debug import log_graph_plan
-
-                log_graph_plan(
-                    route_id="graph",
-                    player_pos=player_pos,
-                    dest_pos=dest_pos,
-                    target_section=sec,
-                    target_seat_id=seat_goal,
-                    path_ids=None,
-                    starts=starts,
-                    goals=goals,
-                    corridor_first=corridor_first,
-                    two_phase=False,
-                )
-            except Exception:
-                pass
+            _log_graph_plan(
+                route_id="graph",
+                player_pos=player_pos,
+                dest_pos=dest_pos,
+                target_section=sec,
+                target_seat_id=seat_goal,
+                path_ids=None,
+                starts=starts,
+                goals=goals,
+                corridor_first=corridor_first,
+                two_phase=False,
+            )
         return None
 
     used_two_phase = False
@@ -262,23 +309,18 @@ def plan_graph_path_ids(
         if two_phase:
             used_two_phase = True
             if log_plan:
-                try:
-                    from .route_debug import log_graph_plan
-
-                    log_graph_plan(
-                        route_id="graph",
-                        player_pos=player_pos,
-                        dest_pos=dest_pos,
-                        target_section=sec,
-                        target_seat_id=seat_goal,
-                        path_ids=two_phase,
-                        starts=starts,
-                        goals=goals,
-                        corridor_first=corridor_first,
-                        two_phase=True,
-                    )
-                except Exception:
-                    pass
+                _log_graph_plan(
+                    route_id="graph",
+                    player_pos=player_pos,
+                    dest_pos=dest_pos,
+                    target_section=sec,
+                    target_seat_id=seat_goal,
+                    path_ids=two_phase,
+                    starts=starts,
+                    goals=goals,
+                    corridor_first=corridor_first,
+                    two_phase=True,
+                )
             return two_phase
 
     best: Optional[List[str]] = None
@@ -302,23 +344,18 @@ def plan_graph_path_ids(
                 best_cost = cost
                 best = path
     if log_plan:
-        try:
-            from .route_debug import log_graph_plan
-
-            log_graph_plan(
-                route_id="graph",
-                player_pos=player_pos,
-                dest_pos=dest_pos,
-                target_section=sec,
-                target_seat_id=seat_goal,
-                path_ids=best,
-                starts=starts,
-                goals=goals,
-                corridor_first=corridor_first,
-                two_phase=used_two_phase,
-            )
-        except Exception:
-            pass
+        _log_graph_plan(
+            route_id="graph",
+            player_pos=player_pos,
+            dest_pos=dest_pos,
+            target_section=sec,
+            target_seat_id=seat_goal,
+            path_ids=best,
+            starts=starts,
+            goals=goals,
+            corridor_first=corridor_first,
+            two_phase=used_two_phase,
+        )
     return best
 
 

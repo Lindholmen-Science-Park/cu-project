@@ -1,4 +1,4 @@
-"""Authored zone rings from ``config/arena_rings.json``. Not wired to A* yet.
+"""Authored zone rings from ``config/arena_rings.json``.
 
 Zones (``classify_pos``):
 - ``outside`` — beyond arena cylinder ∪ foyer/restaurant wing
@@ -12,9 +12,10 @@ from __future__ import annotations
 import json
 import math
 import os
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from .loader import Point, config_dir
+from .schema import BOWL_KINDS, CORRIDOR_KINDS, OUTSIDE_KINDS
 
 _RINGS: Optional[Dict[str, Any]] = None
 
@@ -195,3 +196,132 @@ def classify_pos(pos: Point, rings: Optional[Dict[str, Any]] = None) -> Optional
     if y_seat is not None and y >= y_seat - margin:
         return "seating"
     return "corridor"
+
+
+def player_zone(pos: Point) -> Optional[ZoneName]:
+    """Classify a world position; ``None`` if rings are missing."""
+    try:
+        return classify_pos(pos)
+    except Exception:
+        return None
+
+
+def attach_kinds_for_zone(zone: Optional[ZoneName]) -> Optional[Set[str]]:
+    """Node kinds that live in this zone — nearest-node must not cross walls."""
+    if zone == "outside":
+        return set(OUTSIDE_KINDS)
+    if zone == "corridor":
+        return set(CORRIDOR_KINDS)
+    if zone in ("seating", "bowl"):
+        return set(BOWL_KINDS)
+    return None
+
+
+def is_bowl_or_seating_zone(pos: Point) -> Optional[bool]:
+    """``None`` if rings unavailable; else True on pitch / seating tiers."""
+    zone = player_zone(pos)
+    if zone is None:
+        return None
+    return zone in ("seating", "bowl")
+
+
+_APPROACH_OFFSET_M = 4.0
+_APPROACH_MAX_PTS = 10
+_APPROACH_SKIP_XZ_M = 22.0
+
+
+def _line_stays_outdoor(
+    x0: float, z0: float, x1: float, z1: float, data: Dict[str, Any], *, samples: int = 8
+) -> bool:
+    for i in range(1, samples):
+        t = i / float(samples)
+        x = x0 + t * (x1 - x0)
+        z = z0 + t * (z1 - z0)
+        if classify_xz(x, z, data) != "outside":
+            return False
+    return True
+
+
+def _decimate_xz(pts: Sequence[Tuple[float, float]], max_pts: int) -> List[Tuple[float, float]]:
+    if len(pts) <= max_pts:
+        return list(pts)
+    if max_pts <= 2:
+        return [pts[0], pts[-1]]
+    out: List[Tuple[float, float]] = [pts[0]]
+    last = 0
+    span = len(pts) - 1
+    for k in range(1, max_pts - 1):
+        i = int(round(k * span / float(max_pts - 1)))
+        if i <= last:
+            i = last + 1
+        if i >= span:
+            break
+        out.append(pts[i])
+        last = i
+    out.append(pts[-1])
+    return out
+
+
+def outdoor_approach_vias(start: Point, end: Point) -> List[Point]:
+    """Walk the outer building ring (offset outward) when a straight line goes indoors.
+
+    Used for plaza players behind the arena: graph ``outside`` nodes only exist at
+    the front doors, so NavMesh must not stitch through the bowl to reach them.
+    """
+    data = load_arena_rings()
+    if not data:
+        return []
+    sx, sy, sz = float(start[0]), float(start[1]), float(start[2])
+    ex, ey, ez = float(end[0]), float(end[1]), float(end[2])
+    if math.hypot(ex - sx, ez - sz) < _APPROACH_SKIP_XZ_M and _line_stays_outdoor(
+        sx, sz, ex, ez, data
+    ):
+        return []
+    if _line_stays_outdoor(sx, sz, ex, ez, data):
+        return []
+
+    nested = data.get("rings") or {}
+    raw = list((nested.get("outer_footprint") or {}).get("points") or [])
+    if len(raw) < 4:
+        return []
+    cx, cz = _center_xz(data)
+    hull: List[Tuple[float, float]] = []
+    for p in raw:
+        x, z = float(p["x"]), float(p["z"])
+        dx, dz = x - cx, z - cz
+        r = math.hypot(dx, dz) or 1.0
+        s = (r + _APPROACH_OFFSET_M) / r
+        hull.append((cx + dx * s, cz + dz * s))
+    n = len(hull)
+
+    def _nearest_i(x: float, z: float) -> int:
+        return min(range(n), key=lambda i: math.hypot(hull[i][0] - x, hull[i][1] - z))
+
+    i0 = _nearest_i(sx, sz)
+    i1 = _nearest_i(ex, ez)
+    if i0 == i1:
+        return []
+
+    def _arc(step: int) -> List[Tuple[float, float]]:
+        out: List[Tuple[float, float]] = []
+        i = i0
+        for _ in range(n + 1):
+            out.append(hull[i])
+            if i == i1:
+                return out
+            i = (i + step) % n
+        return out
+
+    fwd, back = _arc(1), _arc(-1)
+
+    def _len(arc: Sequence[Tuple[float, float]]) -> float:
+        total = 0.0
+        for i in range(len(arc) - 1):
+            total += math.hypot(arc[i + 1][0] - arc[i][0], arc[i + 1][1] - arc[i][1])
+        return total
+
+    chosen = fwd if _len(fwd) <= _len(back) else back
+    chosen = _decimate_xz(chosen, _APPROACH_MAX_PTS)
+    y = sy
+    return [(x, y, z) for x, z in chosen]
+

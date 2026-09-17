@@ -17,7 +17,19 @@ _RING_KINDS = frozenset({"corridor"})
 
 
 def is_outside_arena_bowl(pos: Point) -> bool:
-    """True when the player is in foyer/corridor, not on bowl seating stairs."""
+    """True when the player is not on bowl seating / pitch.
+
+    Uses arena rings when loaded (plaza + concourse/foyer). Falls back to
+    15 m XZ proximity to a bowl graph node if rings are missing.
+    """
+    try:
+        from .arena_rings import is_bowl_or_seating_zone
+
+        seated = is_bowl_or_seating_zone(pos)
+        if seated is not None:
+            return not seated
+    except Exception:
+        pass
     try:
         return not is_near_bowl_graph(pos, max_dist_m=_OUTSIDE_BOWL_PROXIMITY_M)
     except Exception:

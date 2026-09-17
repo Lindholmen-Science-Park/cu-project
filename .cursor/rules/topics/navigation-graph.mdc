@@ -9,15 +9,16 @@ globs:
 
 # Unified navigation graph
 
-All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, people agents) uses **`navigation_graph.json`** — a flat node list with embedded symmetric connections. Corridor waypoints, bowl connectivity, and elevator landings live in one graph; A* picks the cheapest path (distance × kind costs, two-phase corridor-first when outside the bowl).
+All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, people agents) uses **`navigation_graph.json`** — a flat node list with embedded symmetric connections. Corridor waypoints, bowl connectivity, and elevator landings live in one graph; A* picks the cheapest path (distance × kind costs, two-phase corridor-first only when dest attach is bowl/stair).
 
-**Source of truth:** `config/navigation_graph.json`, edited in dev via **Node Planner** (Tools → Node Planner). There is **no** rebake script — do not regenerate this file from USD layers or offline seat graphs. Zone rings (outside / corridor / seating / bowl) are a separate authored file — `arena-rings.mdc` — not used by A* yet.
+**Source of truth:** `config/navigation_graph.json`, edited in dev via **Node Planner** (Tools → Node Planner). There is **no** rebake script — do not regenerate this file from USD layers or offline seat graphs. Zone rings (`arena-rings.mdc`) classify the player/dest so attach and corridor-first do not snap through walls.
 
 ## Invariants
 - Node kinds: `corridor`, `section_entrance`, `main_entrance`, `bowl`, `stair`, `transfer` (elevators from `shortcuts.json`).
 - Node `pos` values are composed **world metres** (same basis as `sublayers/nav_waypoints_layer.usda`).
 - Walk edges use XZ distance × kind multiplier; `transfer` edges use fixed hop cost `(traversalSeconds + waitSeconds) × 1.30` m (`DEFAULT_WALK_M_PER_SEC` is 1.30 m/s).
-- Two-phase routing when player is outside the bowl and destination has a section: corridor ring → `corridor_{section}` → bowl path.
+- Two-phase routing only when dest attach is a bowl/stair node: corridor ring → `corridor_{section}` → bowl. Plaza / foyer / concourse dests use direct A* to the nearest door or ring node (main entrance is on that path). Same-section seating also uses direct A*.
+- After A*, drop trailing graph vias that overshoot dest on the same floor (U-turn: walking to the last node then back is longer than stitching from the previous node). Never apply that trim when dest is seating / pitch or the last hop changes Y — XZ-closer is not a shortcut up the bowl.
 - Elevator hops: `transfer_plan.evaluate_graph_shortcut_chain` compares walk-only vs transfer A* paths; builds `ShortcutChainPlan` for `compose_from_guided_plan`.
 - CMS elevator gating: only `transfer:elevator_*` groups in `elevator_registry.get_active_shortcut_group_ids()` when CMS event is active.
 - **Toilet + quiet zone** share one Kit path: `prepare_guided_route_for_nav` → `plan_nodemap_route` (`concourse_only` inside arena) → `compose_from_guided_plan`. Only `route_id` differs (`poi_nav` vs `quiet_zone_nav`).
@@ -37,7 +38,7 @@ All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, 
 - `route_measure/graph_estimators.py` — POI list distance/time (`estimateSource: navigation_graph`)
 - `events/bird_eye_routes.py` — bird-eye dashed preview (`plan_route_vias` / composer)
 - `events/routes_and_areas.py` — `navmeshRouteCalculate` guided activation
-- `navigation_graph/via_enrichment.py` — seat-nav via fallback when guided plan is empty
+- `navigation_graph/via_utils.py` — `prune_passed_via_points`, `trim_overshoot_path_ids` (same-floor U-turn)
 
 ## Events
 - None dedicated — routing is synchronous from route compute / guided nav events.

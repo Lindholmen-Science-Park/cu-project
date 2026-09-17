@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Optional, Tuple
 
+from .arena_rings import player_zone
 from .loader import NavGraph, Point, dist_xz, load_navigation_graph
 from .schema import BOWL_KINDS, CORRIDOR_KINDS
 
@@ -102,9 +103,29 @@ def infer_destination_section(
     *,
     max_dist_m: float = 50.0,
 ) -> Optional[str]:
-    """Guess section letter (A–U) for a POI world position from nearest graph nodes."""
+    """Guess bowl section (A–U) for a dest in seating / pitch.
+
+    Plaza, foyer, and concourse dests are not a bowl section — nearest
+    ``section_entrance`` would steal the hop (foyer → ``corridor_U``).
+    """
     g = graph or load_navigation_graph()
     if g is None:
+        return None
+    zone = player_zone(pos)
+    if zone in ("outside", "corridor"):
+        return None
+    hits = nearest_nodes(
+        pos,
+        g,
+        kinds=set(BOWL_KINDS),
+        max_dist_m=max_dist_m,
+        limit=8,
+    )
+    for _nid, _d, node in hits:
+        sec = str(node.get("section") or "").strip().upper()
+        if sec:
+            return sec
+    if zone not in ("seating", "bowl"):
         return None
     hits = nearest_nodes(
         pos,
@@ -116,11 +137,6 @@ def infer_destination_section(
     for _nid, _d, node in hits:
         sec = str(node.get("section") or "").strip().upper()
         if sec:
-            return sec
-    hits = nearest_nodes(pos, g, max_dist_m=max_dist_m, limit=10)
-    for _nid, _d, node in hits:
-        sec = str(node.get("section") or "").strip().upper()
-        if sec and len(sec) <= 2:
             return sec
     return None
 
