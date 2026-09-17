@@ -841,7 +841,32 @@ over "World"
                 )
                 {
                 }
+
+                # Hand-authored (keep): exclude rebuilt bleacher meshes from bake.
+                # No script regenerates stadium NavMeshExcludeAPI on this layer.
+                over "Bleacher_rebuilt_1" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "Bleacher_rebuilt_2" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
             }
+        }
+
+        # Hand-authored (keep): walk-proxy meshes; guide purpose so Recast uses them.
+        over "Bleacher_NavProxy01"
+        {
+            uniform token purpose = "guide"
+        }
+
+        over "Bleacher_NavProxy02"
+        {
+            uniform token purpose = "guide"
         }
     }
 
