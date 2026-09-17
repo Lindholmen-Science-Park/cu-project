@@ -26,10 +26,10 @@ Reuses the **existing Kit messages** (`younite.pick.request`, `touchLookDelta`, 
 
 **WCAG criteria addressed:** 2.1.1 Keyboard, 2.5.1 Pointer gestures, 2.5.7 Dragging movements (look-drag replaced by stepped deltas).
 
-See also `wcag-accessibility.mdc` §2.1.1 and `touch-look.mdc` for drag-look pipeline details.
+See also `wcag-accessibility.mdc` §2.1.1 and `world-grab.mdc` for the default pointer drag.
 
 ## Invariants
-- Dev-only keyboard virtual cursor. Reuses `younite.pick.request` + `touchLookDelta` — no new Kit extension. FP look steps use the same three-band zone speeds as swipe (`touch-look.mdc`), from cursor Y.
+- Dev-only keyboard virtual cursor. Reuses `younite.pick.request` + analog `touchLookDelta` — no new Kit extension. Look steps are unscaled Kit native sign (`touch-look.mdc`). Stream finger-drag is world-locked (`world-grab.mdc`) and is detached while this overlay is on.
 - Toggle forces `movementMode: pointClick` and detaches pointer gestures. CU settings hook is planned (`cu-ui-prefs.mdc`).
 - Overlay `role="application"`; object-fit cover clamp for the cursor.
 
@@ -66,9 +66,8 @@ NDC math lives in `overlays/overlayUtils.ts`:
 
 ### Look path (shared with drag)
 
-Same messages as `useRemoteVideoPointerGestures.ts` → `touch_look_handler.py`. Respects:
+Same messages as analog leftover `touchLookDelta` (`touch-look.mdc`). Respects:
 
-- `invertTouchLook` (dev Navigation → Touch Look Direction)
 - `activeFixedCamera` — placed cams use `placedCameraRotate` instead of `touchLookDelta`
 - Nav tour gates (`navTourStep === 'move' | 'interact'` blocks look; `'look'` notifies tour callbacks)
 

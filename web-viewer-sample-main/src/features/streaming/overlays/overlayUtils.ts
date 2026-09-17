@@ -83,3 +83,14 @@ export function contentRectCenter(rect: ContentRect): { x: number; y: number } {
         y: rect.top + rect.height / 2,
     };
 }
+
+/** Map a client point on `#remote-video` to Kit NDC, or null if the video has no frame. */
+export function clientPointToStreamNdc(
+    video: HTMLVideoElement,
+    clientX: number,
+    clientY: number,
+): { ndcX: number; ndcY: number } | null {
+    const rect = computeVideoContentRect(video);
+    if (!rect) return null;
+    return clientPointToNdc(rect, clientX, clientY);
+}

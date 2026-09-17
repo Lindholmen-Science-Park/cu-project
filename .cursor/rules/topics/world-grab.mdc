@@ -1,0 +1,69 @@
+---
+description: World-locked hold-and-drag — Google Maps grab; pointer stays on the clicked ground point in first-person and bird-eye.
+globs:
+  - "**/world_grab_handler*"
+  - "**/worldGrabGestures*"
+  - "**/useRemoteVideoPointerGestures*"
+  - "**/birdEyeMapGestures*"
+alwaysApply: false
+status: stable
+---
+
+# World-locked grab (hold-and-drag)
+
+Hold-and-drag on `#remote-video` keeps the **clicked world point under the pointer**, like Google Maps / Google Earth. First-person **rotates in place** (look). Bird-eye **translates XZ** (pan). Hand speed is the only speed: there is no °/px or analog pan multiplier on this gesture.
+
+Analog `touchLookDelta` is leftover for keyboard pointer, device-orientation, cluster-tap centering, and placed-cam rotate — `touch-look.mdc`.
+
+## Invariants
+- Pointer-down NDC is the grab (8 px threshold so taps stay picks). Kit raycasts that NDC; later moves send the **live** NDC, not pixel deltas.
+- First-person: yaw/pitch so the grab point projects to the live NDC. Camera does not translate. Sky miss uses a point 80 m along the ray.
+- Bird-eye: XZ translate on the grab’s horizontal plane so the ray through the live NDC hits the grab. PhysX miss falls back to the player Y plane.
+- No analog multipliers: no invert, screen-band speeds, `1/zoom` pan scale, or `BIRD_EYE_GESTURE_PAN_SPEED_MULT`. Zoom still *feels* different because the same finger motion covers more ground when zoomed out.
+- Release coast is exponential on last frame’s yaw/pitch (FP) or XZ (bird-eye). `worldGrabEnd { coast: false }` when `prefers-reduced-motion`.
+- Hold-then-nudge, tap-to-pick, pinch zoom, twist / MMB yaw, vertex drag, and placed-cam rotate are unchanged.
+
+## Key files
+- `world_grab_handler.py` — raycast, FP lock, bird-eye plane pan, coast
+- `worldGrabGestures.ts` — NDC messages + grabbing cursor
+- `useRemoteVideoPointerGestures.ts` / `birdEyeMapGestures.ts` — pointer wiring
+- `player_input_controller.py` / `update_loop.py` — skip analog while grab is active
+
+## Events
+- inbound: `worldGrabStart` `{ ndcX, ndcY }` — raycast + arm grab
+- inbound: `worldGrabMove` `{ ndcX, ndcY }` — keep grab under this NDC
+- inbound: `worldGrabEnd` `{ coast?: boolean }` — release; default coast on
+
+## Do not
+- Send `touchLookDelta` for stream finger-drag (breaks the lock).
+- Reintroduce analog °/px, invert, or screen-band speeds on this gesture (breaks the lock).
+- Use analog pan speed sliders to retune finger-drag (they no longer affect it).
+- `setPointerCapture` on bird-eye touch (blocks the second finger).
+
+## Appendix — skip unless debugging this subsystem
+
+```
+pointerdown → record start NDC
+  → drag > 8 px → worldGrabStart(start NDC) then worldGrabMove(live NDC)
+    → Kit WorldGrabHandler.tick (before PlayerInputController.update)
+      → FP: iterate yaw/pitch so project(G) == live NDC; write RotateXYZ
+      → bird-eye: plane-intersect live ray at G.y; add (G − hit) XZ to player translate
+  → pointerup → worldGrabEnd { coast } → exponential coast
+```
+
+Web `#remote-video[data-world-grab='true']` uses `cursor: grabbing`. Object-fit cover NDC: `clientPointToStreamNdc`.
+
+Two-finger bird-eye: re-start grab at the centroid so the point under the pinch stays locked while pan/pinch/twist share the gesture.
+
+| Constant (`world_grab_handler.py`) | Default | Effect |
+|---|---|---|
+| `FP_ITERS` | 4 | FOV-error iterations per tick |
+| `COAST_DECAY_PER_SEC` | 12 | FP release glide |
+| `BE_COAST_DECAY_PER_SEC` | 8 | Bird-eye release glide |
+| `_FP_SKY_DIST_M` | 80 | Miss / sky grab distance |
+
+## Related
+- Analog leftovers: `touch-look.mdc`
+- Bird-eye pinch / twist / sheets: `bird-eye-map-controls.mdc`
+- Hold-to-nudge: `point-click-position-adjust.mdc`
+- Keyboard pointer (still analog): `accessible-stream-pointer.mdc`

@@ -8,11 +8,6 @@ import {
     contentRectCenter,
 } from '../overlayUtils';
 import { dispatchStreamPickAtNdc, type StreamPickContext } from '../../streamPickAtNdc';
-import {
-    TOUCH_LOOK_ZONE_SPEED_DEFAULTS,
-    touchLookZoneSpeedFromClientY,
-    type TouchLookZoneSpeeds,
-} from '../../touchLookZoneSpeed';
 import './AccessibleStreamPointerOverlay.css';
 
 const CURSOR_STEP_PX = 12;
@@ -23,8 +18,6 @@ const LOOK_DELTA_REDUCED_PX = 6;
 export type AccessibleStreamPointerOverlayProps = {
     enabled: boolean;
     sendCustomMessage: (eventType: string, payload: Record<string, unknown>) => void;
-    invertTouchLook: boolean;
-    touchLookZoneSpeeds?: TouchLookZoneSpeeds;
     activeFixedCamera: string | null;
     isBirdEye: boolean;
     navTourStep: NavTourStep | null;
@@ -36,8 +29,6 @@ export type AccessibleStreamPointerOverlayProps = {
 const AccessibleStreamPointerOverlay: React.FC<AccessibleStreamPointerOverlayProps> = ({
     enabled,
     sendCustomMessage,
-    invertTouchLook,
-    touchLookZoneSpeeds = TOUCH_LOOK_ZONE_SPEED_DEFAULTS,
     activeFixedCamera,
     navTourStep,
     onNavTourLookDrag,
@@ -78,18 +69,11 @@ const AccessibleStreamPointerOverlay: React.FC<AccessibleStreamPointerOverlayPro
     }, [activeFixedCamera, navTourStep, onNavTourLookEnd, sendCustomMessage]);
 
     const sendLookDelta = useCallback((dx: number, dy: number) => {
-        const video = document.getElementById('remote-video');
-        const zone = video
-            ? touchLookZoneSpeedFromClientY(cursor.y, video, touchLookZoneSpeeds)
-            : 1;
-        const sx = (invertTouchLook ? -dx : dx) * zone;
-        const sy = (invertTouchLook ? -dy : dy) * zone;
-
         if (activeFixedCamera?.startsWith('placed_cam_')) {
             sendCustomMessage('placedCameraRotate', {
                 cameraId: activeFixedCamera,
-                deltaYaw: -sx * 0.15,
-                deltaPitch: -sy * 0.15,
+                deltaYaw: -dx * 0.15,
+                deltaPitch: -dy * 0.15,
             });
             return;
         }
@@ -99,12 +83,9 @@ const AccessibleStreamPointerOverlay: React.FC<AccessibleStreamPointerOverlayPro
         if (navTourStep === 'look') {
             onNavTourLookDrag?.();
         }
-        sendCustomMessage('touchLookDelta', { dx: sx, dy: sy });
+        sendCustomMessage('touchLookDelta', { dx, dy });
     }, [
         activeFixedCamera,
-        cursor.y,
-        invertTouchLook,
-        touchLookZoneSpeeds,
         navTourStep,
         onNavTourLookDrag,
         sendCustomMessage,

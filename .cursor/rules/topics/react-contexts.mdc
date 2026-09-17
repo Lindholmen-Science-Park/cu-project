@@ -254,7 +254,6 @@ See `360-video.mdc` for the full pipeline.
 - `isViewer`, `onboardingVisible` (phase 1), `sagaWelcomeOnboardingVisible` (phase 2)
 - `handleOnboardingLanguageDone`, `dismissSagaWelcomeOnboarding`
 - Settings import dialog (`settingsImportBundle`, `acceptSettingsImport`, `declineSettingsImport`)
-- `invertTouchLook`, `handleInvertTouchLookToggle`
 - `availableScenes`, `viewportCaptureStatus`
 - Seat ceremony: `seatArrivalCelebrationVisible`, `seatStreamOverlayActive`,
   `seatRouteCuPortalEl`, `closeSeatPanel`, `dismissArrivalCelebration`

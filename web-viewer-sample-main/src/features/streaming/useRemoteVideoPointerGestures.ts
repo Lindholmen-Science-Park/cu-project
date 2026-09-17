@@ -6,14 +6,15 @@ import { useEffect } from 'react';
 import type { NavTourStep } from '../cu/overlays/onboarding/navTour/navTourConstants';
 import { attachBirdEyeMapGestures, BIRD_EYE_ZOOM_MIN, cancelBirdEyeZoomAnim, syncBirdEyeZoomLevel } from './birdEyeMapGestures';
 import {
-    TOUCH_LOOK_ZONE_SPEED_DEFAULTS,
-    touchLookZoneSpeedFromClientY,
-    type TouchLookZoneSpeeds,
-} from './touchLookZoneSpeed';
-import {
     dispatchStreamPickAtClient,
     type StreamPickContext,
 } from './streamPickAtNdc';
+import {
+    sendWorldGrabEnd,
+    sendWorldGrabMove,
+    sendWorldGrabStart,
+    setWorldGrabCursor,
+} from './worldGrabGestures';
 
 export interface RemoteVideoPointerGesturesParams {
     streamReady: boolean;
@@ -33,9 +34,6 @@ export interface RemoteVideoPointerGesturesParams {
     isBirdEye: boolean;
     birdEyeRouteActive: boolean;
     activeFixedCamera: string | null;
-    invertTouchLook: boolean;
-    /** Session-only first-person swipe look speed per screen band. Bird-eye uses its own sliders. */
-    touchLookZoneSpeeds?: TouchLookZoneSpeeds;
     usdEditIntent: string | null;
     copyLocationCoordinatesIntent?: string | null;
     vertexDragActive: boolean;
@@ -77,8 +75,9 @@ function streamPickContext(p: RemoteVideoPointerGesturesParams): StreamPickConte
 }
 
 /**
- * Pointer gestures on `#remote-video`: tap → pick, drag → touch look / USD vertex drag.
- * Bird-eye map pan / pinch / twist / wheel live in `birdEyeMapGestures.ts`.
+ * Pointer gestures on `#remote-video`: tap → pick, drag → world-locked grab
+ * (or USD vertex / placed-cam rotate). Bird-eye pan / pinch / twist / wheel
+ * live in `birdEyeMapGestures.ts`.
  */
 export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParams): void {
     const {
@@ -87,8 +86,6 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         sendCustomMessage,
         isBirdEye,
         activeFixedCamera,
-        invertTouchLook,
-        touchLookZoneSpeeds = TOUCH_LOOK_ZONE_SPEED_DEFAULTS,
         vertexDragActive,
         immersiveMediaOverlayOpen = false,
         pointerGesturesDisabled = false,
@@ -138,8 +135,8 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         let startY = 0;
         let lastX = 0;
         let lastY = 0;
-        let lookZoneSpeed = 1;
         let isDragging = false;
+        let worldGrabActive = false;
         let holdTimer: ReturnType<typeof setTimeout> | null = null;
         let isPositionAdjustMode = false;
         let adjustHintEl: HTMLDivElement | null = null;
@@ -199,25 +196,27 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             }, POSITION_ADJUST_HOLD_MS);
         };
 
-        const sendLookDelta = (dx: number, dy: number) => {
+        const sendSpecialDragDelta = (dx: number, dy: number) => {
             if (vertexDragActive) {
                 sendCustomMessage('usdEdit.dragVertex', { dx, dy });
                 return;
             }
-            const sx = (invertTouchLook ? -dx : dx) * lookZoneSpeed;
-            const sy = (invertTouchLook ? -dy : dy) * lookZoneSpeed;
-            if (activeFixedCamera && activeFixedCamera.startsWith('placed_cam_')) {
-                sendCustomMessage('placedCameraRotate', {
-                    cameraId: activeFixedCamera,
-                    deltaYaw: -sx * 0.15,
-                    deltaPitch: -sy * 0.15,
-                });
-                return;
-            }
-            if (activeFixedCamera) return;
-            if (navTourStep === 'move' || navTourStep === 'interact') return;
+            if (!activeFixedCamera?.startsWith('placed_cam_')) return;
+            sendCustomMessage('placedCameraRotate', {
+                cameraId: activeFixedCamera,
+                deltaYaw: -dx * 0.15,
+                deltaPitch: -dy * 0.15,
+            });
+        };
+
+        const beginWorldGrab = (): boolean => {
+            if (vertexDragActive) return false;
+            if (activeFixedCamera) return false;
+            if (navTourStep === 'move' || navTourStep === 'interact') return false;
             if (navTourStep === 'look') onNavTourLookDrag?.();
-            sendCustomMessage('touchLookDelta', { dx: sx, dy: sy });
+            setWorldGrabCursor(video, true);
+            sendWorldGrabStart(sendCustomMessage, video, startX, startY);
+            return true;
         };
 
         const handlePointerDown = (evt: PointerEvent) => {
@@ -227,8 +226,8 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             activePointerId = evt.pointerId;
             startX = lastX = evt.clientX;
             startY = lastY = evt.clientY;
-            lookZoneSpeed = touchLookZoneSpeedFromClientY(evt.clientY, video, touchLookZoneSpeeds);
             isDragging = false;
+            worldGrabActive = false;
             video.setPointerCapture(evt.pointerId);
             maybeStartHoldTimer();
         };
@@ -251,11 +250,16 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                     clearHoldTimer();
                     exitPositionAdjustMode();
                     isDragging = true;
+                    worldGrabActive = beginWorldGrab();
                 } else {
                     return;
                 }
             }
-            sendLookDelta(dx, dy);
+            if (worldGrabActive) {
+                sendWorldGrabMove(sendCustomMessage, video, evt.clientX, evt.clientY);
+                return;
+            }
+            sendSpecialDragDelta(dx, dy);
         };
 
         const handlePointerUp = (evt: PointerEvent) => {
@@ -269,14 +273,15 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 return;
             }
             const wasDragging = isDragging;
+            const wasWorldGrab = worldGrabActive;
             activePointerId = null;
             isDragging = false;
+            worldGrabActive = false;
+            setWorldGrabCursor(video, false);
             try { video.releasePointerCapture(evt.pointerId); } catch { /* optional */ }
 
             if (wasDragging) {
-                if (!activeFixedCamera?.startsWith('placed_cam_') && !vertexDragActive) {
-                    sendCustomMessage('touchLookEnd', {});
-                }
+                if (wasWorldGrab) sendWorldGrabEnd(sendCustomMessage);
                 if (navTourStep === 'look') onNavTourLookEnd?.();
                 return;
             }
@@ -288,8 +293,12 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             if (evt.pointerId !== activePointerId) return;
             clearHoldTimer();
             exitPositionAdjustMode();
+            const wasWorldGrab = worldGrabActive;
             activePointerId = null;
             isDragging = false;
+            worldGrabActive = false;
+            setWorldGrabCursor(video, false);
+            if (wasWorldGrab) sendWorldGrabEnd(sendCustomMessage, false);
             try { video.releasePointerCapture(evt.pointerId); } catch { /* optional */ }
         };
 
@@ -303,6 +312,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             exitPositionAdjustMode();
             adjustHintEl?.remove();
             adjustHintEl = null;
+            setWorldGrabCursor(video, false);
             video.removeEventListener('pointerdown', handlePointerDown);
             video.removeEventListener('pointermove', handlePointerMove);
             video.removeEventListener('pointerup', handlePointerUp);
@@ -326,8 +336,6 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         isBirdEye,
         p.birdEyeRouteActive,
         activeFixedCamera,
-        invertTouchLook,
-        touchLookZoneSpeeds,
         p.usdEditIntent,
         p.copyLocationCoordinatesIntent,
         vertexDragActive,

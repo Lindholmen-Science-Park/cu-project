@@ -23,10 +23,6 @@ import { NAV_TOUR_MEET_SPAWN } from '../../cu/overlays/onboarding/navTour/navTou
 import { scheduleFaceTowardSaga } from '../../cu/overlays/onboarding/navTour/navTourUtils';
 import i18n from '../../../i18n';
 import { beginViewTransition, subscribeViewTransitionKitReady } from '../viewTransition';
-import {
-    clampTouchLookZoneSpeed,
-    TOUCH_LOOK_ZONE_SPEED_DEFAULTS,
-} from '../touchLookZoneSpeed';
 
 function resolveInitialOnboarding(isViewer: boolean): { showPhase1: boolean; showPhase2: boolean } {
     if (isViewer) return { showPhase1: false, showPhase2: false };
@@ -69,15 +65,7 @@ export interface AppUIContextType {
     /** World slice to apply once the stream is ready (after user accepted import). */
     pendingWorldAfterImport: SettingsBundleWorldV1 | null;
     clearPendingWorldAfterImport: () => void;
-    invertTouchLook: boolean;
-    handleInvertTouchLookToggle: () => void;
-    /**
-     * Dev: first-person swipe look speed per screen band (top / mid / bottom).
-     * Session `useState` only — not userPrefs, share, or world-state.
-     */
-    touchLookZoneSpeeds: { top: number; mid: number; bottom: number };
-    handleTouchLookZoneSpeedChange: (band: 'top' | 'mid' | 'bottom', multiplier: number) => void;
-    /** Dev: bird-eye drag-pan slider (1.0× = tuned default; Kit runtime multiplier). */
+    /** Dev: bird-eye WASD / analog pan slider (1.0× = tuned default; Kit runtime multiplier). */
     birdEyePanSpeedMultiplier: number;
     /** Dev: bird-eye map rotation slider value (same mapping). */
     birdEyeRotateSpeedMultiplier: number;
@@ -344,18 +332,6 @@ export function AppUIProvider({ isViewer, children }: {
         onboardingKitReadyUnsubRef.current = null;
     }, []);
 
-    const [invertTouchLook, setInvertTouchLook] = useState(true);
-    const handleInvertTouchLookToggle = useCallback(() => setInvertTouchLook(prev => !prev), []);
-
-    const [touchLookZoneSpeeds, setTouchLookZoneSpeeds] = useState(TOUCH_LOOK_ZONE_SPEED_DEFAULTS);
-    const handleTouchLookZoneSpeedChange = useCallback((
-        band: 'top' | 'mid' | 'bottom',
-        multiplier: number,
-    ) => {
-        const next = clampTouchLookZoneSpeed(multiplier);
-        setTouchLookZoneSpeeds((prev) => ({ ...prev, [band]: next }));
-    }, []);
-
     const [birdEyePanSpeedMultiplier, setBirdEyePanSpeedMultiplier] = useState(
         BIRD_EYE_MAP_SPEED_DISPLAY_DEFAULT,
     );
@@ -599,8 +575,6 @@ export function AppUIProvider({ isViewer, children }: {
         declineSettingsImport,
         pendingWorldAfterImport,
         clearPendingWorldAfterImport,
-        invertTouchLook, handleInvertTouchLookToggle,
-        touchLookZoneSpeeds, handleTouchLookZoneSpeedChange,
         birdEyePanSpeedMultiplier, birdEyeRotateSpeedMultiplier,
         handleBirdEyePanSpeedChange, handleBirdEyeRotateSpeedChange,
         availableScenes, setAvailableScenes,
@@ -630,8 +604,6 @@ export function AppUIProvider({ isViewer, children }: {
         declineSettingsImport,
         pendingWorldAfterImport,
         clearPendingWorldAfterImport,
-        invertTouchLook, handleInvertTouchLookToggle,
-        touchLookZoneSpeeds, handleTouchLookZoneSpeedChange,
         birdEyePanSpeedMultiplier, birdEyeRotateSpeedMultiplier,
         handleBirdEyePanSpeedChange, handleBirdEyeRotateSpeedChange,
         availableScenes, viewportCaptureStatus,
