@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Regenerate sublayers/collider_layer.usda — PhysX triangle colliders on
-WIP Scandinavium walkable/structure meshes.
+Scandinavium walkable/structure meshes.
 
 Does not edit nucleus/. Nested overs must match the composed hierarchy under
 /World/Skandinavium (payload defaultPrim Root is that prim).
@@ -27,7 +27,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = REPO_ROOT / "kit-app-template-main" / "source" / "data"
-STADIUM_WRAPPER = DATA_DIR / "Assets" / "Skandinavium" / "scandinavium_asset_wip260909.usda"
+STADIUM_WRAPPER = DATA_DIR / "Assets" / "Skandinavium" / "scandinavium_asset.usda"
 MASTER_PARENT_NAMES = ("MASTERPARENT_Scandi", "MASTERPARENT_Skandi")
 OUTPUT_PATH = DATA_DIR / "scenes" / "sublayers" / "collider_layer.usda"
 

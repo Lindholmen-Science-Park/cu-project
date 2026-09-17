@@ -53,7 +53,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 ## World, weather, geo, infra
 
-**weather** — `rain-effect`, `snow-effect`, `wet-ground`, `seasonal-trees`. Lights / sky: `lighting-init` (static Cumulus, metre dome follow on the offset city), `skandi-lights` (stadium interior UsdLux / modeller WIP), `light-culling`.
+**weather** — `rain-effect`, `snow-effect`, `wet-ground`, `seasonal-trees`. Lights / sky: `lighting-init` (static Cumulus, metre dome follow on the offset city), `skandi-lights` (Collect interior UsdLux on `scandinavium.usd` lighting prim), `light-culling`.
 
 **city-tile*** — `city-tile-georeferencing`, `city-tile-georeferencing-units`. Related: `cesium-geolocation` (Kit), `cesium-omniverse-kit`, `globe-space-view` (web overlay), `tile-management`, `nucleus-integration`, `sublayers`, `collider-layer`.
 
@@ -110,7 +110,8 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Totally black stream until refresh if the browser was not focused at connect | `resolution-streaming.mdc` — `play()` on focus/visible; reconnect if `videoWidth` stays 0; not DomeLight IBL |
 | Avatars / CMS assets appear after the loading overlay drops (late browser join) | `stage-init.mdc` — first `ui.ready` holds `scene.loaded` until client `cmsEventSelect` compose; `cms-content-pipeline.mdc` restore always sends select |
 | Clouds too large / grainy / not moving / time-of-day slider no longer changes clouds | `lighting-init.mdc` — keep `SkySphere` 10000 + camera-follow; clouds are static (`TimeOfDaySpeed` 0); do not write `CloudTime` |
-| Stadium lights glow as orbs in the floor / dark disk on the ceiling / tell the modeller how to fix UsdLux | `skandi-lights.mdc` — live file is the WIP 260909 export; ghostFactor 0.2–0.4 + treatAsPoint; do not use old `Skandinavium_lights.usda` |
+| Stadium lights glow as orbs in the floor / dark disk on the ceiling / tell the modeller how to fix UsdLux | `skandi-lights.mdc` — live payload is Collect `scandinavium.usd@</World/Scandinavium_lighting>` (not the inner lighting USD, not old UE `Skandinavium_lights.usda`); ghostFactor 0.2–0.4 + treatAsPoint |
+| Stadium OV materials smooth / white / black after pull; pullnucleus Collect path | `nucleus-integration.mdc` — live drop is `nucleus/Scandinavium/Scandinavium/`; Git `skandi_ov_materials_layer.usda` regenerates on pull; do not edit Nucleus |
 | CMS rich-media headphones / VR / iPad icons huge / 100× after metre scene | `cms-content-pipeline.mdc` — `interaction_icons/*.usd` still `metersPerUnit=0.01`; `IconModel` `scale:unitsResolve` = asset/stage MPU; do not force scale 1 |
 | CMS / POI coins huge / ~67 m after metre scene | `poi-coins.mdc` — coin USDs still `metersPerUnit=0.01`; `CoinModel` `scale:unitsResolve` × `modelScale` 0.25; do not change registry 0.25 to 0.0025 |
 | Commented `CMS_API_BASE_URL` in `.env` but CMS events still load | `cms-content-pipeline.mdc` — `.env` is source of truth; launchers + Kit ignore leftover Windows/shell URL; restart Kit |

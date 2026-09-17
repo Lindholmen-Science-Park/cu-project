@@ -13,6 +13,13 @@
       "recursive": true
     },
     {
+      "name": "Scandinavium (live Collect)",
+      "remote_path": "/Projects/CU/Scandinavium/Scandinavium/",
+      "local_path": "source/data/nucleus/Scandinavium/Scandinavium/",
+      "recursive": true,
+      "_comment": "Composer Collect root (scandinavium.usd + SubUSDs/). Parent /Projects/CU/Scandinavium/ also holds WIP archives; do not pull that."
+    },
+    {
       "name": "Skandinavium Model",
       "remote_path": "/Projects/CU/Scandinavium/Skandinavium.usda",
       "local_path": "source/data/nucleus/skandinavium/Skandinavium.usda",
