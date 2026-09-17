@@ -50,6 +50,8 @@ _DEFAULTS = {
     "playerFlyMode": False,
     # Dev: VR-style edge guardian near NavMesh volume AABB; default off.
     "navmeshEdgeGuardianVisible": False,
+    # Dev Tools: arena_rings.json 1 m sphere overlay; default off.
+    "arenaRingsOverlayVisible": False,
 }
 
 

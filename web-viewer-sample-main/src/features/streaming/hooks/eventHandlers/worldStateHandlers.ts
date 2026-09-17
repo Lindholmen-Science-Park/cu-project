@@ -174,6 +174,9 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
     if (p.navmeshEdgeGuardianVisible !== undefined && p.navmeshEdgeGuardianVisible !== null && s.setNavmeshEdgeGuardianVisible) {
         s.setNavmeshEdgeGuardianVisible(!!p.navmeshEdgeGuardianVisible);
     }
+    if (p.arenaRingsOverlayVisible !== undefined && p.arenaRingsOverlayVisible !== null && s.setArenaRingsOverlayVisible) {
+        s.setArenaRingsOverlayVisible(!!p.arenaRingsOverlayVisible);
+    }
     if ('environmentalSounds' in p) {
         applyEnvironmentalSoundsCatalogFromKit(p.environmentalSounds);
     }

@@ -183,8 +183,21 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     <div className="controls-button-icon">{nav.navmeshEdgeGuardianVisible ? '🔲' : '🧊'}</div>
                     <span>{nav.navmeshEdgeGuardianVisible ? 'Hide edge guardian' : 'NavMesh edge guardian'}</span>
                 </button>
+                <button
+                    type="button"
+                    className={`controls-menu-button ${nav.arenaRingsOverlayVisible ? 'active' : ''}`}
+                    onClick={() => {
+                        nav.handleArenaRingsOverlayToggle();
+                        closeMenu();
+                    }}
+                    aria-pressed={nav.arenaRingsOverlayVisible}
+                >
+                    <div className="controls-button-icon">{nav.arenaRingsOverlayVisible ? '🟣' : '⚪'}</div>
+                    <span>{nav.arenaRingsOverlayVisible ? 'Hide arena rings' : 'Show arena rings'}</span>
+                </button>
             </div>
             <p className="controls-menu-hint">Show colliders: PhysX meshes (not NavMesh). Last click is highlighted orange, including invisible ones.</p>
+            <p className="controls-menu-hint">Arena rings: 1 m spheres from arena_rings.json. White = building hull, orange = arena eaves, yellow = foyer/restaurant, blue = arena_inner, magenta = highest seats.</p>
             <p className="controls-menu-hint">Fly mode: WASD follows the camera (including up/down look). Space = up, C / Ctrl = down. No NavMesh, no walls. Click the stream so keys reach Kit. Exit to restore walking.</p>
 
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Viewport Capture</h4>

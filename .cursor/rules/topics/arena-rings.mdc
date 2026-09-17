@@ -1,0 +1,61 @@
+---
+description: Arena zone rings — authored arena_rings.json (outside / corridor / seating / bowl), Tools overlay. Not A* yet.
+globs:
+  - "**/arena_rings.json"
+  - "**/arena_rings.py"
+  - "**/arena_rings_overlay_service.py"
+alwaysApply: false
+status: stable
+---
+
+# Arena zone rings
+
+Authored closed XZ rings for Scandinavium: plaza vs building, concourse vs seating vs pitch. **Source of truth:** `config/arena_rings.json` (world metres). Same idea as `navigation_graph.json` — hand-maintained, **no** bake/extract script.
+
+`classify_pos` is ready but **not wired to routing** yet. Planner still uses `is_outside_arena_bowl` (15 m bowl-node proximity) in `navmesh_attach.py`.
+
+## Invariants
+- Indoor = `arena_cylinder` ∪ `foyer_wing`. Outside = beyond that union. Do not use `outer_footprint` alone for classify (hull visualisation of the whole building).
+- `inner_wall` = concourse vomitory (`arena_inner_*` at Y 6.546). **Omit** upper-bowl `arena_inner_E`, `H`, `P`, `S`.
+- Seating vs corridor-under-stands: XZ between `inner_wall` and `bowl_high`, Y near interpolated seat surface (`seating_y_margin_m` 2 m). Same XZ at concourse Y is corridor.
+- `foyer_wing` follows the restaurant/foyer outline **plus** the south `arena_cylinder` arc between the two mouth corners — never a convex-hull chord through the concourse.
+- Overlay: 1 m spheres on session layer `/World/ArenaRingsOverlay`; payload orchestrator `source="younite.navmesh_dev_overlays"`. Dev kit Tools only.
+
+## Key files
+- `config/arena_rings.json`
+- `navigation_graph/arena_rings.py` — `load_arena_rings`, `classify_xz`, `classify_pos`, `seating_surface_y`
+- `navmesh_dev_overlays_extension/.../arena_rings_overlay_service.py`
+- Dev → Tools: `ToolsSubmenu.tsx`, `useNavmeshCore.ts`
+
+## Events
+- Web → Kit: `arenaRingsOverlayShow` `{ visible }`
+- Kit → Web: `arenaRingsOverlayStatus` `{ visible }`
+- World state: `arenaRingsOverlayVisible` (default off)
+
+## Do not
+- Restore `build_arena_rings.py` / usdcat mesh extract, or regenerate this JSON from USD.
+- Put upper vomitories E/H/P/S on `inner_wall`, or reconnect foyer mouth with a straight concourse chord.
+- Call `classify_*` from the planner / `is_outside_arena_bowl` until explicitly asked to attach.
+- `MakeVisible` / `MakeInvisible` on overlay prims.
+
+## Appendix — skip unless debugging this subsystem
+
+### Rings
+
+| Key | Overlay | Meaning |
+|---|---|---|
+| `outer_footprint` | white | Convex hull of cylinder + foyer (visual building outline) |
+| `arena_cylinder` | orange | Takkant eaves, Y dropped to `ground_y` |
+| `foyer_wing` | yellow | Front-section slab; mouth spliced to cylinder wall |
+| `inner_wall` | blue | 14 concourse `arena_inner_*` |
+| `bowl_high` | magenta | Outermost seats per azimuth |
+
+`center_xz` ≈ `(4264.011, 2220.604)`. `ground_y` 5.341, `concourse_y` 6.546.
+
+### Classify
+
+`classify_xz` → `outside` / `bowl` / `corridor`. `classify_pos` upgrades corridor → `seating` when XZ is inside `bowl_high` and Y ≥ seat-surface − 2 m.
+
+### Overlay colours / reload
+
+White hull, orange eaves, yellow foyer, blue inner, magenta seats. Toggle Hide/Show arena rings to reload JSON (`force_reload=True`). Related overlay pattern: `navmesh-dev-overlays.mdc`.

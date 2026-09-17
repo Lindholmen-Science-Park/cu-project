@@ -11,7 +11,7 @@ globs:
 
 All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, people agents) uses **`navigation_graph.json`** — a flat node list with embedded symmetric connections. Corridor waypoints, bowl connectivity, and elevator landings live in one graph; A* picks the cheapest path (distance × kind costs, two-phase corridor-first when outside the bowl).
 
-**Source of truth:** `config/navigation_graph.json`, edited in dev via **Node Planner** (Tools → Node Planner). There is **no** rebake script — do not regenerate this file from USD layers or offline seat graphs.
+**Source of truth:** `config/navigation_graph.json`, edited in dev via **Node Planner** (Tools → Node Planner). There is **no** rebake script — do not regenerate this file from USD layers or offline seat graphs. Zone rings (outside / corridor / seating / bowl) are a separate authored file — `arena-rings.mdc` — not used by A* yet.
 
 ## Invariants
 - Node kinds: `corridor`, `section_entrance`, `main_entrance`, `bowl`, `stair`, `transfer` (elevators from `shortcuts.json`).

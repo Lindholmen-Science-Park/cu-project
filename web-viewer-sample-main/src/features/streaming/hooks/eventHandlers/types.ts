@@ -163,6 +163,7 @@ export interface EventStateSetters {
     setColliderDebugOverlayVisible?: React.Dispatch<React.SetStateAction<boolean>>;
     setPlayerFlyMode?: React.Dispatch<React.SetStateAction<boolean>>;
     setNavmeshEdgeGuardianVisible?: React.Dispatch<React.SetStateAction<boolean>>;
+    setArenaRingsOverlayVisible?: React.Dispatch<React.SetStateAction<boolean>>;
     setNavigationGraphOverlayVisible?: React.Dispatch<React.SetStateAction<boolean>>;
     applyNodePlannerState?: (payload: Record<string, unknown>) => void;
 }
