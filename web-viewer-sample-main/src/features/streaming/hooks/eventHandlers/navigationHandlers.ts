@@ -56,7 +56,7 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
         return;
     }
 
-    if (et === 'accessibilityDiffStatus' || et === 'navmeshDebugStatus' || et === 'navmeshEdgeGuardianStatus' || et === 'navigationGraphStatus' || et === 'colliderDebugStatus') {
+    if (et === 'accessibilityDiffStatus' || et === 'navmeshDebugStatus' || et === 'navmeshEdgeGuardianStatus' || et === 'navigationGraphStatus' || et === 'colliderDebugStatus' || et === 'arenaRingsOverlayStatus') {
         const p = event.payload || {};
         if (p.visible == null) return;
         const vis = !!p.visible;
@@ -71,6 +71,8 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
                 s.setNavmeshEdgeGuardianVisible?.(vis);
             } else if (et === 'colliderDebugStatus') {
                 s.setColliderDebugOverlayVisible?.(vis);
+            } else if (et === 'arenaRingsOverlayStatus') {
+                s.setArenaRingsOverlayVisible?.(vis);
             }
         } catch { /* noop */ }
         return;

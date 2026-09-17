@@ -443,6 +443,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setColliderDebugOverlayVisible: nav.setColliderDebugOverlayVisible,
         setPlayerFlyMode: nav.setPlayerFlyMode,
         setNavmeshEdgeGuardianVisible: nav.setNavmeshEdgeGuardianVisible,
+        setArenaRingsOverlayVisible: nav.setArenaRingsOverlayVisible,
         setNavigationGraphOverlayVisible: nav.setNavigationGraphOverlayVisible,
         applyNodePlannerState: nav.applyPlannerStateFromKit,
     });

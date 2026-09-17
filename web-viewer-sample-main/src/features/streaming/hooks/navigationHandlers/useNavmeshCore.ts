@@ -144,6 +144,7 @@ export function useNavmeshCore(
     /** Dev Tools: WASD noclip fly (no NavMesh / walls). */
     const [playerFlyMode, setPlayerFlyMode] = useState(false);
     const [navmeshEdgeGuardianVisible, setNavmeshEdgeGuardianVisible] = useState(false);
+    const [arenaRingsOverlayVisible, setArenaRingsOverlayVisible] = useState(false);
     const navigationSpots: NavigationSpot[] = useMemo(() =>
         interactionPointDefs
             .filter((p) => p.category === 'navigation' && p.position?.primPath)
@@ -386,6 +387,14 @@ export function useNavmeshCore(
         } catch { /* noop */ }
     }, [navmeshEdgeGuardianVisible]);
 
+    const handleArenaRingsOverlayToggle = useCallback(() => {
+        const next = !arenaRingsOverlayVisible;
+        setArenaRingsOverlayVisible(next);
+        try {
+            sendMessage('arenaRingsOverlayShow', { visible: next });
+        } catch { /* noop */ }
+    }, [arenaRingsOverlayVisible]);
+
     return {
         navmeshActive, setNavmeshActive,
         navmeshMode, setNavmeshMode,
@@ -444,5 +453,8 @@ export function useNavmeshCore(
         navmeshEdgeGuardianVisible,
         setNavmeshEdgeGuardianVisible,
         handleNavmeshEdgeGuardianToggle,
+        arenaRingsOverlayVisible,
+        setArenaRingsOverlayVisible,
+        handleArenaRingsOverlayToggle,
     };
 }

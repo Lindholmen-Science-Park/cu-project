@@ -118,6 +118,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             "navmeshEdgeGuardianStatus",
             # Dev Tools: PhysX collider overlay ack
             "colliderDebugStatus",
+            # Dev Tools: arena ring spheres
+            "arenaRingsOverlayStatus",
             # Dev Tools: free-fly / noclip
             "playerFlyModeStatus",
             # Seat directions (bird-eye seat navigation flow)
