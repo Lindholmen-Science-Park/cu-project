@@ -389,6 +389,7 @@ class CmsContentApiService:
             self._publish_world_state(
                 cms_events=cms_events_for_world_state(catalog),
                 selected_cms_event_id=self._selected_event_id,
+                catalog_ready=True,
             )
             if self._selected_event_id:
                 event_id = self._selected_event_id
@@ -410,9 +411,11 @@ class CmsContentApiService:
         except (CmsHttpError, ValueError) as exc:
             self._last_error = str(exc)
             print(f"[cms] catalog load failed: {exc}")
+            self._publish_catalog_ready_even_if_empty()
         except Exception as exc:
             self._last_error = str(exc)
             print(f"[cms] catalog load failed unexpectedly: {exc}")
+            self._publish_catalog_ready_even_if_empty()
 
     def _schedule_startup_auto_select(self, catalog: List[CatalogEntry]) -> None:
         """Pick default/first enabled event during Kit-only boot (no web client yet)."""
@@ -420,6 +423,14 @@ class CmsContentApiService:
         def _run() -> None:
             if self._selected_event_id is not None:
                 return
+            with self._lock:
+                # Web already joined: wait for cmsEventSelect (saved pref or first-visit default).
+                # Auto-selecting the CMS default here races restore and can load the wrong event.
+                if self._awaiting_client_event:
+                    print(
+                        "[cms] startup auto-select skipped — waiting for client cmsEventSelect"
+                    )
+                    return
             startup_id = resolve_startup_event_id(catalog)
             if startup_id:
                 print(
@@ -494,11 +505,20 @@ class CmsContentApiService:
         # Never touch USD from cms-event-fetch — schedule reload on the Kit main thread.
         request_config_reload_on_main()
 
+    def _publish_catalog_ready_even_if_empty(self) -> None:
+        """Mark GET /events finished so web restore does not wait forever on failure."""
+        self._publish_world_state(
+            cms_events=cms_events_for_world_state(self._catalog),
+            selected_cms_event_id=self._selected_event_id,
+            catalog_ready=True,
+        )
+
     @staticmethod
     def _publish_world_state(
         *,
         cms_events: List[Dict[str, Any]],
         selected_cms_event_id: Optional[str],
+        catalog_ready: Optional[bool] = None,
     ) -> None:
         try:
             from younite.usd_viewer_stage_core_extension.services.core_services.world_state_sync_service import (
@@ -508,12 +528,13 @@ class CmsContentApiService:
             svc = get_world_state_sync_service()
             if svc is None:
                 return
-            svc.set_many(
-                {
-                    "cmsEvents": list(cms_events),
-                    "selectedCmsEventId": selected_cms_event_id,
-                }
-            )
+            payload = {
+                "cmsEvents": list(cms_events),
+                "selectedCmsEventId": selected_cms_event_id,
+            }
+            if catalog_ready is not None:
+                payload["cmsCatalogReady"] = bool(catalog_ready)
+            svc.set_many(payload)
         except Exception as exc:
             print(f"[cms] world state publish failed: {exc}")
 

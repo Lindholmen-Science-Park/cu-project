@@ -1,12 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { sendMessage } from '../messaging';
+import { isMessagingAvailable, sendMessage } from '../messaging';
 import {
     parseCmsEventListItems,
     resolveEffectiveCmsEventId,
-    filterCmsEventsForCuSelection,
 } from '../utils/cmsEventCatalog';
 import {
-    clearPersistedCmsEventSelection,
     readCmsEventSelectionPreference,
     writeCmsEventSelectionPreference,
 } from '../../../services/userPrefs/userPrefsStorage';
@@ -28,8 +26,9 @@ type UseCmsEventSelectionRestoreArgs = {
  * browser join does not drop the loading overlay before remount). Re-sends when
  * Kit's selection later differs from the resolved target.
  *
- * Production fallback (enabled events only): saved pref → CMS `default` flag →
- * first enabled row → null when none enabled.
+ * Production: saved localStorage id wins. CMS `default` / first enabled only when
+ * there is no saved key (first visit). Do not restore on the empty pre-fetch
+ * `cmsEvents: []` snapshot — wait for `cmsCatalogSynced`.
  *
  * Dev toggle on: no pref restore / auto-default; still acks Kit's current id.
  */
@@ -80,26 +79,25 @@ export function useCmsEventSelectionRestore({
         if (!cmsCatalogSynced) {
             return;
         }
+        if (!isMessagingAvailable()) {
+            return;
+        }
 
         const catalog = parseCmsEventListItems(cmsEvents);
-        const selectableCatalog = filterCmsEventsForCuSelection(catalog);
         const preference = readCmsEventSelectionPreference(cmsEvents);
         const targetId = resolveEffectiveCmsEventId(catalog, preference);
 
-        const prefEventId = preference.mode === 'event' ? preference.eventId : null;
-        if (targetId !== prefEventId) {
-            if (targetId) {
-                writeCmsEventSelectionPreference(targetId, cmsEvents);
-            } else {
-                clearPersistedCmsEventSelection();
-            }
+        // First visit only (no `selectedCmsEventId` key). Do not rewrite
+        // storage when a saved event already exists.
+        if (preference.mode === 'default' && targetId) {
+            writeCmsEventSelectionPreference(targetId, cmsEvents);
         }
 
-        if (selectableCatalog.length === 0) {
-            const currentId = selectedCmsEventId ? String(selectedCmsEventId) : null;
-            if (currentId !== null || !restoredRef.current) {
+        const currentId = selectedCmsEventId ? String(selectedCmsEventId) : null;
+        if (currentId === targetId) {
+            if (!restoredRef.current) {
                 try {
-                    sendMessage('cmsEventSelect', { cmsEventId: null });
+                    sendMessage('cmsEventSelect', { cmsEventId: targetId });
                 } catch {
                     /* stream not ready */
                 }
@@ -108,19 +106,14 @@ export function useCmsEventSelectionRestore({
             return;
         }
 
-        const currentId = selectedCmsEventId ? String(selectedCmsEventId) : null;
-        if (currentId === targetId && restoredRef.current) {
-            return;
-        }
-
-        // Always send on first restore — same id is an ack so Kit can drop the
-        // late-join overlay hold. A different id remounts while the overlay stays.
+        // Kit still on a different id (typical late join: Kit auto-selected the
+        // CMS default). Keep sending until world state echoes the saved id —
+        // a no-op send must not latch restoredRef or restore never retries.
         try {
             sendMessage('cmsEventSelect', { cmsEventId: targetId });
         } catch {
             /* stream not ready */
         }
-        restoredRef.current = true;
     }, [
         streamReady,
         isViewer,

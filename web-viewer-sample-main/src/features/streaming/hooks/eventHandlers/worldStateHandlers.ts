@@ -151,7 +151,15 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
     }
 
     if ('cmsEvents' in p && s.setCmsEvents) {
-        s.setCmsEvents(parseCmsEventListItems(p.cmsEvents));
+        const items = parseCmsEventListItems(p.cmsEvents);
+        s.setCmsEvents(items);
+        // Empty `cmsEvents: []` is the world-state default *before* GET /events
+        // finishes. That is not “zero events” — restore must wait.
+        if (items.length > 0) {
+            s.setCmsCatalogSynced?.(true);
+        }
+    }
+    if (p.cmsCatalogReady === true) {
         s.setCmsCatalogSynced?.(true);
     }
     if ('selectedCmsEventId' in p && s.setSelectedCmsEventId) {

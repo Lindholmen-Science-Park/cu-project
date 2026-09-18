@@ -67,7 +67,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 |---|---|
 | Walking into a spatial / 360 / videobook widget does not trap the player (hole in baked mesh) | `cms-content-pipeline.mdc` |
 | CU event dropdown missing / all events disabled | `cms-content-pipeline.mdc` — zero **enabled** catalog events → hidden picker, `selectedCmsEventId` null; use dev **Show disabled events** to test draft rows |
-| Startup always no event despite enabled CMS events | `cms-content-pipeline.mdc` — wait for `cmsCatalogSynced`; restore chain saved pref → `default` → first enabled; do not restore on empty pre-sync catalog |
+| Startup uses CMS default / no event despite saved localStorage | `cms-content-pipeline.mdc` — wait for `cmsCatalogReady` (empty `cmsEvents: []` ≠ ready); saved id wins; CMS `default` only on first visit |
 | Dev toggle picks wrong event / stuck on CMS default | `cms-content-pipeline.mdc` — dev toggle skips restore; must not auto-default when enabling toggle; session-only (no localStorage) |
 | Horse show / event 3D props missing or stage crash on pull | `cms-event-scene-layers.mdc` + `nucleus-integration.mdc` (`events/horseshow_event/`, optional runtime payload) |
 | Horse Show T-pose / clip restarts / slow-mo / click-to-walk 180° reverse after event select | `cms-event-scene-layers.mdc` — `EventClipPlayer` + pre-bound `skel:animationSource`; never retarget `omni.timeline` / stage tps |
