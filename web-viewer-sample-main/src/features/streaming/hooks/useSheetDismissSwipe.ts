@@ -36,27 +36,55 @@ export function useSheetDismissSwipe({ onClose, enabled = true }: UseSheetDismis
     const [snapPending, setSnapPending] = useState(false);
     const [exiting, setExiting] = useState(false);
     const exitDoneRef = useRef(false);
+    const exitingRef = useRef(false);
+    const enabledRef = useRef(enabled);
+    const onCloseRef = useRef(onClose);
+    enabledRef.current = enabled;
+    onCloseRef.current = onClose;
+
+    const finishClose = useCallback(() => {
+        if (exitDoneRef.current) return;
+        exitDoneRef.current = true;
+        onCloseRef.current();
+    }, []);
 
     const requestClose = useCallback(() => {
-        if (exiting) return;
+        if (!enabledRef.current || exitingRef.current) return;
+        exitingRef.current = true;
         if (prefersReducedMotion()) {
-            onClose();
+            setExiting(true);
+            finishClose();
             return;
         }
         exitDoneRef.current = false;
         setExiting(true);
-    }, [exiting, onClose]);
+    }, [finishClose]);
+
+    // Sheets such as MapMarkerDirectionsPanel stay mounted while hidden.
+    // Reset drag/exit UI on disable, but keep exitDoneRef until the next
+    // open so a pending animation timeout cannot fire onClose twice.
+    useEffect(() => {
+        if (!enabled) {
+            draggingRef.current = false;
+            pullPxRef.current = 0;
+            travelMaxRef.current = 0;
+            setPullPx(0);
+            setPointerActive(false);
+            setSnapPending(false);
+            setExiting(false);
+            exitingRef.current = false;
+            return;
+        }
+        exitDoneRef.current = false;
+    }, [enabled]);
 
     useEffect(() => {
         if (!exiting) return;
         const t = window.setTimeout(() => {
-            if (!exitDoneRef.current) {
-                exitDoneRef.current = true;
-                onClose();
-            }
+            finishClose();
         }, EXIT_MS + 80);
         return () => window.clearTimeout(t);
-    }, [exiting, onClose]);
+    }, [exiting, finishClose]);
 
     useEffect(() => {
         if (!snapPending) return;
@@ -67,12 +95,11 @@ export function useSheetDismissSwipe({ onClose, enabled = true }: UseSheetDismis
     const onSheetAnimationEnd = useCallback(
         (e: React.AnimationEvent<HTMLDivElement>) => {
             if (e.target !== e.currentTarget) return;
-            if (exiting && (e.animationName || '').includes('cu-sheet-dismiss-out') && !exitDoneRef.current) {
-                exitDoneRef.current = true;
-                onClose();
+            if (exitingRef.current && (e.animationName || '').includes('cu-sheet-dismiss-out')) {
+                finishClose();
             }
         },
-        [exiting, onClose],
+        [finishClose],
     );
 
     const dismissThreshold = useCallback(() => {
@@ -82,7 +109,7 @@ export function useSheetDismissSwipe({ onClose, enabled = true }: UseSheetDismis
 
     const onDragPointerDown = useCallback(
         (e: React.PointerEvent<HTMLElement>) => {
-            if (!enabled || exiting) return;
+            if (!enabledRef.current || exitingRef.current) return;
             if (isInteractiveTarget(e.target)) return;
             e.preventDefault();
             draggingRef.current = true;
@@ -92,21 +119,25 @@ export function useSheetDismissSwipe({ onClose, enabled = true }: UseSheetDismis
             travelMaxRef.current = 0;
             pullPxRef.current = 0;
             setPullPx(0);
-            e.currentTarget.setPointerCapture(e.pointerId);
+            try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+                /* ignore */
+            }
         },
-        [enabled, exiting],
+        [],
     );
 
     const onDragPointerMove = useCallback(
         (e: React.PointerEvent<HTMLElement>) => {
-            if (!draggingRef.current || exiting) return;
+            if (!draggingRef.current || exitingRef.current) return;
             const dy = e.clientY - startYRef.current;
             travelMaxRef.current = Math.max(travelMaxRef.current, Math.abs(dy));
             const next = Math.max(0, dy);
             pullPxRef.current = next;
             setPullPx(next);
         },
-        [exiting],
+        [],
     );
 
     const finishDrag = useCallback(
@@ -175,6 +206,7 @@ export function useSheetDismissSwipe({ onClose, enabled = true }: UseSheetDismis
         onPointerMove: onDragPointerMove,
         onPointerUp: finishDrag,
         onPointerCancel: onDragPointerCancel,
+        onLostPointerCapture: finishDrag,
     };
 
     return {

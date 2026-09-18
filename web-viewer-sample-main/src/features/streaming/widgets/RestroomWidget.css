@@ -606,17 +606,17 @@ img.cu-restroom-widget__filter-type-icon {
 .cu-restroom-widget__sheet-handle {
     width: 80px;
     height: 4px;
-    margin: 10px auto 0;
-    padding: 10px 40px;
-    box-sizing: content-box;
+    margin: 0 auto;
+    padding: 0;
     border-radius: 8px;
     background: var(--Dark-Purple, #351a84);
-    background-clip: content-box;
     flex-shrink: 0;
 }
 
 .cu-restroom-widget__sheet-drag-chrome {
-    gap: 0;
+    align-self: stretch;
+    width: 100%;
+    gap: 12px;
 }
 
 .cu-restroom-widget__sheet-drag-chrome .cu-restroom-widget__sheet-head {

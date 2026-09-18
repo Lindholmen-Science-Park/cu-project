@@ -55360,7 +55360,7 @@ def Xform "World"
         custom string j_Layer = "N-STOLNUMMER"
         custom string Layer = "N-STOLAR"
         double radius = 0.1
-        custom string s_num = "+19"
+        custom string s_num = "19"
         custom double s_z = 13.018
         custom int source_index = 3690
         custom string uuid = "bc97be84-6a1c-4bf0-a11c-9b3ad8ea5b4b"
