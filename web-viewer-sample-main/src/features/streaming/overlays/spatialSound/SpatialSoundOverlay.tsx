@@ -16,6 +16,7 @@ import { HeadphonesMediaPlayerIcon } from '@icons/FigmaIcons';
 import { useControlsAutoHide } from '../../hooks/useControlsAutoHide';
 import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 import { useAmbisonicPlayer } from './useAmbisonicPlayer';
+import { useSpatialSoundLookDrag } from './useSpatialSoundLookDrag';
 import { QuickLoadingOverlay } from '../../components/loading';
 import './SpatialSoundOverlay.css';
 
@@ -24,8 +25,6 @@ function formatTime(seconds: number): string {
     const s = Math.floor(seconds % 60);
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
-
-const KIT_SENSITIVITY = 0.15;
 
 /** Intro-only: swipe cue beside onboarding copy (Figma handset + arrows). */
 const SspIntroSwipeIcon: React.FC<{ className?: string }> = ({ className }) => (
@@ -77,7 +76,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
     const spatialSound = useSpatialSound();
     const entry = spatialSound.entry!;
     const seekBarRef = useRef<HTMLDivElement>(null);
-    const visualizationRef = useRef<HTMLDivElement>(null);
+    const visualizationRef = useRef<HTMLDivElement | null>(null);
 
     const resolvedSource = entry.soundUrl;
     const resolvedCaptions = entry.captionsUrl;
@@ -187,86 +186,23 @@ const SpatialSoundOverlayInner: React.FC = () => {
         (dYaw) => updateListenerOrientation(dYaw),
     );
 
-    const dragActive = useRef(false);
-    const dragMoved = useRef(false);
-    const lastPointer = useRef({ x: 0, y: 0 });
-    const dragSessionCleanupRef = useRef<(() => void) | null>(null);
-
-    const applyLookDragDelta = useCallback((dx: number, _dy: number) => {
-        if (Math.abs(dx) <= 0.5 && Math.abs(_dy) <= 0.5) return;
-        dragMoved.current = true;
-        if (phaseRef.current === 'intro') {
-            startFromIntroGesture({ revealChrome: false });
-        }
-        sendMessage('touchLookDelta', { dx, dy: 0 });
-        updateListenerOrientation(-dx * KIT_SENSITIVITY);
-    }, [startFromIntroGesture, updateListenerOrientation]);
-
-    const finishDragSession = useCallback((pointerId: number) => {
-        dragSessionCleanupRef.current?.();
-        dragSessionCleanupRef.current = null;
-        dragActive.current = false;
+    const revealPlayerChrome = useCallback(() => {
         setPlayerChromeRevealed(true);
-        try {
-            visualizationRef.current?.releasePointerCapture(pointerId);
-        } catch {
-            /* ignore */
-        }
-        if (phaseRef.current === 'player' && dragMoved.current) {
-            sendMessage('touchLookEnd', {});
-        }
     }, []);
+
+    const { dragMoved, handleVisDragDown: handleLookDragDown } = useSpatialSoundLookDrag({
+        visualizationRef,
+        phaseRef,
+        listenerYawRef,
+        setRotation,
+        advanceToPlayer: startFromIntroGesture,
+        onPointerUp: revealPlayerChrome,
+    });
 
     const handleVisDragDown = useCallback((e: React.PointerEvent) => {
-        if (e.button !== 0) return;
         if (phaseRef.current === 'intro' && !isReadyRef.current) return;
-        e.preventDefault();
-        startFromIntroGesture({ revealChrome: false });
-
-        dragSessionCleanupRef.current?.();
-        dragSessionCleanupRef.current = null;
-
-        dragActive.current = true;
-        dragMoved.current = false;
-        lastPointer.current = { x: e.clientX, y: e.clientY };
-        const pointerId = e.pointerId;
-
-        try {
-            visualizationRef.current?.setPointerCapture(pointerId);
-        } catch {
-            /* ignore */
-        }
-
-        const onMove = (ev: PointerEvent) => {
-            if (!dragActive.current || ev.pointerId !== pointerId) return;
-            ev.preventDefault();
-            const dx = ev.clientX - lastPointer.current.x;
-            const dy = ev.clientY - lastPointer.current.y;
-            lastPointer.current = { x: ev.clientX, y: ev.clientY };
-            applyLookDragDelta(dx, dy);
-        };
-        const onFinish = (ev: PointerEvent) => {
-            if (ev.pointerId !== pointerId) return;
-            finishDragSession(pointerId);
-        };
-
-        const cleanup = () => {
-            window.removeEventListener('pointermove', onMove);
-            window.removeEventListener('pointerup', onFinish);
-            window.removeEventListener('pointercancel', onFinish);
-        };
-        dragSessionCleanupRef.current = cleanup;
-
-        window.addEventListener('pointermove', onMove);
-        window.addEventListener('pointerup', onFinish);
-        window.addEventListener('pointercancel', onFinish);
-    }, [applyLookDragDelta, finishDragSession, startFromIntroGesture]);
-
-    useEffect(() => () => {
-        dragSessionCleanupRef.current?.();
-        dragSessionCleanupRef.current = null;
-        dragActive.current = false;
-    }, []);
+        handleLookDragDown(e);
+    }, [handleLookDragDown]);
 
     const handleVisualizationTap = useCallback(() => {
         if (phaseRef.current === 'intro') {

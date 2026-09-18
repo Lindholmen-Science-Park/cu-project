@@ -2,6 +2,9 @@ import { clientPointToStreamNdc } from './overlays/overlayUtils';
 
 type Send = (eventType: string, payload: Record<string, unknown>) => void;
 
+/** Ignore sub-threshold motion so taps stay picks / overlay chrome. */
+export const WORLD_GRAB_DRAG_THRESHOLD_PX = 8;
+
 export function setWorldGrabCursor(video: HTMLVideoElement, active: boolean): void {
     if (active) {
         video.dataset.worldGrab = 'true';

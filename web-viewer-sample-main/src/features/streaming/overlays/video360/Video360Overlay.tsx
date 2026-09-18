@@ -20,6 +20,7 @@ import { PLAYBACK_SPEED_STEPS } from '../../../cu/videobook/videoBookSettings';
 import { useControlsAutoHide } from '../../hooks/useControlsAutoHide';
 import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 import { useVideoSphere } from './useVideoSphere';
+import { clientPointToElementNdc } from '../overlayUtils';
 import { QuickLoadingOverlay } from '../../components/loading';
 import './Video360Overlay.css';
 
@@ -29,13 +30,10 @@ function formatTime(seconds: number): string {
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-/** Degrees per CSS pixel — calibrated to match SpatialSoundOverlay's feel. */
-const DRAG_SENSITIVITY = 0.15;
+type Phase = 'intro' | 'player';
 
 /** Chrome auto-hide timeout — matches videobook + spatial sound. */
 const V360_CONTROLS_AUTO_HIDE_MS = 3000;
-
-type Phase = 'intro' | 'player';
 
 /** Swipe-to-look phone gesture glyph (35.721 × 64). Off-white, currentColor. */
 function IntroSwipePhoneIcon() {
@@ -103,6 +101,7 @@ const Video360OverlayInner: React.FC = () => {
     const sphere = useVideoSphere();
     const {
         mount, load, play, pause, seek, addRotation,
+        beginLookGrab, moveLookGrab, endLookGrab,
         setMuted: setVideoMuted, setPlaybackRate,
         isPlaying, isReady, currentTime, duration,
         hasCaptions, activeCueText,
@@ -204,34 +203,39 @@ const Video360OverlayInner: React.FC = () => {
     }, [gyroEnabled, startFromIntroGesture, resetControlsTimer]);
 
     const dragActive = useRef(false);
-    const lastPointer = useRef({ x: 0, y: 0 });
+
+    const pointerToSphereNdc = useCallback((clientX: number, clientY: number) => {
+        const el = sphereContainerRef.current;
+        if (!el) return null;
+        return clientPointToElementNdc(el, clientX, clientY);
+    }, []);
 
     const handleDragDown = useCallback((e: React.PointerEvent) => {
         if (e.button !== 0) return;
         if (phaseRef.current === 'intro' && !isReadyRef.current) return;
         startFromIntroGesture();
         dragActive.current = true;
-        lastPointer.current = { x: e.clientX, y: e.clientY };
         (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    }, [startFromIntroGesture]);
+        if (phaseRef.current === 'player') {
+            const ndc = pointerToSphereNdc(e.clientX, e.clientY);
+            if (ndc) beginLookGrab(ndc.ndcX, ndc.ndcY);
+        }
+    }, [beginLookGrab, pointerToSphereNdc, startFromIntroGesture]);
 
     const handleDragMove = useCallback((e: React.PointerEvent) => {
         if (!dragActive.current) return;
-        const dx = e.clientX - lastPointer.current.x;
-        const dy = e.clientY - lastPointer.current.y;
-        lastPointer.current = { x: e.clientX, y: e.clientY };
-        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-            if (phaseRef.current === 'intro') {
-                startFromIntroGesture();
-                return;
-            }
-            addRotation(-dx * DRAG_SENSITIVITY, dy * DRAG_SENSITIVITY);
+        if (phaseRef.current === 'intro') {
+            startFromIntroGesture();
+            return;
         }
-    }, [addRotation, startFromIntroGesture]);
+        const ndc = pointerToSphereNdc(e.clientX, e.clientY);
+        if (ndc) moveLookGrab(ndc.ndcX, ndc.ndcY);
+    }, [startFromIntroGesture, moveLookGrab, pointerToSphereNdc]);
 
     const handleDragUp = useCallback(() => {
         dragActive.current = false;
-    }, []);
+        endLookGrab();
+    }, [endLookGrab]);
 
     useEffect(() => {
         sendMessage('movementInputControl', { enabled: false });

@@ -14,6 +14,7 @@ import {
     sendWorldGrabMove,
     sendWorldGrabStart,
     setWorldGrabCursor,
+    WORLD_GRAB_DRAG_THRESHOLD_PX,
 } from './worldGrabGestures';
 
 export interface RemoteVideoPointerGesturesParams {
@@ -127,7 +128,6 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         cancelBirdEyeZoomAnim();
         syncBirdEyeZoomLevel(BIRD_EYE_ZOOM_MIN);
 
-        const DRAG_THRESHOLD_PX = 8;
         const POSITION_ADJUST_HOLD_MS = 450;
         const NUDGE_M_PER_PX = 0.0055;
         let activePointerId: number | null = null;
@@ -189,7 +189,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             holdTimer = setTimeout(() => {
                 holdTimer = null;
                 if (activePointerId === null || isDragging) return;
-                if (Math.hypot(lastX - startX, lastY - startY) <= DRAG_THRESHOLD_PX) {
+                if (Math.hypot(lastX - startX, lastY - startY) <= WORLD_GRAB_DRAG_THRESHOLD_PX) {
                     isPositionAdjustMode = true;
                     showPositionAdjustHint();
                 }
@@ -246,7 +246,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             if (!isDragging) {
                 const totalDx = evt.clientX - startX;
                 const totalDy = evt.clientY - startY;
-                if (Math.sqrt(totalDx * totalDx + totalDy * totalDy) > DRAG_THRESHOLD_PX) {
+                if (Math.sqrt(totalDx * totalDx + totalDy * totalDy) > WORLD_GRAB_DRAG_THRESHOLD_PX) {
                     clearHoldTimer();
                     exitPositionAdjustMode();
                     isDragging = true;

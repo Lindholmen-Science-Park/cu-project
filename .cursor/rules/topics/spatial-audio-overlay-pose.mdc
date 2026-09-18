@@ -33,7 +33,7 @@ The moment the overlay enters its `player` phase (either after onboarding "Start
 This means:
 
 - The ambisonic recording's "front" lines up with the world direction the marker points in (authoring convention: CMS `placement.rotation` / session `/World/CmsPlacements/<id>` local **−Z** points where the recording's front-of-mic was). The listener's reference yaw 0 corresponds to that same direction.
-- Drag-to-look inside the overlay updates both Omnitone (`setRotation`) and Kit (`touchLookDelta`). On close, `playerExitXformView` restores the saved pose — drag during the session does not persist after exit.
+- Drag-to-look inside the overlay uses Kit world-grab plus Omnitone FOV lock. On close, `playerExitXformView` restores the saved pose — drag during the session does not persist after exit.
 - On close, the round-trip is invisible — the player avatar lands back at the original location with the original camera direction.
 
 **Pipeline (overlay open)**:
@@ -101,4 +101,4 @@ The overlay only paints **after** Kit confirms the player is at the new pose. Wi
 
 Hot-swap (clicking another marker while an overlay is already open) is handled entirely by the context: a fresh `open()` cancels the previous prepare and dispatches a new enter for the next marker. CameraService keeps the *first* saved pose intact across re-enters, so the eventual exit always restores the truly-original location — never the previous marker.
 
-**Matrix convention — important.** `buildRotationMatrix3` produces the **world-to-listener** rotation in Three.js Y-up convention (`Ry(yaw) * Rx(pitch)`), and the 9 elements are flattened **column-major**. Omnitone reads `setRotationMatrix3` column-major (you can verify by reading `FOARenderer.setRotationMatrixFromCamera` in `node_modules/omnitone/build/omnitone.esm.js` — it inverts a Three.js camera matrix and feeds `.elements` straight in). If this gets switched to row-major flattening the matrix is silently transposed, which is the *inverse* rotation, and the soundfield rotation feels almost imperceptible (it cancels out the head deltas instead of compensating for them). Axis sign tweaks: see § Rotation above (`applyLookDragDelta`).
+**Matrix convention — important.** `buildRotationMatrix3` produces the **world-to-listener** rotation in Three.js Y-up convention (`Ry(yaw) * Rx(pitch)`), and the 9 elements are flattened **column-major**. Omnitone reads `setRotationMatrix3` column-major (you can verify by reading `FOARenderer.setRotationMatrixFromCamera` in `node_modules/omnitone/build/omnitone.esm.js` — it inverts a Three.js camera matrix and feeds `.elements` straight in). If this gets switched to row-major flattening the matrix is silently transposed, which is the *inverse* rotation, and the soundfield rotation feels almost imperceptible (it cancels out the head deltas instead of compensating for them). Axis sign tweaks: see parent `spatial-audio.mdc` § Rotation (`LOOK_GRAB_STREAM_YAW`).

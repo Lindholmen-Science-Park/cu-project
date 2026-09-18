@@ -25,7 +25,9 @@ Everything is free and runs locally in Web Audio. Kit does **not** stream audio 
 - `web-viewer-sample-main/src/features/streaming/audio/sharedAudioContext.ts` — single AudioContext + unlock
 - `web-viewer-sample-main/src/features/streaming/audio/prepareImmersivePlaybackGesture.ts` — pill-tap unlock + gyro permission (no await)
 - `web-viewer-sample-main/src/features/streaming/utils/openCmsRichMedia.ts` — shared pill + Kit `spatialSound.open`
-- `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/SpatialSoundOverlay.tsx` — overlay UI + drag/orientation
+- `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/SpatialSoundOverlay.tsx` — overlay UI + world-grab / orientation
+- `web-viewer-sample-main/src/features/streaming/overlays/lookGrab.ts` — FOV look-grab session (`LOOK_GRAB_STREAM_YAW`)
+- `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/useSpatialSoundLookDrag.ts` — overlay drag → world-grab + Omnitone
 - `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/useAmbisonicPlayer.ts` — Omnitone FOA + VTT
 - CMS `spatialSound` rows → session `/World/CmsPlacements/<id>` (`cms-content-pipeline.mdc`)
 - `kit-app-template-main/source/extensions/younite.interactions_extension/.../cms_icon_visibility.py` — `CmsIconVisibility` (CMS/coins) + `NpcImmersiveVisibility` (engine.json NPCs)
@@ -110,19 +112,21 @@ Not synced through `worldStateSync`. `Video360Context.hasOnboarded` is the same 
 
 ### Rotation
 
-Drag-to-look and `useDeviceOrientation` update **yaw only** (horizontal look). Vertical drag is ignored for both the Kit camera (`touchLookDelta` sends `dy: 0`) and Omnitone (`setRotation(yaw, 0)`). Ambisonic recordings are authored as horizontal soundfields — pitch look is intentionally locked.
+Pointer drag uses Kit **world-grab** (`worldGrabStart` / `Move` / `End` with stream NDC) so a world point stays under the finger — same as first-person `world-grab.mdc`. Omnitone yaw is FOV-locked in parallel (`LookGrabSession` + `LOOK_GRAB_STREAM_YAW` in `lookGrab.ts`) so the soundfield turns with the camera. Analog °/px is gone.
 
-`player.setRotation(yawDeg, pitchDeg)` builds a 3×3 rotation matrix (`buildRotationMatrix3`) and forwards it to `FOARenderer.setRotationMatrix3`. The yaw deltas also go to Kit via `touchLookDelta`, so the in-viewport camera and the audio listener stay in lockstep without any extra Kit-side work.
+`useDeviceOrientation` still updates **yaw only** for Omnitone (`setRotation(yaw, 0)`). Gyro still posts analog `touchLookDelta` to Kit. Ambisonic recordings are authored as horizontal soundfields — listener pitch stays 0. Kit world-grab may pitch the camera so the grabbed world point stays locked.
+
+`player.setRotation(yawDeg, pitchDeg)` builds a 3×3 rotation matrix (`buildRotationMatrix3`) and forwards it to `FOARenderer.setRotationMatrix3`.
 
 **Headphones required for QA.** Omnitone FOA decodes to binaural (HRTF). Rotation is obvious on headphones; laptop/phone speakers often sound almost unchanged even when the matrix is correct. Verify assets are **4-channel** AmbiX — stereo/mono files skip FOA and do not rotate.
 
-**Intro guidance + drag (desktop pitfall).** The overlay uses branded loader → `intro` → `player` (centered title + bottom swipe hint until tap; then play). Dismiss via tap/click or drag on `.ssp-visualization`.
+**Intro guidance + drag (desktop pitfall).** The overlay uses branded loader → `intro` → `player` (centered title + bottom swipe hint until tap; then play). Dismiss via tap/click or drag on `.ssp-visualization`. Intro drag calls `startFromIntroGesture` (play in that gesture) then world-grab look.
 
-- **Gesture wiring** — `handleVisDragDown` attaches window-level `pointermove` / `pointerup` listeners (not only React `onPointerMove`) and posts `touchLookEnd` on release. While any immersive media overlay is open, `useRemoteVideoPointerGestures` detaches `#remote-video` drag-look (`immersiveMediaOverlayOpen` in `AppStreamConnected.tsx`) so the stream cannot steal the second drag.
+- **Gesture wiring** — `handleVisDragDown` attaches window-level `pointermove` / `pointerup` listeners (not only React `onPointerMove`) and posts `worldGrabEnd` on release. While any immersive media overlay is open, `useRemoteVideoPointerGestures` detaches `#remote-video` drag-look (`immersiveMediaOverlayOpen` in `AppStreamConnected.tsx`) so the overlay owns the grab.
 - **Deferred headphone art** — `SspHeadphoneRings` (headphones SVG + pulse rings) mounts only when `playerChromeRevealed` is true. If the user enters `player` **mid-drag** (`advanceToPlayer({ revealChrome: false })`), chrome stays hidden until **pointer-up**; tap/click dismiss sets `revealChrome` immediately. **Why:** mounting an `<img>` under a held mouse button makes the browser treat the *next* press+drag as a native image drag — the icon slides on screen and look deltas never run. CSS/helpers: `pointer-events: none` on `.ssp-rings`, `-webkit-user-drag: none`, `preventDefault` on pointer down, `onDragStart` blocked on the visualization surface.
 - **Regression repro** — press → drag without releasing (guidance dismisses, look works) → release → press+drag again. Before the defer fix, desktop showed “icon drag” only; click-release-then-drag worked.
 
-If an axis feels inverted after swapping in a different AmbiX file, flip the `dx` sign in `applyLookDragDelta` (`SpatialSoundOverlay.tsx`) — keep `buildRotationMatrix3` as the canonical world-to-listener rotation. Pitch is fixed at 0; do not re-enable vertical look without revisiting ambisonic authoring expectations.
+If an axis feels inverted after swapping in a different AmbiX file, flip `LOOK_GRAB_STREAM_YAW.yawSign` in `lookGrab.ts` — keep `buildRotationMatrix3` as the canonical world-to-listener rotation. Listener pitch stays 0; do not re-enable vertical FOA look without revisiting ambisonic authoring expectations.
 
 
 ## Overlay enter/exit pose
@@ -173,7 +177,7 @@ Add a CMS `spatialSound` row to the event and upload media to CMS storage. See `
 
 ### Adjust ambisonic rotation axes
 
-Flip the `dx` sign in `SpatialSoundOverlay.applyLookDragDelta` (and the matching device-orientation yaw path in `useDeviceOrientation`). Treat `buildRotationMatrix3` as fixed — it's the canonical Three.js world-to-listener matrix and changing it almost always means re-deriving the column-major flatten too. Pitch stays locked at 0.
+Flip `LOOK_GRAB_STREAM_YAW.yawSign` in `lookGrab.ts` (and the matching device-orientation yaw path in `useDeviceOrientation`). Treat `buildRotationMatrix3` as fixed — it's the canonical Three.js world-to-listener matrix and changing it almost always means re-deriving the column-major flatten too. Listener pitch stays locked at 0.
 ---
 
 ## Key files
@@ -182,7 +186,9 @@ Flip the `dx` sign in `SpatialSoundOverlay.applyLookDragDelta` (and the matching
 |---|---|
 | `web-viewer-sample-main/src/features/streaming/audio/sharedAudioContext.ts` | Single `AudioContext` + unlock helper |
 | `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/useAmbisonicPlayer.ts` | Ambisonic player (Omnitone FOA + fallback); `loadPromiseRef` keeps `play()` reliable while large wavs are still decoding; loads + active-cue tracks optional VTT captions and exposes `hasCaptions` / `activeCueText` |
-| `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/SpatialSoundOverlay.tsx` | Overlay UI + drag / orientation → `setRotation`; renders `t(entry.soundTitle) \|\| t(entry.title)` in the header; renders the caption strip and wires the CC toggle |
+| `web-viewer-sample-main/src/features/streaming/overlays/lookGrab.ts` | `LookGrabSession` + `LOOK_GRAB_STREAM_YAW` (Omnitone yaw FOV lock) |
+| `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/useSpatialSoundLookDrag.ts` | Overlay pointer session → Kit world-grab + Omnitone |
+| `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/SpatialSoundOverlay.tsx` | Overlay UI + world-grab / orientation → `setRotation`; renders `t(entry.soundTitle) \|\| t(entry.title)` in the header; renders the caption strip and wires the CC toggle |
 | `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/SpatialSoundOverlay.css` | Overlay styling, including `.ssp-captions` / `.ssp-caption-line` and the CC button's active / disabled states |
 | `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/parseVtt.ts` | Minimal WebVTT parser + `findActiveCue` binary search; the overlay drives audio via Web Audio so we can't lean on the browser's native `<track>` machinery |
 | `web-viewer-sample-main/src/features/streaming/overlays/iconBubble/IconBubbleOverlay.tsx` | Renders the "Listen to spatial sound: …" bubble for `mediaType === 'spatialSound'` (uses `spatialSound.listenButton` i18n key); forwards `captionsUrl` into the spatial-sound entry |

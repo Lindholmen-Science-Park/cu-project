@@ -49,10 +49,10 @@ function loadOmnitone(): Promise<OmnitoneApi> {
  *     1 / 2 channels         -> AudioBufferSourceNode -> destination (no spatialization)
  *
  * `setRotation(yawDeg, pitchDeg)` rotates the sound field so the listener's
- * head tracks the same drag / device-orientation deltas that are sent to Kit
- * as `touchLookDelta`. The matrix passed to Omnitone is the **world-to-listener**
- * rotation in Three.js Y-up convention, flattened **column-major** — see the
- * comment in `buildRotationMatrix3` for the gotcha.
+ * head tracks overlay look (world-grab + FOV lock) and device-orientation.
+ * The matrix passed to Omnitone is the **world-to-listener** rotation in
+ * Three.js Y-up convention, flattened **column-major** — see the comment
+ * in `buildRotationMatrix3` for the gotcha.
  */
 
 const DEG_TO_RAD = Math.PI / 180;
