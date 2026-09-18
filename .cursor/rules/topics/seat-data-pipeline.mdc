@@ -25,7 +25,7 @@ Scripts in `data/Assets/Seats/Tools/`, data in `data/Assets/Seats/Data/`, USD un
 - `SeatChoiceDropdown.tsx` (CU), `SeatNavigateWidget` (runtime)
 
 ## Do not
-- Remount seats via `scandinavium_project_overrides.usda`, `main_scene_old`, or any cm compose. No cm fallback.
+- Remount seats via `scandinavium_project_overrides.usda` or any centimetre compose. No cm fallback.
 - Rebuild lookup from live USD at runtime, ÷100 seat JSON, or yaw individual chair prototypes to place the bowl.
 - Put auto-move / highlight logic in the Tools scripts.
 

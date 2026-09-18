@@ -34,7 +34,7 @@ status: stable
 |---|------|-----------------|
 | 1 | Drop USDZ | `kit-app-template-main/source/data/Assets/Avatars/models/<file>.usdz` (self-contained; no spaces in the path) |
 | 2 | Create wrapper (copy template below) | `Assets/Avatars/<Name>.usda` — set payload path to your export |
-| 3 | Scene anchor (placement only) | `source/data/scenes/sublayers/avatars_layer.usda` — `def Xform "<Name>"` with translate / rotateXYZ / scale |
+| 3 | Scene anchor (placement only) | CMS `kind: avatar` session Xform `/World/<Name>` — `def Xform "<Name>"` with translate / rotateXYZ / scale |
 | 4 | NPC entry | `source/data/interactions/engine.json` — `interactionType: "npc"` + `npcConfig` |
 | 5 | Portrait | `Assets/Avatars/<image>` + `avatarImage` in `npcConfig` |
 | 6 | i18n | `web-viewer-sample-main/public/locales/*.json` — `interactions.avatar_<id>.greeting` (+ quick actions) |
@@ -78,7 +78,7 @@ Replace `<your_export>.usdz`. Keep **−90° X**. Use **scale 1** when the USDZ 
 
 ## 2. Scene anchor
 
-`avatars_layer.usda` — **only** position/orientation. **No** payload, **no** collider.
+CMS/session `/World/<Name>` Xform — **only** position/orientation. **No** payload, **no** collider.
 
 ```usda
 def Xform "MyNpc" (
@@ -102,7 +102,7 @@ def Xform "MyNpc" (
 {
   "id": "avatar_mynpc",
   "interactionType": "npc",
-  "scene": ["main_scene", "main_scene_light"],
+  "scene": "main_scene",
   "position": { "type": "xform", "primName": "MyNpc", "positionOffset": [0, 1.70, 0] },
   "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
   "approach": { "distanceMeters": 3.0 },

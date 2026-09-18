@@ -37,7 +37,7 @@ Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interac
 | Area | Saga (`avatar_saga`) | Oliv (`avatar_oliv`) |
 |------|---------------------|----------------------|
 | Asset style | Metre wrapper → `models/saga_avatar.usdz` (scale 0.01) | Same rotate, scale 1 (`Oliv.usda` → `models/olive.usdz`) |
-| Scene anchor | `avatars_layer.usda` → `/World/Saga`, `xformOp:rotateXYZ` | `/World/Oliv`, `xformOp:rotateXYZ` |
+| Scene anchor | CMS/session `/World/Saga`, `xformOp:rotateXYZ` | `/World/Oliv`, `xformOp:rotateXYZ` |
 | Runtime payload | `avatarPayloadMount: "AvatarModel"` | Same |
 | Body forward vs anchor +Z | Export faces +Z — no facing config | Same (metre wrapper; no `180° Y` in asset) |
 | Spawn / route / teleport | Nested `/World/Saga/PlayerSpawnPoint_Saga` | **World-fixed** `/World/PlayerSpawnPoint_Oliv` (`npcSpawnFixedWorldFacing`) — does not rotate with face-player yaw |
@@ -61,9 +61,9 @@ Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interac
    - `scale (1, 1, 1)`
    - **No** extra `180° Y` in wrapper (same pattern as Saga / Vera)
 
-### B. Scene sublayer (`source/data/scenes/sublayers/avatars_layer.usda`)
+### B. Scene anchor (CMS session Xform `/World/Oliv`)
 
-1. **`def Xform "Oliv"`** — placement only (`xformOp:translate`, `xformOp:rotateXYZ`, scale).
+1. Placement only (`xformOp:translate`, `xformOp:rotateXYZ`, scale) from the CMS `kind: avatar` row — Kit session-authors `/World/Oliv`.
 2. **Do not** add `prepend payload` or `Collider` on the anchor — Kit session-authors those at runtime (same as Saga).
 
 ### C. Interactions config (`source/data/interactions/engine.json`)
@@ -74,7 +74,7 @@ Second stadium guide NPC (**Oliv**), wired like **Saga** through the NPC interac
 {
   "id": "avatar_oliv",
   "interactionType": "npc",
-  "scene": ["main_scene", "main_scene_light"],
+  "scene": "main_scene",
   "position": { "type": "xform", "primName": "Oliv", "positionOffset": [0, 1.70, 0] },
   "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
   "npcConfig": {
@@ -191,7 +191,7 @@ Optional: tune `npcConfig.collider` if default humanoid box does not fit Oliv.
 ## Verification (after pull / local changes)
 
 1. **Full Kit restart** — session payload, spawn point, click map rebuild.
-2. **Oliv visible** at `avatars_layer` position, correct scale/upright, textures load.
+2. **Oliv visible** at the CMS/session `/World/Oliv` position, correct scale/upright, textures load.
 3. **Walk within 4 m** — proximity greeting bubble + Listen (no chat on bubble click).
 4. **Click Oliv** — turns **toward** player; chat does **not** open; green Kit pyramid **stays visible**.
 5. **Bird's-eye** — Oliv pin; directions/teleport to `/World/PlayerSpawnPoint_Oliv` in front of counter.
@@ -202,7 +202,7 @@ Optional: tune `npcConfig.collider` if default humanoid box does not fit Oliv.
 ## Adding another greeting-only NPC (copy Oliv / Vera pattern)
 
 1. Drop USDZ in `Assets/Avatars/models/` + author standard metre wrapper (`−90° X`, scale 1 or 0.01) → `Assets/Avatars/<Name>.usda`.
-2. Anchor in `avatars_layer.usda` — placement + `xformOp:rotateXYZ`.
+2. CMS `kind: avatar` placement (session `/World/<Name>` Xform) — placement + `xformOp:rotateXYZ`.
 3. `engine.json`: `avatarAsset`, `avatarPayloadMount: "AvatarModel"`, `chatEnabled: false`, optional `npcSpawnMeters`, optional `npcSpawnFixedWorldFacing` for counter-style NPCs.
 4. i18n `interactions.avatar_<id>.*`.
 5. Optional `map_marker_*` + `bird_eye_pin_service/constants.py` spawn label.
@@ -217,7 +217,6 @@ If mesh faces backward vs anchor +Z, set **`avatarMountRotateYDeg: 180`** in `en
 ```
 kit-app-template-main/source/data/Assets/Avatars/Oliv.usda
 kit-app-template-main/source/data/Assets/Avatars/models/olive.usdz
-kit-app-template-main/source/data/scenes/sublayers/avatars_layer.usda
 kit-app-template-main/source/data/interactions/engine.json          # avatar_oliv, map_marker_oliv
 kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/session_spawn_authoring.py
 kit-app-template-main/source/extensions/younite.interactions_extension/.../config_loader/expansion.py

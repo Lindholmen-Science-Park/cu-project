@@ -16,12 +16,12 @@ The stadium is populated by ~11.5k static (frozen-pose) sitting characters place
 
 ## Key files
 - `Assets/People/PeopleSitting/generate_seated_pointinstancer.py` / `bake_skinning.py` / `verify_mdl_refs.py`
-- `Instances/seated_people.usda`, `scenes/sublayers/seated_people_layer.usda` — live metre mount. Old `sublayers_cm_obsolete/seated_people_layer.usda` is cm-era; not listed on `main_scene`.
+- `Instances/seated_people.usda`, `scenes/sublayers/seated_people_layer.usda` — live metre mount.
 - `younite.people_toggle_extension` — density VariantSet
 - `seat_fold_state.py` / `seated_crowd_highlight.py` / `seat_proto_override.py` — runtime hide + fold
 
 ## Do not
-- Remount crowd with the old cm/Y-up `0.1` + `rotateX -90` stack from `sublayers_cm_obsolete/seated_people_layer.usda`. Live layer must copy `seats_layer.usda`.
+- Remount crowd with a separate cm/Y-up `0.1` + `rotateX -90` stack. Live layer must copy `seats_layer.usda`.
 - Point prototypes at `characters/char_NN_*.usda` wrappers (GeomSubset / Fabric errors under PointInstancer).
 - Commit baked `.usdc` with absolute asset paths, or rewrite Unreal `info:unreal:sourceAsset` strings (`/Game/...` is metadata, not a file).
 - Write `protoIndices` from fold/highlight independently — last writer wins.
@@ -40,7 +40,6 @@ The stadium is populated by ~11.5k static (frozen-pose) sitting characters place
 | `Assets/People/PeopleSitting/characters/char_NN_*.usda` | `instanceable=true` wrappers around the baked meshes. **Used by `interactions_extension` for single drop-in characters — NOT by the crowd.** See pitfall below. |
 | `Instances/seated_people.usda` | Generator output. Single PointInstancer with `crowd_density` VariantSet. |
 | `scenes/sublayers/seated_people_layer.usda` | Live crowd mount — **same xform as `seats_layer.usda`**. |
-| `scenes/sublayers_cm_obsolete/seated_people_layer.usda` | Obsolete cm mount (old `0.1` + `rotateX -90` stack). Not on live `main_scene`. |
 | `scenes/sublayers/seats_layer.usda` | Live chair instancer mount — after Composer-tuning chairs, copy yaw/translate/pivot onto the crowd layer. |
 | `Assets/Seats/seats_instanced.usda` | **Source of truth for seat positions.** The generator opens this file, switches the `seating` variant (default `all_seats`), and reads the PointInstancer's `positions` + `seatId` primvar. |
 | `Assets/Seats/Tools/seat_pivot_offset.py` | Provides `pivot_offset_dxy(rotation_deg, distance_mm)` — the rotated 2D offset used to push characters forward to the seat's backrest. |

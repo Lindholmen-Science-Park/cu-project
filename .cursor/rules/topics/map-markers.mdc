@@ -70,7 +70,7 @@ Example (stadium entrance pin — SVG icon from CU Figma exports):
   "label": "Entrance",
   "interactionType": "area",
   "category": "mapMarker",
-  "scene": ["main_scene", "main_scene_light"],
+  "scene": "main_scene",
   "position": {
     "type": "xform",
     "primName": "PlayerSpawnPoint_Entrance",

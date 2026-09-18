@@ -149,7 +149,7 @@ To remove the race, `NearestEntityTracker` carries a `_coin_cull_armed` flag (`s
 {
     "id": "coin_pois",
     "interactionType": "iconGroup",
-    "scene": ["main_scene", "main_scene_light"],
+    "scene": "main_scene",
     "primNamePattern": "coin_*",
     "trigger": { "type": "proximity", "radiusMeters": 3, "maxVerticalMeters": 1.5, "activation": "always" },
     "position": { "type": "xform", "positionOffset": [0, 0.80, 0] },

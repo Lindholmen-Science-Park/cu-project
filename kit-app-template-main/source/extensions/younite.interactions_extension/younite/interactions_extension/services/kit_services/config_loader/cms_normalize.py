@@ -42,10 +42,7 @@ def _pick_locale_string(value: Any, locale_default: str) -> str:
 
 
 def _scene_list(scene_id: str) -> Any:
-    sid = str(scene_id or "main_scene").strip() or "main_scene"
-    if sid == "main_scene":
-        return ["main_scene", "main_scene_light"]
-    return sid
+    return str(scene_id or "main_scene").strip() or "main_scene"
 
 
 CMS_PLACEMENTS_ROOT = "/World/CmsPlacements"
