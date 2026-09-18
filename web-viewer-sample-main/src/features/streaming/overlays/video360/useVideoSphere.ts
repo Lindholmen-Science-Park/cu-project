@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { findActiveCue, parseVtt, type VttCue } from '../spatialSound/parseVtt';
+import {
+    LookGrabSession,
+    LOOK_GRAB_SPHERE,
+    LOOK_PITCH_MAX,
+    LOOK_PITCH_MIN,
+    tanHalfFov,
+} from '../lookGrab';
 
 /**
  * useVideoSphere
@@ -8,9 +15,10 @@ import { findActiveCue, parseVtt, type VttCue } from '../spatialSound/parseVtt';
  * Browser-side 360° equirectangular video player. Mounts a Three.js scene
  * (sphere with inverted normals, video texture) into a host `<div>` and
  * exposes a small player API: `mount`, `play`, `pause`, `seek`, plus live
- * `currentTime` / `duration` / `isPlaying` state. Rotation is applied via
- * `setRotation(yawDeg, pitchDeg)` — the overlay drives this from drag and
- * device-orientation events. The Kit camera is **never** touched.
+ * `currentTime` / `duration` / `isPlaying` state. Device-orientation uses
+ * `addRotation`; pointer drag uses `beginLookGrab` / `moveLookGrab` so a
+ * point on the sphere stays under the cursor (FOV lock). The Kit camera
+ * is **never** touched.
  *
  * Why a sphere with `scale.x = -1`? The standard trick to render an
  * equirectangular projection from the inside without flipping UVs.
@@ -154,12 +162,43 @@ export function useVideoSphere() {
 
     const setRotation = useCallback((yawDeg: number, pitchDeg: number) => {
         yawRef.current = yawDeg;
-        pitchRef.current = Math.max(-89, Math.min(89, pitchDeg));
+        pitchRef.current = Math.max(LOOK_PITCH_MIN, Math.min(LOOK_PITCH_MAX, pitchDeg));
     }, []);
 
     const addRotation = useCallback((dYawDeg: number, dPitchDeg: number) => {
         yawRef.current += dYawDeg;
-        pitchRef.current = Math.max(-89, Math.min(89, pitchRef.current + dPitchDeg));
+        pitchRef.current = Math.max(
+            LOOK_PITCH_MIN,
+            Math.min(LOOK_PITCH_MAX, pitchRef.current + dPitchDeg),
+        );
+    }, []);
+
+    const lookGrabRef = useRef(new LookGrabSession(LOOK_GRAB_SPHERE));
+
+    const lookProjection = useCallback(() => {
+        const cam = cameraRef.current;
+        if (!cam) return null;
+        return tanHalfFov(cam.fov, cam.aspect);
+    }, []);
+
+    const currentPose = useCallback(() => ({
+        yawDeg: yawRef.current,
+        pitchDeg: pitchRef.current,
+    }), []);
+
+    const beginLookGrab = useCallback((ndcX: number, ndcY: number): boolean => {
+        return lookGrabRef.current.begin({ ndcX, ndcY }, currentPose(), lookProjection());
+    }, [currentPose, lookProjection]);
+
+    const moveLookGrab = useCallback((ndcX: number, ndcY: number): void => {
+        const next = lookGrabRef.current.move({ ndcX, ndcY }, currentPose(), lookProjection());
+        if (!next) return;
+        yawRef.current = next.yawDeg;
+        pitchRef.current = next.pitchDeg;
+    }, [currentPose, lookProjection]);
+
+    const endLookGrab = useCallback((): void => {
+        lookGrabRef.current.end();
     }, []);
 
     // Mount the Three.js scene into the host div. Caller MUST only render
@@ -288,6 +327,9 @@ export function useVideoSphere() {
         setPlaybackRate,
         setRotation,
         addRotation,
+        beginLookGrab,
+        moveLookGrab,
+        endLookGrab,
         isPlaying,
         isReady,
         currentTime,

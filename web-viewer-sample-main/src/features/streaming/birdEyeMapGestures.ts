@@ -18,9 +18,9 @@ import {
     sendWorldGrabMove,
     sendWorldGrabStart,
     setWorldGrabCursor,
+    WORLD_GRAB_DRAG_THRESHOLD_PX,
 } from './worldGrabGestures';
 
-const DRAG_THRESHOLD_PX = 8;
 export const BIRD_EYE_ZOOM_MIN = 1.0;
 export const BIRD_EYE_ZOOM_MAX = 4.0;
 const ZOOM_MIN = BIRD_EYE_ZOOM_MIN;
@@ -429,7 +429,7 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
         }
         const pt = pinchPointers.get(evt.pointerId)!;
         pinchPointers.set(evt.pointerId, { ...pt, x: evt.clientX, y: evt.clientY });
-        if (hypot(evt.clientX - pt.startX, evt.clientY - pt.startY) <= DRAG_THRESHOLD_PX) {
+        if (hypot(evt.clientX - pt.startX, evt.clientY - pt.startY) <= WORLD_GRAB_DRAG_THRESHOLD_PX) {
             return true;
         }
         activePointerId = evt.pointerId;
@@ -474,7 +474,7 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
             return;
         }
         if (!isDragging) {
-            if (hypot(evt.clientX - startX, evt.clientY - startY) <= DRAG_THRESHOLD_PX) return;
+            if (hypot(evt.clientX - startX, evt.clientY - startY) <= WORLD_GRAB_DRAG_THRESHOLD_PX) return;
             isDragging = true;
             moveWorldGrab(startX, startY);
         }
@@ -494,7 +494,7 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
             return;
         }
         if (wasTracked && !twoFingerActive && activePointerId === null && pendingPt) {
-            if (hypot(evt.clientX - pendingPt.startX, evt.clientY - pendingPt.startY) <= DRAG_THRESHOLD_PX) {
+            if (hypot(evt.clientX - pendingPt.startX, evt.clientY - pendingPt.startY) <= WORLD_GRAB_DRAG_THRESHOLD_PX) {
                 onTap(pendingPt.startX, pendingPt.startY);
             }
             return;

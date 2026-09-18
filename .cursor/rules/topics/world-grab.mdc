@@ -71,6 +71,7 @@ Two-finger bird-eye: re-start grab at the centroid so the point under the pinch 
 
 ## Related
 - Analog leftovers: `touch-look.mdc`
+- Overlay look (360 / spatial sound): `lookGrab.ts`, `360-video.mdc`, `spatial-audio.mdc`
 - Bird-eye pinch / twist / sheets: `bird-eye-map-controls.mdc`
 - Hold-to-nudge: `point-click-position-adjust.mdc`
 - Keyboard pointer (still analog): `accessible-stream-pointer.mdc`
