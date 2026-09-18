@@ -69,9 +69,9 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | CU event dropdown missing / all events disabled | `cms-content-pipeline.mdc` — zero **enabled** catalog events → hidden picker, `selectedCmsEventId` null; use dev **Show disabled events** to test draft rows |
 | Startup uses CMS default / no event despite saved localStorage | `cms-content-pipeline.mdc` — wait for `cmsCatalogReady` (empty `cmsEvents: []` ≠ ready); saved id wins; CMS `default` only on first visit |
 | Dev toggle picks wrong event / stuck on CMS default | `cms-content-pipeline.mdc` — dev toggle skips restore; must not auto-default when enabling toggle; session-only (no localStorage) |
-| Horse show / event 3D props missing or stage crash on pull | `cms-event-scene-layers.mdc` + `nucleus-integration.mdc` (`events/horseshow_event/`, optional runtime payload) |
-| Horse Show T-pose / clip restarts / slow-mo / click-to-walk 180° reverse after event select | `cms-event-scene-layers.mdc` — `EventClipPlayer` + pre-bound `skel:animationSource`; never retarget `omni.timeline` / stage tps |
-| Fabric animation spike / SkelJoint / Play Fabric idle / Horse Show via USDRT | `avatar-fabric-spike.mdc` — 2026-09 test notes (`omni.anim.skelJoint` probe + Fabric); live Horse Show stays on `EventClipPlayer` |
+| Horse show / event 3D props missing or stage crash on pull | `cms-event-scene-layers.mdc` + `nucleus-integration.mdc` (`events/HorseShowEvent/`). Local skip: `.env` `EVENT_SCENE_LAYERS_ENABLED=0` |
+| Horse Show T-pose / clip restarts / slow-mo / click-to-walk 180° reverse after event select | `cms-event-scene-layers.mdc` — live pack is **static** (`localClipPlayback` false). Old bake used `EventClipPlayer`; never retarget `omni.timeline` / stage tps |
+| Fabric animation spike / SkelJoint / Play Fabric idle / Horse Show via USDRT | `avatar-fabric-spike.mdc` — leftover test notes; live Horse Show is the static wrapper, not Fabric |
 | Saga idle freezes after ~60s / avatar clip seeks the stadium timeline | `avatar-animation.mdc` — local session-default stamps; do not `omni.timeline.set_current_time` |
 | CMS avatar idle slow / on stadium timeline / only Saga Oliv Vera animate | `avatar-animation.mdc` — local idle for every NPC registry anchor; do not allowlist names or seek `omni.timeline` |
 | CMS avatar static / no idle / missing SkelAnimation | `avatar-animation.mdc` — fail closed (static rest pose); corrupt USDZ is CMS-author / native loader |

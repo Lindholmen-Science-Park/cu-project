@@ -52,9 +52,10 @@
     },
     {
       "name": "Horse Show Event",
-      "remote_path": "/Projects/CU/Events/horseshow_event/",
-      "local_path": "source/data/nucleus/events/horseshow_event/",
-      "recursive": true
+      "remote_path": "/Projects/CU/Events/HorseShowEvent/",
+      "local_path": "source/data/nucleus/events/HorseShowEvent/",
+      "recursive": true,
+      "_comment": "Upload the whole HorseShowEvent folder (wrapper + Main01 + Assets). Runtime payload is HorseShowEvent_Main01_wrapper.usda."
     }
   ]
 }

@@ -1,14 +1,13 @@
 {
-  "_comment": "Maps CMS events to composed scene prims (usually payload roots under /World). matchEventIds: exact CMS UUIDs. matchNameContains: case-insensitive substring on English display name (fallback until IDs are pinned).",
+  "_comment": "Maps CMS events to composed scene prims (usually payload roots under /World). matchEventIds: exact CMS UUIDs. matchNameContains: case-insensitive substring on English display name (fallback until IDs are pinned). enabled:true is the committed default. Local .env EVENT_SCENE_LAYERS_ENABLED=0 skips Nucleus packs (missing/1 = show, including production).",
   "layers": {
     "gothenburg_horseshow": {
       "primPaths": ["/World/HorseShowEvent"],
-      "payloadAsset": "nucleus/events/horseshow_event/HorseShowEvent_Main01A.usd",
+      "payloadAsset": "nucleus/events/HorseShowEvent/HorseShowEvent_Main01_wrapper.usda",
       "payloadPrimPath": "/HorseShow_Main",
-      "enabled": false,
-      "localClipPlayback": true,
-      "matchEventIds": ["a4be4bcf-4d15-4afa-b20d-70787ee300ba"],
-      "matchNameContains": ["horse show", "horseshow"]
+      "enabled": true,
+      "localClipPlayback": false,
+      "matchEventIds": ["6fcab61f-c45f-4e9f-8a48-c49a52ffef9a"]
     }
   }
 }
