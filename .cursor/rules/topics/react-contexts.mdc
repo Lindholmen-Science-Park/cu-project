@@ -198,13 +198,13 @@ lives in the dedicated `SpatialSoundContext` / `Video360Context` below.
 - `entry: SpatialSoundEntry | null` — the current spot's payload (sound URL,
   caption URL, i18n keys, prim path)
 - `isOpen: boolean` — derived (`entry !== null`)
-- `hasOnboarded: boolean` — true once the user has clicked "Start" in the
-  onboarding card during this session; the next open skips the card
+- `hasOnboarded: boolean` — kept true so `open()` always takes the teleport-gated path
+  (cinematic intro, not a separate onboarding card)
 - Actions: `open(entry)`, `close()`, `markOnboarded()`
 - No internal handlers hook — the provider is just `useState` + memo.
 - Consumed by: `SpatialSoundOverlay` (everything), `IconBubbleOverlay`
-  (`isOpen` to suppress, `open()` from the bubble click), `ChatContext`
-  (registers `spatialSound.open` interaction action → `open()`; hides the
+  (`isOpen` to suppress; pill tap → `openSpatialSoundFromIconConfig`), `ChatContext`
+  (`spatialSound.open` → same helper; hides the
   icon prim while `isOpen`), `useEnvironmentalSoundEngine` (`isOpen` to duck
   ambient gain), `CuViewLayer` (`isOpen` to hide CU chrome).
 
@@ -214,13 +214,13 @@ See `spatial-audio.mdc` for the full pipeline.
 - `entry: Video360Entry | null` — the current spot's payload (video URL,
   caption URL, i18n keys, prim path)
 - `isOpen: boolean` — derived (`entry !== null`)
-- `hasOnboarded: boolean` — true once the user has clicked "Start the
-  experience" during this session; the next open skips onboarding
+- `hasOnboarded: boolean` — kept true so `open()` always takes the teleport-gated path
+  (cinematic intro, not a separate onboarding card)
 - Actions: `open(entry)`, `close()`, `markOnboarded()`
 - No internal handlers hook — same shape as `SpatialSoundContext`.
 - Consumed by: `Video360Overlay` (everything), `IconBubbleOverlay`
-  (`isOpen` to suppress, `open()` from the bubble click), `ChatContext`
-  (registers `video360.open` interaction action → `open()`; hides the
+  (`isOpen` to suppress; pill tap → `openVideo360FromIconConfig`), `ChatContext`
+  (`video360.open` → same helper; hides the
   icon prim while `isOpen`).
 
 See `360-video.mdc` for the full pipeline.

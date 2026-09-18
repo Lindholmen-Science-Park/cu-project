@@ -17,6 +17,16 @@
     background: rgba(0, 0, 0, 0.6);
 }
 
+/* Brand loader covers the stream until CMS media is ready; then intro paints. */
+.ssp-overlay--loading {
+    background: transparent;
+}
+
+.ssp-overlay--loading .quick-loading-overlay {
+    position: absolute;
+    z-index: 1;
+}
+
 @keyframes ssp-fade-in {
     from { opacity: 0; }
     to   { opacity: 1; }

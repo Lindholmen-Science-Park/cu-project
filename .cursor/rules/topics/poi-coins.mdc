@@ -25,18 +25,21 @@ The whole feature plugs into the existing **`younite.interactions_extension`** a
 - All POI coin types are **CMS-synthesized** when an event is selected — no engine `coin_*` anchors.
 - `in_use: false` does **not** hide the coin. Restroom / quiet-zone coins **must** use the variant form (`coin_<hint>_<type>`); they are not in `_CATEGORY_TO_COIN_TYPE`.
 - `NavMeshExcludeAPI` on session-layer coin mesh (`CoinModel` / payload root) — decorative only; **no** `NavMeshVolume` floor holes, **no** pick collider. CU elevator ride from a coin card is `poiTeleport`, not a shortcut hop (`shortcuts.mdc`).
+- Detail card opens from the **proximity pill** via `openCoinPoiFromIconConfig`. No viewport 3D click. ChatContext may keep a dormant `coinPoi.open` handler that calls the **same** helper (future click path) — do not duplicate payload mapping.
 - **Near-cull:** coins also hide when player is within **1.2 m XZ** (`proximity-near-cull.mdc`) — separate from the 50 m far cull below.
 - Coin USDs (`coin_toilet_unisex.usd` and `other_coins/*.usdc`) are still ``metersPerUnit = 0.01``. Session ``CoinModel`` applies ``xformOp:scale:unitsResolve`` = asset MPU / stage MPU (`0.01` on metre `main_scene`) **and** ``xformOp:scale:registry`` from `modelScale`. Do not fold unit convert into `modelScale` or override the asset's baked `xformOp:scale` (Z-up coins use scale `100`).
 
 ## Key files
 - `scenes/sublayers/coins_layer.usda`, `coins_registry.json`, `coins_loader.py`
 - `PoiInfoCard.tsx`, `CoinPoiOverlay.tsx`
+- `openCmsRichMedia.ts` — `openCoinPoiFromIconConfig` (pill today; unused Kit `coinPoi.open` later)
 
 ## Do not
 - Gate coin spawn on a POI JSON row, or hide coins because `in_use: false`.
 - Add `restroom` / `quiet_zone` / `exit_point` to the simple-form category map (CMS-only today).
 - Model CU "Use elevator" as `shortcutTraversalBegin`.
-- Re-add invisible `{anchor}/Collider` pick cubes, synthetic `__click` / `coinPoi.open` Kit actions, or `schedule_navmesh_rebake_if_idle()` on coin expand.
+- Re-add invisible `{anchor}/Collider` pick cubes, synthetic `__click` Kit actions, or `schedule_navmesh_rebake_if_idle()` on coin expand. A dormant web `coinPoi.open` handler is OK only if it calls `openCoinPoiFromIconConfig` (same as the pill).
+- Map coin card payload separately in `IconBubbleOverlay` and `ChatContext`.
 - Force `CoinModel` scale to `1` or fold cm→m into `modelScale` while coin USDs stay `metersPerUnit=0.01` — coins become ~67 m instead of ~0.67 m.
 
 ## Appendix — skip unless debugging this subsystem
@@ -209,11 +212,11 @@ Coins are **decorative for pathfinding** — players must be able to walk **unde
 
 ## Web pipeline
 
-**Single entry:** bottom-pill `IconBubbleOverlay` tap (web only).
+**Single production entry:** bottom-pill `IconBubbleOverlay` tap → `openCoinPoiFromIconConfig` (`openCmsRichMedia.ts`) → `CoinPoiOverlay` → `PoiInfoCard`.
 
-When the player is within the icon's `radiusMeters`, Kit dispatches `iconNearestUpdate` with the iconConfig and the pill renders the POI name + coin icon (restroom → `RestroomCoinPillIcon`; kiosk/elevator/exit/ticket office → `GeneralCoinPillIcon` with `kiosk.svg` / `elevator.svg` / `emergency_exits.svg` / `ticket.svg`). Tapping the pill writes the iconConfig into `ControlContext`'s coinPoi slice (`mediaType: "coinPoi"` branch in `IconBubbleOverlay.handleClick`) and opens `CoinPoiOverlay` → `PoiInfoCard`.
+When the player is within the icon's `radiusMeters`, Kit dispatches `iconNearestUpdate` with the iconConfig and the pill renders the POI name + coin icon (restroom → `RestroomCoinPillIcon`; kiosk/elevator/exit/ticket office → `GeneralCoinPillIcon` with `kiosk.svg` / `elevator.svg` / `emergency_exits.svg` / `ticket.svg`). Tapping the pill writes `CoinPoiPayload` (localized title via `resolvePoiLocalizedTitle`) and opens the card.
 
-There is **no** Kit `click_points_by_path` entry, **no** `coinPoi.open` `interactionTriggered` path from viewport pick, and **no** synthetic `__pointer` projectable on coins.
+There is **no** Kit `click_points_by_path` entry, **no** `coinPoi.open` `interactionTriggered` from viewport pick (`expansion.py` returns the parent point only — no `__click` / `__pointer`), and **no** synthetic pointer overlay on coins. `ChatContext` still registers unused `coinPoi.open` that calls the same helper so a future click path cannot drift.
 
 ### State on `ControlContext`
 

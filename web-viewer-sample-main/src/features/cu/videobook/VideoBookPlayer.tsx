@@ -222,22 +222,15 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
         return () => { sendMessage('movementInputControl', { enabled: true }); };
     }, []);
 
-    /* useLayoutEffect + autoPlay: start playback before paint so user-activation from the menu click still applies (useEffect runs too late and play() is often blocked). */
+    /* Invoke play() in the same turn as the opening tap. Waiting for `canplay`
+     * drops mobile user-activation and unmuted autoplay is blocked. */
     useLayoutEffect(() => {
         pickedSecondDotPausedRef.current = false;
         playToSegmentEndAfterAutoplayOffRef.current = false;
         const video = videoRef.current;
         if (!video) return;
-        const startPlayback = () => {
-            if (startAtSeconds > 0) video.currentTime = startAtSeconds;
-            void video.play().catch(() => {});
-        };
-        if (video.readyState >= 3) {
-            startPlayback();
-        } else {
-            video.addEventListener('canplay', startPlayback, { once: true });
-            return () => video.removeEventListener('canplay', startPlayback);
-        }
+        if (startAtSeconds > 0) video.currentTime = startAtSeconds;
+        void video.play().catch(() => {});
     }, [startAtSeconds, entry.videoUrl, pickedChapterSegment]);
 
     const activeChapterIndex = useMemo(() => {

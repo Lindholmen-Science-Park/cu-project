@@ -343,6 +343,7 @@
     "waitingForStream": "En attente de l'initialisation du flux",
     "waitingForStreamBegin": "En attente du début du flux",
     "loadingAsset": "Chargement de la ressource...",
+    "loadingMedia": "Chargement du média...",
     "assetLoaded": "Ressource chargée",
     "changingSeason": "Changement de saison…",
     "changingWeather": "Changement de météo…",

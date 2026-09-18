@@ -343,6 +343,7 @@
     "waitingForStream": "Waiting for stream to initialize",
     "waitingForStreamBegin": "Waiting for stream to begin",
     "loadingAsset": "Loading Asset...",
+    "loadingMedia": "Loading media...",
     "assetLoaded": "Asset loaded",
     "changingSeason": "Changing season…",
     "changingWeather": "Changing weather…",

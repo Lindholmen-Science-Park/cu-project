@@ -21,7 +21,7 @@ export interface SpatialSoundEntry {
 
 /**
  * Spatial-sound overlay state. `hasOnboarded` gates context-level teleport
- * before mount (mirrors `Video360Context`). The overlay always runs a 4 s
+ * before mount (mirrors `Video360Context`). The overlay always shows the
  * cinematic intro; this flag does not skip that intro.
  */
 export interface SpatialSoundContextType {

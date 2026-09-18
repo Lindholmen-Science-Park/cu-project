@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { useVideo360, useVideoBookSettings } from '../../contexts';
 import { sendMessage } from '../../messaging';
 import {
-    requestOrientationPermission,
     useDeviceOrientation,
     isDeviceOrientationSupported,
 } from '../../hooks/useDeviceOrientation';
+import { prepareImmersivePlaybackGesture } from '../../audio/prepareImmersivePlaybackGesture';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
 import {
     MediaSettingsButton,
@@ -20,6 +20,7 @@ import { PLAYBACK_SPEED_STEPS } from '../../../cu/videobook/videoBookSettings';
 import { useControlsAutoHide } from '../../hooks/useControlsAutoHide';
 import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 import { useVideoSphere } from './useVideoSphere';
+import { QuickLoadingOverlay } from '../../components/loading';
 import './Video360Overlay.css';
 
 function formatTime(seconds: number): string {
@@ -108,6 +109,8 @@ const Video360OverlayInner: React.FC = () => {
     } = sphere;
 
     const mediaSessionKey = `${entry.primPath ?? ''}|${resolvedSource}`;
+    const isReadyRef = useRef(isReady);
+    isReadyRef.current = isReady;
 
     useEffect(() => {
         setPhase('intro');
@@ -117,8 +120,18 @@ const Video360OverlayInner: React.FC = () => {
 
     const advanceToPlayer = useCallback(() => {
         if (phaseRef.current === 'player') return;
+        phaseRef.current = 'player';
         setPhase('player');
     }, []);
+
+    /** Intro canvas tap/drag — `video.play()` must run in this gesture, not a later effect. */
+    const startFromIntroGesture = useCallback(() => {
+        if (phaseRef.current !== 'intro' || !isReadyRef.current) return false;
+        prepareImmersivePlaybackGesture();
+        void play();
+        advanceToPlayer();
+        return true;
+    }, [play, advanceToPlayer]);
 
     useEffect(() => {
         load(resolvedSource, resolvedCaptions).catch((err) => {
@@ -146,11 +159,11 @@ const Video360OverlayInner: React.FC = () => {
 
     const handleSphereTap = useCallback(() => {
         if (phaseRef.current === 'intro') {
-            advanceToPlayer();
+            startFromIntroGesture();
             return;
         }
         resetControlsTimer();
-    }, [advanceToPlayer, resetControlsTimer]);
+    }, [startFromIntroGesture, resetControlsTimer]);
 
     const toggleMuted = useCallback(() => {
         const next = !muted;
@@ -179,29 +192,28 @@ const Video360OverlayInner: React.FC = () => {
         { suppressKitDispatch: true },
     );
 
-    const handleGyroToggle = useCallback(async () => {
+    const handleGyroToggle = useCallback(() => {
         if (gyroEnabled) {
             setGyroEnabled(false);
             return;
         }
-        if (orientationSupported) {
-            const granted = await requestOrientationPermission();
-            if (!granted) return;
-        }
+        prepareImmersivePlaybackGesture();
         setGyroEnabled(true);
-        advanceToPlayer();
+        startFromIntroGesture();
         resetControlsTimer();
-    }, [gyroEnabled, orientationSupported, advanceToPlayer, resetControlsTimer]);
+    }, [gyroEnabled, startFromIntroGesture, resetControlsTimer]);
 
     const dragActive = useRef(false);
     const lastPointer = useRef({ x: 0, y: 0 });
 
     const handleDragDown = useCallback((e: React.PointerEvent) => {
         if (e.button !== 0) return;
+        if (phaseRef.current === 'intro' && !isReadyRef.current) return;
+        startFromIntroGesture();
         dragActive.current = true;
         lastPointer.current = { x: e.clientX, y: e.clientY };
         (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    }, []);
+    }, [startFromIntroGesture]);
 
     const handleDragMove = useCallback((e: React.PointerEvent) => {
         if (!dragActive.current) return;
@@ -210,12 +222,12 @@ const Video360OverlayInner: React.FC = () => {
         lastPointer.current = { x: e.clientX, y: e.clientY };
         if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
             if (phaseRef.current === 'intro') {
-                advanceToPlayer();
+                startFromIntroGesture();
                 return;
             }
             addRotation(-dx * DRAG_SENSITIVITY, dy * DRAG_SENSITIVITY);
         }
-    }, [addRotation, advanceToPlayer]);
+    }, [addRotation, startFromIntroGesture]);
 
     const handleDragUp = useCallback(() => {
         dragActive.current = false;
@@ -236,12 +248,6 @@ const Video360OverlayInner: React.FC = () => {
         else void play();
     }, [isPlaying, pause, play]);
 
-    // Always autoplay once guidance ends — unlike videobook chapter autoplay (settings).
-    useEffect(() => {
-        if (phase !== 'player' || !isReady) return;
-        void play();
-    }, [phase, isReady, play, mediaSessionKey]);
-
     useEffect(() => {
         return () => {
             sendMessage('playerExitXformView', {});
@@ -251,6 +257,10 @@ const Video360OverlayInner: React.FC = () => {
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') handleClose();
+            else if (phase === 'intro' && isReady && (e.key === ' ' || e.key === 'Enter')) {
+                e.preventDefault();
+                startFromIntroGesture();
+            }
             else if (phase === 'player' && (e.key === ' ' || e.key === 'k')) {
                 e.preventDefault();
                 togglePlayPause();
@@ -285,12 +295,15 @@ const Video360OverlayInner: React.FC = () => {
         || resolveInteractionConfigString(entry.title, i18n.language, t);
 
     const playerChromeVisible = phase === 'player' && chromeVisible && !settingsOpen;
+    const showMediaLoader = phase === 'intro' && !isReady;
+    const showIntro = phase === 'intro' && isReady;
     const topBarVisible = (phase === 'intro' && !settingsOpen) || playerChromeVisible;
 
     return (
         <div
             ref={chromeRootRef}
-            className={`v360-overlay v360-overlay--${phase}`}
+            className={`v360-overlay v360-overlay--${phase}${showMediaLoader ? ' v360-overlay--loading' : ''}`}
+            aria-busy={showMediaLoader}
             onMouseMove={phase === 'player' ? resetControlsTimer : undefined}
             onFocusCapture={phase === 'player' ? onChromeFocusCapture : undefined}
             onBlurCapture={phase === 'player' ? onChromeBlurCapture : undefined}
@@ -303,41 +316,48 @@ const Video360OverlayInner: React.FC = () => {
                         className="v360-close-btn"
                         onClick={(e) => { e.stopPropagation(); handleClose(); }}
                     />
-                    <MediaSettingsButton
-                        onClick={(e) => { e.stopPropagation(); handleOpenSettings(); }}
-                        ariaLabel={t('video360.openSettings', 'Open video settings')}
-                    />
-                    {orientationSupported && (
-                        <button
-                            type="button"
-                            className={`v360-gyro-btn${gyroEnabled ? ' v360-gyro-btn--active' : ''}`}
-                            onClick={(e) => { e.stopPropagation(); void handleGyroToggle(); }}
-                            aria-pressed={gyroEnabled}
-                            aria-label={gyroEnabled
-                                ? t('video360.gyro.disable', 'Disable Gyro mode')
-                                : t('video360.gyro.enable', 'Enable Gyro mode')}
-                            title={gyroEnabled
-                                ? t('video360.gyro.disable', 'Disable Gyro mode')
-                                : t('video360.gyro.enable', 'Enable Gyro mode')}
-                        >
-                            <IntroGyroIcon />
-                            <span className="v360-gyro-btn-label" aria-hidden="true">
-                                {t('video360.gyro.label', 'Gyro')}
-                            </span>
-                        </button>
+                    {isReady && (
+                        <>
+                            <MediaSettingsButton
+                                onClick={(e) => { e.stopPropagation(); handleOpenSettings(); }}
+                                ariaLabel={t('video360.openSettings', 'Open video settings')}
+                            />
+                            {orientationSupported && (
+                                <button
+                                    type="button"
+                                    className={`v360-gyro-btn${gyroEnabled ? ' v360-gyro-btn--active' : ''}`}
+                                    onClick={(e) => { e.stopPropagation(); void handleGyroToggle(); }}
+                                    aria-pressed={gyroEnabled}
+                                    aria-label={gyroEnabled
+                                        ? t('video360.gyro.disable', 'Disable Gyro mode')
+                                        : t('video360.gyro.enable', 'Enable Gyro mode')}
+                                    title={gyroEnabled
+                                        ? t('video360.gyro.disable', 'Disable Gyro mode')
+                                        : t('video360.gyro.enable', 'Enable Gyro mode')}
+                                >
+                                    <IntroGyroIcon />
+                                    <span className="v360-gyro-btn-label" aria-hidden="true">
+                                        {t('video360.gyro.label', 'Gyro')}
+                                    </span>
+                                </button>
+                            )}
+                        </>
                     )}
                 </div>
             </div>
 
+            {showMediaLoader && (
+                <QuickLoadingOverlay active message={t('loading.loadingMedia')} />
+            )}
             <div
                 className="v360-stage"
-                onPointerDown={phase === 'intro' ? handleDragDown : undefined}
-                onPointerMove={phase === 'intro' ? handleDragMove : undefined}
-                onPointerUp={phase === 'intro' ? handleDragUp : undefined}
-                onPointerCancel={phase === 'intro' ? handleDragUp : undefined}
-                onClick={phase === 'intro' ? handleSphereTap : undefined}
+                onPointerDown={showIntro ? handleDragDown : undefined}
+                onPointerMove={showIntro ? handleDragMove : undefined}
+                onPointerUp={showIntro ? handleDragUp : undefined}
+                onPointerCancel={showIntro ? handleDragUp : undefined}
+                onClick={showIntro ? handleSphereTap : undefined}
             >
-                {phase === 'intro' && (
+                {showIntro && (
                     <>
                         <video
                             className="v360-onboarding-bg-video"

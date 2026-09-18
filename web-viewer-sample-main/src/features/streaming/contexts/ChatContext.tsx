@@ -11,12 +11,15 @@ import { useNavigation } from './NavigationContext';
 import { useStream } from './StreamContext';
 import { useSpatialSound } from './SpatialSoundContext';
 import { useVideo360 } from './Video360Context';
-import {
-    resolveInteractionConfigString,
-    resolveMediaUrl,
-    resolveCmsMediaUrl,
-} from '../utils/cmsLocalizedString';
+import { resolveInteractionConfigString } from '../utils/cmsLocalizedString';
 import { tryConsumeNavTourSagaClick } from '../../cu/overlays/onboarding/navTour/navTourInteractionBridge';
+import {
+    openCoinPoiFromIconConfig,
+    openSpatialSoundFromIconConfig,
+    openVideo360FromIconConfig,
+    openVideobookFromIconConfig,
+    pickNearestIconConfig,
+} from '../utils/openCmsRichMedia';
 import type { InteractionPointDef } from '../types';
 
 const CMS_GUIDE_POINT_ID = 'avatar_saga';
@@ -143,84 +146,64 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         return () => { interactionActions.unregister('avatarChat.open'); };
     }, [interactionActions, ctrl.setAvatarChatConfig, ctrl.setAvatarChatOpen, t]);
 
-    // Register videobook.open interaction (3D ipad / interactable — same splash + 4s → autoplay as icon bubble)
+    // Pill and 3D icon both call open*FromIconConfig; Kit payloads merge with nearest iconConfig.
+    const nearestIconRef = useRef(ctrl.nearestIcon);
+    nearestIconRef.current = ctrl.nearestIcon;
+    const videobookOpenCtrlRef = useRef({
+        setVideobookShowEntrySplash: ctrl.setVideobookShowEntrySplash,
+        setVideobookEntry: ctrl.setVideobookEntry,
+        setVideobookOpen: ctrl.setVideobookOpen,
+    });
+    videobookOpenCtrlRef.current = {
+        setVideobookShowEntrySplash: ctrl.setVideobookShowEntrySplash,
+        setVideobookEntry: ctrl.setVideobookEntry,
+        setVideobookOpen: ctrl.setVideobookOpen,
+    };
     useEffect(() => {
         interactionActions.register('videobook.open', (_interactableId: string, payload: any) => {
-            if (!payload || !payload.iconId) return;
-            ctrl.setVideobookShowEntrySplash(true);
-            const chapters = Array.isArray(payload.chapters) ? payload.chapters : [];
-            ctrl.setVideobookEntry({
-                id: String(payload.iconId),
-                iconId: String(payload.iconId),
-                title: resolveInteractionConfigString(payload.title, i18n.language, t),
-                videoUrl: resolveCmsMediaUrl(payload.videoUrl),
-                captionsUrl: resolveMediaUrl(payload.captionsUrl, i18n.language) || undefined,
-                chapters: chapters.map((ch: { id?: string; label?: unknown; timestampSeconds?: number }) => ({
-                    id: String(ch.id || ''),
-                    label: resolveInteractionConfigString(ch.label, i18n.language, t),
-                    timestampSeconds: Number(ch.timestampSeconds || 0),
-                })),
-            });
-            ctrl.setVideobookOpen(true);
+            openVideobookFromIconConfig(
+                videobookOpenCtrlRef.current,
+                pickNearestIconConfig(payload, nearestIconRef.current),
+                i18n.language,
+                t,
+            );
         });
         return () => { interactionActions.unregister('videobook.open'); };
-    }, [interactionActions, ctrl.setVideobookEntry, ctrl.setVideobookOpen, ctrl.setVideobookShowEntrySplash, i18n.language, t]);
+    }, [interactionActions, i18n.language, t]);
 
-    // Register spatialSound.open interaction
     useEffect(() => {
         interactionActions.register('spatialSound.open', (_interactableId: string, payload: any) => {
-            if (!payload || !payload.iconId) return;
-            const primName = String(payload.iconName || payload.iconId || '');
-            spatialSound.open({
-                id: String(payload.iconId),
-                iconId: String(payload.iconId),
-                title: resolveInteractionConfigString(payload.title, i18n.language, t),
-                soundUrl: resolveCmsMediaUrl(payload.soundUrl),
-                soundTitle: resolveInteractionConfigString(payload.soundTitle, i18n.language, t),
-                captionsUrl: resolveMediaUrl(payload.captionsUrl, i18n.language) || undefined,
-                primPath: payload.primPath || (primName ? `/World/${primName}` : undefined),
-            });
+            openSpatialSoundFromIconConfig(
+                spatialSound.open,
+                pickNearestIconConfig(payload, nearestIconRef.current),
+                i18n.language,
+                t,
+            );
         });
         return () => { interactionActions.unregister('spatialSound.open'); };
     }, [interactionActions, spatialSound.open, i18n.language, t]);
 
-    // Register coinPoi.open interaction — POI coins (round signs) clicked
-    // in 3D. Payload carries the linked POI's metadata so the info card can
-    // render fee / accessibility / cleaning / seats without an extra Kit
-    // round-trip. See `.cursor/rules/topics/poi-coins.mdc`.
+    // Unused while coins have no pick collider (pill-only). Kept so a future
+    // 3D click uses the same helper as the proximity pill.
     useEffect(() => {
         interactionActions.register('coinPoi.open', (_interactableId: string, payload: any) => {
-            if (!payload) return;
-            ctrl.setCoinPoiPayload({
-                poiType: String(payload.poiType || ''),
-                xformId: String(payload.xformId || ''),
-                coinType: String(payload.coinType || ''),
-                primPath: payload.primPath ? String(payload.primPath) : undefined,
-                displayName: payload.displayName ? String(payload.displayName) : undefined,
-                labelIcon: payload.labelIcon ? String(payload.labelIcon) : undefined,
-                metadata: (payload.metadata && typeof payload.metadata === 'object')
-                    ? payload.metadata as Record<string, unknown>
-                    : {},
-            });
-            ctrl.setCoinPoiOpen(true);
+            openCoinPoiFromIconConfig(
+                { setCoinPoiPayload: ctrl.setCoinPoiPayload, setCoinPoiOpen: ctrl.setCoinPoiOpen },
+                pickNearestIconConfig(payload, nearestIconRef.current),
+                t,
+            );
         });
         return () => { interactionActions.unregister('coinPoi.open'); };
-    }, [interactionActions, ctrl.setCoinPoiPayload, ctrl.setCoinPoiOpen]);
+    }, [interactionActions, ctrl.setCoinPoiPayload, ctrl.setCoinPoiOpen, t]);
 
-    // Register video360.open interaction (CMS video360 rows / session placement Xforms)
     useEffect(() => {
         interactionActions.register('video360.open', (_interactableId: string, payload: any) => {
-            if (!payload || !payload.iconId) return;
-            const primName = String(payload.iconName || payload.iconId || '');
-            video360.open({
-                id: String(payload.iconId),
-                iconId: String(payload.iconId),
-                title: resolveInteractionConfigString(payload.title, i18n.language, t),
-                videoUrl: resolveCmsMediaUrl(payload.videoUrl),
-                videoTitle: resolveInteractionConfigString(payload.videoTitle, i18n.language, t),
-                captionsUrl: resolveMediaUrl(payload.captionsUrl, i18n.language) || undefined,
-                primPath: payload.primPath || (primName ? `/World/${primName}` : undefined),
-            });
+            openVideo360FromIconConfig(
+                video360.open,
+                pickNearestIconConfig(payload, nearestIconRef.current),
+                i18n.language,
+                t,
+            );
         });
         return () => { interactionActions.unregister('video360.open'); };
     }, [interactionActions, video360.open, i18n.language, t]);

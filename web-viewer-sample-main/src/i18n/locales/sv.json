@@ -343,6 +343,7 @@
     "waitingForStream": "Väntar på att strömmen ska starta",
     "waitingForStreamBegin": "Väntar på att strömmen ska börja",
     "loadingAsset": "Laddar tillgång...",
+    "loadingMedia": "Laddar media...",
     "assetLoaded": "Tillgång laddad",
     "changingSeason": "Byter årstid…",
     "changingWeather": "Byter väder…",

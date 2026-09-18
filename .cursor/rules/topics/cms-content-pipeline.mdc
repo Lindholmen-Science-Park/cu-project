@@ -20,6 +20,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - Web and Kit consume **merged** `interactionPoints`, not raw CMS JSON (except optional inline locale on web).
 - **CMS POI metadata** (toilets, quiet areas, rich-media row fields) stays **camelCase** end-to-end — same shape as `GET /events/{id}` → `data[]`. No snake_case normalization at the Kit/web boundary.
 - Rich media (spatial sound, 360°, videobook) loads **only** from the selected CMS event (`GET /events/{id}` → in-memory `runtime_manifest`). No repo manifests, no USD anchor sublayers.
+- Web open for spatial / 360 / videobook: pill tap and in-range 3D icon click both go through `openCmsRichMedia.ts` (same overlay after that). Coins are pill-only — `poi-coins.mdc`.
 - **Environmental beds** (`kind: environmentalSound`): loop URL + volume per **group** from selected event; USD anchors stay in `environmental_sounds_layer.usda`. No event / no rows → silent — see `environmental-sounds.mdc`. No Nucleus fallback.
 - Coins, NPCs, map markers stay on engine. `iconGroup` in production is **coins only** (`coin_*`).
 - **Immersive overlay hide (future cleanup):** today coins use a dual path (`/World/coin_*` scan + registry) and NPCs use separate `NpcImmersiveVisibility`; after coin + avatar CMS migration both should hide via `CmsIconVisibility` on `/World/CmsPlacements/*` only — `cms-rollout-roadmap.mdc` § Immersive overlay visibility.
@@ -54,6 +55,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - `.../younite.interactions_extension/.../cms_pick_collider_debug.py` — dev “Show CMS pick boxes” overlay (reads pick collider xform; re-syncs on transform change)
 - `.../younite.interactions_extension/.../proximity_near_cull.py` — ≤1.2 m hide (session ``MakeInvisible`` on placement subtree; markers + collision off; pill stays). **Not** payload orchestrator — that is ``CmsIconVisibility`` for immersive overlay only.
 - `.../younite.interactions_extension/.../click_router.py` — viewport pick → open overlay or approach-only walk (`interactions-approach.mdc`)
+- `web-viewer-sample-main/src/features/streaming/utils/openCmsRichMedia.ts` — shared pill + Kit open for spatial / 360 / videobook / coin
 - `.../younite.interactions_extension/.../subtree_visibility.py` — shared anchor subtree show/hide helpers
 - `.../navmesh_exclude_volume.py` — purge obsolete nav-layer NavMeshVolume excludes
 - `.../younite.interactions_extension/.../cms_bake_policy.py` — ``apply_cms_manifest_navmesh_sync()`` (event-rebake pool + exclusion purge)
@@ -100,6 +102,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - Invent or honor a CMS “affects NavMesh” boolean, or auto-cut CMS avatars / other 3D assets — that flag is future (`cms-rollout-roadmap.mdc`).
 - Put a **required** Nucleus payload arc in a committed event sublayer — use empty Xform shell + `event_scene_layers.json` `payloadAsset` so colleagues without `pullnucleus.bat` can open the stage (`cms-event-scene-layers.mdc`).
 - Retarget composed-stage / `omni.timeline` tps or range so an event clip can play — Horse Show uses `EventClipPlayer` (`cms-event-scene-layers.mdc`).
+- Duplicate IconBubble vs ChatContext overlay-entry builders for spatial / 360 / videobook / coin — `openCmsRichMedia.ts`.
 - Author CMS rich-media pick cubes at a fixed 0.20×0.30×0.20 m — use ``compute_icon_pick_collider_bounds`` (icon USD + pyramid layout).
 - Force ``IconModel`` scale to `1` on metre `main_scene` while icon USDs stay `metersPerUnit=0.01` — widgets become ~100×. Use ``payload_to_stage_scale`` / ``scale:unitsResolve``.
 

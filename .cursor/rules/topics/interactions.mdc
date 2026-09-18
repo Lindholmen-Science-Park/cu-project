@@ -302,7 +302,7 @@ The event type is in `SILENT_EVENT_TYPES` (`messaging.ts`); the handler's one-li
 ## Related topics
 
 - NPC avatars (face-player, chat overlay, avatar images): `.cursor/rules/topics/interactions-avatars.mdc`
-- POI coins (round-sign 3D markers using a coin-flavored `iconGroup` template and the `coinPoi.open` action): `.cursor/rules/topics/poi-coins.mdc`
+- POI coins (round-sign 3D markers, proximity-pill detail card; no pick collider): `.cursor/rules/topics/poi-coins.mdc`
 - CMS rich media (spatial / 360 / videobook from selected event): `.cursor/rules/topics/cms-content-pipeline.mdc`
 - Video playback (videoTrigger overlay, video player, Kit catalog): `.cursor/rules/topics/video-playback.mdc`
 - Picking extension: `younite.picking_extension` — PhysX + RTX raycasting
