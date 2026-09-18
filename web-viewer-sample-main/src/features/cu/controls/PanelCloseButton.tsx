@@ -22,6 +22,7 @@ const PanelCloseButton: React.FC<PanelCloseButtonProps> = ({
         <button
             type="button"
             className={className ? `cu-panel-close-btn ${className}` : 'cu-panel-close-btn'}
+            onPointerDown={(e) => e.stopPropagation()}
             onClick={onClick}
             aria-label={ariaLabel ?? t('common.close')}
             title={title ?? ariaLabel ?? t('common.close')}

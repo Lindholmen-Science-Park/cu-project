@@ -134,6 +134,10 @@ const MapMarkerDirectionsPanel: React.FC = () => {
         dragBind,
     } = useSheetDismissSwipe({ onClose: dismiss, enabled: visible });
 
+    const stopDragPointer = useCallback((e: React.PointerEvent) => {
+        e.stopPropagation();
+    }, []);
+
     useModalAccessibility(sheetRef, { enabled: visible && !sheetExiting });
 
     useEffect(() => {
@@ -425,6 +429,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                         <button
                             type="button"
                             className="cu-round-icon-btn map-marker-directions__back-btn"
+                            onPointerDown={stopDragPointer}
                             onClick={requestClose}
                             aria-label={t('search.directionsBack')}
                         >
@@ -433,10 +438,12 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                         <h2 id="map-marker-directions-title" className="map-marker-directions__title">
                             {t('search.directionsTitle')}
                         </h2>
-                        <PanelCloseButton
-                            onClick={requestClose}
-                            ariaLabel={t('people.closePanel')}
-                        />
+                        <span className="map-marker-directions__close-wrap" onPointerDown={stopDragPointer}>
+                            <PanelCloseButton
+                                onClick={requestClose}
+                                ariaLabel={t('people.closePanel')}
+                            />
+                        </span>
                     </div>
                 </div>
 
