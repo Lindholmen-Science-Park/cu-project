@@ -32,6 +32,21 @@ class CmsApiSettings:
     enabled: bool
 
 
+def repo_dotenv_assignment(key: str) -> Optional[str]:
+    """Return the uncommented repo-root ``.env`` value for ``key``.
+
+    ``None`` — no ``.env`` file (caller may fall back to ``os.environ``).
+    ``""`` — ``.env`` exists but the key is missing, commented, or empty.
+    """
+    env_path = _find_repo_dotenv()
+    if not env_path:
+        return None
+    values = _active_dotenv_assignments(env_path)
+    if key not in values:
+        return ""
+    return str(values.get(key) or "").strip()
+
+
 def _find_repo_dotenv() -> Optional[str]:
     """Locate repo-root ``.env`` (sibling of ``kit-app-template-main``)."""
     current = os.path.dirname(os.path.abspath(__file__))

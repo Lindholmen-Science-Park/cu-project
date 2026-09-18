@@ -9,8 +9,44 @@ from .cms_api.catalog import CatalogEntry, pick_display_name
 
 _SOURCE = "cms:event_scene"
 _REGISTRY_FILENAME = "event_scene_layers.json"
+ENV_EVENT_SCENE_LAYERS_ENABLED = "EVENT_SCENE_LAYERS_ENABLED"
+_ENV_FALSE = frozenset({"0", "false", "no", "off"})
 _last_active_keys: Set[str] = set()
 _logged_missing_assets: Set[str] = set()
+_logged_env_disabled = False
+
+
+def event_scene_layers_env_enabled() -> bool:
+    """``.env`` ``EVENT_SCENE_LAYERS_ENABLED``. Missing / empty / 1 → mount. ``0`` / false → skip.
+
+    Production omits the key so packs always show. A commented ``.env`` line does not
+    inherit a leftover Windows/shell value when the file exists.
+    """
+    from .cms_api.settings import repo_dotenv_assignment
+
+    assigned = repo_dotenv_assignment(ENV_EVENT_SCENE_LAYERS_ENABLED)
+    if assigned is None:
+        raw = str(os.getenv(ENV_EVENT_SCENE_LAYERS_ENABLED) or "").strip()
+    else:
+        raw = str(assigned or "").strip()
+    if not raw:
+        return True
+    return raw.lower() not in _ENV_FALSE
+
+
+def _registry_layer_enabled(cfg: Dict[str, Any]) -> bool:
+    """JSON ``enabled: false`` is a committed disconnect. Env ``0`` is a local vGPU skip."""
+    global _logged_env_disabled
+    if cfg.get("enabled") is False:
+        return False
+    if event_scene_layers_env_enabled():
+        return True
+    if not _logged_env_disabled:
+        _logged_env_disabled = True
+        print(
+            "[cms:event_scene] EVENT_SCENE_LAYERS_ENABLED=0 — skipping Nucleus event packs"
+        )
+    return False
 
 
 def _find_data_dir() -> Optional[str]:
@@ -80,7 +116,7 @@ def resolve_active_layer_keys(
     for key, cfg in layers.items():
         if not isinstance(cfg, dict):
             continue
-        if cfg.get("enabled") is False:
+        if not _registry_layer_enabled(cfg):
             continue
         ids = cfg.get("matchEventIds")
         if isinstance(ids, list) and event_id in {str(x).strip() for x in ids if str(x).strip()}:
@@ -221,7 +257,7 @@ def ensure_event_scene_payloads(
     for key, cfg in layers.items():
         if not isinstance(cfg, dict):
             continue
-        if cfg.get("enabled") is False:
+        if not _registry_layer_enabled(cfg):
             continue
         if only_keys is not None and str(key) not in only_keys:
             continue
@@ -449,9 +485,10 @@ def event_scene_bootstrap_pending(
 
 def reset_event_scene_layer_cache() -> None:
     """Clear last-sync cache (stage reload)."""
-    global _last_active_keys, _logged_missing_assets
+    global _last_active_keys, _logged_missing_assets, _logged_env_disabled
     _last_active_keys = set()
     _logged_missing_assets = set()
+    _logged_env_disabled = False
     from .event_clip_player import stop_event_clip
 
     stop_event_clip()

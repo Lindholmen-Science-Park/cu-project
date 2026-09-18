@@ -1,5 +1,5 @@
 ---
-description: CMS event scene layers — Nucleus 3D packs toggled by CMS event (Horse Show). Local clip playback; never retarget omni.timeline. Not rich-media CmsPlacements.
+description: CMS event scene layers — Nucleus 3D packs toggled by CMS event (Horse Show static wrapper). Optional EventClipPlayer; never retarget omni.timeline. Not rich-media CmsPlacements.
 globs:
   - "**/event_scene_layers.json"
   - "**/event_scene_layers.py"
@@ -11,21 +11,23 @@ status: stable
 
 # CMS event scene layers
 
-Large pre-authored Nucleus USD packs shown when a matching CMS event is selected (Gothenburg Horse Show arena + animated horse). Separate from rich-media `/World/CmsPlacements` and environmental beds. Parent: `cms-content-pipeline.mdc`. Pull: `nucleus-integration.mdc`.
+Large pre-authored Nucleus USD packs shown when a matching CMS event is selected (Gothenburg Horse Show arena + static horses). Separate from rich-media `/World/CmsPlacements` and environmental beds. Parent: `cms-content-pipeline.mdc`. Pull: `nucleus-integration.mdc`.
 
 ## Invariants
-- Kit does **not** scan `nucleus/events/`. Mapping is `event_scene_layers.json` (`payloadAsset`, `primPaths`, CMS `matchEventIds` / `matchNameContains`). Optional `"enabled": false` skips match and payload mount (test disconnect).
+- Kit does **not** scan `nucleus/events/`. Mapping is `event_scene_layers.json` (`payloadAsset`, `primPaths`, CMS `matchEventIds` / `matchNameContains`). Optional `"enabled": false` skips match and payload mount (test disconnect). Repo-root `.env` `EVENT_SCENE_LAYERS_ENABLED=0` (or `false` / `off` / `no`) also skips packs on this machine. **Missing, empty, or `1` = show** — production must omit the key. A commented `.env` line does not inherit a leftover Windows value.
 - Git holds an **empty Xform shell** (`event_gothenburg_horseshow.usda` → `/World/HorseShowEvent` + `NavMeshExcludeAPI`). Payload mounts only when that layer is **active** (CMS match) and the Nucleus file exists — stage open must not fail when not pulled. Do not hide/unload the empty shell. Hide/unload only after a payload arc is present.
 - Visibility via payload orchestrator `load_prim` / `show` / `hide` / `unload_prim` — never `MakeVisible` / `prim.Load()`.
 - **Never write `omni.timeline` or composed-stage `timeCodesPerSecond` / start / end** for event clips. Stadium clock stays `main_scene` (0–3600 @ 60, playing). `localClipPlayback` drives `EventClipPlayer` (clip-local loop). Stamp **bound** `SkelAnimation` plus character spline/attach xforms only, at **clip frame rate**, as a session-layer **default** — not a world-time sample. **Block** weaker pack time samples on those attrs (`attr.Block()` then Set default) — a stronger default alone does not hide weaker keys, and the playing clock interpolating them rubber-bands the livestream. Strip leftover session time samples on start and **before** hide/unload. A later CMS re-sync must not restart a clip that is already playing.
-- Live Horse Show pack: `nucleus/events/horseshow_event/HorseShowEvent_Main01A.usd` (streamer-baked). Payload **only** `/HorseShow_Main` (`defaultPrim`). Optimized horse/rider already have `skel:animationSource`. Do not remount `/ComposerSequences` or re-add Kit bind/retry.
+- Live Horse Show pack: `nucleus/events/HorseShowEvent/HorseShowEvent_Main01_wrapper.usda`. Payload **only** `/HorseShow_Main` (`defaultPrim`). Wrapper sublayers modeller `HorseShowEvent_Main01.usd`, places static horses, deactivates `Horse_Animated`. `localClipPlayback` is **false** — do not start `EventClipPlayer` on this pack. Do not remount `/ComposerSequences` or re-add Kit bind/retry.
 - Course/sand/jumps and the spline-follow clip live at ~1408 cm in pack space (Unreal arena floor), not at prim origin. Shell translate Y is stadium-floor − 14.079 m. Pack is still mpu=0.01 Y-up — keep `scale:unitsResolve` 0.01 on the Git shell.
 
 ## Key files
 - `source/data/event_scene_layers.json` — CMS event → shell prim + payload path + `localClipPlayback`
-- `.../younite.cms_extension/event_scene_layers.py` — mount, orchestrator show/hide, stale-arc strip
-- `.../younite.cms_extension/event_clip_player.py` — local loop (stadium clock ≠ clip clock)
+- `.../younite.cms_extension/event_scene_layers.py` — mount, orchestrator show/hide, stale-arc strip, `.env` skip
+- `.../younite.cms_extension/event_clip_player.py` — local loop when `localClipPlayback` is true (stadium clock ≠ clip clock)
 - `scenes/sublayers/event_gothenburg_horseshow.usda` — placement shell
+- `nucleus_sync.json` — pull `/Projects/CU/Events/HorseShowEvent/` → `nucleus/events/HorseShowEvent/`
+- `.env.example` — `EVENT_SCENE_LAYERS_ENABLED` (omit in production)
 
 ## Events
 - inbound: `cmsEventSelect` → `sync_event_scene_layers` (same pipeline as CMS manifest)
@@ -42,7 +44,8 @@ Large pre-authored Nucleus USD packs shown when a matching CMS event is selected
 - Remount `/ComposerSequences` or add `*BakedAnimation` bind/retry — that was the old Composer export.
 - Delete `event_clip_player.py` — required for any local clip even when skeletons are pre-bound.
 - Drive Horse Show from the Fabric / SkelJoint spike (`avatar-fabric-spike.mdc`). That extension is a leftover test harness, not the event player.
-- Hand-edit pulled `nucleus/events/horseshow_event/` — `pullnucleus.bat` overwrites it. Keep a local `horseshow_event_old/` if you need the Composer export.
+- Hand-edit pulled `nucleus/events/HorseShowEvent/HorseShowEvent_Main01.usd` or `Assets/` — author in the wrapper in Composer, then re-upload the **whole** `HorseShowEvent/` folder. `pullnucleus.bat` overwrites the local tree. Keep Nucleus `/Projects/CU/Events/horseshow_event/` as archive (old `Main01A` bake). Do not upload the new pack into that old folder.
+- Put `EVENT_SCENE_LAYERS_ENABLED=0` in a production `.env` — missing/empty/`1` must mount.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -51,16 +54,15 @@ Large pre-authored Nucleus USD packs shown when a matching CMS event is selected
 | JSON field | Value |
 |---|---|
 | `primPaths` | `/World/HorseShowEvent` |
-| `payloadAsset` | `nucleus/events/horseshow_event/HorseShowEvent_Main01A.usd` |
+| `payloadAsset` | `nucleus/events/HorseShowEvent/HorseShowEvent_Main01_wrapper.usda` |
 | `payloadPrimPath` | `/HorseShow_Main` |
-| `localClipPlayback` | `true` |
-| CMS match | event id `a4be4bcf-4d15-4afa-b20d-70787ee300ba`; name contains `horse show` / `horseshow` |
+| `localClipPlayback` | `false` |
+| CMS match | event id `6fcab61f-c45f-4e9f-8a48-c49a52ffef9a` (**Copy of Gothenburg Horse Show 2026**). Exact id only — original `a4be4bcf-…` / name substring no longer mounts the pack. |
+| Local skip | `.env` `EVENT_SCENE_LAYERS_ENABLED=0` — missing/`1` mounts (production omit) |
 
-Clip range is read from the USD layer (`startTimeCode` / `endTimeCode` / `timeCodesPerSecond`) — currently 0–400 @ 24 fps (~16.7 s loop). Same filename drop-in keeps JSON; rename the USD → update `payloadAsset`.
+Upload the whole `HorseShowEvent/` folder to Nucleus `/Projects/CU/Events/HorseShowEvent/` (wrapper + `HorseShowEvent_Main01.usd` + `Assets/`). Open the **wrapper** in Composer, not Main01; lock the Main01 sublayer. Same wrapper filename drop-in keeps JSON; rename the USD → update `payloadAsset`.
 
-Nucleus remote: `/Projects/CU/Events/horseshow_event/`. Live tree includes `Assets/*_Optimized*` and `Bakes/HorseRun_e9137af3/`. Local `horseshow_event_old/` is the previous Composer export (not pulled). Trial clip `horserun_e9137af3` (sibling folder) proved the bake layout; it is not the live event.
-
-Name-substring match means **Copy of Gothenburg Horse Show** also mounts the 3D pack.
+Nucleus remote: `/Projects/CU/Events/HorseShowEvent/` (live). Sibling `/Projects/CU/Events/horseshow_event/` is the previous streamer bake (not pulled). Local `horseshow_event_old/` is the earlier Composer export.
 
 ### Placement (metre `main_scene`)
 
@@ -76,4 +78,4 @@ Placing the shell as if pack origin were the sand puts the course in the roof / 
 
 ### Logs
 
-`[cms:event_scene] mounted payload…`, `removed stale payload…`, `synced event=…`; `[cms:event_clip] local loop …`, `sampling N time-sampled channel(s) (skel M, xform K)`. Live pack is about 5 skel + 5 spline/attach xforms. Missing pull: one `optional asset not pulled` then skip. Do **not** expect `bound N baked SkelAnimation(s)` or a 90-frame bind timeout. Camera swipe that rewinds after a clip run: leftover session **time samples**, or weaker pack keys still evaluating on the playing stadium clock — Block those attrs, then stamp defaults only.
+`[cms:event_scene] mounted payload…`, `removed stale payload…`, `synced event=…`, `EVENT_SCENE_LAYERS_ENABLED=0 — skipping Nucleus event packs`. Live pack is static (no `[cms:event_clip]` loop). Missing pull: one `optional asset not pulled` then skip. Do **not** expect `bound N baked SkelAnimation(s)` or a 90-frame bind timeout. Camera swipe that rewinds after a clip run (previous bake): leftover session **time samples**, or weaker pack keys still evaluating on the playing stadium clock — Block those attrs, then stamp defaults only.
