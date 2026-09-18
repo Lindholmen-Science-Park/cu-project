@@ -1,10 +1,13 @@
 ---
-description: Bird-eye directions panel — MapMarkerDirectionsPanel, POI/seat preview, swap, route-ready gating.
+description: Bird-eye directions panel — MapMarkerDirectionsPanel, POI/seat preview, swap, Get-directions QuickLoadingOverlay until polyline.
 status: stable
 globs:
   - "**/MapMarkerDirectionsPanel*"
   - "**/usePoiNavigation*"
   - "**/seatBirdEyeTeleportRpc*"
+  - "**/directionsCoverRequest*"
+  - "**/useDirectionsLoadingActive*"
+  - "**/DirectionsLoadingOverlay*"
 ---
 
 # Bird-eye directions panel
@@ -14,11 +17,13 @@ Shared "Directions" sheet for POI and seat destinations in bird-eye view. Pairs 
 ## Invariants
 - One shared `MapMarkerDirectionsPanel` for POI **and** seat preview. Swap mirrors endpoint **icons** only — geometry stays put (`nav.mapMarkerDirectionsSwapped`).
 - Kit projector + `birdEyeRouteOverlay` own the polyline; this file is the **sheet / commit** UX. Hide the lemon user-location pulse while the panel is open.
+- **Get directions** shows translucent **`QuickLoadingOverlay`** (`search.findingDirections`) until the dashed polyline is on the overlay (or FP `navmeshRouteReady`). Camera center/zoom/yaw may run underneath; do not leave the empty map visible during calc.
 - Commit goes through `mapMarkerDirectionsStart` (not a second pathfinder). Seat highlight waits for full-LOD FP enter (`seat-navigation-bird-eye.mdc`).
 
 ## Key files
 - `MapMarkerDirectionsPanel.tsx`, `usePoiNavigation.ts`, `seatBirdEyeTeleportRpc.ts`
 - `BirdEyeRouteOverlay.tsx` (endpoint bubbles only — projector in `bird-eye-route.mdc`)
+- `directionsCoverRequest.ts`, `useDirectionsLoadingActive.ts`, `DirectionsLoadingOverlay.tsx`
 
 ## Do not
 - Duplicate the Kit polyline projector here, or re-introduce a tap-outside backdrop (`bird-eye-map-controls.mdc`).
@@ -90,7 +95,8 @@ Three buttons in the "Bird's Eye Routes" section (visible only when `currentCame
 | `birdEyeRouteRequest` | Web → Kit | Request route calculation |
 | `birdEyeRouteClear` | Web → Kit | Clear active route |
 | `navmeshRouteWaypoints` | Kit internal | Carries computed 3D path (routeId: "bird_eye") |
-| `birdEyeRouteOverlay` | Kit → Web | Projected route points + viewport size (repeating, throttled) |
+| `birdEyeRouteOverlay` | Kit → Web | Projected route points + viewport size (repeating, throttled). Drawable polyline (2+ points) dismisses the Get-directions **`QuickLoadingOverlay`**. |
+| `navmeshRouteError` | Kit → Web | `routeId: "bird_eye"` when compose / resolve fails — hides the loader and surfaces the directions-panel error. |
 | `mapMarkerDirectionsStart` | Web → Kit | Commit FP-enter + route. Payload accepts `startSpawnPoint` / `startPos` / `startEndpointPath` (navmesh-POI swap) and `endSpawnPoint` / `endPos` / `endpointPath` / `endUseStoredFp` / `osmCoords` (outside-navmesh pin). |
 | `birdEyePinShowAtPrim` | Web → Kit | Show a flag pin at a USD prim's xform location (used by restroom / quiet-zone bird-eye sheets and Foyer/Arena map markers). Pairs with `birdEyePinDismiss` for cleanup. |
 
@@ -302,7 +308,7 @@ Failure handling: if pathfinding fails, the helper still dispatches `viewTransit
 
 ### FP search widgets — `RestroomWidget` / `QuietZoneWidget` / `SeatNavigateWidget` vs tracking screen
 
-FP **“Get directions”** keeps the search panel mounted. **`enterRestroomTrackingScreen` / `enterQuietZoneTrackingScreen`** (toilet / quiet) or an in-flight **`seat_nav`** request (seat) triggers fullscreen **`QuickLoadingOverlay`** with **`search.findingDirections`** while **`routeReadyByRouteId`** is false. The panel unmounts only when **`restroomStreamOverlayActive` / `quietStreamOverlayActive` / `seatStreamOverlayActive`** flips true (same **`navmeshRouteReady`** gate as bird-eye directions).
+FP **“Get directions”** keeps the search panel mounted. **`enterRestroomTrackingScreen` / `enterQuietZoneTrackingScreen`** (toilet / quiet) or an in-flight **`seat_nav`** request (seat) triggers fullscreen **`QuickLoadingOverlay`** (`DirectionsLoadingOverlay`, `search.findingDirections`) while **`routeReadyByRouteId`** is false. Bird-eye pin sheets, Find my seat in Overview, venue-map Get directions, and CU search toilets/quiet use the same overlay via **`beginDirectionsCover()`** until **`birdEyeRouteOverlay`** has a drawable polyline (2+ points) or FP **`navmeshRouteReady`**. The panel unmounts only when **`restroomStreamOverlayActive` / `quietStreamOverlayActive` / `seatStreamOverlayActive`** flips true (same **`navmeshRouteReady`** gate as bird-eye directions).
 
 **Error recovery:** on **`navmeshRouteError`** for **`poi_nav`** / **`quiet_zone_nav`**, **`navigationHandlers.ts`** clears restroom/quiet tracking via **`EventStateSetters`** so the list returns. Changing the active list selection or toggling the same item off resets tracking in **`usePoiNavigation`** / **`useQuietZoneNavigation`**.
 

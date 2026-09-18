@@ -13,6 +13,7 @@ import {
     getWheelchairSeatsForRow,
 } from './constants';
 import { requestSeatTeleportFromBirdEyeCheck } from './seatBirdEyeTeleportRpc';
+import { beginDirectionsCover, endDirectionsCover } from '../../components/loading/directionsCoverRequest';
 import { useBottomSheet } from './hooks/useBottomSheet';
 import { useModalAccessibility } from '../../hooks/useModalAccessibility';
 import { useSeatSheetForeground } from '../../hooks/useSeatSheetForeground';
@@ -292,8 +293,12 @@ const SeatNavigateWidget: React.FC = () => {
         // preflight RPC is the same one the teleport path uses; on failure
         // its handler surfaces the inline error in the seat panel.
         if (env.currentCamera === 'bird_eye') {
+            beginDirectionsCover();
             void requestSeatTeleportFromBirdEyeCheck(query).then((result) => {
-                if (!result.ok) return;
+                if (!result.ok) {
+                    endDirectionsCover();
+                    return;
+                }
                 const seatLabel = `${query.section}-${query.row}-${query.seat}`;
                 try {
                     sendMessage('birdEyeRouteRequest', {

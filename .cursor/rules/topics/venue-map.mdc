@@ -140,9 +140,9 @@ Pin click
      (skipped when transitioning to directions — same ref pattern as MapMarkerPoiSheet)
 
 Get directions
-  → FP: handlePoiGetDirections → close venue map → stream play FAB when poi_nav ready
+  → FP: handlePoiGetDirections → close venue map → **`QuickLoadingOverlay`** until `poi_nav` ready → stream play FAB
   → bird-eye: forceActivatePoiRoute (source mapMarker, useNavmeshPoiTeleport) → close venue map
-     → MapMarkerDirectionsPanel → Start navigation
+     → **`QuickLoadingOverlay`** until `birdEyeRouteOverlay` polyline → MapMarkerDirectionsPanel → Start navigation
 
 Teleport
   → handlePoiTeleport (poiTeleport / poiTeleportFromBirdEye) → close venue map

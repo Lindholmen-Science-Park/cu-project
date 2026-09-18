@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import i18n from '../../../../i18n';
+import { beginDirectionsCover, endDirectionsCover } from '../../components/loading/directionsCoverRequest';
 import { sendMessage } from '../../messaging';
 import type { RouteMeasure } from '../../types';
 import { SeatQuery } from '../../widgets/SeatNavigateWidget';
@@ -73,6 +74,7 @@ export function useSeatNavigation(
             lastSeatPositionRef.current = null;
             setSeatRouteCalculating(false);
             markRouteCalculating('seat_nav');
+            endDirectionsCover();
             revertWheelchairMode();
             console.log(`Seat route stopped: ${seatKey}`);
             return;
@@ -88,6 +90,7 @@ export function useSeatNavigation(
         clearSeatRouteSwapState();
         setActiveSeatRouteId(seatKey);
         setSeatRouteCalculating(true);
+        beginDirectionsCover();
         // Reset the ready gate so the play FAB stays hidden until Kit
         // confirms the new route via `navmeshRouteReady` (see
         // AppUIContext.seatStreamOverlayActive).
@@ -116,6 +119,7 @@ export function useSeatNavigation(
     }, [movingToSeatId]);
 
     const handleSeatRouteDismiss = useCallback(() => {
+        endDirectionsCover();
         if (movingToSeatId) {
             try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
             setMovingToSeatId(null);

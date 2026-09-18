@@ -9,6 +9,7 @@ import {
     dispatchNavTourPickProbe,
 } from '../../../cu/overlays/onboarding/navTour/navTourPickBridge';
 import { endBirdEyePinPlacing } from '../../birdEyePinPlacingStore';
+import { noteBirdEyePolylineDrawn } from '../../components/loading/directionsCoverRequest';
 
 export function handleInteractionEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'navTourLookAdvance') {
@@ -163,6 +164,9 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
                         ? { points, osmPoints, pinMarker, startMarker, endMarker, viewport }
                         : null,
                 );
+                if (points.length >= 2 || osmPoints.length >= 2) {
+                    noteBirdEyePolylineDrawn();
+                }
             }
         } catch {}
         return;
