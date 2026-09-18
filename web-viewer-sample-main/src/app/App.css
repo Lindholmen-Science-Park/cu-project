@@ -34,6 +34,10 @@ video#remote-video {
     touch-action: none;
 }
 
+#remote-video[data-world-grab='true'] {
+    cursor: grabbing;
+}
+
 /* Ensure full viewport coverage */
 @media (max-width: 768px) {
     video#remote-video {

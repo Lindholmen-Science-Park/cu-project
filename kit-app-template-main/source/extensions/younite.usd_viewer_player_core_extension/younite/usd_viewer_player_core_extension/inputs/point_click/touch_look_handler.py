@@ -8,10 +8,11 @@ from .ease_helpers import apply_exponential_coast, leaky_emit
 
 class TouchLookHandler:
     """
-    Consumes ``touchLookDelta`` / ``touchLookEnd`` from the web stream viewport.
+    Consumes ``touchLookDelta`` / ``touchLookEnd`` analog leftovers:
 
-    First-person: drag look + post-release coast on camera yaw/pitch.
-    Bird-eye: drag pan with leaky-bucket ease-in/out on forward/right analog.
+    First-person: keyboard pointer, device-orientation, placed-cam is separate.
+    Bird-eye: cluster-tap centering pan (leaky-bucket ease). Stream finger-drag
+    is ``WorldGrabHandler``, not this class.
     """
 
     ACTIVE_TIMEOUT_S: float = 0.15

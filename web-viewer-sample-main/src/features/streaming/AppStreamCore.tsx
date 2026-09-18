@@ -76,8 +76,6 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     poiArrivalVisible = false,
     poiArrivalLabel = null,
     onPoiArrivalDismiss,
-    invertTouchLook = false,
-    touchLookZoneSpeeds,
     usdEditIntent = null,
     copyLocationCoordinatesIntent = null,
     vertexDragActive = false,
@@ -643,8 +641,6 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         isBirdEye,
         birdEyeRouteActive,
         activeFixedCamera,
-        invertTouchLook,
-        touchLookZoneSpeeds,
         usdEditIntent,
         copyLocationCoordinatesIntent,
         vertexDragActive,
@@ -854,8 +850,6 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                     <AccessibleStreamPointerOverlay
                         enabled={accessibleStreamPointerEnabled}
                         sendCustomMessage={sendCustomMessage}
-                        invertTouchLook={invertTouchLook}
-                        touchLookZoneSpeeds={touchLookZoneSpeeds}
                         activeFixedCamera={activeFixedCamera}
                         isBirdEye={isBirdEye}
                         navTourStep={navTourStep}

@@ -7,6 +7,7 @@ from .inputs.point_click import (
     PointClickAutoMover,
     PositionNudgeHandler,
     TouchLookHandler,
+    WorldGrabHandler,
 )
 from .movement_modes import (
     BirdEyeFramer,
@@ -125,6 +126,7 @@ class PlayerCoreExtension(omni.ext.IExt):
             get_speed_multiplier=lambda: float(getattr(self, "_movement_speed_multiplier", 1.0)),
             get_movement_controller=lambda: getattr(self, "_movement_controller", None),
             get_touch_look=lambda: getattr(self, "_touch_look_handler", None),
+            get_world_grab=lambda: getattr(self, "_world_grab_handler", None),
             on_complete=self._on_auto_move_complete,
         )
         try:
@@ -342,6 +344,27 @@ class PlayerCoreExtension(omni.ext.IExt):
             self._nav_orchestrator = None
             print(f"[player_core] nav orchestrator init failed: {e}")
 
+        self._world_grab_handler = None
+        try:
+            self._world_grab_handler = WorldGrabHandler(
+                get_stage=lambda: __import__("omni.usd").usd.get_context().get_stage(),
+                get_player_path=lambda: getattr(self, "_player_character_path", None)
+                or "/World/PlayerCharacter",
+                get_camera_path=lambda: getattr(self, "_camera_path", None)
+                or f"{getattr(self, '_player_character_path', '/World/PlayerCharacter')}/first_person_camera",
+                get_view_type=lambda: getattr(self, "_camera_view_type", "firstPerson"),
+                get_movement_controller=lambda: getattr(self, "_movement_controller", None),
+            )
+        except Exception as e:
+            print(f"[player_core] world grab handler init failed: {e}")
+        try:
+            mc = getattr(self, "_movement_controller", None)
+            wg = getattr(self, "_world_grab_handler", None)
+            if mc and wg and hasattr(mc, "set_world_grab"):
+                mc.set_world_grab(wg)
+        except Exception:
+            pass
+
         self._position_nudge_handler = None
         try:
             self._position_nudge_handler = PositionNudgeHandler(
@@ -425,6 +448,9 @@ class PlayerCoreExtension(omni.ext.IExt):
 
         if getattr(self, "_touch_look_handler", None):
             self._touch_look_handler.start()
+
+        if getattr(self, "_world_grab_handler", None):
+            self._world_grab_handler.start()
 
         if getattr(self, "_position_nudge_handler", None):
             self._position_nudge_handler.start()
@@ -930,6 +956,13 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             pass
         self._touch_look_handler = None
+
+        try:
+            if getattr(self, "_world_grab_handler", None):
+                self._world_grab_handler.stop()
+        except Exception:
+            pass
+        self._world_grab_handler = None
 
         try:
             if getattr(self, "_position_nudge_handler", None):

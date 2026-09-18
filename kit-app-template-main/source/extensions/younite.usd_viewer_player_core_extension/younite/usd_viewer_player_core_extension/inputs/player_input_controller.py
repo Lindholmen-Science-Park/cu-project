@@ -12,8 +12,9 @@ class PlayerInputController:
     Aggregates multiple input sources into the legacy `movement_state` dict:
     - Desktop: W/A/S/D (+ Q/E for yaw), mouse look, Space jump (fly mode: Space/C vertical)
     - Mobile: web joystick move (forward/right), web joystick look (yaw/pitch)
-    - Touch look: hold+drag on stream viewport (touchLookDelta events)
-    - Bird's-eye touch drag: in bird-eye view, touch drag drives XZ movement instead of camera rotation
+    - Touch look analog: keyboard pointer, device-orientation, cluster-tap (`touchLookDelta`)
+    - World grab: hold+drag on stream viewport (`worldGrabStart` / `Move` / `End`)
+    - Bird's-eye WASD: analog pan; finger drag is world-locked grab
 
     Exposes `get_view_angles`/`set_view_angles` so movement modes (bird-eye, point&click)
     can keep operating without knowing about input sources.
@@ -36,6 +37,7 @@ class PlayerInputController:
         self._desktop = KeyboardMouseInput(on_jump=jump_callback)
         self._mobile = mobile_joystick or WebJoystickInput()
         self._touch_look = touch_look
+        self._world_grab = None
 
         self._input_enabled = True
 
@@ -64,6 +66,16 @@ class PlayerInputController:
             self._desktop.on_shutdown()
         except Exception:
             pass
+
+    def set_world_grab(self, handler: Any) -> None:
+        self._world_grab = handler
+
+    def _world_grab_active(self) -> bool:
+        try:
+            wg = self._world_grab
+            return bool(wg and hasattr(wg, "is_active") and wg.is_active())
+        except Exception:
+            return False
 
     def _is_bird_eye(self) -> bool:
         try:
@@ -94,10 +106,16 @@ class PlayerInputController:
             movement_state.pop("forward", None)
             movement_state.pop("right", None)
 
-        # Bird's-eye touch drag: consume touch deltas as XZ movement.
-        # In bird-eye view the camera angle is locked, so drag = pan, not look.
+        # Bird's-eye analog pan (cluster-tap / leftover touchLookDelta).
+        # Finger drag is world-locked (`WorldGrabHandler`) and skips this path.
         bird_eye_touch_active = False
-        if self._input_enabled and self._is_bird_eye() and self._touch_look:
+        world_grab_active = self._world_grab_active()
+        if (
+            self._input_enabled
+            and self._is_bird_eye()
+            and self._touch_look
+            and not world_grab_active
+        ):
             pan_f, pan_r = self._touch_look.tick_bird_eye_pan(dt)
             if (
                 abs(pan_f) > 1e-6
@@ -132,6 +150,10 @@ class PlayerInputController:
             self._desktop.consume_mouse_delta()
             return
 
+        if world_grab_active:
+            self._desktop.consume_mouse_delta()
+            return
+
         try:
             dx, dy = self._desktop.consume_mouse_delta()
 
@@ -157,8 +179,9 @@ class PlayerInputController:
                 self._pitch = max(-pmax, min(pmax, float(self._pitch)))
 
             # Touch look (hold+drag + post-release coast on stream viewport).
+            # World-locked grab writes yaw/pitch itself — skip analog look.
             touch_look_active = False
-            if self._touch_look and not bird_eye_touch_active:
+            if self._touch_look and not bird_eye_touch_active and not world_grab_active:
                 t_yaw, t_pitch = self._touch_look.tick(dt)
                 if abs(t_yaw) > 1e-6 or abs(t_pitch) > 1e-6:
                     touch_look_active = True
@@ -168,6 +191,7 @@ class PlayerInputController:
             coasting = (
                 self._touch_look
                 and not bird_eye_touch_active
+                and not world_grab_active
                 and hasattr(self._touch_look, "is_coasting")
                 and self._touch_look.is_coasting()
             )

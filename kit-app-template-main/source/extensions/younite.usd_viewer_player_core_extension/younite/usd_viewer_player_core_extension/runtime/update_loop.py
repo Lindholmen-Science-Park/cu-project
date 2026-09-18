@@ -124,6 +124,13 @@ class PlayerUpdateLoop:
 
             h._set_manual_input_enabled(manual_enabled)
 
+            try:
+                grab = getattr(h, "_world_grab_handler", None)
+                if grab and hasattr(grab, "tick"):
+                    grab.tick(dt)
+            except Exception:
+                pass
+
             mc = getattr(h, "_movement_controller", None)
             if mc:
                 mc.update(dt)

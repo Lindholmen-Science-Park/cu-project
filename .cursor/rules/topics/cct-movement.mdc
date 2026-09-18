@@ -212,8 +212,8 @@ The UI speed slider affects all movement modes: **WASD**, **joystick** (CCT-base
 |------|-------------------|-----------|
 | WASD / Joystick | `ControlState.speed` | CCT's built-in `update_movement` reads `state.speed * dt` each **physics** step; base **5 m/s** (`BASE_CCT_SPEED`) × slider |
 | Point-and-click | `_movement_speed_multiplier` | `PointClickAutoMover.update(dt)` — time budget `dt` × ease scale × `get_speed_multiplier()` × base **1.4 m/s** (`BASE_WALK_SPEED_M_PER_S`); **1.2 m** ease-in, **4.5 m** ease-out (smoothstep, min 5% speed) |
-| Bird-eye (touch drag-pan) | `_movement_speed_multiplier` + `pan_gesture_multiplier` (default 1.0) | `BirdEyeUsdTranslateMover` — `BIRD_EYE_BASE_SPEED_M` × `BIRD_EYE_GESTURE_PAN_SPEED_MULT` (1.4) × global speed × runtime tune. Analog forward/right are **not** unit-normalized — swipe size maps to pan distance (`bird-eye-map-controls.mdc`) |
-| Bird-eye (WASD) | `_movement_speed_multiplier` | Same mover with `BIRD_EYE_SPEED_MULT_LEGACY` (8.0) — no `pan_gesture_multiplier` |
+| Bird-eye (finger drag-pan) | — | World-locked (`world-grab.mdc`); ignores movement-speed and pan-speed sliders |
+| Bird-eye (WASD) | `_movement_speed_multiplier` | `BirdEyeUsdTranslateMover` with `BIRD_EYE_SPEED_MULT_LEGACY` (8.0) |
 
 ### CCT speed initialization
 
@@ -257,7 +257,8 @@ Per-frame, reads `h._camera_view_type`:
 | `runtime/update_loop.py` | Per-frame hub: reads `payload["dt"]`, calls auto-mover + input controller + framer |
 | `inputs/point_click/ease_helpers.py` | Shared smoothstep + coast helpers (walk, face-turn, bird-eye pan/yaw) |
 | `inputs/point_click/auto_mover.py` | `PointClickAutoMover` — polyline walk, ease-in/out (`EASE_*` class constants) |
-| `inputs/point_click/touch_look_handler.py` | Stream drag-look + FP/bird-eye release coast; see `touch-look.mdc` |
+| `inputs/point_click/touch_look_handler.py` | Analog look leftover (keyboard / cluster-tap); see `touch-look.mdc` |
+| `inputs/point_click/world_grab_handler.py` | Stream hold-and-drag lock; see `world-grab.mdc` |
 | `inputs/point_click/navigation_orchestrator_service.py` | Face-turn ease + nav state; `_on_face_turn_update` uses `payload["dt"]` |
 | `movement_modes/bird_eye_yaw_service.py` | Bird-eye map rotation + `birdEyeYawEnd` coast |
 | `cct_driver.py` | `FirstPersonCctMover` — translates input to CCT control_state |
@@ -280,7 +281,8 @@ Per-frame, reads `h._camera_view_type`:
 
 ## Related topics
 
-- Touch/drag look + release coast: `.cursor/rules/topics/touch-look.mdc`
+- Stream hold-and-drag: `.cursor/rules/topics/world-grab.mdc`
+- Analog look leftovers: `.cursor/rules/topics/touch-look.mdc`
 - Camera view switching & spawnpoints: `.cursor/rules/topics/camera-teleport.mdc`
 - Stage init / loading phases: `.cursor/rules/topics/stage-init.mdc`
 - Events 2.0 patterns: `.cursor/rules/topics/events-api.mdc`

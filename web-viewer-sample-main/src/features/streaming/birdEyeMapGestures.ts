@@ -5,12 +5,20 @@
  * Two fingers: centroid pan + pinch zoom + twist rotate (with unlock thresholds).
  * Wheel / trackpad: zoom. Middle-mouse or Shift+LMB: yaw.
  *
- * Web sends raw pixel deltas. Kit TouchLookHandler's look signs are grab-the-world
- * for a top-down pan — do not invert here (see player_input_controller).
+ * Web sends pointer NDC for world-locked pan (the grab point stays under the
+ * cursor). Analog ``touchLookDelta`` is only used for programmatic pans
+ * (cluster-tap). Kit TouchLookHandler look signs stay grab-the-world for those.
+ * Do not invert here (see player_input_controller).
  */
 import type { NavTourStep } from '../cu/overlays/onboarding/navTour/navTourConstants';
 import { pulseBirdEyeOverviewMotion } from './birdEyeOverviewMotionStore';
 import { sendMessage } from './messaging';
+import {
+    sendWorldGrabEnd,
+    sendWorldGrabMove,
+    sendWorldGrabStart,
+    setWorldGrabCursor,
+} from './worldGrabGestures';
 
 const DRAG_THRESHOLD_PX = 8;
 export const BIRD_EYE_ZOOM_MIN = 1.0;
@@ -178,6 +186,7 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
     let lastY = 0;
     let isDragging = false;
     let isRotateDrag = false;
+    let worldGrabActive = false;
 
     const pinchPointers = new Map<number, Pt>();
     let twoFingerActive = false;
@@ -192,26 +201,50 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
 
     const pulse = () => pulseBirdEyeOverviewMotion();
 
-    const sendPan = (dx: number, dy: number) => {
+    const endWorldGrab = (coast?: boolean) => {
+        if (!worldGrabActive) {
+            setWorldGrabCursor(video, false);
+            return;
+        }
+        worldGrabActive = false;
+        setWorldGrabCursor(video, false);
+        sendWorldGrabEnd(sendCustomMessage, coast);
+        pulse();
+    };
+
+    const moveWorldGrab = (clientX: number, clientY: number) => {
+        if (vertexDragActive || activeFixedCamera) return;
+        if (navTourStep === 'move' || navTourStep === 'interact') return;
+        if (navTourStep === 'look') onNavTourLookDrag?.();
+        if (!worldGrabActive) {
+            setWorldGrabCursor(video, true);
+            sendWorldGrabStart(sendCustomMessage, video, clientX, clientY);
+            worldGrabActive = true;
+        } else {
+            sendWorldGrabMove(sendCustomMessage, video, clientX, clientY);
+        }
+        pulse();
+    };
+
+    const sendSpecialDragDelta = (dx: number, dy: number) => {
         if (vertexDragActive) {
             sendCustomMessage('usdEdit.dragVertex', { dx, dy });
             return;
         }
-        if (activeFixedCamera?.startsWith('placed_cam_')) {
-            sendCustomMessage('placedCameraRotate', {
-                cameraId: activeFixedCamera,
-                deltaYaw: -dx * 0.15,
-                deltaPitch: -dy * 0.15,
-            });
+        if (!activeFixedCamera?.startsWith('placed_cam_')) return;
+        sendCustomMessage('placedCameraRotate', {
+            cameraId: activeFixedCamera,
+            deltaYaw: -dx * 0.15,
+            deltaPitch: -dy * 0.15,
+        });
+    };
+
+    const panOrGrab = (dx: number, dy: number, clientX: number, clientY: number) => {
+        if (vertexDragActive || activeFixedCamera?.startsWith('placed_cam_')) {
+            sendSpecialDragDelta(dx, dy);
             return;
         }
-        if (activeFixedCamera) return;
-        if (navTourStep === 'move' || navTourStep === 'interact') return;
-        if (navTourStep === 'look') onNavTourLookDrag?.();
-
-        const speed = 1 / Math.max(zoomLevel, ZOOM_MIN);
-        sendCustomMessage('touchLookDelta', { dx: dx * speed, dy: dy * speed });
-        pulse();
+        moveWorldGrab(clientX, clientY);
     };
 
     const sendZoom = (level: number) => {
@@ -256,6 +289,8 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
         pinchZoomUnlocked = false;
         twistUnlocked = false;
         twistAccumDeg = 0;
+        endWorldGrab(false);
+        moveWorldGrab(lastCentroid.x, lastCentroid.y);
         pulse();
     };
 
@@ -267,7 +302,12 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
         const dist = Math.max(1, Math.hypot(dx, dy));
         const centroid = centroidOf(pts[0], pts[1]);
         if (lastCentroid) {
-            sendPan(centroid.x - lastCentroid.x, centroid.y - lastCentroid.y);
+            panOrGrab(
+                centroid.x - lastCentroid.x,
+                centroid.y - lastCentroid.y,
+                centroid.x,
+                centroid.y,
+            );
         }
         lastCentroid = centroid;
 
@@ -304,6 +344,8 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
         startY = lastY = pt.y;
         isDragging = true;
         isRotateDrag = false;
+        endWorldGrab(false);
+        moveWorldGrab(pt.x, pt.y);
     };
 
     const endTwoFinger = () => {
@@ -318,6 +360,8 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
         if (pinchPointers.size === 1) {
             const entry = pinchPointers.entries().next().value;
             if (entry) continueAsOneFinger(entry[0], entry[1]);
+        } else {
+            endWorldGrab();
         }
     };
 
@@ -395,7 +439,8 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
         lastY = pt.y;
         isDragging = true;
         evt.preventDefault();
-        sendPan(evt.clientX - lastX, evt.clientY - lastY);
+        moveWorldGrab(startX, startY);
+        panOrGrab(evt.clientX - lastX, evt.clientY - lastY, evt.clientX, evt.clientY);
         lastX = evt.clientX;
         lastY = evt.clientY;
         return true;
@@ -431,8 +476,9 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
         if (!isDragging) {
             if (hypot(evt.clientX - startX, evt.clientY - startY) <= DRAG_THRESHOLD_PX) return;
             isDragging = true;
+            moveWorldGrab(startX, startY);
         }
-        sendPan(dx, dy);
+        panOrGrab(dx, dy, evt.clientX, evt.clientY);
     };
 
     const onPointerUp = (evt: PointerEvent) => {
@@ -467,7 +513,7 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
         }
         if (wasDragging) {
             if (!activeFixedCamera?.startsWith('placed_cam_') && !vertexDragActive) {
-                sendCustomMessage('touchLookEnd', {});
+                endWorldGrab();
             }
             pulse();
             if (navTourStep === 'look') onNavTourLookEnd?.();
@@ -488,6 +534,7 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
         activePointerId = null;
         isDragging = false;
         isRotateDrag = false;
+        endWorldGrab(false);
         try { video.releasePointerCapture(evt.pointerId); } catch { /* optional */ }
     };
 
@@ -506,6 +553,7 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
     video.addEventListener('wheel', onWheel, { passive: false });
 
     return () => {
+        endWorldGrab(false);
         video.removeEventListener('pointerdown', onVideoPointerDown);
         window.removeEventListener('pointerdown', onExtraFingerDown, { capture: true });
         window.removeEventListener('pointermove', onPointerMove, { capture: true });

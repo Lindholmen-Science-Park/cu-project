@@ -55,6 +55,7 @@ class PointClickAutoMover:
         get_speed_multiplier: Callable[[], float],
         get_movement_controller: Callable[[], Any],
         get_touch_look: Optional[Callable[[], Any]] = None,
+        get_world_grab: Optional[Callable[[], Any]] = None,
         get_is_face_turn_active: Optional[Callable[[], bool]] = None,
         on_complete: Optional[Callable[[str, str], None]] = None,
     ):
@@ -71,6 +72,7 @@ class PointClickAutoMover:
         self._get_speed_multiplier = get_speed_multiplier
         self._get_movement_controller = get_movement_controller
         self._get_touch_look = get_touch_look
+        self._get_world_grab = get_world_grab
         self._get_is_face_turn_active = get_is_face_turn_active
         self._on_complete = on_complete
 
@@ -701,6 +703,13 @@ class PointClickAutoMover:
                     touch_active = bool(tl.is_active())
             except Exception:
                 pass
+            if not touch_active:
+                try:
+                    wg = self._get_world_grab() if self._get_world_grab else None
+                    if wg and hasattr(wg, "is_active"):
+                        touch_active = bool(wg.is_active())
+                except Exception:
+                    pass
 
             face_turn_active = False
             try:
