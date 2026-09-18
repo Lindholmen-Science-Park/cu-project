@@ -17,8 +17,8 @@ Analog `touchLookDelta` is leftover for keyboard pointer, device-orientation, cl
 
 ## Invariants
 - Pointer-down NDC is the grab (8 px threshold so taps stay picks). Kit raycasts that NDC; later moves send the **live** NDC, not pixel deltas.
-- First-person: yaw/pitch so the grab point projects to the live NDC. Camera does not translate. Sky miss uses a point 80 m along the ray.
-- Bird-eye: XZ translate on the grab’s horizontal plane so the ray through the live NDC hits the grab. PhysX miss falls back to the player Y plane.
+- First-person: yaw/pitch so the grab point projects to the live NDC. Camera does not translate. Sky miss uses a point 80 m along the ray. Distance barely affects turn speed (rotate-in-place).
+- Bird-eye: XZ translate on a **ground plane below the camera**. The player prim is the camera rig (~160 m); do not use player Y as terrain. PhysX hits count only if they are ≥20 m below the camera and ≥120 m along the ray (skips SkySphere ~100 m). Sky / empty background (no terrain hit) grabs at **400 m** on that plane so horizon clicks do not pan kilometres. Grazing / upward rays use the same 400 m cap.
 - No analog multipliers: no invert, screen-band speeds, `1/zoom` pan scale, or `BIRD_EYE_GESTURE_PAN_SPEED_MULT`. Zoom still *feels* different because the same finger motion covers more ground when zoomed out.
 - Release coast is exponential on last frame’s yaw/pitch (FP) or XZ (bird-eye). `worldGrabEnd { coast: false }` when `prefers-reduced-motion`.
 - Hold-then-nudge, tap-to-pick, pinch zoom, twist / MMB yaw, vertex drag, and placed-cam rotate are unchanged.
@@ -38,6 +38,9 @@ Analog `touchLookDelta` is leftover for keyboard pointer, device-orientation, cl
 - Send `touchLookDelta` for stream finger-drag (breaks the lock).
 - Reintroduce analog °/px, invert, or screen-band speeds on this gesture (breaks the lock).
 - Use analog pan speed sliders to retune finger-drag (they no longer affect it).
+- Treat any PhysX hit as the bird-eye grab (city walls / SkySphere make pan crawl).
+- Use player Y as the bird-eye pan plane (that prim is the camera rig).
+- Leave empty-background bird-eye grabs on an unclamped ground-plane t (kilometre pans).
 - `setPointerCapture` on bird-eye touch (blocks the second finger).
 
 ## Appendix — skip unless debugging this subsystem
@@ -47,7 +50,7 @@ pointerdown → record start NDC
   → drag > 8 px → worldGrabStart(start NDC) then worldGrabMove(live NDC)
     → Kit WorldGrabHandler.tick (before PlayerInputController.update)
       → FP: iterate yaw/pitch so project(G) == live NDC; write RotateXYZ
-      → bird-eye: plane-intersect live ray at G.y; add (G − hit) XZ to player translate
+      → bird-eye: intersect live ray with grab ground Y; add (G − hit) XZ to player translate
   → pointerup → worldGrabEnd { coast } → exponential coast
 ```
 
@@ -61,6 +64,10 @@ Two-finger bird-eye: re-start grab at the centroid so the point under the pinch 
 | `COAST_DECAY_PER_SEC` | 12 | FP release glide |
 | `BE_COAST_DECAY_PER_SEC` | 8 | Bird-eye release glide |
 | `_FP_SKY_DIST_M` | 80 | Miss / sky grab distance |
+| `_BE_MIN_BELOW_CAM_M` | 20 | PhysX Y must be this far below the camera |
+| `_BE_MIN_HIT_DIST_M` | 120 | Ignore nearer hits (SkySphere ~100 m) |
+| `_BE_DEFAULT_ALTITUDE_M` | 155 | Miss fallback: camera Y minus plaza altitude |
+| `_BE_HORIZON_M` | 400 | Empty sky / grazing miss cap (metres along the ray); city PhysX hits are unclamped |
 
 ## Related
 - Analog leftovers: `touch-look.mdc`

@@ -16,6 +16,27 @@ _FP_SKY_DIST_M = 80.0
 _PLANE_T_MIN = 0.05
 _PLANE_T_MAX = 8000.0
 _GRAZE_Y = 1e-5
+# Bird-eye: player prim is the camera rig (~160 m), not terrain.
+# SkySphere is ~100 m from the camera — ignore those hits.
+_BE_MIN_BELOW_CAM_M = 20.0
+_BE_MIN_HIT_DIST_M = 120.0
+_BE_DEFAULT_ALTITUDE_M = 155.0
+_BE_HORIZON_M = 400.0
+
+
+def _sep_m(a, b) -> float:
+    dx = float(b[0]) - float(a[0])
+    dy = float(b[1]) - float(a[1])
+    dz = float(b[2]) - float(a[2])
+    return (dx * dx + dy * dy + dz * dz) ** 0.5
+
+
+def _along(origin, direction, t: float) -> Vec3:
+    return (
+        float(origin[0]) + float(direction[0]) * t,
+        float(origin[1]) + float(direction[1]) * t,
+        float(origin[2]) + float(direction[2]) * t,
+    )
 
 
 class WorldGrabHandler:
@@ -23,7 +44,10 @@ class WorldGrabHandler:
     Google Maps / Google Earth grab: keep the world point under the pointer.
 
     First-person: rotate the camera so the grab point stays at the live NDC.
-    Bird-eye: translate the player in XZ on the grab's horizontal plane.
+    Bird-eye: translate the player in XZ on a ground plane below the camera.
+    PhysX hits are used only when they sit on terrain (below the camera, past
+    SkySphere range). Sky / empty-background misses grab at 400 m on the ground
+    plane so horizon clicks do not pan kilometres per swipe.
 
     Web sends ``worldGrabStart`` / ``worldGrabMove`` / ``worldGrabEnd`` with NDC.
     Analog ``touchLookDelta`` is not used while this grab is active.
@@ -62,6 +86,8 @@ class WorldGrabHandler:
         self._be_coast_x: float = 0.0
         self._be_coast_z: float = 0.0
         self._be_coast_armed: bool = False
+        self._be_ground_y: Optional[float] = None
+        self._be_grab_max_t: float = _BE_HORIZON_M
 
     def start(self) -> None:
         try:
@@ -80,28 +106,33 @@ class WorldGrabHandler:
                 except Exception:
                     pass
 
-            _register_alias("worldGrabStart")
-            _register_alias("worldGrabMove")
-            _register_alias("worldGrabEnd")
+            def _payload(evt) -> dict:
+                from younite.messaging_core_extension.message_utils import (
+                    normalize_event_payload,
+                )
 
-            def _on_start(evt):
-                try:
-                    from younite.messaging_core_extension.message_utils import (
-                        normalize_event_payload,
+                return normalize_event_payload(getattr(evt, "payload", None) or {})
+
+            def _observe(name: str, on_event) -> None:
+                self._subs.append(
+                    ed.observe_event(
+                        observer_name=f"younite.usd_viewer_player_core_extension/{name}",
+                        event_name=name,
+                        on_event=on_event,
+                        order=0,
                     )
+                )
 
-                    pl = normalize_event_payload(getattr(evt, "payload", None) or {})
+            def _on_start(evt) -> None:
+                try:
+                    pl = _payload(evt)
                     self._begin(float(pl.get("ndcX", 0.0)), float(pl.get("ndcY", 0.0)))
                 except Exception:
                     self._clear_grab()
 
-            def _on_move(evt):
+            def _on_move(evt) -> None:
                 try:
-                    from younite.messaging_core_extension.message_utils import (
-                        normalize_event_payload,
-                    )
-
-                    pl = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    pl = _payload(evt)
                     ndc_x = float(pl.get("ndcX", 0.0))
                     ndc_y = float(pl.get("ndcY", 0.0))
                     if not self._dragging:
@@ -111,44 +142,21 @@ class WorldGrabHandler:
                 except Exception:
                     pass
 
-            def _on_end(evt):
+            def _on_end(evt) -> None:
+                coast = True
                 try:
-                    from younite.messaging_core_extension.message_utils import (
-                        normalize_event_payload,
-                    )
-
-                    pl = normalize_event_payload(getattr(evt, "payload", None) or {})
-                    coast = True
+                    pl = _payload(evt)
                     if "coast" in pl:
                         coast = bool(pl.get("coast"))
                 except Exception:
                     coast = True
                 self._end_drag(coast=coast)
 
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.usd_viewer_player_core_extension/worldGrabStart",
-                    event_name="worldGrabStart",
-                    on_event=_on_start,
-                    order=0,
-                )
-            )
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.usd_viewer_player_core_extension/worldGrabMove",
-                    event_name="worldGrabMove",
-                    on_event=_on_move,
-                    order=0,
-                )
-            )
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.usd_viewer_player_core_extension/worldGrabEnd",
-                    event_name="worldGrabEnd",
-                    on_event=_on_end,
-                    order=0,
-                )
-            )
+            for name in ("worldGrabStart", "worldGrabMove", "worldGrabEnd"):
+                _register_alias(name)
+            _observe("worldGrabStart", _on_start)
+            _observe("worldGrabMove", _on_move)
+            _observe("worldGrabEnd", _on_end)
         except Exception as e:
             print(f"[player_core] worldGrab subscription failed: {e}")
             self._subs = []
@@ -254,16 +262,13 @@ class WorldGrabHandler:
         origin, direction = self._ndc_ray(cam_prim, ndc_x, ndc_y)
         if origin is None or direction is None:
             return
-        dy = float(direction[1])
-        if abs(dy) < _GRAZE_Y:
+        hit = self._intersect_ground_plane(
+            origin, direction, float(grab[1]), max_t=self._be_grab_max_t
+        )
+        if hit is None:
             return
-        t = (float(grab[1]) - float(origin[1])) / dy
-        if t < _PLANE_T_MIN or t > _PLANE_T_MAX:
-            return
-        hit_x = float(origin[0]) + float(direction[0]) * t
-        hit_z = float(origin[2]) + float(direction[2]) * t
-        dx = float(grab[0]) - hit_x
-        dz = float(grab[2]) - hit_z
+        dx = float(grab[0]) - float(hit[0])
+        dz = float(grab[2]) - float(hit[2])
         if not self._translate_player_xz(dx, dz):
             return
         self._be_coast_x = dx / dt
@@ -369,28 +374,65 @@ class WorldGrabHandler:
         origin, direction = self._ndc_ray(cam_prim, ndc_x, ndc_y)
         if origin is None or direction is None:
             return None
+        if self._is_bird_eye():
+            return self._resolve_bird_eye_grab(origin, direction)
         hit = self._physx_raycast(origin, direction)
         if hit is not None:
             return hit
-        if self._is_bird_eye():
-            plane_y = self._player_y()
-            if plane_y is None:
-                plane_y = float(origin[1])
-            dy = float(direction[1])
-            if abs(dy) < _GRAZE_Y:
-                return None
-            t = (float(plane_y) - float(origin[1])) / dy
-            if t < _PLANE_T_MIN or t > _PLANE_T_MAX:
-                return None
-            return (
-                float(origin[0]) + float(direction[0]) * t,
-                float(plane_y),
-                float(origin[2]) + float(direction[2]) * t,
-            )
+        return _along(origin, direction, _FP_SKY_DIST_M)
+
+    def _resolve_bird_eye_grab(self, origin, direction) -> Optional[Vec3]:
+        hit = self._physx_raycast(origin, direction)
+        if hit is not None and self._is_bird_eye_ground_hit(origin, hit):
+            plane_y = float(hit[1])
+            max_t = _PLANE_T_MAX
+            self._be_ground_y = plane_y
+        else:
+            plane_y = self._bird_eye_plane_y(origin)
+            max_t = _BE_HORIZON_M
+        self._be_grab_max_t = max_t
+        return self._intersect_ground_plane(origin, direction, plane_y, max_t)
+
+    def _bird_eye_plane_y(self, origin) -> float:
+        if self._be_ground_y is not None:
+            return self._be_ground_y
+        down = self._physx_raycast(origin, (0.0, -1.0, 0.0))
+        if down is not None and self._is_bird_eye_ground_hit(origin, down):
+            self._be_ground_y = float(down[1])
+            return self._be_ground_y
+        return float(origin[1]) - _BE_DEFAULT_ALTITUDE_M
+
+    @staticmethod
+    def _is_bird_eye_ground_hit(origin, hit: Vec3) -> bool:
+        if float(hit[1]) > float(origin[1]) - _BE_MIN_BELOW_CAM_M:
+            return False
+        return _sep_m(origin, hit) >= _BE_MIN_HIT_DIST_M
+
+    def _intersect_ground_plane(
+        self, origin, direction, plane_y: float, max_t: float
+    ) -> Optional[Vec3]:
+        cap = max(float(max_t), _PLANE_T_MIN)
+        dy = float(direction[1])
+        if abs(dy) < _GRAZE_Y:
+            return self._horizon_ground_point(origin, direction, plane_y, _BE_HORIZON_M)
+        t = (float(plane_y) - float(origin[1])) / dy
+        if t < _PLANE_T_MIN:
+            return self._horizon_ground_point(origin, direction, plane_y, _BE_HORIZON_M)
+        x, _y, z = _along(origin, direction, min(t, cap))
+        return (x, float(plane_y), z)
+
+    @staticmethod
+    def _horizon_ground_point(origin, direction, plane_y: float, dist_m: float) -> Optional[Vec3]:
+        hx = float(direction[0])
+        hz = float(direction[2])
+        hlen = math.hypot(hx, hz)
+        if hlen < 1e-8:
+            return None
+        scale = dist_m / hlen
         return (
-            float(origin[0]) + float(direction[0]) * _FP_SKY_DIST_M,
-            float(origin[1]) + float(direction[1]) * _FP_SKY_DIST_M,
-            float(origin[2]) + float(direction[2]) * _FP_SKY_DIST_M,
+            float(origin[0]) + hx * scale,
+            float(plane_y),
+            float(origin[2]) + hz * scale,
         )
 
     def _camera_prim(self):
@@ -407,23 +449,6 @@ class WorldGrabHandler:
         except Exception:
             return None
         return None
-
-    def _player_y(self) -> Optional[float]:
-        try:
-            from pxr import UsdGeom, Usd
-
-            stage = self._get_stage()
-            path = self._get_player_path()
-            if not stage or not path:
-                return None
-            prim = stage.GetPrimAtPath(str(path))
-            if not (prim and prim.IsValid()):
-                return None
-            xf = UsdGeom.Xformable(prim)
-            m = xf.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
-            return float(m.ExtractTranslation()[1])
-        except Exception:
-            return None
 
     def _translate_player_xz(self, dx: float, dz: float) -> bool:
         if abs(dx) < 1e-9 and abs(dz) < 1e-9:
@@ -544,11 +569,7 @@ class WorldGrabHandler:
                     return None
                 world_pos, meta = parsed
                 if self._should_continue_past_hit(cur, world_pos, meta):
-                    cur = (
-                        world_pos[0] + dx * _CONTINUE_ALONG_RAY_M,
-                        world_pos[1] + dy * _CONTINUE_ALONG_RAY_M,
-                        world_pos[2] + dz * _CONTINUE_ALONG_RAY_M,
-                    )
+                    cur = _along(world_pos, (dx, dy, dz), _CONTINUE_ALONG_RAY_M)
                     continue
                 return world_pos
             return None
@@ -583,9 +604,6 @@ class WorldGrabHandler:
             if isinstance(v, str) and _PLAYER_PATH_SUBSTR in v:
                 return True
         try:
-            dx = float(world_pos[0]) - float(origin[0])
-            dy = float(world_pos[1]) - float(origin[1])
-            dz = float(world_pos[2]) - float(origin[2])
-            return (dx * dx + dy * dy + dz * dz) ** 0.5 < _EMBEDDED_HIT_M
+            return _sep_m(origin, world_pos) < _EMBEDDED_HIT_M
         except Exception:
             return False
