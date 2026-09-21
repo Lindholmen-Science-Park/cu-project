@@ -88,7 +88,7 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `coins_layer.usda` | POI coin spawn scope (coins themselves mount from CMS / engine iconGroup). See `poi-coins.mdc`. |
 | `user_edits_layer.usda` | Composer session authoring layer for stray overrides |
 | `environmental_sounds_layer.usda` | LOS environmental sound **anchors** (`environmental_sound_node_<group>_<suffix>`) — hand-placed in Composer; loop files from CMS `environmentalSound` rows. See `environmental-sounds.mdc`. |
-| `event_gothenburg_horseshow.usda` | Gothenburg Horse Show **Xform shell** at `/World/HorseShowEvent` (placement + `NavMeshExcludeAPI`). Nucleus payload is `HorseShowEvent_Main01_wrapper.usda` when pulled — `cms-event-scene-layers.mdc`. |
+| `event_gothenburg_horseshow.usda` | Gothenburg Horse Show **Xform shell** at `/World/HorseShowEvent` (placement + `NavMeshExcludeAPI`; `Plants` off). Nucleus payload is `HorseShowEvent_optimized/HorseShowEvent_Main01A.usd` when pulled — `cms-event-scene-layers.mdc`. |
 Rich media (spatial sound, 360°, videobook) no longer uses USD anchor sublayers — CMS events place session-layer Xforms under `/World/CmsPlacements/` at runtime. See `cms-content-pipeline.mdc`. Large 3D event sets (horse show) use `event_*` sublayer shells + Nucleus payloads instead (`cms-event-scene-layers.mdc`).
 
 ## Caveats

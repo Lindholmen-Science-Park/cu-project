@@ -1,30 +1,28 @@
-"""Generate `Instances/seated_people.usda` — a single
-`UsdGeomPointInstancer` whose positions are sourced from the seat
-instancer (`Assets/Seats/seats_instanced.usda`) at generation time.
+"""Generate `Instances/seated_people.usda` — one
+`UsdGeomPointInstancer` **per CAD section** whose positions are sourced
+from the seat instancer (`Assets/Seats/seats_instanced.usda`).
 
 Why:
   - We open the **already-authored** seat USD, read its PointInstancer
     arrays (so any composer-time overrides on seat positions flow
-    through automatically), and emit one PointInstancer for the
-    characters with positions = seat position + per-seat
-    backrest offset + Z drop. No transform duplication, no drift if
-    `seat_pivot_offset.py` is tweaked.
+    through automatically), and emit per-section PointInstancers with
+    positions = seat position + per-seat backrest offset + Z drop.
+  - One instancer for the whole bowl is a ~100 m AABB. A doorway into
+    the arena keeps that whole box in the RTX TLAS (~10k characters).
+    Section boxes are ~one stand, so Hydra can drop the ones off-screen.
 
 Output structure:
 
     /SeatedPeople                  (Xform, defaultPrim, crowd_density VS)
-       /PeopleInstancer            (UsdGeomPointInstancer)
-          /Prototypes
-             /char_01 .. /char_09  (Xforms ref'ing the baked .usdc meshes
-                                    directly — NOT the `instanceable=true`
-                                    wrappers, which break GeomSubset
-                                    material binding when used as a
-                                    PointInstancer prototype.)
+       /Section_A                  (PointInstancer + extent)
+          /Prototypes/char_01 ..   (baked .usdc refs, not instanceable wrappers)
+       /Section_B …
 
   `crowd_density` is authored on `/SeatedPeople` so the runtime backend
   (`younite.people_toggle_extension`) sees it on the composed
-  `/World/Skandinavium/seated_people` prim. Variants flip the inner
-  instancer's `invisibleIds` array (cheap, no shuffle).
+  `/World/Skandinavium/seated_people` prim. Variants flip each section
+  instancer's `invisibleIds` (cheap, no shuffle). Density fractions are
+  global (same seed as before), then split per section by local ids.
 
 What you have to regen for:
   - Adding/removing seats in the JSON.
@@ -47,7 +45,12 @@ import os
 import random
 import sys
 
-from pxr import Gf, Sdf, Usd, UsdGeom, Vt
+from pxr import Gf, Sdf, Tf, Usd, UsdGeom, Vt
+
+# Generous padding (mm) around instance origins for authored extent —
+# seated character is ~1.3 m after PROTO_SCALE. Tight enough that a
+# doorway does not pull in the opposite stand.
+_EXTENT_PAD_MM = 1500.0
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 SEAT_USD = os.path.normpath(
@@ -121,19 +124,42 @@ def proto_index_for(seat_id, n_protos):
     return h[0] % n_protos
 
 
+def section_prim_name(section):
+    raw = str(section or "unknown").strip() or "unknown"
+    ident = Tf.MakeValidIdentifier(raw)
+    return f"Section_{ident}"
+
+
+def _extent_from_positions(positions):
+    if not positions:
+        return None
+    xs = [p[0] for p in positions]
+    ys = [p[1] for p in positions]
+    zs = [p[2] for p in positions]
+    pad = _EXTENT_PAD_MM
+    return Vt.Vec3fArray([
+        Gf.Vec3f(min(xs) - pad, min(ys) - pad, min(zs) - pad),
+        Gf.Vec3f(max(xs) + pad, max(ys) + pad, max(zs) + pad),
+    ])
+
+
 def read_seat_arrays(seat_variant):
-    """Open the seat USD, switch to `seat_variant`, return (positions, ids)."""
+    """Open the seat USD, switch to `seat_variant`, return (positions, ids).
+
+    ``/World/SeatInstancer`` is an Xform with per-section PointInstancer
+    children (pre-split files are still a single PointInstancer).
+    """
     print(f"Opening seat USD: {SEAT_USD}")
     stage = Usd.Stage.Open(SEAT_USD)
     if not stage:
         raise RuntimeError(f"Could not open {SEAT_USD}")
 
-    instancer_prim = stage.GetPrimAtPath(SEAT_INSTANCER_PATH)
-    if not instancer_prim or not instancer_prim.IsValid():
+    root = stage.GetPrimAtPath(SEAT_INSTANCER_PATH)
+    if not root or not root.IsValid():
         raise RuntimeError(
-            f"Seat PointInstancer not found at {SEAT_INSTANCER_PATH}")
+            f"Seat instancer root not found at {SEAT_INSTANCER_PATH}")
 
-    vsets = instancer_prim.GetVariantSets()
+    vsets = root.GetVariantSets()
     if "seating" in vsets.GetNames():
         seating_vset = vsets.GetVariantSet("seating")
         available = seating_vset.GetVariantNames()
@@ -143,19 +169,28 @@ def read_seat_arrays(seat_variant):
         seating_vset.SetVariantSelection(seat_variant)
         print(f"  seating variant = '{seat_variant}'")
 
-    instancer = UsdGeom.PointInstancer(instancer_prim)
-    positions = instancer.GetPositionsAttr().Get() or []
-    pv_api = UsdGeom.PrimvarsAPI(instancer_prim)
-    seat_id_pv = pv_api.GetPrimvar("seatId")
-    if not seat_id_pv:
-        raise RuntimeError("Seat instancer missing 'seatId' primvar")
-    seat_ids = list(seat_id_pv.Get() or [])
-
-    if len(positions) != len(seat_ids):
+    children = [c for c in root.GetChildren() if c.GetTypeName() == "PointInstancer"]
+    if not children and root.GetTypeName() == "PointInstancer":
+        children = [root]
+    if not children:
         raise RuntimeError(
-            f"Seat array length mismatch: {len(positions)} positions "
-            f"vs {len(seat_ids)} ids")
-    print(f"  {len(positions)} seats in instancer")
+            f"No PointInstancer children under {SEAT_INSTANCER_PATH}")
+
+    positions, seat_ids = [], []
+    for child in children:
+        instancer = UsdGeom.PointInstancer(child)
+        child_pos = instancer.GetPositionsAttr().Get() or []
+        pv_api = UsdGeom.PrimvarsAPI(child)
+        seat_id_pv = pv_api.GetPrimvar("seatId")
+        child_ids = list(seat_id_pv.Get() or []) if seat_id_pv else []
+        if len(child_pos) != len(child_ids):
+            raise RuntimeError(
+                f"{child.GetPath()} length mismatch: {len(child_pos)} "
+                f"positions vs {len(child_ids)} ids")
+        positions.extend(child_pos)
+        seat_ids.extend(child_ids)
+
+    print(f"  {len(positions)} seats across {len(children)} section instancer(s)")
     return positions, seat_ids
 
 
@@ -166,11 +201,10 @@ def load_seat_meta():
 
 
 def build_character_arrays(positions, seat_ids, seat_meta):
-    char_pos, char_ori, char_scl, char_idx, char_ids = [], [], [], [], []
-    char_seat_ids = []
+    char_pos, char_ori, char_scl, char_idx = [], [], [], []
+    char_seat_ids, char_sections = [], []
     skipped_excluded = 0
     skipped_unknown = 0
-    next_id = 0
     for i, sid in enumerate(seat_ids):
         meta = seat_meta.get(sid)
         if meta is None:
@@ -186,36 +220,78 @@ def build_character_arrays(positions, seat_ids, seat_meta):
         char_ori.append(rotation_deg_to_quath(rot_deg))
         char_scl.append(Gf.Vec3f(PROTO_SCALE, PROTO_SCALE, PROTO_SCALE))
         char_idx.append(proto_index_for(sid, len(PROTOTYPES)))
-        char_ids.append(next_id)
         char_seat_ids.append(str(sid))
-        next_id += 1
+        section = str(meta.get("section") or "unknown").strip() or "unknown"
+        char_sections.append(section)
     return {
         "positions": char_pos,
         "orientations": char_ori,
         "scales": char_scl,
         "proto_indices": char_idx,
-        "ids": char_ids,
         "seat_ids": char_seat_ids,
+        "sections": char_sections,
         "skipped_excluded": skipped_excluded,
         "skipped_unknown": skipped_unknown,
     }
 
 
-def compute_density_invisible_ids(char_ids):
-    """For each density variant, return the list of instance IDs to hide."""
-    n = len(char_ids)
+def group_by_section(arrays):
+    """Bucket characters by CAD section. Local ids are 0..n-1 per section."""
+    buckets = {}
+    n = len(arrays["positions"])
+    for i in range(n):
+        key = arrays["sections"][i]
+        rec = buckets.setdefault(key, {
+            "positions": [],
+            "orientations": [],
+            "scales": [],
+            "proto_indices": [],
+            "seat_ids": [],
+            "global_indices": [],
+            "ids": [],
+        })
+        rec["positions"].append(arrays["positions"][i])
+        rec["orientations"].append(arrays["orientations"][i])
+        rec["scales"].append(arrays["scales"][i])
+        rec["proto_indices"].append(arrays["proto_indices"][i])
+        rec["seat_ids"].append(arrays["seat_ids"][i])
+        rec["global_indices"].append(i)
+        rec["ids"].append(len(rec["ids"]))
+    return buckets
+
+
+def compute_density_hidden_global(n):
+    """Global shuffle (same seed as the old single instancer). Index set to hide."""
     order = list(range(n))
     random.Random(DENSITY_SHUFFLE_SEED).shuffle(order)
     out = {}
     for variant_name, fraction in DENSITY_VARIANTS:
         keep = int(fraction * n)
         visible_ranks = set(order[:keep])
-        out[variant_name] = [char_ids[i] for i in range(n)
-                             if i not in visible_ranks]
+        out[variant_name] = {i for i in range(n) if i not in visible_ranks}
     return out
 
 
-def write_usd(arrays, density_hidden):
+def section_hidden_local_ids(bucket, hidden_global):
+    return [bucket["ids"][j]
+            for j, gidx in enumerate(bucket["global_indices"])
+            if gidx in hidden_global]
+
+
+def _define_prototypes(stage, instancer_path):
+    proto_scope_path = f"{instancer_path}/Prototypes"
+    UsdGeom.Scope.Define(stage, proto_scope_path)
+    proto_targets = []
+    for proto in PROTOTYPES:
+        ppath = f"{proto_scope_path}/{proto['name']}"
+        proto_xf = UsdGeom.Xform.Define(stage, ppath)
+        proto_xf.GetPrim().GetReferences().AddReference(
+            f"{BAKED_REL_DIR}/{proto['baked']}")
+        proto_targets.append(Sdf.Path(ppath))
+    return proto_targets
+
+
+def write_usd(buckets, density_hidden_global):
     os.makedirs(os.path.dirname(OUTPUT_FILE), exist_ok=True)
     if os.path.exists(OUTPUT_FILE):
         os.remove(OUTPUT_FILE)
@@ -226,50 +302,47 @@ def write_usd(arrays, density_hidden):
     root = UsdGeom.Xform.Define(stage, "/SeatedPeople")
     stage.SetDefaultPrim(root.GetPrim())
 
-    pi_path = "/SeatedPeople/PeopleInstancer"
-    pi = UsdGeom.PointInstancer.Define(stage, pi_path)
+    section_paths = []
+    for section in sorted(buckets.keys()):
+        bucket = buckets[section]
+        pi_path = f"/SeatedPeople/{section_prim_name(section)}"
+        pi = UsdGeom.PointInstancer.Define(stage, pi_path)
+        pi.GetPrototypesRel().SetTargets(_define_prototypes(stage, pi_path))
+        pi.GetPositionsAttr().Set(Vt.Vec3fArray(bucket["positions"]))
+        pi.GetOrientationsAttr().Set(Vt.QuathArray(bucket["orientations"]))
+        pi.GetScalesAttr().Set(Vt.Vec3fArray(bucket["scales"]))
+        pi.GetProtoIndicesAttr().Set(Vt.IntArray(bucket["proto_indices"]))
+        pi.GetIdsAttr().Set(Vt.Int64Array(bucket["ids"]))
+        extent = _extent_from_positions(bucket["positions"])
+        if extent is not None:
+            pi.CreateExtentAttr().Set(extent)
+        pv_api = UsdGeom.PrimvarsAPI(pi.GetPrim())
+        seat_id_pv = pv_api.CreatePrimvar(
+            "seatId", Sdf.ValueTypeNames.StringArray,
+            interpolation=UsdGeom.Tokens.varying)
+        seat_id_pv.Set(Vt.StringArray(bucket["seat_ids"]))
+        section_paths.append(pi_path)
 
-    proto_scope_path = f"{pi_path}/Prototypes"
-    UsdGeom.Scope.Define(stage, proto_scope_path)
-    proto_targets = []
-    for proto in PROTOTYPES:
-        ppath = f"{proto_scope_path}/{proto['name']}"
-        proto_xf = UsdGeom.Xform.Define(stage, ppath)
-        proto_xf.GetPrim().GetReferences().AddReference(
-            f"{BAKED_REL_DIR}/{proto['baked']}")
-        proto_targets.append(Sdf.Path(ppath))
-    pi.GetPrototypesRel().SetTargets(proto_targets)
-
-    pi.GetPositionsAttr().Set(Vt.Vec3fArray(arrays["positions"]))
-    pi.GetOrientationsAttr().Set(Vt.QuathArray(arrays["orientations"]))
-    pi.GetScalesAttr().Set(Vt.Vec3fArray(arrays["scales"]))
-    pi.GetProtoIndicesAttr().Set(Vt.IntArray(arrays["proto_indices"]))
-    pi.GetIdsAttr().Set(Vt.Int64Array(arrays["ids"]))
-
-    # Per-instance seatId primvar (mirror of the seat instancer's). Lets the
-    # navmesh_route_extension's seated_crowd_highlight map a seat ID to the
-    # corresponding crowd instance id so it can hide that one character while
-    # the seat is highlighted as the navigation target.
-    pv_api = UsdGeom.PrimvarsAPI(pi.GetPrim())
-    seat_id_pv = pv_api.CreatePrimvar(
-        "seatId", Sdf.ValueTypeNames.StringArray,
-        interpolation=UsdGeom.Tokens.varying)
-    seat_id_pv.Set(Vt.StringArray(arrays["seat_ids"]))
-
-    # crowd_density VariantSet on /SeatedPeople — each variant flips the
-    # inner instancer's invisibleIds. Lives on the root so the runtime
-    # extension can flip it on /World/Skandinavium/seated_people.
+    # crowd_density on /SeatedPeople — each variant writes invisibleIds
+    # on every section instancer (local ids). Lives on the root so the
+    # runtime extension can flip it on /World/Skandinavium/seated_people.
     vset = root.GetPrim().GetVariantSets().AddVariantSet("crowd_density")
     for variant_name, _ in DENSITY_VARIANTS:
         vset.AddVariant(variant_name)
         vset.SetVariantSelection(variant_name)
+        hidden_g = density_hidden_global[variant_name]
         with vset.GetVariantEditContext():
-            UsdGeom.PointInstancer(stage.GetPrimAtPath(pi_path)) \
-                .GetInvisibleIdsAttr() \
-                .Set(Vt.Int64Array(density_hidden[variant_name]))
+            for section in sorted(buckets.keys()):
+                pi_path = f"/SeatedPeople/{section_prim_name(section)}"
+                local_hidden = section_hidden_local_ids(
+                    buckets[section], hidden_g)
+                UsdGeom.PointInstancer(stage.GetPrimAtPath(pi_path)) \
+                    .GetInvisibleIdsAttr() \
+                    .Set(Vt.Int64Array(local_hidden))
     vset.SetVariantSelection(DEFAULT_DENSITY_VARIANT)
 
     stage.GetRootLayer().Save()
+    return section_paths
 
 
 def main():
@@ -290,15 +363,21 @@ def main():
     print(f"  Skipped (no JSON match): {arrays['skipped_unknown']}")
     print(f"  Characters to place: {n}")
 
-    density_hidden = compute_density_invisible_ids(arrays["ids"])
-    write_usd(arrays, density_hidden)
+    buckets = group_by_section(arrays)
+    print(f"  Sections: {len(buckets)}")
+    for section in sorted(buckets.keys()):
+        print(f"    {section_prim_name(section):16s}  "
+              f"{len(buckets[section]['ids']):5d}")
+
+    density_hidden_global = compute_density_hidden_global(n)
+    write_usd(buckets, density_hidden_global)
 
     print(f"\nGenerated: {OUTPUT_FILE}")
     print(f"  File size: {os.path.getsize(OUTPUT_FILE) / 1024:.1f} KB")
     print(f"  Default crowd_density: {DEFAULT_DENSITY_VARIANT}")
-    print("\nCrowd density variants:")
+    print("\nCrowd density variants (global):")
     for name, _ in DENSITY_VARIANTS:
-        hidden = len(density_hidden[name])
+        hidden = len(density_hidden_global[name])
         visible = n - hidden
         pct = (visible * 100) // max(1, n)
         print(f"  {name:8s}  visible={visible:5d}  hidden={hidden:5d}  ({pct}%)")

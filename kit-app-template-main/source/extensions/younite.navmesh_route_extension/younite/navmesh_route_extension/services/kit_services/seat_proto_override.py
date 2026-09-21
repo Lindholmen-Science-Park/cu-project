@@ -1,20 +1,9 @@
-"""Single owner of the seat-instancer's session-layer ``protoIndices`` opinion.
+"""Single owner of the chair instancers' session-layer ``protoIndices``.
 
-Both ``seat_highlight`` (single seat → green Highlight prototype) and
-``seat_fold_state`` (every occupied seat → Down prototype) need to flip
-prototype indices on the same PointInstancer at runtime. Doing the
-``Set(IntArray(...))`` from each module independently means whichever
-writes last overwrites the other — the user would lose the fold-state
-the moment a seat-nav highlight is applied (or vice versa).
-
-This module solves that by being the **only** writer of the session
-layer's ``protoIndices`` opinion. Both callers register their per-seat
-overrides through this module's ``set`` / ``clear`` API; this module
-keeps the merged dictionary, recomputes the full array against the
-current variant baseline, and writes it once. Highlight ranks above
-fold-state via the priority field (``HIGHLIGHT_PRIORITY > FOLD_PRIORITY``)
-so the Highlight prototype always wins for the seat-nav target, even if
-fold-state separately wants it Down.
+Both ``seat_highlight`` (one seat → green Highlight) and ``seat_fold_state``
+(occupied seats → Down) need to flip prototype indices. This module is
+the **only** writer of the session-layer ``protoIndices`` opinion on every
+``Section_*`` chair PointInstancer. Callers key overrides by **seat id**.
 
 Prototype indices (must match ``generate_instancer.py``):
   0 = ChairOrangeUp     (default, upper tier)
@@ -23,12 +12,14 @@ Prototype indices (must match ``generate_instancer.py``):
   3 = ChairWhiteDown    (occupied / nav target — lower tier)
   4 = ChairHighlight    (green-glow nav target, Down geometry)
 
-This module is a no-op (returns ``False``) if the seat instancer is not
-loaded yet or ``pxr`` is unavailable.
+No-op if the seat payload is not loaded yet or ``pxr`` is unavailable.
 """
 
 from typing import Dict, Optional, Tuple
+
 import omni.usd
+
+from .seat_instancers import SEAT_ROOT_PATH, iter_seat_instancers
 
 try:
     from pxr import Usd, UsdGeom, Vt
@@ -37,22 +28,13 @@ except ImportError:
     UsdGeom = None
     Vt = None
 
-INSTANCER_PATH = "/World/Skandinavium/seats_instanced/SeatInstancer"
+# Live path of the seating VariantSet Xform (children are Section_*).
+INSTANCER_PATH = SEAT_ROOT_PATH
 
-# Priority — higher wins when multiple overrides target the same seat.
-# FOLD_PRIORITY      — crowd-driven Down for occupied seats. Cleared in
-#                      bulk on every density flip.
-# NAV_VISITED_PRIORITY — "this seat was navigated to" Down state. Sits
-#                      above FOLD so it survives crowd density flips
-#                      (incl. crowd-off) but below HIGHLIGHT so the
-#                      green highlight shows during an active route.
-#                      Persists for the rest of the session.
-# HIGHLIGHT_PRIORITY — green-glow nav target. Always wins.
 FOLD_PRIORITY = 1
 NAV_VISITED_PRIORITY = 5
 HIGHLIGHT_PRIORITY = 10
 
-# Up → Down prototype index lookup, mirrors generate_instancer.py.
 PROTO_ORANGE_UP = 0
 PROTO_WHITE_UP = 1
 PROTO_ORANGE_DOWN = 2
@@ -60,8 +42,10 @@ PROTO_WHITE_DOWN = 3
 _UP_TO_DOWN = {PROTO_ORANGE_UP: PROTO_ORANGE_DOWN,
                PROTO_WHITE_UP: PROTO_WHITE_DOWN}
 
-# Internal state: { instance_idx: (proto_idx, priority) }
-_overrides: Dict[int, Tuple[int, int]] = {}
+# seat_id -> (proto_idx, priority)
+_overrides: Dict[str, Tuple[int, int]] = {}
+# seat_id -> (instancer_path, local_idx)
+_seat_index: Optional[Dict[str, Tuple[str, int]]] = None
 
 
 def _get_stage():
@@ -69,27 +53,51 @@ def _get_stage():
     return ctx.get_stage() if ctx else None
 
 
-def _get_instancer():
+def _build_seat_index() -> Dict[str, Tuple[str, int]]:
+    global _seat_index
+    mapping: Dict[str, Tuple[str, int]] = {}
+    for instancer in iter_seat_instancers():
+        prim = instancer.GetPrim()
+        path = str(prim.GetPath())
+        pv_api = UsdGeom.PrimvarsAPI(prim)
+        seat_pv = pv_api.GetPrimvar("seatId")
+        if not seat_pv or not seat_pv.HasValue():
+            continue
+        for i, sid in enumerate(seat_pv.Get() or []):
+            mapping[str(sid)] = (path, int(i))
+    _seat_index = mapping
+    return mapping
+
+
+def _ensure_index() -> Dict[str, Tuple[str, int]]:
+    if _seat_index is None:
+        return _build_seat_index()
+    return _seat_index
+
+
+def invalidate_index():
+    """Drop the seat-id map (call after a seating variant flip)."""
+    global _seat_index
+    _seat_index = None
+
+
+def _instancer_at(path: str):
     stage = _get_stage()
-    if not stage or UsdGeom is None:
+    if not stage or UsdGeom is None or not path:
         return None
-    prim = stage.GetPrimAtPath(INSTANCER_PATH)
-    if prim and prim.IsValid():
+    prim = stage.GetPrimAtPath(path)
+    if prim and prim.IsValid() and prim.GetTypeName() == "PointInstancer":
         return UsdGeom.PointInstancer(prim)
     return None
 
 
-def _baseline_proto_indices():
-    """Return ``protoIndices`` from the strongest *non-session* opinion.
-
-    Walking the property stack lets us see the variant's authored value
-    even when our own session-layer override is in place — same trick
-    ``seated_crowd_highlight`` uses for ``invisibleIds``.
-    """
-    instancer = _get_instancer()
-    if instancer is None:
+def _baseline_proto_indices(instancer):
+    """``protoIndices`` from the strongest *non-session* opinion."""
+    if instancer is None or Usd is None:
         return None
     stage = _get_stage()
+    if not stage:
+        return None
     session = stage.GetSessionLayer()
     attr = instancer.GetProtoIndicesAttr()
     for spec in attr.GetPropertyStack(Usd.TimeCode.Default()):
@@ -101,131 +109,111 @@ def _baseline_proto_indices():
     return None
 
 
-def _flush():
-    """Recompute the merged array from the variant baseline + overrides
-    and write it to the session layer (or clear the opinion when there
-    are no overrides)."""
-    instancer = _get_instancer()
-    if instancer is None or Usd is None:
+def _flush() -> bool:
+    """Recompute each section's merged array and write session opinions."""
+    if Usd is None:
         return False
-
     stage = _get_stage()
+    if not stage:
+        return False
     session = stage.GetSessionLayer()
-
-    if not _overrides:
-        with Usd.EditContext(stage, session):
-            instancer.GetProtoIndicesAttr().Clear()
-        return True
-
-    baseline = _baseline_proto_indices()
-    if baseline is None:
+    index = _ensure_index()
+    instancers = list(iter_seat_instancers())
+    if not instancers:
         return False
 
-    merged = list(baseline)
-    n = len(merged)
-    for idx, (proto_idx, _prio) in _overrides.items():
-        if 0 <= idx < n:
-            merged[idx] = proto_idx
+    by_path: Dict[str, Dict[int, int]] = {}
+    for sid, (proto_idx, _prio) in _overrides.items():
+        loc = index.get(sid)
+        if loc is None:
+            continue
+        path, local_i = loc
+        by_path.setdefault(path, {})[local_i] = proto_idx
 
-    with Usd.EditContext(stage, session):
-        instancer.GetProtoIndicesAttr().Set(Vt.IntArray(merged))
+    for instancer in instancers:
+        path = str(instancer.GetPrim().GetPath())
+        local = by_path.get(path) or {}
+        with Usd.EditContext(stage, session):
+            if not local:
+                instancer.GetProtoIndicesAttr().Clear()
+                continue
+            baseline = _baseline_proto_indices(instancer)
+            if baseline is None:
+                continue
+            merged = list(baseline)
+            n = len(merged)
+            for i, proto_idx in local.items():
+                if 0 <= i < n:
+                    merged[i] = proto_idx
+            instancer.GetProtoIndicesAttr().Set(Vt.IntArray(merged))
     return True
 
 
-def set_overrides(updates: Dict[int, Tuple[int, int]],
+def set_overrides(updates: Dict[str, Tuple[int, int]],
                   clear_priority: Optional[int] = None) -> bool:
-    """Bulk-replace overrides at one priority level.
-
-    Used by ``seat_fold_state`` to publish "all occupied seats" in a
-    single flush. ``clear_priority`` (when set) drops every existing
-    override at that priority before applying ``updates`` — so flipping
-    crowd density doesn't leave stale Down-state on seats that just
-    became empty. Highlight overrides at higher priority are unaffected.
-    """
+    """Bulk-replace overrides at one priority, keyed by seat id."""
     if clear_priority is not None:
-        for idx in [k for k, (_p, prio) in _overrides.items()
+        for sid in [k for k, (_p, prio) in _overrides.items()
                     if prio == clear_priority]:
-            del _overrides[idx]
-    for idx, (proto_idx, prio) in updates.items():
-        existing = _overrides.get(idx)
-        # Only overwrite when the incoming priority is >= existing.
+            del _overrides[sid]
+    for sid, (proto_idx, prio) in updates.items():
+        key = str(sid)
+        existing = _overrides.get(key)
         if existing is None or prio >= existing[1]:
-            _overrides[idx] = (proto_idx, prio)
+            _overrides[key] = (proto_idx, prio)
     return _flush()
 
 
-def set_one(instance_idx: int, proto_idx: int, priority: int) -> bool:
-    """Apply a single override. Used by ``seat_highlight``."""
-    existing = _overrides.get(instance_idx)
+def set_one(seat_id: str, proto_idx: int, priority: int) -> bool:
+    key = str(seat_id)
+    existing = _overrides.get(key)
     if existing is not None and priority < existing[1]:
         return False
-    _overrides[instance_idx] = (proto_idx, priority)
+    _overrides[key] = (proto_idx, priority)
     return _flush()
 
 
-def clear_one(instance_idx: int, priority: int) -> bool:
-    """Drop a single override if its priority matches.
-
-    The priority match guards against ``seat_highlight`` clobbering
-    ``seat_fold_state``'s Down-state on the same seat: clearing the
-    highlight (priority 10) leaves a fold-state opinion (priority 1)
-    untouched if it has one, otherwise the seat reverts to Up.
-    """
-    existing = _overrides.get(instance_idx)
-    if existing is None:
+def clear_one(seat_id: str, priority: int) -> bool:
+    key = str(seat_id)
+    existing = _overrides.get(key)
+    if existing is None or existing[1] != priority:
         return False
-    if existing[1] != priority:
-        return False
-    del _overrides[instance_idx]
+    del _overrides[key]
     return _flush()
 
 
-def get_baseline_proto(instance_idx: int) -> Optional[int]:
-    """Return the variant-baseline proto index at ``instance_idx``.
-
-    Used by callers (``seat_highlight``) that want to derive the
-    matching Down prototype without knowing the seat's tier.
-    """
-    baseline = _baseline_proto_indices()
-    if baseline is None or instance_idx < 0 or instance_idx >= len(baseline):
+def get_baseline_proto(seat_id: str) -> Optional[int]:
+    loc = _ensure_index().get(str(seat_id))
+    if loc is None:
         return None
-    return int(baseline[instance_idx])
+    path, local_i = loc
+    baseline = _baseline_proto_indices(_instancer_at(path))
+    if baseline is None or local_i < 0 or local_i >= len(baseline):
+        return None
+    return int(baseline[local_i])
 
 
-def set_down_for_seat(instance_idx: int, priority: int) -> bool:
-    """Apply a Down-state override based on the seat's baseline tier.
-
-    Looks up baseline proto at ``instance_idx`` (0=OrangeUp / 1=WhiteUp)
-    and writes the matching Down proto (2/3) at ``priority``. No-op if
-    the baseline is missing or the seat is not a known Up prototype
-    (e.g. a wheelchair or companion outside the Up/Down convention).
-    """
-    base = get_baseline_proto(instance_idx)
+def set_down_for_seat(seat_id: str, priority: int) -> bool:
+    base = get_baseline_proto(seat_id)
     if base is None:
         return False
     down = _UP_TO_DOWN.get(base)
     if down is None:
         return False
-    return set_one(instance_idx, down, priority)
+    return set_one(str(seat_id), down, priority)
 
 
 def reapply() -> bool:
-    """Re-flush against the current baseline.
-
-    Call after the seating variant changes (variant flip rewrites the
-    baseline ``protoIndices`` array). Override indices are stable
-    across variants because the seat instance order is variant-stable
-    in the generator.
-    """
+    """Re-flush against the current variant baseline."""
+    invalidate_index()
     return _flush()
 
 
 def reset():
-    """Drop every override and clear the session-layer opinion."""
     _overrides.clear()
+    invalidate_index()
     _flush()
 
 
-def get_active_overrides() -> Dict[int, Tuple[int, int]]:
-    """Diagnostic snapshot of the current override map."""
+def get_active_overrides() -> Dict[str, Tuple[int, int]]:
     return dict(_overrides)

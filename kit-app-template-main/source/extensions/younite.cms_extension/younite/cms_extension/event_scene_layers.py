@@ -426,6 +426,9 @@ def sync_event_scene_layers(
                 asset_path=asset_path,
                 mount_paths=visible_mounts,
                 payload_prim_paths=_payload_prim_paths(cfg),
+                clip_start=cfg.get("clipStartTimeCode"),
+                clip_end=cfg.get("clipEndTimeCode"),
+                clip_tps=cfg.get("clipTimeCodesPerSecond"),
             )
         except Exception as exc:
             print(f"[cms:event_scene] local clip prepare failed: {exc}")

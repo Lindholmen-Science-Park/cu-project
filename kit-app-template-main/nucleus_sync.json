@@ -55,7 +55,14 @@
       "remote_path": "/Projects/CU/Events/HorseShowEvent/",
       "local_path": "source/data/nucleus/events/HorseShowEvent/",
       "recursive": true,
-      "_comment": "Upload the whole HorseShowEvent folder (wrapper + Main01 + Assets). Runtime payload is HorseShowEvent_Main01_wrapper.usda."
+      "_comment": "Previous pack (wrapper + Main01 + Assets). Kept so pull does not delete the local tree. Runtime payload is HorseShowEvent_optimized."
+    },
+    {
+      "name": "Horse Show Event (optimized Main01A)",
+      "remote_path": "/Projects/CU/Events/HorseShowEvent_optimized/",
+      "local_path": "source/data/nucleus/events/HorseShowEvent_optimized/",
+      "recursive": true,
+      "_comment": "Live test pack. Pull the whole folder (Main01A.usd + Assets). Runtime payload is HorseShowEvent_Main01A.usd @ /HorseShow_Main."
     }
   ]
 }
