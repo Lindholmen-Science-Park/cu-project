@@ -9039,6 +9039,14 @@ over "World"
                     uniform token physics:approximation = "none"
                     bool physics:collisionEnabled = 1
                 }
+
+                over "LOD1473" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
+                }
             }
 
             over "_05_Backsection"
@@ -12176,6 +12184,22 @@ over "World"
                 }
 
                 over "SM_Skandi_Arena_innervagg_Nya_delen028" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
+                }
+
+                over "SM_Skandi_Arena_SM_Ground" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
+                }
+
+                over "SM_Skandi_Arena_SM_Mark___Mark_3__visualisering_" (
                     prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
                 )
                 {

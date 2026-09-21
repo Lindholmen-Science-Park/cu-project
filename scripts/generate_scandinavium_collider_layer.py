@@ -90,6 +90,10 @@ MANUAL_KEEP = {
     "sm_skandi_arena_sm_solid_blocks_inside_007",
     "sm_skandi_arena_sm_sektion_bokstaver_017",
     "sm_skandi_arena_mark___mark_2",
+    # Hand-authored on collider_layer (allow-list misses ground/mark; LOD* skipped)
+    "lod1473",
+    "sm_skandi_arena_sm_ground",
+    "sm_skandi_arena_sm_mark___mark_3__visualisering_",
     "sm_skandi_arena_sm_skarmar_002",
     "sm_skandi_arena_sm_rc_railings_foaje_01",
     "sm_skandi_arena_sm_rc_railings_foaje_01_shape",
