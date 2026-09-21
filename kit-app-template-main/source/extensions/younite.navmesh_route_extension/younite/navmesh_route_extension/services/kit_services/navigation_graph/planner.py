@@ -238,13 +238,29 @@ def use_corridor_first(
     """Two-phase via ``corridor_{sec}`` only when dest attach is bowl/stair."""
     sec = str(dest_section or "").strip().upper()
     if not sec or not dest_attach_is_bowl(g, goals):
+        print(
+            f"[nav_debug] corridor_first=False "
+            f"(dest_sec={sec or '-'} dest_attach_bowl="
+            f"{dest_attach_is_bowl(g, goals)})"
+        )
         return False
-    return bool(
+    decided = bool(
         ring_only
         or _should_corridor_first(
             player_pos, sec, target_seat_id=target_seat_id, dest_pos=dest_pos,
         )
     )
+    zone = player_zone(player_pos)
+    dest_zone = player_zone(dest_pos) if dest_pos is not None else None
+    seat_sec = _seat_section(target_seat_id)
+    print(
+        f"[nav_debug] corridor_first={decided} "
+        f"zone={zone} dest_zone={dest_zone} "
+        f"dest_sec={sec} seat_sec={seat_sec or '-'} "
+        f"ring_only={ring_only} "
+        f"(seating uses seat_sec!=dest_sec)"
+    )
+    return decided
 
 
 def plan_graph_path_ids(

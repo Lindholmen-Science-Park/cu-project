@@ -118,6 +118,10 @@ def _plan_astar(
         )
         if two_phase:
             return two_phase
+        print(
+            f"[nav_debug] corridor_first requested but two-phase empty "
+            f"— falling back to direct A* (section={section})"
+        )
 
     best: Optional[List[str]] = None
     best_cost = float("inf")
@@ -279,6 +283,12 @@ def plan_nodemap_route(
             concourse_only=concourse_poi,
             wheelchair=wheelchair,
         )
+        _log_path_and_stitch(
+            g, path_ids, vias,
+            starts=starts, goals=goals,
+            outside_to_seat=outside_to_seat,
+            concourse_poi=concourse_poi,
+        )
 
     return NodemapRoute(
         path_ids=path_ids,
@@ -355,3 +365,51 @@ def _log_success(
         f"wheelchair={wheelchair} "
         f"({path_ids[0]} -> {path_ids[-1]})"
     )
+
+
+def _log_path_and_stitch(
+    g: NavGraph,
+    path_ids: List[str],
+    vias: List,
+    *,
+    starts,
+    goals,
+    outside_to_seat: bool,
+    concourse_poi: bool,
+) -> None:
+    from .loader import dist_xz
+
+    start_s = ", ".join(
+        f"{nid}({g.node_kind(nid) or '-'})" for nid, _d in (starts or [])[:4]
+    )
+    goal_s = ", ".join(
+        f"{nid}({g.node_kind(nid) or '-'})" for nid, _d in (goals or [])[:4]
+    )
+    print(
+        f"[nav_debug] attach start=[{start_s}] goal=[{goal_s}] "
+        f"outside_to_seat={outside_to_seat} concourse_poi={concourse_poi}"
+    )
+    print(f"[nav_debug] graph path ({len(path_ids)} nodes):")
+    for nid in path_ids:
+        pt = g.node_pos(nid)
+        pos = f" ({pt[0]:.0f},{pt[1]:.0f},{pt[2]:.0f})" if pt else ""
+        print(
+            f"[nav_debug]   {nid} {g.node_kind(nid) or '-'} "
+            f"sec={g.node_section(nid) or '-'}{pos}"
+        )
+    print(
+        f"[nav_debug] stitch vias ({len(vias)}) "
+        f"seat_stitch={outside_to_seat}:"
+    )
+    prev = None
+    for pt in vias:
+        hop = ""
+        if prev is not None:
+            hop = (
+                f"  xz={dist_xz(prev, pt):.2f} "
+                f"dY={pt[1] - prev[1]:+.2f}"
+            )
+        print(
+            f"[nav_debug]   via ({pt[0]:.0f},{pt[1]:.0f},{pt[2]:.0f}){hop}"
+        )
+        prev = pt

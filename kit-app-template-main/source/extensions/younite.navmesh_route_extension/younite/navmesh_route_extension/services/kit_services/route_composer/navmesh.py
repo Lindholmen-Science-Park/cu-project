@@ -102,6 +102,34 @@ class NavmeshMixin:
         except Exception:
             return None
 
+    def _probe_navmesh_point(self, pos: Vec3) -> str:
+        """3D on/off-mesh label for Kit logs (XZ-only checks miss seats above aisles)."""
+        snap = self._nearest_navmesh_point(pos)
+        if snap is None:
+            return "OFF-MESH (no closest point)"
+        dx = float(snap[0]) - float(pos[0])
+        dy = float(snap[1]) - float(pos[1])
+        dz = float(snap[2]) - float(pos[2])
+        d3 = (dx * dx + dy * dy + dz * dz) ** 0.5
+        dxz = (dx * dx + dz * dz) ** 0.5
+        if d3 <= NAVMESH_TOLERANCE_M:
+            return f"on-mesh (3D {d3:.2f} m)"
+        return (
+            f"OFF-MESH 3D={d3:.2f} m XZ={dxz:.2f} m dY={dy:+.2f} m "
+            f"snap=({snap[0]:.1f},{snap[1]:.1f},{snap[2]:.1f})"
+        )
+
+    def _log_off_mesh_if_needed(self, label: str, pos: Vec3) -> bool:
+        """Log when ``pos`` is off the walking mesh. Return True if off-mesh."""
+        probe = self._probe_navmesh_point(pos)
+        if not probe.startswith("OFF-MESH"):
+            return False
+        print(
+            f"[route_composer] {label} is {probe} "
+            f"at ({pos[0]:.1f},{pos[1]:.1f},{pos[2]:.1f})"
+        )
+        return True
+
     def _scan_entrances(self) -> List[Tuple[str, str, Vec3]]:
         """Return ``[(island, name, pos), ...]`` for every main entrance."""
         try:
@@ -274,6 +302,8 @@ class NavmeshMixin:
         if _xz_dist_m(anchors[-1], end_pt) > _GRAPH_ENDPOINT_EPS_M:
             anchors.append(end_pt)
 
+        self._log_off_mesh_if_needed("dest endpoint", end_pt)
+
         if len(anchors) < 2:
             return None
 
@@ -284,12 +314,28 @@ class NavmeshMixin:
             b = anchors[i + 1]
             seg = self._navmesh_leg(a, b, seg_ctx)
             if seg is None:
+                dest_tail = i == n_legs - 1
                 print(
                     "[route_composer] graph→navmesh leg failed "
                     f"{i + 1}/{n_legs}: "
                     f"({a[0]:.0f},{a[1]:.0f},{a[2]:.0f}) -> "
                     f"({b[0]:.0f},{b[1]:.0f},{b[2]:.0f})"
+                    + (" (dest tail)" if dest_tail else "")
                 )
+                print(f"[route_composer]   start {self._probe_navmesh_point(a)}")
+                end_probe = self._probe_navmesh_point(b)
+                print(f"[route_composer]   end   {end_probe}")
+                if dest_tail:
+                    if end_probe.startswith("OFF-MESH"):
+                        print(
+                            "[route_composer] dest endpoint is off NavMesh "
+                            f"at ({b[0]:.1f},{b[1]:.1f},{b[2]:.1f})"
+                        )
+                    else:
+                        print(
+                            "[route_composer] dest endpoint is on NavMesh; "
+                            "no walkable connection from last via (mesh hole)"
+                        )
                 return None
             leg_points.append(seg)
 
@@ -318,6 +364,14 @@ class NavmeshMixin:
             return None
         pts = self._navmesh_leg(route_end, end, ctx)
         if pts is None:
+            print(
+                "[route_composer] NavMesh tail failed "
+                f"({route_end[0]:.0f},{route_end[1]:.0f},{route_end[2]:.0f}) -> "
+                f"({end[0]:.0f},{end[1]:.0f},{end[2]:.0f})"
+            )
+            print(f"[route_composer]   start {self._probe_navmesh_point(route_end)}")
+            print(f"[route_composer]   end   {self._probe_navmesh_point(end)}")
+            self._log_off_mesh_if_needed("dest endpoint", end)
             return None
         return ComposedLeg("navmesh", island, pts)
 
