@@ -664,12 +664,17 @@ img.cu-restroom-widget__filter-type-icon {
 .cu-restroom-widget__sheet-title {
     margin: 0;
     flex: 1;
+    min-width: 0;
     color: var(--Dark-Purple, #351a84);
     font-family: Lexend, system-ui, sans-serif;
     font-size: 20px;
     font-style: normal;
     font-weight: 500;
     line-height: 115%;
+    /* Magnet / map-node ids (scandinavium_outside_06) have no spaces;
+       wrap them onto a second row the same way OSM “Dropped pin at …” titles do. */
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .cu-restroom-widget__sheet-actions {

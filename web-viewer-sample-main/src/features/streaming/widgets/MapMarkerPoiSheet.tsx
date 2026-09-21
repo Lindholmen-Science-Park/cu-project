@@ -231,7 +231,7 @@ const MapMarkerPoiSheet: React.FC = () => {
                     <div className="cu-restroom-widget__sheet-handle" aria-hidden />
                     <div
                         className={
-                            showLocationRow
+                            showLocationRow || isAdHocPin
                                 ? 'cu-restroom-widget__sheet-head cu-restroom-widget__sheet-head--with-location'
                                 : 'cu-restroom-widget__sheet-head'
                         }

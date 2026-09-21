@@ -121,9 +121,15 @@ export function animateBirdEyeZoomTo(
 }
 
 const ZOOM_WHEEL_STEP = 0.12;
-const ROTATE_DEG_PER_PX = 0.14;
+/** Mouse / Shift+LMB yaw at zoom 1. Scaled by ``1/zoom`` in ``sendYaw``. */
+const ROTATE_DEG_PER_PX = 0.10;
 const PINCH_ZOOM_UNLOCK_RATIO = 0.10;
 const TWIST_UNLOCK_DEG = 12;
+
+/** Narrower FOV at higher zoom makes the same yaw sweep more of the screen. */
+function birdEyeYawZoomScale(level: number): number {
+    return 1 / Math.max(level, ZOOM_MIN);
+}
 const PIN_OVERLAY_ROOT = '.ibox-overlay-root';
 
 type Send = (eventType: string, payload: Record<string, unknown>) => void;
@@ -260,8 +266,10 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
 
     const sendYaw = (deltaDeg: number) => {
         if (!Number.isFinite(deltaDeg) || Math.abs(deltaDeg) < 0.05) return;
+        const scaled = deltaDeg * birdEyeYawZoomScale(zoomLevel);
+        if (!Number.isFinite(scaled) || Math.abs(scaled) < 1e-6) return;
         try {
-            sendCustomMessage('birdEyeYawDelta', { deltaDeg });
+            sendCustomMessage('birdEyeYawDelta', { deltaDeg: scaled });
             twistMoved = true;
             pulse();
         } catch { /* data channel may be down */ }
