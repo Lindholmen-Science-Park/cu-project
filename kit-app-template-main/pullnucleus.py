@@ -203,7 +203,6 @@ async def _run_sync():
           f"{total_stats['unchanged']} unchanged, "
           f"{total_stats['skipped']} skipped, "
           f"{total_stats['errors']} errors")
-    print("[pullnucleus] Sounds layout: nucleus/sounds/ (optional legacy assets; runtime audio uses CMS signed URLs)")
     print(f"{'='*60}\n")
 
     app.post_quit()

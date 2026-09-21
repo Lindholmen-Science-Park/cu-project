@@ -1,35 +1,18 @@
 {
   "sync_rules": [
     {
-      "name": "City Tiles (SBF)",
-      "remote_path": "/Projects/CU/SBF/USD/Tiles/",
-      "local_path": "source/data/nucleus/city_tiles/Tiles/",
-      "recursive": true
-    },
-    {
-      "name": "City References (SBF)",
-      "remote_path": "/Projects/CU/SBF/USD/References/",
-      "local_path": "source/data/nucleus/city_tiles/References/",
-      "recursive": true
+      "name": "City tiles (SBF USD)",
+      "remote_path": "/Projects/CU/SBF/USD/",
+      "local_path": "source/data/nucleus/city_tiles/",
+      "recursive": true,
+      "_comment": "USD/ is only Tiles/ + References/ (sibling layout required by tile material refs). Do not pull parent /Projects/CU/SBF/ (DeliverableArchiveSBF)."
     },
     {
       "name": "Scandinavium (live Collect)",
       "remote_path": "/Projects/CU/Scandinavium/Scandinavium/",
       "local_path": "source/data/nucleus/Scandinavium/Scandinavium/",
       "recursive": true,
-      "_comment": "Composer Collect root (scandinavium.usd + SubUSDs/). Parent /Projects/CU/Scandinavium/ also holds WIP archives; do not pull that."
-    },
-    {
-      "name": "Skandinavium Model",
-      "remote_path": "/Projects/CU/Scandinavium/Skandinavium.usda",
-      "local_path": "source/data/nucleus/skandinavium/Skandinavium.usda",
-      "recursive": false
-    },
-    {
-      "name": "Skandinavium Mesh Assets",
-      "remote_path": "/Projects/CU/Scandinavium/Assets/",
-      "local_path": "source/data/nucleus/skandinavium/Assets/",
-      "recursive": true
+      "_comment": "Composer Collect root (scandinavium.usd + SubUSDs/). Parent /Projects/CU/Scandinavium/ also holds WIP archives; do not pull that. Old Skandinavium.usda + Assets/ are gone from Nucleus — do not add them back."
     },
     {
       "name": "Symbolic Buildings (CU)",
@@ -38,31 +21,11 @@
       "recursive": true
     },
     {
-      "name": "Videos (CU)",
-      "remote_path": "/Projects/CU/Videos/",
-      "local_path": "source/data/nucleus/videos/",
-      "recursive": true
-    },
-    {
-      "name": "Sounds (CU)",
-      "remote_path": "/Projects/CU/Sounds/",
-      "local_path": "source/data/nucleus/sounds/",
-      "recursive": true,
-      "_comment": "Optional legacy assets — runtime audio (environmental beds, spatial overlay, future point emitters) uses CMS signed URLs"
-    },
-    {
-      "name": "Horse Show Event",
-      "remote_path": "/Projects/CU/Events/HorseShowEvent/",
-      "local_path": "source/data/nucleus/events/HorseShowEvent/",
-      "recursive": true,
-      "_comment": "Previous pack (wrapper + Main01 + Assets). Kept so pull does not delete the local tree. Runtime payload is HorseShowEvent_optimized."
-    },
-    {
       "name": "Horse Show Event (optimized Main01A)",
       "remote_path": "/Projects/CU/Events/HorseShowEvent_optimized/",
       "local_path": "source/data/nucleus/events/HorseShowEvent_optimized/",
       "recursive": true,
-      "_comment": "Live test pack. Pull the whole folder (Main01A.usd + Assets). Runtime payload is HorseShowEvent_Main01A.usd @ /HorseShow_Main."
+      "_comment": "Live pack only. Pull the whole folder (Main01A.usd + Assets). Runtime payload is HorseShowEvent_Main01A.usd @ /HorseShow_Main. Previous /Projects/CU/Events/HorseShowEvent/ is not pulled; leftover local nucleus/events/HorseShowEvent/ is unused and safe to delete."
     }
   ]
 }

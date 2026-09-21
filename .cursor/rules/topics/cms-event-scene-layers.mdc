@@ -28,7 +28,7 @@ Large pre-authored Nucleus USD packs shown when a matching CMS event is selected
 - `.../younite.cms_extension/event_scene_layers.py` — mount, orchestrator show/hide, stale-arc strip, `.env` skip
 - `.../younite.cms_extension/event_clip_player.py` — local loop when `localClipPlayback` is true; pause sampling off-arena (stadium clock ≠ clip clock). Frustum/zone: `navmesh_route_extension/.../camera_view.py`
 - `scenes/sublayers/event_gothenburg_horseshow.usda` — placement shell; `Plants` `active = false`
-- `nucleus_sync.json` — live pull `/Projects/CU/Events/HorseShowEvent_optimized/`; previous `HorseShowEvent/` rule kept so pull does not delete that local tree
+- `nucleus_sync.json` — live pull `/Projects/CU/Events/HorseShowEvent_optimized/` only; previous `HorseShowEvent/` is not pulled
 - `.env.example` — `EVENT_SCENE_LAYERS_ENABLED` (omit in production)
 
 ## Events
@@ -47,7 +47,7 @@ Large pre-authored Nucleus USD packs shown when a matching CMS event is selected
 - Delete `event_clip_player.py` — required for the live Horse Show clip even though skeletons are pre-bound.
 - Re-enable `Plants` on the Git shell — NVIDIA S3 vegetation is the outdoor FPS killer, not the clip.
 - Drive Horse Show from the Fabric / SkelJoint spike (`avatar-fabric-spike.mdc`). That extension is a leftover test harness, not the event player.
-- Hand-edit pulled `nucleus/events/HorseShowEvent_optimized/**` — author on Nucleus, then re-upload the **whole** `HorseShowEvent_optimized/` folder. `pullnucleus.bat` overwrites the local tree. Keep `/Projects/CU/Events/HorseShowEvent/` (previous wrapper pack; still pulled so the local folder is not deleted) and `/Projects/CU/Events/horseshow_event/` (archive). Do not upload the optimized pack into those folders.
+- Hand-edit pulled `nucleus/events/HorseShowEvent_optimized/**` — author on Nucleus, then re-upload the **whole** `HorseShowEvent_optimized/` folder. `pullnucleus.bat` overwrites the local tree. Do not pull `/Projects/CU/Events/HorseShowEvent/` (previous wrapper pack) or `/Projects/CU/Events/horseshow_event/` (archive). Do not upload the optimized pack into those folders. Leftover local `nucleus/events/HorseShowEvent/` is unused and safe to delete.
 - Put `EVENT_SCENE_LAYERS_ENABLED=0` in a production `.env` — missing/empty/`1` must mount.
 
 ## Appendix — skip unless debugging this subsystem
@@ -66,7 +66,7 @@ Large pre-authored Nucleus USD packs shown when a matching CMS event is selected
 
 Upload the whole `HorseShowEvent_optimized/` folder to Nucleus `/Projects/CU/Events/HorseShowEvent_optimized/` (`HorseShowEvent_Main01A.usd` + `Assets/`). Open **Main01A** in Composer (no Git wrapper). Same filename drop-in keeps JSON; rename the USD → update `payloadAsset`.
 
-Nucleus remote: `/Projects/CU/Events/HorseShowEvent_optimized/` (live). Sibling `/Projects/CU/Events/HorseShowEvent/` is the previous wrapper pack (still pulled so `pullnucleus` does not delete the local tree). `/Projects/CU/Events/horseshow_event/` is an older streamer bake (not pulled). Local `horseshow_event_old/` is the earlier Composer export.
+Nucleus remote: `/Projects/CU/Events/HorseShowEvent_optimized/` (live, the only Horse Show pull). Sibling `/Projects/CU/Events/HorseShowEvent/` is the previous wrapper pack (not pulled). `/Projects/CU/Events/horseshow_event/` is an older streamer bake (not pulled). Local `horseshow_event_old/` is the earlier Composer export.
 
 ### Placement (metre `main_scene`)
 

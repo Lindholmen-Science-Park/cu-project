@@ -96,7 +96,7 @@ Authoring template: `backup_data/horse_show_data.json`. Pipeline overview: `cms-
 
 Derive placement from USD Edit **Copy transform JSON** on a reference Xform if needed.
 
-CMS rows must include signed `media.mediaUrl` (and optional per-locale `media.captionUrl`). Local copies under `nucleus/videos/` are asset storage only — the app does not load them by basename.
+CMS rows must include signed `media.mediaUrl` (and optional per-locale `media.captionUrl`). Do not load clips from `nucleus/videos/` (that tree is no longer pulled).
 
 ---
 
@@ -281,7 +281,7 @@ Replace the `SphereGeometry` + `MeshBasicMaterial` block in `useVideoSphere.moun
 | `kit-app-template-main/source/extensions/younite.interactions_extension/.../cms_normalize.py` | CMS `video360` row → interaction point. |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/kit_services/camera_service.py` | `enter_xform_view()` / `exit_xform_view()` (shared with spatial sound). See `spatial-audio-overlay-pose.mdc`. |
 | `web-viewer-sample-main/src/features/streaming/overlays/xformViewCameraChannel.ts` | Kit→web ack for `xformViewCameraReady`. |
-| `kit-app-template-main/source/data/nucleus/videos/` | Optional asset storage (not loaded by basename at runtime). |
+| `kit-app-template-main/source/data/nucleus/videos/` | Unused leftover (not pulled; CMS signed `mediaUrl` only). Safe to delete locally. |
 
 ---
 
