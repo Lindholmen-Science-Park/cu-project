@@ -94,7 +94,7 @@ When the user clears CU prefs / localStorage and refreshes while Kit keeps runni
 
 - **`teleportToSpawnpoint`** with explicit spawn name: `view_switcher.py` clears stale **`fp_state`** before teleport so spawn rotation is not overwritten by a prior first-person session.
 - **`playerFaceWorldXZ`** (`navigation_orchestrator_service.py`): parent body yaw is derived from the **world matrix forward (+Z)**, not raw rotate-op components — avoids wrong facing after bird-eye → spawn teleport when session-layer rotate ops are stale.
-- **`NAV_TOUR_SAGA_ANCHOR_XZ`** (`navTourConstants.ts`): fallback when live Saga projection is not synced yet; must match Saga's Xform translate in live `avatars_layer.usda` (metre). Do not copy `sublayers_cm_obsolete` coords.
+- **`NAV_TOUR_SAGA_ANCHOR_XZ`** (`navTourConstants.ts`): fallback when live Saga projection is not synced yet; must match Saga's live world XZ (CMS/session placement).
 
 ### Proximity after teleport
 
@@ -187,7 +187,7 @@ Tour **start pose** is split so CMS/external data can move avatar greetings and 
 
 **Authoring flow:** when `navTour.enabled` and the NPC row's `id === guideInteractionId`, `attach_npc_payload` calls `create_or_update_tutorial_spawn_point`. Pose comes from `_GUIDE_SPAWN_PROFILES[interaction_id]`, not `npcConfig`. Any legacy flat `/World/tutorial_spawnpoint` is removed from the session layer.
 
-**Follows avatar anchor:** spawn is parented under the guide Xform (e.g. `/World/Saga`), same pattern as overview meet points (`/World/Saga/PlayerSpawnPoint_Saga`). Moving Saga in `avatars_layer.usda` (or face-player yaw) keeps the relative offset. Teleport uses `find_spawn_point_prim` (absolute path or one-level `/World/<avatar>/<name>` — not a city PrimRange) + nested `_read_spawn_point_transform_world` (see `interactions-avatars.mdc`).
+**Follows avatar anchor:** spawn is parented under the guide Xform (e.g. `/World/Saga`), same pattern as overview meet points (`/World/Saga/PlayerSpawnPoint_Saga`). Moving Saga via the CMS/session Xform (or face-player yaw) keeps the relative offset. Teleport uses `find_spawn_point_prim` (absolute path or one-level `/World/<avatar>/<name>` — not a city PrimRange) + nested `_read_spawn_point_transform_world` (see `interactions-avatars.mdc`).
 
 **Example `engine.json`:**
 
@@ -206,9 +206,9 @@ Tour **start pose** is split so CMS/external data can move avatar greetings and 
 
 ## Spawn points & assets
 
-- **`tutorial_spawnpoint`** — tour start pose, **authored at runtime** on the session layer as `/World/Saga/tutorial_spawnpoint` when the root `navTour` block is enabled and `guideInteractionId` matches the guide NPC (today `avatar_saga`). **Pose offsets live in Kit** (`tutorial_spawn_config.py`), not in CMS/`npcConfig`. Follows Saga when the `avatars_layer.usda` Xform moves in Composer. Teleport must send the **full prim path** (or `find_spawn_point_prim` one-level `/World/*/<name>` lookup) — never rely on a full `/World` PrimRange.
+- **`tutorial_spawnpoint`** — tour start pose, **authored at runtime** on the session layer as `/World/Saga/tutorial_spawnpoint` when the root `navTour` block is enabled and `guideInteractionId` matches the guide NPC (today `avatar_saga`). **Pose offsets live in Kit** (`tutorial_spawn_config.py`), not in CMS/`npcConfig`. Follows Saga when the session `/World/Saga` Xform moves. Teleport must send the **full prim path** (or `find_spawn_point_prim` one-level `/World/*/<name>` lookup) — never rely on a full `/World` PrimRange.
 - **`PlayerSpawnPoint_01`** — the "meet Saga" walk target and cancel fallback.
-- **Saga anchor XZ fallback** (`NAV_TOUR_SAGA_ANCHOR_XZ` in `navTourConstants.ts`) — used by `resolveSagaFaceXZ` when live projection isn't synced yet; keep in sync with `avatars_layer.usda`'s Saga translate.
+- **Saga anchor XZ fallback** (`NAV_TOUR_SAGA_ANCHOR_XZ` in `navTourConstants.ts`) — used by `resolveSagaFaceXZ` when live projection isn't synced yet; keep in sync with Saga's live world XZ.
 - **Step GIFs** — `src/icons/onboarding/nav-tour/` (`hold-and-drag.gif`, `press-to-move.gif`, `interact.gif`), mapped per step in `navTourAnimations.ts` (`NAV_TOUR_ANIMATIONS`). The GIFs are **decorative** (`aria-hidden`); the localized instruction text is primary.
 
 ---

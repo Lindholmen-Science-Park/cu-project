@@ -107,7 +107,7 @@ At the top of `tile_manager.py`:
 - **Payload Orchestrator** — all mutations routed through it
 - **Light Culling** — independent; manages lights on session layer directly
 - **Old distance culling / LOD management** — fully replaced by this extension
-- **City-tile RTX overrides** — cm-era `city_tile_edits_layer.usda` (`sublayers_cm_obsolete/`, `main_scene_old`) disables shadow casting and secondary-ray interaction on thin `Roadmarkings` decals (see `sublayers.mdc`); not listed on live `main_scene`
+- **City-tile RTX overrides** — `sublayers/city_tile_edits_layer.usda` disables shadow casting and secondary-ray interaction on thin `Roadmarkings` decals (see `sublayers.mdc`); regenerate with `python scripts/generate_city_tile_roadmark_shadow_edits.py`
 ## Related
 
 - City tiles / sublayers: `city-tile-georeferencing.mdc`, `sublayers.mdc`

@@ -1,100 +1,187 @@
 #!/usr/bin/env python3
 """
-Regenerate city_tile_edits_layer.usda — disable shadow casting on city-tile Roadmarkings.
+Regenerate sublayers/city_tile_edits_layer.usda — disable shadow casting on
+city-tile Roadmarkings.
 
-Roadmarkings are thin pavement decals that z-fight with the terrain floor and interact
-badly with RTX shadow/secondary rays. This layer applies primvars:doNotCastShadows and
-primvars:invisibleToSecondaryRays on every tile's Roadmarkings mesh without editing
-pulled Nucleus assets.
+Roadmarkings are thin pavement decals that z-fight with the terrain floor and
+interact badly with RTX shadow/secondary rays. This layer applies
+primvars:doNotCastShadows and primvars:invisibleToSecondaryRays on every
+tile's Roadmarkings mesh without editing pulled Nucleus assets.
 
-Run from repo root:
+Does not edit nucleus/. Run from repo root (Kit USD on PYTHONPATH, or this
+script locates omni.usd.libs)::
+
     python scripts/generate_city_tile_roadmark_shadow_edits.py
-"""
+    python scripts/generate_city_tile_roadmark_shadow_edits.py --dry-run
 
+Hooked from pullnucleus.bat (after a successful pull) and runscripts.bat.
+"""
 from __future__ import annotations
 
+import argparse
+import os
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = REPO_ROOT / "kit-app-template-main" / "source" / "data"
 PROJECT_SCENE = DATA_DIR / "nucleus" / "city_tiles" / "Tiles" / "CU-DT-8km2.Project.Scene.usd"
-OUTPUT_PATH = DATA_DIR / "scenes" / "sublayers_cm_obsolete" / "city_tile_edits_layer.usda"
+MAIN_SCENE = DATA_DIR / "scenes" / "main_scene.usda"
+OUTPUT_PATH = DATA_DIR / "scenes" / "sublayers" / "city_tile_edits_layer.usda"
+SUBLAYER_REF = "@./sublayers/city_tile_edits_layer.usda@"
 
 PROJECT_SCENE_WRAPPER = "CU_8km2_with_hole_v3"
 MAIN_SCENE_ROOT = "CU_DT_8km2_Project_Scene"
 
 
-def discover_roadmarking_tiles(project_scene_path: Path) -> list[tuple[str, str]]:
+@dataclass
+class _Node:
+    children: dict[str, "_Node"] = field(default_factory=dict)
+    is_roadmark: bool = False
+
+    def child(self, name: str) -> "_Node":
+        node = self.children.get(name)
+        if node is None:
+            node = _Node()
+            self.children[name] = node
+        return node
+
+
+def _ensure_pxr() -> None:
+    try:
+        from pxr import Usd  # noqa: F401
+
+        return
+    except ImportError:
+        pass
+    cache = (
+        REPO_ROOT
+        / "kit-app-template-main"
+        / "_build"
+        / "windows-x86_64"
+        / "release"
+        / "extscache"
+    )
+    matches = sorted(cache.glob("omni.usd.libs-*")) if cache.is_dir() else []
+    if not matches:
+        raise SystemExit(
+            "Could not import pxr. Run with Kit USD on PYTHONPATH, or build "
+            "kit-app-template-main so extscache/omni.usd.libs-* exists."
+        )
+    lib = matches[-1]
+    sys.path.insert(0, str(lib))
+    os.environ["PATH"] = str(lib / "bin") + os.pathsep + os.environ.get("PATH", "")
+
+
+def discover_roadmarking_paths(project_scene_path: Path) -> list[tuple[str, ...]]:
     from pxr import Usd
 
     stage = Usd.Stage.Open(str(project_scene_path))
     if stage is None:
         raise RuntimeError(f"Could not open project scene: {project_scene_path}")
 
-    tiles: list[tuple[str, str]] = []
+    found: set[tuple[str, ...]] = set()
     for prim in stage.Traverse():
         if prim.GetName() != "Roadmarkings":
             continue
-
-        parts = str(prim.GetPath()).split("/")
-        # /CU_8km2_with_hole_v3/_00071_.../_00071_..._Terrain/Roadmarkings
-        if len(parts) < 5 or parts[1] != PROJECT_SCENE_WRAPPER:
+        parts = [p for p in str(prim.GetPath()).split("/") if p]
+        if not parts:
             continue
+        if parts[0] == PROJECT_SCENE_WRAPPER:
+            rel = tuple(parts[1:])
+        else:
+            rel = tuple(parts)
+        if rel:
+            found.add(rel)
+    return sorted(found)
 
-        tile_name = parts[2]
-        terrain_name = parts[3]
-        tiles.append((tile_name, terrain_name))
 
-    return sorted(set(tiles), key=lambda item: item[0])
+def _emit(node: _Node, indent: int, lines: list[str]) -> None:
+    pad = "    " * indent
+    for name, child in node.children.items():
+        lines.append(f'{pad}over "{name}"')
+        lines.append(f"{pad}{{")
+        if child.is_roadmark:
+            lines.append(f"{pad}    bool primvars:doNotCastShadows = 1")
+            lines.append(f"{pad}    bool primvars:invisibleToSecondaryRays = 1")
+        _emit(child, indent + 1, lines)
+        lines.append(f"{pad}}}")
+        lines.append("")
 
 
-def render_layer(tiles: list[tuple[str, str]]) -> str:
+def render_layer(rel_paths: list[tuple[str, ...]]) -> str:
+    tree = _Node()
+    for rel in rel_paths:
+        node = tree
+        for part in rel:
+            node = node.child(part)
+        node.is_roadmark = True
+
     lines = [
         "#usda 1.0",
         "",
         "# Auto-generated by scripts/generate_city_tile_roadmark_shadow_edits.py",
         "# RTX fixes for Roadmarkings decals: no shadow cast + invisible to secondary rays.",
+        "# Re-run: python scripts/generate_city_tile_roadmark_shadow_edits.py",
+        "# Do not edit nucleus/.",
         "",
         'over "World"',
         "{",
         f'    over "{MAIN_SCENE_ROOT}"',
         "    {",
     ]
-
-    for tile_name, terrain_name in tiles:
-        lines.extend(
-            [
-                f'        over "{tile_name}"',
-                "        {",
-                f'            over "{terrain_name}"',
-                "            {",
-                '                over "Roadmarkings"',
-                "                {",
-                "                    bool primvars:doNotCastShadows = 1",
-                "                    bool primvars:invisibleToSecondaryRays = 1",
-                "                }",
-                "            }",
-                "        }",
-            ]
-        )
-
+    _emit(tree, 2, lines)
+    if lines[-1] == "":
+        lines.pop()
     lines.extend(["    }", "}", ""])
     return "\n".join(lines)
 
 
+def ensure_main_scene_sublayer() -> None:
+    if not MAIN_SCENE.is_file():
+        return
+    text = MAIN_SCENE.read_text(encoding="utf-8")
+    if SUBLAYER_REF in text:
+        return
+    needle = "        @./sublayers/deactivation_layer.usda@,\n"
+    if needle in text:
+        text = text.replace(needle, needle + f"        {SUBLAYER_REF},\n", 1)
+    else:
+        insert = "    subLayers = [\n"
+        if insert not in text:
+            print(f"  WARNING: could not insert {SUBLAYER_REF} into {MAIN_SCENE.name}")
+            return
+        text = text.replace(insert, insert + f"        {SUBLAYER_REF},\n", 1)
+    MAIN_SCENE.write_text(text, encoding="utf-8")
+    print(f"  inserted {SUBLAYER_REF} on {MAIN_SCENE.name}")
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+
     if not PROJECT_SCENE.is_file():
         print(f"Project scene not found: {PROJECT_SCENE}", file=sys.stderr)
         return 1
 
-    tiles = discover_roadmarking_tiles(PROJECT_SCENE)
-    if not tiles:
+    _ensure_pxr()
+    paths = discover_roadmarking_paths(PROJECT_SCENE)
+    if not paths:
         print("No Roadmarkings prims found in city tile project scene.", file=sys.stderr)
         return 1
 
-    OUTPUT_PATH.write_text(render_layer(tiles), encoding="utf-8")
-    print(f"Wrote {len(tiles)} tile overrides to {OUTPUT_PATH}")
+    usda = render_layer(paths)
+    if args.dry_run:
+        print(f"dry-run: {len(paths)} Roadmarkings overrides (not written)")
+        print(usda.split("over \"Roadmarkings\"", 1)[0] + f'… ({len(paths)} tiles)')
+        return 0
+
+    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT_PATH.write_text(usda, encoding="utf-8", newline="\n")
+    ensure_main_scene_sublayer()
+    print(f"Wrote {len(paths)} Roadmarkings overrides to {OUTPUT_PATH}")
     return 0
 
 

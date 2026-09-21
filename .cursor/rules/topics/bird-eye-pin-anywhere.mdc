@@ -55,6 +55,7 @@ All three phases reuse existing infrastructure: the POI sheet, the bird-eye dire
 - Enable teleport for outside pins (would land in dead geometry).
 - Omit the endpoint on Play — a ground click during pause overwrites orchestrator `s.end_pos`.
 - Expect `clear_route()` to wipe the pin marker or OSM segment; do not use a bespoke Play/Pause event.
+- Ellipsize Overview pin-sheet titles into bookmark/close — wrap long magnet ids (`overflow-wrap: anywhere`) like OSM “Dropped pin at …” titles.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -197,7 +198,7 @@ No OSM route is planned at pin time — route composition is entirely deferred t
 
 ### UI branches (`MapMarkerPoiSheet`)
 
-- **Title / location** — outside geocoded pins: `mapMarkers.droppedPinAt` + location row (`mapMarkerAdHocPin.ts`). Magnets keep their waypoint/spawn title.
+- **Title / location** — outside geocoded pins: `mapMarkers.droppedPinAt` + location row (`mapMarkerAdHocPin.ts`). Magnets keep their waypoint/spawn title. Long magnet ids (`scandinavium_outside_06`) wrap onto two rows via `.cu-restroom-widget__sheet-title` (`overflow-wrap: anywhere`); ad-hoc pins also use `sheet-head--with-location` so the title block can shrink. Do not ellipsize into the bookmark / close controls.
 - **Bookmark** — ad-hoc pins expose save with `worldPos` override (no FP `playerPose` required); editable name defaults to the street; `locationName` keeps the street (or Scandinavium for magnets).
 - **Teleport** — enabled for inside pins (dispatches `pinTeleport` with world coords) or regular POIs (existing `teleportToSpawnpoint`). Outside pins cannot teleport.
 - **Get directions** — enabled for any pin with a `worldPos`. Always dispatches `birdEyeRouteRequest { endPos: worldPos }`; the RouteComposer figures out the rest.

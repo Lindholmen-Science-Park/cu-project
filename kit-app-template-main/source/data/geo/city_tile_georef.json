@@ -76,6 +76,6 @@
     "status": "in_progress",
     "currentMainSceneMetersPerUnit": 1,
     "targetMetersPerUnit": 1,
-    "note": "main_scene.usda is the metre compose (tiles identity, no unitsResolve 100×). Cm fallback is main_scene_old.usda. Stadium/lights via Git wrappers only — do not edit nucleus/."
+    "note": "main_scene.usda is the metre compose (tiles identity, no unitsResolve 100×). Stadium/lights via Git wrappers only — do not edit nucleus/."
   }
 }

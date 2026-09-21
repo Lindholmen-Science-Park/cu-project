@@ -82,3 +82,11 @@ if %ERRORLEVEL% neq 0 (
 ) else (
     echo OK: OV material overlay generated.
 )
+
+echo Generating city-tile Roadmarkings RTX overlay...
+python "%~dp0scripts\generate_city_tile_roadmark_shadow_edits.py"
+if %ERRORLEVEL% neq 0 (
+    echo WARNING: Roadmarkings overlay failed — run: python scripts\generate_city_tile_roadmark_shadow_edits.py
+) else (
+    echo OK: Roadmarkings overlay generated.
+)

@@ -119,7 +119,7 @@ Placed cameras (`placed_cam_*`) use a separate message `placedCameraRotate` hand
 
 ## Bird-eye analog pan (cluster-tap, not finger drag)
 
-When `viewType === "birdEye"`, leftover `touchLookDelta` (cluster-tap `animateBirdEyeZoomTo`) uses **`tick_bird_eye_pan(dt)`**. Finger drag is `world-grab.mdc`. Map **rotation** uses `ROTATE_DEG_PER_PX` (`0.14`) + optional `birdEyeYawSpeedTune`. See `bird-eye-map-controls.mdc`.
+When `viewType === "birdEye"`, leftover `touchLookDelta` (cluster-tap `animateBirdEyeZoomTo`) uses **`tick_bird_eye_pan(dt)`**. Finger drag is `world-grab.mdc`. Map **rotation** uses `ROTATE_DEG_PER_PX` (`0.10`) × `1/zoomLevel` + optional `birdEyeYawSpeedTune`. See `bird-eye-map-controls-tilt-yaw.mdc`.
 
 ## Events (Web → Kit)
 

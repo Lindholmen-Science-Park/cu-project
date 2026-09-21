@@ -17,7 +17,7 @@ The stadium (Skandinavium) has two LOD levels managed via a USD variant set. A l
 
 ## Do not
 - Call USD Load/Unload directly, or skip the frame gap (Hydra ghosts).
-- Put `seats_instanced` back on `scandinavium_project_overrides.usda` or treat `main_scene_old` as a fallback.
+- Put `seats_instanced` back on `scandinavium_project_overrides.usda`.
 
 ## Appendix — skip unless debugging this subsystem
 

@@ -32,7 +32,6 @@ Parent: `city-tile-georeferencing.mdc` (EPSG:5845 / SWEREF offsets, pipelines A/
 | `main_scene.usda` + `sublayers/` | **1** | Composed world numbers are metres |
 | City tile payload | **1** | Metre-numbered; identity scale (no `unitsResolve` 100) |
 | Scandinavium (`nucleus/Scandinavium/Scandinavium`) | **0.01** on the Nucleus file | Vertices are centimetre-sized; mesh already Y-up. Git `xformOp:scale = (0.01, 0.01, 0.01)` on `/World/Skandinavium`; lights keep −90° X. Do not also add `unitsResolve` 0.01 |
-| Old cm scene | `main_scene_old.usda` + `sublayers_cm_obsolete/` | Reference only until the metre refactor is finished — not a fallback; do not compose |
 
 Kit carb Recast agent lengths are centimetres; USD `navmeshSettings` stay metres (`bake-orchestrator.mdc`).
 

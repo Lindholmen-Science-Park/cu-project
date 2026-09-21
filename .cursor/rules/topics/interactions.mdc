@@ -70,7 +70,7 @@ Per interaction point:
   "label": "Display Name",
   "interactionType": "npc | area | object",
   "category": "interactive",
-  "scene": "main_scene" | ["main_scene", "main_scene_light"],
+  "scene": "main_scene",
   "position": {
     "type": "xform | coordinates | volume",
     "primName": "MyPrim",

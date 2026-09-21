@@ -103,7 +103,7 @@ def _new_avatar_map_marker(
         "label": display_name,
         "interactionType": "area",
         "category": "mapMarker",
-        "scene": scene if scene is not None else ["main_scene", "main_scene_light"],
+        "scene": scene if scene is not None else "main_scene",
         "_source": "cms",
         "position": {
             "type": "xform",
