@@ -1,11 +1,33 @@
-"""Play event-scene USD clips on a local clock — never writes omni.timeline."""
+"""Play event-scene USD clips on a local clock — never writes omni.timeline.
+
+Sampling pauses when the camera is outside the arena. On seating / pitch
+it always runs. In the corridor it runs only while the course bounds hit
+the camera frustum. Pause freezes the local clip clock — it does not
+restart, hide, or unload the payload.
+"""
 from __future__ import annotations
 
 from typing import Any, List, Optional, Tuple
 
 _DISCOVER_RETRY_FRAMES = 120
+_IN_BOWL_ZONES = ("seating", "bowl")
+_SHOW_NDC = 1.25
+_HIDE_NDC = 1.7
 _player: Optional["EventClipPlayer"] = None
-_pending_clip: Optional[Tuple[str, List[str], List[str]]] = None
+# asset_path, mounts, payload_roots, clip_start, clip_end, clip_tps
+_ClipPending = Tuple[
+    str, List[str], List[str], Optional[float], Optional[float], Optional[float]
+]
+_pending_clip: Optional[_ClipPending] = None
+
+
+def _optional_float(value: Any) -> Optional[float]:
+    if value is None or value == "":
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def _client_connected() -> bool:
@@ -22,19 +44,30 @@ def prepare_event_clip(
     asset_path: str,
     mount_paths: List[str],
     payload_prim_paths: List[str],
+    clip_start: Optional[float] = None,
+    clip_end: Optional[float] = None,
+    clip_tps: Optional[float] = None,
 ) -> None:
     """Remember clip config; start playback only when a web client is connected."""
     global _pending_clip
     mounts = list(mount_paths)
     roots = list(payload_prim_paths)
-    _pending_clip = (asset_path, mounts, roots)
-    if _player is not None and _player.matches(asset_path, mounts, roots):
+    start = _optional_float(clip_start)
+    end = _optional_float(clip_end)
+    tps = _optional_float(clip_tps)
+    _pending_clip = (asset_path, mounts, roots, start, end, tps)
+    if _player is not None and _player.matches(
+        asset_path, mounts, roots, start, end, tps
+    ):
         return
     if _client_connected():
         start_event_clip(
             asset_path=asset_path,
             mount_paths=mounts,
             payload_prim_paths=roots,
+            clip_start=start,
+            clip_end=end,
+            clip_tps=tps,
         )
 
 
@@ -45,11 +78,16 @@ def start_event_clip_for_client() -> None:
         return
     if _player is not None:
         return
-    asset_path, mount_paths, payload_prim_paths = _pending_clip
+    asset_path, mount_paths, payload_prim_paths, clip_start, clip_end, clip_tps = (
+        _pending_clip
+    )
     start_event_clip(
         asset_path=asset_path,
         mount_paths=mount_paths,
         payload_prim_paths=payload_prim_paths,
+        clip_start=clip_start,
+        clip_end=clip_end,
+        clip_tps=clip_tps,
     )
 
 
@@ -58,9 +96,19 @@ def start_event_clip(
     asset_path: str,
     mount_paths: List[str],
     payload_prim_paths: List[str],
+    clip_start: Optional[float] = None,
+    clip_end: Optional[float] = None,
+    clip_tps: Optional[float] = None,
 ) -> None:
     stop_event_clip()
-    player = EventClipPlayer(asset_path, mount_paths, payload_prim_paths)
+    player = EventClipPlayer(
+        asset_path,
+        mount_paths,
+        payload_prim_paths,
+        clip_start=_optional_float(clip_start),
+        clip_end=_optional_float(clip_end),
+        clip_tps=_optional_float(clip_tps),
+    )
     if player.start():
         global _player
         _player = player
@@ -90,10 +138,16 @@ class EventClipPlayer:
         asset_path: str,
         mount_paths: List[str],
         payload_prim_paths: List[str],
+        clip_start: Optional[float] = None,
+        clip_end: Optional[float] = None,
+        clip_tps: Optional[float] = None,
     ) -> None:
         self._asset_path = asset_path
         self._mount_paths = [str(p) for p in mount_paths if str(p).strip()]
         self._payload_roots = [str(p) for p in payload_prim_paths if str(p).strip()]
+        self._clip_start_override = clip_start
+        self._clip_end_override = clip_end
+        self._clip_tps_override = clip_tps
         self._clip_stage = None
         # (src_attr on clip stage, dest prim path on composed stage, attr name)
         self._channels: List[Tuple[Any, str, str]] = []
@@ -106,17 +160,26 @@ class EventClipPlayer:
         self._last_clip_frame: Optional[int] = None
         self._sub = None
         self._discover_attempts = 0
+        self._paused = False
+        self._bounds = None
+        self._frustum_hit = False
 
     def matches(
         self,
         asset_path: str,
         mount_paths: List[str],
         payload_prim_paths: List[str],
+        clip_start: Optional[float] = None,
+        clip_end: Optional[float] = None,
+        clip_tps: Optional[float] = None,
     ) -> bool:
         return (
             self._asset_path == asset_path
             and self._mount_paths == [str(p) for p in mount_paths if str(p).strip()]
             and self._payload_roots == [str(p) for p in payload_prim_paths if str(p).strip()]
+            and self._clip_start_override == clip_start
+            and self._clip_end_override == clip_end
+            and self._clip_tps_override == clip_tps
         )
 
     def start(self) -> bool:
@@ -126,9 +189,21 @@ class EventClipPlayer:
         if layer is None:
             print(f"[cms:event_clip] could not open {self._asset_path}")
             return False
-        start = float(layer.startTimeCode) if layer.HasStartTimeCode() else 0.0
-        end = float(layer.endTimeCode) if layer.HasEndTimeCode() else 0.0
-        tps = float(layer.timeCodesPerSecond) if layer.timeCodesPerSecond else 0.0
+        start = (
+            self._clip_start_override
+            if self._clip_start_override is not None
+            else (float(layer.startTimeCode) if layer.HasStartTimeCode() else 0.0)
+        )
+        end = (
+            self._clip_end_override
+            if self._clip_end_override is not None
+            else (float(layer.endTimeCode) if layer.HasEndTimeCode() else 0.0)
+        )
+        tps = (
+            self._clip_tps_override
+            if self._clip_tps_override is not None
+            else (float(layer.timeCodesPerSecond) if layer.timeCodesPerSecond else 0.0)
+        )
         if end <= start or tps <= 0:
             print(f"[cms:event_clip] no time range on {self._asset_path}")
             return False
@@ -159,6 +234,9 @@ class EventClipPlayer:
         self._blocked_paths = set()
         self._clip_stage = None
         self._last_clip_frame = None
+        self._paused = False
+        self._bounds = None
+        self._frustum_hit = False
 
     def _subscribe(self) -> None:
         try:
@@ -197,6 +275,8 @@ class EventClipPlayer:
             self._discover()
             if not self._channels:
                 return
+        if not self._should_sample():
+            return
         period = max(self._end_tc - self._start_tc, 1.0)
         self._local_tc += dt * self._clip_tps
         if self._local_tc > self._end_tc:
@@ -206,6 +286,46 @@ class EventClipPlayer:
             return
         self._last_clip_frame = clip_frame
         self._stamp(self._local_tc)
+
+    def _should_sample(self) -> bool:
+        """True = advance and stamp. False = freeze local clip time."""
+        try:
+            from younite.navmesh_route_extension.services.kit_services.camera_view import (
+                aabb_in_frustum,
+                camera_frames,
+                camera_zone,
+            )
+        except Exception:
+            return self._set_paused(False)
+        camera = camera_frames()
+        if camera is None:
+            return self._set_paused(False)
+        wtndc, world_to_camera, cam_world = camera
+        zone = camera_zone(cam_world)
+        if zone in _IN_BOWL_ZONES:
+            self._frustum_hit = True
+            return self._set_paused(False)
+        if zone == "outside":
+            self._frustum_hit = False
+            return self._set_paused(True)
+        # corridor / foyer / unknown: keep playing only if the course is on camera
+        if self._bounds is None:
+            self._bounds = _mount_world_aabb(self._mount_paths)
+        if self._bounds is None:
+            return self._set_paused(False)
+        pad = _HIDE_NDC if self._frustum_hit else _SHOW_NDC
+        hit = aabb_in_frustum(
+            self._bounds[0], self._bounds[1], wtndc, world_to_camera, pad
+        )
+        self._frustum_hit = hit
+        return self._set_paused(not hit)
+
+    def _set_paused(self, paused: bool) -> bool:
+        """Return True when sampling should run. Log only when pause flips."""
+        if paused != self._paused:
+            self._paused = paused
+            print(f"[cms:event_clip] {'paused' if paused else 'playing'}")
+        return not paused
 
     def _discover(self) -> None:
         from pxr import Sdf, Usd, UsdGeom, UsdSkel
@@ -328,6 +448,48 @@ class EventClipPlayer:
                     dest_attr.Clear()
                 except Exception:
                     pass
+
+
+def _mount_world_aabb(mount_paths: List[str]):
+    """World AABB of the event shell (course / horses). None if not composed."""
+    try:
+        import omni.usd
+        from pxr import Gf, Usd, UsdGeom
+    except Exception:
+        return None
+    stage = omni.usd.get_context().get_stage()
+    if not stage:
+        return None
+    cache = UsdGeom.BBoxCache(
+        Usd.TimeCode.Default(),
+        [UsdGeom.Tokens.default_, UsdGeom.Tokens.proxy, UsdGeom.Tokens.render],
+    )
+    mnx = mny = mnz = None
+    mxx = mxy = mxz = None
+    for raw in mount_paths:
+        path = str(raw or "").strip()
+        if not path:
+            continue
+        prim = stage.GetPrimAtPath(path)
+        if not prim or not prim.IsValid():
+            continue
+        try:
+            box = cache.ComputeWorldBound(prim).ComputeAlignedBox()
+        except Exception:
+            continue
+        if box.IsEmpty():
+            continue
+        mn = box.GetMin()
+        mx = box.GetMax()
+        mnx = float(mn[0]) if mnx is None else min(mnx, float(mn[0]))
+        mny = float(mn[1]) if mny is None else min(mny, float(mn[1]))
+        mnz = float(mn[2]) if mnz is None else min(mnz, float(mn[2]))
+        mxx = float(mx[0]) if mxx is None else max(mxx, float(mx[0]))
+        mxy = float(mx[1]) if mxy is None else max(mxy, float(mx[1]))
+        mxz = float(mx[2]) if mxz is None else max(mxz, float(mx[2]))
+    if mnx is None:
+        return None
+    return (Gf.Vec3d(mnx, mny, mnz), Gf.Vec3d(mxx, mxy, mxz))
 
 
 def _hold_session_default(dest_attr, value, session, *, blocked: set) -> None:

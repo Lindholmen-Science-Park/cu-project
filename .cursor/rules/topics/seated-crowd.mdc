@@ -5,10 +5,11 @@ status: stable
 
 # Seated Crowd
 
-The stadium is populated by ~11.5k static (frozen-pose) sitting characters placed on every non-wheelchair / non-companion seat. They are authored as a **single `UsdGeomPointInstancer`**, not as per-seat scene-graph instances, so the file is small (~1 MB), Hydra renders the whole crowd in 9 instanced draw calls (one per prototype), and density swaps are O(1) in USD ops.
+The stadium is populated by ~11.5k static (frozen-pose) sitting characters placed on every non-wheelchair / non-companion seat. They are authored as **one `UsdGeomPointInstancer` per CAD section** (~19 stands). RTX still traces off-screen instancers, so `section_cull.py` hides stands that miss the camera.
 
 ## Invariants
-- Crowd is one PointInstancer (`crowd_density` VariantSet on `/SeatedPeople`). Prototypes must reference baked `.usdc` **directly** — never `instanceable=true` wrappers (those are for drop-in NPCs only).
+- Crowd is **one PointInstancer per CAD `section`** (`Section_A` …) under `/SeatedPeople`, with authored `extent`. `crowd_density` VariantSet stays on `/SeatedPeople` and writes each child's `invisibleIds`. Prototypes must reference baked `.usdc` **directly** — never `instanceable=true` wrappers (those are for drop-in NPCs only). Do not merge back into one bowl-sized `PeopleInstancer`.
+- While density is not `none`, `section_cull.py` uses the **camera** + `arena_rings.player_zone`: `seating` / `bowl` → all stands (turning does not pop empty chairs). `corridor` / foyer / plaza → camera frustum only. Seat meshes overhang the concourse in XZ; do not derive in-bowl from crowd extents. **Chair** `Section_*` instancers use the same frustum (always on). Orchestrator show/hide, not `invisibleIds`.
 - Baked `.usdc` must contain **relative** MDL/texture paths. Flatten embeds `D:/...` and yields red characters + `Unable to find SdrShaderNode`. Relativize via `bake_skinning._relativize_layer_assets` / `relativize_baked_paths.py`; verify with `verify_mdl_refs.py`.
 - Seat fold-state and highlight share `seat_proto_override` (fold 1 / nav-visited 5 / highlight 10). CU "Display crowd" dispatches **both** `peopleToggle` and `seatedCrowdLayoutChange`.
 - Authored default density is `none`. NavMesh exclude is on the seated_people payload prim.
@@ -17,14 +18,15 @@ The stadium is populated by ~11.5k static (frozen-pose) sitting characters place
 ## Key files
 - `Assets/People/PeopleSitting/generate_seated_pointinstancer.py` / `bake_skinning.py` / `verify_mdl_refs.py`
 - `Instances/seated_people.usda`, `scenes/sublayers/seated_people_layer.usda` — live metre mount. Old `sublayers_cm_obsolete/seated_people_layer.usda` is cm-era; not listed on `main_scene`.
-- `younite.people_toggle_extension` — density VariantSet
-- `seat_fold_state.py` / `seated_crowd_highlight.py` / `seat_proto_override.py` — runtime hide + fold
+- `younite.people_toggle_extension` — density VariantSet on the crowd root; `section_cull.py` hides off-screen stands. Camera frames/zone: `navmesh_route_extension/.../camera_view.py` (`arena-rings.mdc`). Cull is silent after subscribe (no per-tick counts).
+- `seated_crowd_instancers.py` / `seat_fold_state.py` / `seated_crowd_highlight.py` / `seat_proto_override.py` — runtime hide + fold (walk every `Section_*` instancer)
 
 ## Do not
 - Remount crowd with the old cm/Y-up `0.1` + `rotateX -90` stack from `sublayers_cm_obsolete/seated_people_layer.usda`. Live layer must copy `seats_layer.usda`.
 - Point prototypes at `characters/char_NN_*.usda` wrappers (GeomSubset / Fabric errors under PointInstancer).
 - Commit baked `.usdc` with absolute asset paths, or rewrite Unreal `info:unreal:sourceAsset` strings (`/Game/...` is metadata, not a file).
 - Write `protoIndices` from fold/highlight independently — last writer wins.
+- Hide off-screen sections via `invisibleIds` — that array is density + nav-target only; fold-state treats those ids as empty chairs.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -38,7 +40,7 @@ The stadium is populated by ~11.5k static (frozen-pose) sitting characters place
 | `Assets/People/PeopleSitting/verify_mdl_refs.py` | Diagnostic. Walks every Shader prim in the baked files + `seated_people.usda`, prints which MDLs they reference, whether each resolves on disk, and counts how many `asset` attribute values are absolute paths (broken down by extension). Run after a bake or rewrite to confirm portability. |
 | `Assets/People/PeopleSitting/baked/char_NN_*_baked.usdc` | Frozen-pose baked meshes (the actual prototype geometry). |
 | `Assets/People/PeopleSitting/characters/char_NN_*.usda` | `instanceable=true` wrappers around the baked meshes. **Used by `interactions_extension` for single drop-in characters — NOT by the crowd.** See pitfall below. |
-| `Instances/seated_people.usda` | Generator output. Single PointInstancer with `crowd_density` VariantSet. |
+| `Instances/seated_people.usda` | Generator output. One PointInstancer per CAD section (`Section_A` …) with `crowd_density` on the root. |
 | `scenes/sublayers/seated_people_layer.usda` | Live crowd mount — **same xform as `seats_layer.usda`**. |
 | `scenes/sublayers_cm_obsolete/seated_people_layer.usda` | Obsolete cm mount (old `0.1` + `rotateX -90` stack). Not on live `main_scene`. |
 | `scenes/sublayers/seats_layer.usda` | Live chair instancer mount — after Composer-tuning chairs, copy yaw/translate/pivot onto the crowd layer. |
@@ -46,7 +48,8 @@ The stadium is populated by ~11.5k static (frozen-pose) sitting characters place
 | `Assets/Seats/Tools/seat_pivot_offset.py` | Provides `pivot_offset_dxy(rotation_deg, distance_mm)` — the rotated 2D offset used to push characters forward to the seat's backrest. |
 | `Assets/Seats/Data/extracted_seats_with_rows.json` | Per-seat metadata. Generator uses `tier` (to filter) and `rotation` (for orientation + backrest offset direction). Wheelchair tier seats use ticket-style ids (`C-6-*`) after `postprocess_wheelchair_wc_to_row6.py`; see `seat-navigation-labels.mdc`. |
 | `extensions/younite.people_toggle_extension/` | Runtime extension that flips the `crowd_density` VariantSet. |
-| `extensions/younite.navmesh_route_extension/.../services/kit_services/seated_crowd_highlight.py` | Hides the single character sitting on the seat-navigation target while a seat route is active (companion to `seat_highlight`). Reads `primvars:seatId` for the lookup and writes a unioned `invisibleIds` to the session layer; observes `seatedCrowdLayoutChanged` to re-apply across density flips. See `seat-navigation-highlight.mdc`. |
+| `extensions/younite.navmesh_route_extension/.../services/kit_services/seated_crowd_instancers.py` | Lists `Section_*` PointInstancers under `/World/Skandinavium/seated_people`. |
+| `extensions/younite.navmesh_route_extension/.../services/kit_services/seated_crowd_highlight.py` | Hides the single character sitting on the seat-navigation target while a seat route is active (companion to `seat_highlight`). Reads `primvars:seatId` across section instancers and writes a unioned `invisibleIds` to the session layer; observes `seatedCrowdLayoutChanged` to re-apply across density flips. See `seat-navigation-highlight.mdc`. |
 | `extensions/younite.navmesh_route_extension/.../services/kit_services/seat_fold_state.py` | Crowd-driven seat fold-state: every occupied seat (visible character) is rendered Down (unfolded), every empty seat stays Up (folded). Listens for `seatedCrowdLayoutChanged` and computes the occupied set from the crowd's `seatId` primvar minus the strongest `invisibleIds` opinion, then publishes per-seat Down overrides via `seat_proto_override` at `FOLD_PRIORITY`. Silent no-op until the seated-crowd payload loads — the next density change picks it up. See § "Crowd-driven seat fold-state" below. |
 | `extensions/younite.navmesh_route_extension/.../services/kit_services/seat_proto_override.py` | Single owner of the seat instancer's session-layer `protoIndices` opinion — merges fold / nav-visited / highlight overrides at three priority levels (`FOLD_PRIORITY=1`, `NAV_VISITED_PRIORITY=5`, `HIGHLIGHT_PRIORITY=10`) so callers don't clobber each other. See `seat-navigation-highlight.mdc`. |
 | `web-viewer-sample-main/src/features/dev/controls/submenus/SceneSubmenu.tsx` | Dev-side UI: per-variant density picker (none / sparse / medium / dense / full). |
@@ -57,26 +60,16 @@ The stadium is populated by ~11.5k static (frozen-pose) sitting characters place
 
 ```
 /SeatedPeople                              (Xform, defaultPrim, crowd_density VS)
-   /PeopleInstancer                        (UsdGeomPointInstancer)
-       positions      = [...]              (one Vec3f per character)
-       orientations   = [...]              (Quath, derived from seat rotation_deg)
-       scales         = [...]              (uniform 10.0 — cm props → mm seat space)
-       protoIndices   = [...]              (deterministic md5(seatId) % 9)
-       ids            = [...]              (stable Int64 — survives recomposition)
-       primvars:seatId = [...]             (varying string array — mirrors the seat
-                                            instancer's seatId so the runtime can map
-                                            seat id → crowd instance id for the
-                                            seat-navigation per-seat hide)
-       prototypes     = [/.../char_01 .. /.../char_09]
-       invisibleIds   = [...]              (set inside each crowd_density variant; the
-                                            session layer can override with a unioned
-                                            list to additionally hide the character on
-                                            the seat-navigation target — see seat-navigation.mdc)
-   /PeopleInstancer/Prototypes
-       /char_01 .. /char_09                (Xforms, each `references = baked/char_NN_*.usdc`)
+   /Section_A                              (UsdGeomPointInstancer + extent)
+       positions / orientations / scales / protoIndices / ids
+       primvars:seatId
+       prototypes     = [Section_A/Prototypes/char_01 .. char_09]
+       invisibleIds   = (per crowd_density variant; local ids)
+       /Prototypes/char_01 .. char_09      (refs to baked .usdc)
+   /Section_B … Section_U                  (same layout; CAD sections)
 ```
 
-The `crowd_density` VariantSet is authored on `/SeatedPeople` (the root, not on the inner instancer) so the runtime extension finds it on the composed `/World/Skandinavium/seated_people` prim. Each variant only writes to `PeopleInstancer.invisibleIds` — positions/orientations/protoIndices/prototypes are shared across all variants.
+The `crowd_density` VariantSet is authored on `/SeatedPeople` (the root, not on each instancer) so the runtime extension finds it on the composed `/World/Skandinavium/seated_people` prim. Each variant writes `invisibleIds` on **every** `Section_*` instancer (local ids 0..n-1). Density fractions stay global (same shuffle seed as the old single instancer), then split per section.
 
 ## Density variants
 
@@ -182,7 +175,7 @@ When the user starts a seat route, the green `ChairHighlight` prototype is swapp
 
 **Mechanism**:
 
-1. The seated crowd's `PointInstancer` carries a `primvars:seatId` (varying string array) added by the generator. At first hide call, the runtime caches `{ seat_id → crowd_id }` from this primvar + the `ids` array.
+1. Each section's PointInstancer carries `primvars:seatId`. At first hide call, the runtime caches `{ seat_id → (instancer path, crowd_id) }` from every `Section_*` child.
 2. `hide_for_seat(seat_id)` reads the **strongest non-session** `invisibleIds` opinion via `attr.GetPropertyStack()` — that's the active `crowd_density` variant's authored value. It unions our crowd id into that list and writes the result to the session layer. The variant data on the root layer is never touched.
 3. `restore()` clears the session-layer opinion → the variant value flows through unchanged.
 4. On `seatedCrowdLayoutChanged`, `on_variant_changed()` re-resolves the (now post-flip) baseline and rewrites the union, so toggling "Display crowd" off/on or switching density mid-route keeps the target seat uncovered.
@@ -265,7 +258,8 @@ Run `python generate_seated_pointinstancer.py` from the `Assets/People/PeopleSit
 - Changing `BACKREST_OFFSET_MM` / `Z_OFFSET` / `PROTO_SCALE` / `DENSITY_VARIANTS` in the generator.
 - Editing `seat_pivot_offset.py` (regen seats first, then this).
 - Manual composer-time edits to seat positions in `seats_instanced.usda`.
-- Adding/removing prototype characters (update `PROTOTYPES` list — IDs in `invisibleIds` stay stable across regens because `next_id` is just the running count, but density assignments will re-shuffle if the character count changes; the seed keeps it deterministic per character count).
+- Adding/removing prototype characters (update `PROTOTYPES` list). Density assignments re-shuffle if the character count changes; the seed keeps it deterministic per character count.
+- Changing CAD `section` on seats (characters move between instancers).
 ## Related
 
 - Seat runtime / fold-state: `seat-navigation.mdc`, `seat-navigation-highlight.mdc`

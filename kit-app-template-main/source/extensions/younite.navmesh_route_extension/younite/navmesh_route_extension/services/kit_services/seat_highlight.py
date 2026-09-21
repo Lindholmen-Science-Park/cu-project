@@ -23,76 +23,56 @@ no character (e.g. wheelchair/companion tiers, or already hidden by
 the current density variant).
 """
 
-from typing import Dict, Optional
-import omni.usd
+from typing import Optional, Set
 
 from . import seated_crowd_highlight, seat_proto_override
+from .seat_instancers import iter_seat_instancers
 
 try:
     from pxr import UsdGeom
 except ImportError:
     UsdGeom = None
 
-INSTANCER_PATH = seat_proto_override.INSTANCER_PATH
 HIGHLIGHT_INDEX = 4
 
-_seat_index_map: Optional[Dict[str, int]] = None
+_known_seats: Optional[Set[str]] = None
 _highlighted_seat: Optional[str] = None
-_highlighted_instance_idx: Optional[int] = None
 
 
-def _get_stage():
-    ctx = omni.usd.get_context()
-    return ctx.get_stage() if ctx else None
+def _build_known_seats() -> Set[str]:
+    """Read every section instancer's seatId primvar."""
+    global _known_seats
+    known: Set[str] = set()
+    if UsdGeom is None:
+        _known_seats = known
+        return known
+    for instancer in iter_seat_instancers():
+        pv_api = UsdGeom.PrimvarsAPI(instancer.GetPrim())
+        seat_pv = pv_api.GetPrimvar("seatId")
+        if not seat_pv or not seat_pv.HasValue():
+            continue
+        for sid in seat_pv.Get() or []:
+            known.add(str(sid))
+    _known_seats = known
+    if known:
+        print(f"[SEAT_HIGHLIGHT] Built seat index: {len(known)} entries")
+    else:
+        print("[SEAT_HIGHLIGHT] seatId primvar not found on any chair instancer")
+    return _known_seats
 
 
-def _get_instancer():
-    """Return the PointInstancer prim, or None."""
-    stage = _get_stage()
-    if not stage or UsdGeom is None:
-        return None
-    prim = stage.GetPrimAtPath(INSTANCER_PATH)
-    if prim and prim.IsValid():
-        return UsdGeom.PointInstancer(prim)
-    return None
-
-
-def _build_seat_index_map() -> Dict[str, int]:
-    """Read the seatId primvar and build {seat_number: instance_index}."""
-    global _seat_index_map
-    instancer = _get_instancer()
-    if not instancer:
-        _seat_index_map = {}
-        return _seat_index_map
-
-    pv_api = UsdGeom.PrimvarsAPI(instancer.GetPrim())
-    seat_pv = pv_api.GetPrimvar("seatId")
-    if not seat_pv or not seat_pv.HasValue():
-        print("[SEAT_HIGHLIGHT] seatId primvar not found on instancer")
-        _seat_index_map = {}
-        return _seat_index_map
-
-    seat_ids = seat_pv.Get()
-    _seat_index_map = {}
-    if seat_ids:
-        for idx, sid in enumerate(seat_ids):
-            _seat_index_map[str(sid)] = idx
-
-    print(f"[SEAT_HIGHLIGHT] Built seat index map: {len(_seat_index_map)} entries")
-    return _seat_index_map
-
-
-def _ensure_map() -> Dict[str, int]:
-    global _seat_index_map
-    if _seat_index_map is None:
-        return _build_seat_index_map()
-    return _seat_index_map
+def _ensure_known() -> Set[str]:
+    global _known_seats
+    if _known_seats is None:
+        return _build_known_seats()
+    return _known_seats
 
 
 def invalidate_cache():
-    """Clear the cached seat-to-index mapping (call on variant switch)."""
-    global _seat_index_map
-    _seat_index_map = None
+    """Clear the cached seat-id set (call on variant switch)."""
+    global _known_seats
+    _known_seats = None
+    seat_proto_override.invalidate_index()
     seated_crowd_highlight.invalidate_cache()
 
 
@@ -104,31 +84,29 @@ def highlight_seat(seat_number: str) -> bool:
     unhighlights any previously highlighted seat first. Returns True
     on success.
     """
-    global _highlighted_seat, _highlighted_instance_idx
+    global _highlighted_seat
 
     unhighlight_seat()
 
-    seat_map = _ensure_map()
+    known = _ensure_known()
     key = str(seat_number).strip()
-    instance_idx = seat_map.get(key)
-    if instance_idx is None:
-        instance_idx = seat_map.get(key.upper())
-        if instance_idx is not None:
-            key = key.upper()
-    if instance_idx is None:
-        print(f"[SEAT_HIGHLIGHT] Seat '{seat_number}' not found in index map")
-        return False
+    if key not in known:
+        upper = key.upper()
+        if upper in known:
+            key = upper
+        else:
+            print(f"[SEAT_HIGHLIGHT] Seat '{seat_number}' not found")
+            return False
 
     ok = seat_proto_override.set_one(
-        instance_idx, HIGHLIGHT_INDEX,
+        key, HIGHLIGHT_INDEX,
         seat_proto_override.HIGHLIGHT_PRIORITY)
     if not ok:
         return False
 
     _highlighted_seat = key
-    _highlighted_instance_idx = instance_idx
     print(f"[SEAT_HIGHLIGHT] Highlighted seat {seat_number} "
-          f"(idx={instance_idx}, proto -> {HIGHLIGHT_INDEX})")
+          f"(proto -> {HIGHLIGHT_INDEX})")
 
     seated_crowd_highlight.hide_for_seat(key)
     return True
@@ -144,22 +122,19 @@ def unhighlight_seat():
     density flips and lets the next nav-target highlight take over
     without losing the previous seat's unfolded state.
     """
-    global _highlighted_seat, _highlighted_instance_idx
+    global _highlighted_seat
 
-    if _highlighted_instance_idx is None:
+    if _highlighted_seat is None:
         seated_crowd_highlight.restore()
         return
 
-    idx = _highlighted_instance_idx
-    seat_proto_override.clear_one(idx, seat_proto_override.HIGHLIGHT_PRIORITY)
+    key = _highlighted_seat
+    seat_proto_override.clear_one(key, seat_proto_override.HIGHLIGHT_PRIORITY)
     seat_proto_override.set_down_for_seat(
-        idx, seat_proto_override.NAV_VISITED_PRIORITY)
+        key, seat_proto_override.NAV_VISITED_PRIORITY)
 
-    prev = _highlighted_seat
     _highlighted_seat = None
-    _highlighted_instance_idx = None
-    print(f"[SEAT_HIGHLIGHT] Unhighlighted seat {prev} "
-          f"(left as Down at idx {idx})")
+    print(f"[SEAT_HIGHLIGHT] Unhighlighted seat {key} (left as Down)")
 
     seated_crowd_highlight.restore()
 

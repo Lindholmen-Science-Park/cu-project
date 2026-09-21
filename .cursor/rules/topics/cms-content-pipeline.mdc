@@ -6,7 +6,7 @@ alwaysApply: false
 
 # CMS content pipeline
 
-**Shipped:** merge loader, `kind_defaults.json`, `cms_normalize.py`, CRS placement, USD Edit marker clipboard; **HTTP CMS event catalog + Quick settings dropdown + runtime in-memory manifest**; **event catalog `enabled` flag** (CU lists enabled events only; dropdown hidden when none); **startup restore** (saved localStorage id wins; CMS `default` / first enabled only on first visit); **dev session toggle** for disabled test events + hardcoded empty selection (`cmsEventSelect` null); **solid walk mesh** (no ``NavMeshVolume`` floor holes under widgets/avatars — session ``NavMeshExcludeAPI`` on decorative mesh only); **CMS environmental LOS beds** (`environmentalSound` → registry + `environmental_sounds_extension`); **event scene layers** (large 3D Nucleus assets toggled by CMS event — e.g. Gothenburg Horse Show static wrapper — `cms-event-scene-layers.mdc`). Rich media loads **only** from the selected CMS event (`GET /events/{id}`). No repo manifest files, no USD anchor sublayers, no Media content admin panel. **Open:** coin `enabled` policy, signed-URL hardening — see `cms-rollout-roadmap.mdc`.
+**Shipped:** merge loader, `kind_defaults.json`, `cms_normalize.py`, CRS placement, USD Edit marker clipboard; **HTTP CMS event catalog + Quick settings dropdown + runtime in-memory manifest**; **event catalog `enabled` flag** (CU lists enabled events only; dropdown hidden when none); **startup restore** (saved localStorage id wins; CMS `default` / first enabled only on first visit); **dev session toggle** for disabled test events + hardcoded empty selection (`cmsEventSelect` null); **solid walk mesh** (no ``NavMeshVolume`` floor holes under widgets/avatars — session ``NavMeshExcludeAPI`` on decorative mesh only); **CMS environmental LOS beds** (`environmentalSound` → registry + `environmental_sounds_extension`); **event scene layers** (large 3D Nucleus assets toggled by CMS event — e.g. Gothenburg Horse Show optimized Main01A + EventClipPlayer — `cms-event-scene-layers.mdc`). Rich media loads **only** from the selected CMS event (`GET /events/{id}`). No repo manifest files, no USD anchor sublayers, no Media content admin panel. **Open:** coin `enabled` policy, signed-URL hardening — see `cms-rollout-roadmap.mdc`.
 
 CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **environmental LOS beds** (`environmentalSound`) and **POI nav coins** (toilet, quiet, emergency exit, kiosk, ticket office, elevator) from the **CMS API** (`GET /events/{id}` → `data[]`, adapted in Kit). NPCs, map markers, and test scenes stay on **engine** (`engine.json`).
 
@@ -35,7 +35,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - Obsolete ``/World/CmsMediaNavExclusions`` and ``/World/AvatarNavExclusions`` on ``navigation_layer.usda`` are **purged** on config apply (`navmesh_exclude_volume.py`) — never authored for CMS widgets or avatars.
 - Web restores during scene load (`useCmsEventSelectionRestore`) **after** `cmsCatalogSynced` — true when `cmsEvents` is nonempty **or** Kit `cmsCatalogReady` (GET `/events` finished, including empty/fail). Pre-fetch world-state `cmsEvents: []` is **not** catalog ready. **Skipped while dev toggle is on** (still acks Kit's current id so a late join can drop the overlay hold). **Saved `selectedCmsEventId` wins** unless that id is in this catalog and disabled (session fallback). Missing-from-catalog does **not** fall back to CMS `default`. No saved key (first visit) → CMS `default` → first enabled → `null`. Send `cmsEventSelect` until Kit echoes the target (late join: Kit may already be on CMS default; do not latch a no-op send). Kit skips startup auto-select when a client is already `_awaiting_client_event`. Kit holds `scene.loaded` until that select applies and CMS/event payloads are composed (`startup_payload_ready.py`, `stage-init.mdc`).
 - Event change: `beginViewTransition` copy `streaming.changingEvent`; overlay stays until `viewTransitionReady`. **Heal dual rebake** when **either** the previous or new CMS event had at least one row with event-rebake opt-in (``requestEventRebake`` TBD, or aliases ``requestBake`` / ``requireBake``). **Neither** event having opt-in rows → no heal rebake. Incidents excluded.
-- **Event scene layers:** large pre-authored 3D Nucleus packs toggled by CMS event — `cms-event-scene-layers.mdc` (live Horse Show is static; never retarget `omni.timeline`). Separate from rich-media `CmsPlacements` and environmental beds.
+- **Event scene layers:** large pre-authored 3D Nucleus packs toggled by CMS event — `cms-event-scene-layers.mdc` (live Horse Show uses `EventClipPlayer`; never retarget `omni.timeline`). Separate from rich-media `CmsPlacements` and environmental beds.
 - `placement.offset` is world **metres** (same as `engine.json` `positionOffset`); Kit applies it as-is.
 
 ## Key files
@@ -101,7 +101,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - Persist disabled event ids or any dev-toggle picks to `localStorage` / share bundles.
 - Invent or honor a CMS “affects NavMesh” boolean, or auto-cut CMS avatars / other 3D assets — that flag is future (`cms-rollout-roadmap.mdc`).
 - Put a **required** Nucleus payload arc in a committed event sublayer — use empty Xform shell + `event_scene_layers.json` `payloadAsset` so colleagues without `pullnucleus.bat` can open the stage (`cms-event-scene-layers.mdc`).
-- Retarget composed-stage / `omni.timeline` tps or range so an event clip can play — live Horse Show is static (`localClipPlayback` false). `EventClipPlayer` stays for optional clips (`cms-event-scene-layers.mdc`).
+- Retarget composed-stage / `omni.timeline` tps or range so an event clip can play — live Horse Show uses `EventClipPlayer` (`localClipPlayback` true). Never rewrite the world timeline (`cms-event-scene-layers.mdc`).
 - Duplicate IconBubble vs ChatContext overlay-entry builders for spatial / 360 / videobook / coin — `openCmsRichMedia.ts`.
 - Author CMS rich-media pick cubes at a fixed 0.20×0.30×0.20 m — use ``compute_icon_pick_collider_bounds`` (icon USD + pyramid layout).
 - Force ``IconModel`` scale to `1` on metre `main_scene` while icon USDs stay `metersPerUnit=0.01` — widgets become ~100×. Use ``payload_to_stage_scale`` / ``scale:unitsResolve``.
@@ -110,7 +110,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 
 ## Event scene layers (3D Nucleus assets)
 
-See **`cms-event-scene-layers.mdc`**. Distinct from rich-media widgets (`/World/CmsPlacements/*`) and environmental beds. Kit does not scan `nucleus/events/` — `event_scene_layers.json` maps CMS event → Git Xform shell + optional runtime payload. Horse Show: `HorseShowEvent_Main01_wrapper.usda`, payload `/HorseShow_Main` only, `localClipPlayback` false (static horses; never rewrite world timeline).
+See **`cms-event-scene-layers.mdc`**. Distinct from rich-media widgets (`/World/CmsPlacements/*`) and environmental beds. Kit does not scan `nucleus/events/` — `event_scene_layers.json` maps CMS event → Git Xform shell + optional runtime payload. Horse Show: `HorseShowEvent_optimized/HorseShowEvent_Main01A.usd`, payload `/HorseShow_Main` only, `localClipPlayback` true (EventClipPlayer 0–400 @ 24; never rewrite world timeline). Git shell keeps `Plants` off.
 
 ## NavMesh + bake order
 
@@ -455,7 +455,7 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 - [ ] Changing event shows “Changing event…” until bake finishes; toilets / quiet / kiosks / elevators follow selected event (no engine fallback)
 - [ ] CMS event with `kind: kiosk` rows (`enabled: true`) → venue map Food & drinks → Kiosk pins + optional proximity coin pills — see `cms-kiosks.mdc`
 - [ ] CMS event with `kind: elevator` rows (`enabled: true`) → per-floor proximity coins + **Use elevator** floor ride; disabled/absent row → no coins and no routing through that lift — see `cms-elevators.mdc`
-- [ ] **Copy of Gothenburg Horse Show 2026** selected → `/World/HorseShowEvent` visible when pack is pulled and `EVENT_SCENE_LAYERS_ENABLED` is not `0`; static horses on the course; original Horse Show event does not mount the pack — `cms-event-scene-layers.mdc`
+- [ ] **Copy of Gothenburg Horse Show 2026** selected → `/World/HorseShowEvent` visible when pack is pulled and `EVENT_SCENE_LAYERS_ENABLED` is not `0`; horses/rider loop on the course (EventClipPlayer); original Horse Show event does not mount the pack — `cms-event-scene-layers.mdc`
 - [ ] Stage opens without Horse Show Nucleus content (no crash; one `[cms:event_scene] optional asset not pulled` log)
 
 ---
@@ -464,8 +464,8 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 
 - `cms-rollout-roadmap.mdc` — phases 3–6, migration, open decisions
 - `cms-elevators.mdc` — CMS elevator nav + coins + routing gate
-- `cms-event-scene-layers.mdc` — Horse Show / event 3D packs (static wrapper; optional local clip playback)
-- `nucleus-integration.mdc` — `events/HorseShowEvent/` pull + optional runtime payload mount
+- `cms-event-scene-layers.mdc` — Horse Show / event 3D packs (optimized Main01A + EventClipPlayer)
+- `nucleus-integration.mdc` — `events/HorseShowEvent_optimized/` pull + optional runtime payload mount
 - `interactions.mdc`, `interactions-markers.mdc` (50 m icon spin), `proximity-near-cull.mdc` (~10 Hz), `poi-coins.mdc`, `poi-data-pipeline.mdc`, `usd-editing.mdc`
 - `cesium-geolocation.mdc`, `video-playback.mdc`, `360-video.mdc`, `spatial-audio.mdc`
 - `localization.mdc`, `world-state-sync.mdc`

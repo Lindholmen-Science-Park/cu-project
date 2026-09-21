@@ -32,6 +32,7 @@ class PeopleToggleExtension(omni.ext.IExt):
         self._enabled = False
         self._last_density = 1.0
         self._last_max_density = 15.0
+        self._section_cull = None
 
         try:
             import carb.eventdispatcher
@@ -53,6 +54,13 @@ class PeopleToggleExtension(omni.ext.IExt):
                     pass
 
             from younite.payload_orchestrator_core_extension import show_hide, batch_show_hide, Priority
+            from .section_cull import SeatedCrowdSectionCull
+
+            self._section_cull = SeatedCrowdSectionCull()
+            try:
+                self._section_cull.set_seats_enabled(True)
+            except Exception:
+                pass
 
             def _set_traffic_visibility(visible: bool):
                 """Hide or show the entire traffic people group (no-op if prim missing)."""
@@ -156,6 +164,10 @@ class PeopleToggleExtension(omni.ext.IExt):
                     dispatch_to_events2("seatedCrowdLayoutChanged", {
                         "variant": current, "success": True, "variants": variants,
                     })
+                    try:
+                        self._section_cull.set_enabled(current != "none")
+                    except Exception:
+                        pass
                     return
 
                 if requested not in variants:
@@ -171,6 +183,10 @@ class PeopleToggleExtension(omni.ext.IExt):
                 dispatch_to_events2("seatedCrowdLayoutChanged", {
                     "variant": requested, "success": True, "variants": variants,
                 })
+                try:
+                    self._section_cull.set_enabled(requested != "none")
+                except Exception as exc:
+                    print(f"[people_toggle] section cull toggle failed: {exc}")
 
             self._subs.append(
                 ed.observe_event(
@@ -211,6 +227,11 @@ class PeopleToggleExtension(omni.ext.IExt):
                             self._last_density = 1.0
                             self._last_max_density = 15.0
                             _set_traffic_visibility(False)
+                            try:
+                                self._section_cull.set_crowd_enabled(False)
+                                self._section_cull.set_seats_enabled(True)
+                            except Exception:
+                                pass
                             dispatch_to_events2("peopleToggleStatus", {"enabled": False})
                     except Exception:
                         pass
@@ -229,6 +250,12 @@ class PeopleToggleExtension(omni.ext.IExt):
             print(f"[people_toggle] startup failed: {e}")
 
     def on_shutdown(self):
+        cull = getattr(self, "_section_cull", None)
+        if cull is not None:
+            try:
+                cull.shutdown()
+            except Exception:
+                pass
         if getattr(self, "_usd_sub", None):
             self._usd_sub = None
         if getattr(self, "_subs", None) is not None:

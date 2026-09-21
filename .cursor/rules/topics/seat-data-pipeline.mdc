@@ -15,7 +15,7 @@ Scripts in `data/Assets/Seats/Tools/`, data in `data/Assets/Seats/Data/`, USD un
 
 ## Invariants
 - Offline DXF → instancer / lookup / `seat_hierarchy.json`. Runtime nav is `seat-navigation.mdc` — do not mix the two.
-- Live world is **`main_scene` metres** (`metersPerUnit = 1`, 8 km² tiles at identity). Mount is **`scenes/sublayers/seats_layer.usda`** → `/World/Skandinavium/seats_instanced/SeatInstancer`. CAD/instancer stay **mm Z-up** (`seats_instanced.usda` `metersPerUnit = 0.001`) — do not ÷100 the JSON.
+- Live world is **`main_scene` metres** (`metersPerUnit = 1`, 8 km² tiles at identity). Mount is **`scenes/sublayers/seats_layer.usda`** → `/World/Skandinavium/seats_instanced/SeatInstancer` (Xform + `seating` VariantSet, **one PointInstancer per CAD section**). CAD/instancer stay **mm Z-up** (`seats_instanced.usda` `metersPerUnit = 0.001`) — do not ÷100 the JSON.
 - After any Composer move/yaw of `seats_instanced`, re-run only **`create_lookup.py`**. Lookup values are **metre** world coords.
 - CU cascading dropdowns read **`seat_hierarchy.json`**. Wheelchair uses the `wheelchair` branch (ticket-style row `6` after post-process), not a `"WC"` row on the wire.
 - Structured `SeatQuery` `{ section, row, seat }` — Kit `_resolve_seat_number` also accepts legacy `seatNumber` strings.

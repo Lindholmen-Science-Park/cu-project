@@ -42,7 +42,7 @@ Pulled content (gitignored)
   └─ nucleus/city_tiles/References/  ← materials, assets (shared by all tiles)
   └─ nucleus/Scandinavium/Scandinavium/ ← live Collect (scandinavium.usd + SubUSDs/)
   └─ nucleus/skandinavium/           ← unused old pull (Skandinavium.usda + Assets/)
-  └─ nucleus/events/HorseShowEvent/ ← Gothenburg Horse Show event asset (CMS event layer)
+  └─ nucleus/events/HorseShowEvent_optimized/ ← live Gothenburg Horse Show pack (CMS event layer)
 ```
 
 ## Key Files
@@ -86,10 +86,10 @@ Pulled content (gitignored)
 - Do not commit the Nucleus stadium tree.
 
 **Horse Show event** (`scenes/sublayers/event_gothenburg_horseshow.usda`) — full runtime: **`cms-event-scene-layers.mdc`**:
-- Empty `/World/HorseShowEvent` Xform shell in Git (xform + `NavMeshExcludeAPI`); **no payload in the sublayer** so stage open succeeds when Nucleus content is not pulled yet
-- Runtime mount via `event_scene_layers.json` (`payloadAsset`, `payloadPrimPath`) — current pack `HorseShowEvent_Main01_wrapper.usda`; payload **only** `/HorseShow_Main` (static horses; `Horse_Animated` deactivated). Logs once and skips when the file is missing
-- Visibility toggled by CMS event selection; `localClipPlayback` is false on this pack (no `EventClipPlayer`)
-- Pulled via `pullnucleus.bat` from `/Projects/CU/Events/HorseShowEvent/` (sibling `horseshow_event/` is the old `Main01A` archive — not pulled). Author placements in `HorseShowEvent_Main01_wrapper.usda`, then re-upload that folder.
+- Empty `/World/HorseShowEvent` Xform shell in Git (xform + `NavMeshExcludeAPI` + `Plants` off); **no payload in the sublayer** so stage open succeeds when Nucleus content is not pulled yet
+- Runtime mount via `event_scene_layers.json` (`payloadAsset`, `payloadPrimPath`) — live pack `HorseShowEvent_optimized/HorseShowEvent_Main01A.usd`; payload **only** `/HorseShow_Main`. Logs once and skips when the file is missing
+- Visibility toggled by CMS event selection; `localClipPlayback` is true — `EventClipPlayer` loops 0–400 @ 24 (never `omni.timeline`)
+- Pulled via `pullnucleus.bat` from `/Projects/CU/Events/HorseShowEvent_optimized/`. Previous `/Projects/CU/Events/HorseShowEvent/` rule stays so pull does not delete that local tree. Sibling `horseshow_event/` is an older archive (not pulled). Author on Nucleus, then re-upload the **optimized** folder.
 
 ## Folder Structure
 
@@ -114,11 +114,14 @@ source/data/nucleus/                    ← .gitkeep tracked; contents gitignore
 │   ├── Skandinavium.usda
 │   └── Assets/
 └── events/                             ← event USD trees (gitignored)
-    ├── HorseShowEvent/                 ← pulled from Nucleus (upload this folder)
-    │   ├── HorseShowEvent_Main01_wrapper.usda  ← runtime payload + Composer authoring
-    │   ├── HorseShowEvent_Main01.usd   ← modeller pack (do not edit; wrapper sublayers it)
-    │   └── Assets/                     ← includes Horse_Rider_StaticPose00*
-    ├── horseshow_event/                ← previous streamer bake (not pulled)
+    ├── HorseShowEvent_optimized/       ← live pack (pulled; upload this folder)
+    │   ├── HorseShowEvent_Main01A.usd  ← runtime payload (defaultPrim HorseShow_Main)
+    │   └── Assets/
+    ├── HorseShowEvent/                 ← previous wrapper pack (still pulled so the local tree is not deleted)
+    │   ├── HorseShowEvent_Main01_wrapper.usda
+    │   ├── HorseShowEvent_Main01.usd
+    │   └── Assets/
+    ├── horseshow_event/                ← older streamer bake (not pulled)
     └── horseshow_event_old/            ← local rollback (previous Composer export; not pulled)
 ```
 
