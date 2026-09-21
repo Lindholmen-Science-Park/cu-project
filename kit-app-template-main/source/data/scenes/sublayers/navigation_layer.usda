@@ -858,15 +858,17 @@ over "World"
             }
         }
 
-        # Hand-authored (keep): walk-proxy meshes; guide purpose so Recast uses them.
+        # Hand-authored (keep): walk-proxy stand-ins for excluded Bleacher_rebuilt_*.
+        # purpose=proxy keeps them out of the beauty Hydra; bake toggles
+        # displayPurpose/proxy so GPU Recast can gather them.
         over "Bleacher_NavProxy01"
         {
-            uniform token purpose = "guide"
+            uniform token purpose = "proxy"
         }
 
         over "Bleacher_NavProxy02"
         {
-            uniform token purpose = "guide"
+            uniform token purpose = "proxy"
         }
     }
 

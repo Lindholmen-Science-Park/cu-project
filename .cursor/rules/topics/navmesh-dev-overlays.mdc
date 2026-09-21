@@ -19,6 +19,7 @@ Composer can show navigation mesh debug geometry; streaming viewer Kit profiles 
 - **Dev kit only** — not in production base. Rebuilds USD debug geometry from cached `INavMesh` handles (streaming has no `omni.anim.navigation.ui`). Show NavMesh lift is **4 cm** (`_Y_LIFT_CM = 0.04`); do not use leftover centimetre numbers as metres (4.0 floated the overlay ~4 m).
 - Visibility / payload via **Payload Orchestrator**. Refresh on `navmeshDualBakeComplete` — do not hook overlay code into route `extension.py`.
 - Depends on dual-mode cache (`navmesh-dual-mode.mdc`) and bake orchestrator.
+- Empty cyan on the bowl in streaming vs Composer is a **bake gather** miss (`purpose=proxy` proxies / Hydra displayPurpose), not this overlay — `bake-orchestrator.mdc`.
 
 ## Key files
 - `younite.navmesh_dev_overlays_extension/`, `navmesh_route_bridge`

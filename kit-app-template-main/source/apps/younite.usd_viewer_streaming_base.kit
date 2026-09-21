@@ -96,7 +96,7 @@ viewport.noPadding = true  # Remove default frame around viewport
 # Navigation / NavMesh stability (persistent defaults)
 # `omni.anim.navigation.core` reads several defaults from `/persistent/...` at startup.
 # In the "light" profile you run with UJITSO disabled, so we must prevent navmesh
-# caching/baking from touching UJITSO by default. GPU is enabled for faster baking.
+# caching/baking from touching UJITSO by default. GPU is Kit 110 Recast default.
 [settings.persistent.exts."omni.anim.navigation.core"]
 navMesh.cache.enabled = false
 navMesh.cache.enableUjitso = false
@@ -228,7 +228,6 @@ navMesh.cache.enabled = false
 navMesh.cache.enableUjitso = false
 # Disable automatic rebake on stage changes; we'll trigger baking explicitly when needed
 navMesh.config.autoRebakeOnChanges = false
-# Enable GPU baking for faster performance (GPU baking is now stable)
 navMesh.useGpu = true
 # Agent lengths in Kit carb centimetres (USD navmeshSettings stay metres).
 # Healthy dual-bake: carb 30→5, baked handle reports 0.30 / 0.05 m.
