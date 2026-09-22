@@ -760,6 +760,177 @@ over "World"
                 )
                 {
                 }
+
+                # Hand-authored (keep): extra stadium NavMeshExcludeAPI.
+                # No script regenerates these; names are also in
+                # generate_scandinavium_collider_layer.py MANUAL_KEEP.
+                over "SM_Skandi_Arena_SM_Klinker_Grey_pressrum" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_Kallare_Base003" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_ljus_betong" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_gra_betong" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Betong_Arena_Ramper_01" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Tak___ovre_golv_kontrollrum" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_kontrollrum" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Trappa_kontrollrum" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Tygmatta_Mork_VIP005" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Tygmatta_Mork_VIP007" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Tygmatta_Mork_VIP006" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Kakel_GREY_frolunda_duschar" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Betong_lougeer_000" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Betong_lougeer_001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Betong_lougeer_002" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Inside_Blocks_Stairs_003" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Inside_Blocks_Stairs_002" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Inside_Blocks_Stairs_004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Tygmatta_Mork_VIP004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Tygmatta_Mork_VIP003" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Tygmatta_Mork_VIP002" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Tygmatta_Mork_VIP001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Betong_lougeer_005" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Betong_lougeer_004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Betong_lougeer_003" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Blocks_Stairs" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Inside_Blocks_Stairs_005" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Inside_Blocks_Stairs_001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
             }
 
             over "_02_ArenaBleachers"
@@ -843,7 +1014,6 @@ over "World"
                 }
 
                 # Hand-authored (keep): exclude rebuilt bleacher meshes from bake.
-                # No script regenerates stadium NavMeshExcludeAPI on this layer.
                 over "Bleacher_rebuilt_1" (
                     prepend apiSchemas = ["NavMeshExcludeAPI"]
                 )
@@ -1494,20 +1664,6 @@ over "World"
         float3 xformOp:scale = (20.080503, 10, 17.798168)
         double3 xformOp:translate = (4386.097650372464, 3.5643188953399663, 2432.1662602570927)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-}
-
-over "Render"
-{
-    over "OmniverseKit"
-    {
-        over "HydraTextures"
-        {
-            over "omni_kit_widget_viewport_ViewportTexture_0"
-            {
-                bool omni:rtx:dlss:frameGeneration = 1
-            }
-        }
     }
 }
 

@@ -21,7 +21,7 @@ Centralises the rebake lifecycle so every bake automatically includes all curren
 - `interactions_extension/.../cms_bake_policy.py` — contributor sync + ``apply_cms_manifest_navmesh_sync()``
 - `younite.cms_extension/cms_row_navmesh.py` — CMS row event-rebake flag keys
 - `main_scene.usda` `customLayerData.navmeshSettings.areas`
-- `sublayers/navigation_layer.usda` — `Bleacher_NavProxy*` `purpose=proxy`; `Bleacher_rebuilt_*` `NavMeshExcludeAPI`
+- `sublayers/navigation_layer.usda` — `Bleacher_NavProxy*` `purpose=proxy`; `Bleacher_rebuilt_*` and hand-authored stadium `NavMeshExcludeAPI`. Do not save Composer `/Render/OmniverseKit/HydraTextures` onto this layer.
 
 ## Do not
 - Rebake from incidents/cameras/sound areas via ad-hoc events, or add area names only on the session layer.
