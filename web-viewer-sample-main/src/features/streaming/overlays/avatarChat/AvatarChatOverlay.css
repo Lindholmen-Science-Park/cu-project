@@ -147,11 +147,13 @@
   transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
 }
 
-.avatar-chat-hamburger-btn:hover {
-  background: var(--Lighter-Purple, #d8cfff);
-  border-color: transparent;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
-  transform: scale(1.03);
+@media (hover: hover) and (pointer: fine) {
+  .avatar-chat-hamburger-btn:hover {
+    background: var(--Lighter-Purple, #d8cfff);
+    border-color: transparent;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+    transform: scale(1.03);
+  }
 }
 
 .avatar-chat-hamburger-btn:focus {

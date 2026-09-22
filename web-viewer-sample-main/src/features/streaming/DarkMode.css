@@ -1092,15 +1092,23 @@ body[data-theme='dark'] .cu-time-slider.cu-time-slider--camera-height::-moz-rang
     background: var(--Off-white, #f6f6f6) !important;
   }
 
-  :root:not([data-theme='light']) .cu-panel-close-btn:hover,
-  :root:not([data-theme='light']) .cu-round-icon-btn:hover,
-  :root:not([data-theme='light']) .cu-hamburger:hover,
-  :root:not([data-theme='light']) .cu-icon-btn:hover,
   :root:not([data-theme='light']) .cu-icon-btn.active {
     background: var(--Medium-Purple, #5421cc) !important;
     color: var(--Off-white, #f6f6f6) !important;
     border-color: transparent !important;
     transform: scale(1.03);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :root:not([data-theme='light']) .cu-panel-close-btn:hover,
+    :root:not([data-theme='light']) .cu-round-icon-btn:hover,
+    :root:not([data-theme='light']) .cu-hamburger:hover,
+    :root:not([data-theme='light']) .cu-icon-btn:hover {
+      background: var(--Medium-Purple, #5421cc) !important;
+      color: var(--Off-white, #f6f6f6) !important;
+      border-color: transparent !important;
+      transform: scale(1.03);
+    }
   }
 
   :root:not([data-theme='light']) .cu-panel-close-btn:focus-visible,
@@ -1171,20 +1179,28 @@ body[data-theme='dark'] .cu-hamburger span:not(.cu-hamburger-icon):not(.cu-setti
   background: var(--Off-white, #f6f6f6) !important;
 }
 
-:root[data-theme='dark'] .cu-panel-close-btn:hover,
-:root[data-theme='dark'] .cu-round-icon-btn:hover,
-:root[data-theme='dark'] .cu-hamburger:hover,
-:root[data-theme='dark'] .cu-icon-btn:hover,
 :root[data-theme='dark'] .cu-icon-btn.active,
-body[data-theme='dark'] .cu-panel-close-btn:hover,
-body[data-theme='dark'] .cu-round-icon-btn:hover,
-body[data-theme='dark'] .cu-hamburger:hover,
-body[data-theme='dark'] .cu-icon-btn:hover,
 body[data-theme='dark'] .cu-icon-btn.active {
   background: var(--Medium-Purple, #5421cc) !important;
   color: var(--Off-white, #f6f6f6) !important;
   border-color: transparent !important;
   transform: scale(1.03);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme='dark'] .cu-panel-close-btn:hover,
+  :root[data-theme='dark'] .cu-round-icon-btn:hover,
+  :root[data-theme='dark'] .cu-hamburger:hover,
+  :root[data-theme='dark'] .cu-icon-btn:hover,
+  body[data-theme='dark'] .cu-panel-close-btn:hover,
+  body[data-theme='dark'] .cu-round-icon-btn:hover,
+  body[data-theme='dark'] .cu-hamburger:hover,
+  body[data-theme='dark'] .cu-icon-btn:hover {
+    background: var(--Medium-Purple, #5421cc) !important;
+    color: var(--Off-white, #f6f6f6) !important;
+    border-color: transparent !important;
+    transform: scale(1.03);
+  }
 }
 
 :root[data-theme='dark'] .cu-panel-close-btn:focus-visible,
