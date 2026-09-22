@@ -245,88 +245,84 @@
     box-sizing: border-box;
     padding-inline: 0;
     align-items: stretch;
+    container-type: inline-size;
+    container-name: cu-search-cards;
 }
 
 /*
- * Suggestion chip grid — 3 equal columns (mobile-first).
- * Side inset from .cu-controls-search-panel (--page-edge = 16px gutter).
- * Cap at Figma card size (~108.67×128.75, 16px gap) so wide screens don't stretch;
- * center the capped row so L/R margins stay equal ("nice grid").
+ * At most three cards per row. They grow to fill the row (wider screens make
+ * bigger cards, not a fourth column). Below the 390px phone frame the row
+ * drops to two cards that still share the full width. Gap 24.
  */
 .cu-controls-search-chips {
-    --cu-search-chip-max-w: 108.67px;
-    --cu-search-chip-gap: 16px;
+    --cu-search-chip-gap: 24px;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     column-gap: var(--cu-search-chip-gap);
     row-gap: var(--cu-search-chip-gap);
+    align-items: stretch;
     align-self: stretch;
     width: 100%;
     min-width: 0;
-    max-width: calc(var(--cu-search-chip-max-w) * 3 + var(--cu-search-chip-gap) * 2);
-    margin-inline: auto;
+    max-width: none;
+    margin-inline: 0;
     box-sizing: border-box;
     padding-inline: 0;
     overflow: visible;
 }
 
-/* Search suggestion chip card — fills grid cell; Figma padding / radius / aspect */
+/* Thinner than the 390px frame (16px gutters → ~358px for the cards). */
+@container cu-search-cards (max-width: 357px) {
+    .cu-controls-search-chips {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Fill comes from --cu-search-card-bg on each card (searchSuggestionChips.ts). */
 .cu-controls-search-chip {
     display: flex;
     box-sizing: border-box;
-    min-width: 0;
     width: 100%;
-    max-width: var(--cu-search-chip-max-w);
-    aspect-ratio: 108.67 / 128.75;
+    min-width: 0;
+    max-width: none;
     height: auto;
-    min-height: 0;
+    min-height: 117px;
     padding: 12px;
     flex-direction: column;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 16px;
+    gap: 12px;
     border-radius: 16px;
-    border: 1px solid rgba(33, 23, 64, 0.3);
-    background: var(--Secondary-colours-Light-blue, #9ecdff);
+    /* Inset stroke so the 1px border does not shrink the 15px label below one line. */
+    border: none;
+    box-shadow: inset 0 0 0 1px rgba(33, 23, 64, 0.3);
+    background: var(--cu-search-card-bg, #9ecdff);
     color: var(--Dark-Purple, #351a84);
     font-family: Lexend, system-ui, sans-serif;
-    font-size: 12px;
+    font-size: 15px;
     font-style: normal;
     font-weight: 500;
-    line-height: 115%;
+    line-height: 140%;
+    letter-spacing: 0;
     align-self: stretch;
-    justify-self: stretch;
     text-align: left;
-    overflow-wrap: anywhere;
-    word-break: break-word;
+    overflow-wrap: normal;
+    word-break: normal;
     cursor: pointer;
     transition:
         background 0.18s ease,
-        border-color 0.18s ease,
         box-shadow 0.18s ease,
         transform 0.15s ease;
     -webkit-tap-highlight-color: transparent;
 }
 
-/* Find my seat: rest = light blue; .--pressed = filter match (electric blue) */
-.cu-controls-search-chip--find-seat {
-    background: var(--Secondary-colours-Light-blue, #9ecdff);
-    color: var(--Dark-Purple, #351a84);
-    border-color: rgba(33, 23, 64, 0.3);
+.cu-controls-search-chip--pressed {
+    background: var(--cu-search-card-pressed-bg, var(--cu-search-card-bg, #9ecdff));
+    color: var(--cu-search-card-pressed-color, var(--Dark-Purple, #351a84));
 }
 
-.cu-controls-search-chip--find-seat.cu-controls-search-chip--pressed {
-    background: var(--Secondary-colours-Electric-blue, #3731e5);
-    color: var(--Off-white, #f6f6f6);
-    border-color: rgba(255, 255, 255, 0.22);
-}
-
-.cu-controls-search-chip--toilet {
-    background: #a8e0d0;
-}
-
-.cu-controls-search-chip--quiet {
-    background: #ffd6a8;
+.cu-controls-search-chip--has-pressed.cu-controls-search-chip--pressed {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
 }
 
 .cu-controls-search-chip--coming-soon {
@@ -339,76 +335,55 @@
 }
 
 .cu-controls-search-chip--coming-soon:hover {
-    box-shadow: none;
-    border-color: rgba(33, 23, 64, 0.3);
+    box-shadow: inset 0 0 0 1px rgba(33, 23, 64, 0.3);
 }
 
-/* Icon: transparent background, contain + centered = full image visible, no harsh clipping */
-.cu-controls-search-chip-icon {
-    order: 2;
-    display: block;
-    flex: 0 0 auto;
-    align-self: stretch;
-    width: 100%;
-    aspect-ratio: 73 / 61;
-    box-sizing: border-box;
-    background-color: transparent;
-    background-position: center center;
-    background-size: contain;
-    background-repeat: no-repeat;
+/* 48×48 glyph. Color follows the card label (currentColor), including the pressed state. */
+.cu-controls-search-chip-icon.cu-settings-fa-icon {
+    display: inline-flex;
+    flex: 0 0 48px;
+    width: 48px;
+    height: 48px;
+    align-self: flex-start;
+    color: inherit;
     pointer-events: none;
     user-select: none;
 }
 
 .cu-controls-search-chip-label {
-    order: 1;
     display: block;
     flex-shrink: 0;
     width: 100%;
     min-width: 0;
     text-align: left;
     align-self: flex-start;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 140%;
+    letter-spacing: 0;
 }
 
 .cu-controls-search-chip:hover {
-    border-color: rgba(33, 23, 64, 0.45);
-    box-shadow: 0 2px 10px rgba(33, 23, 64, 0.12);
+    box-shadow:
+        inset 0 0 0 1px rgba(33, 23, 64, 0.45),
+        0 2px 10px rgba(33, 23, 64, 0.12);
 }
 
-.cu-controls-search-chip--find-seat:hover {
-    border-color: rgba(33, 23, 64, 0.45);
-    box-shadow: 0 2px 10px rgba(33, 23, 64, 0.12);
+.cu-controls-search-chip--has-pressed.cu-controls-search-chip--pressed:hover {
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.38),
+        0 2px 12px rgba(55, 49, 229, 0.38);
 }
 
-.cu-controls-search-chip--find-seat.cu-controls-search-chip--pressed:hover {
-    border-color: rgba(255, 255, 255, 0.38);
-    box-shadow: 0 2px 12px rgba(55, 49, 229, 0.38);
-}
-
-.cu-controls-search-chip:active {
-    background: #8ab8f5;
-    border-color: rgba(33, 23, 64, 0.4);
+.cu-controls-search-chip:active:not(.cu-controls-search-chip--pressed) {
+    background: color-mix(in srgb, var(--cu-search-card-bg, #9ecdff) 86%, #211740);
+    box-shadow: inset 0 0 0 1px rgba(33, 23, 64, 0.4);
     transform: scale(0.98);
 }
 
-.cu-controls-search-chip--find-seat:active:not(.cu-controls-search-chip--pressed) {
-    background: #7eb8f0;
-    color: var(--Dark-Purple, #351a84);
-    border-color: rgba(33, 23, 64, 0.4);
-}
-
-.cu-controls-search-chip--find-seat.cu-controls-search-chip--pressed:active {
-    background: #2e29c9;
-    color: var(--Off-white, #f6f6f6);
-    border-color: rgba(255, 255, 255, 0.28);
-}
-
-.cu-controls-search-chip--toilet:active {
-    background: #92cbb8;
-}
-
-.cu-controls-search-chip--quiet:active {
-    background: #ffc896;
+.cu-controls-search-chip--has-pressed.cu-controls-search-chip--pressed:active {
+    background: color-mix(in srgb, var(--cu-search-card-pressed-bg, var(--cu-search-card-bg, #9ecdff)) 86%, #000);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
 }
 
 .cu-controls-search-chip:focus {
@@ -420,7 +395,7 @@
     outline-offset: 2px;
 }
 
-.cu-controls-search-chip--find-seat.cu-controls-search-chip--pressed:focus-visible {
+.cu-controls-search-chip--has-pressed.cu-controls-search-chip--pressed:focus-visible {
     outline-color: rgba(246, 246, 246, 0.95);
 }
 

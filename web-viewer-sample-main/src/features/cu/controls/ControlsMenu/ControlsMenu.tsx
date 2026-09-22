@@ -2,12 +2,13 @@ import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } fr
 import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
 import { CUControlsSearchChipIntent, ControlsMenuCardId } from '../../types';
-import { SEARCH_SUGGESTION_CHIPS } from '../../constants';
+import { SEARCH_SUGGESTION_CHIPS } from './searchSuggestionChips';
 import { useVoiceSearch } from '../../hooks/useVoiceSearch';
 import { beginViewTransition } from '../../../streaming/viewTransition';
 import { npcPortraitSrc } from '@icons/npcPortraitIcons';
 import { useChat, useAppUI, useNavigation, useEnvironment } from '../../../streaming/contexts';
 import { useModalAccessibility } from '../../../streaming/hooks/useModalAccessibility';
+import { isVisualCaptureMode, visualCaptureParams } from '../../../../services/visualCapture';
 import { useSeatSheetForeground } from '../../../streaming/hooks/useSeatSheetForeground';
 import ControlsMenuHeader from './components/ControlsMenuHeader';
 import ControlsMenuActions from './components/ControlsMenuActions';
@@ -48,7 +49,12 @@ function ControlsMenu({
     const aiTyping = chat.avatarAgentTyping;
     const { t } = useTranslation();
     const [searchText, setSearchText] = useState('');
-    const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false);
+    const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(
+        () =>
+            isVisualCaptureMode() &&
+            visualCaptureParams.view === 'controls-menu' &&
+            visualCaptureParams.anchor === 'search',
+    );
     /** Stays set after chip click until menu closes, another chip is chosen, or the matching sheet/list closes. */
     const [activeSearchChipIntent, setActiveSearchChipIntent] = useState<CUControlsSearchChipIntent | null>(null);
     const prevSeatWidgetOpenRef = useRef(false);

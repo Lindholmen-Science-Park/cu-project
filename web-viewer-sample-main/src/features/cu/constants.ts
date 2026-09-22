@@ -1,8 +1,5 @@
 import { readThemeForEarlyPaint } from '../../services/userPrefs/userPrefsStorage';
-import { CUControlsSearchChipIntent, SettingsLanguageId } from './types';
-import searchChipSeatPng from './search-suggestion-icons/search-chip-seat.png';
-import searchChipToiletPng from './search-suggestion-icons/search-chip-toilet.png';
-import searchChipQuietPng from './search-suggestion-icons/search-chip-quiet.png';
+import { SettingsLanguageId } from './types';
 
 /** POI bookmarks — written by CU bookmarks feature (`{ version, bookmarks }`). */
 export const CU_BOOKMARKS_STORAGE_KEY = 'goteverse.cu.bookmarks.v1';
@@ -68,21 +65,6 @@ export function nearestCameraHeightStepIndex(cameraHeightM: number): number {
         0,
     );
 }
-
-export const SEARCH_CHIP_FIND_SEAT = 'search.findSeat';
-export const SEARCH_CHIP_FIND_TOILET = 'search.findToilet';
-export const SEARCH_CHIP_FIND_QUIET = 'search.findQuietArea';
-
-export const SEARCH_SUGGESTION_CHIPS: ReadonlyArray<{
-    labelKey: string;
-    intent: CUControlsSearchChipIntent;
-    icon: string;
-    comingSoon?: boolean;
-}> = [
-    { labelKey: SEARCH_CHIP_FIND_SEAT, intent: 'seat', icon: searchChipSeatPng },
-    { labelKey: SEARCH_CHIP_FIND_TOILET, intent: 'restroom', icon: searchChipToiletPng },
-    { labelKey: SEARCH_CHIP_FIND_QUIET, intent: 'quiet', icon: searchChipQuietPng },
-];
 
 export const SETTINGS_LANGUAGES: ReadonlyArray<{
     id: SettingsLanguageId;
