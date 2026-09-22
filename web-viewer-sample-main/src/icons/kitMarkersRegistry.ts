@@ -4,10 +4,13 @@
  */
 export const kitMarkerIconUrlByBasename: Record<string, string> = (() => {
     const out: Record<string, string> = {};
-    const modules = import.meta.glob('./figma/*.svg', {
-        eager: true,
-        import: 'default',
-    }) as Record<string, string>;
+    const modules = import.meta.glob(
+        ['./figma/*.svg', '!./figma/search_chat_placeholder.svg'],
+        {
+            eager: true,
+            import: 'default',
+        },
+    ) as Record<string, string>;
     for (const [path, url] of Object.entries(modules)) {
         const filename = path.split('/').pop();
         if (filename) out[filename] = url;

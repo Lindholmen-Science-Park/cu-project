@@ -1,5 +1,5 @@
 ---
-description: AI Agent — external API chat for avatar NPCs, per-avatar sessions, ai.agent.* events, .env credentials.
+description: AI Agent — external API chat for avatar NPCs, per-avatar sessions, ai.agent.* events, .env credentials. Search house chat is always Saga; local placeholder if Saga has no CMS icon.
 status: stable
 ---
 
@@ -17,10 +17,12 @@ External API-backed AI chat for NPC avatars. Kit handles the API connection; the
 - `chatEnabled: false` (Oliv, Vera) never opens chat. TTS language follows `ai.agent.response.language`.
 - HTTP `POST /chat` sends `app_language` (`en`/`sv`). Web↔Kit events keep `language` (`ai.agent.request`, `ai.agent.setLanguage`, TTS on `ai.agent.response`).
 - `switch_language` UI: picker vs Yes/No depends on `action_payload`; do not invent extra success copy.
+- Search / house chat is always Saga (`avatar_saga`), even when Saga is absent from CMS avatar data. Portrait is Saga's CMS `iconUrl`, or `search_chat_placeholder.svg` when Saga is missing or has no icon. Another avatar's icon is never used on the search card or in chat opened from Open Chat. NPC-click chat uses that avatar's own CMS icon only.
 
 ## Key files
 - `younite.ai_agent_extension/` (`extension.py`, `agent_service.py`)
 - `AvatarChatOverlay.tsx`, `ChatContext.tsx`, `applyCuLanguageChange.ts`
+- `npcPortraitIcons.ts` (`searchChatPortraitSrc`), `icons/figma/search_chat_placeholder.svg`
 
 ## Do not
 - Call `MakeVisible` / `MakeInvisible` for avatar hide — use orchestrator helpers.
@@ -29,6 +31,7 @@ External API-backed AI chat for NPC avatars. Kit handles the API connection; the
 - Treat `ai.agent.command` / `suggestion` as implemented.
 - Send HTTP `language` to the agent — the spec field is `app_language` only.
 - Rename web↔Kit `language` to `app_language` — that is our event contract, not the HTTP body.
+- Show another avatar's CMS icon on the search house chat when Saga is missing.
 
 ## Appendix — skip unless debugging this subsystem
 

@@ -23,7 +23,7 @@ import {
 } from '../../../../services/speechSynthesis';
 import LanguageDropdown from '../../../cu/controls/LanguageDropdown';
 import type { SettingsLanguageId } from '../../../cu/types';
-import { npcPortraitSrc } from '@icons/npcPortraitIcons';
+import { npcPortraitSrc, searchChatPortraitSrc } from '@icons/npcPortraitIcons';
 import TtsSpeakerIcon from '../TtsSpeakerIcon';
 import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 
@@ -173,10 +173,12 @@ const AvatarChatOverlayInner: React.FC = () => {
     const announcedMessageCountRef = useRef<number | null>(null);
     const prevTypingForAnnounceRef = useRef(false);
 
-    const avatarImgUrl = npcPortraitSrc({
-        avatarId: config.avatarId,
-        avatarImage: config.avatarImage,
-    });
+    const avatarImgUrl = chat.chatOpenSource === 'search'
+        ? searchChatPortraitSrc(config.avatarImage)
+        : npcPortraitSrc({
+            avatarId: config.avatarId,
+            avatarImage: config.avatarImage,
+        });
     const chatBgUrl = showCharacterBackground
         ? resolveChatBackgroundImage(config.chatBackgroundImage)
         : undefined;

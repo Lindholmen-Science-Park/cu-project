@@ -11,10 +11,13 @@ const iconBubbleAvatarModules = import.meta.glob('./figma/*_avatar.{svg,png,jpg,
     import: 'default',
 }) as Record<string, string>;
 
-const figmaIconImageModules = import.meta.glob('./figma/*.svg', {
-    eager: true,
-    import: 'default',
-}) as Record<string, string>;
+const figmaIconImageModules = import.meta.glob(
+    ['./figma/*.svg', '!./figma/search_chat_placeholder.svg'],
+    {
+        eager: true,
+        import: 'default',
+    },
+) as Record<string, string>;
 
 export function resolveIconBubbleAvatarUrl(filename: string): string | null {
     for (const [path, url] of Object.entries(iconBubbleAvatarModules)) {
