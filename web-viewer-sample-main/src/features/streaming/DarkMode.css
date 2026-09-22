@@ -468,7 +468,7 @@ body[data-theme='dark'] .avatar-chat-bubble.user {
   }
 
   :root:not([data-theme='light']) .avatar-chat-input-dock {
-    border-radius: 16px 16px 0 0 !important;
+    border-radius: 24px 24px 0 0 !important;
     background: rgba(33, 23, 64, 0.9) !important;
     box-shadow: 0 -3px 15px 0 rgba(216, 207, 255, 0.2) !important;
     padding: 16px 16px 40px 16px !important;
@@ -634,7 +634,7 @@ body[data-theme='dark'] .avatar-chat-messages {
 
 :root[data-theme='dark'] .avatar-chat-input-dock,
 body[data-theme='dark'] .avatar-chat-input-dock {
-  border-radius: 16px 16px 0 0 !important;
+  border-radius: 24px 24px 0 0 !important;
   background: rgba(33, 23, 64, 0.9) !important;
   box-shadow: 0 -3px 15px 0 rgba(216, 207, 255, 0.2) !important;
   padding: 16px 16px 40px 16px !important;
@@ -1510,39 +1510,6 @@ body[data-theme='dark'] .cu-controls-search-panel-title {
     background: var(--Off-white, #f6f6f6) !important;
   }
 
-  :root:not([data-theme='light']) .cu-controls-search-chip {
-    color: var(--Off-white, #f6f6f6) !important;
-  }
-
-  :root:not([data-theme='light']) .cu-controls-search-chip-label {
-    color: inherit !important;
-  }
-
-  :root:not([data-theme='light']) .cu-controls-search-chip--find-seat {
-    background: var(--Secondary-colours-Light-blue, #9ECDFF) !important;
-  }
-
-  :root:not([data-theme='light']) .cu-controls-search-chip--find-seat:not(.cu-controls-search-chip--pressed) {
-    color: var(--Dark-Purple, #351A84) !important;
-  }
-
-  :root:not([data-theme='light']) .cu-controls-search-chip--find-seat.cu-controls-search-chip--pressed {
-    background: var(--Secondary-colours-Electric-blue, #3731E5) !important;
-  }
-
-  :root:not([data-theme='light']) .cu-controls-search-chip--toilet {
-    background: var(--Secondary-colours-Orange, #E06100) !important;
-  }
-
-  :root:not([data-theme='light']) .cu-controls-search-chip--quiet {
-    background: var(--Secondary-colours-Blue-Green-dark, #00556D) !important;
-  }
-
-}
-
-:root[data-theme='dark'] .cu-controls-search-chip,
-body[data-theme='dark'] .cu-controls-search-chip {
-  color: var(--Off-white, #f6f6f6) !important;
 }
 
 :root[data-theme='dark'] .cu-seat-panel__title,
@@ -1826,39 +1793,6 @@ body[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__move-btn:dis
   opacity: 1 !important;
   color: #8a8a9a !important;
 }
-
-:root[data-theme='dark'] .cu-controls-search-chip-label,
-body[data-theme='dark'] .cu-controls-search-chip-label {
-  color: inherit !important;
-}
-
-:root[data-theme='dark'] .cu-controls-search-chip--find-seat,
-body[data-theme='dark'] .cu-controls-search-chip--find-seat {
-  background: var(--Secondary-colours-Light-blue, #9ECDFF) !important;
-}
-
-:root[data-theme='dark'] .cu-controls-search-chip--find-seat:not(.cu-controls-search-chip--pressed),
-body[data-theme='dark'] .cu-controls-search-chip--find-seat:not(.cu-controls-search-chip--pressed) {
-  color: var(--Dark-Purple, #351A84) !important;
-}
-
-:root[data-theme='dark'] .cu-controls-search-chip--find-seat.cu-controls-search-chip--pressed,
-body[data-theme='dark'] .cu-controls-search-chip--find-seat.cu-controls-search-chip--pressed {
-  background: var(--Secondary-colours-Electric-blue, #3731E5) !important;
-}
-
-:root[data-theme='dark'] .cu-controls-search-chip--toilet,
-body[data-theme='dark'] .cu-controls-search-chip--toilet {
-  background: var(--Secondary-colours-Orange, #E06100) !important;
-}
-
-:root[data-theme='dark'] .cu-controls-search-chip--quiet,
-body[data-theme='dark'] .cu-controls-search-chip--quiet {
-  background: var(--Secondary-colours-Blue-Green-dark, #00556D) !important;
-}
-
-
-
 
 /*
  * Ibox — lukitut mitat (Figma 5750-14021):
