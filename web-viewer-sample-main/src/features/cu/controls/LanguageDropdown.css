@@ -286,12 +286,19 @@ button.cu-lang-dropdown-option {
     -webkit-tap-highlight-color: transparent;
 }
 
-/* Hover + selected share Lighter Purple fill; keep #351A84 border + text */
-.cu-lang-dropdown-option:hover,
+/* Selected and pointer hover share the Figma fill. --active is only the arrow/mouse index. */
 .cu-lang-dropdown-option--selected {
     background: var(--Lighter-Purple, #d8cfff);
-    border: 1px solid #351a84;
+    border: 1px solid #2117404d;
     color: #351a84;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .cu-lang-dropdown-option:hover {
+        background: var(--Lighter-Purple, #d8cfff);
+        border: 1px solid #2117404d;
+        color: #351a84;
+    }
 }
 
 .cu-lang-dropdown-option:focus {
@@ -299,29 +306,18 @@ button.cu-lang-dropdown-option {
 }
 
 /*
- * Focus / keyboard active: 2px Soft Purple ring, no fill (distinct from hover/selected).
- * Prefer border over inset shadow so it matches Figma; height stays 48px via border-box.
+ * Keyboard focus: 2px Light Purple ring. Height stays 48px via border-box.
+ * Not tied to --active, so a mouse hover stays the selected fill instead of this ring.
  */
-.cu-lang-dropdown-option:focus-visible,
-.cu-lang-dropdown-option--active {
+.cu-lang-dropdown-option:focus-visible {
     background: transparent;
-    border: 2px solid #b7a8ff;
+    border: 2px solid var(--Light-Purple, #b7a8ff);
     color: #351a84;
 }
 
-/* Selected + focused: keep selected fill, use focus ring */
-.cu-lang-dropdown-option--selected:focus-visible,
-.cu-lang-dropdown-option--selected.cu-lang-dropdown-option--active {
+.cu-lang-dropdown-option--selected:focus-visible {
     background: var(--Lighter-Purple, #d8cfff);
-    border: 2px solid #b7a8ff;
-    color: #351a84;
-}
-
-/* Hover while focused: focus ring wins (no lavender fill under keyboard ring) */
-.cu-lang-dropdown-option:hover:focus-visible:not(.cu-lang-dropdown-option--selected),
-.cu-lang-dropdown-option--active:hover:not(.cu-lang-dropdown-option--selected) {
-    background: transparent;
-    border: 2px solid #b7a8ff;
+    border: 2px solid var(--Light-Purple, #b7a8ff);
     color: #351a84;
 }
 

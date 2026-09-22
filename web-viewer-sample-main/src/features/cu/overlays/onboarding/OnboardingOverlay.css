@@ -99,11 +99,6 @@
     }
 }
 
-.onboarding-overlay--language .cu-lang-dropdown-trigger:focus-visible,
-.onboarding-overlay--language .cu-lang-dropdown-option:focus-visible {
-    outline-color: var(--Dark-Purple, #351a84);
-}
-
 .onboarding-minimal-avatar {
     position: absolute;
     z-index: 0;
@@ -144,11 +139,6 @@
     overflow: hidden;
     touch-action: pan-y;
     -webkit-tap-highlight-color: transparent;
-}
-
-.onboarding-overlay .cu-lang-dropdown-trigger:focus-visible,
-.onboarding-overlay .cu-lang-dropdown-option:focus-visible {
-    outline-color: var(--Dark-Purple, #351a84);
 }
 
 @keyframes onboarding-slide-up {
