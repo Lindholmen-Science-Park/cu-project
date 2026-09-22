@@ -193,4 +193,4 @@ Priority order:
 
 - `bird-eye-directions-panel.mdc` — web directions sheet
 - `bird-eye-map-controls.mdc`, `bird-eye-pin-anywhere.mdc`
-- `waypoint-routing.mdc`, `route-composer.mdc`, `seat-navigation.mdc`
+- `navigation-graph.mdc`, `route-composer.mdc`, `seat-navigation.mdc` (`waypoint-routing.mdc` is retired)

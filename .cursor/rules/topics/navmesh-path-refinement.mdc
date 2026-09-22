@@ -153,9 +153,9 @@ During auto-move, `PointClickAutoMover.update(dt)` controls camera yaw via look-
 - **Touch/swipe override**: While the user swipes (`touch_active`), camera control is skipped and `_user_looking` is set. On release, `_smoothed_yaw` is reset to `None` → re-seeded from the look-ahead direction on the next frame, providing a smooth return to the path heading.
 - **Movement controller sync**: After setting the camera yaw, `mc.set_view_angles()` is called to keep the movement controller's internal state in sync, preventing snap-back on the next `mc.update()` call.
 
-## Corridor waypoint routes (multi-segment)
+## Multi-segment routes
 
-See `.cursor/rules/topics/waypoint-routing.mdc`. Each leg is still `calculate_path_points(start, end, …)`; legs are concatenated, then **one** `smooth_path_xz` pass runs over the full polyline. **Stage 1** (native `straighten=True`) applies per leg inside `calculate_path_points`. **Stage 2** (validated XZ straightening) is currently OFF for every calculated route — see § "Master switch" — so multi-segment routes get only the native string-pull per leg, the per-leg polylines are concatenated raw, and the global `smooth_path_xz` pass at the end provides the only Laplacian softening.
+Corridor vias come from `navigation_graph.json` (`navigation-graph.mdc`; `waypoint-routing.mdc` is the retired planner). Each leg is still `calculate_path_points(start, end, …)`; legs are concatenated, then **one** `smooth_path_xz` pass runs over the full polyline. **Stage 1** (native `straighten=True`) applies per leg inside `calculate_path_points`. **Stage 2** (validated XZ straightening) is currently OFF for every calculated route — see § "Master switch" — so multi-segment routes get only the native string-pull per leg, the per-leg polylines are concatenated raw, and the global `smooth_path_xz` pass at the end provides the only Laplacian softening.
 
 ## Package layout
 

@@ -34,7 +34,7 @@ class CmsIconVisibility:
         *,
         icon_registry: Optional[Dict[str, Any]] = None,
     ) -> None:
-        """Hide CMS placement icons and engine/POI coins (not NPC avatars)."""
+        """Hide peer CMS placements, including POI coins (not NPC avatars)."""
         try:
             import omni.usd
             from younite.payload_orchestrator_core_extension import Priority, hide
@@ -73,12 +73,6 @@ class CmsIconVisibility:
             prim_path = str(entry.get("prim_path") or "").strip()
             if prim_path:
                 coin_paths.add(prim_path)
-
-        world = stage.GetPrimAtPath("/World")
-        if world and world.IsValid():
-            for child in world.GetChildren():
-                if child.GetName().startswith("coin_"):
-                    coin_paths.add(str(child.GetPath()))
 
         for path in sorted(coin_paths):
             if except_path and path.rstrip("/") == except_path:

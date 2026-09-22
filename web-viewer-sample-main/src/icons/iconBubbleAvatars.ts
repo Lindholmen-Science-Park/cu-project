@@ -19,19 +19,12 @@ const figmaIconImageModules = import.meta.glob(
     },
 ) as Record<string, string>;
 
-/** Legacy Kit basenames → canonical figma asset. */
-const ICON_BUBBLE_AVATAR_ALIASES: Record<string, string> = {
-    'headphones_avatar.svg': 'headphones.svg',
-    'a_letter.svg': 'logo.svg',
-};
-
 export function resolveIconBubbleAvatarUrl(filename: string): string | null {
-    const resolved = ICON_BUBBLE_AVATAR_ALIASES[filename] ?? filename;
     for (const [path, url] of Object.entries(iconBubbleAvatarModules)) {
-        if (path.endsWith(`/${resolved}`)) return url;
+        if (path.endsWith(`/${filename}`)) return url;
     }
     for (const [path, url] of Object.entries(figmaIconImageModules)) {
-        if (path.endsWith(`/${resolved}`)) return url;
+        if (path.endsWith(`/${filename}`)) return url;
     }
     return null;
 }

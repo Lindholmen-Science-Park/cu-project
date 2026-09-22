@@ -7,7 +7,6 @@ from typing import List, Optional, Tuple
 
 NPC_ALIASES = ("saga", "oliv", "vera")
 
-KIOSK_PATHS = [f"/World/coin_kiosk_{i:02d}" for i in range(1, 7)]
 TOILET_ALIASES = frozenset({"toilet", "toilets", "restroom", "restrooms"})
 KIOSK_ALIASES = frozenset({"kiosk", "kiosks"})
 
@@ -37,10 +36,15 @@ def _cms_npc_prim(alias: str) -> str:
 
 
 def list_kiosk_paths() -> List[str]:
-    stage = _stage()
-    if not stage:
+    """Valid CMS kiosk nav prims currently on the stage."""
+    try:
+        from younite.cms_extension.kiosk_registry import get_cms_kiosk_prim_paths
+
+        paths = [p for p in get_cms_kiosk_prim_paths() if p]
+    except Exception:
         return []
-    return [p for p in KIOSK_PATHS if _valid_path(stage, p)]
+    stage = _stage()
+    return [p for p in paths if _valid_path(stage, p)]
 
 
 def list_toilet_paths() -> List[str]:
@@ -137,7 +141,7 @@ def resolve_walk_target(token: str) -> Tuple[Optional[str], str]:
         paths = list_kiosk_paths()
         if paths:
             return paths[0], ""
-        return None, "No kiosk coin in the scene."
+        return None, "No kiosk in the scene (select a CMS event that has kiosks)."
 
     if key in TOILET_ALIASES:
         paths = list_toilet_paths()

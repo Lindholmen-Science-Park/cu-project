@@ -1,14 +1,14 @@
 ---
-description: Stadium LOD — full/light variant switch, Unload/frame-gap/Load, PointInstancer ghost issue.
+description: Stadium LOD — live Collect payload has no lod variant; extension skips the switch. Old full/light path only if the variant set exists.
 status: stable
 ---
 
 # Stadium LOD Management
 
-The stadium (Skandinavium) has two LOD levels managed via a USD variant set. A lighter version with deactivated interiors is used for bird's-eye view; the full-detail version is used for first-person view.
+The live stadium payload (`scandinavium_asset.usda`, Collect `/root`) has **no** `lod` variant set. `lod_management_extension` still listens for bird-eye vs first-person, then skips the switch and keeps the authored model. The old full/light Unload → frame-gap → Load path runs only if that variant set is on `/World/Skandinavium` again.
 
 ## Invariants
-- Switch `lod` variant **full** (FP) / **light** (bird-eye) via Unload → frame gap → Load. Use payload orchestrator — never `prim.Load()` / `Unload()` at the call site.
+- Live Collect payload has **no** `lod` variants — the extension logs and keeps the authored model. If the old `lod` set (`full` / `light`) is present, switch it via Unload → frame gap → Load through the payload orchestrator — never `prim.Load()` / `Unload()` at the call site.
 - PointInstancer seats/crowd can ghost if Hydra keeps cached instances — see `hydra-rendering.mdc` / `seated-crowd.mdc`.
 - Live `main_scene` payloads **`scandinavium_asset.usda`** (Collect `/root`; no seats, no `lod` variant). Seats are `sublayers/seats_layer.usda` (`seat-data-pipeline.mdc`). Do not keep a separate `scandinavium_asset_lod.usda`.
 
@@ -17,7 +17,7 @@ The stadium (Skandinavium) has two LOD levels managed via a USD variant set. A l
 
 ## Do not
 - Call USD Load/Unload directly, or skip the frame gap (Hydra ghosts).
-- Put `seats_instanced` back on `scandinavium_project_overrides.usda`.
+- Put `seats_instanced` back on a cm-era overrides layer. `scandinavium_project_overrides.usda` was removed from the repo.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -38,7 +38,7 @@ Historical layout:
 ```
 
 - **`Skandinavium.usda`** — old Git stadium (~85K lines). Not the live payload. Contains no seats.
-- **`scandinavium_project_overrides.usda`** — obsolete cm-era overs. Do not remount seats here.
+- **`scandinavium_project_overrides.usda`** — removed from the repo (obsolete cm-era overs). Do not restore it to remount seats.
 - **`scandinavium_lod_light_overrides.usda`** — old `SC_*` / `seats_instanced` `active = false` overs. WIP prim names do not match; bird-eye light LOD does not deactivate `seats_layer` until a new over is authored.
 
 ### Scene integration

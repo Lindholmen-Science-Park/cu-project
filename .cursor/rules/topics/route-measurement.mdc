@@ -114,7 +114,7 @@ Successful waypoint dispatches may include **`arrivalAabbMin`** / **`arrivalAabb
 
 ### Auto-move suppresses full recalcs
 
-When auto-move is active (`_auto_move_active` flag on `_RouteInstance`), the periodic loop emits lightweight measures only — full NavMesh re-queries are skipped entirely. This prevents waypoint routing from mis-routing back through entrance corridors while the player follows the stored path. The flag is set via the `autoMove` field in `navmeshRouteCalculate` and cleared when `autoMoveStatus` fires (auto-move finished or cancelled), at which point an immediate full recalc is triggered.
+When auto-move is active (`_auto_move_active` flag on `_RouteInstance`), the periodic loop emits lightweight measures only — full NavMesh re-queries are skipped entirely. That keeps the player on the stored polyline instead of recomputing a new corridor path mid-walk. The flag is set via the `autoMove` field in `navmeshRouteCalculate` and cleared when `autoMoveStatus` fires (auto-move finished or cancelled), at which point an immediate full recalc is triggered.
 
 ### Events flow
 
@@ -194,7 +194,7 @@ Reads **`event.payload["dt"]`** on `GLOBAL_EVENT_UPDATE` (see `events-api.mdc`).
 - **Turn-by-turn UI guide** (events, constants, web pill): `.cursor/rules/topics/navigation-turn-by-turn.mdc`
 - NavMesh pathfinding and areas: `.cursor/rules/topics/navmesh-areas.mdc`
 - **Path refinement** (native straighten, validated XZ straightening, `smooth_path_xz`, threaded player pipeline): `.cursor/rules/topics/navmesh-path-refinement.mdc`
-- **Corridor `nav_waypoint_*` multi-segment routes**: `.cursor/rules/topics/waypoint-routing.mdc`
+- **Corridor multi-segment routes**: `.cursor/rules/topics/navigation-graph.mdc` (`waypoint-routing.mdc` is retired)
 - Route lifecycle (start/stop, draw, waypoints): `navmesh_route_service/` package (`service.py`, `waypoint_dispatch.py`, …) in the same extension
 - Seat navigation (same pattern): `.cursor/rules/topics/seat-navigation.mdc`
 - **Omniverse NavMesh API reference**: [API Commands](https://docs.omniverse.nvidia.com/extensions/latest/ext_navigation-mesh/api.html)

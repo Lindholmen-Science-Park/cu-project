@@ -15,7 +15,7 @@ Elevators (and future bus stops / tunnels / portals) plug into the existing rout
 - Guided routes only (`SHORTCUT_ROUTE_IDS`: `seat_nav`, `exit_nav`, `poi_nav`, `quiet_zone_nav`). Point-and-click `player` never uses shortcuts.
 - Two-phase: `plan_guided_route` (graph only, cached) then `compose_from_guided_plan` (NavMesh stitch). Periodic recalc does **not** re-run shortcut planning.
 - Elevator hops are chosen on **`navigation_graph.json`** (`transfer:*` nodes authored in Node Planner from `shortcuts.json`). `transfer_plan.evaluate_graph_shortcut_chain` builds `ShortcutChainPlan` for compose/teleport.
-- `prefer_shortcuts` never bypasses vertical filters on NavMesh stitch legs. `servesSections` is documentation only — not an allow-list.
+- `prefer_shortcuts` never bypasses vertical filters on NavMesh stitch legs. `servesSections` in `shortcuts.json` is an authoring note. Kit does not load it.
 - CU elevator coins use CMS nav xforms via `poiTeleport` — not NavShortcuts, not a route-hop (no `shortcutTraversalBegin`). See `cms-elevators.mdc`.
 
 ## Key files
@@ -264,7 +264,7 @@ Safety cap: if the frontend never replies with `shortcutTraversalProceed`, `_FAD
   - `features/streaming/hooks/eventHandlers/sceneHandlers.ts` — fade handshake
 ## Related
 
-- Multi-leg planner / hops: `route-composer.mdc`, `waypoint-routing.mdc`
+- Multi-leg planner / hops: `route-composer.mdc`, `navigation-graph.mdc` (`waypoint-routing.mdc` is retired)
 - Future hop costing: `shortcuts-routing-roadmap.mdc` (roadmap)
 - CU coin elevator (not a hop): `poi-coins.mdc`, `poi-teleport.mdc`
 - JSON / USD layout: `shortcuts-data.mdc`

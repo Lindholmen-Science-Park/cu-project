@@ -16,14 +16,12 @@ export interface Video360Entry {
     primPath?: string;
 }
 
-/** Mirrors `SpatialSoundContextType`. Kept separate so onboarding is per-feature. */
+/** Mirrors `SpatialSoundContextType`. A `primPath` on `open()` teleports before mount. */
 export interface Video360ContextType {
     entry: Video360Entry | null;
     isOpen: boolean;
-    hasOnboarded: boolean;
     open: (entry: Video360Entry) => void;
     close: () => void;
-    markOnboarded: () => void;
 }
 
 const Video360Context = createContext<Video360ContextType | null>(null);
@@ -33,10 +31,6 @@ const CAMERA_READY_TIMEOUT_MS = 1200;
 
 export function Video360Provider({ children }: { children: React.ReactNode }) {
     const [entry, setEntry] = useState<Video360Entry | null>(null);
-    // Onboarding card was removed in favour of the cinematic intro splash;
-    // keep `hasOnboarded` so `open()` always takes the teleport-gated path
-    // (used for synchronised mount with `playerEnterXformView`).
-    const [hasOnboarded, setHasOnboarded] = useState(true);
 
     const pendingPrimPathRef = useRef<string | null>(null);
     const cancelPendingRef = useRef<(() => void) | null>(null);
@@ -55,7 +49,7 @@ export function Video360Provider({ children }: { children: React.ReactNode }) {
 
     // See `SpatialSoundContext.open()` for the gating rationale.
     const open = useCallback((next: Video360Entry) => {
-        if (!hasOnboarded || !next.primPath) {
+        if (!next.primPath) {
             cancelPending();
             setEntry(next);
             return;
@@ -87,14 +81,12 @@ export function Video360Provider({ children }: { children: React.ReactNode }) {
             unsubscribe();
             window.clearTimeout(timeoutId);
         };
-    }, [hasOnboarded, cancelPending]);
+    }, [cancelPending]);
 
     const close = useCallback(() => {
         cancelPending();
         setEntry(null);
     }, [cancelPending]);
-
-    const markOnboarded = useCallback(() => setHasOnboarded(true), []);
 
     useEffect(() => {
         return () => { cancelPending(); };
@@ -103,11 +95,9 @@ export function Video360Provider({ children }: { children: React.ReactNode }) {
     const value = useMemo<Video360ContextType>(() => ({
         entry,
         isOpen: entry !== null,
-        hasOnboarded,
         open,
         close,
-        markOnboarded,
-    }), [entry, hasOnboarded, open, close, markOnboarded]);
+    }), [entry, open, close]);
 
     return <Video360Context.Provider value={value}>{children}</Video360Context.Provider>;
 }

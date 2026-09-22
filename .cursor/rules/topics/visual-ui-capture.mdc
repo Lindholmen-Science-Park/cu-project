@@ -37,7 +37,7 @@ The five built-in `--view` ids (`settings`, `controls-menu`, `bookmarks`, `peopl
 - Add or use pixelmatch-style tooling for this workflow.
 - Ask the user to manually screenshot the running app for “current state”.
 - Edit `capture.mjs` for a new panel — it is data-driven from `harness-views.json`.
-- Use legacy `visual-test.html` / `src/visual-test/*` for Figma QA (spacing/tokens diverge from production).
+- Use the removed `visual-test.html` harness. Capture is the real SPA with `?visualCapture=1` only.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -354,8 +354,6 @@ Removes output artifacts; does not affect source code.
 | `web-viewer-sample-main/src/features/streaming/hooks/useStreamConnection.ts` | Mock stream ready in capture mode |
 | `web-viewer-sample-main/src/features/streaming/AppStreamCore.tsx` | Skip WebRTC connect in capture mode |
 
-Legacy (do not use for Figma QA): `web-viewer-sample-main/visual-test.html`, `src/visual-test/*` — isolated harness; spacing/tokens diverge from production.
-
 ---
 
 ## Future scalability (not implemented)
@@ -381,7 +379,7 @@ Current design favors **explicit, reliable wiring** (~10 lines per panel) over m
 | `?view=` ignored | Add id to `VIEW_IDS` in `visualCapture.ts` |
 | Timeout waiting for ready | Invalid view, panel never opened, or selector never visible |
 | Wrong tab/section | Add `--anchor` handler in `runVisualCaptureAnchorAction` |
-| Capture spacing ≠ live app | Ensure **real SPA** (`visualCapture=1`), not `visual-test.html` |
+| Capture spacing ≠ live app | Capture is the real SPA (`visualCapture=1`) |
 | Wrong theme/language | Pass `--theme` / `--lang`; prefs seed in `index.html` before React |
 
 ---

@@ -32,7 +32,6 @@ class ShortcutGroup:
     wait_seconds: float
     edges: object  # "all" | List[Tuple[str, str]]
     nodes: List[ShortcutNode] = field(default_factory=list)
-    serves_sections: frozenset = field(default_factory=frozenset)
 
     def edge_iter(self) -> List[Tuple[str, str]]:
         """Return the ordered list of (a_node_id, b_node_id) edges."""

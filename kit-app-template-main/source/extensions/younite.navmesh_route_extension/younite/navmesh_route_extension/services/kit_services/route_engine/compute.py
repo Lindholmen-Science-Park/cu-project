@@ -353,7 +353,6 @@ class RouteInstanceComputeMixin:
             start_t,
             end_t,
             corridor_section=sec,
-            enable_shortcuts=True,
             stage=stage,
             target_seat_id=target_seat_id,
         )

@@ -23,7 +23,7 @@ The whole feature plugs into the existing **`younite.interactions_extension`** a
 ## Invariants
 - Coins are an `iconGroup` variant on `younite.interactions_extension` — no separate Kit extension or outbound events.
 - All POI coin types are **CMS-synthesized** when an event is selected — no engine `coin_*` anchors.
-- `in_use: false` does **not** hide the coin. Restroom / quiet-zone coins **must** use the variant form (`coin_<hint>_<type>`); they are not in `_CATEGORY_TO_COIN_TYPE`.
+- `in_use: false` does **not** hide the coin. Engine anchors, if any, use the variant form (`coin_<hint>_<registryKey>`).
 - `NavMeshExcludeAPI` on session-layer coin mesh (`CoinModel` / payload root) — decorative only; **no** `NavMeshVolume` floor holes, **no** pick collider. CU elevator ride from a coin card is `poiTeleport`, not a shortcut hop (`shortcuts.mdc`).
 - Detail card opens from the **proximity pill** via `openCoinPoiFromIconConfig`. No viewport 3D click. ChatContext may keep a dormant `coinPoi.open` handler that calls the **same** helper (future click path) — do not duplicate payload mapping.
 - **Near-cull:** coins also hide when player is within **1.2 m XZ** (`proximity-near-cull.mdc`) — separate from the 50 m far cull below.
@@ -46,7 +46,9 @@ The whole feature plugs into the existing **`younite.interactions_extension`** a
 
 ## Naming convention
 
-Coin xForms in `source/data/scenes/sublayers/coins_layer.usda` (already a sublayer of `main_scene.usda`). Two forms are supported by `_resolve_coin_name` in `coins_loader.py` — both consult **only** the xform name + the registry, never the POI JSON.
+Live coins are CMS `icons[]` under `/World/CmsPlacements/`. `coins_layer.usda` is an empty sublayer kept on `main_scene`. Do not author new `coin_*` xforms there.
+
+`_resolve_coin_name` parses the variant form only (`coin_<hint>_<registryKey>`). CMS kind loaders set `poiType` and metadata themselves. There is no POI JSON index.
 
 ### 1. Variant form — `coin_<poi_id_hint>_<coin_type>`
 
@@ -58,15 +60,13 @@ coin_anywhere_unisex             → asset: unisex (renders even with no 'anywhe
 
 Use this form for POI categories where one location can have multiple coin variants (quiet zones). **Restrooms** no longer use `coins_layer.usda` — CMS `icons[]` synthesizes coins at runtime (`cms-toilets.mdc`).
 
-### 2. Simple form — `coin_<category>_<digits>`
+### 2. Simple form — removed
 
-**Unused today** — `_CATEGORY_TO_COIN_TYPE` is empty; all POI categories are CMS-only.
+``coin_<category>_<digits>`` is not parsed. Add a CMS kind instead.
 
 ### Optional metadata lookup
 
-After resolution, the loader looks up the resolved hint (`<poi_id_hint>` for variant, full `<category>_<digits>` for simple) in the union of POI data files. If a row exists it becomes `iconConfig.metadata` and `PoiInfoCard` renders the per-`poiType` rows. If no row exists the coin still renders; the info card just shows the leaf name as title.
-
-Bad / unparseable xForms (trailing token is neither a registry key nor digits, or the category prefix is unknown) are logged as `[interactions] coins: ...` and skipped — they will not crash startup but will not display either.
+CMS `icons[]` supply metadata. An engine anchor with no `metadata` shows the leaf name as the title.
 
 ## Coin-type registry
 
@@ -164,7 +164,7 @@ The `kind: "coin"` flag in `iconConfig` is the dispatch key in `ConfigLoader._ex
 
 For each xForm matched by `primNamePattern: "coin_*"`:
 
-1. **Resolve name** → `(poi_id_hint, coin_type)` via `_resolve_coin_name(leaf_name, registry)` — variant form (longest-suffix registry key) first, then simple form (`_CATEGORY_TO_COIN_TYPE` + trailing digits). Failure logs and skips. POI JSON is **not** required for the coin to exist.
+1. **Resolve name** → `(poi_id_hint, coin_type)` via `_resolve_coin_name` (longest-suffix registry key). Failure logs and skips.
 2. **Attach asset + scale + optional spin + NavMesh mesh exclude** via `session_authoring.attach_coin_payload()` (`session_coin_authoring.py`) — session-layer `CoinModel`, `modelRotation`, ``xformOp:scale:unitsResolve`` (cm payload → metre stage), suffixed `xformOp:scale:registry` for `modelScale`, optional `xformOp:rotate*:spin` when spin is enabled (`spinAxis` not `none`/`off`). **No** `{anchor}/Collider`. See § NavMesh exclusion.
 3. **Optional metadata** — `poi_entries.get(poi_id_hint) or {}` → `iconConfig.metadata` for the info card (empty dict if no row).
 4. **Synthesise icon entry** (`interactionType: "icon"`, `iconConfig.mediaType: "coinPoi"`) and run `expansion.expand_icon_entry()` — returns **`[pt]` only** (proximity trigger, no synthetic `__pointer` / `__click`). Registers in `icon_registry`; skips green pyramid markers. **`loader.py`** adds `(coin_xform_path, spin_axis)` to `coin_marker_paths` only when `spinEnabled` is true so `InteractionMarkerService` can drive mode `"coin"` (6 s); otherwise no spin registration.
@@ -264,22 +264,19 @@ Set `"in_use": false` on the JSON row. The coin **keeps rendering** — `in_use`
 1. Drop the asset into `source/data/Assets/Coins/`.
 2. Add an entry to `source/data/coins_registry.json` (mind `modelRotation` — Y-up `[0, 270, 0]` vs Z-up `[-90, 270, 0]`).
 3. Drop a 24×24 glyph SVG into `web-viewer-sample-main/src/icons/figma/`, register it in `FigmaIcons.tsx`, and wire it via `RestroomCoinPillIcon` (restroom variants) or `GeneralCoinPillIcon` (extend `CoinPillIcons.tsx`).
-4. Name a coin xForm with the new suffix (variant form: `coin_<anything>_<your_type>`).
-5. No code changes.
+4. Reference the new registry key from a CMS `icons[].type` on the matching kind (`cms-toilets.mdc`, `cms-kiosks.mdc`, and the other CMS coin topics).
+5. No `coins_layer.usda` xform.
 
-### Add a brand-new POI category (e.g. cafés, info desks) that should support simple-form coins
+### Add a brand-new POI category
 
-1. Add the asset + registry entry, e.g. `"cafe": { "asset": "...", "labelIcon": "cafe.svg", … }`.
-2. Add `"cafe": "cafe"` to `_CATEGORY_TO_COIN_TYPE` in `coins_loader.py`.
-3. (Optional) add a `cafe_data.json` file and register it in `_POI_DATA_FILES` for UI metadata; extend `PoiInfoCard.tsx` for any type-specific rows.
-4. Name xForms `coin_cafe_01`, `coin_cafe_02`, …
+Add a CMS kind (placement + optional `icons[]`) the way kiosks and toilets already work. Do not name `coin_<category>_NN` xforms in `coins_layer.usda`.
 
-`quiet_zone` is intentionally **not** in `_CATEGORY_TO_COIN_TYPE` — quiet-area coins are CMS-synthesized (`cms-quiet-areas.mdc`). Restroom coins: `cms-toilets.mdc`.
+`quiet_zone` is CMS-synthesized (`cms-quiet-areas.mdc`). Restroom coins: `cms-toilets.mdc`.
 
 ## Out of scope (current cut)
 
 - "Coins only appear during wayfinding" gating — design copy hints at this; easy to add later via a `routeActive` gate on the proximity entry or by toggling the session-layer payload off. (Coins are still **hidden beyond 50 m** via the shared `NearestEntityTracker` pass; that is not wayfinding-gated.)
-- Coin-attached "arrow pointing at the POI" auto-orientation — manual today: rotate the coin xForm in `coins_layer.usda` and the asset-axis correction (`coins_registry.json` `modelRotation`) takes care of the asset's local-axis offset so the world arrow points where the xForm faces. A future enhancement could yaw the coin toward its linked POI prim at attach time without per-xForm authoring.
+- Coin yaw toward the linked POI — `coins_registry.json` `modelRotation` corrects the asset axis on the CMS placement. A future pass could yaw the coin toward its nav prim at attach time.
 - Reusing the info card for non-coin entry points (e.g. as the bird-eye click sheet for restrooms) — possible future cleanup, not done in this cut to avoid touching the existing `RestroomWidget` / `QuietZoneWidget` detail sheets.
 
 ## Related topics

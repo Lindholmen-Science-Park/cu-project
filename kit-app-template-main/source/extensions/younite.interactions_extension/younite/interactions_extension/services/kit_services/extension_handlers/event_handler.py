@@ -208,7 +208,6 @@ class _InteractionEventHandler:
                 mount = str(cfg.get("avatarPayloadMount") or "AvatarModel").strip() or "AvatarModel"
                 npc_entries.append((prim_path, mount))
 
-            self._immersive_hidden_npcs = list(npc_entries)
             self._npc_immersive_visibility.hide_npcs(npc_entries)
 
             self._cms_icon_visibility.hide_others(
@@ -236,8 +235,6 @@ class _InteractionEventHandler:
 
             npc_entries = list(self._npc_immersive_visibility.peek_hidden())
             if not npc_entries:
-                npc_entries = list(getattr(self, "_immersive_hidden_npcs", []) or [])
-            if not npc_entries:
                 for _npc_id, entry in (getattr(self, "_npc_registry", None) or {}).items():
                     if not isinstance(entry, dict):
                         continue
@@ -254,7 +251,6 @@ class _InteractionEventHandler:
 
             self._cms_icon_visibility.restore_all()
             self._npc_immersive_visibility.restore_npcs(npc_entries)
-            self._immersive_hidden_npcs = []
             if self._nearest_icon:
                 self._nearest_icon.set_overlay_suppress(False)
             if getattr(self, "_proximity_near_cull", None):

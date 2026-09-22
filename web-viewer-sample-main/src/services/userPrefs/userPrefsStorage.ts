@@ -204,19 +204,6 @@ export function writeUserPrefs(prefs: CuUserPrefsV1): void {
     }
 }
 
-/** Read theme for index.html anti-FOUC (before React). */
-export function readThemeForEarlyPaint(): CuThemeMode {
-    if (typeof window === 'undefined') return 'light';
-    const prefs = readUserPrefs();
-    return prefs.theme;
-}
-
-export function resetUserPrefsToDefaults(): CuUserPrefsV1 {
-    const defaults = { ...DEFAULT_CU_USER_PREFS };
-    writeUserPrefs(defaults);
-    return defaults;
-}
-
 export function readStoredCameraHeightM(): number {
     return readUserPrefs().cameraHeight;
 }

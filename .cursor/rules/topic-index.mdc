@@ -33,7 +33,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **interactions*** — `interactions`, `interactions-icongroup`, `interactions-approach`, `interactions-markers`, `interactions-avatars`, `proximity-near-cull`. Related: `cms-content-pipeline`, `cms-event-scene-layers`, `cms-toilets`, `cms-quiet-areas`, `cms-kiosks`, `cms-ticket-office`, `cms-elevators`, `cms-rollout-roadmap` *(roadmap)*, `usd-editing`.
 
-**avatar*** — `avatar-blender-wrapper`, `avatar-saga-asset`, `avatar-oliv-asset` *(reference)*, `avatar-animation` *(roadmap)*, `avatar-fabric-spike` *(dev spike notes)*. Meshes/portraits come from CMS `kind: avatar` HTTPS URLs (`avatar_loader.py`). Related: `ai-agent`, `text-to-speech`.
+**avatar*** — `avatar-blender-wrapper`, `avatar-saga-asset`, `avatar-oliv-asset` *(reference)*, `avatar-animation` (NPC idle on a local clock; greeting/wave still unshipped), `avatar-fabric-spike` *(dev spike notes)*. Meshes/portraits come from CMS `kind: avatar` HTTPS URLs (`avatar_loader.py`). Related: `ai-agent`, `text-to-speech`.
 
 **people-agents** — `people-agents` (dev Isaac crowd, NavMesh walk, SFM). Not static NPCs (`interactions-avatars`) or maintenance bots.
 
@@ -97,7 +97,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Click wall / counter / door — player walks to floor at wall or should not move | `navmesh-path-refinement.mdc` — indoor player clicks require 3D on-mesh (`PATHFIND_CLICK_ON_MESH_M`); `ignored_click:off_navmesh` |
 | Seats missing / wrong place on the metre scene / lookup after Composer move | `seat-data-pipeline.mdc` — `seats_layer.usda` mount + `create_lookup.py`; not `scandinavium_project_overrides` |
 | Sitting people missing / huge / not on chairs after metre remount | `seated-crowd.mdc` — live `seated_people_layer.usda` copies `seats_layer` xform; do not reuse obsolete cm `0.1` stack |
-| Click stadium aisle / D-section walkway goes through to pitch; NavMesh overlay looks fine | `collider-layer.mdc` — nested `SC_Linoleum_Arena_Bleachers*` PhysX paths; pick hits `SC_Concrete_Arena_Flooring*` |
+| Click stadium aisle / D-section walkway goes through to pitch; NavMesh overlay looks fine | `collider-layer.mdc` — nested `Bleacher_rebuilt_*` `_Shape` PhysX paths under `MASTERPARENT_Scandi`; do not copy legacy `SC_Linoleum_*` names |
 | No NavMesh on bleachers / seating rows in streaming (Composer bake looks fine) | `bake-orchestrator.mdc` — GPU Recast needs Hydra `displayPurpose/proxy` for `purpose=proxy` `Bleacher_NavProxy*` during bake; CPU Recast skips them and over-gathers |
 | Rich media icon (3–20 m) doesn't walk after wall-click guard | `interactions-approach.mdc` — `_snap_approach_y_to_navmesh` before `navigation.requestPoint`; also distance bands / `kind_defaults.json` |
 | OSM city crossing slower after indoor walk change | `route-composer.mdc` + `osm-route-overlay.mdc` — retune `OSM_SEGMENT_SPEED`, not the indoor base |

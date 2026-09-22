@@ -23,7 +23,7 @@ CMS scope = **rich media** (spatial sound, 360° video, videobook) plus **enviro
 - Web open for spatial / 360 / videobook: pill tap and in-range 3D icon click both go through `openCmsRichMedia.ts` (same overlay after that). Coins are pill-only — `poi-coins.mdc`.
 - **Environmental beds** (`kind: environmentalSound`): loop URL + volume per **group** from selected event; USD anchors stay in `environmental_sounds_layer.usda`. No event / no rows → silent — see `environmental-sounds.mdc`. No Nucleus fallback.
 - Coins, NPCs, map markers stay on engine. `iconGroup` in production is **coins only** (`coin_*`).
-- **Immersive overlay hide (future cleanup):** today coins use a dual path (`/World/coin_*` scan + registry) and NPCs use separate `NpcImmersiveVisibility`; after coin + avatar CMS migration both should hide via `CmsIconVisibility` on `/World/CmsPlacements/*` only — `cms-rollout-roadmap.mdc` § Immersive overlay visibility.
+- **Immersive overlay hide:** peer CMS placements and POI coins hide through `CmsIconVisibility` (registry prim paths under `/World/CmsPlacements/`). NPCs still use `NpcImmersiveVisibility` until avatar rows hide through the orchestrator alone — `cms-rollout-roadmap.mdc` § Immersive overlay visibility. Do not scan `/World/coin_*`.
 - `enabled: false` on a **row** in `data[]` = hard off (omit from merge). No event selected → empty CMS `data[]` → no rich-media pills.
 - **Event catalog `enabled`:** each list item from `GET /events` carries `enabled` (default true). CU Quick settings lists **enabled events only**. Zero enabled events → `selectedCmsEventId` stays `null`, dropdown **hidden**, restore does not pick a CMS default. Authors may add a CMS **“No event”** row (enabled) as the empty-state choice in production; dev toggle adds a separate hardcoded empty option — see below.
 - **Dev “Show disabled events”** (Media submenu): session-only in `AppModeContext` — not localStorage. When on: CU `EventDropdown` also lists disabled events (suffix `(disabled)`) plus hardcoded **No event** (`cmsEventId: null`); **no pref restore**, **no localStorage writes** for any pick while toggle is on. Toggle off re-runs production restore (saved pref → default → first enabled → null).
@@ -342,7 +342,7 @@ Rich-media rows require resolvable signed `soundUrl` / `videoUrl` from the CMS a
 
 | `kind` | `mediaType` | Default icon / asset |
 |--------|-------------|----------------------|
-| `spatialSound` | `spatialSound` | `headphones.svg` / `HeadphonesIcon` (proximity pill); legacy `headphones_avatar.svg` aliases in `iconBubbleAvatars.ts` |
+| `spatialSound` | `spatialSound` | `headphones.svg` / `HeadphonesIcon` (proximity pill) |
 | `video360` | `video360` | `vr_avatar.svg` (world icon) / `Video360Icon` (proximity pill) |
 | `videobook` | `videobook` | `group_163_avatar.svg` (world icon) / `VideoBookIcon` (proximity pill) |
 | `coin` | — | Stays `engine.json` `coin_pois` + `coins_loader` |

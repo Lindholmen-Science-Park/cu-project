@@ -12,7 +12,7 @@ Parent: `shortcuts.mdc` (hop runtime). Adding a group: `shortcuts-adding.mdc`.
 
 ## Invariants
 - Nodes are `/World/NavShortcuts/<group_id>/<node_id>` Xforms; translation is both walk-up target and teleport spawn.
-- `edges: "all"` or an explicit pair list. `servesSections` is documentation only.
+- `edges: "all"` or an explicit pair list. `servesSections` may stay in JSON as an authoring note. Kit does not load it.
 - Hop cost = (`traversalSeconds` + `waitSeconds`) × `DEFAULT_WALK_M_PER_SEC` (1.30 m/s) — set as `transfer` edge cost on `navigation_graph.json` (Node Planner).
 - After adding/changing shortcut groups: add `transfer:*` nodes in **Node Planner** with intra-shaft `transfer` edges only — **not** corridor walk links until manual portal routing is ready (`navigation-graph.mdc`).
 
