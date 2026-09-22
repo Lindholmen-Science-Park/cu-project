@@ -237,12 +237,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     text-align: left;
-    /* Text CTA small — SemiBold 15 / #351A84 */
+    /* Option label — Lexend Medium 15 / 140% / #351A84. Left in the row; the badge stays on the right. */
     font-family: Lexend, sans-serif;
     font-size: 15px;
-    font-weight: 600;
+    font-weight: 500;
     font-style: normal;
-    line-height: 110%;
+    line-height: 140%;
     letter-spacing: 0;
     color: var(--Dark-Purple, #351a84);
 }
@@ -271,9 +271,9 @@ button.cu-lang-dropdown-option {
     background: transparent;
     font-family: Lexend, sans-serif;
     font-size: 15px;
-    font-weight: 600;
+    font-weight: 500;
     font-style: normal;
-    line-height: 110%;
+    line-height: 140%;
     letter-spacing: 0;
     color: #351a84;
     text-align: left;
