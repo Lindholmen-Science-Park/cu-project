@@ -3,6 +3,20 @@
     background: #181130;
 }
 
+/* Same fade shape as light mode, opaque stop matches the dark shell. */
+.cu-settings-frost--dark .cu-settings-header-bar {
+    background-image:
+        linear-gradient(#181130, #181130),
+        linear-gradient(0deg, rgba(24, 17, 48, 0) 0%, #181130 25.89%),
+        linear-gradient(0deg, rgba(33, 23, 64, 0) 0%, rgba(33, 23, 64, 0.08) 100%);
+}
+
+.cu-settings-frost--dark .cu-settings-export-footer::before {
+    background:
+        linear-gradient(180deg, rgba(24, 17, 48, 0) 0%, #181130 25.89%),
+        linear-gradient(180deg, rgba(33, 23, 64, 0) 0%, rgba(33, 23, 64, 0.08) 100%);
+}
+
 .cu-settings-frost--dark .cu-settings-page-title,
 .cu-settings-frost--dark .cu-settings-card-title {
     color: var(--Off-white, #f6f6f6);

@@ -1,7 +1,7 @@
 """Session-layer Recast excludes for city tiles outside the Include volume.
 
 Stadium roof/floor excludes live in Git ``navigation_layer.usda`` (WIP names).
-Kit GPU Recast gathers unexcluded meshes; Include alone does not clip the
+Kit GPU Recast gathers unexcluded Hydra meshes; Include alone does not clip the
 8 km tile tree — this stamps far tiles so Nucleus is never edited.
 """
 from __future__ import annotations

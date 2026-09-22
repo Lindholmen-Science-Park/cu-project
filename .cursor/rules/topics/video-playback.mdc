@@ -13,7 +13,7 @@ Fullscreen HTML5 video overlay on top of the streaming app. The stream continues
 
 ## Invariants
 - Kit catalog is source of truth (`videoListSync`). Frontend plays client-side; stream stays running underneath.
-- `videoTrigger` catalog `source` may still resolve a Nucleus basename under `@nucleus-videos`. CMS videobook / 360 / spatial playback needs signed http(s) via `resolveCmsMediaUrl()` / `resolveMediaUrl()` — no basename fallback.
+- CMS videobook / 360 / `videoTrigger` / spatial playback needs signed http(s) via `resolveCmsMediaUrl()` / `resolveMediaUrl()` — no Nucleus basename fallback under `nucleus/videos/`.
 - Disable movement input while the overlay is open.
 - CMS videobook: pill tap and in-range 3D `videobook.open` both call `openVideobookFromIconConfig` (`openCmsRichMedia.ts`). Kit click payloads merge with nearest `iconConfig` when ids match.
 - Videobook shows branded `QuickLoadingOverlay` (`loading.loadingMedia`) until hidden preload `<video>` `canplay` / `error`. Empty `videoUrl` is **not** ready (that skipped the loader on 3D-icon open). Splash tap starts `play()` in that user gesture (mobile unmuted autoplay) — no `useEffect` / `setTimeout` / `canplay` wait on the play stack.

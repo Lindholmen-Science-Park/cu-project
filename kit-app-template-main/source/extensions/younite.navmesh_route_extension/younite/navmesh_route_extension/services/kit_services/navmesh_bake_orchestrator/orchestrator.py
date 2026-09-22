@@ -9,6 +9,7 @@ from .agent_defaults import read_walking_agent_defaults_from_stage
 from .area_registration import sync_provider_areas_to_custom_layer
 from .constants import KIT_METRE_SHARED_CONFIG, WHEELCHAIR_AGENT_SETTINGS
 from .diagnostics import log_baked_navmesh_areas as _emit_baked_area_diag
+from .proxy_purpose import enable_proxy_purpose_for_bake, restore_proxy_purpose
 from .lod import ensure_full_lod_for_bake, restore_lod
 from .contributor_ids import CONTRIBUTOR_CMS_EVENT_REBAKE
 from .heal_rebake_registry import HealRebakeRegistry
@@ -136,6 +137,7 @@ class NavMeshBakeOrchestrator:
                 print(f"[BAKE_ORCH] include-clip excludes failed: {exc}")
 
             lod_to_restore = await ensure_full_lod_for_bake()
+            prev_proxy_purpose = await enable_proxy_purpose_for_bake()
 
             try:
                 active_names: List[str] = []
@@ -180,5 +182,6 @@ class NavMeshBakeOrchestrator:
 
                 return ok
             finally:
+                await restore_proxy_purpose(prev_proxy_purpose)
                 if lod_to_restore:
                     await restore_lod(lod_to_restore)

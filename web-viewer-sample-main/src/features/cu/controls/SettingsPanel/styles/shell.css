@@ -25,15 +25,28 @@
     background: var(--Beige, #eae7e5);
 }
 
-/* Title row + tab row (stacked; tabs match Figma tablist layout) */
+/* Title row + anchor pills. Sticky inside the scroller so sections fade under the beige gradient. */
 .cu-settings-header-bar {
-    flex-shrink: 0;
-    padding: 40px var(--page-edge-right) 12px var(--page-edge-left);
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    /* Break out of .cu-settings-frost-body horizontal padding so the fade is full width. */
+    margin-left: calc(var(--page-edge-left) * -1);
+    margin-right: calc(var(--page-edge-right) * -1);
+    padding: 40px var(--page-edge-right) 40px var(--page-edge-left);
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: 0;
+    background-color: transparent;
+    background-image:
+        linear-gradient(var(--Beige, #eae7e5), var(--Beige, #eae7e5)),
+        linear-gradient(0deg, rgba(234, 231, 229, 0) 0%, #eae7e5 25.89%),
+        linear-gradient(0deg, rgba(33, 23, 64, 0) 0%, rgba(33, 23, 64, 0.08) 100%);
+    background-size: 100% calc(100% - 128px), 100% 128px, 100% 128px;
+    background-position: top, bottom, bottom;
+    background-repeat: no-repeat;
 }
 
 .cu-settings-header-inner {
@@ -57,7 +70,8 @@
     gap: 12px;
     width: 100%;
     max-width: min(390px, var(--page-max-width-gutter));
-    margin: 12px auto 0;
+    /* 16px from the title line box (24px / 120%, centered on the 48px menu button) to the pills. */
+    margin: calc(16px - (48px - 24px * 1.2) / 2) auto 0;
     padding: 0;
     box-sizing: border-box;
 }
@@ -114,7 +128,8 @@
     flex-direction: column;
     gap: 16px;
     min-width: 0;
-    scroll-margin-top: 8px;
+    /* Clear the sticky header (title, 16px gap, pills, 40px fade) when jumping to a section. */
+    scroll-margin-top: 200px;
 }
 
 .cu-settings-anchor-section + .cu-settings-anchor-section {
@@ -226,12 +241,12 @@
     outline-offset: 2px;
 }
 
-/* Same height as 48px header chrome for optical alignment */
+/* Centered on the 48px menu button; line box stays 120% so the 16px pill gap is measured from the title. */
 .cu-settings-header-bar .cu-settings-page-title {
     flex: 1 1 auto;
     min-width: 0;
     text-align: start;
-    line-height: 48px;
+    line-height: 120%;
 }
 
 /* Same button as main menu hamburger (no .open = three bars) */

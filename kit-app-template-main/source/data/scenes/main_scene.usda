@@ -22,12 +22,12 @@
         }
         dictionary navmeshSettings = {
             double agentMaxFloorSlope = 45
-            double agentMaxRadius = 0.35000000000000003
+            double agentMaxRadius = 0.35
             double agentMaxStepHeight = 0.3
             double agentMinHeight = 1.5
             double agentMinIslandRadius = 2
             double agentMinRadius = 0.15
-            double agentSamplingDistance = 0.25
+            double agentSamplingDistance = 0.1
             dictionary areas = {
                 dictionary "0" = {
                     string areaName = "Walkable"
