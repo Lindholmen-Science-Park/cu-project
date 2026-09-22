@@ -11,10 +11,13 @@ const iconBubbleAvatarModules = import.meta.glob('./figma/*_avatar.{svg,png,jpg,
     import: 'default',
 }) as Record<string, string>;
 
-const figmaIconImageModules = import.meta.glob('./figma/*.svg', {
-    eager: true,
-    import: 'default',
-}) as Record<string, string>;
+const figmaIconImageModules = import.meta.glob(
+    ['./figma/*.svg', '!./figma/search_chat_placeholder.svg'],
+    {
+        eager: true,
+        import: 'default',
+    },
+) as Record<string, string>;
 
 /** Legacy Kit basenames → canonical figma asset. */
 const ICON_BUBBLE_AVATAR_ALIASES: Record<string, string> = {
