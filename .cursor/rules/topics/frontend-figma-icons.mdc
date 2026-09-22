@@ -35,7 +35,7 @@ CU and shared streaming widgets use a **single canonical glyph tree** under `web
 | **Renderer** | `src/icons/cuSvgFromRaw.tsx` | `CuSvgFromRaw` — injects `currentColor`, sizes container, `fit: 'fill' \| 'contain'` |
 | **Domain wrappers** | e.g. `SettingsIcons.tsx`, `NavigationIcons.tsx`, `BookmarkIcons.tsx`, `WayfindingIcons.tsx`, `MainViewIcons.tsx`, `WeatherIcons.tsx` | Semantic class names + re-exports; **no duplicate SVGs** |
 | **Kit POI filenames** | `src/icons/figma/` (Kit-driven basenames, e.g. `Entrance.svg`, `Pin_scandinavium.svg`) | Filenames driven by `engine.json` / `kitMarkersRegistry.ts` — do not rename without Kit config |
-| **Proximity / rich-media avatars** | `src/icons/figma/*_avatar.svg` + `iconBubbleAvatars.ts` | 360° / videobook world icons; legacy `headphones_avatar.svg` aliases to `headphones.svg` |
+| **Proximity / rich-media avatars** | `src/icons/figma/*_avatar.svg` + `iconBubbleAvatars.ts` | 360° / videobook world icons. Spatial-sound pills use `HeadphonesIcon`. |
 | **Non-glyph assets** | `src/icons/sliders/` | Slider track PNG/SVG (`track-254.svg`), toggle chrome — not Figma UI glyphs |
 | **Illustrated tiles** | `src/icons/main_menu/` | Large menu illustrations — separate from 24×24 glyphs |
 | **Chat backgrounds** | `src/icons/chat/backgrounds/` | Full-body NPC images referenced by `chatBackgroundImage` filename |

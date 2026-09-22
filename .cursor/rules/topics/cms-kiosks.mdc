@@ -27,7 +27,7 @@ Stadium kiosks load from the selected CMS event (`GET /events/{id}` → `data[]`
 ## Do not
 - Re-add `kiosk_data.json`, hardcoded `coin_kiosk_*` prims in `coins_layer.usda`, or corridor-map POI entries for kiosks.
 - Drive CU labels from CMS `name` — use `search.poiNameKiosk`.
-- Register kiosks in `coins_loader._POI_DATA_FILES` or `_CATEGORY_TO_COIN_TYPE` — CMS-only via `kiosk_loader.py`.
+- Register kiosks as engine coin anchors. CMS-only via `kiosk_loader.py`.
 
 ---
 

@@ -37,8 +37,7 @@ export default defineConfig({
             allow: ['.', '../kit-app-template-main/source/data'],
         },
     },
-    // Default entry is index.html only. Do not add visual-test.html as a second
-    // Rollup input: it is a legacy harness (visual-ui-capture.mdc) and a second
-    // entry splits StreamOnlyWindow into a shared chunk, which makes
-    // contexts/index.ts re-exports warn as circular across chunks.
+    // index.html is the only Rollup input. A second HTML entry splits
+    // StreamOnlyWindow into a shared chunk and makes contexts/index.ts
+    // re-exports warn as circular across chunks.
 });

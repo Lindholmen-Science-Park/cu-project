@@ -1,6 +1,6 @@
 ---
 description: NPC skeletal clips — AvatarAnimationService, CMS idle autoplay, fail-closed static if no clip.
-status: roadmap
+status: stable
 ---
 
 # Avatar skeletal animation (Phase 1 dev)
@@ -16,7 +16,7 @@ Manual NPC clip switching for proof-of-concept. Binds `skel:animationSource` on 
 **Related**: `avatar-saga-asset.mdc` (Saga USD clips), `interactions-avatars.mdc` (NPC config, proximity/chat hooks for Phase 2). Horse Show / event packs use **`cms-event-scene-layers.mdc`** (`EventClipPlayer`) — same local-clock idea, separate player. Dev Fabric / USDRT experiments: **`avatar-fabric-spike.mdc`** (test notes, not a product path).
 
 ## Invariants
-- **Roadmap / Phase 1 dev** — not product CU. Drive clips with a per-anchor local clock + session-layer **defaults** on bound `SkelAnimation` channels. **Block** weaker USDZ time samples on those attrs (`attr.Block()` then Set default) — a stronger default alone does not hide weaker keys, and the playing stadium clock interpolating them rubber-bands the livestream. Never `omni.timeline.set_current_time` / play / pause, and never `Usd.Stage.GetTimeCode` (does not exist).
+- **Live idle** for every NPC registry anchor (CMS or engine). Greeting/wave switching is still Phase 2 — current packs have one clip, and there is no CU control. Drive clips with a per-anchor local clock + session-layer **defaults** on bound `SkelAnimation` channels. **Block** weaker USDZ time samples on those attrs (`attr.Block()` then Set default) — a stronger default alone does not hide weaker keys, and the playing stadium clock interpolating them rubber-bands the livestream. Never `omni.timeline.set_current_time` / play / pause, and never `Usd.Stage.GetTimeCode` (does not exist).
 - Payload orchestrator loads/shows clip prims. `schedule_idle_loops` queues **every** NPC registry anchor — no name allowlist. Discover `SkelRoot` / `Skeleton` / `SkelAnimation` anywhere under the placement (Vera `Armature` vs Stellan `stellan_armature`). Missing skeleton/clip: fail closed after bootstrap retries — **static** rest pose, no Python crash, other NPCs keep looping. A corrupt USDZ that blows native USD/Hydra is CMS-author responsibility. Do not switch clips on nearest-NPC (packs have no second animation).
 - New NPCs still start at `avatar-blender-wrapper.mdc`.
 
@@ -25,7 +25,7 @@ Manual NPC clip switching for proof-of-concept. Binds `skel:animationSource` on 
 - Tools submenu “Saga animations (dev)”
 
 ## Do not
-- Treat this as current CU behaviour, or play clips by writing stage `endTimeCode`.
+- Add a CU clip picker from this topic, or play clips by writing stage `endTimeCode`. Idle autoplay is Kit-side only.
 - Drive event-scene clips (Horse Show) from this service — that is `EventClipPlayer` (`cms-event-scene-layers.mdc`).
 - Treat `avatar-fabric-spike.mdc` notes as a decision to drop or adopt Fabric.
 - Seek the stadium timeline so an NPC clip plays (rewinds the livestream; fights Horse Show).

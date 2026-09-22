@@ -21,7 +21,7 @@ Stadium ticket office loads from the selected CMS event (`GET /events/{id}` → 
 
 ## Do not
 - Re-add `ticket_office_data.json`, hardcoded `coin_ticket_office_*` prims in `coins_layer.usda`, or corridor-map POI entries.
-- Register ticket office in `coins_loader._POI_DATA_FILES` or `_CATEGORY_TO_COIN_TYPE` — CMS-only via `ticket_office_loader.py`.
+- Register ticket office as engine coin anchors. CMS-only via `ticket_office_loader.py`.
 
 ---
 

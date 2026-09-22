@@ -99,7 +99,6 @@ def replan_guided_route_for_wheelchair(
     dest_pos: Point,
     *,
     corridor_section: Optional[str] = None,
-    enable_shortcuts: bool = True,
     speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
     stage=None,
     target_seat_id: Optional[str] = None,
@@ -108,7 +107,6 @@ def replan_guided_route_for_wheelchair(
 
     Same nodemap A* (``wheelchair_accessible`` edges only). Lifts stay
     eligible even if the CU shortcuts toggle is off.
-    ``enable_shortcuts`` is unused; kept for call-site compatibility.
     """
     if _active_navmesh_mode() != "wheelchair":
         return None

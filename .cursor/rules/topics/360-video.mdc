@@ -8,14 +8,14 @@ status: stable
 
 Browser-side equirectangular 360° video player. Triggered from interactions (`video360.open`), fills the screen, plays one `.mp4`/`.webm` 360° clip at a time, and rotates the view with drag + device orientation. The Kit camera does not move while the overlay is open.
 
-Parallel to the spatial-sound overlay: same per-session onboarding and caption pipeline. Pointer look is FOV-locked (`lookGrab.ts`); spatial sound uses Kit world-grab plus yaw-only FOV lock for Omnitone. Placements and copy come from **CMS event rows** (session `/World/CmsPlacements/<id>`), not USD anchor sublayers. Render path is Three.js (vs Web Audio FOA for spatial sound).
+Parallel to the spatial-sound overlay: same teleport-before-mount and caption pipeline. Pointer look is FOV-locked (`lookGrab.ts`); spatial sound uses Kit world-grab plus yaw-only FOV lock for Omnitone. Placements and copy come from **CMS event rows** (session `/World/CmsPlacements/<id>`), not USD anchor sublayers. Render path is Three.js (vs Web Audio FOA for spatial sound).
 
 ## Invariants
 - Kit player **teleports** to the CMS placement pose on open (`playerEnterXformView`); restored on close. Pose: `spatial-audio-overlay-pose.mdc`.
 - One clip at a time (`video360.open`). Sphere host `<div>` mounts only after `load()` resolves (`isReady`).
 - Pill tap and in-range 3D `video360.open` both call `openVideo360FromIconConfig` (`openCmsRichMedia.ts`). Kit payloads merge with nearest `iconConfig` when ids match.
 - Branded `QuickLoadingOverlay` (`loading.loadingMedia`) until `isReady`, then cinematic intro. **Play starts on the intro tap** (mobile unmuted autoplay). Pill tap may call `prepareImmersivePlaybackGesture()` (unlock + gyro permission, **do not await**) before `open()`; 3D click is not a web gesture after the Kit round-trip.
-- Onboarding is per-session on `Video360Context.hasOnboarded` (not world-state). Captions via WebVTT, same pipeline as spatial audio.
+- Captions via WebVTT, same pipeline as spatial audio. Overlay open is not a world-state flag.
 - **Peer hide** — overlay open sends `cmsIcons.hideOthers` + global `npcMarkers.hide`; restore on close. Not `avatarPrim.*` (chat-only).
 
 ## Key files
@@ -75,7 +75,7 @@ open → branded loader (until isReady) → intro ──tap──▶ player ─�
 | intro | Cinematic overview | Tap/click starts unmuted `play()` on the user-gesture stack (mobile). |
 | player | Sphere host + transient title overlay + bottom controls | Sphere already loaded; do not start play from `useEffect`. |
 
-`hasOnboarded` on `Video360Context` stays **true** so every `open()` takes the teleport-gated path (`spatial-audio-overlay-pose.mdc`). The old frosted "Start the experience" card is gone. Same flag on `SpatialSoundContext`. Not synced through `worldStateSync`.
+`open()` with a `primPath` waits for the listen-spot camera (`spatial-audio-overlay-pose.mdc`). The old frosted "Start the experience" card is gone. Not synced through `worldStateSync`.
 
 ---
 
@@ -181,9 +181,7 @@ interaction triggered            ChatContext registers `video360.open`
                                  Video360Context
                                   ├─ entry: Video360Entry            ← payload
                                   ├─ isOpen: boolean                 ← derived (entry !== null)
-                                  ├─ hasOnboarded: boolean           ← per-session flag
-                                  ├─ open(entry) / close()
-                                  └─ markOnboarded()
+                                  └─ open(entry) / close()
                                        │
                                  Video360Overlay (renders when isOpen)
                                   ├─ branded loader until isReady
@@ -248,8 +246,8 @@ See "Authoring a new 360° video" above. No code changes.
 ### Drag look
 `LookGrabSession` (`LOOK_GRAB_SPHERE`) via `useVideoSphere.beginLookGrab` / `moveLookGrab`. Do not put analog °/px back on this overlay.
 
-### Persist `hasOnboarded` across page reloads
-Add `sessionStorage.getItem/setItem` in `Video360Context`'s `useState` initialiser and `markOnboarded`. Don't route through `worldStateSync`.
+### Do not restore overlay onboarding state
+The cinematic intro replaced the onboarding card. `hasOnboarded` and `markOnboarded` are removed. Do not persist a skip flag through `worldStateSync`.
 
 ### Render captions in a different position
 Use `.v360-captions` in `Video360Overlay.css` for position and `bottom` / `--with-controls` offsets. The short-viewport media query tweaks padding and spacing only; **font sizes** follow the same caption tokens as the videobook in all viewports (see `video-playback.mdc` § Caption size).
@@ -267,7 +265,7 @@ Replace the `SphereGeometry` + `MeshBasicMaterial` block in `useVideoSphere.moun
 | `web-viewer-sample-main/src/features/streaming/overlays/video360/useVideoSphere.ts` | Three.js scene + `<video>` ownership; exposes `isReady`, `mount`, `load`, `play`, `pause`, `seek`, `addRotation`, `beginLookGrab` / `moveLookGrab`, caption fields. Header comment documents the mount-ordering rule. |
 | `web-viewer-sample-main/src/features/streaming/overlays/video360/Video360Overlay.tsx` | Phase machine, gesture/orientation wiring, transient title overlay, bottom controls, sphere host gated on `isReady`. |
 | `web-viewer-sample-main/src/features/streaming/overlays/video360/Video360Overlay.css` | `.v360-sphere`, `.v360-overlay--loading`, `.v360-title-overlay`, `.v360-captions`. |
-| `web-viewer-sample-main/src/features/streaming/contexts/Video360Context.tsx` | Provider + hook; owns `entry`, `isOpen`, `hasOnboarded`. |
+| `web-viewer-sample-main/src/features/streaming/contexts/Video360Context.tsx` | Provider + hook; owns `entry` and `isOpen`. |
 | `web-viewer-sample-main/src/features/streaming/contexts/index.ts` | Barrel export. |
 | `web-viewer-sample-main/src/features/streaming/contexts/ChatContext.tsx` | Registers `video360.open` → `openVideo360FromIconConfig`; hides icon prim + map markers while overlay is open. |
 | `web-viewer-sample-main/src/features/streaming/utils/openCmsRichMedia.ts` | Shared pill + Kit open for 360 / spatial / videobook / coin. |

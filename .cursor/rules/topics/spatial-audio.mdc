@@ -94,21 +94,17 @@ Spatial-sound overlay state lives in `SpatialSoundContext`, not `ControlContext`
 useSpatialSound() returns:
   entry:         SpatialSoundEntry | null   ← the current spot's payload
   isOpen:        boolean                    ← derived (entry !== null)
-  hasOnboarded:  boolean                    ← per-session onboarding flag
   open(entry):   void                       ← pill and Kit `spatialSound.open` both via `openSpatialSoundFromIconConfig`
   close():       void                       ← called from overlay close button
-  markOnboarded(): void                     ← leftover; teleport gate uses hasOnboarded default true
 ```
 
 `SpatialSoundProvider` is nested between `ControlProvider` and `ChatProvider` in `StreamOnlyWindow`'s provider stack — see `react-contexts.mdc`. Consumers reading `useSpatialSound().isOpen`: `useEnvironmentalSoundEngine` (ducking), `CuViewLayer` (CU chrome hiding), `IconBubbleOverlay` (suppression), `ChatContext` (icon-prim hide side-effect).
 
 `IconBubbleOverlay` (pill) and `ChatContext` (`spatialSound.open`) both call `openSpatialSoundFromIconConfig` → `useSpatialSound().open(entry)`. Kit click payloads merge with nearest `iconConfig` when ids match.
 
-### Teleport gate (`hasOnboarded`)
+### Teleport before mount
 
-`hasOnboarded` stays **true** so every `open()` waits for `playerEnterXformView` / `xformViewCameraReady` (`spatial-audio-overlay-pose.mdc`). The old frosted "Start the experience" card is gone — overlay flow is branded loader → cinematic intro → intro tap plays.
-
-Not synced through `worldStateSync`. `Video360Context.hasOnboarded` is the same teleport gate, independently.
+`open()` with a `primPath` waits for `playerEnterXformView` / `xformViewCameraReady` (`spatial-audio-overlay-pose.mdc`). Missing `primPath` mounts immediately. Not synced through `worldStateSync`. The old frosted "Start the experience" card and `hasOnboarded` / `markOnboarded` are gone — overlay flow is branded loader → cinematic intro → intro tap plays. `Video360Context.open()` uses the same teleport.
 
 ### Rotation
 
@@ -218,11 +214,11 @@ Overlay and environmental beds are live in production:
 
 ## Related topics
 
-- **360° video** (sibling overlay; same CMS placement, onboarding, captions — different render path) → `360-video.mdc`
+- **360° video** (sibling overlay; same CMS placement and captions — different render path) → `360-video.mdc`
 - **CMS content pipeline** → `cms-content-pipeline.mdc`
 - **React Contexts** (where `SpatialSoundProvider` sits) → `react-contexts.mdc`
 - **Interactions framework** (merge loader, coins-only iconGroup, projectable overlays) → `interactions.mdc`, `interactions-icongroup.mdc`, `interactions-approach.mdc`
 - **Localization** (fixed overlay chrome keys) → `localization.mdc`
-- **World state sync** (why `hasOnboarded` is **not** synced through Kit) → `world-state-sync.mdc`
+- **World state sync** (overlay open is React state, not a Kit world flag) → `world-state-sync.mdc`
 - **Point emitters (roadmap)** → `spatial-audio-ambient-emitters.mdc`
 - Overlay pose / captions / removed iconGroup: `spatial-audio-overlay-pose.mdc`, `spatial-audio-overlay-captions.mdc`, `spatial-audio-icongroup.mdc`

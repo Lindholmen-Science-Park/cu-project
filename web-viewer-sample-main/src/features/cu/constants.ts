@@ -1,4 +1,3 @@
-import { readThemeForEarlyPaint } from '../../services/userPrefs/userPrefsStorage';
 import { SettingsLanguageId } from './types';
 
 /** POI bookmarks — written by CU bookmarks feature (`{ version, bookmarks }`). */
@@ -78,23 +77,10 @@ export const SETTINGS_LANGUAGES: ReadonlyArray<{
     { id: 'svenska', label: 'Svenska', code: 'SV', i18nCode: 'sv' },
 ];
 
-export function formatClockFromMinutes(totalMinutes: number): string {
-    const m = Math.max(0, Math.min(MINUTES_PER_DAY - 1, Math.round(totalMinutes)));
-    const h = Math.floor(m / 60);
-    const min = m % 60;
-    return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-}
-
-/** e.g. 12h00 — used for time-of-day slider ARIA and Figma-style tick labels */
 export function formatTimeOfDayLabelHh(totalMinutes: number): string {
     const m = Math.max(0, Math.min(MINUTES_PER_DAY - 1, Math.round(totalMinutes)));
     const h = Math.floor(m / 60);
     return `${String(h).padStart(2, '0')}h00`;
-}
-
-export function getInitialLightMode(): boolean {
-    if (typeof window === 'undefined') return true;
-    return readThemeForEarlyPaint() === 'light';
 }
 
 export function settingsLanguageLabel(id: SettingsLanguageId): string {

@@ -1,11 +1,11 @@
 """
-LOD Management Extension — switches the Skandinavium LOD variant from
-camera view (bird's-eye → light, first-person → full) and from manual
-web UI toggle (stadiumLodToggle).
+LOD Management Extension — listens for bird-eye vs first-person and for
+stadiumLodToggle.
 
-After the variant switch, an async Unload → frame gap → Load cycle forces
-Hydra to fully discard cached PointInstancer instances before loading the
-new variant's content.
+The live Collect payload has no `lod` variant set, so the switch is skipped
+and the authored model stays. If `/World/Skandinavium` gains `lod` {full, light}
+again, the extension switches that set and runs Unload → frame gap → Load
+so Hydra drops cached PointInstancer instances.
 """
 
 import omni.ext

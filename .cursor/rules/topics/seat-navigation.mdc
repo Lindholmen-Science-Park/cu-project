@@ -264,7 +264,7 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 - Overlay / arrival labels: `seat-navigation-labels.mdc`
 - Celebration, bowl yaw, POI arrival race: `seat-navigation-arrival.mdc`
 - Bird-eye directions panel + swap: `seat-navigation-bird-eye.mdc`
-- **Corridor waypoint graph** (`nav_waypoint_*`, `plan_route`, `useWaypoints`): `waypoint-routing.mdc`
+- **Corridor graph** (`navigation_graph.json` A*): `navigation-graph.mdc` (`waypoint-routing.mdc` is the retired planner)
 - **NavMesh path straightening / smoothing**: `navmesh-path-refinement.mdc`
 - **Instant seat/POI teleport**: `poi-teleport.mdc`
 - **Route measurement**: `route-measurement.mdc`

@@ -285,7 +285,7 @@ If the feature wires into the route engine via `set_route_for_id`, just pass the
 - Bird-eye pin anywhere (the main consumer today): `.cursor/rules/topics/bird-eye-pin-anywhere.mdc`
 - NavMesh path refinement (validated straightening, smoothing): `.cursor/rules/topics/navmesh-path-refinement.mdc`
 - Dual-mode NavMesh cache (walking vs wheelchair): `.cursor/rules/topics/navmesh-dual-mode.mdc`
-- Waypoint routing (corridor graph, `plan_route`, post-elevator kwargs): `.cursor/rules/topics/waypoint-routing.mdc`
+- Corridor graph (`navigation_graph.json` A*, `plan_nodemap_route`): `.cursor/rules/topics/navigation-graph.mdc` (`waypoint-routing.mdc` is the retired `plan_route` planner)
 - Navigation shortcuts (elevator legs, `corridor_section`): `.cursor/rules/topics/shortcuts.mdc`
 - Route measurement (distance / ETA contract): `.cursor/rules/topics/route-measurement.mdc`
 - Algorithm / callers: `route-composer-algorithm.mdc`, `route-composer-callers.mdc`

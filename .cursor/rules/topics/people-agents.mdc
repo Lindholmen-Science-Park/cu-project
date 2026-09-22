@@ -22,9 +22,10 @@ Not static engine.json NPCs (`interactions-avatars.mdc`) and not incident mainte
 - Group coherence / shared gaze need an explicit group membership list. Independent wanderers/passers must not all be one group (they would clump). Leave those forces off until we have parties.
 - Events 2.0 only (`GLOBAL_EVENT_UPDATE`, inbound `peopleAgents*`). Do not copy Midbrain’s Events 1.0 SFM (`midbrain.people` is all-rights-reserved — rewrite, do not vendor).
 - Y-up / metre stage. SFM math and WalkMover both use **metres**.
+- Named walk targets for kiosks, toilets, and exits come from the CMS registries (`kiosk_registry`, `toilet_registry`, `emergency_exit_registry`). No `/World/coin_kiosk_*` anchors.
 
 ## Key files
-- `younite.people_agents_extension/` — `extension.py`, `spawn_service.py`, `walk_mover.py`, `social_force.py`, `agent_actions.py`, `passers.py`, `planner.py`
+- `younite.people_agents_extension/` — `extension.py`, `spawn_service.py`, `walk_mover.py`, `social_force.py`, `agent_actions.py`, `destinations.py`, `passers.py`, `planner.py`
 - `web-viewer-sample-main/src/features/dev/controls/PeopleAgentsCommandOverlay.tsx`, `CrowdSimWidget.tsx`, `submenus/SimulationSubmenu.tsx`
 
 ## Events
@@ -36,6 +37,7 @@ Not static engine.json NPCs (`interactions-avatars.mdc`) and not incident mainte
 - Enable group coherence on the whole crowd.
 - Persist crowd truth only in React `useState` — Kit owns spawn/walk/SFM; web is the control surface.
 - Treat this as CU product NPCs (Saga/Oliv/Vera stay in `interactions-avatars.mdc`).
+- Hardcode `/World/coin_kiosk_*` (or any other removed coin anchor) as a walk target.
 
 ## Appendix — skip unless debugging this subsystem
 

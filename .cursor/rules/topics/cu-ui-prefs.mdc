@@ -34,7 +34,7 @@ Cross-visit **Control Unit chrome** preferences: theme, language, text size, nar
 | **Schema + read/write + defaults** | `web-viewer-sample-main/src/services/userPrefs/userPrefsStorage.ts` |
 | **DOM paint** (theme + font scale on `<html>`) | `web-viewer-sample-main/src/services/userPrefs/userPrefsDom.ts` |
 | **React provider + `useCuUiPrefs()`** | `web-viewer-sample-main/src/features/streaming/contexts/CuUiPrefsContext.tsx` |
-| **Early anti-FOUC** | `web-viewer-sample-main/index.html` inline script + `readThemeForEarlyPaint()` |
+| **Early anti-FOUC** | `web-viewer-sample-main/index.html` inline script (before React) |
 | **Onboarding orchestration** | `web-viewer-sample-main/src/features/streaming/contexts/AppUIContext.tsx` |
 
 `CuUiPrefsProvider` nests **inside** `ChatProvider`, **outside** `AppUIProvider` (`StreamOnlyWindow.tsx`).

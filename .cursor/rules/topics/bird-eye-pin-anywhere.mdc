@@ -302,7 +302,7 @@ Preview, commit, Play/Pause, projector channels — **`bird-eye-pin-anywhere-dir
 - Bird-eye map controls (drag-pan, panel tilt, icon swap): `.cursor/rules/topics/bird-eye-map-controls.mdc`
 - Bird-eye route overlay (NavMesh projection, RDP, directions panel): `.cursor/rules/topics/bird-eye-route.mdc`
 - OSM city navigation (graph, Dijkstra, offset convention): `.cursor/rules/topics/osm-navigation.mdc`
-- Waypoint routing (corridor graph, `plan_route`): `.cursor/rules/topics/waypoint-routing.mdc`
+- Corridor graph (`plan_nodemap_route`): `.cursor/rules/topics/navigation-graph.mdc` (`waypoint-routing.mdc` is retired)
 - Dual-mode NavMesh (walking / wheelchair cache): `.cursor/rules/topics/navmesh-dual-mode.mdc`
 - POI / spawn-point teleport: `.cursor/rules/topics/camera-teleport.mdc`
 - Map markers (bird-eye marker overlay, projectable style): `.cursor/rules/topics/map-markers.mdc`

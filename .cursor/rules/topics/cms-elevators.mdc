@@ -30,7 +30,7 @@ Stadium elevators load from the selected CMS event (`GET /events/{id}` → `data
 
 ## Do not
 - Re-add `elevator_data.json`, hardcoded `coin_elevator_*` prims, or engine `coin_pois` expansion for elevators.
-- Register elevators in `coins_loader._POI_DATA_FILES` or `_CATEGORY_TO_COIN_TYPE`.
+- Register elevators as engine coin anchors. CMS-only via `elevator_loader.py`.
 - Put top-level `placement` on the elevator row — placements live on each `floors[]` entry.
 - Teleport CU floor rides to `/World/NavShortcuts/…` — always CMS nav prims.
 
