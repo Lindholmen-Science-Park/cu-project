@@ -48,6 +48,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         from .services.kit_services.click_router import ClickRouter
         from .services.kit_services.config_loader import ConfigLoader
         from .services.kit_services.cms_icon_visibility import CmsIconVisibility, NpcImmersiveVisibility
+        from .services.kit_services.cms_marker_debug import CmsMarkerDebugService
         from .services.kit_services.cms_pick_collider_debug import CmsPickColliderDebugService
         from .services.kit_services.interaction_marker_service import InteractionMarkerService
         from .services.kit_services.nearest_entity_tracker import NearestEntityTracker
@@ -69,6 +70,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
 
         self._marker_service = InteractionMarkerService()
         self._cms_pick_collider_debug = CmsPickColliderDebugService()
+        self._cms_marker_debug = CmsMarkerDebugService()
         self._cms_icon_visibility = CmsIconVisibility()
         self._npc_immersive_visibility = NpcImmersiveVisibility()
 
@@ -218,6 +220,10 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         if getattr(self, "_cms_pick_collider_debug", None):
             _safe("cms_pick_debug", lambda: self._cms_pick_collider_debug.set_visible(False))
         self._cms_pick_collider_debug = None
+
+        if getattr(self, "_cms_marker_debug", None):
+            _safe("cms_marker_debug", lambda: self._cms_marker_debug.set_visible(False))
+        self._cms_marker_debug = None
 
         if getattr(self, "_marker_service", None):
             _safe("markers", self._marker_service.destroy)

@@ -385,13 +385,16 @@ class APIClient:
         language: str = "en",
         latitude: Optional[float] = None,
         longitude: Optional[float] = None,
+        player_position: Optional[list] = None,
+        player_rotation: Optional[list] = None,
         app_context: Optional[dict] = None,
     ) -> AgentResponse:
         """Send a user message and return the parsed ``AgentResponse``.
 
         ``session_id`` is required. UI language is sent as ``app_language``
         (``"en"`` / ``"sv"``). ``app_context`` is this turn's settings
-        snapshot; it is not stored.
+        snapshot; it is not stored. ``player_position`` is stage XYZ.
+        ``player_rotation`` is horizontal look yaw as ``[0, yaw, 0]`` degrees.
 
         Raises ``APIError`` on any failure so the caller can emit a
         user-friendly error event.
@@ -402,7 +405,8 @@ class APIClient:
                 error_type="offline",
             )
         return self._call_api(
-            text, session_id, avatar_id, language, latitude, longitude, app_context,
+            text, session_id, avatar_id, language,
+            latitude, longitude, player_position, player_rotation, app_context,
         )
 
     def close_session(self, session_id: str) -> None:
@@ -439,6 +443,8 @@ class APIClient:
         language: str,
         latitude: Optional[float] = None,
         longitude: Optional[float] = None,
+        player_position: Optional[list] = None,
+        player_rotation: Optional[list] = None,
         app_context: Optional[dict] = None,
     ) -> AgentResponse:
         payload: dict = {
@@ -450,6 +456,27 @@ class APIClient:
         if latitude is not None and longitude is not None:
             payload["latitude"] = latitude
             payload["longitude"] = longitude
+        player: dict = {}
+        if (
+            isinstance(player_position, (list, tuple))
+            and len(player_position) >= 3
+        ):
+            player["position"] = [
+                float(player_position[0]),
+                float(player_position[1]),
+                float(player_position[2]),
+            ]
+        if (
+            isinstance(player_rotation, (list, tuple))
+            and len(player_rotation) >= 3
+        ):
+            player["rotation"] = [
+                float(player_rotation[0]),
+                float(player_rotation[1]),
+                float(player_rotation[2]),
+            ]
+        if player:
+            payload["player"] = player
         body = json.dumps(payload).encode("utf-8")
 
         print(f"[ai_agent] POST {self._api_url}")

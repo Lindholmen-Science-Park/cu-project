@@ -17,75 +17,51 @@ from .resolve import resolve_ref_to_vec3
 from .types import Vec3Ref
 
 
-_CMS_PLACEMENTS_PATH_TOKEN = "/CmsPlacements/"
+def _mark_graph_list_row(entry: Dict[str, Any], estimate_source: str) -> None:
+    """List row is an estimate. Get directions is the first NavMesh query."""
+    entry["success"] = True
+    entry["hasGraphEstimate"] = True
+    entry["listEstimateOnly"] = True
+    entry["estimateSource"] = estimate_source
 
 
-def _is_cms_dynamic_poi_ref(end_ref: Union[str, Tuple[float, float, float]]) -> bool:
-    return isinstance(end_ref, str) and _CMS_PLACEMENTS_PATH_TOKEN in end_ref
-
-
-def _apply_navmesh_list_estimate(
+def _apply_graph_list_estimate(
     entry: Dict[str, Any],
     *,
-    player_ref: Vec3Ref,
-    end_ref: str,
+    graph_ctx,
     stage,
+    end_ref: str,
     player_pos_t: Tuple[float, float, float],
     speed_m_per_s: float,
 ) -> bool:
-    """NavMesh measure for CMS session POIs (graph estimate fallback when needed).
+    """Navigation-graph distance for a list row. No NavMesh query.
 
-    Populates graph + actual fields so the web list can show ``~`` estimates
-    (``listEstimateOnly`` reads ``distanceMetersGraph`` / ``estimatedTimeSecondsGraph``).
+    Graph A* when ``navigation_graph.json`` can plan; straight-line XZ when it
+    cannot. The web list shows these as ``~`` estimates (``listEstimateOnly``).
+    Shared by Find toilets (``restroom``) and Find quiet areas (``quiet_zone``).
     """
-    from .compute_single import compute_route_measure
     from ..navigation_graph.via_utils import dist_xz
 
-    success, _path_points, measure, err = compute_route_measure(
-        player_ref,
-        end_ref,
-        start_use_ground=True,
-        include_base=True,
-        speed_m_per_s=speed_m_per_s,
-    )
-
-    dist_m = 0.0
-    time_s = 0.0
-    source = "navmesh_cms_poi"
-
-    if success and measure is not None:
-        dist_m = float(measure.distance_meters_actual or measure.distance_meters_base or 0.0)
-        time_s = float(
-            measure.estimated_time_seconds_actual or measure.estimated_time_seconds_base or 0.0
-        )
-        entry["distanceMetersBase"] = measure.distance_meters_base
-        entry["estimatedTimeSecondsBase"] = measure.estimated_time_seconds_base
-        entry["distanceMetersActual"] = measure.distance_meters_actual or 0.0
-        entry["estimatedTimeSecondsActual"] = measure.estimated_time_seconds_actual or 0.0
-    else:
-        dest_pos = resolve_ref_to_vec3(stage, end_ref, use_ground=False)
-        if dest_pos is None:
-            if err:
-                entry["error"] = str(err)
-            return False
-        dist_m = dist_xz(player_pos_t, dest_pos)
-        dist_m = dist_m
-        time_s = dist_m / max(speed_m_per_s, 0.1)
-        entry["distanceMetersBase"] = round(dist_m, 1)
-        entry["estimatedTimeSecondsBase"] = round(time_s, 1)
-        source = "navmesh_cms_poi_xz_fallback"
-        if err:
-            entry["error"] = str(err)
-
-    if dist_m <= 0.0:
+    dest_pos = resolve_ref_to_vec3(stage, end_ref, use_ground=False)
+    if dest_pos is None:
         return False
 
-    entry["success"] = True
+    if graph_ctx is not None and apply_graph_estimate_to_entry(
+        entry,
+        graph_ctx,
+        dest_pos,
+        prim_xform_id(end_ref),
+    ):
+        _mark_graph_list_row(entry, "navigation_graph")
+        return True
+
+    dist_m = dist_xz(player_pos_t, dest_pos)
+    if dist_m <= 0.0:
+        return False
+    time_s = dist_m / max(speed_m_per_s, 0.1)
     entry["distanceMetersGraph"] = round(dist_m, 1)
     entry["estimatedTimeSecondsGraph"] = round(time_s, 1)
-    entry["hasGraphEstimate"] = True
-    entry["listEstimateOnly"] = True
-    entry["estimateSource"] = source
+    _mark_graph_list_row(entry, "navigation_graph_xz_fallback")
     return True
 
 
@@ -122,7 +98,6 @@ def _build_graph_only_poi_list(
     exit_refs: List[Union[str, Tuple[float, float, float]]],
     *,
     stage,
-    player_ref: Vec3Ref,
     player_pos_t: Tuple[float, float, float],
     speed_m_per_s: float,
 ) -> List[Dict[str, Any]]:
@@ -130,27 +105,15 @@ def _build_graph_only_poi_list(
     results: List[Dict[str, Any]] = []
     for i, end_ref in enumerate(exit_refs):
         entry = _new_result_entry(end_ref, i)
-        if isinstance(end_ref, str) and _is_cms_dynamic_poi_ref(end_ref):
-            _apply_navmesh_list_estimate(
+        if isinstance(end_ref, str):
+            _apply_graph_list_estimate(
                 entry,
-                player_ref=player_ref,
-                end_ref=end_ref,
+                graph_ctx=graph_ctx,
                 stage=stage,
+                end_ref=end_ref,
                 player_pos_t=player_pos_t,
                 speed_m_per_s=speed_m_per_s,
             )
-            results.append(entry)
-            continue
-        if graph_ctx is not None and isinstance(end_ref, str):
-            dest_pos = resolve_ref_to_vec3(stage, end_ref, use_ground=False)
-            if dest_pos is not None and apply_graph_estimate_to_entry(
-                entry,
-                graph_ctx,
-                dest_pos,
-                prim_xform_id(end_ref),
-            ):
-                entry["success"] = True
-                entry["listEstimateOnly"] = True
         results.append(entry)
     results.sort(key=_sort_key)
     return results
@@ -174,8 +137,9 @@ def compute_routes_to_exits(
     One-shot path measures for exit / POI panels.
 
     Restroom and quiet-zone lists use **navigation_graph** estimates only
-    (no NavMesh). Full NavMesh runs when the user taps Get directions on a
-    single POI (``poi_nav`` / ``quiet_zone_nav``).
+    (no NavMesh), including CMS placements under ``/World/CmsPlacements/``.
+    Full NavMesh runs when the user taps Get directions on a single POI
+    (``poi_nav`` / ``quiet_zone_nav``).
     """
     use_graph_only = bool(
         poi_list_cache_type and poi_list_cache_type in POI_LIST_TYPES,
@@ -199,7 +163,6 @@ def compute_routes_to_exits(
             results = _build_graph_only_poi_list(
                 exit_refs,
                 stage=stage,
-                player_ref=player_ref,
                 player_pos_t=player_pos_t,
                 speed_m_per_s=speed_m_per_s,
             )

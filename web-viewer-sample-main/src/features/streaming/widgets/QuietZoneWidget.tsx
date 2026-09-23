@@ -183,8 +183,10 @@ const QuietZoneWidget: React.FC = () => {
                 <PanelCloseButton onClick={onClose} ariaLabel={t('people.closePanel')} />
             </header>
 
-            {quietRouteError ? (
-                <RouteErrorAlert id="cu-quiet-route-error" error={quietRouteError} />
+            {quietRouteError && !sheetOpen ? (
+                <div className="cu-quiet-widget__route-error">
+                    <RouteErrorAlert id="cu-quiet-route-error" error={quietRouteError} />
+                </div>
             ) : null}
 
             <div className="cu-quiet-widget__scroll">
@@ -325,6 +327,11 @@ const QuietZoneWidget: React.FC = () => {
                             </div>
                         </div>
                         <div className="cu-quiet-widget__sheet-actions">
+                            {quietRouteError ? (
+                                <div className="cu-quiet-widget__route-error cu-quiet-widget__route-error--sheet">
+                                    <RouteErrorAlert id="cu-quiet-sheet-route-error" error={quietRouteError} />
+                                </div>
+                            ) : null}
                             <button
                                 type="button"
                                 className={`cu-primary-pill-btn cu-quiet-widget__btn ${isMoving ? 'cu-quiet-widget__btn--stop' : 'cu-quiet-widget__btn--go'}`}

@@ -139,7 +139,7 @@ Coin UX matches other POI coins (`mediaType: coinPoi`, `poiType: restroom`).
 
 ## List estimates
 
-CMS toilet list distances use `navigation_graph.json` via `exits.py` + `poiListEstimate.ts` (`listEstimateOnly`).
+CMS toilet list distances use `navigation_graph.json` via `exits.py` + `poiListEstimate.ts` (`listEstimateOnly`). Same path as Find quiet areas (`POI_LIST_TYPES`). NavMesh runs when the user taps Get directions (`poi_nav`).
 
 ---
 

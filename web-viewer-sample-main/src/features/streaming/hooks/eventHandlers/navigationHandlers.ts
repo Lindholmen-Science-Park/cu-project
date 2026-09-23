@@ -277,16 +277,12 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
             s.lastSeatPositionRef.current = null;
         }
         if (routeId === 'poi_nav') {
-            s.setActivePoiRouteId(null);
-            s.lastPoiPrimPathRef.current = null;
-            s.lastPoiDisplayNameRef.current = null;
             s.setRestroomTrackingScreen(false);
+            try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch {}
         }
         if (routeId === 'quiet_zone_nav') {
-            s.setActiveQuietZoneRouteId(null);
-            s.lastQuietZonePrimPathRef.current = null;
-            s.lastQuietZoneDisplayNameRef.current = null;
             s.setQuietZoneTrackingScreen(false);
+            try { sendMessage('navmeshRouteStop', { routeId: 'quiet_zone_nav' }); } catch {}
         }
         console.warn(`[navmeshRouteError] Route "${routeId}" failed: ${error}`);
         return;

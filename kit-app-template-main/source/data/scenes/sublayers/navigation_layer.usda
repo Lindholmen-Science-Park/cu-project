@@ -506,12 +506,6 @@ over "World"
                 {
                 }
 
-                over "SM_Skandi_Arena_SM_Floor_kallare_nya_delen_1" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
                 over "SM_Skandi_Arena_SM_CONCRETE_GREEN_ROUGH" (
                     prepend apiSchemas = ["NavMeshExcludeAPI"]
                 )

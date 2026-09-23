@@ -5,6 +5,38 @@ import omni.ext
 _AVATAR_SHOW_RESYNC_FRAMES = 15
 
 
+def _horizontal_look_yaw_deg(snap: dict):
+    """World yaw (degrees) of the first-person look on the XZ plane.
+
+    Camera yaw lives on the camera child; the body is usually identity.
+    Pitch is dropped. ``None`` when the horizontal forward is degenerate.
+    """
+    import math
+    from pxr import Gf
+
+    def _deg(key: str) -> float:
+        try:
+            return float(snap.get(key) or 0.0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    body_rot = (
+        Gf.Rotation(Gf.Vec3d.XAxis(), _deg("bodyRotX"))
+        * Gf.Rotation(Gf.Vec3d.YAxis(), _deg("bodyRotY"))
+        * Gf.Rotation(Gf.Vec3d.ZAxis(), _deg("bodyRotZ"))
+    )
+    cam_rot = (
+        Gf.Rotation(Gf.Vec3d.XAxis(), _deg("camRotX"))
+        * Gf.Rotation(Gf.Vec3d.YAxis(), _deg("camRotY"))
+    )
+    fwd = (cam_rot * body_rot).TransformDir(Gf.Vec3d(0.0, 0.0, -1.0))
+    fwd_x = float(fwd[0])
+    fwd_z = float(fwd[2])
+    if math.hypot(fwd_x, fwd_z) <= 1e-6:
+        return None
+    return math.degrees(math.atan2(-fwd_x, -fwd_z))
+
+
 class AiAgentExtension(omni.ext.IExt):
     """Thin extension entry-point for the AI agent chat service.
 
@@ -46,17 +78,37 @@ class AiAgentExtension(omni.ext.IExt):
                 avatar_id = str(payload.get("avatarId") or payload.get("avatar_id") or "default")
                 language = str(payload.get("language") or "").strip() or None
 
-                # Resolve player geolocation (main thread — safe for USD queries)
+                # Resolve player pose (main thread — safe for USD queries).
+                # WGS84 lat/lon plus stage XYZ in the same space as CMS placement.position.
                 lat, lon = None, None
+                player_position = None
+                player_rotation = None
                 try:
                     from younite.usd_viewer_player_core_extension import extension as _pc
                     _inst = getattr(_pc, "_instance", None)
                     pls = _inst.get_player_location_service() if _inst else None
                     if pls:
-                        geo = pls.get_player_geo_position()
-                        if geo:
-                            lat, lon = round(geo[0], 6), round(geo[1], 6)
-                            print(f"[ai_agent] player geolocation: lat={lat}, lon={lon}")
+                        try:
+                            geo = pls.get_player_geo_position()
+                            if geo:
+                                lat, lon = round(geo[0], 6), round(geo[1], 6)
+                                print(f"[ai_agent] player geolocation: lat={lat}, lon={lon}")
+                        except Exception:
+                            pass
+                        world = pls.get_player_world_position()
+                        if world and len(world) >= 3:
+                            player_position = [
+                                round(float(world[0]), 3),
+                                round(float(world[1]), 3),
+                                round(float(world[2]), 3),
+                            ]
+                            print(f"[ai_agent] player position: {player_position}")
+                        snap = pls.get_fp_pose_snapshot()
+                        if isinstance(snap, dict):
+                            yaw = _horizontal_look_yaw_deg(snap)
+                            if yaw is not None:
+                                player_rotation = [0.0, round(float(yaw), 3), 0.0]
+                                print(f"[ai_agent] player rotation: {player_rotation}")
                 except Exception:
                     pass
 
@@ -74,7 +126,10 @@ class AiAgentExtension(omni.ext.IExt):
                     try:
                         self._svc.process_request(
                             text, avatar_id, language=language,
-                            latitude=lat, longitude=lon, app_context=app_context,
+                            latitude=lat, longitude=lon,
+                            player_position=player_position,
+                            player_rotation=player_rotation,
+                            app_context=app_context,
                         )
                     except Exception as exc:
                         print(f"[ai_agent] process_request failed: {exc}")

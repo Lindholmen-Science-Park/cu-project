@@ -535,6 +535,7 @@ img.cu-restroom-widget__filter-type-icon {
 
 .cu-restroom-widget__route-error--sheet {
     margin: 0 0 12px;
+    flex: 1 0 100%;
 }
 
 /* Tap outside to close — no dim overlay (sheet is the focus) */

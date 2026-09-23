@@ -8,6 +8,7 @@ interface Props {
 
 const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const [cmsPickCollidersVisible, setCmsPickCollidersVisible] = useState(false);
+    const [cmsMarkersVisible, setCmsMarkersVisible] = useState(false);
     const appUI = useAppUI();
     const viewportCaptureStatus = appUI.viewportCaptureStatus;
     const env = useEnvironment();
@@ -59,6 +60,12 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
         sendMessage('devCmsPickCollidersShow', { visible: next });
     }, [cmsPickCollidersVisible]);
 
+    const handleCmsMarkersToggle = useCallback(() => {
+        const next = !cmsMarkersVisible;
+        setCmsMarkersVisible(next);
+        sendMessage('devCmsMarkersShow', { visible: next });
+    }, [cmsMarkersVisible]);
+
     return (
         <div className="controls-submenu">
             <button className="controls-submenu-back" onClick={() => closeMenu()}>‹ Back</button>
@@ -106,6 +113,18 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 >
                     <div className="controls-button-icon">{cmsPickCollidersVisible ? '🟪' : '⬜'}</div>
                     <span>{cmsPickCollidersVisible ? 'Hide CMS pick boxes' : 'Show CMS pick boxes'}</span>
+                </button>
+                <button
+                    type="button"
+                    className={`controls-menu-button ${cmsMarkersVisible ? 'active' : ''}`}
+                    onClick={() => {
+                        handleCmsMarkersToggle();
+                        closeMenu();
+                    }}
+                    aria-pressed={cmsMarkersVisible}
+                >
+                    <div className="controls-button-icon">{cmsMarkersVisible ? '🔵' : '⬜'}</div>
+                    <span>{cmsMarkersVisible ? 'Hide CMS markers' : 'Show CMS markers'}</span>
                 </button>
                 <button
                     type="button"
