@@ -29,7 +29,7 @@ class PointClickAutoMover:
     # --- Tuning constants (class-level so they're easy to tweak) ---
     # Stage units are metres (`main_scene` metersPerUnit = 1).
     LOOK_AHEAD_DIST: float = 8.0  # How far ahead to aim the camera (metres)
-    YAW_SMOOTH_FACTOR: float = 0.095    # Low-pass on look-ahead target (lower = smoother heading changes)
+    YAW_SMOOTH_FACTOR: float = 0.095    # Low-pass per 60 Hz frame; scaled by dt below
     YAW_TURN_EASE_ZONE_DEG: float = 44.0  # Smoothstep ease-in/out on turn rate (not constant-speed snap)
     YAW_TURN_EASE_MIN_SCALE: float = 0.34
     # Asymmetric ease along the route (XZ distance). Ramps between EASE_MIN_SPEED_SCALE
@@ -770,7 +770,15 @@ class PointClickAutoMover:
                             self._yaw_turn_initial_remaining = max(abs(to_raw), 1.0)
                         else:
                             sm_delta = (raw_target_yaw - self._smoothed_yaw + 180.0) % 360.0 - 180.0
-                            self._smoothed_yaw += sm_delta * self.YAW_SMOOTH_FACTOR
+                            # Same wall-clock blend as 0.095 at 60 Hz. A raw per-frame
+                            # factor leaves the heading behind the body when FPS drops.
+                            frames = max(float(dt), 0.0) * 60.0
+                            blend = (
+                                1.0 - (1.0 - self.YAW_SMOOTH_FACTOR) ** frames
+                                if frames > 0.0
+                                else 0.0
+                            )
+                            self._smoothed_yaw += sm_delta * blend
 
                         target_yaw = self._smoothed_yaw
 
