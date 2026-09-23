@@ -37,6 +37,10 @@ DEFAULT_LOS_MISS_CLEAR_MAX_M = 20.0
 DEFAULT_LATERAL_SKIP_DIST_M = 20.0
 DEFAULT_CHECK_INTERVAL_SEC = 2.0
 
+# Logged once per stretch with an empty CMS registry. Cleared when groups appear
+# so the next empty selection can log again without a 2s retry spam.
+_logged_no_cms_groups = False
+
 
 def get_tuning_config_path() -> str:
     try:
@@ -180,14 +184,19 @@ def _float_setting(raw: Dict[str, Any], key: str, default: float) -> float:
 
 def build_zone_catalog(stage) -> Optional[Dict[str, Any]]:
     """Build enabled v3 catalog from stage anchors + CMS event environmentalSound rows."""
+    global _logged_no_cms_groups
+
     raw = _load_tuning_config(stage)
     if not raw:
         return None
 
     sounds: Dict[str, Any] = _cms_sound_groups()
     if not sounds:
-        print("[environmental_sounds] no CMS environmentalSound groups — disabled")
+        if not _logged_no_cms_groups:
+            print("[environmental_sounds] no CMS environmentalSound groups — disabled")
+            _logged_no_cms_groups = True
         return None
+    _logged_no_cms_groups = False
 
     known_group_ids = list(sounds.keys())
     anchors = _discover_anchors(stage, known_group_ids) if stage else []

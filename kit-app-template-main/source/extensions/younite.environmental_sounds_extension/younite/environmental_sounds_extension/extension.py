@@ -27,6 +27,9 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
         self._last_publish_signature: Optional[str] = None
         self._audibility_accum_s = 0.0
         self._catalog_retry_accum_s = 0.0
+        # True once CMS has no environmentalSound groups. The 2s catalog poll cannot
+        # grow groups; cmsEnvironmentalSoundsChanged republishes on the next event.
+        self._catalog_retry_paused = False
         self._check_interval_s = 5.0
         self._last_now_playing_log_sig: Optional[tuple] = None
         self._player_ready = False
@@ -105,6 +108,7 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
 
             config = build_zone_catalog(stage)
             self._last_config = config
+            self._sync_catalog_retry_pause()
             if config:
                 self._check_interval_s = float(config.get("checkIntervalSec", 5.0))
 
@@ -200,8 +204,22 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
         except Exception as e:
             print(f"[environmental_sounds] audibility check failed: {e}")
 
+    def _sync_catalog_retry_pause(self) -> None:
+        """Pause catalog polls when the selected event has no environmentalSound rows."""
+        try:
+            from younite.cms_extension.cms_environmental_sounds_registry import (
+                get_cms_environmental_sound_groups,
+            )
+
+            self._catalog_retry_paused = not bool(get_cms_environmental_sound_groups())
+        except Exception:
+            self._catalog_retry_paused = False
+
     def _on_update(self, event) -> None:
         dt = self._read_dt(event)
+
+        if self._catalog_retry_paused:
+            return
 
         if not self._last_config or not self._last_config.get("enabled") or not self._player_ready:
             self._catalog_retry_accum_s += dt
@@ -242,6 +260,7 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
             et = int(getattr(event, "type", 0))
             if et == int(StageEventType.OPENED):
                 self._player_ready = False
+                self._catalog_retry_paused = False
                 self._last_audibility = None
                 self._last_now_playing_log_sig = None
                 self._last_publish_signature = None
@@ -308,6 +327,7 @@ class EnvironmentalSoundsExtension(omni.ext.IExt):
 
     def _on_cms_environmental_sounds_changed(self, _event) -> None:
         """CMS event selection changed — rebuild catalog (CMS-only loop files)."""
+        self._catalog_retry_paused = False
         self._last_audibility = None
         self._last_now_playing_log_sig = None
         self._last_publish_signature = None
