@@ -49,9 +49,10 @@ def _mark_unlit_overlay(prim) -> None:
     prim.CreateAttribute("primvars:doNotReceiveShadows", Sdf.ValueTypeNames.Bool).Set(True)
 
 
-def _annulus_mesh(outer_r: float, inner_r: float, segs: int = 32, height_m: float = 1.0):
+def _annulus_mesh(outer_r: float, inner_r: float, segs: int = 32, height_m: float = 0.01):
     """Extruded ring: top/bottom caps plus inner/outer walls."""
-    half = max(0.15, float(height_m)) * 0.5
+    # 1.5 mm floor (was 0.15 cm). Authored height is 1 cm, so this stays idle.
+    half = max(0.0015, float(height_m)) * 0.5
     points = []
     for y in (-half, half):
         for r in (outer_r, inner_r):
@@ -221,8 +222,9 @@ class _EndpointPing:
 
         prim = stage.DefinePrim(prim_path, "Mesh")
         mesh = UsdGeom.Mesh(prim)
+        # 4 mm hole floor (was 0.4 cm). Authored inners are 2–11 cm, so this stays idle.
         pts, counts, indices = _annulus_mesh(
-            outer_r, max(0.4, inner_r), height_m=PING_RING_HEIGHT_M
+            outer_r, max(0.004, inner_r), height_m=PING_RING_HEIGHT_M
         )
         mesh.CreatePointsAttr().Set(Vt.Vec3fArray([Gf.Vec3f(p[0], p[1], p[2]) for p in pts]))
         mesh.CreateFaceVertexCountsAttr().Set(counts)

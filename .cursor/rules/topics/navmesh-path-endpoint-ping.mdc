@@ -39,7 +39,7 @@ Optional lime rings at the walk stop for casual first-person `routeId` `"player"
 | Style | Motion | End |
 |---|---|---|
 | `pulse` | Appear, then XZ breathe (`PING_PULSE_S`) at stacked Y | Until route clear / arrive |
-| `burst` | All rings start at Y=0; XZ + Y grow; mid/outer lift to `PING_MID_Y_CM` / `PING_OUTER_Y_CM`; then scale to 0 | Hide after `PING_BURST_S` |
+| `burst` | All rings start at Y=0; XZ + Y grow; mid/outer lift to `PING_MID_Y_M` / `PING_OUTER_Y_M`; then scale to 0 | Hide after `PING_BURST_S` |
 
 Tune in `scripts/navmesh_shortest_path/constants.py`: `PING_BURST_S`, `PING_BURST_FADE_START`, radii, stacked heights, `PING_EMISSIVE_INTENSITY`.
 
