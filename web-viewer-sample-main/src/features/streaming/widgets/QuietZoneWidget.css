@@ -385,6 +385,7 @@
 
 .cu-quiet-widget__route-error--sheet {
     margin: 0 0 12px;
+    flex: 1 0 100%;
 }
 
 .cu-quiet-card__error {

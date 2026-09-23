@@ -1,45 +1,36 @@
 import type { PoiResult } from '../types';
 
-/** NavMesh-measured distance when available; otherwise corridor graph estimate. */
-export function poiListDistanceMeters(r: PoiResult): number {
-    if (r.listEstimateOnly) {
-        if (Number.isFinite(r.distanceMetersGraph) && (r.distanceMetersGraph ?? 0) > 0) {
-            return r.distanceMetersGraph as number;
-        }
-        if (r.success) {
-            const measured = r.distanceMetersActual ?? r.distanceMetersBase;
-            if (Number.isFinite(measured) && measured > 0) return measured;
-        }
-    }
-    if (r.success) {
-        const measured = r.distanceMetersActual ?? r.distanceMetersBase;
-        if (Number.isFinite(measured) && measured > 0) return measured;
-    }
-    if (Number.isFinite(r.distanceMetersGraph) && (r.distanceMetersGraph ?? 0) > 0) {
-        return r.distanceMetersGraph as number;
-    }
-    return Number.POSITIVE_INFINITY;
+function positive(n: number | undefined): number | null {
+    if (n != null && Number.isFinite(n) && n > 0) return n;
+    return null;
 }
 
-/** NavMesh-measured time when available; otherwise corridor graph estimate (seconds). */
-export function poiListTimeSeconds(r: PoiResult): number {
+/**
+ * Metres shown on a Find toilets / Find quiet areas row.
+ * Those rows stay navigation-graph (or XZ) estimates.
+ * Measured fields are for lists that already ran NavMesh (exits).
+ */
+export function poiListDistanceMeters(r: PoiResult): number {
     if (r.listEstimateOnly) {
-        if (Number.isFinite(r.estimatedTimeSecondsGraph) && (r.estimatedTimeSecondsGraph ?? 0) > 0) {
-            return r.estimatedTimeSecondsGraph as number;
-        }
-        if (r.success) {
-            const measured = r.estimatedTimeSecondsActual ?? r.estimatedTimeSecondsBase;
-            if (Number.isFinite(measured) && measured > 0) return measured;
-        }
+        return positive(r.distanceMetersGraph) ?? Number.POSITIVE_INFINITY;
     }
     if (r.success) {
-        const measured = r.estimatedTimeSecondsActual ?? r.estimatedTimeSecondsBase;
-        if (Number.isFinite(measured) && measured > 0) return measured;
+        const measured = positive(r.distanceMetersActual) ?? positive(r.distanceMetersBase);
+        if (measured != null) return measured;
     }
-    if (Number.isFinite(r.estimatedTimeSecondsGraph) && (r.estimatedTimeSecondsGraph ?? 0) > 0) {
-        return r.estimatedTimeSecondsGraph as number;
+    return positive(r.distanceMetersGraph) ?? Number.POSITIVE_INFINITY;
+}
+
+/** Seconds shown on a Find toilets / Find quiet areas row. Same split as distance. */
+export function poiListTimeSeconds(r: PoiResult): number {
+    if (r.listEstimateOnly) {
+        return positive(r.estimatedTimeSecondsGraph) ?? Number.POSITIVE_INFINITY;
     }
-    return Number.POSITIVE_INFINITY;
+    if (r.success) {
+        const measured = positive(r.estimatedTimeSecondsActual) ?? positive(r.estimatedTimeSecondsBase);
+        if (measured != null) return measured;
+    }
+    return positive(r.estimatedTimeSecondsGraph) ?? Number.POSITIVE_INFINITY;
 }
 
 /** True when distance/time come from corridor graph (list or not yet measured). */

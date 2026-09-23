@@ -101,7 +101,7 @@ enrich_results: get_cms_quiet_area_metadata_for_prim()
 - **Find quiet areas** — `QuietZoneWidget`; titles from `metadata.name` (camelCase).
 - **Venue map** — all CMS quiet rows → `pinType: quiet` (`venue-map.mdc`).
 
-List distance estimates use `estimate_navigation_graph_route` (`estimateSource: navigation_graph`) with NavMesh / XZ fallback when the graph plan fails.
+Find quiet areas list distances use the same navigation-graph estimate as Find toilets (`POI_LIST_TYPES` in `exits.py`, `listEstimateOnly`). Straight-line XZ is the fallback when the graph cannot plan. NavMesh runs when the user taps Get directions (`quiet_zone_nav`).
 
 ---
 

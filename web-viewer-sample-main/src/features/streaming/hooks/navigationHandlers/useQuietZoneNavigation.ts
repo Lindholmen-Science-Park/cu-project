@@ -38,6 +38,7 @@ export function useQuietZoneNavigation(markRouteCalculating: (routeId: string) =
         try { sendMessage('navmeshRoutesToPoisRequest', { poiType: 'quiet_zone' }); } catch {}
     }, []);
 
+    /** Quiet-area sheet "Get directions" — first NavMesh query, route id `quiet_zone_nav`. */
     const dispatchQuietZoneRouteCalculate = useCallback((primPath: string) => {
         markRouteCalculating('quiet_zone_nav');
         try {

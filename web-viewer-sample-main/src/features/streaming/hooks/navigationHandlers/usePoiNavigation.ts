@@ -205,7 +205,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         markRouteCalculating('poi_nav');
     }, [activePoiRouteId, movingToPoiId, markRouteCalculating, applyPoiRouteDisplayLabel]);
 
-    /** Restroom / quiet-zone sheet "Get directions" — draw `poi_nav` and enable the stream overlay. */
+    /** Restroom sheet "Get directions" — first NavMesh query, route id `poi_nav`. */
     const handlePoiGetDirections = useCallback((
         primPath: string,
         key: string,

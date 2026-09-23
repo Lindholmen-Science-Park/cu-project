@@ -99,16 +99,16 @@ export interface PoiResult {
     estimatedTimeSecondsBase: number;
     distanceMetersActual: number;
     estimatedTimeSecondsActual: number;
-    /** Corridor graph estimate (m) — always set for restroom / quiet-zone lists. */
+    /** Navigation-graph estimate (m) for restroom / quiet-zone list rows. */
     distanceMetersGraph?: number;
-    /** Corridor graph estimate (s) — minute-level sort/display before NavMesh refines. */
+    /** Navigation-graph estimate (s) for restroom / quiet-zone list rows. */
     estimatedTimeSecondsGraph?: number;
     hasGraphEstimate?: boolean;
-    /** True when list row uses corridor graph only (no NavMesh yet). */
+    /** List row is a graph (or XZ) estimate. NavMesh runs on Get directions. */
     listEstimateOnly?: boolean;
     corridorSection?: string;
     corridorZone?: string;
-    estimateSource?: 'navigation_graph' | 'nearest_section' | string;
+    estimateSource?: 'navigation_graph' | 'navigation_graph_xz_fallback' | 'nearest_section' | string;
     metadata?: Record<string, any>;
 }
 

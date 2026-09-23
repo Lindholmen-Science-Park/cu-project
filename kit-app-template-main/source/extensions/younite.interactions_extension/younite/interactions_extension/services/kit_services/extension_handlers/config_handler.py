@@ -171,16 +171,21 @@ class _ConfigHandler:
 
     def _sync_cms_pick_collider_debug_overlay(self) -> None:
         debug = getattr(self, "_cms_pick_collider_debug", None)
-        if debug is None or not debug.visible:
-            return
-        try:
-            _hidden = frozenset(
-                getattr(self._proximity_near_cull, "near_hidden_paths", None) or set()
-            )
-            self._pick_debug_last_hidden = _hidden
-            debug.sync(near_hidden=set(_hidden))
-        except Exception:
-            pass
+        if debug is not None and debug.visible:
+            try:
+                _hidden = frozenset(
+                    getattr(self._proximity_near_cull, "near_hidden_paths", None) or set()
+                )
+                self._pick_debug_last_hidden = _hidden
+                debug.sync(near_hidden=set(_hidden))
+            except Exception:
+                pass
+        markers = getattr(self, "_cms_marker_debug", None)
+        if markers is not None and markers.visible:
+            try:
+                markers.sync()
+            except Exception:
+                pass
 
     def _defer_cms_manifest_notify(self) -> None:
         """Wait for icon payload bounds, then unblock navmesh / view transition."""
