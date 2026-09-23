@@ -282,7 +282,7 @@ filmGrain.enabled = false
 
 [settings.rtx]
 verifyDriverVersion.enabled = false
-reflections.maxBounces = 1  # Single bounce — saves significant ray cost with many lights; no visible difference in streamed output
+reflections.maxBounces = 0  # No bounces — saves significant ray cost with many lights; no visible difference in streamed output
 
 [settings.rtx.domeLight]
 upperLowerStrategy = 4  # Approximated IBL — artifact-free in real-time mode (default 0 causes sampling noise on sky)
