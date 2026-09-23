@@ -44,6 +44,11 @@ function cmsGuideNpcConfig(
     return null;
 }
 
+function sameChatAvatar(a: string, b: string): boolean {
+    const norm = (id: string) => id.trim().toLowerCase().replace(/^avatar_/, '');
+    return norm(a) === norm(b);
+}
+
 function chatConfigFromCmsNpc(
     npc: Record<string, any>,
     fallbackName: string,
@@ -127,6 +132,33 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     const [avatarAgentTyping, setAvatarAgentTyping] = useState(false);
     const [chatOpenSource, setChatOpenSource] = useState<'npc' | 'search' | null>(null);
     const [sentFromSearchView, setSentFromSearchView] = useState(false);
+
+    // CMS greeting and suggested prompts live on the config captured when chat
+    // opened. Language changes rebuild welcomeAvatarChatConfig; copy that onto
+    // the open chat so those prompts update without closing it.
+    useEffect(() => {
+        if (!ctrl.avatarChatOpen) return;
+        const current = ctrl.avatarChatConfig;
+        if (!current) return;
+        if (!sameChatAvatar(current.avatarId, welcomeAvatarChatConfig.avatarId)) return;
+        const liveActions = welcomeAvatarChatConfig.quickActions ?? [];
+        if (liveActions.length === 0 && !welcomeAvatarChatConfig.greeting) return;
+        const nextGreeting = welcomeAvatarChatConfig.greeting || current.greeting;
+        const nextActions = liveActions.length > 0 ? liveActions : current.quickActions;
+        if (current.greeting === nextGreeting && current.quickActions === nextActions) return;
+        ctrl.setAvatarChatConfig({
+            ...current,
+            greeting: nextGreeting,
+            quickActions: nextActions,
+        });
+    }, [
+        i18n.language,
+        ctrl.avatarChatOpen,
+        ctrl.avatarChatConfig,
+        ctrl.setAvatarChatConfig,
+        welcomeAvatarChatConfig,
+    ]);
+
     /** Prim hidden for NPC chat — ref survives effect re-runs (e.g. onboarding dismiss). */
     const hiddenNpcPrimRef = useRef<string | null>(null);
 

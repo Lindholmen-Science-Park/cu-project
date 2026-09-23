@@ -41,8 +41,8 @@ CU frontend localization via **i18next** + **react-i18next**. All CU UI strings 
 | `web-viewer-sample-main/src/features/cu/overlays/onboarding/SagaWelcomeOnboarding.tsx` | Phase 2 navy CTAs (placeholder until wired); bubble via `NpcBubbleOverlay` |
 | `kit-app-template-main/source/data/interactions/engine.json` | Engine interaction templates — localizable fields contain i18n key references (e.g. `"interactions.avatar_saga.greeting"`) |
 | `web-viewer-sample-main/src/features/streaming/overlays/interactionBoxes/InteractionBoxesOverlay.tsx` | `resolveLocalized()` — picks `title_{lang}` from Kit payloads (area/object interactions) |
-| `web-viewer-sample-main/src/features/streaming/contexts/ChatContext.tsx` | `welcomeAvatarChatConfig` — translated greeting + quick actions via `t('interactions.avatar_saga.*')` |
-| `web-viewer-sample-main/src/features/streaming/overlays/avatarChat/AvatarChatOverlay.tsx` | Overrides first message with current translated greeting on language change |
+| `web-viewer-sample-main/src/features/streaming/contexts/ChatContext.tsx` | `welcomeAvatarChatConfig` from the CMS guide NPC; copies live greeting and quick-action locale maps onto the open chat when the UI language changes |
+| `web-viewer-sample-main/src/features/streaming/overlays/avatarChat/AvatarChatOverlay.tsx` | Resolves the greeting and suggested-prompt labels with `resolveInteractionConfigString` for the current UI language |
 
 ## How it works
 
@@ -53,7 +53,7 @@ CU frontend localization via **i18next** + **react-i18next**. All CU UI strings 
 5. **AI API fallback** — `services/aiLanguage.ts` exports `aiLanguageFor(uiLang)` (single source of truth, knows only `en`/`sv`). All outgoing AI request payloads include `language: aiLanguageFor(i18n.language)` (`ai.agent.setLanguage`, `ai.agent.request`). Incoming `ai.agent.response` messages are tagged with the same lang so the TTS "Listen" button uses the correct voice — see `text-to-speech.mdc`. The UI itself stays in the selected language.
 6. **Interaction strings (i18n key pattern)** — NPC and icon interaction entries in `interactions/engine.json` (and CMS manifests) store **i18n key references** (e.g. `"greeting": "interactions.avatar_saga.greeting"`) instead of literal text. Frontend components resolve these via `t(cfg.greeting)`. Translations live in the `"interactions"` section of each locale file.
 7. **Area/object interaction strings** — `InteractionBoxesOverlay` still uses the `title_{lang}` fallback pattern via `resolveLocalized()` for area/object interaction payloads. These may be migrated to the i18n key pattern in the future.
-8. **Chat greeting + preset quick actions** — `welcomeAvatarChatConfig` in `ChatContext.tsx` is a `useMemo` using `t('interactions.avatar_saga.*')` keys. `AvatarChatOverlay` dynamically patches the first displayed message with the current translation. While Saga chat stays open, a `useEffect` in `ChatContext` re-syncs `avatarChatConfig.greeting` and `quickActions` when `i18n.language` changes (Settings, onboarding, or in-chat `switch_language` via `applyCuLanguageChange`).
+8. **Chat greeting + CMS suggested prompts** — `welcomeAvatarChatConfig` keeps the CMS guide NPC greeting and `quickActions` as locale maps. `AvatarChatOverlay` resolves them with `resolveInteractionConfigString` for the current UI language. While that chat stays open, a `useEffect` in `ChatContext` copies those live maps onto `avatarChatConfig` when `i18n.language` changes (Settings, onboarding, or an in-chat language change via `applyCuLanguageChange`). Closing and reopening the chat is not required.
 
 ## Persistence
 

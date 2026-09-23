@@ -270,9 +270,12 @@ def _app_context_fields(raw: Any) -> dict[str, Any]:
     if people_visible is not None:
         fields["peopleVisible"] = people_visible
 
-    selected = raw.get("selected_event_id")
-    if isinstance(selected, str) and selected.strip():
-        fields["selected_event_id"] = selected.strip()
+    if "selected_event_id" in raw:
+        selected = raw.get("selected_event_id")
+        if selected is None:
+            fields["selected_event_id"] = None
+        elif isinstance(selected, str) and selected.strip():
+            fields["selected_event_id"] = selected.strip()
 
     if "events" in raw:
         events = _events(raw.get("events"))

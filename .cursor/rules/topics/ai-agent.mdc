@@ -16,12 +16,13 @@ External API-backed AI chat for NPC avatars. Kit handles the API connection; the
 - Credentials live in repo-root `.env` — never hardcode. Hide/show NPC prims via payload orchestrator (`avatarPrim.hide` / `show`) **only when `chatOpenSource === 'npc'`** (chat). Immersive overlay NPC hide is `cmsIcons.hideOthers` / `restore` → `NpcImmersiveVisibility` in `interactions_extension` — not this extension.
 - `chatEnabled: false` (Oliv, Vera) never opens chat. TTS language follows `ai.agent.response.language`.
 - HTTP `POST /chat` sends `app_language` (`en`/`sv`) and this turn's settings snapshot (`persona_id`, `envVolume`, `textSizePct`, `cameraHeight`, `timeOfDayMinutes`, `peopleVisible`, `selected_event_id`, `events`). Kit does not keep those settings between turns. Web↔Kit events keep `language` (`ai.agent.request`, `ai.agent.setLanguage`, TTS on `ai.agent.response`). The snapshot rides on `appContext`.
-- `switch_language` UI: picker vs Yes/No depends on `action_payload`; do not invent extra success copy.
+- When `ai.agent.response` includes `actions`, that list wins over `proposedAction`. `propose_setting_change` applies only after the button press (then a receipt on that button). `show_setting_control` mounts the existing control in the bubble at the full text width (the 230px quick-settings track cap stays outside chat). Chat `LanguageDropdown` uses Settings colors; opening the list scrolls the message pane so the options clear the composer. `propose_find` opens the seat, toilet, or quiet card and closes chat. A seat payload with `section`, `row`, and `seat` fills Find my seat; `mode` `walk` / `wheelchair` selects that tab first. Toilet filters are ignored. `switch_language` remains only when `actions` is absent: picker vs Yes/No depends on `action_payload`; do not invent extra success copy.
+- CMS greeting and suggested prompts stay as locale maps on `welcomeAvatarChatConfig`. While that avatar's chat is open, a language change copies the live maps onto `avatarChatConfig`. The overlay resolves labels with the current UI language. Closing the chat is not required.
 - Search / house chat is always Saga (`avatar_saga`), even when Saga is absent from CMS avatar data. Portrait is Saga's CMS `iconUrl`, or `search_chat_placeholder.svg` when Saga is missing or has no icon. Another avatar's icon is never used on the search card or in chat opened from Open Chat. NPC-click chat uses that avatar's own CMS icon only.
 
 ## Key files
 - `younite.ai_agent_extension/` (`extension.py`, `agent_service.py`)
-- `AvatarChatOverlay.tsx`, `ChatContext.tsx`, `applyCuLanguageChange.ts`
+- `AvatarChatOverlay.tsx`, `AiChatActionBlock.tsx`, `ChatContext.tsx`, `aiChatActions.ts`, `applyCuLanguageChange.ts`
 - `npcPortraitIcons.ts` (`searchChatPortraitSrc`), `icons/figma/search_chat_placeholder.svg`
 
 ## Do not
@@ -29,6 +30,7 @@ External API-backed AI chat for NPC avatars. Kit handles the API connection; the
 - Handle immersive overlay NPC hide here — spatial sound / 360° use `cmsIcons.*` in `interactions_extension` (`NpcImmersiveVisibility`).
 - Hide all NPC markers when opening one avatar (`npcMarkers.hide` with that `primPath` only).
 - Treat `ai.agent.command` / `suggestion` as implemented.
+- Auto-apply `propose_setting_change`. The user presses the button first.
 - Send HTTP `language` to the agent — the spec field is `app_language` only.
 - Cache the settings snapshot on Kit between turns. Copy `appContext` from the request that just arrived.
 - Rename web↔Kit `language` to `app_language` — that is our event contract, not the HTTP body.
@@ -60,7 +62,7 @@ All events use Events 2.0 (`carb.eventdispatcher`). Outbound events are register
 |-------|-----------|---------|-------------|
 | `ai.agent.request` | Web → Kit | `{ text, avatarId, [language], [quickActionId], appContext }` | User sends a message. Optional `language` (`en`/`sv`) is the UI locale; Kit maps it to HTTP `app_language`. `appContext` is the current settings snapshot (exact HTTP field names) and is not stored. |
 | `ai.agent.typing` | Kit → Web | `{ avatarId, sessionId }` | API call started, show typing indicator |
-| `ai.agent.response` | Kit → Web | `{ avatarId, sessionId, text, language, results[], [proposedAction, actionPayload, meta] }` | Successful API response — `language` is the reply language for TTS (API `response_language` when present, else request language). When `proposedAction` is `"switch_language"`, see § `switch_language` below (picker vs confirm depends on `action_payload`) |
+| `ai.agent.response` | Kit → Web | `{ avatarId, sessionId, text, language, results[], [actions], [proposedAction, actionPayload, meta] }` | Successful API response — `language` is the reply language for TTS. `actions` (Saga) wins when present, including `[]`. Otherwise `proposedAction: switch_language` uses the picker/confirm below. |
 | `ai.agent.error` | Kit → Web | `{ avatarId, sessionId, text, errorType }` | API call failed |
 | `ai.agent.done` | Kit → Web | `{ avatarId, sessionId }` | Request complete (always sent, after response or error) |
 
@@ -69,13 +71,21 @@ All events use Events 2.0 (`carb.eventdispatcher`). Outbound events are register
 | `npcMarkers.hide` | Web → Kit | `{ primPath? }` | Hide Kit 3D pyramid — per-prim when `primPath` set; all NPC markers when omitted |
 | `npcMarkers.show` | Web → Kit | `{ primPath? }` | Restore Kit 3D pyramid(s) — same semantics as hide |
 
+### Saga `actions`
+
+Parsed in `models.py` (`parse_chat_actions`) and again in `aiChatActions.ts`. `meta.response_limit_mode == upstream_failure` forces `actions: []`. After the CMS catalog is loaded, `selected_event_id` is sent as `null` when nothing valid is selected.
+
+- `propose_setting_change` — one button. Disabled when `from` no longer matches the live value, when `to` is not a legal value, or when a later message proposes or shows the same setting. Click calls the existing setter (`applyPeopleVisible` for the crowd, eye-height conversion for `cameraHeight`). The button then shows the receipt with `aria-pressed`.
+- `show_setting_control` — the same slider, dropdown, or crowd switch inside the bubble, spanning the bubble text width. Quick settings still hides the crowd row and keeps the 230px track.
+- `propose_find` — `seat`, `toilet` → restroom card, `quietArea` → quiet card, via `handleSearchChipNavigate`, then close chat. Seat `section`, `row`, and `seat` fill the card (`seatFindPrefillFromPayload`). `mode` `walk` or `walking` selects walking; `wheelchair` selects that tab. The route still starts when the user presses Get directions. Toilet filters stay ignored.
+
 ### `switch_language` proposed action
 
 When the API returns `proposed_action: "switch_language"`, Kit forwards `proposedAction` + `actionPayload` on `ai.agent.response`. The web frontend always shows the API `response_text` verbatim in the assistant bubble (with Listen). The interactive follow-up depends on `action_payload` (parsed by `parseLanguageSwitchPayload()` in `applyCuLanguageChange.ts`):
 
 #### Picker mode — no `action_payload`, or missing/empty `from` / `to`
 
-1. Bubble shows API `text` plus the shared **`LanguageDropdown`** (`variant="chat"`), initially reflecting the **current UI language**.
+1. Bubble shows API `text` plus the shared **`LanguageDropdown`** (`variant="chat"`), initially reflecting the **current UI language**. The closed and open control use the bubble text width and Settings option colors. Opening the list scrolls `.avatar-chat-messages` so the options sit above the composer.
 2. When the user picks a **different** language: **`applyCuLanguageChange`** runs immediately (no Yes/No). Dropdown is dismissed.
 3. Saga **greeting + preset quick actions** refresh in place via `ChatContext` (same `welcomeAvatarChatConfig` sync as Settings language change).
 

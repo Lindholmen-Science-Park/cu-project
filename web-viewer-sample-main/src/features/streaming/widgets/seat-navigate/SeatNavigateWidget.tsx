@@ -48,6 +48,9 @@ const SeatNavigateWidget: React.FC = () => {
     const forceExpandSignal = appUI.seatForceExpandSignal;
     const initialDraft = appUI.seatPanelDraft;
     const onDraftChange = appUI.setSeatPanelDraft;
+    const seatFindPrefill = appUI.seatFindPrefill;
+    const appliedSeatPrefillIdRef = useRef(0);
+    const requestedSeatModeRef = useRef<string | null>(null);
 
     const { t } = useTranslation();
 
@@ -240,17 +243,41 @@ const SeatNavigateWidget: React.FC = () => {
         }
     }, [seat, availableSeats]);
 
-    // Sync draft to parent
+    // Sync draft to parent. Hold this while a Saga prefill is still being applied,
+    // or the empty form would overwrite the section, row, and seat just requested.
     useEffect(() => {
+        if (seatFindPrefill && seatFindPrefill.id !== appliedSeatPrefillIdRef.current) return;
         onDraftChange?.({ section, row, seat });
-    }, [section, row, seat, onDraftChange]);
+    }, [section, row, seat, onDraftChange, seatFindPrefill]);
 
     // Sync cleared draft back to local state (e.g. after successful seat arrival)
     useEffect(() => {
+        if (seatFindPrefill && seatFindPrefill.id !== appliedSeatPrefillIdRef.current) return;
         if (!initialDraft.section && !initialDraft.row && !initialDraft.seat) {
             clearFormFields();
         }
-    }, [initialDraft, clearFormFields]);
+    }, [initialDraft, clearFormFields, seatFindPrefill]);
+
+    // Saga propose_find: fill section, row, and seat. Switch walking/wheelchair first
+    // when the payload names a mode, without clearing the draft.
+    useEffect(() => {
+        const request = seatFindPrefill;
+        if (!request || request.id === appliedSeatPrefillIdRef.current) return;
+        if (request.mode && request.mode !== cuMode.cuTabMode) {
+            const modeKey = `${request.id}:${request.mode}`;
+            if (requestedSeatModeRef.current !== modeKey) {
+                if (cuMode.cuInteractLocked) return;
+                requestedSeatModeRef.current = modeKey;
+                onNavmeshModeChange?.(request.mode);
+                return;
+            }
+        }
+        appliedSeatPrefillIdRef.current = request.id;
+        setSection(request.section.replace(/[^\p{L}]/gu, '').slice(0, 1).toUpperCase());
+        setRow(request.row.trim());
+        const nextSeat = request.seat.trim();
+        setSeat(/^[rR]\d+$/.test(nextSeat) ? nextSeat.slice(1) : nextSeat);
+    }, [seatFindPrefill, cuMode.cuTabMode, cuMode.cuInteractLocked, onNavmeshModeChange]);
 
     const routeFormKey = `${section.trim().toUpperCase()}-${row.trim().toUpperCase()}-${seat.trim()}`;
 

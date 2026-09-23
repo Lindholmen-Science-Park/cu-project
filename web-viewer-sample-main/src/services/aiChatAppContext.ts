@@ -1,5 +1,6 @@
 import {
     CU_CAMERA_CHARACTER_TO_EYE_OFFSET_M,
+    CU_CAMERA_HEIGHT_STEPS,
     CU_SLIDER_MAX_MINUTES,
     DEFAULT_TIME_OF_DAY_MINUTES,
     cameraHeightToM,
@@ -38,7 +39,8 @@ export type AiChatAppContext = {
     cameraHeight: number;
     timeOfDayMinutes: number;
     peopleVisible: boolean;
-    selected_event_id?: string;
+    /** CMS event id, or `null` once the catalog is loaded and nothing is selected. */
+    selected_event_id?: string | null;
     events?: AiChatEventRef[];
 };
 
@@ -131,8 +133,24 @@ export function buildAiChatAppContext(input: {
     context.events = events;
 
     const selected = String(input.selectedCmsEventId || '').trim();
-    if (selected && events.some((event) => event.id === selected)) {
-        context.selected_event_id = selected;
-    }
+    context.selected_event_id = selected && events.some((event) => event.id === selected)
+        ? selected
+        : null;
     return context;
+}
+
+/** Eye height in metres for a displayed camera-height label, or null if it is not a tick. */
+export function eyeHeightMForDisplayedCamera(displayedM: number): number | null {
+    if (!Number.isFinite(displayedM)) return null;
+    let bestIndex = 3;
+    let bestDist = Infinity;
+    DISPLAYED_CAMERA_HEIGHTS_M.forEach((label, index) => {
+        const dist = Math.abs(label - displayedM);
+        if (dist < bestDist) {
+            bestDist = dist;
+            bestIndex = index;
+        }
+    });
+    if (bestDist > 0.02) return null;
+    return CU_CAMERA_HEIGHT_STEPS[bestIndex].cameraHeight;
 }

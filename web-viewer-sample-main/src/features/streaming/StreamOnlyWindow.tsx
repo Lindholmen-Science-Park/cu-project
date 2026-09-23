@@ -15,6 +15,7 @@ import PlacementButtons from './components/PlacementButtons';
 import SkipToMainLink from './components/SkipToMainLink';
 
 import { aiLanguageFor } from '../../services/aiLanguage';
+import { parseAiChatActions } from '../../services/aiChatActions';
 import {
     i18nCodeForAiLang,
     parseLanguageSwitchPayload,
@@ -474,6 +475,22 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                 chat.setAvatarAgentTyping(false);
             } else if (evt.event_type === 'ai.agent.response') {
                 chat.setAvatarAgentTyping(false);
+                if (p.actions != null) {
+                    const text = String(p.text ?? '');
+                    const lang = String(
+                        p.language ?? p.responseLanguage ?? p.response_language ?? aiLanguageFor(i18n.language),
+                    );
+                    const chatActions = parseAiChatActions(p.actions);
+                    if (text || chatActions.length > 0) {
+                        chat.conversation.addMessage(avatarId, {
+                            role: 'assistant',
+                            text,
+                            lang,
+                            chatActions,
+                        });
+                    }
+                    return;
+                }
                 const proposedAction = p.proposedAction ?? p.proposed_action;
                 if (proposedAction === 'switch_language') {
                     const text = String(p.text ?? '');

@@ -57,32 +57,75 @@ class ResultItem:
         return d
 
 
+_MAX_CHAT_ACTIONS = 17
+_KNOWN_CHAT_ACTIONS = frozenset({
+    "propose_setting_change",
+    "show_setting_control",
+    "propose_find",
+})
+
+
+def parse_chat_actions(raw: Any, *, upstream_failure: bool) -> Optional[List[Dict[str, Any]]]:
+    """Keep Saga ``actions`` entries. ``None`` means the field was absent.
+
+    A failed turn (``meta.response_limit_mode == upstream_failure``) has no
+    actions. Unknown action names are dropped. Payload keys are kept so a
+    later optional field does not require a client change.
+    """
+    if upstream_failure:
+        return []
+    if raw is None:
+        return None
+    if not isinstance(raw, list):
+        return []
+    actions: List[Dict[str, Any]] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        action = str(item.get("action") or "").strip()
+        payload = item.get("payload")
+        if action not in _KNOWN_CHAT_ACTIONS or not isinstance(payload, dict):
+            continue
+        actions.append({"action": action, "payload": dict(payload)})
+        if len(actions) >= _MAX_CHAT_ACTIONS:
+            break
+    return actions
+
+
 @dataclass
 class ResponseMeta:
     confidence: float = 0.0
     retrieval_source: str = ""
     tokens_used: Optional[int] = None
     latency_ms: Optional[int] = None
+    response_limit_mode: Optional[str] = None
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> Optional["ResponseMeta"]:
         if not data:
             return None
         conf = data.get("confidence")
+        mode = data.get("response_limit_mode")
+        if mode is not None:
+            mode = str(mode).strip() or None
         return cls(
             confidence=float(conf) if conf is not None else 0.0,
             retrieval_source=str(data.get("retrieval_source") or ""),
             tokens_used=data.get("tokens_used"),
             latency_ms=data.get("latency_ms"),
+            response_limit_mode=mode,
         )
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        payload: Dict[str, Any] = {
             "confidence": self.confidence,
             "retrievalSource": self.retrieval_source,
             "tokensUsed": self.tokens_used,
             "latencyMs": self.latency_ms,
         }
+        if self.response_limit_mode:
+            payload["responseLimitMode"] = self.response_limit_mode
+        return payload
 
 
 @dataclass
@@ -95,6 +138,7 @@ class AgentResponse:
     session_new: bool = False
     proposed_action: Optional[str] = None
     action_payload: Optional[Dict[str, Any]] = None
+    actions: Optional[List[Dict[str, Any]]] = None
     response_language: Optional[str] = None
     language: Optional[str] = None
 
@@ -108,6 +152,11 @@ class AgentResponse:
         proposed_action = data.get("proposed_action")
         if proposed_action is not None:
             proposed_action = str(proposed_action).strip() or None
+        meta_raw = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+        upstream_failure = meta_raw.get("response_limit_mode") == "upstream_failure"
+        actions = parse_chat_actions(data.get("actions"), upstream_failure=upstream_failure) if "actions" in data or upstream_failure else None
+        if upstream_failure:
+            actions = []
         response_language = data.get("response_language")
         if response_language is not None:
             response_language = str(response_language).strip() or None
@@ -125,6 +174,7 @@ class AgentResponse:
             session_new=bool(data.get("session_new", False)),
             proposed_action=proposed_action,
             action_payload=action_payload,
+            actions=actions,
             response_language=response_language,
             language=request_language,
         )
@@ -156,10 +206,12 @@ class AgentResponse:
         reply_lang = self.response_language or language
         if reply_lang:
             payload["language"] = reply_lang
-        if self.proposed_action:
+        if self.actions is not None:
+            payload["actions"] = self.actions
+        elif self.proposed_action:
             payload["proposedAction"] = self.proposed_action
-        if self.action_payload:
-            payload["actionPayload"] = self.action_payload
+            if self.action_payload:
+                payload["actionPayload"] = self.action_payload
         if self.meta:
             payload["meta"] = self.meta.to_dict()
         return payload

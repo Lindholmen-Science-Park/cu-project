@@ -87,6 +87,20 @@ export interface AppUIContextType {
     setSeatPanelStickyOpen: React.Dispatch<React.SetStateAction<boolean>>;
     seatPanelDraft: { section: string; row: string; seat: string };
     setSeatPanelDraft: React.Dispatch<React.SetStateAction<{ section: string; row: string; seat: string }>>;
+    /** Latest Saga seat prefill. The seat card applies `id` once, then ignores it. */
+    seatFindPrefill: {
+        id: number;
+        section: string;
+        row: string;
+        seat: string;
+        mode: 'walking' | 'wheelchair' | null;
+    } | null;
+    requestSeatFindPrefill: (prefill: {
+        section: string;
+        row: string;
+        seat: string;
+        mode: 'walking' | 'wheelchair' | null;
+    }) => void;
     seatStreamOverlayActive: boolean;
     restroomStreamOverlayActive: boolean;
     quietStreamOverlayActive: boolean;
@@ -387,6 +401,18 @@ export function AppUIProvider({ isViewer, children }: {
     const [seatForceExpandSignal, setSeatForceExpandSignal] = useState(0);
     const [seatPanelStickyOpen, setSeatPanelStickyOpen] = useState(false);
     const [seatPanelDraft, setSeatPanelDraft] = useState<{ section: string; row: string; seat: string }>({ section: '', row: '', seat: '' });
+    const seatFindPrefillIdRef = useRef(0);
+    const [seatFindPrefill, setSeatFindPrefill] = useState<AppUIContextType['seatFindPrefill']>(null);
+    const requestSeatFindPrefill = useCallback((prefill: {
+        section: string;
+        row: string;
+        seat: string;
+        mode: 'walking' | 'wheelchair' | null;
+    }) => {
+        seatFindPrefillIdRef.current += 1;
+        setSeatFindPrefill({ ...prefill, id: seatFindPrefillIdRef.current });
+        setSeatPanelDraft({ section: prefill.section, row: prefill.row, seat: prefill.seat });
+    }, []);
 
     /**
      * Stream-side navigation overlay (with the auto-move "play" FAB) is
@@ -585,6 +611,7 @@ export function AppUIProvider({ isViewer, children }: {
         seatForceExpandSignal, setSeatForceExpandSignal,
         seatPanelStickyOpen, setSeatPanelStickyOpen,
         seatPanelDraft, setSeatPanelDraft,
+        seatFindPrefill, requestSeatFindPrefill,
         seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
         closeSeatPanel, dismissOpenSheets, dismissSearchFlowForTeleport, dismissArrivalCelebration,
@@ -608,7 +635,7 @@ export function AppUIProvider({ isViewer, children }: {
         handleBirdEyePanSpeedChange, handleBirdEyeRotateSpeedChange,
         availableScenes, viewportCaptureStatus,
         seatArrivalCelebrationVisible, seatArrivalLabel,
-        seatForceExpandSignal, seatPanelStickyOpen, seatPanelDraft,
+        seatForceExpandSignal, seatPanelStickyOpen, seatPanelDraft, seatFindPrefill, requestSeatFindPrefill,
         seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
         closeSeatPanel, dismissOpenSheets, dismissSearchFlowForTeleport, dismissArrivalCelebration,

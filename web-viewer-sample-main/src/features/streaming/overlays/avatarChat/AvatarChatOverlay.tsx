@@ -26,12 +26,19 @@ import type { SettingsLanguageId } from '../../../cu/types';
 import { npcPortraitSrc, searchChatPortraitSrc } from '@icons/npcPortraitIcons';
 import TtsSpeakerIcon from '../TtsSpeakerIcon';
 import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
+import { supersededSettings, type AiChatActionEntry } from '../../../../services/aiChatActions';
+import AiChatActionBlock from './AiChatActionBlock';
 
 const MAX_WORD_LENGTH = 60;
 
 /** Visible assistant copy for screen-reader status announcements (WCAG 4.1.3). */
 function assistantAnnounceText(m: AvatarChatMessage): string {
     return m.text.trim();
+}
+
+function sameSagaAvatar(a: string, b: string): boolean {
+    const norm = (id: string) => id.trim().toLowerCase().replace(/^avatar_/, '');
+    return norm(a) === norm(b);
 }
 
 function truncateLongWords(text: string): string {
@@ -105,6 +112,8 @@ export interface AvatarChatMessage {
     languageSwitchPendingId?: SettingsLanguageId;
     /** Set after the user taps Yes — keeps confirm row visible with Yes highlighted. */
     languageSwitchConfirmed?: 'yes';
+    /** Saga `actions` for this reply. Absent on older language-switch replies. */
+    chatActions?: AiChatActionEntry[];
 }
 
 export interface AvatarChatConfig {
@@ -182,8 +191,14 @@ const AvatarChatOverlayInner: React.FC = () => {
     const chatBgUrl = showCharacterBackground
         ? resolveChatBackgroundImage(config.chatBackgroundImage)
         : undefined;
+    const liveCmsConfig = sameSagaAvatar(config.avatarId, chat.welcomeAvatarChatConfig.avatarId)
+        ? chat.welcomeAvatarChatConfig
+        : config;
+    const cmsQuickActions = (liveCmsConfig.quickActions && liveCmsConfig.quickActions.length > 0)
+        ? liveCmsConfig.quickActions
+        : config.quickActions;
     const normalizedGreeting =
-        resolveInteractionConfigString(config.greeting, i18n.language, t)
+        resolveInteractionConfigString(liveCmsConfig.greeting || config.greeting, i18n.language, t)
         || t('streaming.defaultGreeting');
 
     // Seed the greeting into the store if this avatar has no messages yet.
@@ -194,10 +209,10 @@ const AvatarChatOverlayInner: React.FC = () => {
             onUserMessage?.({
                 role: 'assistant',
                 text: normalizedGreeting,
-                quickActions: config.quickActions,
+                quickActions: cmsQuickActions,
             });
         }
-    }, [externalMessages, normalizedGreeting, config.quickActions, onUserMessage]);
+    }, [externalMessages, normalizedGreeting, cmsQuickActions, onUserMessage]);
 
     const rawMessages = externalMessages ?? [];
 
@@ -209,10 +224,10 @@ const AvatarChatOverlayInner: React.FC = () => {
         const first = rawMessages[0];
         if (first.role !== 'assistant') return rawMessages;
         return [
-            { ...first, text: normalizedGreeting, quickActions: config.quickActions },
+            { ...first, text: normalizedGreeting, quickActions: cmsQuickActions },
             ...rawMessages.slice(1),
         ];
-    }, [rawMessages, normalizedGreeting, config.quickActions]);
+    }, [rawMessages, normalizedGreeting, cmsQuickActions]);
 
     const mountedRef = useRef(false);
 
@@ -658,6 +673,7 @@ const AvatarChatOverlayInner: React.FC = () => {
                                     ? (m.languageSwitchConfirmLang ?? m.lang)
                                     : m.lang;
                                 const confirmTextId = `avatar-chat-lang-confirm-${i}`;
+                                const actionLabelId = `avatar-chat-actions-${i}`;
                                 const confirmLabels = showConfirmButtons
                                     ? i18n.getFixedT(
                                           m.languageSwitchConfirmLang ?? i18n.language,
@@ -681,7 +697,13 @@ const AvatarChatOverlayInner: React.FC = () => {
                                                 <>
                                                     <div className="avatar-chat-bubble-head">
                                                         <p
-                                                            id={showConfirmButtons ? confirmTextId : undefined}
+                                                            id={
+                                                                showConfirmButtons
+                                                                    ? confirmTextId
+                                                                    : m.chatActions?.length
+                                                                        ? actionLabelId
+                                                                        : undefined
+                                                            }
                                                             className="avatar-chat-bubble-text"
                                                         >
                                                             {displayText}
@@ -759,6 +781,14 @@ const AvatarChatOverlayInner: React.FC = () => {
                                                                 }
                                                             />
                                                         </div>
+                                                    ) : null}
+                                                    {m.chatActions && m.chatActions.length > 0 ? (
+                                                        <AiChatActionBlock
+                                                            messageIndex={i}
+                                                            entries={m.chatActions}
+                                                            superseded={supersededSettings(messages, i)}
+                                                            labelId={actionLabelId}
+                                                        />
                                                     ) : null}
                                                     {m.quickActions && m.quickActions.length > 0 ? (
                                                         <div className="avatar-chat-actions avatar-chat-actions--in-bubble">
