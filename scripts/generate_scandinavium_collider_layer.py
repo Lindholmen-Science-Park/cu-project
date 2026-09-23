@@ -94,6 +94,7 @@ MANUAL_KEEP = {
     "lod1473",
     "sm_skandi_arena_sm_ground",
     "sm_skandi_arena_sm_mark___mark_3__visualisering_",
+    "sm_skandi_arena_mark___asfalt",
     # Hand-authored NavMeshExcludeAPI on navigation_layer.usda
     "sm_skandi_arena_sm_klinker_grey_pressrum",
     "sm_skandi_arena_sm_golv_kallare_base003",

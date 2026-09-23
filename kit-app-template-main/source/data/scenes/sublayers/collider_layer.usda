@@ -1928,14 +1928,6 @@ over "World"
                     bool physics:collisionEnabled = 1
                 }
 
-                over "SM_Skandi_Arena_SM_Door_fixed_mezzz" (
-                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                )
-                {
-                    uniform token physics:approximation = "none"
-                    bool physics:collisionEnabled = 1
-                }
-
                 over "SM_Skandi_Arena_SM_Door_forvaring001_2" (
                     prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
                 )
@@ -2049,14 +2041,6 @@ over "World"
                 }
 
                 over "SM_Skandi_Arena_SM_Door_omladning_frolunda" (
-                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                )
-                {
-                    uniform token physics:approximation = "none"
-                    bool physics:collisionEnabled = 1
-                }
-
-                over "SM_Skandi_Arena_SM_Door_open_" (
                     prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
                 )
                 {
@@ -5843,14 +5827,6 @@ over "World"
                     bool physics:collisionEnabled = 1
                 }
 
-                over "SM_Skandi_Arena_SM_Wall_fixed_mezz_2" (
-                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                )
-                {
-                    uniform token physics:approximation = "none"
-                    bool physics:collisionEnabled = 1
-                }
-
                 over "SM_Skandi_Arena_SM_Wall_pressrum_BLUE" (
                     prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
                 )
@@ -5956,14 +5932,6 @@ over "World"
                 }
 
                 over "SM_Skandi_Arena_SM_stair_basement001" (
-                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                )
-                {
-                    uniform token physics:approximation = "none"
-                    bool physics:collisionEnabled = 1
-                }
-
-                over "SM_Skandi_Arena_SM_wall_fixed_1" (
                     prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
                 )
                 {
@@ -12200,6 +12168,14 @@ over "World"
                 }
 
                 over "SM_Skandi_Arena_SM_Mark___Mark_3__visualisering_" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
+                }
+
+                over "SM_Skandi_Arena_Mark___Asfalt" (
                     prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
                 )
                 {
