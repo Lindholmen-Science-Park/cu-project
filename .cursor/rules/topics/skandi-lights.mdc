@@ -6,23 +6,23 @@ status: stable
 # Skandinavium interior lights
 
 ## Invariants
-- Live payload is the modeller Collect root, unmodified: `lighting/skandi_lights.usda` → `nucleus/Scandinavium/Scandinavium/scandinavium.usd@</World/Scandinavium_lighting>` (inner `SubUSDs/Scandinavium_lighting.usd` plus Composer `LayerLightingChanges` sublayer). Mounted at `/World/Skandinavium_lights` in `main_scene.usda`.
-- Mesh stays a sibling payload of the same file: `scandinavium_asset.usda` → `scandinavium.usd@</root>`. Do not payload the inner lighting USD alone — that skips their lighting-change sublayer.
-- Composition on the lights prim: **scale 0.01**, **rotateXYZ (−90, 0, 0)** (Z-up cm asset → metre Y-up world). Do not bake that xform into the Nucleus USD.
-- Do not edit the Nucleus lighting layers. Git wrapper is pointer-only.
+- Lights are inside the stadium payload: `scandinavium_asset.usda` → `scandinavium.usd@</root>`, prim `/World/Skandinavium/Scandinavium_lighting`. `LayerLightingChanges` composes because it is a sublayer of that file. No second lights payload and no Git rotate.
+- The whole stadium, lights included, is scaled **0.01** on `/World/Skandinavium` in `main_scene.usda` (centimetre numbers, mesh already Y-up). Light orientation is authored in the Collect file.
+- Do not edit the Nucleus lighting layers. Git wrapper is the mesh pointer only.
 - Sky / sun is not this file — `lighting-init.mdc` (DomeLight + DistantLight).
 - Uplights that aim at the ceiling are **authored** (cove / wood wash). Do not flip them down.
 
 ## Key files
-- `source/data/lighting/skandi_lights.usda` — live Git alias (`scandinavium.usd` lighting prim)
+- `source/data/Assets/Skandinavium/scandinavium_asset.usda` — payloads Collect `</root>`
 - `source/data/nucleus/Scandinavium/Scandinavium/scandinavium.usd` — Collect root (gitignored)
-- `source/data/scenes/main_scene.usda` — `/World/Skandinavium_lights` payload + xform
+- `source/data/scenes/main_scene.usda` — `/World/Skandinavium` scale 0.01
+- `source/data/scenes/sublayers/navigation_layer.usda` — `NavMeshExcludeAPI` on `Scandinavium_lighting`
 
 ## Events
 - None specific. UsdLux IBL cycle still runs on all `LightAPI` prims (`lighting-init.mdc`).
 
 ## Do not
-- Payload the inner `SubUSDs/Scandinavium_lighting.usd` instead of `scandinavium.usd@</World/Scandinavium_lighting>` — that skips `LayerLightingChanges`.
+- Add `lighting/skandi_lights.usda` or a `/World/Skandinavium_lights` payload back. That path is the inactive leftover under `/World` in the Collect file.
 - Edit Nucleus lighting layers, or treat `Skandinavium_lights.usda` (old UE git rig) as the Omniverse recipe.
 - `instanceable=true` on UsdLux prims — RTX often skips instanced lights.
 - Treat `ghostFactor` as on/off — it is 0–1 (see Appendix).
