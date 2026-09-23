@@ -75,14 +75,6 @@ echo ========================================
 echo SUCCESS: Nucleus pull complete
 echo ========================================
 echo.
-echo Generating Scandinavium OV material overlay...
-python "%~dp0scripts\generate_skandi_ov_materials_layer.py"
-if %ERRORLEVEL% neq 0 (
-    echo WARNING: OV material overlay failed — run: python scripts\generate_skandi_ov_materials_layer.py
-) else (
-    echo OK: OV material overlay generated.
-)
-
 echo Generating city-tile Roadmarkings RTX overlay...
 python "%~dp0scripts\generate_city_tile_roadmark_shadow_edits.py"
 if %ERRORLEVEL% neq 0 (

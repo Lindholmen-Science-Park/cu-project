@@ -43,7 +43,7 @@ Historical layout:
 
 ### Scene integration
 
-`main_scene.usda` payloads the live stadium (scale 0.01; mesh is already Y-up — no rotateX −90). Lights stay on `/World/Skandinavium_lights` (Z-up → −90° X). Seats are a sibling child via the metres sublayer:
+`main_scene.usda` payloads the live stadium (scale 0.01; mesh is already Y-up). Lights are `/World/Skandinavium/Scandinavium_lighting` inside that payload. Seats are a sibling child via the metres sublayer:
 ```usda
 def "Skandinavium" (
     prepend payload = @../Assets/Skandinavium/scandinavium_asset.usda@

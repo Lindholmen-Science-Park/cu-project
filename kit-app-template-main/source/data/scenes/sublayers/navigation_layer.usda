@@ -92,14 +92,14 @@ over "World"
         }
     }
 
-    over "Skandinavium_lights" (
-        prepend apiSchemas = ["NavMeshExcludeAPI"]
-    )
-    {
-    }
-
     over "Skandinavium"
     {
+        over "Scandinavium_lighting" (
+            prepend apiSchemas = ["NavMeshExcludeAPI"]
+        )
+        {
+        }
+
         over "mtl" (
             prepend apiSchemas = ["NavMeshExcludeAPI"]
         )

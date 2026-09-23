@@ -2,11 +2,14 @@ import React, { createContext, useContext, useState, useCallback, useMemo, useEf
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../messaging';
 import { aiLanguageFor } from '../../../services/aiLanguage';
+import { buildAiChatAppContext } from '../../../services/aiChatAppContext';
+import { readUserPrefs } from '../../../services/userPrefs/userPrefsStorage';
 import { parseVoiceProfile, FEMALE_VOICE_PROFILE } from '../../../services/speechSynthesis';
 import { useConversationStore } from '../hooks/useConversationStore';
 import { useInteractionActions } from '../hooks/useInteractionActions';
 import type { AvatarChatConfig, AvatarChatMessage, QuickAction } from '../overlays/avatarChat/AvatarChatOverlay';
 import { useControl } from './ControlContext';
+import { useEnvironment } from './EnvironmentContext';
 import { useNavigation } from './NavigationContext';
 import { useStream } from './StreamContext';
 import { useSpatialSound } from './SpatialSoundContext';
@@ -89,6 +92,7 @@ const ChatContext = createContext<ChatContextType | null>(null);
 export function ChatProvider({ children }: { children: React.ReactNode }) {
     const { t, i18n } = useTranslation();
     const ctrl = useControl();
+    const env = useEnvironment();
     const nav = useNavigation();
     const stream = useStream();
     const spatialSound = useSpatialSound();
@@ -310,24 +314,43 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         [chatOpenSource, handleChatClose],
     );
 
-    const handleChatSend = useCallback((text: string) => {
+    const sendAgentRequest = useCallback((avatarId: string, fields: Record<string, unknown>) => {
+        const prefs = readUserPrefs();
         sendMessage('ai.agent.request', {
-            text,
-            avatarId: ctrl.avatarChatConfig!.avatarId,
+            ...fields,
+            avatarId,
             language: aiLanguageFor(i18n.language),
+            appContext: buildAiChatAppContext({
+                avatarId,
+                envVolume: prefs.envVolume,
+                textSizePct: prefs.textSizePct,
+                cameraHeightM: env.cameraHeight,
+                timeOfDayMinutes: env.timeOfDayMinutes,
+                peopleVisible: ctrl.peopleVisible,
+                cmsCatalogSynced: ctrl.cmsCatalogSynced,
+                cmsEvents: ctrl.cmsEvents,
+                selectedCmsEventId: ctrl.selectedCmsEventId,
+            }),
         });
-    }, [ctrl.avatarChatConfig, i18n.language]);
+    }, [
+        i18n.language,
+        env.cameraHeight,
+        env.timeOfDayMinutes,
+        ctrl.peopleVisible,
+        ctrl.cmsCatalogSynced,
+        ctrl.cmsEvents,
+        ctrl.selectedCmsEventId,
+    ]);
+
+    const handleChatSend = useCallback((text: string) => {
+        sendAgentRequest(ctrl.avatarChatConfig!.avatarId, { text });
+    }, [ctrl.avatarChatConfig, sendAgentRequest]);
 
     const handleChatQuickAction = useCallback((actionId: string) => {
         const action = ctrl.avatarChatConfig!.quickActions?.find(a => a.id === actionId);
         const text = resolveInteractionConfigString(action?.label, i18n.language, t) || actionId;
-        sendMessage('ai.agent.request', {
-            text,
-            avatarId: ctrl.avatarChatConfig!.avatarId,
-            quickActionId: actionId,
-            language: aiLanguageFor(i18n.language),
-        });
-    }, [ctrl.avatarChatConfig, i18n.language, t]);
+        sendAgentRequest(ctrl.avatarChatConfig!.avatarId, { text, quickActionId: actionId });
+    }, [ctrl.avatarChatConfig, i18n.language, t, sendAgentRequest]);
 
     const handleChatUserMessage = useCallback((msg: AvatarChatMessage) => {
         conversation.addMessage(ctrl.avatarChatConfig!.avatarId, msg);
@@ -337,12 +360,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         const avatarId = welcomeAvatarChatConfig.avatarId;
         conversation.addMessage(avatarId, { role: 'user', text });
         setSentFromSearchView(true);
-        sendMessage('ai.agent.request', {
-            text,
-            avatarId,
-            language: aiLanguageFor(i18n.language),
-        });
-    }, [conversation, welcomeAvatarChatConfig.avatarId, i18n.language]);
+        sendAgentRequest(avatarId, { text });
+    }, [conversation, welcomeAvatarChatConfig.avatarId, sendAgentRequest]);
 
     const handleOpenAssistantChat = useCallback(() => {
         ctrl.setAvatarChatConfig(welcomeAvatarChatConfig);

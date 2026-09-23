@@ -60,9 +60,22 @@ class AiAgentExtension(omni.ext.IExt):
                 except Exception:
                     pass
 
+                app_context = payload.get("appContext")
+                if isinstance(app_context, str):
+                    try:
+                        import json
+                        app_context = json.loads(app_context)
+                    except Exception:
+                        app_context = None
+                if not isinstance(app_context, dict):
+                    app_context = None
+
                 if self._svc and text:
                     try:
-                        self._svc.process_request(text, avatar_id, language=language, latitude=lat, longitude=lon)
+                        self._svc.process_request(
+                            text, avatar_id, language=language,
+                            latitude=lat, longitude=lon, app_context=app_context,
+                        )
                     except Exception as exc:
                         print(f"[ai_agent] process_request failed: {exc}")
 

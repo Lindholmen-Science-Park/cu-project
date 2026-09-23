@@ -80,7 +80,7 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `osm_layer.usda` | `/World/OSM_Roads` payload (`gothenburg_roads.usda`); prim starts `active = false` until OSM bake/load. See `osm-navigation.mdc`. |
 | `player_spawnpoints_layer.usda` | Player spawn point Xforms (`PlayerSpawnPoint_01`, `_02`, `_Arena`, `_Foyer`, …). CU nav-tour start `tutorial_spawnpoint` is **not** here — runtime child of guide avatar via `session_spawn_authoring.py` (see `onboarding-nav-tour.mdc`). |
 | `seated_people_layer.usda` | Seated crowd at `/World/Skandinavium/seated_people` (metre mount). **Same xform as `seats_layer`**. See `seated-crowd.mdc`. |
-| `skandi_ov_materials_layer.usda` | Composer-list OmniPBR Looks rebound onto `/World/Skandinavium` + NVIDIA HTTPS maps. Auto: `scripts/generate_skandi_ov_materials_layer.py` (`pullnucleus.bat`). Do not edit Nucleus. |
+| `skandi_ov_materials_layer.usda` | **Removed.** Looks come inside the stadium `/root` payload (`nucleus-integration.mdc`). Do not put this layer back. |
 | `seats_layer.usda` | CAD PointInstancer seats at `/World/Skandinavium/seats_instanced` (metre mount). Composer-tuned yaw/translate; then `create_lookup.py`. See `seat-data-pipeline.mdc`. |
 | `sensor_layer.usda` | Sensor placement prims |
 | `sound_location_layer.usda` | Sound NavMesh area location Xforms (`sound_location_01`–`sound_location_04`); inputs to the sound-area NavMesh modifier |

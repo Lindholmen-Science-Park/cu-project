@@ -43,7 +43,6 @@ TILE_PARENTS = [
 ]
 NEVER_MANAGE = {
     "/World/Skandinavium",
-    "/World/Skandinavium_lights",
 }
 
 

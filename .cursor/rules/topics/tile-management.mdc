@@ -64,7 +64,7 @@ Discovered at runtime after `scene.loaded`:
 
 - **City tiles** — direct children of `/World/CU_DT_8km2_Project_Scene/` (Nucleus `CU-DT-8km2.Project.Scene.usd`, e.g. `_00001_CU_8km2_with_hole_v3` … `_00128_CU_8km2_with_hole_v3`). Each tile has its own **payload arc** — **full load/unload supported**, freeing GPU memory. The pulled scene file’s `defaultPrim` is `CU_8km2_with_hole_v3`, but composed into `main_scene` the per-tile prims appear as siblings under `CU_DT_8km2_Project_Scene` (not under a populated `CU_8km2_with_hole_v3` xform). Stadium cutout tiles (`_00129_*_cutout`, `_00130_*_cutout`, …) are also direct children of `CU_DT_8km2_Project_Scene` and are **not** managed by tile culling today.
 - **Legacy tiles** — children of `/World/legacy_buildings/`. No payload arcs — **visibility only**.
-- **Never managed** — Skandinavium, Skandinavium_lights.
+- **Never managed** — Skandinavium (lights are inside that prim).
 
 Tiles with payload arcs are fully unloaded from VRAM in the Outer zone. Tiles without payloads (legacy) are only hidden.
 
