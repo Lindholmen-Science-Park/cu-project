@@ -56,6 +56,8 @@ class AgentService:
         language: Optional[str] = None,
         latitude: Optional[float] = None,
         longitude: Optional[float] = None,
+        player_position: Optional[list] = None,
+        player_rotation: Optional[list] = None,
         app_context: Optional[Dict[str, Any]] = None,
     ) -> None:
         """Handle an inbound chat message — called from the extension.
@@ -63,6 +65,8 @@ class AgentService:
         If *language* is provided it becomes the new default for all
         future requests (sticky change). ``app_context`` is copied onto
         this request only; settings are not kept between turns.
+        ``player_position`` is this turn's stage XYZ ``[x, y, z]``.
+        ``player_rotation`` is look Euler degrees ``[0, yaw, 0]`` on the XZ plane.
         """
         text = (text or "").strip()
         if not text:
@@ -81,7 +85,10 @@ class AgentService:
 
         thread = threading.Thread(
             target=self._background_call,
-            args=(text, session_id, avatar_id, self._language, latitude, longitude, context),
+            args=(
+                text, session_id, avatar_id, self._language,
+                latitude, longitude, player_position, player_rotation, context,
+            ),
             daemon=True,
         )
         thread.start()
@@ -140,12 +147,16 @@ class AgentService:
         language: str,
         latitude: Optional[float] = None,
         longitude: Optional[float] = None,
+        player_position: Optional[list] = None,
+        player_rotation: Optional[list] = None,
         app_context: Optional[Dict[str, Any]] = None,
     ) -> None:
         try:
             response: AgentResponse = self._api.send_message(
                 text, session_id, avatar_id, language,
                 latitude=latitude, longitude=longitude,
+                player_position=player_position,
+                player_rotation=player_rotation,
                 app_context=app_context,
             )
 
