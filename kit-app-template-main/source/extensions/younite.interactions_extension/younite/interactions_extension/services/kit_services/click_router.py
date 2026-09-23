@@ -115,7 +115,10 @@ class ClickRouter:
 
         clickable, matched_path = self._resolve_clickable(prim_path)
         if clickable and matched_path and not self._is_anchor_pickable(matched_path):
-            clickable = None
+            # Too close: the proximity pill is the only opener. Do not treat the
+            # hit as a ground click — that calls marker.show() and brings the
+            # yellow pyramids back.
+            return
         world = self._extract_world_coord(hit)
 
         if clickable:

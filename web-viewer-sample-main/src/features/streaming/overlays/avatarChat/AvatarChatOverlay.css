@@ -179,6 +179,10 @@
 .avatar-chat-messages {
   display: flex;
   flex-direction: column;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 12px 0 0 0;
   min-height: 0;
   flex: 1 1 0;
@@ -233,7 +237,10 @@
   display: flex;
   align-items: flex-end;
   gap: 8px;
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
+  box-sizing: border-box;
 }
 
 .avatar-chat-msg.assistant {
@@ -377,8 +384,8 @@ p.avatar-chat-bubble-text {
   display: block;
   width: fit-content;
   min-width: 0;
-  /* 44px = portrait 32 + gap 6 + 6px right margin for shadow */
-  max-width: calc(min(390px, var(--page-max-width-gutter)) - 44px);
+  /* Stay inside the row. A viewport-sized cap was wider than the panel, so the right edge was clipped. */
+  max-width: calc(100% - 6px);
   padding: 8px 12px;
   /* Sharp bottom-right (tail toward user portrait); other corners remain rounded */
   border-radius: 8px 8px 0 8px;

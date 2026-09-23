@@ -264,22 +264,15 @@ class AiAgentExtension(omni.ext.IExt):
             return
 
         if visible:
-            count = self._hidden_avatar_refs.get(root, 0)
-            if count <= 0:
-                self._apply_avatar_visible(root, True)
-                return
-            count -= 1
-            if count > 0:
-                self._hidden_avatar_refs[root] = count
-                return
+            # Desired state, not a stack: one show restores even if hide was re-sent.
             self._hidden_avatar_refs.pop(root, None)
             self._apply_avatar_visible(root, True)
             return
 
-        count = self._hidden_avatar_refs.get(root, 0) + 1
-        self._hidden_avatar_refs[root] = count
-        if count > 1:
+        if self._hidden_avatar_refs.get(root, 0) >= 1:
+            self._hidden_avatar_refs[root] = 1
             return
+        self._hidden_avatar_refs[root] = 1
         self._apply_avatar_visible(root, False)
 
     def _show_avatar_visibility_paths(self, prim_path: str) -> list[str]:
@@ -336,17 +329,96 @@ class AiAgentExtension(omni.ext.IExt):
                 return
 
             if visible:
+                # Hide authors visibility on the edit target (root layer). Event
+                # switches delete the session prim, so a later show finds nothing
+                # and the invisible opinion is still there when Saga is recreated.
+                self._strip_dangling_visibility_opinions(prim_path)
                 for path in paths:
                     load_prim(path, Priority.HIGH, source="ai_agent_chat")
                 for path in paths:
                     show(path, Priority.HIGH, source="ai_agent_chat")
                 self._sync_force_avatar_visible(prim_path)
+                self._keep_pick_collider_invisible(prim_path)
                 self._schedule_avatar_visible_resync(prim_path)
             else:
                 for path in paths:
                     hide(path, Priority.HIGH, source="ai_agent_chat")
         except Exception as exc:
             print(f"[ai_agent] avatar visibility failed: {exc}")
+
+    def _strip_dangling_visibility_opinions(self, prim_path: str) -> None:
+        """Remove chat-hide visibility overs that outlive a deleted CMS prim."""
+        try:
+            import omni.usd
+            from pxr import Sdf
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return
+            layers = []
+            for layer in (
+                stage.GetRootLayer(),
+                stage.GetSessionLayer(),
+                stage.GetEditTarget().GetLayer(),
+            ):
+                if layer is not None and layer not in layers:
+                    layers.append(layer)
+            for layer in layers:
+                for path in self._avatar_visibility_path_candidates(prim_path):
+                    spec = layer.GetPrimAtPath(Sdf.Path(path))
+                    if spec is not None:
+                        self._strip_visibility_spec(spec)
+        except Exception as exc:
+            print(f"[ai_agent] visibility opinion clear failed: {exc}")
+
+    @staticmethod
+    def _strip_visibility_spec(spec) -> None:
+        from pxr import Sdf
+
+        if spec.name == "Collider":
+            return
+        prop = spec.properties.get("visibility")
+        if prop is not None:
+            try:
+                spec.RemoveProperty(prop)
+            except Exception:
+                pass
+        for child in list(spec.nameChildren.values()):
+            if child.name == "Collider":
+                continue
+            AiAgentExtension._strip_visibility_spec(child)
+        parent = spec.nameParent
+        if (
+            parent is not None
+            and spec.specifier == Sdf.SpecifierOver
+            and not spec.properties
+            and not spec.nameChildren
+            and spec.name in parent.nameChildren
+        ):
+            del parent.nameChildren[spec.name]
+
+    @staticmethod
+    def _keep_pick_collider_invisible(prim_path: str) -> None:
+        """Body pick cube under the NPC anchor stays invisible across chat show."""
+        try:
+            import omni.usd
+            from pxr import Usd, UsdGeom
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return
+            root = str(prim_path or "").strip().rstrip("/")
+            if not root:
+                return
+            collider = stage.GetPrimAtPath(f"{root}/Collider")
+            if not collider or not collider.IsValid():
+                return
+            session = stage.GetSessionLayer()
+            target = Usd.EditTarget(session) if session is not None else stage.GetEditTarget()
+            with Usd.EditContext(stage, target):
+                UsdGeom.Imageable(collider).MakeInvisible()
+        except Exception as exc:
+            print(f"[ai_agent] pick collider hide failed: {exc}")
 
     @staticmethod
     def _sync_force_avatar_visible(prim_path: str, payload_mount: str = "AvatarModel") -> None:
@@ -424,6 +496,7 @@ class AiAgentExtension(omni.ext.IExt):
                 finished: list[str] = []
                 for anchor, frames_left in list(batch.items()):
                     self._sync_force_avatar_visible(anchor)
+                    self._keep_pick_collider_invisible(anchor)
                     left = int(frames_left) - 1
                     if left <= 0:
                         finished.append(anchor)

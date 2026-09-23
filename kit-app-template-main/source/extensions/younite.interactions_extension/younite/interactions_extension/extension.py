@@ -124,6 +124,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
             coin_poi_max_visible_m=50.0,
         )
         self._proximity_near_cull = ProximityNearCullService()
+        self._marker_service.set_keep_hidden(self._proximity_near_cull.is_near_hidden)
 
         self._projectables_loop = ProjectablesLoop(
             projection_service=self._projection,

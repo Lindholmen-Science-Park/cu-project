@@ -35,6 +35,7 @@ External API-backed AI chat for NPC avatars. Kit handles the API connection; the
 - Cache the settings snapshot on Kit between turns. Copy `appContext` from the request that just arrived.
 - Rename web↔Kit `language` to `app_language` — that is our event contract, not the HTTP body.
 - Show another avatar's CMS icon on the search house chat when Saga is missing.
+- Make the NPC `{anchor}/Collider` visible when restoring the avatar. Chat show skips that cube and re-applies session-layer invisible. Stripping dangling visibility overs must skip `Collider` too.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -104,7 +105,7 @@ When the API returns `proposed_action: "switch_language"`, Kit forwards `propose
 
 ## NPC avatar visibility (chat only)
 
-When the chat is opened by clicking an NPC avatar or its speech bubble (`chatOpenSource === 'npc'`), the 3D avatar prim and its click indicators are hidden so the frontend can display a static avatar image in the chat overlay instead. **Oliv** and **Vera** (`chatEnabled: false`) do not open chat from click/bubble — only **Saga** (and future chat-enabled NPCs) hit this path today; see `interactions-avatars.mdc` / `avatar-oliv-asset.mdc`. Everything is shown again when the chat closes. This does **not** apply when the chat is opened from the search view.
+When the chat is opened by clicking an NPC avatar or its speech bubble (`chatOpenSource === 'npc'`), the 3D avatar prim and its click indicators are hidden so the frontend can display a static avatar image in the chat overlay instead. **Oliv** and **Vera** (`chatEnabled: false`) do not open chat from click/bubble — only **Saga** (and future chat-enabled NPCs) hit this path today; see `interactions-avatars.mdc` / `avatar-oliv-asset.mdc`. The mesh is shown again when the chat closes. The `{anchor}/Collider` pick cube stays invisible. If the open NPC disappears because the CMS event changed, release the hide immediately (do not wait for close). A show must also drop root-layer visibility overs when the session prim is already gone, or the next event that spawns that path stays invisible. Hide is a desired state (one hide, one show), not a stack. This does **not** apply when the chat is opened from the search view.
 
 **Spatial sound and 360° overlays** hide peer CMS icons, coins, and all NPC meshes via `cmsIcons.hideOthers` / `restore` (`NpcImmersiveVisibility` in `interactions_extension`) — do not route those through `avatarPrim.*` here.
 
