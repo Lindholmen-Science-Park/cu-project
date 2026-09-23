@@ -276,7 +276,7 @@ class _InteractionEventHandler:
         if not path:
             return
         refs = getattr(self, "_avatar_chat_hide_refs", None) or {}
-        refs[path] = int(refs.get(path, 0)) + 1
+        refs[path] = 1
         self._avatar_chat_hide_refs = refs
 
     def _on_avatar_prim_show_near_cull(self, _evt) -> None:

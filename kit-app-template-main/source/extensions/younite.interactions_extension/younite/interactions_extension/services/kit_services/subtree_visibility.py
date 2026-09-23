@@ -13,7 +13,12 @@ def make_subtree_visible(anchor_prim) -> int:
     stack = [anchor_prim]
     while stack:
         prim = stack.pop()
+        # Session pick cubes stay invisible. Chat show must not draw them.
+        if prim.GetName() == "Collider":
+            continue
         for child in prim.GetChildren():
+            if child.GetName() == "Collider":
+                continue
             stack.append(child)
         try:
             prim.Load()
@@ -37,7 +42,11 @@ def make_subtree_invisible(anchor_prim) -> int:
     stack = [anchor_prim]
     while stack:
         prim = stack.pop()
+        if prim.GetName() == "Collider":
+            continue
         for child in prim.GetChildren():
+            if child.GetName() == "Collider":
+                continue
             stack.append(child)
         img = UsdGeom.Imageable(prim)
         if img:

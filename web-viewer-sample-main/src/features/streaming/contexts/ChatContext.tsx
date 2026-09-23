@@ -49,6 +49,16 @@ function sameChatAvatar(a: string, b: string): boolean {
     return norm(a) === norm(b);
 }
 
+function pointsIncludePrim(points: InteractionPointDef[], primPath: string): boolean {
+    const want = primPath.trim().replace(/\/$/, '');
+    if (!want) return false;
+    return points.some((point) => {
+        const npcPath = String(point.npcConfig?.primPath || '').trim().replace(/\/$/, '');
+        const posPath = String(point.position?.primPath || '').trim().replace(/\/$/, '');
+        return npcPath === want || posPath === want;
+    });
+}
+
 function chatConfigFromCmsNpc(
     npc: Record<string, any>,
     fallbackName: string,
@@ -161,6 +171,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
     /** Prim hidden for NPC chat — ref survives effect re-runs (e.g. onboarding dismiss). */
     const hiddenNpcPrimRef = useRef<string | null>(null);
+    /** Last hidden prim we have seen in the live interaction points. */
+    const hiddenPrimSeenRef = useRef<string | null>(null);
+    const streamReadySeenRef = useRef(false);
 
     // Register avatarChat.open interaction
     useEffect(() => {
@@ -269,22 +282,52 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     // `streamReady` transition. `hiddenNpcPrimRef` remembers what we hid so we
     // can always restore it even if the config primPath has since cleared.
     useEffect(() => {
-        if (!stream.streamReady) return;
+        if (!stream.streamReady) {
+            streamReadySeenRef.current = false;
+            return;
+        }
+        const reconnected = !streamReadySeenRef.current;
+        streamReadySeenRef.current = true;
+
         const primPath = ctrl.avatarChatConfig?.primPath || null;
-        const wantHidden = chatOpenSource === 'npc' && ctrl.avatarChatOpen && !!primPath;
+        const inPoints = !!primPath && pointsIncludePrim(nav.interactionPointDefs, primPath);
+        if (inPoints && primPath) {
+            hiddenPrimSeenRef.current = primPath;
+        }
+        // Event change removed this NPC. Release the hide now so the next event
+        // that spawns the same path is not left invisible.
+        const npcLeft = !!primPath
+            && hiddenPrimSeenRef.current === primPath
+            && !inPoints;
+        const wantHidden = chatOpenSource === 'npc' && ctrl.avatarChatOpen && !!primPath && !npcLeft;
         const prevHidden = hiddenNpcPrimRef.current;
 
-        if (wantHidden) {
+        if (wantHidden && primPath) {
             if (prevHidden && prevHidden !== primPath) {
                 sendMessage('avatarPrim.show', { primPath: prevHidden });
+                sendMessage('npcMarkers.show', { primPath: prevHidden });
             }
+            const alreadyHidden = prevHidden === primPath;
             hiddenNpcPrimRef.current = primPath;
-            sendMessage('avatarPrim.hide', { primPath });
+            if (!alreadyHidden || reconnected) {
+                sendMessage('avatarPrim.hide', { primPath });
+                sendMessage('npcMarkers.hide', { primPath });
+            }
         } else if (prevHidden) {
             sendMessage('avatarPrim.show', { primPath: prevHidden });
+            sendMessage('npcMarkers.show', { primPath: prevHidden });
             hiddenNpcPrimRef.current = null;
+            if (npcLeft) {
+                hiddenPrimSeenRef.current = null;
+            }
         }
-    }, [ctrl.avatarChatOpen, chatOpenSource, ctrl.avatarChatConfig?.primPath, stream.streamReady]);
+    }, [
+        ctrl.avatarChatOpen,
+        chatOpenSource,
+        ctrl.avatarChatConfig?.primPath,
+        stream.streamReady,
+        nav.interactionPointDefs,
+    ]);
 
     useEffect(() => {
         if (!stream.streamReady || !ctrl.avatarChatOpen) return;

@@ -72,6 +72,15 @@ class ProximityNearCullService:
     def near_hidden_paths(self) -> Set[str]:
         return {path for path, hidden in self._near_hidden.items() if hidden}
 
+    def is_near_hidden(self, anchor_path: str) -> bool:
+        """True while this anchor is inside the 1.2 m hide (placement or pick path)."""
+        from .config_loader.cms_normalize import cms_placement_path_from_any
+
+        path = cms_placement_path_from_any(str(anchor_path or "").strip())
+        if not path:
+            path = str(anchor_path or "").strip().rstrip("/")
+        return bool(path and self._near_hidden.get(path))
+
     def is_pickable(self, anchor_path: str) -> bool:
         """False when proximity near-cull has hidden this anchor (too close)."""
         from .config_loader.cms_normalize import cms_placement_path_from_any
@@ -79,7 +88,7 @@ class ProximityNearCullService:
         path = cms_placement_path_from_any(anchor_path)
         if not path:
             return False
-        return not bool(self._near_hidden.get(path))
+        return not self.is_near_hidden(path)
 
     def set_armed(self, armed: bool, *, marker_service=None) -> None:
         armed = bool(armed)
@@ -112,7 +121,10 @@ class ProximityNearCullService:
         except Exception:
             return
 
-        for anchor_path in sorted(self._near_hidden):
+        # Clear first so show_for_prim is not rejected as still near-hidden.
+        restoring = sorted(self._near_hidden)
+        self._near_hidden.clear()
+        for anchor_path in restoring:
             _set_anchor_visual_hidden(stage, anchor_path, hidden=False)
             coll_path = _pick_collider_path_for_anchor(anchor_path)
             collider = stage.GetPrimAtPath(coll_path)
@@ -127,8 +139,6 @@ class ProximityNearCullService:
                     marker_service.show_for_prim(anchor_path)
                 except Exception:
                     pass
-
-        self._near_hidden.clear()
 
     def update(
         self,
@@ -352,12 +362,12 @@ class ProximityNearCullService:
                         _set_collision_enabled(collider, True)
                 except Exception:
                     pass
+            self._near_hidden.pop(anchor_path, None)
             if marker_service is not None and was_hidden:
                 try:
                     marker_service.show_for_prim(anchor_path)
                 except Exception:
                     pass
-            self._near_hidden.pop(anchor_path, None)
 
     def _maintain_near_hidden(self, stage, *, marker_service=None, npc_registry=None) -> None:
         """Re-apply hide for NPC anchors so chat restore cannot flash visible.

@@ -102,6 +102,20 @@ class InteractionMarkerService:
     def __init__(self):
         self._markers: dict[str, dict] = {}
         self._start_time = time.time()
+        self._keep_hidden = None
+
+    def set_keep_hidden(self, predicate) -> None:
+        """``predicate(prim_path)`` — global show must not reveal near-culled anchors."""
+        self._keep_hidden = predicate
+
+    def _stays_hidden(self, prim_path: str) -> bool:
+        guard = self._keep_hidden
+        if not callable(guard):
+            return False
+        try:
+            return bool(guard(prim_path))
+        except Exception:
+            return False
 
     # ------------------------------------------------------------------
     # Public API
@@ -356,7 +370,7 @@ class InteractionMarkerService:
     def show_for_prim(self, prim_path: str) -> None:
         """Restore the tetrahedron above a single interactive prim."""
         path = str(prim_path or "").strip()
-        if not path:
+        if not path or self._stays_hidden(path):
             return
         self._set_visibility_for_prim(path, invisible=False)
 
@@ -398,7 +412,9 @@ class InteractionMarkerService:
                 return
             session = stage.GetSessionLayer()
             with Usd.EditContext(stage, session):
-                for info in self._markers.values():
+                for prim_path, info in self._markers.items():
+                    if self._stays_hidden(prim_path):
+                        continue
                     for key in ("top_path", "bot_path"):
                         path = info.get(key)
                         if not path:
