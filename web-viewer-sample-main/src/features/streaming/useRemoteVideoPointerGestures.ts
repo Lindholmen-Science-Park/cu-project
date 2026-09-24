@@ -12,6 +12,7 @@ import {
     touchLookZoneSpeedFromClientY,
     type TouchLookZoneSpeeds,
 } from './touchLookZoneSpeed';
+import { isEditableFixedCameraId } from './messaging';
 
 export interface RemoteVideoPointerGesturesParams {
     streamReady: boolean;
@@ -222,7 +223,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             const sx = (invertTouchLook ? -dx : dx) * lookSpeed;
             const sy = (invertTouchLook ? -dy : dy) * lookSpeed;
 
-            if (activeFixedCamera && activeFixedCamera.startsWith('placed_cam_')) {
+            if (activeFixedCamera && isEditableFixedCameraId(activeFixedCamera)) {
                 sendCustomMessage('placedCameraRotate', { cameraId: activeFixedCamera, deltaYaw: -sx * 0.15, deltaPitch: -sy * 0.15 });
                 return;
             }
@@ -502,7 +503,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             if (wasDragging) {
                 // Arm Kit-side release coast for stream drag-look (not placed-cam / map twist).
                 if (
-                    !activeFixedCamera?.startsWith('placed_cam_')
+                    !isEditableFixedCameraId(activeFixedCamera)
                     && !vertexDragActive
                 ) {
                     sendCustomMessage('touchLookEnd', {});

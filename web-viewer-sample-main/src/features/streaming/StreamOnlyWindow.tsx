@@ -402,6 +402,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setCesiumIonTokenAvailable: ctrl.setCesiumIonTokenAvailable,
         setActiveFixedCamera: env.setActiveFixedCamera,
         setPlacedCameras: env.setPlacedCameras,
+        setPlacedCameraPosition: env.setPlacedCameraPosition,
         setUiInteractionBoxes: ctrl.setUiInteractionBoxes,
         setInteractionPointDefs: nav.setInteractionPointDefs,
         setPeopleAgentsActive: ctrl.setPeopleAgentsActive,

@@ -50,6 +50,18 @@ export interface EventStateSetters {
     setCesiumIonTokenAvailable: React.Dispatch<React.SetStateAction<boolean>>;
     setActiveFixedCamera: React.Dispatch<React.SetStateAction<string | null>>;
     setPlacedCameras: React.Dispatch<React.SetStateAction<{ id: string; label: string; primPath?: string }[]>>;
+    setPlacedCameraPosition: React.Dispatch<React.SetStateAction<{
+        cameraId: string;
+        x: number;
+        y: number;
+        z: number;
+        yaw: number;
+        pitch: number;
+        focalLength: number;
+        lat?: number;
+        lon?: number;
+        geoReady?: boolean;
+    } | null>>;
     setUiInteractionBoxes: React.Dispatch<React.SetStateAction<UiInteractionBoxesUpdate | null>>;
     setInteractionPointDefs: React.Dispatch<React.SetStateAction<InteractionPointDef[]>>;
     setPeopleAgentsActive: React.Dispatch<React.SetStateAction<boolean>>;

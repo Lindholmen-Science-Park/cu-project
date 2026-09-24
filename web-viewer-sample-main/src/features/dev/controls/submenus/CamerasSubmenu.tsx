@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react';
+import { FIXED_CAMERAS } from '../../../streaming/messaging';
 import { useEnvironment, useControl } from '../../../streaming/contexts';
 import CameraHeightSlider from './CameraHeightSlider';
 
@@ -79,11 +80,17 @@ const CamerasSubmenu: React.FC<Props> = ({ onCameraChange: onCameraChangeProp, c
             )}
 
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Scene Cameras</h4>
-            <div className="control-mode-toggle">
+            <div className="control-mode-toggle" style={{ flexWrap: 'wrap' }}>
                 <button className={`control-mode-btn ${!activeFixedCamera || activeFixedCamera === '' ? 'active' : ''}`} onClick={() => { onFixedCameraChange(null); closeMenu(); }}>Off</button>
-                <button className={`control-mode-btn ${activeFixedCamera === 'camera_vip_entrance' ? 'active' : ''}`} onClick={() => { onFixedCameraChange('camera_vip_entrance'); closeMenu(); }}>VIP Entrance</button>
-                <button className={`control-mode-btn ${activeFixedCamera === 'camera_main_entrance_exit' ? 'active' : ''}`} onClick={() => { onFixedCameraChange('camera_main_entrance_exit'); closeMenu(); }}>Main Exit</button>
-                <button className={`control-mode-btn ${activeFixedCamera === 'camera_main_entrance_entry' ? 'active' : ''}`} onClick={() => { onFixedCameraChange('camera_main_entrance_entry'); closeMenu(); }}>Main Entry</button>
+                {FIXED_CAMERAS.map((cam) => (
+                    <button
+                        key={cam.id}
+                        className={`control-mode-btn ${activeFixedCamera === cam.id ? 'active' : ''}`}
+                        onClick={() => { onFixedCameraChange(cam.id); closeMenu(); }}
+                    >
+                        {cam.label}
+                    </button>
+                ))}
             </div>
             <p className="controls-menu-hint">Watch from a fixed camera. Use Prev / Next bar to cycle.</p>
 
