@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-# Default eye height: 1.70 m nominal − 0.14 m offset = 1.56 m.
-DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_M = 1.56
+# Default camera height: the 1m70 tick is 1.70 m above the floor.
+DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_M = 1.70
 
 
 def camera_height_to_m(value: float) -> float:

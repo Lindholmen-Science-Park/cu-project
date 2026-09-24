@@ -5,16 +5,21 @@ export const USER_PREFS_STORAGE_KEY = 'goteverse.cu.userPrefs.v1';
 export const USER_PREFS_CHANGED_EVENT = 'goteverse.cu.userPrefs.changed' as const;
 export const USER_PREFS_SCHEMA_VERSION = 1 as const;
 
-/** 1m70 tick eye height (1.70 − 0.14). Same value as `CU_DEFAULT_CAMERA_HEIGHT_M`. */
+/** 1m70 tick. The label is the camera height. Same value as `CU_DEFAULT_CAMERA_HEIGHT_M`. */
 const DEFAULT_CAMERA_HEIGHT_M = CU_DEFAULT_CAMERA_HEIGHT_M;
 
-/** Saved CU ticks from the old 45 cm offset, rewritten to the 14 cm offset. */
+/** Older ticks that were below the label (45 cm, then 14 cm). Rewritten to the label. */
 const LEGACY_EYE_HEIGHT_M: Readonly<Record<number, number>> = {
-    0.55: 0.86,
-    0.75: 1.06,
-    0.95: 1.26,
-    1.25: 1.56,
-    1.5: 1.81,
+    0.55: 1,
+    0.75: 1.2,
+    0.86: 1,
+    0.95: 1.4,
+    1.06: 1.2,
+    1.25: 1.7,
+    1.26: 1.4,
+    1.5: 1.95,
+    1.56: 1.7,
+    1.81: 1.95,
 };
 
 const MIN_CAMERA_HEIGHT_M = 0.50;

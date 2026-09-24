@@ -30,9 +30,9 @@ export const CU_TIME_OF_DAY_TICK_KEYS_WORLD3D = [
 /**
  * Five discrete character heights shown in Quick settings and 3D world settings.
  * Values sent to Kit are eye height (metres) above the player origin (feet on nav floor).
- * Eye height is the label minus 14 cm (crown-to-eye). 1m70 tick → 1.56 m eyes.
+ * The label is the camera height above the floor. 1m70 tick → 1.70 m.
  */
-export const CU_CAMERA_CHARACTER_TO_EYE_OFFSET_M = 0.14;
+export const CU_CAMERA_CHARACTER_TO_EYE_OFFSET_M = 0;
 
 const CU_CAMERA_HEIGHT_LABELS_M = [1.00, 1.20, 1.40, 1.70, 1.95] as const;
 
