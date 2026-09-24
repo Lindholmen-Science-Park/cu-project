@@ -615,7 +615,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
 
   // WASD / programmatic pan: Kit screen coords still move even when web gestures are idle.
   useEffect(() => {
-    if (env.currentCamera !== 'bird_eye' || directionsPreviewActive || !update?.items?.length) {
+    if (env.currentCamera !== 'bird_eye' || !update?.items?.length) {
       prevKitPinScreensRef.current.clear();
       prevKitViewportRef.current = null;
       if (env.currentCamera !== 'bird_eye') {
@@ -673,7 +673,6 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   }, [
     update?.timestampMs,
     env.currentCamera,
-    directionsPreviewActive,
     update?.items,
     update?.viewport?.width,
     update?.viewport?.height,

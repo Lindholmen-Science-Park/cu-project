@@ -1,5 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useControl, useEnvironment, useNavigation, useStream } from '../../contexts';
+import {
+    getBirdEyeOverviewMotionSnapshot,
+    subscribeBirdEyeOverviewMotion,
+} from '../../birdEyeOverviewMotionStore';
 import { computeVideoContentRect, type ContentRect } from '../overlayUtils';
 import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
 import { DestinationIcon, LocationPinIcon } from '@icons/FigmaIcons';
@@ -19,13 +23,20 @@ function RouteEndpointBubble({
     kind,
     targetX,
     targetY,
+    snapTargets = false,
 }: {
     kind: 'location' | 'destination';
     targetX: number;
     targetY: number;
+    snapTargets?: boolean;
 }) {
     return (
-        <BirdEyeRouteBubble className="bird-eye-route-bubble" targetX={targetX} targetY={targetY}>
+        <BirdEyeRouteBubble
+            className="bird-eye-route-bubble"
+            targetX={targetX}
+            targetY={targetY}
+            snapTargets={snapTargets}
+        >
             <RouteBubbleGlyph kind={kind} />
             <span
                 className={`bird-eye-route-bubble__pointer bird-eye-route-bubble__pointer--${kind}`}
@@ -46,14 +57,16 @@ function BirdEyeRouteBubble({
     className,
     targetX,
     targetY,
+    snapTargets = false,
     children,
 }: {
     className: string;
     targetX: number;
     targetY: number;
+    snapTargets?: boolean;
     children: React.ReactNode;
 }) {
-    const { x, y } = useSmoothedOverlayPosition(targetX, targetY);
+    const { x, y } = useSmoothedOverlayPosition(targetX, targetY, { enabled: !snapTargets });
     return (
         <div className={className} style={{ left: x, top: y }}>
             {children}
@@ -82,6 +95,11 @@ const BirdEyeRouteOverlay: React.FC = () => {
     // The route polyline is always Kit's first→last path, so we just swap
     // which icon goes on which endpoint without touching the geometry.
     const swapped = nav.mapMarkerDirectionsSwapped;
+    const overviewMotion = useSyncExternalStore(
+        subscribeBirdEyeOverviewMotion,
+        getBirdEyeOverviewMotionSnapshot,
+    );
+    const motionHidden = overviewMotion.pinsHidden;
 
     useEffect(() => {
         const video = document.getElementById(VIDEO_ID) as HTMLVideoElement | null;
@@ -205,7 +223,11 @@ const BirdEyeRouteOverlay: React.FC = () => {
     const endKind = swapped ? 'location' : 'destination';
 
     return (
-        <div ref={rootRef} className="bird-eye-route-overlay" aria-hidden={ariaHidden}>
+        <div
+            ref={rootRef}
+            className={`bird-eye-route-overlay${motionHidden ? ' bird-eye-route-overlay--motion-hidden' : ''}`}
+            aria-hidden={ariaHidden || motionHidden}
+        >
             <svg className="bird-eye-route-overlay__svg" width="100%" height="100%">
                 {layout.navPoly ? (
                     <polyline
@@ -224,8 +246,18 @@ const BirdEyeRouteOverlay: React.FC = () => {
             </svg>
             {showRouteBubbles ? (
                 <>
-                    <RouteEndpointBubble kind={startKind} targetX={layout.first!.x} targetY={layout.first!.y} />
-                    <RouteEndpointBubble kind={endKind} targetX={layout.last!.x} targetY={layout.last!.y} />
+                    <RouteEndpointBubble
+                        kind={startKind}
+                        targetX={layout.first!.x}
+                        targetY={layout.first!.y}
+                        snapTargets={motionHidden}
+                    />
+                    <RouteEndpointBubble
+                        kind={endKind}
+                        targetX={layout.last!.x}
+                        targetY={layout.last!.y}
+                        snapTargets={motionHidden}
+                    />
                 </>
             ) : null}
             {showPinOnly ? (
@@ -237,6 +269,7 @@ const BirdEyeRouteOverlay: React.FC = () => {
                     className="bird-eye-route-bubble"
                     targetX={layout.pinMapped!.x}
                     targetY={layout.pinMapped!.y}
+                    snapTargets={motionHidden}
                 >
                     <span className="bird-eye-route-bubble__glyph bird-eye-route-bubble__glyph--destination">
                         <DestinationIcon
