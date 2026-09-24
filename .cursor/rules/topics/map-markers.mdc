@@ -170,8 +170,8 @@ Other projectable styles (speech bubbles, video triggers, NPC pointers) are **no
 
 | Source | When it pulses |
 |---|---|
-| `useRemoteVideoPointerGestures.ts` | Bird-eye pan (`touchLookDelta`), pinch zoom (`birdEyeZoomLevel`), map twist / rotate-drag (`birdEyeYawDelta`), pinch start, pointer-up after pan drag (covers Kit pan coast) |
-| `InteractionBoxesOverlay.tsx` | Kit `uiInteractionBoxesUpdate` — pin / user-location screen coords moved ≥1 px since last frame **and** Kit viewport matches decoded stream size |
+| `useRemoteVideoPointerGestures.ts` | Bird-eye pan (`touchLookDelta`), pinch zoom (`birdEyeZoomLevel`), map twist / rotate-drag (`birdEyeYawDelta`), pinch start, pointer-up after pan drag (covers Kit pan coast). **Not** finger-down or a tap-to-place pin. |
+| `InteractionBoxesOverlay.tsx` | Kit `uiInteractionBoxesUpdate` — pin / user-location screen coords moved ≥1 px since last frame **and** Kit viewport matches decoded stream size. Suppressed while `beginBirdEyePinPlacing` is active. |
 
 Motion state lives in a module singleton (`birdEyeOverviewMotionStore.ts`), subscribed via `useSyncExternalStore` — not React context — so gesture handlers and the overlay stay in sync without prop drilling.
 
@@ -187,7 +187,7 @@ Fade is suppressed when `directionsPreviewActive` (directions panel open — pin
 
 ## Ad-hoc pin placement loading (web)
 
-Click-anywhere pins (not taps on existing `mapMarker` projectables) show a fullscreen **`QuickLoadingOverlay`** between the `birdEyePin` pick and `birdEyePinSheet` / `birdEyePinError`. See `bird-eye-pin-anywhere.mdc` § "Placement loading overlay" for the full lifecycle (`birdEyePinPlacingStore.ts`, `BirdEyePinPlacingOverlay.tsx`, `mapMarkers.placingPin`).
+Click-anywhere pins (not taps on existing `mapMarker` projectables) show a fullscreen **`QuickLoadingOverlay`** between the `birdEyePin` pick and `birdEyePinSheet` / `birdEyePinError`. See `bird-eye-pin-anywhere.mdc` § "Placement loading overlay" for the full lifecycle (`birdEyePinPlacingStore.ts`, `BirdEyePinPlacingOverlay.tsx`, `mapMarkers.placingPin`). Existing overview pins stay **visible** under that overlay — do not pulse-hide them on tap (Nominatim often exceeds `IDLE_MS`, which used to flash pins then hide them again on cinematic frame). Cinematic pin hide starts when the sheet opens (`beginBirdEyeCinematicFraming`).
 
 ### Resize / reconnect gotcha
 

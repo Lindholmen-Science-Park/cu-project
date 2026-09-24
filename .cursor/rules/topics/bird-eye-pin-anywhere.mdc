@@ -52,6 +52,7 @@ All three phases reuse existing infrastructure: the POI sheet, the bird-eye dire
 
 ## Do not
 - Pre-commit route geometry on pin placement — the sheet is informational; Kit pushes only `set_pin_marker`.
+- Pulse-hide overview pins on tap-to-place; they stay visible under the placing overlay until cinematic framing.
 - Enable teleport for outside pins (would land in dead geometry).
 - Omit the endpoint on Play — a ground click during pause overwrites orchestrator `s.end_pos`.
 - Expect `clear_route()` to wipe the pin marker or OSM segment; do not use a bespoke Play/Pause event.
@@ -152,6 +153,8 @@ The branch is **suppressed once a route polyline is already drawn** on the bird-
 ### Placement loading overlay (web)
 
 Between sending the pick and receiving `birdEyePinSheet` / `birdEyePinError`, the web shows **`QuickLoadingOverlay`** (`layout="fullscreen"`, blocking — not `nonBlocking`) so users get feedback while Kit raycasts + magnet / OSM snap (+ Nominatim reverse geocode on outside pins) runs, and double-taps are suppressed.
+
+Overview `mapMarker` / `userLocation` pins stay visible under that overlay. A tap must **not** `pulseBirdEyeOverviewMotion` (touch `pointerdown` used to hide them for `IDLE_MS`, then they popped back before the sheet zoom hid them again). `beginBirdEyePinPlacing` also `resetBirdEyeOverviewMotion` and `pulseBirdEyeOverviewMotion` no-ops while placing. Cinematic hide starts when `MapMarkerPoiSheet` mounts (`beginBirdEyeCinematicFraming`).
 
 | Trigger | Action |
 |---|---|

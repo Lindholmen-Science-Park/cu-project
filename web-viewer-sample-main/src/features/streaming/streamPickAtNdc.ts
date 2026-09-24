@@ -1,4 +1,5 @@
 import type { NavTourStep } from '../cu/overlays/onboarding/navTour/navTourConstants';
+import { resetBirdEyeOverviewMotion } from './birdEyeOverviewMotionStore';
 import { beginBirdEyePinPlacing } from './birdEyePinPlacingStore';
 import { clientPointToNdc, computeVideoContentRect } from './overlays/overlayUtils';
 
@@ -138,6 +139,9 @@ export function dispatchStreamPickAtNdc(
             ndcY,
         });
         beginBirdEyePinPlacing();
+        // Cancel a tap/touch pulse so pins stay visible under the placing
+        // overlay until the sheet opens and cinematic framing hides them.
+        resetBirdEyeOverviewMotion();
         return;
     }
     sendCustomMessage('younite.pick.request', {
