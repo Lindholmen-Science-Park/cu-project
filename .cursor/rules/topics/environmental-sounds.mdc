@@ -15,7 +15,7 @@ Non-spatial stereo loop beds (foyer, arena, …) whose **volume** is driven by K
 - Stereo **beds**, LOS volume from `environmental_sound_node_*` raycasts. Kit does **not** stream audio — web decodes **signed CMS https** loop URLs from the selected event.
 - **CMS-only playback:** `kind: environmentalSound` rows on the selected event supply per-group `mediaUrl` + `volume`. No event, no rows, or `CMS_API_BASE_URL` unset → **silent** (catalog disabled).
 - **Anchors stay in Kit USD** (`environmental_sounds_layer.usda`). CMS rows have **no placement** — `group` must match anchor group id (`foyer`, `arena`, `entre`, `outside-scandinavium`, …).
-- **`environmental_sounds.json`** holds **LOS tuning only** (`los`, `listenerHeightCm`) — not loop files. Values are **stage metres** (listener **1.25 m**, LOS radius **55 m**). CU `cameraHeight` is still cm and is converted at the listener boundary.
+- **`environmental_sounds.json`** holds **LOS tuning only** (`los`, `listenerHeightM`) — not loop files. Values are **stage metres** (listener **1.56 m**, LOS radius **55 m**). Live ear height follows CU `cameraHeight`.
 - Distinct from Omnitone emitters (`spatial-audio.mdc`) and NavMesh cost zones (`sound-areas.mdc`).
 - Catalog via `environmentalSoundAudibility`; world-state key `environmentalSounds`.
 
@@ -88,7 +88,7 @@ Prim pattern: `environmental_sound_node_<groupId>_<suffix>`
 - `groupId` must match a CMS `environmentalSound` **`group`** (and anchor prefix). Hyphens become underscores in prim names (`outside-scandinavium` → `outside_scandinavium`).
 - `suffix` is a label only (e.g. `R`, `U_lower`, `06`) — appears in Kit logs as `via anchor 'R_lower'`.
 
-**Y position:** author at **ear height** for the default camera step (nav floor + **~125 cm** at 1m70). Runtime listener height **follows live `cameraHeight`** (world state / camera prim), not a fixed JSON value — see `cu-camera-height.mdc` and `zone_audibility.resolve_listener_height_cm`.
+**Y position:** author at **ear height** for the default camera step (nav floor + **~1.56 m** at 1m70). Runtime listener height **follows live `cameraHeight`** (world state / camera prim), not a fixed JSON value — see `cu-camera-height.mdc`.
 
 ### Composer workflow
 
@@ -196,7 +196,7 @@ Gain is Kit target; browser may ramp (see web below).
 
 | Key | Typical | Meaning |
 |-----|---------|---------|
-| `listenerHeightCm` | 125 | Fallback ear height when world state / camera prim unavailable (normally tracks CU `cameraHeight`) |
+| `listenerHeightM` | 1.56 | Fallback ear height when world state / camera prim unavailable (normally tracks CU `cameraHeight`) |
 | `checkIntervalSec` | 2 | Audibility poll interval |
 | `losMaxRadiusCm` | 5500 | Max XZ search radius |
 | `falloffStartCm` | 600 | Full gain within this 3D distance |
@@ -259,5 +259,5 @@ Master gain follows CU env sound toggle × duck when Spatial Sound Overlay is op
 - `sound-areas.mdc` — NavMesh sound **areas** (pathfinding, not beds)
 - `sublayers.mdc` — `environmental_sounds_layer.usda` in sublayer table
 - `world-state-sync.mdc` — `environmentalSounds` catalog snapshot
-- `cu-camera-height.mdc` — default ear height (125 cm) shared with FP camera
+- `cu-camera-height.mdc` — default ear height (1.56 m) shared with FP camera
 - `streaming-profiles.mdc` — extension in base kit

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-# Default eye height: 1.70 m nominal − 0.45 m offset = 1.25 m — matches 1.68 m Saga.
-DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_M = 1.25
+# Default eye height: 1.70 m nominal − 0.14 m offset = 1.56 m.
+DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_M = 1.56
 
 
 def camera_height_to_m(value: float) -> float:

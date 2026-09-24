@@ -28,7 +28,7 @@ def _parse_anchor_name(name: str, known_group_ids: List[str]) -> Optional[Tuple[
             return group_id, rest[len(prefix) :]
     return None
 
-DEFAULT_LISTENER_HEIGHT_M = 1.25
+DEFAULT_LISTENER_HEIGHT_M = 1.56
 DEFAULT_LOS_MAX_RADIUS_M = 55.0
 DEFAULT_FALLOFF_START_M = 6.0
 DEFAULT_FALLOFF_END_M = 50.0

@@ -58,5 +58,5 @@ The approach ring (`approach.distanceMeters` = 3 m in `avatar_saga`) and default
 The second guide NPC **Oliv** (greeting-only `chatEnabled`, counter `npcSpawnFixedWorldFacing`) and **Vera** (greeting-only) are documented in **`interactions-avatars.mdc`** / **`avatar-oliv-asset.mdc`**.
 ## Related
 
-- First-person eye height vs Saga (default 1m70 → 125 cm): `cu-camera-height.mdc`
+- First-person eye height (default 1m70 → 1.56 m): `cu-camera-height.mdc`
 - NPC runtime / Oliv exceptions: `interactions-avatars.mdc`, `avatar-oliv-asset.mdc`
