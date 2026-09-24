@@ -23,6 +23,7 @@ const CONN_TYPES = ['walk', 'stair', 'transfer', 'wheelchair'] as const;
 const TOOL_MODES: { id: NodePlannerToolMode; label: string }[] = [
     { id: 'select', label: 'Select' },
     { id: 'connect', label: 'Connect' },
+    { id: 'move', label: 'Move' },
     { id: 'add_node', label: 'Create' },
 ];
 
@@ -43,6 +44,7 @@ const NodePlannerWidget: React.FC = () => {
         reloadGraph,
         createNode,
         cancelConnect,
+        cancelMove,
         clearCreateDraft,
     } = nav;
 
@@ -50,6 +52,7 @@ const NodePlannerWidget: React.FC = () => {
     const selected = plannerState.selectedNode;
     const isCreateMode = toolMode === 'add_node';
     const isConnectMode = toolMode === 'connect';
+    const isMoveMode = toolMode === 'move';
     const isSelectMode = toolMode === 'select';
 
     const [nodeKind, setNodeKind] = useState('corridor');
@@ -65,6 +68,7 @@ const NodePlannerWidget: React.FC = () => {
     const [pos, setPos] = useState({ x: 16, y: 120 });
     const [dragging, setDragging] = useState(false);
     const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
+    const wasCreateModeRef = useRef(false);
 
     useEffect(() => {
         if (!selected || isCreateMode) return;
@@ -87,6 +91,22 @@ const NodePlannerWidget: React.FC = () => {
         setPosY(String(draft[1]));
         setPosZ(String(draft[2]));
     }, [isCreateMode, plannerState.createDraftPos]);
+
+    useEffect(() => {
+        if (isCreateMode && !wasCreateModeRef.current) {
+            setNewNodeId('');
+            setNodeSection('');
+            setNodeKind('corridor');
+        }
+        wasCreateModeRef.current = isCreateMode;
+    }, [isCreateMode]);
+
+    useEffect(() => {
+        if (nodePlannerOpen || !isCreateMode) return;
+        setNewNodeId('');
+        setNodeSection('');
+        setNodeKind('corridor');
+    }, [nodePlannerOpen, isCreateMode]);
 
     useEffect(() => {
         if (!dragging) return;
@@ -138,15 +158,13 @@ const NodePlannerWidget: React.FC = () => {
     const submitCreateNode = useCallback(() => {
         const draft = plannerState.createDraftPos;
         if (!draft || draft.length < 3) return;
+        const section = nodeSection.trim();
         createNode({
             kind: nodeKind,
-            section: nodeSection || undefined,
+            ...(section ? { section } : {}),
             nodeId: newNodeId.trim() || undefined,
             pos: draft,
         });
-        setNewNodeId('');
-        setNodeSection('');
-        setNodeKind('corridor');
     }, [plannerState.createDraftPos, nodeKind, nodeSection, newNodeId, createNode]);
 
     if (!nodePlannerOpen) return null;
@@ -192,6 +210,15 @@ const NodePlannerWidget: React.FC = () => {
                 <div className="node-planner-connect-banner">
                     <strong>From:</strong> {plannerState.connectFromId}
                     <button type="button" className="node-planner-btn-inline" onClick={() => cancelConnect()}>
+                        Cancel
+                    </button>
+                </div>
+            )}
+
+            {isMoveMode && plannerState.moveFromId && (
+                <div className="node-planner-connect-banner">
+                    <strong>Moving:</strong> {plannerState.moveFromId}
+                    <button type="button" className="node-planner-btn-inline" onClick={() => cancelMove()}>
                         Cancel
                     </button>
                 </div>
@@ -261,12 +288,13 @@ const NodePlannerWidget: React.FC = () => {
                                     <option key={k} value={k}>{k}</option>
                                 ))}
                             </select>
-                            <label className="node-planner-label" htmlFor="np-new-section">Section</label>
+                            <label className="node-planner-label" htmlFor="np-new-section">Section (optional)</label>
                             <input
                                 id="np-new-section"
                                 className="node-planner-input"
                                 value={nodeSection}
                                 onChange={(e) => setNodeSection(e.target.value)}
+                                placeholder="Leave empty for main entrances"
                             />
                             <span className="node-planner-label">Position (m)</span>
                             <div className="node-planner-row">
@@ -317,14 +345,15 @@ const NodePlannerWidget: React.FC = () => {
                         ))}
                     </select>
 
-                    <label className="node-planner-label" htmlFor="np-node-section">Section</label>
+                    <label className="node-planner-label" htmlFor="np-node-section">Section (optional)</label>
                     <input
                         id="np-node-section"
                         className="node-planner-input"
                         value={nodeSection}
+                        placeholder="Leave empty for main entrances"
                         onChange={(e) => setNodeSection(e.target.value)}
-                        onBlur={() => {
-                            if (selected?.id) updateNode(selected.id, { section: nodeSection || undefined });
+                        onBlur={(e) => {
+                            if (selected?.id) updateNode(selected.id, { section: e.target.value.trim() });
                         }}
                     />
 
@@ -430,6 +459,12 @@ const NodePlannerWidget: React.FC = () => {
             {isConnectMode && !plannerState.connectFromId && (
                 <p className="node-planner-hint">
                     Step 1: click directly on the first node sphere. Step 2: click the second node to link them.
+                </p>
+            )}
+
+            {isMoveMode && !plannerState.moveFromId && (
+                <p className="node-planner-hint">
+                    Click a node sphere, then click the ground where it should move.
                 </p>
             )}
         </div>

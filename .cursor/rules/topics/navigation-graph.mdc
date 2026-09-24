@@ -14,7 +14,7 @@ All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, 
 **Source of truth:** `config/navigation_graph.json`, edited in dev via **Node Planner** (Tools → Node Planner). There is **no** rebake script — do not regenerate this file from USD layers or offline seat graphs. Zone rings (`arena-rings.mdc`) classify the player/dest so attach and corridor-first do not snap through walls.
 
 ## Invariants
-- Node kinds: `corridor`, `section_entrance`, `main_entrance`, `bowl`, `stair`, `transfer` (elevators from `shortcuts.json`).
+- Node kinds: `corridor`, `section_entrance`, `main_entrance`, `bowl`, `stair`, `transfer` (elevators from `shortcuts.json`). `section` is optional — main entrances such as `corridor_entrance_01` omit it.
 - Node `pos` values are composed **world metres** (same basis as `sublayers/nav_waypoints_layer.usda`).
 - Connection types: `walk` (anyone), `stair`, `transfer`, `wheelchair` (ramps). Nodes on a ramp stay their real kind (`corridor`, …). Do not add a wheelchair node kind — A* already reads edge `type`.
 - Walking may use a `wheelchair` edge only as a last resort (`_WALK_AVOID_WHEELCHAIR_EDGE`, 40×): a walk or stair route wins when one exists. Wheelchair mode costs those edges like `walk`, and still skips `wheelchair_accessible: false` (stairs).
@@ -31,6 +31,7 @@ All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, 
 - **First-person activation** (`navmeshRouteCalculate`): guided `route_id`s call `prepare_guided_route_for_nav` in `routes_and_areas.py` → cache in `guided_route_cache` → `set_route_for_id` with `via_points` + `corridor_section` → `RouteInstance._compute_path` → `compose_from_guided_plan` (NavMesh stitch). Map-marker / pin-anywhere sets `useComposer=True` and skips the graph (NavMesh ↔ OSM bridge).
 - **Bird-eye preview** (`birdEyeRouteRequest`): default path uses `RouteComposer.compose(..., enable_corridor_routing=True)`; seat/section requests with `useWaypoints=true` call `plan_route_vias` directly. Both share `prune_passed_via_points` and `trim_overshoot_path_ids` with the FP engine.
 - **List estimates** (restroom / quiet-zone sheets): `graph_estimators.estimate_navigation_graph_route` → `estimateSource: "navigation_graph"` on the web payload. No `corridor_map.json`.
+- Node Planner **Move** keeps the node id and edges: click the sphere, then click the ground. The new `pos` is unsaved until **Save graph**.
 - After bowl / corridor / shortcut / elevator changes: edit graph in **Node Planner** → **Save graph**. Commit `navigation_graph.json` to git.
 
 ## Key files
@@ -67,7 +68,7 @@ All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, 
 
 ### Node Planner
 
-Dev UI edits the graph: create/connect nodes, portal links bowl ↔ corridor (`arena_inner_*`, etc.), transfer nodes (`transfer:<group>:<node>`). **Save graph** writes `navigation_graph.json`. **Reload** picks up disk changes.
+Dev UI edits the graph: create/connect/move nodes, portal links bowl ↔ corridor (`arena_inner_*`, etc.), transfer nodes (`transfer:<group>:<node>`). **Move**: click a node sphere, then click the ground for its new position. **Save graph** writes `navigation_graph.json`. **Reload** picks up disk changes.
 
 ### Adding elevators / shortcuts
 

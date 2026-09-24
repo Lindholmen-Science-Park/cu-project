@@ -26,6 +26,7 @@ class NavigationGraphService:
         self._selected_conn_target: Optional[str] = None
         self._tool_mode: str = "select"
         self._connect_from_id: Optional[str] = None
+        self._move_node_id: Optional[str] = None
         self._create_draft_pos: Optional[Point] = None
         self._status_message: str = "Select mode — click a node sphere to inspect."
         self._overlay_visible: bool = False
@@ -45,9 +46,14 @@ class NavigationGraphService:
             if g is not None:
                 self._raw = g.to_raw()
                 self._reindex()
+                discarded = self._dirty
                 self._dirty = False
+                self._move_node_id = None
+                self._connect_from_id = None
+                self._create_draft_pos = None
+                note = " Unsaved edits were discarded." if discarded else ""
                 self._status_message = (
-                    f"Reloaded {len(self._nodes_by_id)} nodes from navigation_graph.json."
+                    f"Reloaded {len(self._nodes_by_id)} nodes from navigation_graph.json.{note}"
                 )
                 self._push_state()
                 return True
@@ -67,9 +73,14 @@ class NavigationGraphService:
             with open(path, encoding="utf-8") as f:
                 self._raw = json.load(f)
             self._reindex()
+            discarded = self._dirty
             self._dirty = False
+            self._move_node_id = None
+            self._connect_from_id = None
+            self._create_draft_pos = None
+            note = " Unsaved edits were discarded." if discarded else ""
             self._status_message = (
-                f"Reloaded {len(self._nodes_by_id)} nodes from navigation_graph.json."
+                f"Reloaded {len(self._nodes_by_id)} nodes from navigation_graph.json.{note}"
             )
             print(f"[nav_graph_service] loaded {len(self._nodes_by_id)} nodes from {path}")
             self._push_state()
@@ -159,10 +170,11 @@ class NavigationGraphService:
 
     def set_tool_mode(self, mode: str) -> None:
         m = str(mode or "select").strip().lower()
-        if m not in ("select", "add_node", "connect"):
+        if m not in ("select", "add_node", "connect", "move"):
             m = "select"
         self._tool_mode = m
         self._connect_from_id = None
+        self._move_node_id = None
         self._create_draft_pos = None
         if m == "add_node":
             self._selected_id = None
@@ -171,6 +183,8 @@ class NavigationGraphService:
             self._status_message = "Select mode — click a node sphere to inspect."
         elif m == "connect":
             self._status_message = "Connect mode — click the first node, then click a second node to link."
+        elif m == "move":
+            self._status_message = "Move mode — click a node sphere, then click the ground for its new position."
         else:
             self._status_message = "Create mode — click the ground in the stream to place a new node."
         self._push_state()
@@ -180,6 +194,13 @@ class NavigationGraphService:
             return
         self._connect_from_id = None
         self._status_message = "Connect cancelled — click the first node to start again."
+        self._push_state()
+
+    def cancel_move(self) -> None:
+        if self._move_node_id is None:
+            return
+        self._move_node_id = None
+        self._status_message = "Move cancelled — click a node sphere to start again."
         self._push_state()
 
     def clear_create_draft(self) -> None:
@@ -222,6 +243,14 @@ class NavigationGraphService:
             self._notify_overlay()
             self._push_state()
             return
+        if self._tool_mode == "move":
+            self._move_node_id = nid
+            self.select_node(nid)
+            self._status_message = (
+                f"Moving {nid} — click the ground for the new position."
+            )
+            self._push_state()
+            return
         self.select_node(nid)
         self._status_message = f"Selected node {nid}."
         self._push_state()
@@ -254,6 +283,12 @@ class NavigationGraphService:
                 return
             self.set_create_draft_pos(world_pos)
             return
+        if mode == "move":
+            if world_pos is None:
+                self.report_pick_miss("No ground hit — click walkable ground to place the node.")
+                return
+            self.move_armed_node_to(world_pos)
+            return
         if not node_id:
             return
         self.handle_node_pick(node_id)
@@ -281,9 +316,10 @@ class NavigationGraphService:
         self._nodes_by_id[nid] = entry
         self._raw["nodes"] = sorted(self._nodes_by_id.values(), key=lambda n: n["id"])
         self._create_draft_pos = None
-        self.select_node(nid)
+        self._tool_mode = "select"
         self._mark_dirty()
         self._status_message = f"Created node {nid} (unsaved — click Save graph)."
+        self.select_node(nid)
         self._notify_overlay()
         self._push_state()
         return nid
@@ -313,6 +349,25 @@ class NavigationGraphService:
             self._notify_overlay_position(str(node_id), (float(p[0]), float(p[1]), float(p[2])))
         else:
             self._notify_overlay()
+        self._push_state()
+        return True
+
+    def move_armed_node_to(self, pos: Point) -> bool:
+        nid = self._move_node_id
+        if not nid or nid not in self._nodes_by_id:
+            self._status_message = (
+                "Move mode — click a node sphere first, then click the ground."
+            )
+            self._push_state()
+            return False
+        new_pos = (float(pos[0]), float(pos[1]), float(pos[2]))
+        if not self.update_node(nid, {"pos": list(new_pos)}):
+            return False
+        self._move_node_id = None
+        self._status_message = (
+            f"Moved {nid} to ({new_pos[0]:.2f}, {new_pos[1]:.2f}, {new_pos[2]:.2f}). "
+            "Unsaved — click Save graph. Click a node to move another."
+        )
         self._push_state()
         return True
 
@@ -432,6 +487,8 @@ class NavigationGraphService:
             self._selected_conn_target = None
         if self._connect_from_id == nid:
             self._connect_from_id = None
+        if self._move_node_id == nid:
+            self._move_node_id = None
         if self._selected_conn_target == nid:
             self._selected_conn_target = None
         self._mark_dirty()
@@ -503,6 +560,7 @@ class NavigationGraphService:
                 {
                     "toolMode": self._tool_mode,
                     "connectFromId": self._connect_from_id,
+                    "moveFromId": self._move_node_id,
                     "selectedId": self._selected_id,
                     "selectedConnectionTarget": self._selected_conn_target,
                     "selectedNode": self.selected_payload(),

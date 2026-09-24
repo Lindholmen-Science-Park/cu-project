@@ -54,7 +54,7 @@ class ClickRouter:
 
     @staticmethod
     def _try_navigation_graph_pick(payload: dict, hit: dict) -> bool:
-        """Node Planner open — ray hits drawn sphere: select; Create on ground: draft; else walk."""
+        """Node Planner open — ray hits drawn sphere: select / connect / move; Create or Move on ground."""
         try:
             from younite.navmesh_dev_overlays_extension.services.navigation_graph_overlay_service import (
                 get_navigation_graph_overlay,
@@ -68,6 +68,18 @@ class ClickRouter:
                 return False
             svc = get_navigation_graph_service()
 
+            # Create always places on the ground, even when the ray also
+            # hits a nearby sphere (entrances sit close together).
+            if svc.tool_mode() == "add_node":
+                world = ClickRouter._extract_world_coord(hit)
+                if world is not None:
+                    svc.set_create_draft_pos(world)
+                    return True
+                svc.report_pick_miss(
+                    "No ground hit — click walkable ground to place a node."
+                )
+                return True
+
             ndc_x = payload.get("ndcX")
             ndc_y = payload.get("ndcY")
             node_id = None
@@ -77,12 +89,15 @@ class ClickRouter:
             if node_id:
                 svc.handle_node_pick(node_id)
                 return True
-
-            if svc.tool_mode() == "add_node":
+            if svc.tool_mode() == "move":
                 world = ClickRouter._extract_world_coord(hit)
                 if world is not None:
-                    svc.set_create_draft_pos(world)
-                    return True
+                    svc.move_armed_node_to(world)
+                else:
+                    svc.report_pick_miss(
+                        "No ground hit — click walkable ground to place the node."
+                    )
+                return True
             return False
         except Exception:
             return False

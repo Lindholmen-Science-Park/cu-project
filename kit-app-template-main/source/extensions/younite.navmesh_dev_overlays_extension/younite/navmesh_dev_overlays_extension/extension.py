@@ -238,8 +238,12 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
                     if not isinstance(pos, (list, tuple)) or len(pos) < 3:
                         draft = self._navigation_graph_service.create_draft_pos()
                         if draft is None:
+                            self._navigation_graph_service.report_pick_miss(
+                                "Click walkable ground first, then click Create node."
+                            )
                             return
                         pos = list(draft)
+                    # Section is optional. Main entrances omit it.
                     section = str(payload.get("section") or "").strip()
                     fields: dict = {
                         "kind": str(payload.get("kind") or "corridor"),
@@ -259,6 +263,12 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
                     self._navigation_graph_service.cancel_connect()
                 except Exception as exc:
                     print(f"[navmesh_dev_overlays] nodePlannerCancelConnect failed: {exc}")
+
+            def _on_node_planner_cancel_move(evt):
+                try:
+                    self._navigation_graph_service.cancel_move()
+                except Exception as exc:
+                    print(f"[navmesh_dev_overlays] nodePlannerCancelMove failed: {exc}")
 
             def _on_node_planner_clear_create(evt):
                 try:
@@ -378,6 +388,7 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
             _observe("nodePlannerReload", _on_node_planner_reload)
             _observe("nodePlannerAddNode", _on_node_planner_add_node)
             _observe("nodePlannerCancelConnect", _on_node_planner_cancel_connect)
+            _observe("nodePlannerCancelMove", _on_node_planner_cancel_move)
             _observe("nodePlannerClearCreate", _on_node_planner_clear_create)
             _observe("navmeshEdgeGuardianShow", _on_edge_guardian_show)
             _observe("colliderDebugShow", _on_collider_debug_show)
