@@ -18,7 +18,7 @@ const NODE_KINDS = [
     'transfer',
 ] as const;
 
-const CONN_TYPES = ['walk', 'stair', 'transfer'] as const;
+const CONN_TYPES = ['walk', 'stair', 'transfer', 'wheelchair'] as const;
 
 const TOOL_MODES: { id: NodePlannerToolMode; label: string }[] = [
     { id: 'select', label: 'Select' },

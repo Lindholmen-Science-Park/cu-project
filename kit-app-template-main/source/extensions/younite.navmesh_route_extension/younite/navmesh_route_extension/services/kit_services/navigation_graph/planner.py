@@ -68,6 +68,7 @@ def _edge_cost(
     *,
     prefs: PlannerPreferences,
     dest_section: str,
+    wheelchair: bool = False,
 ) -> float:
     ctype = str(conn.get("type") or "walk")
     return edge_traversal_cost(
@@ -76,6 +77,7 @@ def _edge_cost(
         conn,
         dest_section=dest_section,
         policy_mult=_policy_multiplier(ctype, prefs),
+        wheelchair=wheelchair,
     )
 
 
@@ -129,6 +131,7 @@ def astar(
                 continue
             step = _edge_cost(
                 g, current, conn, prefs=prefs, dest_section=dest_section,
+                wheelchair=wheelchair,
             )
             tentative = g_score[current] + step
             if tentative >= g_score.get(target, float("inf")):
@@ -305,6 +308,7 @@ def plan_graph_path_ids(
                 goals=goals,
                 corridor_first=corridor_first,
                 two_phase=False,
+                wheelchair=wheelchair,
             )
         return None
 
@@ -336,6 +340,7 @@ def plan_graph_path_ids(
                     goals=goals,
                     corridor_first=corridor_first,
                     two_phase=True,
+                    wheelchair=wheelchair,
                 )
             return two_phase
 
@@ -371,6 +376,7 @@ def plan_graph_path_ids(
             goals=goals,
             corridor_first=corridor_first,
             two_phase=used_two_phase,
+            wheelchair=wheelchair,
         )
     return best
 

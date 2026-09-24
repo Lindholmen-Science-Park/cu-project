@@ -58,6 +58,7 @@ def _path_graph_cost(
     *,
     prefs: PlannerPreferences,
     dest_section: str,
+    wheelchair: bool = False,
 ) -> float:
     total = 0.0
     for i in range(len(path_ids) - 1):
@@ -71,6 +72,7 @@ def _path_graph_cost(
             conn,
             dest_section=dest_section,
             policy_mult=_policy_multiplier(ctype, prefs),
+            wheelchair=wheelchair,
         )
     return total
 
@@ -299,12 +301,14 @@ def evaluate_graph_shortcut_chain(
         return None, walk_vias
 
     walk_cost = (
-        _path_graph_cost(g, walk_path, prefs=prefs_base, dest_section=sec)
+        _path_graph_cost(
+            g, walk_path, prefs=prefs_base, dest_section=sec, wheelchair=wheelchair,
+        )
         if walk_path
         else float("inf")
     )
     transfer_cost = _path_graph_cost(
-        g, transfer_path, prefs=prefs_lift, dest_section=sec,
+        g, transfer_path, prefs=prefs_lift, dest_section=sec, wheelchair=wheelchair,
     )
 
     use_transfer = prefer_shortcut

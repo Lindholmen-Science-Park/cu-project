@@ -346,6 +346,7 @@ def _log_success(
             goals=goals,
             corridor_first=corridor_first,
             two_phase=corridor_first,
+            wheelchair=wheelchair,
         )
     except Exception:
         pass

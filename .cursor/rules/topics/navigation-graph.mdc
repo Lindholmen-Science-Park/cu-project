@@ -16,6 +16,8 @@ All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, 
 ## Invariants
 - Node kinds: `corridor`, `section_entrance`, `main_entrance`, `bowl`, `stair`, `transfer` (elevators from `shortcuts.json`).
 - Node `pos` values are composed **world metres** (same basis as `sublayers/nav_waypoints_layer.usda`).
+- Connection types: `walk` (anyone), `stair`, `transfer`, `wheelchair` (ramps). Nodes on a ramp stay their real kind (`corridor`, …). Do not add a wheelchair node kind — A* already reads edge `type`.
+- Walking may use a `wheelchair` edge only as a last resort (`_WALK_AVOID_WHEELCHAIR_EDGE`, 40×): a walk or stair route wins when one exists. Wheelchair mode costs those edges like `walk`, and still skips `wheelchair_accessible: false` (stairs).
 - Walk edges use XZ distance × kind multiplier; `transfer` edges use fixed hop cost `(traversalSeconds + waitSeconds) × 1.30` m (`DEFAULT_WALK_M_PER_SEC` is 1.30 m/s).
 - Two-phase routing (`use_corridor_first`) only when dest attach is a bowl/stair node **and** the player is on the plaza (any bowl dest) or on the concourse going to a seat: corridor ring → `corridor_{section}` → bowl. Plaza / foyer / concourse dests use direct A* to the nearest door or ring node. Seat→seat (including P→O downstairs) is always direct A* — bowl edge costs decide ring vs stands, not two-phase.
 - `infer_destination_section` guesses A–U only for dests in seating / pitch. Plaza, foyer, and concourse dests get no section (a nearby `section_entrance` is not the dest).

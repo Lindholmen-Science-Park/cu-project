@@ -27,12 +27,16 @@ def _fmt_pos(p: Point) -> str:
     return f"({p[0]:.0f}, {p[1]:.0f}, {p[2]:.0f})"
 
 
-def _edge_cost_note(g: NavGraph, src: str, dst: str, dest_section: str) -> str:
+def _edge_cost_note(
+    g: NavGraph, src: str, dst: str, dest_section: str, *, wheelchair: bool = False,
+) -> str:
     conns = g.adj.get(src, [])
     conn = next((c for c in conns if str(c.get("id") or "") == dst), None)
     if conn is None:
         return "no edge"
-    _weighted, label = describe_edge_cost(g, src, dst, conn, dest_section=dest_section)
+    _weighted, label = describe_edge_cost(
+        g, src, dst, conn, dest_section=dest_section, wheelchair=wheelchair,
+    )
     tgt_kind = g.node_kind(dst)
     return f"{label} (target_kind={tgt_kind})"
 
@@ -49,6 +53,7 @@ def log_graph_plan(
     goals: Sequence[Tuple[str, float]],
     corridor_first: bool,
     two_phase: bool,
+    wheelchair: bool = False,
 ) -> None:
     """Explain graph-phase attach + A* result."""
     sec = str(target_section or "").strip().upper() or "-"
@@ -106,12 +111,13 @@ def log_graph_plan(
         print(f"[nav_graph_debug]     [{i}] {nid} kind={kind} sec={sec_n} {pos_s}{note}")
         if i + 1 < len(path_ids):
             nxt = path_ids[i + 1]
-            ec = _edge_cost_note(g, nid, nxt, sec)
+            ec = _edge_cost_note(g, nid, nxt, sec, wheelchair=wheelchair)
             total_weighted += edge_traversal_cost(
                 g,
                 nid,
                 next(c for c in g.adj.get(nid, []) if c.get("id") == nxt),
                 dest_section=sec,
+                wheelchair=wheelchair,
             ) if any(c.get("id") == nxt for c in g.adj.get(nid, [])) else 0.0
             print(f"[nav_graph_debug]         → {nxt}: {ec}")
     print(

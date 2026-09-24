@@ -36,6 +36,12 @@ _TRANSFER_MULT = 2.5
 # otherwise get the cheap ring multiplier and look like shortcuts.
 _STAIR_CONN_MULT = 8.0
 
+# ``type: wheelchair`` ramps. Walking still may use them, but only when no
+# walk/stair route exists: 40× loses to a few hundred metres of concourse
+# and to stair flights (8×), and stays finite so a ramp-only link still routes.
+# Wheelchair mode does not apply this — those edges cost like ``walk``.
+_WALK_AVOID_WHEELCHAIR_EDGE = 40.0
+
 _MIN_EDGE_COST = 0.5
 
 # Ring section letters (concourse order) — neighbors share stair forks at entrances.
@@ -154,6 +160,7 @@ def describe_edge_cost(
     conn: Dict,
     *,
     dest_section: str,
+    wheelchair: bool = False,
 ) -> Tuple[float, str]:
     """Return (weighted_m, human-readable breakdown) for debug logs."""
     pa = g.node_pos(current)
@@ -162,11 +169,16 @@ def describe_edge_cost(
     base = float(conn.get("cost") or 1.0)
     kind_mult = _kind_multiplier(g, current, target, dest_section=dest_section)
     weighted = max(_MIN_EDGE_COST, dist * base * kind_mult)
-    if str(conn.get("type") or "walk") == "stair":
+    ctype = str(conn.get("type") or "walk")
+    label_extra = ""
+    if ctype == "stair":
         weighted *= _STAIR_CONN_MULT
-        label_stair = " [STAIR flight]"
-    else:
-        label_stair = ""
+        label_extra = " [STAIR flight]"
+    elif ctype == "wheelchair" and not wheelchair:
+        weighted *= _WALK_AVOID_WHEELCHAIR_EDGE
+        label_extra = " [WHEELCHAIR ramp - walking avoids if a normal route exists]"
+    elif ctype == "wheelchair":
+        label_extra = " [WHEELCHAIR ramp]"
     label = (
         f"xz={dist:.1f} m × json_cost={base:g} × kind_mult={kind_mult:g} "
         f"= {weighted:.1f} m weighted"
@@ -179,7 +191,7 @@ def describe_edge_cost(
         label += " [RING<->BOWL - heavily penalized]"
     elif kind_mult >= _BOWL_DEFAULT_MULT:
         label += " [BOWL interior - expensive]"
-    label += label_stair
+    label += label_extra
     return weighted, label
 
 
@@ -190,10 +202,11 @@ def edge_traversal_cost(
     *,
     dest_section: str,
     policy_mult: float = 1.0,
+    wheelchair: bool = False,
 ) -> float:
     """XZ distance weighted by node kind — long corridor spans beat many bowl hops."""
     target = str(conn.get("id") or "")
     weighted, _label = describe_edge_cost(
-        g, current, target, conn, dest_section=dest_section,
+        g, current, target, conn, dest_section=dest_section, wheelchair=wheelchair,
     )
     return max(_MIN_EDGE_COST, weighted * policy_mult)

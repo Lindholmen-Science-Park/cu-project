@@ -16,7 +16,7 @@ _Y_LIFT_M = 0.08
 _EDGE_WIDTH_M = 0.0055
 _ROW_EDGE_WIDTH_M = 0.0045
 _STAIR_EDGE_WIDTH_M = 0.0075
-_OVERLAY_ALG_VERSION = 16
+_OVERLAY_ALG_VERSION = 17
 
 _KIND_COLORS = {
     "outside": (0.18, 0.82, 0.38),
@@ -42,6 +42,7 @@ _EDGE_COLORS = {
     "walk": (0.10, 0.55, 1.0),
     "stair": (1.0, 0.42, 0.08),
     "transfer": (0.72, 0.28, 1.0),
+    "wheelchair": (0.10, 0.78, 0.42),
     "bowl_walk": (1.0, 0.48, 0.12),
 }
 
@@ -382,6 +383,9 @@ class NavigationGraphOverlayService:
         transfer_points: List = []
         transfer_counts: List[int] = []
         transfer_widths: List[float] = []
+        wheelchair_points: List = []
+        wheelchair_counts: List[int] = []
+        wheelchair_widths: List[float] = []
         highlight_points: List = []
         highlight_counts: List[int] = []
         drawn = 0
@@ -416,6 +420,10 @@ class NavigationGraphOverlayService:
                     transfer_points.extend(seg)
                     transfer_counts.append(2)
                     transfer_widths.extend([_EDGE_WIDTH_M, _EDGE_WIDTH_M])
+                elif ctype == "wheelchair":
+                    wheelchair_points.extend(seg)
+                    wheelchair_counts.append(2)
+                    wheelchair_widths.extend([_EDGE_WIDTH_M, _EDGE_WIDTH_M])
                 elif ka == "bowl" and kb == "bowl":
                     bowl_points.extend(seg)
                     bowl_counts.append(2)
@@ -474,6 +482,13 @@ class NavigationGraphOverlayService:
                 transfer_counts,
                 transfer_widths,
                 _EDGE_COLORS["transfer"],
+            )
+            _write_curves(
+                f"{_CURVES_PATH}/Wheelchair",
+                wheelchair_points,
+                wheelchair_counts,
+                wheelchair_widths,
+                _EDGE_COLORS["wheelchair"],
             )
             if highlight_counts:
                 flat = [_EDGE_WIDTH_M * 2.5] * len(highlight_points)
