@@ -24,6 +24,7 @@ import {
   resetBirdEyeOverviewMotion,
   subscribeBirdEyeOverviewMotion,
 } from '../../birdEyeOverviewMotionStore';
+import { getBirdEyePinPlacingSnapshot } from '../../birdEyePinPlacingStore';
 import {
   speakText,
   parseVoiceProfile,
@@ -662,7 +663,11 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     }
     // Framing tilt owns a dedicated hide window — ignore Kit deltas so the
     // post-tilt reveal is not immediately re-hidden. Gesture pulses still apply.
-    if (maxDelta >= 1 && !isBirdEyeOverviewKitMotionPulseSuppressed()) {
+    if (
+      maxDelta >= 1
+      && !isBirdEyeOverviewKitMotionPulseSuppressed()
+      && !getBirdEyePinPlacingSnapshot()
+    ) {
       pulseBirdEyeOverviewMotion();
     }
   }, [

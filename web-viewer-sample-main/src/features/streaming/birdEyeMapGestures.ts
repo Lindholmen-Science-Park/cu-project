@@ -394,7 +394,6 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
 
         if (isTouchLike(evt)) {
             evt.preventDefault();
-            pulse();
             if (activePointerId !== null && !pinchPointers.has(activePointerId)) {
                 trackPointer(activePointerId, lastX, lastY, startX, startY);
             }

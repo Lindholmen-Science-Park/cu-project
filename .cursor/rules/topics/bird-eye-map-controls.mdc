@@ -220,11 +220,13 @@ Smoothed overlay positioning (`useSmoothedOverlayPosition`, smoothing ~14) makes
 ```
 useRemoteVideoPointerGestures (bird-eye only)
   → pulseBirdEyeOverviewMotion() on pan / zoom / twist / rotate-drag / post-pan release
+     (not on finger-down or tap-to-place; pulses no-op while pin-placing)
 birdEyeOverviewMotionStore (module singleton, useSyncExternalStore)
   → motionActive true; idle timer IDLE_MS (default 200 ms)
 InteractionBoxesOverlay
   → mapMarker + userLocation + avatar clusters: motionHidden (display:none) + snapTargets
   → Kit pin coord delta ≥1 px also pulses (WASD / programmatic pan) when viewport matches stream
+     (skipped while pin-placing)
 ```
 
 `resetBirdEyeOverviewMotion()` forces pins visible — called on Kit viewport size change, window resize, stream disconnect, and whenever `kitViewportMatchesStreamPixels` is false. Full resize / reconnect rules: `resolution-streaming.mdc` § "Bird-eye overlay sync on reconnect"; pin list and tuning: `map-markers.mdc` § "Pin hide during map motion".

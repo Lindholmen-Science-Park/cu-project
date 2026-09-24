@@ -1,5 +1,6 @@
 /** Bird-eye overview map pin hide while the camera is panning / rotating / zooming. */
 
+import { getBirdEyePinPlacingSnapshot } from './birdEyePinPlacingStore';
 import { sendMessage } from './messaging';
 
 /** Ms after the last pan / zoom / twist pulse before pins reappear. */
@@ -187,6 +188,10 @@ export function isBirdEyeOverviewKitMotionPulseSuppressed(): boolean {
 }
 
 export function pulseBirdEyeOverviewMotion(): void {
+  // Click-to-place must not hide pins — Nominatim / magnet snap often lasts
+  // longer than IDLE_MS, so a tap pulse would flash pins behind the overlay
+  // before cinematic framing hides them for real.
+  if (getBirdEyePinPlacingSnapshot()) return;
   if (!motionActive) {
     motionActive = true;
     emit();
