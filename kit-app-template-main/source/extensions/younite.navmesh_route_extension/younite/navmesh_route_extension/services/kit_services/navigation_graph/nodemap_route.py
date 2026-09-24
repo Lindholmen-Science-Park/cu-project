@@ -18,9 +18,6 @@ from .planner import (
 from .section_routing import is_bowl_zone_node, plan_via_section_entrance
 from .spatial_index import infer_destination_section
 from .via_utils import (
-    MAX_SEAT_STITCH_VIA_POINTS,
-    MAX_STITCH_VIA_POINTS,
-    compact_stitch_vias,
     path_ids_for_seat_stitch,
     path_ids_for_stitch,
     prune_passed_via_points,
@@ -67,25 +64,23 @@ def _path_to_vias(
     strip_bowl_nodes: bool = False,
 ) -> List[Point]:
     if seat_stitch:
-        compacted = path_ids_for_seat_stitch(
+        ids = path_ids_for_seat_stitch(
             path_ids, g, corridor_section=section,
         )
-        max_pts = MAX_SEAT_STITCH_VIA_POINTS
     else:
-        compacted = path_ids_for_stitch(
+        ids = path_ids_for_stitch(
             path_ids,
             g,
             corridor_section=section,
             ring_only_stitch=ring_only_stitch,
             strip_bowl_nodes=strip_bowl_nodes,
         )
-        max_pts = MAX_STITCH_VIA_POINTS
     vias: List[Point] = []
-    for nid in compacted:
+    for nid in ids:
         pt = g.node_pos(nid)
         if pt is not None:
             vias.append((float(pt[0]), float(pt[1]), float(pt[2])))
-    return compact_stitch_vias(vias, max_points=max_pts)
+    return vias
 
 
 def _plan_astar(

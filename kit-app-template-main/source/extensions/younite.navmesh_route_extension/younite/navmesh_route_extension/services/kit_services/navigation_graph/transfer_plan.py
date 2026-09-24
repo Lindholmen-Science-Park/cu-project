@@ -97,7 +97,7 @@ def _ring_stitch_vias(
     section: str,
 ) -> List[Point]:
     """Ring-phase stitch vias only (trim bowl crawl; NavMesh tail covers seating)."""
-    from .via_utils import compact_stitch_vias, path_ids_for_stitch
+    from .via_utils import path_ids_for_stitch
 
     sec = str(section or "").strip().upper()
     ids = path_ids_for_stitch(
@@ -111,7 +111,6 @@ def _ring_stitch_vias(
         pt = g.node_pos(nid)
         if pt is not None:
             vias.append((float(pt[0]), float(pt[1]), float(pt[2])))
-    vias = compact_stitch_vias(vias)
     if len(vias) > 1:
         return vias[1:]
     return vias

@@ -406,9 +406,6 @@ def plan_graph_route(
     g = graph or load_navigation_graph()
     if g is None:
         return []
-    from .via_utils import compact_path_ids_for_stitch
-
-    path_ids = compact_path_ids_for_stitch(path_ids, g)
     vias: List[Point] = []
     for nid in path_ids:
         pt = g.node_pos(nid)

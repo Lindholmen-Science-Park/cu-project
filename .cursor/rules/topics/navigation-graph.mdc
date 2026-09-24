@@ -21,7 +21,9 @@ All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, 
 - Walk edges use XZ distance × kind multiplier; `transfer` edges use fixed hop cost `(traversalSeconds + waitSeconds) × 1.30` m (`DEFAULT_WALK_M_PER_SEC` is 1.30 m/s).
 - Two-phase routing (`use_corridor_first`) only when dest attach is a bowl/stair node **and** the player is on the plaza (any bowl dest) or on the concourse going to a seat: corridor ring → `corridor_{section}` → bowl. Plaza / foyer / concourse dests use direct A* to the nearest door or ring node. Seat→seat (including P→O downstairs) is always direct A* — bowl edge costs decide ring vs stands, not two-phase.
 - `infer_destination_section` guesses A–U only for dests in seating / pitch. Plaza, foyer, and concourse dests get no section (a nearby `section_entrance` is not the dest).
-- After A*, `trim_overshoot_path_ids` drops trailing graph vias that overshoot dest on the same floor (U-turn extra ≥ 4 m). Never when dest is seating / pitch or the last hop changes Y.
+- NavMesh stitch visits every A* node in order: player → first node, then each graph edge, then last node → destination. Do not drop corridor nodes between section entrances.
+- A slope leg (`|dY| ≥ 0.40 m`) uses the straight chord between its two nodes when that chord stays on the NavMesh in 3D. Otherwise the mesh detour remains (railing / off-mesh chord).
+- After A*, `trim_overshoot_path_ids` drops trailing graph vias that overshoot dest on the same floor (U-turn extra ≥ 4 m). Never when dest is seating / pitch or the last hop changes Y. `prune_passed_via_points` only drops nodes the player has already walked past.
 - Plaza start behind the building: attach `scandinavium_outside_*`, then `outdoor_approach_vias` walks `outer_footprint` (+4 m) so NavMesh does not stitch through the bowl (`arena-rings.mdc`).
 - Elevator hops: `transfer_plan.evaluate_graph_shortcut_chain` compares walk-only vs transfer A* paths; builds `ShortcutChainPlan` for `compose_from_guided_plan`.
 - CMS elevator gating: only `transfer:elevator_*` groups in `elevator_registry.get_active_shortcut_group_ids()` when CMS event is active.
@@ -61,7 +63,7 @@ All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, 
 
 ### Walk-route pipeline
 
-`plan_nodemap_route`: zone attach → `use_corridor_first` → A* (two-phase only for plaza/concourse → bowl dest) → `trim_overshoot_path_ids` → compact stitch vias → plaza `outdoor_approach_vias` if start is `outside`. NavMesh stitches between consecutive vias.
+`plan_nodemap_route`: zone attach → `use_corridor_first` → A* (two-phase only for plaza/concourse → bowl dest) → `trim_overshoot_path_ids` → every remaining node as a via → plaza `outdoor_approach_vias` if start is `outside`. NavMesh stitches player → node → node → destination. Plaza → seat still keeps the bowl suffix (`path_ids_for_seat_stitch`). Concourse POIs strip bowl nodes.
 
 ### Node Planner
 

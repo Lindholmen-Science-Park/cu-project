@@ -17,6 +17,12 @@ from .finalize import finalize_route
 
 # Skip redundant anchor when already at a graph node / destination.
 _GRAPH_ENDPOINT_EPS_M = 0.80
+# Ramp / stair legs. NavMesh string-pull hugs a polygon edge, so a clear
+# slope walks the side of the ramp. A chord is used only when it stays on
+# the mesh in 3D (a blocked chord keeps the NavMesh detour).
+_SLOPE_LEG_DY_M = 0.40
+_SLOPE_LEG_SAMPLE_M = 0.80
+_SLOPE_LEG_ON_MESH_M = 0.60
 
 
 def _xz_dist_m(a: Vec3, b: Vec3) -> float:
@@ -182,12 +188,7 @@ class NavmeshMixin:
             print(f"[route_composer] navmesh import failed: {exc}")
             return None
 
-        override = None
-        if self._mode_cache is not None:
-            try:
-                override = self._mode_cache.get_active_navmesh()
-            except Exception:
-                override = None
+        override = self._active_navmesh()
 
         try:
             success, pts, _err = calculate_path_points(
@@ -207,22 +208,85 @@ class NavmeshMixin:
 
         poly = [(float(p[0]), float(p[1]), float(p[2])) for p in pts]
 
-        if len(poly) == 2:
+        if len(poly) == 2 and override is not None:
             try:
-                navmesh_for_validate = override
-                if navmesh_for_validate is None:
-                    import omni.anim.navigation.core as nav_mod
-
-                    inav = nav_mod.acquire_interface()
-                    navmesh_for_validate = inav.get_navmesh() if inav else None
-                if navmesh_for_validate is not None and not is_segment_on_navmesh(
-                    navmesh_for_validate, poly[0], poly[1],
-                ):
+                if not is_segment_on_navmesh(override, poly[0], poly[1]):
                     return None
             except Exception:
                 pass
 
         return poly
+
+    def _active_navmesh(self):
+        if self._mode_cache is not None:
+            try:
+                mesh = self._mode_cache.get_active_navmesh()
+                if mesh is not None:
+                    return mesh
+            except Exception:
+                pass
+        try:
+            import omni.anim.navigation.core as nav_mod
+
+            inav = nav_mod.acquire_interface()
+            return inav.get_navmesh() if inav else None
+        except Exception:
+            return None
+
+    def _slope_chord_on_navmesh(self, navmesh, a: Vec3, b: Vec3) -> bool:
+        """True when the straight climb stays on the walkable surface."""
+        import carb
+
+        dx = float(b[0]) - float(a[0])
+        dy = float(b[1]) - float(a[1])
+        dz = float(b[2]) - float(a[2])
+        length = (dx * dx + dy * dy + dz * dz) ** 0.5
+        if length < 0.05:
+            return False
+        steps = max(2, int(length / _SLOPE_LEG_SAMPLE_M))
+        tol2 = _SLOPE_LEG_ON_MESH_M * _SLOPE_LEG_ON_MESH_M
+        for i in range(1, steps):
+            t = i / float(steps)
+            sx = float(a[0]) + dx * t
+            sy = float(a[1]) + dy * t
+            sz = float(a[2]) + dz * t
+            try:
+                result = navmesh.query_closest_point(
+                    target=carb.Float3(sx, sy, sz),
+                )
+            except Exception:
+                return False
+            if result is None:
+                return False
+            cp, _ = result
+            ex = float(cp.x) - sx
+            ey = float(cp.y) - sy
+            ez = float(cp.z) - sz
+            if (ex * ex + ey * ey + ez * ez) > tol2:
+                return False
+        return True
+
+    def _straight_slope_leg(self, a: Vec3, b: Vec3) -> Optional[List[Vec3]]:
+        """Straight node-to-node climb when the chord is on the NavMesh."""
+        dy = float(b[1]) - float(a[1])
+        if abs(dy) < _SLOPE_LEG_DY_M:
+            return None
+        navmesh = self._active_navmesh()
+        if navmesh is None or not self._slope_chord_on_navmesh(navmesh, a, b):
+            return None
+        dx = float(b[0]) - float(a[0])
+        dz = float(b[2]) - float(a[2])
+        length = (dx * dx + dy * dy + dz * dz) ** 0.5
+        steps = max(1, int(length / _SLOPE_LEG_SAMPLE_M))
+        pts: List[Vec3] = []
+        for i in range(steps + 1):
+            t = i / float(steps)
+            pts.append((
+                float(a[0]) + dx * t,
+                float(a[1]) + dy * t,
+                float(a[2]) + dz * t,
+            ))
+        return pts
 
     def _plan_intra_island_via(
         self, start: Vec3, end: Vec3,
@@ -257,19 +321,6 @@ class NavmeshMixin:
             debug_log=ctx.debug_log,
         )
 
-    def _stitch_via_cap(self, via_count: int) -> int:
-        try:
-            from ..navigation_graph.via_utils import (
-                MAX_SEAT_STITCH_VIA_POINTS,
-                MAX_STITCH_VIA_POINTS,
-            )
-
-            if via_count > MAX_STITCH_VIA_POINTS:
-                return MAX_SEAT_STITCH_VIA_POINTS
-            return MAX_STITCH_VIA_POINTS
-        except Exception:
-            return 16
-
     def _build_multi_segment_navmesh_route(
         self,
         start: Vec3,
@@ -282,12 +333,7 @@ class NavmeshMixin:
     ) -> Optional[ComposedRoute]:
         """NavMesh stitch along graph node coordinates: player → vias → destination."""
         _ = corridor_end
-        from ..navigation_graph.via_utils import compact_stitch_vias
-
-        via = compact_stitch_vias(
-            list(via),
-            max_points=self._stitch_via_cap(len(via)),
-        )
+        via = list(via)
         seg_ctx = self._seg_ctx_for_stitch(ctx)
 
         anchors: List[Vec3] = [
@@ -312,7 +358,14 @@ class NavmeshMixin:
         for i in range(n_legs):
             a = anchors[i]
             b = anchors[i + 1]
-            seg = self._navmesh_leg(a, b, seg_ctx)
+            seg = self._straight_slope_leg(a, b)
+            if seg is not None:
+                print(
+                    "[nodemap] slope leg straight "
+                    f"{i + 1}/{n_legs} dy={float(b[1]) - float(a[1]):.2f} m"
+                )
+            else:
+                seg = self._navmesh_leg(a, b, seg_ctx)
             if seg is None:
                 dest_tail = i == n_legs - 1
                 print(

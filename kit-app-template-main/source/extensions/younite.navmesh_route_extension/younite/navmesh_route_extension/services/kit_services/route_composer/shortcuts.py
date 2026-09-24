@@ -165,9 +165,6 @@ class ShortcutsMixin:
             )
         vias = list(plan.walk_only_vias or [])
         if vias:
-            from ..navigation_graph.via_utils import compact_stitch_vias
-
-            vias = compact_stitch_vias(vias)
             island = self._identify_island(start) or DEFAULT_ISLAND
             corridor_end = ctx.corridor_graph_end if ctx.corridor_graph_end is not None else end
             return self._build_multi_segment_navmesh_route(
