@@ -15,6 +15,10 @@ import {
     dispatchNavTourAutoMoveStatus,
     dispatchNavTourRouteArrival,
 } from '../../../cu/overlays/onboarding/navTour/navTourNavigationBridge';
+import {
+    clearOsmTravelHint,
+    setOsmTravelFromPathClass,
+} from '../../overlays/osmTravelHint/osmTravelHintStore';
 
 function parseNavigationGuideSteps(raw: unknown): NavigationGuideStep[] | undefined {
     if (!Array.isArray(raw)) return undefined;
@@ -330,8 +334,15 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
         return;
     }
 
+    if (event.event_type === 'playerPathClassChange') {
+        const next = String((event.payload || {}).next || '');
+        setOsmTravelFromPathClass(next);
+        return;
+    }
+
     if (event.event_type === 'autoMoveStatus') {
         const p = event.payload || {};
+        if (!p.active) clearOsmTravelHint();
         if (dispatchNavTourAutoMoveStatus(p)) return;
         handleAutoMoveStatus(event, s);
         return;

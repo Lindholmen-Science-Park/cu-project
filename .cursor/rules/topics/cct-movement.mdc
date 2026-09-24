@@ -24,7 +24,7 @@ The player can move using **point-and-click** (no physics), **WASD keyboard**, o
 - Jump is Space → `KeyboardMouseInput`. Do not duplicate CCT in a second extension.
 - Idle FP point-and-click continuous hold-swipe: hold + vertical swipe → `point-click-position-adjust.mdc` (not CCT, not auto-move polyline).
 - Indoor auto-move base is `BASE_WALK_SPEED_M_PER_S = 1.4` in `auto_mover.py` (metre stage). The dev Movement Speed slider is a **multiplier** on that (and on WASD `BASE_CCT_SPEED = 5.0`). Seat / POI / exit auto-move share the same mover.
-- OSM city legs stay ~15 m/s via `OSM_SEGMENT_SPEED` (`15 / 1.4`) — `route-composer.mdc` / `osm-route-overlay.mdc`. Do not raise the indoor base to restore OSM pace.
+- OSM street legs stay ~7.5 m/s via `OSM_SEGMENT_SPEED` (`7.5 / 1.4`) — `route-composer.mdc` / `osm-route-overlay.mdc`. The NavMesh walk out to that street uses the same pace. After the route comes back onto the nodemap, speed returns to the indoor 1× base. Do not raise the indoor base to restore OSM pace.
 - Casual FP point-click: must hit walkable NavMesh in 3D (`PATHFIND_CLICK_ON_MESH_M` = 0.50 m); wall/counter collider → no walk (`ignored_click:off_navmesh`). Path length cap `PLAYER_CLICK_MAX_PATH_M` = **25 m** — `navmesh-path-refinement.mdc`. Rich-media medium-range walks use approach floor snap — `interactions-approach.mdc`.
 
 ## Key files
@@ -36,7 +36,7 @@ The player can move using **point-and-click** (no physics), **WASD keyboard**, o
 - Load CCT on demand after startup, or steal keyboard focus from the stream video.
 - Drive WASD through a parallel mover beside `PlayerUpdateLoop`.
 - Implement noclip / fly-through-walls as a second CCT driver — `player-fly-mode.mdc`.
-- Restore OSM ~15 m/s by raising `BASE_WALK_SPEED_M_PER_S` — retune `OSM_SEGMENT_SPEED` (and keep the overlay alias) instead.
+- Change OSM pace by raising `BASE_WALK_SPEED_M_PER_S` — retune `OSM_SEGMENT_SPEED` (and keep the overlay alias) instead.
 
 ## Appendix — skip unless debugging this subsystem
 

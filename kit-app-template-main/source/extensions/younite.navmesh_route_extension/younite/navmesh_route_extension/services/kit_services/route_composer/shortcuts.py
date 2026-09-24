@@ -5,7 +5,12 @@ from typing import List, Optional, Tuple
 
 from .context import ComposeContext
 from .finalize import finalize_route
+from .geometry import xz_dist2
+from .osm_classes import stitch_osm_leg
 from .types import DEFAULT_ISLAND, ComposedLeg, ComposedRoute, Vec3
+
+# A via farther than this from the outside node is a different graph node.
+_BRIDGE_VIA_MATCH_M = 15.0
 
 
 class ShortcutsMixin:
@@ -138,7 +143,11 @@ class ShortcutsMixin:
         apply_navmesh_validated_straighten: bool = False,
         prune_progress: bool = True,
     ) -> Optional[ComposedRoute]:
-        """Phase 2: NavMesh-only stitch along a graph-phase GuidedRoutePlan."""
+        """Phase 2: stitch a graph-phase GuidedRoutePlan.
+
+        On the stadium mesh this is a NavMesh stitch. Off the mesh (city)
+        it prefixes the OSM bridge to the closest outside node, then stitches.
+        """
         if prune_progress:
             try:
                 from ..route_measure.guided_route_progress import (
@@ -159,6 +168,12 @@ class ShortcutsMixin:
             apply_navmesh_validated_straighten=bool(apply_navmesh_validated_straighten),
             corridor_graph_end=getattr(plan, "graph_end", None),
         )
+        if not self._is_on_navmesh(start):
+            print(
+                "[guided_route] player off NavMesh — OSM bridge then nodemap "
+                "stitch"
+            )
+            return self._compose_guided_from_city(start, end, plan, ctx)
         if plan.has_shortcut and plan.chain and plan.chain.hops:
             return self._composed_route_from_shortcut_chain(
                 start, end, plan.chain, ctx,
@@ -204,6 +219,80 @@ class ShortcutsMixin:
         except Exception:
             pass
         return self._same_navmesh(start, end, self._identify_island(start) or DEFAULT_ISLAND, ctx)
+
+    def _compose_guided_from_city(
+        self,
+        start: Vec3,
+        end: Vec3,
+        plan,
+        ctx: ComposeContext,
+    ) -> Optional[ComposedRoute]:
+        """City first-person guided route: OSM to the outside node, then nodemap.
+
+        The street leg is the same stitch as overview. The indoor leg is a
+        fresh nodemap from that outside node, not the city plan's vias —
+        those include the building outline.
+        """
+        end_island = self._identify_island(end) or DEFAULT_ISLAND
+        mode = self._active_osm_mode()
+        for label, bridge in self._candidate_bridges(
+            start, island=end_island, start_pos=end,
+        ):
+            indoor = self._guided_indoor_from_bridge(
+                bridge, end, plan, ctx, end_island,
+            )
+            if indoor is None or not indoor.legs:
+                continue
+            osm_res = self._osm.plan(
+                start, bridge, ctx.is_stale, mode=mode, prefer_walkways=True,
+            )
+            if osm_res is None:
+                continue
+            osm_pts, osm_classes = osm_res
+            osm_leg = stitch_osm_leg(
+                osm_pts, osm_classes, start, bridge, trim="trailing",
+            )
+            if osm_leg is None:
+                continue
+            legs = [osm_leg, *list(indoor.legs)]
+            print(
+                f"[route_composer] guided osm→navmesh bridge={label} "
+                f"({bridge[0]:.0f},{bridge[1]:.0f},{bridge[2]:.0f}) "
+                f"osm_pts={len(osm_leg.points)} indoor_legs={len(indoor.legs)}"
+            )
+            return finalize_route(legs, None, end_island)
+        return None
+
+    def _guided_indoor_from_bridge(
+        self,
+        bridge: Vec3,
+        end: Vec3,
+        plan,
+        ctx: ComposeContext,
+        end_island: str,
+    ) -> Optional[ComposedRoute]:
+        """Nodemap from the plaza node, as if the player were already standing there.
+
+        The city plan's via list includes the building-outline walk. Stitching
+        those points from the door hugs the wall. Replan on the graph from
+        the bridge so the indoor path is the same node chain a plaza start uses.
+        """
+        if plan.has_shortcut and plan.chain and plan.chain.hops:
+            lifted = self._composed_route_from_shortcut_chain(
+                bridge, end, plan.chain, ctx,
+            )
+            if lifted is not None:
+                return lifted
+        vias = _nodemap_vias_from_bridge(bridge, end, plan)
+        if not vias:
+            print(
+                "[guided_route] nodemap replan from bridge produced no vias "
+                f"({bridge[0]:.0f},{bridge[1]:.0f},{bridge[2]:.0f})"
+            )
+            return None
+        return self._build_multi_segment_navmesh_route(
+            bridge, end, end_island, vias, ctx,
+        )
 
     def _shortcut_leg_meta(self, plan) -> dict:
         h = plan.hop
@@ -388,6 +477,56 @@ class ShortcutsMixin:
                     for p in r.polyline
                 ]
         return self._navmesh_leg(start, end, ctx)
+
+
+def _nodemap_vias_from_bridge(bridge: Vec3, end: Vec3, plan) -> List[Vec3]:
+    """Graph vias from the outside node inward. Empty when planning fails."""
+    seat_id = None
+    try:
+        from ....seat_nav_target_bridge import get_seat_nav_target_seat_id
+
+        seat_id = get_seat_nav_target_seat_id()
+    except Exception:
+        seat_id = None
+    try:
+        from ..navigation_graph.nodemap_route import plan_nodemap_route
+
+        route = plan_nodemap_route(
+            (float(bridge[0]), float(bridge[1]), float(bridge[2])),
+            (float(end[0]), float(end[1]), float(end[2])),
+            corridor_section=getattr(plan, "corridor_section", None),
+            target_seat_id=seat_id,
+            log_plan=True,
+        )
+    except Exception as exc:
+        print(f"[guided_route] nodemap replan from bridge failed: {exc}")
+        return []
+    if route is None or not route.vias:
+        return []
+    vias = _vias_after_bridge(list(route.vias), bridge)
+    if vias:
+        return vias
+    # The graph path is only the bridge node. Keep one step so the stitch
+    # still has the door, and the destination tail is a normal NavMesh leg.
+    return [
+        (float(bridge[0]), float(bridge[1]), float(bridge[2])),
+    ]
+
+
+def _vias_after_bridge(vias: List[Vec3], bridge: Vec3) -> List[Vec3]:
+    """Drop the bridge node itself. A miss means these are not that node's vias."""
+    if not vias:
+        return []
+    best_i = 0
+    best_d2 = xz_dist2(vias[0], bridge)
+    for i, pt in enumerate(vias):
+        d2 = xz_dist2(pt, bridge)
+        if d2 < best_d2:
+            best_d2 = d2
+            best_i = i
+    if best_d2 > (_BRIDGE_VIA_MATCH_M * _BRIDGE_VIA_MATCH_M):
+        return []
+    return list(vias[best_i + 1:])
 
 
 __all__ = ["ShortcutsMixin"]

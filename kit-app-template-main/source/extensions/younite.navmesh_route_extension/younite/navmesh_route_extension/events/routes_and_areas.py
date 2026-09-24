@@ -17,6 +17,32 @@ POI_LIST_CACHE_BY_ROUTE_ID = {
 _END_REF_MATCH_XZ_M = 1.50
 
 
+def _start_on_navmesh(start_ref) -> bool:
+    """False when the player is in the city, so list cache is not reused.
+
+    The bulk toilet / quiet-zone polyline was measured on the stadium mesh.
+    A first-person start off that mesh must recompute through the OSM bridge.
+    """
+    try:
+        import omni.usd
+
+        from ..scripts.navmesh_shortest_path import resolve_position
+        from ..services.kit_services.route_composer.registry import (
+            get_route_composer,
+        )
+
+        ctx = omni.usd.get_context()
+        stage = ctx.get_stage() if ctx else None
+        if stage is None:
+            return True
+        ref = start_ref if isinstance(start_ref, str) else "/World/PlayerCharacter"
+        gf = resolve_position(stage, ref, use_ground=True)
+        pos = (float(gf[0]), float(gf[1]), float(gf[2]))
+        return bool(get_route_composer()._is_on_navmesh(pos))
+    except Exception:
+        return True
+
+
 def _end_refs_match(existing_end, new_end) -> bool:
     """True when a live route's destination is the same as this calculate request."""
     if existing_end is None or new_end is None:
@@ -221,7 +247,12 @@ def register(ctx: NavmeshWireContext) -> None:
         elif use_composer and via_points is None:
             via_points = []
 
-        use_poi_cache = bool(poi_type_for_cache and is_user_route and not has_live_path)
+        use_poi_cache = bool(
+            poi_type_for_cache
+            and is_user_route
+            and not has_live_path
+            and _start_on_navmesh(start)
+        )
 
         if auto_move_toggle_only:
             ext._svc.set_auto_move(route_id, auto_move)

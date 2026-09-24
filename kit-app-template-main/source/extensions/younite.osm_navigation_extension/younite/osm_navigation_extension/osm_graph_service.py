@@ -293,6 +293,8 @@ class OsmGraphService:
         *,
         mode: str = DEFAULT_MODE,
         component: Optional[int] = None,
+        prefer_classes: Optional[Iterable[str]] = None,
+        prefer_radius_m: float = 40.0,
     ) -> Optional[str]:
         """Return the graph node id closest to scene coords *(x, z)*.
 
@@ -300,6 +302,11 @@ class OsmGraphService:
         query never snaps onto a footway node, and a ``wheelchair`` query
         never snaps onto a stairs-only node). When *component* is given,
         only nodes in that mode-scoped component are considered.
+
+        ``prefer_classes`` (for example ``("pedestrian",)``) picks the
+        closest node that touches one of those classes, when one lies
+        inside ``prefer_radius_m``. Otherwise the unrestricted nearest
+        node is returned.
         """
         if not self._loaded:
             return None
@@ -309,8 +316,12 @@ class OsmGraphService:
         components = (
             self._components_by_mode.get(mode) if component is not None else None
         )
+        prefer = set(prefer_classes) if prefer_classes else set()
+        prefer_r2 = float(prefer_radius_m) * float(prefer_radius_m)
         best_id = None
         best_d2 = float("inf")
+        pref_id = None
+        pref_d2 = float("inf")
         for nid in valid:
             if components is not None and components.get(nid) != component:
                 continue
@@ -323,7 +334,21 @@ class OsmGraphService:
             if d2 < best_d2:
                 best_d2 = d2
                 best_id = nid
-        return best_id
+            if prefer and d2 <= prefer_r2 and d2 < pref_d2 and self._touches_class(
+                nid, mode, prefer,
+            ):
+                pref_d2 = d2
+                pref_id = nid
+        return pref_id or best_id
+
+    def _touches_class(self, nid: str, mode: str, classes: set) -> bool:
+        """True when ``nid`` has a mode-allowed edge in ``classes``."""
+        for _nb, dist, cls, access in self._adj.get(nid, []):
+            if cls not in classes:
+                continue
+            if _edge_cost(dist, cls, access, mode) is not None:
+                return True
+        return False
 
     def node_coords(self, nid: str) -> Optional[tuple[float, float, float]]:
         c = self._nodes.get(nid)

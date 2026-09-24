@@ -5,7 +5,9 @@
     "mainLandmark": "Vue principale"
   },
   "stream": {
-    "positionAdjustActive": "Ajuster la position — glissez vers le haut ou le bas"
+    "positionAdjustActive": "Ajuster la position — glissez vers le haut ou le bas",
+    "osmBridgeActive": "Connexion aux chemins OSM",
+    "osmPathActive": "Déplacement le long du chemin OSM"
   },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatars",

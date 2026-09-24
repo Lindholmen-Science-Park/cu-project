@@ -5,8 +5,8 @@ from typing import List, Optional
 
 from .context import ComposeContext
 from .finalize import finalize_route
-from .geometry import dedupe_close, trim_leading_backtrack, trim_trailing_backtrack
-from .osm_classes import osm_leg_classes
+from .geometry import dedupe_close
+from .osm_classes import osm_leg_classes, stitch_osm_leg
 from .types import ComposedLeg, ComposedRoute, Vec3
 
 
@@ -42,28 +42,32 @@ class CasesMixin:
         for label, bridge in self._candidate_bridges(
             end, island=start_island, start_pos=start,
         ):
-            nm = self._navmesh_leg(start, bridge, ctx)
+            nm = self._navmesh_approach(
+                start, bridge, ctx,
+                follow_nodemap=label.startswith(("outside:", "entrance:")),
+            )
             if nm is None:
                 continue
-            osm_res = self._osm.plan(bridge, end, ctx.is_stale, mode=mode)
+            osm_res = self._osm.plan(
+                bridge, end, ctx.is_stale, mode=mode, prefer_walkways=True,
+            )
             if osm_res is None:
                 continue
             osm_pts, osm_classes = osm_res
-
-            osm_trimmed = trim_leading_backtrack(osm_pts, end)
-            osm_stitched = dedupe_close([bridge] + osm_trimmed + [end])
-            osm_leg_cls = osm_leg_classes(
-                osm_stitched, osm_pts, osm_classes,
+            osm_leg = stitch_osm_leg(
+                osm_pts, osm_classes, bridge, end, trim="leading",
             )
+            if osm_leg is None:
+                continue
             legs = [
                 ComposedLeg("navmesh", start_island, nm),
-                ComposedLeg("osm", None, osm_stitched, osm_leg_cls),
+                osm_leg,
             ]
-            if ctx.debug_log:
-                print(
-                    f"[composer_dbg] navmesh→osm bridge={label} "
-                    f"nm_pts={len(nm)} osm_pts={len(osm_stitched)}"
-                )
+            print(
+                f"[route_composer] navmesh→osm bridge={label} "
+                f"({bridge[0]:.0f},{bridge[1]:.0f},{bridge[2]:.0f}) "
+                f"nm_pts={len(nm)} osm_pts={len(osm_leg.points)}"
+            )
             return finalize_route(legs, start_island, None)
 
         return None
@@ -72,26 +76,34 @@ class CasesMixin:
         self, start: Vec3, end: Vec3, end_island: str, ctx: ComposeContext,
     ) -> Optional[ComposedRoute]:
         mode = self._active_osm_mode()
-        for _label, bridge in self._candidate_bridges(
+        for label, bridge in self._candidate_bridges(
             start, island=end_island, start_pos=end,
         ):
-            nm = self._navmesh_leg(bridge, end, ctx)
+            nm = self._navmesh_approach(
+                bridge, end, ctx,
+                follow_nodemap=label.startswith(("outside:", "entrance:")),
+            )
             if nm is None:
                 continue
-            osm_res = self._osm.plan(start, bridge, ctx.is_stale, mode=mode)
+            osm_res = self._osm.plan(
+                start, bridge, ctx.is_stale, mode=mode, prefer_walkways=True,
+            )
             if osm_res is None:
                 continue
             osm_pts, osm_classes = osm_res
-
-            osm_trimmed = trim_trailing_backtrack(osm_pts, bridge)
-            osm_stitched = dedupe_close([start] + osm_trimmed + [bridge])
-            osm_leg_cls = osm_leg_classes(
-                osm_stitched, osm_pts, osm_classes,
+            osm_leg = stitch_osm_leg(
+                osm_pts, osm_classes, start, bridge, trim="trailing",
             )
+            if osm_leg is None:
+                continue
             legs = [
-                ComposedLeg("osm", None, osm_stitched, osm_leg_cls),
+                osm_leg,
                 ComposedLeg("navmesh", end_island, nm),
             ]
+            print(
+                f"[route_composer] osm→navmesh bridge={label} "
+                f"({bridge[0]:.0f},{bridge[1]:.0f},{bridge[2]:.0f})"
+            )
             return finalize_route(legs, None, end_island)
 
         return None
@@ -111,9 +123,15 @@ class CasesMixin:
             return None
         _, _, se_pos = start_ent
         _, _, ee_pos = end_ent
-        nm_start = self._navmesh_leg(start, se_pos, ctx)
-        osm_res = self._osm.plan(se_pos, ee_pos, ctx.is_stale, mode=mode)
-        nm_end = self._navmesh_leg(ee_pos, end, ctx)
+        nm_start = self._navmesh_approach(
+            start, se_pos, ctx, follow_nodemap=True,
+        )
+        osm_res = self._osm.plan(
+            se_pos, ee_pos, ctx.is_stale, mode=mode, prefer_walkways=True,
+        )
+        nm_end = self._navmesh_approach(
+            ee_pos, end, ctx, follow_nodemap=True,
+        )
         if nm_start is None or osm_res is None or nm_end is None:
             return None
         osm_pts, osm_classes = osm_res
@@ -129,7 +147,9 @@ class CasesMixin:
         self, start: Vec3, end: Vec3, ctx: ComposeContext,
     ) -> Optional[ComposedRoute]:
         mode = self._active_osm_mode()
-        osm_res = self._osm.plan(start, end, ctx.is_stale, mode=mode)
+        osm_res = self._osm.plan(
+            start, end, ctx.is_stale, mode=mode, prefer_walkways=True,
+        )
         if osm_res is None:
             return None
         osm_pts, osm_classes = osm_res

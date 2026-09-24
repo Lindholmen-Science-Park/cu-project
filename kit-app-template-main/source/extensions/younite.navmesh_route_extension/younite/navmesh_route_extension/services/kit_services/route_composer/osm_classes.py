@@ -3,8 +3,13 @@ from __future__ import annotations
 
 from typing import List, Optional
 
-from .geometry import xz_dist2
-from .types import Vec3
+from .geometry import (
+    dedupe_close,
+    trim_leading_backtrack,
+    trim_trailing_backtrack,
+    xz_dist2,
+)
+from .types import ComposedLeg, Vec3
 
 # XZ tolerance (m²) for matching a stitched-polyline point back to the
 # raw OSM path to recover its edge class. 0.25 m matches the dedupe_close
@@ -51,4 +56,31 @@ def osm_leg_classes(
     return out
 
 
-__all__ = ["osm_leg_classes", "match_osm_index"]
+def stitch_osm_leg(
+    raw_pts: List[Vec3],
+    raw_classes: List[str],
+    head: Vec3,
+    tail: Vec3,
+    *,
+    trim: str,
+) -> Optional[ComposedLeg]:
+    """Bookend a Dijkstra polyline and tag synthetic ends as ``bridge``.
+
+    ``trim="trailing"`` is city → outside node. ``trim="leading"`` is
+    outside node → city. ``None`` when the stitched leg has no segment.
+    """
+    if trim == "trailing":
+        trimmed = trim_trailing_backtrack(raw_pts, tail)
+    elif trim == "leading":
+        trimmed = trim_leading_backtrack(raw_pts, tail)
+    else:
+        raise ValueError(f"unknown OSM trim {trim!r}")
+    stitched = dedupe_close([head] + list(trimmed) + [tail])
+    if len(stitched) < 2:
+        return None
+    return ComposedLeg(
+        "osm", None, stitched, osm_leg_classes(stitched, raw_pts, raw_classes),
+    )
+
+
+__all__ = ["osm_leg_classes", "match_osm_index", "stitch_osm_leg"]

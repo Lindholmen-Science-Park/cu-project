@@ -5,7 +5,9 @@
     "mainLandmark": "Huvudvy"
   },
   "stream": {
-    "positionAdjustActive": "Justera position — svep upp eller ner"
+    "positionAdjustActive": "Justera position — svep upp eller ner",
+    "osmBridgeActive": "Kopplar till OSM-vägar",
+    "osmPathActive": "Rör sig längs OSM-väg"
   },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatarer",

@@ -17,7 +17,7 @@ This is **not** the City Navigate widget (`osm-navigation.mdc`). That widget ren
 - Dev-only session-layer glass mesh. Click-to-walk uses `PointClickAutoMover` — **bypasses** `RouteComposer`. Hover **0.35 m**, width **1.10 m**.
 - Opacity must set `opacityThreshold = 0.0` (RTX alpha-cutout otherwise). Do not author mesh `displayColor` (bypasses the translucent material).
 - Distinct from City Navigate (`osm-navigation.mdc`).
-- `OSM_ROUTE_WALK_SPEED` **aliases** `OSM_SEGMENT_SPEED` (`15 / 1.4` ≈ 10.71×) so overlay clicks stay at ~15 m/s against the indoor 1.4 m/s base. Do not hardcode `5.0` again.
+- `OSM_ROUTE_WALK_SPEED` **aliases** `OSM_SEGMENT_SPEED` (`7.5 / 1.4` ≈ 5.36×) so overlay clicks stay at ~7.5 m/s against the indoor 1.4 m/s base. Do not hardcode the multiplier.
 
 ## Key files
 - `osm_route_overlay/service.py`, `extension_lifecycle.py`
@@ -26,7 +26,7 @@ This is **not** the City Navigate widget (`osm-navigation.mdc`). That widget ren
 ## Do not
 - Feed overlay clicks through `compose()`, or add this to production streaming.
 - Re-add `displayColor` / raise emissive until the mesh reads matte.
-- Hardcode `OSM_ROUTE_WALK_SPEED = 5.0` — alias `OSM_SEGMENT_SPEED`.
+- Hardcode `OSM_ROUTE_WALK_SPEED` — alias `OSM_SEGMENT_SPEED`.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -94,7 +94,7 @@ The chain walker grabs the player's nearest visible edge, then walks both direct
 
 This is what makes "tap further along this route" feel right under the new model: instead of walking the player a few metres forward (and forcing them to use Play next), the click is a quiet acknowledgement and the user can press Play to advance to the next junction. Lane-change clicks (different chain) still walk normally because they project to an edge outside the player's chain set.
 
-**Speed**: `OSM_ROUTE_WALK_SPEED` aliases `OSM_SEGMENT_SPEED` (`15 / 1.4` ≈ 10.71×) × auto-mover base 1.4 m/s = ~15 m/s. Pin-anywhere composer legs and OSM overlay clicks stay at the same city pace.
+**Speed**: `OSM_ROUTE_WALK_SPEED` aliases `OSM_SEGMENT_SPEED` (`7.5 / 1.4` ≈ 5.36×) × auto-mover base 1.4 m/s = ~7.5 m/s. Pin-anywhere composer street legs, the hybrid NavMesh approach, bridge handovers, and OSM overlay clicks stay at the same city pace.
 
 **Edge projection (not nearest-node) is critical**: OSM nodes are typically 10–50 m apart along a segment, so node-only proximity would miss every click landing in the middle of a long route. Projection lets the same-chain check work mid-edge instead of only at nodes.
 
@@ -193,7 +193,7 @@ Direct dispatch sidesteps all three by feeding the auto-mover the exact polyline
 | `OVERLAY_HOVER_CM` | 35.0 | Hover above ground. Must stay below CCT `stepOffset` (40 cm) |
 | `SNAP_PROXIMITY_CM` | 90.0 | Off-route, off-NavMesh / "world" click → route snap radius (slightly > half-width). Used **only** when the NavMesh is too far to handle the click |
 | `NAVMESH_TOLERANCE_CM` (in `route_composer.types`) | 50.0 | Terrain-click NavMesh-priority threshold. Click within this XZ distance of the NavMesh → re-emit `navigation.requestPoint`. **Re-used** here, not duplicated |
-| `OSM_ROUTE_WALK_SPEED` | alias of `OSM_SEGMENT_SPEED` (~10.71) | Auto-mover multiplier so overlay clicks stay at ~15 m/s |
+| `OSM_ROUTE_WALK_SPEED` | alias of `OSM_SEGMENT_SPEED` (~5.36) | Auto-mover multiplier so overlay clicks stay at ~7.5 m/s |
 | `AT_JUNCTION_RADIUS_CM` | 200.0 | Player-near-junction shortcut radius for auto-advance |
 | `NEAR_ROUTE_RADIUS_CM` | 250.0 | Max distance to attach auto-advance to a route |
 | `MAX_AUTO_ADVANCE_HOPS` | 64 | Chain-walker runaway guard. Re-used by `player_chain_edges` for same-chain detection |
@@ -235,7 +235,7 @@ Direct dispatch sidesteps all three by feeding the auto-mover the exact polyline
 - **Don't add `tram` / `light_rail` / `rail_heavy` to `VISUAL_EDGE_CLASSES`** — those are for transit overlays, not walkable routes.
 - **Don't bypass `_dispatch_polyline_directly`** — every direct dispatch must (a) stop the player route engine, (b) prime `navigationStateSet { autoMove: true }`, (c) dispatch `navmeshRouteWaypoints`. Skipping any step leaves the auto-mover idle or makes it fight with the orchestrator.
 - **Don't always send `faceDirection: true`** — only on the first leg of a continuous walk (`_direct_walk_active` flag), or the camera snaps every time the user taps further along.
-- **Keep `OSM_ROUTE_WALK_SPEED` in sync with `OSM_SEGMENT_SPEED`** in `route_composer/types.py` so overlay clicks and composer bridge legs feel identical.
+- **Keep `OSM_ROUTE_WALK_SPEED` in sync with `OSM_SEGMENT_SPEED`** in `route_composer/types.py` so overlay clicks and composer street legs feel identical.
 - **`opacityThreshold` must be authored explicitly to 0.0** on the route material — RTX defaults to alpha-cutout otherwise and renders the mesh fully opaque matte.
 - **Don't conflate "attached" with "auto-move active"** — `_player_attached` is sticky between walks (player parked on a route → still attached → FAB still shown), `_direct_walk_active` is per-walk (set on dispatch, cleared on `autoMoveStatus { active: false }`). The FAB needs both signals: visibility from `attached`, Play/Pause icon from `playerAutoMoveActive`. Wiring the FAB to `_direct_walk_active` would hide it the moment the player arrives at the next junction — exactly when they want to press Play again.
 - **Don't unsubscribe `_on_nav_request` "for performance"** — it fires on every NavMesh point-click and looks expensive, but `_set_attached` early-returns on no-op flips so the actual cost is one `bool == bool` compare per click. Removing it would leave the FAB stuck visible after every jump-off.

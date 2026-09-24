@@ -31,7 +31,7 @@ Parent: `bird-eye-pin-anywhere.mdc` (click pin + magnet/OSM snap). Planner contr
 All route planning — inside-NavMesh only, NavMesh ↔ OSM, OSM ↔ NavMesh, OSM ↔ OSM, and cross-island NavMesh ↔ OSM ↔ NavMesh — is centralised in `RouteComposer` (`younite.navmesh_route_extension/services/kit_services/route_composer/`, see `route-composer.mdc`). The composer produces a `ComposedRoute` with:
 
 - `polyline: list[Vec3]` — contiguous walkable points from start to end
-- `segment_speeds: list[float]` — per-segment speed multiplier (OSM ≈ 10.71× for 15 m/s, NavMesh = 1×)
+- `segment_speeds: list[float]` — per-segment speed multiplier (OSM street, hybrid NavMesh approach, and bridge ≈ 5.36× for 7.5 m/s; pure indoor NavMesh = 1×)
 - `navmesh_points` / `osm_points` — separated channels for the bird-eye projector
 - `distance_meters`, `estimated_time_seconds` — for the directions panel pill
 
@@ -60,7 +60,7 @@ The orchestrator drives Play / Pause / pause+free-walk recompose for `poi_nav` v
 
 ### Per-segment speeds + time-budget walking
 
-Auto-move runs on a time budget, not a distance budget. `PointClickAutoMover` consumes `dt` seconds each frame (`dt` from `PlayerUpdateLoop` → `event.payload["dt"]` on `GLOBAL_EVENT_UPDATE`; see `events-api.mdc` § Delta time / `cct-movement.mdc` § Frame delta time); each segment takes `seg_len / (base_speed * seg_mult)` of the budget so the player transitions cleanly between OSM (~10.71× = ~15 m/s) and NavMesh (1× = ~1.4 m/s) at the boundary. Consumers that omit `segmentSpeeds` (POI search, seat, exit, …) get the default `1.0` everywhere. The mover also interpolates `pos_y` along each segment (rather than snapping to the target waypoint's Y) so the camera glides across bridges instead of popping.
+Auto-move runs on a time budget, not a distance budget. `PointClickAutoMover` consumes `dt` seconds each frame (`dt` from `PlayerUpdateLoop` → `event.payload["dt"]` on `GLOBAL_EVENT_UPDATE`; see `events-api.mdc` § Delta time / `cct-movement.mdc` § Frame delta time); each segment takes `seg_len / (base_speed * seg_mult)` of the budget so a hybrid route stays at OSM street pace (~5.36× = ~7.5 m/s) through the approach, the bridge, and the street. Pure indoor NavMesh stays 1× = ~1.4 m/s. Consumers that omit `segmentSpeeds` (POI search, seat, exit, …) get the default `1.0` everywhere. The mover also interpolates `pos_y` along each segment (rather than snapping to the target waypoint's Y) so the camera glides across bridges instead of popping.
 
 ### Play / Pause / pause+free-walk recompose — unified `navigationStateSet`
 

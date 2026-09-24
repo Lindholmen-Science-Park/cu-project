@@ -299,7 +299,7 @@ With terrain-baked roads, the translate is `(0, 0, 0)` and offset compensation i
 | `osmNavigateToggleMap` | Web → Kit | `{ visible: bool }` | Activate / deactivate road network prim |
 | `younite.pick.result` | Kit internal | `{ intent: "osmNavigate", hit: { world: {x,y,z} } }` | Click position for route start |
 | `osmRouteResult` | Kit → Web | `{ success, distanceMeters, estimatedTimeSeconds, poiId }` | Route calculation result |
-| `playerPathClassChange` | Kit → Web (outbound) | `{ prev, next, segIdx, routeId }` | Fired by `PointClickAutoMover` on every path-class transition as the player walks a route (navmesh → bridge → pedestrian → residential → …). Logged to the console behind `_LOG_PATH_CLASS = True` in `auto_mover.py`. Currently emitted but unsubscribed — the channel is pre-wired for future context-aware behaviours (street-traffic SFX, entrance affordances, mode-aware camera). |
+| `playerPathClassChange` | Kit → Web (outbound) | `{ prev, next, segIdx, routeId }` | Fired by `PointClickAutoMover` on every path-class transition as the player walks a route (navmesh → bridge → pedestrian → residential → …). The web shows the same lower-stream status pill as hold-to-nudge: `bridge` → `stream.osmBridgeActive`, OSM road/rail classes → `stream.osmPathActive`. Cleared when the class returns to `navmesh` or auto-move stops. |
 
 ## Frontend files
 

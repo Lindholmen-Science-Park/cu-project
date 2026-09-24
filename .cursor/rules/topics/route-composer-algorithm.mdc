@@ -30,8 +30,8 @@ compose(start, end, ctx)
    │
    ├── both same island        → _same_navmesh    (corridor or direct, see below)
    ├── cross-island            → _cross_navmesh   (NavMesh → OSM → NavMesh)
-   ├── inside start, outside   → _navmesh_to_osm  (NavMesh leg to entrance + OSM leg)
-   ├── outside start, inside   → _osm_to_navmesh  (OSM leg to entrance + NavMesh leg)
+   ├── inside start, outside   → _navmesh_to_osm  (nodemap to closest outside node + OSM leg)
+   ├── outside start, inside   → _osm_to_navmesh  (OSM leg to closest outside node + nodemap)
    └── both outside            → _osm_to_osm      (single OSM leg)
 ```
 
@@ -60,7 +60,7 @@ Returns `None` on any failure (and validates 2-point fallbacks against the navme
 `_same_navmesh` picks via-points using a three-step precedence:
 
 1. **`ctx.via_points` (caller-supplied)** — POI search, bird-eye seat directions, `find_my_seat`, etc. pre-compute corridor via-points and pass them in. Take priority because they encode section-aware logic the composer can't replicate.
-2. **Auto corridor router** — when `ctx.enable_corridor_routing=True` and the caller did **not** supply via-points, the composer calls `_plan_intra_island_via` → `navigation_graph.graph_route.plan_route_vias`. Bird-eye direct preview opts in here so a within-arena pin doesn't cut across the bowl. Guided FP routes (`seat_nav`, `poi_nav`, `quiet_zone_nav`) supply pre-planned vias from `prepare_guided_route_for_nav` instead.
+2. **Auto corridor router** — when `ctx.enable_corridor_routing=True` and the caller did **not** supply via-points, the composer calls `_plan_intra_island_via` → `navigation_graph.graph_route.plan_route_vias`. Bird-eye direct preview opts in here so a within-arena pin doesn't cut across the bowl. Guided FP routes (`seat_nav`, `poi_nav`, `quiet_zone_nav`) supply pre-planned vias from `prepare_guided_route_for_nav` instead. When that start is off the stadium mesh, `compose_from_guided_plan` prefixes the OSM bridge (closest `outside` node) and stitches those vias from the plaza node.
 3. **Direct single leg** — player point-and-click and the `default` route fall through to `_navmesh_leg(start, end)` directly. A click on the floor must produce the closest direct path the user pointed at.
 
 **Shortcut hop outer legs** (elevators, dev toggle): graph vias are planned once in phase 1 (`guided_route_planner` / `plan_nodemap_route`); `_shortcut_leg_vias` returns `None` and stitch legs use the cached graph plan via `compose_from_guided_plan`. See `shortcuts.mdc` and `navigation-graph.mdc`.
@@ -68,6 +68,10 @@ Returns `None` on any failure (and validates 2-point fallbacks against the navme
 All legs run the cheap native string-pull (`navmesh.query_shortest_path(..., straighten=True)`). The validated XZ straightener (Stage 2 in `navmesh-path-refinement.mdc`) is currently OFF for every calculated route — see § "Master switch" in that topic — and was historically off for multi-segment legs anyway because the per-leg O(n²) sub-query cost wasn't worth the visual gain. Player point-and-click is the only route that currently runs the validated straightener.
 
 Matters most for **pause + free-walk recompose**: after the user pauses and wanders into the arena interior, the route engine's periodic recalc fires — `RouteInstance._compute_path` re-resolves `start_ref` (live `/World/PlayerCharacter`) and re-runs `RouteComposer.compose(current_player, cached_end, …)`. Both endpoints now sit on the same NavMesh, so `_same_navmesh` runs — and respects the same corridor structure (or direct leg) the initial path followed because the engine passes the same `enable_corridor_routing` / `via_points` options it always does.
+
+### NavMesh ↔ OSM bridge
+
+`_candidate_bridges` tries the closest `outside` nodemap node to the off-mesh point first (`scandinavium_outside_*`), then main entrances, then the nearest NavMesh point. Overview routes (`enable_corridor_routing`) walk the nodemap to that node. First-person guided routes (seat, toilet, quiet zone) use the same candidates when the player is off the mesh: OSM to the outside node, then the guided nodemap stitch inward. Walking / wheelchair OSM snaps prefer a `pedestrian` node within 40 m and fall back to the nearest reachable node if that pair is disconnected.
 
 ### OSM leg (`OsmLegPlanner.plan`)
 
@@ -85,7 +89,7 @@ Returns `None` on disconnected sub-graphs or on endpoints that are unreachable i
 
 `finalize_route()` (in `finalize.py`) concatenates leg polylines dropping shared boundary vertices, and builds two parallel arrays:
 
-- **`segment_speeds`** — `OSM_SEGMENT_SPEED` (`15 / 1.4` ≈ 10.71, ~15 m/s) for OSM segments, `NAVMESH_SEGMENT_SPEED = 1.0` for NavMesh. Cross-kind handover segments inherit the *outgoing* leg's speed so each transition matches the terrain the player is about to enter. If lengths desync (empty / one-point legs) the array is dropped and the auto-mover defaults to `1.0`.
+- **`segment_speeds`** — `OSM_SEGMENT_SPEED` (`7.5 / 1.4` ≈ 5.36, ~7.5 m/s) for OSM street segments. NavMesh legs that come *before* the OSM leg (the walk out to the plaza) use that same multiplier. NavMesh legs *after* the OSM leg (nodemap inside the arena) stay `NAVMESH_SEGMENT_SPEED = 1.0`. Pure indoor routes stay 1.0. If lengths desync the array is dropped and the auto-mover defaults to `1.0`.
 - **`segment_classes`** — `"navmesh"` for NavMesh leg segments, `leg.edge_classes[i]` for OSM leg segments, `"bridge"` for the single cross-kind handover segment where an OSM leg joins a NavMesh leg. The helper `osm_leg_classes()` (in `osm_classes.py`) matches stitched polyline segments back to the original OSM edge classes via `_OSM_CLASS_MATCH_TOL2`; unmatched segments fall back to `"bridge"`. Always stays length-aligned with `segment_speeds`.
 
 ---

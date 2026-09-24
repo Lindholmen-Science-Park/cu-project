@@ -5,7 +5,9 @@
     "mainLandmark": "Main viewer"
   },
   "stream": {
-    "positionAdjustActive": "Adjust position — swipe up or down"
+    "positionAdjustActive": "Adjust position — swipe up or down",
+    "osmBridgeActive": "Bridging to OSM paths",
+    "osmPathActive": "Moving along OSM path"
   },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatars",

@@ -288,6 +288,73 @@ class NavmeshMixin:
             ))
         return pts
 
+    def _navmesh_approach(
+        self,
+        start: Vec3,
+        end: Vec3,
+        ctx: ComposeContext,
+        *,
+        follow_nodemap: bool,
+    ) -> Optional[List[Vec3]]:
+        """NavMesh polyline from ``start`` to ``end``.
+
+        Overview routes (``enable_corridor_routing``) walk the nodemap
+        to an outside node so the path leaves through the plaza graph
+        instead of a raw mesh chord. A failed stitch falls back to one
+        direct NavMesh query.
+        """
+        if follow_nodemap and ctx.enable_corridor_routing:
+            vias = self._plan_intra_island_via(start, end)
+            if vias:
+                stitched = self._stitch_navmesh_via_polyline(start, vias, end, ctx)
+                if stitched is not None:
+                    return stitched
+        return self._navmesh_leg(start, end, ctx)
+
+    def _stitch_navmesh_via_polyline(
+        self,
+        start: Vec3,
+        via: List[Vec3],
+        end: Vec3,
+        ctx: ComposeContext,
+    ) -> Optional[List[Vec3]]:
+        """Concatenate NavMesh legs along graph vias. ``None`` if a leg fails."""
+        seg_ctx = self._seg_ctx_for_stitch(ctx)
+        anchors: List[Vec3] = [
+            (float(start[0]), float(start[1]), float(start[2])),
+        ]
+        for p in via:
+            pt = (float(p[0]), float(p[1]), float(p[2]))
+            if _xz_dist_m(anchors[-1], pt) > _GRAPH_ENDPOINT_EPS_M:
+                anchors.append(pt)
+        end_pt = (float(end[0]), float(end[1]), float(end[2]))
+        if _xz_dist_m(anchors[-1], end_pt) > _GRAPH_ENDPOINT_EPS_M:
+            anchors.append(end_pt)
+        if len(anchors) < 2:
+            return None
+
+        out: List[Vec3] = []
+        n_legs = len(anchors) - 1
+        for i in range(n_legs):
+            a = anchors[i]
+            b = anchors[i + 1]
+            seg = self._straight_slope_leg(a, b)
+            if seg is None:
+                seg = self._navmesh_leg(a, b, seg_ctx)
+            if seg is None:
+                print(
+                    "[route_composer] graph→osm bridge leg failed "
+                    f"{i + 1}/{n_legs}: "
+                    f"({a[0]:.0f},{a[1]:.0f},{a[2]:.0f}) -> "
+                    f"({b[0]:.0f},{b[1]:.0f},{b[2]:.0f})"
+                )
+                return None
+            if out:
+                out.extend(seg[1:])
+            else:
+                out.extend(seg)
+        return out if len(out) >= 2 else None
+
     def _plan_intra_island_via(
         self, start: Vec3, end: Vec3,
     ) -> List[Vec3]:

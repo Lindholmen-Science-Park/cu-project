@@ -4,17 +4,18 @@ from __future__ import annotations
 from typing import List, Optional, Set, Tuple
 
 from .geometry import xz_dist2
-from .types import Vec3
+from .types import DEFAULT_ISLAND, Vec3
 
 
 class BridgesMixin:
-    """Bridge candidates for NavMesh ↔ OSM handover."""
+    """Bridge candidates for NavMesh ↔ OSM handover.
 
-    # When the player's NavMesh start position is at least this far (XZ,
-    # metres) from every island entrance, we treat them as "outdoor city
-    # walker" and prefer a direct NavMesh→OSM bridge near them over the
-    # entrance handover.
-    _OUTDOOR_BRIDGE_DIST_M = 30.0
+    The handover is the closest ``outside`` nodemap node (plaza
+    ``scandinavium_outside_*``) to the off-mesh point. Main entrances
+    are only a fallback when every outside node fails. A plaza start
+    that is already closer to the city click than those nodes bridges
+    from the player instead of walking back to the doors.
+    """
 
     def _candidate_bridges(
         self,
@@ -27,7 +28,7 @@ class BridgesMixin:
         cands: List[Tuple[str, Vec3]] = []
         seen_pts: Set[Tuple[int, int, int]] = set()
 
-        def _add(label: str, pt: Vec3) -> None:
+        def _add(label: str, pt: Vec3, *, front: bool = False) -> None:
             key = (
                 int(round(pt[0])),
                 int(round(pt[1])),
@@ -36,23 +37,47 @@ class BridgesMixin:
             if key in seen_pts:
                 return
             seen_pts.add(key)
-            cands.append((label, pt))
+            if front:
+                cands.insert(0, (label, pt))
+            else:
+                cands.append((label, pt))
 
-        if start_pos is not None:
-            nearest_ent = self._nearest_entrance(start_pos, island=island)
-            outdoor = nearest_ent is None
-            if nearest_ent is not None:
-                _, _, ent_pos = nearest_ent
-                if xz_dist2(ent_pos, start_pos) > (
-                    self._OUTDOOR_BRIDGE_DIST_M * self._OUTDOOR_BRIDGE_DIST_M
-                ):
-                    outdoor = True
-            if outdoor:
+        outside_ranked: List[Tuple[float, str, Vec3]] = []
+        if island == DEFAULT_ISLAND:
+            try:
+                from ..navigation_graph.graph_scan import iter_outside_nodes
+
+                outside_nodes = iter_outside_nodes()
+            except Exception:
+                outside_nodes = []
+            for name, pos in outside_nodes:
+                outside_ranked.append((xz_dist2(pos, outside_pos), name, pos))
+            outside_ranked.sort(key=lambda t: t[0])
+            for _, name, pos in outside_ranked:
+                _add(f"outside:{name}", pos)
+
+        if start_pos is not None and outside_ranked:
+            zone = None
+            try:
+                from ..navigation_graph.arena_rings import player_zone
+
+                zone = player_zone(start_pos)
+            except Exception:
+                zone = None
+            # Already on the plaza and at least 1 m closer to the click
+            # than any outside node — don't walk back to the door ring.
+            if zone == "outside":
+                start_d = xz_dist2(start_pos, outside_pos) ** 0.5
+                best_d = outside_ranked[0][0] ** 0.5
+                plaza_closer = (best_d - start_d) > 1.0
+            else:
+                plaza_closer = False
+            if plaza_closer:
                 start_nm = self._nearest_navmesh_point(start_pos)
                 if start_nm is not None:
                     pt_island = self._identify_island(start_nm)
                     if pt_island == island or pt_island is None:
-                        _add("nm_closest_start", start_nm)
+                        _add("nm_plaza_start", start_nm, front=True)
 
         entrances: List[Tuple[float, str, Vec3]] = []
         for item_island, name, epos in self._scan_entrances():
