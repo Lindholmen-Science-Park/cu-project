@@ -24,10 +24,8 @@ type LockLookOptions = {
 
 const LOCK_ITERS = 4;
 const ERR_EPS = 1e-4;
-/** Authored first-person vfov (`first_person_camera.usda` + USD default apertures). */
+/** Authored first-person vfov. Kit locks this on every aspect (height-driven). */
 const FP_VFOV_DEG = 45.66;
-/** Kit `ResolutionService` portrait cap. */
-const PORTRAIT_VFOV_CAP_DEG = 55;
 
 function degToRad(d: number): number {
     return (d * Math.PI) / 180;
@@ -136,7 +134,7 @@ export function streamLookProjection(video: HTMLVideoElement): LookProjection | 
     const h = video.videoHeight || video.clientHeight;
     if (w <= 0 || h <= 0) return null;
     const aspect = w / h;
-    return tanHalfFov(aspect < 1 ? PORTRAIT_VFOV_CAP_DEG : FP_VFOV_DEG, aspect);
+    return tanHalfFov(FP_VFOV_DEG, aspect);
 }
 
 /** One grab: begin at pointer-down NDC, move keeps that direction under the live NDC. */
