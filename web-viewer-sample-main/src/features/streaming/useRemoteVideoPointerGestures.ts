@@ -16,6 +16,7 @@ import {
     setWorldGrabCursor,
     WORLD_GRAB_DRAG_THRESHOLD_PX,
 } from './worldGrabGestures';
+import { isEditableFixedCameraId } from './messaging';
 
 export interface RemoteVideoPointerGesturesParams {
     streamReady: boolean;
@@ -201,12 +202,14 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 sendCustomMessage('usdEdit.dragVertex', { dx, dy });
                 return;
             }
-            if (!activeFixedCamera?.startsWith('placed_cam_')) return;
-            sendCustomMessage('placedCameraRotate', {
-                cameraId: activeFixedCamera,
-                deltaYaw: -dx * 0.15,
-                deltaPitch: -dy * 0.15,
-            });
+            if (activeFixedCamera && isEditableFixedCameraId(activeFixedCamera)) {
+                sendCustomMessage('placedCameraRotate', {
+                    cameraId: activeFixedCamera,
+                    deltaYaw: -dx * 0.15,
+                    deltaPitch: -dy * 0.15,
+                });
+                return;
+            }
         };
 
         const beginWorldGrab = (): boolean => {

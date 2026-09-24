@@ -26,6 +26,18 @@ export function useEnvironmentHandlers(streamReady: boolean) {
     const [weatherPreset, setWeatherPreset] = useState<string>('partlyCloudy');
     const [activeFixedCamera, setActiveFixedCamera] = useState<string | null>(null);
     const [placedCameras, setPlacedCameras] = useState<{ id: string; label: string; primPath?: string }[]>([]);
+    const [placedCameraPosition, setPlacedCameraPosition] = useState<{
+        cameraId: string;
+        x: number;
+        y: number;
+        z: number;
+        yaw: number;
+        pitch: number;
+        focalLength: number;
+        lat?: number;
+        lon?: number;
+        geoReady?: boolean;
+    } | null>(null);
 
     // Camera data visualization (crowd density overlay — independent of Scene Camera view)
     const [cameraDataVizMode, setCameraDataVizMode] = useState<CameraDataVizMode>('off');
@@ -421,6 +433,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
 
     const handleRemovePlacedCamera = useCallback((cameraId: string) => {
         sendMessage('placedCameraRemove', { cameraId });
+        setPlacedCameraPosition((prev) => (prev?.cameraId === cameraId ? null : prev));
     }, []);
 
     /** Cleanup debounce timers — call on unmount */
@@ -445,6 +458,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         weatherPreset, setWeatherPreset,
         activeFixedCamera, setActiveFixedCamera,
         placedCameras, setPlacedCameras,
+        placedCameraPosition, setPlacedCameraPosition,
         setCameraHeight,
         cameraDataVizMode, setCameraDataVizMode,
         cameraDataVizActive: cameraDataVizMode !== 'off',

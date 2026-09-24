@@ -36,6 +36,14 @@ export default defineConfig({
         fs: {
             allow: ['.', '../kit-app-template-main/source/data'],
         },
+        // Office supervised demo: single-viewer claim API in watch-kit-invalid-state.ps1
+        proxy: {
+            '/api/viewer-slot': {
+                target: 'http://127.0.0.1:5174',
+                changeOrigin: true,
+                rewrite: (path) => path.replace(/^\/api/, ''),
+            },
+        },
     },
     // index.html is the only Rollup input. A second HTML entry splits
     // StreamOnlyWindow into a shared chunk and makes contexts/index.ts

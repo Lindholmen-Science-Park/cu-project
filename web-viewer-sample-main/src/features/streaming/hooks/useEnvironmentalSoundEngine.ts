@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useControl, useCuUiPrefs, useSpatialSound, useStream, useVideo360 } from '../contexts';
-import { getEnvironmentalSoundEngine } from '../audio/EnvironmentalSoundEngine';
+import { getEnvironmentalSoundEngine } from '../audio/environmentalSoundEngine';
 import { onSharedAudioUnlocked, unlockSharedAudioContext } from '../audio/sharedAudioContext';
 
 /**

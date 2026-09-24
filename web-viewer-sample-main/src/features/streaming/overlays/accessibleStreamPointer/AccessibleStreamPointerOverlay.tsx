@@ -8,6 +8,7 @@ import {
     contentRectCenter,
 } from '../overlayUtils';
 import { dispatchStreamPickAtNdc, type StreamPickContext } from '../../streamPickAtNdc';
+import { isEditableFixedCameraId } from '../../messaging';
 import './AccessibleStreamPointerOverlay.css';
 
 const CURSOR_STEP_PX = 12;
@@ -60,7 +61,7 @@ const AccessibleStreamPointerOverlay: React.FC<AccessibleStreamPointerOverlayPro
     }, []);
 
     const sendLookEnd = useCallback(() => {
-        if (activeFixedCamera?.startsWith('placed_cam_')) return;
+        if (isEditableFixedCameraId(activeFixedCamera)) return;
         if (navTourStep === 'move' || navTourStep === 'interact') return;
         sendCustomMessage('touchLookEnd', {});
         if (navTourStep === 'look') {
@@ -69,7 +70,7 @@ const AccessibleStreamPointerOverlay: React.FC<AccessibleStreamPointerOverlayPro
     }, [activeFixedCamera, navTourStep, onNavTourLookEnd, sendCustomMessage]);
 
     const sendLookDelta = useCallback((dx: number, dy: number) => {
-        if (activeFixedCamera?.startsWith('placed_cam_')) {
+        if (isEditableFixedCameraId(activeFixedCamera)) {
             sendCustomMessage('placedCameraRotate', {
                 cameraId: activeFixedCamera,
                 deltaYaw: -dx * 0.15,

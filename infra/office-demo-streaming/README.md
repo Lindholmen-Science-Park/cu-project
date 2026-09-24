@@ -108,13 +108,20 @@ Default committed [`stream.config.json`](../../web-viewer-sample-main/src/config
 3. From a phone on **Wi‑Fi first**: open `http://10.10.176.23:5173` — proves app path
 4. Then **mobile data**: `http://80.75.102.162:5173`
 
-### Start (auto-recycle Kit on `NVST_R_INVALID_STATE`)
+### Start (auto-recycle Kit on viewer disconnect / `NVST_R_INVALID_STATE`)
 
 ```bat
 startstream_office_demo_supervised.bat
 ```
 
-Builds/starts Vite once, then `infra/office-demo-streaming/watch-kit-invalid-state.ps1` restarts **only Kit** when the log shows `NVST_R_INVALID_STATE`. Logs: `infra/office-demo-streaming/logs/`.
+Builds/starts Vite once, then `infra/office-demo-streaming/watch-kit-invalid-state.ps1` restarts **only Kit** when:
+
+- the viewer disconnects and either **cannot** reclaim the NVST slot (`NVST_R_BUSY` / `INVALID_STATE` on return) or does not return within **30s** → recycle immediately, or
+- the log shows `NVST_R_INVALID_STATE` / poisoned-session outside that window
+
+It also serves a **single-viewer claim API** on `127.0.0.1:5174` (Vite proxies `/api/viewer-slot`). A second browser sees **“A user is already assigned to this stream”** instead of fighting NVST. Early connect during scene load is normal and does **not** recycle Kit.
+
+Same-Kit reconnect only succeeds when NVST frees the slot cleanly; otherwise a fresh Kit is the recovery. Logs: `infra/office-demo-streaming/logs/`. Override wait with `YOUNITE_KIT_RECONNECT_WAIT_SEC`.
 
 ### Before leaving Remote Desktop (required)
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { FIXED_CAMERAS } from '../../../streaming/messaging';
 import { useEnvironment, useNavigation, useControl } from '../../../streaming/contexts';
 
 const QuickStatus: React.FC = () => {
@@ -70,9 +71,7 @@ const QuickStatus: React.FC = () => {
                 <div className="status-item">
                     <span className="status-icon">📷</span>
                     <span className="status-text">
-                        {activeFixedCamera === 'camera_vip_entrance' ? 'Fixed: VIP Entrance' :
-                         activeFixedCamera === 'camera_main_entrance_exit' ? 'Fixed: Main Exit' :
-                         activeFixedCamera === 'camera_main_entrance_entry' ? 'Fixed: Main Entry' : `Fixed: ${activeFixedCamera}`}
+                        Fixed: {FIXED_CAMERAS.find((c) => c.id === activeFixedCamera)?.label ?? activeFixedCamera}
                     </span>
                 </div>
             )}

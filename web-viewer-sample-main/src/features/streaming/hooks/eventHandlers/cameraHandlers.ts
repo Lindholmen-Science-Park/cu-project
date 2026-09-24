@@ -92,6 +92,25 @@ export function handleCameraEvents(event: any, s: EventStateSetters): void {
         return;
     }
 
+    if (event.event_type === 'placedCameraPosition') {
+        const p = event.payload || {};
+        const cameraId = String(p.cameraId || '');
+        if (!cameraId) return;
+        s.setPlacedCameraPosition({
+            cameraId,
+            x: Number(p.x) || 0,
+            y: Number(p.y) || 0,
+            z: Number(p.z) || 0,
+            yaw: Number(p.yaw) || 0,
+            pitch: Number(p.pitch) || 0,
+            focalLength: Number(p.focalLength) || 12,
+            lat: p.lat != null ? Number(p.lat) : undefined,
+            lon: p.lon != null ? Number(p.lon) : undefined,
+            geoReady: p.geoReady === true,
+        });
+        return;
+    }
+
     if (event.event_type === 'cameraDepthStatus') {
         const p = event.payload || {};
         const status = String(p.status || 'idle');

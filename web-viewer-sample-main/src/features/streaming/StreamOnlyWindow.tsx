@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: LicenseRef-NvidiaProprietary
  */
-import React, { useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useEffect, useMemo, useRef, useCallback, useState } from 'react';
 import type { AppMode } from '../../context/AppModeContext';
 import { useTranslation } from 'react-i18next';
 
@@ -59,7 +59,14 @@ import {
     resetCameraHeightWorldSyncDeferral,
 } from '../../services/userPrefs/cameraHeightWorldSync';
 import SpectatorJoinGate from './components/SpectatorJoinGate';
+import ViewerSlotOccupiedGate from './components/ViewerSlotOccupiedGate';
 import VisualViewportCssVars from './components/VisualViewportCssVars';
+import {
+    claimViewerSlot,
+    releaseViewerSlot,
+    startViewerSlotHeartbeat,
+    stopViewerSlotHeartbeat,
+} from './viewerSlotLease';
 import './StreamOnlyWindow.css';
 /**
  * Outer shell: spectator join gate + provider stack entry.
@@ -74,8 +81,70 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 };
 
 const StreamOnlyWindowBody: React.FC<{ appProps: AppProps }> = ({ appProps }) => {
+    const { t } = useTranslation();
     const isViewer = appProps.isViewer ?? false;
     const { viewerJoined, setViewerJoined } = useStreamShell();
+    const [viewerSlot, setViewerSlot] = useState<'checking' | 'ok' | 'blocked'>('checking');
+    const [slotAttempt, setSlotAttempt] = useState(0);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        (async () => {
+            const result = await claimViewerSlot();
+            if (cancelled) {
+                if (result === 'held') {
+                    void releaseViewerSlot();
+                }
+                return;
+            }
+            if (result === 'occupied') {
+                setViewerSlot('blocked');
+                return;
+            }
+            // 'held' or 'unavailable' (no supervisor API — local/dev) → proceed
+            if (result === 'held') {
+                startViewerSlotHeartbeat();
+            }
+            setViewerSlot('ok');
+        })();
+
+        return () => {
+            cancelled = true;
+            stopViewerSlotHeartbeat();
+            void releaseViewerSlot();
+        };
+    }, [slotAttempt]);
+
+    if (viewerSlot === 'checking') {
+        return (
+            <>
+                <VisualViewportCssVars />
+                <div
+                    className="spectator-join-gate"
+                    role="status"
+                    aria-live="polite"
+                    aria-busy="true"
+                >
+                    <div className="spectator-join-gate__title">{t('streaming.connecting')}</div>
+                </div>
+            </>
+        );
+    }
+
+    if (viewerSlot === 'blocked') {
+        return (
+            <>
+                <VisualViewportCssVars />
+                <ViewerSlotOccupiedGate
+                    onRetry={() => {
+                        setViewerSlot('checking');
+                        setSlotAttempt((n) => n + 1);
+                    }}
+                />
+            </>
+        );
+    }
 
     if (isViewer && !viewerJoined) {
         return (
@@ -334,6 +403,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setCesiumIonTokenAvailable: ctrl.setCesiumIonTokenAvailable,
         setActiveFixedCamera: env.setActiveFixedCamera,
         setPlacedCameras: env.setPlacedCameras,
+        setPlacedCameraPosition: env.setPlacedCameraPosition,
         setUiInteractionBoxes: ctrl.setUiInteractionBoxes,
         setInteractionPointDefs: nav.setInteractionPointDefs,
         setPeopleAgentsActive: ctrl.setPeopleAgentsActive,

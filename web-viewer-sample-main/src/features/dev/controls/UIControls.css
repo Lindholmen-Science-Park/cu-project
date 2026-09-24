@@ -441,6 +441,216 @@
     border-color: #76b900;
 }
 
+.fixed-camera-lens-bar {
+    display: none;
+}
+
+.fixed-camera-adjust-dock {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    z-index: 1500;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    max-width: min(320px, calc(100vw - 24px));
+    pointer-events: auto;
+}
+
+.fixed-camera-adjust-toggle {
+    font-size: 12px;
+    padding: 6px 10px;
+    background: rgba(0, 0, 0, 0.88);
+    border-color: rgba(100, 180, 255, 0.45);
+}
+
+.fixed-camera-adjust-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px;
+    background: rgba(0, 0, 0, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.fixed-camera-adjust-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.fixed-camera-adjust-label {
+    flex: 0 0 36px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.fixed-camera-adjust-btns {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.fixed-camera-mini-btn {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0 6px;
+    font-size: 13px;
+    line-height: 1;
+}
+
+.fixed-camera-lens-btns .fixed-camera-lens-mm {
+    font-size: 11px;
+    min-width: 36px;
+    padding: 0 4px;
+}
+
+.fixed-camera-coords-toggle {
+    font-size: 11px;
+    padding: 4px 8px;
+}
+
+.placed-camera-position-bar {
+    display: none;
+}
+
+.placed-camera-position-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.85);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-top: 4px;
+}
+
+.placed-camera-position-title:first-child {
+    margin-top: 0;
+}
+
+.placed-camera-nudge-pad {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    margin: 4px 0;
+}
+
+.placed-camera-nudge-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.placed-camera-nudge-btn {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 18px;
+    font-weight: 700;
+    padding: 0;
+}
+
+.placed-camera-nudge-center {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.45);
+    min-width: 48px;
+    text-align: center;
+}
+
+.placed-camera-coords {
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.88);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.placed-camera-coords-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: baseline;
+}
+
+.placed-camera-coords-label {
+    font-weight: 600;
+    color: rgba(100, 180, 255, 0.95);
+    min-width: 32px;
+}
+
+.placed-camera-coords-muted {
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 11px;
+}
+
+.fixed-camera-lens-zoom {
+    font-weight: 700;
+    font-size: 16px;
+    padding: 4px 12px;
+}
+
+.fixed-camera-lens-mm {
+    font-size: 12px;
+    color: #b3b3b3;
+    min-width: 44px;
+    text-align: center;
+}
+
+.fixed-camera-bar-divider {
+    width: 1px;
+    height: 20px;
+    background: rgba(255, 255, 255, 0.2);
+    margin: 0 2px;
+}
+
+.fixed-camera-capture-wrap {
+    position: relative;
+}
+
+.fixed-camera-capture-btn {
+    padding: 4px 12px;
+}
+
+.fixed-camera-capture-popup {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    margin-bottom: 8px;
+    display: flex;
+    gap: 4px;
+    padding: 6px;
+    background: rgba(0, 0, 0, 0.9);
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    white-space: nowrap;
+}
+
+.fixed-camera-capture-option {
+    padding: 6px 14px;
+    font-size: 13px;
+}
+
+.fixed-camera-remove-btn {
+    color: #ff5555;
+    font-weight: 600;
+    padding: 4px 12px;
+}
+
 /* Floating spot auto-move action button (always visible when a spot route is active) */
 .spot-move-fab {
     display: flex;

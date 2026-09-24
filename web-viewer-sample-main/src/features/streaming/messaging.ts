@@ -7,7 +7,25 @@ export const FIXED_CAMERAS = [
     { id: 'camera_vip_entrance', label: 'VIP Entrance' },
     { id: 'camera_main_entrance_exit', label: 'Main Exit' },
     { id: 'camera_main_entrance_entry', label: 'Main Entry' },
-];
+    { id: 'camera_cctv_01', label: 'CCTV 1' },
+    { id: 'camera_cctv_02', label: 'CCTV 2' },
+    { id: 'camera_cctv_03', label: 'CCTV 3' },
+    { id: 'camera_cctv_04', label: 'CCTV 4' },
+    { id: 'camera_cctv_05', label: 'CCTV 5' },
+    { id: 'camera_cctv_06', label: 'CCTV 6' },
+    { id: 'camera_cctv_07', label: 'CCTV 7' },
+] as const;
+
+export function isPlacedCameraId(cameraId: string | null | undefined): boolean {
+    return !!cameraId && cameraId.startsWith('placed_cam_');
+}
+
+/** Scene cameras from FIXED_CAMERAS or session placed cameras — editable in FixedCameraBar. */
+export function isEditableFixedCameraId(cameraId: string | null | undefined): boolean {
+    if (!cameraId) return false;
+    if (isPlacedCameraId(cameraId)) return true;
+    return FIXED_CAMERAS.some((c) => c.id === cameraId);
+}
 
 let _messageSender: ((eventType: string, payload: Record<string, any>) => void) | null = null;
 
