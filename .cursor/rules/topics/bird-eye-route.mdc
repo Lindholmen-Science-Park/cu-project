@@ -14,6 +14,7 @@ Draws a dashed polyline on the web UI from NavMesh path via `BirdEyeRouteProject
 
 ## Invariants
 - Kit `BirdEyeRouteProjector` + `birdEyeRouteOverlay` own the SVG polyline. `routeId: "bird_eye"`. RDP simplifies before project.
+- Hide the polyline and endpoint bubbles while bird-eye overview motion hide is active (`birdEyeOverviewMotionStore`, same pulse as map pins). Snap bubble coords on reveal so they do not lag-trail.
 - Directions sheet / swap icons: `bird-eye-directions-panel.mdc`. End flag is FP-only (`route-end-flag.mdc`) — never on this SVG.
 - Requests go through `NavMeshRouteService.set_route_for_id` / `RouteComposer` — `draw_path=False`, `auto_move=False`.
 
@@ -23,6 +24,7 @@ Draws a dashed polyline on the web UI from NavMesh path via `BirdEyeRouteProject
 
 ## Do not
 - Draw the FP green end-flag on the bird-eye SVG, or compute a second polyline on the web.
+- Leave the dashed route visible during pan / zoom / yaw — it lags like unsmoothed pins.
 
 ## Appendix — skip unless debugging this subsystem
 

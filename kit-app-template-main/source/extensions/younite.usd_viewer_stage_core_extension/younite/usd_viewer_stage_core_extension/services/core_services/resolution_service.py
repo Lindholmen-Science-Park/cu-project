@@ -4,10 +4,8 @@ MIN_RESOLUTION = (640, 360)
 MAX_RESOLUTION = (1920, 1440)
 WIDTH_ALIGNMENT = 32
 
-# Maximum vertical FOV (degrees) allowed in portrait orientation.
-# The camera's aperture is narrowed on the session layer so the scene
-# looks natural instead of fish-eye.  Landscape is unaffected.
-MAX_VFOV_DEG = 55.0
+# Vertical FOV stays the camera's authored vertical aperture on every aspect.
+# Horizontal aperture follows screen width/height.
 
 _DEFAULT_H_APERTURE = 20.955   # USD Camera schema default (mm)
 _DEFAULT_V_APERTURE = 15.2908
@@ -150,9 +148,8 @@ class ResolutionService:
     # ------------------------------------------------------------------
 
     def _adjust_portrait_fov(self):
-        """Narrow the active camera's aperture on the session layer to cap
-        vertical FOV at MAX_VFOV_DEG when the render target is portrait.
-        Clears the overrides for landscape so the original values apply.
+        """Lock vertical aperture to the camera's authored value and set
+        horizontal aperture from the render aspect (height drives perspective).
         """
         try:
             w, h = self._get_render_dimensions()
@@ -181,37 +178,21 @@ class ResolutionService:
                     float(camera.GetHorizontalApertureAttr().Get() or _DEFAULT_H_APERTURE),
                     float(camera.GetVerticalApertureAttr().Get() or _DEFAULT_V_APERTURE),
                 )
-            orig_focal, orig_h_ap, _orig_v_ap = self._cam_originals[cam_path]
+            orig_focal, orig_h_ap, orig_v_ap = self._cam_originals[cam_path]
 
             session = stage.GetSessionLayer()
-
-            if h <= w:
-                with Usd.EditContext(stage, Usd.EditTarget(session)):
-                    camera.GetHorizontalApertureAttr().Clear()
-                    camera.GetVerticalApertureAttr().Clear()
-                return
-
-            half_hfov = math.atan(orig_h_ap / (2.0 * orig_focal))
-            vfov_deg = math.degrees(2.0 * math.atan(math.tan(half_hfov) * float(h) / float(w)))
-
-            if vfov_deg <= MAX_VFOV_DEG:
-                with Usd.EditContext(stage, Usd.EditTarget(session)):
-                    camera.GetHorizontalApertureAttr().Clear()
-                    camera.GetVerticalApertureAttr().Clear()
-                return
-
-            max_half_vfov = math.radians(MAX_VFOV_DEG / 2.0)
             aspect = float(w) / float(h)
-            new_v_ap = 2.0 * orig_focal * math.tan(max_half_vfov)
+            new_v_ap = orig_v_ap
             new_h_ap = new_v_ap * aspect
+            vfov_deg = math.degrees(2.0 * math.atan(new_v_ap / (2.0 * orig_focal)))
 
             with Usd.EditContext(stage, Usd.EditTarget(session)):
                 camera.GetHorizontalApertureAttr().Set(float(new_h_ap))
                 camera.GetVerticalApertureAttr().Set(float(new_v_ap))
 
             print(
-                f"[resolution] portrait FOV cap: h_ap {orig_h_ap:.1f}->{new_h_ap:.1f}, "
-                f"vFOV {vfov_deg:.0f}->{MAX_VFOV_DEG}"
+                f"[resolution] height-locked FOV: h_ap {orig_h_ap:.1f}->{new_h_ap:.1f}, "
+                f"vFOV {vfov_deg:.1f} at {w}x{h}"
             )
         except Exception as e:
             try:

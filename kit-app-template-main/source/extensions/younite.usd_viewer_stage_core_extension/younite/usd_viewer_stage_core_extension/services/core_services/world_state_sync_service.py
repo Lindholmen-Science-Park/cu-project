@@ -21,8 +21,8 @@ _DEFAULTS = {
     "cloudCoverage": 0.0,
     # weatherPreset is omitted until explicitly set — Kit startup applies
     # individual sky parameters, not a named preset.
-    # First-person camera Y (cm): 1m70 tick − 45 cm offset = 125 — eye level for 168 cm Saga.
-    "cameraHeight": 1.25,
+    # First-person camera height (m): 1m70 tick = 1.70 above the floor.
+    "cameraHeight": 1.70,
     "movementSpeed": 1.0,
     "cameraViewType": "firstPerson",
     "fogEnabled": False,

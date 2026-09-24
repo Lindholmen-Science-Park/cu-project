@@ -76,7 +76,7 @@ These services receive a `world_state` reference in their constructor and call `
 
 ### State keys
 
-**CU-facing:** `weatherPreset`, `timeOfDay` (float hours), `dayOfYear` (int 1–365), `cameraHeight` (int cm eye height above player feet; default **125** = 1m70 tick, calibrated to 168 cm Saga — see `cu-camera-height.mdc`), `navmeshMode`, `navmeshBaking`, `peopleVisible`, `cmsEvents` (array of `{ id, name }` from CMS `GET /events`; empty `[]` is pre-fetch default), `cmsCatalogReady` (bool; true after GET `/events` finishes, including empty/fail), `selectedCmsEventId` (nullable UUID; Quick settings event selection), `environmentalSounds` (nullable v3 LOS bed catalog from selected event — not live gains)
+**CU-facing:** `weatherPreset`, `timeOfDay` (float hours), `dayOfYear` (int 1–365), `cameraHeight` (metres above player feet; default **1.70** = the 1m70 tick — see `cu-camera-height.mdc`), `navmeshMode`, `navmeshBaking`, `peopleVisible`, `cmsEvents` (array of `{ id, name }` from CMS `GET /events`; empty `[]` is pre-fetch default), `cmsCatalogReady` (bool; true after GET `/events` finishes, including empty/fail), `selectedCmsEventId` (nullable UUID; Quick settings event selection), `environmentalSounds` (nullable v3 LOS bed catalog from selected event — not live gains)
 
 **Dev/env-facing:** `fogEnabled`, `fogIntensity`, `movementSpeed`, `cameraViewType`, `cloudCoverage`, `cumulusEnabled`, `physicsState`
 
@@ -132,6 +132,6 @@ The connect-time `skyControlRequest` in `useStreamConnection.ts` was **removed**
 World state is **never** persisted in browser storage. Kit is the single source of truth. CU **browser UI** preferences (theme, language, text size, narration/audio UI) use `goteverse.cu.userPrefs.v1` via `CuUiPrefsContext` — see `cu-ui-prefs.mdc`. Those are not world state.
 ## Related
 
-- `cu-camera-height.mdc` — slider steps, Kit apply, default 125 cm
+- `cu-camera-height.mdc` — slider steps, Kit apply, default 1.70 m
 - Browser prefs (not world state): `cu-ui-prefs.mdc`
 - React providers: `react-contexts.mdc`

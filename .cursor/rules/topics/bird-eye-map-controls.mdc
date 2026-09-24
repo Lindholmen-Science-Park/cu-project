@@ -225,8 +225,9 @@ birdEyeOverviewMotionStore (module singleton, useSyncExternalStore)
   → motionActive true; idle timer IDLE_MS (default 200 ms)
 InteractionBoxesOverlay
   → mapMarker + userLocation + avatar clusters: motionHidden (display:none) + snapTargets
+  → BirdEyeRouteOverlay: hide dashed polyline + endpoint bubbles (`--motion-hidden`)
   → Kit pin coord delta ≥1 px also pulses (WASD / programmatic pan) when viewport matches stream
-     (skipped while pin-placing)
+     (skipped while pin-placing; still pulses during directions preview so the route can hide)
 ```
 
 `resetBirdEyeOverviewMotion()` forces pins visible — called on Kit viewport size change, window resize, stream disconnect, and whenever `kitViewportMatchesStreamPixels` is false. Full resize / reconnect rules: `resolution-streaming.mdc` § "Bird-eye overlay sync on reconnect"; pin list and tuning: `map-markers.mdc` § "Pin hide during map motion".

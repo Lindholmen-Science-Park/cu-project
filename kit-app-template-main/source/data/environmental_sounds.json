@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "scene": null,
   "_comment": "LOS tuning only. Per-event stereo loop files and volumes come from CMS kind: environmentalSound rows on the selected event. No event / no rows = silent.",
-  "listenerHeightM": 1.25,
+  "listenerHeightM": 1.70,
   "los": {
     "checkIntervalSec": 2.0,
     "losMaxRadiusM": 55,

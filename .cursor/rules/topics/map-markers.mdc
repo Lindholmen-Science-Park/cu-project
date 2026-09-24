@@ -163,6 +163,7 @@ Bird-eye map pins use `useSmoothedOverlayPosition` (~14 smoothing) so Kit-projec
 |---|---|
 | `mapMarker` | POI pins (Entrance, Foyer, Find my seat), avatar `pinOnly` pins, avatar cluster badges |
 | `userLocation` | Green player arrow |
+| Bird-eye route overlay | Dashed polyline + endpoint bubbles (`BirdEyeRouteOverlay`) — same `pinsHidden` pulse |
 
 Other projectable styles (speech bubbles, video triggers, NPC pointers) are **not** faded by this feature.
 
@@ -183,7 +184,7 @@ Motion state lives in a module singleton (`birdEyeOverviewMotionStore.ts`), subs
 
 While motion is active, `SmoothedOverlayAnchor` sets `display: none` on pin wrappers (`motionHidden`) and enables `snapTargets` so smoothing does not continue the lag trail off-screen.
 
-Fade is suppressed when `directionsPreviewActive` (directions panel open — pins already hidden via `hiddenStyles`) or when Kit viewport and stream pixel size are out of sync (see `resolution-streaming.mdc` § "Bird-eye overlay sync on reconnect").
+Fade of **map-marker / user-location** projectables is suppressed when `directionsPreviewActive` (those pins are already off via `hiddenStyles`). Kit coord pulses still fire so the **route overlay** can hide during pan. Fade is also suppressed when Kit viewport and stream pixel size are out of sync (see `resolution-streaming.mdc` § "Bird-eye overlay sync on reconnect").
 
 ## Ad-hoc pin placement loading (web)
 

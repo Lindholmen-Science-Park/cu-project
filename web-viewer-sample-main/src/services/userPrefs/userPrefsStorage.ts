@@ -1,11 +1,26 @@
+import { CU_DEFAULT_CAMERA_HEIGHT_M } from '../../features/cu/constants';
 import { isPersistableCmsEventSelection } from '../../features/streaming/utils/cmsEventCatalog';
 
 export const USER_PREFS_STORAGE_KEY = 'goteverse.cu.userPrefs.v1';
 export const USER_PREFS_CHANGED_EVENT = 'goteverse.cu.userPrefs.changed' as const;
 export const USER_PREFS_SCHEMA_VERSION = 1 as const;
 
-/** 1m70 tick eye height (1.70 − 0.45). Must match `CU_DEFAULT_CAMERA_HEIGHT_M` in `features/cu/constants.ts`. */
-const DEFAULT_CAMERA_HEIGHT_M = 1.25;
+/** 1m70 tick. The label is the camera height. Same value as `CU_DEFAULT_CAMERA_HEIGHT_M`. */
+const DEFAULT_CAMERA_HEIGHT_M = CU_DEFAULT_CAMERA_HEIGHT_M;
+
+/** Older ticks that were below the label (45 cm, then 14 cm). Rewritten to the label. */
+const LEGACY_EYE_HEIGHT_M: Readonly<Record<number, number>> = {
+    0.55: 1,
+    0.75: 1.2,
+    0.86: 1,
+    0.95: 1.4,
+    1.06: 1.2,
+    1.25: 1.7,
+    1.26: 1.4,
+    1.5: 1.95,
+    1.56: 1.7,
+    1.81: 1.95,
+};
 
 const MIN_CAMERA_HEIGHT_M = 0.50;
 const MAX_CAMERA_HEIGHT_M = 2.00;
@@ -108,6 +123,8 @@ function normalizeCameraHeightM(raw: unknown): number {
     if (typeof raw !== 'number' || !Number.isFinite(raw)) return DEFAULT_CAMERA_HEIGHT_M;
     let metres = raw > 10 ? raw * 0.01 : raw;
     metres = Math.round(metres * 100) / 100;
+    const migrated = LEGACY_EYE_HEIGHT_M[metres];
+    if (migrated != null) metres = migrated;
     if (metres < MIN_CAMERA_HEIGHT_M || metres > MAX_CAMERA_HEIGHT_M) {
         return DEFAULT_CAMERA_HEIGHT_M;
     }
